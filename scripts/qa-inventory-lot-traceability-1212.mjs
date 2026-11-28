@@ -346,6 +346,7 @@ mocks["@/lib/enterprise/accounting/helpers"]={...mocks["@/lib/enterprise/account
 mocks["@/lib/enterprise/accounting/historical-credit-tax"]=load("lib/enterprise/accounting/historical-credit-tax.ts");
 const returnCredit = load("lib/enterprise/accounting/supplier-return-credit-reconciliation.ts");
 mocks["@/lib/enterprise/accounting/supplier-return-credit-reconciliation"] = returnCredit;
+mocks["@/lib/enterprise/accounting/inventory-cost-basis"]=load("lib/enterprise/accounting/inventory-cost-basis.ts");
 const inventoryAccounting=load("lib/enterprise/accounting/inventory-accounting-service.ts");
 const {planWeightedAverageResidualQuantities}=inventoryAccounting;
 const planResidual=(layers,issue)=>planWeightedAverageResidualQuantities(layers.map(([id,quantity])=>({id,remainingQuantity:d(quantity)})),d(issue));

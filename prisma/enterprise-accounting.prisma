@@ -1335,6 +1335,7 @@ model EnterpriseInventoryCostLayer {
   remainingQuantity     Decimal  @db.Decimal(21, 6)
   unitCost              Decimal  @db.Decimal(20, 6)
   totalCost             Decimal  @db.Decimal(20, 6)
+  exactTotalCostBasis   Boolean  @default(false)
   currencyCode          String
   effectiveAt           DateTime
   createdAt             DateTime @default(now())
@@ -1357,6 +1358,8 @@ model EnterpriseInventoryAccountingEvent {
   quantity            Decimal  @db.Decimal(21, 6)
   unitCost            Decimal  @db.Decimal(20, 6)
   totalCost           Decimal  @db.Decimal(20, 6)
+  exactTotalCostBasis Boolean  @default(false)
+  returnOriginEventId String?
   currencyCode        String
   journalEntryId      String?
   idempotencyKey      String
@@ -1365,11 +1368,14 @@ model EnterpriseInventoryAccountingEvent {
   updatedAt           DateTime @updatedAt
 
   acquisitionCostSupplement EnterpriseInventoryAcquisitionCostSupplement?
+  returnOrigin          EnterpriseInventoryAccountingEvent? @relation("ExactInventoryReturnOrigin", fields: [organizationId, returnOriginEventId], references: [organizationId, id], onDelete: Restrict, map: "inventory_exact_return_origin_fk")
+  exactReturns          EnterpriseInventoryAccountingEvent[] @relation("ExactInventoryReturnOrigin")
 
   @@unique([organizationId, id])
   @@unique([organizationId, idempotencyKey])
   @@unique([organizationId, stockMovementId, eventType])
   @@index([organizationId, inventoryItemId, status])
+  @@index([organizationId, returnOriginEventId], map: "inventory_exact_return_origin_idx")
 }
 
 /// Append-only evidence for a future, atomic nonrecoverable acquisition-cost posting.

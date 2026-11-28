@@ -108,7 +108,14 @@ export const reconciliationCompleteSchema = z.object({ revision });
 export const closePrepareSchema = z.object({ fiscalPeriodId: id });
 export const closeTransitionSchema = z.object({ action: z.enum(["SUBMIT", "APPROVE", "CLOSE", "REOPEN"]), reason: z.string().trim().min(3).max(1000).optional(), revision }).superRefine((v, ctx) => { if (v.action === "REOPEN" && !v.reason) ctx.addIssue({ code: "custom", path: ["reason"], message: "Reason required" }); });
 export const statementGenerateSchema = z.object({ statementType: z.enum(["TRIAL_BALANCE", "GENERAL_LEDGER", "JOURNALS", "INCOME_STATEMENT", "BALANCE_SHEET", "CASH_FLOW", "AR_AGING", "AP_AGING", "TREASURY", "BUDGET_VS_ACTUAL", "TAX", "ASSET_REGISTER", "INVENTORY_VALUATION"]), periodStart: date, periodEnd: date, currencyCode: currency, publish: z.boolean().optional() });
-export const inventoryReceiptValuationSchema = z.object({ unitCost: amount, currencyCode: currency });
+export const inventoryReceiptValuationSchema = z.union([
+  z.object({ unitCost: amount, totalCost: z.never().optional(), currencyCode: currency }),
+  z.object({
+    totalCost: positiveAmount.refine(value => /^\d{1,14}(\.\d{1,6})?$/.test(value)),
+    unitCost: z.never().optional(),
+    currencyCode: currency,
+  }),
+]);
 export const inventoryIssueValuationSchema = z.object({ currencyCode: currency });
 export const expensePostingSchema = z.object({ accountingTreatment: z.enum(["DIRECT_EXPENSE", "EMPLOYEE_REIMBURSEMENT", "PETTY_CASH"]), revision });
 export const assetProfileSchema = z.object({ capitalizationSourceType: z.string().trim().min(2).max(80), capitalizationSourceId: id.optional(), currencyCode: currency, originalCost: amount, residualValue: amount, usefulLifeMonths: z.coerce.number().int().min(1).max(1200), inServiceDate: date, assetAccountId: id, accumulatedDepreciationAccountId: id, depreciationExpenseAccountId: id });

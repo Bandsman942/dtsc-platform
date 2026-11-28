@@ -51,12 +51,14 @@ export async function prepareInventoryTransferCostTx(
 export async function readVerifiedTransferPoolTx(tx:Prisma.TransactionClient, organizationId:string, inventoryItemId:string, warehouseId:string, currencyCode:string, cutoff:Date,allowPristine:boolean) {
   const where={organizationId,inventoryItemId,warehouseId};
   const [layers,balance,negative]=await Promise.all([
-    tx.enterpriseInventoryCostLayer.findMany({where,select:{id:true,remainingQuantity:true,unitCost:true,currencyCode:true},orderBy:{id:"asc"}}),
+    tx.enterpriseInventoryCostLayer.findMany({where,select:{id:true,remainingQuantity:true,unitCost:true,currencyCode:true,exactTotalCostBasis:true},orderBy:{id:"asc"}}),
     tx.enterpriseInventoryBalance.aggregate({where,_sum:{quantityOnHand:true}}),
     tx.enterpriseInventoryBalance.count({where:{...where,quantityOnHand:{lt:0}}}),
   ]);
   const physicalQuantity=balance._sum.quantityOnHand||new Prisma.Decimal(0);
   if(negative || layers.some(layer=>layer.currencyCode!==currencyCode)) return unproven();
+  // The dispatch proof only represents the amount carried by stored unit rates.
+  if(layers.some(layer=>layer.exactTotalCostBasis && layer.remainingQuantity.gt(0))) return unproven();
   const pool={currencyCode,physicalQuantity,layers};
   if(!layers.length) {
     // Missing costs on existing or historical stock are not a pristine

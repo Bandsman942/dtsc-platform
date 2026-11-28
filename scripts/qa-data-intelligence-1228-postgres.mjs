@@ -1,6 +1,6 @@
 import { workflowTestLoader } from "./lib/workflow-test-loader.mjs";
 import assert from "node:assert/strict";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import ExcelJS from "exceljs";
 import { randomUUID } from "node:crypto";
 
@@ -1289,6 +1289,132 @@ const { GET: getProjects } = workflowTestLoader({
   "@/lib/rate-limit": {},
 })("@/app/api/enterprise/[organizationId]/projects/route");
 
+async function verifyExactInventoryCost(organizationId, actor) {
+  let reader;
+  let receiptAudit;
+  const load = workflowTestLoader({
+    "@/lib/prisma": { prisma: {
+      $transaction: async (callback, options) => {
+        assert.equal(options.isolationLevel, "Serializable");
+        return callback(reader);
+      },
+      enterpriseInventoryCostLayer: { findMany: args => reader.enterpriseInventoryCostLayer.findMany(args) },
+    } },
+    "@/lib/enterprise/workflows/domain-events": { enqueueWorkflowDomainEvent: async () => {} },
+    "@/lib/audit": { writeApiLog: async () => {}, writeAuditLog: async action => { receiptAudit = action; } },
+    "@/lib/enterprise/accounting/http": {
+      authorizeFinanceRequest: async (_req, tenant, moduleCode, action, options) => {
+        assert.equal(tenant, organizationId);
+        assert.equal(moduleCode, "FINANCE_INVENTORY");
+        assert.equal(action, "post");
+        assert.equal(options.mutation, true);
+        return { ok: true, session: { userId: actor } };
+      },
+      financeErrorResponse: error => { throw error; },
+    },
+  });
+  const { valueInventoryReceipt, valueInventoryIssueTx, getInventoryValuation } = load("@/lib/enterprise/accounting/inventory-accounting-service");
+  const { valueRetailInventoryReturnTx } = load("@/lib/enterprise/retail/accounting");
+  const { ordinaryInventoryHistorySql } = load("@/lib/enterprise/accounting/inventory-ordinary-history");
+  const { prorateInventoryCost } = load("@/lib/enterprise/accounting/inventory-cost-basis");
+  const { POST: valueReceiptRoute } = load("@/app/api/enterprise/[organizationId]/stock-movements/[movementId]/value-receipt/route");
+  const { inventoryReceiptValuationSchema } = load("@/lib/enterprise/accounting/treasury-schemas");
+  const decimal = value => new Prisma.Decimal(value);
+  assert.equal(prorateInventoryCost(decimal("0.000001"), decimal("500000000000000"), decimal("999999999999999.999999")).toFixed(), "0.000001");
+  assert.equal(inventoryReceiptValuationSchema.safeParse({ totalCost: "10", unitCost: "1", currencyCode: "USD" }).success, false);
+  assert.equal(inventoryReceiptValuationSchema.safeParse({ totalCost: "0.0000001", currencyCode: "USD" }).success, false);
+  assert.equal(inventoryReceiptValuationSchema.safeParse({ unitCost: "0.833333", currencyCode: "USD" }).success, true);
+
+  await assert.rejects(db.$transaction(async tx => {
+    reader = tx;
+    await tx.organization.create({ data: { id: organizationId, name: "Exact valuation", status: "ACTIVE", organizationType: "CLIENT" } });
+    await tx.enterpriseFinanceConfiguration.create({ data: { organizationId, functionalCurrencyCode: "USD", automaticPostingEnabled: true, createdByUserId: actor } });
+    const yearCode = String(new Date().getUTCFullYear());
+    const periodDates = { startDate: new Date(yearCode + "-01-01"), endDate: new Date(yearCode + "-12-31T23:59:59.999Z") };
+    const year = await tx.enterpriseFiscalYear.create({ data: { organizationId, code: yearCode, ...periodDates, status: "OPEN", createdByUserId: actor } });
+    await tx.enterpriseFiscalPeriod.create({ data: { organizationId, fiscalYearId: year.id, code: yearCode, ...periodDates, status: "OPEN", createdByUserId: actor } });
+    await tx.enterpriseJournal.create({ data: { organizationId, code: "INV", nameFr: "Stock", nameEn: "Inventory", journalType: "INVENTORY", createdByUserId: actor } });
+    const chart = await tx.enterpriseChartOfAccounts.create({ data: {
+      organizationId, code: "QA", nameFr: "Recette", nameEn: "Fixture", status: "ACTIVE",
+      templateCode: "OHADA_SYSCOHADA@0.1.0", createdByUserId: actor,
+    } });
+    for (const [key, accountType, accountSubtype] of [
+      ["INVENTORY", "ASSET", "INVENTORY"],
+      ["GOODS_RECEIVED_CLEARING", "LIABILITY", "CLEARING"],
+      ["COST_OF_SALES", "EXPENSE", "COST_OF_SALES"],
+    ]) {
+      const account = await tx.enterpriseLedgerAccount.create({ data: {
+        organizationId, chartId: chart.id, code: key, nameFr: key, nameEn: key, accountType, accountSubtype,
+      } });
+      await tx.enterpriseAccountMapping.create({ data: {
+        organizationId, chartId: chart.id, ledgerAccountId: account.id, mappingKey: key, createdByUserId: actor,
+      } });
+    }
+    const unit = await tx.enterpriseUnitOfMeasure.create({ data: { organizationId, code: "PC", name: "Pièce", decimalScale: 0 } });
+    const product = await tx.enterpriseCatalogItem.create({ data: {
+      organizationId, code: "PACK-QA", name: "Pack QA", normalizedName: "pack qa", itemType: "PRODUCT", trackInventory: true,
+      unitOfMeasureId: unit.id, createdByUserId: actor,
+    } });
+    const site = await tx.enterpriseSite.create({ data: { organizationId, code: "SHOP", name: "QA", siteType: "STORE", createdByUserId: actor } });
+    const warehouse = await tx.enterpriseWarehouse.create({ data: { organizationId, siteId: site.id, code: "WH", name: "QA", createdByUserId: actor } });
+    const item = await tx.enterpriseInventoryItem.create({ data: { organizationId, catalogItemId: product.id, createdByUserId: actor } });
+    const coordinates = { organizationId, inventoryItemId: item.id, warehouseId: warehouse.id };
+    const balance = await tx.enterpriseInventoryBalance.create({ data: { ...coordinates, quantityOnHand: 0 } });
+    async function movement(key, movementType, direction, quantity, sale) {
+      await tx.enterpriseInventoryBalance.update({ where: { id: balance.id },
+        data: { quantityOnHand: direction === "IN" ? { increment: quantity } : { decrement: quantity } } });
+      return tx.enterpriseStockMovement.create({ data: { ...coordinates, movementType, direction, quantity, createdByUserId: actor,
+        idempotencyKey: key, ...(sale ? { sourceEntityType: "EnterpriseRetailSale", sourceEntityId: sale, sourceLineId: "line" } : {}),
+      } });
+    }
+    async function valueIs(expectedQuantity, expectedValue) {
+      const [history] = await tx.$queryRaw(ordinaryInventoryHistorySql(organizationId, new Date(), coordinates));
+      assert.deepEqual([history?.quantity.toFixed(), history?.value.toFixed()], [expectedQuantity, expectedValue]);
+      const [current] = await getInventoryValuation(organizationId, coordinates);
+      assert.equal(current?.value.toFixed() ?? "0", expectedValue);
+    }
+    const inbound = await movement("receive", "PURCHASE_RECEIPT", "IN", 12);
+    const input = { totalCost: "10", currencyCode: "USD" };
+    const response = await valueReceiptRoute(new Request("http://localhost/test", {
+      method: "POST", body: JSON.stringify(input), headers: { "Content-Type": "application/json" },
+    }), { params: Promise.resolve({ organizationId, movementId: inbound.id }) });
+    assert.equal(response.status, 200);
+    const receipt = await response.json();
+    assert.equal(receipt.event.totalCost, "10");
+    assert.equal(receipt.event.unitCost, "0.833333");
+    assert.equal(receipt.event.exactTotalCostBasis, true);
+    assert.equal(receipt.posting.entry.totalDebit, "10");
+    assert.equal(receiptAudit.metadata.enteredTotalCost, "10");
+    assert.equal(receiptAudit.metadata.postedTotalCost, "10");
+    assert.equal((await valueInventoryReceipt(organizationId, inbound.id, actor, input)).posting.idempotent, true);
+    await valueIs("12", "10");
+
+    const first = await movement("issue-1", "SALE_FULFILLMENT", "OUT", 5, "qa-sale-first");
+    const firstIssue = await valueInventoryIssueTx(tx, organizationId, first.id, actor, input);
+    assert.equal(firstIssue.posting.entry.totalCredit.toFixed(), "4.166667");
+    await valueIs("7", "5.833333");
+    const second = await movement("issue-2", "SALE_FULFILLMENT", "OUT", 7, "qa-sale-second");
+    const secondIssue = await valueInventoryIssueTx(tx, organizationId, second.id, actor, input);
+    assert.equal(secondIssue.posting.entry.totalCredit.toFixed(), "5.833333");
+    assert.equal((await valueInventoryIssueTx(tx, organizationId, second.id, actor, input)).posting.idempotent, true);
+    await valueIs("0", "0");
+
+    const returnA = await movement("return-1", "RETURN_IN", "IN", 2, "qa-sale-first");
+    const partial = await valueRetailInventoryReturnTx(tx, organizationId, returnA.id, actor);
+    assert.equal(partial.event.returnOriginEventId, firstIssue.event.id);
+    assert.equal(partial.posting.entry.totalDebit.toFixed(), "1.666667");
+    const returnB = await movement("return-2", "RETURN_IN", "IN", 3, "qa-sale-first");
+    const final = await valueRetailInventoryReturnTx(tx, organizationId, returnB.id, actor);
+    assert.equal(final.posting.entry.totalDebit.toFixed(), "2.5");
+    assert.equal((await valueRetailInventoryReturnTx(tx, organizationId, returnB.id, actor)).posting.idempotent, true);
+    await valueIs("5", "4.166667");
+    assert.equal(await tx.enterpriseJournalEntry.count({ where: { organizationId } }), 5);
+    throw new RollbackFixture();
+  }, { isolationLevel: "Serializable", timeout: 20000 }), RollbackFixture);
+  assert.equal(await db.enterpriseInventoryAccountingEvent.count({ where: { organizationId } }), 0);
+  console.log("PASS #1228 PostgreSQL: actual postings conserve receipt value through two issues, two returns, replays and historical valuation.");
+}
+
 async function verifySupplierReceiptMatching(tenant, otherTenant, actor) {
   let reader;
   const { createSupplierInvoice } = workflowTestLoader({
@@ -1656,6 +1782,7 @@ try {
   await verifyProjectAnalytics(tenant, otherTenant, actor);
   await verifyBudgetRegisterPositions(tenant, otherTenant, actor);
   await verifySupplierReceiptMatching(tenant, otherTenant, actor);
+  await verifyExactInventoryCost(tenant, actor);
   await verifyCashAnalytics(tenant, otherTenant, actor);
   await verifyConnectedMobileMoney(tenant, actor);
   await verifyAssetRegisterAmounts(tenant, otherTenant, actor);

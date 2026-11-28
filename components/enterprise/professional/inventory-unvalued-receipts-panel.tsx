@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { useEnterpriseBusinessContext } from "@/components/enterprise/use-enterprise-business-context";
 import { financeMutation } from "@/components/enterprise/professional/finance-professional-workspace-shared";
@@ -32,6 +32,7 @@ const EMPTY_PAGINATION: Pagination = { page: 1, pageSize: 25, total: 0, pageCoun
  * never creates a second stock receipt or assumes a made-up acquisition cost. */
 export function InventoryUnvaluedReceiptsPanel({ organizationId, locale, canManage, onPosted }: Props) {
   const t = (key: EnterpriseFinanceKey) => translateEnterpriseFinance(locale, key);
+  const costBasisId = useId();
   const { context } = useEnterpriseBusinessContext(organizationId);
   const [visible, setVisible] = useState(false);
   const [search, setSearch] = useState("");
@@ -41,7 +42,8 @@ export function InventoryUnvaluedReceiptsPanel({ organizationId, locale, canMana
   const [pagination, setPagination] = useState<Pagination>(EMPTY_PAGINATION);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Receipt | null>(null);
-  const [unitCost, setUnitCost] = useState("");
+  const [costMode, setCostMode] = useState<"unit" | "total">("unit");
+  const [cost, setCost] = useState("");
   const [currencyCode, setCurrencyCode] = useState("");
   const [evidenceChecked, setEvidenceChecked] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -79,7 +81,8 @@ export function InventoryUnvaluedReceiptsPanel({ organizationId, locale, canMana
 
   function choose(item: Receipt) {
     setSelected(item);
-    setUnitCost("");
+    setCostMode("unit");
+    setCost("");
     setEvidenceChecked(false);
     setError("");
     setSuccess("");
@@ -87,18 +90,18 @@ export function InventoryUnvaluedReceiptsPanel({ organizationId, locale, canMana
 
   async function valueReceipt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected || !canManage || !evidenceChecked || !unitCost.trim() || !/^[A-Z]{3}$/.test(currencyCode.trim().toUpperCase())) return;
-    const numeric = Number(unitCost);
+    if (!selected || !canManage || saving || !evidenceChecked || !cost.trim() || !/^[A-Z]{3}$/.test(currencyCode.trim().toUpperCase())) return;
+    const numeric = Number(cost);
     if (!Number.isFinite(numeric) || numeric <= 0) return;
     setSaving(true); setError(""); setSuccess("");
     try {
       await financeMutation(`/api/enterprise/${organizationId}/stock-movements/${encodeURIComponent(selected.id)}/value-receipt`, {
-        unitCost: unitCost.trim(),
+        ...(costMode === "total" ? { totalCost: cost.trim() } : { unitCost: cost.trim() }),
         currencyCode: currencyCode.trim().toUpperCase(),
       });
       setSelected(null);
       setEvidenceChecked(false);
-      setUnitCost("");
+      setCost("");
       setRefreshKey((value) => value + 1);
       setSuccess(t("inventoryUnvaluedPostedSuccess"));
       await onPosted();
@@ -146,21 +149,30 @@ export function InventoryUnvaluedReceiptsPanel({ organizationId, locale, canMana
           <div className="min-w-0"><p className="font-black text-dtsc-ink">{selected.inventoryItemName}</p>
             <p className="mt-1 leading-6 text-dtsc-muted">{t("inventoryUnvaluedProofRequired")}</p></div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm font-bold text-dtsc-ink">{t("inventoryUnvaluedUnitCost")}
-            <Input type="number" min="0.000001" step="0.000001" required value={unitCost} onChange={(event) => setUnitCost(event.target.value)} disabled={saving} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-1 text-sm font-bold text-dtsc-ink">
+            <label htmlFor={costBasisId}>{t("inventoryUnvaluedCostBasis")}</label>
+            <select id={costBasisId} value={costMode} onChange={(event) => { setCostMode(event.target.value === "total" ? "total" : "unit"); setCost(""); }}
+              disabled={saving} className="h-10 min-w-0 rounded-md border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink">
+              <option value="unit">{t("inventoryUnvaluedUnitCost")}</option>
+              <option value="total">{t("inventoryUnvaluedTotalCost")}</option>
+            </select>
+          </div>
+          <label className="grid gap-1 text-sm font-bold text-dtsc-ink">{t(costMode === "total" ? "inventoryUnvaluedTotalCost" : "inventoryUnvaluedUnitCost")}
+            <Input type="number" min="0.000001" max={costMode === "total" ? "99999999999999.999999" : undefined} step="0.000001" required value={cost}
+              onChange={(event) => setCost(event.target.value)} disabled={saving} />
           </label>
           <label className="grid gap-1 text-sm font-bold text-dtsc-ink">{t("currency")}
             <Input maxLength={3} minLength={3} pattern="[A-Za-z]{3}" required value={currencyCode} onChange={(event) => setCurrencyCode(event.target.value.toUpperCase())} disabled={saving} />
           </label>
         </div>
-        {Number(unitCost) > 0 ? <p className="text-sm font-bold text-dtsc-ink">{t("inventoryUnvaluedEstimatedTotal")} : {(Number(unitCost) * Number(selected.quantity)).toLocaleString(locale === "fr" ? "fr-FR" : "en-US", { maximumFractionDigits: 2 })} {currencyCode}</p> : null}
+        {costMode === "unit" && Number(cost) > 0 ? <p className="text-sm font-bold text-dtsc-ink">{t("inventoryUnvaluedEstimatedTotal")} : {(Number(cost) * Number(selected.quantity)).toLocaleString(locale === "fr" ? "fr-FR" : "en-US", { maximumFractionDigits: 6 })} {currencyCode}</p> : null}
         <label className="flex min-w-0 items-start gap-2 text-sm text-dtsc-ink">
           <input type="checkbox" checked={evidenceChecked} onChange={(event) => setEvidenceChecked(event.target.checked)} required disabled={saving} className="mt-1 h-4 w-4" />
           <span>{t("inventoryUnvaluedAttestation")}</span>
         </label>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={saving || !evidenceChecked || !unitCost.trim() || Number(unitCost) <= 0}><CheckCircle2 className="h-4 w-4" />{saving ? t("processing") : t("inventoryUnvaluedPost")}</Button>
+          <Button type="submit" disabled={saving || !evidenceChecked || !cost.trim() || Number(cost) <= 0}><CheckCircle2 className="h-4 w-4" />{saving ? t("processing") : t("inventoryUnvaluedPost")}</Button>
           <Button type="button" variant="outline" onClick={() => setSelected(null)} disabled={saving}>{t("cancel")}</Button>
         </div>
       </form> : null}

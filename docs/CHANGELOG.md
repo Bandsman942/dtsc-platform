@@ -1,5 +1,6 @@
 ## 2026-11-25 — HOTFIX #1228 — Data Intelligence & Consistency 2.0 (v1.24.5 candidate DRAFT)
 
+- Valorisation. Une réception existante peut être valorisée au coût total justifié. Lorsque le taux unitaire arrondi ne restitue pas le montant, les sorties et retours Retail répartissent la valeur enregistrée. Le journal, la valorisation courante et l’historique vérifié utilisent cette valeur.
 - Factures fournisseurs. Le rapprochement compare les quantités, le prix et la taxe par ligne de commande dans la réception sélectionnée. Le détail présente les écarts et les lignes sans correspondance.
 - Commandes clients. Une unité catalogue modifiée est signalée avant toute réservation ou livraison d’une ligne dont l’unité d’origine est enregistrée.
 - Budgets. Les totaux du registre et des exports distinguent la devise, le statut, le scénario et la version. Les positions affichées reprennent les engagements restants et les dépenses approuvées du détail.
