@@ -105,3 +105,7 @@ Sur une commande client avec unité enregistrée, changer l’unité du produit 
 ### Valorisation au coût total d’une réception
 
 Dans Valorisation → Entrées de stock sans valorisation, ouvrir une réception de 12 pièces et saisir un coût total justifié de 10 USD. Le journal et la valeur à date affichent 10 USD pour 12 pièces. Sortir cinq puis sept pièces et comparer les écritures de 4,166667 USD et 5,833333 USD et les soldes après chaque sortie. Le stock et la valeur finissent à zéro. Retourner deux puis trois pièces de la première sortie. Les valeurs de retour de 1,666667 et 2,5 USD sont liées à cette sortie. Rejouer les opérations et vérifier l’unicité des écritures et des mouvements.
+
+### Achats avec un conditionnement fournisseur
+
+Configurer la conversion d’une boîte en 12 pièces. Acheter deux boîtes à 10 USD chacune et vérifier les quantités imprimées et le total de 20 USD. Passer ensuite le facteur courant à 10 pièces et réceptionner l’ancienne commande en deux fois. Pour la première boîte, répartir les lots en sept et cinq pièces. La réception commerciale affiche une boîte et les mouvements totalisent 12 pièces. Vérifier le reliquat d’une boîte, puis le solde final de 24 pièces. Rejouer la première réception stock et vérifier l’unicité des mouvements. Tester une nouvelle commande avec le facteur actualisé.

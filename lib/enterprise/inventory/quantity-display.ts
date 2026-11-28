@@ -49,6 +49,19 @@ export function inventoryQuantityMicrounits(value: string): bigint {
   return BigInt(whole) * BigInt(1_000_000) + BigInt(fraction.slice(0, 6).padEnd(6, "0"));
 }
 
+export function projectInventoryQuantityInput(value: string, sourceScale: number, factor: string, stockScale: number): string | null {
+  const parts = /^(\d{1,18})(?:\.(\d{1,12}))?$/.exec(factor);
+  if (!parts || !isInventoryQuantityInputValid(value, sourceScale)) return null;
+  const multiplier = BigInt(parts[1] + (parts[2] || "").padEnd(12, "0"));
+  if (multiplier <= BigInt(0)) return null;
+  const scaled = inventoryQuantityMicrounits(value) * multiplier;
+  const factorScale = BigInt(1_000_000_000_000);
+  if (scaled % factorScale !== BigInt(0)) return null;
+  const digits = (scaled / factorScale).toString().padStart(7, "0");
+  const projected = digits.slice(0, -6) + "." + digits.slice(-6);
+  return isInventoryQuantityInputValid(projected, stockScale) ? projected : null;
+}
+
 export function localizeInventoryQuantity(value: string, locale: string): string {
   const parts = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
   if (!parts) return value;

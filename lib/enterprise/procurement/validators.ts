@@ -106,6 +106,10 @@ const purchaseItemSchema = z.object({
   description: z.string().trim().min(2).max(1000),
   quantity: purchaseQuantitySchema,
   unit: z.string().trim().min(1).max(80),
+  commercialUnit: z.object({
+    sourceUnitId: z.string().trim().min(1).max(180),
+    expectedVersion: z.number().int().positive().max(2147483647),
+  }).optional(),
   unitPrice: z.coerce.number().min(0).max(1_000_000_000),
   taxRate: z.coerce.number().min(0).max(100).default(0),
   sourceEntityType: optionalText(120),

@@ -109,6 +109,7 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     tx.enterprisePurchaseItemCatalogLink.findFirst({ where: { organizationId, purchaseItemId: receiptItem.purchaseItemId, catalogItemId, expectedItemType: "GOODS" } }),
   ]);
   if (!journal || !itemLink) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+  if (itemLink.unitConversionJson != null) blocked("SUPPLIER_RETURN_ORIGIN_INVALID");
   if (invoices.length !== 1) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
   const invoice = invoices[0];
   const invoiceItems = invoice.items.filter((line) => line.catalogItemId === catalogItemId);

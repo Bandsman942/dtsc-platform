@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { exactInventoryQuantity, requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
+import { resolveVersionedStockUnitConversionTx, type StockUnitConversion } from "@/lib/enterprise/inventory/stock-unit-conversion";
+import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import type { z } from "zod";
 import { assertEnterpriseApprovalCandidate, assertEnterpriseApprovalDecision } from "@/lib/enterprise/approval-assignment";
 import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
@@ -32,7 +34,15 @@ type PurchaseUpdateInput = z.infer<typeof enterprisePurchaseUpdateSchema>;
 type PurchaseActionInput = z.infer<typeof enterprisePurchaseActionSchema>;
 type PurchaseReceiptInput = z.infer<typeof enterprisePurchaseReceiptSchema>;
 type PurchaseItemInput = PurchaseCreateInput["items"][number];
-type PurchaseItemCatalogLinkDraft = { catalogItemId: string; unitOfMeasureId: string; expectedItemType: string; sortOrder: number; unitDecimalScale?: number | null; unitCodeSnapshot?: string | null };
+type PurchaseItemCatalogLinkDraft = {
+  catalogItemId: string;
+  unitOfMeasureId: string;
+  expectedItemType: string;
+  sortOrder: number;
+  unitDecimalScale?: number | null;
+  unitCodeSnapshot?: string | null;
+  unitConversion?: StockUnitConversion;
+};
 
 function dateOrNull(value?: string | null) { return value ? new Date(value) : null; }
 function purchaseReference(businessDate: string) { return `PUR-${businessDate.replace(/-/g, "")}-${randomUUID().slice(0, 8).toUpperCase()}`; }
@@ -68,7 +78,13 @@ async function preparePurchaseItems(tx: ProcurementTransaction, organizationId: 
     const hasSourceId = Boolean(nullable(item.sourceEntityId));
     if (hasSourceType !== hasSourceId) throw new EnterpriseCoreV2Error("La source d’une ligne doit préciser type et identifiant.", 400, "INCOMPLETE_PURCHASE_ITEM_SOURCE");
     if (hasSourceType && hasSourceId && !(await enterpriseSourceEntityExists(tx, organizationId, item.sourceEntityType!, item.sourceEntityId!))) throw new EnterpriseCoreV2Error("Une ligne d’achat référence un objet d’une autre organisation.", 400, "CROSS_TENANT_PURCHASE_ITEM_SOURCE");
-    const itemQuantity = requireInventoryQuantity(item.quantity, catalogItem.unitOfMeasure.decimalScale, { positive: true });
+    const expectedItemType = catalogExpectedItemType(catalogItem.itemType, catalogItem.trackInventory);
+    if (item.commercialUnit && expectedItemType !== "GOODS") throw new EnterpriseDomainError("INVENTORY_UNIT_CONVERSION_REQUIRED", 409);
+    const unitConversion = item.commercialUnit ? await resolveVersionedStockUnitConversionTx(tx, {
+      organizationId, catalogItemId: catalogItem.id, quantity: item.quantity, ...item.commercialUnit,
+    }) : undefined;
+    const unitDecimalScale = unitConversion?.sourceScale ?? catalogItem.unitOfMeasure.decimalScale;
+    const itemQuantity = requireInventoryQuantity(item.quantity, unitDecimalScale, { positive: true });
     const unitPrice = money(item.unitPrice);
     const taxRate = new Prisma.Decimal(item.taxRate || 0).toDecimalPlaces(4);
     const lineSubtotal = itemQuantity.mul(unitPrice).toDecimalPlaces(2);
@@ -76,9 +92,13 @@ async function preparePurchaseItems(tx: ProcurementTransaction, organizationId: 
     const lineTotal = lineSubtotal.add(lineTax).toDecimalPlaces(2);
     subtotalAmount = subtotalAmount.add(lineSubtotal).toDecimalPlaces(2);
     taxAmount = taxAmount.add(lineTax).toDecimalPlaces(2);
-    const canonicalUnit = catalogItem.unitOfMeasure.symbol || catalogItem.unitOfMeasure.code || item.unit;
+    const canonicalUnit = unitConversion?.sourceCode || catalogItem.unitOfMeasure.symbol || catalogItem.unitOfMeasure.code || item.unit;
     prepared.push({ description: item.description, quantity: itemQuantity, unit: canonicalUnit, unitPrice, taxRate, lineSubtotal, taxAmount: lineTax, lineTotal, sourceEntityType: nullable(item.sourceEntityType), sourceEntityId: nullable(item.sourceEntityId), sortOrder: index });
-    catalogLinks.push({ catalogItemId: catalogItem.id, unitOfMeasureId: catalogItem.unitOfMeasureId, unitDecimalScale: catalogItem.unitOfMeasure.decimalScale, unitCodeSnapshot: catalogItem.unitOfMeasure.code, expectedItemType: catalogExpectedItemType(catalogItem.itemType, catalogItem.trackInventory), sortOrder: index });
+    catalogLinks.push({
+      catalogItemId: catalogItem.id, unitOfMeasureId: unitConversion?.sourceUnitId ?? catalogItem.unitOfMeasureId,
+      unitDecimalScale, unitCodeSnapshot: unitConversion?.sourceCode ?? catalogItem.unitOfMeasure.code,
+      expectedItemType, sortOrder: index, unitConversion,
+    });
   }
   return { items: prepared, catalogLinks, subtotalAmount, taxAmount, totalAmount: subtotalAmount.add(taxAmount).toDecimalPlaces(2) };
 }
@@ -91,7 +111,11 @@ async function syncPurchaseItemCatalogLinks(tx: ProcurementTransaction, organiza
     data: purchaseItems.map((purchaseItem) => {
       const link = linkByOrder.get(purchaseItem.sortOrder);
       if (!link) throw new EnterpriseCoreV2Error("Une ligne d’achat ne possède pas de référence catalogue.", 409, "PURCHASE_ITEM_CATALOG_LINK_MISSING");
-      return { organizationId, purchaseItemId: purchaseItem.id, catalogItemId: link.catalogItemId, unitOfMeasureId: link.unitOfMeasureId, unitDecimalScale: link.unitDecimalScale, unitCodeSnapshot: link.unitCodeSnapshot, expectedItemType: link.expectedItemType };
+      return {
+        organizationId, purchaseItemId: purchaseItem.id, catalogItemId: link.catalogItemId, unitOfMeasureId: link.unitOfMeasureId,
+        unitDecimalScale: link.unitDecimalScale, unitCodeSnapshot: link.unitCodeSnapshot, expectedItemType: link.expectedItemType,
+        unitConversionJson: link.unitConversion,
+      };
     }),
   });
 }

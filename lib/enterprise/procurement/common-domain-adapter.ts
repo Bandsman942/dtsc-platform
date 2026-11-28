@@ -7,6 +7,7 @@ import { applyStockMovementTx } from "@/lib/enterprise/inventory/service";
 import { requireRetailSiteCapability } from "@/lib/enterprise/retail/site-access";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
 import { operationsReference, publishOperationsEvent } from "@/lib/enterprise/projects-assets/helpers";
+import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
 import { prisma } from "@/lib/prisma";
 
 export const supplierPartyLinkSchema = z.object({
@@ -188,25 +189,13 @@ export async function postEnterprisePurchaseReceiptToInventoryTx(
     if (requiresStockMovement && !itemLink.catalogItemId) throw new EnterpriseDomainError("CATALOG_ITEM_REQUIRED_FOR_GOODS", 409);
     const catalogItem = itemLink.catalogItemId ? await tx.enterpriseCatalogItem.findFirst({
       where: { id: itemLink.catalogItemId, organizationId, ...(requiresStockMovement ? { status: "ACTIVE", archivedAt: null } : {}) },
-      select: { id: true, trackInventory: true, unitOfMeasure: { select: { id: true, code: true, decimalScale: true } } },
+      select: { id: true, trackInventory: true, unitOfMeasure: { select: { id: true, code: true, decimalScale: true, status: true, archivedAt: true } } },
     }) : null;
     if (requiresStockMovement && !catalogItem?.trackInventory) throw new EnterpriseDomainError("INVENTORY_CATALOG_ITEM_REQUIRED", 409);
-    if (!catalogItem || itemLink.unitOfMeasureId !== catalogItem.unitOfMeasure.id) {
-      throw new EnterpriseDomainError("INVENTORY_UNIT_CONVERSION_REQUIRED", 409);
-    }
-    const scale = catalogItem.unitOfMeasure.decimalScale;
-    // New purchases carry their original unit precision and code. A changed
-    // scale, even when the numeric quantity fits both units, requires review.
-    // Older links keep the prior compatibility path without inventing a snapshot.
-    const recordedScale = itemLink.unitDecimalScale;
-    const recordedCode = itemLink.unitCodeSnapshot;
-    if ((recordedScale != null || recordedCode != null) &&
-        (recordedScale !== scale || !recordedCode || recordedCode !== catalogItem.unitOfMeasure.code)) {
-      throw new EnterpriseDomainError("INVENTORY_UNIT_CONVERSION_REQUIRED", 409);
-    }
-    requireInventoryQuantity(receiptItem.purchaseItem.quantity, recordedScale ?? scale, { positive: true });
-    const receivedQuantity = requireInventoryQuantity(receiptItem.quantityReceived, scale, { positive: true });
-    for (const batch of batches) requireInventoryQuantity(batch.quantity, scale, { positive: true });
+    if (!catalogItem) throw new EnterpriseDomainError("INVENTORY_UNIT_CONVERSION_REQUIRED", 409);
+    const units = resolvePurchaseLineUnits(organizationId, itemLink, catalogItem.unitOfMeasure, receiptItem.purchaseItem.quantity);
+    const receivedQuantity = units.toStock(receiptItem.quantityReceived);
+    for (const batch of batches) requireInventoryQuantity(batch.quantity, units.stockScale, { positive: true });
 
     if (!requiresStockMovement) {
       if (batches.length) throw new EnterpriseDomainError("RECEIPT_BATCH_SERVICE_INVALID", 400, "Une prestation de service ne possède pas de lot physique.");
@@ -236,7 +225,7 @@ export async function postEnterprisePurchaseReceiptToInventoryTx(
       if (seen.size !== batches.length || !total.equals(receivedQuantity)) throw new EnterpriseDomainError("RECEIPT_BATCH_QUANTITY_INVALID", 409, "La somme des quantités par lot doit correspondre à la quantité reçue, sans numéro en double.");
     }
     const stockMovementIds: string[] = [];
-    const entries = batches.length ? batches : [{ lotNumber: "", productionDate: null, expiryDate: null, quantity: receiptItem.quantityReceived }];
+    const entries = batches.length ? batches : [{ lotNumber: "", productionDate: null, expiryDate: null, quantity: receivedQuantity }];
     for (const batch of entries) {
       let stockLotId: string | null = null;
       if (batch.lotNumber) {

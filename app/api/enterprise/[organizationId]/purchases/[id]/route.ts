@@ -18,6 +18,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { enterprisePurchaseVisibilityWhere, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
 import { updateEnterprisePurchase } from "@/lib/enterprise/procurement/purchase-service";
+import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
 import { enterprisePurchaseUpdateSchema } from "@/lib/enterprise/procurement/validators";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -180,12 +181,12 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseOperationalEvent.findMany({ where: { organizationId, entityType: "EnterprisePurchase", entityId: id }, orderBy: { createdAt: "desc" }, take: 40 }),
     prisma.enterpriseOperationalComment.findMany({ where: { organizationId, entityType: "EnterprisePurchase", entityId: id, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 20 }),
     prisma.enterprisePurchaseOperationalLink.findFirst({ where: { organizationId, purchaseId: id }, select: { id: true, siteId: true, destinationWarehouseId: true, expectedReceiptType: true } }),
-    itemIds.length ? prisma.enterprisePurchaseItemCatalogLink.findMany({ where: { organizationId, purchaseItemId: { in: itemIds } }, select: { purchaseItemId: true, catalogItemId: true, unitOfMeasureId: true, unitDecimalScale: true, unitCodeSnapshot: true, expectedItemType: true } }) : Promise.resolve([]),
+    itemIds.length ? prisma.enterprisePurchaseItemCatalogLink.findMany({ where: { organizationId, purchaseItemId: { in: itemIds } }, select: { purchaseItemId: true, catalogItemId: true, unitOfMeasureId: true, unitDecimalScale: true, unitCodeSnapshot: true, expectedItemType: true, unitConversionJson: true } }) : Promise.resolve([]),
   ]);
   const catalogIds = [...new Set(itemCatalogLinks.flatMap((link) => link.catalogItemId ? [link.catalogItemId] : []))];
   const [inventoryRules, catalogUnits] = catalogIds.length ? await Promise.all([
     prisma.enterpriseInventoryItem.findMany({ where: { organizationId, catalogItemId: { in: catalogIds }, status: "ACTIVE", archivedAt: null }, select: { catalogItemId: true, lotTracking: true, expiryTracking: true } }),
-    prisma.enterpriseCatalogItem.findMany({ where: { organizationId, id: { in: catalogIds } }, select: { id: true, unitOfMeasure: { select: { id: true, code: true, decimalScale: true } } } }),
+    prisma.enterpriseCatalogItem.findMany({ where: { organizationId, id: { in: catalogIds } }, select: { id: true, unitOfMeasure: { select: { id: true, code: true, decimalScale: true, status: true, archivedAt: true } } } }),
   ]) : [[], []];
   const unitByCatalogItem = new Map(catalogUnits.map((catalog) => [catalog.id, catalog.unitOfMeasure]));
   const linkByItem = new Map(itemCatalogLinks.map((link) => [link.purchaseItemId, link]));
@@ -199,16 +200,18 @@ export async function GET(req: Request, { params }: Params) {
   const receiptQuantities = purchase.items.map((item) => {
     const link = linkByItem.get(item.id);
     const unit = link?.catalogItemId ? unitByCatalogItem.get(link.catalogItemId) : undefined;
-    const hasUnitSnapshot = link?.unitDecimalScale != null || link?.unitCodeSnapshot != null;
-    const unitMatches = unit && link?.unitOfMeasureId === unit.id
-      && (!hasUnitSnapshot || (link.unitDecimalScale === unit.decimalScale && link.unitCodeSnapshot === unit.code));
-    const decimalScale = unitMatches ? unit.decimalScale : null;
     const remaining = exactInventoryQuantity(item.quantity).minus(receivedByItem.get(item.id) ?? 0);
-    return {
-      purchaseItemId: item.id,
-      remaining: remaining.toFixed(),
-      decimalScale: decimalScale !== null && item.quantity.decimalPlaces() <= decimalScale && remaining.decimalPlaces() <= decimalScale ? decimalScale : null,
-    };
+    const base = { purchaseItemId: item.id, remaining: remaining.toFixed() };
+    try {
+      const units = resolvePurchaseLineUnits(organizationId, link, unit, item.quantity);
+      if (remaining.gt(0)) units.toStock(remaining);
+      const conversion = units.conversion;
+      return { ...base, decimalScale: units.commercialScale, stockScale: units.stockScale,
+        ...(conversion ? { factor: conversion.factor, stockUnit: conversion.targetCode, commercialUnit: conversion.sourceCode } : {}) };
+    } catch (error) {
+      if (!(error instanceof EnterpriseDomainError)) throw error;
+      return { ...base, decimalScale: null };
+    }
   });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "purchases", purchaseId: id } });
   return NextResponse.json({ purchase, request: requestRecord, approvals, links, events, comments, operationalLink, itemCatalogLinks, inventoryRules, receiptQuantities, canManage: access.canManage, currentUserId: session.userId });

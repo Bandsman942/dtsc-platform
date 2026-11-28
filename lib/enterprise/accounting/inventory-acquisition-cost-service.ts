@@ -84,7 +84,7 @@ export async function capitalizeNonRecoverableAcquisitionCostTx(
       catalogItem: { organizationId, status: "ACTIVE", archivedAt: null, trackInventory: true } }, select: { id: true } }),
     inspectUnconsumedAcquisitionPoolTx(tx, organizationId, movement.id, invoice.currencyCode),
   ]);
-  if (!catalogLink || !receiptLink || !inventoryItem) return fail();
+  if (!catalogLink || catalogLink.unitConversionJson != null || !receiptLink || !inventoryItem) return fail();
   const { origin, layer, receiptEvent } = pool;
   const day = formatEnterpriseBusinessDate(invoice.invoiceDate, "UTC");
   if (invoice.invoiceDate.getTime() !== new Date(day + "T00:00:00.000Z").getTime() ||

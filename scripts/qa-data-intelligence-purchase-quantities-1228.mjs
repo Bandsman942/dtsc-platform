@@ -4,7 +4,7 @@ import { workflowTestLoader } from "./lib/workflow-test-loader.mjs";
 
 const writes = [];
 const tenant = "test-tenant";
-const unit = { id: "unit", code: "BT", decimalScale: 6 };
+const unit = { id: "unit", code: "BT", decimalScale: 6, status: "ACTIVE", archivedAt: null };
 let recordedScale = null;
 let recordedCode = null;
 let recordedUnitId = unit.id;
@@ -12,6 +12,7 @@ let orderedQuantity = "1";
 let receivedQuantity = "1";
 let expectedItemType = "GOODS";
 let existingReceipt = null;
+let conversion = null;
 const tx = {
   enterprisePurchaseReceipt: {
     findFirst: async () => ({
@@ -31,7 +32,7 @@ const tx = {
     findFirst: async () => null,
     create: async ({ data }) => { writes.push(data); return data; },
   },
-  enterprisePurchaseItemCatalogLink: { findFirst: async () => ({ catalogItemId: "catalog", unitOfMeasureId: recordedUnitId, unitDecimalScale: recordedScale, unitCodeSnapshot: recordedCode, expectedItemType }) },
+  enterprisePurchaseItemCatalogLink: { findFirst: async () => ({ catalogItemId: "catalog", unitOfMeasureId: recordedUnitId, unitDecimalScale: recordedScale, unitCodeSnapshot: recordedCode, unitConversionJson: conversion, expectedItemType }) },
   enterpriseCatalogItem: {
     findFirst: async ({ where }) => {
       assert.equal(where.organizationId, tenant);
@@ -57,7 +58,7 @@ const loader = workflowTestLoader({
 });
 const { postEnterprisePurchaseReceiptToInventoryTx: post } = loader("@/lib/enterprise/procurement/common-domain-adapter");
 const { purchaseQuantitySchema } = loader("@/lib/enterprise/procurement/receipt-lot-schema");
-const { inventoryQuantityMicrounits, localizeInventoryQuantity } = loader("@/lib/enterprise/inventory/quantity-display");
+const { inventoryQuantityMicrounits, localizeInventoryQuantity, projectInventoryQuantityInput } = loader("@/lib/enterprise/inventory/quantity-display");
 const batch = (lotNumber, quantity) => ({ lotNumber, quantity, productionDate: null, expiryDate: null });
 const receipt = (batches = []) => post(tx, tenant, "receipt", "actor", {
   idempotencyKey: "test-receipt",
@@ -134,4 +135,26 @@ writes.length = 0;
 await assert.rejects(receipt(), { code: "INVENTORY_UNIT_QUANTITY_PRECISION" });
 assert.deepEqual(writes, []);
 
-console.log("#1228 purchase receipts: seven unit scales, exact batch sums, services, historical unit changes and immutable replay passed");
+expectedItemType = "GOODS";
+recordedCode = "PACK";
+recordedUnitId = "pack-unit";
+recordedScale = 0;
+orderedQuantity = "2";
+receivedQuantity = "1";
+conversion = { conversionId: "old-factor", organizationId: tenant, catalogItemId: "catalog", sourceUnitId: "pack-unit",
+  sourceCode: "PACK", sourceScale: 0, targetUnitId: unit.id, targetCode: unit.code, targetScale: 0,
+  version: 1, factor: "12", sourceQuantity: "2", stockQuantity: "24",
+};
+assert.equal(projectInventoryQuantityInput("1", 0, "12", 0), "12.000000");
+assert.equal(projectInventoryQuantityInput("0.1", 1, "3", 0), null);
+assert.equal(projectInventoryQuantityInput("999999999999999.999999", 6, "2", 6), null);
+await assert.rejects(receipt([batch("first", "1")]), { code: "RECEIPT_BATCH_QUANTITY_INVALID" });
+assert.deepEqual(writes, []);
+await receipt([batch("first", "7"), batch("second", "5")]);
+assert.deepEqual(writes.filter(row => row.movementType === "PURCHASE_RECEIPT").map(row => row.quantity), ["7", "5"]);
+writes.length = 0;
+conversion = { ...conversion, organizationId: "other-tenant" };
+await assert.rejects(receipt([batch("first", "12")]), { code: "INVENTORY_UNIT_CONVERSION_REQUIRED" });
+assert.deepEqual(writes, []);
+
+console.log("#1228 purchase receipts: catalogue precision, versioned commercial conversion, stock batch totals, historical unit changes and replay passed");

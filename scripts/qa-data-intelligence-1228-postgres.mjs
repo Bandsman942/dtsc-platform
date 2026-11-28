@@ -1415,6 +1415,72 @@ async function verifyExactInventoryCost(organizationId, actor) {
   console.log("PASS #1228 PostgreSQL: actual postings conserve receipt value through two issues, two returns, replays and historical valuation.");
 }
 
+async function verifyPurchaseCommercialUnits(organizationId) {
+  let reader;
+  const services = workflowTestLoader({
+    "@/lib/prisma": { prisma: { $transaction: async callback => callback(reader) } },
+    "@/lib/enterprise/retail/site-access": { requireRetailSiteCapability: async () => {} },
+    "@/lib/enterprise/workflows/domain-events": { enqueueWorkflowDomainEvent: async () => {} },
+  });
+  const { createEnterprisePurchase, receiveEnterprisePurchase } = services("@/lib/enterprise/procurement/purchase-service");
+  const { postEnterprisePurchaseReceiptToInventoryTx } = services("@/lib/enterprise/procurement/common-domain-adapter");
+  const { enterprisePurchaseCreateSchema, enterprisePurchaseReceiptSchema } = services("@/lib/enterprise/procurement/validators");
+  await assert.rejects(db.$transaction(async tx => {
+    reader = tx;
+    await tx.organization.create({ data: { id: organizationId, name: "Commercial unit QA", status: "ACTIVE", organizationType: "CLIENT" } });
+    const user = await tx.user.create({ data: { email: organizationId + "@example.test", name: "QA purchaser", passwordHash: "unused-fixture" } });
+    const actor = user.id;
+    await tx.organizationMember.create({ data: { organizationId, userId: actor, role: "OWNER", status: "ACTIVE", joinedAt: new Date() } });
+    const [piece, box] = await Promise.all(["PC", "BOX"].map(code => tx.enterpriseUnitOfMeasure.create({
+      data: { organizationId, code, name: code, decimalScale: 0 },
+    })));
+    const catalog = await tx.enterpriseCatalogItem.create({ data: {
+      organizationId, code: "QA-PACK", name: "QA Pack", normalizedName: "qa pack", itemType: "PRODUCT",
+      unitOfMeasureId: piece.id, trackInventory: true, createdByUserId: actor,
+    } });
+    const inventory = await tx.enterpriseInventoryItem.create({ data: {
+      organizationId, catalogItemId: catalog.id, lotTracking: true, createdByUserId: actor,
+    } });
+    const site = await tx.enterpriseSite.create({ data: { organizationId, code: "SHOP", name: "Receipt", siteType: "STORE", createdByUserId: actor } });
+    const warehouse = await tx.enterpriseWarehouse.create({ data: { organizationId, siteId: site.id, code: "WH", name: "Receipt", createdByUserId: actor } });
+    const conversion = { organizationId, actorUserId: actor, catalogItemId: catalog.id, sourceUnitId: box.id };
+    const firstVersion = await appendCatalogUnitConversion(tx, { ...conversion, factor: "12", expectedVersion: 0 });
+    const input = enterprisePurchaseCreateSchema.parse({
+      title: "Achat en boîtes", currency: "USD", destinationWarehouseId: warehouse.id,
+      items: [{ catalogItemId: catalog.id, description: "Marchandises", unit: "BOX", quantity: "2", unitPrice: "10",
+        commercialUnit: { sourceUnitId: box.id, expectedVersion: 1 },
+      }],
+    });
+    const purchase = await createEnterprisePurchase(organizationId, actor, input);
+    const line = purchase.items[0];
+    assert.deepEqual([line.unit, line.quantity.toFixed(), purchase.totalAmount.toFixed()], ["BOX", "2", "20"]);
+    const snapshot = await tx.enterprisePurchaseItemCatalogLink.findFirstOrThrow({ where: { organizationId, purchaseItemId: line.id } });
+    assert.equal(snapshot.unitConversionJson.conversionId, firstVersion.id);
+    assert.equal(snapshot.unitConversionJson.stockQuantity, "24");
+    await appendCatalogUnitConversion(tx, { ...conversion, factor: "10", expectedVersion: 1 });
+    await assert.rejects(createEnterprisePurchase(organizationId, actor, input), { code: "CATALOG_CONVERSION_REVISION_CONFLICT" });
+    await tx.enterprisePurchase.update({ where: { id: purchase.id }, data: { status: "ORDERED" } });
+
+    const receive = (revision, lots) => receiveEnterprisePurchase(organizationId, purchase.id, actor, enterprisePurchaseReceiptSchema.parse({
+      revision, receivedAt: new Date(), items: [{ purchaseItemId: line.id, quantityReceived: "1" }],
+      lotAllocations: [{ purchaseItemId: line.id, batches: lots.map(([lotNumber, quantity]) => ({ lotNumber, quantity, productionDate: null, expiryDate: null })) }],
+    }));
+    const partial = await receive(purchase.revision, [["A", "7"], ["B", "5"]]);
+    assert.equal(partial.purchase.status, "PARTIALLY_RECEIVED");
+    assert.equal(partial.receipt.items[0].quantityReceived.toFixed(), "1");
+    const replay = await postEnterprisePurchaseReceiptToInventoryTx(tx, organizationId, partial.receipt.id, actor, { idempotencyKey: `purchase-receipt:${partial.receipt.id}` });
+    assert.equal(replay.idempotent, true);
+    const complete = await receive(partial.purchase.revision, [["C", "12"]]);
+    assert.equal(complete.purchase.status, "RECEIVED");
+    const values = await tx.enterpriseStockMovement.findMany({ where: { organizationId, inventoryItemId: inventory.id }, orderBy: { stockLot: { lotNumber: "asc" } } });
+    assert.deepEqual(values.map(row => row.quantity.toFixed()), ["7", "5", "12"]);
+    assert.equal((await tx.enterpriseInventoryBalance.aggregate({ where: { organizationId, inventoryItemId: inventory.id }, _sum: { quantityOnHand: true } }))._sum.quantityOnHand.toFixed(), "24");
+    throw new RollbackFixture();
+  }, { isolationLevel: "Serializable", timeout: 20000 }), RollbackFixture);
+  assert.equal(await db.enterprisePurchase.count({ where: { organizationId } }), 0);
+  console.log("PASS #1228 PostgreSQL: commercial purchases freeze the factor, receive in boxes, post in stock units per lot and replay safely.");
+}
+
 async function verifySupplierReceiptMatching(tenant, otherTenant, actor) {
   let reader;
   const { createSupplierInvoice } = workflowTestLoader({
@@ -1783,6 +1849,7 @@ try {
   await verifyBudgetRegisterPositions(tenant, otherTenant, actor);
   await verifySupplierReceiptMatching(tenant, otherTenant, actor);
   await verifyExactInventoryCost(tenant, actor);
+  await verifyPurchaseCommercialUnits(tenant);
   await verifyCashAnalytics(tenant, otherTenant, actor);
   await verifyConnectedMobileMoney(tenant, actor);
   await verifyAssetRegisterAmounts(tenant, otherTenant, actor);

@@ -4,6 +4,7 @@ import { writeApiLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { formatEnterpriseBusinessDate, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
 import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
+import { listStockUnitConversions } from "@/lib/enterprise/inventory/stock-unit-conversion";
 import type { EnterpriseFinanceModuleCode } from "@/lib/enterprise/accounting/constants";
 import { prisma } from "@/lib/prisma";
 
@@ -37,7 +38,8 @@ export async function GET(req: Request, { params }: Params) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { organizationId } = await params;
-  const moduleCode = (new URL(req.url).searchParams.get("module") || "").toUpperCase();
+  const searchParams = new URL(req.url).searchParams;
+  const moduleCode = (searchParams.get("module") || "").toUpperCase();
   if (!COMMON_MODULES.has(moduleCode) && !FINANCE_MODULES.has(moduleCode as EnterpriseFinanceModuleCode)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -48,6 +50,18 @@ export async function GET(req: Request, { params }: Params) {
   } else {
     const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode, action: "read" });
     if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  if (moduleCode === "SUPPLIERS_PURCHASES" && searchParams.has("unitConversionFor")) {
+    const id = searchParams.get("unitConversionFor")?.trim();
+    if (!id || id.length > 180) return NextResponse.json({ error: "PURCHASE_UNIT_LOOKUP_INVALID" }, { status: 400 });
+    const catalog = await prisma.enterpriseCatalogItem.findFirst({
+      where: { organizationId, id, status: "ACTIVE", archivedAt: null, trackInventory: true, itemType: { notIn: ["SERVICE", "FEE", "SUBSCRIPTION"] } },
+      select: { id: true, unitOfMeasure: { select: { id: true, code: true, decimalScale: true, status: true, archivedAt: true } } },
+    });
+    const options = catalog ? await listStockUnitConversions(prisma, organizationId, catalog.id, catalog.unitOfMeasure) : [];
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "operational-lookups", moduleCode, view: "purchase-unit-conversions" } });
+    return NextResponse.json({ options }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
   const [
