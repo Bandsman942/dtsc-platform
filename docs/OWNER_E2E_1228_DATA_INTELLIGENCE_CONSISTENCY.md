@@ -95,3 +95,9 @@ Dans une clinique de recette, préparer au moins 51 factures en CDF et USD, dont
 ### Budgets — scénarios et versions
 
 Préparer des budgets de base sur deux pages, une révision de version 2, un autre scénario et deux devises. Ajouter une dépense approuvée et un engagement partiellement libéré à deux lignes distinctes. Rechercher les budgets de base. Vérifier que les totaux filtrés sont stables au changement de page, que le sous-total de la page évolue et que les deux versions sont lisibles séparément. Comparer l’écran, la fiche budget et les exports. Ajouter un budget sans prévision dans un groupe et vérifier que ce groupe ne présente plus de total de prévision.
+
+### Factures fournisseurs et mouvements sur commandes clients
+
+Créer une commande fournisseur avec deux articles et deux réceptions partielles. Saisir une facture avec la première réception et les quantités et montants correspondants. Dans la facture, vérifier que le contrôle affiche les quantités de chaque ligne de cette réception. Refaire le test avec une micro-unité facturée en trop sur la première ligne et une micro-unité manquante sur la seconde. Les deux lignes doivent afficher un écart, même si le total facturé reste identique. Tester aussi un article sans correspondance, puis le contrôle sur commande complète sans sélectionner de réception. Sur une facture antérieure à la migration, vérifier la lecture des écarts historiques.
+
+Sur une commande client avec unité enregistrée, changer l’unité du produit puis tenter de réserver ou livrer la quantité d’origine. Vérifier le message de contrôle et l’absence de nouveaux mouvements. Vérifier aussi le rejeu d’une livraison déjà enregistrée.

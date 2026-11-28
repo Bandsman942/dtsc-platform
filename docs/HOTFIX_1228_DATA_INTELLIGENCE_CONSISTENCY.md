@@ -328,3 +328,9 @@ Le registre calcule la position des lignes avec la même règle que la fiche bud
 La fixture PostgreSQL vérifie 52 budgets d’une même version sur plusieurs lots, un budget révisé, un autre scénario en CDF et une autre entreprise. Elle compare la position du registre à la fiche et vérifie le traitement des engagements libérés et des dépenses en brouillon ou archivées.
 
 Le filtre de dates partagé passe par le formateur de dates métier pour afficher le début de semaine calculé depuis la date civile. Le contrôle #670 continue de signaler les conversions directes d’un instant UTC en libellé de date métier.
+
+### Rapprochement des réceptions et unités enregistrées
+
+Le contrôle d’une facture fournisseur prend en compte la réception sélectionnée et rapproche ses quantités, prix et taxes par ligne de commande. Sans réception sélectionnée, le contrôle porte sur la commande complète. La base de prix et taxe partielle est calculée sur les montants de la ligne de commande au prorata de la quantité réceptionnée. Une correspondance ambiguë ou un écart sur une ligne déclenche une revue. La migration ajoute un champ JSON facultatif pour les nouveaux rapprochements. Le détail continue de lire les totaux des contrôles historiques.
+
+Les réservations et livraisons de commandes clients vérifient l’unité d’origine lorsqu’elle a été enregistrée. L’aide à la réception d’achat suit les contrôles de code et de précision du serveur pour une unité d’origine connue. Les tests visent les changements d’unité et les rejouements ainsi que le rapprochement PostgreSQL de deux réceptions avec des écarts de signes opposés. Les conversions avec facteur dans les documents commerciaux restent ouvertes.

@@ -1289,6 +1289,89 @@ const { GET: getProjects } = workflowTestLoader({
   "@/lib/rate-limit": {},
 })("@/app/api/enterprise/[organizationId]/projects/route");
 
+async function verifySupplierReceiptMatching(tenant, otherTenant, actor) {
+  let reader;
+  const { createSupplierInvoice } = workflowTestLoader({
+    "@/lib/prisma": { prisma: { $transaction: async (callback, options) => {
+      assert.equal(options.isolationLevel, "Serializable");
+      return callback(reader);
+    } } },
+    "@/lib/enterprise/accounting/tax-engine": { calculateDocumentTaxApplications: async () => [] },
+    "@/lib/enterprise/accounting/posting-service": {},
+    "@/lib/enterprise/accounting/access": {},
+    "@/lib/enterprise/workflows/domain-events": { enqueueWorkflowDomainEvent: async () => {} },
+  })("@/lib/enterprise/accounting/payables-service");
+
+  await assert.rejects(db.$transaction(async tx => {
+    reader = tx;
+    const date = new Date("2026-11-28T08:00:00Z");
+    await tx.organization.createMany({ data: [tenant, otherTenant].map(id => ({
+      id, name: id, status: "ACTIVE", organizationType: "CLIENT",
+    })) });
+    const supplier = await tx.enterpriseSupplier.create({
+      data: { organizationId: tenant, legalName: "Match supplier", normalizedName: "match supplier", status: "ACTIVE", createdByUserId: actor },
+    });
+    const units = await Promise.all(["L", "PC"].map(code => tx.enterpriseUnitOfMeasure.create({
+      data: { organizationId: tenant, code, name: code, symbol: code, decimalScale: 6 },
+    })));
+    const catalog = await Promise.all(units.map(unit => tx.enterpriseCatalogItem.create({
+      data: { organizationId: tenant, code: unit.code, name: unit.code, normalizedName: unit.code.toLowerCase(),
+        itemType: "PRODUCT", unitOfMeasureId: unit.id, createdByUserId: actor },
+    })));
+    const purchase = await tx.enterprisePurchase.create({
+      data: {
+        organizationId: tenant, reference: "PUR-MATCH", title: "Receipt match", status: "RECEIVED", currency: "USD",
+        supplierId: supplier.id, subtotalAmount: "110", totalAmount: "110", requestedByUserId: actor, createdByUserId: actor,
+        items: { create: [
+          { description: "Liquid", quantity: "10", unit: "L", unitPrice: "5", lineSubtotal: "50", taxAmount: "0", lineTotal: "50", sortOrder: 0 },
+          { description: "Item", quantity: "10", unit: "PC", unitPrice: "6", lineSubtotal: "60", taxAmount: "0", lineTotal: "60", sortOrder: 1 },
+        ] },
+      },
+      include: { items: { orderBy: { sortOrder: "asc" } } },
+    });
+    await tx.enterprisePurchaseItemCatalogLink.createMany({
+      data: purchase.items.map((item, index) => ({
+        organizationId: tenant, purchaseItemId: item.id, catalogItemId: catalog[index].id, unitOfMeasureId: units[index].id,
+      })),
+    });
+    const receive = (reference, first, second) => tx.enterprisePurchaseReceipt.create({ data: {
+      organizationId: tenant, purchaseId: purchase.id, reference, receivedAt: date, receivedByUserId: actor,
+      items: { create: [
+        { purchaseItemId: purchase.items[0].id, quantityReceived: first },
+        { purchaseItemId: purchase.items[1].id, quantityReceived: second },
+      ] },
+    } });
+    const selected = await receive("REC-MATCH-1", "4", "4");
+    await receive("REC-MATCH-2", "6", "6");
+
+    const invoice = (items, extra = {}) => createSupplierInvoice(tenant, actor, {
+      supplierId: supplier.id, purchaseId: purchase.id, purchaseReceiptId: selected.id,
+      invoiceDate: date, currencyCode: "USD", items, ...extra,
+    });
+    const firstLine = { catalogItemId: catalog[0].id, description: "Liquid", quantity: "4", unitPrice: "5" };
+    const secondLine = { catalogItemId: catalog[1].id, description: "Item", quantity: "4", unitPrice: "6" };
+    const correct = await invoice([firstLine, secondLine]);
+    assert.equal(correct.threeWayMatch.status, "MATCHED");
+    assert.equal(correct.threeWayMatch.priceVariance.toFixed(), "0");
+    const stored = await tx.enterpriseThreeWayMatch.findUniqueOrThrow({ where: { supplierInvoiceId: correct.id } });
+    assert.equal(stored.lineMatchJson.scope, "RECEIPT");
+    assert.deepEqual(stored.lineMatchJson.lines.map(line => [line.unit, line.ordered, line.received, line.invoiced]), [
+      ["L", "10", "4", "4"], ["PC", "10", "4", "4"],
+    ]);
+    const wrong = await invoice([
+      { ...firstLine, quantity: "3.999999" },
+      { ...secondLine, quantity: "4.000001" },
+    ]);
+    assert.equal(wrong.threeWayMatch.status, "VARIANCE");
+    assert.deepEqual(wrong.threeWayMatch.lineMatchJson.lines.map(line => line.quantityMatches), [false, false]);
+    await assert.rejects(invoice([firstLine, secondLine], { purchaseReceiptId: "other-receipt" }), { code: "SUPPLIER_INVOICE_RECEIPT_INVALID" });
+    await assert.rejects(invoice([firstLine, secondLine], { purchaseId: undefined }), { code: "SUPPLIER_INVOICE_RECEIPT_PURCHASE_REQUIRED" });
+    throw new RollbackFixture();
+  }, { isolationLevel: "Serializable", timeout: 10000 }), RollbackFixture);
+  assert.equal(await db.enterpriseSupplierInvoice.count({ where: { organizationId: tenant } }), 0);
+  console.log("PASS #1228 PostgreSQL supplier invoicing: the selected receipt is isolated, evidence is stored, and opposite micro-quantity errors cannot cancel out.");
+}
+
 async function verifyBudgetRegisterPositions(tenant, otherTenant, actor) {
   const load = workflowTestLoader({
     "@/lib/enterprise/workflows/domain-events": {},
@@ -1572,6 +1655,7 @@ try {
   await verifyConversionHistory(tenant, otherTenant, actor);
   await verifyProjectAnalytics(tenant, otherTenant, actor);
   await verifyBudgetRegisterPositions(tenant, otherTenant, actor);
+  await verifySupplierReceiptMatching(tenant, otherTenant, actor);
   await verifyCashAnalytics(tenant, otherTenant, actor);
   await verifyConnectedMobileMoney(tenant, actor);
   await verifyAssetRegisterAmounts(tenant, otherTenant, actor);

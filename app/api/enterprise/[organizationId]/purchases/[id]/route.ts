@@ -180,12 +180,12 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseOperationalEvent.findMany({ where: { organizationId, entityType: "EnterprisePurchase", entityId: id }, orderBy: { createdAt: "desc" }, take: 40 }),
     prisma.enterpriseOperationalComment.findMany({ where: { organizationId, entityType: "EnterprisePurchase", entityId: id, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 20 }),
     prisma.enterprisePurchaseOperationalLink.findFirst({ where: { organizationId, purchaseId: id }, select: { id: true, siteId: true, destinationWarehouseId: true, expectedReceiptType: true } }),
-    itemIds.length ? prisma.enterprisePurchaseItemCatalogLink.findMany({ where: { organizationId, purchaseItemId: { in: itemIds } }, select: { purchaseItemId: true, catalogItemId: true, unitOfMeasureId: true, expectedItemType: true } }) : Promise.resolve([]),
+    itemIds.length ? prisma.enterprisePurchaseItemCatalogLink.findMany({ where: { organizationId, purchaseItemId: { in: itemIds } }, select: { purchaseItemId: true, catalogItemId: true, unitOfMeasureId: true, unitDecimalScale: true, unitCodeSnapshot: true, expectedItemType: true } }) : Promise.resolve([]),
   ]);
   const catalogIds = [...new Set(itemCatalogLinks.flatMap((link) => link.catalogItemId ? [link.catalogItemId] : []))];
   const [inventoryRules, catalogUnits] = catalogIds.length ? await Promise.all([
     prisma.enterpriseInventoryItem.findMany({ where: { organizationId, catalogItemId: { in: catalogIds }, status: "ACTIVE", archivedAt: null }, select: { catalogItemId: true, lotTracking: true, expiryTracking: true } }),
-    prisma.enterpriseCatalogItem.findMany({ where: { organizationId, id: { in: catalogIds } }, select: { id: true, unitOfMeasure: { select: { id: true, decimalScale: true } } } }),
+    prisma.enterpriseCatalogItem.findMany({ where: { organizationId, id: { in: catalogIds } }, select: { id: true, unitOfMeasure: { select: { id: true, code: true, decimalScale: true } } } }),
   ]) : [[], []];
   const unitByCatalogItem = new Map(catalogUnits.map((catalog) => [catalog.id, catalog.unitOfMeasure]));
   const linkByItem = new Map(itemCatalogLinks.map((link) => [link.purchaseItemId, link]));
@@ -199,7 +199,10 @@ export async function GET(req: Request, { params }: Params) {
   const receiptQuantities = purchase.items.map((item) => {
     const link = linkByItem.get(item.id);
     const unit = link?.catalogItemId ? unitByCatalogItem.get(link.catalogItemId) : undefined;
-    const decimalScale = unit && link?.unitOfMeasureId === unit.id ? unit.decimalScale : null;
+    const hasUnitSnapshot = link?.unitDecimalScale != null || link?.unitCodeSnapshot != null;
+    const unitMatches = unit && link?.unitOfMeasureId === unit.id
+      && (!hasUnitSnapshot || (link.unitDecimalScale === unit.decimalScale && link.unitCodeSnapshot === unit.code));
+    const decimalScale = unitMatches ? unit.decimalScale : null;
     const remaining = exactInventoryQuantity(item.quantity).minus(receivedByItem.get(item.id) ?? 0);
     return {
       purchaseItemId: item.id,

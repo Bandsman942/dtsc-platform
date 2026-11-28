@@ -27,6 +27,14 @@ export function requireInventoryQuantity(
   return quantity;
 }
 
+/** Older documents may lack a unit snapshot. A known change of unit cannot
+ * reinterpret the physical quantity of an existing document. */
+export function assertRecordedInventoryUnit(recordedUnitId: string | null | undefined, currentUnitId: string) {
+  if (recordedUnitId && recordedUnitId !== currentUnitId) {
+    throw new EnterpriseDomainError("INVENTORY_UNIT_CONVERSION_REQUIRED", 409);
+  }
+}
+
 /** Local arithmetic context, also for aggregates exceeding one stored balance.
  * This does not alter Decimal's global monetary configuration or validate input.
  */

@@ -12,7 +12,7 @@ import { tryGrantRetailOmnichannelCashbackTx } from "@/lib/enterprise/relationsh
 import { valueRetailOmnichannelFulfillmentIssuesTx } from "@/lib/enterprise/retail/accounting";
 import { withRetailTransactionRetry } from "@/lib/enterprise/retail/transaction-retry";
 import { prisma } from "@/lib/prisma";
-import { addInventoryQuantities, requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
+import { addInventoryQuantities, assertRecordedInventoryUnit, requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 
 type FulfillmentCreateInput = z.infer<typeof fulfillmentCreateSchema>;
 
@@ -30,7 +30,7 @@ export async function createEnterpriseFulfillment(organizationId: string, salesO
     const [order, retailOrchestration] = await Promise.all([
       tx.enterpriseSalesOrder.findFirst({
         where: { id: salesOrderId, organizationId, archivedAt: null },
-        include: { items: { include: { catalogItem: { select: { trackInventory: true, unitOfMeasure: { select: { decimalScale: true } } } } } } },
+        include: { items: { include: { catalogItem: { select: { trackInventory: true, unitOfMeasure: { select: { id: true, decimalScale: true } } } } } } },
       }),
       tx.enterpriseRetailOrderOrchestration.findFirst({
         where: { organizationId, salesOrderId, archivedAt: null },
@@ -56,6 +56,9 @@ export async function createEnterpriseFulfillment(organizationId: string, salesO
     for (const requestItem of input.items) {
       const orderItem = order.items.find((item) => item.id === requestItem.salesOrderItemId);
       if (!orderItem) throw new EnterpriseDomainError("SALES_ORDER_ITEM_NOT_FOUND", 404);
+      if (input.fulfillmentType === "PRODUCT_DELIVERY" && orderItem.catalogItem?.trackInventory) {
+        assertRecordedInventoryUnit(orderItem.unitOfMeasureId, orderItem.catalogItem.unitOfMeasure.id);
+      }
       const requestedQuantity = requireInventoryQuantity(requestItem.quantityFulfilled, orderItem.catalogItem?.unitOfMeasure.decimalScale ?? 6, { positive: true });
       const remaining = addInventoryQuantities(orderItem.quantityOrdered, orderItem.quantityFulfilled.negated());
       if (requestedQuantity.gt(remaining)) {

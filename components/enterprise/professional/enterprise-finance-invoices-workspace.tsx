@@ -17,7 +17,7 @@ import {
   type FinanceRecord,
 } from "@/components/enterprise/professional/finance-professional-workspace-shared";
 import { useOperationalFinanceCollection, fetchOperationalFinanceRecord } from "@/components/enterprise/professional/use-operational-finance-collection";
-import { FinanceDateFilter, FinanceExportControls, FinanceFilteredTotals, type FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
+import { FinanceDateFilter, FinanceExportControls, FinanceFilteredTotals, formatAnalyticsAmount, type FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
 import { useOperationalFinanceSummary } from "@/components/enterprise/professional/use-operational-finance-summary";
 import {
   ProfessionalError,
@@ -59,6 +59,9 @@ type RecordCapabilities = {
   canPost?: boolean;
   canCreateCredit?: boolean;
 };
+import type { PurchaseReceiptMatchDetails } from "@/lib/enterprise/accounting/purchase-receipt-match";
+import { localizeInventoryQuantity } from "@/lib/enterprise/inventory/quantity-display";
+
 type InvoiceRecord = FinanceRecord & {
   createdByUserId?: string;
   invoiceDate?: string;
@@ -76,7 +79,7 @@ type InvoiceRecord = FinanceRecord & {
   items?: Array<{ id: string; description: string; quantity: string | number; unitPrice: string | number; discountAmount?: string | number }>;
   pendingApproverName?: string | null;
   capabilities?: RecordCapabilities;
-  threeWayMatch?: { status?: string; quantityVariance?: string | number; priceVariance?: string | number; totalVariance?: string | number; overrideReason?: string | null } | null;
+  threeWayMatch?: { status?: string; quantityVariance?: string | number; priceVariance?: string | number; taxVariance?: string | number; lineMatchJson?: PurchaseReceiptMatchDetails | null; overrideReason?: string | null } | null;
 };
 type InvoiceLine = {
   key: string;
@@ -443,7 +446,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
           </> : <>
             <Field label={t("supplier")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="supplier" name="supplierId" label={t("supplier")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => { setSelectedSupplierId(option?.id || ""); setSelectedSupplierPartyId(option?.businessPartyId || ""); setSelectedPurchaseId(""); }} /></Field>
             <Field label={t("sourcePurchaseOrder")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="purchase" name="purchaseId" label={t("sourcePurchaseOrder")} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} onOptionChange={(option) => setSelectedPurchaseId(option?.id || "")} /></Field>
-            <Field label={t("sourceReceipt")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="purchase-receipt" name="purchaseReceiptId" label={t("sourceReceipt")} locale={rawLocale} parentId={selectedPurchaseId} disabled={busy} /></Field>
+            <Field label={t("sourceReceipt")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="purchase-receipt" name="purchaseReceiptId" label={t("sourceReceipt")} locale={rawLocale} parentId={selectedPurchaseId} disabled={busy || !selectedPurchaseId} /></Field>
             <Field label={locale === "en" ? "Approved expense" : "Dépense approuvée"}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="expense" name="expenseId" label={locale === "en" ? "approved expense" : "dépense approuvée"} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} /></Field>
             <Field label={locale === "en" ? "Related asset" : "Actif lié"}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="asset" name="assetId" label={locale === "en" ? "related asset" : "actif lié"} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} /></Field>
           </>}
@@ -513,7 +516,31 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
             {detail.supplierReturn.supplierCreditNoteId?<a className="break-words text-sm text-dtsc-blue underline" href={`/enterprise-modules/FINANCE_PAYABLES?supplierCreditNoteId=${encodeURIComponent(detail.supplierReturn.supplierCreditNoteId)}`}>{purchaseFormGuidance(locale,"returnCreditReview")}</a>:null}
           </div>
         </section>:null}
-        {!isReceivables && detailKind === "invoice" && detail.threeWayMatch ? <section className="rounded-xl border border-dtsc-border p-4"><h3 className="font-black text-dtsc-ink">{t("poReceiptInvoiceControl")}</h3><div className="mt-3 grid gap-3 sm:grid-cols-3"><FinanceDetailValue label={t("quantity")}>{String(detail.threeWayMatch.quantityVariance ?? 0)}</FinanceDetailValue><FinanceDetailValue label={t("price")}>{String(detail.threeWayMatch.priceVariance ?? 0)}</FinanceDetailValue><FinanceDetailValue label={t("totalVariance")}>{String(detail.threeWayMatch.totalVariance ?? 0)}</FinanceDetailValue></div></section> : null}
+        {!isReceivables && detailKind === "invoice" && detail.threeWayMatch ? <section className="min-w-0 space-y-3 rounded-xl border border-dtsc-border p-4">
+          <h3 className="font-black text-dtsc-ink">{t("poReceiptInvoiceControl")}</h3>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <FinanceDetailValue label={t("status")}>{financeStatusLabel(detail.threeWayMatch.status, locale)}</FinanceDetailValue>
+            <FinanceDetailValue label={t("matchingPriceDifference")}>{formatAnalyticsAmount({ amount: String(detail.threeWayMatch.priceVariance ?? "0"), currencyCode: String(detail.currencyCode) }, locale)}</FinanceDetailValue>
+            <FinanceDetailValue label={t("matchingTaxDifference")}>{formatAnalyticsAmount({ amount: String(detail.threeWayMatch.taxVariance ?? "0"), currencyCode: String(detail.currencyCode) }, locale)}</FinanceDetailValue>
+          </div>
+          {detail.threeWayMatch.lineMatchJson ? <div className="space-y-2">
+            <p className="text-xs text-dtsc-muted">{t(detail.threeWayMatch.lineMatchJson.scope === "RECEIPT" ? "matchingSelectedReceipt" : "matchingWholePurchase")}</p>
+            {(detail.threeWayMatch.lineMatchJson.unmatchedInvoiceLines || detail.threeWayMatch.lineMatchJson.unmatchedReceiptLines) ? <p role="status" className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t("matchingUnmatchedLines")}</p> : null}
+            <ul className="space-y-2">{detail.threeWayMatch.lineMatchJson.lines.map(line => <li key={line.purchaseItemId} className="min-w-0 rounded-lg border border-dtsc-border p-2 [overflow-wrap:anywhere]">
+              <p className="text-sm font-semibold text-dtsc-ink">{line.description}</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <FinanceDetailValue label={t("matchingOrdered")}>{localizeInventoryQuantity(line.ordered, locale === "fr" ? "fr-FR" : "en-GB")} {line.unit}</FinanceDetailValue>
+                <FinanceDetailValue label={t("matchingReceived")}>{localizeInventoryQuantity(line.received, locale === "fr" ? "fr-FR" : "en-GB")} {line.unit}</FinanceDetailValue>
+                <FinanceDetailValue label={t("matchingInvoiced")}>{localizeInventoryQuantity(line.invoiced, locale === "fr" ? "fr-FR" : "en-GB")} {line.unit}</FinanceDetailValue>
+              </div>
+              {line.priceVariance !== "0" || line.taxVariance !== "0" ? <div className="mt-2 grid grid-cols-2 gap-2">
+                <FinanceDetailValue label={t("matchingPriceDifference")}>{formatAnalyticsAmount({ amount: line.priceVariance, currencyCode: String(detail.currencyCode) }, locale)}</FinanceDetailValue>
+                <FinanceDetailValue label={t("matchingTaxDifference")}>{formatAnalyticsAmount({ amount: line.taxVariance, currencyCode: String(detail.currencyCode) }, locale)}</FinanceDetailValue>
+              </div> : null}
+              {!line.quantityMatches ? <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{t("matchingQuantityDifference")}</p> : null}
+            </li>)}</ul>
+          </div> : <FinanceDetailValue label={t("quantity")}>{String(detail.threeWayMatch.quantityVariance ?? 0)}</FinanceDetailValue>}
+        </section> : null}
         {isReceivables && detailKind === "credit" && detail.retailOrigin ? <section
           data-retail-credit-provenance className="min-w-0 space-y-2 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3">
           <h3 className="font-black text-dtsc-ink">{t("retailCreditOriginTitle")}{detail.retailOrigin.returnNumber ? ` · ${detail.retailOrigin.returnNumber}` : ""}</h3>

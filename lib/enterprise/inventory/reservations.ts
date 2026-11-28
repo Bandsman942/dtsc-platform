@@ -8,7 +8,7 @@ import { readActiveRetailInvoiceStockHoldsTx } from "@/lib/enterprise/retail/inv
 import { prisma } from "@/lib/prisma";
 import { consumeReservationLotAllocations, planReservationLotAllocations, readReservationLotAllocations } from "@/lib/enterprise/inventory/lot-allocation";
 import { businessDateKey, lotIsExpired } from "@/lib/enterprise/retail/inventory-policy";
-import { exactInventoryQuantity, requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
+import { assertRecordedInventoryUnit, exactInventoryQuantity, requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 
 type ReservationCreateInput = z.infer<typeof inventoryReservationCreateSchema>;
 
@@ -163,7 +163,7 @@ export async function createEnterpriseInventoryReservation(organizationId: strin
     const [orderItem, warehouse, storageLocation] = await Promise.all([
       tx.enterpriseSalesOrderItem.findFirst({
         where: { id: input.salesOrderItemId, organizationId, salesOrderId: input.salesOrderId, salesOrder: { archivedAt: null } },
-        select: { id: true, catalogItemId: true, quantityOrdered: true, quantityFulfilled: true, salesOrder: { select: { id: true, status: true } } },
+        select: { id: true, catalogItemId: true, unitOfMeasureId: true, quantityOrdered: true, quantityFulfilled: true, salesOrder: { select: { id: true, status: true } } },
       }),
       tx.enterpriseWarehouse.findFirst({ where: { id: input.warehouseId, organizationId, status: "ACTIVE", archivedAt: null }, select: { id: true } }),
       input.storageLocationId
@@ -183,9 +183,10 @@ export async function createEnterpriseInventoryReservation(organizationId: strin
     const catalogItemId = orderItem.catalogItemId;
     const inventoryItem = await tx.enterpriseInventoryItem.findFirst({
       where: { organizationId, catalogItemId, status: "ACTIVE", archivedAt: null, catalogItem: { organizationId, trackInventory: true, status: "ACTIVE", archivedAt: null } },
-      select: { id: true, lotTracking: true, expiryTracking: true, catalogItem: { select: { unitOfMeasure: { select: { decimalScale: true } } } } },
+      select: { id: true, lotTracking: true, expiryTracking: true, catalogItem: { select: { unitOfMeasure: { select: { id: true, decimalScale: true } } } } },
     });
     if (!inventoryItem) throw new EnterpriseDomainError("INVENTORY_ITEM_NOT_FOUND", 404);
+    assertRecordedInventoryUnit(orderItem.unitOfMeasureId, inventoryItem.catalogItem.unitOfMeasure.id);
     requireInventoryQuantity(input.quantity, inventoryItem.catalogItem.unitOfMeasure.decimalScale, { positive: true });
     await assertCommonInventoryCatalogAuthorityTx(tx,organizationId,catalogItemId);
 

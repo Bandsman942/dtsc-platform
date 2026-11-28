@@ -721,6 +721,7 @@ model EnterpriseThreeWayMatch {
   purchaseId            String?
   purchaseReceiptId     String?
   quantityVariance      Decimal  @default(0) @db.Decimal(21, 6)
+  lineMatchJson         Json?
   priceVariance         Decimal  @default(0) @db.Decimal(20, 6)
   taxVariance           Decimal  @default(0) @db.Decimal(20, 6)
   currencyMatches       Boolean  @default(true)
