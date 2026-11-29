@@ -8,6 +8,7 @@ import { publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
 import { buildMerchandiseChartDraft } from "@/lib/enterprise/accounting/syscohada-merchandise-policy-draft";
 import syscohadaSource from "@/lib/enterprise/accounting/templates/syscohada/source-manifest.json";
 import { merchandisePolicyReadiness } from "@/lib/enterprise/accounting/syscohada-merchandise-posting-policy";
+import { readSyscohadaCutoverPreflightTx } from "@/lib/enterprise/accounting/syscohada-cutover-preflight";
 
 export type AccountingTemplateDiff = {
   fromReference: string;
@@ -113,13 +114,14 @@ export async function previewSyscohadaMerchandisePolicy(organizationId: string, 
     const current = getDefaultChartTemplate();
     const draft = buildMerchandiseChartDraft(current);
     const diff = diffAccountingTemplates(current, draft);
-    const [journalHistoryCount, accountConflicts] = await Promise.all([
+    const [journalHistoryCount, accountConflicts, cutoverPreflight] = await Promise.all([
       tx.enterpriseJournalEntry.count({ where: { organizationId, status: { in: ["POSTED", "REVERSED"] } } }),
       tx.enterpriseLedgerAccount.findMany({
         where: { organizationId, code: { in: diff.accounts.added.map(account => account.code) } },
         select: { code: true, nameFr: true, nameEn: true },
         orderBy: { code: "asc" },
       }),
+      readSyscohadaCutoverPreflightTx(tx,organizationId),
     ]);
     return {
       status: draft.status,
@@ -129,6 +131,7 @@ export async function previewSyscohadaMerchandisePolicy(organizationId: string, 
       sourceUrl: syscohadaSource.officialDigitalLibrary.url,
       canApplyAutomatically: false,
       postingPolicy:merchandisePolicyReadiness(),
+      cutoverPreflight,
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }

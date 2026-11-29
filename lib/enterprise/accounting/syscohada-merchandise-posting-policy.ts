@@ -11,7 +11,9 @@ const fail = () => { throw new EnterpriseAccountingError("SYSCOHADA_MERCHANDISE_
 /** Deliberately not a published reference. Source-file verification is not a
  * reviewed dataset, activation approval or a completed multisector proof. */
 export function merchandisePolicyReadiness() {
-  const reviewed=source.canonicalDataset.path!==null && source.canonicalDataset.sha256!==null;
+  const dataset = source.canonicalDataset;
+  // Metadata alone is not an accountant\u2019s review; never interpret a populated path as legal approval.
+  const reviewed=typeof dataset.path==="string" && typeof dataset.sha256==="string" && /^[a-f0-9]{64}$/.test(dataset.sha256) && typeof dataset.accountCount==="number" && dataset.accountCount>0 && typeof dataset.groupCount==="number" && dataset.groupCount>0 && source.legalUseStatus==="VERIFIED";
   return {policyVersion:MERCHANDISE_POSTING_POLICY_VERSION,reference:SYSCOHADA_MERCHANDISE_DRAFT_REFERENCE,
     datasetReviewed:reviewed,sourceFileVerified:source.verificationStatus==="SOURCE_FILE_VERIFIED",
     canPost:false,blockers:[...(!reviewed?["CANONICAL_DATASET_REVIEW_REQUIRED"]:[]),"CONTROLLED_ACTIVATION_REQUIRED","INVENTORY_POLICY_E2E_REQUIRED"]};

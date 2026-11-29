@@ -1182,6 +1182,10 @@ async function verifyLedgerSearch(tenant, otherTenant, actor) {
     assert.equal(comparison.journalHistoryCount, 32);
     assert.deepEqual(comparison.accountConflicts, [{ code: "6031", nameFr: "Compte de l’entreprise", nameEn: "Test account" }]);
     assert.equal(comparison.canApplyAutomatically, false);
+    assert.equal(comparison.cutoverPreflight.canActivate,false);
+    assert.equal(comparison.cutoverPreflight.mode,"READ_ONLY");
+    assert.equal(comparison.cutoverPreflight.historyByPostingVersion.reduce((sum,row)=>sum+row.count,0),32);
+    assert.ok(comparison.cutoverPreflight.operationalBlockers.includes("CUMP_CONFIGURATION_REQUIRED"));
     await assert.rejects(previewSyscohadaMerchandisePolicy(tenant, foreign.chartId), { code: "CHART_OF_ACCOUNTS_NOT_FOUND" });
     assert.equal((await tx.enterpriseChartOfAccounts.findUniqueOrThrow({ where: { id: local.chartId } })).templateCode, "OHADA_SYSCOHADA@0.1.0");
     throw new RollbackFixture();
@@ -1372,7 +1376,7 @@ async function verifySyscohadaV2PostingPilot(organizationId, actor) {
       return event;
     }
     await stockEvent("v2-receipt","PURCHASE_RECEIPT","IN","RECEIPT",10,100,"INVENTORY_RECEIPT_VALUED",["311:100:0","6031:0:100","601:100:0","471:0:100"]);
-    const invoice=await tx.enterpriseSupplierInvoice.create({data:{organizationId,number:"QA-V2-INVOICE",supplierId:"qa-supplier",purchaseReceiptId:"qa-receipt",status:"APPROVED",invoiceDate:now,currencyCode:"USD",subtotal:100,grandTotal:100,outstandingAmount:100,createdByUserId:actor,items:{create:{organizationId,catalogItemId:catalog.id,description:"QA merchandise",quantity:10,unitPrice:10,netAmount:100,totalAmount:100}}}});
+    const invoice=await tx.enterpriseSupplierInvoice.create({data:{organizationId,number:"QA-V2-INVOICE",supplierId:"qa-supplier",purchaseReceiptId:"qa-receipt",status:"APPROVED",invoiceDate:now,currencyCode:"USD",subtotal:100,grandTotal:100,outstandingAmount:100,createdByUserId:actor,items:{create:{catalogItemId:catalog.id,description:"QA merchandise",quantity:10,unitPrice:10,netAmount:100,totalAmount:100}}}});
     await run("EnterpriseSupplierInvoice",invoice.id,"SUPPLIER_INVOICE_POSTED","SUPPLIER_INVOICE","100",["471:100:0","401:0:100"]);
     await stockEvent("v2-issue","SALE_FULFILLMENT","OUT","ISSUE",6,60,"INVENTORY_ISSUE_VALUED",["6031:60:0","311:0:60"]);
     await stockEvent("v2-customer-return","RETURN_IN","IN","RETAIL_RETURN",1,10,"RETAIL_POS_INVENTORY_RETURN",["311:10:0","6031:0:10"],true);
@@ -1392,6 +1396,13 @@ async function verifySyscohadaV2PostingPilot(organizationId, actor) {
     assert.equal(await tx.enterpriseJournalEntry.count({where:{organizationId}}),6);
     assert.equal(await tx.enterprisePostingBatch.count({where:{organizationId,status:"COMPLETED",postingVersion:2}}),6);
     assert.equal(await tx.enterpriseJournalEntry.count({where:{organizationId,postingVersion:1}}),0);
+    const {readSyscohadaCutoverPreflightTx}=original("@/lib/enterprise/accounting/syscohada-cutover-preflight");
+    const cutover=await readSyscohadaCutoverPreflightTx(tx,organizationId);
+    assert.equal(cutover.canActivate,false);
+    assert.deepEqual(cutover.historyByPostingVersion,[{postingVersion:2,status:"POSTED",count:6}]);
+    assert.equal(cutover.pendingBatches,0);
+    assert.equal(cutover.unissuedInvoices,1);
+    assert.ok(cutover.operationalBlockers.includes("PURCHASE_INVOICES_TO_RECONCILE"));
     assert.equal((await tx.enterpriseChartOfAccounts.findUniqueOrThrow({where:{id:chart.id}})).templateCode,"OHADA_SYSCOHADA@0.1.0");
     throw new RollbackFixture();
   },{isolationLevel:"Serializable",timeout:30000}),RollbackFixture);

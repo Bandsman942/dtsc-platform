@@ -132,3 +132,6 @@ Le pilote active la projection v2 uniquement dans le chargeur de test de la fixt
 | Avoir fournisseur (document synthétique) | 401:20 | 471:20 |
 
 Attendus après les six journaux : 311 débiteur 30, 601 débiteur 80, 6031 créditeur 30, 401 créditeur 80, 471 soldé ; coût net 50. Chaque rejeu retourne le même journal version 2. Aucun journal version 1 ajouté, aucune mutation du plan publié 0.1.0. Le rollback doit supprimer l'intégralité du tenant de recette. Ne pas saisir E2E FINAL BON pour l'activation réelle tant que le dataset complet, le cutover contrôlé par entreprise et les parcours de retours/avoirs et états v2 ne sont pas certifiés.
+
+### Diagnostic préalable à la migration
+Dans la comparaison SYSCOHADA, la réponse API `cutoverPreflight` indique les écritures historiques par version/statut, lots de posting en attente/échec, événements de stock non terminés, retours/transferts/factures fournisseurs ouverts et pools de coûts actifs, mixtes, résiduels ou capitalisés par devise. Vérifier sur deux tenants que les compteurs restent isolés. Un diagnostic vide ne vaut jamais autorisation : la publication du dataset, la qualification des articles et la certification runtime restent indépendantes. Le diagnostic est strictement en lecture seule. La recette pilote corrige la création Prisma imbriquée (le tenant est propagé par la relation).
