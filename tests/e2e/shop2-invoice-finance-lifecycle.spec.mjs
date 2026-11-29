@@ -1793,8 +1793,12 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     const invalidPrecision=await context.owner.request.get(returnCheck+"&quantity=1.0000001");
     expect(invalidPrecision.status()).toBe(400);
     const microPrecision=await context.owner.request.get(returnCheck+"&quantity=1.000001");
-    expect(microPrecision.status(),await microPrecision.text()).toBe(409);
-    expect((await microPrecision.json()).error).toBe("SUPPLIER_RETURN_INVOICE_REQUIRED");
+    // The fixture uses a unit that cannot represent a micro-piece. Reject
+    // its precision before evaluating the independent invoice prerequisite.
+    const returnFixtureUnit=await prisma.enterpriseUnitOfMeasure.findFirstOrThrow({where:{organizationId,id:historicalProduct.unitOfMeasureId}});
+    expect(returnFixtureUnit.decimalScale).toBeLessThan(6);
+    expect(microPrecision.status(),await microPrecision.text()).toBe(400);
+    expect((await microPrecision.json()).error).toBe("INVENTORY_UNIT_QUANTITY_PRECISION");
     const missingInvoice=await context.owner.request.get(returnCheck+"&quantity=2");
     expect(missingInvoice.status(),await missingInvoice.text()).toBe(409);
     expect((await missingInvoice.json()).error).toBe("SUPPLIER_RETURN_INVOICE_REQUIRED");
@@ -1861,6 +1865,13 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     expect(returnCandidatesBody.candidates.some(row=>row.userId===fixture.owner.id)).toBe(false);
     const submitReturnPath=base+"/purchases/"+normalPurchase.id+"?action=submit-supplier-return";
     const requestPayload={movementId:returnedSource.id,quantity:"2",reason:"Supplier agreed to review isolated defective units",approverUserId:fixture.settler.id,idempotencyKey:historyKey+"-supplier-return"};
+    const fractionalReturnKey=historyKey+"-fractional-return";
+    const fractionalReturn=await post(context.owner,submitReturnPath,{...requestPayload,quantity:"1.000001",idempotencyKey:fractionalReturnKey});
+    expect(fractionalReturn.status,JSON.stringify(fractionalReturn.body)).toBe(400);
+    expect(fractionalReturn.body.error).toBe("INVENTORY_UNIT_QUANTITY_PRECISION");
+    expect(await prisma.enterpriseSupplierReturnRequest.count({where:{organizationId,sourceMovementId:returnedSource.id}})).toBe(0);
+    expect(await prisma.enterpriseStockMovement.count({where:{organizationId,inventoryItemId:historicalInventory.id}})).toBe(snapshotBeforeCheck.movements);
+    expect(await prisma.enterpriseJournalEntry.count({where:{organizationId}})).toBe(snapshotBeforeCheck.journals);
     const selfReturn=await post(context.owner,submitReturnPath,{...requestPayload,approverUserId:fixture.owner.id});
     expect(selfReturn.status,JSON.stringify(selfReturn.body)).toBe(403);
     expect(selfReturn.body.error).toBe("SUPPLIER_RETURN_INDEPENDENT_REQUIRED");
