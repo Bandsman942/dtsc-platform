@@ -1513,6 +1513,11 @@ async function verifyExactInventoryCost(organizationId, actor) {
     assert.equal(receiptAudit.metadata.postedTotalCost, "10");
     assert.equal((await valueInventoryReceipt(organizationId, inbound.id, actor, input)).posting.idempotent, true);
     await valueIs("12", "10");
+    const {readSyscohadaCutoverPreflightTx}=load("@/lib/enterprise/accounting/syscohada-cutover-preflight");
+    const activeCutover=await readSyscohadaCutoverPreflightTx(tx,organizationId);
+    assert.deepEqual(activeCutover.inventoryPools,[{currencyCode:"USD",activePools:"1",residualPools:"1",mixedCostPools:"0",capitalizedPools:"0",capitalizedResidualPools:"0"}]);
+    assert.ok(activeCutover.operationalBlockers.includes("OPEN_COST_POOLS_REQUIRE_POLICY_ORIGIN_PROOF"));
+    assert.equal(activeCutover.canActivate,false);
 
     const first = await movement("issue-1", "SALE_FULFILLMENT", "OUT", 5, "qa-sale-first");
     const firstIssue = await valueInventoryIssueTx(tx, organizationId, first.id, actor, input);

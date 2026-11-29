@@ -306,6 +306,26 @@ function SyscohadaComparison({ organizationId, chartId, locale }: { organization
           <dd className="break-words">{comparison.accountConflicts.map(account => `${account.code} · ${locale === "en" ? account.nameEn : account.nameFr}`).join(", ")}</dd>
         </div> : null}
       </dl>
+      {comparison.cutoverPreflight ? <section className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-3" aria-label={locale==="en"?"Cutover preflight":"Diagnostic de bascule"}>
+        <h5 className="font-bold text-dtsc-ink">{locale==="en"?"Cutover preflight — read only":"Diagnostic de bascule — lecture seule"}</h5>
+        <p role="status" className="text-dtsc-muted">{locale==="en"?"Activation unavailable: the regulatory dataset and operational posting proofs must be certified first.":"Activation indisponible : le dataset réglementaire et les preuves de comptabilisation opérationnelle doivent être certifiés."}</p>
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {([
+            [locale==="en"?"Posting batches to reconcile":"Lots comptables à rapprocher",comparison.cutoverPreflight.pendingBatches],
+            [locale==="en"?"Inventory events pending":"Événements stock en attente",comparison.cutoverPreflight.pendingEvents],
+            [locale==="en"?"Supplier returns pending":"Retours fournisseurs ouverts",comparison.cutoverPreflight.openReturns],
+            [locale==="en"?"Transfers pending":"Transferts ouverts",comparison.cutoverPreflight.openTransfers],
+            [locale==="en"?"Supplier invoices to reconcile":"Factures fournisseurs à rapprocher",comparison.cutoverPreflight.unissuedInvoices],
+          ] as const).map(([name,value])=><div key={name} className="min-w-0 rounded-lg border border-dtsc-border p-2"><dt className="text-xs text-dtsc-muted">{name}</dt><dd className="font-bold tabular-nums">{value.toLocaleString(locale)}</dd></div>)}
+        </dl>
+        <p className="font-semibold">{locale==="en"?"Historical journals by version and status":"Journaux historiques par version et statut"}</p>
+        <div className="flex flex-wrap gap-2">{comparison.cutoverPreflight.historyByPostingVersion.map(row=><span key={row.postingVersion+":"+row.status} className="rounded-lg border border-dtsc-border px-2 py-1 tabular-nums">v{row.postingVersion} · {row.status==="POSTED"?(locale==="en"?"Posted":"Comptabilisé"):(locale==="en"?"Reversed":"Contrepassé")} : {row.count.toLocaleString(locale)}</span>)}</div>
+        <p className="font-semibold">{locale==="en"?"Active inventory cost pools by currency":"Pools de valorisation actifs par devise"}</p>
+        {comparison.cutoverPreflight.inventoryPools.length ? comparison.cutoverPreflight.inventoryPools.map(row=><div key={row.currencyCode} className="grid min-w-0 gap-1 rounded-lg border border-dtsc-border p-2">
+          <strong>{row.currencyCode}</strong>
+          <span>{locale==="en"?"Active":"Actifs"} : {row.activePools}</span><span>{locale==="en"?"Mixed costs":"Coûts mixtes"} : {row.mixedCostPools}</span><span>{locale==="en"?"Exact residual costs":"Coûts résiduels exacts"} : {row.residualPools}</span><span>{locale==="en"?"Capitalized tax":"TVA capitalisée"} : {row.capitalizedPools}</span><span>{locale==="en"?"Capitalized and residual":"Capitalisés et résiduels"} : {row.capitalizedResidualPools}</span>
+        </div>) : <p className="text-dtsc-muted">{locale==="en"?"No active cost pool found. This does not authorize migration.":"Aucun pool actif trouvé. Cela ne constitue pas une autorisation de migration."}</p>}
+      </section>:null}
       <a className="w-fit text-dtsc-blue underline" href={comparison.sourceUrl} target="_blank" rel="noreferrer">{t("syscohadaOfficialSource")}</a>
     </div> : null}
   </section>;
