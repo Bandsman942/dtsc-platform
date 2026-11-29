@@ -14,7 +14,7 @@ requireTokens("lib/enterprise/core-v2/constants.ts", ["PURCHASE_REQUEST"]);
 requireTokens("lib/standard-work-coordination/request-i18n.ts", ["PURCHASE_REQUEST: \"Demande d’achat\"", "PURCHASE_REQUEST: \"Purchase request\""]);
 requireTokens("lib/enterprise/procurement/validators.ts", ["catalogItemId", "siteId", "destinationWarehouseId", "warehouseId", "storageLocationId"]);
 forbidTokens("lib/enterprise/procurement/validators.ts", ["expectedItemType"]);
-requireTokens("lib/enterprise/procurement/purchase-service.ts", ["APPROVED_PURCHASE_REQUEST_REQUIRED", "requestType: \"PURCHASE_REQUEST\"", "enterprisePurchaseItemCatalogLink", "enterprisePurchaseOperationalLink", "postEnterprisePurchaseReceiptToInventoryTx", "catalogExpectedItemType", "catalogItem.trackInventory", "expectedItemType: catalogExpectedItemType(catalogItem.itemType, catalogItem.trackInventory)"]);
+requireTokens("lib/enterprise/procurement/purchase-service.ts", ["APPROVED_PURCHASE_REQUEST_REQUIRED", "requestType: \"PURCHASE_REQUEST\"", "enterprisePurchaseItemCatalogLink", "enterprisePurchaseOperationalLink", "postEnterprisePurchaseReceiptToInventoryTx", "const expectedItemType = catalogExpectedItemType(catalogItem.itemType, catalogItem.trackInventory)", "expectedItemType: link.expectedItemType"]);
 requireTokens("lib/enterprise/procurement/common-domain-adapter.ts", ["postEnterprisePurchaseReceiptToInventoryTx", "PURCHASE_RECEIPT", "expectedItemType === \"GOODS\"", "enterprisePurchaseReceiptItemStockLink", "STORAGE_LOCATION_NOT_FOUND"]);
 requireTokens("lib/enterprise/sector-convergence/pharmacy-procurement-service.ts", ["catalogItemId: catalogByProduct.get(line.productId)!", "PHARMACY_PRODUCT_MAPPING_REQUIRED"]);
 

@@ -8,6 +8,7 @@ import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-acc
 import { retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access";
 import { listEnterpriseApprovalCandidates } from "@/lib/enterprise/approval-assignment";
 import { assertSupplierReturnAccess, inspectSupplierReturnTx } from "@/lib/enterprise/inventory/supplier-return-preflight";
+import { supplierReturnCommercialTerms } from "@/lib/enterprise/accounting/supplier-return-commercial-terms";
 import { enterprisePurchaseVisibilityWhere } from "@/lib/enterprise/procurement/access";
 import { publishEnterpriseEvent } from "@/lib/enterprise/crm-sales/helpers";
 import { applyStockMovementTx } from "@/lib/enterprise/inventory/service";
@@ -17,7 +18,7 @@ import { idempotencyKey, publishFinanceEvent } from "@/lib/enterprise/accounting
 export const SUPPLIER_RETURN_TARGET = "EnterpriseSupplierReturnRequest";
 export const supplierReturnRequestSchema = z.object({
   movementId: z.string().trim().min(1).max(191),
-  quantity: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,3})?$/),
+  quantity: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,6})?$/),
   approverUserId: z.string().trim().min(1).max(191),
   reason: z.string().trim().min(8).max(2000),
   idempotencyKey: z.string().trim().min(8).max(180),
@@ -106,6 +107,7 @@ export async function submitSupplierReturnRequest(organizationId: string, purcha
       stockLotId: origin.stockLotId, supplierId: check.invoice.supplierId, supplierInvoiceId: check.invoice.id, supplierInvoiceItemId: check.invoiceItem.id,
       receiptAccountingEventId: check.receiptValue.id, originCostLayerId: check.originLayer.id,
       quantity: input.quantity, unitCost: check.unitCost, totalCost: check.totalCost, recoverableTaxAmount: check.recoverableTaxAmount, currencyCode: check.currencyCode,
+      ...(check.commercial ?? {}), ...(check.exactTotalCostBasis?{exactTotalCostBasis:true}:{}),
       reason: input.reason, requestedByUserId: actorUserId, idempotencyKey: input.idempotencyKey,
     } });
     const approval = await tx.enterpriseApproval.create({ data: { organizationId, targetEntityType: SUPPLIER_RETURN_TARGET, targetEntityId: request.id, requestedByUserId: actorUserId, approverUserId: input.approverUserId, status: "PENDING" } });
@@ -122,6 +124,7 @@ export async function submitSupplierReturnRequest(organizationId: string, purcha
       snapshotJson: { reference: request.reference, article: item.catalogItem.code + " · " + item.catalogItem.name, lotNumber: lot.lotNumber, warehouse: warehouse.code + " · " + warehouse.name,
         location: location ? location.code + " · " + location.name : null, purchaseReference: purchase.reference, receiptReference: check.receipt.reference,
         supplierInvoiceReference: check.invoice.number, quantity: request.quantity.toFixed(), unitCost: request.unitCost.toFixed(), stockValue: request.totalCost.toFixed(), recoverableTaxAmount: request.recoverableTaxAmount.toFixed(), totalAmount: request.totalCost.plus(request.recoverableTaxAmount).toFixed(),
+        ...(check.commercial ? { commercialQuantity: check.commercial.commercialQuantity.toFixed(), commercialUnitCode: check.commercial.commercialUnitCode, commercialUnitPrice: check.commercial.commercialUnitPrice.toFixed(), commercialConversionFactor: check.commercial.commercialConversionFactor.toFixed(), commercialConversionId: check.commercial.commercialConversionId } : {}),
         currency: request.currencyCode, reason: request.reason, revision: request.revision },
     } });
     await tx.enterpriseEntityLink.create({ data: { organizationId, sourceModule: "SUPPLIERS_PURCHASES", sourceEntityType: SUPPLIER_RETURN_TARGET, sourceEntityId: request.id,
@@ -129,6 +132,14 @@ export async function submitSupplierReturnRequest(organizationId: string, purcha
     await publishEnterpriseEvent(tx, { organizationId, entityType: SUPPLIER_RETURN_TARGET, entityId: request.id, eventType: "SUPPLIER_RETURN_REQUESTED", summary: request.reference, actorUserId, toStatus: "PENDING_APPROVAL" });
     return { request, approval, idempotent: false };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 }));
+}
+
+function matchesCommercialTerms(request: Parameters<typeof supplierReturnCommercialTerms>[0], check: Awaited<ReturnType<typeof inspectSupplierReturnTx>>) {
+  const saved = supplierReturnCommercialTerms(request);
+  const fresh = check.commercial;
+  return fresh ? saved.conversionId === fresh.commercialConversionId && saved.unitCode === fresh.commercialUnitCode &&
+    saved.quantity.eq(fresh.commercialQuantity) && saved.unitPrice.eq(fresh.commercialUnitPrice) && saved.factor.eq(fresh.commercialConversionFactor) && saved.capitalizedTax.eq(fresh.commercialCapitalizedTax)
+    : saved.conversionId === null;
 }
 
 export async function decideSupplierReturnRequest(args: { organizationId: string; approvalId: string; actorUserId: string; action: "APPROVE" | "REJECT" | "CANCEL"; revision: number; decisionComment?: string | null; reviewedVersionId?: string | null }) {
@@ -152,7 +163,7 @@ export async function decideSupplierReturnRequest(args: { organizationId: string
       if (check.receipt.purchaseId !== request.purchaseId || check.receipt.id !== request.receiptId || check.receiptItem.id !== request.receiptItemId ||
         check.invoice.id !== request.supplierInvoiceId || check.invoiceItem.id !== request.supplierInvoiceItemId || check.invoice.supplierId !== request.supplierId ||
         check.receiptValue.id !== request.receiptAccountingEventId || check.originLayer.id !== request.originCostLayerId ||
-        !check.unitCost.equals(request.unitCost) || !check.totalCost.equals(request.totalCost) || !check.recoverableTaxAmount.equals(request.recoverableTaxAmount) || check.currencyCode !== request.currencyCode) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
+        Boolean(request.exactTotalCostBasis)!==Boolean(check.exactTotalCostBasis) || !matchesCommercialTerms(request, check) || !check.unitCost.equals(request.unitCost) || !check.totalCost.equals(request.totalCost) || !check.recoverableTaxAmount.equals(request.recoverableTaxAmount) || check.currencyCode !== request.currencyCode) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
     }
     const status = args.action === "APPROVE" ? "APPROVED" : args.action === "REJECT" ? "REJECTED" : "CANCELLED";
     const now = new Date();
@@ -196,14 +207,14 @@ export async function dispatchSupplierReturn(organizationId: string, purchaseId:
     if (check.receipt.purchaseId !== request.purchaseId || check.receipt.id !== request.receiptId || check.receiptItem.id !== request.receiptItemId ||
       check.invoice.id !== request.supplierInvoiceId || check.invoiceItem.id !== request.supplierInvoiceItemId || check.invoice.supplierId !== request.supplierId ||
       check.receiptValue.id !== request.receiptAccountingEventId || check.originLayer.id !== request.originCostLayerId ||
-      !check.unitCost.equals(request.unitCost) || !check.totalCost.equals(request.totalCost) || !check.recoverableTaxAmount.equals(request.recoverableTaxAmount) || check.currencyCode !== request.currencyCode) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
+      Boolean(request.exactTotalCostBasis)!==Boolean(check.exactTotalCostBasis) || !matchesCommercialTerms(request, check) || !check.unitCost.equals(request.unitCost) || !check.totalCost.equals(request.totalCost) || !check.recoverableTaxAmount.equals(request.recoverableTaxAmount) || check.currencyCode !== request.currencyCode) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
     // Paid or insufficient payable requires a different reconciliation/refund
     // path. Do not create a dispatch that the current credit engine cannot close.
     const payable = await tx.enterprisePayable.findUnique({ where: { supplierInvoiceId: request.supplierInvoiceId } });
     if (!payable || payable.organizationId !== organizationId || payable.outstandingAmount.lt(request.totalCost.plus(request.recoverableTaxAmount))) throw new EnterpriseDomainError("SUPPLIER_RETURN_PAYABLE_INSUFFICIENT",409);
     const movement = await applyStockMovementTx(tx, organizationId, actorUserId, {
       inventoryItemId: request.inventoryItemId, warehouseId: request.warehouseId, storageLocationId: request.storageLocationId,
-      stockLotId: request.stockLotId, movementType: "SUPPLIER_RETURN_OUT", direction: "OUT", quantity: Number(request.quantity.toFixed()),
+      stockLotId: request.stockLotId, movementType: "SUPPLIER_RETURN_OUT", direction: "OUT", quantity: request.quantity,
       sourceEntityType: SUPPLIER_RETURN_TARGET, sourceEntityId: request.id, sourceLineId: request.receiptItemId,
       idempotencyKey: "supplier-return:" + request.id + ":dispatch", reason: request.reason,
     }, { approvedSupplierReturnId: request.id });
@@ -218,7 +229,7 @@ export async function dispatchSupplierReturn(organizationId: string, purchaseId:
     const postingEvent = "INVENTORY_SUPPLIER_RETURN_VALUED" as const;
     const event = await tx.enterpriseInventoryAccountingEvent.create({ data: {
       organizationId, inventoryItemId: request.inventoryItemId, stockMovementId: movement.movement.id, eventType: "SUPPLIER_RETURN", quantity: request.quantity,
-      unitCost: request.unitCost, totalCost: request.totalCost, currencyCode: request.currencyCode, status: "APPROVED",
+      unitCost: request.unitCost, totalCost: request.totalCost, currencyCode: request.currencyCode, status: "APPROVED", ...(request.exactTotalCostBasis?{exactTotalCostBasis:true}:{}),
       idempotencyKey: idempotencyKey({ organizationId, sourceEntityType: "EnterpriseStockMovement", sourceEntityId: movement.movement.id, postingEvent, postingVersion: 1 }),
     } });
     const posting = await postBusinessEventTx(tx, organizationId, actorUserId, { postingEvent, sourceEntityType: "EnterpriseInventoryAccountingEvent", sourceEntityId: event.id });

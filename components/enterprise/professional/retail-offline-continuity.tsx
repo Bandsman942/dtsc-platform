@@ -1,4 +1,5 @@
 "use client";
+import { projectInventoryQuantityInput } from "@/lib/enterprise/inventory/quantity-display";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Download, RefreshCw, ShieldCheck, ShoppingCart, Wifi, WifiOff } from "lucide-react";
@@ -35,6 +36,7 @@ type Dashboard = {
   };
 };
 
+type OfflineUnitOption = {sourceUnitId:string;sourceCode:string;sourceName:string;sourceScale:number;targetCode:string;targetScale:number;factor:string;version:number};
 type OfflineCatalogItem = {
   catalogItemId: string;
   inventoryItemId: string | null;
@@ -53,6 +55,9 @@ type OfflineCatalogItem = {
   trackInventory: boolean;
   quantityAvailable: string;
   offlineEligible: boolean;
+  stockScale?:number;
+  stockCode?:string;
+  unitConversions?:OfflineUnitOption[];
 };
 
 type OfflineSnapshot = RetailOfflineSnapshotEnvelope & {
@@ -82,6 +87,10 @@ type OfflineSalePayload = {
     catalogItemId: string;
     inventoryItemId: string | null;
     quantity: number;
+    commercialUnitId?:string;
+    commercialQuantity?:number;
+    conversionVersion?:number;
+    physicalQuantity?:number;
     unitPrice: number;
     discountAmount: number;
     taxAmount: number;
@@ -89,7 +98,12 @@ type OfflineSalePayload = {
   tenders: Array<{ methodType: "CASH"; financialAccountId: string; amount: number; reference: null }>;
 };
 
-type CartLine = { item: OfflineCatalogItem; quantity: number };
+type CartLine = { item: OfflineCatalogItem; quantity: number; conversion?:OfflineUnitOption; commercialQuantity?:number };
+
+function projectOfflineQuantity(value:number,option:OfflineUnitOption){
+  const converted=projectInventoryQuantityInput(String(value),option.sourceScale,option.factor,option.targetScale);
+  return converted===null || Number(converted)>1_000_000 ? null : Number(converted);
+}
 
 type SyncResponse = {
   operation?: { status?: string; conflictCode?: string | null; serverEntityId?: string | null };
@@ -275,7 +289,7 @@ export function RetailOfflineContinuity({ organizationId, actorUserId, locale }:
   const queuedQuantity = useMemo(() => {
     const map = new Map<string, number>();
     for (const entry of queue.filter((item) => item.status === "PENDING_SYNC")) {
-      for (const line of entry.payload.lines || []) map.set(line.catalogItemId, (map.get(line.catalogItemId) || 0) + Number(line.quantity || 0));
+      for (const line of entry.payload.lines || []) map.set(line.catalogItemId, (map.get(line.catalogItemId) || 0) + Number(line.physicalQuantity ?? line.quantity ?? 0));
     }
     return map;
   }, [queue]);
@@ -295,6 +309,7 @@ export function RetailOfflineContinuity({ organizationId, actorUserId, locale }:
     setCart((current) => {
       const existing = current.find((line) => line.item.catalogItemId === item.catalogItemId);
       const currentQuantity = existing?.quantity || 0;
+      if(existing?.conversion){const commercial=(existing.commercialQuantity||0)+1;const physical=projectOfflineQuantity(commercial,existing.conversion);if(physical===null || physical>remaining(item))return current;return current.map(line=>line===existing?{...line,quantity:physical,commercialQuantity:commercial}:line); }
       if (remaining(item, currentQuantity) <= 0) return current;
       return existing
         ? current.map((line) => line.item.catalogItemId === item.catalogItemId ? { ...line, quantity: line.quantity + 1 } : line)
@@ -306,10 +321,13 @@ export function RetailOfflineContinuity({ organizationId, actorUserId, locale }:
     setCart((current) => current.flatMap((line) => {
       if (line.item.catalogItemId !== catalogItemId) return [line];
       if (quantity <= 0) return [];
+      if(line.conversion){const physical=projectOfflineQuantity(quantity,line.conversion);return physical!==null && physical<=remaining(line.item)?[{...line,quantity:physical,commercialQuantity:quantity}]:[line];}
       const max = line.item.trackInventory ? Math.max(0, Number(line.item.quantityAvailable || 0) - (queuedQuantity.get(catalogItemId) || 0)) : quantity;
       return [{ ...line, quantity: Math.min(quantity, max) }];
     }));
   }
+
+  function selectOfflineUnit(id:string,unitId:string){setCart(current=>current.map(line=>{if(line.item.catalogItemId!==id)return line;const option=line.item.unitConversions?.find(unit=>unit.sourceUnitId===unitId);const physical=option?projectOfflineQuantity(1,option):1;if(physical===null || physical>remaining(line.item))return line;return {...line,quantity:physical,conversion:option,commercialQuantity:option?1:undefined};}));}
 
   const cartAmounts = useMemo(() => cart.map((line) => ({ line, amounts: lineAmounts(line.item, line.quantity) })), [cart]);
   const total = useMemo(() => roundMoney(cartAmounts.reduce((sum, row) => sum + row.amounts.lineTotal, 0)), [cartAmounts]);
@@ -340,7 +358,8 @@ export function RetailOfflineContinuity({ organizationId, actorUserId, locale }:
         lines: cartAmounts.map(({ line, amounts }) => ({
           catalogItemId: line.item.catalogItemId,
           inventoryItemId: line.item.inventoryItemId,
-          quantity: line.quantity,
+          quantity: snapshot.policy.draftOnly ? line.commercialQuantity ?? line.quantity : line.quantity,
+          ...(line.conversion?{commercialUnitId:line.conversion.sourceUnitId,conversionVersion:line.conversion.version,...(snapshot.policy.draftOnly?{physicalQuantity:line.quantity}:{commercialQuantity:line.commercialQuantity})}:{}),
           unitPrice: amounts.serviceUnitPrice,
           discountAmount: amounts.serviceDiscount,
           taxAmount: amounts.taxAmount,
@@ -373,6 +392,7 @@ export function RetailOfflineContinuity({ organizationId, actorUserId, locale }:
     const newLines = entry.payload.lines.flatMap((line) => {
       const item = snapshot.catalog.items.find((candidate) => candidate.catalogItemId === line.catalogItemId && candidate.offlineEligible);
       if (!item) return [];
+      if(line.commercialUnitId){const option=item.unitConversions?.find(value=>value.sourceUnitId===line.commercialUnitId);const physical=option?projectOfflineQuantity(line.quantity,option):null;return option && physical!==null && physical<=remaining(item)?[{item,quantity:physical,conversion:option,commercialQuantity:line.quantity}]:[];}
       const q = Math.min(Number(line.quantity) || 0, remaining(item));
       return q > 0 ? [{ item, quantity: q }] : [];
     });
@@ -481,7 +501,7 @@ export function RetailOfflineContinuity({ organizationId, actorUserId, locale }:
 
       <div className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
         <div className="flex items-center gap-2"><ShoppingCart className="h-4 w-4" /><h3 className="font-black text-dtsc-ink">{locale === "en" ? "Offline sale" : "Vente hors connexion"}</h3></div>
-        <div className="mt-3 space-y-2">{cart.map((line) => <div key={line.item.catalogItemId} className="rounded-xl border border-dtsc-border bg-dtsc-surface p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate font-bold text-dtsc-ink">{line.item.name}</p><p className="text-xs text-dtsc-muted">{money(lineAmounts(line.item, line.quantity).lineTotal, snapshot.currencyCode, locale)}</p></div><input aria-label={locale === "en" ? `Quantity ${line.item.name}` : `Quantité ${line.item.name}`} className="h-9 w-20 rounded-lg border border-dtsc-border bg-dtsc-page px-2 text-sm" type="number" min="0" step="1" value={line.quantity} onChange={(event) => changeQuantity(line.item.catalogItemId, Math.max(0, Number(event.target.value) || 0))} /></div></div>)}{!cart.length ? <p className="text-sm text-dtsc-muted">{locale === "en" ? "Add products to this sale." : "Ajoutez des produits à cette vente."}</p> : null}</div>
+        <div className="mt-3 space-y-2">{cart.map((line) => <div key={line.item.catalogItemId} className="rounded-xl border border-dtsc-border bg-dtsc-surface p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate font-bold text-dtsc-ink">{line.item.name}</p><p className="text-xs text-dtsc-muted">{money(lineAmounts(line.item, line.quantity).lineTotal, snapshot.currencyCode, locale)}</p></div><input aria-label={locale === "en" ? `Quantity ${line.item.name}` : `Quantité ${line.item.name}`} className="h-9 w-20 rounded-lg border border-dtsc-border bg-dtsc-page px-2 text-sm" type="number" min="0" step={line.conversion?10**(-line.conversion.sourceScale):1} value={line.commercialQuantity??line.quantity} onChange={(event) => changeQuantity(line.item.catalogItemId, Math.max(0, Number(event.target.value) || 0))} /></div>{line.item.unitConversions?.length?<label className="block text-xs text-dtsc-muted">{locale==="fr"?"Unité commerciale":"Selling unit"}<select className="block w-full min-h-10 rounded-lg border border-dtsc-border bg-dtsc-page" value={line.conversion?.sourceUnitId||""} onChange={event=>selectOfflineUnit(line.item.catalogItemId,event.target.value)}><option value="">{line.item.stockCode||"Stock"}</option>{line.item.unitConversions.map(option=><option key={option.sourceUnitId} value={option.sourceUnitId}>{option.sourceName} · {option.factor} {option.targetCode}</option>)}</select></label>:null}{line.conversion?<p className="text-xs text-dtsc-muted">{line.quantity} {line.conversion.targetCode}</p>:null}</div>)}{!cart.length ? <p className="text-sm text-dtsc-muted">{locale === "en" ? "Add products to this sale." : "Ajoutez des produits à cette vente."}</p> : null}</div>
         <div className="mt-4 flex items-center justify-between border-t border-dtsc-border pt-4"><span className="font-bold text-dtsc-muted">Total</span><span className="text-lg font-black text-dtsc-ink">{money(total, snapshot.currencyCode, locale)}</span></div>
         <Button className="mt-4 w-full" type="button" disabled={Boolean(busy) || !usable || !cart.length || (!snapshot.policy.draftOnly && !snapshot.cashFinancialAccountId)} onClick={() => void captureOfflineSale()}>{busy === "capture" ? "…" : snapshot.policy.draftOnly ? (locale === "en" ? "Save Finance draft" : "Enregistrer le brouillon Finance") : (locale === "en" ? "Save offline sale" : "Enregistrer la vente hors connexion")}</Button>
         <p className="mt-2 text-xs text-dtsc-muted">{snapshot.policy.draftOnly

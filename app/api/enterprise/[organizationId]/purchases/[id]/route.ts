@@ -8,6 +8,7 @@ import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import { formatEnterpriseBusinessDate, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
+import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { assertSupplierReturnAccess, inspectSupplierReturnTx } from "@/lib/enterprise/inventory/supplier-return-preflight";
 import { withdrawApprovedSupplierReturn, supplierReturnWithdrawalSchema, dispatchSupplierReturn, supplierReturnDispatchSchema, requireSupplierReturnParticipantAccess, submitSupplierReturnRequest, supplierReturnApprovalCandidates, supplierReturnRequestSchema, SUPPLIER_RETURN_TARGET } from "@/lib/enterprise/inventory/supplier-return-request-service";
 import { notifyUser } from "@/lib/notifications";
@@ -17,6 +18,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { enterprisePurchaseVisibilityWhere, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
 import { updateEnterprisePurchase } from "@/lib/enterprise/procurement/purchase-service";
+import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
 import { enterprisePurchaseUpdateSchema } from "@/lib/enterprise/procurement/validators";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -60,7 +62,7 @@ export async function GET(req: Request, { params }: Params) {
         const check = await inspectSupplierReturnTx(tx, organizationId, session.userId, { ...origin, supplierReturnSourceMovementId: origin.id, quantity });
         if (check.receipt.purchaseId !== id) throw new EnterpriseDomainError("SUPPLIER_RETURN_ORIGIN_INVALID", 404);
         return { eligible: true, readOnly: true, quantity, remaining: check.remaining.toFixed(),
-          unitCost: check.unitCost.toFixed(), creditUnitPrice: check.creditUnitPrice.toFixed(), nonrecoverableTaxAmount: check.nonrecoverableTaxAmount.toFixed(), totalCost: check.totalCost.toFixed(), recoverableTaxAmount: check.recoverableTaxAmount.toFixed(), creditTotal: check.creditTotal.toFixed(), currencyCode: check.currencyCode,
+          unitCost: check.unitCost.toFixed(), creditUnitPrice: check.creditUnitPrice.toFixed(), ...(check.commercial ? { commercialQuantity:check.commercial.commercialQuantity.toFixed(), commercialUnitCode:check.commercial.commercialUnitCode } : {}), nonrecoverableTaxAmount: check.nonrecoverableTaxAmount.toFixed(), totalCost: check.totalCost.toFixed(), recoverableTaxAmount: check.recoverableTaxAmount.toFixed(), creditTotal: check.creditTotal.toFixed(), currencyCode: check.currencyCode,
           receiptReference: check.receipt.reference, invoiceReference: check.invoice.number };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "supplier-return-preflight", purchaseId: id } });
@@ -104,7 +106,7 @@ export async function GET(req: Request, { params }: Params) {
     const [rows, total] = await prisma.$transaction([
       prisma.enterpriseStockMovement.findMany({ where, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize, select: {
         id: true, sourceEntityId: true, sourceLineId: true, quantity: true, occurredAt: true,
-        inventoryItem: { select: { catalogItem: { select: { name: true, code: true, sku: true, unitOfMeasure: { select: { symbol: true } } } } } },
+        inventoryItem: { select: { catalogItem: { select: { name: true, code: true, sku: true, unitOfMeasure: { select: { symbol: true, decimalScale: true } } } } } },
         warehouse: { select: { name: true, code: true } },
         storageLocation: { select: { name: true, code: true } },
         stockLot: { select: { lotNumber: true, productionDate: true, expiryDate: true, status: true, recallReference: true } },
@@ -122,7 +124,7 @@ export async function GET(req: Request, { params }: Params) {
     const requests = (canSubmitSupplierReturn || canReviewSupplierReturn) && rows.length ? await prisma.enterpriseSupplierReturnRequest.findMany({
       where: { organizationId, purchaseId: id, sourceMovementId: { in: rows.map((row) => row.id) }, status: { in: ["PENDING_APPROVAL", "APPROVED", "DISPATCHED", "RECONCILED"] } },
       orderBy:[{createdAt:"desc"},{id:"desc"}],
-      select: { id:true, sourceMovementId:true, reference:true, status:true, quantity:true, requestedByUserId:true, revision:true, dispatchReference:true, dispatchedAt:true, supplierCreditNoteId:true, supplierCreditReference:true, supplierInvoiceId:true, supplierInvoiceItemId:true, unitCost:true, totalCost:true, recoverableTaxAmount:true, currencyCode:true },
+      select: { id:true, sourceMovementId:true, reference:true, status:true, quantity:true, requestedByUserId:true, revision:true, dispatchReference:true, dispatchedAt:true, supplierCreditNoteId:true, supplierCreditReference:true, supplierInvoiceId:true, supplierInvoiceItemId:true, commercialQuantity:true, commercialUnitPrice:true, commercialUnitCode:true, commercialCapitalizedTax:true, unitCost:true, totalCost:true, recoverableTaxAmount:true, currencyCode:true },
     }) : [];
     const requestApprovals = requests.length ? await prisma.enterpriseApproval.findMany({
       where: { organizationId, targetEntityType: SUPPLIER_RETURN_TARGET, targetEntityId: { in: requests.map((request) => request.id) }, OR: [...(canSubmitSupplierReturn ? [{ requestedByUserId: session.userId }] : []), ...(canReviewSupplierReturn ? [{ approverUserId: session.userId }] : [])], archivedAt: null },
@@ -148,7 +150,7 @@ export async function GET(req: Request, { params }: Params) {
       const credit=request.supplierCreditNoteId?creditById.get(request.supplierCreditNoteId):null;
       const replaced=request.supplierCreditNoteId?replacementById.get(request.supplierCreditNoteId):null;
       return [request.sourceMovementId, {
-      id:request.id, reference:request.reference,status:request.status,quantity:request.quantity,revision:request.revision,unitCost:request.unitCost,creditUnitPrice:supplement?.originalUnitCost||request.unitCost,nonrecoverableTaxAmount:supplement?request.totalCost.minus(request.quantity.times(supplement.originalUnitCost)):new Prisma.Decimal(0),totalCost:request.totalCost,recoverableTaxAmount:request.recoverableTaxAmount,creditTotal:request.totalCost.plus(request.recoverableTaxAmount),currencyCode:request.currencyCode,
+      id:request.id, reference:request.reference,status:request.status,quantity:request.quantity,revision:request.revision,unitCost:request.unitCost,creditUnitPrice:request.commercialUnitPrice||supplement?.originalUnitCost||request.unitCost,commercialQuantity:request.commercialQuantity,commercialUnitCode:request.commercialUnitCode,nonrecoverableTaxAmount:request.commercialQuantity?request.commercialCapitalizedTax:supplement?request.totalCost.minus(request.quantity.times(supplement.originalUnitCost)):new Prisma.Decimal(0),totalCost:request.totalCost,recoverableTaxAmount:request.recoverableTaxAmount,creditTotal:request.totalCost.plus(request.recoverableTaxAmount),currencyCode:request.currencyCode,
       dispatchReference:request.dispatchReference,dispatchedAt:request.dispatchedAt,dispatchBusinessDate:request.dispatchedAt && businessContext ? formatEnterpriseBusinessDate(request.dispatchedAt,businessContext.timezone) : null,supplierCreditNoteId:request.supplierCreditNoteId,supplierCreditReference:request.supplierCreditReference,
       supplierInvoiceId:request.supplierInvoiceId,supplierInvoiceItemId:request.supplierInvoiceItemId,
       canWithdraw:canSubmitSupplierReturn && request.requestedByUserId===session.userId && request.status==="APPROVED",
@@ -179,12 +181,40 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseOperationalEvent.findMany({ where: { organizationId, entityType: "EnterprisePurchase", entityId: id }, orderBy: { createdAt: "desc" }, take: 40 }),
     prisma.enterpriseOperationalComment.findMany({ where: { organizationId, entityType: "EnterprisePurchase", entityId: id, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 20 }),
     prisma.enterprisePurchaseOperationalLink.findFirst({ where: { organizationId, purchaseId: id }, select: { id: true, siteId: true, destinationWarehouseId: true, expectedReceiptType: true } }),
-    itemIds.length ? prisma.enterprisePurchaseItemCatalogLink.findMany({ where: { organizationId, purchaseItemId: { in: itemIds } }, select: { purchaseItemId: true, catalogItemId: true, unitOfMeasureId: true, expectedItemType: true } }) : Promise.resolve([]),
+    itemIds.length ? prisma.enterprisePurchaseItemCatalogLink.findMany({ where: { organizationId, purchaseItemId: { in: itemIds } }, select: { purchaseItemId: true, catalogItemId: true, unitOfMeasureId: true, unitDecimalScale: true, unitCodeSnapshot: true, expectedItemType: true, unitConversionJson: true } }) : Promise.resolve([]),
   ]);
   const catalogIds = [...new Set(itemCatalogLinks.flatMap((link) => link.catalogItemId ? [link.catalogItemId] : []))];
-  const inventoryRules = catalogIds.length ? await prisma.enterpriseInventoryItem.findMany({ where: { organizationId, catalogItemId: { in: catalogIds }, status: "ACTIVE", archivedAt: null }, select: { catalogItemId: true, lotTracking: true, expiryTracking: true } }) : [];
+  const [inventoryRules, catalogUnits] = catalogIds.length ? await Promise.all([
+    prisma.enterpriseInventoryItem.findMany({ where: { organizationId, catalogItemId: { in: catalogIds }, status: "ACTIVE", archivedAt: null }, select: { catalogItemId: true, lotTracking: true, expiryTracking: true } }),
+    prisma.enterpriseCatalogItem.findMany({ where: { organizationId, id: { in: catalogIds } }, select: { id: true, unitOfMeasure: { select: { id: true, code: true, decimalScale: true, status: true, archivedAt: true } } } }),
+  ]) : [[], []];
+  const unitByCatalogItem = new Map(catalogUnits.map((catalog) => [catalog.id, catalog.unitOfMeasure]));
+  const linkByItem = new Map(itemCatalogLinks.map((link) => [link.purchaseItemId, link]));
+  const receivedByItem = new Map<string, Prisma.Decimal>();
+  for (const receipt of purchase.receipts) {
+    for (const item of receipt.items) {
+      const received = receivedByItem.get(item.purchaseItemId) ?? exactInventoryQuantity(0);
+      receivedByItem.set(item.purchaseItemId, received.plus(item.quantityReceived));
+    }
+  }
+  const receiptQuantities = purchase.items.map((item) => {
+    const link = linkByItem.get(item.id);
+    const unit = link?.catalogItemId ? unitByCatalogItem.get(link.catalogItemId) : undefined;
+    const remaining = exactInventoryQuantity(item.quantity).minus(receivedByItem.get(item.id) ?? 0);
+    const base = { purchaseItemId: item.id, remaining: remaining.toFixed() };
+    try {
+      const units = resolvePurchaseLineUnits(organizationId, link, unit, item.quantity);
+      if (remaining.gt(0)) units.toStock(remaining);
+      const conversion = units.conversion;
+      return { ...base, decimalScale: units.commercialScale, stockScale: units.stockScale,
+        ...(conversion ? { factor: conversion.factor, stockUnit: conversion.targetCode, commercialUnit: conversion.sourceCode } : {}) };
+    } catch (error) {
+      if (!(error instanceof EnterpriseDomainError)) throw error;
+      return { ...base, decimalScale: null };
+    }
+  });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "purchases", purchaseId: id } });
-  return NextResponse.json({ purchase, request: requestRecord, approvals, links, events, comments, operationalLink, itemCatalogLinks, inventoryRules, canManage: access.canManage, currentUserId: session.userId });
+  return NextResponse.json({ purchase, request: requestRecord, approvals, links, events, comments, operationalLink, itemCatalogLinks, inventoryRules, receiptQuantities, canManage: access.canManage, currentUserId: session.userId });
 }
 
 export async function PATCH(req: Request, { params }: Params) {
@@ -200,7 +230,11 @@ export async function PATCH(req: Request, { params }: Params) {
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_PURCHASE_UPDATED", entity: "EnterprisePurchase", entityId: id, request: req, metadata: { organizationId } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "purchases", purchaseId: id } });
     return NextResponse.json({ ok: true, purchase });
-  } catch (error) { const normalized = normalizeEnterpriseCoreV2Error(error); return NextResponse.json({ error: normalized.code, message: normalized.message }, { status: normalized.status }); }
+  } catch (error) {
+    if (error instanceof EnterpriseDomainError) return enterpriseDomainErrorResponse(error, "PURCHASE_UPDATE_FAILED", req);
+    const normalized = normalizeEnterpriseCoreV2Error(error);
+    return NextResponse.json({ error: normalized.code, message: normalized.message }, { status: normalized.status });
+  }
 }
 
 export async function POST(req: Request, { params }: Params) {

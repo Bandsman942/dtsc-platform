@@ -302,6 +302,45 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
     await prisma.$disconnect();
   });
 
+  test("Invoice checkout edits six-place catalog quantities before quoting", async ({ page }) => {
+    const configuration = await prisma.enterpriseRetailConfiguration.findUniqueOrThrow({ where: { organizationId } });
+    const product = await prisma.enterpriseCatalogItem.findUniqueOrThrow({ where: { id: fixture.catalogItemId } });
+    const warehouse = await prisma.enterpriseWarehouse.findUniqueOrThrow({ where: { id: fixture.warehouseId } });
+    const unit = await prisma.enterpriseUnitOfMeasure.create({ data: {
+      organizationId, code: `E2E-1229-QTY-${Date.now()}`, name: "E2E six-place unit", symbol: "kg", decimalScale: 6,
+    } });
+    try {
+      await prisma.$transaction([
+        prisma.enterpriseRetailConfiguration.update({ where: { organizationId }, data: { settingsJson: {
+          ...(configuration.settingsJson || {}), invoiceCheckoutEnabled: true,
+        } } }),
+        prisma.enterpriseCatalogItem.update({ where: { id: product.id }, data: { unitOfMeasureId: unit.id } }),
+      ]);
+      await signIn(page);
+      await page.goto(`/enterprise-modules/RETAIL_POS?section=checkout&siteId=${encodeURIComponent(warehouse.siteId)}`);
+      await page.getByRole("combobox", { name: /Boutique et dépôt|Store and warehouse/i }).selectOption(warehouse.id);
+      await page.getByPlaceholder(/Nom, référence ou code article|Item name, reference or code/i).fill(product.code);
+      await page.getByRole("button", { name: new RegExp(product.code) }).click();
+      const quantity = page.getByRole("spinbutton", { name: /Quantité \(kg\)|Quantity \(kg\)/i });
+      await expect(quantity).toHaveAttribute("step", "0.000001");
+      const quote = page.waitForResponse(response =>
+        response.url().includes("/retail/invoice-fx-preview") && response.request().method() === "POST" &&
+        response.request().postDataJSON().lines?.[0]?.quantity === "1.000001");
+      await quantity.fill("1.000001");
+      const accepted = await quote;
+      expect(accepted.ok(), await accepted.text()).toBeTruthy();
+      await expect(quantity).toHaveAttribute("aria-invalid", "false");
+      await quantity.fill("1.0000001");
+      await expect(quantity).toHaveAttribute("aria-invalid", "true");
+    } finally {
+      await prisma.$transaction([
+        prisma.enterpriseCatalogItem.update({ where: { id: product.id }, data: { unitOfMeasureId: product.unitOfMeasureId } }),
+        prisma.enterpriseRetailConfiguration.update({ where: { organizationId }, data: { settingsJson: configuration.settingsJson ?? Prisma.DbNull } }),
+        prisma.enterpriseUnitOfMeasure.delete({ where: { id: unit.id } }),
+      ]);
+    }
+  });
+
   test("POS sale, accounting, idempotency, reversal and last-stock concurrency", async ({ page }) => {
     await signIn(page);
     await ensureOpenTill(page);
@@ -314,6 +353,10 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
     const product = (search.body?.items || []).find((item) => item.id === fixture.catalogItemId);
     expect(product, "Seeded inventory product must be discoverable through the POS server search by code").toBeTruthy();
     expect(product.inventoryItemId).toBe(fixture.inventoryItemId);
+    const unit = await prisma.enterpriseCatalogItem.findUniqueOrThrow({
+      where: { id: fixture.catalogItemId }, select: { unitOfMeasure: { select: { decimalScale: true, name: true, symbol: true } } },
+    });
+    expect(product.unitOfMeasure).toEqual(unit.unitOfMeasure);
 
     const idempotencyKey = `shop2-e2e-sale-${Date.now()}`;
     const salePayload = {
@@ -348,6 +391,19 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
         stockLotId: null,
       },
     });
+
+    const scale = product.unitOfMeasure.decimalScale;
+    const badQuantity = `1.${"0".repeat(scale)}1`;
+    const rejectedPreview = await apiPost(page, `/api/enterprise/${organizationId}/retail/pricing/preview`, {
+      currencyCode: fixture.currencyCode, channelCode: "POS", lines: [{ catalogItemId: fixture.catalogItemId, quantity: badQuantity }],
+    });
+    expect(rejectedPreview.response.status(), JSON.stringify(rejectedPreview.body)).toBe(400);
+    const refused = await apiPost(page, `/api/enterprise/${organizationId}/retail/sales`, {
+      ...salePayload, idempotencyKey: idempotencyKey + "-bad-unit",
+      lines: [{ ...salePayload.lines[0], quantity: badQuantity }],
+    });
+    expect(refused.response.status(), JSON.stringify(refused.body)).toBe(400);
+    expect(await prisma.enterpriseRetailSale.count({ where: { organizationId, idempotencyKey: idempotencyKey + "-bad-unit" } })).toBe(0);
 
     const created = await apiPost(page, `/api/enterprise/${organizationId}/retail/sales`, salePayload);
     expect(created.response.status(), JSON.stringify(created.body)).toBe(201);
@@ -576,6 +632,38 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       expect(await prisma.enterpriseStockMovement.count({
         where: { organizationId, sourceEntityType: "EnterpriseSalesInvoice", sourceEntityId: invoiceId },
       })).toBe(0);
+
+      // #1228: price/stock in canonical units; the package choice is durable.
+      const stockUnit=await prisma.enterpriseUnitOfMeasure.findUniqueOrThrow({where:{id:invoiceCatalog.unitOfMeasureId}});
+      const box=await prisma.enterpriseUnitOfMeasure.create({data:{organizationId,code:"POS-BOX-"+Date.now(),name:"POS package",decimalScale:0,createdByUserId:fixture.userId}});
+      const definition={organizationId,catalogItemId:invoiceCatalog.id,sourceUnitId:box.id,targetUnitId:stockUnit.id,sourceCode:box.code,targetCode:stockUnit.code,sourceScale:0,targetScale:stockUnit.decimalScale,createdByUserId:fixture.userId};
+      const v1=await prisma.enterpriseCatalogUnitConversion.create({data:{...definition,version:1,factor:"4"}});
+      const commercialLine={catalogItemId:invoiceCatalog.id,quantity:2,commercialUnitId:box.id,conversionVersion:1};
+      const pricingRequest={siteId:site.siteId,currencyCode:fixture.currencyCode,channelCode:"POS",invoiceCheckout:true,lines:[commercialLine]};
+      const quote=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoice-fx-preview`,pricingRequest);
+      expect(quote.response.status(),JSON.stringify(quote.body)).toBe(200);
+      expect(quote.body.lines[0].quantity).toBe("8");
+      expect(quote.body.lines[0].unitConversion).toMatchObject({conversionId:v1.id,sourceQuantity:"2",stockQuantity:"8",factor:"4"});
+      const packagedPayload={...payload,idempotencyKey:payload.idempotencyKey+"-PACK",lines:[commercialLine]};
+      const packaged=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoices`,packagedPayload);
+      expect(packaged.response.status(),JSON.stringify(packaged.body)).toBe(201);
+      const packagedId=packaged.body.invoice.id;
+      const saved=await prisma.enterpriseRetailInvoiceCheckout.findFirstOrThrow({where:{organizationId,salesInvoiceId:packagedId},include:{lines:{include:{invoiceItem:true}}}});
+      expect(saved.lines[0].invoiceItem.quantity.equals(8)).toBe(true);
+      expect(saved.lines[0].unitConversionJson).toMatchObject({conversionId:v1.id,sourceQuantity:"2",stockQuantity:"8"});
+      expect(packaged.body.invoice.grandTotal).toBe(quote.body.grandTotal);
+      const oversized=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoices`,{...packagedPayload,idempotencyKey:packagedPayload.idempotencyKey+"-OVER",lines:[{...commercialLine,quantity:1}]});
+      expect(oversized.response.status(),JSON.stringify(oversized.body)).toBe(409);
+      await prisma.enterpriseCatalogUnitConversion.create({data:{...definition,version:2,factor:"2"}});
+      const stale=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoice-fx-preview`,pricingRequest);
+      expect(stale.response.status()).toBe(409);
+      const packageReplay=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoices`,packagedPayload);
+      expect(packageReplay.response.status(),JSON.stringify(packageReplay.body)).toBe(200);
+      expect(packageReplay.body.invoice.id).toBe(packagedId);
+      expect((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:originalStock.id}})).quantityOnHand.equals(10)).toBe(true);
+      const packageCancel=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoices/${packagedId}/transition`,{action:"CANCEL",revision:packaged.body.invoice.revision,reason:"Cancel converted checkout QA"});
+      expect(packageCancel.response.ok(),JSON.stringify(packageCancel.body)).toBe(true);
+      expect(await prisma.enterpriseStockMovement.count({where:{organizationId,sourceEntityType:"EnterpriseSalesInvoice",sourceEntityId:packagedId}})).toBe(0);
     } finally {
       await prisma.enterpriseRetailConfiguration.update({
         where: { organizationId },
@@ -745,6 +833,9 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       expect(scopedAvailable.body.pagination.total).toBe(1);
       expect(scopedAvailable.body.metrics.lowStockCount).toBe(1);
       expect(scopedAvailable.body.items[0].quantityOnHand).toBe(3);
+      expect(scopedAvailable.body.physicalTotals).toHaveLength(1);
+      expect(Number(scopedAvailable.body.physicalTotals[0].value)).toBe(3);
+      expect(scopedAvailable.body.items[0].quantityOnHandExact).toBe("3");
       expect(scopedAvailable.body.items[0].quantityAvailable).toBe(0);
       expect(scopedAvailable.body.items[0].balances.every(row=>row.warehouseId===secondaryWarehouse.id)).toBe(true);
       const forbiddenLotUpdate=await apiJson(await page.context().request.patch(scopedLotsPath,{data:{id:lotA.id,revision:lotA.revision,status:"QUARANTINED",qualityReason:"Forbidden cross-site quality mutation"},headers:{origin:baseUrl,referer:baseUrl+"/enterprise-modules/INVENTORY_LOGISTICS"}}));

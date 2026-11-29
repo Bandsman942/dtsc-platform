@@ -8,20 +8,21 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { formatEnterpriseDate } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { purchaseFormGuidance, type PurchaseFormGuidanceKey } from "@/lib/enterprise/purchase-form-i18n";
+import { isInventoryQuantityInputValid } from "@/lib/enterprise/inventory/quantity-display";
 
-type ReturnRequestSummary = { id?: string; reference: string; status: string; quantity: string; approvalId: string | null; revision?: number; unitCost?: string; creditUnitPrice?: string; nonrecoverableTaxAmount?: string; totalCost?: string; recoverableTaxAmount?: string; creditTotal?: string; currencyCode?: string; canDispatch?: boolean; canWithdraw?: boolean; canCreateCredit?: boolean; canReplaceCredit?: boolean; supplierCreditStatus?: string|null; supplierCreditRevision?: number|null; previousCreditNoteId?: string|null; previousSupplierCreditReference?: string|null; dispatchReference?: string | null; dispatchedAt?: string | null; dispatchBusinessDate?: string | null; supplierCreditNoteId?: string | null; supplierCreditReference?: string | null; supplierInvoiceId?: string; supplierInvoiceItemId?: string };
+type ReturnRequestSummary = { id?: string; reference: string; status: string; quantity: string; commercialQuantity?: string | null; commercialUnitCode?: string | null; approvalId: string | null; revision?: number; unitCost?: string; creditUnitPrice?: string; nonrecoverableTaxAmount?: string; totalCost?: string; recoverableTaxAmount?: string; creditTotal?: string; currencyCode?: string; canDispatch?: boolean; canWithdraw?: boolean; canCreateCredit?: boolean; canReplaceCredit?: boolean; supplierCreditStatus?: string|null; supplierCreditRevision?: number|null; previousCreditNoteId?: string|null; previousSupplierCreditReference?: string|null; dispatchReference?: string | null; dispatchedAt?: string | null; dispatchBusinessDate?: string | null; supplierCreditNoteId?: string | null; supplierCreditReference?: string | null; supplierInvoiceId?: string; supplierInvoiceItemId?: string };
 type TraceRow = {
   supplierReturnRequest?: ReturnRequestSummary | null;
   supplierReturnHistory?: ReturnRequestSummary[];
   id: string; receiptReference: string | null; quantity: string; occurredAt: string;
-  inventoryItem: { catalogItem: { name: string; code: string; sku: string | null; unitOfMeasure: { symbol: string } | null } };
+  inventoryItem: { catalogItem: { name: string; code: string; sku: string | null; unitOfMeasure: { symbol: string; decimalScale: number } | null } };
   warehouse: { name: string; code: string };
   storageLocation: { name: string; code: string } | null;
   stockLot: { lotNumber: string; productionDate: string | null; expiryDate: string | null; status: string; recallReference: string | null } | null;
 };
 type TraceResponse = { items: TraceRow[]; canCheckSupplierReturn?: boolean; pagination: { page: number; pageSize: number; total: number; pageCount: number } };
 
-type ReturnPreview = { eligible: true; readOnly: true; quantity: string; remaining: string; unitCost: string; creditUnitPrice: string; nonrecoverableTaxAmount: string; totalCost: string; recoverableTaxAmount: string; creditTotal: string; currencyCode: string; receiptReference: string; invoiceReference: string; canSubmitRequest?: boolean };
+type ReturnPreview = { eligible: true; readOnly: true; quantity: string; commercialQuantity?: string; commercialUnitCode?: string; remaining: string; unitCost: string; creditUnitPrice: string; nonrecoverableTaxAmount: string; totalCost: string; recoverableTaxAmount: string; creditTotal: string; currencyCode: string; receiptReference: string; invoiceReference: string; canSubmitRequest?: boolean };
 
 function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefresh }: { organizationId: string; purchaseId: string; row: TraceRow; locale: string; onRefresh: () => void }) {
   const t = (key: PurchaseFormGuidanceKey) => purchaseFormGuidance(locale, key);
@@ -34,7 +35,8 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
   const [message, setMessage] = useState("");
   const retryIdentity = useRef<{ fingerprint: string; key: string } | null>(null);
   useToastMessage(message);
-  const valid = /^\d{1,12}(?:\.\d{1,3})?$/.test(quantity.trim()) && Number(quantity) > 0;
+  const valid = /^\d{1,12}(?:\.\d{1,6})?$/.test(quantity.trim()) && isInventoryQuantityInputValid(quantity, row.inventoryItem.catalogItem.unitOfMeasure?.decimalScale);
+  const invalidQuantity = quantity.trim().length > 0 && !valid;
   const money = (amount: string, currency: string) => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 6 }).format(Number(amount));
   async function check() {
     if (!valid || busy) return;
@@ -66,7 +68,7 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
       });
       const body = await response.json();
       if (!response.ok || body.ok !== true || !body.request) { setError(typeof body.message === "string" ? body.message : t("returnRequestFailed")); return; }
-      setRequest({ id:body.request.id, reference: body.request.reference, status: body.request.status, quantity: body.request.quantity, approvalId: body.approvalId, revision:body.request.revision, unitCost:preview.unitCost, creditUnitPrice:preview.creditUnitPrice, nonrecoverableTaxAmount:preview.nonrecoverableTaxAmount, totalCost:preview.totalCost, recoverableTaxAmount:preview.recoverableTaxAmount, creditTotal:preview.creditTotal, currencyCode:preview.currencyCode });
+      setRequest({ id:body.request.id, reference: body.request.reference, status: body.request.status, quantity: body.request.quantity, commercialQuantity:preview.commercialQuantity, commercialUnitCode:preview.commercialUnitCode, approvalId: body.approvalId, revision:body.request.revision, unitCost:preview.unitCost, creditUnitPrice:preview.creditUnitPrice, nonrecoverableTaxAmount:preview.nonrecoverableTaxAmount, totalCost:preview.totalCost, recoverableTaxAmount:preview.recoverableTaxAmount, creditTotal:preview.creditTotal, currencyCode:preview.currencyCode });
       setPreview(null); setOpen(false); setMessage(t("returnRequestSubmitted"));
     } catch { setError(t("returnRequestFailed")); }
     finally { setBusy(false); }
@@ -110,7 +112,7 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
     if(replacing&&supplierCreditReference.toUpperCase()===request.supplierCreditReference?.toUpperCase()){setError(t("returnCreditReplacementInvalid"));return;}
     setBusy(true);setError("");setMessage("");
     try {
-      const response=await fetch(`/api/enterprise/${encodeURIComponent(organizationId)}/supplier-credit-notes`,{method:"POST",headers:{"Content-Type":"application/json","Accept-Language":locale},body:JSON.stringify({invoiceId:request.supplierInvoiceId,supplierReturnId:request.id,supplierCreditReference,creditDate,reason,...(replacing?{replacesCreditNoteId:request.supplierCreditNoteId,replacesCreditRevision:request.supplierCreditRevision}:{}),items:[{sourceInvoiceItemId:request.supplierInvoiceItemId,description:row.inventoryItem.catalogItem.name,quantity:request.quantity,unitPrice:request.creditUnitPrice||request.unitCost}]})});
+      const response=await fetch(`/api/enterprise/${encodeURIComponent(organizationId)}/supplier-credit-notes`,{method:"POST",headers:{"Content-Type":"application/json","Accept-Language":locale},body:JSON.stringify({invoiceId:request.supplierInvoiceId,supplierReturnId:request.id,supplierCreditReference,creditDate,reason,...(replacing?{replacesCreditNoteId:request.supplierCreditNoteId,replacesCreditRevision:request.supplierCreditRevision}:{}),items:[{sourceInvoiceItemId:request.supplierInvoiceItemId,description:row.inventoryItem.catalogItem.name,quantity:request.commercialQuantity||request.quantity,unitPrice:request.creditUnitPrice||request.unitCost}]})});
       const body=await response.json();
       if(!response.ok||!body.ok||!body.creditNote){setError(body.error==="SUPPLIER_RETURN_CREDIT_REPLACEMENT_INVALID"?t("returnCreditReplacementInvalid"):body.message||t("returnCreditFailed"));return;}
       setRequest({...request,canCreateCredit:false,canReplaceCredit:false,supplierCreditStatus:body.creditNote.status,supplierCreditRevision:body.creditNote.revision,supplierCreditNoteId:body.creditNote.id,supplierCreditReference,...(replacing?{previousCreditNoteId:request.supplierCreditNoteId,previousSupplierCreditReference:request.supplierCreditReference}:{})});setMessage(t("returnCreditCreated"));onRefresh();
@@ -119,6 +121,7 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
   if (request) return <div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border border-dtsc-border p-2 text-xs">
     <div className="flex min-w-0 flex-wrap items-center gap-2"><strong className="break-words">{request.reference}</strong><StatusBadge tone={request.status==="RECONCILED"?"success":request.status==="APPROVED"?"info":"warning"}>{t(request.status==="CANCELLED"?"returnWithdrawn":request.status==="RECONCILED"?"returnReconciled":request.status==="DISPATCHED"?"returnDispatched":request.status==="APPROVED"?"returnRequestApproved":"returnRequestPending")}</StatusBadge></div>
     <p>{t("returnCheckQuantity")} : <strong>{request.quantity} {row.inventoryItem.catalogItem.unitOfMeasure?.symbol || ""}</strong></p>
+    {request.commercialQuantity?<p>{t("returnCommercialQuantity")} : <strong>{request.commercialQuantity} {request.commercialUnitCode}</strong></p>:null}
     {request.status==="PENDING_APPROVAL"||request.status==="APPROVED"?<p className="text-dtsc-muted">{t("returnRequestHelp")}</p>:null}
     {request.totalCost&&request.currencyCode?<div className="grid gap-1">
       <p>{t("returnCreditStockValue")} : <strong>{money(request.totalCost,request.currencyCode)}</strong></p>
@@ -163,7 +166,7 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
     <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{t("returnCheckTitle")}</strong><Button type="button" variant="outline" disabled={busy} onClick={() => { setOpen(false); setPreview(null); setError(""); setQuantity(""); }}>{t("returnCheckClose")}</Button></div>
     <p className="text-xs text-dtsc-muted">{t("returnCheckHelp")}</p>
     <div className="flex flex-wrap items-end gap-2" data-responsive-actions>
-      <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium">{t("returnCheckQuantity")}<Input inputMode="decimal" value={quantity} disabled={busy} maxLength={16} onChange={(event) => { setQuantity(event.target.value.replace(",", ".")); setPreview(null); setError(""); }} /></label>
+      <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium">{t("returnCheckQuantity")}<Input inputMode="decimal" value={quantity} disabled={busy} maxLength={19} aria-invalid={invalidQuantity} onChange={(event) => { setQuantity(event.target.value.replace(",", ".")); setPreview(null); setError(""); }} />{invalidQuantity ? <span className="break-words text-red-700 dark:text-red-300">{t("quantityPrecisionInvalid")}</span> : null}</label>
       <Button type="button" variant="outline" disabled={!valid || busy} onClick={() => void check()}>{busy ? "…" : preview ? t("returnCheckRefresh") : t("returnCheckAction")}</Button>
     </div>
     <div aria-live="polite" aria-busy={busy} className="grid min-w-0 gap-1">
@@ -171,6 +174,7 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
       {preview ? <div className="grid min-w-0 gap-1 text-xs">
         <div><StatusBadge tone="success">{t("returnCheckReady")}</StatusBadge></div>
         <p>{t("returnCheckRemaining")} : <strong>{preview.remaining} {row.inventoryItem.catalogItem.unitOfMeasure?.symbol || ""}</strong></p>
+        {preview.commercialQuantity?<p>{t("returnCommercialQuantity")} : <strong>{preview.commercialQuantity} {preview.commercialUnitCode}</strong></p>:null}
         <p>{t("returnCheckUnitCost")} : {money(preview.unitCost, preview.currencyCode)}</p>
         <p>{t("returnCheckAmount")} : <strong>{money(preview.totalCost, preview.currencyCode)}</strong></p>
         {Number(preview.recoverableTaxAmount)>0?<p>{t("returnCreditRecoverableTax")} : <strong>{money(preview.recoverableTaxAmount,preview.currencyCode)}</strong></p>:null}
@@ -256,6 +260,7 @@ export function PurchaseReceiptTrace({ organizationId, purchaseId, locale, focus
               <div className="mt-2 grid min-w-0 gap-2">{row.supplierReturnHistory!.map(previous=><div key={previous.id} className="grid min-w-0 gap-1 rounded-lg border border-dtsc-border p-2">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-1"><strong className="break-words">{previous.reference}</strong><StatusBadge tone="success">{t("returnReconciled")}</StatusBadge></div>
                 <span>{t("returnCheckQuantity")} : {previous.quantity} {product.unitOfMeasure?.symbol||""}</span>
+                {previous.commercialQuantity?<span>{t("returnCommercialQuantity")} : {previous.commercialQuantity} {previous.commercialUnitCode}</span>:null}
                 {previous.creditTotal&&previous.currencyCode?<span>{t("returnCreditAmount")} : {new Intl.NumberFormat(locale,{style:"currency",currency:previous.currencyCode,maximumFractionDigits:6}).format(Number(previous.creditTotal))}</span>:null}
                 {previous.dispatchReference?<span className="break-words">{t("returnDispatchReference")} : {previous.dispatchReference}</span>:null}
                 {previous.supplierCreditNoteId?<a className="w-fit break-words text-dtsc-blue underline" href={`/enterprise-modules/FINANCE_PAYABLES?supplierCreditNoteId=${encodeURIComponent(previous.supplierCreditNoteId)}`}>{t("returnCreditReview")} · {previous.supplierCreditReference}</a>:null}

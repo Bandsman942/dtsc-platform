@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { inventoryCostLayerValueSql } from "@/lib/enterprise/accounting/inventory-cost-basis";
 
 /** Transfer recognition dates come from immutable movements and posted journals.
  * The IN_TRANSIT record is a location dimension, not a fictitious warehouse.
@@ -20,9 +21,13 @@ export function verifiedInventoryTransfersSql(organizationId:string): Prisma.Sql
     LEFT JOIN "EnterpriseJournalEntry" rj ON rj."organizationId"=v."organizationId" AND rj.id=v."receiptJournalEntryId"
     CROSS JOIN LATERAL (
       SELECT COUNT(*) AS count,COALESCE(SUM(a."transferredQuantity"),0) AS quantity,
-        COALESCE(SUM(a."transferredQuantity"*a."unitCost"),0) AS value,
+        COALESCE(SUM(CASE WHEN l."exactTotalCostBasis" THEN
+          (DIV(2*l."totalCost"*1000000*a."quantityBefore"+l.quantity, NULLIF(2*l.quantity,0))
+          - DIV(2*l."totalCost"*1000000*a."remainingQuantity"+l.quantity, NULLIF(2*l.quantity,0))) * 0.000001
+          ELSE a."transferredQuantity"*a."unitCost" END),0) AS value,
         BOOL_AND(l.id IS NOT NULL AND l."inventoryItemId"=line."inventoryItemId" AND l."warehouseId"=t."sourceWarehouseId"
-          AND l."currencyCode"=v."currencyCode" AND l."unitCost"=a."unitCost") AS scoped
+          AND l."currencyCode"=v."currencyCode" AND l."unitCost"=a."unitCost"
+          AND a."quantityBefore"<=l.quantity AND (v."exactTotalCostBasis" OR NOT l."exactTotalCostBasis")) AS scoped
       FROM "EnterpriseInventoryTransferCostAllocation" a
       LEFT JOIN "EnterpriseInventoryCostLayer" l ON l."organizationId"=a."organizationId" AND l.id=a."sourceCostLayerId"
       WHERE a."organizationId"=v."organizationId" AND a."valuationId"=v.id
@@ -34,7 +39,9 @@ export function verifiedInventoryTransfersSql(organizationId:string): Prisma.Sql
       AND dm."sourceEntityId"=t.id AND dm."sourceLineId"=line.id AND dm.quantity=v.quantity
       AND dm."inventoryItemId"=line."inventoryItemId" AND dm."warehouseId"=t."sourceWarehouseId"
       AND dm."stockLotId" IS NOT DISTINCT FROM line."stockLotId" AND dm."storageLocationId" IS NOT DISTINCT FROM line."sourceLocationId"
-      AND allocation.count>0 AND allocation.scoped AND allocation.quantity=v.quantity AND allocation.value=v.quantity*v."unitCost"
+      AND allocation.count>0 AND allocation.scoped AND allocation.quantity=v.quantity
+      AND (CASE WHEN v."exactTotalCostBasis" THEN v."unitCost"=ROUND(v."totalCost"/NULLIF(v.quantity,0),6)
+        ELSE allocation.value=v.quantity*v."unitCost" END)
       AND v."totalCost"=ROUND(allocation.value,6)
       AND dj.status='POSTED' AND dj."postedAt" IS NOT NULL AND dj."reversedAt" IS NULL AND dj."reversalOfEntryId" IS NULL
       AND dj."sourceEntityType"='EnterpriseInventoryTransferValuation' AND dj."sourceEntityId"=v.id
@@ -51,6 +58,7 @@ export function verifiedInventoryTransfersSql(organizationId:string): Prisma.Sql
         AND rm."occurredAt">=dm."occurredAt" AND v."receivedAt">=v."dispatchedAt"
         AND rl."sourceMovementId"=rm.id AND rl."inventoryItemId"=line."inventoryItemId" AND rl."warehouseId"=rm."warehouseId"
         AND rl.quantity=v.quantity AND rl."unitCost"=v."unitCost" AND rl."totalCost"=v."totalCost" AND rl."currencyCode"=v."currencyCode"
+        AND rl."exactTotalCostBasis"=v."exactTotalCostBasis"
         AND rj.status='POSTED' AND rj."postedAt" IS NOT NULL AND rj."reversedAt" IS NULL AND rj."reversalOfEntryId" IS NULL
         AND rj."sourceEntityType"='EnterpriseInventoryTransferValuation' AND rj."sourceEntityId"=v.id
         AND rj."postingEvent"='INVENTORY_TRANSFER_RECEIVED' AND rj."postingVersion"=1
@@ -77,12 +85,12 @@ export function ordinaryInventoryHistorySql(organizationId: string, cutoff: Date
         ${pool?Prisma.sql`AND l."inventoryItemId"=${pool.inventoryItemId} AND l."warehouseId"=${pool.warehouseId}`:Prisma.empty}
     ), pools AS (
       SELECT "inventoryItemId","warehouseId",MIN("currencyCode") AS "currencyCode",
-        SUM("remainingQuantity") AS quantity, ROUND(SUM("remainingQuantity"*"unitCost"),6) AS value
+        SUM("remainingQuantity") AS quantity, ROUND(SUM(${inventoryCostLayerValueSql()}),6) AS value
       FROM layers GROUP BY "inventoryItemId","warehouseId"
       HAVING COUNT(DISTINCT "currencyCode")=1
         AND BOOL_AND("valuationMethod"='WEIGHTED_AVERAGE' AND layers.quantity>0
           AND "remainingQuantity">=0 AND "remainingQuantity"<=layers.quantity AND "unitCost">=0
-          AND "totalCost"=ROUND(layers.quantity*"unitCost",6))
+          AND "totalCost">=0 AND ("exactTotalCostBasis" OR "totalCost"=ROUND(layers.quantity*"unitCost",6)))
     ), verified_transfers AS (${verifiedInventoryTransfersSql(organizationId)}), movements AS (
       SELECT p."inventoryItemId",p."warehouseId",p."currencyCode",m.id,
         GREATEST(m."occurredAt",m."createdAt",e."createdAt",j."accountingDate",j."postedAt",
@@ -102,16 +110,22 @@ export function ordinaryInventoryHistorySql(organizationId: string, cutoff: Date
         AND j."sourceEntityType"='EnterpriseInventoryAccountingEvent' AND j."sourceEntityId"=e.id
         AND j."postingVersion"=1 AND j."functionalCurrencyCode"=p."currencyCode"
         AND e."currencyCode"=p."currencyCode" AND e.quantity=m.quantity AND e.quantity>0
-        AND e."unitCost">=0 AND e."totalCost"=ROUND(e.quantity*e."unitCost",6)
+        AND e."unitCost">=0 AND e."totalCost">=0
+        AND (e."exactTotalCostBasis" OR e."totalCost"=ROUND(e.quantity*e."unitCost",6))
         AND j."totalDebit"=e."totalCost" AND j."totalCredit"=e."totalCost"
         AND NOT EXISTS (SELECT 1 FROM "EnterpriseJournalReversal" r
           WHERE r."organizationId"=j."organizationId" AND r."originalEntryId"=j.id)
         AND (
           (m.direction='IN' AND l.id IS NOT NULL AND l.quantity=e.quantity AND l."unitCost"=e."unitCost"
-            AND l."totalCost"=e."totalCost" AND l."currencyCode"=e."currencyCode"
+            AND l."totalCost"=e."totalCost" AND l."currencyCode"=e."currencyCode" AND l."exactTotalCostBasis"=e."exactTotalCostBasis"
             AND ((e."eventType"='RECEIPT' AND j."postingEvent"='INVENTORY_RECEIPT_VALUED'
                   AND m."movementType" IN ('PURCHASE_RECEIPT','OPENING_BALANCE'))
-              OR (e."eventType"='RETAIL_RETURN' AND j."postingEvent"='RETAIL_POS_INVENTORY_RETURN')
+              OR (e."eventType"='RETAIL_RETURN' AND j."postingEvent"='RETAIL_POS_INVENTORY_RETURN'
+                AND (NOT e."exactTotalCostBasis" OR EXISTS (
+                  SELECT 1 FROM "EnterpriseInventoryAccountingEvent" origin WHERE origin."organizationId"=e."organizationId"
+                    AND origin.id=e."returnOriginEventId" AND origin."eventType"='ISSUE' AND origin.status='POSTED'
+                    AND origin."exactTotalCostBasis" AND origin."currencyCode"=e."currencyCode"
+                    AND origin."inventoryItemId"=e."inventoryItemId" AND origin.quantity>=e.quantity)))
               OR (e."eventType"='CUSTODY_RECOVERY' AND j."postingEvent"='INVENTORY_CUSTODY_RECOVERY_VALUED'
                   AND m."movementType"='CUSTODY_RECOVERY_IN')))
           OR (m.direction='OUT' AND l.id IS NULL AND (
@@ -124,7 +138,7 @@ export function ordinaryInventoryHistorySql(organizationId: string, cutoff: Date
                 SELECT 1 FROM "EnterpriseSupplierReturnRequest" r WHERE r."organizationId"=m."organizationId"
                   AND r.id=m."sourceEntityId" AND m."sourceEntityType"='EnterpriseSupplierReturnRequest'
                   AND r."dispatchMovementId"=m.id AND r."dispatchAccountingEventId"=e.id
-                  AND r.status IN ('DISPATCHED','RECONCILED') AND r.quantity=e.quantity AND r."totalCost"=e."totalCost"
+                  AND r.status IN ('DISPATCHED','RECONCILED') AND r.quantity=e.quantity AND r."totalCost"=e."totalCost" AND r."exactTotalCostBasis"=e."exactTotalCostBasis"
                   AND r."currencyCode"=e."currencyCode" AND r."inventoryItemId"=m."inventoryItemId"
                   AND r."warehouseId"=m."warehouseId" AND r."stockLotId"=m."stockLotId"
               ))

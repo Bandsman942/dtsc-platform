@@ -53,18 +53,22 @@ expect(
     purchases.includes("catalog.unitOfMeasure.symbol || catalog.unitOfMeasure.code") &&
     purchases.includes("data-dtsc-canonical-unit") &&
     purchases.includes('guide("unit")') &&
-    purchases.includes('guide("unitHelp")') &&
+    purchases.includes('"unitHelp"') &&
+    purchases.includes('unitConversionFor: id') &&
+    purchases.includes('expectedVersion: purchaseUnit.version') &&
     !purchases.includes('<Input value={item.unit}') &&
     !purchases.includes('items={unitChoices(locale)}'),
 );
 expect(
   "Operational lookups expose the catalog unit without creating a second reference source",
-  operationalLookups.includes('unitOfMeasure: { select: { id: true, code: true, symbol: true, name: true } }'),
+  operationalLookups.includes('unitOfMeasure: { select: { id: true, code: true, symbol: true, name: true, decimalScale: true } }'),
 );
 expect(
   "Purchase service remains authoritative for the persisted unit",
-  purchaseService.includes("const canonicalUnit = catalogItem.unitOfMeasure.symbol || catalogItem.unitOfMeasure.code || item.unit") &&
-    purchaseService.includes("unit: canonicalUnit"),
+  purchaseService.includes("const canonicalUnit = unitConversion?.sourceCode || catalogItem.unitOfMeasure.symbol || catalogItem.unitOfMeasure.code || item.unit") &&
+    purchaseService.includes("unit: canonicalUnit") &&
+    purchaseService.includes("resolveVersionedStockUnitConversionTx(tx") &&
+    purchaseService.includes("unitConversionJson: link.unitConversion"),
 );
 expect("Purchase form uses contextual help broadly", (purchases.match(/help=\{guide\(/g) || []).length >= 14);
 expect("Purchase lines expose explicit business labels", purchases.includes('guide("lineDescription")') && purchases.includes('guide("quantity")') && purchases.includes('guide("unit")') && purchases.includes('guide("unitPrice")') && purchases.includes('guide("taxRate")'));

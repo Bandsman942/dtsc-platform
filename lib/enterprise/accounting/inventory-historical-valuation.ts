@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { ordinaryInventoryHistorySql, verifiedInventoryTransfersSql } from "@/lib/enterprise/accounting/inventory-ordinary-history";
+import { inventoryCostLayerValueSql } from "@/lib/enterprise/accounting/inventory-cost-basis";
 import { assertAcquisitionValuationCutoffTx } from "@/lib/enterprise/accounting/inventory-acquisition-cost-guards";
 
 /**
@@ -130,7 +131,7 @@ export async function inventoryValuationAtSqlTx(
   return Prisma.sql`
     WITH verified_history AS (${verifiedHistory}), ordinary_history AS (${ordinaryInventoryHistorySql(organizationId, cutoff)}), transfer_evidence AS (${transferEvidence})
     SELECT l."inventoryItemId", l."warehouseId", l."currencyCode", l."remainingQuantity" AS quantity,
-      l."remainingQuantity"*l."unitCost" AS value, 'CURRENT_LAYER_PROJECTION'::text AS "valuationBasis"
+      ${inventoryCostLayerValueSql(Prisma.sql`l.`)} AS value, 'CURRENT_LAYER_PROJECTION'::text AS "valuationBasis"
     FROM "EnterpriseInventoryCostLayer" l
     WHERE l."organizationId"=${organizationId} AND l."effectiveAt"<=${cutoff}
       AND NOT EXISTS (SELECT 1 FROM verified_history h WHERE h."layerId"=l.id)

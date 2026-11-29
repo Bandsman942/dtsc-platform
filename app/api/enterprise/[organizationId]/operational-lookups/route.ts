@@ -4,6 +4,7 @@ import { writeApiLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { formatEnterpriseBusinessDate, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
 import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
+import { listStockUnitConversions } from "@/lib/enterprise/inventory/stock-unit-conversion";
 import type { EnterpriseFinanceModuleCode } from "@/lib/enterprise/accounting/constants";
 import { prisma } from "@/lib/prisma";
 
@@ -37,7 +38,8 @@ export async function GET(req: Request, { params }: Params) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { organizationId } = await params;
-  const moduleCode = (new URL(req.url).searchParams.get("module") || "").toUpperCase();
+  const searchParams = new URL(req.url).searchParams;
+  const moduleCode = (searchParams.get("module") || "").toUpperCase();
   if (!COMMON_MODULES.has(moduleCode) && !FINANCE_MODULES.has(moduleCode as EnterpriseFinanceModuleCode)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -48,6 +50,18 @@ export async function GET(req: Request, { params }: Params) {
   } else {
     const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode, action: "read" });
     if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  if (["SUPPLIERS_PURCHASES", "SALES_QUOTES_ORDERS"].includes(moduleCode) && searchParams.has("unitConversionFor")) {
+    const id = searchParams.get("unitConversionFor")?.trim();
+    if (!id || id.length > 180) return NextResponse.json({ error: "PURCHASE_UNIT_LOOKUP_INVALID" }, { status: 400 });
+    const catalog = await prisma.enterpriseCatalogItem.findFirst({
+      where: { organizationId, id, status: "ACTIVE", archivedAt: null, trackInventory: true, itemType: { notIn: ["SERVICE", "FEE", "SUBSCRIPTION"] } },
+      select: { id: true, unitOfMeasure: { select: { id: true, code: true, decimalScale: true, status: true, archivedAt: true } } },
+    });
+    const options = catalog ? await listStockUnitConversions(prisma, organizationId, catalog.id, catalog.unitOfMeasure) : [];
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "operational-lookups", moduleCode, view: "commercial-unit-conversions" } });
+    return NextResponse.json({ options }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
   const [
@@ -119,7 +133,7 @@ export async function GET(req: Request, { params }: Params) {
       where: { organizationId, status: "ACTIVE", archivedAt: null },
       orderBy: { catalogItem: { name: "asc" } },
       take: 3000,
-      select: { id: true, minimumQuantity: true, catalogItem: { select: { id: true, code: true, sku: true, name: true } } },
+      select: { id: true, minimumQuantity: true, catalogItem: { select: { id: true, code: true, sku: true, name: true, unitOfMeasure: { select: { symbol: true, decimalScale: true } } } } },
     }),
     prisma.enterpriseProject.findMany({
       where: { organizationId, archivedAt: null, status: { notIn: ["CANCELLED", "ARCHIVED"] } },
@@ -170,7 +184,7 @@ export async function GET(req: Request, { params }: Params) {
         currency: true,
         indicativeSalePrice: true,
         indicativeCost: true,
-        unitOfMeasure: { select: { id: true, code: true, symbol: true, name: true } },
+        unitOfMeasure: { select: { id: true, code: true, symbol: true, name: true, decimalScale: true } },
       },
     }),
     prisma.enterpriseSalesOrder.findMany({
@@ -240,7 +254,7 @@ export async function GET(req: Request, { params }: Params) {
     sites,
     warehouses,
     locations,
-    inventoryItems: inventoryItems.map((item) => ({ id: item.id, minimumQuantity: item.minimumQuantity, catalogItemId: item.catalogItem.id, code: item.catalogItem.code, sku: item.catalogItem.sku, name: item.catalogItem.name })),
+    inventoryItems: inventoryItems.map((item) => ({ id: item.id, minimumQuantity: item.minimumQuantity, catalogItemId: item.catalogItem.id, code: item.catalogItem.code, sku: item.catalogItem.sku, name: item.catalogItem.name, unitOfMeasure: item.catalogItem.unitOfMeasure })),
     projects,
     payrollPeriods: financePayrollPeriods,
     payrollRuns,

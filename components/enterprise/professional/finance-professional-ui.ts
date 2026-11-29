@@ -7,6 +7,7 @@ export type FinanceLocale = "fr" | "en";
 const STATUS_LABELS: Record<FinanceLocale, Record<string, string>> = {
   fr: {
     RESOLVED_CANONICAL: "Justifié par une opération liée",
+    SENT: "Envoyé", ACCEPTED: "Accepté", EXPIRED: "Expiré", CONVERTED: "Converti", ORDERED: "Commandé", PARTIALLY_RECEIVED: "Partiellement reçu", RECEIVED: "Reçu", IN_FULFILLMENT: "En cours de livraison", PARTIALLY_FULFILLED: "Partiellement livré", FULFILLED: "Livré",
     DRAFT: "Brouillon", SUBMITTED: "Soumis", IN_REVIEW: "En revue", PENDING_REVIEW: "En attente de revue", REVIEWED: "Revu",
     PENDING_APPROVAL: "En attente de validation", APPROVED: "Approuvé", ISSUED: "Émis", POSTED: "Comptabilisé", PARTIALLY_PAID: "Partiellement payé",
     PAID: "Payé", OVERDUE: "En retard", DISPUTED: "En litige", WRITTEN_OFF: "Passé en irrécouvrable", CANCELLED: "Annulé", VOID: "Invalidé", VOIDED: "Invalidé",
@@ -15,10 +16,11 @@ const STATUS_LABELS: Record<FinanceLocale, Record<string, string>> = {
     ACTIVE: "Actif", INACTIVE: "Inactif", SUSPENDED: "Suspendu", OPEN: "Ouverte", CLOSING: "Clôture en préparation", PENDING_VALIDATION: "En attente de validation",
     VALIDATED: "Validée", SOFT_CLOSED: "Clôture provisoire", CLOSED: "Fermé", LOCKED: "Verrouillé", PREPARED: "Préparé", IN_PROGRESS: "En cours",
     COMPLETED: "Terminé", EXECUTED: "Exécuté", FAILED: "Échec", IMPORTED: "Importé", READY: "Prêt", BLOCKED: "Bloqué", PUBLISHED: "Publié", DEPRECATED: "Remplacé",
-    REOPENED: "Réouvert", MATCHED: "Rapproché", UNMATCHED: "À rapprocher", PENDING: "En attente", PLANNED: "Planifié"
+    REOPENED: "Réouvert", VARIANCE: "Écart à vérifier", OVERRIDDEN: "Écart validé", MATCHED: "Rapproché", UNMATCHED: "À rapprocher", PENDING: "En attente", PLANNED: "Planifié"
   },
   en: {
     RESOLVED_CANONICAL: "Explained by a linked operation",
+    SENT: "Sent", ACCEPTED: "Accepted", EXPIRED: "Expired", CONVERTED: "Converted", ORDERED: "Ordered", PARTIALLY_RECEIVED: "Partially received", RECEIVED: "Received", IN_FULFILLMENT: "Being fulfilled", PARTIALLY_FULFILLED: "Partially fulfilled", FULFILLED: "Fulfilled",
     DRAFT: "Draft", SUBMITTED: "Submitted", IN_REVIEW: "In review", PENDING_REVIEW: "Pending review", REVIEWED: "Reviewed", PENDING_APPROVAL: "Pending approval",
     APPROVED: "Approved", ISSUED: "Issued", POSTED: "Posted", PARTIALLY_PAID: "Partially paid", PAID: "Paid", OVERDUE: "Overdue", DISPUTED: "Disputed",
     WRITTEN_OFF: "Written off", CANCELLED: "Cancelled", VOID: "Voided", VOIDED: "Voided", CREDIT_NOTE: "Credit note", REJECTED: "Rejected", RETURNED: "Returned for correction",
@@ -26,7 +28,7 @@ const STATUS_LABELS: Record<FinanceLocale, Record<string, string>> = {
     REVERSED: "Reversed", ACTIVE: "Active", INACTIVE: "Inactive", SUSPENDED: "Suspended", OPEN: "Open", CLOSING: "Closing", PENDING_VALIDATION: "Pending validation",
     VALIDATED: "Validated", SOFT_CLOSED: "Soft closed", CLOSED: "Closed", LOCKED: "Locked", PREPARED: "Prepared", IN_PROGRESS: "In progress", COMPLETED: "Completed",
     EXECUTED: "Executed", FAILED: "Failed", IMPORTED: "Imported", READY: "Ready", BLOCKED: "Blocked", PUBLISHED: "Published", DEPRECATED: "Superseded", REOPENED: "Reopened",
-    MATCHED: "Matched", UNMATCHED: "To reconcile", PENDING: "Pending", PLANNED: "Planned"
+    VARIANCE: "Variance to review", OVERRIDDEN: "Variance approved", MATCHED: "Matched", UNMATCHED: "To reconcile", PENDING: "Pending", PLANNED: "Planned"
   }
 };
 

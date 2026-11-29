@@ -57,6 +57,8 @@ export type CatalogItem = {
   indicativeCost: string | number | null;
   currency: string | null;
   trackInventory: boolean;
+  unitOfMeasure?: { name: string; symbol: string | null; decimalScale: number };
+  unitConversions?:Array<{sourceUnitId:string;sourceCode:string;sourceName:string;sourceScale:number;targetCode:string;targetScale:number;factor:string;version:number}>;
   inventoryItemId?: string | null;
   allowNegativeStock?: boolean;
   availableQuantity?: string | number | null;

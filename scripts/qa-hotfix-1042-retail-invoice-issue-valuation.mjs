@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import { createRequire } from "node:module";
+import { workflowTestLoader } from "./lib/workflow-test-loader.mjs";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
+const loadReal = workflowTestLoader({ "@/lib/enterprise/workflows/domain-events": {} });
 class AccountingError extends Error {
   constructor(code, status) { super(code); this.code = code; this.status = status; }
 }
@@ -42,7 +44,7 @@ vm.runInNewContext(compiled, {
     if (id === "@/lib/enterprise/accounting/helpers") return {};
     if (id === "@/lib/enterprise/accounting/posting-service") return {};
     if (id === "@/lib/prisma") return {};
-    return require(id);
+    return loadReal(id);
   },
 });
 const { valueRetailInvoiceFulfillmentIssueTx: issue } = unit.exports;

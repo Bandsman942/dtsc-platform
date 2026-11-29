@@ -28,19 +28,22 @@ import {
 import { enterpriseV2Mutation, useEnterpriseV2Collection } from "@/components/enterprise/core-v2/use-enterprise-v2-collection";
 import { EnterpriseApproverSelect } from "@/components/enterprise/enterprise-approver-select";
 import { PurchaseReceiptTrace } from "@/components/enterprise/core-v2/purchase-receipt-trace";
-import { FinanceDateFilter, FinanceExportControls } from "@/components/enterprise/professional/finance-design2-controls";
+import { FinanceAmountScopes, FinanceDateFilter, FinanceExportControls } from "@/components/enterprise/professional/finance-design2-controls";
 import type { ProcurementUiCapabilities } from "@/components/enterprise/professional/enterprise-procurement-operations-workspace";
-import { enterpriseCoreT, type EnterpriseCoreKey } from "@/lib/enterprise-core-i18n";
+import { enterpriseCoreIntlLocale, enterpriseCoreT, type EnterpriseCoreKey } from "@/lib/enterprise-core-i18n";
+import { inventoryQuantityMicrounits, inventoryQuantityStep, isInventoryQuantityInputValid, localizeInventoryQuantity, projectInventoryQuantityInput } from "@/lib/enterprise/inventory/quantity-display";
 import { purchaseFormGuidance, type PurchaseFormGuidanceKey } from "@/lib/enterprise/purchase-form-i18n";
 
 type PurchaseListItem = { pendingAssignedApproval?: { id: string; revision: number } | null; id: string; reference: string; title: string; description: string | null; status: string; priority: string; supplierId: string | null; requestedByUserId: string; buyerUserId: string | null; createdByUserId: string; departmentId: string | null; requestId: string | null; budgetLineId: string | null; currency: string; totalAmount: string | number; expectedAt: string | null; revision: number; createdAt: string; supplier: { id: string; legalName: string; displayName: string | null; status: string } | null; budgetLine: { id: string; name: string; budget: { id: string; reference: string; title: string; currency: string; status: string } } | null; _count: { items: number; receipts: number } };
 type PurchaseDetail = PurchaseListItem & { items: Array<{ id: string; description: string; quantity: string | number; unit: string; unitPrice: string | number; taxRate: string | number; lineTotal: string | number }>; receipts: Array<{ id: string; reference: string; receivedAt: string; items: Array<{ purchaseItemId: string; quantityReceived: string | number }> }>; supplier: PurchaseListItem["supplier"] };
 type PurchaseOperationalLink = { id: string; siteId: string | null; destinationWarehouseId: string | null; expectedReceiptType: string } | null;
-type PurchaseItemCatalogLink = { purchaseItemId: string; catalogItemId: string | null; unitOfMeasureId: string | null; expectedItemType: string };
-type DetailPayload = { purchase: PurchaseDetail; approvals: Array<{ id: string; status: string; revision: number; approverUserId: string; decisionComment: string | null }>; events: Array<{ id: string; summary: string; createdAt: string }>; comments: Array<{ id: string; content: string; createdAt: string }>; operationalLink: PurchaseOperationalLink; itemCatalogLinks: PurchaseItemCatalogLink[]; inventoryRules?: Array<{ catalogItemId: string; lotTracking: boolean; expiryTracking: boolean }> };
+type PurchaseUnitOption = { sourceUnitId: string; sourceCode: string; sourceName?: string; sourceScale: number; targetCode: string; targetScale: number; factor: string; version: number };
+type PurchaseItemCatalogLink = { purchaseItemId: string; catalogItemId: string | null; unitOfMeasureId: string | null; expectedItemType: string; unitConversionJson?: PurchaseUnitOption | null };
+type ReceiptQuantity = { purchaseItemId: string; remaining: string; decimalScale: number | null; stockScale?: number; factor?: string; stockUnit?: string };
+type DetailPayload = { purchase: PurchaseDetail; approvals: Array<{ id: string; status: string; revision: number; approverUserId: string; decisionComment: string | null }>; events: Array<{ id: string; summary: string; createdAt: string }>; comments: Array<{ id: string; content: string; createdAt: string }>; operationalLink: PurchaseOperationalLink; itemCatalogLinks: PurchaseItemCatalogLink[]; inventoryRules?: Array<{ catalogItemId: string; lotTracking: boolean; expiryTracking: boolean }>; receiptQuantities: ReceiptQuantity[] };
 type SupplierChoice = EnterpriseChoice & { status?: string };
 type LegacyRecord = { id: string; title: string; description: string | null; status: string; updatedAt: string };
-type CatalogChoice = { id: string; code: string; sku: string | null; name: string; itemType: string; currency: string | null; indicativeCost: string | number | null; unitOfMeasure: { id: string; code: string; symbol: string; name: string } };
+type CatalogChoice = { id: string; code: string; sku: string | null; name: string; itemType: string; currency: string | null; indicativeCost: string | number | null; unitOfMeasure: { id: string; code: string; symbol: string; name: string; decimalScale: number } };
 type SiteChoice = { id: string; code: string; name: string };
 type WarehouseChoice = { id: string; siteId: string; code: string; name: string };
 type LocationChoice = { id: string; warehouseId: string; code: string; name: string };
@@ -50,7 +53,7 @@ function receiptRule(payload: DetailPayload | null, purchaseItemId: string) {
   const catalogId = payload?.itemCatalogLinks.find((entry) => entry.purchaseItemId === purchaseItemId)?.catalogItemId;
   return catalogId ? payload?.inventoryRules?.find((rule) => rule.catalogItemId === catalogId) : undefined;
 }
-type DraftItem = { catalogItemId: string; description: string; quantity: string; unit: string; unitPrice: string; taxRate: string };
+type DraftItem = { catalogItemId: string; description: string; quantity: string; unit: string; unitPrice: string; taxRate: string; purchaseUnit?: PurchaseUnitOption };
 type PendingPurchaseAction = { item: PurchaseListItem; action: "ORDER" | "CLOSE" | "CANCEL"; label: string };
 
 const purchaseStatuses = ["DRAFT", "PENDING_APPROVAL", "APPROVED", "ORDERED", "PARTIALLY_RECEIVED", "RECEIVED", "CLOSED", "REJECTED", "CANCELLED"];
@@ -88,6 +91,7 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
   const [requests, setRequests] = useState<EnterpriseChoice[]>([]);
   const [budgetLines, setBudgetLines] = useState<EnterpriseChoice[]>([]);
   const [catalogItems, setCatalogItems] = useState<CatalogChoice[]>([]);
+  const [purchaseUnitOptions, setPurchaseUnitOptions] = useState<Record<string, PurchaseUnitOption[] | "error">>({});
   const [sites, setSites] = useState<SiteChoice[]>([]);
   const [warehouses, setWarehouses] = useState<WarehouseChoice[]>([]);
   const [locations, setLocations] = useState<LocationChoice[]>([]);
@@ -99,6 +103,35 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
   const [draftItems, setDraftItems] = useState<DraftItem[]>([emptyDraftItem()]);
   const [message, setMessage] = useState("");
   useToastMessage(message);
+  const catalogById = useMemo(() => new Map(catalogItems.map((item) => [item.id, item])), [catalogItems]);
+  const draftCatalogKey = createOpen || editTarget
+    ? JSON.stringify([...new Set(draftItems.map(item => item.catalogItemId).filter(Boolean))].sort()) : "";
+  const receiptLines = (receiveTarget?.receiptQuantities ?? []).filter((line) => line.remaining !== "0" && !line.remaining.startsWith("-"));
+
+  useEffect(() => {
+    setPurchaseUnitOptions({});
+    if (!draftCatalogKey) return;
+    const controller = new AbortController();
+    const ids = JSON.parse(draftCatalogKey) as string[];
+    async function loadOption(id: string) {
+      const params = new URLSearchParams({ module: "SUPPLIERS_PURCHASES", unitConversionFor: id });
+      try {
+        const response = await fetch(`/api/enterprise/${encodeURIComponent(organizationId)}/operational-lookups?${params}`, { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("PURCHASE_UNIT_LOOKUP_FAILED");
+        const body = await response.json() as { options: PurchaseUnitOption[] };
+        if (!controller.signal.aborted) setPurchaseUnitOptions(previous => ({ ...previous, [id]: body.options }));
+      } catch {
+        if (!controller.signal.aborted) setPurchaseUnitOptions(previous => ({ ...previous, [id]: "error" }));
+      }
+    }
+    async function loadAllOptions() {
+      for (let offset = 0; offset < ids.length && !controller.signal.aborted; offset += 6) {
+        await Promise.all(ids.slice(offset, offset + 6).map(loadOption));
+      }
+    }
+    void loadAllOptions();
+    return () => controller.abort();
+  }, [draftCatalogKey, organizationId]);
 
   useEffect(() => {
     if (!linkedPurchaseId) return;
@@ -175,7 +208,13 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
     try {
       const body = await loadDetail(item);
       const linkByItem = new Map(body.itemCatalogLinks.map((link) => [link.purchaseItemId, link]));
-      setDraftItems(body.purchase.items.map((purchaseItem) => ({ catalogItemId: linkByItem.get(purchaseItem.id)?.catalogItemId || "", description: purchaseItem.description, quantity: String(purchaseItem.quantity), unit: purchaseItem.unit, unitPrice: String(purchaseItem.unitPrice), taxRate: String(purchaseItem.taxRate) })));
+      setDraftItems(body.purchase.items.map((purchaseItem) => {
+        const link = linkByItem.get(purchaseItem.id);
+        return { catalogItemId: link?.catalogItemId || "", description: purchaseItem.description, quantity: String(purchaseItem.quantity),
+          unit: purchaseItem.unit, unitPrice: String(purchaseItem.unitPrice), taxRate: String(purchaseItem.taxRate),
+          purchaseUnit: link?.unitConversionJson ?? undefined,
+        };
+      }));
       setPurchaseSiteId(body.operationalLink?.siteId || "");
       setPurchaseWarehouseId(body.operationalLink?.destinationWarehouseId || "");
       setEditTarget(body);
@@ -186,8 +225,17 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
   async function submitPurchase(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (formSubmitting) return;
+    if (draftItems.some(item => item.purchaseUnit
+      ? !projectInventoryQuantityInput(item.quantity, item.purchaseUnit.sourceScale, item.purchaseUnit.factor, item.purchaseUnit.targetScale)
+      : !isInventoryQuantityInputValid(item.quantity, catalogById.get(item.catalogItemId)?.unitOfMeasure.decimalScale))) {
+      setMessage(guide("quantityPrecisionInvalid"));
+      return;
+    }
     const form = Object.fromEntries(new FormData(event.currentTarget).entries());
-    const items = draftItems.map((item) => ({ ...item, quantity: Number(item.quantity), unitPrice: Number(item.unitPrice), taxRate: Number(item.taxRate) }));
+    const items = draftItems.map(({ purchaseUnit, ...item }) => ({
+      ...item, unitPrice: Number(item.unitPrice), taxRate: Number(item.taxRate),
+      ...(purchaseUnit ? { commercialUnit: { sourceUnitId: purchaseUnit.sourceUnitId, expectedVersion: purchaseUnit.version } } : {}),
+    }));
     setFormSubmitting(true);
     try {
       if (editTarget) await enterpriseV2Mutation(`/api/enterprise/${organizationId}/purchases/${editTarget.purchase.id}`, "PATCH", { ...form, revision: editTarget.purchase.revision, siteId: purchaseSiteId, destinationWarehouseId: purchaseWarehouseId, items });
@@ -250,24 +298,42 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
     } catch (error) { setMessage(error instanceof Error ? error.message : "LOAD_FAILED"); }
   }
 
-  function totalPreviouslyReceived(payload: DetailPayload, purchaseItemId: string) {
-    return payload.purchase.receipts.reduce((sum, receipt) => sum + receipt.items.filter((item) => item.purchaseItemId === purchaseItemId).reduce((lineSum, item) => lineSum + Number(item.quantityReceived || 0), 0), 0);
-  }
-
   async function receive(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!receiveTarget || receiveSubmitting) return;
     const form = new FormData(event.currentTarget);
-    const items = receiveTarget.purchase.items.map((item) => ({ purchaseItemId: item.id, quantityReceived: Number(form.get(`quantity_${item.id}`) || 0) })).filter((item) => item.quantityReceived > 0);
-    if (!items.length) { setMessage(guide("receiptQuantity")); return; }
-    const lotAllocations = items.filter((item) => receiptRule(receiveTarget, item.purchaseItemId)?.lotTracking).map((item) => ({ purchaseItemId: item.purchaseItemId, batches: (receiptBatches[item.purchaseItemId] || []).filter((batch) => batch.lotNumber.trim() || batch.quantity || batch.productionDate || batch.expiryDate).map((batch) => ({ lotNumber: batch.lotNumber.trim(), productionDate: batch.productionDate || null, expiryDate: batch.expiryDate || null, quantity: Number(batch.quantity) })) }));
-    for (const allocation of lotAllocations) {
-      const expected = items.find((item) => item.purchaseItemId === allocation.purchaseItemId)!.quantityReceived;
-      const rule = receiptRule(receiveTarget, allocation.purchaseItemId);
-      if (!allocation.batches.length || allocation.batches.some((batch) => !batch.lotNumber || !Number.isFinite(batch.quantity) || batch.quantity <= 0 || (rule?.expiryTracking && !batch.expiryDate)) || Math.abs(allocation.batches.reduce((sum, batch) => sum + batch.quantity, 0) - expected) > 0.0000001) {
-        setMessage(guide("receiptBatchInvalid")); return;
+    const items: Array<{ purchaseItemId: string; quantityReceived: string }> = [];
+    const lotAllocations: Array<{ purchaseItemId: string; batches: Array<{ lotNumber: string; productionDate: string | null; expiryDate: string | null; quantity: string }> }> = [];
+    for (const { purchaseItemId, decimalScale, remaining, stockScale, factor } of receiptLines) {
+      const quantityReceived = String(form.get(`quantity_${purchaseItemId}`) ?? "").trim();
+      if (!quantityReceived || /^0+(?:\.0+)?$/.test(quantityReceived)) continue;
+      const scale = decimalScale ?? undefined;
+      if (scale === undefined || !isInventoryQuantityInputValid(quantityReceived, scale)) {
+        setMessage(guide("quantityPrecisionInvalid"));
+        return;
       }
+      const requested = inventoryQuantityMicrounits(quantityReceived);
+      if (requested > inventoryQuantityMicrounits(remaining)) {
+        setMessage(guide("receiptQuantity"));
+        return;
+      }
+      const projected = factor ? projectInventoryQuantityInput(quantityReceived, scale, factor, stockScale ?? scale) : quantityReceived;
+      if (!projected) { setMessage(guide("quantityPrecisionInvalid")); return; }
+      items.push({ purchaseItemId, quantityReceived });
+      const rule = receiptRule(receiveTarget, purchaseItemId);
+      if (!rule?.lotTracking) continue;
+      const batches = (receiptBatches[purchaseItemId] || [])
+        .filter((batch) => batch.lotNumber.trim() || batch.quantity || batch.productionDate || batch.expiryDate)
+        .map((batch) => ({ lotNumber: batch.lotNumber.trim(), productionDate: batch.productionDate || null, expiryDate: batch.expiryDate || null, quantity: batch.quantity.trim() }));
+      if (!batches.length || batches.some((batch) => !batch.lotNumber || !isInventoryQuantityInputValid(batch.quantity, stockScale ?? scale) || (rule.expiryTracking && !batch.expiryDate))
+        || new Set(batches.map((batch) => batch.lotNumber)).size !== batches.length
+        || batches.reduce((sum, batch) => sum + inventoryQuantityMicrounits(batch.quantity), BigInt(0)) !== inventoryQuantityMicrounits(projected)) {
+        setMessage(guide("receiptBatchInvalid"));
+        return;
+      }
+      lotAllocations.push({ purchaseItemId, batches });
     }
+    if (!items.length) { setMessage(guide("receiptQuantity")); return; }
     setReceiveSubmitting(true);
     try {
       await enterpriseV2Mutation(`/api/enterprise/${organizationId}/purchases/${receiveTarget.purchase.id}/receive`, "POST", { revision: receiveTarget.purchase.revision, receivedAt: new Date().toISOString(), warehouseId: receiveWarehouseId, storageLocationId: receiveLocationId, notes: String(form.get("notes") || ""), items, lotAllocations });
@@ -307,7 +373,7 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
   const actionRequiresReason = pendingAction?.action === "CANCEL";
 
   return <div className="grid min-w-0 gap-3">
-    <ModuleMetrics className="lg:[&>div]:grid-cols-5" label={t("purchases.indicators")}><ErpDesign2Metric tone="slate" label={t("purchases.metric.drafts")} value={metrics.drafts || 0} /><ErpDesign2Metric tone="amber" label={t("purchases.metric.pending")} value={metrics.pending || 0} /><ErpDesign2Metric tone="sky" label={t("purchases.metric.ordered")} value={metrics.ordered || 0} /><ErpDesign2Metric tone="violet" label={t("purchases.metric.receiving")} value={metrics.receiving || 0} /><ErpDesign2Metric tone="emerald" label={t("purchases.metric.received")} value={metrics.received || 0} /></ModuleMetrics>
+    <ModuleMetrics className="lg:[&>div]:grid-cols-5" label={t("purchases.indicators")}><ErpDesign2Metric tone="slate" label={t("purchases.metric.drafts")} value={collection.loading || collection.error ? "—" : metrics.drafts ?? 0} /><ErpDesign2Metric tone="amber" label={t("purchases.metric.pending")} value={collection.loading || collection.error ? "—" : metrics.pending ?? 0} /><ErpDesign2Metric tone="sky" label={t("purchases.metric.ordered")} value={collection.loading || collection.error ? "—" : metrics.ordered ?? 0} /><ErpDesign2Metric tone="violet" label={t("purchases.metric.receiving")} value={collection.loading || collection.error ? "—" : metrics.receiving ?? 0} /><ErpDesign2Metric tone="emerald" label={t("purchases.metric.received")} value={collection.loading || collection.error ? "—" : metrics.received ?? 0} /></ModuleMetrics>
     <ErpDesign2RegisterSection title={t("purchases.section.title")} description={t("purchases.section.description")} count={`${collection.pagination.total}`} action={capabilities.canWrite ? <Button onClick={startCreate} className="bg-dtsc-blue text-white"><Plus className="h-4 w-4" />{t("purchases.new")}</Button> : undefined}>
       <div data-purchase-design2 className="grid gap-3 border-y border-dtsc-border py-3">
         <div role="group" aria-label={t("purchases.filter.status")} className="flex min-w-0 gap-2 overflow-x-auto pb-1">{["", ...purchaseStatuses].map((value) => <button type="button" key={value} aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500 ${status === value ? "border-dtsc-blue bg-dtsc-blue text-white" : "border-dtsc-border bg-dtsc-page text-dtsc-ink"}`}>{value ? statusLabel(locale, value) : t("purchases.filter.all")}</button>)}</div>
@@ -323,6 +389,7 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
           ]} />
         </div>
       </div>
+      {!collection.loading && !collection.error ? <FinanceAmountScopes totals={collection.meta} locale={displayLocale} /> : null}
       {collection.loading ? <p className="py-8 text-center text-sm text-dtsc-muted">{t("common.loading")}</p> : collection.items.length ? <BusinessList ariaLabel={t("purchases.aria")}>{collection.items.map((item) => <BusinessListItem key={item.id} title={`${item.reference} · ${item.title}`} status={<StatusBadge tone={statusTone(item.status)}>{statusLabel(locale, item.status)}</StatusBadge>} meta={`${item.supplier?.displayName || item.supplier?.legalName || t("purchases.supplierPending")} · ${formatEnterpriseAmount(item.totalAmount, item.currency, locale)}`} description={`${t("purchases.itemsCount", { count: item._count.items })}${item.budgetLine ? ` · ${item.budgetLine.budget.reference} / ${item.budgetLine.name}` : ` · ${t("purchases.unbudgeted")}`}${item.expectedAt ? ` · ${t("purchases.expected", { date: formatEnterpriseDate(item.expectedAt, locale) })}` : ""}`} onOpen={() => void openDetail(item)} openLabel={t("purchases.openNamed", { reference: item.reference })} actions={<ContextActions label={t("purchases.actions")} actions={actionsFor(item)} />} />)}</BusinessList> : <EmptyState compact title={t("purchases.noPurchases")} description={collection.error || t("purchases.noMatch")} />}
       <div className="mt-3 flex justify-between border-t border-dtsc-border pt-3 text-sm text-dtsc-muted"><span>{t("common.page", { current: collection.pagination.page, total: collection.pagination.pageCount })}</span><div className="flex gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{t("common.previous")}</Button><Button variant="outline" disabled={page >= collection.pagination.pageCount} onClick={() => setPage((value) => value + 1)}>{t("common.next")}</Button></div></div>
     </ErpDesign2RegisterSection>
@@ -353,14 +420,34 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
         <Field label={t("purchases.form.description")} help={guide("description")}><textarea name="description" defaultValue={formTarget?.description || ""} className="min-h-24 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink md:text-sm" /></Field>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 border-y border-dtsc-border py-4">
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-3"><div className="min-w-0"><strong className="block break-words text-dtsc-ink">{t("purchases.form.items")}</strong><p className="mt-1 max-w-3xl break-words text-sm leading-6 text-dtsc-muted">{guide("items")}</p></div><Button type="button" variant="outline" onClick={() => setDraftItems((items) => [...items, emptyDraftItem()])}><Plus className="h-4 w-4" />{t("purchases.form.line")}</Button></div>
-          {draftItems.map((item, index) => <div key={index} className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_minmax(0,.7fr)_minmax(0,.8fr)_minmax(0,1fr)_minmax(0,.8fr)]">
-            <Field label={guide("catalogItem")} help={guide("catalogItemHelp")} required><NativeSelect value={item.catalogItemId} onChange={(value) => { const catalog = catalogItems.find((entry) => entry.id === value); setDraftItems((items) => items.map((entry, itemIndex) => itemIndex === index ? { ...entry, catalogItemId: value, description: catalog?.name || entry.description, unit: catalog ? (catalog.unitOfMeasure.symbol || catalog.unitOfMeasure.code) : "", unitPrice: catalog?.indicativeCost != null ? String(catalog.indicativeCost) : entry.unitPrice } : entry)); }} items={catalogChoices} required /></Field>
+          {draftItems.map((item, index) => {
+            const catalog = catalogById.get(item.catalogItemId);
+            const step = inventoryQuantityStep(item.purchaseUnit?.sourceScale ?? catalog?.unitOfMeasure.decimalScale);
+            const fetched = purchaseUnitOptions[item.catalogItemId];
+            const conversions = Array.isArray(fetched) ? fetched : [];
+            const choiceId = (unit: PurchaseUnitOption) => `${unit.sourceUnitId}:${unit.version}`;
+            const saved = item.purchaseUnit;
+            const choices = saved && !conversions.some(unit => choiceId(unit) === choiceId(saved)) ? [saved, ...conversions] : conversions;
+            return <div key={index} className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_minmax(0,.7fr)_minmax(0,.8fr)_minmax(0,1fr)_minmax(0,.8fr)]">
+            <Field label={guide("catalogItem")} help={guide("catalogItemHelp")} required><NativeSelect value={item.catalogItemId} onChange={(value) => { const catalog = catalogById.get(value); setDraftItems((items) => items.map((entry, itemIndex) => itemIndex === index ? { ...entry, catalogItemId: value, description: catalog?.name || entry.description, unit: catalog ? (catalog.unitOfMeasure.symbol || catalog.unitOfMeasure.code) : "", purchaseUnit: undefined, unitPrice: catalog?.indicativeCost != null ? String(catalog.indicativeCost) : entry.purchaseUnit ? "" : entry.unitPrice } : entry)); }} items={catalogChoices} required /></Field>
             <Field label={guide("lineDescription")} help={guide("lineDescriptionHelp")} required><Input value={item.description} onChange={(event) => setDraftItems((items) => items.map((entry, itemIndex) => itemIndex === index ? { ...entry, description: event.target.value } : entry))} required /></Field>
-            <Field label={guide("quantity")} help={guide("quantityHelp")} required><Input value={item.quantity} onChange={(event) => setDraftItems((items) => items.map((entry, itemIndex) => itemIndex === index ? { ...entry, quantity: event.target.value } : entry))} type="number" min="0.001" step="0.001" required /></Field>
-            <Field label={guide("unit")} help={guide("unitHelp")} required><div data-dtsc-canonical-unit aria-live="polite" className="flex h-11 min-w-0 items-center rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-semibold text-dtsc-ink md:text-sm">{item.unit || t("common.notSpecified")}</div></Field>
-            <Field label={guide("unitPrice")} help={guide("unitPriceHelp")} required><Input value={item.unitPrice} onChange={(event) => setDraftItems((items) => items.map((entry, itemIndex) => itemIndex === index ? { ...entry, unitPrice: event.target.value } : entry))} type="number" min="0" step="0.01" required /></Field>
+            <Field label={guide("quantity")} help={item.purchaseUnit ? guide("purchaseQuantityUnitHelp") : guide("quantityHelp")} required><Input value={item.quantity} onChange={(event) => setDraftItems((items) => items.map((entry, itemIndex) => itemIndex === index ? { ...entry, quantity: event.target.value } : entry))} type="number" min={step} step={step} max="1000000" inputMode="decimal" disabled={!step} required /></Field>
+            <Field label={guide("unit")} help={guide(fetched === "error" ? "purchaseUnitLookupError" : choices.length ? "purchaseUnitConfigured" : "unitHelp")} required>
+              {choices.length && catalog ? <NativeSelect value={saved ? choiceId(saved) : "stock"} onChange={(value) => {
+                const purchaseUnit = choices.find(unit => choiceId(unit) === value);
+                setDraftItems(items => items.map((entry, itemIndex) => itemIndex === index ? {
+                  ...entry, unit: purchaseUnit?.sourceCode || catalog.unitOfMeasure.symbol || catalog.unitOfMeasure.code, purchaseUnit, unitPrice: "",
+                } : entry));
+              }} items={[
+                { id: "stock", label: `${guide("purchaseUnitStock")} · ${catalog.unitOfMeasure.symbol || catalog.unitOfMeasure.code}` },
+                ...choices.map(unit => ({ id: choiceId(unit), label: `${unit.sourceName || unit.sourceCode} · ${unit.factor} ${unit.targetCode}` })),
+              ]} required /> :
+                <div data-dtsc-canonical-unit aria-live="polite" className="flex h-11 min-w-0 items-center rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-semibold text-dtsc-ink md:text-sm">{item.unit || t("common.notSpecified")}</div>}
+            </Field>
+            <Field label={guide("unitPrice")} help={item.purchaseUnit ? guide("purchaseUnitPriceHelp") : guide("unitPriceHelp")} required><Input value={item.unitPrice} onChange={(event) => setDraftItems((items) => items.map((entry, itemIndex) => itemIndex === index ? { ...entry, unitPrice: event.target.value } : entry))} type="number" min="0" step="0.01" required /></Field>
             <Field label={guide("taxRate")} help={guide("taxRateHelp")}><Input value={item.taxRate} onChange={(event) => setDraftItems((items) => items.map((entry, itemIndex) => itemIndex === index ? { ...entry, taxRate: event.target.value } : entry))} type="number" min="0" max="100" step="0.01" /></Field>
-          </div>)}
+            </div>;
+          })}
         </div>
         <Button disabled={formSubmitting} className="bg-dtsc-blue text-white"><ShoppingCart className="h-4 w-4" />{formSubmitting ? t("common.loading") : formTarget ? t("common.save") : t("purchases.form.createDraft")}</Button>
       </form>
@@ -368,7 +455,49 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
 
     <Dialog open={Boolean(approvalTarget)} onClose={() => setApprovalTarget(null)} title={t("purchases.approval.title")} description={approvalTarget?.title} presentation="editor"><form onSubmit={(event) => { event.preventDefault(); if (!approvalTarget) return; const approver = String(new FormData(event.currentTarget).get("approverUserId") || ""); void runAction(approvalTarget, "SUBMIT", approver).catch((error) => setMessage(error instanceof Error ? error.message : "ACTION_FAILED")); }} className="grid gap-4"><Field label={t("purchases.approval.designated")} help={guide("approver")} required><EnterpriseApproverSelect organizationId={organizationId} moduleCode="SUPPLIERS_PURCHASES" locale={locale} /></Field><Button className="bg-dtsc-blue text-white">{t("purchases.approval.submit")}</Button></form></Dialog>
 
-    <Dialog open={Boolean(receiveTarget)} onClose={() => { if (!receiveSubmitting) { setReceiveTarget(null); setReceiveWarehouseId(""); setReceiveLocationId(""); } }} title={t("purchases.receive.title")} description={receiveTarget?.purchase.reference} presentation="editor" className="max-w-4xl"><form onSubmit={receive} className="grid gap-4">{receiveRequiresWarehouse ? <div className="grid gap-3 md:grid-cols-2"><Field label={guide("receiptWarehouse")} help={guide("receiptWarehouseHelp")} required><NativeSelect name="warehouseId" value={receiveWarehouseId} onChange={(value) => { setReceiveWarehouseId(value); setReceiveLocationId(""); }} items={receiveWarehouseChoices} required /></Field><Field label={guide("receiptLocation")} help={guide("receiptLocationHelp")}><NativeSelect name="storageLocationId" value={receiveLocationId} onChange={setReceiveLocationId} items={receiveLocationChoices} /></Field></div> : null}{receiveTarget?.purchase.items.map((item) => { const received = receiveTarget ? totalPreviouslyReceived(receiveTarget, item.id) : 0; const remaining = Math.max(0, Number(item.quantity) - received); return remaining > 0 ? <div key={item.id} className="grid min-w-0 gap-2 border-b border-dtsc-border pb-3"><Field label={t("purchases.receive.ordered", { description: item.description, quantity: remaining, unit: item.unit })} help={guide("receiptQuantity")}><Input name={`quantity_${item.id}`} type="number" min="0" max={String(remaining)} step="0.001" defaultValue="0" inputMode="decimal" /></Field>{receiptRule(receiveTarget, item.id)?.lotTracking ? <div className="grid gap-2"><p className="text-xs font-semibold text-dtsc-muted">{guide("receiptBatchHelp")}</p>{(receiptBatches[item.id] || []).map((batch, index) => <div key={index} className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-2 sm:grid-cols-2">{([["lotNumber", guide("receiptBatchNumber"), "text"], ["quantity", guide("receiptBatchQuantity"), "number"], ["productionDate", guide("receiptBatchProduction"), "date"], ["expiryDate", receiptRule(receiveTarget, item.id)?.expiryTracking ? (guide("receiptBatchExpiryRequired")) : (guide("receiptBatchExpiry")), "date"]] as const).map(([field, label, type]) => <Field key={field} label={label}><Input type={type} min={type === "number" ? "0.001" : undefined} step={type === "number" ? "0.001" : undefined} maxLength={field === "lotNumber" ? 120 : undefined} value={batch[field]} onChange={(event) => { const value = event.target.value; setReceiptBatches((previous) => ({ ...previous, [item.id]: (previous[item.id] || []).map((row, rowIndex) => rowIndex === index ? { ...row, [field]: value } : row) })); }} /></Field>)}<Button type="button" variant="outline" className="sm:col-span-2" onClick={() => setReceiptBatches((previous) => ({ ...previous, [item.id]: (previous[item.id] || []).filter((_, rowIndex) => rowIndex !== index) }))}>{guide("receiptBatchRemove")}</Button></div>)}<Button type="button" variant="outline" disabled={(receiptBatches[item.id] || []).length >= 100} onClick={() => setReceiptBatches((previous) => ({ ...previous, [item.id]: [...(previous[item.id] || []), emptyReceiptBatch()] }))}><Plus className="h-4 w-4" />{guide("receiptBatchAdd")}</Button></div> : null}</div> : null; })}<Field label={t("purchases.receive.notes")} help={guide("receiptNotes")}><textarea name="notes" className="min-h-24 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink md:text-sm" /></Field><Button disabled={receiveSubmitting} className="bg-dtsc-blue text-white"><PackageCheck className="h-4 w-4" />{receiveSubmitting ? t("common.loading") : t("purchases.receive.save")}</Button></form></Dialog>
+    <Dialog open={Boolean(receiveTarget)} onClose={() => { if (!receiveSubmitting) { setReceiveTarget(null); setReceiveWarehouseId(""); setReceiveLocationId(""); } }} title={t("purchases.receive.title")} description={receiveTarget?.purchase.reference} presentation="editor" className="max-w-4xl">
+      <form onSubmit={receive} className="grid min-w-0 gap-4">
+        {receiveRequiresWarehouse ? <div className="grid min-w-0 gap-3 md:grid-cols-2">
+          <Field label={guide("receiptWarehouse")} help={guide("receiptWarehouseHelp")} required><NativeSelect name="warehouseId" value={receiveWarehouseId} onChange={(value) => { setReceiveWarehouseId(value); setReceiveLocationId(""); }} items={receiveWarehouseChoices} required /></Field>
+          <Field label={guide("receiptLocation")} help={guide("receiptLocationHelp")}><NativeSelect name="storageLocationId" value={receiveLocationId} onChange={setReceiveLocationId} items={receiveLocationChoices} /></Field>
+        </div> : null}
+        {receiptLines.map(({ purchaseItemId, decimalScale, remaining, stockScale, stockUnit, factor }) => {
+          const item = receiveTarget?.purchase.items.find((line) => line.id === purchaseItemId);
+          if (!item) return null;
+          const step = inventoryQuantityStep(decimalScale ?? undefined);
+          const batchStep = inventoryQuantityStep(stockScale ?? decimalScale ?? undefined);
+          const batchLimit = factor && decimalScale !== null && stockScale !== undefined
+            ? projectInventoryQuantityInput(remaining, decimalScale, factor, stockScale) : remaining;
+          const rule = receiptRule(receiveTarget, item.id);
+          const displayRemaining = localizeInventoryQuantity(remaining, enterpriseCoreIntlLocale(locale));
+          return <div key={item.id} className="grid min-w-0 gap-2 border-b border-dtsc-border pb-3">
+            <Field label={t("purchases.receive.ordered", { description: item.description, quantity: displayRemaining, unit: item.unit })} help={step ? guide("receiptQuantity") : guide("receiptUnitUnverified")}>
+              <Input name={`quantity_${item.id}`} type="number" min="0" max={remaining} step={step} disabled={!step} defaultValue="0" inputMode="decimal" />
+            </Field>
+            {step && rule?.lotTracking ? <div className="grid min-w-0 gap-2">
+              <p className="text-xs font-semibold text-dtsc-muted">{guide(factor ? "receiptBatchStockUnits" : "receiptBatchHelp")}</p>
+              {(receiptBatches[item.id] || []).map((batch, index) => <div key={index} className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-2 sm:grid-cols-2">
+                {([
+                  ["lotNumber", guide("receiptBatchNumber"), "text"],
+                  ["quantity", stockUnit ? `${guide("receiptBatchQuantity")} · ${stockUnit}` : guide("receiptBatchQuantity"), "number"],
+                  ["productionDate", guide("receiptBatchProduction"), "date"],
+                  ["expiryDate", guide(rule.expiryTracking ? "receiptBatchExpiryRequired" : "receiptBatchExpiry"), "date"],
+                ] as const).map(([field, label, type]) => <Field key={field} label={label}>
+                  <Input type={type} min={type === "number" ? batchStep : undefined} step={type === "number" ? batchStep : undefined} max={type === "number" ? batchLimit ?? undefined : undefined} inputMode={type === "number" ? "decimal" : undefined} maxLength={field === "lotNumber" ? 120 : undefined} value={batch[field]} onChange={(event) => {
+                    const value = event.target.value;
+                    setReceiptBatches((previous) => ({ ...previous, [item.id]: (previous[item.id] || []).map((row, rowIndex) => rowIndex === index ? { ...row, [field]: value } : row) }));
+                  }} />
+                </Field>)}
+                <Button type="button" variant="outline" className="sm:col-span-2" onClick={() => setReceiptBatches((previous) => ({ ...previous, [item.id]: (previous[item.id] || []).filter((_, rowIndex) => rowIndex !== index) }))}>{guide("receiptBatchRemove")}</Button>
+              </div>)}
+              <Button type="button" variant="outline" disabled={(receiptBatches[item.id] || []).length >= 100} onClick={() => setReceiptBatches((previous) => ({ ...previous, [item.id]: [...(previous[item.id] || []), emptyReceiptBatch()] }))}><Plus className="h-4 w-4" />{guide("receiptBatchAdd")}</Button>
+            </div> : null}
+          </div>;
+        })}
+        <Field label={t("purchases.receive.notes")} help={guide("receiptNotes")}><textarea name="notes" className="min-h-24 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink md:text-sm" /></Field>
+        <Button disabled={receiveSubmitting || !receiptLines.some((line) => line.decimalScale !== null)} className="bg-dtsc-blue text-white"><PackageCheck className="h-4 w-4" />{receiveSubmitting ? t("common.loading") : t("purchases.receive.save")}</Button>
+      </form>
+    </Dialog>
 
     <Dialog open={Boolean(pendingAction)} onClose={() => { if (!actionSubmitting) { setPendingAction(null); setActionReason(""); } }} title={pendingAction?.label || ""} description={guide("actionReview")} presentation={actionRequiresReason ? "editor" : "default"}>{pendingAction ? <div className="grid gap-4"><div className="rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm"><strong className="text-dtsc-ink">{pendingAction.item.reference} · {pendingAction.item.title}</strong><p className="mt-1 text-dtsc-muted">{formatEnterpriseAmount(pendingAction.item.totalAmount, pendingAction.item.currency, locale)}</p></div>{actionRequiresReason ? <Field label={guide("actionReason")} help={guide("actionReasonHelp")} required><textarea value={actionReason} onChange={(event) => setActionReason(event.target.value)} minLength={3} required className="min-h-28 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink md:text-sm" /></Field> : null}<Button disabled={actionSubmitting} onClick={() => void confirmPendingAction()} className="bg-dtsc-blue text-white">{actionSubmitting ? t("common.loading") : t("common.confirm")}</Button></div> : null}</Dialog>
 

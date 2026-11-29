@@ -26,6 +26,9 @@ export type RetailOfflineSnapshotCatalogItem = {
   trackInventory: boolean;
   quantityAvailable: string;
   offlineEligible: boolean;
+  stockScale?:number;
+  stockCode?:string;
+  unitConversions?:Array<{sourceUnitId:string;sourceCode:string;sourceName:string;sourceScale:number;targetCode:string;targetScale:number;factor:string;version:number}>;
   [key: string]: unknown;
 };
 

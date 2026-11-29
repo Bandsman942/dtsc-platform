@@ -6,6 +6,7 @@ import { normalizeTaxCountryCode } from "@/lib/enterprise/accounting/tax-jurisdi
 import { assertIndependentActor } from "@/lib/enterprise/accounting/access";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { assertActiveClientOrganization, financeReference, money, publishFinanceEvent, sumDecimals } from "@/lib/enterprise/accounting/helpers";
+import { calculatePurchaseReceiptMatch } from "@/lib/enterprise/accounting/purchase-receipt-match";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
 import type { supplierInvoiceCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import type { z } from "zod";
@@ -90,26 +91,39 @@ async function evaluateThreeWayMatch(
   tx: Prisma.TransactionClient,
   organizationId: string,
   input: SupplierInvoiceInput,
+  calculated: CalculatedSupplierItem[],
   subtotal: Prisma.Decimal,
   taxTotal: Prisma.Decimal,
 ) {
-  if (!input.purchaseId) return null;
+  if (!input.purchaseId) {
+    if (input.purchaseReceiptId) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_RECEIPT_PURCHASE_REQUIRED", 409);
+    return null;
+  }
   const purchase = await tx.enterprisePurchase.findFirst({
-    where: { id: input.purchaseId, organizationId, supplierId: input.supplierId },
-    include: { items: true, receipts: { include: { items: true } } },
+    where: { id: input.purchaseId, organizationId, supplierId: input.supplierId, archivedAt: null, status: { notIn: ["CANCELLED", "REJECTED"] } },
+    include: {
+      items: { where: { organizationId }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
+      receipts: {
+        where: { organizationId, ...(input.purchaseReceiptId ? { id: input.purchaseReceiptId } : {}) },
+        include: { items: { where: { organizationId } } },
+      },
+    },
   });
   if (!purchase) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_PURCHASE_INVALID", 409);
   if (purchase.currency !== input.currencyCode) throw new EnterpriseAccountingError("THREE_WAY_MATCH_CURRENCY_MISMATCH", 409);
-  if (input.purchaseReceiptId && !purchase.receipts.some((receipt) => receipt.id === input.purchaseReceiptId)) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_RECEIPT_INVALID", 409);
-  const orderedQuantity = sumDecimals(purchase.items.map((item) => item.quantity));
-  const receivedQuantity = sumDecimals(purchase.receipts.flatMap((receipt) => receipt.items.map((item) => item.quantityReceived)));
-  const invoicedQuantity = sumDecimals(input.items.map((item) => new Prisma.Decimal(item.quantity)));
-  const quantityVariance = money(invoicedQuantity.minus(receivedQuantity));
-  const priceVariance = money(subtotal.minus(purchase.subtotalAmount));
-  const taxVariance = money(taxTotal.minus(purchase.taxAmount));
-  const tolerance = new Prisma.Decimal("0.01");
-  const withinTolerance = quantityVariance.abs().lte(tolerance) && priceVariance.abs().lte(tolerance) && taxVariance.abs().lte(tolerance) && invoicedQuantity.lte(orderedQuantity);
-  return { quantityVariance, priceVariance, taxVariance, withinTolerance };
+  if (input.purchaseReceiptId && purchase.receipts.length !== 1) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_RECEIPT_INVALID", 409);
+  const catalogs = await tx.enterprisePurchaseItemCatalogLink.findMany({
+    where: { organizationId, purchaseItemId: { in: purchase.items.map(line => line.id) } },
+    select: { purchaseItemId: true, catalogItemId: true },
+  });
+  return calculatePurchaseReceiptMatch({
+    purchaseLines: purchase.items,
+    catalogs,
+    receiptLines: purchase.receipts.flatMap(receipt => receipt.items),
+    invoiceLines: calculated,
+    scope: input.purchaseReceiptId ? "RECEIPT" : "PURCHASE",
+    subtotal, taxTotal,
+  });
 }
 
 export async function createSupplierInvoice(organizationId: string, actorUserId: string, input: SupplierInvoiceInput) {
@@ -131,7 +145,7 @@ export async function createSupplierInvoice(organizationId: string, actorUserId:
     const taxTotal = money(sumDecimals(calculated.map((item) => item.taxAmount)));
     const grandTotal = money(sumDecimals(calculated.map((item) => item.totalAmount)));
     if (!grandTotal.greaterThan(0)) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_TOTAL_INVALID", 400);
-    const match = await evaluateThreeWayMatch(tx, organizationId, input, subtotal, taxTotal);
+    const match = await evaluateThreeWayMatch(tx, organizationId, input, calculated, subtotal, taxTotal);
     const invoice = await tx.enterpriseSupplierInvoice.create({
       data: {
         organizationId,
@@ -175,7 +189,7 @@ export async function createSupplierInvoice(organizationId: string, actorUserId:
             projectId: item.projectId || input.projectId || null,
           })),
         },
-        ...(match ? { threeWayMatch: { create: { purchaseId: input.purchaseId || null, purchaseReceiptId: input.purchaseReceiptId || null, quantityVariance: match.quantityVariance, priceVariance: match.priceVariance, taxVariance: match.taxVariance, currencyMatches: true, supplierMatches: true, withinTolerance: match.withinTolerance, status: match.withinTolerance ? "MATCHED" : "VARIANCE", checkedAt: new Date() } } } : {}),
+        ...(match ? { threeWayMatch: { create: { purchaseId: input.purchaseId || null, purchaseReceiptId: input.purchaseReceiptId || null, quantityVariance: match.quantityVariance, lineMatchJson: match.lineMatchJson, priceVariance: match.priceVariance, taxVariance: match.taxVariance, currencyMatches: true, supplierMatches: true, withinTolerance: match.withinTolerance, status: match.withinTolerance ? "MATCHED" : "VARIANCE", checkedAt: new Date() } } } : {}),
       },
       include: { items: true, threeWayMatch: true },
     });

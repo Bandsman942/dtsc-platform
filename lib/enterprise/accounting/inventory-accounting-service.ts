@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { idempotencyKey, money, publishFinanceEvent, sumDecimals } from "@/lib/enterprise/accounting/helpers";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
+import { exactInventoryIssueCost, inventoryCostLayerValue } from "@/lib/enterprise/accounting/inventory-cost-basis";
+import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
+
+type ReceiptCostInput = { currencyCode: string } & (
+  | { unitCost: string; totalCost?: never }
+  | { totalCost: string; unitCost?: never }
+);
 
 function movementLabel(movement: { id: string; sourceEntityType: string | null; sourceEntityId: string | null }) {
   return movement.sourceEntityType && movement.sourceEntityId
@@ -21,12 +28,11 @@ export function planWeightedAverageResidualQuantities(
   layers: ReadonlyArray<{id: string; remainingQuantity: Prisma.Decimal}>,
   issueQuantity: Prisma.Decimal,
 ): Array<{id: string; remainingQuantity: Prisma.Decimal}> {
-  const scale = new Prisma.Decimal("1000000");
   const toUnits = (quantity: Prisma.Decimal) => {
     if (!quantity.isFinite() || quantity.isNegative() || quantity.decimalPlaces() > 6) {
       throw new EnterpriseAccountingError("INVENTORY_COST_LAYER_PRECISION_INVALID",409);
     }
-    return BigInt(quantity.times(scale).toFixed(0));
+    return BigInt(quantity.toFixed(6).replace(".", ""));
   };
   const zero = BigInt(0);
   const one = BigInt(1);
@@ -58,14 +64,17 @@ export function planWeightedAverageResidualQuantities(
   if (extras !== zero || allocations.some(row=>row.residual>row.units)) {
     throw new EnterpriseAccountingError("INVENTORY_COST_LAYER_PRECISION_INVALID",409);
   }
-  return allocations.map(row=>({id:row.id,remainingQuantity:new Prisma.Decimal(row.residual.toString()).dividedBy(scale)}));
+  return allocations.map(row=>{
+    const digits = row.residual.toString().padStart(7, "0");
+    return {id:row.id,remainingQuantity:new Prisma.Decimal(`${digits.slice(0, -6)}.${digits.slice(-6)}`)};
+  });
 }
 
 export async function valueInventoryReceipt(
   organizationId: string,
   stockMovementId: string,
   actorUserId: string,
-  input: { unitCost: string; currencyCode: string },
+  input: ReceiptCostInput,
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw(Prisma.sql`SELECT id FROM "EnterpriseStockMovement" WHERE id = ${stockMovementId} AND "organizationId" = ${organizationId} FOR UPDATE`);
@@ -82,9 +91,20 @@ export async function valueInventoryReceipt(
       throw new EnterpriseAccountingError("INVENTORY_VALUATION_METHOD_UNSUPPORTED", 409);
     }
 
-    const unitCost = new Prisma.Decimal(input.unitCost);
-    if (!unitCost.greaterThan(0)) throw new EnterpriseAccountingError("INVENTORY_UNIT_COST_INVALID", 400);
-    const totalCost = money(movement.quantity.times(unitCost));
+    const hasTotal = input.totalCost !== undefined;
+    const amount = input.totalCost ?? input.unitCost;
+    if (amount === undefined) throw new EnterpriseAccountingError("INVENTORY_UNIT_COST_INVALID", 400);
+    const enteredCost = exactInventoryQuantity(amount);
+    if (!enteredCost.isFinite() || !enteredCost.gt(0) ||
+      (hasTotal && (enteredCost.decimalPlaces() > 6 || enteredCost.gte("100000000000000")))) {
+      throw new EnterpriseAccountingError("INVENTORY_UNIT_COST_INVALID", 400);
+    }
+    const totalCost = hasTotal ? money(enteredCost) : money(enteredCost.times(movement.quantity));
+    const unitCost = hasTotal ? money(enteredCost.div(movement.quantity)) : money(enteredCost);
+    if (totalCost.gte("100000000000000") || unitCost.gte("100000000000000")) {
+      throw new EnterpriseAccountingError("INVENTORY_UNIT_COST_INVALID", 400);
+    }
+    const exactTotalCostBasis = !totalCost.eq(money(exactInventoryQuantity(movement.quantity).times(unitCost)));
     const stableKey = idempotencyKey({
       organizationId,
       sourceEntityType: "EnterpriseStockMovement",
@@ -108,6 +128,7 @@ export async function valueInventoryReceipt(
           remainingQuantity: movement.quantity,
           unitCost,
           totalCost,
+          exactTotalCostBasis,
           currencyCode: input.currencyCode,
           effectiveAt: movement.occurredAt,
         },
@@ -121,6 +142,7 @@ export async function valueInventoryReceipt(
           quantity: movement.quantity,
           unitCost,
           totalCost,
+          exactTotalCostBasis,
           currencyCode: input.currencyCode,
           idempotencyKey: stableKey,
           status: "APPROVED",
@@ -139,6 +161,7 @@ export async function valueInventoryReceipt(
           quantity: movement.quantity.toFixed(),
           unitCost: unitCost.toFixed(),
           totalCost: totalCost.toFixed(),
+          exactTotalCostBasis,
           currency: input.currencyCode,
         },
       });
@@ -203,7 +226,7 @@ export async function valueInventoryIssueTx(
       },
       orderBy: { effectiveAt: "asc" },
     });
-    const availableQuantity = sumDecimals(layers.map((layer) => layer.remainingQuantity));
+    const availableQuantity = layers.reduce((sum, layer) => sum.plus(layer.remainingQuantity), exactInventoryQuantity(0));
     const issueQuantity = movement.quantity;
     if (issueQuantity.greaterThan(availableQuantity)) {
       throw new EnterpriseAccountingError("INVENTORY_ACCOUNTING_NEGATIVE_STOCK_FORBIDDEN", 409, {
@@ -213,14 +236,18 @@ export async function valueInventoryIssueTx(
     }
     if (!availableQuantity.greaterThan(0)) throw new EnterpriseAccountingError("INVENTORY_COST_LAYER_REQUIRED", 409);
 
-    const availableValue = sumDecimals(layers.map((layer) => layer.remainingQuantity.times(layer.unitCost)));
-    const weightedUnitCost = money(availableValue.dividedBy(availableQuantity));
-    const totalCost = money(issueQuantity.times(weightedUnitCost));
     const residualLayers = planWeightedAverageResidualQuantities(layers, issueQuantity);
+    const exactTotalCostBasis = layers.some(layer => layer.exactTotalCostBasis);
+    let unitCost: Prisma.Decimal;
+    let totalCost: Prisma.Decimal;
+    if (exactTotalCostBasis) {
+      ({ unitCost, totalCost } = exactInventoryIssueCost(layers, residualLayers, issueQuantity));
+    } else {
+      const availableValue = sumDecimals(layers.map(layer => layer.remainingQuantity.times(layer.unitCost)));
+      unitCost = money(availableValue.dividedBy(availableQuantity));
+      totalCost = money(issueQuantity.times(unitCost));
+    }
 
-    // Preserve the pool's exact remaining quantity; the existing rounded CUMP
-    // monetary posting contract is unchanged. Historical proof still requires
-    // its independent quantity AND value reconciliation.
     for (const layer of residualLayers) {
       await tx.enterpriseInventoryCostLayer.update({ where: { id: layer.id }, data: { remainingQuantity: layer.remainingQuantity } });
     }
@@ -232,8 +259,9 @@ export async function valueInventoryIssueTx(
         stockMovementId: movement.id,
         eventType: loss ? "LOSS" : "ISSUE",
         quantity: issueQuantity,
-        unitCost: weightedUnitCost,
+        unitCost,
         totalCost,
+        exactTotalCostBasis,
         currencyCode: input.currencyCode,
         idempotencyKey: stableKey,
         status: "APPROVED",
@@ -250,8 +278,9 @@ export async function valueInventoryIssueTx(
       metadataJson: {
         stockMovementId: movement.id,
         quantity: issueQuantity.toFixed(),
-        unitCost: weightedUnitCost.toFixed(),
+        unitCost: unitCost.toFixed(),
         totalCost: totalCost.toFixed(),
+        exactTotalCostBasis,
         currency: input.currencyCode,
       },
     });
@@ -308,17 +337,17 @@ export async function getInventoryValuation(organizationId: string, input?: { wa
       inventoryItemId: layer.inventoryItemId,
       warehouseId: layer.warehouseId,
       currencyCode: layer.currencyCode,
-      quantity: new Prisma.Decimal(0),
-      value: new Prisma.Decimal(0),
+      quantity: exactInventoryQuantity(0),
+      value: exactInventoryQuantity(0),
     };
     current.quantity = current.quantity.plus(layer.remainingQuantity);
-    current.value = current.value.plus(layer.remainingQuantity.times(layer.unitCost));
+    current.value = current.value.plus(inventoryCostLayerValue(layer));
     grouped.set(key, current);
   }
 
   return [...grouped.values()].map((row) => ({
     ...row,
-    quantity: row.quantity.toDecimalPlaces(3, Prisma.Decimal.ROUND_HALF_UP),
+    quantity: row.quantity,
     value: money(row.value),
     weightedAverageUnitCost: row.quantity.greaterThan(0) ? money(row.value.dividedBy(row.quantity)) : new Prisma.Decimal(0),
   }));

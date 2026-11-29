@@ -3,6 +3,8 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { resolveOrganizationLogoStoragePath } from "@/lib/enterprise/organization-logo-storage";
+import { localizeInventoryQuantity } from "@/lib/enterprise/inventory/quantity-display";
+import { stockUnitConversionSchema } from "@/lib/enterprise/inventory/stock-unit-conversion";
 import { prisma } from "@/lib/prisma";
 
 type DocumentKind = "quote" | "order";
@@ -15,6 +17,7 @@ type Line = {
   taxAmount: unknown;
   lineTotal: unknown;
   quantityFulfilled?: unknown;
+  unitConversionJson?: unknown;
 };
 type PrintData = {
   kind: DocumentKind;
@@ -120,11 +123,16 @@ function renderPrintHtml(args: {
     [tr.taxes, document.taxes, ""],
     [tr.total, document.total, "major"],
   ].map(([name, value, cls]) => `<div class="total ${cls}"><span>${safe(name)}</span><b>${amount(value)}</b></div>`).join("");
+  const quantity = (value: unknown, snapshot: unknown) => {
+    const conversion = stockUnitConversionSchema.safeParse(snapshot);
+    const unit = conversion.success ? ` ${safe(conversion.data.sourceCode)}` : "";
+    return safe(localizeInventoryQuantity(String(value ?? 0), locale)) + unit;
+  };
   const rows = document.lines.map((line, index) => `<tr>
     <td class="row-index">${index + 1}</td>
     <td>${safe(line.description)}</td>
-    <td class="numeric">${fmt(line.quantity, 3)}</td>
-    ${document.kind === "order" ? `<td class="numeric">${fmt(line.quantityFulfilled, 3)}</td>` : ""}
+    <td class="numeric">${quantity(line.quantity, line.unitConversionJson)}</td>
+    ${document.kind === "order" ? `<td class="numeric">${quantity(line.quantityFulfilled, line.unitConversionJson)}</td>` : ""}
     <td class="numeric">${fmt(line.unitPrice)}</td>
     <td class="numeric">${fmt(line.discountAmount)}</td>
     <td class="numeric">${fmt(line.taxAmount)}</td>
@@ -237,7 +245,7 @@ export async function printCommercialDocument(
   let printable: PrintData;
   if (kind === "quote") {
     const quote = record as Awaited<ReturnType<typeof prisma.enterpriseQuote.findFirst>> & {
-      items: Array<{ description: string; quantity: unknown; unitPrice: unknown; discountAmount: unknown; taxAmount: unknown; lineTotal: unknown }>;
+      items: Line[];
       convertedOrderId: string | null;
     };
     const order = quote.convertedOrderId
@@ -253,7 +261,7 @@ export async function printCommercialDocument(
     };
   } else {
     const order = record as Awaited<ReturnType<typeof prisma.enterpriseSalesOrder.findFirst>> & {
-      items: Array<{ description: string; quantityOrdered: unknown; quantityFulfilled: unknown; unitPrice: unknown; discountAmount: unknown; taxAmount: unknown; lineTotal: unknown }>;
+      items: Array<Omit<Line, "quantity"> & { quantityOrdered: unknown }>;
       fulfillments: Array<{ reference: string; status: string; createdAt: Date }>;
       quoteId: string | null;
     };
@@ -266,8 +274,7 @@ export async function printCommercialDocument(
       status: order.status, currency: order.currency, createdAt: order.createdAt,
       expectedFulfillmentAt: order.expectedFulfillmentAt, sourceReference: source?.reference,
       subtotal: order.subtotalAmount, discounts: order.discountAmount, taxes: order.taxAmount, total: order.totalAmount,
-      lines: order.items.map(({ description, quantityOrdered, quantityFulfilled, unitPrice, discountAmount, taxAmount, lineTotal }) =>
-        ({ description, quantity: quantityOrdered, quantityFulfilled, unitPrice, discountAmount, taxAmount, lineTotal })),
+      lines: order.items.map(({ quantityOrdered, ...line }) => ({ ...line, quantity: quantityOrdered })),
       deliveries: order.fulfillments,
     };
   }

@@ -24,11 +24,14 @@ const draftSchema = z.object({
   tenders: z.array(z.unknown()).length(0),
   lines: z.array(z.object({
     catalogItemId: z.string().min(1),
-    quantity: z.number().finite().positive().max(1_000_000).refine((v) => Math.abs(v * 1000 - Math.round(v * 1000)) < 0.000001),
+    quantity: z.number().finite().positive().max(1_000_000).refine((v) => new Prisma.Decimal(v).decimalPlaces() <= 6),
+    commercialUnitId: z.string().min(1).max(191).optional(),
+    conversionVersion: z.number().int().positive().max(2147483647).optional(),
+    physicalQuantity: z.number().finite().positive().max(1_000_000).optional(),
     unitPrice: nonNegativeMoney,
     discountAmount: nonNegativeMoney,
     taxAmount: nonNegativeMoney,
-  }).passthrough()).min(1).max(100),
+  }).passthrough().refine(line=>Boolean(line.commercialUnitId)===Boolean(line.conversionVersion) && Boolean(line.commercialUnitId)===Boolean(line.physicalQuantity))).min(1).max(100),
 }).passthrough();
 
 function hash(value: unknown) { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
@@ -115,10 +118,21 @@ export async function syncRetailOfflineInvoiceDraft(args: {
   try {
     // Always compare the locally displayed amount against live canonical prices/taxes.
     // No stale, discounted or tax-exempt value is ever silently accepted.
+    const converted = body.lines.some(line=>line.commercialUnitId);
+    const resolver = converted ? (await import("@/lib/enterprise/retail/invoice-commercial-quantity")).projectRetailInvoiceQuantity : null;
+    const proof = snapshot.unitConversionsJson;
+    const projected = await Promise.all(body.lines.map(async line=> {
+      if (!line.commercialUnitId) return {quantity:line.quantity};
+      const options = proof && typeof proof === "object" && !Array.isArray(proof) ? proof[line.catalogItemId] : null;
+      if (!Array.isArray(options) || !options.some(option=>option && typeof option==="object" && !Array.isArray(option) && option.sourceUnitId===line.commercialUnitId && option.version===line.conversionVersion)) throw new EnterpriseRetailError("OFFLINE_CONVERSION_NOT_IN_SNAPSHOT",409);
+      const result=await resolver!(prisma,organizationId,line);
+      if (result.quantity!==line.physicalQuantity) throw new EnterpriseRetailError("OFFLINE_CONVERSION_CHANGED",409);
+      return result;
+    }));
     const preview = await previewRetailCommercialPricing(
       organizationId,
       { siteId: args.siteId, customerBusinessPartyId: null, currencyCode: body.currencyCode,
-        lines: body.lines.map((line) => ({ catalogItemId: line.catalogItemId, quantity: line.quantity })) },
+        lines: body.lines.map((line,index) => ({ catalogItemId: line.catalogItemId, quantity: projected[index].quantity })) },
       { channelCode: "POS", couponCode: null, customerSegmentCode: null },
     );
     const resolved = new Map(preview.lines.map((line) => [line.catalogItemId, line]));
@@ -141,7 +155,7 @@ export async function syncRetailOfflineInvoiceDraft(args: {
       warehouseId: args.warehouseId,
       businessPartyId: null,
       currencyCode: body.currencyCode,
-      lines: body.lines.map((line) => ({ catalogItemId: line.catalogItemId, quantity: line.quantity, stockLotId: null })),
+      lines: body.lines.map((line) => ({ catalogItemId: line.catalogItemId, quantity: line.quantity, stockLotId: null, ...(line.commercialUnitId?{commercialUnitId:line.commercialUnitId,conversionVersion:line.conversionVersion}:{}) })),
     });
     // prepareRetailInvoice only creates a Finance DRAFT and a nonfinancial stock hold.
     // It does NOT approve/issue the invoice, confirm cash or post accounting.

@@ -2,7 +2,9 @@ import { Prisma } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { idempotencyKey, money, publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
 import { valueInventoryIssueTx } from "@/lib/enterprise/accounting/inventory-accounting-service";
+import { prorateInventoryCost } from "@/lib/enterprise/accounting/inventory-cost-basis";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
+import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { prisma } from "@/lib/prisma";
 
 async function getRetailSaleAccountingSourceTx(tx: Prisma.TransactionClient, organizationId: string, saleId: string) {
@@ -265,7 +267,28 @@ export async function valueRetailInventoryReturnTx(
   });
 
   if (!event) {
-    const totalCost = money(movement.quantity.times(originalIssue.unitCost));
+    let unitCost = originalIssue.unitCost;
+    let totalCost: Prisma.Decimal;
+    const exactTotalCostBasis = originalIssue.exactTotalCostBasis;
+    if (exactTotalCostBasis) {
+      const previous = await tx.enterpriseInventoryAccountingEvent.aggregate({
+        where: { organizationId, returnOriginEventId: originalIssue.id, eventType: "RETAIL_RETURN" },
+        _sum: { quantity: true, totalCost: true },
+      });
+      const returned = exactInventoryQuantity(previous._sum.quantity ?? 0);
+      const cumulative = returned.plus(movement.quantity);
+      if (cumulative.gt(originalIssue.quantity)) {
+        throw new EnterpriseAccountingError("RETAIL_INVENTORY_RETURN_QUANTITY_INVALID", 409);
+      }
+      const before = prorateInventoryCost(originalIssue.totalCost, returned, originalIssue.quantity);
+      if (!before.eq(previous._sum.totalCost ?? 0)) {
+        throw new EnterpriseAccountingError("RETAIL_ORIGINAL_ISSUE_VALUATION_REQUIRED", 409);
+      }
+      totalCost = money(prorateInventoryCost(originalIssue.totalCost, cumulative, originalIssue.quantity).minus(before));
+      unitCost = money(exactInventoryQuantity(totalCost).div(movement.quantity));
+    } else {
+      totalCost = money(movement.quantity.times(unitCost));
+    }
     await tx.enterpriseInventoryCostLayer.create({
       data: {
         organizationId,
@@ -275,8 +298,9 @@ export async function valueRetailInventoryReturnTx(
         valuationMethod: "WEIGHTED_AVERAGE",
         quantity: movement.quantity,
         remainingQuantity: movement.quantity,
-        unitCost: originalIssue.unitCost,
+        unitCost,
         totalCost,
+        exactTotalCostBasis,
         currencyCode: originalIssue.currencyCode,
         effectiveAt: movement.occurredAt,
       },
@@ -288,8 +312,10 @@ export async function valueRetailInventoryReturnTx(
         stockMovementId: movement.id,
         eventType: "RETAIL_RETURN",
         quantity: movement.quantity,
-        unitCost: originalIssue.unitCost,
+        unitCost,
         totalCost,
+        exactTotalCostBasis,
+        ...(exactTotalCostBasis ? { returnOriginEventId: originalIssue.id } : {}),
         currencyCode: originalIssue.currencyCode,
         idempotencyKey: stableKey,
         status: "APPROVED",
@@ -307,8 +333,9 @@ export async function valueRetailInventoryReturnTx(
         stockMovementId: movement.id,
         originalStockMovementId: originalMovement.id,
         quantity: movement.quantity.toFixed(),
-        unitCost: originalIssue.unitCost.toFixed(),
+        unitCost: unitCost.toFixed(),
         totalCost: totalCost.toFixed(),
+        exactTotalCostBasis,
         currency: originalIssue.currencyCode,
       },
     });

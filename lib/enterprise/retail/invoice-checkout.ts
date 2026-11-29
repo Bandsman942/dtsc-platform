@@ -15,8 +15,10 @@ import { planReservationLotAllocations, readInvoiceLotAllocations, reservationEx
 import { assertRetailLotPolicyTx, businessDateKey, lotIsExpired } from "@/lib/enterprise/retail/inventory-policy";
 import { readActiveRetailInvoiceStockHoldsTx } from "@/lib/enterprise/retail/invoice-stock-holds";
 import { applyStockMovementTx } from "@/lib/enterprise/inventory/service";
+import { requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
 import { requireRetailSiteCapability } from "@/lib/enterprise/retail/site-access";
+import { retailSaleQuantitySchema } from "@/lib/enterprise/retail/schemas";
 import { withRetailTransactionRetry } from "@/lib/enterprise/retail/transaction-retry";
 import { prisma } from "@/lib/prisma";
 import { retailInvoiceFooterSnapshot, retailInvoiceHeaderSnapshot } from "@/lib/enterprise/retail/operating-settings";
@@ -30,8 +32,10 @@ export const retailInvoicePrepareSchema = z.object({
   lines: z.array(z.object({
     catalogItemId: z.string().trim().min(1).max(191),
     stockLotId: z.string().trim().min(1).max(191).optional().nullable(),
-    quantity: z.number().positive().max(1_000_000).refine((value) => Math.abs(value * 1000 - Math.round(value * 1000)) < 0.000001),
-  }).strict()).min(1).max(100),
+    quantity: retailSaleQuantitySchema,
+    commercialUnitId: z.string().trim().min(1).max(191).optional(),
+    conversionVersion: z.number().int().positive().max(2147483647).optional(),
+  }).strict().refine(line => Boolean(line.commercialUnitId) === Boolean(line.conversionVersion), "INVENTORY_UNIT_CONVERSION_REQUIRED")).min(1).max(100),
 }).strict();
 
 export type RetailInvoicePrepareInput = z.infer<typeof retailInvoicePrepareSchema>;
@@ -80,9 +84,13 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
     return { checkout: earlier, invoice: earlier.invoice, stockWarnings: [], idempotent: true };
   }
 
+  // Only the converted flow loads the versioned resolver; existing requests retain their original shape and fingerprint.
+  const hasConversions = input.lines.some(line=>line.commercialUnitId !== undefined || line.conversionVersion !== undefined);
+  const quantityResolver = hasConversions ? (await import("@/lib/enterprise/retail/invoice-commercial-quantity")).projectRetailInvoiceQuantity : null;
+  const projections = await Promise.all(input.lines.map(line=>quantityResolver ? quantityResolver(prisma, organizationId, line) : {quantity:line.quantity,conversion:null}));
   const decisions = await resolveRetailCommercialPricingDecisions(organizationId, {
     siteId: input.siteId, customerBusinessPartyId: input.businessPartyId || null,
-    currencyCode: input.currencyCode, lines: input.lines.map((line) => ({ catalogItemId: line.catalogItemId, quantity: line.quantity })),
+    currencyCode: input.currencyCode, lines: input.lines.map((line,index) => ({ catalogItemId: line.catalogItemId, quantity: projections[index].quantity })),
   }, { channelCode: "POS", couponCode: null, invoiceCheckoutFx: true });
   // Finance invoices are not EnterpriseRetailSale records. The existing promotion
   // redemption ledger requires a saleId, so an automatic/coupon promotion cannot
@@ -109,7 +117,7 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
       tx.organization.findFirst({ where: { id: organizationId, organizationType: "CLIENT", status: "ACTIVE", deletedAt: null, sectorCode: RETAIL_SECTOR_CODE }, select: { id: true, name: true, phone: true, email: true, address: true, timezone: true, settingsJson: true } }),
       tx.enterpriseRetailConfiguration.findUnique({ where: { organizationId }, select: { settingsJson: true } }),
       tx.enterpriseWarehouse.findFirst({ where: { id: input.warehouseId, organizationId, siteId: input.siteId, site: { status: "ACTIVE", archivedAt: null }, status: "ACTIVE", archivedAt: null }, select: { id: true, site: { select: { name: true, addressLine1: true, addressLine2: true, city: true, countryCode: true } } } }),
-      tx.enterpriseCatalogItem.findMany({ where: { organizationId, id: { in: [...uniqueItems] }, status: "ACTIVE", archivedAt: null }, select: { id: true, name: true, currency: true, trackInventory: true } }),
+      tx.enterpriseCatalogItem.findMany({ where: { organizationId, id: { in: [...uniqueItems] }, status: "ACTIVE", archivedAt: null }, select: { id: true, name: true, currency: true, trackInventory: true, unitOfMeasure: { select: { decimalScale: true } } } }),
       tx.enterpriseInventoryItem.findMany({ where: { organizationId, catalogItemId: { in: [...uniqueItems] }, status: "ACTIVE", archivedAt: null }, select: { id: true, catalogItemId: true, lotTracking: true, expiryTracking: true } }),
     ]);
     if (!organization || !warehouse) throw new EnterpriseRetailError("RETAIL_REFERENCE_INVALID", 409);
@@ -127,11 +135,16 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
       readActiveRetailInvoiceStockHoldsTx(tx, { organizationId, warehouseId: input.warehouseId, inventoryItemIds: inventoryItems.map((item) => item.id) }),
     ]);
     const lotById = new Map(lots.map((lot) => [lot.id, lot]));
-    const prepared = input.lines.map((line) => {
+    const verified = await Promise.all(input.lines.map(line=>quantityResolver ? quantityResolver(tx, organizationId, line) : {quantity:line.quantity,conversion:null}));
+    if (JSON.stringify(verified)!==JSON.stringify(projections)) throw new EnterpriseRetailError("CATALOG_CONVERSION_REVISION_CONFLICT",409);
+    const prepared = input.lines.map((raw,index) => {
+      const line = {...raw,quantity:verified[index].quantity};
+      const conversion = verified[index].conversion;
       const item = byCatalog.get(line.catalogItemId);
       const decision = decisionByCatalog.get(line.catalogItemId);
       const invoiceFx = decision?.context.invoiceFx as { sourceCurrencyCode?: string } | undefined;
       if (!item || !decision || (item.currency && item.currency !== input.currencyCode && invoiceFx?.sourceCurrencyCode !== item.currency)) throw new EnterpriseRetailError("RETAIL_CURRENCY_MISMATCH", 409);
+      requireInventoryQuantity(line.quantity, item.unitOfMeasure.decimalScale, { positive: true });
       const inventory = item.trackInventory ? inventoryByCatalog.get(item.id) : null;
       if (item.trackInventory && !inventory) throw new EnterpriseRetailError("RETAIL_INVENTORY_ITEM_REQUIRED", 409);
       if (line.stockLotId && (!inventory || lotById.get(line.stockLotId)?.inventoryItemId !== inventory.id)) throw new EnterpriseRetailError("RETAIL_STOCK_LOT_INVALID", 409);
@@ -159,7 +172,7 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
           if (inventory.expiryTracking && rows.some(row => row.stockLot?.expiryDate && lotIsExpired(row.stockLot.expiryDate, businessDateKey(new Date(), organization.timezone || "UTC")))) throw new EnterpriseRetailError("RETAIL_STOCK_LOT_EXPIRED", 409);
         }
       }
-      return { ...line, lotAllocations, inventoryItemId: inventory?.id || null, itemName: item.name, decision };
+      return { ...line, conversion, lotAllocations, inventoryItemId: inventory?.id || null, itemName: item.name, decision };
     });
     const stockWarnings = await assertRetailLotPolicyTx(tx, {
       organizationId, warehouseId: input.warehouseId, timezone: organization.timezone || "UTC", settings: configuration?.settingsJson,
@@ -170,7 +183,7 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
     const financeInput = {
       businessPartyId: customerId, invoiceDate: new Date(), currencyCode: input.currencyCode,
       items: prepared.map((line) => ({
-        catalogItemId: line.catalogItemId, description: line.itemName, quantity: String(line.quantity),
+        catalogItemId: line.catalogItemId, description: line.conversion ? `${line.itemName} (${line.conversion.sourceQuantity} ${line.conversion.sourceCode} = ${line.conversion.stockQuantity} ${line.conversion.targetCode})` : line.itemName, quantity: String(line.quantity),
         unitPrice: line.decision.serviceUnitPrice.toFixed(), discountAmount: line.decision.serviceDiscountAmount.toFixed(),
         ...(line.decision.taxCodeId ? { taxCodeId: line.decision.taxCodeId } : {}),
       })),
@@ -211,7 +224,7 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
       const item = invoiceItems.get(line.catalogItemId);
       if (!item) throw new EnterpriseRetailError("RETAIL_INVOICE_LINE_MISSING", 409);
       return { organizationId, invoiceItemId: item.id, inventoryItemId: line.inventoryItemId,
-        stockLotId: line.stockLotId || null, ...(line.lotAllocations ? { lotAllocations: line.lotAllocations } : {}) };
+        stockLotId: line.stockLotId || null, ...(line.lotAllocations ? { lotAllocations: line.lotAllocations } : {}), ...(line.conversion ? { unitConversionJson: line.conversion } : {}) };
     });
     // Keep both writes inside the same serializable transaction. Prisma's
     // nested unchecked create cannot safely mix the composite Finance line
@@ -371,7 +384,7 @@ export async function postPaidRetailInvoiceStockTx(
         warehouseId: checkout.warehouseId,
         storageLocationId: balance.storageLocationId,
         stockLotId: line.stockLotId,
-        movementType: "SALE_FULFILLMENT", direction: "OUT", quantity: take.toNumber(),
+        movementType: "SALE_FULFILLMENT", direction: "OUT", quantity: take.toFixed(),
         sourceEntityType: "EnterpriseSalesInvoice", sourceEntityId: checkout.salesInvoiceId,
         sourceLineId: line.invoiceItemId,
         idempotencyKey: `retail-invoice:${checkout.id}:${line.id}:${balance.id}`,

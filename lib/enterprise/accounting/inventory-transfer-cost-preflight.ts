@@ -51,7 +51,7 @@ export async function prepareInventoryTransferCostTx(
 export async function readVerifiedTransferPoolTx(tx:Prisma.TransactionClient, organizationId:string, inventoryItemId:string, warehouseId:string, currencyCode:string, cutoff:Date,allowPristine:boolean) {
   const where={organizationId,inventoryItemId,warehouseId};
   const [layers,balance,negative]=await Promise.all([
-    tx.enterpriseInventoryCostLayer.findMany({where,select:{id:true,remainingQuantity:true,unitCost:true,currencyCode:true},orderBy:{id:"asc"}}),
+    tx.enterpriseInventoryCostLayer.findMany({where,select:{id:true,quantity:true,remainingQuantity:true,unitCost:true,totalCost:true,currencyCode:true,exactTotalCostBasis:true},orderBy:{id:"asc"}}),
     tx.enterpriseInventoryBalance.aggregate({where,_sum:{quantityOnHand:true}}),
     tx.enterpriseInventoryBalance.count({where:{...where,quantityOnHand:{lt:0}}}),
   ]);
