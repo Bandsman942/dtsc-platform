@@ -59,6 +59,7 @@ const loader = workflowTestLoader({
 const { postEnterprisePurchaseReceiptToInventoryTx: post } = loader("@/lib/enterprise/procurement/common-domain-adapter");
 const { purchaseQuantitySchema } = loader("@/lib/enterprise/procurement/receipt-lot-schema");
 const { resolvePurchaseLineUnits } = loader("@/lib/enterprise/procurement/purchase-line-units");
+const { supplierReturnCommercialTerms } = loader("@/lib/enterprise/accounting/supplier-return-commercial-terms");
 const { inventoryQuantityMicrounits, localizeInventoryQuantity, projectInventoryQuantityInput } = loader("@/lib/enterprise/inventory/quantity-display");
 const batch = (lotNumber, quantity) => ({ lotNumber, quantity, productionDate: null, expiryDate: null });
 const receipt = (batches = []) => post(tx, tenant, "receipt", "actor", {
@@ -151,6 +152,15 @@ const savedUnits = resolvePurchaseLineUnits(tenant, savedLink, unit, new Prisma.
 assert.equal(savedUnits.toCommercial("12").toFixed(), "1");
 assert.equal(savedUnits.toStock(savedUnits.toCommercial("24")).toFixed(), "24");
 assert.throws(() => savedUnits.toCommercial("7"), { code: "INVENTORY_UNIT_QUANTITY_PRECISION" });
+const d = value => new Prisma.Decimal(value);
+const commercialReturn = { quantity:d(12), unitCost:d(2), totalCost:d(24),
+  commercialQuantity:d(1), commercialUnitPrice:d(24), commercialUnitCode:"PACK", commercialConversionId:"old-factor", commercialConversionFactor:d(12) };
+assert.equal(supplierReturnCommercialTerms(commercialReturn).quantity.toFixed(),"1");
+assert.equal(supplierReturnCommercialTerms(commercialReturn).unitPrice.toFixed(),"24");
+assert.equal(supplierReturnCommercialTerms({quantity:d(12),unitCost:d(2),totalCost:d(24)}).quantity.toFixed(),"12");
+for (const patch of [{commercialQuantity:d(2)},{commercialConversionFactor:d(6)},{commercialUnitPrice:d(23)},{commercialUnitCode:null},{totalCost:d(23)}]) {
+  assert.throws(()=>supplierReturnCommercialTerms({...commercialReturn,...patch}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+}
 assert.throws(() => resolvePurchaseLineUnits("other-tenant", savedLink, unit, new Prisma.Decimal(orderedQuantity)), { code: "INVENTORY_UNIT_CONVERSION_REQUIRED" });
 assert.throws(() => resolvePurchaseLineUnits(tenant, savedLink, { ...unit, decimalScale: 3 }, new Prisma.Decimal(orderedQuantity)), { code: "INVENTORY_UNIT_CONVERSION_REQUIRED" });
 assert.equal(projectInventoryQuantityInput("1", 0, "12", 0), "12.000000");

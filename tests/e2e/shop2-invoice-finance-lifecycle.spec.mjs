@@ -2247,6 +2247,85 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     expect(bothTraceItems.find(row=>row.id===returnedSource.id).supplierReturnHistory.map(row=>row.id)).toEqual([returnRequestId]);
     expect(bothTraceItems.find(row=>row.id===siblingSource.id).supplierReturnHistory.map(row=>row.id)).toEqual([siblingId]);
 
+    // #1228: commercial cartons and stock pieces remain distinct through two
+    // sequential supplier credits, even after a new catalogue factor is added.
+    {
+      const key=historyKey+"-CONVERTED";
+      const stockUnit=await prisma.enterpriseUnitOfMeasure.findFirstOrThrow({where:{organizationId,id:historicalProduct.unitOfMeasureId}});
+      const carton=await prisma.enterpriseUnitOfMeasure.create({data:{organizationId,code:key+"-BOX",name:"E2E Carton",symbol:"BOX",decimalScale:0,createdByUserId:fixture.owner.id}});
+      const product=await prisma.enterpriseCatalogItem.create({data:{organizationId,code:key,sku:key,name:"E2E converted return",normalizedName:key.toLowerCase(),itemType:"PRODUCT",unitOfMeasureId:stockUnit.id,indicativeSalePrice:4,indicativeCost:2,currency:fixture.currencyCode,taxable:false,trackInventory:true,createdByUserId:fixture.owner.id}});
+      const inventory=await prisma.enterpriseInventoryItem.create({data:{organizationId,catalogItemId:product.id,lotTracking:true,expiryTracking:false,createdByUserId:fixture.owner.id}});
+      const versionData={organizationId,catalogItemId:product.id,sourceUnitId:carton.id,targetUnitId:stockUnit.id,sourceCode:carton.code,targetCode:stockUnit.code,sourceScale:0,targetScale:stockUnit.decimalScale,createdByUserId:fixture.owner.id};
+      const originalFactor=await prisma.enterpriseCatalogUnitConversion.create({data:{...versionData,version:1,factor:"12"}});
+      const purchase=await prisma.enterprisePurchase.create({data:{organizationId,reference:key,title:"Converted supplier return",status:"ORDERED",supplierId:supplier.id,requestedByUserId:fixture.owner.id,buyerUserId:fixture.owner.id,currency:fixture.currencyCode,subtotalAmount:48,totalAmount:48,orderedAt:new Date(),createdByUserId:fixture.owner.id,items:{create:{description:product.name,quantity:"2",unit:carton.code,unitPrice:"24",lineSubtotal:"48",taxAmount:0,lineTotal:"48"}}},include:{items:true}});
+      const line=purchase.items[0];
+      await prisma.enterprisePurchaseItemCatalogLink.create({data:{organizationId,purchaseItemId:line.id,catalogItemId:product.id,unitOfMeasureId:carton.id,expectedItemType:"GOODS",unitDecimalScale:0,unitCodeSnapshot:carton.code,unitConversionJson:{conversionId:originalFactor.id,organizationId,catalogItemId:product.id,sourceUnitId:carton.id,targetUnitId:stockUnit.id,sourceCode:carton.code,targetCode:stockUnit.code,sourceScale:0,targetScale:stockUnit.decimalScale,version:1,factor:"12",sourceQuantity:"2",stockQuantity:"24"}}});
+      const path=base+"/purchases/"+purchase.id;
+      const receipt=await post(context.owner,path+"/receive",{revision:purchase.revision,receivedAt:new Date().toISOString(),warehouseId:fixture.warehouse.id,items:[{purchaseItemId:line.id,quantityReceived:"2"}],lotAllocations:[{purchaseItemId:line.id,batches:[{lotNumber:key+"-A",productionDate:null,expiryDate:null,quantity:"12"},{lotNumber:key+"-B",productionDate:null,expiryDate:null,quantity:"12"}]}]});
+      expect(receipt.status,JSON.stringify(receipt.body)).toBe(201);
+      const origins=await prisma.enterpriseStockMovement.findMany({where:{organizationId,inventoryItemId:inventory.id,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:receipt.body.receipt.id},include:{stockLot:true},orderBy:{id:"asc"}});
+      expect(origins).toHaveLength(2);
+      for(const origin of origins){
+        expect(origin.quantity.equals(12)).toBe(true);
+        const value=await post(context.owner,base+"/stock-movements/"+origin.id+"/value-receipt",{unitCost:"2",currencyCode:fixture.currencyCode});
+        expect(value.status,JSON.stringify(value.body)).toBe(200);
+        const isolate=await patchLot(context.owner,{id:origin.stockLotId,revision:origin.stockLot.revision,status:"QUARANTINED",qualityReason:"Supplier confirmed defective carton"});
+        expect(isolate.status,JSON.stringify(isolate.body)).toBe(200);
+      }
+      const invoice=await prisma.enterpriseSupplierInvoice.create({data:{organizationId,number:key+"-BILL",supplierId:supplier.id,businessPartyId:supplierParty.id,purchaseId:purchase.id,purchaseReceiptId:receipt.body.receipt.id,status:"APPROVED",invoiceDate:new Date(),currencyCode:fixture.currencyCode,subtotal:"48",taxTotal:"0",grandTotal:"48",outstandingAmount:"48",approvedAt:new Date(),approvedByUserId:fixture.settler.id,createdByUserId:fixture.owner.id,items:{create:{catalogItemId:product.id,description:product.name,quantity:"2",unitPrice:"24",netAmount:"48",taxAmount:"0",totalAmount:"48"}},threeWayMatch:{create:{purchaseId:purchase.id,purchaseReceiptId:receipt.body.receipt.id,quantityVariance:0,priceVariance:0,taxVariance:0,currencyMatches:true,supplierMatches:true,withinTolerance:true,status:"MATCHED",checkedAt:new Date()}}}});
+      await ensureStepUp(context.owner,ownerPassword);
+      const posted=await post(context.owner,base+"/supplier-invoices/"+invoice.id+"/transition",{action:"POST",revision:invoice.revision});
+      expect(posted.status,JSON.stringify(posted.body)).toBe(200);
+      await prisma.enterpriseCatalogUnitConversion.create({data:{...versionData,version:2,factor:"6"}});
+      for(const [index,origin] of origins.entries()){
+        const check=path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(origin.id);
+        const fraction=await context.owner.request.get(check+"&quantity=6");
+        expect(fraction.status(),await fraction.text()).toBe(400);
+        expect((await fraction.json()).error).toBe("INVENTORY_UNIT_QUANTITY_PRECISION");
+        const preview=await context.owner.request.get(check+"&quantity=12");
+        expect(preview.status(),await preview.text()).toBe(200);
+        expect(await preview.json()).toMatchObject({quantity:"12",commercialQuantity:"1",commercialUnitCode:carton.code,creditUnitPrice:"24",totalCost:"24",creditTotal:"24"});
+        const request=await post(context.owner,path+"?action=submit-supplier-return",{movementId:origin.id,quantity:"12",reason:"Return of one complete historical carton",approverUserId:fixture.settler.id,idempotencyKey:key+"-RETURN-"+index});
+        expect(request.status,JSON.stringify(request.body)).toBe(201);
+        const requestId=request.body.request.id,approvalId=request.body.approvalId;
+        const record=await prisma.enterpriseSupplierReturnRequest.findFirstOrThrow({where:{organizationId,id:requestId}});
+        expect(record.commercialConversionId).toBe(originalFactor.id);
+        expect(record.commercialConversionFactor.equals(12)&&record.commercialQuantity.equals(1)).toBe(true);
+        const review=await context.settler.request.get(base+"/approvals/"+approvalId+"/coordination");
+        expect(review.status()).toBe(200);
+        const reviewed=await review.json();
+        const decision=await post(context.settler,base+"/approvals/"+approvalId+"/actions",{action:"APPROVE",revision:reviewed.approval.revision,reviewedVersionId:reviewed.versions[0].id});
+        expect(decision.status,JSON.stringify(decision.body)).toBe(200);
+        const approved=await prisma.enterpriseSupplierReturnRequest.findFirstOrThrow({where:{organizationId,id:requestId}});
+        const dispatch=await post(context.owner,path+"?action=dispatch-supplier-return",{requestId,revision:approved.revision,dispatchReference:key+"-SHIP-"+index});
+        expect(dispatch.status,JSON.stringify(dispatch.body)).toBe(200);
+        const dispatched=await prisma.enterpriseSupplierReturnRequest.findFirstOrThrow({where:{organizationId,id:requestId}});
+        const movement=await prisma.enterpriseStockMovement.findFirstOrThrow({where:{organizationId,id:dispatched.dispatchMovementId}});
+        expect(movement.quantity.equals(12)).toBe(true);
+        const trace=await context.owner.request.get(path+"?view=receipt-lots&movementId="+encodeURIComponent(origin.id));
+        expect(trace.status()).toBe(200);
+        const summary=(await trace.json()).items[0].supplierReturnRequest;
+        expect(summary).toMatchObject({quantity:"12",commercialQuantity:"1",creditUnitPrice:"24"});
+        const payload={invoiceId:invoice.id,supplierReturnId:requestId,supplierCreditReference:key+"-CREDIT-"+index,creditDate:summary.dispatchBusinessDate,reason:"Supplier credit for one carton",items:[{sourceInvoiceItemId:record.supplierInvoiceItemId,description:product.name,quantity:"1",unitPrice:"24"}]};
+        expect((await post(context.owner,base+"/supplier-credit-notes",{...payload,items:[{...payload.items[0],quantity:"12",unitPrice:"2"}]})).status).toBe(409);
+        const credit=await post(context.owner,base+"/supplier-credit-notes",payload);
+        expect(credit.status,JSON.stringify(credit.body)).toBe(201);
+        expect(credit.body.creditNote.grandTotal).toBe("24");
+        const creditPath=base+"/supplier-credit-notes/"+credit.body.creditNote.id;
+        const submitted=await post(context.owner,creditPath+"/transition",{action:"SUBMIT",revision:credit.body.creditNote.revision,approverUserId:fixture.settler.id});
+        expect(submitted.status,JSON.stringify(submitted.body)).toBe(200);
+        const accepted=await post(context.settler,creditPath+"/transition",{action:"APPROVE",revision:submitted.body.creditNote.revision});
+        expect(accepted.status,JSON.stringify(accepted.body)).toBe(200);
+        const settled=await post(context.owner,creditPath+"/post",{revision:accepted.body.creditNote.revision});
+        expect(settled.status,JSON.stringify(settled.body)).toBe(200);
+        const reconciled=await prisma.enterpriseSupplierReturnRequest.findFirstOrThrow({where:{organizationId,id:requestId}});
+        expect(reconciled.status).toBe("RECONCILED");
+        const payable=await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:invoice.id}});
+        expect(payable.outstandingAmount.equals(index===0?24:0)).toBe(true);
+        expect((await prisma.enterpriseInventoryBalance.findFirstOrThrow({where:{organizationId,stockLotId:origin.stockLotId}})).quantityOnHand.isZero()).toBe(true);
+      }
+    }
+
     // Recover the other, unrecalled batch of the same paid invoice through
     // a genuine inspected customer return; no direct stock/custody fixtures.
     {
