@@ -117,3 +117,18 @@ Avec un dépôt qui contient 24 pièces et un article dont la conversion vaut 10
 ### Transfert valorisé entre deux dépôts
 
 Depuis un dépôt qui détient cinq pièces pour une valeur prouvée de 4,166667 USD, approuver leur transfert vers un dépôt vide avec réception séparée. Vérifier que le départ retire les cinq pièces et leur valeur du dépôt source, puis que le rapport les présente en transit. Réceptionner et comparer les cinq pièces et les 4,166667 USD dans le dépôt destinataire, le grand livre et l’historique de valorisation. Rejouer la réception et vérifier qu’aucune entrée supplémentaire n’est enregistrée.
+
+## Recette SYSCOHADA v2 — pilote isolé (29/11/2026)
+
+Le pilote active la projection v2 uniquement dans le chargeur de test de la fixture PostgreSQL locale `*_test` (flag existant `QA_1228_DATABASE_FIXTURE=true`). Il exécute le service canonique d'écriture, le contrôle de période, les mappings, les lots de posting, la partie double et les replays. Aucun référentiel officiel n'est publié et aucun tenant de production n'est modifié. La CI Quality Gates doit confirmer la nouvelle preuve. Quatre documents passent par les builders réels (réception, facture fournisseur, sortie, retour client) ; les deux documents de retour fournisseur et d'avoir sont synthétiques au niveau posting, car leurs preuves opérationnelles v2 restent à intégrer. Cette recette ne constitue pas une certification E2E opérationnelle complète.
+
+| Étape (USD, hors taxe, CUMP, coût 10/pièce) | Débit | Crédit |
+|---|---|---|
+| Réception 10 pièces | 311:100 ; 601:100 | 6031:100 ; 471:100 |
+| Facture fournisseur | 471:100 | 401:100 |
+| Sortie 6 pièces | 6031:60 | 311:60 |
+| Retour client 1 pièce | 311:10 | 6031:10 |
+| Retour fournisseur 2 pièces (document synthétique) | 6031:20 ; 471:20 | 311:20 ; 601:20 |
+| Avoir fournisseur (document synthétique) | 401:20 | 471:20 |
+
+Attendus après les six journaux : 311 débiteur 30, 601 débiteur 80, 6031 créditeur 30, 401 créditeur 80, 471 soldé ; coût net 50. Chaque rejeu retourne le même journal version 2. Aucun journal version 1 ajouté, aucune mutation du plan publié 0.1.0. Le rollback doit supprimer l'intégralité du tenant de recette. Ne pas saisir E2E FINAL BON pour l'activation réelle tant que le dataset complet, le cutover contrôlé par entreprise et les parcours de retours/avoirs et états v2 ne sont pas certifiés.

@@ -1289,6 +1289,117 @@ const { GET: getProjects } = workflowTestLoader({
   "@/lib/rate-limit": {},
 })("@/app/api/enterprise/[organizationId]/projects/route");
 
+/** Opt-in activation in the rollback fixture only. The real canonical
+ * posting writer and account resolution persist v2 entries in PostgreSQL.
+ * The registry override is local to this test loader; no production route,
+ * chart publication or runtime flag can enable the unpublished candidate.
+ * Supplier return/credit use explicit synthetic posting documents here;
+ * their upstream operational reconciliation is NOT claimed certified v2. */
+async function verifySyscohadaV2PostingPilot(organizationId, actor) {
+  const registryPath = "@/lib/enterprise/accounting/posting-registry-v2";
+  const original = workflowTestLoader({ "@/lib/prisma": { prisma: db }, "@/lib/enterprise/workflows/domain-events": { enqueueWorkflowDomainEvent: async () => {} } });
+  const {getPostingBuilderV2: realBuilder} = original(registryPath);
+  const {projectMerchandisePostingDocument} = original("@/lib/enterprise/accounting/syscohada-merchandise-posting-policy");
+  const {SYSCOHADA_MERCHANDISE_DRAFT_REFERENCE} = original("@/lib/enterprise/accounting/syscohada-merchandise-policy-draft");
+  const evidence = new Map();
+  const pilot = workflowTestLoader({
+    "@/lib/prisma": { prisma: db },
+    "@/lib/enterprise/workflows/domain-events": { enqueueWorkflowDomainEvent: async () => {} },
+    [registryPath]: { getPostingBuilderV2: event => async (tx,input) => {
+      assert.equal(input.organizationId,organizationId);
+      const proof = evidence.get(input.sourceEntityId);
+      assert.ok(proof,"Explicit isolated merchandise qualification is required");
+      assert.equal(proof.postingEvent,event);
+      const document = proof.synthetic ?? await realBuilder(event)(tx,input);
+      const projected = projectMerchandisePostingDocument(document,{
+        event:proof.event,classification:"MERCHANDISE",valuationMethod:"WEIGHTED_AVERAGE",amount:proof.amount,functionalCurrencyCode:"USD",
+        ...(proof.origin?{originPolicyReference:SYSCOHADA_MERCHANDISE_DRAFT_REFERENCE}:{})
+      });
+      return {...projected,lines:projected.lines.map(line=>({...line,description:document.description+" · QA policy v2"}))};
+    }},
+  });
+  const {postBusinessEventTx} = pilot("@/lib/enterprise/accounting/posting-service");
+  await assert.rejects(db.$transaction(async tx=>{
+    assert.equal(await tx.organization.count({where:{id:organizationId}}),0);
+    await tx.organization.create({data:{id:organizationId,name:"QA SYSCOHADA merchandise v2 — isolated",status:"ACTIVE",organizationType:"CLIENT"}});
+    await tx.enterpriseFinanceConfiguration.create({data:{organizationId,functionalCurrencyCode:"USD",automaticPostingEnabled:true,createdByUserId:actor}});
+    const now=new Date(),yearCode=String(now.getUTCFullYear());
+    const dates={startDate:new Date(yearCode+"-01-01"),endDate:new Date(yearCode+"-12-31T23:59:59.999Z")};
+    const year=await tx.enterpriseFiscalYear.create({data:{organizationId,code:yearCode,...dates,status:"OPEN",createdByUserId:actor}});
+    await tx.enterpriseFiscalPeriod.create({data:{organizationId,fiscalYearId:year.id,code:yearCode,...dates,status:"OPEN",createdByUserId:actor}});
+    for(const [code,journalType] of [["INV","INVENTORY"],["PUR","PURCHASES"]]) await tx.enterpriseJournal.create({data:{organizationId,code,nameFr:code,nameEn:code,journalType,createdByUserId:actor}});
+    const chart=await tx.enterpriseChartOfAccounts.create({data:{organizationId,code:"QA-SYSCOHADA-V2",nameFr:"Pilote marchandises",nameEn:"Merchandise pilot",status:"ACTIVE",templateCode:"OHADA_SYSCOHADA@0.1.0",createdByUserId:actor}});
+    const accounts=new Map();
+    for(const [code,type,subtype,keys] of [
+      ["311","ASSET","INVENTORY",["INVENTORY","GOODS_INVENTORY"]],
+      ["471","LIABILITY","CLEARING",["GOODS_RECEIVED_CLEARING"]],
+      ["601","EXPENSE","COST_OF_SALES",["COST_OF_SALES","GOODS_PURCHASES"]],
+      ["6031","EXPENSE","COST_OF_SALES",["GOODS_STOCK_VARIATION"]],
+      ["401","LIABILITY","ACCOUNTS_PAYABLE",["ACCOUNTS_PAYABLE"]]
+    ]){
+      const account=await tx.enterpriseLedgerAccount.create({data:{organizationId,chartId:chart.id,code,nameFr:code,nameEn:code,accountType:type,accountSubtype:subtype}});
+      accounts.set(code,account.id);
+      for(const mappingKey of keys)await tx.enterpriseAccountMapping.create({data:{organizationId,chartId:chart.id,ledgerAccountId:account.id,mappingKey,createdByUserId:actor}});
+    }
+    const unit=await tx.enterpriseUnitOfMeasure.create({data:{organizationId,code:"PC",name:"Pièce",decimalScale:0}});
+    const catalog=await tx.enterpriseCatalogItem.create({data:{organizationId,code:"QA-V2",name:"Marchandise QA",normalizedName:"marchandise qa",itemType:"PRODUCT",trackInventory:true,unitOfMeasureId:unit.id,createdByUserId:actor}});
+    const site=await tx.enterpriseSite.create({data:{organizationId,code:"QA-V2",name:"QA",siteType:"STORE",createdByUserId:actor}});
+    const warehouse=await tx.enterpriseWarehouse.create({data:{organizationId,siteId:site.id,code:"QA-V2",name:"QA",createdByUserId:actor}});
+    const item=await tx.enterpriseInventoryItem.create({data:{organizationId,catalogItemId:catalog.id,createdByUserId:actor}});
+    const posted=[];
+    async function run(sourceEntityType,sourceEntityId,postingEvent,event,amount,expected,origin=false,synthetic){
+      evidence.set(sourceEntityId,{postingEvent,event,amount,origin,synthetic});
+      const input={sourceEntityType,sourceEntityId,postingEvent,postingVersion:2};
+      const first=await postBusinessEventTx(tx,organizationId,actor,input);
+      assert.equal(first.idempotent,false);
+      assert.equal(first.entry.postingVersion,2);
+      assert.equal(first.batch.postingVersion,2);
+      assert.equal(first.entry.status,"POSTED");
+      const actual=first.entry.lines.map(line=>[...accounts].find(([,id])=>id===line.ledgerAccountId)[0]+":"+line.debit.toFixed()+":"+line.credit.toFixed()).sort();
+      assert.deepEqual(actual,expected.slice().sort());
+      assert.ok(first.entry.totalDebit.eq(first.entry.totalCredit));
+      const repeat=await postBusinessEventTx(tx,organizationId,actor,input);
+      assert.equal(repeat.idempotent,true);
+      assert.equal(repeat.entry.id,first.entry.id);
+      posted.push(first.entry.id);
+      return first.entry;
+    }
+    async function stockEvent(key,movementType,direction,eventType,quantity,amount,postingEvent,expected,origin=false){
+      const movement=await tx.enterpriseStockMovement.create({data:{organizationId,inventoryItemId:item.id,warehouseId:warehouse.id,movementType,direction,quantity,createdByUserId:actor,idempotencyKey:key}});
+      const event=await tx.enterpriseInventoryAccountingEvent.create({data:{organizationId,inventoryItemId:item.id,stockMovementId:movement.id,eventType,quantity,unitCost:10,totalCost:amount,currencyCode:"USD",status:"APPROVED",idempotencyKey:key}});
+      const entry=await run("EnterpriseInventoryAccountingEvent",event.id,postingEvent,eventType==="RETAIL_RETURN"?"CUSTOMER_RETURN":eventType,String(amount),expected,origin);
+      await tx.enterpriseInventoryAccountingEvent.update({where:{id:event.id},data:{status:"POSTED",journalEntryId:entry.id}});
+      return event;
+    }
+    await stockEvent("v2-receipt","PURCHASE_RECEIPT","IN","RECEIPT",10,100,"INVENTORY_RECEIPT_VALUED",["311:100:0","6031:0:100","601:100:0","471:0:100"]);
+    const invoice=await tx.enterpriseSupplierInvoice.create({data:{organizationId,number:"QA-V2-INVOICE",supplierId:"qa-supplier",purchaseReceiptId:"qa-receipt",status:"APPROVED",invoiceDate:now,currencyCode:"USD",subtotal:100,grandTotal:100,outstandingAmount:100,createdByUserId:actor,items:{create:{organizationId,catalogItemId:catalog.id,description:"QA merchandise",quantity:10,unitPrice:10,netAmount:100,totalAmount:100}}}});
+    await run("EnterpriseSupplierInvoice",invoice.id,"SUPPLIER_INVOICE_POSTED","SUPPLIER_INVOICE","100",["471:100:0","401:0:100"]);
+    await stockEvent("v2-issue","SALE_FULFILLMENT","OUT","ISSUE",6,60,"INVENTORY_ISSUE_VALUED",["6031:60:0","311:0:60"]);
+    await stockEvent("v2-customer-return","RETURN_IN","IN","RETAIL_RETURN",1,10,"RETAIL_POS_INVENTORY_RETURN",["311:10:0","6031:0:10"],true);
+    // Explicit isolated synthetic documents for the two still unintegrated
+    // supplier-return proofs. Never pass these from an application route.
+    function synthetic(id,event,debit,credit,amount,journalType){
+      const line=(accountMappingKey,isDebit)=>({accountMappingKey,description:"QA synthetic "+event,...(isDebit?{debit:amount}:{credit:amount}),transactionCurrencyCode:"USD",transactionAmount:amount});
+      return {organizationId,journalType,accountingDate:now,description:"QA synthetic "+event,sourceModule:"QA_SYSCOHADA",sourceEntityType:"QaSyscohadaMerchandisePilot",sourceEntityId:id,currencyCode:"USD",lines:[line(debit,true),line(credit,false)]};
+    }
+    await run("QaSyscohadaMerchandisePilot","qa-v2-supplier-return","INVENTORY_SUPPLIER_RETURN_VALUED","SUPPLIER_RETURN","20",["6031:20:0","311:0:20","471:20:0","601:0:20"],true,synthetic("qa-v2-supplier-return","supplier return","GOODS_RECEIVED_CLEARING","INVENTORY","20","INVENTORY"));
+    await run("QaSyscohadaMerchandisePilot","qa-v2-supplier-credit","SUPPLIER_CREDIT_NOTE_POSTED","SUPPLIER_CREDIT","20",["401:20:0","471:0:20"],true,synthetic("qa-v2-supplier-credit","supplier credit","ACCOUNTS_PAYABLE","GOODS_RECEIVED_CLEARING","20","PURCHASES"));
+    const journalLines=await tx.enterpriseJournalLine.findMany({where:{organizationId,journalEntryId:{in:posted}}});
+    const balances=new Map([...accounts.keys()].map(code=>[code,new Prisma.Decimal(0)]));
+    for(const line of journalLines){const code=[...accounts].find(([,id])=>id===line.ledgerAccountId)[0];balances.set(code,balances.get(code).plus(line.debit).minus(line.credit));}
+    assert.deepEqual(Object.fromEntries([...balances].map(([key,value])=>[key,value.toFixed()])),{"311":"30","471":"0","601":"80","6031":"-30","401":"-80"});
+    assert.equal(balances.get("601").plus(balances.get("6031")).toFixed(),"50");
+    assert.equal(await tx.enterpriseJournalEntry.count({where:{organizationId}}),6);
+    assert.equal(await tx.enterprisePostingBatch.count({where:{organizationId,status:"COMPLETED",postingVersion:2}}),6);
+    assert.equal(await tx.enterpriseJournalEntry.count({where:{organizationId,postingVersion:1}}),0);
+    assert.equal((await tx.enterpriseChartOfAccounts.findUniqueOrThrow({where:{id:chart.id}})).templateCode,"OHADA_SYSCOHADA@0.1.0");
+    throw new RollbackFixture();
+  },{isolationLevel:"Serializable",timeout:30000}),RollbackFixture);
+  assert.equal(await db.enterpriseJournalEntry.count({where:{organizationId}}),0);
+  assert.equal(await db.organization.count({where:{id:organizationId}}),0);
+  console.log("PASS #1228 isolated SYSCOHADA v2 canonical posting pilot: six journals, four actual builders, two synthetic documents, replay, balances and rollback");
+}
+
 async function verifyExactInventoryCost(organizationId, actor) {
   let reader;
   let receiptAudit;
@@ -1940,6 +2051,7 @@ try {
   await verifyBudgetRegisterPositions(tenant, otherTenant, actor);
   await verifySupplierReceiptMatching(tenant, otherTenant, actor);
   await verifyExactInventoryCost(tenant, actor);
+  await verifySyscohadaV2PostingPilot(tenant, actor);
   await verifyPurchaseCommercialUnits(tenant);
   await verifyCashAnalytics(tenant, otherTenant, actor);
   await verifyConnectedMobileMoney(tenant, actor);
