@@ -1829,6 +1829,18 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     expect(validPreview.status(),await validPreview.text()).toBe(200);
     const validPreviewBody=await validPreview.json();
     expect(validPreviewBody).toMatchObject({eligible:true,readOnly:true,quantity:"2",remaining:"4",unitCost:"7",totalCost:"14",currencyCode:fixture.currencyCode,receiptReference:purchaseReceipt.body.receipt.reference,invoiceReference:supplierInvoice.number});
+    // A known historical unit change must fail even when two units are an
+    // integer and all financial evidence is otherwise valid.
+    const returnCatalogLink=await prisma.enterprisePurchaseItemCatalogLink.findFirstOrThrow({where:{organizationId,purchaseItemId:normalPurchase.items[0].id}});
+    const returnStockUnit=await prisma.enterpriseUnitOfMeasure.findFirstOrThrow({where:{organizationId,id:historicalProduct.unitOfMeasureId}});
+    try {
+      await prisma.enterprisePurchaseItemCatalogLink.updateMany({where:{organizationId,id:returnCatalogLink.id},data:{unitCodeSnapshot:returnStockUnit.code === "OLD-UNIT" ? "FORMER-UNIT" : "OLD-UNIT",unitDecimalScale:returnStockUnit.decimalScale}});
+      const staleUnitPreview=await context.owner.request.get(returnCheck+"&quantity=2");
+      expect(staleUnitPreview.status(),await staleUnitPreview.text()).toBe(409);
+      expect((await staleUnitPreview.json()).error).toBe("INVENTORY_UNIT_CONVERSION_REQUIRED");
+    } finally {
+      await prisma.enterprisePurchaseItemCatalogLink.updateMany({where:{organizationId,id:returnCatalogLink.id},data:{unitCodeSnapshot:returnCatalogLink.unitCodeSnapshot,unitDecimalScale:returnCatalogLink.unitDecimalScale}});
+    }
     const repeatedPreview=await context.owner.request.get(returnCheck+"&quantity=2");
     expect(repeatedPreview.status()).toBe(200);
     expect(await repeatedPreview.json()).toEqual(validPreviewBody);

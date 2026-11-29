@@ -7,6 +7,7 @@ import { readActiveRetailInvoiceStockHoldsTx } from "@/lib/enterprise/retail/inv
 import { resolveSemanticPostingAccount } from "@/lib/enterprise/accounting/semantic-account-resolver";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { allocateHistoricalCreditLines } from "@/lib/enterprise/accounting/historical-credit-tax";
+import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
 import { deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 
 export type SupplierReturnCoordinates = {
@@ -30,7 +31,7 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     where: { organizationId, id: input.supplierReturnSourceMovementId, movementType: "PURCHASE_RECEIPT", direction: "IN",
       sourceEntityType: "EnterprisePurchaseReceipt", inventoryItemId: input.inventoryItemId, warehouseId: input.warehouseId,
       storageLocationId: input.storageLocationId || null, stockLotId: input.stockLotId },
-    include: { inventoryItem: { include: { catalogItem: { select: { id: true, trackInventory: true, status: true, archivedAt: true } } } },
+    include: { inventoryItem: { include: { catalogItem: { select: { id: true, trackInventory: true, status: true, archivedAt: true, unitOfMeasure: { select: { id: true, code: true, decimalScale: true, status: true, archivedAt: true } } } } } },
       stockLot: true, warehouse: { select: { status: true, archivedAt: true } } },
   });
   if (!origin?.stockLot || !origin.sourceEntityId || !origin.sourceLineId || origin.inventoryItem.status !== "ACTIVE" ||
@@ -109,7 +110,14 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     tx.enterprisePurchaseItemCatalogLink.findFirst({ where: { organizationId, purchaseItemId: receiptItem.purchaseItemId, catalogItemId, expectedItemType: "GOODS" } }),
   ]);
   if (!journal || !itemLink) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+  // Until converted credits are reconciled in commercial units, do not
+  // dispatch them. For same-unit receipts, reuse the purchase unit guard:
+  // approval must not reinterpret an old unit or accept a fractional piece.
   if (itemLink.unitConversionJson != null) blocked("SUPPLIER_RETURN_ORIGIN_INVALID");
+  const units = resolvePurchaseLineUnits(organizationId, itemLink, origin.inventoryItem.catalogItem.unitOfMeasure, receiptItem.purchaseItem.quantity);
+  units.toStock(receiptItem.quantityReceived);
+  units.toStock(origin.quantity);
+  units.toStock(qty);
   if (invoices.length !== 1) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
   const invoice = invoices[0];
   const invoiceItems = invoice.items.filter((line) => line.catalogItemId === catalogItemId);
