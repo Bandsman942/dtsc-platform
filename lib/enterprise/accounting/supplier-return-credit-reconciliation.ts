@@ -256,16 +256,16 @@ async function deriveHistoricalSupplierVatTx(tx: Prisma.TransactionClient, organ
  */
 export async function deriveNonRecoverableInventoryCostTx(
   tx: Prisma.TransactionClient, organizationId: string, original: EnterpriseSupplierInvoiceItem,
-  currencyCode: string, receipt: { quantity: Prisma.Decimal; unitCost: Prisma.Decimal; totalCost: Prisma.Decimal }, date: Date,
+  currencyCode: string, receipt: { quantity: Prisma.Decimal; unitCost: Prisma.Decimal; totalCost: Prisma.Decimal }, date: Date, stockFactor = new Prisma.Decimal(1),
 ) {
   const max = new Prisma.Decimal("99999999999999.999999");
   const validPositive = (value: Prisma.Decimal) => value.isFinite() && value.gt(0) && value.lte(max) && value.decimalPlaces() <= 6;
   if (!validPositive(receipt.quantity) || !validPositive(receipt.unitCost) || !validPositive(receipt.totalCost) ||
       !validPositive(original.netAmount) || !validPositive(original.taxAmount) ||
-      !original.quantity.equals(receipt.quantity) || !original.unitPrice.equals(receipt.unitCost) ||
+      !stockFactor.gt(0) || !exactInventoryQuantity(original.quantity).times(stockFactor).eq(receipt.quantity) || !exactInventoryQuantity(receipt.unitCost).times(stockFactor).eq(original.unitPrice) ||
       !receipt.quantity.times(receipt.unitCost).equals(receipt.totalCost) ||
       !receipt.totalCost.equals(original.netAmount)) return fail();
-  const tax = await deriveHistoricalSupplierVatTx(tx, organizationId, original, currencyCode, receipt.quantity, date, "INPUT_NONRECOVERABLE");
+  const tax = await deriveHistoricalSupplierVatTx(tx, organizationId, original, currencyCode, original.quantity, date, "INPUT_NONRECOVERABLE");
   if (!tax.amount.equals(original.taxAmount)) return fail();
   const totalCost = receipt.totalCost.plus(tax.amount);
   const unitCost = totalCost.div(receipt.quantity).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
@@ -281,14 +281,17 @@ export async function deriveNonRecoverableInventoryCostTx(
 export async function deriveCapitalizedSupplierReturnTx(
   tx: Prisma.TransactionClient, organizationId: string, original: EnterpriseSupplierInvoiceItem,
   proof: import("@prisma/client").EnterpriseInventoryAcquisitionCostSupplement,
-  coordinates: { originCostLayerId: string; receiptAccountingEventId: string; invoiceJournalEntryId: string; currencyCode: string; quantity: Prisma.Decimal },
+  coordinates: { originCostLayerId: string; receiptAccountingEventId: string; invoiceJournalEntryId: string; currencyCode: string; quantity: Prisma.Decimal; commercialQuantity?: Prisma.Decimal; stockFactor?: Prisma.Decimal },
   date: Date,
   previous: Parameters<typeof allocateHistoricalCreditLines>[1] = [],
 ) {
+  const factor=coordinates.stockFactor??new Prisma.Decimal(1);
+  const commercialQuantity=coordinates.commercialQuantity??coordinates.quantity;
+  if(!factor.gt(0) || !exactInventoryQuantity(commercialQuantity).times(factor).eq(coordinates.quantity))return fail();
   if (proof.organizationId !== organizationId || proof.supplierInvoiceItemId !== original.id ||
       proof.costLayerId !== coordinates.originCostLayerId || proof.receiptAccountingEventId !== coordinates.receiptAccountingEventId ||
       proof.invoiceJournalEntryId !== coordinates.invoiceJournalEntryId || proof.currencyCode !== coordinates.currencyCode ||
-      !proof.quantity.equals(original.quantity) || !proof.originalUnitCost.equals(original.unitPrice) ||
+      !exactInventoryQuantity(original.quantity).times(factor).eq(proof.quantity) || !exactInventoryQuantity(proof.originalUnitCost).times(factor).eq(original.unitPrice) ||
       !proof.originalTotalCost.equals(original.netAmount) || !proof.capitalizedTaxAmount.equals(original.taxAmount) ||
       !proof.originalTotalCost.plus(proof.capitalizedTaxAmount).equals(proof.totalCost) ||
       !proof.quantity.times(proof.unitCost).equals(proof.totalCost) || original.taxRecoveryRequested ||
@@ -296,12 +299,12 @@ export async function deriveCapitalizedSupplierReturnTx(
   const fiscal = await tx.enterpriseTaxLine.findFirst({ where: { organizationId, id: proof.taxLineId, sourceEntityType: "EnterpriseSupplierInvoiceItem",
     sourceEntityId: original.id, currencyCode: proof.currencyCode, direction: "INPUT_NONRECOVERABLE" }, select: { id: true, effectiveAt: true } });
   if (!fiscal?.effectiveAt || fiscal.effectiveAt.getTime() !== proof.effectiveAt.getTime()) return fail();
-  const tax = await deriveHistoricalSupplierVatTx(tx, organizationId, original, proof.currencyCode, coordinates.quantity, date, "INPUT_NONRECOVERABLE", previous);
+  const tax = await deriveHistoricalSupplierVatTx(tx, organizationId, original, proof.currencyCode, commercialQuantity, date, "INPUT_NONRECOVERABLE", previous);
   const net = coordinates.quantity.times(proof.originalUnitCost);
   const gross = coordinates.quantity.times(proof.unitCost);
   if (!tax.amount.gt(0) || net.decimalPlaces() > 6 || gross.decimalPlaces() > 6 ||
       !net.plus(tax.amount).equals(gross)) return fail();
-  return { unitPrice: proof.originalUnitCost, net, tax, gross };
+  return { unitPrice: original.unitPrice, net, tax, gross };
 }
 
 /** A generic finance-only credit may not change a capitalized invoice.
@@ -346,7 +349,7 @@ export async function verifySupplierReturnCreditTx(tx: Prisma.TransactionClient,
     tx.enterpriseInventoryAcquisitionCostSupplement.findFirst({ where: { organizationId, supplierInvoiceItem: { organizationId, supplierInvoiceId:credit.supplierInvoiceId } } }),
   ]);
   if (!original || !movement || !event || !event.journalEntryId || !invoiceJournal ||
-      item.sourceInvoiceItemId !== original.id || item.catalogItemId !== original.catalogItemId || !item.quantity.equals(commercial.quantity) || !item.totalAmount.equals(credit.grandTotal) || (commercial.conversionId !== null && (!commercial.unitPrice.eq(original.unitPrice) || Boolean(supplement))) ||
+      item.sourceInvoiceItemId !== original.id || item.catalogItemId !== original.catalogItemId || !item.quantity.equals(commercial.quantity) || !item.totalAmount.equals(credit.grandTotal) || (commercial.conversionId !== null && (!commercial.unitPrice.eq(original.unitPrice) || Boolean(supplement)!==commercial.capitalizedTax.gt(0))) ||
       movement.stockLotId !== dispatched.stockLotId || movement.inventoryItemId !== dispatched.inventoryItemId || movement.warehouseId !== dispatched.warehouseId || !movement.quantity.equals(dispatched.quantity) ||
       event.inventoryItemId !== dispatched.inventoryItemId || !event.quantity.equals(dispatched.quantity) || Boolean(event.exactTotalCostBasis)!==Boolean(dispatched.exactTotalCostBasis) || !event.unitCost.equals(dispatched.unitCost) || !event.totalCost.equals(dispatched.totalCost) || event.currencyCode !== dispatched.currencyCode) return fail();
   const priorReturns=await tx.enterpriseSupplierReturnRequest.findMany({where:{organizationId,supplierInvoiceId:credit.supplierInvoiceId,status:"RECONCILED"},orderBy:[{dispatchedAt:"asc"},{id:"asc"}]});
@@ -354,14 +357,14 @@ export async function verifySupplierReturnCreditTx(tx: Prisma.TransactionClient,
     ...(supplement||dispatched.exactTotalCostBasis?{}:{receiptScope:{receiptId:dispatched.receiptId,receiptItemId:dispatched.receiptItemId,purchaseId:dispatched.purchaseId,inventoryItemId:dispatched.inventoryItemId,warehouseId:dispatched.warehouseId,supplierId:dispatched.supplierId}})},priorReturns);
   const capitalized = supplement ? await deriveCapitalizedSupplierReturnTx(tx, organizationId, original, supplement, {
     originCostLayerId: dispatched.originCostLayerId, receiptAccountingEventId: dispatched.receiptAccountingEventId,
-    invoiceJournalEntryId: invoiceJournal.id, currencyCode: credit.currencyCode, quantity: dispatched.quantity,
+    invoiceJournalEntryId: invoiceJournal.id, currencyCode: credit.currencyCode, quantity: dispatched.quantity, commercialQuantity:commercial.quantity,stockFactor:commercial.factor,
   }, credit.creditDate, prior) : null;
   const tax = capitalized?.tax || await deriveSupplierReturnTaxTx(tx, organizationId, original, credit.currencyCode, commercial.quantity, credit.creditDate, prior);
   const net = capitalized?.net || dispatched.totalCost;
   if (!credit.subtotal.equals(net) || !item.netAmount.equals(net) || !credit.taxTotal.equals(tax.amount) ||
       !item.taxAmount.equals(tax.amount) || !item.unitPrice.equals(capitalized?.unitPrice || commercial.unitPrice) ||
       (capitalized ? !dispatched.recoverableTaxAmount.isZero() || !capitalized.gross.equals(dispatched.totalCost) ||
-        !supplement!.unitCost.equals(dispatched.unitCost) : !tax.amount.equals(dispatched.recoverableTaxAmount))) return fail();
+        !supplement!.unitCost.equals(dispatched.unitCost) || (commercial.conversionId!==null && !capitalized.tax.amount.eq(commercial.capitalizedTax)) : !tax.amount.equals(dispatched.recoverableTaxAmount))) return fail();
   if (tax.amount.gt(0) || original.taxAmount.gt(0)) {
     if (item.taxRecoveryRequested !== !capitalized || !Array.isArray(item.taxBreakdownJson) || item.taxBreakdownJson.length!==tax.breakdown.length) return fail();
     for(const [index,expected] of tax.breakdown.entries()){

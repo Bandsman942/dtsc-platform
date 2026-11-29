@@ -138,7 +138,7 @@ function matchesCommercialTerms(request: Parameters<typeof supplierReturnCommerc
   const saved = supplierReturnCommercialTerms(request);
   const fresh = check.commercial;
   return fresh ? saved.conversionId === fresh.commercialConversionId && saved.unitCode === fresh.commercialUnitCode &&
-    saved.quantity.eq(fresh.commercialQuantity) && saved.unitPrice.eq(fresh.commercialUnitPrice) && saved.factor.eq(fresh.commercialConversionFactor)
+    saved.quantity.eq(fresh.commercialQuantity) && saved.unitPrice.eq(fresh.commercialUnitPrice) && saved.factor.eq(fresh.commercialConversionFactor) && saved.capitalizedTax.eq(fresh.commercialCapitalizedTax)
     : saved.conversionId === null;
 }
 

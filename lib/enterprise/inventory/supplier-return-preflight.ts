@@ -125,7 +125,7 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
   if (units.conversion) {
     // Restrict this first path to exact, homogeneous physical unit costs.
     // Capitalized VAT and residual-total layers need separate allocation proof.
-    if (supplement || (residualBasis ? !receiptValue.totalCost.eq(money(exactInventoryQuantity(units.toCommercial(origin.quantity)).times(creditUnitPrice))) : layers.some(layer=>layer.exactTotalCostBasis) || !exactInventoryQuantity(receiptValue.unitCost).times(factor).eq(creditUnitPrice))) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+    if ((supplement && residualBasis) || (residualBasis ? !receiptValue.totalCost.eq(money(exactInventoryQuantity(units.toCommercial(origin.quantity)).times(creditUnitPrice))) : layers.some(layer=>layer.exactTotalCostBasis) || !exactInventoryQuantity(receiptValue.unitCost).times(factor).eq(creditUnitPrice))) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
   } else {
     if(residualBasis)blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
     units.toCommercial(origin.quantity);
@@ -179,7 +179,7 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     if (supplement) {
       nonrecoverableTaxAmount = (await deriveCapitalizedSupplierReturnTx(tx, organizationId, invoiceItems[0], supplement, {
         originCostLayerId: originLayer.id, receiptAccountingEventId: receiptValue.id, invoiceJournalEntryId: invoiceJournal.id,
-        currencyCode: invoice.currencyCode, quantity: qty,
+        currencyCode: invoice.currencyCode, quantity: qty, commercialQuantity, stockFactor:factor,
       }, date, prior)).tax.amount;
     } else if (invoice.taxTotal.gt(0)) {
       try { recoverableTaxAmount = (await deriveSupplierReturnTaxTx(tx, organizationId, invoiceItems[0], invoice.currencyCode, commercialQuantity, date, prior)).amount; }
@@ -220,8 +220,9 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     if(!next.netAmount.equals(residualBasis?totalCost:money(exactInventoryQuantity(qty).times(receiptValue.unitCost))) || !next.taxAmount.equals(supplement?nonrecoverableTaxAmount:recoverableTaxAmount) || !next.totalAmount.equals(totalCost.plus(recoverableTaxAmount))) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
   } catch(error) { if(error instanceof EnterpriseAccountingError) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED"); throw error; }
   if (!unitCost.gt(0) || (residualBasis && !totalCost.eq(money(exactInventoryQuantity(commercialQuantity).times(creditUnitPrice)))) || !totalCost.gt(0) || totalCost.plus(recoverableTaxAmount).gt("99999999999999.999999")) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+  const commercialEvidence = commercial ? {...commercial, commercialCapitalizedTax:nonrecoverableTaxAmount} : null;
   return { origin, receipt, receiptItem, invoice, invoiceItem: invoiceItems[0], originLayer, receiptValue,
-    remaining, currencyCode: receiptValue.currencyCode, unitCost, creditUnitPrice, commercial, exactTotalCostBasis:residualBasis, totalCost, recoverableTaxAmount, nonrecoverableTaxAmount, creditTotal: money(totalCost.plus(recoverableTaxAmount)) };
+    remaining, currencyCode: receiptValue.currencyCode, unitCost, creditUnitPrice, commercial:commercialEvidence, exactTotalCostBasis:residualBasis, totalCost, recoverableTaxAmount, nonrecoverableTaxAmount, creditTotal: money(totalCost.plus(recoverableTaxAmount)) };
 }
 
 /** No stock-only or global DTSC role may authorize a financial return. */

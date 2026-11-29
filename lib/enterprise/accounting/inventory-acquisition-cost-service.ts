@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { inspectUnconsumedAcquisitionPoolTx } from "@/lib/enterprise/accounting/inventory-acquisition-cost-preflight";
 import { deriveNonRecoverableInventoryCostTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
@@ -71,8 +72,8 @@ export async function capitalizeNonRecoverableAcquisitionCostTx(
   const movement = movements[0];
   if (receipt.id !== invoice.purchaseReceiptId || receipt.items.length !== 1 || receiptItem.purchaseItemId !== purchaseItem.id ||
       movement.direction !== "IN" || movement.movementType !== "PURCHASE_RECEIPT" || movement.sourceLineId !== receiptItem.id ||
-      !movement.stockLotId || !movement.quantity.equals(receiptItem.quantityReceived) ||
-      !receiptItem.quantityReceived.equals(purchaseItem.quantity) || !movement.quantity.equals(line.quantity) ||
+      !movement.stockLotId ||
+      !receiptItem.quantityReceived.equals(purchaseItem.quantity) || !receiptItem.quantityReceived.equals(line.quantity) ||
       !purchaseItem.unitPrice.equals(line.unitPrice) || !purchaseItem.lineSubtotal.equals(line.netAmount) ||
       !purchaseItem.taxAmount.equals(line.taxAmount) || !purchaseItem.lineTotal.equals(line.totalAmount) ||
       purchase.currency !== invoice.currencyCode || !purchase.subtotalAmount.equals(invoice.subtotal) ||
@@ -84,7 +85,10 @@ export async function capitalizeNonRecoverableAcquisitionCostTx(
       catalogItem: { organizationId, status: "ACTIVE", archivedAt: null, trackInventory: true } }, select: { id: true } }),
     inspectUnconsumedAcquisitionPoolTx(tx, organizationId, movement.id, invoice.currencyCode),
   ]);
-  if (!catalogLink || catalogLink.unitConversionJson != null || !receiptLink || !inventoryItem) return fail();
+  if (!catalogLink || !receiptLink || !inventoryItem) return fail();
+  let stockFactor=new Prisma.Decimal(1);
+  if(catalogLink.unitConversionJson!=null){const catalog=await tx.enterpriseCatalogItem.findFirst({where:{organizationId,id:line.catalogItemId},select:{unitOfMeasure:{select:{id:true,code:true,decimalScale:true,status:true,archivedAt:true}}}});if(!catalog)return fail();const units=resolvePurchaseLineUnits(organizationId,catalogLink,catalog.unitOfMeasure,purchaseItem.quantity);if(!units.conversion || !units.toStock(receiptItem.quantityReceived).eq(movement.quantity))return fail();stockFactor=new Prisma.Decimal(units.conversion.factor);}
+  else if(!movement.quantity.eq(receiptItem.quantityReceived))return fail();
   const { origin, layer, receiptEvent } = pool;
   const day = formatEnterpriseBusinessDate(invoice.invoiceDate, "UTC");
   if (invoice.invoiceDate.getTime() !== new Date(day + "T00:00:00.000Z").getTime() ||
@@ -108,7 +112,7 @@ export async function capitalizeNonRecoverableAcquisitionCostTx(
     resolveSemanticPostingAccount(tx, { organizationId, mappingKey: "INVENTORY", accountingDate: invoice.invoiceDate }),
     resolveSemanticPostingAccount(tx, { organizationId, mappingKey: "GOODS_RECEIVED_CLEARING", accountingDate: invoice.invoiceDate }),
     resolveSemanticPostingAccount(tx, { organizationId, mappingKey: "ACCOUNTS_PAYABLE", accountingDate: invoice.invoiceDate }),
-    deriveNonRecoverableInventoryCostTx(tx, organizationId, line, invoice.currencyCode, receiptEvent, invoice.invoiceDate),
+    deriveNonRecoverableInventoryCostTx(tx, organizationId, line, invoice.currencyCode, receiptEvent, invoice.invoiceDate, stockFactor),
     tx.enterpriseTaxLine.findFirst({ where: { organizationId, sourceEntityType: "EnterpriseSupplierInvoiceItem", sourceEntityId: line.id,
       direction: "INPUT_NONRECOVERABLE", currencyCode: invoice.currencyCode }, select: { id: true, effectiveAt: true } }),
   ]);

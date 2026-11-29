@@ -394,3 +394,6 @@ Les nouvelles ventes legacy peuvent choisir une unité commerciale sans modifier
 
 ### Retour fournisseur converti sur coût total résiduel
 Le lot isolé dont la réception conserve un coût total exact peut être retourné si le pool n’a connu que la réception d’origine et ses retours, et si la réduction du coût restant (allocation entière en micro-unités) concorde exactement avec l’avoir commercial. Le taux de sortie affiché est calculé à partir de ce total, et le drapeau exact est conservé sur la demande et l’événement. La contrainte SQL et les preuves d’historique sont renforcées. Les pools mixtes, la TVA capitalisée combinée à un résiduel et les cas où l’avoir ne correspond pas exactement au coût restent refusés. CI à produire.
+
+### TVA non récupérable sur achat converti
+Le supplément d’acquisition accepte une réception physique unique et intacte avec facteur historique prouvé, net et coût unitaire exacts. Le retour distingue prix commercial HT, coût physique TTC et taxe capitalisée ; la demande stocke la preuve fiscale commerciale et la rapproche dans l’avoir et la comptabilisation. Les cas mixtes ou combinant résiduel et capitalisation restent fermés : ils nécessitent une preuve d’allocation supplémentaire et ne sont pas présentés comme certifiés. CI requise.
