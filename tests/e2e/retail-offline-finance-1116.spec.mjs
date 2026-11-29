@@ -113,6 +113,45 @@ test("offline Finance replay produces one DRAFT, no payment, posting or stock co
     expect(await prisma.enterpriseJournalEntry.count({ where: { organizationId } })).toBe(before.journals);
     const afterStock = await prisma.enterpriseInventoryBalance.findUniqueOrThrow({ where: { id: before.stock.id } });
     expect(new Prisma.Decimal(afterStock.quantityOnHand).eq(before.stock.quantityOnHand)).toBe(true);
+
+    // #1228 — real offline snapshot and converted replay, not only a mock.
+    const stockUnit = await prisma.enterpriseUnitOfMeasure.findUniqueOrThrow({where:{id:item.unitOfMeasureId}});
+    const pack = await prisma.enterpriseUnitOfMeasure.create({data:{organizationId,code:"OFFLINE-BOX-"+Date.now(),name:"Offline package",decimalScale:0,createdByUserId:item.createdByUserId}});
+    const definition={organizationId,catalogItemId:item.id,sourceUnitId:pack.id,targetUnitId:stockUnit.id,sourceCode:pack.code,targetCode:stockUnit.code,sourceScale:0,targetScale:stockUnit.decimalScale,createdByUserId:item.createdByUserId};
+    const v1=await prisma.enterpriseCatalogUnitConversion.create({data:{...definition,version:1,factor:"2"}});
+    const packagedSnapshot=await post(context,`${base}/offline/snapshot`,{siteId:site.id,warehouseId:warehouse.id,currencyCode:finance.functionalCurrencyCode,maxItems:500});
+    expect(packagedSnapshot.status,JSON.stringify(packagedSnapshot.body)).toBe(201);
+    const packagedItem=packagedSnapshot.body.catalog.items.find(row=>row.catalogItemId===item.id);
+    expect(packagedItem.unitConversions).toEqual(expect.arrayContaining([expect.objectContaining({sourceUnitId:pack.id,version:1,factor:"2"})]));
+    expect(Number(packagedItem.quantityAvailable)).toBeGreaterThanOrEqual(2);
+    const storedSnapshot=await prisma.enterpriseRetailOfflineSnapshot.findFirstOrThrow({where:{organizationId,version:packagedSnapshot.body.version}});
+    expect(storedSnapshot.unitConversionsJson[item.id]).toEqual(expect.arrayContaining([expect.objectContaining({sourceUnitId:pack.id,version:1,factor:"2"})]));
+    const mul2=value=>Number(new Prisma.Decimal(value||0).times(2).toDecimalPlaces(6));
+    const converted={...syncBody,operationUuid:crypto.randomUUID(),snapshotVersion:packagedSnapshot.body.version,payload:{...syncBody.payload,soldAt:new Date().toISOString(),lines:[{catalogItemId:item.id,quantity:1,commercialUnitId:pack.id,conversionVersion:1,physicalQuantity:2,unitPrice:Number(packagedItem.serviceUnitPrice),discountAmount:mul2(packagedItem.serviceUnitDiscountAmount),taxAmount:mul2(packagedItem.unitTaxAmount)}]}};
+    const tampered=await post(context,`${base}/offline/sync`,{...converted,operationUuid:crypto.randomUUID(),payload:{...converted.payload,lines:[{...converted.payload.lines[0],physicalQuantity:3}]}});
+    expect(tampered.status,JSON.stringify(tampered.body)).toBe(409);
+    expect(tampered.body.operation.conflictCode).toBe("OFFLINE_CONVERSION_CHANGED");
+    const unknown=await post(context,`${base}/offline/sync`,{...converted,operationUuid:crypto.randomUUID(),payload:{...converted.payload,lines:[{...converted.payload.lines[0],commercialUnitId:"not-in-snapshot"}]}});
+    expect(unknown.status,JSON.stringify(unknown.body)).toBe(409);
+    expect(unknown.body.operation.conflictCode).toBe("OFFLINE_CONVERSION_NOT_IN_SNAPSHOT");
+    const packaged=await post(context,`${base}/offline/sync`,converted);
+    expect(packaged.status,JSON.stringify(packaged.body)).toBe(200);
+    const packagedId=packaged.body.invoice.id;
+    const checkout=await prisma.enterpriseRetailInvoiceCheckout.findFirstOrThrow({where:{organizationId,salesInvoiceId:packagedId},include:{lines:{include:{invoiceItem:true}}}});
+    expect(checkout.lines).toHaveLength(1);
+    expect(checkout.lines[0].invoiceItem.quantity.eq(2)).toBe(true);
+    expect(checkout.lines[0].unitConversionJson).toMatchObject({conversionId:v1.id,sourceQuantity:"1",stockQuantity:"2",factor:"2"});
+    await prisma.enterpriseCatalogUnitConversion.create({data:{...definition,version:2,factor:"3"}});
+    const stale=await post(context,`${base}/offline/sync`,{...converted,operationUuid:crypto.randomUUID()});
+    expect(stale.status,JSON.stringify(stale.body)).toBe(409);
+    expect(stale.body.operation.conflictCode).toBe("CATALOG_CONVERSION_REVISION_CONFLICT");
+    const exactReplay=await post(context,`${base}/offline/sync`,converted);
+    expect(exactReplay.status,JSON.stringify(exactReplay.body)).toBe(200);
+    expect(exactReplay.body.operation.serverEntityId).toBe(packagedId);
+    expect(await prisma.enterpriseSalesInvoice.count({where:{organizationId}})).toBe(before.invoices+2);
+    expect(await prisma.enterprisePayment.count({where:{organizationId}})).toBe(before.payments);
+    expect(await prisma.enterpriseJournalEntry.count({where:{organizationId}})).toBe(before.journals);
+    expect((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:before.stock.id}})).quantityOnHand.eq(before.stock.quantityOnHand)).toBe(true);
   } finally {
     if (initialSettings !== undefined) {
       await prisma.enterpriseRetailConfiguration.update({

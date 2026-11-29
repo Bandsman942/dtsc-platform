@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { resolveVersionedStockUnitConversionTx } from "@/lib/enterprise/inventory/stock-unit-conversion";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
+import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 export type RetailInvoiceUnitInput = { catalogItemId: string; quantity: number; commercialUnitId?: string; conversionVersion?: number };
 
@@ -13,6 +14,11 @@ export async function projectRetailInvoiceQuantity(tx: Prisma.TransactionClient,
   const conversion = await resolveVersionedStockUnitConversionTx(tx, {
     organizationId, catalogItemId: line.catalogItemId, sourceUnitId: line.commercialUnitId,
     expectedVersion: line.conversionVersion, quantity: line.quantity,
+  }).catch((error: unknown) => {
+    // Keep the exact domain conflict at every Retail boundary, including
+    // offline operation records. Unexpected infrastructure errors still bubble.
+    if (error instanceof EnterpriseDomainError) throw new EnterpriseRetailError(error.code, error.status);
+    throw error;
   });
   const quantity = Number(conversion.stockQuantity);
   // The existing POS schema and monetary pipeline are intentionally bounded.
