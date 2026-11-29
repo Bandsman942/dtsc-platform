@@ -81,7 +81,7 @@ export async function GET(req: Request, { params }: Params) {
         indicativeCost: true,
         currency: true,
         trackInventory: true,
-        unitOfMeasure: { select: { name: true, symbol: true, decimalScale: true } },
+        unitOfMeasure: { select: { id:true, code:true, status:true, archivedAt:true, name: true, symbol: true, decimalScale: true } },
         inventoryItems: {
           where: { status: "ACTIVE", archivedAt: null },
           take: 1,
@@ -115,7 +115,9 @@ export async function GET(req: Request, { params }: Params) {
     heldByItem.set(hold.inventoryItemId, (heldByItem.get(hold.inventoryItemId) ?? exactInventoryQuantity(0)).plus(hold.quantity));
   }
 
-  const results = items.map((item) => {
+  const includeConversions = new URL(req.url).searchParams.get("includeConversions")==="1";
+  const conversionReader = includeConversions ? (await import("@/lib/enterprise/inventory/stock-unit-conversion")).listStockUnitConversions : null;
+  const results = await Promise.all(items.map(async (item) => {
     const inventoryItem = item.inventoryItems[0] || null;
     const availableQuantity = inventoryItem?.balances.reduce(
       (totalAvailable, balance) => totalAvailable.plus(balance.quantityOnHand).minus(balance.quantityReserved),
@@ -132,12 +134,13 @@ export async function GET(req: Request, { params }: Params) {
       indicativeCost: item.indicativeCost,
       currency: item.currency,
       trackInventory: item.trackInventory,
-      unitOfMeasure: item.unitOfMeasure,
+      unitOfMeasure: {name:item.unitOfMeasure.name,symbol:item.unitOfMeasure.symbol,decimalScale:item.unitOfMeasure.decimalScale},
+      ...(conversionReader ? {unitConversions:item.trackInventory ? await conversionReader(prisma,organizationId,item.id,item.unitOfMeasure) : []} : {}),
       inventoryItemId: inventoryItem?.id || null,
       allowNegativeStock: inventoryItem?.allowNegativeStock || false,
       availableQuantity: availableQuantity?.toFixed() ?? null,
     };
-  });
+  }));
 
   await writeApiLog({
     request: req,

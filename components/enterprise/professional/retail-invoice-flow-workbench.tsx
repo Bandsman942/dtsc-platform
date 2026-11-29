@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { toastError, toastSuccess, notifyToast } from "@/lib/client-toast";
 import { customerFacingError } from "@/lib/customer-facing-language";
-import { inventoryQuantityStep, localizeInventoryQuantity } from "@/lib/enterprise/inventory/quantity-display";
+import { inventoryQuantityStep, localizeInventoryQuantity, projectInventoryQuantityInput } from "@/lib/enterprise/inventory/quantity-display";
 import { incrementRetailQuantity, isRetailQuantityInputValid } from "@/lib/enterprise/retail/quantity-input";
 import { translateRetailWorkspace } from "@/lib/i18n";
 import { browserCivilDate } from "@/lib/enterprise/retail/civil-date";
@@ -39,8 +39,9 @@ type InvoiceResponse = {
   pagination: { page: number; pageSize: number; total: number; pageCount: number };
   message?: string;
 };
-type Product = { id: string; name: string; code: string; sku?: string | null; currency: string | null; indicativeSalePrice: string | null; inventoryItemId: string | null; trackInventory: boolean; availableQuantity: string | null; unitOfMeasure?: { decimalScale: number; symbol: string | null } | null };
-type Line = { catalogItemId: string; name: string; code: string; quantity: string; decimalScale: number; unitSymbol: string | null; currencyCode: string; unitPrice: string; inventoryItemId: string | null; stockLotId: string | null };
+type UnitConversionOption = {sourceUnitId:string;sourceCode:string;sourceName:string;sourceScale:number;targetCode:string;targetScale:number;factor:string;version:number};
+type Product = { id: string; name: string; code: string; sku?: string | null; currency: string | null; indicativeSalePrice: string | null; inventoryItemId: string | null; trackInventory: boolean; availableQuantity: string | null; unitOfMeasure?: { decimalScale: number; symbol: string | null } | null; unitConversions?:UnitConversionOption[] };
+type Line = { stockScale:number;stockSymbol:string|null;unitConversions:UnitConversionOption[];conversion?:UnitConversionOption; catalogItemId: string; name: string; code: string; quantity: string; decimalScale: number; unitSymbol: string | null; currencyCode: string; unitPrice: string; inventoryItemId: string | null; stockLotId: string | null };
 type Lot = { id: string; inventoryItemId: string; lotNumber: string; expiryDate: string | null; quantityAvailable: string };
 type DirectOptions = {
   settings: { directCheckoutEnabled: boolean; quickPrintEnabled: boolean; simplifiedNavigationEnabled: boolean; defaultPaper: "A4" | "THERMAL_80MM"; cashTenderedDefault: "TOTAL" | "EMPTY" };
@@ -210,7 +211,8 @@ export function RetailInvoiceFlowWorkbench({ organizationId, organizationName, l
   const directAccounts = directOptions?.accounts.filter((account) => account.currencyCode === currencyCode) || [];
   const directSessions = directOptions?.cashSessions.filter((session) => session.financialAccountId === directAccountId) || [];
   const cashChange = cashTendered && pricing ? Number(cashTendered) - Number(pricing.grandTotal) : 0;
-  const validQuantities = lines.every(line => isRetailQuantityInputValid(line.quantity, line.decimalScale));
+  const physicalQuantity = (line:Line) => line.conversion ? projectInventoryQuantityInput(line.quantity,line.decimalScale,line.conversion.factor,line.stockScale) : line.quantity;
+  const validQuantities = lines.every(line => { const projected=physicalQuantity(line);return isRetailQuantityInputValid(line.quantity,line.decimalScale) && projected!==null && isRetailQuantityInputValid(projected,line.stockScale); });
   const quantityError = translateRetailWorkspace(locale, "posQuantityUnit");
   const directCanPay = directCash && validQuantities && Boolean(pricing && chosenWarehouse && directAccountId && directSessionId && currencyCode &&
     cashTendered.trim().length > 0 && Number.isFinite(Number(cashTendered)) && Number.isFinite(cashChange) && cashChange >= 0 && Number(pricing.grandTotal) > 0 && !pricingLoading && !submitting && !directBusy);
@@ -288,7 +290,7 @@ export function RetailInvoiceFlowWorkbench({ organizationId, organizationName, l
       try {
         const response = await fetch(`/api/enterprise/${organizationId}/retail/invoice-fx-preview`, {
           method: "POST", headers: { "content-type": "application/json" }, signal: controller.signal,
-          body: JSON.stringify({ siteId: chosenWarehouse.siteId, customerBusinessPartyId: customerId, currencyCode, channelCode: "POS", invoiceCheckout: true, lines: lines.map((line) => ({ catalogItemId: line.catalogItemId, quantity: line.quantity })) }),
+          body: JSON.stringify({ siteId: chosenWarehouse.siteId, customerBusinessPartyId: customerId, currencyCode, channelCode: "POS", invoiceCheckout: true, lines: lines.map((line) => ({ catalogItemId: line.catalogItemId, quantity: line.quantity, ...(line.conversion?{commercialUnitId:line.conversion.sourceUnitId,conversionVersion:line.conversion.version}:{}) })) }),
         });
         const payload = await response.json().catch(() => null) as (PricePreview & { message?: string }) | null;
         if (!response.ok || !payload?.grandTotal) throw new Error(payload?.message || copy.previewError);
@@ -305,7 +307,7 @@ export function RetailInvoiceFlowWorkbench({ organizationId, organizationName, l
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setSearching(true);
-      void fetch(`/api/enterprise/${organizationId}/retail/products/search?${new URLSearchParams({ q: query.trim(), warehouseId, pageSize: "20" })}`, { cache: "no-store", signal: controller.signal })
+      void fetch(`/api/enterprise/${organizationId}/retail/products/search?${new URLSearchParams({ q: query.trim(), warehouseId, pageSize: "20", includeConversions:"1" })}`, { cache: "no-store", signal: controller.signal })
         .then(async (response) => { const payload = await response.json() as { items?: Product[] }; if (!response.ok) throw new Error(); if (!controller.signal.aborted) setProducts(payload.items || []); })
         .catch(() => { if (!controller.signal.aborted) setProducts([]); })
         .finally(() => { if (!controller.signal.aborted) setSearching(false); });
@@ -329,7 +331,7 @@ export function RetailInvoiceFlowWorkbench({ organizationId, organizationName, l
     const unit = product.unitOfMeasure;
     if (!unit || !inventoryQuantityStep(unit.decimalScale)) { toastError(quantityError); return; }
     const existing = lines.find(line => line.catalogItemId === product.id);
-    if (existing && (!isRetailQuantityInputValid(existing.quantity, unit.decimalScale) || Number(existing.quantity) > 999_999)) {
+    if (existing && (!isRetailQuantityInputValid(existing.quantity, existing.decimalScale) || Number(existing.quantity) > 999_999)) {
       toastError(quantityError);
       return;
     }
@@ -337,12 +339,12 @@ export function RetailInvoiceFlowWorkbench({ organizationId, organizationName, l
       const line = current.find(entry => entry.catalogItemId === product.id);
       if (!line) return [...current, {
         catalogItemId: product.id, inventoryItemId: product.inventoryItemId, code: product.sku || product.code,
-        name: product.name, quantity: "1", decimalScale: unit.decimalScale, unitSymbol: unit.symbol,
+        name: product.name, quantity: "1", decimalScale: unit.decimalScale, unitSymbol: unit.symbol, stockScale:unit.decimalScale,stockSymbol:unit.symbol,unitConversions:product.unitConversions||[],
         currencyCode: product.currency || "CDF", unitPrice: product.indicativeSalePrice || "0", stockLotId: null,
       }];
-      if (!isRetailQuantityInputValid(line.quantity, unit.decimalScale) || Number(line.quantity) > 999_999) return current;
+      if (!isRetailQuantityInputValid(line.quantity, line.decimalScale) || Number(line.quantity) > 999_999) return current;
       return current.map(entry => entry === line ? {
-        ...line, quantity: String(incrementRetailQuantity(line.quantity)), decimalScale: unit.decimalScale, unitSymbol: unit.symbol,
+        ...line, quantity: String(incrementRetailQuantity(line.quantity)),
       } : entry);
     });
     idempotencyKey.current = "";
@@ -357,7 +359,7 @@ export function RetailInvoiceFlowWorkbench({ organizationId, organizationName, l
       const priced = pricing.lines.find((item) => item.catalogItemId === line.catalogItemId);
       const fx = priced?.invoiceFx;
       const fxLabel = fx && fx.sourceCurrencyCode !== currencyCode ? `${fx.originalUnitPrice} ${fx.sourceCurrencyCode} × ${fx.rate} (${fx.rateDate.slice(0, 10)}) → ${currencyCode}` : "";
-      return `<tr><td>${esc(line.name)}<small>${esc(line.code)} ${esc(fxLabel)}</small></td><td class="num">${esc(localizeInventoryQuantity(line.quantity, locale))} ${esc(line.unitSymbol)}</td><td class="num">${esc(priced?.resolvedUnitPrice || "0")} ${esc(currencyCode)}</td><td class="num">${esc(priced?.lineTotal || "0")} ${esc(currencyCode)}</td></tr>`;
+      return `<tr><td>${esc(line.name)}<small>${esc(line.code)} ${esc(fxLabel)}</small></td><td class="num">${esc(localizeInventoryQuantity(physicalQuantity(line)||line.quantity, locale))} ${esc(line.stockSymbol)}${line.conversion?`<small>${esc(line.quantity)} ${esc(line.unitSymbol)}</small>`:""}</td><td class="num">${esc(priced?.resolvedUnitPrice || "0")} ${esc(currencyCode)}</td><td class="num">${esc(priced?.lineTotal || "0")} ${esc(currencyCode)}</td></tr>`;
     }).join("");
     const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(copy.previewTitle)}</title><style>*{box-sizing:border-box}body{font-family:system-ui,Arial,sans-serif;max-width:790px;margin:0 auto;padding:24px;color:#14314c;background:white}.brand{border-bottom:3px solid #147ab7;padding-bottom:15px}.brand strong{color:#116da9;font-size:21px}.muted{color:#68788a;font-size:12px}.watermark{margin:18px 0;padding:10px;text-align:center;border:2px solid #d97706;color:#92400e;font-weight:800}table{width:100%;border-collapse:collapse;margin-top:20px;font-size:13px}td,th{border-bottom:1px solid #dce5ed;padding:9px 6px;text-align:left}th{background:#eaf4fc}small{display:block;color:#68788a}.num{text-align:right;font-variant-numeric:tabular-nums}.totals{max-width:310px;margin:20px 0 0 auto}.totals div{display:flex;justify-content:space-between;padding:5px 0}.grand{font-size:18px;font-weight:800;border-top:2px solid #147ab7}.print{background:#147ab7;color:white;padding:10px 18px;border:0;border-radius:9px;cursor:pointer}@page{size:A4;margin:12mm}@media print{body{padding:0}.print{display:none}}</style></head><body><header class="brand"><strong>${esc(organizationName || "DTSC Retail")}</strong><p>${esc(chosenWarehouse.siteName)} · ${esc(chosenWarehouse.name)}</p><p class="muted">${esc(customerName || (locale === "fr" ? "Client de passage" : "Walk-in customer"))}</p></header><div class="watermark">PRO FORMA · ${esc(copy.previewHint)}</div><table><thead><tr><th>${esc(copy.product)}</th><th class="num">${esc(copy.quantity)}</th><th class="num">${esc(locale === "fr" ? "Prix unitaire" : "Unit price")}</th><th class="num">${esc(copy.total)}</th></tr></thead><tbody>${rows}</tbody></table><div class="totals"><div><span>${esc(copy.subtotal)}</span><strong>${esc(money(pricing.subtotal, currencyCode, locale))}</strong></div><div><span>${esc(copy.discounts)}</span><strong>${esc(money(pricing.discountTotal, currencyCode, locale))}</strong></div><div><span>${esc(copy.tax)}</span><strong>${esc(money(pricing.taxTotal, currencyCode, locale))}</strong></div><div class="grand"><span>${esc(copy.total)}</span><strong>${esc(money(pricing.grandTotal, currencyCode, locale))}</strong></div></div><p class="muted">${esc(copy.invoiceOnly)}</p><button class="print" onclick="window.print()">${esc(locale === "fr" ? "Imprimer" : "Print")}</button></body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
@@ -373,7 +375,7 @@ export function RetailInvoiceFlowWorkbench({ organizationId, organizationName, l
       expectedGrandTotal: pricing.grandTotal,
       // Validated quantities fit in an exact number of micro-units. Preserve
       // the numeric fingerprint used to recover existing direct-cash retries.
-      lines: lines.map((line) => ({ catalogItemId: line.catalogItemId, stockLotId: line.stockLotId, quantity: Number(line.quantity) })),
+      lines: lines.map((line) => ({ catalogItemId: line.catalogItemId, stockLotId: line.stockLotId, quantity: Number(line.quantity), ...(line.conversion?{commercialUnitId:line.conversion.sourceUnitId,conversionVersion:line.conversion.version}:{}) })),
       payment: { methodType: "CASH", financialAccountId: directAccountId,
         cashSessionId: directSessionId, cashTendered },
     };
@@ -426,7 +428,7 @@ export function RetailInvoiceFlowWorkbench({ organizationId, organizationName, l
           idempotencyKey: idempotencyKey.current, siteId: chosenWarehouse.siteId, warehouseId,
           businessPartyId: customerId,
           currencyCode,
-          lines: lines.map((line) => ({ catalogItemId: line.catalogItemId, stockLotId: line.stockLotId, quantity: line.quantity })),
+          lines: lines.map((line) => ({ catalogItemId: line.catalogItemId, stockLotId: line.stockLotId, quantity: line.quantity, ...(line.conversion?{commercialUnitId:line.conversion.sourceUnitId,conversionVersion:line.conversion.version}:{}) })),
         }),
       });
       const payload = await response.json().catch(() => null) as { message?: string; idempotent?: boolean; stockWarnings?: Array<{ code: string; stockLotId: string | null }> } | null;
@@ -506,6 +508,8 @@ export function RetailInvoiceFlowWorkbench({ organizationId, organizationName, l
           {!lines.length ? <p className="rounded-lg bg-dtsc-page p-3 text-sm text-dtsc-muted">{copy.noLines}</p> : null}
           {lines.map((line) => <div key={line.catalogItemId} className="min-w-0 space-y-2 border-b border-dtsc-border pb-2">
             <div className="flex min-w-0 items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-bold text-dtsc-ink">{line.name}</p><p className="text-xs text-dtsc-muted">{line.code} · {money(line.unitPrice, line.currencyCode, locale)}{pricing?.lines.find((item) => item.catalogItemId === line.catalogItemId)?.invoiceFx && line.currencyCode !== currencyCode ? ` → ${money(pricing?.lines.find((item) => item.catalogItemId === line.catalogItemId)?.resolvedUnitPrice || "0", currencyCode, locale)}` : ""}</p></div><Button type="button" size="sm" variant="outline" onClick={() => { idempotencyKey.current = ""; setLines((current) => current.filter((item) => item.catalogItemId !== line.catalogItemId)); }}><XCircle className="h-4 w-4" /></Button></div>
+            {line.unitConversions.length ? <label className="block text-xs font-semibold text-dtsc-muted">{locale==="fr"?"Unité de vente":"Selling unit"}<select value={line.conversion?.sourceUnitId||""} onChange={event=>{const option=line.unitConversions.find(value=>value.sourceUnitId===event.target.value);idempotencyKey.current="";setLines(current=>current.map(entry=>entry.catalogItemId===line.catalogItemId?{...entry,conversion:option,quantity:"1",decimalScale:option?.sourceScale??entry.stockScale,unitSymbol:option?.sourceCode??entry.stockSymbol}:entry));}} className="mt-1 block min-h-10 w-full rounded-lg border border-dtsc-border bg-dtsc-page px-2 text-sm"><option value="">{line.stockSymbol|| (locale==="fr"?"Unité de stock":"Stock unit")}</option>{line.unitConversions.map(option=><option key={option.sourceUnitId} value={option.sourceUnitId}>{option.sourceName} · 1 {option.sourceCode} = {option.factor} {option.targetCode}</option>)}</select></label>:null}
+            {line.conversion?<p className="text-xs text-dtsc-muted">{locale==="fr"?"Quantité facturée et réservée en stock":"Invoiced and reserved stock quantity"} : {physicalQuantity(line)??"—"} {line.stockSymbol||line.conversion.targetCode}</p>:null}
             <label className="flex min-w-0 items-center gap-2 text-xs font-semibold text-dtsc-muted">{line.unitSymbol ? `${copy.quantity} (${line.unitSymbol})` : copy.quantity}<input type="number" inputMode="decimal" min={inventoryQuantityStep(line.decimalScale)} max="1000000" step={inventoryQuantityStep(line.decimalScale)} value={line.quantity} aria-invalid={!isRetailQuantityInputValid(line.quantity, line.decimalScale)} onChange={(event) => { idempotencyKey.current = ""; setLines((current) => current.map((entry) => entry.catalogItemId === line.catalogItemId ? { ...entry, quantity: event.target.value } : entry)); }} className="min-h-10 w-24 min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-2 text-sm" /><strong className="ml-auto text-dtsc-ink">{money(pricing?.lines.find((item) => item.catalogItemId === line.catalogItemId)?.lineTotal || "0", currencyCode || line.currencyCode, locale)}</strong></label>
             {line.inventoryItemId && lots.some((lot) => lot.inventoryItemId === line.inventoryItemId) ? <label className="block min-w-0 text-xs font-semibold text-dtsc-muted">{copy.lot}<select value={line.stockLotId || ""} onChange={(event) => { idempotencyKey.current = ""; setLines((current) => current.map((entry) => entry.catalogItemId === line.catalogItemId ? { ...entry, stockLotId: event.target.value || null } : entry)); }} className="mt-1 block min-h-10 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-2 text-sm"><option value="">{copy.chooseLot}</option>{lots.filter((lot) => lot.inventoryItemId === line.inventoryItemId && Number(lot.quantityAvailable) > 0).map((lot) => <option key={lot.id} value={lot.id}>{lot.lotNumber} · {lot.quantityAvailable}</option>)}</select></label> : null}
           </div>)}

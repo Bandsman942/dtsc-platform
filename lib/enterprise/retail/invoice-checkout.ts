@@ -33,7 +33,9 @@ export const retailInvoicePrepareSchema = z.object({
     catalogItemId: z.string().trim().min(1).max(191),
     stockLotId: z.string().trim().min(1).max(191).optional().nullable(),
     quantity: retailSaleQuantitySchema,
-  }).strict()).min(1).max(100),
+    commercialUnitId: z.string().trim().min(1).max(191).optional(),
+    conversionVersion: z.number().int().positive().max(2147483647).optional(),
+  }).strict().refine(line => Boolean(line.commercialUnitId) === Boolean(line.conversionVersion), "INVENTORY_UNIT_CONVERSION_REQUIRED")).min(1).max(100),
 }).strict();
 
 export type RetailInvoicePrepareInput = z.infer<typeof retailInvoicePrepareSchema>;
@@ -82,9 +84,13 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
     return { checkout: earlier, invoice: earlier.invoice, stockWarnings: [], idempotent: true };
   }
 
+  // Only the converted flow loads the versioned resolver; existing requests retain their original shape and fingerprint.
+  const hasConversions = input.lines.some(line=>line.commercialUnitId !== undefined || line.conversionVersion !== undefined);
+  const quantityResolver = hasConversions ? (await import("@/lib/enterprise/retail/invoice-commercial-quantity")).projectRetailInvoiceQuantity : null;
+  const projections = await Promise.all(input.lines.map(line=>quantityResolver ? quantityResolver(prisma, organizationId, line) : {quantity:line.quantity,conversion:null}));
   const decisions = await resolveRetailCommercialPricingDecisions(organizationId, {
     siteId: input.siteId, customerBusinessPartyId: input.businessPartyId || null,
-    currencyCode: input.currencyCode, lines: input.lines.map((line) => ({ catalogItemId: line.catalogItemId, quantity: line.quantity })),
+    currencyCode: input.currencyCode, lines: input.lines.map((line,index) => ({ catalogItemId: line.catalogItemId, quantity: projections[index].quantity })),
   }, { channelCode: "POS", couponCode: null, invoiceCheckoutFx: true });
   // Finance invoices are not EnterpriseRetailSale records. The existing promotion
   // redemption ledger requires a saleId, so an automatic/coupon promotion cannot
@@ -129,7 +135,11 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
       readActiveRetailInvoiceStockHoldsTx(tx, { organizationId, warehouseId: input.warehouseId, inventoryItemIds: inventoryItems.map((item) => item.id) }),
     ]);
     const lotById = new Map(lots.map((lot) => [lot.id, lot]));
-    const prepared = input.lines.map((line) => {
+    const verified = await Promise.all(input.lines.map(line=>quantityResolver ? quantityResolver(tx, organizationId, line) : {quantity:line.quantity,conversion:null}));
+    if (JSON.stringify(verified)!==JSON.stringify(projections)) throw new EnterpriseRetailError("CATALOG_CONVERSION_REVISION_CONFLICT",409);
+    const prepared = input.lines.map((raw,index) => {
+      const line = {...raw,quantity:verified[index].quantity};
+      const conversion = verified[index].conversion;
       const item = byCatalog.get(line.catalogItemId);
       const decision = decisionByCatalog.get(line.catalogItemId);
       const invoiceFx = decision?.context.invoiceFx as { sourceCurrencyCode?: string } | undefined;
@@ -162,7 +172,7 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
           if (inventory.expiryTracking && rows.some(row => row.stockLot?.expiryDate && lotIsExpired(row.stockLot.expiryDate, businessDateKey(new Date(), organization.timezone || "UTC")))) throw new EnterpriseRetailError("RETAIL_STOCK_LOT_EXPIRED", 409);
         }
       }
-      return { ...line, lotAllocations, inventoryItemId: inventory?.id || null, itemName: item.name, decision };
+      return { ...line, conversion, lotAllocations, inventoryItemId: inventory?.id || null, itemName: item.name, decision };
     });
     const stockWarnings = await assertRetailLotPolicyTx(tx, {
       organizationId, warehouseId: input.warehouseId, timezone: organization.timezone || "UTC", settings: configuration?.settingsJson,
@@ -173,7 +183,7 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
     const financeInput = {
       businessPartyId: customerId, invoiceDate: new Date(), currencyCode: input.currencyCode,
       items: prepared.map((line) => ({
-        catalogItemId: line.catalogItemId, description: line.itemName, quantity: String(line.quantity),
+        catalogItemId: line.catalogItemId, description: line.conversion ? `${line.itemName} (${line.conversion.sourceQuantity} ${line.conversion.sourceCode} = ${line.conversion.stockQuantity} ${line.conversion.targetCode})` : line.itemName, quantity: String(line.quantity),
         unitPrice: line.decision.serviceUnitPrice.toFixed(), discountAmount: line.decision.serviceDiscountAmount.toFixed(),
         ...(line.decision.taxCodeId ? { taxCodeId: line.decision.taxCodeId } : {}),
       })),
@@ -214,7 +224,7 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
       const item = invoiceItems.get(line.catalogItemId);
       if (!item) throw new EnterpriseRetailError("RETAIL_INVOICE_LINE_MISSING", 409);
       return { organizationId, invoiceItemId: item.id, inventoryItemId: line.inventoryItemId,
-        stockLotId: line.stockLotId || null, ...(line.lotAllocations ? { lotAllocations: line.lotAllocations } : {}) };
+        stockLotId: line.stockLotId || null, ...(line.lotAllocations ? { lotAllocations: line.lotAllocations } : {}), ...(line.conversion ? { unitConversionJson: line.conversion } : {}) };
     });
     // Keep both writes inside the same serializable transaction. Prisma's
     // nested unchecked create cannot safely mix the composite Finance line
