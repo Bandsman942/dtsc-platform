@@ -397,3 +397,6 @@ Le lot isolé dont la réception conserve un coût total exact peut être retour
 
 ### TVA non récupérable sur achat converti
 Le supplément d’acquisition accepte une réception physique unique et intacte avec facteur historique prouvé, net et coût unitaire exacts. Le retour distingue prix commercial HT, coût physique TTC et taxe capitalisée ; la demande stocke la preuve fiscale commerciale et la rapproche dans l’avoir et la comptabilisation. Les cas mixtes ou combinant résiduel et capitalisation restent fermés : ils nécessitent une preuve d’allocation supplémentaire et ne sont pas présentés comme certifiés. CI requise.
+
+### SYSCOHADA — politique v2 sur document canonique
+Adaptateur versionné de projection et comparaison sur pièce réelle, en lecture seule. Le candidat et les lignes courantes sont isolés, les comptes historiques restent intacts. Le manifeste indique encore un dataset canonique non relu et non fingerprinté : aucune activation en production ni publication officielle du plan 1.0.0 n’est effectuée. Le posting actif demeure 0.1.0 ; les preuves fiscales, autres classes, migrations de tenants et historique v2 restent à certifier. Le lot entier est destiné à une seule CI après publication.

@@ -7,6 +7,7 @@ import { validateTemplateSemanticCoverage } from "@/lib/enterprise/accounting/se
 import { publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
 import { buildMerchandiseChartDraft } from "@/lib/enterprise/accounting/syscohada-merchandise-policy-draft";
 import syscohadaSource from "@/lib/enterprise/accounting/templates/syscohada/source-manifest.json";
+import { merchandisePolicyReadiness } from "@/lib/enterprise/accounting/syscohada-merchandise-posting-policy";
 
 export type AccountingTemplateDiff = {
   fromReference: string;
@@ -127,6 +128,7 @@ export async function previewSyscohadaMerchandisePolicy(organizationId: string, 
       accountConflicts,
       sourceUrl: syscohadaSource.officialDigitalLibrary.url,
       canApplyAutomatically: false,
+      postingPolicy:merchandisePolicyReadiness(),
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }

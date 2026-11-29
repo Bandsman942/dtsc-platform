@@ -69,3 +69,16 @@ assert.throws(() => preview("ISSUE", "1", { merchandiseClass: "RAW_MATERIALS" })
 assert.throws(() => preview("ISSUE", "1", { valuationMethod: "FIFO" }), /SCOPE_UNSUPPORTED/);
 assert.throws(() => preview("TRANSFER", "1"), /SCOPE_UNSUPPORTED/);
 console.log("PASS #1228: isolated merchandise policy draft, baseline unchanged, balanced preview and refusal of unsupported cases");
+const {projectMerchandisePostingDocument,merchandisePolicyReadiness}=load("@/lib/enterprise/accounting/syscohada-merchandise-posting-policy");
+const document={organizationId:"org-a",journalType:"INVENTORY",accountingDate:new Date("2026-11-29"),description:"Test merchandise",sourceModule:"FINANCE_INVENTORY",sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:"event-a",currencyCode:"CDF",lines:[{accountMappingKey:"INVENTORY",description:"Receipt",debit:"100",transactionCurrencyCode:"CDF",transactionAmount:"100",inventoryItemId:"item-a"},{accountMappingKey:"GOODS_RECEIVED_CLEARING",description:"Receipt",credit:"100",transactionCurrencyCode:"CDF",transactionAmount:"100",inventoryItemId:"item-a"}]};
+const proof={event:"RECEIPT",classification:"MERCHANDISE",valuationMethod:"WEIGHTED_AVERAGE",amount:"100",functionalCurrencyCode:"CDF"};
+const simulated=projectMerchandisePostingDocument(document,proof);
+assert.equal(simulated.policyVersion,2);
+assert.equal(simulated.simulationOnly,true);
+assert.equal(simulated.lines.length,4);
+assert.equal(simulated.lines.every(line=>line.inventoryItemId==="item-a"),true);
+assert.equal(document.lines.length,2);
+assert.equal(merchandisePolicyReadiness().canPost,false);
+assert.throws(()=>projectMerchandisePostingDocument(document,{...proof,functionalCurrencyCode:"USD"}),{code:"SYSCOHADA_MERCHANDISE_POSTING_PROOF_REQUIRED"});
+assert.throws(()=>projectMerchandisePostingDocument(document,{...proof,amount:"101"}),{code:"SYSCOHADA_MERCHANDISE_POSTING_PROOF_REQUIRED"});
+console.log("PASS #1228: canonical-document SYSCOHADA policy v2 shadow projection, immutable baseline, explicit activation blocker");

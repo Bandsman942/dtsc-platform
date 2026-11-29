@@ -28,6 +28,14 @@ export async function GET(req: Request, { params }: Params) {
   try {
     const url = new URL(req.url);
     const chartId = url.searchParams.get("chartId");
+    const policyJournalId=url.searchParams.get("syscohadaJournalId");
+    const policyCatalogItemId=url.searchParams.get("merchandiseCatalogItemId");
+    if(policyJournalId && chartId && policyCatalogItemId && url.searchParams.get("qualification")==="MERCHANDISE"){
+      const {previewMerchandiseJournalTx}=await import("@/lib/enterprise/accounting/syscohada-merchandise-posting-policy");
+      const comparison=await prisma.$transaction(tx=>previewMerchandiseJournalTx(tx,organizationId,chartId,policyJournalId,policyCatalogItemId));
+      await writeApiLog({request:req,statusCode:200,userId:auth.session.userId,startedAt,metadata:{organizationId,domain:"accounting-setup",action:"syscohada-posting-simulation",chartId,journalId:policyJournalId}});
+      return NextResponse.json({comparison},{headers:{"Cache-Control":"private, no-store"}});
+    }
     if (url.searchParams.get("compareSyscohada") === "1" && chartId) {
       const comparison = await previewSyscohadaMerchandisePolicy(organizationId, chartId);
       await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt,

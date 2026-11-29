@@ -1,5 +1,4 @@
 import { Prisma } from "@prisma/client";
-import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { inspectUnconsumedAcquisitionPoolTx } from "@/lib/enterprise/accounting/inventory-acquisition-cost-preflight";
 import { deriveNonRecoverableInventoryCostTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
@@ -87,7 +86,7 @@ export async function capitalizeNonRecoverableAcquisitionCostTx(
   ]);
   if (!catalogLink || !receiptLink || !inventoryItem) return fail();
   let stockFactor=new Prisma.Decimal(1);
-  if(catalogLink.unitConversionJson!=null){const catalog=await tx.enterpriseCatalogItem.findFirst({where:{organizationId,id:line.catalogItemId},select:{unitOfMeasure:{select:{id:true,code:true,decimalScale:true,status:true,archivedAt:true}}}});if(!catalog)return fail();const units=resolvePurchaseLineUnits(organizationId,catalogLink,catalog.unitOfMeasure,purchaseItem.quantity);if(!units.conversion || !units.toStock(receiptItem.quantityReceived).eq(movement.quantity))return fail();stockFactor=new Prisma.Decimal(units.conversion.factor);}
+  if(catalogLink.unitConversionJson!=null){const {resolvePurchaseLineUnits}=await import("@/lib/enterprise/procurement/purchase-line-units");const catalog=await tx.enterpriseCatalogItem.findFirst({where:{organizationId,id:line.catalogItemId},select:{unitOfMeasure:{select:{id:true,code:true,decimalScale:true,status:true,archivedAt:true}}}});if(!catalog)return fail();const units=resolvePurchaseLineUnits(organizationId,catalogLink,catalog.unitOfMeasure,purchaseItem.quantity);if(!units.conversion || !units.toStock(receiptItem.quantityReceived).eq(movement.quantity))return fail();stockFactor=new Prisma.Decimal(units.conversion.factor);}
   else if(!movement.quantity.eq(receiptItem.quantityReceived))return fail();
   const { origin, layer, receiptEvent } = pool;
   const day = formatEnterpriseBusinessDate(invoice.invoiceDate, "UTC");
