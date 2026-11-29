@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   buildDraftTemplate,
   datasetIntegrityReport,
+  datasetPublicationReport,
   fingerprintReviewedDataset,
   normalizeReviewedDataset,
   validateReviewedDataset,
@@ -162,6 +163,41 @@ if (!schema.description?.includes("no regulatory account data")) fail("Schéma c
 const manifest = parseJson("lib/enterprise/accounting/templates/syscohada/source-manifest.json");
 if (manifest.datasetPipeline?.schemaVersion !== "1.0.0" || manifest.datasetPipeline?.requiresSourceVerification !== true || manifest.datasetPipeline?.publicationRequiresDatasetVerification !== true) {
   fail("Manifeste SYSCOHADA: contrat datasetPipeline incomplet");
+}
+
+// Positive evidence is synthetic only; the real dataset is not fabricated.
+const approvedManifest = {
+  ...verifiedManifest,
+  verificationStatus: "DATASET_VERIFIED",
+  legalUseStatus: "AUTHORIZED_FOR_DTSC_IMPLEMENTATION",
+  canonicalDataset: {
+    path: verifiedManifest.datasetPipeline.normalizedDatasetPath,
+    sha256: report.datasetSha256,
+    accountCount: report.accountCount,
+    groupCount: report.groupCount,
+    generatedAt: "2026-08-09T10:10:00Z",
+  },
+};
+const publication = datasetPublicationReport(syntheticDataset, approvedManifest);
+if (!publication.valid || !publication.publicationEvidenceComplete || publication.templatePublished) fail("Publication evidence must accept verified synthetic data without publishing");
+for (const [candidate, changedManifest, code] of [
+  [syntheticDataset, { ...approvedManifest, verificationStatus: "SOURCE_FILE_VERIFIED" }, "DATASET_REVIEW_REQUIRED"],
+  [syntheticDataset, { ...approvedManifest, legalUseStatus: "REVIEW_REQUIRED" }, "LEGAL_USE_AUTHORIZATION_REQUIRED"],
+  [syntheticDataset, { ...approvedManifest, canonicalDataset: { ...approvedManifest.canonicalDataset, path: "wrong.json" } }, "CANONICAL_DATASET_PATH_INVALID"],
+  [syntheticDataset, { ...approvedManifest, canonicalDataset: { ...approvedManifest.canonicalDataset, sha256: "b".repeat(64) } }, "CANONICAL_DATASET_FINGERPRINT_MISMATCH"],
+  [syntheticDataset, { ...approvedManifest, canonicalDataset: { ...approvedManifest.canonicalDataset, accountCount: 1 } }, "CANONICAL_DATASET_COUNT_MISMATCH"],
+  [pendingTranslation, approvedManifest, "CANONICAL_DATASET_TRANSLATIONS_PENDING"],
+]) {
+  const proof = datasetPublicationReport(candidate, changedManifest);
+  if (proof.valid || !proof.issues.some(entry => entry.code === code)) fail("Publication evidence must refuse " + code);
+}
+if (manifest.verificationStatus === "DATASET_VERIFIED") {
+  const canonicalPath = manifest.canonicalDataset?.path;
+  if (canonicalPath !== manifest.datasetPipeline.normalizedDatasetPath || !canonicalPath || !fs.existsSync(path.join(root, canonicalPath))) fail("Verified manifest must point to a real canonical dataset");
+  else {
+    const realProof = datasetPublicationReport(parseJson(canonicalPath), manifest);
+    if (!realProof.valid) fail("Verified real dataset lacks publication evidence: " + realProof.issues.map(entry => entry.code).join(", "));
+  }
 }
 
 const cli = read("scripts/accounting/build-syscohada-dataset.mjs");

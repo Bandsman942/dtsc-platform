@@ -282,3 +282,20 @@ export function datasetIntegrityReport(dataset, manifest) {
     sourceLocators: new Set([...normalized.groups, ...normalized.accounts].map((item) => item.sourceLocator)).size,
   };
 }
+
+/** Publication evidence is stricter than draft generation. Never set the
+ * manifest flags or publish a template here: those are separate reviewed
+ * actions. Compare the reviewed canonical data itself, not just metadata. */
+export function datasetPublicationReport(dataset, manifest) {
+  const integrity = datasetIntegrityReport(dataset, manifest);
+  const issues = [...integrity.issues];
+  const canonical = manifest?.canonicalDataset;
+  if (manifest?.verificationStatus !== "DATASET_VERIFIED") issue(issues, "DATASET_REVIEW_REQUIRED", "manifest.verificationStatus", "Reviewed dataset approval required");
+  if (manifest?.legalUseStatus !== "AUTHORIZED_FOR_DTSC_IMPLEMENTATION") issue(issues, "LEGAL_USE_AUTHORIZATION_REQUIRED", "manifest.legalUseStatus", "DTSC implementation authorization required");
+  if (!canonical?.path || canonical.path !== manifest?.datasetPipeline?.normalizedDatasetPath) issue(issues, "CANONICAL_DATASET_PATH_INVALID", "manifest.canonicalDataset.path", "Canonical dataset must use the declared normalized dataset path");
+  if (!integrity.valid || !canonical?.sha256 || canonical.sha256 !== integrity.datasetSha256) issue(issues, "CANONICAL_DATASET_FINGERPRINT_MISMATCH", "manifest.canonicalDataset.sha256", "Canonical dataset fingerprint must match actual normalized data");
+  if (integrity.accountCount < 1 || integrity.groupCount < 1 || canonical?.accountCount !== integrity.accountCount || canonical?.groupCount !== integrity.groupCount) issue(issues, "CANONICAL_DATASET_COUNT_MISMATCH", "manifest.canonicalDataset", "Verified account and group counts must match");
+  if (!canonical?.generatedAt || !Number.isFinite(Date.parse(canonical.generatedAt))) issue(issues, "CANONICAL_DATASET_GENERATED_AT_REQUIRED", "manifest.canonicalDataset.generatedAt", "Generation date required");
+  if (integrity.valid && integrity.pendingTranslations !== 0) issue(issues, "CANONICAL_DATASET_TRANSLATIONS_PENDING", "dataset", "All translations must be reviewed before publication");
+  return { ...integrity, valid: issues.length === 0, issues, publicationEvidenceComplete: issues.length === 0, templatePublished: false };
+}

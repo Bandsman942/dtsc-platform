@@ -163,3 +163,6 @@ Quand DTSC disposera d’un fichier source officiellement vérifié :
 ## Non-objectifs
 
 #159 ne clôt pas #149 et n’implante pas le plan comptable réel. La prochaine donnée réglementaire ne doit entrer dans Git qu’avec la provenance et la revue prévues par ce pipeline.
+
+## Gate de publication (#1230 / #161)
+La vérification `datasetPublicationReport` compare le dataset normalisé réel à son empreinte et aux compteurs du manifeste, exige `DATASET_VERIFIED`, `AUTHORIZED_FOR_DTSC_IMPLEMENTATION`, le chemin canonique, une date de génération et des traductions entièrement revues. La QA refuse un manifeste déclaré vérifié sans fichier canonique correspondant. Le rapport n'active aucun template ni politique de posting. Les tests utilisent uniquement des fixtures synthétiques jusqu'à la disponibilité du dataset réel. La source signée est fingerprintée mais la revue comptable et l'autorisation du dataset restent à accomplir.
