@@ -289,6 +289,13 @@ mocks["@/lib/enterprise/accounting/posting-service"] = {
   },
 };
 mocks["@/lib/enterprise/accounting/errors"] = { EnterpriseAccountingError: TestDomainError };
+mocks["@/lib/enterprise/accounting/supplier-return-commercial-terms"] = load("lib/enterprise/accounting/supplier-return-commercial-terms.ts");
+const {supplierReturnCommercialTerms}=mocks["@/lib/enterprise/accounting/supplier-return-commercial-terms"];
+const frozenCommercial={quantity:d(12),unitCost:d(2),totalCost:d(24),commercialQuantity:d(1),commercialUnitPrice:d(24),commercialUnitCode:"BOX",commercialConversionId:"historic-v1",commercialConversionFactor:d(12)};
+assert.equal(supplierReturnCommercialTerms(frozenCommercial).quantity.toFixed(),"1");
+assert.equal(supplierReturnCommercialTerms(frozenCommercial).unitPrice.toFixed(),"24");
+assert.throws(()=>supplierReturnCommercialTerms({...frozenCommercial,commercialConversionFactor:d(6)}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+assert.throws(()=>supplierReturnCommercialTerms({...frozenCommercial,commercialUnitCode:null}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 const returnSvc = load("lib/enterprise/inventory/supplier-return-request-service.ts");
 const qtySchema = returnSvc.supplierReturnRequestSchema.shape.quantity;
 for (const quantity of ["2","1.125","0.001","0.000001","999999999999.999999"]) assert.equal(qtySchema.safeParse(quantity).success,true);
