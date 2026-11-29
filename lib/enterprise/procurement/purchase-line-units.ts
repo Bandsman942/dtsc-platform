@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { stockUnitConversionSchema } from "@/lib/enterprise/inventory/stock-unit-conversion";
-import { projectCatalogConversion } from "@/lib/enterprise/master-data/unit-conversions";
+import { projectCatalogConversion, projectStockQuantityToCommercial } from "@/lib/enterprise/master-data/unit-conversions";
 
 type CatalogLink = {
   catalogItemId: string | null;
@@ -26,6 +26,7 @@ export function resolvePurchaseLineUnits(organizationId: string, link: CatalogLi
     return {
       commercialScale: unit.decimalScale, stockScale: unit.decimalScale, conversion: null,
       toStock: (q: Prisma.Decimal.Value) => requireInventoryQuantity(q, unit.decimalScale, { positive: true }),
+      toCommercial: (q: Prisma.Decimal.Value) => requireInventoryQuantity(q, unit.decimalScale, { positive: true }),
     };
   }
   const parsed = stockUnitConversionSchema.safeParse(link.unitConversionJson);
@@ -40,5 +41,6 @@ export function resolvePurchaseLineUnits(organizationId: string, link: CatalogLi
   return {
     commercialScale: conversion.sourceScale, stockScale: unit.decimalScale, conversion,
     toStock: (q: Prisma.Decimal.Value) => requireInventoryQuantity(projectCatalogConversion(conversion, q).stockQuantity, unit.decimalScale, { positive: true }),
+    toCommercial: (q: Prisma.Decimal.Value) => projectStockQuantityToCommercial(conversion, q),
   };
 }

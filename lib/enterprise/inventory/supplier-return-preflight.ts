@@ -64,7 +64,7 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
   if (pharmacy || sector) blocked("STOCK_RECLASS_SECTOR_AUTHORITY");
   const receiptItem = receipt?.items[0];
   if (!receipt || !receiptItem || !receiptLink || !receipt.purchase.supplierId || receipt.purchase.archivedAt ||
-    receipt.purchase.status === "CANCELLED" || receipt.purchase.status === "REJECTED" || origin.quantity.gt(receiptItem.quantityReceived)) blocked("SUPPLIER_RETURN_ORIGIN_INVALID");
+    receipt.purchase.status === "CANCELLED" || receipt.purchase.status === "REJECTED") blocked("SUPPLIER_RETURN_ORIGIN_INVALID");
   // The whole local lot must have one incoming receipt. Transferred, mixed and
   // re-entered batches need an explicit provenance allocation workflow.
   const incoming = lotMovements.filter((row) => row.direction === "IN");
@@ -110,14 +110,16 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     tx.enterprisePurchaseItemCatalogLink.findFirst({ where: { organizationId, purchaseItemId: receiptItem.purchaseItemId, catalogItemId, expectedItemType: "GOODS" } }),
   ]);
   if (!journal || !itemLink) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
-  // Until converted credits are reconciled in commercial units, do not
-  // dispatch them. For same-unit receipts, reuse the purchase unit guard:
-  // approval must not reinterpret an old unit or accept a fractional piece.
-  if (itemLink.unitConversionJson != null) blocked("SUPPLIER_RETURN_ORIGIN_INVALID");
   const units = resolvePurchaseLineUnits(organizationId, itemLink, origin.inventoryItem.catalogItem.unitOfMeasure, receiptItem.purchaseItem.quantity);
-  units.toStock(receiptItem.quantityReceived);
-  units.toStock(origin.quantity);
-  units.toStock(qty);
+  const receivedStock = units.toStock(receiptItem.quantityReceived);
+  if (origin.quantity.gt(receivedStock)) blocked("SUPPLIER_RETURN_ORIGIN_INVALID");
+  // A split lot can hold a fractional package, but a return must be exactly
+  // representable in the original invoice unit. Never use today’s factor.
+  units.toCommercial(qty);
+  // Until converted credits and their exact costs are reconciled end-to-end,
+  // retain the existing fail-closed gate on approval and dispatch.
+  if (units.conversion) blocked("SUPPLIER_RETURN_ORIGIN_INVALID");
+  units.toCommercial(origin.quantity);
   if (invoices.length !== 1) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
   const invoice = invoices[0];
   const invoiceItems = invoice.items.filter((line) => line.catalogItemId === catalogItemId);

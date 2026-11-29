@@ -58,6 +58,7 @@ const loader = workflowTestLoader({
 });
 const { postEnterprisePurchaseReceiptToInventoryTx: post } = loader("@/lib/enterprise/procurement/common-domain-adapter");
 const { purchaseQuantitySchema } = loader("@/lib/enterprise/procurement/receipt-lot-schema");
+const { resolvePurchaseLineUnits } = loader("@/lib/enterprise/procurement/purchase-line-units");
 const { inventoryQuantityMicrounits, localizeInventoryQuantity, projectInventoryQuantityInput } = loader("@/lib/enterprise/inventory/quantity-display");
 const batch = (lotNumber, quantity) => ({ lotNumber, quantity, productionDate: null, expiryDate: null });
 const receipt = (batches = []) => post(tx, tenant, "receipt", "actor", {
@@ -145,6 +146,13 @@ conversion = { conversionId: "old-factor", organizationId: tenant, catalogItemId
   sourceCode: "PACK", sourceScale: 0, targetUnitId: unit.id, targetCode: unit.code, targetScale: 0,
   version: 1, factor: "12", sourceQuantity: "2", stockQuantity: "24",
 };
+const savedLink = await tx.enterprisePurchaseItemCatalogLink.findFirst();
+const savedUnits = resolvePurchaseLineUnits(tenant, savedLink, unit, new Prisma.Decimal(orderedQuantity));
+assert.equal(savedUnits.toCommercial("12").toFixed(), "1");
+assert.equal(savedUnits.toStock(savedUnits.toCommercial("24")).toFixed(), "24");
+assert.throws(() => savedUnits.toCommercial("7"), { code: "INVENTORY_UNIT_QUANTITY_PRECISION" });
+assert.throws(() => resolvePurchaseLineUnits("other-tenant", savedLink, unit, new Prisma.Decimal(orderedQuantity)), { code: "INVENTORY_UNIT_CONVERSION_REQUIRED" });
+assert.throws(() => resolvePurchaseLineUnits(tenant, savedLink, { ...unit, decimalScale: 3 }, new Prisma.Decimal(orderedQuantity)), { code: "INVENTORY_UNIT_CONVERSION_REQUIRED" });
 assert.equal(projectInventoryQuantityInput("1", 0, "12", 0), "12.000000");
 assert.equal(projectInventoryQuantityInput("0.1", 1, "3", 0), null);
 assert.equal(projectInventoryQuantityInput("999999999999999.999999", 6, "2", 6), null);

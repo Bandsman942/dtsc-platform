@@ -41,6 +41,23 @@ export function projectCatalogConversion(snapshot: ConversionSnapshot, quantity:
   };
 }
 
+/** Invert only the frozen, direct conversion. Commercial quantities are
+ * exact multiples at their recorded precision: a fractional package that
+ * cannot appear on the original commercial document is not rounded away.
+ * Integer arithmetic avoids a rounded Decimal quotient passing the guard. */
+export function projectStockQuantityToCommercial(snapshot: ConversionSnapshot, quantity: Prisma.Decimal.Value) {
+  const stock = requireInventoryQuantity(quantity, snapshot.targetScale, { positive: true });
+  const factor = requireCatalogConversionFactor(new Prisma.Decimal(snapshot.factor).toFixed());
+  const numerator = BigInt(stock.toFixed(6).replace(".", "")) * BigInt("1000000000000");
+  const denominator = BigInt(factor.toFixed(12).replace(".", ""));
+  if (numerator % denominator !== BigInt(0)) {
+    throw new EnterpriseDomainError("INVENTORY_UNIT_QUANTITY_PRECISION", 400);
+  }
+  const digits = (numerator / denominator).toString().padStart(7, "0");
+  const commercial = requireInventoryQuantity(digits.slice(0, -6) + "." + digits.slice(-6), snapshot.sourceScale, { positive: true });
+  return commercial;
+}
+
 async function getReferences(tx: Prisma.TransactionClient, input: { organizationId: string; catalogItemId: string; sourceUnitId: string }) {
   const item = await tx.enterpriseCatalogItem.findFirst({
     where: { organizationId: input.organizationId, id: input.catalogItemId, status: "ACTIVE", archivedAt: null, trackInventory: true },

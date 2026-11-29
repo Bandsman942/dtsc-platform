@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { workflowTestLoader } from "./lib/workflow-test-loader.mjs";
 const load = workflowTestLoader({});
-const { appendCatalogUnitConversion, resolveCatalogUnitConversion, projectCatalogConversion, requireCatalogConversionFactor } = load("@/lib/enterprise/master-data/unit-conversions");
+const { appendCatalogUnitConversion, resolveCatalogUnitConversion, projectCatalogConversion, projectStockQuantityToCommercial, requireCatalogConversionFactor } = load("@/lib/enterprise/master-data/unit-conversions");
 const units = [
   { id:"bottle", organizationId:"A", code:"BT", decimalScale:0, status:"ACTIVE", archivedAt:null },
   { id:"carton", organizationId:"A", code:"CT", decimalScale:0, status:"ACTIVE", archivedAt:null },
@@ -32,6 +32,14 @@ const second=await appendCatalogUnitConversion(tx,{...input,factor:"12",expected
 assert.equal(second.version,2);
 assert.equal((await resolveCatalogUnitConversion(tx,{...input,quantity:"2"})).stockQuantity,"24");
 assert.equal(projectCatalogConversion(first,"2").stockQuantity,"48");
+assert.equal(projectStockQuantityToCommercial(first,"24").toFixed(),"1");
+assert.equal(projectStockQuantityToCommercial(second,"24").toFixed(),"2");
+assert.throws(()=>projectStockQuantityToCommercial(first,"12"),/INVENTORY_UNIT_QUANTITY_PRECISION/);
+assert.throws(()=>projectStockQuantityToCommercial({...first,factor:"3",sourceScale:6},"1"),/INVENTORY_UNIT_QUANTITY_PRECISION/);
+assert.equal(projectStockQuantityToCommercial({...first,factor:"0.125",sourceScale:3,targetScale:3},"0.25").toFixed(),"2");
+assert.equal(projectStockQuantityToCommercial({...first,factor:"2",sourceScale:6,targetScale:6},"999999999999999.999998").toFixed(),"499999999999999.999999");
+assert.throws(()=>projectStockQuantityToCommercial({...first,factor:"0.000001",sourceScale:6,targetScale:6},"999999999999999.999999"),/INVENTORY_PHYSICAL_QUANTITY_PRECISION/);
+assert.throws(()=>projectStockQuantityToCommercial({...first,factor:"0"},"24"),/INVENTORY_UNIT_CONVERSION_INVALID/);
 assert.equal(versions.length,2);
 assert.equal(events.length,2);
 await assert.rejects(resolveCatalogUnitConversion(tx,{...input,quantity:"0.5"}),/INVENTORY_UNIT_QUANTITY_PRECISION/);
