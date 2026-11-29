@@ -102,6 +102,7 @@ export async function buildRetailOfflineSnapshot(args: {
         taxable: true,
         trackInventory: true,
         updatedAt: true,
+        unitOfMeasure: { select: {id:true,code:true,decimalScale:true,status:true,archivedAt:true} },
       },
     }),
     prisma.enterpriseRetailPromotion.count({ where: activePromotionWhere(args.organizationId, now) }),
@@ -170,7 +171,8 @@ export async function buildRetailOfflineSnapshot(args: {
     if (remaining.gt(0)) activeReservedByInventory.set(row.inventoryItemId, (activeReservedByInventory.get(row.inventoryItemId) || decimal()).plus(remaining));
   }
 
-  const items = catalogItems.map((item) => {
+  const conversionReader = invoiceDraftMode && catalogItems.some(item=>item.trackInventory && item.unitOfMeasure) ? (await import("@/lib/enterprise/inventory/stock-unit-conversion")).listStockUnitConversions : null;
+  const items = await Promise.all(catalogItems.map(async (item) => {
     const pricing = pricingByItem.get(item.id);
     const inventoryItemId = inventoryByCatalog.get(item.id) || null;
     const available = inventoryItemId
@@ -204,10 +206,11 @@ export async function buildRetailOfflineSnapshot(args: {
       unitLineTotal: pricing?.lineTotal ?? null,
       trackInventory: item.trackInventory,
       quantityAvailable: available.toFixed(),
+      ...(invoiceDraftMode && item.unitOfMeasure ? {stockScale:item.unitOfMeasure.decimalScale,stockCode:item.unitOfMeasure.code,unitConversions:conversionReader && item.trackInventory && inventoryItemId && !lotTrackedInventory.has(inventoryItemId) ? await conversionReader(prisma,args.organizationId,item.id,item.unitOfMeasure):[]} : {}),
       updatedAt: item.updatedAt.toISOString(),
       offlineEligible: !dynamicPricingBlocked && Boolean(pricing) && (!item.trackInventory || (inventoryItemId !== null && !lotTrackedInventory.has(inventoryItemId))),
     };
-  });
+  }));
 
   const validUntil = new Date(now.getTime() + OFFLINE_SNAPSHOT_TTL_MS);
   const blockingReason = activePromotionCount > 0
@@ -250,6 +253,7 @@ export async function buildRetailOfflineSnapshot(args: {
       currencyCode: args.currencyCode,
       payloadHash,
       itemCount: items.length,
+      ...(invoiceDraftMode ? {unitConversionsJson:Object.fromEntries(items.filter(item=>item.unitConversions?.length).map(item=>[item.catalogItemId,item.unitConversions!]))} : {}),
       validFrom: now,
       validUntil,
       createdByUserId: args.actorUserId,

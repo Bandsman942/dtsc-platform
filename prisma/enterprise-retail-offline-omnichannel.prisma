@@ -7,6 +7,7 @@ model EnterpriseRetailOfflineSnapshot {
   currencyCode    String
   payloadHash     String
   itemCount       Int
+  unitConversionsJson Json?
   validFrom       DateTime
   validUntil      DateTime
   createdByUserId String
