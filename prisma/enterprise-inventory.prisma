@@ -286,6 +286,11 @@ model EnterpriseSupplierReturnRequest {
   supplierInvoiceItemId   String
   receiptAccountingEventId String
   originCostLayerId       String
+  commercialQuantity      Decimal? @db.Decimal(21, 6)
+  commercialUnitPrice     Decimal? @db.Decimal(20, 6)
+  commercialUnitCode      String?
+  commercialConversionId  String?
+  commercialConversionFactor Decimal? @db.Decimal(30, 12)
   quantity                Decimal @db.Decimal(21, 6)
   unitCost                Decimal @db.Decimal(20, 6)
   totalCost               Decimal @db.Decimal(20, 6)

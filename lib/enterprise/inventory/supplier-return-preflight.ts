@@ -8,6 +8,7 @@ import { resolveSemanticPostingAccount } from "@/lib/enterprise/accounting/seman
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { allocateHistoricalCreditLines } from "@/lib/enterprise/accounting/historical-credit-tax";
 import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
+import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 
 export type SupplierReturnCoordinates = {
@@ -115,19 +116,28 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
   if (origin.quantity.gt(receivedStock)) blocked("SUPPLIER_RETURN_ORIGIN_INVALID");
   // A split lot can hold a fractional package, but a return must be exactly
   // representable in the original invoice unit. Never use today’s factor.
-  units.toCommercial(qty);
-  // Until converted credits and their exact costs are reconciled end-to-end,
-  // retain the existing fail-closed gate on approval and dispatch.
-  if (units.conversion) blocked("SUPPLIER_RETURN_ORIGIN_INVALID");
-  units.toCommercial(origin.quantity);
+  const commercialQuantity = units.toCommercial(qty);
+  const factor = new Prisma.Decimal(units.conversion?.factor ?? 1);
+  const creditUnitPrice = receiptItem.purchaseItem.unitPrice;
+  if (units.conversion) {
+    // Restrict this first path to exact, homogeneous physical unit costs.
+    // Capitalized VAT and residual-total layers need separate allocation proof.
+    if (supplement || receiptValue.exactTotalCostBasis || layers.some(layer=>layer.exactTotalCostBasis) ||
+        !exactInventoryQuantity(receiptValue.unitCost).times(factor).eq(creditUnitPrice)) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+  } else {
+    units.toCommercial(origin.quantity);
+  }
+  const commercial = units.conversion ? { commercialQuantity, commercialUnitPrice: creditUnitPrice,
+    commercialUnitCode: units.conversion.sourceCode, commercialConversionId: units.conversion.conversionId,
+    commercialConversionFactor: factor } : null;
   if (invoices.length !== 1) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
   const invoice = invoices[0];
   const invoiceItems = invoice.items.filter((line) => line.catalogItemId === catalogItemId);
   if (!["POSTED", "PARTIALLY_PAID", "PAID"].includes(invoice.status) || !invoice.postedAt || invoice.currencyCode !== receiptValue.currencyCode ||
     invoice.threeWayMatch?.status !== "MATCHED" ||
     invoice.items.length !== 1 || invoiceItems.length !== 1 || !invoiceItems[0].quantity.equals(receiptItem.quantityReceived) ||
-    !invoiceItems[0].unitPrice.equals(receiptValue.unitCost) || !receiptItem.purchaseItem.unitPrice.equals(receiptValue.unitCost) ||
-    !invoiceItems[0].netAmount.equals(money(receiptItem.quantityReceived.times(receiptValue.unitCost)))) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
+    !invoiceItems[0].unitPrice.equals(creditUnitPrice) || !exactInventoryQuantity(receiptValue.unitCost).times(factor).eq(creditUnitPrice) ||
+    !invoiceItems[0].netAmount.equals(money(exactInventoryQuantity(receiptItem.quantityReceived).times(creditUnitPrice)))) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
   const [invoiceJournal, credits] = await Promise.all([
     tx.enterpriseJournalEntry.findFirst({ where: { organizationId, sourceEntityType: "EnterpriseSupplierInvoice", sourceEntityId: invoice.id, postingEvent: "SUPPLIER_INVOICE_POSTED", status: "POSTED" }, include: { lines: true } }),
     tx.enterpriseSupplierCreditNote.count({ where: { organizationId, supplierInvoiceId: invoice.id, status: { notIn: ["CANCELLED", "REJECTED"] } } }),
@@ -140,11 +150,12 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
       prior=await readPriorReconciledSupplierReturnCreditsTx(tx,organizationId,{
         supplierInvoiceId:invoice.id,sourceMovementId:origin.id,originCostLayerId:originLayer.id,
         receiptAccountingEventId:receiptValue.id,original:invoiceItems[0],currencyCode:invoice.currencyCode,
+        commercialConversionId:commercial?.commercialConversionId, stockFactor:factor,
         ...(supplement?{}:{receiptScope:{receiptId:receipt.id,receiptItemId:receiptItem.id,purchaseId:receipt.purchaseId,
           inventoryItemId:origin.inventoryItemId,warehouseId:origin.warehouseId,supplierId:invoice.supplierId}}),
       },reconciledReturns);
-      const sameOriginCredits=new Set(reconciledReturns.filter(row=>row.sourceMovementId===origin.id).map(row=>row.supplierCreditNoteId));
-      if(prior.length!==credits || !sumDecimals(prior.filter(line=>sameOriginCredits.has(line.supplierCreditNoteId)).map(line=>line.quantity)).equals(alreadyReturned) ||
+      const sameOriginReturns=reconciledReturns.filter(row=>row.sourceMovementId===origin.id);
+      if(prior.length!==credits || !sumDecimals(sameOriginReturns.map(row=>row.quantity)).equals(alreadyReturned) ||
           !sumDecimals(prior.map(line=>line.totalAmount)).equals(invoice.amountCredited)) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
     }
   } catch(error) { if(error instanceof EnterpriseAccountingError) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED"); throw error; }
@@ -168,7 +179,7 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
         currencyCode: invoice.currencyCode, quantity: qty,
       }, date, prior)).tax.amount;
     } else if (invoice.taxTotal.gt(0)) {
-      try { recoverableTaxAmount = (await deriveSupplierReturnTaxTx(tx, organizationId, invoiceItems[0], invoice.currencyCode, qty, date, prior)).amount; }
+      try { recoverableTaxAmount = (await deriveSupplierReturnTaxTx(tx, organizationId, invoiceItems[0], invoice.currencyCode, commercialQuantity, date, prior)).amount; }
       catch (error) { if (error instanceof EnterpriseAccountingError) blocked("SUPPLIER_RETURN_TAX_PROOF_REQUIRED"); throw error; }
     }
     const [stockAccount, clearingAccount, payableAccount] = await Promise.all([
@@ -195,17 +206,18 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     if (error instanceof EnterpriseAccountingError) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
     throw error;
   }
-  const totalCost = money(qty.times(unitCost));
+  const totalCost = money(exactInventoryQuantity(qty).times(unitCost));
+  if (commercial && !money(exactInventoryQuantity(originLayer.remainingQuantity).times(unitCost)).minus(money(exactInventoryQuantity(originLayer.remainingQuantity.minus(qty)).times(unitCost))).eq(totalCost)) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
   // The prospective credit and physical valuation must still agree after
   // cumulative residual tax/net rounding. Never dispatch a residual that
   // cannot be settled by the current exact-cost posting contract.
   try {
-    const [next]=allocateHistoricalCreditLines([invoiceItems[0]],prior,[{sourceInvoiceItemId:invoiceItems[0].id,description:invoiceItems[0].description,quantity:qty.toFixed(),unitPrice:receiptValue.unitCost.toFixed()}],new Date());
-    if(!next.netAmount.equals(money(qty.times(receiptValue.unitCost))) || !next.taxAmount.equals(supplement?nonrecoverableTaxAmount:recoverableTaxAmount) || !next.totalAmount.equals(totalCost.plus(recoverableTaxAmount))) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+    const [next]=allocateHistoricalCreditLines([invoiceItems[0]],prior,[{sourceInvoiceItemId:invoiceItems[0].id,description:invoiceItems[0].description,quantity:commercialQuantity.toFixed(),unitPrice:creditUnitPrice.toFixed()}],new Date());
+    if(!next.netAmount.equals(money(exactInventoryQuantity(qty).times(receiptValue.unitCost))) || !next.taxAmount.equals(supplement?nonrecoverableTaxAmount:recoverableTaxAmount) || !next.totalAmount.equals(totalCost.plus(recoverableTaxAmount))) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
   } catch(error) { if(error instanceof EnterpriseAccountingError) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED"); throw error; }
   if (!totalCost.gt(0) || totalCost.plus(recoverableTaxAmount).gt("99999999999999.999999")) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
   return { origin, receipt, receiptItem, invoice, invoiceItem: invoiceItems[0], originLayer, receiptValue,
-    remaining, currencyCode: receiptValue.currencyCode, unitCost, creditUnitPrice: receiptValue.unitCost, totalCost, recoverableTaxAmount, nonrecoverableTaxAmount, creditTotal: money(totalCost.plus(recoverableTaxAmount)) };
+    remaining, currencyCode: receiptValue.currencyCode, unitCost, creditUnitPrice, commercial, totalCost, recoverableTaxAmount, nonrecoverableTaxAmount, creditTotal: money(totalCost.plus(recoverableTaxAmount)) };
 }
 
 /** No stock-only or global DTSC role may authorize a financial return. */
