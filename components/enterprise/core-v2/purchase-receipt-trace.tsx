@@ -8,13 +8,14 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { formatEnterpriseDate } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { purchaseFormGuidance, type PurchaseFormGuidanceKey } from "@/lib/enterprise/purchase-form-i18n";
+import { isInventoryQuantityInputValid } from "@/lib/enterprise/inventory/quantity-display";
 
 type ReturnRequestSummary = { id?: string; reference: string; status: string; quantity: string; approvalId: string | null; revision?: number; unitCost?: string; creditUnitPrice?: string; nonrecoverableTaxAmount?: string; totalCost?: string; recoverableTaxAmount?: string; creditTotal?: string; currencyCode?: string; canDispatch?: boolean; canWithdraw?: boolean; canCreateCredit?: boolean; canReplaceCredit?: boolean; supplierCreditStatus?: string|null; supplierCreditRevision?: number|null; previousCreditNoteId?: string|null; previousSupplierCreditReference?: string|null; dispatchReference?: string | null; dispatchedAt?: string | null; dispatchBusinessDate?: string | null; supplierCreditNoteId?: string | null; supplierCreditReference?: string | null; supplierInvoiceId?: string; supplierInvoiceItemId?: string };
 type TraceRow = {
   supplierReturnRequest?: ReturnRequestSummary | null;
   supplierReturnHistory?: ReturnRequestSummary[];
   id: string; receiptReference: string | null; quantity: string; occurredAt: string;
-  inventoryItem: { catalogItem: { name: string; code: string; sku: string | null; unitOfMeasure: { symbol: string } | null } };
+  inventoryItem: { catalogItem: { name: string; code: string; sku: string | null; unitOfMeasure: { symbol: string; decimalScale: number } | null } };
   warehouse: { name: string; code: string };
   storageLocation: { name: string; code: string } | null;
   stockLot: { lotNumber: string; productionDate: string | null; expiryDate: string | null; status: string; recallReference: string | null } | null;
@@ -34,7 +35,8 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
   const [message, setMessage] = useState("");
   const retryIdentity = useRef<{ fingerprint: string; key: string } | null>(null);
   useToastMessage(message);
-  const valid = /^\d{1,12}(?:\.\d{1,3})?$/.test(quantity.trim()) && Number(quantity) > 0;
+  const valid = /^\d{1,12}(?:\.\d{1,6})?$/.test(quantity.trim()) && isInventoryQuantityInputValid(quantity, row.inventoryItem.catalogItem.unitOfMeasure?.decimalScale);
+  const invalidQuantity = quantity.trim().length > 0 && !valid;
   const money = (amount: string, currency: string) => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 6 }).format(Number(amount));
   async function check() {
     if (!valid || busy) return;
@@ -163,7 +165,7 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
     <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{t("returnCheckTitle")}</strong><Button type="button" variant="outline" disabled={busy} onClick={() => { setOpen(false); setPreview(null); setError(""); setQuantity(""); }}>{t("returnCheckClose")}</Button></div>
     <p className="text-xs text-dtsc-muted">{t("returnCheckHelp")}</p>
     <div className="flex flex-wrap items-end gap-2" data-responsive-actions>
-      <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium">{t("returnCheckQuantity")}<Input inputMode="decimal" value={quantity} disabled={busy} maxLength={16} onChange={(event) => { setQuantity(event.target.value.replace(",", ".")); setPreview(null); setError(""); }} /></label>
+      <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium">{t("returnCheckQuantity")}<Input inputMode="decimal" value={quantity} disabled={busy} maxLength={19} aria-invalid={invalidQuantity} onChange={(event) => { setQuantity(event.target.value.replace(",", ".")); setPreview(null); setError(""); }} />{invalidQuantity ? <span className="break-words text-red-700 dark:text-red-300">{t("quantityPrecisionInvalid")}</span> : null}</label>
       <Button type="button" variant="outline" disabled={!valid || busy} onClick={() => void check()}>{busy ? "…" : preview ? t("returnCheckRefresh") : t("returnCheckAction")}</Button>
     </div>
     <div aria-live="polite" aria-busy={busy} className="grid min-w-0 gap-1">

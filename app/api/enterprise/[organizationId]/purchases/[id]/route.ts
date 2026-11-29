@@ -106,7 +106,7 @@ export async function GET(req: Request, { params }: Params) {
     const [rows, total] = await prisma.$transaction([
       prisma.enterpriseStockMovement.findMany({ where, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize, select: {
         id: true, sourceEntityId: true, sourceLineId: true, quantity: true, occurredAt: true,
-        inventoryItem: { select: { catalogItem: { select: { name: true, code: true, sku: true, unitOfMeasure: { select: { symbol: true } } } } } },
+        inventoryItem: { select: { catalogItem: { select: { name: true, code: true, sku: true, unitOfMeasure: { select: { symbol: true, decimalScale: true } } } } } },
         warehouse: { select: { name: true, code: true } },
         storageLocation: { select: { name: true, code: true } },
         stockLot: { select: { lotNumber: true, productionDate: true, expiryDate: true, status: true, recallReference: true } },

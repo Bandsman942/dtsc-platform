@@ -1751,6 +1751,8 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     const actualTrace=[...firstTraceBody.items,...secondTraceBody.items];
     expect(actualTrace.map(row=>[row.stockLot.lotNumber,Number(row.quantity)]).sort()).toEqual([["PURCHASE-A",4],["PURCHASE-B",6]]);
     expect(actualTrace.every(row=>row.receiptReference===purchaseReceipt.body.receipt.reference&&row.warehouse.name===fixture.warehouse.name)).toBe(true);
+    const traceUnit=await prisma.enterpriseUnitOfMeasure.findFirstOrThrow({where:{organizationId,id:historicalProduct.unitOfMeasureId}});
+    expect(actualTrace.every(row=>row.inventoryItem.catalogItem.unitOfMeasure.decimalScale===traceUnit.decimalScale)).toBe(true);
     expect(new Set(actualTrace.map(row=>row.id))).toEqual(new Set(movementsReceived.map(row=>row.id)));
     const searchedTrace=await context.owner.request.get(receiptTracePath+"&search=PURCHASE-B");
     expect(searchedTrace.status(),await searchedTrace.text()).toBe(200);
@@ -1845,6 +1847,29 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     } finally {
       await prisma.enterprisePurchaseItemCatalogLink.updateMany({where:{organizationId,id:returnCatalogLink.id},data:{unitCodeSnapshot:returnCatalogLink.unitCodeSnapshot,unitDecimalScale:returnCatalogLink.unitDecimalScale}});
     }
+    // Exercise the real purchase detail, not a detached copy of its validator.
+    const returnPage=await context.owner.newPage();
+    try {
+      for(const width of [390,1440]) {
+        await returnPage.setViewportSize({width,height:900});
+        await returnPage.goto("/enterprise-modules/SUPPLIERS_PURCHASES?purchase="+encodeURIComponent(normalPurchase.id)+"&returnMovement="+encodeURIComponent(returnedSource.id));
+        await returnPage.getByRole("button",{name:/^(Vérifier un retour fournisseur|Check supplier return)$/}).click();
+        const form=returnPage.locator("[data-supplier-return-preflight]");
+        const field=form.getByRole("textbox",{name:/Quantité à retourner|Quantity to return/});
+        const checkButton=form.getByRole("button",{name:/^(Vérifier|Check)$/});
+        await field.fill("1.000001");
+        await expect(checkButton).toBeDisabled();
+        await expect(field).toHaveAttribute("aria-invalid","true");
+        await field.fill("5");
+        await checkButton.click();
+        await expect(form.getByRole("alert")).toBeVisible();
+        await expect(field).toHaveValue("5");
+        await field.fill("2");
+        await checkButton.click();
+        await expect(form.getByText(supplierInvoice.number,{exact:false})).toBeVisible();
+        await expect(field).toHaveValue("2");
+      }
+    } finally { await returnPage.close(); }
     const repeatedPreview=await context.owner.request.get(returnCheck+"&quantity=2");
     expect(repeatedPreview.status()).toBe(200);
     expect(await repeatedPreview.json()).toEqual(validPreviewBody);
