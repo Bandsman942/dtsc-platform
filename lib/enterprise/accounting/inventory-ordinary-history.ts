@@ -21,9 +21,13 @@ export function verifiedInventoryTransfersSql(organizationId:string): Prisma.Sql
     LEFT JOIN "EnterpriseJournalEntry" rj ON rj."organizationId"=v."organizationId" AND rj.id=v."receiptJournalEntryId"
     CROSS JOIN LATERAL (
       SELECT COUNT(*) AS count,COALESCE(SUM(a."transferredQuantity"),0) AS quantity,
-        COALESCE(SUM(a."transferredQuantity"*a."unitCost"),0) AS value,
+        COALESCE(SUM(CASE WHEN l."exactTotalCostBasis" THEN
+          (DIV(2*l."totalCost"*1000000*a."quantityBefore"+l.quantity, NULLIF(2*l.quantity,0))
+          - DIV(2*l."totalCost"*1000000*a."remainingQuantity"+l.quantity, NULLIF(2*l.quantity,0))) * 0.000001
+          ELSE a."transferredQuantity"*a."unitCost" END),0) AS value,
         BOOL_AND(l.id IS NOT NULL AND l."inventoryItemId"=line."inventoryItemId" AND l."warehouseId"=t."sourceWarehouseId"
-          AND l."currencyCode"=v."currencyCode" AND l."unitCost"=a."unitCost") AS scoped
+          AND l."currencyCode"=v."currencyCode" AND l."unitCost"=a."unitCost"
+          AND a."quantityBefore"<=l.quantity AND (v."exactTotalCostBasis" OR NOT l."exactTotalCostBasis")) AS scoped
       FROM "EnterpriseInventoryTransferCostAllocation" a
       LEFT JOIN "EnterpriseInventoryCostLayer" l ON l."organizationId"=a."organizationId" AND l.id=a."sourceCostLayerId"
       WHERE a."organizationId"=v."organizationId" AND a."valuationId"=v.id
@@ -35,7 +39,9 @@ export function verifiedInventoryTransfersSql(organizationId:string): Prisma.Sql
       AND dm."sourceEntityId"=t.id AND dm."sourceLineId"=line.id AND dm.quantity=v.quantity
       AND dm."inventoryItemId"=line."inventoryItemId" AND dm."warehouseId"=t."sourceWarehouseId"
       AND dm."stockLotId" IS NOT DISTINCT FROM line."stockLotId" AND dm."storageLocationId" IS NOT DISTINCT FROM line."sourceLocationId"
-      AND allocation.count>0 AND allocation.scoped AND allocation.quantity=v.quantity AND allocation.value=v.quantity*v."unitCost"
+      AND allocation.count>0 AND allocation.scoped AND allocation.quantity=v.quantity
+      AND (CASE WHEN v."exactTotalCostBasis" THEN v."unitCost"=ROUND(v."totalCost"/NULLIF(v.quantity,0),6)
+        ELSE allocation.value=v.quantity*v."unitCost" END)
       AND v."totalCost"=ROUND(allocation.value,6)
       AND dj.status='POSTED' AND dj."postedAt" IS NOT NULL AND dj."reversedAt" IS NULL AND dj."reversalOfEntryId" IS NULL
       AND dj."sourceEntityType"='EnterpriseInventoryTransferValuation' AND dj."sourceEntityId"=v.id
@@ -52,6 +58,7 @@ export function verifiedInventoryTransfersSql(organizationId:string): Prisma.Sql
         AND rm."occurredAt">=dm."occurredAt" AND v."receivedAt">=v."dispatchedAt"
         AND rl."sourceMovementId"=rm.id AND rl."inventoryItemId"=line."inventoryItemId" AND rl."warehouseId"=rm."warehouseId"
         AND rl.quantity=v.quantity AND rl."unitCost"=v."unitCost" AND rl."totalCost"=v."totalCost" AND rl."currencyCode"=v."currencyCode"
+        AND rl."exactTotalCostBasis"=v."exactTotalCostBasis"
         AND rj.status='POSTED' AND rj."postedAt" IS NOT NULL AND rj."reversedAt" IS NULL AND rj."reversalOfEntryId" IS NULL
         AND rj."sourceEntityType"='EnterpriseInventoryTransferValuation' AND rj."sourceEntityId"=v.id
         AND rj."postingEvent"='INVENTORY_TRANSFER_RECEIVED' AND rj."postingVersion"=1

@@ -1,5 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { inventoryCostLayerValue } from "@/lib/enterprise/accounting/inventory-cost-basis";
+import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import type { PostingDocument } from "@/lib/enterprise/accounting/posting-types";
 import { resolveEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 
@@ -12,7 +14,7 @@ export async function buildInventoryTransferPosting(tx:Prisma.TransactionClient,
   const {organizationId}=input;
   if(input.sourceEntityType!=="EnterpriseInventoryTransferValuation")return invalid();
   const v=await tx.enterpriseInventoryTransferValuation.findFirst({where:{organizationId,id:input.sourceEntityId,status:phase==="DISPATCH"?"PREPARED":"IN_TRANSIT"},include:{
-    transferLine:{include:{stockTransfer:true}},dispatchMovement:{include:{warehouse:true}},allocations:true,dispatchJournalEntry:{include:{lines:true}},
+    transferLine:{include:{stockTransfer:true}},dispatchMovement:{include:{warehouse:true}},allocations:{include:{sourceCostLayer:true}},dispatchJournalEntry:{include:{lines:true}},
   }});
   if(!v)return invalid();
   const line=v.transferLine,t=line.stockTransfer,m=v.dispatchMovement;
@@ -21,9 +23,17 @@ export async function buildInventoryTransferPosting(tx:Prisma.TransactionClient,
     !line.quantity.equals(v.quantity)||m.direction!=="OUT"||m.movementType!=="TRANSFER_OUT"||m.sourceEntityType!=="EnterpriseStockTransfer"||
     m.sourceEntityId!==t.id||m.sourceLineId!==line.id||m.inventoryItemId!==line.inventoryItemId||m.warehouseId!==t.sourceWarehouseId||
     m.stockLotId!==line.stockLotId||m.storageLocationId!==line.sourceLocationId||!m.quantity.equals(v.quantity))return invalid();
-  const sum=v.allocations.reduce((n,a)=>n.plus(a.transferredQuantity),v.quantity.minus(v.quantity));
-  const value=v.allocations.reduce((n,a)=>n.plus(a.transferredQuantity.times(a.unitCost)),v.quantity.minus(v.quantity));
-  if(!sum.equals(v.quantity)||!value.equals(v.quantity.times(v.unitCost)))return invalid();
+  let quantity=exactInventoryQuantity(0),value=exactInventoryQuantity(0);
+  for(const allocation of v.allocations){
+    const layer=allocation.sourceCostLayer;
+    if(!layer||layer.inventoryItemId!==line.inventoryItemId||layer.warehouseId!==t.sourceWarehouseId||
+      layer.currencyCode!==v.currencyCode||!layer.unitCost.equals(allocation.unitCost)||
+      allocation.quantityBefore.gt(layer.quantity)||(!v.exactTotalCostBasis&&layer.exactTotalCostBasis))return invalid();
+    quantity=quantity.plus(allocation.transferredQuantity);
+    value=value.plus(inventoryCostLayerValue(layer,allocation.quantityBefore).minus(inventoryCostLayerValue(layer,allocation.remainingQuantity)));
+  }
+  if(!quantity.equals(v.quantity)||!value.toDecimalPlaces(6).equals(v.totalCost)||
+    (!v.exactTotalCostBasis&&!value.equals(exactInventoryQuantity(v.quantity).times(v.unitCost))))return invalid();
   const reference=t.reference;
   let date=m.occurredAt,siteId:string|null=m.warehouse.siteId,creditAccount="INVENTORY";
   if(phase==="RECEIPT"){
@@ -38,7 +48,7 @@ export async function buildInventoryTransferPosting(tx:Prisma.TransactionClient,
     const receipt=await tx.enterpriseStockMovement.findFirst({where:{organizationId,sourceEntityType:"EnterpriseStockTransfer",sourceEntityId:t.id,sourceLineId:line.id,direction:"IN",movementType:"TRANSFER_IN"},include:{warehouse:true,stockLot:true}});
     if(!receipt||receipt.inventoryItemId!==line.inventoryItemId||receipt.warehouseId!==t.destinationWarehouseId||receipt.storageLocationId!==line.destinationLocationId||!receipt.quantity.equals(v.quantity))return invalid();
     const layer=await tx.enterpriseInventoryCostLayer.findFirst({where:{organizationId,sourceMovementId:receipt.id}});
-    if(!layer||layer.inventoryItemId!==line.inventoryItemId||layer.warehouseId!==receipt.warehouseId||layer.currencyCode!==v.currencyCode||!layer.quantity.equals(v.quantity)||!layer.remainingQuantity.equals(v.quantity)||!layer.unitCost.equals(v.unitCost)||!layer.totalCost.equals(v.totalCost))return invalid();
+    if(!layer||layer.inventoryItemId!==line.inventoryItemId||layer.warehouseId!==receipt.warehouseId||layer.currencyCode!==v.currencyCode||!layer.quantity.equals(v.quantity)||!layer.remainingQuantity.equals(v.quantity)||!layer.unitCost.equals(v.unitCost)||!layer.totalCost.equals(v.totalCost)||layer.exactTotalCostBasis!==v.exactTotalCostBasis)return invalid();
     // Remove the transit amount from the original ledger account even if
     // the current inventory mapping changed while the goods were in transit.
     creditAccount="ACCOUNT_ID:"+debit.ledgerAccountId;

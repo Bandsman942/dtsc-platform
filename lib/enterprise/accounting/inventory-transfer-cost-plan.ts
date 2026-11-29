@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { prorateInventoryCost } from "@/lib/enterprise/accounting/inventory-cost-basis";
 import { planWeightedAverageResidualQuantities } from "@/lib/enterprise/accounting/inventory-accounting-service";
 
 /**
@@ -18,6 +19,9 @@ type CostLayer = {
   remainingQuantity: Prisma.Decimal;
   unitCost: Prisma.Decimal;
   currencyCode: string;
+  quantity?: Prisma.Decimal;
+  totalCost?: Prisma.Decimal;
+  exactTotalCostBasis?: boolean;
 };
 type Pool = {
   currencyCode: string;
@@ -55,6 +59,11 @@ function roundRatio(numerator: bigint, denominator: bigint): bigint {
 function moneyFromRaw(value: bigint): bigint {
   return roundRatio(value,scale);
 }
+function layerRawValue(layer: CostLayer, remaining: bigint, unitCost: bigint) {
+  if (!layer.exactTotalCostBasis) return remaining * unitCost;
+  if (!layer.quantity || !layer.totalCost) return unproven();
+  return micros(prorateInventoryCost(layer.totalCost, decimalFromMicros(remaining), layer.quantity)) * scale;
+}
 function readPool(pool: Pool) {
   if (!/^[A-Z]{3}$/.test(pool.currencyCode)) return unproven();
   const physical=micros(pool.physicalQuantity,false);
@@ -67,7 +76,7 @@ function readPool(pool: Pool) {
     const cost=micros(layer.unitCost);
     if(remaining>zero && cost<=zero) return unproven();
     quantity+=remaining;
-    value+=remaining*cost;
+    value+=layerRawValue(layer,remaining,cost);
     return {layer,remaining,cost};
   });
   if(quantity!==physical) return unproven();
@@ -79,6 +88,7 @@ export type InventoryTransferCostPlan = {
   quantity: Prisma.Decimal;
   unitCost: Prisma.Decimal;
   totalCost: Prisma.Decimal;
+  exactTotalCostBasis: boolean;
   sourceQuantityBefore: Prisma.Decimal;
   sourceQuantityAfter: Prisma.Decimal;
   sourceValueBefore: Prisma.Decimal;
@@ -93,10 +103,9 @@ export type InventoryTransferCostPlan = {
 };
 
 /**
- * Produce an exact CUMP plan only when one destination layer can represent
- * the amount removed from the source at the existing schema precision.
- * Non-representable mixed-cost pools need a richer coordinated allocation
- * model; they must not be silently approximated by this primitive.
+ * Preserve the established raw-rate proof for historical pools. A pool with
+ * a recorded total carries the difference in its proved remaining cost.
+ * The receiving layer then uses that total to value withdrawals.
  */
 export function planInventoryTransferCost(pool: Pool, quantity: Prisma.Decimal): InventoryTransferCostPlan {
   const source=readPool(pool);
@@ -110,7 +119,7 @@ export function planInventoryTransferCost(pool: Pool, quantity: Prisma.Decimal):
     const next=byId.get(layer.id);
     if(next===undefined || next<zero || next>remaining) return unrepresentable();
     remainingQuantity+=next;
-    remainingValue+=next*cost;
+    remainingValue+=layerRawValue(layer,next,cost);
     return {
       layerId:layer.id,
       quantityBefore:decimalFromMicros(remaining),
@@ -119,15 +128,16 @@ export function planInventoryTransferCost(pool: Pool, quantity: Prisma.Decimal):
       unitCost:layer.unitCost,
     };
   });
-  const unitCost=roundRatio(source.value,source.quantity);
   const removed=source.value-remainingValue;
-  const total=moneyFromRaw(removed);
   const before=moneyFromRaw(source.value),after=moneyFromRaw(remainingValue);
+  const exactTotalCostBasis=source.rows.some(({layer,remaining})=>layer.exactTotalCostBasis && remaining>zero);
+  const total=moneyFromRaw(removed);
+  const unitCost=exactTotalCostBasis ? roundRatio(total*scale,moved) : roundRatio(source.value,source.quantity);
   // Require exact raw value conservation AND reconciled rounded reports.
   if(source.quantity>maxQuantityStored || remainingQuantity!==source.quantity-moved || unitCost<=zero || unitCost>maxStored
-      || total<=zero || total>maxStored || removed!==moved*unitCost || before-after!==total) return unrepresentable();
+      || total<=zero || total>maxStored || (!exactTotalCostBasis && removed!==moved*unitCost) || before-after!==total) return unrepresentable();
   return {
-    currencyCode:pool.currencyCode,quantity,unitCost:decimalFromMicros(unitCost),totalCost:decimalFromMicros(total),
+    currencyCode:pool.currencyCode,quantity,unitCost:decimalFromMicros(unitCost),totalCost:decimalFromMicros(total),exactTotalCostBasis,
     sourceQuantityBefore:decimalFromMicros(source.quantity),sourceQuantityAfter:decimalFromMicros(remainingQuantity),
     sourceValueBefore:decimalFromMicros(before),sourceValueAfter:decimalFromMicros(after),allocations,
   };
@@ -137,13 +147,13 @@ export function planInventoryTransferCost(pool: Pool, quantity: Prisma.Decimal):
  * intervening change must never convert transit cost into a rounding gain. */
 export function proveInventoryTransferDestination(
   destination: Pool,
-  transfer: Pick<InventoryTransferCostPlan,"currencyCode"|"quantity"|"unitCost"|"totalCost">,
+  transfer: Pick<InventoryTransferCostPlan,"currencyCode"|"quantity"|"unitCost"|"totalCost"|"exactTotalCostBasis">,
 ) {
   if(destination.currencyCode!==transfer.currencyCode) return unproven();
   const pool=readPool(destination);
   const quantity=micros(transfer.quantity, true, true),unitCost=micros(transfer.unitCost),totalCost=micros(transfer.totalCost);
   if(transfer.quantity.decimalPlaces()>6 || quantity<=zero || unitCost<=zero || totalCost<=zero) return unproven();
-  const increment=quantity*unitCost;
+  const increment=transfer.exactTotalCostBasis ? totalCost*scale : quantity*unitCost;
   const before=moneyFromRaw(pool.value),after=moneyFromRaw(pool.value+increment);
   if(pool.quantity+quantity>maxQuantityStored || moneyFromRaw(increment)!==totalCost || after-before!==totalCost) return unrepresentable();
   return {

@@ -113,3 +113,7 @@ Configurer la conversion d’une boîte en 12 pièces. Acheter deux boîtes à 1
 ### Ventes avec un conditionnement catalogue
 
 Avec un dépôt qui contient 24 pièces et un article dont la conversion vaut 10 pièces par boîte, établir un devis de deux boîtes à 15 USD. Vérifier les deux boîtes et les 30 USD dans le devis et son impression. Changer le facteur à 8 dans Catalogue, accepter le devis puis le convertir en commande. Dans les réservations de la commande, vérifier que le reliquat est de 20 pièces, que la réservation de 21 pièces est refusée et que 20 pièces peuvent être réservées. Livrer une boîte, rejouer la livraison, puis livrer la seconde. Le bon de commande indique deux boîtes livrées et le dépôt conserve quatre pièces.
+
+### Transfert valorisé entre deux dépôts
+
+Depuis un dépôt qui détient cinq pièces pour une valeur prouvée de 4,166667 USD, approuver leur transfert vers un dépôt vide avec réception séparée. Vérifier que le départ retire les cinq pièces et leur valeur du dépôt source, puis que le rapport les présente en transit. Réceptionner et comparer les cinq pièces et les 4,166667 USD dans le dépôt destinataire, le grand livre et l’historique de valorisation. Rejouer la réception et vérifier qu’aucune entrée supplémentaire n’est enregistrée.

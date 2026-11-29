@@ -352,3 +352,9 @@ Une valorisation de réception peut reprendre le coût justifié dans le formula
 Le devis enregistre le facteur sélectionné et le prix par unité commerciale. La conversion en commande reprend ce facteur. Le bon de commande et les quantités livrées restent dans l’unité de vente. La réservation et les mouvements de livraison utilisent l’unité physique. Pour les articles suivis par lots, le dépôt prépare les quantités selon la règle FEFO. Les écarts entre le code, la précision ou l’identité de l’unité stock enregistrée et sa configuration courante déclenchent une revue. La conversion requiert les droits Ventes et Stock au stade de la livraison.
 
 Sur PostgreSQL, deux boîtes vendues à 15 USD avec un facteur de 10 conservent un total de 30 USD après un passage du facteur à 8. La réservation de 21 pièces est refusée. Celle de 20 pièces alimente deux livraisons d’une boîte, avec 4 pièces restantes sur les 24 initiales et une seule sortie pour chaque livraison rejouée.
+
+### Transfert d’un stock valorisé au coût total
+
+Une couche au coût total utilise la différence de valeur prouvée avant et après le départ. Le taux unitaire affiché est arrondi. Le montant comptabilisé et la couche du dépôt destinataire utilisent le coût total transféré. La validation contrôle les allocations source, les quantités, les deux écritures et la correspondance des montants entre les dépôts. Les transferts historiques au coût unitaire suivent leur règle enregistrée.
+
+La fixture PostgreSQL transfère cinq pièces dont le coût prouvé est de 4,166667 USD. Elle rapproche la valeur à l’expédition, en transit et à la réception. Elle vérifie aussi l’unicité de la réception et la cohérence entre la valorisation actuelle et l’historique du dépôt destinataire.

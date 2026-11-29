@@ -1622,6 +1622,7 @@ model EnterpriseInventoryTransferValuation {
   quantity               Decimal  @db.Decimal(21, 6)
   unitCost               Decimal  @db.Decimal(20, 6)
   totalCost              Decimal  @db.Decimal(20, 6)
+  exactTotalCostBasis    Boolean  @default(false)
   sourceQuantityBefore   Decimal  @db.Decimal(21, 6)
   sourceQuantityAfter    Decimal  @db.Decimal(21, 6)
   sourceValueBefore      Decimal  @db.Decimal(20, 6)

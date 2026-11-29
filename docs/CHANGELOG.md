@@ -1,5 +1,6 @@
 ## 2026-11-25 — HOTFIX #1228 — Data Intelligence & Consistency 2.0 (v1.24.5 candidate DRAFT)
 
+- Transferts valorisés. Une couche au coût total conserve la valeur exacte du stock au départ, pendant le transit et à la réception. Les écritures utilisent cette valeur enregistrée.
 - Ventes. Un devis peut utiliser un conditionnement catalogue versionné. La commande et ses livraisons gardent l’unité commerciale et les réservations sortent la quantité correspondante en stock.
 - Achats. La commande et la réception conservent l’unité du fournisseur. Les lots et mouvements utilisent l’unité de stock et le facteur catalogue enregistré sur la ligne de commande.
 - Valorisation. Une réception existante peut être valorisée au coût total justifié. Lorsque le taux unitaire arrondi ne restitue pas le montant, les sorties et retours Retail répartissent la valeur enregistrée. Le journal, la valorisation courante et l’historique vérifié utilisent cette valeur.

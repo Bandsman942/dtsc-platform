@@ -1315,7 +1315,10 @@ async function verifyExactInventoryCost(organizationId, actor) {
   });
   const { valueInventoryReceipt, valueInventoryIssueTx, getInventoryValuation } = load("@/lib/enterprise/accounting/inventory-accounting-service");
   const { valueRetailInventoryReturnTx } = load("@/lib/enterprise/retail/accounting");
-  const { ordinaryInventoryHistorySql } = load("@/lib/enterprise/accounting/inventory-ordinary-history");
+  const { ordinaryInventoryHistorySql, verifiedInventoryTransfersSql } = load("@/lib/enterprise/accounting/inventory-ordinary-history");
+  const {
+    prepareValuedTransferDispatchTx, completeValuedTransferDispatchTx, prepareValuedTransferReceiptTx, completeValuedTransferReceiptTx,
+  } = load("@/lib/enterprise/accounting/inventory-transfer-service");
   const { prorateInventoryCost } = load("@/lib/enterprise/accounting/inventory-cost-basis");
   const { POST: valueReceiptRoute } = load("@/app/api/enterprise/[organizationId]/stock-movements/[movementId]/value-receipt/route");
   const { inventoryReceiptValuationSchema } = load("@/lib/enterprise/accounting/treasury-schemas");
@@ -1409,10 +1412,49 @@ async function verifyExactInventoryCost(organizationId, actor) {
     assert.equal((await valueRetailInventoryReturnTx(tx, organizationId, returnB.id, actor)).posting.idempotent, true);
     await valueIs("5", "4.166667");
     assert.equal(await tx.enterpriseJournalEntry.count({ where: { organizationId } }), 5);
+    const destinationSite = await tx.enterpriseSite.create({ data: { organizationId, code: "DST", name: "Destination", siteType: "STORE", createdByUserId: actor } });
+    const destination = await tx.enterpriseWarehouse.create({ data: { organizationId, siteId: destinationSite.id, code: "DST-WH", name: "Destination", createdByUserId: actor } });
+    const transfer = await tx.enterpriseStockTransfer.create({ data: {
+      organizationId, reference: "TRF-EXACT", sourceWarehouseId: warehouse.id, destinationWarehouseId: destination.id,
+      status: "PENDING_APPROVAL", requestedByUserId: actor, approvedByUserId: actor,
+      lines: { create: { inventoryItemId: item.id, quantity: 5 } },
+    }, include: { lines: true } });
+    const transferLine = transfer.lines[0];
+    const dispatch = await prepareValuedTransferDispatchTx(tx, organizationId, transfer.id, transferLine.id);
+    assert.equal(dispatch.proof.plan.totalCost.toFixed(), "4.166667");
+    assert.equal(dispatch.proof.plan.exactTotalCostBasis, true);
+    await tx.enterpriseInventoryBalance.update({ where: { id: balance.id }, data: { quantityOnHand: 0 } });
+    const association = { sourceEntityType: "EnterpriseStockTransfer", sourceEntityId: transfer.id, sourceLineId: transferLine.id };
+    const out = await tx.enterpriseStockMovement.create({ data: {
+      ...coordinates, ...association, movementType: "TRANSFER_OUT", direction: "OUT", quantity: 5,
+      createdByUserId: actor, idempotencyKey: "exact-transfer-out",
+    } });
+    await completeValuedTransferDispatchTx(tx, organizationId, actor, dispatch, out.id);
+    await tx.enterpriseStockTransfer.update({ where: { id: transfer.id }, data: { status: "IN_TRANSIT" } });
+    const [inTransit] = await tx.$queryRaw(verifiedInventoryTransfersSql(organizationId));
+    assert.deepEqual([inTransit.totalCost.toFixed(), inTransit.receiptRecognized], ["4.166667", null]);
+    await valueIs("0", "0");
+    const reception = await prepareValuedTransferReceiptTx(tx, organizationId, transfer.id, transferLine.id);
+    const incomingCoordinates = { ...coordinates, warehouseId: destination.id };
+    await tx.enterpriseInventoryBalance.create({ data: { ...incomingCoordinates, quantityOnHand: 5 } });
+    const incoming = await tx.enterpriseStockMovement.create({ data: {
+      ...incomingCoordinates, ...association, movementType: "TRANSFER_IN", direction: "IN", quantity: 5,
+      createdByUserId: actor, idempotencyKey: "exact-transfer-in",
+    } });
+    await completeValuedTransferReceiptTx(tx, organizationId, actor, reception, incoming.id);
+    const [received] = await tx.$queryRaw(verifiedInventoryTransfersSql(organizationId));
+    assert.equal(received.totalCost.toFixed(), "4.166667");
+    assert(received.receiptRecognized instanceof Date);
+    const [destinationHistory] = await tx.$queryRaw(ordinaryInventoryHistorySql(organizationId, new Date(), incomingCoordinates));
+    assert.deepEqual([destinationHistory.quantity.toFixed(), destinationHistory.value.toFixed()], ["5", "4.166667"]);
+    const [current] = await getInventoryValuation(organizationId, incomingCoordinates);
+    assert.equal(current.value.toFixed(), "4.166667");
+    assert.equal(await tx.enterpriseJournalEntry.count({ where: { organizationId } }), 7);
+    await assert.rejects(prepareValuedTransferReceiptTx(tx, organizationId, transfer.id, transferLine.id), { code: "INVENTORY_TRANSFER_VALUATION_WORKFLOW_REQUIRED" });
     throw new RollbackFixture();
   }, { isolationLevel: "Serializable", timeout: 20000 }), RollbackFixture);
   assert.equal(await db.enterpriseInventoryAccountingEvent.count({ where: { organizationId } }), 0);
-  console.log("PASS #1228 PostgreSQL: actual postings conserve receipt value through two issues, two returns, replays and historical valuation.");
+  console.log("PASS #1228 PostgreSQL: actual postings conserve receipt value through issues, returns, transfers, replays and historical valuation.");
 }
 
 async function verifyPurchaseCommercialUnits(organizationId) {
