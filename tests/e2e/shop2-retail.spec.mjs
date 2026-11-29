@@ -632,6 +632,38 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       expect(await prisma.enterpriseStockMovement.count({
         where: { organizationId, sourceEntityType: "EnterpriseSalesInvoice", sourceEntityId: invoiceId },
       })).toBe(0);
+
+      // #1228: price/stock in canonical units; the package choice is durable.
+      const stockUnit=await prisma.enterpriseUnitOfMeasure.findUniqueOrThrow({where:{id:invoiceCatalog.unitOfMeasureId}});
+      const box=await prisma.enterpriseUnitOfMeasure.create({data:{organizationId,code:"POS-BOX-"+Date.now(),name:"POS package",decimalScale:0,createdByUserId:fixture.userId}});
+      const definition={organizationId,catalogItemId:invoiceCatalog.id,sourceUnitId:box.id,targetUnitId:stockUnit.id,sourceCode:box.code,targetCode:stockUnit.code,sourceScale:0,targetScale:stockUnit.decimalScale,createdByUserId:fixture.userId};
+      const v1=await prisma.enterpriseCatalogUnitConversion.create({data:{...definition,version:1,factor:"4"}});
+      const commercialLine={catalogItemId:invoiceCatalog.id,quantity:2,commercialUnitId:box.id,conversionVersion:1};
+      const pricingRequest={siteId:site.siteId,currencyCode:fixture.currencyCode,channelCode:"POS",invoiceCheckout:true,lines:[commercialLine]};
+      const quote=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoice-fx-preview`,pricingRequest);
+      expect(quote.response.status(),JSON.stringify(quote.body)).toBe(200);
+      expect(quote.body.lines[0].quantity).toBe("8");
+      expect(quote.body.lines[0].unitConversion).toMatchObject({conversionId:v1.id,sourceQuantity:"2",stockQuantity:"8",factor:"4"});
+      const packagedPayload={...payload,idempotencyKey:payload.idempotencyKey+"-PACK",lines:[commercialLine]};
+      const packaged=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoices`,packagedPayload);
+      expect(packaged.response.status(),JSON.stringify(packaged.body)).toBe(201);
+      const packagedId=packaged.body.invoice.id;
+      const saved=await prisma.enterpriseRetailInvoiceCheckout.findFirstOrThrow({where:{organizationId,salesInvoiceId:packagedId},include:{lines:{include:{invoiceItem:true}}}});
+      expect(saved.lines[0].invoiceItem.quantity.equals(8)).toBe(true);
+      expect(saved.lines[0].unitConversionJson).toMatchObject({conversionId:v1.id,sourceQuantity:"2",stockQuantity:"8"});
+      expect(packaged.body.invoice.grandTotal).toBe(quote.body.grandTotal);
+      const oversized=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoices`,{...packagedPayload,idempotencyKey:packagedPayload.idempotencyKey+"-OVER",lines:[{...commercialLine,quantity:1}]});
+      expect(oversized.response.status(),JSON.stringify(oversized.body)).toBe(409);
+      await prisma.enterpriseCatalogUnitConversion.create({data:{...definition,version:2,factor:"2"}});
+      const stale=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoice-fx-preview`,pricingRequest);
+      expect(stale.response.status()).toBe(409);
+      const packageReplay=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoices`,packagedPayload);
+      expect(packageReplay.response.status(),JSON.stringify(packageReplay.body)).toBe(200);
+      expect(packageReplay.body.invoice.id).toBe(packagedId);
+      expect((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:originalStock.id}})).quantityOnHand.equals(10)).toBe(true);
+      const packageCancel=await apiPost(page,`/api/enterprise/${organizationId}/retail/invoices/${packagedId}/transition`,{action:"CANCEL",revision:packaged.body.invoice.revision,reason:"Cancel converted checkout QA"});
+      expect(packageCancel.response.ok(),JSON.stringify(packageCancel.body)).toBe(true);
+      expect(await prisma.enterpriseStockMovement.count({where:{organizationId,sourceEntityType:"EnterpriseSalesInvoice",sourceEntityId:packagedId}})).toBe(0);
     } finally {
       await prisma.enterpriseRetailConfiguration.update({
         where: { organizationId },
