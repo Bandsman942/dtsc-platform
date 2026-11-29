@@ -1419,12 +1419,17 @@ async function verifyPurchaseCommercialUnits(organizationId) {
   let reader;
   const services = workflowTestLoader({
     "@/lib/prisma": { prisma: { $transaction: async callback => callback(reader) } },
-    "@/lib/enterprise/retail/site-access": { requireRetailSiteCapability: async () => {} },
+    "@/lib/enterprise/retail/site-access": { requireRetailSiteCapability: async () => {}, retailStaffIsolationIsEnabled: () => false },
+    "@/lib/enterprise/module-access": { resolveEnterpriseModuleAccess: async () => ({ allowed: true }) },
     "@/lib/enterprise/workflows/domain-events": { enqueueWorkflowDomainEvent: async () => {} },
   });
   const { createEnterprisePurchase, receiveEnterprisePurchase } = services("@/lib/enterprise/procurement/purchase-service");
   const { postEnterprisePurchaseReceiptToInventoryTx } = services("@/lib/enterprise/procurement/common-domain-adapter");
   const { enterprisePurchaseCreateSchema, enterprisePurchaseReceiptSchema } = services("@/lib/enterprise/procurement/validators");
+  const { createEnterpriseQuote, transitionEnterpriseQuote, convertEnterpriseQuoteToOrder } = services("@/lib/enterprise/crm-sales/quotes");
+  const { quoteCreateSchema, fulfillmentCreateSchema } = services("@/lib/enterprise/crm-sales/schemas");
+  const { createEnterpriseFulfillment } = services("@/lib/enterprise/crm-sales/fulfillments");
+  const { createEnterpriseInventoryReservation } = services("@/lib/enterprise/inventory/reservations");
   await assert.rejects(db.$transaction(async tx => {
     reader = tx;
     await tx.organization.create({ data: { id: organizationId, name: "Commercial unit QA", status: "ACTIVE", organizationType: "CLIENT" } });
@@ -1475,10 +1480,54 @@ async function verifyPurchaseCommercialUnits(organizationId) {
     const values = await tx.enterpriseStockMovement.findMany({ where: { organizationId, inventoryItemId: inventory.id }, orderBy: { stockLot: { lotNumber: "asc" } } });
     assert.deepEqual(values.map(row => row.quantity.toFixed()), ["7", "5", "12"]);
     assert.equal((await tx.enterpriseInventoryBalance.aggregate({ where: { organizationId, inventoryItemId: inventory.id }, _sum: { quantityOnHand: true } }))._sum.quantityOnHand.toFixed(), "24");
+    const party = await tx.enterpriseBusinessParty.create({ data: {
+      organizationId, code: "QA-BUYER", partyType: "ORGANIZATION", legalName: "Acheteur QA",
+      normalizedName: "acheteur qa", createdByUserId: actor,
+    } });
+    const quote = await createEnterpriseQuote(organizationId, actor, quoteCreateSchema.parse({
+      businessPartyId: party.id, title: "Vente en boîtes", currency: "USD",
+      items: [{ catalogItemId: catalog.id, description: "Marchandises", quantity: 2, unitPrice: 15,
+        commercialUnit: { sourceUnitId: box.id, expectedVersion: 2 },
+      }],
+    }));
+    assert.deepEqual([quote.items[0].quantity.toFixed(), quote.items[0].unitConversionJson.stockQuantity, quote.totalAmount.toFixed()], ["2", "20", "30"]);
+    await appendCatalogUnitConversion(tx, { ...conversion, factor: "8", expectedVersion: 2 });
+    const sent = await transitionEnterpriseQuote(organizationId, quote.id, actor, { targetStatus: "SENT", revision: quote.revision });
+    const accepted = await transitionEnterpriseQuote(organizationId, quote.id, actor, { targetStatus: "ACCEPTED", revision: sent.revision });
+    const order = await convertEnterpriseQuoteToOrder(organizationId, quote.id, actor, accepted.revision);
+    const orderLine = order.items[0];
+    assert.deepEqual([orderLine.quantityOrdered.toFixed(), orderLine.unitConversionJson.factor, order.totalAmount.toFixed()], ["2", "10", "30"]);
+    const reserve = quantity => createEnterpriseInventoryReservation(organizationId, actor, {
+      salesOrderId: order.id, salesOrderItemId: orderLine.id, warehouseId: warehouse.id,
+      quantity, idempotencyKey: "qa-box-sale",
+    }, { requireTracked: true });
+    await assert.rejects(reserve(21), { code: "RESERVATION_EXCEEDS_ORDER_REMAINING" });
+    const reservation = await reserve(20);
+    assert.equal(reservation.reservation.quantity.toFixed(), "20");
+    assert.equal((await reserve(20)).reservation.id, reservation.reservation.id);
+    const deliver = (revision, idempotencyKey) => createEnterpriseFulfillment(organizationId, order.id, actor, fulfillmentCreateSchema.parse({
+      fulfillmentType: "PRODUCT_DELIVERY", warehouseId: warehouse.id, revision, idempotencyKey,
+      items: [{ salesOrderItemId: orderLine.id, quantityFulfilled: 1 }],
+    }));
+    const first = await deliver(order.revision, "qa-box-delivery-1");
+    assert.equal(first.items[0].quantityFulfilled.toFixed(), "1");
+    assert.equal((await deliver(order.revision, "qa-box-delivery-1")).id, first.id);
+    const second = await deliver(order.revision + 1, "qa-box-delivery-2");
+    assert.equal(second.items[0].quantityFulfilled.toFixed(), "1");
+    assert.equal((await tx.enterpriseSalesOrder.findUniqueOrThrow({ where: { id: order.id } })).status, "FULFILLED");
+    const outgoing = await tx.enterpriseStockMovement.aggregate({
+      where: { organizationId, inventoryItemId: inventory.id, direction: "OUT", movementType: "SALE_FULFILLMENT" },
+      _sum: { quantity: true },
+    });
+    assert.equal(outgoing._sum.quantity.toFixed(), "20");
+    assert.equal((await tx.enterpriseInventoryBalance.aggregate({
+      where: { organizationId, inventoryItemId: inventory.id }, _sum: { quantityOnHand: true },
+    }))._sum.quantityOnHand.toFixed(), "4");
     throw new RollbackFixture();
   }, { isolationLevel: "Serializable", timeout: 20000 }), RollbackFixture);
   assert.equal(await db.enterprisePurchase.count({ where: { organizationId } }), 0);
-  console.log("PASS #1228 PostgreSQL: commercial purchases freeze the factor, receive in boxes, post in stock units per lot and replay safely.");
+  assert.equal(await db.enterpriseSalesOrder.count({ where: { organizationId } }), 0);
+  console.log("PASS #1228 PostgreSQL: purchases and quotes freeze conversions independently, reserve 20 pieces for two boxes, and deliver in two idempotent stages.");
 }
 
 async function verifySupplierReceiptMatching(tenant, otherTenant, actor) {

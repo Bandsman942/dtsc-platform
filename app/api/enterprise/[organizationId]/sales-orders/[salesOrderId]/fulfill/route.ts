@@ -11,6 +11,9 @@ import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access"
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
 import { fulfillmentCreateSchema } from "@/lib/enterprise/crm-sales/schemas";
+import { readSalesUnitConversion } from "@/lib/enterprise/crm-sales/quantity";
+import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
+import { projectCatalogConversion } from "@/lib/enterprise/master-data/unit-conversions";
 import { createEnterpriseFulfillment } from "@/lib/enterprise/crm-sales/service";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -51,8 +54,12 @@ export async function POST(req: Request, { params }: Params) {
         const parsed = reserveSchema.safeParse(payload);
         if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "INVENTORY_RESERVATION_INPUT_INVALID", req);
         const input = parsed.data;
-        const line = await prisma.enterpriseSalesOrderItem.findFirst({ where: { organizationId, salesOrderId, id: input.salesOrderItemId, salesOrder: { archivedAt: null } }, select: { catalogItemId: true } });
-        const tracked = line?.catalogItemId ? await prisma.enterpriseInventoryItem.findFirst({ where: { organizationId, catalogItemId: line.catalogItemId, status: "ACTIVE", archivedAt: null, OR: [{ lotTracking: true }, { expiryTracking: true }] }, select: { id: true } }) : null;
+        const line = await prisma.enterpriseSalesOrderItem.findFirst({ where: { organizationId, salesOrderId, id: input.salesOrderItemId, salesOrder: { archivedAt: null } }, select: { catalogItemId: true, unitConversionJson: true } });
+        const tracked = line?.catalogItemId ? await prisma.enterpriseInventoryItem.findFirst({
+          where: { organizationId, catalogItemId: line.catalogItemId, status: "ACTIVE", archivedAt: null,
+            ...(!line.unitConversionJson ? { OR: [{ lotTracking: true }, { expiryTracking: true }] } : {}),
+          }, select: { id: true },
+        }) : null;
         if (!tracked) throw new EnterpriseDomainError("INVENTORY_RESERVATION_TRACKED_ITEM_REQUIRED", 409);
         const result = await createEnterpriseInventoryReservation(organizationId, session.userId, { salesOrderId, salesOrderItemId: input.salesOrderItemId, warehouseId: input.warehouseId, storageLocationId: input.storageLocationId, quantity: input.quantity, expiresAt: input.expiresAt, idempotencyKey: input.idempotencyKey }, { requireTracked: true });
         await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_INVENTORY_RESERVED", entity: "EnterpriseInventoryReservation", entityId: result.reservation.id, request: req, metadata: { organizationId, salesOrderId, idempotent: result.idempotent } });
@@ -96,12 +103,19 @@ export async function GET(req: Request, { params }: Params) {
   const scope = await retailInventoryVisibleSites(organizationId, session.userId).catch(() => null);
   if (!scope) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
-    const order = await prisma.enterpriseSalesOrder.findFirst({ where: { id: salesOrderId, organizationId, archivedAt: null }, select: { id: true, status: true, items: { select: { id: true, catalogItemId: true, description: true, quantityOrdered: true, quantityFulfilled: true } } } });
+    const order = await prisma.enterpriseSalesOrder.findFirst({
+      where: { id: salesOrderId, organizationId, archivedAt: null },
+      select: { id: true, status: true, items: { select: {
+        id: true, catalogItemId: true, description: true, quantityOrdered: true, quantityFulfilled: true, unitOfMeasureId: true, unitConversionJson: true,
+        catalogItem: { select: { unitOfMeasure: { select: { id: true, code: true, decimalScale: true, status: true, archivedAt: true } } } },
+      } } },
+    });
     if (!order) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
     const catalogIds = order.items.map((item) => item.catalogItemId).filter((id): id is string => Boolean(id));
+    const converted = order.items.flatMap(item => item.catalogItemId && item.unitConversionJson ? [item.catalogItemId] : []);
     const [warehouses, tracked, orchestration] = await Promise.all([
       prisma.enterpriseWarehouse.findMany({ where: { organizationId, status: "ACTIVE", archivedAt: null, ...(scope.isolationEnabled ? { siteId: { in: scope.siteIds } } : {}) }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, code: true, name: true, siteId: true } }),
-      prisma.enterpriseInventoryItem.findMany({ where: { organizationId, catalogItemId: { in: catalogIds }, status: "ACTIVE", archivedAt: null, OR: [{ lotTracking: true }, { expiryTracking: true }] }, select: { catalogItemId: true } }),
+      prisma.enterpriseInventoryItem.findMany({ where: { organizationId, catalogItemId: { in: catalogIds }, status: "ACTIVE", archivedAt: null, OR: [{ lotTracking: true }, { expiryTracking: true }, { catalogItemId: { in: converted } }] }, select: { catalogItemId: true, lotTracking: true, expiryTracking: true } }),
       prisma.enterpriseRetailOrderOrchestration.findFirst({ where: { organizationId, salesOrderId, archivedAt: null }, select: { id: true } }),
     ]);
     if (orchestration && !await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "RETAIL_POS", action: "read" })) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -119,7 +133,7 @@ export async function GET(req: Request, { params }: Params) {
       prisma.enterpriseStockLot.findMany({ where: { organizationId, id: { in: ids }, warehouseId: { in: warehouses.map((warehouse) => warehouse.id) } }, select: { id: true, inventoryItemId: true, warehouseId: true, lotNumber: true, expiryDate: true, status: true, archivedAt: true } }),
       prisma.enterpriseStorageLocation.findMany({ where: { organizationId, id: { in: [...new Set(snapshots.flatMap(({ allocations }) => (allocations || []).map((allocation) => allocation.storageLocationId).filter((id): id is string => Boolean(id))))] }, warehouseId: { in: warehouses.map((warehouse) => warehouse.id) } }, select: { id: true, warehouseId: true, code: true, name: true } }),
     ]);
-    const trackedIds = new Set(tracked.map((item) => item.catalogItemId));
+    const trackedByCatalog = new Map(tracked.map(item => [item.catalogItemId, item]));
     const canMutate = !orchestration && salesAccess.canWrite && inventoryAccess.canWrite && ["CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED", "PROCESSING"].includes(order.status);
     const rows = snapshots.map(({ reservation, allocations }) => ({
       id: reservation.id, salesOrderItemId: reservation.salesOrderItemId, warehouseId: reservation.warehouseId, status: reservation.status, quantity: reservation.quantity.toFixed(), fulfilledQuantity: reservation.fulfilledQuantity.toFixed(), expiresAt: reservation.expiresAt,
@@ -131,6 +145,18 @@ export async function GET(req: Request, { params }: Params) {
       }) || null,
     }));
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "sales-order-reservations", action: "list" } });
-    return NextResponse.json({ orderItems: order.items.filter((item) => item.catalogItemId && trackedIds.has(item.catalogItemId)).map((item) => ({ id: item.id, description: item.description, remaining: item.quantityOrdered.minus(item.quantityFulfilled).toFixed() })), warehouses: warehouses.map((warehouse) => ({ id: warehouse.id, name: warehouse.name, code: warehouse.code, canReserve: canMutate && (!scope.isolationEnabled || scope.manageableSiteIds.includes(warehouse.siteId)) })), items: rows, pagination: { page, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canReserve: canMutate, retailManaged: Boolean(orchestration) }, { headers: { "Cache-Control": "private, no-store" } });
+    const orderItems = order.items.flatMap(item => {
+      const stock = item.catalogItemId ? trackedByCatalog.get(item.catalogItemId) : null;
+      if (!stock) return [];
+      const batchTracked = stock.lotTracking || stock.expiryTracking;
+      if (!batchTracked && !item.unitConversionJson) return [];
+      const toDeliver = exactInventoryQuantity(item.quantityOrdered).minus(item.quantityFulfilled);
+      const conversion = readSalesUnitConversion(organizationId, { ...item, quantity: item.quantityOrdered }, item.catalogItem?.unitOfMeasure);
+      const remaining = conversion && toDeliver.gt(0) ? projectCatalogConversion(conversion, toDeliver).stockQuantity : toDeliver.toFixed();
+      return [{ id: item.id, description: item.description, remaining, batchTracked,
+        stockScale: item.catalogItem?.unitOfMeasure.decimalScale, stockUnit: item.catalogItem?.unitOfMeasure.code,
+      }];
+    });
+    return NextResponse.json({ orderItems, warehouses: warehouses.map((warehouse) => ({ id: warehouse.id, name: warehouse.name, code: warehouse.code, canReserve: canMutate && (!scope.isolationEnabled || scope.manageableSiteIds.includes(warehouse.siteId)) })), items: rows, pagination: { page, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canReserve: canMutate, retailManaged: Boolean(orchestration) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return enterpriseDomainErrorResponse(error, "INVENTORY_RESERVATION_LOAD_FAILED", req); }
 }

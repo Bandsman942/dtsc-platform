@@ -109,3 +109,7 @@ Dans Valorisation → Entrées de stock sans valorisation, ouvrir une réception
 ### Achats avec un conditionnement fournisseur
 
 Configurer la conversion d’une boîte en 12 pièces. Acheter deux boîtes à 10 USD chacune et vérifier les quantités imprimées et le total de 20 USD. Passer ensuite le facteur courant à 10 pièces et réceptionner l’ancienne commande en deux fois. Pour la première boîte, répartir les lots en sept et cinq pièces. La réception commerciale affiche une boîte et les mouvements totalisent 12 pièces. Vérifier le reliquat d’une boîte, puis le solde final de 24 pièces. Rejouer la première réception stock et vérifier l’unicité des mouvements. Tester une nouvelle commande avec le facteur actualisé.
+
+### Ventes avec un conditionnement catalogue
+
+Avec un dépôt qui contient 24 pièces et un article dont la conversion vaut 10 pièces par boîte, établir un devis de deux boîtes à 15 USD. Vérifier les deux boîtes et les 30 USD dans le devis et son impression. Changer le facteur à 8 dans Catalogue, accepter le devis puis le convertir en commande. Dans les réservations de la commande, vérifier que le reliquat est de 20 pièces, que la réservation de 21 pièces est refusée et que 20 pièces peuvent être réservées. Livrer une boîte, rejouer la livraison, puis livrer la seconde. Le bon de commande indique deux boîtes livrées et le dépôt conserve quatre pièces.

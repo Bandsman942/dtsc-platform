@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
+import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -66,7 +67,10 @@ export async function GET(req: Request, { params }: Params) {
       skip: (page - 1) * pageSize,
       take: pageSize,
       include: {
-        items: { orderBy: { sortOrder: "asc" } },
+        items: {
+          orderBy: { sortOrder: "asc" },
+          include: { catalogItem: { select: { unitOfMeasure: { select: { id: true, code: true, decimalScale: true } } } } },
+        },
         fulfillments: { orderBy: { createdAt: "desc" }, take: 10, include: { items: true } },
       },
     }),
@@ -92,6 +96,11 @@ export async function GET(req: Request, { params }: Params) {
   const projectedItems = items.map((item) => ({
     ...item,
     businessParty: partyById.get(item.businessPartyId) || null,
+    items: item.items.map(({ catalogItem, ...line }) => ({
+      ...line,
+      catalogUnit: catalogItem?.unitOfMeasure.id === line.unitOfMeasureId ? catalogItem?.unitOfMeasure : undefined,
+      quantityRemaining: exactInventoryQuantity(line.quantityOrdered).minus(line.quantityFulfilled).toFixed(),
+    })),
   }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "sales-orders", page } });
   return NextResponse.json({

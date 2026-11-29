@@ -52,7 +52,7 @@ export async function GET(req: Request, { params }: Params) {
     if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  if (moduleCode === "SUPPLIERS_PURCHASES" && searchParams.has("unitConversionFor")) {
+  if (["SUPPLIERS_PURCHASES", "SALES_QUOTES_ORDERS"].includes(moduleCode) && searchParams.has("unitConversionFor")) {
     const id = searchParams.get("unitConversionFor")?.trim();
     if (!id || id.length > 180) return NextResponse.json({ error: "PURCHASE_UNIT_LOOKUP_INVALID" }, { status: 400 });
     const catalog = await prisma.enterpriseCatalogItem.findFirst({
@@ -60,7 +60,7 @@ export async function GET(req: Request, { params }: Params) {
       select: { id: true, unitOfMeasure: { select: { id: true, code: true, decimalScale: true, status: true, archivedAt: true } } },
     });
     const options = catalog ? await listStockUnitConversions(prisma, organizationId, catalog.id, catalog.unitOfMeasure) : [];
-    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "operational-lookups", moduleCode, view: "purchase-unit-conversions" } });
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "operational-lookups", moduleCode, view: "commercial-unit-conversions" } });
     return NextResponse.json({ options }, { headers: { "Cache-Control": "private, no-store" } });
   }
 

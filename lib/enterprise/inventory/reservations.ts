@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { publishEnterpriseEvent } from "@/lib/enterprise/crm-sales/helpers";
+import { readSalesUnitConversion } from "@/lib/enterprise/crm-sales/quantity";
 import type { inventoryReservationCreateSchema } from "@/lib/enterprise/inventory/reservation-schemas";
 import { applyStockMovementTx, requireInventoryStockAuthorityTx, assertCommonInventoryCatalogAuthorityTx } from "@/lib/enterprise/inventory/service";
 import { readActiveRetailInvoiceStockHoldsTx } from "@/lib/enterprise/retail/invoice-stock-holds";
@@ -9,12 +10,13 @@ import { prisma } from "@/lib/prisma";
 import { consumeReservationLotAllocations, planReservationLotAllocations, readReservationLotAllocations } from "@/lib/enterprise/inventory/lot-allocation";
 import { businessDateKey, lotIsExpired } from "@/lib/enterprise/retail/inventory-policy";
 import { assertRecordedInventoryUnit, exactInventoryQuantity, requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
+import { projectCatalogConversion } from "@/lib/enterprise/master-data/unit-conversions";
 
 type ReservationCreateInput = z.infer<typeof inventoryReservationCreateSchema>;
 
 export type EnterpriseInventoryReservationFulfillmentItem = {
   salesOrderItemId: string;
-  quantityFulfilled: number;
+  quantityFulfilled: Prisma.Decimal.Value;
 };
 
 type AvailabilityRow = {
@@ -154,8 +156,15 @@ export async function createEnterpriseInventoryReservation(organizationId: strin
     if (existing) {
       if (existing.warehouseId !== input.warehouseId || existing.storageLocationId !== (input.storageLocationId || null) || existing.salesOrderId !== input.salesOrderId
         || existing.salesOrderItemId !== input.salesOrderItemId || !existing.quantity.equals(input.quantity)
-        || (existing.expiresAt?.getTime() ?? null) !== (input.expiresAt?.getTime() ?? null) || (options?.requireTracked && !existing.lotAllocations)) {
+        || (existing.expiresAt?.getTime() ?? null) !== (input.expiresAt?.getTime() ?? null)) {
         throw new EnterpriseDomainConflictError("INVENTORY_RESERVATION_IDEMPOTENCY_COLLISION");
+      }
+      if (options?.requireTracked && !existing.lotAllocations) {
+        const line = await tx.enterpriseSalesOrderItem.findFirst({
+          where: { organizationId, salesOrderId: existing.salesOrderId, id: existing.salesOrderItemId },
+          select: { unitConversionJson: true },
+        });
+        if (!line?.unitConversionJson) throw new EnterpriseDomainConflictError("INVENTORY_RESERVATION_IDEMPOTENCY_COLLISION");
       }
       return { reservation: existing, idempotent: true };
     }
@@ -163,7 +172,9 @@ export async function createEnterpriseInventoryReservation(organizationId: strin
     const [orderItem, warehouse, storageLocation] = await Promise.all([
       tx.enterpriseSalesOrderItem.findFirst({
         where: { id: input.salesOrderItemId, organizationId, salesOrderId: input.salesOrderId, salesOrder: { archivedAt: null } },
-        select: { id: true, catalogItemId: true, unitOfMeasureId: true, quantityOrdered: true, quantityFulfilled: true, salesOrder: { select: { id: true, status: true } } },
+        select: { id: true, catalogItemId: true, unitOfMeasureId: true, unitConversionJson: true,
+          quantityOrdered: true, quantityFulfilled: true, salesOrder: { select: { id: true, status: true } },
+        },
       }),
       tx.enterpriseWarehouse.findFirst({ where: { id: input.warehouseId, organizationId, status: "ACTIVE", archivedAt: null }, select: { id: true } }),
       input.storageLocationId
@@ -177,23 +188,32 @@ export async function createEnterpriseInventoryReservation(organizationId: strin
     if (!warehouse) throw new EnterpriseDomainError("WAREHOUSE_NOT_FOUND", 404);
     if (input.storageLocationId && !storageLocation) throw new EnterpriseDomainError("STORAGE_LOCATION_NOT_FOUND", 404);
 
-    const remainingOrderQuantity = decimal(orderItem.quantityOrdered).minus(orderItem.quantityFulfilled);
-    if (decimal(input.quantity).gt(remainingOrderQuantity)) throw new EnterpriseDomainError("RESERVATION_EXCEEDS_ORDER_REMAINING", 409);
+    const remainingOrderQuantity = exactInventoryQuantity(orderItem.quantityOrdered).minus(orderItem.quantityFulfilled);
+    if (remainingOrderQuantity.lte(0) || (!orderItem.unitConversionJson && remainingOrderQuantity.lt(input.quantity))) {
+      throw new EnterpriseDomainError("RESERVATION_EXCEEDS_ORDER_REMAINING", 409);
+    }
 
     const catalogItemId = orderItem.catalogItemId;
     const inventoryItem = await tx.enterpriseInventoryItem.findFirst({
       where: { organizationId, catalogItemId, status: "ACTIVE", archivedAt: null, catalogItem: { organizationId, trackInventory: true, status: "ACTIVE", archivedAt: null } },
-      select: { id: true, lotTracking: true, expiryTracking: true, catalogItem: { select: { unitOfMeasure: { select: { id: true, decimalScale: true } } } } },
+      select: { id: true, lotTracking: true, expiryTracking: true, catalogItem: { select: {
+        unitOfMeasure: { select: { id: true, code: true, decimalScale: true, status: true, archivedAt: true } },
+      } } },
     });
     if (!inventoryItem) throw new EnterpriseDomainError("INVENTORY_ITEM_NOT_FOUND", 404);
-    assertRecordedInventoryUnit(orderItem.unitOfMeasureId, inventoryItem.catalogItem.unitOfMeasure.id);
+    const conversion = readSalesUnitConversion(organizationId, { ...orderItem, quantity: orderItem.quantityOrdered }, inventoryItem.catalogItem.unitOfMeasure);
+    if (!conversion) assertRecordedInventoryUnit(orderItem.unitOfMeasureId, inventoryItem.catalogItem.unitOfMeasure.id);
+    const remainingStockQuantity = conversion
+      ? exactInventoryQuantity(projectCatalogConversion(conversion, remainingOrderQuantity).stockQuantity)
+      : remainingOrderQuantity;
+    if (remainingStockQuantity.lt(input.quantity)) throw new EnterpriseDomainError("RESERVATION_EXCEEDS_ORDER_REMAINING", 409);
     requireInventoryQuantity(input.quantity, inventoryItem.catalogItem.unitOfMeasure.decimalScale, { positive: true });
     await assertCommonInventoryCatalogAuthorityTx(tx,organizationId,catalogItemId);
 
-    if (options?.requireTracked && !inventoryItem.lotTracking && !inventoryItem.expiryTracking) throw new EnterpriseDomainError("INVENTORY_RESERVATION_TRACKED_ITEM_REQUIRED", 409);
+    if (options?.requireTracked && !conversion && !inventoryItem.lotTracking && !inventoryItem.expiryTracking) throw new EnterpriseDomainError("INVENTORY_RESERVATION_TRACKED_ITEM_REQUIRED", 409);
     const orderPromises = await tx.enterpriseInventoryReservation.findMany({ where: { organizationId, salesOrderItemId: input.salesOrderItemId, status: "ACTIVE", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { quantity: true, fulfilledQuantity: true } });
-    const alreadyPromised = orderPromises.reduce((sum, row) => sum.plus(exactInventoryQuantity(row.quantity).minus(row.fulfilledQuantity)), decimal());
-    if (alreadyPromised.plus(input.quantity).gt(remainingOrderQuantity)) throw new EnterpriseDomainError("RESERVATION_EXCEEDS_ORDER_REMAINING", 409);
+    const alreadyPromised = orderPromises.reduce((sum, row) => sum.plus(exactInventoryQuantity(row.quantity).minus(row.fulfilledQuantity)), exactInventoryQuantity(0));
+    if (alreadyPromised.plus(input.quantity).gt(remainingStockQuantity)) throw new EnterpriseDomainError("RESERVATION_EXCEEDS_ORDER_REMAINING", 409);
     const [balances, activeReservations, retailHolds] = await Promise.all([
       tx.enterpriseInventoryBalance.findMany({
         where: {
@@ -358,7 +378,7 @@ export async function consumeEnterpriseInventoryReservationsTx(
           stockLotId: issue.stockLotId,
           movementType: "SALE_FULFILLMENT",
           direction: "OUT",
-          quantity: Number(issue.quantity.toString()),
+          quantity: issue.quantity,
           sourceEntityType: "EnterpriseFulfillment",
           sourceEntityId: args.fulfillmentId,
           sourceLineId: item.salesOrderItemId,

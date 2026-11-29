@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { enterpriseReference, publishEnterpriseEvent } from "@/lib/enterprise/crm-sales/helpers";
+import { readSalesUnitConversion } from "@/lib/enterprise/crm-sales/quantity";
 import type { fulfillmentCreateSchema } from "@/lib/enterprise/crm-sales/schemas";
 import { requireInventoryStockAuthorityTx } from "@/lib/enterprise/inventory/service";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
@@ -13,6 +14,7 @@ import { valueRetailOmnichannelFulfillmentIssuesTx } from "@/lib/enterprise/reta
 import { withRetailTransactionRetry } from "@/lib/enterprise/retail/transaction-retry";
 import { prisma } from "@/lib/prisma";
 import { addInventoryQuantities, assertRecordedInventoryUnit, requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
+import { projectCatalogConversion } from "@/lib/enterprise/master-data/unit-conversions";
 
 type FulfillmentCreateInput = z.infer<typeof fulfillmentCreateSchema>;
 
@@ -30,7 +32,9 @@ export async function createEnterpriseFulfillment(organizationId: string, salesO
     const [order, retailOrchestration] = await Promise.all([
       tx.enterpriseSalesOrder.findFirst({
         where: { id: salesOrderId, organizationId, archivedAt: null },
-        include: { items: { include: { catalogItem: { select: { trackInventory: true, unitOfMeasure: { select: { id: true, decimalScale: true } } } } } } },
+        include: { items: { include: { catalogItem: { select: { trackInventory: true,
+          unitOfMeasure: { select: { id: true, code: true, decimalScale: true, status: true, archivedAt: true } },
+        } } } } },
       }),
       tx.enterpriseRetailOrderOrchestration.findFirst({
         where: { organizationId, salesOrderId, archivedAt: null },
@@ -52,14 +56,21 @@ export async function createEnterpriseFulfillment(organizationId: string, salesO
     }
 
     const requestedByItem = new Map(input.items.map((item) => [item.salesOrderItemId, item]));
+    const convertedQuantities = new Map<string, string>();
     if (requestedByItem.size !== input.items.length) throw new EnterpriseDomainError("FULFILLMENT_ITEM_DUPLICATE");
     for (const requestItem of input.items) {
       const orderItem = order.items.find((item) => item.id === requestItem.salesOrderItemId);
       if (!orderItem) throw new EnterpriseDomainError("SALES_ORDER_ITEM_NOT_FOUND", 404);
-      if (input.fulfillmentType === "PRODUCT_DELIVERY" && orderItem.catalogItem?.trackInventory) {
+      const conversion = readSalesUnitConversion(organizationId, { ...orderItem, quantity: orderItem.quantityOrdered }, orderItem.catalogItem?.unitOfMeasure);
+      if (conversion) {
+        if (retailOrchestration || input.fulfillmentType !== "PRODUCT_DELIVERY" || !orderItem.catalogItem?.trackInventory) {
+          throw new EnterpriseDomainError("INVENTORY_UNIT_CONVERSION_REQUIRED", 409);
+        }
+        convertedQuantities.set(orderItem.id, projectCatalogConversion(conversion, requestItem.quantityFulfilled).stockQuantity);
+      } else if (input.fulfillmentType === "PRODUCT_DELIVERY" && orderItem.catalogItem?.trackInventory) {
         assertRecordedInventoryUnit(orderItem.unitOfMeasureId, orderItem.catalogItem.unitOfMeasure.id);
       }
-      const requestedQuantity = requireInventoryQuantity(requestItem.quantityFulfilled, orderItem.catalogItem?.unitOfMeasure.decimalScale ?? 6, { positive: true });
+      const requestedQuantity = requireInventoryQuantity(requestItem.quantityFulfilled, conversion?.sourceScale ?? orderItem.catalogItem?.unitOfMeasure.decimalScale ?? 6, { positive: true });
       const remaining = addInventoryQuantities(orderItem.quantityOrdered, orderItem.quantityFulfilled.negated());
       if (requestedQuantity.gt(remaining)) {
         throw new EnterpriseDomainError("FULFILLMENT_QUANTITY_EXCEEDED", 409);
@@ -103,10 +114,19 @@ export async function createEnterpriseFulfillment(organizationId: string, salesO
       const requestedGoods = order.items.filter((item) => requestedByItem.has(item.id) && item.catalogItemId);
       if (requestedGoods.length) {
         const catalogIds = requestedGoods.map((item) => item.catalogItemId!);
-        const tracked = await tx.enterpriseInventoryItem.findMany({ where: { organizationId, catalogItemId: { in: catalogIds }, OR: [{ lotTracking: true }, { expiryTracking: true }] }, select: { catalogItemId: true, status: true, archivedAt: true } });
+        const convertedCatalogIds = requestedGoods.flatMap(item => convertedQuantities.has(item.id) && item.catalogItemId ? [item.catalogItemId] : []);
+        const tracked = await tx.enterpriseInventoryItem.findMany({
+          where: { organizationId, catalogItemId: { in: catalogIds }, OR: [{ lotTracking: true }, { expiryTracking: true }, { catalogItemId: { in: convertedCatalogIds } }] },
+          select: { catalogItemId: true, status: true, archivedAt: true, lotTracking: true, expiryTracking: true },
+        });
         if (tracked.some((item) => item.archivedAt || item.status !== "ACTIVE")) throw new EnterpriseDomainError("INVENTORY_RESERVATION_REALLOCATION_REQUIRED", 409);
         const trackedCatalogIds = new Set(tracked.map((item) => item.catalogItemId));
-        commonTrackedItemIds = new Set(requestedGoods.filter((item) => trackedCatalogIds.has(item.catalogItemId!)).map((item) => item.id));
+        const batchCatalogIds = new Set(tracked.filter(item => item.lotTracking || item.expiryTracking).map(item => item.catalogItemId));
+        commonTrackedItemIds = new Set(requestedGoods.filter(item => item.catalogItemId &&
+          (batchCatalogIds.has(item.catalogItemId) || (trackedCatalogIds.has(item.catalogItemId) && convertedQuantities.has(item.id)))).map(item => item.id));
+        if ([...convertedQuantities.keys()].some(id => !commonTrackedItemIds.has(id))) {
+          throw new EnterpriseDomainError("INVENTORY_ITEM_NOT_FOUND", 404);
+        }
         if (commonTrackedItemIds.size) {
           if (input.fulfillmentType !== "PRODUCT_DELIVERY" || !input.warehouseId) throw new EnterpriseDomainError("INVENTORY_RESERVATION_PRODUCT_DELIVERY_REQUIRED", 409);
           const inventoryAccess = await resolveEnterpriseModuleAccess({ userId: actorUserId, organizationId, moduleCode: "INVENTORY_LOGISTICS", action: "write" });
@@ -161,7 +181,9 @@ export async function createEnterpriseFulfillment(organizationId: string, salesO
           warehouseId: input.warehouseId,
           fulfillmentId: fulfillment.id,
           actorUserId,
-          items: trackedItems.map((item) => ({ salesOrderItemId: item.salesOrderItemId, quantityFulfilled: item.quantityFulfilled })),
+          items: trackedItems.map(item => ({ salesOrderItemId: item.salesOrderItemId,
+            quantityFulfilled: convertedQuantities.get(item.salesOrderItemId) ?? item.quantityFulfilled,
+          })),
         });
         try {
           const configuration = retailOrchestration ? null : await tx.enterpriseFinanceConfiguration.findUnique({ where: { organizationId }, select: { automaticPostingEnabled: true } });

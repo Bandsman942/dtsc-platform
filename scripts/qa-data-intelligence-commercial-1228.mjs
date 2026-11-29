@@ -13,6 +13,7 @@ function moduleAt(path, dependencies = {}, globals = {}) {
   }, { filename: path });
   return unit.exports;
 }
+const precision = moduleAt("lib/enterprise/inventory/quantity-policy.ts");
 const analytics = moduleAt("lib/enterprise/common/analytics.ts");
 const D = value => new Prisma.Decimal(value);
 const row = (currency, status, amount) => ({ currency, status, subtotalAmount: D(amount), discountAmount: D(0), taxAmount: D(0), totalAmount: D(amount) });
@@ -46,7 +47,7 @@ function matches(item, where) {
   });
 }
 for (const [endpoint, model] of [["quotes","enterpriseQuote"],["sales-orders","enterpriseSalesOrder"],["purchases","enterprisePurchase"]]) {
-  const records = Array.from({length: 130},(_,i) => ({ id: `row-${String(i).padStart(3,"0")}`, organizationId: i >= 128 ? "foreign" : "tenant", archivedAt: null, ...row(i % 3 ? "USD" : "CDF", i % 4 ? "DRAFT" : "CANCELLED", "0.123456"), title: i % 2 ? "target" : "other", reference: `DOC-${i}`, description: "", businessPartyId: "party", requestedByUserId: i % 5 ? "actor" : "someone-else", createdAt: new Date("2026-11-25T12:00:00Z"), expectedAt: null }));
+  const records = Array.from({length: 130},(_,i) => ({ id: `row-${String(i).padStart(3,"0")}`, organizationId: i >= 128 ? "foreign" : "tenant", archivedAt: null, ...row(i % 3 ? "USD" : "CDF", i % 4 ? "DRAFT" : "CANCELLED", "0.123456"), title: i % 2 ? "target" : "other", reference: `DOC-${i}`, description: "", businessPartyId: "party", requestedByUserId: i % 5 ? "actor" : "someone-else", createdAt: new Date("2026-11-25T12:00:00Z"), expectedAt: null, items: model === "enterpriseSalesOrder" ? [{ quantityOrdered: D("2.000001"), quantityFulfilled: D("1") }] : [] }));
   let actor = {userId: "actor"}, permitted = true, calls = [], transactions = 0;
   const delegate = {
     async findMany(query) { calls.push(["list",query]); return records.filter(item=>matches(item,query.where)).slice(query.skip,query.skip+query.take); },
@@ -58,6 +59,7 @@ for (const [endpoint, model] of [["quotes","enterpriseQuote"],["sales-orders","e
   const access = {getEnterpriseCommonDomainAccess:async()=>permitted ? {canManage:false,canWrite:false}:null};
   const route = moduleAt(`app/api/enterprise/[organizationId]/${endpoint}/route.ts`, {
     "@/lib/enterprise/common/analytics":analytics,
+    "@/lib/enterprise/inventory/quantity-policy":precision,
     "next/server":{NextResponse:{json:(body,init)=>({status:init?.status||200,body:JSON.parse(JSON.stringify(body))})}},
     "@/lib/auth":{getSession:async()=>actor}, "@/lib/prisma":{prisma},
     "@/lib/audit":{writeApiLog:async()=>{}}, "@/lib/enterprise/common/access":access,
@@ -72,6 +74,7 @@ for (const [endpoint, model] of [["quotes","enterpriseQuote"],["sales-orders","e
   assert.deepEqual(first.body.generalTotals,second.body.generalTotals);assert.equal(beyond.body.pageTotals.length,0);
   assert(first.body.pagination.total>10);assert(first.body.generalTotals.some(x=>x.status==="CANCELLED"));assert(first.body.filteredTotals.every(x=>x.status==="DRAFT"));
   assert.equal(first.body.items.some(x=>x.organizationId!=="tenant"),false);
+  if(endpoint==="sales-orders")assert(first.body.items.every(x=>x.items[0].quantityRemaining==="1.000001"));
   if(endpoint==="purchases")assert(first.body.items.every(x=>x.requestedByUserId==="actor"));
   const expected=records.filter(x=>x.organizationId==="tenant"&&x.title==="target"&&x.status==="DRAFT"&&(endpoint!=="purchases"||x.requestedByUserId==="actor"));
   for(const currency of ["USD","CDF"]){const sum=expected.filter(x=>x.currency===currency).reduce((s,x)=>s.plus(x.totalAmount),D(0));assert.equal(first.body.filteredTotals.find(x=>x.currencyCode===currency&&x.metric==="total").amount,sum.toFixed());}

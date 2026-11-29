@@ -101,6 +101,10 @@ export const quoteItemSchema = z.object({
   description: z.string().trim().min(1).max(1000),
   quantity: z.coerce.number().positive().max(1_000_000),
   unitOfMeasureId: z.string().trim().min(1).optional().nullable(),
+  commercialUnit: z.object({
+    sourceUnitId: z.string().trim().min(1).max(180),
+    expectedVersion: z.number().int().positive().max(2147483647),
+  }).optional(),
   unitPrice: z.coerce.number().nonnegative().max(1_000_000_000),
   discountRate: z.coerce.number().min(0).max(100).default(0),
   taxRate: z.coerce.number().min(0).max(100).default(0),
