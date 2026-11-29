@@ -157,6 +157,12 @@ const commercialReturn = { quantity:d(12), unitCost:d(2), totalCost:d(24),
   commercialQuantity:d(1), commercialUnitPrice:d(24), commercialUnitCode:"PACK", commercialConversionId:"old-factor", commercialConversionFactor:d(12) };
 assert.equal(supplierReturnCommercialTerms(commercialReturn).quantity.toFixed(),"1");
 assert.equal(supplierReturnCommercialTerms(commercialReturn).unitPrice.toFixed(),"24");
+const residualReturn={...commercialReturn,quantity:d(3),unitCost:d("3.333333"),totalCost:d(10),commercialQuantity:d(1),commercialUnitPrice:d(10),commercialConversionFactor:d(3),exactTotalCostBasis:true};
+assert.equal(supplierReturnCommercialTerms(residualReturn).unitPrice.toFixed(),"10");
+assert.throws(()=>supplierReturnCommercialTerms({...residualReturn,exactTotalCostBasis:false}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+const capitalizedReturn={...commercialReturn,unitCost:d("2.32"),totalCost:d("27.84"),commercialCapitalizedTax:d("3.84")};
+assert.equal(supplierReturnCommercialTerms(capitalizedReturn).capitalizedTax.toFixed(),"3.84");
+assert.throws(()=>supplierReturnCommercialTerms({...capitalizedReturn,commercialCapitalizedTax:d("3")}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 assert.equal(supplierReturnCommercialTerms({quantity:d(12),unitCost:d(2),totalCost:d(24)}).quantity.toFixed(),"12");
 for (const patch of [{commercialQuantity:d(2)},{commercialConversionFactor:d(6)},{commercialUnitPrice:d(23)},{commercialUnitCode:null},{totalCost:d(23)}]) {
   assert.throws(()=>supplierReturnCommercialTerms({...commercialReturn,...patch}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});

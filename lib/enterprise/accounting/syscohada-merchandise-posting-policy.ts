@@ -52,11 +52,13 @@ export async function previewMerchandiseJournalTx(tx:Prisma.TransactionClient,or
     tx.enterpriseJournalEntry.findFirst({where:{organizationId,id:journalId,status:"POSTED",reversedAt:null,reversalOfEntryId:null,postingVersion:1,sourceEntityType:"EnterpriseInventoryAccountingEvent",postingEvent:{in:["INVENTORY_RECEIPT_VALUED","INVENTORY_ISSUE_VALUED"]}},include:{lines:{include:{ledgerAccount:{select:{code:true,chartId:true}}}},journal:{select:{journalType:true}}}}),
   ]);
   if(!chart||!config||config.inventoryValuationMethod!=="WEIGHTED_AVERAGE"||!journal?.sourceEntityId||journal.functionalCurrencyCode!==config.functionalCurrencyCode||journal.lines.length!==2||journal.lines.some(l=>l.ledgerAccount.chartId!==chartId))return fail();
-  const event=await tx.enterpriseInventoryAccountingEvent.findFirst({where:{organizationId,id:journal.sourceEntityId,journalEntryId:journal.id,status:"POSTED",eventType:journal.postingEvent==="INVENTORY_RECEIPT_VALUED"?"RECEIPT":"ISSUE"},include:{stockMovement:true}});
+  const event=await tx.enterpriseInventoryAccountingEvent.findFirst({where:{organizationId,id:journal.sourceEntityId,journalEntryId:journal.id,status:"POSTED",eventType:journal.postingEvent==="INVENTORY_RECEIPT_VALUED"?"RECEIPT":"ISSUE"}});
   const item=event?await tx.enterpriseInventoryItem.findFirst({where:{organizationId,id:event.inventoryItemId,catalogItemId,catalogItem:{organizationId,trackInventory:true,itemType:"PRODUCT"}},select:{id:true,catalogItemId:true}}):null;
   if(!event||!item||event.currencyCode!==journal.functionalCurrencyCode||!event.totalCost.eq(journal.totalDebit)||!event.totalCost.eq(journal.totalCredit)||journal.lines.some(l=>l.inventoryItemId!==item.id||!l.exchangeRate?.eq(1)))return fail();
-  if(event.eventType==="RECEIPT" && event.stockMovement.movementType!=="PURCHASE_RECEIPT")return fail();
-  if(event.eventType==="ISSUE" && event.stockMovement.movementType!=="SALE_FULFILLMENT")return fail();
+  const movement=await tx.enterpriseStockMovement.findFirst({where:{organizationId,id:event.stockMovementId,inventoryItemId:event.inventoryItemId}});
+  if(!movement||!movement.quantity.eq(event.quantity))return fail();
+  if(event.eventType==="RECEIPT" && (movement.movementType!=="PURCHASE_RECEIPT"||movement.direction!=="IN"))return fail();
+  if(event.eventType==="ISSUE" && (movement.movementType!=="SALE_FULFILLMENT"||movement.direction!=="OUT"))return fail();
   if(await tx.enterpriseJournalReversal.count({where:{organizationId,originalEntryId:journal.id}}))return fail();
   const legacyMapping:Record<string,string>={"311":"INVENTORY","471":"GOODS_RECEIVED_CLEARING","601":"COST_OF_SALES"};
   const document:PostingDocument={organizationId,journalType:journal.journal.journalType,accountingDate:journal.accountingDate,documentDate:journal.documentDate,reference:journal.reference,description:journal.description,sourceModule:"FINANCE_INVENTORY",sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:event.id,currencyCode:event.currencyCode,lines:journal.lines.map(line=>({accountMappingKey:legacyMapping[line.ledgerAccount.code]||"",description:line.description||journal.description,debit:line.debit,credit:line.credit,transactionCurrencyCode:line.transactionCurrencyCode||"",transactionAmount:line.transactionAmount||0,inventoryItemId:line.inventoryItemId,siteId:line.siteId}))};

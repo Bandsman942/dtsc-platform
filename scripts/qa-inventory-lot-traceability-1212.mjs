@@ -294,6 +294,8 @@ const {supplierReturnCommercialTerms}=mocks["@/lib/enterprise/accounting/supplie
 const frozenCommercial={quantity:d(12),unitCost:d(2),totalCost:d(24),commercialQuantity:d(1),commercialUnitPrice:d(24),commercialUnitCode:"BOX",commercialConversionId:"historic-v1",commercialConversionFactor:d(12)};
 assert.equal(supplierReturnCommercialTerms(frozenCommercial).quantity.toFixed(),"1");
 assert.equal(supplierReturnCommercialTerms(frozenCommercial).unitPrice.toFixed(),"24");
+assert.equal(supplierReturnCommercialTerms({...frozenCommercial,quantity:d(3),unitCost:d("3.333333"),totalCost:d(10),commercialQuantity:d(1),commercialUnitPrice:d(10),commercialConversionFactor:d(3),exactTotalCostBasis:true}).unitPrice.toFixed(),"10");
+assert.equal(supplierReturnCommercialTerms({...frozenCommercial,unitCost:d("2.32"),totalCost:d("27.84"),commercialCapitalizedTax:d("3.84")}).capitalizedTax.toFixed(),"3.84");
 assert.throws(()=>supplierReturnCommercialTerms({...frozenCommercial,commercialConversionFactor:d(6)}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 assert.throws(()=>supplierReturnCommercialTerms({...frozenCommercial,commercialUnitCode:null}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 const returnSvc = load("lib/enterprise/inventory/supplier-return-request-service.ts");
