@@ -291,6 +291,7 @@ model EnterpriseSupplierReturnRequest {
   commercialUnitCode      String?
   commercialConversionId  String?
   commercialConversionFactor Decimal? @db.Decimal(30, 12)
+  exactTotalCostBasis Boolean @default(false)
   quantity                Decimal @db.Decimal(21, 6)
   unitCost                Decimal @db.Decimal(20, 6)
   totalCost               Decimal @db.Decimal(20, 6)

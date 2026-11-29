@@ -165,7 +165,7 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
       movement.stockLotId!==r.stockLotId || movement.storageLocationId!==r.storageLocationId || !movement.quantity.equals(r.quantity) ||
       !event || event.status!=="POSTED" || event.eventType!=="SUPPLIER_RETURN" || event.stockMovementId!==movement.id ||
       event.inventoryItemId!==r.inventoryItemId || event.currencyCode!==input.currencyCode || !event.quantity.equals(r.quantity) ||
-      !event.unitCost.equals(r.unitCost) || !event.totalCost.equals(r.totalCost) ||
+      Boolean(event.exactTotalCostBasis)!==Boolean(r.exactTotalCostBasis) || !event.unitCost.equals(r.unitCost) || !event.totalCost.equals(r.totalCost) ||
       !validJournal(dispatchJournals.find(j=>j.id===event.journalEntryId),"EnterpriseInventoryAccountingEvent",event.id,"INVENTORY_SUPPLIER_RETURN_VALUED",r.totalCost) ||
       !validJournal(creditJournals.find(j=>j.id===r.creditJournalEntryId),"EnterpriseSupplierCreditNote",note.id,"SUPPLIER_CREDIT_NOTE_POSTED",gross) ||
       !allocation || allocation.payableId!==payable.id || allocation.status!=="CONFIRMED" || allocation.reversedAt || !allocation.amount.equals(gross)) return fail();
@@ -348,10 +348,10 @@ export async function verifySupplierReturnCreditTx(tx: Prisma.TransactionClient,
   if (!original || !movement || !event || !event.journalEntryId || !invoiceJournal ||
       item.sourceInvoiceItemId !== original.id || item.catalogItemId !== original.catalogItemId || !item.quantity.equals(commercial.quantity) || !item.totalAmount.equals(credit.grandTotal) || (commercial.conversionId !== null && (!commercial.unitPrice.eq(original.unitPrice) || Boolean(supplement))) ||
       movement.stockLotId !== dispatched.stockLotId || movement.inventoryItemId !== dispatched.inventoryItemId || movement.warehouseId !== dispatched.warehouseId || !movement.quantity.equals(dispatched.quantity) ||
-      event.inventoryItemId !== dispatched.inventoryItemId || !event.quantity.equals(dispatched.quantity) || !event.unitCost.equals(dispatched.unitCost) || !event.totalCost.equals(dispatched.totalCost) || event.currencyCode !== dispatched.currencyCode) return fail();
+      event.inventoryItemId !== dispatched.inventoryItemId || !event.quantity.equals(dispatched.quantity) || Boolean(event.exactTotalCostBasis)!==Boolean(dispatched.exactTotalCostBasis) || !event.unitCost.equals(dispatched.unitCost) || !event.totalCost.equals(dispatched.totalCost) || event.currencyCode !== dispatched.currencyCode) return fail();
   const priorReturns=await tx.enterpriseSupplierReturnRequest.findMany({where:{organizationId,supplierInvoiceId:credit.supplierInvoiceId,status:"RECONCILED"},orderBy:[{dispatchedAt:"asc"},{id:"asc"}]});
   const prior=await readPriorReconciledSupplierReturnCreditsTx(tx,organizationId,{supplierInvoiceId:credit.supplierInvoiceId,sourceMovementId:dispatched.sourceMovementId,originCostLayerId:dispatched.originCostLayerId,receiptAccountingEventId:dispatched.receiptAccountingEventId,original,currencyCode:credit.currencyCode,currentCreditId:credit.id,commercialConversionId:commercial.conversionId,stockFactor:commercial.factor,
-    ...(supplement?{}:{receiptScope:{receiptId:dispatched.receiptId,receiptItemId:dispatched.receiptItemId,purchaseId:dispatched.purchaseId,inventoryItemId:dispatched.inventoryItemId,warehouseId:dispatched.warehouseId,supplierId:dispatched.supplierId}})},priorReturns);
+    ...(supplement||dispatched.exactTotalCostBasis?{}:{receiptScope:{receiptId:dispatched.receiptId,receiptItemId:dispatched.receiptItemId,purchaseId:dispatched.purchaseId,inventoryItemId:dispatched.inventoryItemId,warehouseId:dispatched.warehouseId,supplierId:dispatched.supplierId}})},priorReturns);
   const capitalized = supplement ? await deriveCapitalizedSupplierReturnTx(tx, organizationId, original, supplement, {
     originCostLayerId: dispatched.originCostLayerId, receiptAccountingEventId: dispatched.receiptAccountingEventId,
     invoiceJournalEntryId: invoiceJournal.id, currencyCode: credit.currencyCode, quantity: dispatched.quantity,

@@ -138,7 +138,7 @@ export function ordinaryInventoryHistorySql(organizationId: string, cutoff: Date
                 SELECT 1 FROM "EnterpriseSupplierReturnRequest" r WHERE r."organizationId"=m."organizationId"
                   AND r.id=m."sourceEntityId" AND m."sourceEntityType"='EnterpriseSupplierReturnRequest'
                   AND r."dispatchMovementId"=m.id AND r."dispatchAccountingEventId"=e.id
-                  AND r.status IN ('DISPATCHED','RECONCILED') AND r.quantity=e.quantity AND r."totalCost"=e."totalCost"
+                  AND r.status IN ('DISPATCHED','RECONCILED') AND r.quantity=e.quantity AND r."totalCost"=e."totalCost" AND r."exactTotalCostBasis"=e."exactTotalCostBasis"
                   AND r."currencyCode"=e."currencyCode" AND r."inventoryItemId"=m."inventoryItemId"
                   AND r."warehouseId"=m."warehouseId" AND r."stockLotId"=m."stockLotId"
               ))

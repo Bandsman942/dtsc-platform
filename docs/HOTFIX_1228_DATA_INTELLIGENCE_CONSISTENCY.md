@@ -391,3 +391,6 @@ Les options de conversion du snapshot sont conservées côté serveur, avec vers
 
 ### Ventes Retail historiques et espèces hors ligne
 Les nouvelles ventes legacy peuvent choisir une unité commerciale sans modifier le contrat de prix ni les quantités physiques des journaux. La quantité commerciale, la version et l’équivalence sont contrôlées dans la transaction de vente et enregistrées sur la ligne, avec refus des incohérences au replay. Le snapshot hors ligne contient les conversions admissibles, et le serveur rejette un conditionnement qui n’appartenait pas au snapshot. Les anciennes écritures ne changent pas. Aucun test exécuté localement.
+
+### Retour fournisseur converti sur coût total résiduel
+Le lot isolé dont la réception conserve un coût total exact peut être retourné si le pool n’a connu que la réception d’origine et ses retours, et si la réduction du coût restant (allocation entière en micro-unités) concorde exactement avec l’avoir commercial. Le taux de sortie affiché est calculé à partir de ce total, et le drapeau exact est conservé sur la demande et l’événement. La contrainte SQL et les preuves d’historique sont renforcées. Les pools mixtes, la TVA capitalisée combinée à un résiduel et les cas où l’avoir ne correspond pas exactement au coût restent refusés. CI à produire.

@@ -128,7 +128,7 @@ export async function buildInventoryAccountingPosting(tx: Prisma.TransactionClie
     const request = await tx.enterpriseSupplierReturnRequest.findFirst({ where: { organizationId: input.organizationId, id: sourceMovement.sourceEntityId, status: { in: ["APPROVED","DISPATCHED","RECONCILED"] } } });
     if (!request || (request.dispatchMovementId && request.dispatchMovementId !== event.stockMovementId) || (request.dispatchAccountingEventId && request.dispatchAccountingEventId !== event.id) ||
       request.inventoryItemId !== event.inventoryItemId || request.inventoryItemId !== sourceMovement.inventoryItemId || request.warehouseId !== sourceMovement.warehouseId || request.stockLotId !== sourceMovement.stockLotId ||
-      !request.quantity.equals(event.quantity) || !request.quantity.equals(sourceMovement.quantity) || !request.totalCost.equals(event.totalCost) || !request.unitCost.equals(event.unitCost) || request.currencyCode !== event.currencyCode) throw new EnterpriseAccountingError("INVENTORY_ACCOUNTING_EVENT_NOT_POSTABLE",409);
+      Boolean(request.exactTotalCostBasis)!==Boolean(event.exactTotalCostBasis) || !request.quantity.equals(event.quantity) || !request.quantity.equals(sourceMovement.quantity) || !request.totalCost.equals(event.totalCost) || !request.unitCost.equals(event.unitCost) || request.currencyCode !== event.currencyCode) throw new EnterpriseAccountingError("INVENTORY_ACCOUNTING_EVENT_NOT_POSTABLE",409);
   }
   if (kind !== "CUSTODY_RECOVERY" && sourceMovement?.movementType === "CUSTODY_RECOVERY_IN") throw new EnterpriseAccountingError("INVENTORY_ACCOUNTING_EVENT_NOT_POSTABLE",409);
   if (kind === "CUSTODY_RECOVERY") {
