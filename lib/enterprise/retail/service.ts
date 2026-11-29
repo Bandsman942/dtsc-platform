@@ -195,6 +195,9 @@ export async function createRetailSale(
     const existing = await tx.enterpriseRetailSale.findFirst({ where: { organizationId, idempotencyKey: input.idempotencyKey }, include: { lines: true, tenders: true } });
     if (existing) {
       if (existing.warehouseId !== input.warehouseId) throw new EnterpriseRetailError("RETAIL_SALE_IDEMPOTENCY_COLLISION", 409);
+      if(input.lines.some(line=>line.commercialUnitId)||existing.lines.some(line=>line.unitConversionJson!=null)){
+        if(existing.lines.length!==input.lines.length || input.lines.some(line=>{const previous=existing.lines.find(old=>old.catalogItemId===line.catalogItemId);const proof=previous?.unitConversionJson;return !previous || !previous.quantity.eq(line.quantity) || (proof && typeof proof==="object" && !Array.isArray(proof) ? proof.sourceUnitId!==line.commercialUnitId || proof.version!==line.conversionVersion || String(proof.sourceQuantity)!==String(line.commercialQuantity) : Boolean(line.commercialUnitId));})) throw new EnterpriseRetailError("RETAIL_SALE_IDEMPOTENCY_COLLISION",409);
+      }
       const replayWarehouse = await tx.enterpriseWarehouse.findFirst({ where: { id: existing.warehouseId, organizationId, status: "ACTIVE", archivedAt: null }, select: { siteId: true } });
       if (!replayWarehouse || (existing.siteId && existing.siteId !== replayWarehouse.siteId)) throw new EnterpriseRetailError("RETAIL_SITE_ACCESS_DENIED", 403);
       await requireRetailSiteCapability(organizationId, actorUserId, replayWarehouse.siteId, "COLLECT_PAYMENT", tx);
@@ -237,7 +240,7 @@ export async function createRetailSale(
     const accountById = new Map(financialAccounts.map((account) => [account.id, account]));
 
     const preparedLines: Array<{
-      catalogItemId: string; inventoryItemId: string | null; stockLotId: string | null; description: string; quantity: Prisma.Decimal; unitPrice: Prisma.Decimal; discountAmount: Prisma.Decimal; taxAmount: Prisma.Decimal; lineTotal: Prisma.Decimal; trackInventory: boolean;
+      catalogItemId: string; inventoryItemId: string | null; stockLotId: string | null; description: string; quantity: Prisma.Decimal; unitConversionJson?: Prisma.InputJsonValue; unitPrice: Prisma.Decimal; discountAmount: Prisma.Decimal; taxAmount: Prisma.Decimal; lineTotal: Prisma.Decimal; trackInventory: boolean;
     }> = [];
     for (const line of input.lines) {
       const catalogItem = catalogById.get(line.catalogItemId);
@@ -252,12 +255,22 @@ export async function createRetailSale(
         inventoryItemId = inventoryItem.id;
       }
       const quantity = requireInventoryQuantity(line.quantity, catalogItem.unitOfMeasure.decimalScale, { positive: true });
+      let unitConversionJson: Prisma.InputJsonValue | undefined;
+      let description = catalogItem.name;
+      if (line.commercialUnitId || line.commercialQuantity !== undefined || line.conversionVersion !== undefined) {
+        if (!inventoryItemId || !line.commercialQuantity || !line.commercialUnitId || !line.conversionVersion) throw new EnterpriseRetailError("INVENTORY_UNIT_CONVERSION_REQUIRED",409);
+        const {projectRetailInvoiceQuantity}=await import("@/lib/enterprise/retail/invoice-commercial-quantity");
+        const proof=await projectRetailInvoiceQuantity(tx,organizationId,{catalogItemId:line.catalogItemId,quantity:line.commercialQuantity,commercialUnitId:line.commercialUnitId,conversionVersion:line.conversionVersion});
+        if(!proof.conversion || !quantity.eq(proof.quantity)) throw new EnterpriseRetailError("CATALOG_CONVERSION_REVISION_CONFLICT",409);
+        unitConversionJson=proof.conversion;
+        description+=` (${proof.conversion.sourceQuantity} ${proof.conversion.sourceCode} = ${proof.conversion.stockQuantity} ${proof.conversion.targetCode})`;
+      }
       const unitPrice = decimal(line.unitPrice);
       const discountAmount = decimal(line.discountAmount || 0);
       const taxAmount = decimal(line.taxAmount || 0);
       const gross = quantity.times(unitPrice);
       if (discountAmount.greaterThan(gross.plus(taxAmount))) throw new EnterpriseRetailError("RETAIL_LINE_TOTAL_INVALID", 409, { catalogItemId: catalogItem.id });
-      preparedLines.push({ catalogItemId: catalogItem.id, inventoryItemId, stockLotId: line.stockLotId || null, description: catalogItem.name, quantity, unitPrice, discountAmount, taxAmount, lineTotal: money(gross.minus(discountAmount).plus(taxAmount)), trackInventory: catalogItem.trackInventory });
+      preparedLines.push({ catalogItemId: catalogItem.id, inventoryItemId, stockLotId: line.stockLotId || null, description, quantity, ...(unitConversionJson?{unitConversionJson}:{}), unitPrice, discountAmount, taxAmount, lineTotal: money(gross.minus(discountAmount).plus(taxAmount)), trackInventory: catalogItem.trackInventory });
     }
 
     const organization = await tx.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { timezone: true } });

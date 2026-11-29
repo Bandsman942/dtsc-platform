@@ -83,6 +83,7 @@ model EnterpriseRetailSaleLine {
   stockLotId        String?
   description       String
   quantity          Decimal  @db.Decimal(21, 6)
+  unitConversionJson Json?
   unitPrice         Decimal  @db.Decimal(20, 6)
   discountAmount    Decimal  @default(0) @db.Decimal(20, 6)
   taxAmount         Decimal  @default(0) @db.Decimal(20, 6)

@@ -388,3 +388,6 @@ La recette Shop 2 ajoute une réservation de 2 paquets de 4 pièces sur un stock
 
 ### POS hors connexion — brouillon Finance converti
 Les options de conversion du snapshot sont conservées côté serveur, avec version et portée boutique. Le panier local conserve la quantité commerciale et son équivalent physique pour les montants et les retenues locales. À la synchronisation, le serveur vérifie l’appartenance au snapshot, la version active, la projection et le prix, puis crée seulement un brouillon canonique ; un facteur obsolète devient un conflit. Aucun mouvement, encaissement ou modification rétroactive. Les anciennes ventes hors ligne en espèces restent sur leur contrat physique. CI à exécuter sur le lot regroupé.
+
+### Ventes Retail historiques et espèces hors ligne
+Les nouvelles ventes legacy peuvent choisir une unité commerciale sans modifier le contrat de prix ni les quantités physiques des journaux. La quantité commerciale, la version et l’équivalence sont contrôlées dans la transaction de vente et enregistrées sur la ligne, avec refus des incohérences au replay. Le snapshot hors ligne contient les conversions admissibles, et le serveur rejette un conditionnement qui n’appartenait pas au snapshot. Les anciennes écritures ne changent pas. Aucun test exécuté localement.

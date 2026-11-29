@@ -34,7 +34,7 @@ import retailTransactionFormsEn from "@/locales/retail-transaction-forms.en.json
 import retailTransactionFormsFr from "@/locales/retail-transaction-forms.fr.json";
 import { notifyToast } from "@/lib/client-toast";
 import { customerFacingError, customerFacingFinancialAccountType, customerFacingStatusLabel } from "@/lib/customer-facing-language";
-import { inventoryQuantityStep, localizeInventoryQuantity } from "@/lib/enterprise/inventory/quantity-display";
+import { inventoryQuantityStep, localizeInventoryQuantity, projectInventoryQuantityInput } from "@/lib/enterprise/inventory/quantity-display";
 import { incrementRetailQuantity, isRetailQuantityInputValid } from "@/lib/enterprise/retail/quantity-input";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
 import { translateRetailWorkspace, type RetailWorkspaceKey } from "@/lib/i18n";
@@ -45,6 +45,9 @@ type CartLine = {
   catalogItemId: string;
   name: string;
   quantity: string;
+  commercialQuantity?:string;
+  conversion?:NonNullable<CatalogItem["unitConversions"]>[number];
+  unitConversions?:CatalogItem["unitConversions"];
   unitLabel: string;
   decimalScale: number;
   unitPrice: number;
@@ -95,6 +98,9 @@ type SaleDraft = {
     inventoryItemId: string | null;
     stockLotId: string | null;
     quantity: string;
+    commercialQuantity?:string;
+    commercialUnitId?:string;
+    conversionVersion?:number;
     unitPrice: number;
     discountAmount: number;
     taxAmount: number;
@@ -111,6 +117,7 @@ function retailText(locale: "fr" | "en", key: RetailWorkspaceKey) {
 }
 
 function validCartQuantity(line: CartLine) {
+  if(line.conversion){const q=projectInventoryQuantityInput(line.commercialQuantity||"",line.conversion.sourceScale,line.conversion.factor,line.decimalScale);return q!==null && isRetailQuantityInputValid(q,line.decimalScale) && isRetailQuantityInputValid(line.commercialQuantity||"",line.conversion.sourceScale) && Number(q)===Number(line.quantity);}
   return isRetailQuantityInputValid(line.quantity, line.decimalScale);
 }
 
@@ -411,7 +418,7 @@ function PosOperate({
       setSearchLoading(true);
       setSearchError("");
       try {
-        const params = new URLSearchParams({ q: search.trim(), warehouseId, page: "1", pageSize: "30" });
+        const params = new URLSearchParams({ q: search.trim(), warehouseId, page: "1", pageSize: "30",includeConversions:"1" });
         const response = await fetch(`/api/enterprise/${organizationId}/retail/products/search?${params.toString()}`, { cache: "no-store", signal: controller.signal });
         const body = await response.json().catch(() => null) as { items?: CatalogItem[]; message?: string; error?: string } | null;
         if (!response.ok || !body) throw new Error(body?.message || body?.error || "RETAIL_PRODUCT_SEARCH_FAILED");
@@ -460,7 +467,9 @@ function PosOperate({
       notifyToast(retailText(locale, "posQuantityUnit"), "error");
       return;
     }
-    const incremented = existing ? incrementRetailQuantity(existing.quantity) : 1;
+    const nextCommercial = existing?.conversion ? String(incrementRetailQuantity(existing.commercialQuantity||"1")) : undefined;
+    const nextPhysical = existing?.conversion ? projectInventoryQuantityInput(nextCommercial!,existing.conversion.sourceScale,existing.conversion.factor,existing.decimalScale) : null;
+    const incremented = existing?.conversion ? (nextPhysical===null?Infinity:Number(nextPhysical)) : existing ? incrementRetailQuantity(existing.quantity) : 1;
     if (incremented > 1_000_000 || (existing && item.trackInventory && !item.allowNegativeStock && stock !== null && incremented > stock)) {
       notifyToast(copy.itemUnavailable, "error");
       return;
@@ -473,9 +482,11 @@ function PosOperate({
       const currentLine = current.find((line) => line.catalogItemId === item.id);
       if (currentLine) {
         if (!validCartQuantity(currentLine)) return current;
-        const next = incrementRetailQuantity(currentLine.quantity);
+        const commercial=currentLine.conversion?String(incrementRetailQuantity(currentLine.commercialQuantity||"1")):undefined;
+        const physical=currentLine.conversion?projectInventoryQuantityInput(commercial!,currentLine.conversion.sourceScale,currentLine.conversion.factor,currentLine.decimalScale):null;
+        const next=currentLine.conversion?(physical===null?Infinity:Number(physical)):incrementRetailQuantity(currentLine.quantity);
         if (next > 1_000_000 || (item.trackInventory && !item.allowNegativeStock && stock !== null && next > stock)) return current;
-        return current.map((line) => line.catalogItemId === item.id ? { ...line, quantity: String(next) } : line);
+        return current.map((line) => line.catalogItemId === item.id ? { ...line, quantity: String(next),commercialQuantity:commercial } : line);
       }
       return [...current, {
         catalogItemId: item.id,
@@ -483,6 +494,7 @@ function PosOperate({
         quantity: "1",
         unitLabel: unit.symbol || unit.name,
         decimalScale: unit.decimalScale,
+        unitConversions:item.unitConversions||[],
         unitPrice,
         referenceUnitPrice,
         discountAmount: 0,
@@ -609,6 +621,7 @@ function PosOperate({
         inventoryItemId: line.inventoryItemId,
         stockLotId: line.stockLotId,
         quantity: line.quantity,
+        ...(line.conversion?{commercialQuantity:line.commercialQuantity,commercialUnitId:line.conversion.sourceUnitId,conversionVersion:line.conversion.version}:{}),
         unitPrice: line.unitPrice,
         discountAmount: line.discountAmount,
         taxAmount: line.taxAmount,
@@ -743,9 +756,11 @@ function PosOperate({
                       setErrors({});
                     }}><XCircle className="h-4 w-4" /></Button>
                   </div>
+                  {line.unitConversions?.length?<GuidedField label={locale==="fr"?"Unité commerciale":"Selling unit"}><select className="min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface" value={line.conversion?.sourceUnitId||""} onChange={event=>{const option=line.unitConversions?.find(unit=>unit.sourceUnitId===event.target.value);const q=option?projectInventoryQuantityInput("1",option.sourceScale,option.factor,line.decimalScale):"1";updateLine(line.catalogItemId,{conversion:option,commercialQuantity:option?"1":undefined,quantity:q||""});}}><option value="">{line.unitLabel}</option>{line.unitConversions.map(unit=><option key={unit.sourceUnitId} value={unit.sourceUnitId}>{unit.sourceName} · {unit.factor} {unit.targetCode}</option>)}</select></GuidedField>:null}
+                  {line.conversion?<p className="text-xs text-dtsc-muted">{locale==="fr"?"Quantité physique facturée":"Invoiced physical quantity"}: {line.quantity||"—"} {line.unitLabel}</p>:null}
                   <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-3">
-                    <GuidedField label={`${retailText(locale, "quantityShort")} · ${line.unitLabel}`} help={copy.quantityHelp} required requiredLabel={copy.required}>
-                      <Input type="number" min={inventoryQuantityStep(line.decimalScale)} max="1000000" step={inventoryQuantityStep(line.decimalScale)} value={line.quantity} aria-invalid={!validCartQuantity(line)} onChange={(event) => updateLine(line.catalogItemId, { quantity: event.target.value })} />
+                    <GuidedField label={`${retailText(locale, "quantityShort")} · ${line.conversion?.sourceCode||line.unitLabel}`} help={copy.quantityHelp} required requiredLabel={copy.required}>
+                      <Input type="number" min={inventoryQuantityStep(line.conversion?.sourceScale??line.decimalScale)} max="1000000" step={inventoryQuantityStep(line.conversion?.sourceScale??line.decimalScale)} value={line.commercialQuantity??line.quantity} aria-invalid={!validCartQuantity(line)} onChange={(event) => updateLine(line.catalogItemId, line.conversion?{commercialQuantity:event.target.value,quantity:projectInventoryQuantityInput(event.target.value,line.conversion.sourceScale,line.conversion.factor,line.decimalScale)||""}:{quantity:event.target.value})} />
                     </GuidedField>
                     <GuidedField label={retailText(locale, "unitPrice")} help={copy.priceHelp} required requiredLabel={copy.required}>
                       <Input type="number" min="0" step="0.01" value={line.unitPrice} disabled={!dashboard.access.canManage} onChange={(event) => updateLine(line.catalogItemId, { unitPrice: Number(event.target.value) })} />
@@ -976,7 +991,7 @@ function PosOperate({
                     <div className="min-w-0">
                       <p className="break-words text-sm font-black text-dtsc-ink">{line.name}</p>
                       <p className="text-xs font-semibold text-dtsc-muted">
-                        {localizeInventoryQuantity(line.quantity, locale)} × {moneyValue(shownUnitPrice, line.currencyCode, locale)}
+                        {line.conversion?`${line.commercialQuantity} ${line.conversion.sourceCode} = `:""}{localizeInventoryQuantity(line.quantity, locale)} × {moneyValue(shownUnitPrice, line.currencyCode, locale)}
                         {shownDiscount ? ` · -${moneyValue(shownDiscount, line.currencyCode, locale)}` : ""}
                       </p>
                     </div>

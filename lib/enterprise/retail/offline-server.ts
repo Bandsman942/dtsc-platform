@@ -171,7 +171,7 @@ export async function buildRetailOfflineSnapshot(args: {
     if (remaining.gt(0)) activeReservedByInventory.set(row.inventoryItemId, (activeReservedByInventory.get(row.inventoryItemId) || decimal()).plus(remaining));
   }
 
-  const conversionReader = invoiceDraftMode && catalogItems.some(item=>item.trackInventory && item.unitOfMeasure) ? (await import("@/lib/enterprise/inventory/stock-unit-conversion")).listStockUnitConversions : null;
+  const conversionReader = catalogItems.some(item=>item.trackInventory && item.unitOfMeasure) ? (await import("@/lib/enterprise/inventory/stock-unit-conversion")).listStockUnitConversions : null;
   const items = await Promise.all(catalogItems.map(async (item) => {
     const pricing = pricingByItem.get(item.id);
     const inventoryItemId = inventoryByCatalog.get(item.id) || null;
@@ -206,7 +206,7 @@ export async function buildRetailOfflineSnapshot(args: {
       unitLineTotal: pricing?.lineTotal ?? null,
       trackInventory: item.trackInventory,
       quantityAvailable: available.toFixed(),
-      ...(invoiceDraftMode && item.unitOfMeasure ? {stockScale:item.unitOfMeasure.decimalScale,stockCode:item.unitOfMeasure.code,unitConversions:conversionReader && item.trackInventory && inventoryItemId && !lotTrackedInventory.has(inventoryItemId) ? await conversionReader(prisma,args.organizationId,item.id,item.unitOfMeasure):[]} : {}),
+      ...(item.unitOfMeasure ? {stockScale:item.unitOfMeasure.decimalScale,stockCode:item.unitOfMeasure.code,unitConversions:conversionReader && item.trackInventory && inventoryItemId && !lotTrackedInventory.has(inventoryItemId) ? await conversionReader(prisma,args.organizationId,item.id,item.unitOfMeasure):[]} : {}),
       updatedAt: item.updatedAt.toISOString(),
       offlineEligible: !dynamicPricingBlocked && Boolean(pricing) && (!item.trackInventory || (inventoryItemId !== null && !lotTrackedInventory.has(inventoryItemId))),
     };
@@ -253,7 +253,7 @@ export async function buildRetailOfflineSnapshot(args: {
       currencyCode: args.currencyCode,
       payloadHash,
       itemCount: items.length,
-      ...(invoiceDraftMode ? {unitConversionsJson:Object.fromEntries(items.filter(item=>item.unitConversions?.length).map(item=>[item.catalogItemId,item.unitConversions!]))} : {}),
+      unitConversionsJson:Object.fromEntries(items.filter(item=>item.unitConversions?.length).map(item=>[item.catalogItemId,item.unitConversions!])),
       validFrom: now,
       validUntil,
       createdByUserId: args.actorUserId,
@@ -359,6 +359,7 @@ export async function syncRetailOfflineSale(args: {
   }
 
   try {
+    for(const line of parsed.data.lines){if(!line.commercialUnitId)continue;const proof=snapshot.unitConversionsJson;const options=proof && typeof proof==="object" && !Array.isArray(proof)?proof[line.catalogItemId]:null;if(!Array.isArray(options)||!options.some(option=>option&&typeof option==="object"&&!Array.isArray(option)&&option.sourceUnitId===line.commercialUnitId&&option.version===line.conversionVersion))throw new EnterpriseRetailError("OFFLINE_CONVERSION_NOT_IN_SNAPSHOT",409);}
     const preview = await previewRetailCommercialPricing(
       args.organizationId,
       {
@@ -408,7 +409,7 @@ export async function syncRetailOfflineSale(args: {
     return { operation, idempotent: result.idempotent, sale: result.sale, accounting, loyalty, promotionCount };
   } catch (error) {
     const code = retailErrorCode(error);
-    const conflict = /STOCK|PRICE|PRIC|TAX|ACCOUNT|FINANCE|PERIOD|CURRENCY|CASH_SESSION|READINESS/.test(code);
+    const conflict = /STOCK|PRICE|PRIC|TAX|ACCOUNT|FINANCE|PERIOD|CURRENCY|CASH_SESSION|READINESS|CONVERSION/.test(code);
     const operation = await updateSyncConflict(args.organizationId, args.operationUuid, conflict ? "CONFLICT" : "REJECTED", code);
     return { operation, idempotent: false };
   }
