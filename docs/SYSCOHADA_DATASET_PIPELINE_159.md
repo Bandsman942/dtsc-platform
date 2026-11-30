@@ -166,3 +166,9 @@ Quand DTSC disposera d’un fichier source officiellement vérifié :
 
 ## Gate de publication (#1230 / #161)
 La vérification `datasetPublicationReport` compare le dataset normalisé réel à son empreinte et aux compteurs du manifeste, exige `DATASET_VERIFIED`, `AUTHORIZED_FOR_DTSC_IMPLEMENTATION`, le chemin canonique, une date de génération et des traductions entièrement revues. La QA refuse un manifeste déclaré vérifié sans fichier canonique correspondant. Le rapport n'active aucun template ni politique de posting. Les tests utilisent uniquement des fixtures synthétiques jusqu'à la disponibilité du dataset réel. La source signée est fingerprintée mais la revue comptable et l'autorisation du dataset restent à accomplir.
+
+### Contrôle explicite avant publication (#1230)
+
+`node scripts/accounting/build-syscohada-dataset.mjs --input <dataset-canonique.json> --dry-run --check-publication`
+
+Ce mode ne génère ni fichier ni template publié. Il refuse notamment les références non canoniques (espaces autour des codes), les entrées mal formées, une source nommée différemment de la source vérifiée, et une chronologie incohérente vérification/revue/génération. Il exige également le hash et les compteurs exacts, les traductions revues et les deux statuts de gouvernance. La réussite d'un rapport n'établit pas à elle seule l'exhaustivité réglementaire ni l'activation du moteur.

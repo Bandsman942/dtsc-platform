@@ -178,6 +178,20 @@ const approvedManifest = {
     generatedAt: "2026-08-09T10:10:00Z",
   },
 };
+for (const [mutate, code] of [
+  [d => d.accounts.push(null), "DATASET_ROW_INVALID"],
+  [d => { d.groups[0] = []; }, "DATASET_ROW_INVALID"],
+  [d => { d.accounts[1].code = " TEST-A "; }, "DATASET_CODE_NOT_CANONICAL"],
+  [d => { d.accounts[1].parentCode = "TEST-A "; }, "DATASET_CODE_NOT_CANONICAL"],
+  [d => { d.scope.languages.push(42); }, "SCOPE_VALUE_INVALID"],
+  [d => { d.groups[0].nameEnDtsc = null; }, "GROUP_NAME_EN_INVALID"],
+]) {
+  const invalid = structuredClone(syntheticDataset);
+  mutate(invalid);
+  const result = datasetIntegrityReport(invalid, verifiedManifest);
+  if (result.valid || !result.issues.some(entry => entry.code === code)) fail("Malformed dataset must be rejected without throwing: " + code);
+}
+
 const publication = datasetPublicationReport(syntheticDataset, approvedManifest);
 if (!publication.valid || !publication.publicationEvidenceComplete || publication.templatePublished) fail("Publication evidence must accept verified synthetic data without publishing");
 for (const [candidate, changedManifest, code] of [
@@ -187,6 +201,8 @@ for (const [candidate, changedManifest, code] of [
   [syntheticDataset, { ...approvedManifest, canonicalDataset: { ...approvedManifest.canonicalDataset, sha256: "b".repeat(64) } }, "CANONICAL_DATASET_FINGERPRINT_MISMATCH"],
   [syntheticDataset, { ...approvedManifest, canonicalDataset: { ...approvedManifest.canonicalDataset, accountCount: 1 } }, "CANONICAL_DATASET_COUNT_MISMATCH"],
   [pendingTranslation, approvedManifest, "CANONICAL_DATASET_TRANSLATIONS_PENDING"],
+  [{ ...syntheticDataset, source: { ...syntheticDataset.source, fileName: "other.pdf" } }, approvedManifest, "CANONICAL_SOURCE_NAME_MISMATCH"],
+  [syntheticDataset, { ...approvedManifest, canonicalDataset: { ...approvedManifest.canonicalDataset, generatedAt: "2026-08-08T00:00:00Z" } }, "CANONICAL_REVIEW_CHRONOLOGY_INVALID"],
 ]) {
   const proof = datasetPublicationReport(candidate, changedManifest);
   if (proof.valid || !proof.issues.some(entry => entry.code === code)) fail("Publication evidence must refuse " + code);
@@ -201,7 +217,7 @@ if (manifest.verificationStatus === "DATASET_VERIFIED") {
 }
 
 const cli = read("scripts/accounting/build-syscohada-dataset.mjs");
-for (const marker of ["--dry-run", "--input", "--out", "--template-out", "datasetIntegrityReport", "buildDraftTemplate"]) {
+for (const marker of ["--dry-run", "--input", "--out", "--template-out", "--check-publication", "datasetIntegrityReport", "datasetPublicationReport", "buildDraftTemplate"]) {
   if (!cli.includes(marker)) fail(`CLI dataset: marqueur manquant ${marker}`);
 }
 
