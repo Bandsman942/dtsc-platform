@@ -1,3 +1,8 @@
+## 2026-11-30 — P0 PAY-4B #1176 — MaishaPay HMAC (candidat v1.24.6, NON FUSIONNÉ)
+
+- Reprise ciblée de #1180 sur main f7213bbc ; vérification du HMAC natif avant lecture JSON et persistance, rejet des secrets nus, preuve signée immuable, vérification du montant/devise/provider/référence et rejeu.
+- Limitation du corps en streaming à 256 KiB et refus du secret vide ; QA HTTP du vrai handler en plus des tests unitaires et PostgreSQL existants. Aucune migration. CI et Sandbox authentique requis ; aucun E2E ou déploiement présumé.
+
 ## 2026-11-25 — HOTFIX #1228 — Data Intelligence & Consistency 2.0 (v1.24.5 candidate DRAFT)
 
 - Transferts valorisés. Une couche au coût total conserve la valeur exacte du stock au départ, pendant le transit et à la réception. Les écritures utilisent cette valeur enregistrée.
