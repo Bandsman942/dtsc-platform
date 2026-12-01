@@ -13,6 +13,7 @@ import { enterprisePurchaseVisibilityWhere } from "@/lib/enterprise/procurement/
 import { publishEnterpriseEvent } from "@/lib/enterprise/crm-sales/helpers";
 import { applyStockMovementTx } from "@/lib/enterprise/inventory/service";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
+import { prepareSupplierReturnClaimPlanTx, assertFrozenSupplierReturnClaimPlanTx } from "@/lib/enterprise/accounting/supplier-return-settlement";
 import { idempotencyKey, publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
 
 export const SUPPLIER_RETURN_TARGET = "EnterpriseSupplierReturnRequest";
@@ -100,6 +101,7 @@ export async function submitSupplierReturnRequest(organizationId: string, purcha
     if (check.receipt.purchaseId !== purchaseId) throw new EnterpriseDomainError("SUPPLIER_RETURN_ORIGIN_INVALID", 404);
     const open = await tx.enterpriseSupplierReturnRequest.findFirst({ where: { organizationId, supplierInvoiceId: check.invoice.id, status: { in: ["PENDING_APPROVAL", "APPROVED", "DISPATCHED"] } }, select: { id: true } });
     if (open) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_ALREADY_OPEN");
+    const claimPlan=await prepareSupplierReturnClaimPlanTx(tx, organizationId, check.invoice, check.creditTotal, check.currencyCode, new Date());
     const request = await tx.enterpriseSupplierReturnRequest.create({ data: {
       organizationId, reference: "RTV-" + randomUUID().slice(0, 12).toUpperCase(), purchaseId,
       receiptId: check.receipt.id, receiptItemId: check.receiptItem.id, sourceMovementId: origin.id,
@@ -108,7 +110,7 @@ export async function submitSupplierReturnRequest(organizationId: string, purcha
       receiptAccountingEventId: check.receiptValue.id, originCostLayerId: check.originLayer.id,
       quantity: input.quantity, unitCost: check.unitCost, totalCost: check.totalCost, recoverableTaxAmount: check.recoverableTaxAmount, currencyCode: check.currencyCode,
       ...(check.commercial ?? {}), ...(check.exactTotalCostBasis?{exactTotalCostBasis:true}:{}),
-      reason: input.reason, requestedByUserId: actorUserId, idempotencyKey: input.idempotencyKey,
+      reason: input.reason, requestedByUserId: actorUserId, idempotencyKey: input.idempotencyKey, ...claimPlan,
     } });
     const approval = await tx.enterpriseApproval.create({ data: { organizationId, targetEntityType: SUPPLIER_RETURN_TARGET, targetEntityId: request.id, requestedByUserId: actorUserId, approverUserId: input.approverUserId, status: "PENDING" } });
     // Store the immutable review at submission; never reconstruct from later
@@ -125,6 +127,7 @@ export async function submitSupplierReturnRequest(organizationId: string, purcha
         location: location ? location.code + " · " + location.name : null, purchaseReference: purchase.reference, receiptReference: check.receipt.reference,
         supplierInvoiceReference: check.invoice.number, quantity: request.quantity.toFixed(), unitCost: request.unitCost.toFixed(), stockValue: request.totalCost.toFixed(), recoverableTaxAmount: request.recoverableTaxAmount.toFixed(), totalAmount: request.totalCost.plus(request.recoverableTaxAmount).toFixed(),
         ...(check.commercial ? { commercialQuantity: check.commercial.commercialQuantity.toFixed(), commercialUnitCode: check.commercial.commercialUnitCode, commercialUnitPrice: check.commercial.commercialUnitPrice.toFixed(), commercialConversionFactor: check.commercial.commercialConversionFactor.toFixed(), commercialConversionId: check.commercial.commercialConversionId } : {}),
+        ...(claimPlan.settlementClaimAmount ? {settlementPayableAmount:claimPlan.settlementPayableAmount!.toFixed(),settlementClaimAmount:claimPlan.settlementClaimAmount.toFixed()} : {}),
         currency: request.currencyCode, reason: request.reason, revision: request.revision },
     } });
     await tx.enterpriseEntityLink.create({ data: { organizationId, sourceModule: "SUPPLIERS_PURCHASES", sourceEntityType: SUPPLIER_RETURN_TARGET, sourceEntityId: request.id,
@@ -164,6 +167,7 @@ export async function decideSupplierReturnRequest(args: { organizationId: string
         check.invoice.id !== request.supplierInvoiceId || check.invoiceItem.id !== request.supplierInvoiceItemId || check.invoice.supplierId !== request.supplierId ||
         check.receiptValue.id !== request.receiptAccountingEventId || check.originLayer.id !== request.originCostLayerId ||
         Boolean(request.exactTotalCostBasis)!==Boolean(check.exactTotalCostBasis) || !matchesCommercialTerms(request, check) || !check.unitCost.equals(request.unitCost) || !check.totalCost.equals(request.totalCost) || !check.recoverableTaxAmount.equals(request.recoverableTaxAmount) || check.currencyCode !== request.currencyCode) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
+      await assertFrozenSupplierReturnClaimPlanTx(tx, organizationId, check.invoice, check.creditTotal, check.currencyCode, new Date(), request);
     }
     const status = args.action === "APPROVE" ? "APPROVED" : args.action === "REJECT" ? "REJECTED" : "CANCELLED";
     const now = new Date();
@@ -208,10 +212,8 @@ export async function dispatchSupplierReturn(organizationId: string, purchaseId:
       check.invoice.id !== request.supplierInvoiceId || check.invoiceItem.id !== request.supplierInvoiceItemId || check.invoice.supplierId !== request.supplierId ||
       check.receiptValue.id !== request.receiptAccountingEventId || check.originLayer.id !== request.originCostLayerId ||
       Boolean(request.exactTotalCostBasis)!==Boolean(check.exactTotalCostBasis) || !matchesCommercialTerms(request, check) || !check.unitCost.equals(request.unitCost) || !check.totalCost.equals(request.totalCost) || !check.recoverableTaxAmount.equals(request.recoverableTaxAmount) || check.currencyCode !== request.currencyCode) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
-    // Paid or insufficient payable requires a different reconciliation/refund
-    // path. Do not create a dispatch that the current credit engine cannot close.
-    const payable = await tx.enterprisePayable.findUnique({ where: { supplierInvoiceId: request.supplierInvoiceId } });
-    if (!payable || payable.organizationId !== organizationId || payable.outstandingAmount.lt(request.totalCost.plus(request.recoverableTaxAmount))) throw new EnterpriseDomainError("SUPPLIER_RETURN_PAYABLE_INSUFFICIENT",409);
+    // The reviewed split must still be valid under the invoice lock.
+    await assertFrozenSupplierReturnClaimPlanTx(tx, organizationId, check.invoice, request.totalCost.plus(request.recoverableTaxAmount), request.currencyCode, new Date(), request);
     const movement = await applyStockMovementTx(tx, organizationId, actorUserId, {
       inventoryItemId: request.inventoryItemId, warehouseId: request.warehouseId, storageLocationId: request.storageLocationId,
       stockLotId: request.stockLotId, movementType: "SUPPLIER_RETURN_OUT", direction: "OUT", quantity: request.quantity,

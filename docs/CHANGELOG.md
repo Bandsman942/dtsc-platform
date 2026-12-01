@@ -1,3 +1,10 @@
+## 2026-12-01 — #1212 reprise Inventory & Lot Traceability 2.0 (candidat v1.24.7, DRAFT)
+
+- Réconciliation ciblée de la PR #1215 (140 commits historiques, 101 commits de retard) sur main f7213bbc ; conservation des quantités commerciales et conversions exactes, des totaux filtrés Finance, du registre canonique de posting et des qualifications d'écart caisse.
+- Réintégration des preuves fournisseur, créances, remboursements, compensations/inverses et alertes/gardes globales de rappel de lot ; six migrations additives reprises sans modification des migrations historiques.
+- Tests QA et E2E historiques réintégrés sans suppression de couverture ; adaptation des points de jonction à main. Nouvelle CI obligatoire, aucune preuve historique transférée au nouveau SHA.
+- Restent les réserves métier des huit lots (multi-origines, FX, valorisation, fiscalité, contrepassations hors compensation, rapprochement, secteurs, UX/exports et recette globale). Aucun OWNER_E2E final ni déploiement. Voir docs/HOTFIX_1212_INVENTORY_FINAL_COMPLETION.md.
+
 ## 2026-11-25 — HOTFIX #1228 — Data Intelligence & Consistency 2.0 (v1.24.5 candidate DRAFT)
 
 - Transferts valorisés. Une couche au coût total conserve la valeur exacte du stock au départ, pendant le transit et à la réception. Les écritures utilisent cette valeur enregistrée.
