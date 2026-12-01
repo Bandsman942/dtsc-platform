@@ -299,3 +299,7 @@ Le lecteur rapproche une réception intacte à une facture unique sans taxe, san
 ## Lot 2D.2b.1 — preuve conservatrice d'un périmètre GL isolé
 
 Le lecteur FX vérifie les dimensions du posting canonique : article/site pour réception, tiers fournisseur pour facture. Recherche de toutes les lignes POSTED et REVERSED, sans restriction de date ou devise, sur Stock (article ou article absent), Dette (tiers ou tiers absent), GRNI (article, tiers ou absence des deux). Seules les quatre lignes d'origine peuvent appartenir à ce périmètre ; tout ajustement, ouverture, correction ou mouvement supplémentaire ambigu est refusé. QA de délégates pour dimensions altérées, tiers absent, lignes supplémentaires/manquantes et filtres de tenant. Ce garde est volontairement restrictif et n'est pas une allocation générale du grand livre : les comptes partagés avec le même tiers/article, les projets, les GRNI initiaux inégaux et les réévaluations restent exclus. Lecture seule, pas de posting FX ni migration ; CI requise.
+
+## Correctif QA 2D.2b.1 — initialisation du fixture FX
+
+La CI du SHA 790aec4 a exécuté avec succès le plan arithmétique FX, puis a échoué dans le lecteur de sources à cause d'une référence à strictEvidenceJournal avant l'initialisation de cette constante (ligne 647). Le fixture FX construit désormais ses propres journaux complets, indépendamment des fixtures déclarés plus bas. Aucune assertion supprimée, aucune garde métier affaiblie, aucun changement du schéma. Nouvelle CI nécessaire ; le contrôle syntaxique seul ne constitue pas une exécution du QA.

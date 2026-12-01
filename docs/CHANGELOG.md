@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 correctif QA 2D.2b.1 (DRAFT)
+
+- Fixture FX autonome pour éliminer le ReferenceError de la CI, sans modification du moteur métier ni suppression de tests.
+
 ## 2026-12-01 — #1212 lot 2D.2b.1 (DRAFT)
 
 - Garde de preuve GL isolé pour une acquisition FX intacte, contrôle des dimensions historiques et des lignes supplémentaires sur toutes dates/devises. QA ajoutée, aucune mutation ni migration. CI requise.
