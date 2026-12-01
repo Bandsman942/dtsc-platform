@@ -3574,9 +3574,9 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     const intactEvent=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:intactDispatched.dispatchAccountingEventId}});
     const intactJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:intactEvent.journalEntryId}});
     expect(intactEvent.totalCost.equals(10)&&intactJournal.totalDebit.equals(10)&&intactJournal.totalCredit.equals(10)).toBe(true);
-    const trace=await context.owner.request.get(cheap.path+"?view=receipt-lots&movementId="+encodeURIComponent(cheap.movement.id));
-    expect(trace.status()).toBe(200);
-    const creditDay=(await trace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+    const intactReceiptTrace=await context.owner.request.get(cheap.path+"?view=receipt-lots&movementId="+encodeURIComponent(cheap.movement.id));
+    expect(intactReceiptTrace.status()).toBe(200);
+    const creditDay=(await intactReceiptTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
     const intactCredit=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:cheap.invoice.id,supplierReturnId:intactId,supplierCreditReference:intactSku+"-CREDIT",creditDate:creditDay,reason:"Exact original acquisition credit",items:[{sourceInvoiceItemId:intactApproved.supplierInvoiceItemId,description:intactProduct.name,quantity:"2",unitPrice:"5"}]});
     expect(intactCredit.status,JSON.stringify(intactCredit.body)).toBe(201);
     const intactCreditPath=base+"/supplier-credit-notes/"+intactCredit.body.creditNote.id;
