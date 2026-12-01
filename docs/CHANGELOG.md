@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2D.2a (DRAFT)
+
+- Preuve transactionnelle initiale des sources FX, garde des écarts GRNI non rapprochés, précision du taux conforme au schéma. QA ajoutée, lecture seule, aucune migration. CI requise.
+
 ## 2026-12-01 — #1212 lot 2D.1 (DRAFT)
 
 - Plan pur FX de retour fournisseur à coût historique, conservation des bases fonctionnelles et résidus cumulés, QA ajoutée. Pas de posting ni migration, CI à certifier.

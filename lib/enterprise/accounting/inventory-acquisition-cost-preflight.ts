@@ -17,6 +17,7 @@ const fail = () => { throw new EnterpriseAccountingError("SUPPLIER_RETURN_NONREC
 export async function inspectUnconsumedAcquisitionPoolTx(
   tx: Prisma.TransactionClient, organizationId: string,
   sourceMovementId: string, currencyCode: string,
+  options?: { functionalCurrencyCode: string },
 ) {
   const origin = await tx.enterpriseStockMovement.findFirst({
     where: { organizationId, id: sourceMovementId, direction: "IN", movementType: "PURCHASE_RECEIPT",
@@ -44,7 +45,7 @@ export async function inspectUnconsumedAcquisitionPoolTx(
   ]);
   if (movements.length !== 1 || movements[0].id !== origin.id || layers.length !== 1 || balances.length !== 1 ||
       !receiptEvent?.journalEntryId || !config?.automaticPostingEnabled || config.inventoryValuationMethod !== "WEIGHTED_AVERAGE" ||
-      config.functionalCurrencyCode !== currencyCode || reservations || holds.length || adjustments || transfers || counts) return fail();
+      config.functionalCurrencyCode !== (options?.functionalCurrencyCode ?? currencyCode) || reservations || holds.length || adjustments || transfers || counts) return fail();
   const layer = layers[0];
   const balance = balances[0];
   if (layer.sourceMovementId !== origin.id || layer.currencyCode !== currencyCode || layer.valuationMethod !== "WEIGHTED_AVERAGE" ||

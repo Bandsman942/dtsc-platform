@@ -17,7 +17,8 @@ type PriorReturn = {
 };
 const zero=BigInt(0),one=BigInt(1),two=BigInt(2);
 const maxMoney=BigInt("99999999999999999999");
-const maxRate=BigInt("999999999999999999999999999999");
+// Match EnterpriseExchangeRateSnapshot and EnterpriseJournalLine (24,12).
+const maxRate=BigInt("999999999999999999999999");
 const rateScale=BigInt("1000000000000");
 const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
 function units(value:Prisma.Decimal,scale:number,max:bigint){
