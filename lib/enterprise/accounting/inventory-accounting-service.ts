@@ -70,6 +70,57 @@ export function planWeightedAverageResidualQuantities(
   });
 }
 
+type IssueCostLayer = Parameters<typeof exactInventoryIssueCost>[0][number];
+
+/** The single arithmetic path used by posting and historical replay.
+ * Physical lot selection is intentionally independent of cost allocation. */
+export function planInventoryIssueAllocation(layers: IssueCostLayer[], issueQuantity: Prisma.Decimal) {
+  const availableQuantity=layers.reduce((sum,layer)=>sum.plus(layer.remainingQuantity),exactInventoryQuantity(0));
+  const residualLayers=planWeightedAverageResidualQuantities(layers,issueQuantity);
+  const exactTotalCostBasis=layers.some(layer=>layer.exactTotalCostBasis);
+  let unitCost: Prisma.Decimal, totalCost: Prisma.Decimal;
+  if(exactTotalCostBasis) {
+    ({unitCost,totalCost}=exactInventoryIssueCost(layers,residualLayers,issueQuantity));
+  } else {
+    const availableValue=sumDecimals(layers.map(layer=>layer.remainingQuantity.times(layer.unitCost)));
+    unitCost=money(availableValue.dividedBy(availableQuantity));
+    totalCost=money(issueQuantity.times(unitCost));
+  }
+  return {residualLayers,unitCost,totalCost,exactTotalCostBasis};
+}
+
+/** Read-only arithmetic proof for a single historical ordinary CUMP issue.
+ * The caller must establish chronology, source identity, journal and all
+ * layers immediately before this event. This does not authorize any return.
+ * Reject legacy rounding drift instead of silently allocating an adjustment. */
+export function proveOrdinaryInventoryIssueAllocation(
+  layers: IssueCostLayer[],
+  event: {quantity:Prisma.Decimal;unitCost:Prisma.Decimal;totalCost:Prisma.Decimal;exactTotalCostBasis:boolean},
+) {
+  const unproven=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
+  if(!layers.length||layers.length>100||event.exactTotalCostBasis||
+    layers.some(layer=>layer.exactTotalCostBasis||!layer.remainingQuantity.isFinite()||!layer.quantity.isFinite()||
+      !layer.unitCost.isFinite()||!layer.totalCost.isFinite()||!layer.quantity.gt(0)||
+      layer.quantity.decimalPlaces()>6||!layer.remainingQuantity.gt(0)||layer.remainingQuantity.gt(layer.quantity)||
+      !layer.unitCost.gt(0)||layer.unitCost.decimalPlaces()>6||
+      !exactInventoryQuantity(layer.quantity).times(layer.unitCost).eq(layer.totalCost))||
+    !event.quantity.isFinite()||!event.quantity.gt(0)||event.quantity.decimalPlaces()>6||
+    !event.totalCost.isFinite()||!event.totalCost.gt(0)||!event.unitCost.isFinite()||!event.unitCost.gt(0))return unproven();
+  const plan=planInventoryIssueAllocation(layers,event.quantity);
+  if(!plan.unitCost.eq(event.unitCost)||!plan.totalCost.eq(event.totalCost))return unproven();
+  const residualById=new Map(plan.residualLayers.map(layer=>[layer.id,layer.remainingQuantity]));
+  let removedValue=exactInventoryQuantity(0),removedQuantity=exactInventoryQuantity(0);
+  for(const layer of layers) {
+    const remaining=residualById.get(layer.id);
+    if(!remaining||remaining.gt(layer.remainingQuantity))return unproven();
+    const removed=exactInventoryQuantity(layer.remainingQuantity).minus(remaining);
+    removedQuantity=removedQuantity.plus(removed);
+    removedValue=removedValue.plus(removed.times(layer.unitCost));
+  }
+  if(!removedQuantity.eq(event.quantity)||!removedValue.eq(event.totalCost))return unproven();
+  return plan;
+}
+
 export async function valueInventoryReceipt(
   organizationId: string,
   stockMovementId: string,
@@ -236,17 +287,7 @@ export async function valueInventoryIssueTx(
     }
     if (!availableQuantity.greaterThan(0)) throw new EnterpriseAccountingError("INVENTORY_COST_LAYER_REQUIRED", 409);
 
-    const residualLayers = planWeightedAverageResidualQuantities(layers, issueQuantity);
-    const exactTotalCostBasis = layers.some(layer => layer.exactTotalCostBasis);
-    let unitCost: Prisma.Decimal;
-    let totalCost: Prisma.Decimal;
-    if (exactTotalCostBasis) {
-      ({ unitCost, totalCost } = exactInventoryIssueCost(layers, residualLayers, issueQuantity));
-    } else {
-      const availableValue = sumDecimals(layers.map(layer => layer.remainingQuantity.times(layer.unitCost)));
-      unitCost = money(availableValue.dividedBy(availableQuantity));
-      totalCost = money(issueQuantity.times(unitCost));
-    }
+    const {residualLayers,exactTotalCostBasis,unitCost,totalCost}=planInventoryIssueAllocation(layers,issueQuantity);
 
     for (const layer of residualLayers) {
       await tx.enterpriseInventoryCostLayer.update({ where: { id: layer.id }, data: { remainingQuantity: layer.remainingQuantity } });

@@ -546,6 +546,23 @@ assert.throws(()=>planResidual([["a","1"],["a","1"]],"1"),{code:"INVENTORY_COST_
 assert.throws(()=>planResidual([["a","-1"]],"1"),{code:"INVENTORY_COST_LAYER_PRECISION_INVALID"});
 console.log("Weighted-average cost-layer quantity allocation: exact residual, deterministic rounding, bounds and precision");
 
+{
+  const replayLayers=[["A",5],["B",9]].map(([id,unitCost])=>({id,quantity:d(10),remainingQuantity:d(10),unitCost:d(unitCost),totalCost:d(unitCost).times(10),exactTotalCostBasis:false}));
+  const loss={quantity:d(4),unitCost:d(7),totalCost:d(28),exactTotalCostBasis:false};
+  const proof=(layers=replayLayers,event=loss)=>inventoryAccounting.proveOrdinaryInventoryIssueAllocation(layers,event);
+  const plan=proof();
+  assert.deepEqual(residualById(plan.residualLayers),{A:"8",B:"8"});
+  assert.equal(plan.totalCost.toFixed(),"28");
+  assert.equal(plan.residualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity.times(replayLayers.find(layer=>layer.id===row.id).unitCost)),d(0)).toFixed(),"112");
+  assert.equal(replayLayers[0].remainingQuantity.toFixed(),"10");
+  for(const change of [{totalCost:d(29)},{unitCost:d(8)},{quantity:d(0)},{exactTotalCostBasis:true}])assert.throws(()=>proof(replayLayers,{...loss,...change}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  assert.throws(()=>proof([{...replayLayers[0],totalCost:d(49)},replayLayers[1]]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  const roundingLayers=[{id:"A",quantity:d(1),remainingQuantity:d(1),unitCost:d(5),totalCost:d(5),exactTotalCostBasis:false},{id:"B",quantity:d(2),remainingQuantity:d(2),unitCost:d(9),totalCost:d(18),exactTotalCostBasis:false}];
+  const rounded=inventoryAccounting.planInventoryIssueAllocation(roundingLayers,d(1));
+  assert.throws(()=>proof(roundingLayers,{quantity:d(1),unitCost:rounded.unitCost,totalCost:rounded.totalCost,exactTotalCostBasis:false}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  console.log("Historical ordinary CUMP proof: independent residual layers, exact cost conservation, refusal of drift or altered event");
+}
+
 // Exact transfer cost, with independent destination proof. No database or
 // journal mutations in this planning primitive.
 mocks["@/lib/enterprise/accounting/inventory-accounting-service"]=inventoryAccounting;

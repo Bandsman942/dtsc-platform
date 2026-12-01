@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2C.2 (DRAFT)
+
+- Factorisation du calcul de sortie CUMP et preuve arithmétique d'une allocation historique exacte ; QA ajoutée. Aucun changement de formule de posting voulu, aucun retour après consommation activé ni migration. CI à certifier.
+
 ## 2026-12-01 — #1212 lot 2C.1 (DRAFT)
 
 - Préflight retour : les couches épuisées de coût différent ne contournent plus la preuve de pool hétérogène ; QA de détection ajoutée, aucun posting ni migration. CI à certifier.

@@ -1,3 +1,5 @@
+> **#1212 lot 2C.2 (DRAFT)** : calcul CUMP partagé entre posting et preuve arithmétique pure d'une sortie historique, conservation exacte des quantités/valeurs, refus des résidus non justifiés. Adaptateur transactionnel et retour après consommation non activés. CI requise.
+
 > **#1212 lot 2C.1 (DRAFT)** : détection des coûts historiques différents même sur couches épuisées, réutilisation du garde de preuve intégrale des pools mixtes ; consommation CUMP ordinaire non activée. CI requise.
 
 > **#1212 lot 2B.4 / 4 (DRAFT)** : preuve des imputations historiques des avoirs antérieurs (GRNI, dette, créance gelée, TVA récupérable), comptes distincts et soldes exacts ; aucune mutation supplémentaire. CI à certifier.
