@@ -643,17 +643,30 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const reader=load("lib/enterprise/accounting/supplier-return-fx-source-proof.ts");
   mocks[poolKey]=prevPool;mocks[settleKey]=prevSettle;mocks[fxKey]=prevFx;
   const day=new Date("2026-10-19T00:00:00.000Z");
-  const invoice={id:"fx-invoice",organizationId:"org-a",postedAt:new Date("2026-10-19T02:00:00Z"),invoiceDate:day,purchaseId:"fx-purchase",purchaseReceiptId:"fx-receipt",supplierId:"fx-supplier",currencyCode:"USD",grandTotal:d(70),subtotal:d(70),taxTotal:d(0),amountPaid:d(0),amountCredited:d(0),amountCompensated:d(0),outstandingAmount:d(70),items:[{catalogItemId:"fx-cat",quantity:d(10),unitPrice:d(7),netAmount:d(70),totalAmount:d(70),taxAmount:d(0)}],threeWayMatch:{organizationId:"org-a",purchaseId:"fx-purchase",purchaseReceiptId:"fx-receipt",status:"MATCHED",currencyMatches:true,supplierMatches:true,withinTolerance:true,quantityVariance:d(0),priceVariance:d(0),taxVariance:d(0)}};
-  const make=(id,type,source,event,rate,accounts)=>{const functional=d(70).times(rate);return {...strictEvidenceJournal(id,[]),sourceEntityType:type,sourceEntityId:source,postingEvent:event,accountingDate:day,functionalCurrencyCode:"CDF",totalDebit:functional,totalCredit:functional,lines:accounts.map((account,i)=>({organizationId:"org-a",journalEntryId:id,ledgerAccountId:account,transactionCurrencyCode:"USD",transactionAmount:d(70),exchangeRate:d(rate),functionalAmount:functional,debit:i?d(0):functional,credit:i?functional:d(0)}))};};
+  const invoice={id:"fx-invoice",organizationId:"org-a",postedAt:new Date("2026-10-19T02:00:00Z"),invoiceDate:day,purchaseId:"fx-purchase",purchaseReceiptId:"fx-receipt",supplierId:"fx-supplier",businessPartyId:"fx-party",currencyCode:"USD",grandTotal:d(70),subtotal:d(70),taxTotal:d(0),amountPaid:d(0),amountCredited:d(0),amountCompensated:d(0),outstandingAmount:d(70),items:[{catalogItemId:"fx-cat",quantity:d(10),unitPrice:d(7),netAmount:d(70),totalAmount:d(70),taxAmount:d(0)}],threeWayMatch:{organizationId:"org-a",purchaseId:"fx-purchase",purchaseReceiptId:"fx-receipt",status:"MATCHED",currencyMatches:true,supplierMatches:true,withinTolerance:true,quantityVariance:d(0),priceVariance:d(0),taxVariance:d(0)}};
+  const make=(id,type,source,event,rate,accounts)=>{const functional=d(70).times(rate);return {...strictEvidenceJournal(id,[]),sourceEntityType:type,sourceEntityId:source,postingEvent:event,accountingDate:day,functionalCurrencyCode:"CDF",totalDebit:functional,totalCredit:functional,lines:accounts.map((account,i)=>({organizationId:"org-a",journalEntryId:id,ledgerAccountId:account,...(type==="EnterpriseInventoryAccountingEvent"?{inventoryItemId:"fx-item",siteId:"fx-site"}:{businessPartyId:"fx-party"}),transactionCurrencyCode:"USD",transactionAmount:d(70),exchangeRate:d(rate),functionalAmount:functional,debit:i?d(0):functional,credit:i?functional:d(0)}))};};
   const stock=make("fx-stock-j","EnterpriseInventoryAccountingEvent","fx-event","INVENTORY_RECEIPT_VALUED","2800.125",["INVENTORY","GOODS_RECEIVED_CLEARING"]);
   const bill=make("fx-bill-j","EnterpriseSupplierInvoice","fx-invoice","SUPPLIER_INVOICE_POSTED","2800.125",["GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"]);
-  let activeInvoice=invoice,activeBill=bill,activeStock=stock,revaluation=0,creditCount=0,badLink=false;
+  let activeInvoice=invoice,activeBill=bill,activeStock=stock,revaluation=0,creditCount=0,badLink=false,extraLedger=0,originalLedger=4;
   const tx={enterpriseFinanceConfiguration:{findUnique:async()=>({functionalCurrencyCode:"CDF",automaticPostingEnabled:true,inventoryValuationMethod:"WEIGHTED_AVERAGE"})},
     enterpriseSupplierInvoice:{findFirst:async()=>activeInvoice,count:async()=>1},
     enterprisePurchaseReceiptItem:{findFirst:async()=>({purchaseItemId:"fx-p-line",quantityReceived:d(10),receipt:{purchaseId:"fx-purchase",purchase:{supplierId:"fx-supplier",currency:"USD"}},purchaseItem:{purchaseId:"fx-purchase",unitPrice:d(7),taxAmount:d(0)}})},
     enterpriseInventoryItem:{findFirst:async()=>({id:"fx-item"})},enterprisePurchaseReceiptItemStockLink:{findFirst:async()=>badLink?null:{}},enterprisePurchaseReceiptOperationalLink:{findFirst:async()=>({})},
     enterprisePurchaseItemCatalogLink:{findFirst:async()=>({unitConversionJson:null})},
     enterpriseSupplierCreditNote:{count:async()=>creditCount},enterpriseSupplierReturnRequest:{count:async()=>0},pharmacyProductExtension:{count:async()=>0},enterpriseSectorInventoryEvent:{count:async()=>0},
+    enterpriseWarehouse:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"fx-wh");return {siteId:"fx-site"};}},
+    enterpriseJournalLine:{count:async({where})=>{
+      assert.equal(where.organizationId,"org-a");assert.equal(where.journalEntry.organizationId,"org-a");
+      assert.equal(where.journalEntry.status.in.join(","),"POSTED,REVERSED");
+      assert.equal(where.OR.length,3);assert.equal(where.OR[0].ledgerAccountId,"INVENTORY");
+      assert.equal(where.OR[0].OR[0].inventoryItemId,"fx-item");assert.equal(where.OR[0].OR[1].inventoryItemId,null);
+      assert.equal(where.OR[1].ledgerAccountId,"ACCOUNTS_PAYABLE");assert.equal(where.OR[1].OR[0].businessPartyId,"fx-party");
+      assert.equal(where.OR[2].ledgerAccountId,"GOODS_RECEIVED_CLEARING");
+      assert.equal(where.OR[2].OR[2].inventoryItemId,null);assert.equal(where.OR[2].OR[2].businessPartyId,null);
+      assert.equal(Object.hasOwn(where,"transactionCurrencyCode"),false);assert.equal(Object.hasOwn(where.journalEntry,"accountingDate"),false);
+      if(where.journalEntryId.notIn){assert.equal(where.journalEntryId.notIn.join(","),"fx-stock-j,fx-bill-j");return extraLedger;}
+      assert.equal(where.journalEntryId.in.join(","),"fx-stock-j,fx-bill-j");return originalLedger;
+    }},
     enterpriseJournalEntry:{findFirst:async()=>activeStock,findMany:async()=>[activeBill],count:async()=>revaluation},
     enterpriseJournalReversal:{count:async()=>0},enterpriseExchangeRateSnapshot:{findUnique:async({where})=>{const k=where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode;return {...k,source:"ENTERPRISE_RATE",rateDate:day,rate:k.sourceEntityId==="fx-event"?activeStock.lines[0].exchangeRate:activeBill.lines[0].exchangeRate};}},
   };
@@ -668,7 +681,15 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   creditCount=1;await denied();creditCount=0;
   badLink=true;await denied();badLink=false;
   settlementDenied=true;await denied();settlementDenied=false;
-  assert.equal((await proof()).plan.remainingTransaction.toFixed(),"56");
+  extraLedger=1;await denied();extraLedger=0;
+  originalLedger=3;await denied();originalLedger=4;
+  activeBill={...bill,lines:[{...bill.lines[0],businessPartyId:"foreign-party"},bill.lines[1]]};await denied();activeBill=bill;
+  activeStock={...stock,lines:[{...stock.lines[0],siteId:"foreign-site"},stock.lines[1]]};await denied();activeStock=stock;
+  activeInvoice={...invoice,businessPartyId:null};await denied();activeInvoice=invoice;
+  const verified=await proof();
+  assert.equal(verified.ledgerEvidence.basis,"ISOLATED_ORIGINAL_ENTRIES");
+  assert.equal(verified.ledgerEvidence.originalLedgerLines,4);assert.equal(verified.ledgerEvidence.otherLedgerLines,0);
+  assert.equal(verified.plan.remainingTransaction.toFixed(),"56");
 }
 
 // DB adapter: independent verified source documents and journal proofs.

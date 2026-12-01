@@ -14,8 +14,9 @@ const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECO
  * transaction snapshot. Differing functional GRNI amounts are NOT considered
  * reconciled merely because each historical journal is independently balanced.
  * Until the canonical original clearing adjustment is proved, refuse them.
- * A later posting contract must also authenticate the ledger residual and
- * lock the invoice, stock and period; this reader alone cannot authorize it. */
+ * Only isolated GL slices are supported; shared or untagged postings are
+ * rejected. A later posting contract must lock the invoice, stock and period;
+ * this reader alone cannot authorize it. */
 export async function proveUntouchedSupplierReturnFxSourceTx(
   tx:Prisma.TransactionClient,organizationId:string,
   input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal},
@@ -26,7 +27,7 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   const line=invoice?.items[0],match=invoice?.threeWayMatch;
   if(!config?.automaticPostingEnabled||config.inventoryValuationMethod!=="WEIGHTED_AVERAGE"||
     !invoice||invoice.organizationId!==organizationId||!invoice.postedAt||!invoice.purchaseId||!invoice.purchaseReceiptId||
-    invoice.assetId||invoice.expenseId||invoice.currencyCode===config.functionalCurrencyCode||
+    !invoice.businessPartyId||invoice.projectId||invoice.assetId||invoice.expenseId||invoice.currencyCode===config.functionalCurrencyCode||
     invoice.items.length!==1||!line||!line.catalogItemId||!invoice.taxTotal.isZero()||!line.taxAmount.isZero()||
     !invoice.amountPaid.isZero()||!invoice.amountCredited.isZero()||!invoice.amountCompensated.isZero()||
     !invoice.outstandingAmount.eq(invoice.grandTotal)||!invoice.subtotal.eq(invoice.grandTotal)||
@@ -80,12 +81,40 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   if(!paired(receiptJournal,stock.id,receiptClearing.id,receiptProof.functionalTotal)||
     !paired(journal,invoiceClearing.id,payable.id,invoiceProof.functionalTotal)||
     !receiptProof.functionalTotal.eq(invoiceProof.functionalTotal))return fail();
-  // Until the foreign monetary account carrying-value proof is implemented,
-  // reject any posted closing revaluation in the tenant since recognition.
+  // Prove a deliberately isolated GL slice, not an inferred allocation from
+  // the balance of a shared control account. The canonical receipt carries
+  // article/site dimensions; the invoice carries the supplier party.
+  // Untagged or ambiguous other entries are not safely attributable.
+  const warehouse=await tx.enterpriseWarehouse.findFirst({where:{organizationId,id:origin.warehouseId},select:{siteId:true}});
+  if(!warehouse?.siteId)return fail();
+  const receiptDimensions=(l:typeof journal.lines[number])=>
+    l.inventoryItemId===origin.inventoryItemId&&l.siteId===warehouse.siteId&&
+    l.businessPartyId==null&&l.projectId==null&&l.departmentId==null&&l.assetId==null;
+  const invoiceDimensions=(l:typeof journal.lines[number])=>
+    l.businessPartyId===invoice.businessPartyId&&l.inventoryItemId==null&&
+    l.siteId==null&&l.projectId==null&&l.departmentId==null&&l.assetId==null;
+  if(!receiptJournal.lines.every(receiptDimensions)||!journal.lines.every(invoiceDimensions))return fail();
+  const ledgerScope:Prisma.EnterpriseJournalLineWhereInput={
+    organizationId,journalEntry:{organizationId,status:{in:["POSTED","REVERSED"]}},
+    OR:[
+      {ledgerAccountId:stock.id,OR:[{inventoryItemId:origin.inventoryItemId},{inventoryItemId:null}]},
+      {ledgerAccountId:payable.id,OR:[{businessPartyId:invoice.businessPartyId},{businessPartyId:null}]},
+      {ledgerAccountId:receiptClearing.id,OR:[{inventoryItemId:origin.inventoryItemId},{businessPartyId:invoice.businessPartyId},{inventoryItemId:null,businessPartyId:null}]},
+    ],
+  };
+  // Include all dates and currencies: a later correction, opening balance,
+  // back-dated adjustment or reversal cannot disappear behind a date filter.
+  const otherLedgerLines=await tx.enterpriseJournalLine.count({where:{...ledgerScope,journalEntryId:{notIn:[receiptJournal.id,journal.id]}}});
+  if(otherLedgerLines!==0)return fail();
+  const originalLedgerLines=await tx.enterpriseJournalLine.count({where:{...ledgerScope,journalEntryId:{in:[receiptJournal.id,journal.id]}}});
+  if(originalLedgerLines!==4)return fail();
+  // Still refuse revaluation until there is a canonical attributed inverse
+  // proof; a tenant-wide close could lack the dimensions needed here.
   if(await tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseFxRevaluation",status:{in:["POSTED","REVERSED"]},accountingDate:{gte:receiptJournal.accountingDate}}}))return fail();
   const transactionAmount=exactInventoryQuantity(input.quantity).times(line.unitPrice);
   if(transactionAmount.decimalPlaces()>6)return fail();
   await assertSupplierReturnSettlementCoveredTx(tx,organizationId,invoice,transactionAmount,invoice.currencyCode);
   const plan=planSupplierReturnHistoricalFx({currencyCode:invoice.currencyCode,functionalCurrencyCode:config.functionalCurrencyCode,transactionTotal:invoice.grandTotal,receipt:receiptProof,invoice:invoiceProof,prior:[],transactionAmount});
-  return {plan,receiptJournalId:receiptJournal.id,invoiceJournalId:journal.id,stockAccountId:stock.id,clearingAccountId:receiptClearing.id,payableAccountId:payable.id,originCostLayerId:layer.id,receiptEventId:receiptEvent.id};
+  return {plan,receiptJournalId:receiptJournal.id,invoiceJournalId:journal.id,stockAccountId:stock.id,clearingAccountId:receiptClearing.id,payableAccountId:payable.id,originCostLayerId:layer.id,receiptEventId:receiptEvent.id,
+    ledgerEvidence:{basis:"ISOLATED_ORIGINAL_ENTRIES" as const,siteId:warehouse.siteId,businessPartyId:invoice.businessPartyId,originalLedgerLines,otherLedgerLines}};
 }

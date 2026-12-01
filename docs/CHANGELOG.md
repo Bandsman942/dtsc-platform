@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2D.2b.1 (DRAFT)
+
+- Garde de preuve GL isolé pour une acquisition FX intacte, contrôle des dimensions historiques et des lignes supplémentaires sur toutes dates/devises. QA ajoutée, aucune mutation ni migration. CI requise.
+
 ## 2026-12-01 — #1212 lot 2D.2a (DRAFT)
 
 - Preuve transactionnelle initiale des sources FX, garde des écarts GRNI non rapprochés, précision du taux conforme au schéma. QA ajoutée, lecture seule, aucune migration. CI requise.

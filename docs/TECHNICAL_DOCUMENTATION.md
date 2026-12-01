@@ -1,3 +1,5 @@
+> **#1212 lot 2D.2b.1 (DRAFT)** : preuve GL limitée à un périmètre isolé des quatre lignes d'origine, dimensions article/site et tiers, refus des autres lignes attribuables ou non dimensionnées. Aucun posting FX ; preuve des ajustements GRNI et comptes partagés restante.
+
 > **#1212 lot 2D.2a (DRAFT)** : lecteur des sources FX d'une acquisition intacte ; snapshots et comptes historiques, GRNI fonctionnel égal obligatoire, aucune réévaluation. Preuve GL et posting restant. CI requise.
 
 > **#1212 lot 2D.1 (DRAFT)** : plan arithmétique FX historique à bases stock/dette distinctes, allocation cumulative exacte, gain/perte équilibrés ; preuve GRNI et valeurs résiduelles requises avant activation. Aucune mutation FX.
