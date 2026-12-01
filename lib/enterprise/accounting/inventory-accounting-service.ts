@@ -121,6 +121,83 @@ export function proveOrdinaryInventoryIssueAllocation(
   return plan;
 }
 
+type OrdinaryReplayEvent = {
+  id:string;
+  recognizedAt:Date;
+  stockLotId:string;
+  storageLocationId:string|null;
+  kind:"RECEIPT"|"LOSS";
+  quantity:Prisma.Decimal;
+  unitCost:Prisma.Decimal;
+  totalCost:Prisma.Decimal;
+  exactTotalCostBasis:boolean;
+  layerId?:string;
+};
+
+/** Reconstruct both physical coordinates and accounting layers from a bounded
+ * chronological set of independently verified purchase/loss events. Never
+ * resolve equal recognition times by an arbitrary ID order. The caller must
+ * prove source documents/journals; this helper never reads or writes the DB. */
+export function replayOrdinaryPurchaseLossHistory(
+  events:ReadonlyArray<OrdinaryReplayEvent>,
+  storedLayers:ReadonlyArray<IssueCostLayer>,
+  balances:ReadonlyArray<{stockLotId:string|null;storageLocationId:string|null;quantityOnHand:Prisma.Decimal;quantityReserved:Prisma.Decimal}>,
+) {
+  const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
+  if(!events.length||events.length>100||!storedLayers.length||storedLayers.length>100||balances.length>100||
+    new Set(events.map(event=>event.id)).size!==events.length||
+    new Set(storedLayers.map(layer=>layer.id)).size!==storedLayers.length)return fail();
+  const key=(lot:string|null,location:string|null)=>JSON.stringify([lot,location]);
+  const physical=new Map<string,Prisma.Decimal>();
+  const accounting=new Map<string,IssueCostLayer>();
+  let previous=-Infinity;
+  for(const event of [...events].sort((a,b)=>a.recognizedAt.getTime()-b.recognizedAt.getTime())){
+    const timestamp=event.recognizedAt.getTime();
+    if(!event.id||!event.stockLotId||!Number.isFinite(timestamp)||timestamp<=previous||
+      !event.quantity.isFinite()||!event.quantity.gt(0)||event.quantity.decimalPlaces()>6||
+      !event.unitCost.isFinite()||!event.unitCost.gt(0)||event.unitCost.decimalPlaces()>6||
+      !event.totalCost.isFinite()||!event.totalCost.gt(0)||event.totalCost.decimalPlaces()>6||
+      event.exactTotalCostBasis)return fail();
+    previous=timestamp;
+    const coordinate=key(event.stockLotId,event.storageLocationId);
+    const current=physical.get(coordinate)??exactInventoryQuantity(0);
+    if(event.kind==="RECEIPT"){
+      const layer=storedLayers.find(row=>row.id===event.layerId);
+      if(!layer||accounting.has(layer.id)||physical.has(coordinate)||layer.exactTotalCostBasis||
+        !layer.quantity.eq(event.quantity)||!layer.unitCost.eq(event.unitCost)||!layer.totalCost.eq(event.totalCost)||
+        !exactInventoryQuantity(event.quantity).times(event.unitCost).eq(event.totalCost))return fail();
+      accounting.set(layer.id,{...layer,remainingQuantity:layer.quantity});
+      physical.set(coordinate,event.quantity);
+    }else if(event.kind==="LOSS"){
+      if(event.layerId!==undefined||current.lt(event.quantity))return fail();
+      const active=[...accounting.values()].filter(layer=>layer.remainingQuantity.gt(0));
+      const plan=proveOrdinaryInventoryIssueAllocation(active,event);
+      for(const residual of plan.residualLayers){
+        const layer=accounting.get(residual.id);
+        if(!layer)return fail();
+        accounting.set(layer.id,{...layer,remainingQuantity:residual.remainingQuantity});
+      }
+      physical.set(coordinate,current.minus(event.quantity));
+    }else return fail();
+  }
+  if(accounting.size!==storedLayers.length||storedLayers.some(layer=>!accounting.get(layer.id)?.remainingQuantity.eq(layer.remainingQuantity)))return fail();
+  const seen=new Set<string>();
+  let physicalQuantity=exactInventoryQuantity(0);
+  for(const balance of balances){
+    const coordinate=key(balance.stockLotId,balance.storageLocationId);
+    if(seen.has(coordinate)||!balance.quantityOnHand.isFinite()||balance.quantityOnHand.lt(0)||
+      !balance.quantityReserved.isZero()||
+      !(physical.get(coordinate)??exactInventoryQuantity(0)).eq(balance.quantityOnHand))return fail();
+    seen.add(coordinate);
+    physicalQuantity=physicalQuantity.plus(balance.quantityOnHand);
+  }
+  if([...physical].some(([coordinate,quantity])=>quantity.gt(0)&&!seen.has(coordinate)))return fail();
+  const accountingQuantity=[...accounting.values()].reduce((sum,layer)=>sum.plus(layer.remainingQuantity),exactInventoryQuantity(0));
+  const value=[...accounting.values()].reduce((sum,layer)=>sum.plus(exactInventoryQuantity(layer.remainingQuantity).times(layer.unitCost)),exactInventoryQuantity(0));
+  if(!physicalQuantity.eq(accountingQuantity))return fail();
+  return {quantity:accountingQuantity,value,layerCount:accounting.size};
+}
+
 export async function valueInventoryReceipt(
   organizationId: string,
   stockMovementId: string,

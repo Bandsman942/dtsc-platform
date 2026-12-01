@@ -560,7 +560,23 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const roundingLayers=[{id:"A",quantity:d(1),remainingQuantity:d(1),unitCost:d(5),totalCost:d(5),exactTotalCostBasis:false},{id:"B",quantity:d(2),remainingQuantity:d(2),unitCost:d(9),totalCost:d(18),exactTotalCostBasis:false}];
   const rounded=inventoryAccounting.planInventoryIssueAllocation(roundingLayers,d(1));
   assert.throws(()=>proof(roundingLayers,{quantity:d(1),unitCost:rounded.unitCost,totalCost:rounded.totalCost,exactTotalCostBasis:false}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
-  console.log("Historical ordinary CUMP proof: independent residual layers, exact cost conservation, refusal of drift or altered event");
+  const receipt=(layer,day)=>({id:"receipt-"+layer.id,recognizedAt:new Date(day),kind:"RECEIPT",stockLotId:"lot-"+layer.id,storageLocationId:null,layerId:layer.id,quantity:layer.quantity,unitCost:layer.unitCost,totalCost:layer.totalCost,exactTotalCostBasis:false});
+  const chronological=[receipt(replayLayers[0],"2026-10-01"),receipt(replayLayers[1],"2026-10-02"),{...loss,id:"loss",recognizedAt:new Date("2026-10-03"),kind:"LOSS",stockLotId:"lot-A",storageLocationId:null}];
+  const stored=replayLayers.map(layer=>({...layer,remainingQuantity:d(8)}));
+  const physical=[{stockLotId:"lot-A",storageLocationId:null,quantityOnHand:d(6),quantityReserved:d(0)},{stockLotId:"lot-B",storageLocationId:null,quantityOnHand:d(10),quantityReserved:d(0)}];
+  const history=(events=chronological,layers=stored,balances=physical)=>inventoryAccounting.replayOrdinaryPurchaseLossHistory(events,layers,balances);
+  assert.equal(history().quantity.toFixed(),"16");assert.equal(history().value.toFixed(),"112");
+  assert.equal(history([...chronological].reverse()).value.toFixed(),"112");
+  const rejected={code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"};
+  assert.throws(()=>history([chronological[0],{...chronological[1],recognizedAt:chronological[0].recognizedAt},chronological[2]]),rejected);
+  assert.throws(()=>history([chronological[0],chronological[1],{...chronological[2],stockLotId:"other"}]),rejected);
+  assert.throws(()=>history([chronological[0],chronological[1],{...chronological[2],id:chronological[0].id}]),rejected);
+  assert.throws(()=>history(chronological,[{...stored[0],remainingQuantity:d(6)},{...stored[1],remainingQuantity:d(10)}]),rejected);
+  assert.throws(()=>history(chronological,stored,[{...physical[0],quantityOnHand:d(8)},{...physical[1],quantityOnHand:d(8)}]),rejected);
+  assert.throws(()=>history(chronological,stored,[{...physical[0],quantityReserved:d(1)},physical[1]]),rejected);
+  assert.throws(()=>history(chronological,stored,[...physical,physical[0]]),rejected);
+  assert.throws(()=>history(chronological.slice(0,2)),rejected);
+  console.log("Historical ordinary CUMP proof: independent residual layers, exact cost conservation, refusal of drift or altered event; strict chronological purchase/loss replay and physical coordinates");
 }
 
 // Exact transfer cost, with independent destination proof. No database or

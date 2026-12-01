@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2C.3a (DRAFT)
+
+- Relecture chronologique pure des achats et pertes CUMP, rapprochement indépendant des soldes physiques et des couches comptables ; QA ajoutée. Aucune mutation activée ni migration. CI à certifier.
+
 ## 2026-12-01 — #1212 lot 2C.2 (DRAFT)
 
 - Factorisation du calcul de sortie CUMP et preuve arithmétique d'une allocation historique exacte ; QA ajoutée. Aucun changement de formule de posting voulu, aucun retour après consommation activé ni migration. CI à certifier.

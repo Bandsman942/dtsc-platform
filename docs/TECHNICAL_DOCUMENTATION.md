@@ -1,3 +1,5 @@
+> **#1212 lot 2C.3a (DRAFT)** : replay chronologique pur achat/perte, rapprochement distinct des coordonnées physiques et des couches CUMP, refus des dates ambiguës. Adaptateur de preuve PostgreSQL et activation des retours restent à développer.
+
 > **#1212 lot 2C.2 (DRAFT)** : calcul CUMP partagé entre posting et preuve arithmétique pure d'une sortie historique, conservation exacte des quantités/valeurs, refus des résidus non justifiés. Adaptateur transactionnel et retour après consommation non activés. CI requise.
 
 > **#1212 lot 2C.1 (DRAFT)** : détection des coûts historiques différents même sur couches épuisées, réutilisation du garde de preuve intégrale des pools mixtes ; consommation CUMP ordinaire non activée. CI requise.
