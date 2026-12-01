@@ -3792,7 +3792,7 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     expect(secondAfterLossReport.status,JSON.stringify(secondAfterLossReport.body)).toBe(201);
     const secondAfterLossReportRow=secondAfterLossReport.body.snapshot.find(r=>r.inventoryItemId===afterLossItem.id&&r.warehouseId===fixture.warehouse.id);
     expect(secondAfterLossReportRow).toMatchObject({valuationBasis:"VERIFIED_HISTORY"});
-    expect(new Prisma.Decimal(secondAfterLossReportRow.quantity).equals(17)&&new Prisma.Decimal(secondAfterLossReportRow.value).equals(121)).toBe(true);
+    expect(new Prisma.Decimal(secondAfterLossReportRow.quantity).equals(13)&&new Prisma.Decimal(secondAfterLossReportRow.value).equals(93)).toBe(true);
     const afterLossPhysical=await prisma.enterpriseInventoryBalance.findMany({where:{organizationId,inventoryItemId:afterLossItem.id,warehouseId:fixture.warehouse.id}});
     expect(afterLossPhysical.filter(row=>row.stockLotId===lossCheap.movement.stockLotId).reduce((sum,row)=>sum.plus(row.quantityOnHand),new Prisma.Decimal(0)).equals(4)).toBe(true);
     expect(afterLossPhysical.filter(row=>row.stockLotId===lossExpensive.movement.stockLotId).reduce((sum,row)=>sum.plus(row.quantityOnHand),new Prisma.Decimal(0)).equals(9)).toBe(true);
