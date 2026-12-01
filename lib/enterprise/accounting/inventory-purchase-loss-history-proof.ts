@@ -38,6 +38,9 @@ export async function proveOrdinaryPurchaseLossHistoryTx(
   if(events.length!==movements.length||journals.length!==movements.length||
     new Set(events.map(row=>row.stockMovementId)).size!==events.length||
     new Set(events.map(row=>row.journalEntryId)).size!==events.length)return fail();
+  const currentStock=await resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"INVENTORY",accountingDate:new Date()});
+  const currentClearing=await resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"GOODS_RECEIVED_CLEARING",accountingDate:new Date()});
+  if(currentStock.id===currentClearing.id)return fail();
   const replay:Array<ReplayEvent & {movementCreatedAt:Date}>=[];
   const recognized=(...dates:Date[])=>new Date(Math.max(...dates.map(date=>date.getTime())));
   for(const movement of movements){
@@ -93,7 +96,7 @@ export async function proveOrdinaryPurchaseLossHistoryTx(
       resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"INVENTORY",accountingDate:journal.accountingDate}),
       resolveSemanticPostingAccount(tx,{organizationId,mappingKey:receipt?"GOODS_RECEIVED_CLEARING":"OPERATING_EXPENSE",accountingDate:journal.accountingDate}),
     ]);
-    if(stock.id===counterpart.id||journal.lines.length!==2||
+    if(stock.id!==currentStock.id||(receipt&&counterpart.id!==currentClearing.id)||stock.id===counterpart.id||journal.lines.length!==2||
       !journal.lines.some(row=>row.ledgerAccountId===(receipt?stock.id:counterpart.id)&&row.debit.eq(event.totalCost)&&row.credit.isZero())||
       !journal.lines.some(row=>row.ledgerAccountId===(receipt?counterpart.id:stock.id)&&row.credit.eq(event.totalCost)&&row.debit.isZero()))return fail();
     replay.push({id:movement.id,kind:receipt?"RECEIPT":"LOSS",stockLotId:movement.stockLotId,storageLocationId:movement.storageLocationId,

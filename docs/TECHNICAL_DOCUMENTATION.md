@@ -1,3 +1,5 @@
+> **#1212 lot 2C.4a (DRAFT)** : premier retour après historique achat/perte intégralement prouvé, sans taxe, conversion ni avoir antérieur ; mutation canonique réutilisée, second retour bloqué jusqu'au replay combiné. E2E ajouté, CI requise.
+
 > **#1212 lot 2C.3b (DRAFT)** : adaptateur DB lecture seule achat/perte, pièces et comptes historiques, chronologie stricte, QA ajoutée. Aucun retour après consommation activé ; CI requise.
 
 > **#1212 lot 2C.3a (DRAFT)** : replay chronologique pur achat/perte, rapprochement distinct des coordonnées physiques et des couches CUMP, refus des dates ambiguës. Adaptateur de preuve PostgreSQL et activation des retours restent à développer.
