@@ -3710,6 +3710,8 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     const afterLossEvent=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:afterLossDispatched.dispatchAccountingEventId}});
     const afterLossJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:afterLossEvent.journalEntryId}});
     expect(afterLossEvent.totalCost.equals(10)&&afterLossJournal.totalDebit.equals(10)&&afterLossJournal.totalCredit.equals(10)).toBe(true);
+    const beforeReconciliation=await context.owner.request.get(lossExpensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(lossExpensive.movement.id)+"&quantity=1");
+    expect(beforeReconciliation.status()).toBe(409);
     const afterLossReceiptTrace=await context.owner.request.get(lossCheap.path+"?view=receipt-lots&movementId="+encodeURIComponent(lossCheap.movement.id));
     expect(afterLossReceiptTrace.status()).toBe(200);
     const afterLossCreditDay=(await afterLossReceiptTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
@@ -3736,9 +3738,64 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     const afterLossRow=afterLossReport.body.snapshot.find(r=>r.inventoryItemId===afterLossItem.id&&r.warehouseId===fixture.warehouse.id);
     expect(afterLossRow).toMatchObject({valuationBasis:"VERIFIED_HISTORY"});
     expect(new Prisma.Decimal(afterLossRow.quantity).equals(14)&&new Prisma.Decimal(afterLossRow.value).equals(102)).toBe(true);
-    // Combined loss+return replay is deliberately not enabled yet.
+    // A previous fully reconciled return permits another origin in the
+    // same CUMP pool, but not more than either residual quantity.
     const nextAfterLoss=await context.owner.request.get(lossCheap.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(lossCheap.movement.id)+"&quantity=1");
-    expect(nextAfterLoss.status()).toBe(409);
+    expect(nextAfterLoss.status(),await nextAfterLoss.text()).toBe(200);
+    expect(await nextAfterLoss.json()).toMatchObject({remaining:"4",unitCost:"5",totalCost:"5",creditTotal:"5",canSubmitRequest:true});
+    const overAccounting=await context.owner.request.get(lossExpensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(lossExpensive.movement.id)+"&quantity=9");
+    expect(overAccounting.status()).toBe(409);
+    const lossCheapAfterFirstReturn=await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossCheap.layer.id}});
+    const secondAfterLoss=await context.owner.request.get(lossExpensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(lossExpensive.movement.id)+"&quantity=1");
+    expect(secondAfterLoss.status(),await secondAfterLoss.text()).toBe(200);
+    expect(await secondAfterLoss.json()).toMatchObject({remaining:"10",unitCost:"9",totalCost:"9",creditTotal:"9",canSubmitRequest:true});
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossExpensive.layer.id}})).toEqual(afterLossExpensiveBefore);
+    const secondAfterLossRequest=await post(context.owner,lossExpensive.path+"?action=submit-supplier-return",{movementId:lossExpensive.movement.id,quantity:"1",reason:"Second acquisition return after loss and reconciled first return",approverUserId:fixture.settler.id,idempotencyKey:afterLossSku+"-return-B"});
+    expect(secondAfterLossRequest.status,JSON.stringify(secondAfterLossRequest.body)).toBe(201);
+    const secondAfterLossId=secondAfterLossRequest.body.request.id;
+    const secondAfterLossCoord=await context.settler.request.get(base+"/approvals/"+secondAfterLossRequest.body.approvalId+"/coordination");
+    expect(secondAfterLossCoord.status()).toBe(200);const secondAfterLossReview=await secondAfterLossCoord.json();
+    const secondAfterLossDecision=await post(context.settler,base+"/approvals/"+secondAfterLossRequest.body.approvalId+"/actions",{action:"APPROVE",revision:secondAfterLossReview.approval.revision,reviewedVersionId:secondAfterLossReview.versions[0].id});
+    expect(secondAfterLossDecision.status,JSON.stringify(secondAfterLossDecision.body)).toBe(200);
+    const secondAfterLossApproved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondAfterLossId}});
+    const secondAfterLossShip=await post(context.owner,lossExpensive.path+"?action=dispatch-supplier-return",{requestId:secondAfterLossId,revision:secondAfterLossApproved.revision,dispatchReference:afterLossSku+"-SHIP-B"});
+    expect(secondAfterLossShip.status,JSON.stringify(secondAfterLossShip.body)).toBe(200);
+    const secondAfterLossDispatched=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondAfterLossId}});
+    const secondAfterLossEvent=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:secondAfterLossDispatched.dispatchAccountingEventId}});
+    const secondAfterLossMovement=await prisma.enterpriseStockMovement.findUniqueOrThrow({where:{id:secondAfterLossDispatched.dispatchMovementId}});
+    const secondAfterLossJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:secondAfterLossEvent.journalEntryId}});
+    expect(secondAfterLossEvent.totalCost.equals(9)&&secondAfterLossJournal.totalDebit.equals(9)&&secondAfterLossJournal.totalCredit.equals(9)).toBe(true);
+    const secondAfterLossTrace=await context.owner.request.get(lossExpensive.path+"?view=receipt-lots&movementId="+encodeURIComponent(lossExpensive.movement.id));
+    expect(secondAfterLossTrace.status()).toBe(200);
+    const secondAfterLossDay=(await secondAfterLossTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+    const secondAfterLossCredit=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:lossExpensive.invoice.id,supplierReturnId:secondAfterLossId,supplierCreditReference:afterLossSku+"-CREDIT-B",creditDate:secondAfterLossDay,reason:"Second exact acquisition credit after loss",items:[{sourceInvoiceItemId:secondAfterLossApproved.supplierInvoiceItemId,description:afterLossProduct.name,quantity:"1",unitPrice:"9"}]});
+    expect(secondAfterLossCredit.status,JSON.stringify(secondAfterLossCredit.body)).toBe(201);
+    const secondAfterLossCreditPath=base+"/supplier-credit-notes/"+secondAfterLossCredit.body.creditNote.id;
+    const secondAfterLossSubmitted=await post(context.owner,secondAfterLossCreditPath+"/transition",{action:"SUBMIT",revision:secondAfterLossCredit.body.creditNote.revision,approverUserId:fixture.settler.id});
+    expect(secondAfterLossSubmitted.status,JSON.stringify(secondAfterLossSubmitted.body)).toBe(200);
+    const secondAfterLossCreditApproved=await post(context.settler,secondAfterLossCreditPath+"/transition",{action:"APPROVE",revision:secondAfterLossSubmitted.body.creditNote.revision});
+    expect(secondAfterLossCreditApproved.status,JSON.stringify(secondAfterLossCreditApproved.body)).toBe(200);
+    await ensureStepUp(context.owner,ownerPassword);
+    const secondAfterLossCreditPosted=await post(context.owner,secondAfterLossCreditPath+"/post",{revision:secondAfterLossCreditApproved.body.creditNote.revision});
+    expect(secondAfterLossCreditPosted.status,JSON.stringify(secondAfterLossCreditPosted.body)).toBe(200);
+    expect((await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondAfterLossId}})).status).toBe("RECONCILED");
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:lossCheap.invoice.id}})).outstandingAmount.equals(40)).toBe(true);
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:lossExpensive.invoice.id}})).outstandingAmount.equals(81)).toBe(true);
+    const afterLossResidualLayers=await prisma.enterpriseInventoryCostLayer.findMany({where:{organizationId,inventoryItemId:afterLossItem.id}});
+    expect(afterLossResidualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity),new Prisma.Decimal(0)).equals(13)).toBe(true);
+    expect(afterLossResidualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity.times(row.unitCost)),new Prisma.Decimal(0)).equals(93)).toBe(true);
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossCheap.layer.id}})).toEqual(lossCheapAfterFirstReturn);
+    expect((await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossExpensive.layer.id}})).remainingQuantity.equals(7)).toBe(true);
+    const secondAfterLossCutoff=recognized(secondAfterLossMovement.occurredAt,secondAfterLossMovement.createdAt,secondAfterLossEvent.createdAt,secondAfterLossJournal.accountingDate,secondAfterLossJournal.postedAt);
+    expect(secondAfterLossCutoff.getTime()).toBeGreaterThanOrEqual(afterLossCutoff.getTime());
+    const secondAfterLossReport=await post(context.owner,base+"/financial-statements",{statementType:"INVENTORY_VALUATION",periodStart:new Date(lossCheap.cutoff.getTime()-86400000).toISOString(),periodEnd:secondAfterLossCutoff.toISOString(),currencyCode:fixture.currencyCode,publish:false});
+    expect(secondAfterLossReport.status,JSON.stringify(secondAfterLossReport.body)).toBe(201);
+    const secondAfterLossReportRow=secondAfterLossReport.body.snapshot.find(r=>r.inventoryItemId===afterLossItem.id&&r.warehouseId===fixture.warehouse.id);
+    expect(secondAfterLossReportRow).toMatchObject({valuationBasis:"VERIFIED_HISTORY"});
+    expect(new Prisma.Decimal(secondAfterLossReportRow.quantity).equals(17)&&new Prisma.Decimal(secondAfterLossReportRow.value).equals(121)).toBe(true);
+    const afterLossPhysical=await prisma.enterpriseInventoryBalance.findMany({where:{organizationId,inventoryItemId:afterLossItem.id,warehouseId:fixture.warehouse.id}});
+    expect(afterLossPhysical.filter(row=>row.stockLotId===lossCheap.movement.stockLotId).reduce((sum,row)=>sum.plus(row.quantityOnHand),new Prisma.Decimal(0)).equals(4)).toBe(true);
+    expect(afterLossPhysical.filter(row=>row.stockLotId===lossExpensive.movement.stockLotId).reduce((sum,row)=>sum.plus(row.quantityOnHand),new Prisma.Decimal(0)).equals(9)).toBe(true);
 
     }
 

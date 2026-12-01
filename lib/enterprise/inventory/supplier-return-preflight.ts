@@ -11,6 +11,7 @@ import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-
 import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { inventoryCostLayerValue } from "@/lib/enterprise/accounting/inventory-cost-basis";
 import { proveOrdinaryPurchaseLossHistoryTx } from "@/lib/enterprise/accounting/inventory-purchase-loss-history-proof";
+import { assertSupplierReturnSettlementCoveredTx } from "@/lib/enterprise/accounting/supplier-return-settlement";
 import { assertSupplierReturnJournalBasisTx, assertReconciledMixedSupplierReturnPoolTx, hasHistoricalMixedSupplierReturnPoolTx, deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 
 export type SupplierReturnCoordinates = {
@@ -117,11 +118,11 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
       inventoryItemId:origin.inventoryItemId,warehouseId:origin.warehouseId,unitCost:poolUnitCost,
     });
   // A loss anywhere in the pool can consume the accounting layer of an
-  // otherwise physically untouched lot. Only the fully proved first return
-  // after purchase/loss history is supported; prior returns require a combined replay.
+  // otherwise physically untouched lot. Authenticate the entire purchase,
+  // loss and reconciled debt-only return history before permitting another.
   const poolLoss=await tx.enterpriseStockMovement.findFirst({where:{...coordinates,direction:"OUT",movementType:"LOT_WRITE_OFF"},select:{id:true}});
   if(poolLoss||!alreadyLost.isZero()){
-    if(supplement||residualBasis||!alreadyReturned.isZero())blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+    if(supplement||residualBasis)blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
     try{
       await proveOrdinaryPurchaseLossHistoryTx(tx,organizationId,{
         inventoryItemId:origin.inventoryItemId,warehouseId:origin.warehouseId,currencyCode:receiptValue.currencyCode,
@@ -175,12 +176,11 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     invoice.items.length !== 1 || invoiceItems.length !== 1 || !invoiceItems[0].quantity.equals(receiptItem.quantityReceived) ||
     !invoiceItems[0].unitPrice.equals(creditUnitPrice) || (!residualBasis && !exactInventoryQuantity(receiptValue.unitCost).times(factor).eq(creditUnitPrice)) ||
     !invoiceItems[0].netAmount.equals(money(exactInventoryQuantity(receiptItem.quantityReceived).times(creditUnitPrice)))) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
-  if(poolLoss&&(!invoice.taxTotal.isZero()||commercial||!invoice.amountCredited.isZero()))blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+  if(poolLoss&&(!invoice.taxTotal.isZero()||commercial))blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
   const [invoiceJournal, credits] = await Promise.all([
     tx.enterpriseJournalEntry.findFirst({ where: { organizationId, sourceEntityType: "EnterpriseSupplierInvoice", sourceEntityId: invoice.id, postingEvent: "SUPPLIER_INVOICE_POSTED", status: "POSTED" }, include: { lines: true } }),
     tx.enterpriseSupplierCreditNote.count({ where: { organizationId, supplierInvoiceId: invoice.id, status: { notIn: ["CANCELLED", "REJECTED"] } } }),
   ]);
-  if(poolLoss&&credits)blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
   if (!invoiceJournal || !invoice.subtotal.equals(invoiceItems[0].netAmount) || !invoice.taxTotal.equals(invoiceItems[0].taxAmount) || !invoice.taxTotal.equals(receiptItem.purchaseItem.taxAmount) || !invoice.grandTotal.equals(invoice.subtotal.plus(invoice.taxTotal))) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
   let prior: Awaited<ReturnType<typeof readPriorReconciledSupplierReturnCreditsTx>> = [];
   try {
@@ -264,6 +264,9 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     if(!next.netAmount.equals(residualBasis?totalCost:money(exactInventoryQuantity(qty).times(receiptValue.unitCost))) || !next.taxAmount.equals(supplement?nonrecoverableTaxAmount:recoverableTaxAmount) || !next.totalAmount.equals(totalCost.plus(recoverableTaxAmount))) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
   } catch(error) { if(error instanceof EnterpriseAccountingError) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED"); throw error; }
   if (!unitCost.gt(0) || (residualBasis && !totalCost.eq(money(exactInventoryQuantity(commercialQuantity).times(creditUnitPrice)))) || !totalCost.gt(0) || totalCost.plus(recoverableTaxAmount).gt("99999999999999.999999")) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+  // This combined replay does not yet authenticate claim-based credits.
+  // Do not create a new claim that would strand the pool on the next return.
+  if(poolLoss)await assertSupplierReturnSettlementCoveredTx(tx,organizationId,invoice,totalCost,invoice.currencyCode);
   const commercialEvidence = commercial ? {...commercial, commercialCapitalizedTax:nonrecoverableTaxAmount} : null;
   return { origin, receipt, receiptItem, invoice, invoiceItem: invoiceItems[0], originLayer, receiptValue,
     remaining, currencyCode: receiptValue.currencyCode, unitCost, creditUnitPrice, commercial:commercialEvidence, exactTotalCostBasis:residualBasis, totalCost, recoverableTaxAmount, nonrecoverableTaxAmount, creditTotal: money(totalCost.plus(recoverableTaxAmount)) };

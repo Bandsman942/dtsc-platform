@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2C.4b.2b (DRAFT)
+
+- Activation des retours successifs après historique achat/perte/retours prouvé ; refus des expéditions non réconciliées et des dépassements physiques/comptables. Recette HTTP ajoutée, aucune migration. CI à certifier.
+
 ## 2026-12-01 — #1212 lot 2C.4b.2a (DRAFT)
 
 - Preuve transactionnelle des retours historiques réconciliés dans le replay achat/perte, avec rapprochement des avoirs et comptes historiques. QA de délégates ajoutée ; pas de mutation nouvelle ni migration. CI à certifier.

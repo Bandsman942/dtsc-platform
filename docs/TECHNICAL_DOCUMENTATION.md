@@ -1,3 +1,5 @@
+> **#1212 lot 2C.4b.2b (DRAFT)** : activation du replay complet des retours après pertes avec avoirs réconciliés et continuité du compte fournisseur ; dette disponible obligatoire, sans taxe/conversion/claim. Recette HTTP étendue, CI requise.
+
 > **#1212 lot 2C.4b.2a (DRAFT)** : adaptateur de preuve des retours réconciliés sans taxe ni claim, réutilisation du rapprochement canonique des avoirs et contrôle des écritures. Lecture seule, activation des retours successifs non effectuée.
 
 > **#1212 lot 2C.4b.1 (DRAFT)** : replay pur combiné achat/perte/retour, provenance et coût exact de la couche d'acquisition, double borne et valeur conservée. Adaptateur de preuve des avoirs restant, aucune activation des retours successifs.

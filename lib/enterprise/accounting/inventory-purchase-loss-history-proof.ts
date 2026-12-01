@@ -50,7 +50,7 @@ export async function proveOrdinaryPurchaseLossHistoryTx(
     new Set(returns.map(row=>row.dispatchMovementId)).size!==returns.length||
     new Set(returns.map(row=>row.supplierCreditNoteId)).size!==returns.length||
     new Set(returns.map(row=>row.creditJournalEntryId)).size!==returns.length)return fail();
-  const checkedInvoices=new Set<string>();
+  const checkedInvoices=new Map<string,string>();
   const replay:Array<ReplayEvent & {movementCreatedAt:Date}>=[];
   const recognized=(...dates:Date[])=>new Date(Math.max(...dates.map(date=>date.getTime())));
   for(const movement of movements){
@@ -155,7 +155,7 @@ export async function proveOrdinaryPurchaseLossHistoryTx(
           invoiceJournal.lines.length!==2||
           !invoiceJournal.lines.some(l=>l.ledgerAccountId===clearing.id&&l.debit.eq(invoice.grandTotal)&&l.credit.isZero())||
           !invoiceJournal.lines.some(l=>l.ledgerAccountId===payable.id&&l.credit.eq(invoice.grandTotal)&&l.debit.isZero()))return fail();
-        checkedInvoices.add(invoice.id);
+        checkedInvoices.set(invoice.id,payable.id);
       }
       const credit=await tx.enterpriseJournalEntry.findFirst({where:{organizationId,id:row.creditJournalEntryId},include:{lines:true}});
       if(!credit)return fail();
@@ -164,7 +164,8 @@ export async function proveOrdinaryPurchaseLossHistoryTx(
         resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"GOODS_RECEIVED_CLEARING",accountingDate:credit.accountingDate}),
         resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"ACCOUNTS_PAYABLE",accountingDate:credit.accountingDate}),
       ]);
-      if(clearing.id!==currentClearing.id||payable.id===clearing.id||payable.id===currentStock.id||credit.lines.length!==2||
+      if(clearing.id!==currentClearing.id||payable.id!==checkedInvoices.get(row.supplierInvoiceId)||
+        payable.id===clearing.id||payable.id===currentStock.id||credit.lines.length!==2||
         !credit.lines.some(l=>l.ledgerAccountId===payable.id&&l.debit.eq(row.totalCost)&&l.credit.isZero())||
         !credit.lines.some(l=>l.ledgerAccountId===clearing.id&&l.credit.eq(row.totalCost)&&l.debit.isZero()))return fail();
       // Stock chronology uses dispatch, not the later supplier-credit date.
