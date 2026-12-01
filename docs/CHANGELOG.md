@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2C.4b.2a (DRAFT)
+
+- Preuve transactionnelle des retours historiques réconciliés dans le replay achat/perte, avec rapprochement des avoirs et comptes historiques. QA de délégates ajoutée ; pas de mutation nouvelle ni migration. CI à certifier.
+
 ## 2026-12-01 — #1212 lot 2C.4b.1 (DRAFT)
 
 - Replay chronologique des pertes CUMP et retours successifs sur couche d'acquisition identifiée ; tests ajoutés, aucune mutation activée ni migration. CI requise.

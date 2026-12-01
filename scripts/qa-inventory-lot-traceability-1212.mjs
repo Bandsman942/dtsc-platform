@@ -602,7 +602,14 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
 // DB adapter: independent verified source documents and journal proofs.
 {
   mocks["@/lib/enterprise/accounting/inventory-accounting-service"]=inventoryAccounting;
+  const previousCreditMock=mocks["@/lib/enterprise/accounting/supplier-return-credit-reconciliation"];
+  let priorCalls=0,denyPrior=false;
+  mocks["@/lib/enterprise/accounting/supplier-return-credit-reconciliation"]={...previousCreditMock,readPriorReconciledSupplierReturnCreditsTx:async(_tx,org,input,rows)=>{
+    assert.equal(org,"org-a");assert.equal(input.sourceMovementId,"mA");assert.equal(input.originCostLayerId,"layerA");assert.equal(input.receiptAccountingEventId,"e0");
+    assert.equal(rows.length,1);priorCalls++;if(denyPrior)return [];return [{}];
+  }};
   const adapter=load("lib/enterprise/accounting/inventory-purchase-loss-history-proof.ts");
+  mocks["@/lib/enterprise/accounting/supplier-return-credit-reconciliation"]=previousCreditMock;
   const scope={organizationId:"org-a",inventoryItemId:"proof-item",warehouseId:"proof-wh"};
   const t=n=>new Date(Date.UTC(2026,9,n,12));
   const moves=[...["A","B"].map((lot,i)=>({...scope,id:"m"+lot,stockLotId:"lot-"+lot,storageLocationId:null,direction:"IN",movementType:"PURCHASE_RECEIPT",sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:"r"+lot,sourceLineId:"line"+lot,quantity:d(10),createdAt:t(i+1),occurredAt:t(i+1)})),{...scope,id:"loss",stockLotId:"lot-A",storageLocationId:null,direction:"OUT",movementType:"LOT_WRITE_OFF",sourceEntityType:"EnterpriseStockAdjustment",sourceEntityId:"adj",sourceLineId:null,quantity:d(4),createdAt:t(3),occurredAt:t(3),createdByUserId:"approver",idempotencyKey:"lot-write-off:adj"}];
@@ -611,12 +618,12 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const balances=[{...scope,stockLotId:"lot-A",storageLocationId:null,quantityOnHand:d(6),quantityReserved:d(0)},{...scope,stockLotId:"lot-B",storageLocationId:null,quantityOnHand:d(10),quantityReserved:d(0)}];
   const makeJournal=(event,i)=>({id:"j"+i,organizationId:"org-a",sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:event.id,postingEvent:i===2?"INVENTORY_LOSS_VALUED":"INVENTORY_RECEIPT_VALUED",postingVersion:1,status:"POSTED",functionalCurrencyCode:"USD",totalDebit:event.totalCost,totalCredit:event.totalCost,accountingDate:t(i+1),postedAt:t(i+1),reversedAt:null,reversalOfEntryId:null,lines:[i===2?"OPERATING_EXPENSE":"INVENTORY",i===2?"INVENTORY":"GOODS_RECEIVED_CLEARING"].map((account,j)=>({organizationId:"org-a",journalEntryId:"j"+i,ledgerAccountId:account,debit:j?d(0):event.totalCost,credit:j?event.totalCost:d(0),transactionCurrencyCode:"USD",exchangeRate:d(1),transactionAmount:event.totalCost,functionalAmount:event.totalCost}))});
   const journals=events.map(makeJournal);
-  let activeJournals=journals,activeMoves=moves,activeEvents=events,activeBalances=balances,missingLink=false,badApproval=false,reversal=0;
+  let activeJournals=journals,activeMoves=moves,activeEvents=events,activeBalances=balances,activeLayers=layers,activeReturns=[],missingLink=false,badApproval=false,reversal=0;
   const scoped=({where,take})=>{assert.equal(where.organizationId,scope.organizationId);assert.equal(where.inventoryItemId,scope.inventoryItemId);assert.equal(where.warehouseId,scope.warehouseId);assert.equal(take,101);};
   const tx={
     enterpriseFinanceConfiguration:{findUnique:async()=>({inventoryValuationMethod:"WEIGHTED_AVERAGE",functionalCurrencyCode:"USD"})},
     enterpriseInventoryItem:{findFirst:async()=>({catalogItemId:"cat"})},
-    enterpriseInventoryCostLayer:{findMany:async args=>{scoped(args);return layers;}},
+    enterpriseInventoryCostLayer:{findMany:async args=>{scoped(args);return activeLayers;}},
     enterpriseStockMovement:{findMany:async args=>{scoped(args);return activeMoves;}},
     enterpriseInventoryBalance:{findMany:async args=>{scoped(args);return activeBalances;}},
     enterpriseInventoryAcquisitionCostSupplement:{count:async()=>0},
@@ -641,6 +648,25 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   activeEvents=[...events.slice(0,2),{...events[2],organizationId:"other"}];await denied();activeEvents=events;
   activeBalances=[{...balances[0],quantityOnHand:d(8)},{...balances[1],quantityOnHand:d(8)}];await denied();activeBalances=balances;
   assert.equal((await proof()).quantity.toFixed(),"16");
+  const returnMove={...scope,id:"return-A",stockLotId:"lot-A",storageLocationId:null,direction:"OUT",movementType:"SUPPLIER_RETURN_OUT",sourceEntityType:"EnterpriseSupplierReturnRequest",sourceEntityId:"rtv-A",sourceLineId:"lineA",quantity:d(2),createdAt:t(4),occurredAt:t(4)};
+  const returnEvent={...events[0],id:"e3",stockMovementId:returnMove.id,eventType:"SUPPLIER_RETURN",quantity:d(2),totalCost:d(10),journalEntryId:"j3",createdAt:t(4)};
+  const journalFor=(id,sourceEntityType,sourceEntityId,postingEvent,amount,accounts,day)=>({...makeJournal({...returnEvent,totalCost:d(amount)},3),id,sourceEntityType,sourceEntityId,postingEvent,accountingDate:t(day),postedAt:t(day),lines:accounts.map((account,j)=>({organizationId:"org-a",journalEntryId:id,ledgerAccountId:account,debit:j?d(0):d(amount),credit:j?d(amount):d(0),transactionCurrencyCode:"USD",exchangeRate:d(1),transactionAmount:d(amount),functionalAmount:d(amount)}))});
+  const stockJournal=journalFor("j3","EnterpriseInventoryAccountingEvent","e3","INVENTORY_SUPPLIER_RETURN_VALUED",10,["GOODS_RECEIVED_CLEARING","INVENTORY"],4);
+  const invoiceJournal=journalFor("invoice-j","EnterpriseSupplierInvoice","invoice-A","SUPPLIER_INVOICE_POSTED",50,["GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"],1);
+  const creditJournal=journalFor("credit-j","EnterpriseSupplierCreditNote","credit-A","SUPPLIER_CREDIT_NOTE_POSTED",10,["ACCOUNTS_PAYABLE","GOODS_RECEIVED_CLEARING"],5);
+  const row={...scope,id:"rtv-A",sourceMovementId:"mA",originCostLayerId:"layerA",receiptAccountingEventId:"e0",receiptId:"rA",receiptItemId:"lineA",purchaseId:"purchaseA",supplierId:"supplier",supplierInvoiceId:"invoice-A",supplierInvoiceItemId:"item-A",supplierCreditNoteId:"credit-A",supplierCreditReference:"CN-A",creditJournalEntryId:"credit-j",dispatchMovementId:returnMove.id,dispatchAccountingEventId:"e3",stockLotId:"lot-A",storageLocationId:null,currencyCode:"USD",status:"RECONCILED",dispatchedAt:t(4),reconciledAt:t(5),quantity:d(2),unitCost:d(5),totalCost:d(10),recoverableTaxAmount:d(0),commercialCapitalizedTax:d(0),exactTotalCostBasis:false};
+  activeMoves=[...moves,returnMove];activeEvents=[...events,returnEvent];activeJournals=[...journals,stockJournal];
+  activeLayers=[{...layers[0],remainingQuantity:d(6)},layers[1]];activeBalances=[{...balances[0],quantityOnHand:d(4)},balances[1]];activeReturns=[row];
+  tx.enterpriseSupplierReturnRequest={findMany:async args=>{assert.equal(args.where.organizationId,"org-a");assert.equal(args.take,101);return activeReturns;}};
+  tx.enterpriseSupplierInvoice={findFirst:async()=>({id:"invoice-A",status:"POSTED",postedAt:t(1),currencyCode:"USD",taxTotal:d(0),subtotal:d(50),grandTotal:d(50),threeWayMatch:{status:"MATCHED"},items:[{id:"item-A",catalogItemId:"cat",quantity:d(10),unitPrice:d(5),netAmount:d(50),totalAmount:d(50),taxAmount:d(0)}]})};
+  let activeCreditJournal=creditJournal;
+  tx.enterpriseJournalEntry.findFirst=async({where})=>where.id==="credit-j"?activeCreditJournal:invoiceJournal;
+  assert.equal((await proof()).value.toFixed(),"102");assert.equal(priorCalls,1);
+  activeReturns=[{...row,status:"DISPATCHED"}];await denied();activeReturns=[row];
+  activeReturns=[{...row,settlementClaimAmount:d(10)}];await denied();activeReturns=[row];
+  denyPrior=true;await denied();denyPrior=false;
+  activeCreditJournal={...creditJournal,lines:[{...creditJournal.lines[0],ledgerAccountId:"OPERATING_EXPENSE"},creditJournal.lines[1]]};await denied();activeCreditJournal=creditJournal;
+  assert.equal((await proof()).quantity.toFixed(),"14");
 }
 
 // Exact transfer cost, with independent destination proof. No database or

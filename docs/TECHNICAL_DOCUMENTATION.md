@@ -1,3 +1,5 @@
+> **#1212 lot 2C.4b.2a (DRAFT)** : adaptateur de preuve des retours réconciliés sans taxe ni claim, réutilisation du rapprochement canonique des avoirs et contrôle des écritures. Lecture seule, activation des retours successifs non effectuée.
+
 > **#1212 lot 2C.4b.1 (DRAFT)** : replay pur combiné achat/perte/retour, provenance et coût exact de la couche d'acquisition, double borne et valeur conservée. Adaptateur de preuve des avoirs restant, aucune activation des retours successifs.
 
 > **#1212 lot 2C.4a (DRAFT)** : premier retour après historique achat/perte intégralement prouvé, sans taxe, conversion ni avoir antérieur ; mutation canonique réutilisée, second retour bloqué jusqu'au replay combiné. E2E ajouté, CI requise.
