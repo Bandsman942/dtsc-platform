@@ -599,6 +599,34 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   console.log("Historical ordinary CUMP proof: strict chronological purchase/loss/return replay, exact original acquisition allocation and independent physical/accounting bounds");
 }
 
+// Historical FX: allocate stock and payable carrying values independently.
+// No current exchange-rate lookup or mutation in this arithmetic module.
+{
+  const {planSupplierReturnHistoricalFx:plan}=load("lib/enterprise/accounting/supplier-return-fx-plan.ts");
+  const base={currencyCode:"USD",functionalCurrencyCode:"CDF",transactionTotal:d(70),receipt:{rate:d("2800.125"),functionalTotal:d("196008.75")},invoice:{rate:d(2850),functionalTotal:d(199500)},prior:[],transactionAmount:d(14)};
+  const first=plan(base);
+  assert.equal(first.stockFunctional.toFixed(),"39201.75");assert.equal(first.clearingFunctional.toFixed(),"39201.75");
+  assert.equal(first.payableFunctional.toFixed(),"39900");assert.equal(first.fxGain.toFixed(),"698.25");assert.equal(first.fxLoss.toFixed(),"0");
+  assert.equal(first.remainingTransaction.toFixed(),"56");
+  const full=plan({...base,prior:[first],transactionAmount:d(56)});
+  assert.equal(full.stockFunctional.plus(first.stockFunctional).toFixed(),"196008.75");
+  assert.equal(full.payableFunctional.plus(first.payableFunctional).toFixed(),"199500");
+  assert.equal(full.remainingStockFunctional.toFixed(),"0");assert.equal(full.remainingPayableFunctional.toFixed(),"0");
+  const loss=plan({...base,receipt:base.invoice,invoice:base.receipt});
+  assert.equal(loss.fxLoss.toFixed(),"698.25");assert.equal(loss.fxGain.toFixed(),"0");
+  const equal=plan({...base,invoice:base.receipt});
+  assert.equal(equal.fxLoss.toFixed(),"0");assert.equal(equal.fxGain.toFixed(),"0");
+  const identity=plan({...base,functionalCurrencyCode:"USD",receipt:{rate:d(1),functionalTotal:d(70)},invoice:{rate:d(1),functionalTotal:d(70)}});
+  assert.equal(identity.stockFunctional.toFixed(),"14");
+  const tiny={currencyCode:"USD",functionalCurrencyCode:"CDF",transactionTotal:d("0.000003"),receipt:{rate:d("1.5"),functionalTotal:d("0.000005")},invoice:{rate:d(2),functionalTotal:d("0.000006")},transactionAmount:d("0.000001"),prior:[]};
+  const a=plan(tiny),b=plan({...tiny,prior:[a]}),c=plan({...tiny,prior:[a,b]});
+  assert.equal(a.stockFunctional.plus(b.stockFunctional).plus(c.stockFunctional).toFixed(),"0.000005");
+  assert.equal(c.remainingStockFunctional.toFixed(),"0");assert.equal(c.remainingPayableFunctional.toFixed(),"0");
+  const denied={code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"};
+  for(const change of [{transactionAmount:d(71)},{transactionAmount:d(0)},{transactionAmount:d("0.0000001")},{functionalCurrencyCode:"USD"},{receipt:{...base.receipt,functionalTotal:d(196009)}},{invoice:{...base.invoice,rate:d(0)}},{prior:[{...first,fxGain:d(1)}]},{prior:[{...first,stockFunctional:d(1)}]},{prior:[first],transactionAmount:d(57)}])assert.throws(()=>plan({...base,...change}),denied);
+  console.log("Historical FX return plan: independently allocated carrying values, gain/loss, cumulative residual and rejection of altered historical amounts");
+}
+
 // DB adapter: independent verified source documents and journal proofs.
 {
   mocks["@/lib/enterprise/accounting/inventory-accounting-service"]=inventoryAccounting;

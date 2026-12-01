@@ -1,3 +1,5 @@
+> **#1212 lot 2D.1 (DRAFT)** : plan arithmétique FX historique à bases stock/dette distinctes, allocation cumulative exacte, gain/perte équilibrés ; preuve GRNI et valeurs résiduelles requises avant activation. Aucune mutation FX.
+
 > **#1212 lot 2C.4b.2b (DRAFT)** : activation du replay complet des retours après pertes avec avoirs réconciliés et continuité du compte fournisseur ; dette disponible obligatoire, sans taxe/conversion/claim. Recette HTTP étendue, CI requise.
 
 > **#1212 lot 2C.4b.2a (DRAFT)** : adaptateur de preuve des retours réconciliés sans taxe ni claim, réutilisation du rapprochement canonique des avoirs et contrôle des écritures. Lecture seule, activation des retours successifs non effectuée.

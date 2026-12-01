@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2D.1 (DRAFT)
+
+- Plan pur FX de retour fournisseur à coût historique, conservation des bases fonctionnelles et résidus cumulés, QA ajoutée. Pas de posting ni migration, CI à certifier.
+
 ## 2026-12-01 — #1212 lot 2C.4b.2b (DRAFT)
 
 - Activation des retours successifs après historique achat/perte/retours prouvé ; refus des expéditions non réconciliées et des dépassements physiques/comptables. Recette HTTP ajoutée, aucune migration. CI à certifier.
