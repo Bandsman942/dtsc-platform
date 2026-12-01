@@ -199,3 +199,9 @@ Le contrôle du rappel est maintenant également exécuté dans `applyStockMovem
 Les sorties d'élimination contrôlée `LOT_WRITE_OFF` et de retour fournisseur `SUPPLIER_RETURN_OUT`, ainsi que les flux entrants et de récupération, restent accessibles à leurs contrôles métier existants : le rappel ne doit pas interdire de retirer un stock dangereux. Les contrôles de provenance, autorisations et qualité préexistants restent actifs.
 
 La QA exécutable `scripts/qa-inventory-recall-stock-guard-1212.mjs` vérifie les trois refus, la portée organisation/article, le refus sans requête si le lot local est rappelé, les flux de correction non bloqués et l'emplacement avant l'écriture physique. Une étape obligatoire est ajoutée à Quality Gates. **Ne pas assimiler cette QA isolée à un E2E HTTP multisectoriel** : ces parcours restent nécessaires avant clôture #1215, tout comme l'E2E final propriétaire.
+
+## Lot 1H.1 — protection croisée retour / compensation et preuve de paiement (candidat #1233)
+
+Le lecteur commun de règlement refuse désormais une dette cible portant une compensation PENDING_APPROVAL ou APPROVED. La prévisualisation, la demande, l’approbation, l’expédition et la revalidation d’avoir partagent ce contrôle. La garde de dispatch reste sous verrou de facture et transaction sérialisable. Aucun solde n'est artificiellement diminué, aucun nouvel état financier créé ; la compensation doit suivre son circuit canonique. Le message est contextualisé FR/EN.
+
+Le lecteur de preuve du paiement initial conserve l'identifiant du compte d'avance effectivement débité au journal original. Chaque allocation suivante de ce même paiement doit correspondre à ce compte ; un changement de mapping historique ne peut plus être ignoré après le premier contrôle. Tests ciblés de réservation et zéro mutation ajoutés. Les tests d'intégration cumulée restent nécessaires ; aucune activation des créances multi-origines ou FX. CI globale et OWNER_E2E non certifiés.

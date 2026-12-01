@@ -40,12 +40,17 @@ export async function readSupplierReturnSettlementTx(
       [payable.originalAmount, payable.allocatedAmount, payable.creditedAmount, payable.compensatedAmount, payable.outstandingAmount].some(amount => !amount.isFinite() || amount.lt(0)) ||
       !payable.originalAmount.minus(payable.allocatedAmount).minus(payable.creditedAmount).minus(payable.compensatedAmount).equals(payable.outstandingAmount) ||
       payable.status !== (payable.outstandingAmount.isZero() ? "CLOSED" : "OPEN")) return fail();
-  const [groups, invalid] = await Promise.all([
+  const [groups, invalid, activeCompensation] = await Promise.all([
     tx.enterprisePayableAllocation.groupBy({ by: ["sourceType"], where: { organizationId, payableId: payable.id, status: "CONFIRMED", reversedAt: null, sourceType: { in: ["PAYMENT", "SUPPLIER_CREDIT_NOTE", "SUPPLIER_CLAIM_COMPENSATION"] } }, _sum: { amount: true } }),
     tx.enterprisePayableAllocation.count({ where: { organizationId, payableId: payable.id, status: "CONFIRMED", OR: [
       { reversedAt: { not: null } }, { amount: { lte: 0 } }, { sourceType: { notIn: ["PAYMENT", "SUPPLIER_CREDIT_NOTE", "SUPPLIER_CLAIM_COMPENSATION"] } },
     ] } }),
+    // The compensation workflow admits only untouched target invoices. Once a
+    // reservation exists, a supplier return cannot claim the same debt or
+    // invalidate the approved intent. Read under the caller’s snapshot/lock.
+    tx.enterpriseSupplierClaimCompensation.count({ where: { organizationId, payableId: payable.id, status: { in: ["PENDING_APPROVAL", "APPROVED"] } } }),
   ]);
+  if (activeCompensation) throw new EnterpriseDomainError("SUPPLIER_RETURN_COMPENSATION_RESERVED", 409);
   const total = (type: string) => groups.find(row => row.sourceType === type)?._sum.amount || new Prisma.Decimal(0);
   if (invalid || !total("PAYMENT").equals(payable.allocatedAmount) || !total("SUPPLIER_CREDIT_NOTE").equals(payable.creditedAmount) || !total("SUPPLIER_CLAIM_COMPENSATION").equals(payable.compensatedAmount)) return fail();
   return splitSupplierReturnSettlement({ creditTotal, outstandingAmount: payable.outstandingAmount });

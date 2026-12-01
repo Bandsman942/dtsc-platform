@@ -233,11 +233,17 @@ const approvalRtv = { id: "review-a", requestedByUserId: "requester", approverUs
 const dispatch = { requestId: "rtv-a", revision: 2, dispatchReference: "SHIP-123" };
 let rtv = { ...approvedRtv }, canManageValue = true, payableBalance = d(70), approvalEvidence = true;
 let quantityRemaining = d(4), writes = [], failPost = false, txOptions;
+let activeReturnCompensation = 0;
 const sourceOut = { id: "out-a", movementType: "SUPPLIER_RETURN_OUT", direction: "OUT", sourceEntityType: "EnterpriseSupplierReturnRequest",
   sourceEntityId: "rtv-a", quantity: d(2), inventoryItemId: "item-a", warehouseId: "wh-a", stockLotId: "lot-a", warehouse: { siteId: "site-a" } };
 let currentEvent = { id: "event-a", stockMovementId: "out-a", organizationId: "org-a", inventoryItemId: "item-a", quantity: d(2), unitCost:d(7), totalCost:d(14), currencyCode:"USD", createdAt:new Date(), eventType:"SUPPLIER_RETURN", status:"APPROVED" };
 const rtvTx = {
   $queryRaw: async () => [],
+  enterpriseSupplierClaimCompensation: { count: async ({where}) => {
+    assert.equal(where.organizationId,"org-a"); assert.equal(where.payableId,"payable-a");
+    assert.deepEqual([...where.status.in],["PENDING_APPROVAL","APPROVED"]);
+    return activeReturnCompensation;
+  } },
   enterpriseSupplierReturnRequest: {
     findFirst: async ({ where }) => {
       assert.equal(where.organizationId, "org-a");
@@ -345,6 +351,11 @@ assert.equal(partClaim.payableReduction.toFixed(),"10");
 assert.equal(partClaim.supplierClaim.toFixed(),"4");
 await assert.rejects(settlement.readSupplierReturnSettlementTx(rtvTx,"org-a",{...settlementInvoice(),amountPaid:d(59)},d(14),"USD"),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 await assert.rejects(settlement.readSupplierReturnSettlementTx(rtvTx,"org-a",{...settlementInvoice(),organizationId:"org-b"},d(14),"USD"),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+activeReturnCompensation=1;
+await assert.rejects(settlement.readSupplierReturnSettlementTx(rtvTx,"org-a",settlementInvoice(),d(14),"USD"),{code:"SUPPLIER_RETURN_COMPENSATION_RESERVED"});
+await assert.rejects(doDispatch(),{code:"SUPPLIER_RETURN_COMPENSATION_RESERVED"});
+assert.equal(writes.length,0); assert.equal(quantityRemaining.toFixed(),"4"); assert.equal(rtv.status,"APPROVED");
+activeReturnCompensation=0;
 const canonicalGroup=rtvTx.enterprisePayableAllocation.groupBy;
 try {
   rtvTx.enterprisePayableAllocation.groupBy=async()=>[];
@@ -570,7 +581,7 @@ await assert.rejects(postingBuilder.buildInventoryAccountingPosting(rtvTx,{organ
 const fakeCredit = { id:"credit-a", supplierInvoiceId:"invoice-a", currencyCode:"USD", grandTotal:d(14),subtotal:d(14),taxTotal:d(0),creditDate:new Date("2026-10-19T00:00:00.000Z"),createdByUserId:"creator",approvedByUserId:"reviewer" };
 const fakeLine = {sourceInvoiceItemId:"invoice-item-a",catalogItemId:"catalog-a",quantity:d(2),unitPrice:d(7),netAmount:d(14),taxAmount:d(0),totalAmount:d(14)};
 let activeCompensationForPayment=[];
-const creditTx = {...rtvTx,enterpriseSupplierClaimCompensation:{findMany:async()=>activeCompensationForPayment},enterpriseInventoryAcquisitionCostSupplement:{findFirst:async()=>null},enterpriseSupplierReturnRequest:{findFirst:async()=>rtv,findMany:async({where})=>where.status==="RECONCILED"?[]:[rtv]},
+const creditTx = {...rtvTx,enterpriseSupplierClaimCompensation:{...rtvTx.enterpriseSupplierClaimCompensation,findMany:async()=>activeCompensationForPayment},enterpriseInventoryAcquisitionCostSupplement:{findFirst:async()=>null},enterpriseSupplierReturnRequest:{findFirst:async()=>rtv,findMany:async({where})=>where.status==="RECONCILED"?[]:[rtv]},
   enterpriseSupplierCreditNote:{findFirst:async()=>fakeCredit},enterpriseSupplierCreditNoteItem:{findMany:async()=>[fakeLine]}};
 await assert.rejects(postingBuilder.buildSupplierCreditNotePosting(creditTx,{organizationId:"org-a",sourceEntityType:"EnterpriseSupplierCreditNote",sourceEntityId:"credit-a"}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 const capacity=returnCredit.supplierReturnPayableCapacity({currencyCode:"USD",outstandingAmount:d(70)},[rtv]);
@@ -1482,6 +1493,7 @@ let distinctPayable={id:"comp-debt",supplierInvoiceId:"comp-vs-credit",supplierI
   currencyCode:"USD",originalAmount:d(20),allocatedAmount:d(0),creditedAmount:d(5),
   compensatedAmount:d(9),outstandingAmount:d(6),status:"OPEN"};
 const distinctTx={
+  enterpriseSupplierClaimCompensation:{count:async()=>0},
   enterprisePayable:{findFirst:async({where})=>{
     assert.equal(where.organizationId,"org-a");assert.equal(where.supplierInvoiceId,"comp-vs-credit");
     return distinctPayable;

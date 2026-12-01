@@ -60,7 +60,9 @@ export async function proveSupplierReturnPaidAmountTx(tx: Prisma.TransactionClie
     if (debitId === creditId || !entry.lines.some(line => line.ledgerAccountId === debitId && line.debit.equals(amount) && line.credit.isZero()) ||
         !entry.lines.some(line => line.ledgerAccountId === creditId && line.credit.equals(amount) && line.debit.isZero())) return fail();
   };
-  const checked = new Set<string>();
+  // All allocations of the same payment must match the original advance
+  // account, including when its mapping changed between allocation dates.
+  const checked = new Map<string, string>();
   for (const allocation of allocations) {
     const payment = allocation.payment;
     const link = links.find(row => row.sourceId === allocation.id);
@@ -77,8 +79,11 @@ export async function proveSupplierReturnPaidAmountTx(tx: Prisma.TransactionClie
       resolveSemanticPostingAccount(tx, { organizationId, mappingKey: "ACCOUNTS_PAYABLE", accountingDate: allocated.accountingDate }),
     ]);
     assertLines(allocated, debt.id, advance.id, allocation.amount);
-    if (checked.has(payment.id)) continue;
-    checked.add(payment.id);
+    const originalAdvanceId = checked.get(payment.id);
+    if (originalAdvanceId !== undefined) {
+      if (originalAdvanceId !== advance.id) return fail();
+      continue;
+    }
     const account = accounts.find(row => row.id === payment.financialAccountId);
     const movement = treasury.find(row => row.paymentId === payment.id);
     const everyAllocation = allAllocations.filter(row => row.paymentId === payment.id);
@@ -93,6 +98,7 @@ export async function proveSupplierReturnPaidAmountTx(tx: Prisma.TransactionClie
     const originalAdvance = await resolveSemanticPostingAccount(tx, { organizationId, mappingKey: "SUPPLIER_ADVANCES", accountingDate: paid.accountingDate });
     assertLines(paid, originalAdvance.id, account.ledgerAccountId, payment.amount);
     if (originalAdvance.id !== advance.id) return fail();
+    checked.set(payment.id, originalAdvance.id);
   }
   return { provenPaidAmount: amountPaid, allocationCount: allocations.length, paymentCount: checked.size };
 }
