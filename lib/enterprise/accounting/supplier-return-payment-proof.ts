@@ -138,11 +138,12 @@ export async function proveSupplierReturnClaimCapacityTx(tx: Prisma.TransactionC
       const journal = journals.find(entry => entry.id === row.creditJournalEntryId);
       const gross = row.totalCost.plus(row.recoverableTaxAmount);
       if (row.organizationId !== organizationId || row.supplierInvoiceId !== invoiceId || row.supplierId !== supplierId ||
-          row.currencyCode !== currencyCode || !row.reconciledAt || !row.dispatchMovementId || !row.settlementClaimAccountId ||
+          row.status !== "RECONCILED" || !gross.isFinite() || !gross.gt(0) || row.currencyCode !== currencyCode || !row.reconciledAt || !row.dispatchMovementId || !row.settlementClaimAccountId ||
           !claim?.isFinite() || !claim.gt(0) || claim.decimalPlaces() > 6 ||
           !debt?.isFinite() || debt.lt(0) || debt.decimalPlaces() > 6 || !claim.plus(debt).equals(gross) ||
-          !credit?.postedAt || credit.currencyCode !== currencyCode || !credit.grandTotal.equals(gross) ||
-          !journal?.postedAt || journal.status !== "POSTED" || journal.reversedAt || journal.reversalOfEntryId ||
+          !credit?.postedAt || credit.organizationId !== organizationId || credit.supplierInvoiceId !== invoiceId ||
+          credit.status !== "POSTED" || credit.currencyCode !== currencyCode || !credit.grandTotal.equals(gross) ||
+          !journal?.postedAt || journal.organizationId !== organizationId || journal.status !== "POSTED" || journal.reversedAt || journal.reversalOfEntryId ||
           journal.sourceEntityType !== "EnterpriseSupplierCreditNote" || journal.sourceEntityId !== credit.id ||
           journal.postingEvent !== "SUPPLIER_CREDIT_NOTE_POSTED" || journal.postingVersion !== 1 ||
           journal.functionalCurrencyCode !== currencyCode || !journal.totalDebit.equals(gross) || !journal.totalCredit.equals(gross)) return fail();

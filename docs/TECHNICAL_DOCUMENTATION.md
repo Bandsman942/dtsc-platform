@@ -1,3 +1,5 @@
+> **#1212 lot 1H.2 (DRAFT)** : créances successives de même origine, budget cumulé des créances reconnues adossé aux allocations de paiement prouvées, conservation du TTC historique et de la part de dette. Recette Shop 2 sur PostgreSQL isolé prévue ; CI et OWNER_E2E non certifiés.
+
 > **#1212 lot 1H.1 (DRAFT)** : contrôle croisé compensation/retour sous snapshot transactionnel ; preuve de compte d’avance original sur toutes les allocations d’un même paiement. QA ciblée, CI globale et OWNER_E2E à certifier.
 
 > **#1212 reprise du 1er décembre 2026 — candidat v1.24.6, DRAFT** : reprise des seuls deltas de #1215 sur main f7213bbc, dont six migrations additives, remboursement et compensation de créance fournisseur, inverse dédié et rappel global de lots. Les conflits sont résolus en conservant les termes commerciaux exacts, les totaux filtrés, les gardes d'écarts de caisse et le registre de posting de main. CI du nouveau SHA et critères métier résiduels des huit lots obligatoires ; aucun OWNER_E2E ni production. Voir [runbook](HOTFIX_1212_INVENTORY_FINAL_COMPLETION.md).

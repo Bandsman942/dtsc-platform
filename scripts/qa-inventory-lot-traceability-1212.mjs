@@ -467,6 +467,35 @@ const supplierPaymentProof = load("lib/enterprise/accounting/supplier-return-pay
   try { await rejects(); } finally { changedAdvanceAt=undefined; }
   journals=[paidJournal,firstJournal,secondJournal];
   assert.equal((await proof()).allocationCount,2);
+  // Cumulative recognition is a gross historical budget, regardless of how
+  // much of an earlier claim has already been refunded or compensated.
+  const claimRow={id:"claim-a",organizationId:"org-a",supplierInvoiceId:"invoice-a",supplierId:"supplier-a",
+    currencyCode:"USD",status:"RECONCILED",reconciledAt:date,dispatchMovementId:"dispatch-a",
+    settlementClaimAmount:d(14),settlementPayableAmount:d(0),settlementClaimAccountId:"claim-ledger",
+    totalCost:d(14),recoverableTaxAmount:d(0),supplierCreditNoteId:"credit-a",creditJournalEntryId:"credit-j"};
+  const creditDoc={id:"credit-a",organizationId:"org-a",supplierInvoiceId:"invoice-a",status:"POSTED",postedAt:date,currencyCode:"USD",grandTotal:d(14)};
+  const claimJournal={...journal("credit-j","EnterpriseSupplierCreditNote","credit-a","SUPPLIER_CREDIT_NOTE_POSTED",
+    [sizedLine("claim-ledger",14,0,14),sizedLine("clearing",0,14,14)]),totalDebit:d(14),totalCredit:d(14)};
+  let historicalClaims=[claimRow],historicalCredits=[creditDoc],historicalJournals=[claimJournal],claimReversals=0;
+  const claimDb={...dbProof,
+    enterpriseSupplierReturnRequest:{findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.supplierInvoiceId,"invoice-a");assert.equal(where.status,"RECONCILED");assert.equal(take,101);return historicalClaims;}},
+    enterpriseSupplierCreditNote:{findMany:async()=>historicalCredits},
+    enterpriseJournalEntry:{findMany:async({where})=>where.id ? historicalJournals : journals},
+    enterpriseJournalReversal:{count:async({where})=>where.OR[0].originalEntryId.in.includes("credit-j")?claimReversals:reversalCount},
+  };
+  const capacity=(amount,requiredClaimId)=>supplierPaymentProof.proveSupplierReturnClaimCapacityTx(claimDb,{...input,additionalClaimAmount:d(amount),requiredClaimId});
+  const cumulative=await capacity(7);
+  assert.equal(cumulative.recognizedClaimAmount.toFixed(),"14");assert.equal(cumulative.cumulativeClaimAmount.toFixed(),"21");
+  assert.equal((await capacity(0,"claim-a")).cumulativeClaimAmount.toFixed(),"14");
+  assert.equal((await capacity(56)).cumulativeClaimAmount.toFixed(),"70");
+  const rejectCapacity=(amount,requiredClaimId)=>assert.rejects(capacity(amount,requiredClaimId),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  await rejectCapacity("56.000001");await rejectCapacity(0,"missing-claim");await rejectCapacity(-1);
+  historicalClaims=[claimRow,{...claimRow,id:"duplicate-claim"}];await rejectCapacity(1);historicalClaims=[claimRow];
+  historicalClaims=[{...claimRow,supplierId:"supplier-other"}];await rejectCapacity(1);historicalClaims=[claimRow];
+  historicalCredits=[];await rejectCapacity(1);historicalCredits=[creditDoc];
+  historicalJournals=[{...claimJournal,lines:[sizedLine("wrong-ledger",14,0,14),sizedLine("clearing",0,14,14)]}];await rejectCapacity(1);historicalJournals=[claimJournal];
+  claimReversals=1;await rejectCapacity(1);claimReversals=0;
+  assert.equal((await capacity(7)).cumulativeClaimAmount.toFixed(),"21");
 }
 
 for (const [credit, outstanding, reduction, claim, remaining] of [

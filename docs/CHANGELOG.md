@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 1H.2 (DRAFT)
+
+- Créances successives sur une même réception : preuve cumulée des montants reconnus, même après règlement, et distinction entre avoir TTC et réduction de dette. Recette HTTP/DB et QA renforcées ; CI à certifier.
+
 ## 2026-12-01 — #1212 lot 1H.1 (DRAFT)
 
 - Refus des retours sur dette réservée par compensation et contrôle du compte d’avance pour chaque allocation historique. Message FR/EN, QA de non-mutation, contrôle des montants invalides et preuve de deux allocations historiques d'un même paiement. Aucun schéma modifié ; CI globale non certifiée.
