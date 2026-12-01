@@ -772,6 +772,17 @@ assert.equal((await returnCredit.verifySupplierReturnCreditTx(evidenceTx,"org-a"
     enterpriseJournalReversal:{count:async()=>reversals},
   };
   const proof=()=>returnCredit.assertReconciledMixedSupplierReturnPoolTx(tx,"org-a",input);
+  const historyTx={enterpriseInventoryCostLayer:{findFirst:async({where,select})=>{
+    checkScope(where);assert.equal(where.unitCost.not.toFixed(),"5");assert.equal(where.remainingQuantity,undefined);assert.equal(select.id,true);
+    return layers.find(row=>!row.unitCost.eq(where.unitCost.not))||null;
+  }}};
+  const isMixed=()=>returnCredit.hasHistoricalMixedSupplierReturnPoolTx(historyTx,"org-a",{...scope,unitCost:d(5)});
+  assert.equal(await isMixed(),true);
+  layers=[originalLayers[0],{...originalLayers[1],remainingQuantity:d(0)}];
+  assert.equal(await isMixed(),true);
+  layers=[originalLayers[0]];
+  assert.equal(await isMixed(),false);
+  layers=originalLayers;
   const denied=()=>assert.rejects(proof(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
   const result=await proof();assert.equal(result.totalQuantity.toFixed(),"20");assert.equal(result.totalValue.toFixed(),"140");
   layers=[{...layers[0],remainingQuantity:d(8)},layers[1]];await denied();layers=originalLayers;

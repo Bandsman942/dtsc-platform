@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2C.1 (DRAFT)
+
+- Préflight retour : les couches épuisées de coût différent ne contournent plus la preuve de pool hétérogène ; QA de détection ajoutée, aucun posting ni migration. CI à certifier.
+
 ## 2026-12-01 — #1212 lot 2B.4 / 4 (DRAFT)
 
 - Vérification des comptes et montants historiques de l'avoir avant réouverture du pool hétérogène ; QA positive et négative ajoutée, sans nouvelle migration. CI à certifier.

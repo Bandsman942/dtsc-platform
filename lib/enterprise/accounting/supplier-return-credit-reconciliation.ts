@@ -70,6 +70,20 @@ export async function assertSupplierReturnJournalBasisTx(
   return {rate,transactionTotal:total,functionalTotal:debits,currencyCode,functionalCurrencyCode};
 }
 
+/** A depleted historical layer is still evidence of a heterogeneous pool.
+ * Never classify a pool solely by its currently positive layers. This
+ * bounded existence read deliberately includes zero-remaining layers. */
+export async function hasHistoricalMixedSupplierReturnPoolTx(
+  tx: Prisma.TransactionClient, organizationId: string,
+  input:{inventoryItemId:string;warehouseId:string;unitCost:Prisma.Decimal},
+) {
+  const different=await tx.enterpriseInventoryCostLayer.findFirst({
+    where:{organizationId,inventoryItemId:input.inventoryItemId,warehouseId:input.warehouseId,
+      unitCost:{not:input.unitCost}},select:{id:true},
+  });
+  return different!==null;
+}
+
 /** A purchase cancellation/return of an identifiable, untouched receipt
  * reverses its acquisition cost, not the average issue cost. In a mixed
  * pool this is admissible only when EVERY residual layer is explained

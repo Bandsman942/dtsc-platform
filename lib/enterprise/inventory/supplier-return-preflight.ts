@@ -10,7 +10,7 @@ import { allocateHistoricalCreditLines } from "@/lib/enterprise/accounting/histo
 import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
 import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { inventoryCostLayerValue } from "@/lib/enterprise/accounting/inventory-cost-basis";
-import { assertSupplierReturnJournalBasisTx, assertReconciledMixedSupplierReturnPoolTx, deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
+import { assertSupplierReturnJournalBasisTx, assertReconciledMixedSupplierReturnPoolTx, hasHistoricalMixedSupplierReturnPoolTx, deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 
 export type SupplierReturnCoordinates = {
   inventoryItemId: string; warehouseId: string; storageLocationId?: string | null; stockLotId?: string | null;
@@ -107,7 +107,14 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     !originLayer.totalCost.equals(supplement?.totalCost || receiptValue.totalCost) || !layers.length ||
     layers.some((layer) => layer.currencyCode !== receiptValue.currencyCode || layer.valuationMethod !== "WEIGHTED_AVERAGE") ||
     !sumDecimals(layers.map((layer) => layer.remainingQuantity)).equals(physical._sum.quantityOnHand || 0)) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
-  if(layers.some(layer=>!layer.unitCost.equals(poolUnitCost))){
+  // A depleted layer can hide a historical mixed pool from the active-layer
+  // query. Until ordinary CUMP consumption has explicit allocation proof,
+  // route it through the same full-history guard, not the same-cost path.
+  const mixedPool=layers.some(layer=>!layer.unitCost.equals(poolUnitCost))||
+    await hasHistoricalMixedSupplierReturnPoolTx(tx,organizationId,{
+      inventoryItemId:origin.inventoryItemId,warehouseId:origin.warehouseId,unitCost:poolUnitCost,
+    });
+  if(mixedPool){
     if(supplement||residualBasis)blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
     try{
       await assertReconciledMixedSupplierReturnPoolTx(tx,organizationId,{inventoryItemId:origin.inventoryItemId,warehouseId:origin.warehouseId,

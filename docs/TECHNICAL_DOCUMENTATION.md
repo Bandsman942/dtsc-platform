@@ -1,3 +1,5 @@
+> **#1212 lot 2C.1 (DRAFT)** : détection des coûts historiques différents même sur couches épuisées, réutilisation du garde de preuve intégrale des pools mixtes ; consommation CUMP ordinaire non activée. CI requise.
+
 > **#1212 lot 2B.4 / 4 (DRAFT)** : preuve des imputations historiques des avoirs antérieurs (GRNI, dette, créance gelée, TVA récupérable), comptes distincts et soldes exacts ; aucune mutation supplémentaire. CI à certifier.
 
 > **#1212 lots 2B.3 / 4 (DRAFT)** : preuve de valorisation historique après le second retour hétérogène, journal équilibré et couche non concernée immuable ; syntaxe des specs Shop 2 contrôlée tôt. Certification CI requise.
