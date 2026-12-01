@@ -147,6 +147,25 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Check JavaScript syntax of Shop 2 acceptance specs
+        run: |
+          set -e
+          node --check tests/e2e/accounting-atomic-retail-posting.spec.mjs
+          node --check tests/e2e/issue-786-relationship-benefits-enforcement.spec.mjs
+          node --check tests/e2e/issue-910-relationship-credit.spec.mjs
+          node --check tests/e2e/scale5b-retail-dashboard-cache.spec.mjs
+          node --check tests/e2e/shop2-commercial.spec.mjs
+          node --check tests/e2e/shop2-customer-payments.spec.mjs
+          node --check tests/e2e/shop2-customer-value-ui.spec.mjs
+          node --check tests/e2e/shop2-daily-close-ui.spec.mjs
+          node --check tests/e2e/shop2-final-coherence-ui.spec.mjs
+          node --check tests/e2e/shop2-retail.spec.mjs
+          node --check tests/e2e/shop2-z-global.spec.mjs
+          node --check tests/e2e/shop2-invoice-finance-lifecycle.spec.mjs
+          node --check tests/e2e/retail-direct-cash-1216.spec.mjs
+          node --check tests/e2e/retail-offline-finance-1116.spec.mjs
+          node --check tests/e2e/retail-financial-kpi-1117.spec.mjs
+          node --check tests/e2e/inventory-1212-sector-common.spec.mjs
       - name: Start isolated Redis REST proxy
         run: |
           nohup node scripts/ci-upstash-redis-rest-proxy.mjs >/tmp/dtsc-ci-redis-rest.log 2>&1 &

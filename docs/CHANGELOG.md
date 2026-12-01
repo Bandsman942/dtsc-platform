@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lots 2B.3 / 4 (DRAFT)
+
+- QA : preuve historique après le second retour, intégrité du journal et des couches ; contrôle syntaxique anticipé des specs Shop 2. Aucun changement métier ou migration. CI à certifier.
+
 ## 2026-12-01 — #1212 lot 2B.3 (DRAFT)
 
 - Réconciliation résiduelle par couche après retours d'acquisition antérieurs prouvés ; ventes, pertes et transferts restent exclus. QA et HTTP/DB à certifier.

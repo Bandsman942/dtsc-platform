@@ -3601,6 +3601,7 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     }
     // The previous exact return is now fully reconciled. B remains eligible
     // at its own cost, not the pool's average; the preflight is read-only.
+    const cheapAfterFirstReturn=await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:cheap.layer.id}});
     const secondMixed=await context.owner.request.get(expensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(expensive.movement.id)+"&quantity=1");
     expect(secondMixed.status(),await secondMixed.text()).toBe(200);
     expect(await secondMixed.json()).toMatchObject({remaining:"10",unitCost:"9",totalCost:"9",creditTotal:"9",canSubmitRequest:true});
@@ -3617,7 +3618,9 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     expect(secondMixedShip.status,JSON.stringify(secondMixedShip.body)).toBe(200);
     const secondMixedDispatched=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondMixedId}});
     const secondMixedEvent=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:secondMixedDispatched.dispatchAccountingEventId}});
-    expect(secondMixedEvent.totalCost.equals(9)).toBe(true);
+    const secondMixedMovement=await prisma.enterpriseStockMovement.findUniqueOrThrow({where:{id:secondMixedDispatched.dispatchMovementId}});
+    const secondMixedJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:secondMixedEvent.journalEntryId}});
+    expect(secondMixedEvent.totalCost.equals(9)&&secondMixedJournal.totalDebit.equals(9)&&secondMixedJournal.totalCredit.equals(9)).toBe(true);
     const secondMixedTrace=await context.owner.request.get(expensive.path+"?view=receipt-lots&movementId="+encodeURIComponent(expensive.movement.id));
     expect(secondMixedTrace.status()).toBe(200);
     const secondMixedDay=(await secondMixedTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
@@ -3637,6 +3640,15 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     const mixedResidualLayers=await prisma.enterpriseInventoryCostLayer.findMany({where:{organizationId,inventoryItemId:intactItem.id}});
     expect(mixedResidualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity),new Prisma.Decimal(0)).equals(17)).toBe(true);
     expect(mixedResidualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity.times(row.unitCost)),new Prisma.Decimal(0)).equals(121)).toBe(true);
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:cheap.layer.id}})).toEqual(cheapAfterFirstReturn);
+    expect((await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:expensive.layer.id}})).remainingQuantity.equals(9)).toBe(true);
+    const secondMixedCutoff=recognized(secondMixedMovement.occurredAt,secondMixedMovement.createdAt,secondMixedEvent.createdAt,secondMixedJournal.accountingDate,secondMixedJournal.postedAt);
+    expect(secondMixedCutoff.getTime()).toBeGreaterThanOrEqual(intactCutoff.getTime());
+    const secondMixedReport=await post(context.owner,base+"/financial-statements",{statementType:"INVENTORY_VALUATION",periodStart:new Date(cheap.cutoff.getTime()-86400000).toISOString(),periodEnd:secondMixedCutoff.toISOString(),currencyCode:fixture.currencyCode,publish:false});
+    expect(secondMixedReport.status,JSON.stringify(secondMixedReport.body)).toBe(201);
+    const secondMixedReportRow=secondMixedReport.body.snapshot.find(r=>r.inventoryItemId===intactItem.id&&r.warehouseId===fixture.warehouse.id);
+    expect(secondMixedReportRow).toMatchObject({valuationBasis:"VERIFIED_HISTORY"});
+    expect(new Prisma.Decimal(secondMixedReportRow.quantity).equals(17)&&new Prisma.Decimal(secondMixedReportRow.value).equals(121)).toBe(true);
 
     // Three equal-cost lots of one unit: independent 3-decimal rounding
     // used to leave 2.001 in the cost pool after a real loss of one unit.
