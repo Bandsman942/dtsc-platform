@@ -3523,6 +3523,89 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     }
     expect(await prisma.enterpriseInventoryCostLayer.findMany({where:{organizationId,inventoryItemId:mixedItem.id},orderBy:{id:"asc"}})).toEqual(beforeReports);
 
+    // Untouched heterogeneous acquisitions: reverse the identifiable
+    // purchase, not an ordinary CUMP consumption. Every receipt, valuation,
+    // approval, shipment and credit runs through the actual HTTP services.
+    const intactSku=historyKey+"-INTACT-MIXED";
+    const intactProduct=await prisma.enterpriseCatalogItem.create({data:{organizationId,code:intactSku,sku:intactSku,name:"E2E intact mixed acquisition "+historyKey,normalizedName:intactSku.toLowerCase(),itemType:"PRODUCT",unitOfMeasureId:fixture.product.unitOfMeasureId,indicativeSalePrice:20,indicativeCost:7,currency:fixture.currencyCode,taxable:false,trackInventory:true,createdByUserId:fixture.owner.id}});
+    const intactItem=await prisma.enterpriseInventoryItem.create({data:{organizationId,catalogItemId:intactProduct.id,lotTracking:true,expiryTracking:true,createdByUserId:fixture.owner.id}});
+    const intact=[];
+    for(const [suffix,cost] of [["INTACT-A",5],["INTACT-B",9]]){
+      const purchase=await orderForPurchase(intactProduct,10,suffix,supplier.id);
+      await prisma.enterprisePurchaseItem.update({where:{id:purchase.items[0].id},data:{unitPrice:cost,lineSubtotal:10*cost,lineTotal:10*cost}});
+      await prisma.enterprisePurchase.update({where:{id:purchase.id},data:{subtotalAmount:10*cost,totalAmount:10*cost}});
+      const path=base+"/purchases/"+purchase.id;
+      const receipt=await post(context.owner,path+"/receive",{revision:purchase.revision,receivedAt:new Date().toISOString(),warehouseId:fixture.warehouse.id,items:[{purchaseItemId:purchase.items[0].id,quantityReceived:10}],lotAllocations:[{purchaseItemId:purchase.items[0].id,batches:[{lotNumber:suffix,productionDate:null,expiryDate:allocationPayload.allocations[0].expiryDate,quantity:10}]}]});
+      expect(receipt.status,JSON.stringify(receipt.body)).toBe(201);
+      const movement=await prisma.enterpriseStockMovement.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:receipt.body.receipt.id,movementType:"PURCHASE_RECEIPT"},include:{stockLot:true}});
+      const valuation=await post(context.owner,base+"/stock-movements/"+movement.id+"/value-receipt",{unitCost:String(cost),currencyCode:fixture.currencyCode});
+      expect(valuation.status,JSON.stringify(valuation.body)).toBe(200);
+      const layer=await prisma.enterpriseInventoryCostLayer.findFirstOrThrow({where:{organizationId,sourceMovementId:movement.id}});
+      const event=await prisma.enterpriseInventoryAccountingEvent.findFirstOrThrow({where:{organizationId,stockMovementId:movement.id,eventType:"RECEIPT",status:"POSTED"}});
+      const journal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:event.journalEntryId}});
+      const isolate=await patchLot(context.owner,{id:movement.stockLotId,revision:movement.stockLot.revision,status:"QUARANTINED",qualityReason:"Defect found in untouched receipt"});
+      expect(isolate.status,JSON.stringify(isolate.body)).toBe(200);
+      const invoice=await prisma.enterpriseSupplierInvoice.create({data:{organizationId,number:historyKey+"-"+suffix,supplierId:supplier.id,businessPartyId:supplierParty.id,purchaseId:purchase.id,purchaseReceiptId:receipt.body.receipt.id,status:"APPROVED",invoiceDate:new Date(returnBusinessContext.businessDate+"T00:00:00.000Z"),currencyCode:fixture.currencyCode,subtotal:10*cost,taxTotal:0,grandTotal:10*cost,outstandingAmount:10*cost,approvedAt:new Date(),approvedByUserId:fixture.settler.id,createdByUserId:fixture.owner.id,
+        items:{create:{catalogItemId:intactProduct.id,description:intactProduct.name,quantity:10,unitPrice:cost,netAmount:10*cost,taxAmount:0,totalAmount:10*cost}},
+        threeWayMatch:{create:{purchaseId:purchase.id,purchaseReceiptId:receipt.body.receipt.id,quantityVariance:0,priceVariance:0,taxVariance:0,currencyMatches:true,supplierMatches:true,withinTolerance:true,status:"MATCHED",checkedAt:new Date()}}}});
+      await ensureStepUp(context.owner,ownerPassword);
+      const posted=await post(context.owner,base+"/supplier-invoices/"+invoice.id+"/transition",{action:"POST",revision:invoice.revision});
+      expect(posted.status,JSON.stringify(posted.body)).toBe(200);
+      intact.push({path,invoice,movement,layer,cutoff:recognized(movement.occurredAt,movement.createdAt,event.createdAt,journal.accountingDate,journal.postedAt,layer.effectiveAt,layer.createdAt)});
+    }
+    const [cheap,expensive]=intact;
+    const previewPath=cheap.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(cheap.movement.id)+"&quantity=2";
+    const intactPreview=await context.owner.request.get(previewPath);
+    expect(intactPreview.status(),await intactPreview.text()).toBe(200);
+    expect(await intactPreview.json()).toMatchObject({remaining:"10",unitCost:"5",totalCost:"10",creditTotal:"10",canSubmitRequest:true});
+    const intactRequest=await post(context.owner,cheap.path+"?action=submit-supplier-return",{movementId:cheap.movement.id,quantity:"2",reason:"Return untouched identifiable acquisition",approverUserId:fixture.settler.id,idempotencyKey:intactSku+"-return"});
+    expect(intactRequest.status,JSON.stringify(intactRequest.body)).toBe(201);
+    const intactId=intactRequest.body.request.id;
+    const intactCoord=await context.settler.request.get(base+"/approvals/"+intactRequest.body.approvalId+"/coordination");
+    expect(intactCoord.status()).toBe(200);const intactReview=await intactCoord.json();
+    expect(intactReview.versions[0].snapshotJson).toMatchObject({unitCost:"5",stockValue:"10",totalAmount:"10"});
+    const intactDecision=await post(context.settler,base+"/approvals/"+intactRequest.body.approvalId+"/actions",{action:"APPROVE",revision:intactReview.approval.revision,reviewedVersionId:intactReview.versions[0].id});
+    expect(intactDecision.status,JSON.stringify(intactDecision.body)).toBe(200);
+    const intactApproved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:intactId}});
+    const intactDispatch=await post(context.owner,cheap.path+"?action=dispatch-supplier-return",{requestId:intactId,revision:intactApproved.revision,dispatchReference:intactSku+"-SHIP"});
+    expect(intactDispatch.status,JSON.stringify(intactDispatch.body)).toBe(200);
+    const intactDispatched=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:intactId}});
+    const intactMovement=await prisma.enterpriseStockMovement.findUniqueOrThrow({where:{id:intactDispatched.dispatchMovementId}});
+    const intactEvent=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:intactDispatched.dispatchAccountingEventId}});
+    const intactJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:intactEvent.journalEntryId}});
+    expect(intactEvent.totalCost.equals(10)&&intactJournal.totalDebit.equals(10)&&intactJournal.totalCredit.equals(10)).toBe(true);
+    const trace=await context.owner.request.get(cheap.path+"?view=receipt-lots&movementId="+encodeURIComponent(cheap.movement.id));
+    expect(trace.status()).toBe(200);
+    const creditDay=(await trace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+    const intactCredit=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:cheap.invoice.id,supplierReturnId:intactId,supplierCreditReference:intactSku+"-CREDIT",creditDate:creditDay,reason:"Exact original acquisition credit",items:[{sourceInvoiceItemId:intactApproved.supplierInvoiceItemId,description:intactProduct.name,quantity:"2",unitPrice:"5"}]});
+    expect(intactCredit.status,JSON.stringify(intactCredit.body)).toBe(201);
+    const intactCreditPath=base+"/supplier-credit-notes/"+intactCredit.body.creditNote.id;
+    const intactSubmitted=await post(context.owner,intactCreditPath+"/transition",{action:"SUBMIT",revision:intactCredit.body.creditNote.revision,approverUserId:fixture.settler.id});
+    expect(intactSubmitted.status,JSON.stringify(intactSubmitted.body)).toBe(200);
+    const intactCreditApproved=await post(context.settler,intactCreditPath+"/transition",{action:"APPROVE",revision:intactSubmitted.body.creditNote.revision});
+    expect(intactCreditApproved.status,JSON.stringify(intactCreditApproved.body)).toBe(200);
+    const intactCreditPosted=await post(context.owner,intactCreditPath+"/post",{revision:intactCreditApproved.body.creditNote.revision});
+    expect(intactCreditPosted.status,JSON.stringify(intactCreditPosted.body)).toBe(200);
+    expect((await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:intactId}})).status).toBe("RECONCILED");
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:cheap.invoice.id}})).outstandingAmount.equals(40)).toBe(true);
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:expensive.invoice.id}})).outstandingAmount.equals(90)).toBe(true);
+    expect((await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:cheap.layer.id}})).remainingQuantity.equals(8)).toBe(true);
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:expensive.layer.id}})).toEqual(expensive.layer);
+    const intactCutoff=recognized(intactMovement.occurredAt,intactMovement.createdAt,intactEvent.createdAt,intactJournal.accountingDate,intactJournal.postedAt);
+    for(const [cutoff,quantity,value] of historicalCheckpoints([[cheap.cutoff,"10","50"],[expensive.cutoff,"20","140"],[intactCutoff,"18","130"]])){
+      const report=await post(context.owner,base+"/financial-statements",{statementType:"INVENTORY_VALUATION",periodStart:new Date(cheap.cutoff.getTime()-86400000).toISOString(),periodEnd:cutoff.toISOString(),currencyCode:fixture.currencyCode,publish:false});
+      expect(report.status,JSON.stringify(report.body)).toBe(201);
+      const row=report.body.snapshot.find(r=>r.inventoryItemId===intactItem.id&&r.warehouseId===fixture.warehouse.id);
+      expect(row).toMatchObject({valuationBasis:"VERIFIED_HISTORY"});
+      expect(new Prisma.Decimal(row.quantity).equals(quantity)&&new Prisma.Decimal(row.value).equals(value)).toBe(true);
+    }
+    // The second acquisition is still intact locally but the mixed pool has
+    // an outflow history. No additional purchase-return allocation is guessed.
+    const consumed=await context.owner.request.get(expensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(expensive.movement.id)+"&quantity=1");
+    expect(consumed.status()).toBe(409);
+    expect((await consumed.json()).error).toBe("SUPPLIER_RETURN_VALUATION_REQUIRED");
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:expensive.layer.id}})).toEqual(expensive.layer);
+
     // Three equal-cost lots of one unit: independent 3-decimal rounding
     // used to leave 2.001 in the cost pool after a real loss of one unit.
     const fractionalSku=historyKey+"-CUMP-RESIDUAL";
