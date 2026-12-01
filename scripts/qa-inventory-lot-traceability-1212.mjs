@@ -710,7 +710,7 @@ assert.equal((await returnCredit.verifySupplierReturnCreditTx(evidenceTx,"org-a"
     await denied({...historical,lines:[{...historical.lines[0],...change},historical.lines[1]]});
   }
   for(const change of [{postingVersion:2},{postedAt:null},{status:"DRAFT"},{reversedAt:new Date()},{reversalOfEntryId:"old"},{sourceEntityId:"other"},{totalDebit:d(13)}])await denied({...historical,...change});
-  await denied(historical,{...evidenceTx,enterpriseJournalReversal:{count:async({where})=>{assert.equal(where.organizationId,"org-a");assert.deepEqual(where.OR,[{originalEntryId:historical.id},{reversalEntryId:historical.id}]);return 1;}}});
+  await denied(historical,{...evidenceTx,enterpriseJournalReversal:{count:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.OR.length,2);assert.equal(where.OR[0].originalEntryId,historical.id);assert.equal(where.OR[1].reversalEntryId,historical.id);assert.equal(Object.keys(where.OR[0]).length,1);assert.equal(Object.keys(where.OR[1]).length,1);return 1;}}});
   const wrongCurrencyTx={...evidenceTx,enterpriseJournalEntry:{findFirst:async(args)=>{
     const entry=await evidenceTx.enterpriseJournalEntry.findFirst(args);
     return {...entry,lines:[{...entry.lines[0],transactionCurrencyCode:"CDF"},...entry.lines.slice(1)]};
