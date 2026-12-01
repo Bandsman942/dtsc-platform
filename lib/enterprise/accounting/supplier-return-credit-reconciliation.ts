@@ -89,8 +89,10 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
     orderBy:[{dispatchedAt:"asc"},{id:"asc"}],
   });
   if (!prior.length) return [];
-  // Claim history needs cumulative settlement provenance; fail closed for now.
-  if (prior.some(row=>row.settlementClaimAmount?.gt(0))) return fail();
+  // First cumulative claim path: same original physical receipt movement.
+  // Cross-origin claims require a separate provenance allocator.
+  if (prior.length > 100 || prior.some(row=>row.settlementClaimAmount?.gt(0) &&
+      row.sourceMovementId!==input.sourceMovementId)) return fail();
   if (prior.some(r=>r.organizationId!==organizationId || r.status!=="RECONCILED" ||
       r.supplierInvoiceId!==input.supplierInvoiceId || r.supplierInvoiceItemId!==input.original.id ||
       (!input.receiptScope && (r.sourceMovementId!==input.sourceMovementId || r.originCostLayerId!==input.originCostLayerId ||
@@ -160,7 +162,17 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
   ]);
   if (!invoice || !payable || invoice.currencyCode!==input.currencyCode || payable.currencyCode!==input.currencyCode ||
       !invoice.outstandingAmount.equals(payable.outstandingAmount) ||
-      [notes,lines,movements,events,creditJournals,allocations].some(list=>list.length!==prior.length)) return fail();
+      [notes,lines,movements,events,creditJournals].some(list=>list.length!==prior.length)) return fail();
+  const expectedAllocations=prior.filter(row=>(row.settlementPayableAmount ?? row.totalCost.plus(row.recoverableTaxAmount)).gt(0)).length;
+  if(allocations.length!==expectedAllocations) return fail();
+  if(prior.some(row=>row.settlementClaimAmount?.gt(0))){
+    // All recognized claims, even those already refunded, consume the original
+    // payment proof. The immutable source journal must still support each one.
+    const { proveSupplierReturnClaimCapacityTx }=await import("@/lib/enterprise/accounting/supplier-return-payment-proof");
+    await proveSupplierReturnClaimCapacityTx(tx,{organizationId,invoiceId:invoice.id,supplierId:invoice.supplierId,
+      businessPartyId:invoice.businessPartyId,currencyCode:invoice.currencyCode,amountPaid:invoice.amountPaid,
+      additionalClaimAmount:new Prisma.Decimal(0)});
+  }
   const dispatchJournals=await tx.enterpriseJournalEntry.findMany({where:{organizationId,id:{in:events.flatMap(e=>e.journalEntryId?[e.journalEntryId]:[])}}});
   const reversals=await tx.enterpriseJournalReversal.count({where:{organizationId,originalEntryId:{in:[...creditJournals,...dispatchJournals].map(j=>j.id)}}});
   if(dispatchJournals.length!==prior.length || reversals) return fail();
@@ -177,6 +189,9 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
     const movement=movements.find(m=>m.id===r.dispatchMovementId), event=events.find(e=>e.id===r.dispatchAccountingEventId);
     const gross=r.totalCost.plus(r.recoverableTaxAmount);
     const allocation=allocations.find(a=>a.sourceId===note?.id);
+    const debtReduction=supplierReturnPayableCapacity({outstandingAmount:gross,currencyCode:input.currencyCode},[r]).reserved;
+    const validAllocation=debtReduction.isZero() ? !allocation : Boolean(allocation &&
+      allocation.payableId===payable.id && allocation.status==="CONFIRMED" && !allocation.reversedAt && allocation.amount.equals(debtReduction));
     if(!note || note.status!=="POSTED" || !note.postedAt || !note.approvedByUserId || note.approvedByUserId===note.createdByUserId ||
       note.currencyCode!==input.currencyCode || !line || line.sourceInvoiceItemId!==input.original.id ||
       line.catalogItemId!==input.original.catalogItemId || !line.quantity.equals(commercial.quantity) || !line.unitPrice.equals(input.original.unitPrice) || (commercial.conversionId !== null && !commercial.unitPrice.eq(input.original.unitPrice)) ||
@@ -191,7 +206,7 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
       Boolean(event.exactTotalCostBasis)!==Boolean(r.exactTotalCostBasis) || !event.unitCost.equals(r.unitCost) || !event.totalCost.equals(r.totalCost) ||
       !validJournal(dispatchJournals.find(j=>j.id===event.journalEntryId),"EnterpriseInventoryAccountingEvent",event.id,"INVENTORY_SUPPLIER_RETURN_VALUED",r.totalCost) ||
       !validJournal(creditJournals.find(j=>j.id===r.creditJournalEntryId),"EnterpriseSupplierCreditNote",note.id,"SUPPLIER_CREDIT_NOTE_POSTED",gross) ||
-      !allocation || allocation.payableId!==payable.id || allocation.status!=="CONFIRMED" || allocation.reversedAt || !allocation.amount.equals(gross)) return fail();
+      !validAllocation) return fail();
     const [expected]=allocateHistoricalCreditLines([input.original],accumulated,[{sourceInvoiceItemId:input.original.id,description:input.original.description,quantity:commercial.quantity.toFixed(),unitPrice:input.original.unitPrice.toFixed()}],note.creditDate);
     if (!line.netAmount.equals(expected.netAmount)||!line.taxAmount.equals(expected.taxAmount)||!line.totalAmount.equals(expected.totalAmount)||
         line.taxRecoveryRequested!==expected.taxRecoveryRequested ||
@@ -211,7 +226,7 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
       }
     }
     accumulated.push(line);
-    credited=credited.plus(gross);
+    credited=credited.plus(debtReduction);
   }
   if(!invoice.amountCredited.equals(credited)||!payable.creditedAmount.equals(credited)) return fail();
   return accumulated;

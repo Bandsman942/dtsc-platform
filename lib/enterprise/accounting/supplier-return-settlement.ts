@@ -86,15 +86,11 @@ export async function resolveSupplierReturnClaimAccountTx(tx: Prisma.Transaction
 }
 
 async function proveClaimEligibilityTx(tx: Prisma.TransactionClient, organizationId: string, invoice: InvoiceSettlement, claimAmount: Prisma.Decimal, currencyCode: string, date: Date) {
-  // A second claim needs cumulative provenance including future settlements.
-  if (await tx.enterpriseSupplierReturnRequest.count({where:{organizationId,supplierInvoiceId:invoice.id,status:"RECONCILED",settlementClaimAmount:{gt:0}}})) {
-    throw new EnterpriseDomainError("SUPPLIER_RETURN_PAYABLE_INSUFFICIENT",409);
-  }
-  const { proveSupplierReturnPaidAmountTx } = await import("@/lib/enterprise/accounting/supplier-return-payment-proof");
+  const { proveSupplierReturnClaimCapacityTx } = await import("@/lib/enterprise/accounting/supplier-return-payment-proof");
   const { EnterpriseAccountingError } = await import("@/lib/enterprise/accounting/errors");
   try {
-    await proveSupplierReturnPaidAmountTx(tx,{organizationId,invoiceId:invoice.id,supplierId:invoice.supplierId,businessPartyId:invoice.businessPartyId,
-      currencyCode,amountPaid:invoice.amountPaid,claimAmount});
+    await proveSupplierReturnClaimCapacityTx(tx,{organizationId,invoiceId:invoice.id,supplierId:invoice.supplierId,businessPartyId:invoice.businessPartyId,
+      currencyCode,amountPaid:invoice.amountPaid,additionalClaimAmount:claimAmount});
     return await resolveSupplierReturnClaimAccountTx(tx,organizationId,currencyCode,date);
   } catch (error) {
     if (error instanceof EnterpriseAccountingError && error.status === 409) throw new EnterpriseDomainError("SUPPLIER_RETURN_PAYABLE_INSUFFICIENT",409);

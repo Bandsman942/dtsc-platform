@@ -159,7 +159,7 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
       },reconciledReturns);
       const sameOriginReturns=reconciledReturns.filter(row=>row.sourceMovementId===origin.id);
       if(prior.length!==credits || !sumDecimals(sameOriginReturns.map(row=>row.quantity)).equals(alreadyReturned) ||
-          !sumDecimals(prior.map(line=>line.totalAmount)).equals(invoice.amountCredited)) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
+          !sumDecimals(reconciledReturns.map(row=>row.settlementPayableAmount ?? row.totalCost.plus(row.recoverableTaxAmount))).equals(invoice.amountCredited)) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED");
     }
   } catch(error) { if(error instanceof EnterpriseAccountingError) blocked("SUPPLIER_RETURN_INVOICE_REQUIRED"); throw error; }
   // Nonrecoverable VAT is part of stock acquisition cost. The invoice

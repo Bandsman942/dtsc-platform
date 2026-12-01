@@ -102,3 +102,60 @@ export async function proveSupplierReturnPaidAmountTx(tx: Prisma.TransactionClie
   }
   return { provenPaidAmount: amountPaid, allocationCount: allocations.length, paymentCount: checked.size };
 }
+
+/** A historical payment is a finite recognition budget, not a reusable
+ * source of new claims after refunds/offsets. Count gross recognized claims,
+ * including fully settled ones, before proving any additional recognition.
+ * This reader is also used by the refund/compensation evidence boundary.
+ * Caller uses a repeatable snapshot or serializable invoice transaction. */
+export async function proveSupplierReturnClaimCapacityTx(tx: Prisma.TransactionClient, input: {
+  organizationId: string; invoiceId: string; supplierId: string; businessPartyId: string | null;
+  currencyCode: string; amountPaid: Prisma.Decimal; additionalClaimAmount: Prisma.Decimal;
+  requiredClaimId?: string;
+}) {
+  const { organizationId, invoiceId, supplierId, businessPartyId, currencyCode, amountPaid, additionalClaimAmount, requiredClaimId } = input;
+  if (!businessPartyId || !additionalClaimAmount.isFinite() || additionalClaimAmount.lt(0) ||
+      additionalClaimAmount.decimalPlaces() > 6) return fail();
+  const claims = await tx.enterpriseSupplierReturnRequest.findMany({
+    where: { organizationId, supplierInvoiceId: invoiceId, status: "RECONCILED", settlementClaimAmount: { gt: 0 } },
+    orderBy: { id: "asc" }, take: LIMIT + 1,
+  });
+  if (claims.length > LIMIT || (requiredClaimId && !claims.some(row => row.id === requiredClaimId))) return fail();
+  const creditIds = claims.flatMap(row => row.supplierCreditNoteId ? [row.supplierCreditNoteId] : []);
+  const journalIds = claims.flatMap(row => row.creditJournalEntryId ? [row.creditJournalEntryId] : []);
+  if (new Set(creditIds).size !== claims.length || new Set(journalIds).size !== claims.length) return fail();
+  let recognized = new Prisma.Decimal(0);
+  if (claims.length) {
+    const [credits, journals, reversals] = await Promise.all([
+      tx.enterpriseSupplierCreditNote.findMany({ where: { organizationId, supplierInvoiceId: invoiceId, id: { in: creditIds }, status: "POSTED" } }),
+      tx.enterpriseJournalEntry.findMany({ where: { organizationId, id: { in: journalIds } }, include: { lines: true } }),
+      tx.enterpriseJournalReversal.count({ where: { organizationId, OR: [{ originalEntryId: { in: journalIds } }, { reversalEntryId: { in: journalIds } }] } }),
+    ]);
+    if (credits.length !== claims.length || journals.length !== claims.length || reversals) return fail();
+    for (const row of claims) {
+      const claim = row.settlementClaimAmount, debt = row.settlementPayableAmount;
+      const credit = credits.find(note => note.id === row.supplierCreditNoteId);
+      const journal = journals.find(entry => entry.id === row.creditJournalEntryId);
+      const gross = row.totalCost.plus(row.recoverableTaxAmount);
+      if (row.organizationId !== organizationId || row.supplierInvoiceId !== invoiceId || row.supplierId !== supplierId ||
+          row.currencyCode !== currencyCode || !row.reconciledAt || !row.dispatchMovementId || !row.settlementClaimAccountId ||
+          !claim?.isFinite() || !claim.gt(0) || claim.decimalPlaces() > 6 ||
+          !debt?.isFinite() || debt.lt(0) || debt.decimalPlaces() > 6 || !claim.plus(debt).equals(gross) ||
+          !credit?.postedAt || credit.currencyCode !== currencyCode || !credit.grandTotal.equals(gross) ||
+          !journal?.postedAt || journal.status !== "POSTED" || journal.reversedAt || journal.reversalOfEntryId ||
+          journal.sourceEntityType !== "EnterpriseSupplierCreditNote" || journal.sourceEntityId !== credit.id ||
+          journal.postingEvent !== "SUPPLIER_CREDIT_NOTE_POSTED" || journal.postingVersion !== 1 ||
+          journal.functionalCurrencyCode !== currencyCode || !journal.totalDebit.equals(gross) || !journal.totalCredit.equals(gross)) return fail();
+      const assetLines = journal.lines.filter(line => line.ledgerAccountId === row.settlementClaimAccountId);
+      if (assetLines.length !== 1 || assetLines[0].organizationId !== organizationId ||
+          assetLines[0].businessPartyId !== businessPartyId || !assetLines[0].debit.equals(claim) ||
+          !assetLines[0].credit.isZero() || assetLines[0].transactionCurrencyCode !== currencyCode ||
+          !assetLines[0].exchangeRate?.equals(1) || !assetLines[0].transactionAmount?.equals(claim) ||
+          !assetLines[0].functionalAmount.equals(claim)) return fail();
+      recognized = recognized.plus(claim);
+    }
+  }
+  const cumulative = recognized.plus(additionalClaimAmount);
+  const proof = await proveSupplierReturnPaidAmountTx(tx, { organizationId, invoiceId, supplierId, businessPartyId, currencyCode, amountPaid, claimAmount: cumulative });
+  return { ...proof, recognizedClaimAmount: recognized, cumulativeClaimAmount: cumulative };
+}

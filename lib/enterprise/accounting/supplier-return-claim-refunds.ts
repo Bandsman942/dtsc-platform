@@ -3,7 +3,7 @@ import { assertReversedSupplierCompensationAllocationsTx } from "@/lib/enterpris
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 import { resolveSupplierReturnClaimAccountTx } from "@/lib/enterprise/accounting/supplier-return-settlement";
-import { proveSupplierReturnPaidAmountTx } from "@/lib/enterprise/accounting/supplier-return-payment-proof";
+import { proveSupplierReturnClaimCapacityTx } from "@/lib/enterprise/accounting/supplier-return-payment-proof";
 import type { PostingBuilder } from "@/lib/enterprise/accounting/posting-types";
 
 export const SUPPLIER_RETURN_REFUND_TYPE = "SUPPLIER_RETURN_REFUND";
@@ -48,9 +48,9 @@ export async function readSupplierClaimRefundEvidenceTx(
   if (claimLines.length !== 1 || claimLines[0].businessPartyId !== invoice.businessPartyId ||
       !claimLines[0].debit.equals(claim.settlementClaimAmount) || !claimLines[0].credit.isZero() ||
       claimLines[0].transactionCurrencyCode !== claim.currencyCode || !claimLines[0].exchangeRate?.equals(1)) return bad();
-  await proveSupplierReturnPaidAmountTx(tx, { organizationId, invoiceId: invoice.id, supplierId: claim.supplierId,
+  await proveSupplierReturnClaimCapacityTx(tx, { organizationId, invoiceId: invoice.id, supplierId: claim.supplierId,
     businessPartyId: invoice.businessPartyId, currencyCode: claim.currencyCode, amountPaid: invoice.amountPaid,
-    claimAmount: claim.settlementClaimAmount });
+    additionalClaimAmount: zero(), requiredClaimId: claim.id });
   const rows = await tx.enterprisePayment.findMany({
     where: { organizationId, supplierReturnClaimId: claim.id, status: { not: "CANCELLED" },
       ...(excludePaymentId ? { id: { not: excludePaymentId } } : {}) },

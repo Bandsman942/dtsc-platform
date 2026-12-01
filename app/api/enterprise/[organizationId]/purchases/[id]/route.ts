@@ -7,7 +7,7 @@ import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { readSupplierReturnSettlementTx, resolveSupplierReturnClaimAccountTx } from "@/lib/enterprise/accounting/supplier-return-settlement";
-import { proveSupplierReturnPaidAmountTx } from "@/lib/enterprise/accounting/supplier-return-payment-proof";
+import { proveSupplierReturnClaimCapacityTx } from "@/lib/enterprise/accounting/supplier-return-payment-proof";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import { formatEnterpriseBusinessDate, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
 import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
@@ -68,9 +68,9 @@ export async function GET(req: Request, { params }: Params) {
         let claimReady=false;
         if (split.requiresSupplierClaim) {
           try {
-            await proveSupplierReturnPaidAmountTx(tx, { organizationId, invoiceId: check.invoice.id,
+            await proveSupplierReturnClaimCapacityTx(tx, { organizationId, invoiceId: check.invoice.id,
               supplierId: check.invoice.supplierId, businessPartyId: check.invoice.businessPartyId, currencyCode: check.currencyCode,
-              amountPaid: check.invoice.amountPaid, claimAmount: split.supplierClaim });
+              amountPaid: check.invoice.amountPaid, additionalClaimAmount: split.supplierClaim });
             paymentProof = "PROVEN";
           } catch (error) {
             if (!(error instanceof EnterpriseAccountingError) || error.status !== 409) throw error;
