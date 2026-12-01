@@ -70,6 +70,79 @@ export async function assertSupplierReturnJournalBasisTx(
   return {rate,transactionTotal:total,functionalTotal:debits,currencyCode,functionalCurrencyCode};
 }
 
+/** A purchase cancellation/return of an identifiable, untouched receipt
+ * reverses its acquisition cost, not the average issue cost. In a mixed
+ * pool this is only admissible while EVERY layer is still intact and each
+ * physical coordinate, valued receipt and historical ledger is proven.
+ * Any previous outflow (including a prior return) needs a separate allocation
+ * contract. Reads are repeated in the caller's serializable dispatch. */
+export async function assertUntouchedMixedSupplierReturnPoolTx(
+  tx: Prisma.TransactionClient, organizationId: string,
+  input:{inventoryItemId:string;warehouseId:string;currencyCode:string;originMovementId:string;originLayerId:string},
+) {
+  const scope={organizationId,inventoryItemId:input.inventoryItemId,warehouseId:input.warehouseId};
+  const limit=100;
+  const [layers,movements,balances]=await Promise.all([
+    tx.enterpriseInventoryCostLayer.findMany({where:scope,orderBy:{id:"asc"},take:limit+1}),
+    tx.enterpriseStockMovement.findMany({where:scope,orderBy:{id:"asc"},take:limit+1}),
+    tx.enterpriseInventoryBalance.findMany({where:scope,orderBy:{id:"asc"},take:limit+1}),
+  ]);
+  if(layers.length<2||layers.length>limit||movements.length!==layers.length||balances.length>limit||
+    new Set(layers.map(layer=>layer.unitCost.toFixed())).size<2||
+    !layers.some(layer=>layer.id===input.originLayerId&&layer.sourceMovementId===input.originMovementId)||
+    await tx.enterpriseInventoryAcquisitionCostSupplement.count({where:{organizationId,costLayerId:{in:layers.map(layer=>layer.id)}}}))return fail();
+  const key=(row:{stockLotId:string|null;storageLocationId:string|null})=>JSON.stringify([row.stockLotId,row.storageLocationId]);
+  const coordinates=new Map<string,Prisma.Decimal>();
+  const ids=movements.map(row=>row.id);
+  const events=await tx.enterpriseInventoryAccountingEvent.findMany({where:{organizationId,inventoryItemId:input.inventoryItemId,stockMovementId:{in:ids}},take:limit+1});
+  const journals=await tx.enterpriseJournalEntry.findMany({where:{organizationId,id:{in:events.flatMap(event=>event.journalEntryId?[event.journalEntryId]:[])}},include:{lines:true},take:limit+1});
+  if(events.length!==layers.length||journals.length!==layers.length)return fail();
+  const [stock,clearing]=await Promise.all([
+    resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"INVENTORY",accountingDate:new Date()}),
+    resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"GOODS_RECEIVED_CLEARING",accountingDate:new Date()}),
+  ]);
+  if(stock.id===clearing.id)return fail();
+  let totalQuantity=new Prisma.Decimal(0),totalValue=new Prisma.Decimal(0);
+  for(const movement of movements){
+    const layer=layers.find(row=>row.sourceMovementId===movement.id);
+    const event=events.find(row=>row.stockMovementId===movement.id);
+    const journal=journals.find(row=>row.id===event?.journalEntryId);
+    if(!layer||!event||!journal||movement.organizationId!==organizationId||movement.inventoryItemId!==input.inventoryItemId||
+      movement.warehouseId!==input.warehouseId||movement.direction!=="IN"||movement.movementType!=="PURCHASE_RECEIPT"||
+      movement.sourceEntityType!=="EnterprisePurchaseReceipt"||!movement.sourceEntityId||!movement.sourceLineId||
+      !movement.stockLotId||!movement.quantity.gt(0)||coordinates.has(key(movement))||
+      layer.organizationId!==organizationId||layer.inventoryItemId!==input.inventoryItemId||layer.warehouseId!==input.warehouseId||
+      layer.valuationMethod!=="WEIGHTED_AVERAGE"||layer.currencyCode!==input.currencyCode||layer.exactTotalCostBasis||
+      !layer.quantity.eq(movement.quantity)||!layer.remainingQuantity.eq(layer.quantity)||!layer.unitCost.gt(0)||
+      !exactInventoryQuantity(layer.quantity).times(layer.unitCost).eq(layer.totalCost)||
+      event.organizationId!==organizationId||event.inventoryItemId!==input.inventoryItemId||event.eventType!=="RECEIPT"||
+      event.status!=="POSTED"||event.exactTotalCostBasis||event.currencyCode!==input.currencyCode||
+      !event.quantity.eq(layer.quantity)||!event.unitCost.eq(layer.unitCost)||!event.totalCost.eq(layer.totalCost))return fail();
+    await assertSupplierReturnJournalBasisTx(tx,organizationId,journal,{sourceEntityType:"EnterpriseInventoryAccountingEvent",
+      sourceEntityId:event.id,postingEvent:"INVENTORY_RECEIPT_VALUED",currencyCode:input.currencyCode,total:layer.totalCost});
+    const [historicalStock,historicalClearing]=await Promise.all([
+      resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"INVENTORY",accountingDate:journal.accountingDate}),
+      resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"GOODS_RECEIVED_CLEARING",accountingDate:journal.accountingDate}),
+    ]);
+    if(historicalStock.id!==stock.id||historicalClearing.id!==clearing.id||journal.lines.length!==2||
+      !journal.lines.some(line=>line.ledgerAccountId===stock.id&&line.debit.eq(layer.totalCost)&&line.credit.isZero())||
+      !journal.lines.some(line=>line.ledgerAccountId===clearing.id&&line.credit.eq(layer.totalCost)&&line.debit.isZero()))return fail();
+    coordinates.set(key(movement),movement.quantity);
+    totalQuantity=totalQuantity.plus(layer.quantity);totalValue=totalValue.plus(layer.totalCost);
+  }
+  const seen=new Set<string>();
+  for(const balance of balances){
+    if(balance.organizationId!==organizationId||balance.inventoryItemId!==input.inventoryItemId||balance.warehouseId!==input.warehouseId||
+      balance.quantityOnHand.lt(0)||!balance.quantityReserved.isZero())return fail();
+    if(balance.quantityOnHand.isZero())continue;
+    const coordinate=key(balance);
+    if(seen.has(coordinate)||!coordinates.get(coordinate)?.eq(balance.quantityOnHand))return fail();
+    seen.add(coordinate);
+  }
+  if(seen.size!==coordinates.size)return fail();
+  return {totalQuantity,totalValue,layerCount:layers.length};
+}
+
 type PayableCapacityInput = { outstandingAmount: Prisma.Decimal; currencyCode: string };
 type ReservedReturn = { totalCost: Prisma.Decimal; recoverableTaxAmount: Prisma.Decimal; currencyCode: string; settlementPayableAmount?: Prisma.Decimal|null; settlementClaimAmount?: Prisma.Decimal|null };
 

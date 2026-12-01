@@ -743,6 +743,44 @@ assert.equal((await returnCredit.verifySupplierReturnCreditTx(evidenceTx,"org-a"
   }}};
   await assert.rejects(returnCredit.verifySupplierReturnCreditTx(wrongCurrencyTx,"org-a",fakeCredit,[fakeLine]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 }
+{
+  // No writes, no CUMP consumption: two distinct purchase receipts with
+  // original costs 5 and 9. A 2-unit cancellation of A removes 10, not 14.
+  const scope={organizationId:"org-a",inventoryItemId:"inventory-mixed",warehouseId:"warehouse-mixed"};
+  const input={...scope,currencyCode:"USD",originMovementId:"receipt-A",originLayerId:"layer-A"};
+  const originals=["A","B"].map((id,index)=>({...scope,id:"receipt-"+id,stockLotId:"lot-"+id,storageLocationId:null,
+    direction:"IN",movementType:"PURCHASE_RECEIPT",sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:"purchase-receipt-"+id,sourceLineId:"line-"+id,quantity:d(10),cost:d(index===0?5:9)}));
+  const originalLayers=originals.map((row,index)=>({...scope,id:"layer-"+["A","B"][index],sourceMovementId:row.id,valuationMethod:"WEIGHTED_AVERAGE",currencyCode:"USD",
+    exactTotalCostBasis:false,quantity:d(10),remainingQuantity:d(10),unitCost:row.cost,totalCost:row.cost.times(10)}));
+  const originalEvents=originalLayers.map((row,index)=>({...scope,id:"event-"+index,stockMovementId:row.sourceMovementId,eventType:"RECEIPT",status:"POSTED",
+    exactTotalCostBasis:false,currencyCode:"USD",quantity:row.quantity,unitCost:row.unitCost,totalCost:row.totalCost,journalEntryId:"journal-"+index}));
+  const originalJournals=originalEvents.map(event=>({...strictEvidenceJournal(event.journalEntryId,[ledgerLine("INVENTORY",event.totalCost,0),ledgerLine("GOODS_RECEIVED_CLEARING",0,event.totalCost)]),
+    sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:event.id,postingEvent:"INVENTORY_RECEIPT_VALUED"}));
+  const originalBalances=originals.map(row=>({...scope,stockLotId:row.stockLotId,storageLocationId:null,quantityOnHand:d(10),quantityReserved:d(0)}));
+  let layers=originalLayers,movements=originals,events=originalEvents,journals=originalJournals,balances=originalBalances,supplements=0,reversals=0;
+  const checkScope=where=>{for(const [field,value] of Object.entries(scope))assert.equal(where[field],value);};
+  const tx={
+    enterpriseInventoryCostLayer:{findMany:async({where})=>{checkScope(where);return layers;}},
+    enterpriseStockMovement:{findMany:async({where})=>{checkScope(where);return movements;}},
+    enterpriseInventoryBalance:{findMany:async({where})=>{checkScope(where);return balances;}},
+    enterpriseInventoryAccountingEvent:{findMany:async()=>events},
+    enterpriseJournalEntry:{findMany:async()=>journals},
+    enterpriseInventoryAcquisitionCostSupplement:{count:async()=>supplements},
+    enterpriseJournalReversal:{count:async()=>reversals},
+  };
+  const proof=()=>returnCredit.assertUntouchedMixedSupplierReturnPoolTx(tx,"org-a",input);
+  const denied=()=>assert.rejects(proof(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  const result=await proof();assert.equal(result.totalQuantity.toFixed(),"20");assert.equal(result.totalValue.toFixed(),"140");
+  layers=[{...layers[0],remainingQuantity:d(8)},layers[1]];await denied();layers=originalLayers;
+  movements=[{...movements[0],direction:"OUT"},movements[1]];await denied();movements=originals;
+  balances=[{...balances[0],quantityOnHand:d(8)}, {...balances[1],quantityOnHand:d(12)}];await denied();balances=originalBalances;
+  balances=[{...balances[0],quantityReserved:d(1)},balances[1]];await denied();balances=originalBalances;
+  events=[{...events[0],status:"PENDING"},events[1]];await denied();events=originalEvents;
+  journals=[{...journals[0],lines:[{...journals[0].lines[0],ledgerAccountId:"wrong"},journals[0].lines[1]]},journals[1]];await denied();journals=originalJournals;
+  supplements=1;await denied();supplements=0;
+  reversals=1;await denied();reversals=0;
+  assert.equal((await proof()).layerCount,2);
+}
 await assert.rejects(returnCredit.assertSupplierReturnCreditDateTx(evidenceTx,"org-a",new Date("2026-10-18T00:00:00.000Z"),rtv.dispatchedAt),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 assert.equal(await returnCredit.assertSupplierReturnCreditDateTx(evidenceTx,"org-a",fakeCredit.creditDate,rtv.dispatchedAt),"2026-10-19");
 await assert.rejects(returnCredit.assertSupplierReturnCreditDateTx(evidenceTx,"org-a",new Date("2026-10-19T12:00:00.000Z"),rtv.dispatchedAt),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});

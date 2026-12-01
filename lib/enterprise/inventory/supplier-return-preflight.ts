@@ -10,7 +10,7 @@ import { allocateHistoricalCreditLines } from "@/lib/enterprise/accounting/histo
 import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
 import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { inventoryCostLayerValue } from "@/lib/enterprise/accounting/inventory-cost-basis";
-import { assertSupplierReturnJournalBasisTx, deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
+import { assertSupplierReturnJournalBasisTx, assertUntouchedMixedSupplierReturnPoolTx, deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 
 export type SupplierReturnCoordinates = {
   inventoryItemId: string; warehouseId: string; storageLocationId?: string | null; stockLotId?: string | null;
@@ -105,8 +105,18 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
   }
   if (!originLayer || !originLayer.quantity.equals(origin.quantity) || originLayer.remainingQuantity.lt(qty) ||
     !originLayer.totalCost.equals(supplement?.totalCost || receiptValue.totalCost) || !layers.length ||
-    layers.some((layer) => layer.currencyCode !== receiptValue.currencyCode || !layer.unitCost.equals(poolUnitCost) || layer.valuationMethod !== "WEIGHTED_AVERAGE") ||
+    layers.some((layer) => layer.currencyCode !== receiptValue.currencyCode || layer.valuationMethod !== "WEIGHTED_AVERAGE") ||
     !sumDecimals(layers.map((layer) => layer.remainingQuantity)).equals(physical._sum.quantityOnHand || 0)) blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+  if(layers.some(layer=>!layer.unitCost.equals(poolUnitCost))){
+    if(supplement||residualBasis)blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+    try{
+      await assertUntouchedMixedSupplierReturnPoolTx(tx,organizationId,{inventoryItemId:origin.inventoryItemId,warehouseId:origin.warehouseId,
+        currencyCode:receiptValue.currencyCode,originMovementId:origin.id,originLayerId:originLayer.id});
+      // An ordinary lot can be reversed at its own exact purchase cost only.
+      // Do not create a rounding residual in a heterogeneous pool.
+      if(!exactInventoryQuantity(qty).times(poolUnitCost).eq(money(exactInventoryQuantity(qty).times(poolUnitCost))))blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
+    }catch(error){if(error instanceof EnterpriseAccountingError)blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");throw error;}
+  }
   const [journal, invoices, itemLink] = await Promise.all([
     tx.enterpriseJournalEntry.findFirst({ where: { organizationId, id: receiptValue.journalEntryId!, status: "POSTED", postingEvent: "INVENTORY_RECEIPT_VALUED", sourceEntityType: "EnterpriseInventoryAccountingEvent", sourceEntityId: receiptValue.id }, include: { lines: true } }),
     tx.enterpriseSupplierInvoice.findMany({ where: { organizationId, purchaseReceiptId: receipt.id, purchaseId: receipt.purchaseId, supplierId: receipt.purchase.supplierId,
