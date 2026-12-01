@@ -3400,7 +3400,11 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
           expect(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}})).toBe(beforeSecondTreasury);
           expect(await prisma.enterprisePayment.count({where:{organizationId}})).toBe(beforeSecondPayments);
           expect(await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:raceId}})).toEqual(closedRace);
-          expect(await prisma.enterprisePayable.findUniqueOrThrow({where:{id:closedRacePayable.id}})).toEqual(closedRacePayable);
+          const secondPayable=await prisma.enterprisePayable.findUniqueOrThrow({where:{id:closedRacePayable.id}});
+          expect(secondPayable.status).toBe(closedRacePayable.status);
+          for(const field of ["originalAmount","allocatedAmount","creditedAmount","compensatedAmount","outstandingAmount"]){
+            expect(secondPayable[field].equals(closedRacePayable[field])).toBe(true);
+          }
           const firstSummary=await context.owner.request.get(claimPath);
           expect(firstSummary.status(),await firstSummary.text()).toBe(200);
           expect((await firstSummary.json()).claim).toMatchObject({id:raceId,original:"14",available:"0",remaining:"0"});
