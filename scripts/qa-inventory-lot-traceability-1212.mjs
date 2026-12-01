@@ -808,6 +808,20 @@ assert.equal((await returnCredit.verifySupplierReturnCreditTx(evidenceTx,"org-a"
   }
   returns=[returned];
   notes=[{...note,status:"DRAFT"}];await denied();notes=[note];
+  const creditWithLines=lines=>({...strictEvidenceJournal(returned.creditJournalEntryId,lines),sourceEntityType:"EnterpriseSupplierCreditNote",sourceEntityId:note.id,postingEvent:"SUPPLIER_CREDIT_NOTE_POSTED"});
+  creditJournals=[creditWithLines([ledgerLine("ACCOUNTS_PAYABLE",10,0),ledgerLine("WRONG_CLEARING",0,10)])];await denied();
+  creditJournals=[creditWithLines([ledgerLine("WRONG_DEBT",10,0),ledgerLine("GOODS_RECEIVED_CLEARING",0,10)])];await denied();
+  creditJournals=[creditWithLines([ledgerLine("GOODS_RECEIVED_CLEARING",10,0),ledgerLine("ACCOUNTS_PAYABLE",0,10)])];await denied();
+  const splitReturn={...returned,recoverableTaxAmount:d(2),settlementPayableAmount:d(5),settlementClaimAmount:d(7),settlementClaimAccountId:"frozen-claim"};
+  returns=[splitReturn];notes=[{...note,grandTotal:d(12)}];
+  const splitCredit=creditWithLines([ledgerLine("ACCOUNTS_PAYABLE",5,0),ledgerLine("frozen-claim",7,0),ledgerLine("GOODS_RECEIVED_CLEARING",0,10),ledgerLine("TAX_RECEIVABLE",0,2)]);
+  creditJournals=[splitCredit];assert.equal((await proof()).totalValue.toFixed(),"130");
+  for(const change of [{settlementPayableAmount:d(6)},{settlementClaimAmount:null},{settlementClaimAccountId:"ACCOUNTS_PAYABLE"},{settlementClaimAccountId:"foreign-claim"}]){
+    returns=[{...splitReturn,...change}];await denied();
+  }
+  returns=[splitReturn];
+  creditJournals=[creditWithLines([ledgerLine("ACCOUNTS_PAYABLE",5,0),ledgerLine("frozen-claim",7,0),ledgerLine("GOODS_RECEIVED_CLEARING",0,12)])];await denied();
+  returns=[returned];notes=[note];creditJournals=[noteJournal];
   movements=[...originals,{...out,movementType:"LOT_WRITE_OFF"}];await denied();movements=[...originals,out];
   layers=[{...originalLayers[0],remainingQuantity:d(9)},{...originalLayers[1],remainingQuantity:d(9)}];await denied();
   layers=[{...originalLayers[0],remainingQuantity:d(8)},originalLayers[1]];

@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2B.4 / 4 (DRAFT)
+
+- Vérification des comptes et montants historiques de l'avoir avant réouverture du pool hétérogène ; QA positive et négative ajoutée, sans nouvelle migration. CI à certifier.
+
 ## 2026-12-01 — #1212 lots 2B.3 / 4 (DRAFT)
 
 - QA : preuve historique après le second retour, intégrité du journal et des couches ; contrôle syntaxique anticipé des specs Shop 2. Aucun changement métier ou migration. CI à certifier.

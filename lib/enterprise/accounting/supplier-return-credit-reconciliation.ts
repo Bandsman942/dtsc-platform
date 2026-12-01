@@ -180,6 +180,42 @@ export async function assertReconciledMixedSupplierReturnPoolTx(
       if(historicalStock.id!==stock.id||historicalClearing.id!==clearing.id||journal.lines.length!==2||
         !journal.lines.some(line=>line.ledgerAccountId===stock.id&&line.credit.eq(row.totalCost)&&line.debit.isZero())||
         !journal.lines.some(line=>line.ledgerAccountId===clearing.id&&line.debit.eq(row.totalCost)&&line.credit.isZero()))return fail();
+      // An otherwise balanced credit must close the actual dispatch clearing
+      // account and prove the original debt/claim and recoverable tax legs.
+      const [creditClearing,creditPayable]=await Promise.all([
+        resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"GOODS_RECEIVED_CLEARING",accountingDate:creditJournal.accountingDate}),
+        resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"ACCOUNTS_PAYABLE",accountingDate:creditJournal.accountingDate}),
+      ]);
+      if(creditClearing.id!==historicalClearing.id||creditPayable.id===creditClearing.id||creditPayable.id===stock.id)return fail();
+      const debt=row.settlementPayableAmount,claim=row.settlementClaimAmount;
+      const hasPlan=debt!=null||claim!=null||row.settlementClaimAccountId!=null;
+      if(hasPlan&&(debt==null||claim==null||!row.settlementClaimAccountId||
+        !debt.isFinite()||debt.lt(0)||!claim.isFinite()||!claim.gt(0)||
+        debt.decimalPlaces()>6||claim.decimalPlaces()>6||!debt.plus(claim).eq(note.grandTotal)))return fail();
+      const expectedDebits=new Map<string,Prisma.Decimal>();
+      const expectedCredits=new Map<string,Prisma.Decimal>([[creditClearing.id,row.totalCost]]);
+      const usedAccounts=new Set([stock.id,creditClearing.id,creditPayable.id]);
+      const payableAmount=debt??note.grandTotal;
+      if(payableAmount.gt(0))expectedDebits.set(creditPayable.id,payableAmount);
+      if(hasPlan&&claim&&row.settlementClaimAccountId){
+        if(usedAccounts.has(row.settlementClaimAccountId))return fail();
+        usedAccounts.add(row.settlementClaimAccountId);
+        expectedDebits.set(row.settlementClaimAccountId,claim);
+      }
+      if(row.recoverableTaxAmount.gt(0)){
+        const tax=await resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"TAX_RECEIVABLE",accountingDate:creditJournal.accountingDate});
+        if(usedAccounts.has(tax.id))return fail();
+        expectedCredits.set(tax.id,row.recoverableTaxAmount);
+      }
+      for(const line of creditJournal.lines){
+        const isDebit=line.debit.gt(0);
+        const expected=isDebit?expectedDebits:expectedCredits;
+        const remaining=expected.get(line.ledgerAccountId);
+        const amount=isDebit?line.debit:line.credit;
+        if(!remaining||remaining.lt(amount))return fail();
+        expected.set(line.ledgerAccountId,remaining.minus(amount));
+      }
+      if([...expectedDebits.values(),...expectedCredits.values()].some(amount=>!amount.isZero()))return fail();
       origin.remaining=origin.remaining.minus(row.quantity);
       if(origin.remaining.lt(0))return fail();
       coordinates.set(key(origin.movement),origin.remaining);
