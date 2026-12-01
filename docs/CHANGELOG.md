@@ -1,4 +1,4 @@
-## 2026-12-01 — #1212 reprise Inventory & Lot Traceability 2.0 (candidat v1.24.7, DRAFT)
+## 2026-12-01 — #1212 reprise Inventory & Lot Traceability 2.0 (candidat v1.24.6, DRAFT)
 
 - Réconciliation ciblée de la PR #1215 (140 commits historiques, 101 commits de retard) sur main f7213bbc ; conservation des quantités commerciales et conversions exactes, des totaux filtrés Finance, du registre canonique de posting et des qualifications d'écart caisse.
 - Réintégration des preuves fournisseur, créances, remboursements, compensations/inverses et alertes/gardes globales de rappel de lot ; six migrations additives reprises sans modification des migrations historiques.
