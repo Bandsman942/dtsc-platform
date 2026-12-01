@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2B.1 (DRAFT)
+
+- Preuve historique de conversion d'un journal à partir du snapshot canonique, sans taux courant ; corrections de la recette précédente. Aucun retour multidevise activé. CI non certifiée.
+
 ## 2026-12-01 — #1212 lot 2A (DRAFT)
 
 - Preuve des bases historiques de valorisation : contrôle des journaux et des montants transactionnels/fonctionnels à taux unitaire, non-contrepassation, QA négative. Aucun FX activé ; CI non certifiée.

@@ -14,34 +14,60 @@ export async function lockSupplierReturnInvoiceTx(tx: Prisma.TransactionClient, 
   await tx.$queryRaw(Prisma.sql`SELECT id FROM "EnterpriseSupplierInvoice" WHERE id = ${invoiceId} AND "organizationId" = ${organizationId} FOR UPDATE`);
 }
 
-/** Verify the actual historical journal, not just its functional-currency
- * totals. This is the same-currency proof boundary; a non-unit rate needs
- * the dedicated historical FX allocation and is not silently treated as 1. */
+/** Prove the immutable historical journal in its source and functional
+ * currencies. Foreign-currency evidence must use the snapshot actually
+ * persisted for this source at posting, never today's exchange-rate table.
+ * Only a single transaction currency and exactly balanced converted lines
+ * are supported by this reader. Return mutations still require identity FX
+ * until stock, payable, tax and settlement allocations share an FX contract. */
 export async function assertSupplierReturnJournalBasisTx(
   tx: Prisma.TransactionClient, organizationId: string,
   entry: import("@prisma/client").EnterpriseJournalEntry & {lines: import("@prisma/client").EnterpriseJournalLine[]},
-  expected: {sourceEntityType: string; sourceEntityId: string; postingEvent: string; currencyCode: string; total: Prisma.Decimal},
+  expected: {sourceEntityType: string; sourceEntityId: string; postingEvent: string; currencyCode: string; total: Prisma.Decimal; functionalCurrencyCode?: string},
 ) {
   const {total,currencyCode}=expected;
+  const functionalCurrencyCode=expected.functionalCurrencyCode??currencyCode;
+  const validMoney=(amount:Prisma.Decimal)=>amount.isFinite()&&amount.gte(0)&&amount.decimalPlaces()<=6;
   if(entry.organizationId!==organizationId || entry.status!=="POSTED" || !entry.postedAt ||
     entry.reversedAt || entry.reversalOfEntryId || entry.postingVersion!==1 ||
     entry.sourceEntityType!==expected.sourceEntityType || entry.sourceEntityId!==expected.sourceEntityId ||
-    entry.postingEvent!==expected.postingEvent || entry.functionalCurrencyCode!==currencyCode ||
-    !total.isFinite() || !total.gt(0) || total.decimalPlaces()>6 ||
-    !entry.totalDebit.eq(total) || !entry.totalCredit.eq(total) || entry.lines.length<2) return fail();
-  let debits=new Prisma.Decimal(0),credits=new Prisma.Decimal(0);
-  for(const line of entry.lines){
-    const {debit,credit}=line;
-    if(line.organizationId!==organizationId || line.journalEntryId!==entry.id ||
-      !debit.isFinite() || !credit.isFinite() || debit.lt(0) || credit.lt(0) ||
-      debit.decimalPlaces()>6 || credit.decimalPlaces()>6 || debit.gt(0)===credit.gt(0) ||
-      line.transactionCurrencyCode!==currencyCode || !line.exchangeRate?.eq(1) ||
-      !line.transactionAmount?.eq(debit.plus(credit)) || !line.functionalAmount.eq(debit.plus(credit))) return fail();
-    debits=debits.plus(debit); credits=credits.plus(credit);
+    entry.postingEvent!==expected.postingEvent || entry.functionalCurrencyCode!==functionalCurrencyCode ||
+    !validMoney(total) || !total.gt(0) || !validMoney(entry.totalDebit) ||
+    !entry.totalDebit.gt(0) || !entry.totalDebit.eq(entry.totalCredit) || entry.lines.length<2) return fail();
+  let rate=new Prisma.Decimal(1);
+  if(currencyCode!==functionalCurrencyCode){
+    const snapshot=await tx.enterpriseExchangeRateSnapshot.findUnique({
+      where:{organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode:{
+        organizationId,sourceEntityType:expected.sourceEntityType,sourceEntityId:expected.sourceEntityId,
+        sourceCurrencyCode:currencyCode,targetCurrencyCode:functionalCurrencyCode,
+      }},
+    });
+    if(!snapshot || snapshot.organizationId!==organizationId ||
+      snapshot.sourceEntityType!==expected.sourceEntityType || snapshot.sourceEntityId!==expected.sourceEntityId ||
+      snapshot.sourceCurrencyCode!==currencyCode || snapshot.targetCurrencyCode!==functionalCurrencyCode ||
+      snapshot.source!=="ENTERPRISE_RATE" || snapshot.rateDate.getTime()!==entry.accountingDate.getTime() ||
+      !snapshot.rate.isFinite() || !snapshot.rate.gt(0) || snapshot.rate.decimalPlaces()>12) return fail();
+    rate=snapshot.rate;
   }
-  if(!debits.eq(total)||!credits.eq(total)||await tx.enterpriseJournalReversal.count({
+  let debits=new Prisma.Decimal(0),credits=new Prisma.Decimal(0);
+  let sourceDebits=new Prisma.Decimal(0),sourceCredits=new Prisma.Decimal(0);
+  for(const line of entry.lines){
+    const {debit,credit,transactionAmount}=line;
+    if(line.organizationId!==organizationId || line.journalEntryId!==entry.id ||
+      !validMoney(debit) || !validMoney(credit) || debit.gt(0)===credit.gt(0) ||
+      line.transactionCurrencyCode!==currencyCode || !line.exchangeRate?.eq(rate) ||
+      !transactionAmount || !validMoney(transactionAmount) || !transactionAmount.gt(0) ||
+      !transactionAmount.times(rate).toDecimalPlaces(6,Prisma.Decimal.ROUND_HALF_UP).eq(debit.plus(credit)) ||
+      !line.functionalAmount.eq(debit.plus(credit))) return fail();
+    debits=debits.plus(debit); credits=credits.plus(credit);
+    if(debit.gt(0)) sourceDebits=sourceDebits.plus(transactionAmount);
+    else sourceCredits=sourceCredits.plus(transactionAmount);
+  }
+  if(!sourceDebits.eq(total)||!sourceCredits.eq(total)||
+    !debits.eq(entry.totalDebit)||!credits.eq(entry.totalCredit)||await tx.enterpriseJournalReversal.count({
     where:{organizationId,OR:[{originalEntryId:entry.id},{reversalEntryId:entry.id}]},
   })) return fail();
+  return {rate,transactionTotal:total,functionalTotal:debits,currencyCode,functionalCurrencyCode};
 }
 
 type PayableCapacityInput = { outstandingAmount: Prisma.Decimal; currencyCode: string };

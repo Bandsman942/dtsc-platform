@@ -1,3 +1,5 @@
+> **#1212 lot 2B.1 (DRAFT)** : lecteur de preuve FX historique, snapshot par document/paire/date et vérification des montants dans les deux devises. Les mutations restent à devise identique ; traitement des écarts et allocations FX à développer. CI non certifiée.
+
 > **#1212 lot 2A (DRAFT)** : preuve historique des écritures stock/facture/retour, identité, version, non-contrepassation, devise et taux unitaire sur chaque ligne. Les opérations FX réelles restent à développer. CI et OWNER_E2E non certifiés.
 
 > **#1212 lot 1H.3 (DRAFT)** : créances sur lots frères de même réception et même coût, budget financier cumulatif, journaux de réception stock/GRNI et provenance physique distincte. Factures multi-lignes, origines hétérogènes et FX restent à développer. CI et OWNER_E2E non certifiés.

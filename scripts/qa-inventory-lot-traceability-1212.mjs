@@ -704,7 +704,33 @@ assert.equal((await returnCredit.verifySupplierReturnCreditTx(evidenceTx,"org-a"
 {
   const historical=await evidenceTx.enterpriseJournalEntry.findFirst({where:{id:"dispatch-journal"}});
   const expected={sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:"event-a",postingEvent:"INVENTORY_SUPPLIER_RETURN_VALUED",currencyCode:"USD",total:d(14)};
-  await returnCredit.assertSupplierReturnJournalBasisTx(evidenceTx,"org-a",historical,expected);
+  const identity=await returnCredit.assertSupplierReturnJournalBasisTx(evidenceTx,"org-a",historical,expected);
+  assert.equal(identity.rate.toFixed(),"1");assert.equal(identity.functionalTotal.toFixed(),"14");
+  // Real historical FX snapshot contract (read-only), not a current rate lookup.
+  const fxExpected={...expected,currencyCode:"USD",functionalCurrencyCode:"CDF"};
+  const fxRate=d("2800.125"),fxAmount=d(14).times(fxRate);
+  const fxJournal={...historical,functionalCurrencyCode:"CDF",totalDebit:fxAmount,totalCredit:fxAmount,
+    lines:historical.lines.map(line=>({...line,exchangeRate:fxRate,debit:line.debit.times(fxRate),credit:line.credit.times(fxRate),functionalAmount:fxAmount}))};
+  const fxSnapshot={organizationId:"org-a",sourceEntityType:expected.sourceEntityType,sourceEntityId:expected.sourceEntityId,
+    sourceCurrencyCode:"USD",targetCurrencyCode:"CDF",source:"ENTERPRISE_RATE",rateDate:historical.accountingDate,rate:fxRate};
+  let snapshotRead=fxSnapshot;
+  const fxTx={...evidenceTx,enterpriseExchangeRateSnapshot:{findUnique:async({where})=>{
+    const key=where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode;
+    for(const field of ["organizationId","sourceEntityType","sourceEntityId","sourceCurrencyCode","targetCurrencyCode"])assert.equal(key[field],fxSnapshot[field]);
+    return snapshotRead;
+  }},enterpriseExchangeRate:{findFirst:async()=>assert.fail("historical proof must never read the live rate table")}};
+  const fxProof=await returnCredit.assertSupplierReturnJournalBasisTx(fxTx,"org-a",fxJournal,fxExpected);
+  assert.equal(fxProof.rate.toFixed(),"2800.125");assert.equal(fxProof.transactionTotal.toFixed(),"14");
+  assert.equal(fxProof.functionalTotal.toFixed(),"39201.75");
+  const denyFx=entry=>assert.rejects(returnCredit.assertSupplierReturnJournalBasisTx(fxTx,"org-a",entry,fxExpected),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  for(const invalid of [null,{...fxSnapshot,organizationId:"other"},{...fxSnapshot,sourceEntityId:"other"},{...fxSnapshot,targetCurrencyCode:"EUR"},{...fxSnapshot,rateDate:new Date("2026-10-18T00:00:00Z")},{...fxSnapshot,source:"FUNCTIONAL"},{...fxSnapshot,rate:d(2801)},{...fxSnapshot,rate:d(0)}]){
+    snapshotRead=invalid;await denyFx(fxJournal);
+  }
+  snapshotRead=fxSnapshot;
+  await denyFx({...fxJournal,lines:[{...fxJournal.lines[0],transactionAmount:d(13)},fxJournal.lines[1]]});
+  await denyFx({...fxJournal,lines:[{...fxJournal.lines[0],exchangeRate:d(2801)},fxJournal.lines[1]]});
+  await denyFx({...fxJournal,lines:[{...fxJournal.lines[0],functionalAmount:d(1)},fxJournal.lines[1]]});
+  await assert.rejects(returnCredit.assertSupplierReturnJournalBasisTx(evidenceTx,"org-a",fxJournal,expected),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
   const denied=(entry,tx=evidenceTx)=>assert.rejects(returnCredit.assertSupplierReturnJournalBasisTx(tx,"org-a",entry,expected),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
   for(const change of [{transactionCurrencyCode:"CDF"},{exchangeRate:d(2)},{transactionAmount:d(7)},{functionalAmount:d(13)},{organizationId:"other"},{journalEntryId:"other"},{credit:d(1)},{debit:d(13)}]){
     await denied({...historical,lines:[{...historical.lines[0],...change},historical.lines[1]]});
