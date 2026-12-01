@@ -576,7 +576,27 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   assert.throws(()=>history(chronological,stored,[{...physical[0],quantityReserved:d(1)},physical[1]]),rejected);
   assert.throws(()=>history(chronological,stored,[...physical,physical[0]]),rejected);
   assert.throws(()=>history(chronological.slice(0,2)),rejected);
-  console.log("Historical ordinary CUMP proof: independent residual layers, exact cost conservation, refusal of drift or altered event; strict chronological purchase/loss replay and physical coordinates");
+  const returnA={id:"return-A",recognizedAt:new Date("2026-10-04"),kind:"SUPPLIER_RETURN",stockLotId:"lot-A",storageLocationId:null,originMovementId:"receipt-A",layerId:"A",quantity:d(2),unitCost:d(5),totalCost:d(10),exactTotalCostBasis:false};
+  const returnB={...returnA,id:"return-B",recognizedAt:new Date("2026-10-05"),stockLotId:"lot-B",originMovementId:"receipt-B",layerId:"B",quantity:d(1),unitCost:d(9),totalCost:d(9)};
+  const combined=[...chronological,returnA,returnB];
+  const combinedLayers=[{...stored[0],remainingQuantity:d(6)},{...stored[1],remainingQuantity:d(7)}];
+  const combinedBalances=[{...physical[0],quantityOnHand:d(4)},{...physical[1],quantityOnHand:d(9)}];
+  assert.equal(history(combined,combinedLayers,combinedBalances).quantity.toFixed(),"13");
+  assert.equal(history(combined,combinedLayers,combinedBalances).value.toFixed(),"93");
+  assert.equal(history([...combined].reverse(),combinedLayers,combinedBalances).value.toFixed(),"93");
+  for(const altered of [
+    {...returnA,originMovementId:"receipt-B"},
+    {...returnA,layerId:"B"},
+    {...returnA,storageLocationId:"foreign-location"},
+    {...returnA,unitCost:d(7),totalCost:d(14)},
+    {...returnA,quantity:d(7),totalCost:d(35)},
+    {...returnA,recognizedAt:new Date("2026-09-30")},
+  ])assert.throws(()=>history([...chronological,altered,returnB],combinedLayers,combinedBalances),rejected);
+  const excessiveB={...returnB,quantity:d(9),totalCost:d(81)};
+  assert.throws(()=>history([...chronological,returnA,excessiveB],combinedLayers,combinedBalances),rejected);
+  assert.throws(()=>history(combined,[{...combinedLayers[0],remainingQuantity:d(7)},{...combinedLayers[1],remainingQuantity:d(6)}],combinedBalances),rejected);
+  assert.equal(stored[0].remainingQuantity.toFixed(),"8");assert.equal(physical[0].quantityOnHand.toFixed(),"6");
+  console.log("Historical ordinary CUMP proof: strict chronological purchase/loss/return replay, exact original acquisition allocation and independent physical/accounting bounds");
 }
 
 // DB adapter: independent verified source documents and journal proofs.

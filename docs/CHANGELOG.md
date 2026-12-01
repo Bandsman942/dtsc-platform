@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2C.4b.1 (DRAFT)
+
+- Replay chronologique des pertes CUMP et retours successifs sur couche d'acquisition identifiée ; tests ajoutés, aucune mutation activée ni migration. CI requise.
+
 ## 2026-12-01 — #1212 lot 2C.4a (DRAFT)
 
 - Préflight du premier retour fournisseur après perte CUMP prouvée, conservation de la valeur et double borne physique/comptable ; recette HTTP ajoutée, aucun schéma. CI à certifier.

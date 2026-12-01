@@ -1,3 +1,5 @@
+> **#1212 lot 2C.4b.1 (DRAFT)** : replay pur combiné achat/perte/retour, provenance et coût exact de la couche d'acquisition, double borne et valeur conservée. Adaptateur de preuve des avoirs restant, aucune activation des retours successifs.
+
 > **#1212 lot 2C.4a (DRAFT)** : premier retour après historique achat/perte intégralement prouvé, sans taxe, conversion ni avoir antérieur ; mutation canonique réutilisée, second retour bloqué jusqu'au replay combiné. E2E ajouté, CI requise.
 
 > **#1212 lot 2C.3b (DRAFT)** : adaptateur DB lecture seule achat/perte, pièces et comptes historiques, chronologie stricte, QA ajoutée. Aucun retour après consommation activé ; CI requise.
