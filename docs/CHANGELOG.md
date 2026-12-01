@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 1H.3 (DRAFT)
+
+- Créances successives sur lots frères d’une même ligne de réception prouvée ; contrôle des journaux de valorisation et des coordonnées physiques distinctes. Recette HTTP/DB étendue et QA négative. CI non certifiée.
+
 ## 2026-12-01 — #1212 lot 1H.2 (DRAFT)
 
 - Créances successives sur une même réception : preuve cumulée des montants reconnus, même après règlement, et distinction entre avoir TTC et réduction de dette. Recette HTTP/DB et QA renforcées ; CI à certifier.

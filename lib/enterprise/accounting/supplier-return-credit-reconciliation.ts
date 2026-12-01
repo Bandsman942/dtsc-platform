@@ -89,10 +89,10 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
     orderBy:[{dispatchedAt:"asc"},{id:"asc"}],
   });
   if (!prior.length) return [];
-  // First cumulative claim path: same original physical receipt movement.
-  // Cross-origin claims require a separate provenance allocator.
-  if (prior.length > 100 || prior.some(row=>row.settlementClaimAmount?.gt(0) &&
-      row.sourceMovementId!==input.sourceMovementId)) return fail();
+  // A sibling lot may carry a claim only when the caller provides the
+  // exact common receipt-line scope. All sibling origins must still pass the
+  // independent physical and valuation checks below, regardless of settlement.
+  if (prior.length > 100) return fail();
   if (prior.some(r=>r.organizationId!==organizationId || r.status!=="RECONCILED" ||
       r.supplierInvoiceId!==input.supplierInvoiceId || r.supplierInvoiceItemId!==input.original.id ||
       (!input.receiptScope && (r.sourceMovementId!==input.sourceMovementId || r.originCostLayerId!==input.originCostLayerId ||
@@ -121,7 +121,7 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
     ]);
     if(!receiptLine || !receiptLine.quantityReceived.equals(input.original.quantity) ||
       [origins,originLayers,originEvents].some(rows=>rows.length!==sourceIds.length))return fail();
-    const originJournals=await tx.enterpriseJournalEntry.findMany({where:{organizationId,id:{in:originEvents.flatMap(e=>e.journalEntryId?[e.journalEntryId]:[])}}});
+    const originJournals=await tx.enterpriseJournalEntry.findMany({where:{organizationId,id:{in:originEvents.flatMap(e=>e.journalEntryId?[e.journalEntryId]:[])}} ,include:{lines:true}});
     const [supplements,reversed]=await Promise.all([
       tx.enterpriseInventoryAcquisitionCostSupplement.count({where:{organizationId,costLayerId:{in:originLayers.map(l=>l.id)}}}),
       tx.enterpriseJournalReversal.count({where:{organizationId,originalEntryId:{in:originJournals.map(j=>j.id)}}}),
@@ -134,6 +134,7 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
       const journal=originJournals.find(j=>j.id===event?.journalEntryId);
       const returned=rows.reduce((sum,r)=>sum.plus(r.quantity),new Prisma.Decimal(0));
       if(!layer||!event||!journal||!origin.stockLotId||!origin.quantity.gt(0)||returned.gt(origin.quantity)||
+        layer.exactTotalCostBasis||event.exactTotalCostBasis||rows.some(r=>r.exactTotalCostBasis)||
         rows.some(r=>r.originCostLayerId!==layer.id||r.receiptAccountingEventId!==event.id||
           r.stockLotId!==origin.stockLotId||r.storageLocationId!==origin.storageLocationId||
           !exactInventoryQuantity(r.unitCost).times(stockFactor).eq(input.original.unitPrice))||
@@ -146,6 +147,13 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
         journal.sourceEntityType!=="EnterpriseInventoryAccountingEvent"||journal.sourceEntityId!==event.id||
         journal.postingEvent!=="INVENTORY_RECEIPT_VALUED"||journal.postingVersion!==1||
         journal.functionalCurrencyCode!==input.currencyCode||!journal.totalDebit.equals(event.totalCost)||!journal.totalCredit.equals(event.totalCost))return fail();
+      const [stock,clearing]=await Promise.all([
+        resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"INVENTORY",accountingDate:journal.accountingDate}),
+        resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"GOODS_RECEIVED_CLEARING",accountingDate:journal.accountingDate}),
+      ]);
+      if(stock.id===clearing.id||journal.lines.length!==2||
+        !journal.lines.some(line=>line.organizationId===organizationId&&line.ledgerAccountId===stock.id&&line.debit.equals(event.totalCost)&&line.credit.isZero())||
+        !journal.lines.some(line=>line.organizationId===organizationId&&line.ledgerAccountId===clearing.id&&line.credit.equals(event.totalCost)&&line.debit.isZero()))return fail();
     }
   }
   const creditIds=prior.map(r=>r.supplierCreditNoteId!);

@@ -670,6 +670,11 @@ for(const mismatch of [{receiptId:"receipt-other"},{receiptItemId:"line-other"},
   await assert.rejects(returnCredit.readPriorReconciledSupplierReturnCreditsTx({},"org-a",siblingCoordinates,[{...siblingPrior,...mismatch}]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 }
 await assert.rejects(returnCredit.readPriorReconciledSupplierReturnCreditsTx({},"org-a",{...siblingCoordinates,receiptScope:undefined},[siblingPrior]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+const siblingClaim={...siblingPrior,settlementClaimAmount:d(9),settlementPayableAmount:d(5),settlementClaimAccountId:"claim-ledger"};
+for(const mismatch of [{receiptId:"receipt-other"},{receiptItemId:"line-other"},{supplierId:"supplier-other"},{warehouseId:"wh-other"},{organizationId:"org-other"}]){
+  await assert.rejects(returnCredit.readPriorReconciledSupplierReturnCreditsTx({},"org-a",siblingCoordinates,[{...siblingClaim,...mismatch}]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+}
+await assert.rejects(returnCredit.readPriorReconciledSupplierReturnCreditsTx({},"org-a",{...siblingCoordinates,receiptScope:undefined},[siblingClaim]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 await assert.rejects(returnCredit.readPriorReconciledSupplierReturnCreditsTx({},"org-a",{...siblingCoordinates,original:{...siblingCoordinates.original,taxAmount:d(10)}},[siblingPrior]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 
 await assert.rejects(returnCredit.readPriorReconciledSupplierReturnCreditsTx({},"org-a",{supplierInvoiceId:"invoice-a",sourceMovementId:"receipt-a",originCostLayerId:"layer-a",receiptAccountingEventId:"event-a",original:{id:"invoice-item-a"},currencyCode:"USD"},[{...oldReturn,organizationId:"org-other"}]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});

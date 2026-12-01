@@ -1,3 +1,5 @@
+> **#1212 lot 1H.3 (DRAFT)** : créances sur lots frères de même réception et même coût, budget financier cumulatif, journaux de réception stock/GRNI et provenance physique distincte. Factures multi-lignes, origines hétérogènes et FX restent à développer. CI et OWNER_E2E non certifiés.
+
 > **#1212 lot 1H.2 (DRAFT)** : créances successives de même origine, budget cumulé des créances reconnues adossé aux allocations de paiement prouvées, conservation du TTC historique et de la part de dette. Recette Shop 2 sur PostgreSQL isolé prévue ; CI et OWNER_E2E non certifiés.
 
 > **#1212 lot 1H.1 (DRAFT)** : contrôle croisé compensation/retour sous snapshot transactionnel ; preuve de compte d’avance original sur toutes les allocations d’un même paiement. QA ciblée, CI globale et OWNER_E2E à certifier.
