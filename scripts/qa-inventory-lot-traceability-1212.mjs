@@ -758,17 +758,20 @@ assert.equal((await returnCredit.verifySupplierReturnCreditTx(evidenceTx,"org-a"
     sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:event.id,postingEvent:"INVENTORY_RECEIPT_VALUED"}));
   const originalBalances=originals.map(row=>({...scope,stockLotId:row.stockLotId,storageLocationId:null,quantityOnHand:d(10),quantityReserved:d(0)}));
   let layers=originalLayers,movements=originals,events=originalEvents,journals=originalJournals,balances=originalBalances,supplements=0,reversals=0;
+  let returns=[],notes=[],creditJournals=[];
   const checkScope=where=>{for(const [field,value] of Object.entries(scope))assert.equal(where[field],value);};
   const tx={
     enterpriseInventoryCostLayer:{findMany:async({where})=>{checkScope(where);return layers;}},
     enterpriseStockMovement:{findMany:async({where})=>{checkScope(where);return movements;}},
     enterpriseInventoryBalance:{findMany:async({where})=>{checkScope(where);return balances;}},
     enterpriseInventoryAccountingEvent:{findMany:async()=>events},
-    enterpriseJournalEntry:{findMany:async()=>journals},
+    enterpriseJournalEntry:{findMany:async({where})=>where.id.in.some(id=>id==="credit-journal-mixed")?creditJournals:journals},
+    enterpriseSupplierReturnRequest:{findMany:async({where})=>{checkScope(where);return returns;}},
+    enterpriseSupplierCreditNote:{findMany:async()=>notes},
     enterpriseInventoryAcquisitionCostSupplement:{count:async()=>supplements},
     enterpriseJournalReversal:{count:async()=>reversals},
   };
-  const proof=()=>returnCredit.assertUntouchedMixedSupplierReturnPoolTx(tx,"org-a",input);
+  const proof=()=>returnCredit.assertReconciledMixedSupplierReturnPoolTx(tx,"org-a",input);
   const denied=()=>assert.rejects(proof(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
   const result=await proof();assert.equal(result.totalQuantity.toFixed(),"20");assert.equal(result.totalValue.toFixed(),"140");
   layers=[{...layers[0],remainingQuantity:d(8)},layers[1]];await denied();layers=originalLayers;
@@ -780,6 +783,35 @@ assert.equal((await returnCredit.verifySupplierReturnCreditTx(evidenceTx,"org-a"
   supplements=1;await denied();supplements=0;
   reversals=1;await denied();reversals=0;
   assert.equal((await proof()).layerCount,2);
+  const returned={...scope,id:"return-A",sourceMovementId:"receipt-A",originCostLayerId:"layer-A",receiptAccountingEventId:"event-0",
+    receiptId:originals[0].sourceEntityId,receiptItemId:originals[0].sourceLineId,stockLotId:"lot-A",storageLocationId:null,
+    status:"RECONCILED",dispatchedAt:fakeCredit.creditDate,reconciledAt:fakeCredit.creditDate,dispatchMovementId:"out-mixed",
+    dispatchAccountingEventId:"event-out-mixed",supplierInvoiceId:"invoice-mixed",supplierCreditNoteId:"note-mixed",creditJournalEntryId:"credit-journal-mixed",
+    currencyCode:"USD",exactTotalCostBasis:false,quantity:d(2),unitCost:d(5),totalCost:d(10),recoverableTaxAmount:d(0)};
+  const out={...originals[0],id:returned.dispatchMovementId,direction:"OUT",movementType:"SUPPLIER_RETURN_OUT",
+    sourceEntityType:"EnterpriseSupplierReturnRequest",sourceEntityId:returned.id,quantity:d(2)};
+  const outEvent={...originalEvents[0],id:returned.dispatchAccountingEventId,stockMovementId:out.id,eventType:"SUPPLIER_RETURN",
+    quantity:d(2),totalCost:d(10),journalEntryId:"journal-out-mixed"};
+  const outJournal={...strictEvidenceJournal(outEvent.journalEntryId,[ledgerLine("GOODS_RECEIVED_CLEARING",10,0),ledgerLine("INVENTORY",0,10)]),
+    sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:outEvent.id,postingEvent:"INVENTORY_SUPPLIER_RETURN_VALUED"};
+  const note={id:returned.supplierCreditNoteId,organizationId:"org-a",supplierInvoiceId:returned.supplierInvoiceId,status:"POSTED",
+    postedAt:fakeCredit.creditDate,currencyCode:"USD",grandTotal:d(10)};
+  const noteJournal={...strictEvidenceJournal(returned.creditJournalEntryId,[ledgerLine("ACCOUNTS_PAYABLE",10,0),ledgerLine("GOODS_RECEIVED_CLEARING",0,10)]),
+    sourceEntityType:"EnterpriseSupplierCreditNote",sourceEntityId:note.id,postingEvent:"SUPPLIER_CREDIT_NOTE_POSTED"};
+  layers=[{...originalLayers[0],remainingQuantity:d(8)},originalLayers[1]];
+  movements=[...originals,out];events=[...originalEvents,outEvent];journals=[...originalJournals,outJournal];
+  balances=[{...originalBalances[0],quantityOnHand:d(8)},originalBalances[1]];
+  returns=[returned];notes=[note];creditJournals=[noteJournal];
+  const residual=await proof();assert.equal(residual.totalQuantity.toFixed(),"18");assert.equal(residual.totalValue.toFixed(),"130");
+  for(const change of [{status:"DISPATCHED"},{originCostLayerId:"layer-B"},{receiptAccountingEventId:"event-1"},{stockLotId:"lot-B"},{totalCost:d(14)},{creditJournalEntryId:"missing"}]){
+    returns=[{...returned,...change}];await denied();
+  }
+  returns=[returned];
+  notes=[{...note,status:"DRAFT"}];await denied();notes=[note];
+  movements=[...originals,{...out,movementType:"LOT_WRITE_OFF"}];await denied();movements=[...originals,out];
+  layers=[{...originalLayers[0],remainingQuantity:d(9)},{...originalLayers[1],remainingQuantity:d(9)}];await denied();
+  layers=[{...originalLayers[0],remainingQuantity:d(8)},originalLayers[1]];
+  assert.equal((await proof()).totalValue.toFixed(),"130");
 }
 await assert.rejects(returnCredit.assertSupplierReturnCreditDateTx(evidenceTx,"org-a",new Date("2026-10-18T00:00:00.000Z"),rtv.dispatchedAt),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 assert.equal(await returnCredit.assertSupplierReturnCreditDateTx(evidenceTx,"org-a",fakeCredit.creditDate,rtv.dispatchedAt),"2026-10-19");

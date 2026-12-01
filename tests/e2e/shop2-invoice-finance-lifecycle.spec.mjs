@@ -3599,12 +3599,44 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       expect(row).toMatchObject({valuationBasis:"VERIFIED_HISTORY"});
       expect(new Prisma.Decimal(row.quantity).equals(quantity)&&new Prisma.Decimal(row.value).equals(value)).toBe(true);
     }
-    // The second acquisition is still intact locally but the mixed pool has
-    // an outflow history. No additional purchase-return allocation is guessed.
-    const consumed=await context.owner.request.get(expensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(expensive.movement.id)+"&quantity=1");
-    expect(consumed.status()).toBe(409);
-    expect((await consumed.json()).error).toBe("SUPPLIER_RETURN_VALUATION_REQUIRED");
+    // The previous exact return is now fully reconciled. B remains eligible
+    // at its own cost, not the pool's average; the preflight is read-only.
+    const secondMixed=await context.owner.request.get(expensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(expensive.movement.id)+"&quantity=1");
+    expect(secondMixed.status(),await secondMixed.text()).toBe(200);
+    expect(await secondMixed.json()).toMatchObject({remaining:"10",unitCost:"9",totalCost:"9",creditTotal:"9",canSubmitRequest:true});
     expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:expensive.layer.id}})).toEqual(expensive.layer);
+    const secondMixedRequest=await post(context.owner,expensive.path+"?action=submit-supplier-return",{movementId:expensive.movement.id,quantity:"1",reason:"Second acquisition return after reconciled first acquisition",approverUserId:fixture.settler.id,idempotencyKey:intactSku+"-return-B"});
+    expect(secondMixedRequest.status,JSON.stringify(secondMixedRequest.body)).toBe(201);
+    const secondMixedId=secondMixedRequest.body.request.id;
+    const secondMixedCoord=await context.settler.request.get(base+"/approvals/"+secondMixedRequest.body.approvalId+"/coordination");
+    expect(secondMixedCoord.status()).toBe(200);const secondMixedReview=await secondMixedCoord.json();
+    const secondMixedDecision=await post(context.settler,base+"/approvals/"+secondMixedRequest.body.approvalId+"/actions",{action:"APPROVE",revision:secondMixedReview.approval.revision,reviewedVersionId:secondMixedReview.versions[0].id});
+    expect(secondMixedDecision.status,JSON.stringify(secondMixedDecision.body)).toBe(200);
+    const secondMixedApproved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondMixedId}});
+    const secondMixedShip=await post(context.owner,expensive.path+"?action=dispatch-supplier-return",{requestId:secondMixedId,revision:secondMixedApproved.revision,dispatchReference:intactSku+"-SHIP-B"});
+    expect(secondMixedShip.status,JSON.stringify(secondMixedShip.body)).toBe(200);
+    const secondMixedDispatched=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondMixedId}});
+    const secondMixedEvent=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:secondMixedDispatched.dispatchAccountingEventId}});
+    expect(secondMixedEvent.totalCost.equals(9)).toBe(true);
+    const secondMixedTrace=await context.owner.request.get(expensive.path+"?view=receipt-lots&movementId="+encodeURIComponent(expensive.movement.id));
+    expect(secondMixedTrace.status()).toBe(200);
+    const secondMixedDay=(await secondMixedTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+    const secondMixedCredit=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:expensive.invoice.id,supplierReturnId:secondMixedId,supplierCreditReference:intactSku+"-CREDIT-B",creditDate:secondMixedDay,reason:"Second exact acquisition credit",items:[{sourceInvoiceItemId:secondMixedApproved.supplierInvoiceItemId,description:intactProduct.name,quantity:"1",unitPrice:"9"}]});
+    expect(secondMixedCredit.status,JSON.stringify(secondMixedCredit.body)).toBe(201);
+    const secondMixedCreditPath=base+"/supplier-credit-notes/"+secondMixedCredit.body.creditNote.id;
+    const secondMixedSubmitted=await post(context.owner,secondMixedCreditPath+"/transition",{action:"SUBMIT",revision:secondMixedCredit.body.creditNote.revision,approverUserId:fixture.settler.id});
+    expect(secondMixedSubmitted.status,JSON.stringify(secondMixedSubmitted.body)).toBe(200);
+    const secondMixedCreditApproved=await post(context.settler,secondMixedCreditPath+"/transition",{action:"APPROVE",revision:secondMixedSubmitted.body.creditNote.revision});
+    expect(secondMixedCreditApproved.status,JSON.stringify(secondMixedCreditApproved.body)).toBe(200);
+    await ensureStepUp(context.owner,ownerPassword);
+    const secondMixedCreditPosted=await post(context.owner,secondMixedCreditPath+"/post",{revision:secondMixedCreditApproved.body.creditNote.revision});
+    expect(secondMixedCreditPosted.status,JSON.stringify(secondMixedCreditPosted.body)).toBe(200);
+    expect((await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondMixedId}})).status).toBe("RECONCILED");
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:cheap.invoice.id}})).outstandingAmount.equals(40)).toBe(true);
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:expensive.invoice.id}})).outstandingAmount.equals(81)).toBe(true);
+    const mixedResidualLayers=await prisma.enterpriseInventoryCostLayer.findMany({where:{organizationId,inventoryItemId:intactItem.id}});
+    expect(mixedResidualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity),new Prisma.Decimal(0)).equals(17)).toBe(true);
+    expect(mixedResidualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity.times(row.unitCost)),new Prisma.Decimal(0)).equals(121)).toBe(true);
 
     // Three equal-cost lots of one unit: independent 3-decimal rounding
     // used to leave 2.001 in the cost pool after a real loss of one unit.

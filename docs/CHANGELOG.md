@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2B.3 (DRAFT)
+
+- Réconciliation résiduelle par couche après retours d'acquisition antérieurs prouvés ; ventes, pertes et transferts restent exclus. QA et HTTP/DB à certifier.
+
 ## 2026-12-01 — #1212 lot 2B.2 (DRAFT)
 
 - Premier retour d'acquisition identifié dans un pool hétérogène intact, preuve physique et comptable de toutes les couches. Aucun coût moyen de consommation appliqué au retour d'achat ; pools consommés toujours refusés. CI à certifier.

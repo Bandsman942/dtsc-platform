@@ -10,7 +10,7 @@ import { allocateHistoricalCreditLines } from "@/lib/enterprise/accounting/histo
 import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
 import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { inventoryCostLayerValue } from "@/lib/enterprise/accounting/inventory-cost-basis";
-import { assertSupplierReturnJournalBasisTx, assertUntouchedMixedSupplierReturnPoolTx, deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
+import { assertSupplierReturnJournalBasisTx, assertReconciledMixedSupplierReturnPoolTx, deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 
 export type SupplierReturnCoordinates = {
   inventoryItemId: string; warehouseId: string; storageLocationId?: string | null; stockLotId?: string | null;
@@ -110,7 +110,7 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
   if(layers.some(layer=>!layer.unitCost.equals(poolUnitCost))){
     if(supplement||residualBasis)blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
     try{
-      await assertUntouchedMixedSupplierReturnPoolTx(tx,organizationId,{inventoryItemId:origin.inventoryItemId,warehouseId:origin.warehouseId,
+      await assertReconciledMixedSupplierReturnPoolTx(tx,organizationId,{inventoryItemId:origin.inventoryItemId,warehouseId:origin.warehouseId,
         currencyCode:receiptValue.currencyCode,originMovementId:origin.id,originLayerId:originLayer.id});
       // An ordinary lot can be reversed at its own exact purchase cost only.
       // Do not create a rounding residual in a heterogeneous pool.

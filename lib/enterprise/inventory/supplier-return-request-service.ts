@@ -222,7 +222,8 @@ export async function dispatchSupplierReturn(organizationId: string, purchaseId:
     }, { approvedSupplierReturnId: request.id });
     if (movement.idempotent) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
     // The preflight proves exact acquisition-cost removal from the origin
-    // layer: same-cost CUMP, or a fully intact mixed acquisition pool.
+    // layer: same-cost CUMP, or a mixed acquisition pool with exclusively
+    // reconciled purchase returns in its outflow history.
     // Other layers and their historical cost remain untouched.
     const updatedLayer = await tx.enterpriseInventoryCostLayer.updateMany({
       where: { organizationId, id: request.originCostLayerId, remainingQuantity: { equals: check.originLayer.remainingQuantity, gte: request.quantity } },

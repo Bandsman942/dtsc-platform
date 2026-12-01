@@ -1,3 +1,5 @@
+> **#1212 lot 2B.3 (DRAFT)** : retours successifs sur pools hétérogènes uniquement si chaque sortie antérieure est un retour réconcilié et comptabilisé ; reconstitution des quantités et valeurs résiduelles, sans nouvelle migration. Les autres sorties et FX restent à développer.
+
 > **#1212 lot 2B.2 (DRAFT)** : retour d'achat de couche intacte dans un pool hétérogène entièrement prouvé, CAS d'origine, contrôle des autres couches et des journaux. Le traitement des pools consommés et des écarts FX reste ouvert ; politique à valider en E2E final.
 
 > **#1212 lot 2B.1 (DRAFT)** : lecteur de preuve FX historique, snapshot par document/paire/date et vérification des montants dans les deux devises. Les mutations restent à devise identique ; traitement des écarts et allocations FX à développer. CI non certifiée.
