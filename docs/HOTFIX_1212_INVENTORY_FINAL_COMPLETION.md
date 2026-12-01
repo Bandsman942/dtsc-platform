@@ -229,3 +229,7 @@ QA négative du vrai lecteur et de l'avoir : taux 2, devise étrangère, montant
 ### Correction QA du lot 2A
 
 Sur `615a6529`, dix workflows de régression ont échoué à la même assertion de comparaison profonde entre objets créés dans des contextes VM différents. La requête et ses deux coordonnées de contrepassation sont vérifiées champ par champ, y compris le nombre de branches et de clés ; le test de refus métier reste obligatoire. Aucun contrôle désactivé, aucun changement de comportement de production. Nouvelle certification nécessaire.
+
+### Correction de la recette HTTP Shop 2
+
+La CI `46724981713` sur `615a6529` a atteint la soumission réelle du second retour (HTTP 201). Le test attendait deux montants absents du contrat de réponse minimal. Il vérifie désormais la ventilation immuable dans le dossier PostgreSQL et le snapshot de validation, ainsi que le vrai contrat du rejeu HTTP 200 / idempotent=true. Pas de relaxation des attentes métier, pas de changement de l'API. Le parcours complet reste à certifier.

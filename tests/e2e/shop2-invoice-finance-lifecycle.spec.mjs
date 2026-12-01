@@ -3373,12 +3373,16 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
           const second=await post(context.owner,racePurchasePath+"?action=submit-supplier-return",secondInput);
           expect(second.status,JSON.stringify(second.body)).toBe(201);
           const secondId=second.body.request.id;
-          expect(second.body.request).toMatchObject({settlementClaimAmount:"7",settlementPayableAmount:"0"});
+          expect(second.body.request).toMatchObject({status:"PENDING_APPROVAL",quantity:"1"});
+          const frozenSecond=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{organizationId_id:{organizationId,id:secondId}}});
+          expect(frozenSecond.settlementClaimAmount.equals(7)&&frozenSecond.settlementPayableAmount.isZero()).toBe(true);
+          expect(frozenSecond.settlementClaimAccountId).toBe(claimAccountId);
           const secondReplay=await post(context.owner,racePurchasePath+"?action=submit-supplier-return",secondInput);
-          expect(secondReplay.status).toBe(201);expect(secondReplay.body.request.id).toBe(secondId);
+          expect(secondReplay.status).toBe(200);expect(secondReplay.body.idempotent).toBe(true);expect(secondReplay.body.request.id).toBe(secondId);
           const coord=await context.settler.request.get(base+"/approvals/"+second.body.approvalId+"/coordination");
           expect(coord.status()).toBe(200);
           const review=await coord.json();
+          expect(review.versions[0].snapshotJson).toMatchObject({settlementClaimAmount:"7",settlementPayableAmount:"0",totalAmount:"7"});
           const decision=await post(context.settler,base+"/approvals/"+second.body.approvalId+"/actions",{action:"APPROVE",revision:review.approval.revision,reviewedVersionId:review.versions[0].id});
           expect(decision.status,JSON.stringify(decision.body)).toBe(200);
           const request=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondId}});
