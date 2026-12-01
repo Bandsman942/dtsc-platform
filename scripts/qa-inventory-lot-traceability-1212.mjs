@@ -690,9 +690,33 @@ activeCompensationForPayment=[];
 const ledgerLine = (ledgerAccountId,debit,credit)=>({ledgerAccountId,debit:d(debit),credit:d(credit)});
 rtv={...rtv,dispatchedAt:new Date("2026-10-18T23:30:00.000Z"),supplierCreditNoteId:"credit-a",supplierCreditReference:"SCN-ORIG"};
 currentEvent={...currentEvent,eventType:"SUPPLIER_RETURN",status:"POSTED",journalEntryId:"dispatch-journal"};
-const evidenceTx={...creditTx,enterpriseSupplierInvoiceItem:{findFirst:async()=>({id:"invoice-item-a",catalogItemId:"catalog-a",taxAmount:d(0)})},
-  enterpriseJournalEntry:{findFirst:async({where})=>where.id?{id:"dispatch-journal",accountingDate:new Date("2026-10-19T00:00:00.000Z"),functionalCurrencyCode:"USD",lines:[ledgerLine("GOODS_RECEIVED_CLEARING",14,0),ledgerLine("INVENTORY",0,14)]}:{id:"invoice-journal",functionalCurrencyCode:"USD",lines:[ledgerLine("GOODS_RECEIVED_CLEARING",70,0),ledgerLine("ACCOUNTS_PAYABLE",0,70)]}}};
+const strictEvidenceJournal=(id,lines)=>{
+  const dispatch=id==="dispatch-journal";
+  return {id,organizationId:"org-a",status:"POSTED",postedAt:new Date("2026-10-19T01:00:00.000Z"),accountingDate:new Date("2026-10-19T00:00:00.000Z"),postingVersion:1,
+    sourceEntityType:dispatch?"EnterpriseInventoryAccountingEvent":"EnterpriseSupplierInvoice",
+    sourceEntityId:dispatch?"event-a":"invoice-a",postingEvent:dispatch?"INVENTORY_SUPPLIER_RETURN_VALUED":"SUPPLIER_INVOICE_POSTED",
+    functionalCurrencyCode:"USD",totalDebit:lines.reduce((n,l)=>n.plus(l.debit),d(0)),totalCredit:lines.reduce((n,l)=>n.plus(l.credit),d(0)),
+    lines:lines.map(l=>({...l,organizationId:"org-a",journalEntryId:id,transactionCurrencyCode:"USD",exchangeRate:d(1),transactionAmount:l.debit.plus(l.credit),functionalAmount:l.debit.plus(l.credit)}))};
+};
+const evidenceTx={...creditTx,enterpriseJournalReversal:{count:async()=>0},enterpriseSupplierInvoiceItem:{findFirst:async()=>({id:"invoice-item-a",catalogItemId:"catalog-a",netAmount:d(70),taxAmount:d(0)})},
+  enterpriseJournalEntry:{findFirst:async({where})=>where.id?strictEvidenceJournal("dispatch-journal",[ledgerLine("GOODS_RECEIVED_CLEARING",14,0),ledgerLine("INVENTORY",0,14)]):strictEvidenceJournal("invoice-journal",[ledgerLine("GOODS_RECEIVED_CLEARING",70,0),ledgerLine("ACCOUNTS_PAYABLE",0,70)])}};
 assert.equal((await returnCredit.verifySupplierReturnCreditTx(evidenceTx,"org-a",fakeCredit,[fakeLine])).id,rtv.id);
+{
+  const historical=await evidenceTx.enterpriseJournalEntry.findFirst({where:{id:"dispatch-journal"}});
+  const expected={sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:"event-a",postingEvent:"INVENTORY_SUPPLIER_RETURN_VALUED",currencyCode:"USD",total:d(14)};
+  await returnCredit.assertSupplierReturnJournalBasisTx(evidenceTx,"org-a",historical,expected);
+  const denied=(entry,tx=evidenceTx)=>assert.rejects(returnCredit.assertSupplierReturnJournalBasisTx(tx,"org-a",entry,expected),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  for(const change of [{transactionCurrencyCode:"CDF"},{exchangeRate:d(2)},{transactionAmount:d(7)},{functionalAmount:d(13)},{organizationId:"other"},{journalEntryId:"other"},{credit:d(1)},{debit:d(13)}]){
+    await denied({...historical,lines:[{...historical.lines[0],...change},historical.lines[1]]});
+  }
+  for(const change of [{postingVersion:2},{postedAt:null},{status:"DRAFT"},{reversedAt:new Date()},{reversalOfEntryId:"old"},{sourceEntityId:"other"},{totalDebit:d(13)}])await denied({...historical,...change});
+  await denied(historical,{...evidenceTx,enterpriseJournalReversal:{count:async({where})=>{assert.equal(where.organizationId,"org-a");assert.deepEqual(where.OR,[{originalEntryId:historical.id},{reversalEntryId:historical.id}]);return 1;}}});
+  const wrongCurrencyTx={...evidenceTx,enterpriseJournalEntry:{findFirst:async(args)=>{
+    const entry=await evidenceTx.enterpriseJournalEntry.findFirst(args);
+    return {...entry,lines:[{...entry.lines[0],transactionCurrencyCode:"CDF"},...entry.lines.slice(1)]};
+  }}};
+  await assert.rejects(returnCredit.verifySupplierReturnCreditTx(wrongCurrencyTx,"org-a",fakeCredit,[fakeLine]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+}
 await assert.rejects(returnCredit.assertSupplierReturnCreditDateTx(evidenceTx,"org-a",new Date("2026-10-18T00:00:00.000Z"),rtv.dispatchedAt),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 assert.equal(await returnCredit.assertSupplierReturnCreditDateTx(evidenceTx,"org-a",fakeCredit.creditDate,rtv.dispatchedAt),"2026-10-19");
 await assert.rejects(returnCredit.assertSupplierReturnCreditDateTx(evidenceTx,"org-a",new Date("2026-10-19T12:00:00.000Z"),rtv.dispatchedAt),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
@@ -708,7 +732,7 @@ const vatSnapshot={taxCodeId:"vat-a",rate:"0.16000000",base:"70.000000",amount:"
 const vatOriginal={id:"invoice-item-a",catalogItemId:"catalog-a",description:"Historic goods",quantity:d(10),unitPrice:d(7),netAmount:d(70),taxAmount:d("11.2"),taxRecoveryRequested:true,taxCalculationMode:"NET",taxBreakdownJson:[vatSnapshot]};
 const vatApplication={taxCodeId:"vat-a",taxCode:{category:"VAT"},direction:"INPUT",currencyCode:"USD",taxTreatment:"STANDARD",basisMode:"NET",jurisdiction:"CD",templateVersion:null,evidenceReference:"E2E-ORIGINAL",applicationOrder:0,effectiveAt:new Date(vatSnapshot.effectiveAt),taxableAmount:d(70),taxRate:d("0.16"),taxAmount:d("11.2")};
 const vatProof={...evidenceTx,enterpriseTaxLine:{findMany:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.sourceEntityId,vatOriginal.id);return [vatApplication];}},enterpriseSupplierInvoiceItem:{findFirst:async()=>vatOriginal},
-  enterpriseJournalEntry:{findFirst:async({where})=>where.id?{id:"dispatch-journal",accountingDate:new Date("2026-10-19T00:00:00.000Z"),functionalCurrencyCode:"USD",lines:[ledgerLine("GOODS_RECEIVED_CLEARING",14,0),ledgerLine("INVENTORY",0,14)]}:{id:"invoice-journal",functionalCurrencyCode:"USD",lines:[ledgerLine("GOODS_RECEIVED_CLEARING",70,0),ledgerLine("TAX_RECEIVABLE","11.2",0),ledgerLine("ACCOUNTS_PAYABLE",0,"81.2")]}}};
+  enterpriseJournalEntry:{findFirst:async({where})=>where.id?strictEvidenceJournal("dispatch-journal",[ledgerLine("GOODS_RECEIVED_CLEARING",14,0),ledgerLine("INVENTORY",0,14)]):strictEvidenceJournal("invoice-journal",[ledgerLine("GOODS_RECEIVED_CLEARING",70,0),ledgerLine("TAX_RECEIVABLE","11.2",0),ledgerLine("ACCOUNTS_PAYABLE",0,"81.2")])}};
 const historicalVat=await returnCredit.deriveSupplierReturnTaxTx(vatProof,"org-a",vatOriginal,"USD",d(2),fakeCredit.creditDate);
 assert.equal(historicalVat.amount.toFixed(),"2.24");
 assert.equal(historicalVat.breakdown[0].rate,vatSnapshot.rate);
@@ -734,7 +758,7 @@ const secondVat={...vatSnapshot,taxCodeId:"vat-b",rate:"0.04000000",amount:"2.80
 const secondApplication={...vatApplication,taxCodeId:"vat-b",taxRate:d("0.04"),taxAmount:d("2.8"),applicationOrder:1};
 const multiOriginal={...vatOriginal,taxAmount:d(14),taxBreakdownJson:[vatSnapshot,secondVat]};
 const multiProof={...vatProof,enterpriseTaxLine:{findMany:async()=>[secondApplication,vatApplication]},enterpriseSupplierInvoiceItem:{findFirst:async()=>multiOriginal},
-  enterpriseJournalEntry:{findFirst:async({where})=>where.id?{id:"dispatch-journal",accountingDate:new Date("2026-10-19T00:00:00.000Z"),functionalCurrencyCode:"USD",lines:[ledgerLine("GOODS_RECEIVED_CLEARING",14,0),ledgerLine("INVENTORY",0,14)]}:{id:"invoice-journal",functionalCurrencyCode:"USD",lines:[ledgerLine("GOODS_RECEIVED_CLEARING",70,0),ledgerLine("TAX_RECEIVABLE",14,0),ledgerLine("ACCOUNTS_PAYABLE",0,84)]}}};
+  enterpriseJournalEntry:{findFirst:async({where})=>where.id?strictEvidenceJournal("dispatch-journal",[ledgerLine("GOODS_RECEIVED_CLEARING",14,0),ledgerLine("INVENTORY",0,14)]):strictEvidenceJournal("invoice-journal",[ledgerLine("GOODS_RECEIVED_CLEARING",70,0),ledgerLine("TAX_RECEIVABLE",14,0),ledgerLine("ACCOUNTS_PAYABLE",0,84)])}};
 const multiTax=await returnCredit.deriveSupplierReturnTaxTx(multiProof,"org-a",multiOriginal,"USD",d(2),fakeCredit.creditDate);
 assert.equal(multiTax.amount.toFixed(),"2.8");
 assert.equal(multiTax.breakdown.map(row=>row.taxCodeId+":"+row.amount).join(","),"vat-a:2.240000,vat-b:0.560000");

@@ -1,3 +1,5 @@
+> **#1212 lot 2A (DRAFT)** : preuve historique des écritures stock/facture/retour, identité, version, non-contrepassation, devise et taux unitaire sur chaque ligne. Les opérations FX réelles restent à développer. CI et OWNER_E2E non certifiés.
+
 > **#1212 lot 1H.3 (DRAFT)** : créances sur lots frères de même réception et même coût, budget financier cumulatif, journaux de réception stock/GRNI et provenance physique distincte. Factures multi-lignes, origines hétérogènes et FX restent à développer. CI et OWNER_E2E non certifiés.
 
 > **#1212 lot 1H.2 (DRAFT)** : créances successives de même origine, budget cumulé des créances reconnues adossé aux allocations de paiement prouvées, conservation du TTC historique et de la part de dette. Recette Shop 2 sur PostgreSQL isolé prévue ; CI et OWNER_E2E non certifiés.

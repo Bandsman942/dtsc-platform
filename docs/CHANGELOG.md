@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2A (DRAFT)
+
+- Preuve des bases historiques de valorisation : contrôle des journaux et des montants transactionnels/fonctionnels à taux unitaire, non-contrepassation, QA négative. Aucun FX activé ; CI non certifiée.
+
 ## 2026-12-01 — #1212 lot 1H.3 (DRAFT)
 
 - Créances successives sur lots frères d’une même ligne de réception prouvée ; contrôle des journaux de valorisation et des coordonnées physiques distinctes. Recette HTTP/DB étendue et QA négative. CI non certifiée.

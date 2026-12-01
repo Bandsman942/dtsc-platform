@@ -10,7 +10,7 @@ import { allocateHistoricalCreditLines } from "@/lib/enterprise/accounting/histo
 import { resolvePurchaseLineUnits } from "@/lib/enterprise/procurement/purchase-line-units";
 import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { inventoryCostLayerValue } from "@/lib/enterprise/accounting/inventory-cost-basis";
-import { deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
+import { assertSupplierReturnJournalBasisTx, deriveCapitalizedSupplierReturnTx, deriveSupplierReturnTaxTx, readPriorReconciledSupplierReturnCreditsTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 
 export type SupplierReturnCoordinates = {
   inventoryItemId: string; warehouseId: string; storageLocationId?: string | null; stockLotId?: string | null;
@@ -176,6 +176,14 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
   let nonrecoverableTaxAmount = new Prisma.Decimal(0);
   try {
     const date = new Date();
+    await assertSupplierReturnJournalBasisTx(tx,organizationId,journal,{
+      sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:receiptValue.id,
+      postingEvent:"INVENTORY_RECEIPT_VALUED",currencyCode:invoice.currencyCode,total:receiptValue.totalCost,
+    });
+    await assertSupplierReturnJournalBasisTx(tx,organizationId,invoiceJournal,{
+      sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:invoice.id,
+      postingEvent:"SUPPLIER_INVOICE_POSTED",currencyCode:invoice.currencyCode,total:invoice.grandTotal,
+    });
     if (supplement) {
       nonrecoverableTaxAmount = (await deriveCapitalizedSupplierReturnTx(tx, organizationId, invoiceItems[0], supplement, {
         originCostLayerId: originLayer.id, receiptAccountingEventId: receiptValue.id, invoiceJournalEntryId: invoiceJournal.id,

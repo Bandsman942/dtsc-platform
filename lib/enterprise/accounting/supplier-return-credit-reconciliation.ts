@@ -14,6 +14,36 @@ export async function lockSupplierReturnInvoiceTx(tx: Prisma.TransactionClient, 
   await tx.$queryRaw(Prisma.sql`SELECT id FROM "EnterpriseSupplierInvoice" WHERE id = ${invoiceId} AND "organizationId" = ${organizationId} FOR UPDATE`);
 }
 
+/** Verify the actual historical journal, not just its functional-currency
+ * totals. This is the same-currency proof boundary; a non-unit rate needs
+ * the dedicated historical FX allocation and is not silently treated as 1. */
+export async function assertSupplierReturnJournalBasisTx(
+  tx: Prisma.TransactionClient, organizationId: string,
+  entry: import("@prisma/client").EnterpriseJournalEntry & {lines: import("@prisma/client").EnterpriseJournalLine[]},
+  expected: {sourceEntityType: string; sourceEntityId: string; postingEvent: string; currencyCode: string; total: Prisma.Decimal},
+) {
+  const {total,currencyCode}=expected;
+  if(entry.organizationId!==organizationId || entry.status!=="POSTED" || !entry.postedAt ||
+    entry.reversedAt || entry.reversalOfEntryId || entry.postingVersion!==1 ||
+    entry.sourceEntityType!==expected.sourceEntityType || entry.sourceEntityId!==expected.sourceEntityId ||
+    entry.postingEvent!==expected.postingEvent || entry.functionalCurrencyCode!==currencyCode ||
+    !total.isFinite() || !total.gt(0) || total.decimalPlaces()>6 ||
+    !entry.totalDebit.eq(total) || !entry.totalCredit.eq(total) || entry.lines.length<2) return fail();
+  let debits=new Prisma.Decimal(0),credits=new Prisma.Decimal(0);
+  for(const line of entry.lines){
+    const {debit,credit}=line;
+    if(line.organizationId!==organizationId || line.journalEntryId!==entry.id ||
+      !debit.isFinite() || !credit.isFinite() || debit.lt(0) || credit.lt(0) ||
+      debit.decimalPlaces()>6 || credit.decimalPlaces()>6 || debit.gt(0)===credit.gt(0) ||
+      line.transactionCurrencyCode!==currencyCode || !line.exchangeRate?.eq(1) ||
+      !line.transactionAmount?.eq(debit.plus(credit)) || !line.functionalAmount.eq(debit.plus(credit))) return fail();
+    debits=debits.plus(debit); credits=credits.plus(credit);
+  }
+  if(!debits.eq(total)||!credits.eq(total)||await tx.enterpriseJournalReversal.count({
+    where:{organizationId,OR:[{originalEntryId:entry.id},{reversalEntryId:entry.id}]},
+  })) return fail();
+}
+
 type PayableCapacityInput = { outstandingAmount: Prisma.Decimal; currencyCode: string };
 type ReservedReturn = { totalCost: Prisma.Decimal; recoverableTaxAmount: Prisma.Decimal; currencyCode: string; settlementPayableAmount?: Prisma.Decimal|null; settlementClaimAmount?: Prisma.Decimal|null };
 
@@ -147,6 +177,10 @@ export async function readPriorReconciledSupplierReturnCreditsTx(
         journal.sourceEntityType!=="EnterpriseInventoryAccountingEvent"||journal.sourceEntityId!==event.id||
         journal.postingEvent!=="INVENTORY_RECEIPT_VALUED"||journal.postingVersion!==1||
         journal.functionalCurrencyCode!==input.currencyCode||!journal.totalDebit.equals(event.totalCost)||!journal.totalCredit.equals(event.totalCost))return fail();
+      await assertSupplierReturnJournalBasisTx(tx,organizationId,journal,{
+        sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:event.id,
+        postingEvent:"INVENTORY_RECEIPT_VALUED",currencyCode:input.currencyCode,total:event.totalCost,
+      });
       const [stock,clearing]=await Promise.all([
         resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"INVENTORY",accountingDate:journal.accountingDate}),
         resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"GOODS_RECEIVED_CLEARING",accountingDate:journal.accountingDate}),
@@ -435,6 +469,14 @@ export async function verifySupplierReturnCreditTx(tx: Prisma.TransactionClient,
       !journal.lines.some(l=>l.ledgerAccountId===stock.id&&l.credit.equals(dispatched.totalCost)&&l.debit.isZero()) ||
       !invoiceJournal.lines.some(l=>l.ledgerAccountId===payable.id&&l.credit.gte(credit.grandTotal)&&l.debit.isZero()) ||
       !invoiceJournal.lines.some(l=>l.ledgerAccountId===clearing.id&&l.debit.gte(net)&&l.credit.isZero())) return fail();
+  await assertSupplierReturnJournalBasisTx(tx,organizationId,journal,{
+    sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:event.id,
+    postingEvent:"INVENTORY_SUPPLIER_RETURN_VALUED",currencyCode:credit.currencyCode,total:dispatched.totalCost,
+  });
+  await assertSupplierReturnJournalBasisTx(tx,organizationId,invoiceJournal,{
+    sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:credit.supplierInvoiceId,
+    postingEvent:"SUPPLIER_INVOICE_POSTED",currencyCode:credit.currencyCode,total:original.netAmount.plus(original.taxAmount),
+  });
   if (original.taxAmount.gt(0)) {
     const taxAccount=capitalized ? stock : await resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"TAX_RECEIVABLE",accountingDate:credit.creditDate});
     if (new Set([taxAccount.id,stock.id,clearing.id,payable.id]).size!==(capitalized ? 3 : 4) ||
