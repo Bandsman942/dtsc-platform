@@ -579,6 +579,50 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   console.log("Historical ordinary CUMP proof: independent residual layers, exact cost conservation, refusal of drift or altered event; strict chronological purchase/loss replay and physical coordinates");
 }
 
+// DB adapter: independent verified source documents and journal proofs.
+{
+  mocks["@/lib/enterprise/accounting/inventory-accounting-service"]=inventoryAccounting;
+  const adapter=load("lib/enterprise/accounting/inventory-purchase-loss-history-proof.ts");
+  const scope={organizationId:"org-a",inventoryItemId:"proof-item",warehouseId:"proof-wh"};
+  const t=n=>new Date(Date.UTC(2026,9,n,12));
+  const moves=[...["A","B"].map((lot,i)=>({...scope,id:"m"+lot,stockLotId:"lot-"+lot,storageLocationId:null,direction:"IN",movementType:"PURCHASE_RECEIPT",sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:"r"+lot,sourceLineId:"line"+lot,quantity:d(10),createdAt:t(i+1),occurredAt:t(i+1)})),{...scope,id:"loss",stockLotId:"lot-A",storageLocationId:null,direction:"OUT",movementType:"LOT_WRITE_OFF",sourceEntityType:"EnterpriseStockAdjustment",sourceEntityId:"adj",sourceLineId:null,quantity:d(4),createdAt:t(3),occurredAt:t(3),createdByUserId:"approver",idempotencyKey:"lot-write-off:adj"}];
+  const layers=["A","B"].map((lot,i)=>({...scope,id:"layer"+lot,sourceMovementId:"m"+lot,valuationMethod:"WEIGHTED_AVERAGE",currencyCode:"USD",quantity:d(10),remainingQuantity:d(8),unitCost:d(i?9:5),totalCost:d(i?90:50),exactTotalCostBasis:false,createdAt:t(i+1),effectiveAt:t(i+1)}));
+  const events=moves.map((move,i)=>({...scope,id:"e"+i,stockMovementId:move.id,eventType:i===2?"LOSS":"RECEIPT",currencyCode:"USD",status:"POSTED",quantity:move.quantity,unitCost:d([5,9,7][i]),totalCost:d([50,90,28][i]),exactTotalCostBasis:false,journalEntryId:"j"+i,createdAt:t(i+1)}));
+  const balances=[{...scope,stockLotId:"lot-A",storageLocationId:null,quantityOnHand:d(6),quantityReserved:d(0)},{...scope,stockLotId:"lot-B",storageLocationId:null,quantityOnHand:d(10),quantityReserved:d(0)}];
+  const makeJournal=(event,i)=>({id:"j"+i,organizationId:"org-a",sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:event.id,postingEvent:i===2?"INVENTORY_LOSS_VALUED":"INVENTORY_RECEIPT_VALUED",postingVersion:1,status:"POSTED",functionalCurrencyCode:"USD",totalDebit:event.totalCost,totalCredit:event.totalCost,accountingDate:t(i+1),postedAt:t(i+1),reversedAt:null,reversalOfEntryId:null,lines:[i===2?"OPERATING_EXPENSE":"INVENTORY",i===2?"INVENTORY":"GOODS_RECEIVED_CLEARING"].map((account,j)=>({organizationId:"org-a",journalEntryId:"j"+i,ledgerAccountId:account,debit:j?d(0):event.totalCost,credit:j?event.totalCost:d(0),transactionCurrencyCode:"USD",exchangeRate:d(1),transactionAmount:event.totalCost,functionalAmount:event.totalCost}))});
+  const journals=events.map(makeJournal);
+  let activeJournals=journals,activeMoves=moves,activeEvents=events,activeBalances=balances,missingLink=false,badApproval=false,reversal=0;
+  const scoped=({where,take})=>{assert.equal(where.organizationId,scope.organizationId);assert.equal(where.inventoryItemId,scope.inventoryItemId);assert.equal(where.warehouseId,scope.warehouseId);assert.equal(take,101);};
+  const tx={
+    enterpriseFinanceConfiguration:{findUnique:async()=>({inventoryValuationMethod:"WEIGHTED_AVERAGE",functionalCurrencyCode:"USD"})},
+    enterpriseInventoryItem:{findFirst:async()=>({catalogItemId:"cat"})},
+    enterpriseInventoryCostLayer:{findMany:async args=>{scoped(args);return layers;}},
+    enterpriseStockMovement:{findMany:async args=>{scoped(args);return activeMoves;}},
+    enterpriseInventoryBalance:{findMany:async args=>{scoped(args);return activeBalances;}},
+    enterpriseInventoryAcquisitionCostSupplement:{count:async()=>0},
+    enterpriseInventoryAccountingEvent:{findMany:async()=>activeEvents},
+    enterpriseJournalEntry:{findMany:async()=>activeJournals},
+    enterpriseJournalReversal:{count:async()=>reversal},
+    enterprisePurchaseReceiptItem:{findFirst:async({where})=>{const lot=where.id.slice(-1),i=lot==="A"?0:1;return {id:where.id,organizationId:"org-a",receiptId:"r"+lot,purchaseItemId:"p"+lot,quantityReceived:d(10),createdAt:t(i+1),receipt:{organizationId:"org-a",purchaseId:"purchase"+lot,createdAt:t(i+1),receivedAt:t(i+1),purchase:{organizationId:"org-a",supplierId:"supplier",currency:"USD",status:"RECEIVED",archivedAt:null}},purchaseItem:{organizationId:"org-a",purchaseId:"purchase"+lot,unitPrice:d(i?9:5),taxAmount:d(0)}};}},
+    enterprisePurchaseReceiptOperationalLink:{findFirst:async({where})=>({serviceAccepted:false,storageLocationId:null,createdAt:t(where.purchaseReceiptId.endsWith("A")?1:2)})},
+    enterprisePurchaseReceiptItemStockLink:{findFirst:async({where})=>missingLink?null:{serviceAccepted:false,createdAt:t(where.purchaseReceiptItemId.endsWith("A")?1:2)}},
+    enterprisePurchaseItemCatalogLink:{findFirst:async()=>({unitConversionJson:null})},
+    enterpriseStockAdjustment:{findFirst:async()=>({...scope,id:"adj",status:"COMPLETED",adjustmentType:"OUT",lossReason:"DAMAGE",requestedByUserId:"requester",approvedByUserId:"approver",approvedAt:t(3),appliedAt:t(3),stockLotId:"lot-A",storageLocationId:null,quantity:d(4)})},
+    enterpriseApproval:{findMany:async()=>[{requestedByUserId:"requester",approverUserId:badApproval?"other":"approver",decidedAt:t(3)}]},
+  };
+  const proof=()=>adapter.proveOrdinaryPurchaseLossHistoryTx(tx,"org-a",{inventoryItemId:scope.inventoryItemId,warehouseId:scope.warehouseId,currencyCode:"USD"});
+  const denied=()=>assert.rejects(proof(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  assert.equal((await proof()).value.toFixed(),"112");
+  missingLink=true;await denied();missingLink=false;
+  badApproval=true;await denied();badApproval=false;
+  reversal=1;await denied();reversal=0;
+  activeJournals=[...journals.slice(0,2),{...journals[2],lines:[{...journals[2].lines[0],ledgerAccountId:"COST_OF_SALES"},journals[2].lines[1]]}];await denied();activeJournals=journals;
+  activeMoves=[...moves.slice(0,2),{...moves[2],createdAt:t(1)}];await denied();activeMoves=moves;
+  activeEvents=[...events.slice(0,2),{...events[2],organizationId:"other"}];await denied();activeEvents=events;
+  activeBalances=[{...balances[0],quantityOnHand:d(8)},{...balances[1],quantityOnHand:d(8)}];await denied();activeBalances=balances;
+  assert.equal((await proof()).quantity.toFixed(),"16");
+}
+
 // Exact transfer cost, with independent destination proof. No database or
 // journal mutations in this planning primitive.
 mocks["@/lib/enterprise/accounting/inventory-accounting-service"]=inventoryAccounting;

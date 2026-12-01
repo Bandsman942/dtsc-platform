@@ -1,3 +1,7 @@
+## 2026-12-01 — #1212 lot 2C.3b (DRAFT)
+
+- Adaptateur transactionnel de preuve achat/perte CUMP, contrôle des pièces, journaux et approbations avant replay ; QA de délégates ajoutée, aucun posting ni migration. CI à certifier.
+
 ## 2026-12-01 — #1212 lot 2C.3a (DRAFT)
 
 - Relecture chronologique pure des achats et pertes CUMP, rapprochement indépendant des soldes physiques et des couches comptables ; QA ajoutée. Aucune mutation activée ni migration. CI à certifier.
