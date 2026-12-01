@@ -400,7 +400,8 @@ const replayDispatch = await doDispatch();
 assert.equal(replayDispatch.idempotent,true); assert.equal(quantityRemaining.toFixed(),"2");
 assert.equal(writes.length,7);
 await assert.rejects(returnSvc.dispatchSupplierReturn("org-a","po-a","requester",{...dispatch,dispatchReference:"SHIP-OTHER"}),{code:"SUPPLIER_RETURN_CONFLICT"});
-mocks["@/lib/enterprise/accounting/semantic-account-resolver"] = { resolveSemanticPostingAccount: async (_tx,input) => ({id:input.mappingKey}) };
+let changedAdvanceAt;
+mocks["@/lib/enterprise/accounting/semantic-account-resolver"] = { resolveSemanticPostingAccount: async (_tx,input) => ({id:input.mappingKey==="SUPPLIER_ADVANCES" && input.accountingDate?.getTime()===changedAdvanceAt ? "CHANGED_ADVANCE" : input.mappingKey}) };
 const realBusinessContext = load("lib/enterprise/business-context.ts");
 mocks["@/lib/enterprise/business-context"] = realBusinessContext;
 rtvTx.organization={findFirst:async()=>({timezone:"Africa/Kinshasa"})};
@@ -445,6 +446,27 @@ const supplierPaymentProof = load("lib/enterprise/accounting/supplier-return-pay
   await assert.rejects(supplierPaymentProof.proveSupplierReturnPaidAmountTx(dbProof,{...input,claimAmount:d(71)}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
   await assert.rejects(supplierPaymentProof.proveSupplierReturnPaidAmountTx(dbProof,{...input,businessPartyId:null}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
   assert.equal((await proof()).paymentCount,1);
+  // One canonical payment allocated twice, with an exact combined amount.
+  // Both allocation journals must still use its original advance account.
+  const secondDate=new Date("2026-11-20T00:00:00Z");
+  const sizedLine=(account,debit,credit,amount)=>({...line(account,debit,credit),transactionAmount:d(amount),functionalAmount:d(amount)});
+  const first={...allocation,amount:d(30)};
+  const second={...allocation,id:"alloc-proof-second",amount:d(40),allocatedAt:secondDate};
+  allocationRows=[first,second];
+  linkRows=[{...link,amount:d(30)},{...link,id:"link-second",sourceId:second.id,amount:d(40)}];
+  const firstJournal={...allocatedJournal,totalDebit:d(30),totalCredit:d(30),
+    lines:[sizedLine("ACCOUNTS_PAYABLE",30,0,30),sizedLine("SUPPLIER_ADVANCES",0,30,30)]};
+  const secondJournal={...allocatedJournal,id:"allocated-second-j",sourceEntityId:second.id,
+    accountingDate:secondDate,totalDebit:d(40),totalCredit:d(40),
+    lines:[sizedLine("ACCOUNTS_PAYABLE",40,0,40),sizedLine("SUPPLIER_ADVANCES",0,40,40)]};
+  journals=[paidJournal,firstJournal,secondJournal];
+  const splitProof=await proof();
+  assert.equal(splitProof.paymentCount,1);assert.equal(splitProof.allocationCount,2);
+  changedAdvanceAt=secondDate.getTime();
+  journals=[paidJournal,firstJournal,{...secondJournal,lines:[sizedLine("ACCOUNTS_PAYABLE",40,0,40),sizedLine("CHANGED_ADVANCE",0,40,40)]}];
+  try { await rejects(); } finally { changedAdvanceAt=undefined; }
+  journals=[paidJournal,firstJournal,secondJournal];
+  assert.equal((await proof()).allocationCount,2);
 }
 
 for (const [credit, outstanding, reduction, claim, remaining] of [
@@ -592,6 +614,16 @@ const fullClaimCapacity=returnCredit.supplierReturnPayableCapacity({currencyCode
 assert.equal(fullClaimCapacity.reserved.toFixed(),"0");assert.equal(fullClaimCapacity.available.toFixed(),"0");
 assert.throws(()=>returnCredit.supplierReturnPayableCapacity({currencyCode:"USD",outstandingAmount:d(5)},[{...rtv,settlementPayableAmount:d(5),settlementClaimAmount:d(10)}]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 assert.equal(returnCredit.supplierReturnPayableCapacity({currencyCode:"USD",outstandingAmount:d(56)},[]).available.toFixed(),"56");
+for(const invalid of [
+  {...rtv,totalCost:d(-1)}, {...rtv,recoverableTaxAmount:d(-1)},
+  {...rtv,totalCost:d("0.0000001")}, {...rtv,totalCost:d("NaN")},
+  {...rtv,settlementPayableAmount:d(5),settlementClaimAmount:null},
+  {...rtv,settlementPayableAmount:null,settlementClaimAmount:d(9)},
+  {...rtv,settlementPayableAmount:d(14),settlementClaimAmount:d(0)},
+]){
+  assert.throws(()=>returnCredit.supplierReturnPayableCapacity({currencyCode:"USD",outstandingAmount:d(70)},[invalid]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+}
+assert.throws(()=>returnCredit.supplierReturnPayableCapacity({currencyCode:"USD",outstandingAmount:d(-1)},[]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 assert.throws(()=>returnCredit.supplierReturnPayableCapacity({currencyCode:"CDF",outstandingAmount:d(70)},[rtv]),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 const projection=await returnCredit.supplierReturnFinanceProjectionTx({enterpriseSupplierReturnRequest:{findMany:async({where,select})=>{assert.equal(where.organizationId,"org-a");assert.deepEqual([...where.supplierInvoiceId.in],["invoice-a"]);assert.equal(select.reason,undefined);return [rtv];}}},"org-a",["invoice-a"]);
 assert.equal(projection.get("invoice-a").id,"rtv-a");

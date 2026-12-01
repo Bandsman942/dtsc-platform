@@ -18,12 +18,18 @@ type PayableCapacityInput = { outstandingAmount: Prisma.Decimal; currencyCode: s
 type ReservedReturn = { totalCost: Prisma.Decimal; recoverableTaxAmount: Prisma.Decimal; currencyCode: string; settlementPayableAmount?: Prisma.Decimal|null; settlementClaimAmount?: Prisma.Decimal|null };
 
 export function supplierReturnPayableCapacity(payable: PayableCapacityInput, pending: ReservedReturn[]) {
-  if (pending.some(row => row.currencyCode !== payable.currencyCode)) return fail();
+  const validMoney = (value: Prisma.Decimal) => value.isFinite() && value.gte(0) && value.decimalPlaces() <= 6;
+  if (!validMoney(payable.outstandingAmount) || pending.some(row => row.currencyCode !== payable.currencyCode)) return fail();
   const reserved = pending.reduce((sum,row) => {
+    if (!validMoney(row.totalCost) || !validMoney(row.recoverableTaxAmount)) return fail();
     const gross=row.totalCost.plus(row.recoverableTaxAmount);
-    if(row.settlementClaimAmount?.gt(0)){
-      if(!row.settlementPayableAmount || row.settlementPayableAmount.lt(0) || !row.settlementPayableAmount.plus(row.settlementClaimAmount).equals(gross)) return fail();
-      return sum.plus(row.settlementPayableAmount);
+    if (!gross.gt(0)) return fail();
+    const hasFrozenPayable = row.settlementPayableAmount != null;
+    const hasFrozenClaim = row.settlementClaimAmount != null;
+    if (hasFrozenPayable || hasFrozenClaim) {
+      const debt = row.settlementPayableAmount, claim = row.settlementClaimAmount;
+      if (!debt || !claim || !validMoney(debt) || !validMoney(claim) || !claim.gt(0) || !debt.plus(claim).equals(gross)) return fail();
+      return sum.plus(debt);
     }
     return sum.plus(gross);
   },new Prisma.Decimal(0));
