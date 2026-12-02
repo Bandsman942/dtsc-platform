@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 lot 2D.3b.1 (DRAFT)
+
+- Liaison du gel FX à la version de soumission et à la décision d'approbation exactes, contrôles de concordance et QA négative. Aucune migration ni activation.
+
 ## 2026-12-02 — #1212 lot 2D.3b (DRAFT)
 
 - Prérequis interne de gel du taux historique à partir des sources authentifiées et de la demande approuvée, sans nouvelle migration ni activation de posting. QA ajoutée.

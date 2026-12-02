@@ -24,16 +24,38 @@ export async function freezeApprovedSupplierReturnFxBasisTx(
   await tx.$queryRaw(Prisma.sql`SELECT id FROM "EnterpriseSupplierReturnRequest" WHERE "organizationId" = ${organizationId} AND id = ${request.id} FOR UPDATE`);
   const locked=await tx.enterpriseSupplierReturnRequest.findFirst({where:{organizationId,id:request.id,status:"APPROVED",revision:input.revision,requestedByUserId:actorUserId}});
   if(!locked||locked.organizationId!==organizationId||locked.status!=="APPROVED"||
-    locked.revision!==request.revision||locked.requestedByUserId!==actorUserId||
+    locked.revision!==request.revision||locked.revision!==2||locked.requestedByUserId!==actorUserId||
+    !locked.decidedAt||locked.decidedAt.getTime()!==request.decidedAt.getTime()||
     locked.supplierInvoiceId!==request.supplierInvoiceId||locked.sourceMovementId!==request.sourceMovementId||
     !locked.quantity.eq(request.quantity)||!locked.totalCost.eq(request.totalCost)||
     locked.dispatchedAt||locked.dispatchMovementId||locked.dispatchAccountingEventId)return fail();
   const approvals=await tx.enterpriseApproval.findMany({where:{organizationId,targetEntityType:"EnterpriseSupplierReturnRequest",targetEntityId:locked.id,status:"APPROVED",archivedAt:null,requestedByUserId:actorUserId},take:2});
   const approval=approvals[0];
   if(approvals.length!==1||!approval||approval.organizationId!==organizationId||
-    approval.requestedByUserId!==actorUserId||!approval.approverUserId||approval.approverUserId===actorUserId)return fail();
-  const decisions=await tx.enterpriseApprovalDecision.count({where:{organizationId,approvalId:approval.id,actorUserId:approval.approverUserId,decision:"APPROVE"}});
-  if(decisions!==1)return fail();
+    approval.requestedByUserId!==actorUserId||!approval.approverUserId||approval.approverUserId===actorUserId||
+    approval.targetEntityType!=="EnterpriseSupplierReturnRequest"||approval.targetEntityId!==locked.id||
+    approval.status!=="APPROVED"||approval.archivedAt||approval.revision!==2||
+    !approval.decidedAt||approval.decidedAt.getTime()!==locked.decidedAt.getTime())return fail();
+  // The decision must apply to the exact immutable submitted version,
+  // not merely to an approval record with the same identifier.
+  const version=await tx.enterpriseApprovalSubmissionVersion.findFirst({where:{organizationId,approvalId:approval.id,versionNumber:1}});
+  if(!version||version.organizationId!==organizationId||version.approvalId!==approval.id||
+    version.versionNumber!==1||version.submittedByUserId!==actorUserId||
+    version.submittedAt>locked.decidedAt)return fail();
+  const reviewed=version.snapshotJson;
+  if(!reviewed||typeof reviewed!=="object"||Array.isArray(reviewed)||
+    reviewed.reference!==locked.reference||reviewed.reason!==locked.reason||
+    reviewed.currency!==locked.currencyCode||reviewed.revision!==locked.revision-1||
+    reviewed.quantity!==locked.quantity.toFixed()||reviewed.unitCost!==locked.unitCost.toFixed()||
+    reviewed.stockValue!==locked.totalCost.toFixed()||reviewed.recoverableTaxAmount!==locked.recoverableTaxAmount.toFixed()||
+    reviewed.totalAmount!==locked.totalCost.plus(locked.recoverableTaxAmount).toFixed()||
+    reviewed.commercialConversionId!=null||reviewed.settlementClaimAmount!=null||reviewed.settlementPayableAmount!=null)return fail();
+  const decisions=await tx.enterpriseApprovalDecision.findMany({where:{organizationId,approvalId:approval.id,actorUserId:approval.approverUserId,decision:"APPROVE"},take:2});
+  const decision=decisions[0];
+  if(decisions.length!==1||!decision||decision.organizationId!==organizationId||decision.approvalId!==approval.id||
+    decision.actorUserId!==approval.approverUserId||decision.decision!=="APPROVE"||
+    decision.submissionVersionId!==version.id||
+    decision.idempotencyKey!=="supplier-return-review:"+approval.id+":"+version.id)return fail();
   const preview=await prepareUntouchedSupplierReturnFxJournalsTx(tx,organizationId,{
     sourceMovementId:locked.sourceMovementId,supplierInvoiceId:locked.supplierInvoiceId,
     quantity:locked.quantity,dispatchDate:input.dispatchDate,creditDate:input.dispatchDate,approvedRequestId:locked.id,

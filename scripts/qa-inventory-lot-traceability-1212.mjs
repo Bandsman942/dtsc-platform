@@ -766,16 +766,19 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   assert.equal((await preview.prepareUntouchedSupplierReturnFxJournalsTx(tx,"org-a",input)).credit.totalDebit.toFixed(),"39201.75");
   // A frozen historical rate can be created only for an exact approved
   // first-return intent, under invoice and intent locks.
-  const approved={id:"fx-request",organizationId:"org-a",status:"APPROVED",revision:2,requestedByUserId:"requester",decidedAt:day,
+  const approved={id:"fx-request",organizationId:"org-a",reference:"RETURN-FX-1",reason:"Return damaged acquisition",status:"APPROVED",revision:2,requestedByUserId:"requester",decidedAt:day,
     sourceMovementId:origin.id,supplierInvoiceId:invoice.id,supplierInvoiceItemId:"fx-invoice-line",purchaseId:"fx-purchase",receiptId:"fx-receipt",receiptItemId:"fx-line",
     supplierId:"fx-supplier",inventoryItemId:"fx-item",warehouseId:"fx-wh",stockLotId:"fx-lot",storageLocationId:null,
     receiptAccountingEventId:"fx-event",originCostLayerId:"fx-layer",currencyCode:"USD",quantity:d(2),unitCost:d(7),totalCost:d(14),
     exactTotalCostBasis:false,recoverableTaxAmount:d(0),commercialCapitalizedTax:d(0)};
-  let activeRequest=approved,approver="approver",decisions=1,competingReturns=0,storedSnapshot=null,writes=0,locks=0;
+  const reviewed={reference:approved.reference,reason:approved.reason,currency:"USD",revision:1,quantity:"2",unitCost:"7",stockValue:"14",recoverableTaxAmount:"0",totalAmount:"14"};
+  const reviewedVersion={id:"fx-version",organizationId:"org-a",approvalId:"fx-approval",versionNumber:1,submittedByUserId:"requester",submittedAt:day,snapshotJson:reviewed};
+  let activeRequest=approved,activeVersion=reviewedVersion,decisionVersion=reviewedVersion.id,approver="approver",decisions=1,competingReturns=0,storedSnapshot=null,writes=0,locks=0;
   tx.enterpriseSupplierReturnRequest.findFirst=async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"fx-request");return activeRequest;};
   tx.enterpriseSupplierReturnRequest.count=async({where})=>{if(where.supplierInvoiceId==="fx-invoice"){assert.equal(where.id.not,"fx-request");return competingReturns;}return 0;};
-  tx.enterpriseApproval={findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.targetEntityId,"fx-request");assert.equal(take,2);return [{id:"fx-approval",organizationId:"org-a",requestedByUserId:"requester",approverUserId:approver}];}};
-  tx.enterpriseApprovalDecision={count:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.approvalId,"fx-approval");return decisions;}};
+  tx.enterpriseApproval={findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.targetEntityId,"fx-request");assert.equal(take,2);return [{id:"fx-approval",organizationId:"org-a",requestedByUserId:"requester",approverUserId:approver,targetEntityType:"EnterpriseSupplierReturnRequest",targetEntityId:"fx-request",status:"APPROVED",revision:2,decidedAt:day,archivedAt:null}];}};
+  tx.enterpriseApprovalSubmissionVersion={findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.approvalId,"fx-approval");assert.equal(where.versionNumber,1);return activeVersion;}};
+  tx.enterpriseApprovalDecision={findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.approvalId,"fx-approval");assert.equal(take,2);return Array.from({length:decisions},()=>({organizationId:"org-a",approvalId:"fx-approval",actorUserId:approver,decision:"APPROVE",submissionVersionId:decisionVersion,idempotencyKey:"supplier-return-review:fx-approval:"+decisionVersion}));}};
   tx.$queryRaw=async()=>{locks++;return [];};
   tx.enterpriseExchangeRateSnapshot.upsert=async({where,update,create})=>{
     assert.equal(Object.keys(update).length,0);assert.equal(where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode.sourceEntityId,"fx-request");
@@ -789,7 +792,10 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const doFreeze=()=>freeze.freezeApprovedSupplierReturnFxBasisTx(tx,"org-a","requester",freezeInput);
   const deniedFreeze=()=>assert.rejects(doFreeze(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
   approver="requester";await deniedFreeze();approver="approver";
-  decisions=0;await deniedFreeze();decisions=1;
+  decisions=0;await deniedFreeze();decisions=2;await deniedFreeze();decisions=1;
+  decisionVersion="foreign-version";await deniedFreeze();decisionVersion=reviewedVersion.id;
+  activeVersion={...reviewedVersion,snapshotJson:{...reviewed,quantity:"3"}};await deniedFreeze();activeVersion=reviewedVersion;
+  activeVersion={...reviewedVersion,submittedByUserId:"foreign-actor"};await deniedFreeze();activeVersion=reviewedVersion;
   activeRequest={...approved,totalCost:d(15)};await deniedFreeze();activeRequest=approved;
   competingReturns=1;await deniedFreeze();competingReturns=0;
   assert.equal(writes,0);

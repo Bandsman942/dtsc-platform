@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3b.1 (DRAFT)** : gel FX lié à la version de soumission effectivement approuvée, rejet des preuves divergentes avant snapshot. Pas de mutation canonique activée ; CI requise.
+
 > **#1212 lot 2D.3b (DRAFT)** : contrat interne de gel du taux historique sur le dossier approuvé, verrou facture/demande et provenance immuable. Pas encore raccordé au dispatch canonique, CI requise.
 
 > **#1212 lot 2D.3a (DRAFT)** : fermeture des périmètres de preuve secondaires, aperçu des écritures fonctionnelles historiques à taux commun, sans autorisation de posting. Contrats de mutation FX et autres lots restant ; CI requise.
