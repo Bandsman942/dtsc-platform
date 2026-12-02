@@ -448,8 +448,10 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
         expect(result.status,JSON.stringify(result.body)).toBe(200);
         expect(result.body.items[0]).toMatchObject({id:inventoryItemId,quantityOnHand:100,quantityAvailable:0,quantityReserved:0});
         for(const totals of [result.body.quantityTotals,result.body.generalQuantityTotals,result.body.pageQuantityTotals]){
-          expect(totals.find(row=>row.metric==="sellable")?.value).toBe("0");
-          expect(totals.find(row=>row.metric==="onHand")?.value).toBe("100");
+          const sellable=totals.find(row=>row.metric==="sellable"),physical=totals.find(row=>row.metric==="onHand");
+          expect(sellable).toBeTruthy();expect(physical).toBeTruthy();
+          expect(d(sellable.value).eq(0)).toBe(true);
+          expect(d(physical.value).eq(100)).toBe(true);
         }
         expect(JSON.stringify(result.body)).not.toContain(sister.id);
         expect(JSON.stringify(result.body)).not.toContain(sister.recallReference);
