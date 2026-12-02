@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 lot 2D.2b.2a (DRAFT)
+
+- Attribution de dettes distinctes sur compte collectif pour le lecteur FX, avec vérification des sources, snapshots et soldes, QA ajoutée. Lecture seule, aucune migration.
+
 ## 2026-12-01 — #1212 correctif QA 2D.2b.1 (DRAFT)
 
 - Fixture FX autonome pour éliminer le ReferenceError de la CI, sans modification du moteur métier ni suppression de tests.

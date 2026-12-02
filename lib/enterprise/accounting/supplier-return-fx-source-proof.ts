@@ -14,8 +14,9 @@ const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECO
  * transaction snapshot. Differing functional GRNI amounts are NOT considered
  * reconciled merely because each historical journal is independently balanced.
  * Until the canonical original clearing adjustment is proved, refuse them.
- * Only isolated GL slices are supported; shared or untagged postings are
- * rejected. A later posting contract must lock the invoice, stock and period;
+ * GL proof admits isolated slices or independently authenticated, untouched
+ * non-stock invoices of the same supplier; other shared or untagged postings
+ * are rejected. A later posting contract must lock invoice, stock and period;
  * this reader alone cannot authorize it. */
 export async function proveUntouchedSupplierReturnFxSourceTx(
   tx:Prisma.TransactionClient,organizationId:string,
@@ -105,7 +106,51 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   // Include all dates and currencies: a later correction, opening balance,
   // back-dated adjustment or reversal cannot disappear behind a date filter.
   const otherLedgerLines=await tx.enterpriseJournalLine.count({where:{...ledgerScope,journalEntryId:{notIn:[receiptJournal.id,journal.id]}}});
-  if(otherLedgerLines!==0)return fail();
+  if(otherLedgerLines>100)return fail();
+  const otherInvoiceIds=new Set<string>();
+  if(otherLedgerLines){
+    const extra=await tx.enterpriseJournalLine.findMany({where:{...ledgerScope,journalEntryId:{notIn:[receiptJournal.id,journal.id]}},
+      include:{journalEntry:{include:{lines:true}}},take:101});
+    if(extra.length!==otherLedgerLines||new Set(extra.map(l=>l.id)).size!==extra.length)return fail();
+    for(const candidate of extra){
+      const entry=candidate.journalEntry;
+      // Only one attributable payable leg from a separate, unpaid, non-stock
+      // invoice. Never subtract a payment, credit, receipt or manual entry
+      // merely because it shares a party or has an offsetting amount.
+      if(candidate.organizationId!==organizationId||candidate.journalEntryId!==entry.id||
+        candidate.ledgerAccountId!==payable.id||!invoiceDimensions(candidate)||
+        !candidate.debit.isZero()||!candidate.credit.gt(0)||
+        entry.sourceEntityType!=="EnterpriseSupplierInvoice"||entry.postingEvent!=="SUPPLIER_INVOICE_POSTED"||
+        !entry.sourceEntityId||entry.sourceEntityId===invoice.id||otherInvoiceIds.has(entry.sourceEntityId)||
+        entry.lines.length!==2||!entry.lines.every(invoiceDimensions)||
+        entry.lines.filter(l=>l.id===candidate.id&&l.ledgerAccountId===payable.id&&l.credit.eq(candidate.credit)&&l.debit.isZero()).length!==1)return fail();
+      const other=await tx.enterpriseSupplierInvoice.findFirst({where:{organizationId,id:entry.sourceEntityId,status:"POSTED",archivedAt:null},
+        include:{items:{where:{organizationId},take:2}}});
+      const item=other?.items[0];
+      if(!other||other.id!==entry.sourceEntityId||other.organizationId!==organizationId||
+        other.supplierId!==invoice.supplierId||other.businessPartyId!==invoice.businessPartyId||
+        !other.postedAt||other.purchaseId||other.purchaseReceiptId||other.expenseId||other.assetId||other.projectId||
+        other.items.length!==1||!item||item.catalogItemId||item.projectId||item.expenseAccountId||item.inventoryAccountId||item.assetAccountId||item.clearingAccountId||
+        !other.taxTotal.isZero()||!item.taxAmount.isZero()||!other.amountPaid.isZero()||
+        !other.amountCredited.isZero()||!other.amountCompensated.isZero()||
+        !other.outstandingAmount.eq(other.grandTotal)||!other.subtotal.eq(other.grandTotal)||
+        !item.netAmount.eq(other.grandTotal)||!item.totalAmount.eq(item.netAmount)||
+        other.invoiceDate.getTime()!==entry.accountingDate.getTime())return fail();
+      const [historical,expense,otherPayable,duplicates,otherCredits,otherReturns]=await Promise.all([
+        assertSupplierReturnJournalBasisTx(tx,organizationId,entry,{sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:other.id,postingEvent:"SUPPLIER_INVOICE_POSTED",currencyCode:other.currencyCode,functionalCurrencyCode:config.functionalCurrencyCode,total:other.grandTotal}),
+        resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"OPERATING_EXPENSE",accountingDate:entry.accountingDate}),
+        resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"ACCOUNTS_PAYABLE",accountingDate:entry.accountingDate}),
+        tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:other.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:{in:["POSTED","REVERSED"]}}}),
+        tx.enterpriseSupplierCreditNote.count({where:{organizationId,supplierInvoiceId:other.id,status:{notIn:["CANCELLED","REJECTED"]}}}),
+        tx.enterpriseSupplierReturnRequest.count({where:{organizationId,supplierInvoiceId:other.id,status:{notIn:["REJECTED","CANCELLED"]}}}),
+      ]);
+      if(duplicates!==1||otherCredits||otherReturns||otherPayable.id!==payable.id||
+        [stock.id,receiptClearing.id,payable.id].includes(expense.id)||
+        !paired(entry,expense.id,payable.id,historical.functionalTotal))return fail();
+      await assertSupplierReturnSettlementCoveredTx(tx,organizationId,other,other.grandTotal,other.currencyCode);
+      otherInvoiceIds.add(other.id);
+    }
+  }
   const originalLedgerLines=await tx.enterpriseJournalLine.count({where:{...ledgerScope,journalEntryId:{in:[receiptJournal.id,journal.id]}}});
   if(originalLedgerLines!==4)return fail();
   // Still refuse revaluation until there is a canonical attributed inverse
@@ -116,5 +161,5 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   await assertSupplierReturnSettlementCoveredTx(tx,organizationId,invoice,transactionAmount,invoice.currencyCode);
   const plan=planSupplierReturnHistoricalFx({currencyCode:invoice.currencyCode,functionalCurrencyCode:config.functionalCurrencyCode,transactionTotal:invoice.grandTotal,receipt:receiptProof,invoice:invoiceProof,prior:[],transactionAmount});
   return {plan,receiptJournalId:receiptJournal.id,invoiceJournalId:journal.id,stockAccountId:stock.id,clearingAccountId:receiptClearing.id,payableAccountId:payable.id,originCostLayerId:layer.id,receiptEventId:receiptEvent.id,
-    ledgerEvidence:{basis:"ISOLATED_ORIGINAL_ENTRIES" as const,siteId:warehouse.siteId,businessPartyId:invoice.businessPartyId,originalLedgerLines,otherLedgerLines}};
+    ledgerEvidence:{basis:otherInvoiceIds.size?"ATTRIBUTED_OPEN_EXPENSE_INVOICES" as const:"ISOLATED_ORIGINAL_ENTRIES" as const,siteId:warehouse.siteId,businessPartyId:invoice.businessPartyId,originalLedgerLines,otherLedgerLines,otherInvoiceIds:[...otherInvoiceIds].sort()}};
 }

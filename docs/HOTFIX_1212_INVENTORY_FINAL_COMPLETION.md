@@ -303,3 +303,7 @@ Le lecteur FX vérifie les dimensions du posting canonique : article/site pour r
 ## Correctif QA 2D.2b.1 — initialisation du fixture FX
 
 La CI du SHA 790aec4 a exécuté avec succès le plan arithmétique FX, puis a échoué dans le lecteur de sources à cause d'une référence à strictEvidenceJournal avant l'initialisation de cette constante (ligne 647). Le fixture FX construit désormais ses propres journaux complets, indépendamment des fixtures déclarés plus bas. Aucune assertion supprimée, aucune garde métier affaiblie, aucun changement du schéma. Nouvelle CI nécessaire ; le contrôle syntaxique seul ne constitue pas une exécution du QA.
+
+## Lot 2D.2b.2a — dette collective : factures de charges distinctes
+
+Élargissement borné à 100 lignes supplémentaires du grand livre : seule une dette de facture de charge distincte, du même tiers et fournisseur, sans réception, projet, taxe, paiement, avoir ni compensation, peut être isolée de la dette du retour. Chaque facture et son écriture canonique unique sont vérifiées avec leur propre snapshot FX, imputation Charge/Dette et rapprochement de dette intégral. Refus des lignes GRNI/stock supplémentaires, écritures manuelles, doublons, paiements et preuves ambiguës. QA de délégates ajoutée (facture distincte acceptée, valeur du retour inchangée ; autres cas refusés). Les autres acquisitions du même tiers, ajustements GRNI historiques, paiements/réévaluations restent exclus. Lecture seule, aucune mutation ni migration. Syntaxe QA vérifiée, compilation et exécution à certifier.

@@ -1,3 +1,5 @@
+> **#1212 lot 2D.2b.2a (DRAFT)** : preuve bornée d'une dette collective avec factures de charges distinctes intactes, chaque source et snapshot authentifiés. Aucun posting FX ; autres acquisitions et ajustements GRNI non admis.
+
 > **#1212 correctif QA FX (DRAFT)** : correction du fixture de journal historique utilisé avant initialisation, détectée par les régressions CI. Toutes les assertions conservées, nouvelle CI nécessaire.
 
 > **#1212 lot 2D.2b.1 (DRAFT)** : preuve GL limitée à un périmètre isolé des quatre lignes d'origine, dimensions article/site et tiers, refus des autres lignes attribuables ou non dimensionnées. Aucun posting FX ; preuve des ajustements GRNI et comptes partagés restante.

@@ -638,7 +638,7 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const receiptEvent={id:"fx-event",journalEntryId:"fx-stock-j",exactTotalCostBasis:false};
   mocks[poolKey]={inspectUnconsumedAcquisitionPoolTx:async(_tx,org,movement,currency,options)=>{assert.equal(org,"org-a");assert.equal(movement,origin.id);assert.equal(currency,"USD");assert.equal(options.functionalCurrencyCode,"CDF");return {origin,layer,receiptEvent};}};
   let settlementDenied=false;
-  mocks[settleKey]={...prevSettle,assertSupplierReturnSettlementCoveredTx:async(_tx,org,invoice,amount,currency)=>{assert.equal(org,"org-a");assert.equal(invoice.id,"fx-invoice");assert.equal(amount.toFixed(),"14");assert.equal(currency,"USD");if(settlementDenied)throw Object.assign(new Error("unproved"),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});}};
+  mocks[settleKey]={...prevSettle,assertSupplierReturnSettlementCoveredTx:async(_tx,org,invoice,amount,currency)=>{assert.equal(org,"org-a");assert.ok(["fx-invoice","fx-other"].includes(invoice.id));assert.equal(amount.toFixed(),invoice.id==="fx-invoice"?"14":"70");assert.equal(currency,"USD");if(settlementDenied)throw Object.assign(new Error("unproved"),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});}};
   mocks[fxKey]=load("lib/enterprise/accounting/supplier-return-fx-plan.ts");
   const reader=load("lib/enterprise/accounting/supplier-return-fx-source-proof.ts");
   mocks[poolKey]=prevPool;mocks[settleKey]=prevSettle;mocks[fxKey]=prevFx;
@@ -647,15 +647,20 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const make=(id,type,source,event,rate,accounts)=>{const functional=d(70).times(rate);return {id,organizationId:"org-a",status:"POSTED",postingVersion:1,postedAt:new Date("2026-10-19T01:00:00Z"),reversedAt:null,reversalOfEntryId:null,sourceEntityType:type,sourceEntityId:source,postingEvent:event,accountingDate:day,functionalCurrencyCode:"CDF",totalDebit:functional,totalCredit:functional,lines:accounts.map((account,i)=>({organizationId:"org-a",journalEntryId:id,ledgerAccountId:account,...(type==="EnterpriseInventoryAccountingEvent"?{inventoryItemId:"fx-item",siteId:"fx-site"}:{businessPartyId:"fx-party"}),transactionCurrencyCode:"USD",transactionAmount:d(70),exchangeRate:d(rate),functionalAmount:functional,debit:i?d(0):functional,credit:i?functional:d(0)}))};};
   const stock=make("fx-stock-j","EnterpriseInventoryAccountingEvent","fx-event","INVENTORY_RECEIPT_VALUED","2800.125",["INVENTORY","GOODS_RECEIVED_CLEARING"]);
   const bill=make("fx-bill-j","EnterpriseSupplierInvoice","fx-invoice","SUPPLIER_INVOICE_POSTED","2800.125",["GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"]);
+  const expenseInvoice={...invoice,id:"fx-other",purchaseId:null,purchaseReceiptId:null,items:[{...invoice.items[0],catalogItemId:null}]};
+  const rawExpense=make("fx-other-j","EnterpriseSupplierInvoice","fx-other","SUPPLIER_INVOICE_POSTED","2800.125",["OPERATING_EXPENSE","ACCOUNTS_PAYABLE"]);
+  const expenseJournal={...rawExpense,lines:rawExpense.lines.map((l,i)=>({...l,id:"fx-other-line-"+i}))};
+  const extraLine={...expenseJournal.lines[1],journalEntry:expenseJournal};
+  let activeOther=expenseInvoice,extraRows=[],duplicateOther=1;
   let activeInvoice=invoice,activeBill=bill,activeStock=stock,revaluation=0,creditCount=0,badLink=false,extraLedger=0,originalLedger=4;
   const tx={enterpriseFinanceConfiguration:{findUnique:async()=>({functionalCurrencyCode:"CDF",automaticPostingEnabled:true,inventoryValuationMethod:"WEIGHTED_AVERAGE"})},
-    enterpriseSupplierInvoice:{findFirst:async()=>activeInvoice,count:async()=>1},
+    enterpriseSupplierInvoice:{findFirst:async({where})=>where.id==="fx-other"?activeOther:activeInvoice,count:async()=>1},
     enterprisePurchaseReceiptItem:{findFirst:async()=>({purchaseItemId:"fx-p-line",quantityReceived:d(10),receipt:{purchaseId:"fx-purchase",purchase:{supplierId:"fx-supplier",currency:"USD"}},purchaseItem:{purchaseId:"fx-purchase",unitPrice:d(7),taxAmount:d(0)}})},
     enterpriseInventoryItem:{findFirst:async()=>({id:"fx-item"})},enterprisePurchaseReceiptItemStockLink:{findFirst:async()=>badLink?null:{}},enterprisePurchaseReceiptOperationalLink:{findFirst:async()=>({})},
     enterprisePurchaseItemCatalogLink:{findFirst:async()=>({unitConversionJson:null})},
     enterpriseSupplierCreditNote:{count:async()=>creditCount},enterpriseSupplierReturnRequest:{count:async()=>0},pharmacyProductExtension:{count:async()=>0},enterpriseSectorInventoryEvent:{count:async()=>0},
     enterpriseWarehouse:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"fx-wh");return {siteId:"fx-site"};}},
-    enterpriseJournalLine:{count:async({where})=>{
+    enterpriseJournalLine:{findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(take,101);return extraRows;},count:async({where})=>{
       assert.equal(where.organizationId,"org-a");assert.equal(where.journalEntry.organizationId,"org-a");
       assert.equal(where.journalEntry.status.in.join(","),"POSTED,REVERSED");
       assert.equal(where.OR.length,3);assert.equal(where.OR[0].ledgerAccountId,"INVENTORY");
@@ -667,7 +672,7 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
       if(where.journalEntryId.notIn){assert.equal(where.journalEntryId.notIn.join(","),"fx-stock-j,fx-bill-j");return extraLedger;}
       assert.equal(where.journalEntryId.in.join(","),"fx-stock-j,fx-bill-j");return originalLedger;
     }},
-    enterpriseJournalEntry:{findFirst:async()=>activeStock,findMany:async()=>[activeBill],count:async()=>revaluation},
+    enterpriseJournalEntry:{findFirst:async()=>activeStock,findMany:async()=>[activeBill],count:async({where})=>where.sourceEntityId==="fx-other"?duplicateOther:revaluation},
     enterpriseJournalReversal:{count:async()=>0},enterpriseExchangeRateSnapshot:{findUnique:async({where})=>{const k=where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode;return {...k,source:"ENTERPRISE_RATE",rateDate:day,rate:k.sourceEntityId==="fx-event"?activeStock.lines[0].exchangeRate:activeBill.lines[0].exchangeRate};}},
   };
   const proof=()=>reader.proveUntouchedSupplierReturnFxSourceTx(tx,"org-a",{sourceMovementId:origin.id,supplierInvoiceId:invoice.id,quantity:d(2)});
@@ -690,6 +695,19 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   assert.equal(verified.ledgerEvidence.basis,"ISOLATED_ORIGINAL_ENTRIES");
   assert.equal(verified.ledgerEvidence.originalLedgerLines,4);assert.equal(verified.ledgerEvidence.otherLedgerLines,0);
   assert.equal(verified.plan.remainingTransaction.toFixed(),"56");
+  extraLedger=1;extraRows=[extraLine];
+  const shared=await proof();
+  assert.equal(shared.ledgerEvidence.basis,"ATTRIBUTED_OPEN_EXPENSE_INVOICES");
+  assert.equal(shared.ledgerEvidence.otherInvoiceIds.join(","),"fx-other");
+  assert.equal(shared.plan.stockFunctional.toFixed(),"39201.75");
+  activeOther={...expenseInvoice,amountPaid:d(1)};await denied();activeOther=expenseInvoice;
+  activeOther={...expenseInvoice,purchaseReceiptId:"other-receipt"};await denied();activeOther=expenseInvoice;
+  duplicateOther=2;await denied();duplicateOther=1;
+  extraRows=[{...extraLine,ledgerAccountId:"GOODS_RECEIVED_CLEARING"}];await denied();
+  extraRows=[{...extraLine,journalEntry:{...expenseJournal,sourceEntityType:"ManualJournal"}}];await denied();
+  extraRows=[extraLine,extraLine];extraLedger=2;await denied();
+  extraRows=[extraLine];extraLedger=1;
+  assert.equal((await proof()).plan.payableFunctional.toFixed(),"39201.75");
 }
 
 // DB adapter: independent verified source documents and journal proofs.
