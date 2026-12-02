@@ -11,7 +11,7 @@ import { resolveExchangeRateDetails, snapshotExchangeRate } from "@/lib/enterpri
 import { resolveRetailCommercialPricingDecisions } from "@/lib/enterprise/retail/commercial-engine";
 import { valueRetailInvoiceFulfillmentIssueTx } from "@/lib/enterprise/retail/accounting";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
-import { planReservationLotAllocations, readInvoiceLotAllocations, reservationExactBalanceRemaining, reservationLegacyRemaining, reservationLotRemaining, type InvoiceLotAllocation } from "@/lib/enterprise/inventory/lot-allocation";
+import { planReservationLotAllocations, readRecalledLotIdsTx, readInvoiceLotAllocations, reservationExactBalanceRemaining, reservationLegacyRemaining, reservationLotRemaining, type InvoiceLotAllocation } from "@/lib/enterprise/inventory/lot-allocation";
 import { assertRetailLotPolicyTx, businessDateKey, lotIsExpired } from "@/lib/enterprise/retail/inventory-policy";
 import { readActiveRetailInvoiceStockHoldsTx } from "@/lib/enterprise/retail/invoice-stock-holds";
 import { applyStockMovementTx } from "@/lib/enterprise/inventory/service";
@@ -130,10 +130,11 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
     const selectedLots = [...new Set(input.lines.map((line) => line.stockLotId).filter((id): id is string => Boolean(id)))];
     const [lots, balances, reservations, retailHolds] = await Promise.all([
       selectedLots.length ? tx.enterpriseStockLot.findMany({ where: { organizationId, warehouseId: input.warehouseId, id: { in: selectedLots }, status: "AVAILABLE", archivedAt: null }, select: { id: true, inventoryItemId: true } }) : Promise.resolve([]),
-      tx.enterpriseInventoryBalance.findMany({ where: { organizationId, warehouseId: input.warehouseId, inventoryItemId: { in: inventoryItems.map((item) => item.id) } }, select: { id: true, inventoryItemId: true, stockLotId: true, storageLocationId: true, quantityOnHand: true, quantityReserved: true, stockLot: { select: { status: true, archivedAt: true, expiryDate: true } }, storageLocation: { select: { status: true, archivedAt: true } } } }),
+      tx.enterpriseInventoryBalance.findMany({ where: { organizationId, warehouseId: input.warehouseId, inventoryItemId: { in: inventoryItems.map((item) => item.id) } }, select: { id: true, inventoryItemId: true, stockLotId: true, storageLocationId: true, quantityOnHand: true, quantityReserved: true, stockLot: { select: { status: true, archivedAt: true, expiryDate: true, lotNumber: true } }, storageLocation: { select: { status: true, archivedAt: true } } } }),
       tx.enterpriseInventoryReservation.findMany({ where: { organizationId, warehouseId: input.warehouseId, inventoryItemId: { in: inventoryItems.map((item) => item.id) }, status: "ACTIVE", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { inventoryItemId: true, quantity: true, fulfilledQuantity: true, lotAllocations: true } }),
       readActiveRetailInvoiceStockHoldsTx(tx, { organizationId, warehouseId: input.warehouseId, inventoryItemIds: inventoryItems.map((item) => item.id) }),
     ]);
+    const recalledLotIds=await readRecalledLotIdsTx(tx,organizationId,balances);
     const lotById = new Map(lots.map((lot) => [lot.id, lot]));
     const verified = await Promise.all(input.lines.map(line=>quantityResolver ? quantityResolver(tx, organizationId, line) : {quantity:line.quantity,conversion:null}));
     if (JSON.stringify(verified)!==JSON.stringify(projections)) throw new EnterpriseRetailError("CATALOG_CONVERSION_REVISION_CONFLICT",409);
@@ -155,6 +156,7 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
         if (auto) {
           const plan = planReservationLotAllocations({
             balances: rows.filter((row) => !row.storageLocationId || (row.storageLocation?.status === "ACTIVE" && !row.storageLocation.archivedAt)),
+            recalledLotIds,
             reservations: reservations.filter((row) => row.inventoryItemId === inventory.id),
             holds: retailHolds.filter((row) => row.inventoryItemId === inventory.id),
             quantity: line.quantity, businessDate: businessDateKey(new Date(), organization.timezone || "UTC"), requireExpiry: inventory.expiryTracking,

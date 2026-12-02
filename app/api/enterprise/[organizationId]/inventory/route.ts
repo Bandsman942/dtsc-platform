@@ -1,3 +1,4 @@
+import { readRecalledLotIdsTx } from "@/lib/enterprise/inventory/lot-allocation";
 import { inventoryQuantityMetrics, inventoryQuantityTotals, readInventoryQuantityTotalsTx } from "@/lib/enterprise/inventory/availability-analytics";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -130,9 +131,10 @@ export async function GET(req: Request, { params }: Params) {
   // planner as reservation creation and retail availability, not onHand alone.
   const itemIds=items.map(item=>item.id);
   const pageWarehouseIds=[...new Set(items.flatMap(item=>item.balances.map(row=>row.warehouseId)))];
-  const [reservations,holds]=await Promise.all([
+  const [reservations,holds,recalledLotIds]=await Promise.all([
     tx.enterpriseInventoryReservation.findMany({where:{organizationId,inventoryItemId:{in:itemIds},status:"ACTIVE",OR:[{expiresAt:null},{expiresAt:{gt:asOf}}],warehouseId:{in:pageWarehouseIds}},select:{inventoryItemId:true,warehouseId:true,quantity:true,fulfilledQuantity:true,lotAllocations:true,storageLocationId:true}}),
     readActiveRetailInvoiceStockHoldsTx(tx,{organizationId,inventoryItemIds:itemIds,warehouseIds:pageWarehouseIds,...(warehouseId?{warehouseId}:{})}),
+    readRecalledLotIdsTx(tx,organizationId,items.flatMap(item=>item.balances.map(row=>({...row,inventoryItemId:item.id})))),
   ]);
   const pageCatalogIds=[...new Set(items.map(item=>item.catalogItemId))];
   const [pharmacyItems,sectorItems]=await Promise.all([
@@ -141,7 +143,7 @@ export async function GET(req: Request, { params }: Params) {
   ]);
   const sectorManaged=new Set([...pharmacyItems,...sectorItems].map(row=>row.catalogItemId));
   const today=businessDateKey(asOf,organization.timezone||"UTC");
-  const rowMetrics=new Map(items.map(item=>[item.id,inventoryQuantityMetrics(item,reservations,holds,today)]));
+  const rowMetrics=new Map(items.map(item=>[item.id,inventoryQuantityMetrics(item,reservations,holds,today,recalledLotIds)]));
   const normalizedItems=items.map(item=>{
     const values=rowMetrics.get(item.id)!;
     return {...item,quantityOnHandExact:values.onHand.toFixed(),quantityReservedExact:values.reserved.toFixed(),quantityAvailableExact:values.sellable.toFixed(),sectorManaged:sectorManaged.has(item.catalogItemId),quantityOnHand:Number(values.onHand),quantityReserved:Number(values.reserved),legacyQuantityReserved:Number(values.legacy),orderReservedQuantity:Number(values.orderReserved),invoiceHeldQuantity:Number(values.invoiceHeld),quantityAvailable:Number(values.sellable),isLowStock:item.minimumQuantity!==null&&values.onHand.lte(item.minimumQuantity)};
