@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3b (DRAFT)** : contrat interne de gel du taux historique sur le dossier approuvé, verrou facture/demande et provenance immuable. Pas encore raccordé au dispatch canonique, CI requise.
+
 > **#1212 lot 2D.3a (DRAFT)** : fermeture des périmètres de preuve secondaires, aperçu des écritures fonctionnelles historiques à taux commun, sans autorisation de posting. Contrats de mutation FX et autres lots restant ; CI requise.
 
 > **#1212 lot 2D.2b.2b (DRAFT)** : preuve de sources non récursive pour acquisitions distinctes du même tiers, groupement journal/GRNI/Dette et authentification de chaque réception intacte. Lecture seule, CI requise.

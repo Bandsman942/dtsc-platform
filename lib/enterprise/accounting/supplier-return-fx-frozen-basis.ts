@@ -1,0 +1,57 @@
+import { Prisma } from "@prisma/client";
+import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { prepareUntouchedSupplierReturnFxJournalsTx } from "@/lib/enterprise/accounting/supplier-return-fx-journal-plan";
+
+const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
+
+/** Internal dispatch prerequisite, not a workflow or a client input.
+ * Only call inside the canonical Serializable dispatch transaction BEFORE
+ * any stock movement. The caller still enforces tenant/module/site RBAC and
+ * must atomically post the dispatch or roll the entire transaction back.
+ * A snapshot is not permission to post, and never replaces source journals.
+ * No activation/caller in this tranche. */
+export async function freezeApprovedSupplierReturnFxBasisTx(
+  tx:Prisma.TransactionClient,organizationId:string,actorUserId:string,
+  input:{requestId:string;revision:number;dispatchDate:Date},
+){
+  const request=await tx.enterpriseSupplierReturnRequest.findFirst({where:{organizationId,id:input.requestId,status:"APPROVED",revision:input.revision,requestedByUserId:actorUserId}});
+  if(!request||request.organizationId!==organizationId||request.id!==input.requestId||
+    request.status!=="APPROVED"||request.revision!==input.revision||request.requestedByUserId!==actorUserId||
+    !request.decidedAt||!Number.isFinite(input.dispatchDate.getTime())||
+    request.dispatchedAt||request.dispatchMovementId||request.dispatchAccountingEventId)return fail();
+  // Match the canonical invoice lock order before acquiring the intent lock.
+  await tx.$queryRaw(Prisma.sql`SELECT id FROM "EnterpriseSupplierInvoice" WHERE "organizationId" = ${organizationId} AND id = ${request.supplierInvoiceId} FOR UPDATE`);
+  await tx.$queryRaw(Prisma.sql`SELECT id FROM "EnterpriseSupplierReturnRequest" WHERE "organizationId" = ${organizationId} AND id = ${request.id} FOR UPDATE`);
+  const locked=await tx.enterpriseSupplierReturnRequest.findFirst({where:{organizationId,id:request.id,status:"APPROVED",revision:input.revision,requestedByUserId:actorUserId}});
+  if(!locked||locked.organizationId!==organizationId||locked.status!=="APPROVED"||
+    locked.revision!==request.revision||locked.requestedByUserId!==actorUserId||
+    locked.supplierInvoiceId!==request.supplierInvoiceId||locked.sourceMovementId!==request.sourceMovementId||
+    !locked.quantity.eq(request.quantity)||!locked.totalCost.eq(request.totalCost)||
+    locked.dispatchedAt||locked.dispatchMovementId||locked.dispatchAccountingEventId)return fail();
+  const approvals=await tx.enterpriseApproval.findMany({where:{organizationId,targetEntityType:"EnterpriseSupplierReturnRequest",targetEntityId:locked.id,status:"APPROVED",archivedAt:null,requestedByUserId:actorUserId},take:2});
+  const approval=approvals[0];
+  if(approvals.length!==1||!approval||approval.organizationId!==organizationId||
+    approval.requestedByUserId!==actorUserId||!approval.approverUserId||approval.approverUserId===actorUserId)return fail();
+  const decisions=await tx.enterpriseApprovalDecision.count({where:{organizationId,approvalId:approval.id,actorUserId:approval.approverUserId,decision:"APPROVE"}});
+  if(decisions!==1)return fail();
+  const preview=await prepareUntouchedSupplierReturnFxJournalsTx(tx,organizationId,{
+    sourceMovementId:locked.sourceMovementId,supplierInvoiceId:locked.supplierInvoiceId,
+    quantity:locked.quantity,dispatchDate:input.dispatchDate,creditDate:input.dispatchDate,approvedRequestId:locked.id,
+  });
+  const {source}=preview;
+  const key={organizationId,sourceEntityType:"EnterpriseSupplierReturnRequest",sourceEntityId:locked.id,
+    sourceCurrencyCode:source.plan.currencyCode,targetCurrencyCode:source.plan.functionalCurrencyCode};
+  const data={...key,rate:source.historicalRates.receipt,rateDate:source.sourceAccountingDates.receipt,
+    source:`SUPPLIER_RETURN_HISTORICAL:${source.receiptJournalId}:${source.invoiceJournalId}`};
+  // The existing composite key and no-op upsert make the frozen basis
+  // immutable. Verify what was actually stored, including provenance:
+  // a pre-existing conflicting snapshot must never be silently reused.
+  const saved=await tx.enterpriseExchangeRateSnapshot.upsert({
+    where:{organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode:key},update:{},create:data,
+  });
+  if(!saved||saved.organizationId!==key.organizationId||saved.sourceEntityType!==key.sourceEntityType||
+    saved.sourceEntityId!==key.sourceEntityId||saved.sourceCurrencyCode!==key.sourceCurrencyCode||
+    saved.targetCurrencyCode!==key.targetCurrencyCode||!saved.rate.eq(data.rate)||
+    saved.rateDate.getTime()!==data.rateDate.getTime()||saved.source!==data.source)return fail();
+  return {snapshotId:saved.id,preview};
+}

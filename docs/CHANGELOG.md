@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 lot 2D.3b (DRAFT)
+
+- Prérequis interne de gel du taux historique à partir des sources authentifiées et de la demande approuvée, sans nouvelle migration ni activation de posting. QA ajoutée.
+
 ## 2026-12-02 — #1212 lot 2D.3a (DRAFT)
 
 - Contrôles GL indépendants des acquisitions secondaires et aperçu des journaux FX historiques équilibrés, avec contrôle des comptes aux dates des opérations et refus des écarts non prouvés. QA ajoutée, aucune mutation activée ni migration.

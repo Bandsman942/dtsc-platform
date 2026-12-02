@@ -645,7 +645,7 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const reader=load("lib/enterprise/accounting/supplier-return-fx-source-proof.ts");
   mocks[poolKey]=prevPool;mocks[settleKey]=prevSettle;mocks[fxKey]=prevFx;
   const day=new Date("2026-10-19T00:00:00.000Z");
-  const invoice={id:"fx-invoice",organizationId:"org-a",postedAt:new Date("2026-10-19T02:00:00Z"),invoiceDate:day,purchaseId:"fx-purchase",purchaseReceiptId:"fx-receipt",supplierId:"fx-supplier",businessPartyId:"fx-party",currencyCode:"USD",grandTotal:d(70),subtotal:d(70),taxTotal:d(0),amountPaid:d(0),amountCredited:d(0),amountCompensated:d(0),outstandingAmount:d(70),items:[{catalogItemId:"fx-cat",quantity:d(10),unitPrice:d(7),netAmount:d(70),totalAmount:d(70),taxAmount:d(0)}],threeWayMatch:{organizationId:"org-a",purchaseId:"fx-purchase",purchaseReceiptId:"fx-receipt",status:"MATCHED",currencyMatches:true,supplierMatches:true,withinTolerance:true,quantityVariance:d(0),priceVariance:d(0),taxVariance:d(0)}};
+  const invoice={id:"fx-invoice",organizationId:"org-a",postedAt:new Date("2026-10-19T02:00:00Z"),invoiceDate:day,purchaseId:"fx-purchase",purchaseReceiptId:"fx-receipt",supplierId:"fx-supplier",businessPartyId:"fx-party",currencyCode:"USD",grandTotal:d(70),subtotal:d(70),taxTotal:d(0),amountPaid:d(0),amountCredited:d(0),amountCompensated:d(0),outstandingAmount:d(70),items:[{id:"fx-invoice-line",catalogItemId:"fx-cat",quantity:d(10),unitPrice:d(7),netAmount:d(70),totalAmount:d(70),taxAmount:d(0)}],threeWayMatch:{organizationId:"org-a",purchaseId:"fx-purchase",purchaseReceiptId:"fx-receipt",status:"MATCHED",currencyMatches:true,supplierMatches:true,withinTolerance:true,quantityVariance:d(0),priceVariance:d(0),taxVariance:d(0)}};
   const make=(id,type,source,event,rate,accounts)=>{const functional=d(70).times(rate);return {id,organizationId:"org-a",status:"POSTED",postingVersion:1,postedAt:new Date("2026-10-19T01:00:00Z"),reversedAt:null,reversalOfEntryId:null,sourceEntityType:type,sourceEntityId:source,postingEvent:event,accountingDate:day,functionalCurrencyCode:"CDF",totalDebit:functional,totalCredit:functional,lines:accounts.map((account,i)=>({organizationId:"org-a",journalEntryId:id,ledgerAccountId:account,...(type==="EnterpriseInventoryAccountingEvent"?{inventoryItemId:"fx-item",siteId:"fx-site"}:{businessPartyId:"fx-party"}),transactionCurrencyCode:"USD",transactionAmount:d(70),exchangeRate:d(rate),functionalAmount:functional,debit:i?d(0):functional,credit:i?functional:d(0)}))};};
   const stock=make("fx-stock-j","EnterpriseInventoryAccountingEvent","fx-event","INVENTORY_RECEIPT_VALUED","2800.125",["INVENTORY","GOODS_RECEIVED_CLEARING"]);
   const bill=make("fx-bill-j","EnterpriseSupplierInvoice","fx-invoice","SUPPLIER_INVOICE_POSTED","2800.125",["GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"]);
@@ -764,6 +764,42 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   await deniedPreview({creditDate:new Date("2026-10-19")});
   remapped=true;await deniedPreview({});remapped=false;
   assert.equal((await preview.prepareUntouchedSupplierReturnFxJournalsTx(tx,"org-a",input)).credit.totalDebit.toFixed(),"39201.75");
+  // A frozen historical rate can be created only for an exact approved
+  // first-return intent, under invoice and intent locks.
+  const approved={id:"fx-request",organizationId:"org-a",status:"APPROVED",revision:2,requestedByUserId:"requester",decidedAt:day,
+    sourceMovementId:origin.id,supplierInvoiceId:invoice.id,supplierInvoiceItemId:"fx-invoice-line",purchaseId:"fx-purchase",receiptId:"fx-receipt",receiptItemId:"fx-line",
+    supplierId:"fx-supplier",inventoryItemId:"fx-item",warehouseId:"fx-wh",stockLotId:"fx-lot",storageLocationId:null,
+    receiptAccountingEventId:"fx-event",originCostLayerId:"fx-layer",currencyCode:"USD",quantity:d(2),unitCost:d(7),totalCost:d(14),
+    exactTotalCostBasis:false,recoverableTaxAmount:d(0),commercialCapitalizedTax:d(0)};
+  let activeRequest=approved,approver="approver",decisions=1,competingReturns=0,storedSnapshot=null,writes=0,locks=0;
+  tx.enterpriseSupplierReturnRequest.findFirst=async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"fx-request");return activeRequest;};
+  tx.enterpriseSupplierReturnRequest.count=async({where})=>{if(where.supplierInvoiceId==="fx-invoice"){assert.equal(where.id.not,"fx-request");return competingReturns;}return 0;};
+  tx.enterpriseApproval={findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.targetEntityId,"fx-request");assert.equal(take,2);return [{id:"fx-approval",organizationId:"org-a",requestedByUserId:"requester",approverUserId:approver}];}};
+  tx.enterpriseApprovalDecision={count:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.approvalId,"fx-approval");return decisions;}};
+  tx.$queryRaw=async()=>{locks++;return [];};
+  tx.enterpriseExchangeRateSnapshot.upsert=async({where,update,create})=>{
+    assert.equal(Object.keys(update).length,0);assert.equal(where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode.sourceEntityId,"fx-request");
+    if(!storedSnapshot){storedSnapshot={id:"fx-frozen",...create};writes++;}return storedSnapshot;
+  };
+  const previewKey="@/lib/enterprise/accounting/supplier-return-fx-journal-plan",previousPreview=mocks[previewKey];
+  mocks[previewKey]=preview;
+  const freeze=load("lib/enterprise/accounting/supplier-return-fx-frozen-basis.ts");
+  mocks[previewKey]=previousPreview;
+  const freezeInput={requestId:"fx-request",revision:2,dispatchDate:input.dispatchDate};
+  const doFreeze=()=>freeze.freezeApprovedSupplierReturnFxBasisTx(tx,"org-a","requester",freezeInput);
+  const deniedFreeze=()=>assert.rejects(doFreeze(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  approver="requester";await deniedFreeze();approver="approver";
+  decisions=0;await deniedFreeze();decisions=1;
+  activeRequest={...approved,totalCost:d(15)};await deniedFreeze();activeRequest=approved;
+  competingReturns=1;await deniedFreeze();competingReturns=0;
+  assert.equal(writes,0);
+  const frozen=await doFreeze();
+  assert.equal(frozen.snapshotId,"fx-frozen");assert.equal(storedSnapshot.rate.toFixed(),"2800.125");
+  assert.equal(storedSnapshot.source,"SUPPLIER_RETURN_HISTORICAL:fx-stock-j:fx-bill-j");
+  assert.equal(storedSnapshot.rateDate.getTime(),day.getTime());
+  assert.equal(writes,1);assert.ok(locks>=2);
+  assert.equal((await doFreeze()).snapshotId,"fx-frozen");assert.equal(writes,1);
+  storedSnapshot={...storedSnapshot,rate:d(2850)};await deniedFreeze();assert.equal(writes,1);
 }
 
 // DB adapter: independent verified source documents and journal proofs.
