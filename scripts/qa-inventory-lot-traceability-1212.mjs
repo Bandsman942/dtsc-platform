@@ -1749,6 +1749,53 @@ inverseRefundReversalCount=1;await assert.rejects(inverseRefundRead(),inverseRef
 inverseRefundEntry.lines[0].functionalAmount=d(8);await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundEntry.lines[0].functionalAmount=d(9);
 inverseRefundMovement.amount=d(8);await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundMovement.amount=d(9);
 console.log("Supplier bank refund inverse source proof: actor independence, tenant, journals, treasury, allocation and reconciliation checks; no mutation");
+/* Lot 3A.2: prove historical reversed refund, without releasing capacity. */
+const historicalRefundAt = new Date("2026-11-21T12:00:00Z");
+const historicalRefundReason = "Duplicate bank credit corrected";
+const historicalRefundPayment={...inverseRefundPayment,status:"REVERSED",reference:"BANK-9",
+  reversedAt:historicalRefundAt,reversalReason:historicalRefundReason};
+const historicalRefundBank={...inverseRefundBank,accountType:"BANK",currencyCode:"USD"};
+const historicalRefundMovement={...inverseRefundMovement,id:"refund-treasury",status:"REVERSED",
+  reversedAt:historicalRefundAt,reconciliationStatus:"UNRECONCILED",createdByUserId:"refund-confirmer"};
+const historicalRefundOriginal={...inverseRefundEntry,organizationId:"org-a",status:"REVERSED",journalId:"bank-journal",
+  reversedAt:historicalRefundAt,lines:inverseRefundEntry.lines.map(line=>({...line,organizationId:"org-a"}))};
+const historicalRefundInverse={...historicalRefundOriginal,id:"refund-inverse",status:"POSTED",reversedAt:null,
+  reversalOfEntryId:"refund-journal",sourceEntityType:"EnterpriseJournalEntryReversal",sourceEntityId:"refund-journal",
+  postingEvent:"REVERSAL",accountingDate:historicalRefundAt,postedAt:historicalRefundAt,
+  preparedByUserId:"refund-independent",approvedByUserId:"refund-independent",postedByUserId:"refund-independent",
+  lines:historicalRefundOriginal.lines.map(line=>({...line,debit:line.credit,credit:line.debit}))};
+const historicalRefundLink={reversalEntryId:"refund-inverse",reason:historicalRefundReason,
+  requestedByUserId:"refund-independent",approvedByUserId:"refund-independent"};
+const historicalRefundEvent={actorUserId:"refund-independent",createdAt:historicalRefundAt,metadataJson:{
+  originalJournalEntryId:"refund-journal",reversalJournalEntryId:"refund-inverse",treasuryTransactionId:"refund-treasury",
+  reason:historicalRefundReason}};
+const historicalRefundTx={...inverseRefundTx,
+  enterpriseFinancialAccount:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");return historicalRefundBank;}},
+  enterpriseTreasuryTransaction:{findMany:async({where})=>{assert.equal(where.paymentId,"refund-pay");return [historicalRefundMovement];}},
+  enterpriseJournalEntry:{findMany:async({where})=>{assert.equal(where.sourceEntityId,"refund-pay");return [historicalRefundOriginal];},
+    findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"refund-inverse");return historicalRefundInverse;}},
+  enterpriseJournalReversal:{findMany:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.originalEntryId,"refund-journal");return [historicalRefundLink];},
+    count:async({where})=>{assert.equal(where.originalEntryId,"refund-inverse");return inverseRefundReversalCount;}},
+  enterprisePaymentEvent:{findMany:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.eventType,"SUPPLIER_RETURN_REFUND_REVERSED");return [historicalRefundEvent];}},
+};
+const historicalRefundRead=(payment=historicalRefundPayment)=>compensationService.proveReversedSupplierClaimRefundTx(
+  historicalRefundTx,"org-a",payment,inverseRefundClaim,inverseRefundInvoice);
+assert.equal((await historicalRefundRead()).inverse.id,"refund-inverse");
+for(const [obj,field,value] of [
+  [historicalRefundMovement,"status","CONFIRMED"],[historicalRefundMovement,"reconciliationStatus","RECONCILED"],
+  [historicalRefundOriginal,"status","POSTED"],[historicalRefundInverse,"status","REVERSED"],
+  [historicalRefundInverse,"sourceEntityId","another-journal"],[historicalRefundInverse.lines[0],"credit",d(8)],
+  [historicalRefundInverse.lines[1],"siteId","foreign-site"],[historicalRefundLink,"reason","Different reason"],
+  [historicalRefundEvent,"actorUserId","refund-confirmer"],
+  [historicalRefundEvent.metadataJson,"treasuryTransactionId","foreign-movement"],
+]){const previous=obj[field];obj[field]=value;try{await assert.rejects(historicalRefundRead(),inverseRefundRefusal);}finally{obj[field]=previous;}}
+inverseRefundReversalCount=1;await assert.rejects(historicalRefundRead(),inverseRefundRefusal);inverseRefundReversalCount=0;
+inverseRefundAllocationCount=1;await assert.rejects(historicalRefundRead(),inverseRefundRefusal);inverseRefundAllocationCount=0;
+inverseRefundMatch={id:"match"};await assert.rejects(historicalRefundRead(),inverseRefundRefusal);inverseRefundMatch=null;
+await assert.rejects(historicalRefundRead({...historicalRefundPayment,status:"CONFIRMED"}),inverseRefundRefusal);
+await assert.rejects(historicalRefundRead({...historicalRefundPayment,organizationId:"org-b"}),inverseRefundRefusal);
+console.log("Supplier bank refund reversed history: exact opposite journals, treasury, independent event, no second reversal or reconciliation; read-only");
+
 
 const cmpCreditDate = new Date("2026-11-19T00:00:00Z");
 const cmpInvoice = {id:"target-invoice",organizationId:"org-a",number:"INV-TARGET",supplierId:"supplier-a",

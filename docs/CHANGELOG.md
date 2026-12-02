@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 lot 3A.2 (DRAFT)
+
+- Preuve historique de contrepassation bancaire : journal opposé, trésorerie, événement de paiement et séparation des acteurs. QA ajoutée ; aucune mutation ni libération de capacité activée.
+
 ## 2026-12-02 — #1212 correctif CI qualité (DRAFT)
 
 - Résolution de l'alias quantity-display dans le VM de QA rappel ; assertions conservées. CI requise.

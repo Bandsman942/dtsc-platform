@@ -340,3 +340,7 @@ Extraction du lecteur canonique du remboursement fournisseur confirmé (banque, 
 ### Correctif CI registre qualité — 02/12/2026
 
 Run 46950288892 sur 44fd575 : régression interrompue dans `qa-inventory-recall-failsafe-1212.mjs`, import alias quantity-display introuvable dans le VM isolé. Le loader QA existant charge désormais le vrai helper, sans mock de son résultat ni suppression d'assertions. Analyse syntaxique JS uniquement ; nouvelle exécution CI nécessaire.
+
+### Lot 3A.2 — preuve historique de l'inverse bancaire (DRAFT)
+
+Le lecteur interne authentifie un remboursement REVERSED par la ligne de trésorerie d'origine également inversée, le journal initial REVERSED, l'écriture opposée POSTED, le registre unique de contrepassation et un événement canonique de paiement liant les trois preuves et le motif. Contrôle du tiers, tenant, devise, montants exacts, dimensions, date, acteur indépendant et absence d'allocation ou rapprochement actif. Aucun inverse d'un inverse admis. Contrat initial strict sans dimensions analytiques, sans rapprochement et même devise ; tout écart reste bloqué. Ce lecteur est volontairement non raccordé à la libération de capacité tant que le service atomique, la garde des journaux inverses et la recette PostgreSQL ne sont pas développés. QA positive et négative ajoutée, aucune migration. CI requise.

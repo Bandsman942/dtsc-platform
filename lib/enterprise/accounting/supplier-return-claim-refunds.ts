@@ -82,6 +82,96 @@ export async function proveSupplierClaimRefundInverseSourceTx(
   return proof;
 }
 
+/** Historical proof of a reversed bank refund. The original payment,
+ * treasury row and both journals remain the canonical evidence. The reader
+ * does not release capacity until the domain inverse is implemented. */
+export async function proveReversedSupplierClaimRefundTx(
+  tx: Prisma.TransactionClient, organizationId: string, payment: EnterprisePayment,
+  claim: { id: string; organizationId: string; currencyCode: string; settlementClaimAccountId: string | null },
+  invoice: { businessPartyId: string | null },
+) {
+  if (claim.organizationId !== organizationId || payment.organizationId !== organizationId ||
+      payment.supplierReturnClaimId !== claim.id || !claim.settlementClaimAccountId ||
+      !invoice.businessPartyId || payment.businessPartyId !== invoice.businessPartyId ||
+      payment.paymentType !== SUPPLIER_RETURN_REFUND_TYPE || payment.direction !== "INBOUND" ||
+      payment.methodType !== "BANK_TRANSFER" || !payment.financialAccountId || !payment.reference?.trim() ||
+      payment.currencyCode !== claim.currencyCode || !payment.amount.isFinite() || !payment.amount.gt(0) ||
+      !payment.unallocatedAmount.isZero() || payment.status !== "REVERSED" ||
+      !payment.confirmedAt || !payment.confirmedByUserId || !payment.approvedByUserId ||
+      !payment.reversedAt || payment.reconciledAt || payment.reversedAt < payment.confirmedAt ||
+      !payment.reversalReason || payment.reversalReason.trim().length < 8) return bad();
+
+  const [bank, movements, originals, allocations, match, events] = await Promise.all([
+    tx.enterpriseFinancialAccount.findFirst({ where: { organizationId, id: payment.financialAccountId } }),
+    tx.enterpriseTreasuryTransaction.findMany({ where: { organizationId, paymentId: payment.id }, take: 2 }),
+    tx.enterpriseJournalEntry.findMany({ where: { organizationId, sourceEntityType: "EnterprisePayment",
+      sourceEntityId: payment.id }, include: { lines: true }, take: 2 }),
+    tx.enterprisePaymentAllocation.count({ where: { organizationId, paymentId: payment.id } }),
+    tx.enterpriseReconciliationMatch.findFirst({ where: { organizationId, paymentId: payment.id,
+      status: { in: ["RESERVED", "CONFIRMED"] } }, select: { id: true } }),
+    tx.enterprisePaymentEvent.findMany({ where: { organizationId, paymentId: payment.id,
+      eventType: "SUPPLIER_RETURN_REFUND_REVERSED" }, take: 2 }),
+  ]);
+  const movement = movements[0], original = originals[0], event = events[0];
+  if (!bank?.ledgerAccountId || bank.accountType !== "BANK" || bank.currencyCode !== claim.currencyCode ||
+      bank.ledgerAccountId === claim.settlementClaimAccountId ||
+      movements.length !== 1 || originals.length !== 1 || events.length !== 1 || allocations || match ||
+      movement.status !== "REVERSED" || !movement.reversedAt || movement.financialAccountId !== bank.id ||
+      movement.transactionType !== SUPPLIER_RETURN_REFUND_TYPE || movement.direction !== "INBOUND" ||
+      movement.currencyCode !== claim.currencyCode || !movement.amount.equals(payment.amount) ||
+      movement.transactionDate.getTime() !== payment.paymentDate.getTime() ||
+      movement.reconciliationStatus !== "UNRECONCILED" ||
+      movement.createdByUserId !== payment.confirmedByUserId ||
+      Math.abs(movement.reversedAt.getTime() - payment.reversedAt.getTime()) > 60_000 ||
+      original.status !== "REVERSED" || !original.postedAt || !original.reversedAt || original.reversalOfEntryId ||
+      original.postingEvent !== EVENT || original.postingVersion !== 1 ||
+      original.accountingDate.getTime() !== payment.paymentDate.getTime() ||
+      Math.abs(original.reversedAt.getTime() - payment.reversedAt.getTime()) > 60_000 ||
+      Math.abs(event.createdAt.getTime() - payment.reversedAt.getTime()) > 60_000 ||
+      new Set([payment.initiatedByUserId, payment.approvedByUserId, payment.confirmedByUserId, event.actorUserId]).size !== 4)
+    return bad();
+
+  const links = await tx.enterpriseJournalReversal.findMany({ where: { organizationId,
+    originalEntryId: original.id }, take: 2 });
+  const link = links[0];
+  if (links.length !== 1 || link.reason !== payment.reversalReason ||
+      link.requestedByUserId !== event.actorUserId || link.approvedByUserId !== event.actorUserId) return bad();
+  const inverse = await tx.enterpriseJournalEntry.findFirst({ where: { organizationId, id: link.reversalEntryId },
+    include: { lines: true } });
+  if (!inverse || inverse.status !== "POSTED" || !inverse.postedAt || inverse.reversedAt ||
+      inverse.reversalOfEntryId !== original.id || inverse.sourceEntityType !== "EnterpriseJournalEntryReversal" ||
+      inverse.sourceEntityId !== original.id || inverse.postingEvent !== "REVERSAL" ||
+      inverse.postingVersion !== original.postingVersion || inverse.journalId !== original.journalId ||
+      inverse.accountingDate < original.accountingDate || inverse.postedByUserId !== event.actorUserId ||
+      inverse.preparedByUserId !== event.actorUserId || inverse.approvedByUserId !== event.actorUserId ||
+      await tx.enterpriseJournalReversal.count({ where: { organizationId, originalEntryId: inverse.id } }))
+    return bad();
+
+  const exactLine = (lines: typeof original.lines, accountId: string, debit: Prisma.Decimal, credit: Prisma.Decimal) =>
+    lines.some(line => line.organizationId === organizationId && line.ledgerAccountId === accountId &&
+      line.businessPartyId === invoice.businessPartyId && line.transactionCurrencyCode === claim.currencyCode &&
+      line.exchangeRate?.equals(1) && line.transactionAmount?.equals(payment.amount) &&
+      line.functionalAmount.equals(payment.amount) && line.debit.equals(debit) && line.credit.equals(credit) &&
+      !line.projectId && !line.departmentId && !line.siteId && !line.assetId && !line.inventoryItemId &&
+      !line.analyticReference);
+  for (const entry of [original, inverse]) {
+    if (entry.organizationId !== organizationId || entry.functionalCurrencyCode !== claim.currencyCode ||
+        !entry.totalDebit.equals(payment.amount) || !entry.totalCredit.equals(payment.amount) ||
+        entry.lines.length !== 2) return bad();
+  }
+  if (!exactLine(original.lines, bank.ledgerAccountId, payment.amount, zero()) ||
+      !exactLine(original.lines, claim.settlementClaimAccountId, zero(), payment.amount) ||
+      !exactLine(inverse.lines, bank.ledgerAccountId, zero(), payment.amount) ||
+      !exactLine(inverse.lines, claim.settlementClaimAccountId, payment.amount, zero())) return bad();
+
+  const metadata = event.metadataJson;
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
+      metadata.originalJournalEntryId !== original.id || metadata.reversalJournalEntryId !== inverse.id ||
+      metadata.treasuryTransactionId !== movement.id || metadata.reason !== payment.reversalReason)
+    return bad();
+  return { bank, movement, original, inverse, link, event };
+}
+
 export async function readSupplierClaimRefundEvidenceTx(
   tx: Prisma.TransactionClient, organizationId: string, claimId: string, excludePaymentId?: string,
   excludeCompensationId?: string,
