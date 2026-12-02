@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 lots 6H / 7 (DRAFT)
+
+- Registre des lots : cohérence des rappels, filtres et métriques, quantités historiques exactes et unité, export enrichi, garde des modifications et recettes HTTP. Aucune migration.
+
 ## 2026-12-02 — #1212 lot 6G / 5 (DRAFT)
 
 - Exclusion des familles de lots rappelés de la disponibilité, des totaux et des nouvelles allocations, QA et recettes sectorielles ajoutées. Aucune migration.

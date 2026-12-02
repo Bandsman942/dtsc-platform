@@ -455,6 +455,29 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
         }
         expect(JSON.stringify(result.body)).not.toContain(sister.id);
         expect(JSON.stringify(result.body)).not.toContain(sister.recallReference);
+        const register=baseUrl+"/api/enterprise/"+organizationId+"/inventory/lots?warehouseId="+warehouseId+"&search="+encodeURIComponent(runKey+"-USABLE");
+        const recalled=await read(await context.request.get(register+"&status=RECALLED"));
+        expect(recalled.status,JSON.stringify(recalled.body)).toBe(200);
+        expect(recalled.body.pagination.total).toBe(1);
+        expect(recalled.body.metrics.recalled).toBe(1);
+        expect(recalled.body.metrics.isolated).toBe(1);
+        expect(recalled.body.items[0]).toMatchObject({effectiveRecalled:true,inheritedRecall:true,recallReference:null,status:"AVAILABLE"});
+        expect(d(recalled.body.items[0].quantityOnHand).eq(30)).toBe(true);
+        expect(recalled.body.items[0].stockUnit.code).toBe("EA");
+        expect(JSON.stringify(recalled.body)).not.toContain(sister.id);
+        expect(JSON.stringify(recalled.body)).not.toContain(sister.recallReference);
+        const available=await read(await context.request.get(register+"&status=AVAILABLE"));
+        expect(available.status).toBe(200);expect(available.body.pagination.total).toBe(0);
+        const metric=await read(await context.request.get(register+"&expiry=RECALLED"));
+        expect(metric.status).toBe(200);expect(metric.body.pagination.total).toBe(1);
+        if(sectorCode==="COMMERCE_RETAIL"||sectorCode==="MANUFACTURING"){
+          const local=recalled.body.items[0];
+          const denied=await read(await context.request.patch(baseUrl+"/api/enterprise/"+organizationId+"/inventory/lots",{
+            headers:{origin:baseUrl,referer:baseUrl+"/enterprise-modules/INVENTORY_LOGISTICS"},
+            data:{id:local.id,revision:local.revision,status:"BLOCKED",qualityReason:"Attempt to modify a recalled family"},
+          }));
+          expect(denied.status).toBe(409);expect(denied.body.error).toBe("INVENTORY_LOT_RECALLED");
+        }
         expect(await snapshot()).toEqual(before);
       }finally{await context.close();}
     });

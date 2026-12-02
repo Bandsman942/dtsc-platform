@@ -5,6 +5,7 @@ import { EnterpriseDomainError, EnterpriseDomainConflictError } from "@/lib/ente
 import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
 import { publishEnterpriseEvent } from "@/lib/enterprise/crm-sales/helpers";
 import { lotExpiryDateKey } from "@/lib/enterprise/inventory/lot-allocation";
+import { formatInventoryQuantity } from "@/lib/enterprise/inventory/quantity-display";
 import { requireInventoryStockAuthorityTx } from "@/lib/enterprise/inventory/service";
 import { assertCustodyRecoveryReadAccess, inspectCustodyRecoveryTx } from "@/lib/enterprise/inventory/custody-recovery-preflight";
 import { recoveryApprovalCandidates, recoveryAssessmentSchema, submitRecoveryAssessment, requireRecoveryParticipantAccess, RECOVERY_ASSESSMENT_TARGET, recoveryWithdrawalSchema, withdrawRecoveryAssessment, lockRecoveryCustodyTx, recoveryExecutionSchema, executeRecoveryAssessment, isCustodyTransactionConflict } from "@/lib/enterprise/inventory/custody-recovery-assessment";
@@ -107,7 +108,8 @@ export async function GET(req: Request, { params }: Params) {
     expiryDate:{...(expiryFrom?{gte:new Date(expiryFrom+"T00:00:00.000Z")}:{}),
       ...(expiryTo?{lt:new Date(new Date(expiryTo+"T00:00:00.000Z").getTime()+86400000)}:{})},
   }:{};
-  const org=await prisma.organization.findUniqueOrThrow({where:{id:organizationId},select:{timezone:true}});
+  return prisma.$transaction(async tx=>{
+  const org=await tx.organization.findUniqueOrThrow({where:{id:organizationId},select:{timezone:true}});
   const parts=new Intl.DateTimeFormat("en-CA",{timeZone:org.timezone||"UTC",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
   const today=["year","month","day"].map(type=>parts.find(part=>part.type===type)?.value).join("-");
   const todayDate=new Date(today+"T00:00:00.000Z");
@@ -119,42 +121,71 @@ export async function GET(req: Request, { params }: Params) {
   // Counts refer to batch records with positive physical stock, not
   // heterogeneous units or just the visible page.
   const physical:Prisma.EnterpriseStockLotWhereInput={balances:{some:{organizationId,quantityOnHand:{gt:0}}}};
+  // Resolve effective family recalls before filtering and pagination. The
+  // correlated query returns only local authorized lot IDs, never sister data.
+  const scopeSql=allowedWarehouseIds!==null
+    ?(allowedWarehouseIds.length?Prisma.sql`AND l."warehouseId" IN (${Prisma.join(allowedWarehouseIds)})`:Prisma.sql`AND FALSE`)
+    :Prisma.empty;
+  const warehouseSql=warehouseId?Prisma.sql`AND l."warehouseId"=${warehouseId}`:Prisma.empty;
+  const recalledRows=await tx.$queryRaw<Array<{id:string}>>(Prisma.sql`
+    SELECT l.id FROM "EnterpriseStockLot" l
+    WHERE l."organizationId"=${organizationId} AND l."archivedAt" IS NULL
+    ${scopeSql} ${warehouseSql}
+    AND EXISTS (SELECT 1 FROM "EnterpriseStockLot" r
+      WHERE r."organizationId"=l."organizationId" AND r."inventoryItemId"=l."inventoryItemId"
+      AND r."lotNumber"=l."lotNumber" AND r."recallReference" IS NOT NULL)
+    LIMIT 10001
+  `);
+  if(recalledRows.length>10000)return NextResponse.json({error:"INVENTORY_LOT_REPORT_SCOPE_TOO_LARGE",message:"Affinez le filtre par dépôt pour consulter ce registre."},{status:409,headers:{"Cache-Control":"private, no-store"}});
+  const recalledIds=recalledRows.map(row=>row.id);
+  const recalledWhere:Prisma.EnterpriseStockLotWhereInput={id:{in:recalledIds}};
+  const notRecalled:Prisma.EnterpriseStockLotWhereInput={id:{notIn:recalledIds}};
   const filters:Record<string,Prisma.EnterpriseStockLotWhereInput>={
     EXPIRED:{AND:[physical,{expiryDate:{lt:todayDate}}]},
-    EXPIRING:{AND:[physical,{expiryDate:{gte:todayDate,lte:horizon},status:"AVAILABLE",recallReference:null}]},
+    EXPIRING:{AND:[physical,{expiryDate:{gte:todayDate,lte:horizon},status:"AVAILABLE"},notRecalled]},
     UNDATED:{AND:[physical,{expiryDate:null,inventoryItem:{expiryTracking:true}}]},
-    ISOLATED:{AND:[physical,{status:{in:["BLOCKED","QUARANTINED"]}}]},
-    RECALLED:{AND:[physical,{recallReference:{not:null}}]},
+    ISOLATED:{AND:[physical,{OR:[{status:{in:["BLOCKED","QUARANTINED"]}},recalledWhere]}]},
+    RECALLED:{AND:[physical,recalledWhere]},
   };
-  const statusWhere:Prisma.EnterpriseStockLotWhereInput=status==="RECALLED"?{recallReference:{not:null}}:status&&["AVAILABLE","BLOCKED","QUARANTINED"].includes(status)?{status}:{};
+  const statusWhere:Prisma.EnterpriseStockLotWhereInput=status==="RECALLED"?recalledWhere:
+    status&&["AVAILABLE","BLOCKED","QUARANTINED"].includes(status)?{AND:[{status},notRecalled]}:{};
   const where:Prisma.EnterpriseStockLotWhereInput={AND:[baseWhere,statusWhere, ...(expiryFilter && filters[expiryFilter]?[filters[expiryFilter]]:[])]};
   const [items,total,expired,expiring,undated,isolated,recalled,pendingDisposal]=await Promise.all([
-    prisma.enterpriseStockLot.findMany({where,orderBy:[{expiryDate:"asc"},{createdAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,include:{inventoryItem:{select:{catalogItem:{select:{id:true,name:true,code:true}}}},balances:{select:{quantityOnHand:true,quantityReserved:true}}}}),
-    prisma.enterpriseStockLot.count({where}),
-    prisma.enterpriseStockLot.count({where:{AND:[baseWhere,filters.EXPIRED]}}),
-    prisma.enterpriseStockLot.count({where:{AND:[baseWhere,filters.EXPIRING]}}),
-    prisma.enterpriseStockLot.count({where:{AND:[baseWhere,filters.UNDATED]}}),
-    prisma.enterpriseStockLot.count({where:{AND:[baseWhere,filters.ISOLATED]}}),
-    prisma.enterpriseStockLot.count({where:{AND:[baseWhere,filters.RECALLED]}}),
-    prisma.enterpriseInventoryReturnCustody.count({where:{organizationId,status:"DISPOSAL_PENDING",originalMovement:{organizationId,...scoped,...(warehouseId?{warehouseId}:{})},returnLine:{request:{status:"COMPLETED"}}}}),
+    tx.enterpriseStockLot.findMany({where,orderBy:[{expiryDate:"asc"},{createdAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,include:{inventoryItem:{select:{catalogItem:{select:{id:true,name:true,code:true,unitOfMeasure:{select:{id:true,code:true,name:true,symbol:true,decimalScale:true}}}}}},balances:{select:{quantityOnHand:true,quantityReserved:true}}}}),
+    tx.enterpriseStockLot.count({where}),
+    tx.enterpriseStockLot.count({where:{AND:[baseWhere,filters.EXPIRED]}}),
+    tx.enterpriseStockLot.count({where:{AND:[baseWhere,filters.EXPIRING]}}),
+    tx.enterpriseStockLot.count({where:{AND:[baseWhere,filters.UNDATED]}}),
+    tx.enterpriseStockLot.count({where:{AND:[baseWhere,filters.ISOLATED]}}),
+    tx.enterpriseStockLot.count({where:{AND:[baseWhere,filters.RECALLED]}}),
+    tx.enterpriseInventoryReturnCustody.count({where:{organizationId,status:"DISPOSAL_PENDING",originalMovement:{organizationId,...scoped,...(warehouseId?{warehouseId}:{})},returnLine:{request:{status:"COMPLETED"}}}}),
   ]);
-  const pageWarehouses=await prisma.enterpriseWarehouse.findMany({where:{organizationId,id:{in:[...new Set(items.map(item=>item.warehouseId))]}},select:{id:true,code:true,name:true}});
+  const pageWarehouses=await tx.enterpriseWarehouse.findMany({where:{organizationId,id:{in:[...new Set(items.map(item=>item.warehouseId))]}},select:{id:true,code:true,name:true}});
   const warehouseById=new Map(pageWarehouses.map(warehouse=>[warehouse.id,warehouse]));
   const pageCatalogIds=[...new Set(items.map(item=>item.inventoryItem.catalogItem.id))];
   const [pharmacyItems,sectorItems]=await Promise.all([
     prisma.pharmacyProductExtension.findMany({where:{organizationId,catalogItemId:{in:pageCatalogIds}},select:{catalogItemId:true}}),
-    prisma.enterpriseSectorInventoryEvent.groupBy({by:["catalogItemId"],where:{organizationId,catalogItemId:{in:pageCatalogIds}}}),
+    tx.enterpriseSectorInventoryEvent.groupBy({by:["catalogItemId"],where:{organizationId,catalogItemId:{in:pageCatalogIds}}}),
   ]);
   const sectorManaged=new Set([...pharmacyItems,...sectorItems].map(row=>row.catalogItemId));
-  return NextResponse.json({ items: items.map((item) => ({ ...item,
+  const effectiveRecallIds=new Set(recalledIds);
+  return NextResponse.json({ items: items.map((item) => {
+    const unit=item.inventoryItem.catalogItem.unitOfMeasure;
+    const onHand=formatInventoryQuantity(item.balances.reduce((sum,balance)=>sum.plus(balance.quantityOnHand),new Prisma.Decimal(0)),unit.decimalScale);
+    const reserved=formatInventoryQuantity(item.balances.reduce((sum,balance)=>sum.plus(balance.quantityReserved),new Prisma.Decimal(0)),unit.decimalScale);
+    return ({ ...item,
     warehouse:warehouseById.get(item.warehouseId)??null,
     sectorManaged:sectorManaged.has(item.inventoryItem.catalogItem.id),
     expired:Boolean(item.expiryDate && lotExpiryDateKey(item.expiryDate)<today),
-    expiresSoon:Boolean(item.expiryDate && item.expiryDate>=todayDate && item.expiryDate<=horizon),
-    quantityOnHand: item.balances.reduce((sum, balance) => sum.plus(balance.quantityOnHand), new Prisma.Decimal(0)).toFixed(3),
-    quantityReserved: item.balances.reduce((sum, balance) => sum.plus(balance.quantityReserved), new Prisma.Decimal(0)).toFixed(3),
+    expiresSoon:Boolean(item.expiryDate && lotExpiryDateKey(item.expiryDate)>=today && lotExpiryDateKey(item.expiryDate)<=lotExpiryDateKey(horizon)),
+    effectiveRecalled:effectiveRecallIds.has(item.id),
+    inheritedRecall:effectiveRecallIds.has(item.id)&&!item.recallReference,
+    quantityOnHand:onHand.value,quantityReserved:reserved.value,
+    quantityPrecisionMismatch:onHand.precisionMismatch||reserved.precisionMismatch,
+    stockUnit:{code:unit.code,name:unit.name,symbol:unit.symbol,decimalScale:unit.decimalScale},
     balances: undefined,
-  })), pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics:{expired,expiring,undated,isolated,recalled,pendingDisposal}, businessDate:today, horizonDays:30, canManage: access.canManage, canRecall:access.canAdminister && !scope.isolationEnabled, currentUserId:session.userId },{headers:{"Cache-Control":"private, no-store"}});
+  });}), pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics:{expired,expiring,undated,isolated,recalled,pendingDisposal}, businessDate:today, horizonDays:30, canManage: access.canManage, canRecall:access.canAdminister && !scope.isolationEnabled, currentUserId:session.userId },{headers:{"Cache-Control":"private, no-store"}});
+  },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead,timeout:30000});
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -314,7 +345,9 @@ export async function PATCH(req: Request, { params }: Params) {
       if((lot.inventoryItem.expiryTracking&&!expiryDate)||(productionDate&&expiryDate&&productionDate>expiryDate)) throw new EnterpriseDomainError("INVENTORY_LOT_DATES_INVALID",400);
       const dateChanged=expiryDate?.getTime()!==lot.expiryDate?.getTime() || productionDate?.getTime()!==lot.productionDate?.getTime();
       const changeStatus=Boolean(input.status && input.status!==lot.status);
-      if(lot.recallReference && (changeStatus || dateChanged || input.recall)) throw new EnterpriseDomainError("INVENTORY_LOT_RECALLED",409);
+      if((changeStatus||dateChanged||input.recall)&&
+        (lot.recallReference||await tx.enterpriseStockLot.findFirst({where:{organizationId,inventoryItemId:lot.inventoryItemId,lotNumber:lot.lotNumber,recallReference:{not:null}},select:{id:true}})))
+        throw new EnterpriseDomainError("INVENTORY_LOT_RECALLED",409);
       if(dateChanged && await tx.enterpriseStockMovement.count({where:{organizationId,stockLotId:lot.id}})) throw new EnterpriseDomainError("INVENTORY_LOT_DATES_LOCKED",409);
       // Even an unvalued common lot must not become a second regulatory register.
       const [pharmacy,sector]=await Promise.all([tx.pharmacyProductExtension.count({where:{organizationId,catalogItemId:lot.inventoryItem.catalogItemId}}),tx.enterpriseSectorInventoryEvent.count({where:{organizationId,catalogItemId:lot.inventoryItem.catalogItemId}})]);

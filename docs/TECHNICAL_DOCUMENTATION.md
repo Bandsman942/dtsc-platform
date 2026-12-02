@@ -1,3 +1,5 @@
+> **#1212 lots 6H / 7 (DRAFT)** : registre qualité Design 2.0, rappels effectifs avant pagination, quantités exactes et unité dans exports, garde PATCH, quatre recettes sectorielles enrichies. CI requise.
+
 > **#1212 lot 6G / 5 (DRAFT)** : disponibilité et allocation FEFO unifiées avec les rappels multisites sur toutes les pages, réservations et préparation RETAIL ; quatre recettes HTTP sectorielles ajoutées. Stock physique inchangé. CI requise.
 
 > **#1212 lot 2D.3b.1 (DRAFT)** : gel FX lié à la version de soumission effectivement approuvée, rejet des preuves divergentes avant snapshot. Pas de mutation canonique activée ; CI requise.
