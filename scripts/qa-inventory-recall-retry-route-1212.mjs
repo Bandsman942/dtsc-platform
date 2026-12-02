@@ -51,6 +51,7 @@ const mockModules = {
   },
   "@/lib/enterprise/crm-sales/helpers": {},
   "@/lib/enterprise/inventory/lot-allocation": {},
+  "@/lib/enterprise/inventory/quantity-display": {},
   "@/lib/enterprise/inventory/service": {},
   "@/lib/enterprise/inventory/custody-recovery-preflight": {},
   "@/lib/enterprise/inventory/custody-recovery-assessment": {},

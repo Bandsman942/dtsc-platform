@@ -142,7 +142,7 @@ export async function GET(req: Request, { params }: Params) {
   const notRecalled:Prisma.EnterpriseStockLotWhereInput={id:{notIn:recalledIds}};
   const filters:Record<string,Prisma.EnterpriseStockLotWhereInput>={
     EXPIRED:{AND:[physical,{expiryDate:{lt:todayDate}}]},
-    EXPIRING:{AND:[physical,{expiryDate:{gte:todayDate,lte:horizon},status:"AVAILABLE"},notRecalled]},
+    EXPIRING:{AND:[physical,{expiryDate:{gte:todayDate,lt:new Date(horizon.getTime()+86400000)},status:"AVAILABLE"},notRecalled]},
     UNDATED:{AND:[physical,{expiryDate:null,inventoryItem:{expiryTracking:true}}]},
     ISOLATED:{AND:[physical,{OR:[{status:{in:["BLOCKED","QUARANTINED"]}},recalledWhere]}]},
     RECALLED:{AND:[physical,recalledWhere]},
@@ -164,7 +164,7 @@ export async function GET(req: Request, { params }: Params) {
   const warehouseById=new Map(pageWarehouses.map(warehouse=>[warehouse.id,warehouse]));
   const pageCatalogIds=[...new Set(items.map(item=>item.inventoryItem.catalogItem.id))];
   const [pharmacyItems,sectorItems]=await Promise.all([
-    prisma.pharmacyProductExtension.findMany({where:{organizationId,catalogItemId:{in:pageCatalogIds}},select:{catalogItemId:true}}),
+    tx.pharmacyProductExtension.findMany({where:{organizationId,catalogItemId:{in:pageCatalogIds}},select:{catalogItemId:true}}),
     tx.enterpriseSectorInventoryEvent.groupBy({by:["catalogItemId"],where:{organizationId,catalogItemId:{in:pageCatalogIds}}}),
   ]);
   const sectorManaged=new Set([...pharmacyItems,...sectorItems].map(row=>row.catalogItemId));
