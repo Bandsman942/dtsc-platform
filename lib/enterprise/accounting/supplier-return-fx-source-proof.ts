@@ -98,7 +98,7 @@ async function readUntouchedFxAcquisitionBasisTx(
   if(transactionAmount.decimalPlaces()>6)return fail();
   await assertSupplierReturnSettlementCoveredTx(tx,organizationId,invoice,transactionAmount,invoice.currencyCode);
   const plan=planSupplierReturnHistoricalFx({currencyCode:invoice.currencyCode,functionalCurrencyCode:config.functionalCurrencyCode,transactionTotal:invoice.grandTotal,receipt:receiptProof,invoice:invoiceProof,prior:[],transactionAmount});
-  return {config,invoice,origin,layer,receiptEvent,receiptJournal,journal,stock,receiptClearing,payable,warehouse,invoiceDimensions,paired,plan};
+  return {config,invoice,origin,layer,receiptEvent,receiptJournal,journal,stock,receiptClearing,payable,warehouse,invoiceDimensions,paired,plan,receiptProof,invoiceProof};
 }
 
 /** Read-only: prove the original acquisition and independently attributed
@@ -111,7 +111,7 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal},
 ){
   const source=await readUntouchedFxAcquisitionBasisTx(tx,organizationId,input);
-  const {config,invoice,origin,layer,receiptEvent,receiptJournal,journal,stock,receiptClearing,payable,warehouse,invoiceDimensions,paired,plan}=source;
+  const {config,invoice,origin,layer,receiptEvent,receiptJournal,journal,stock,receiptClearing,payable,warehouse,invoiceDimensions,paired,plan,receiptProof,invoiceProof}=source;
   const ledgerScope:Prisma.EnterpriseJournalLineWhereInput={
     organizationId,journalEntry:{organizationId,status:{in:["POSTED","REVERSED"]}},
     OR:[
@@ -127,6 +127,8 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   const otherInvoiceIds=new Set<string>();
   const otherAcquisitionIds=new Set<string>();
   const otherReceiptIds=new Set<string>();
+  const attributedArticleIds=new Set([origin.inventoryItemId]);
+  const attributedReceiptJournalIds=new Set([receiptJournal.id]);
   let earliestReceiptDate=receiptJournal.accountingDate;
   if(otherLedgerLines){
     const extra=await tx.enterpriseJournalLine.findMany({where:{...ledgerScope,journalEntryId:{notIn:[receiptJournal.id,journal.id]}},
@@ -159,11 +161,26 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
         if(movements.length!==1)return fail();
         const secondary=await readUntouchedFxAcquisitionBasisTx(tx,organizationId,{sourceMovementId:movements[0].id,supplierInvoiceId:other.id,quantity:item.quantity});
         if(secondary.invoice.id!==other.id||secondary.invoice.supplierId!==invoice.supplierId||
-          secondary.invoice.businessPartyId!==invoice.businessPartyId||secondary.origin.inventoryItemId===origin.inventoryItemId||
-          secondary.receiptJournal.id===receiptJournal.id||secondary.journal.id!==entry.id||
+          secondary.invoice.businessPartyId!==invoice.businessPartyId||attributedArticleIds.has(secondary.origin.inventoryItemId)||
+          attributedReceiptJournalIds.has(secondary.receiptJournal.id)||secondary.journal.id!==entry.id||
           secondary.stock.id!==stock.id||secondary.receiptClearing.id!==receiptClearing.id||secondary.payable.id!==payable.id||
           !paired(entry,receiptClearing.id,payable.id,secondary.plan.payableFunctional))return fail();
         if(await tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:other.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:{in:["POSTED","REVERSED"]}}})!==1)return fail();
+        // The primary ledger slice deliberately omits the other article's
+        // inventory/GRNI dimensions. Prove that independent slice explicitly;
+        // otherwise an unrelated manual correction could be hidden there.
+        const secondaryScope:Prisma.EnterpriseJournalLineWhereInput={
+          organizationId,journalEntry:{organizationId,status:{in:["POSTED","REVERSED"]}},
+          ledgerAccountId:{in:[stock.id,receiptClearing.id]},
+          inventoryItemId:secondary.origin.inventoryItemId,
+        };
+        const [secondaryOriginal,secondaryOther]=await Promise.all([
+          tx.enterpriseJournalLine.count({where:{...secondaryScope,journalEntryId:secondary.receiptJournal.id}}),
+          tx.enterpriseJournalLine.count({where:{...secondaryScope,journalEntryId:{not:secondary.receiptJournal.id}}}),
+        ]);
+        if(secondaryOriginal!==2||secondaryOther!==0)return fail();
+        attributedArticleIds.add(secondary.origin.inventoryItemId);
+        attributedReceiptJournalIds.add(secondary.receiptJournal.id);
         if(secondary.receiptJournal.accountingDate<earliestReceiptDate)earliestReceiptDate=secondary.receiptJournal.accountingDate;
         otherReceiptIds.add(other.purchaseReceiptId);otherAcquisitionIds.add(other.id);otherInvoiceIds.add(other.id);
         continue;
@@ -199,5 +216,8 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   // proof; a tenant-wide close could lack the dimensions needed here.
   if(await tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseFxRevaluation",status:{in:["POSTED","REVERSED"]},accountingDate:{gte:earliestReceiptDate}}}))return fail();
   return {plan,receiptJournalId:receiptJournal.id,invoiceJournalId:journal.id,stockAccountId:stock.id,clearingAccountId:receiptClearing.id,payableAccountId:payable.id,originCostLayerId:layer.id,receiptEventId:receiptEvent.id,
+    historicalRates:{receipt:receiptProof.rate,invoice:invoiceProof.rate},
+    sourceAccountingDates:{receipt:receiptJournal.accountingDate,invoice:journal.accountingDate},
+    inventoryItemId:origin.inventoryItemId,warehouseId:origin.warehouseId,supplierInvoiceId:invoice.id,
     ledgerEvidence:{basis:otherAcquisitionIds.size?"ATTRIBUTED_OPEN_ACQUISITIONS" as const:otherInvoiceIds.size?"ATTRIBUTED_OPEN_EXPENSE_INVOICES" as const:"ISOLATED_ORIGINAL_ENTRIES" as const,siteId:warehouse.siteId,businessPartyId:invoice.businessPartyId,originalLedgerLines,otherLedgerLines,otherInvoiceIds:[...otherInvoiceIds].sort(),otherAcquisitionIds:[...otherAcquisitionIds].sort()}};
 }

@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 lot 2D.3a (DRAFT)
+
+- Contrôles GL indépendants des acquisitions secondaires et aperçu des journaux FX historiques équilibrés, avec contrôle des comptes aux dates des opérations et refus des écarts non prouvés. QA ajoutée, aucune mutation activée ni migration.
+
 ## 2026-12-02 — #1212 lot 2D.2b.2b (DRAFT)
 
 - Attribution de factures d'achats distinctes sur les comptes collectifs avec preuves de réception et de journal, QA ajoutée. Pas de mutation ni migration.

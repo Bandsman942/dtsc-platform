@@ -659,7 +659,7 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const rawBill2=make("fx-bill-j-2","EnterpriseSupplierInvoice","fx-bill-2","SUPPLIER_INVOICE_POSTED","2800.125",["GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"]);
   const bill2={...rawBill2,lines:rawBill2.lines.map((l,i)=>({...l,id:"bill2-"+i}))};
   const acquisitionRows=bill2.lines.map(l=>({...l,journalEntry:bill2}));
-  let activeAcquisition=acquisitionInvoice,activeStock2=stock2,receiptMovements=[{id:secondaryOrigin.id}];
+  let activeAcquisition=acquisitionInvoice,activeStock2=stock2,receiptMovements=[{id:secondaryOrigin.id}],secondaryOriginal=2,secondaryOther=0;
   let activeOther=expenseInvoice,extraRows=[],duplicateOther=1;
   let activeInvoice=invoice,activeBill=bill,activeStock=stock,revaluation=0,creditCount=0,badLink=false,extraLedger=0,originalLedger=4;
   const tx={enterpriseFinanceConfiguration:{findUnique:async()=>({functionalCurrencyCode:"CDF",automaticPostingEnabled:true,inventoryValuationMethod:"WEIGHTED_AVERAGE"})},
@@ -673,6 +673,11 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
     enterpriseJournalLine:{findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(take,101);return extraRows;},count:async({where})=>{
       assert.equal(where.organizationId,"org-a");assert.equal(where.journalEntry.organizationId,"org-a");
       assert.equal(where.journalEntry.status.in.join(","),"POSTED,REVERSED");
+      if(where.inventoryItemId==="fx-item-2"){
+        assert.equal(where.ledgerAccountId.in.join(","),"INVENTORY,GOODS_RECEIVED_CLEARING");
+        if(typeof where.journalEntryId==="string"){assert.equal(where.journalEntryId,"fx-stock-j-2");return secondaryOriginal;}
+        assert.equal(where.journalEntryId.not,"fx-stock-j-2");return secondaryOther;
+      }
       assert.equal(where.OR.length,3);assert.equal(where.OR[0].ledgerAccountId,"INVENTORY");
       assert.equal(where.OR[0].OR[0].inventoryItemId,"fx-item");assert.equal(where.OR[0].OR[1].inventoryItemId,null);
       assert.equal(where.OR[1].ledgerAccountId,"ACCOUNTS_PAYABLE");assert.equal(where.OR[1].OR[0].businessPartyId,"fx-party");
@@ -731,6 +736,34 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   activeAcquisition={...acquisitionInvoice,amountPaid:d(1)};await denied();activeAcquisition=acquisitionInvoice;
   activeStock2={...stock2,lines:[{...stock2.lines[0],ledgerAccountId:"OPERATING_EXPENSE"},stock2.lines[1]]};await denied();activeStock2=stock2;
   assert.equal((await proof()).plan.stockFunctional.toFixed(),"39201.75");
+  secondaryOther=1;await denied();secondaryOther=0;
+  secondaryOriginal=1;await denied();secondaryOriginal=2;
+  assert.equal((await proof()).historicalRates.receipt.toFixed(),"2800.125");
+
+  const sourceKey="@/lib/enterprise/accounting/supplier-return-fx-source-proof";
+  const resolverKey="@/lib/enterprise/accounting/semantic-account-resolver";
+  const previousSource=mocks[sourceKey],previousResolver=mocks[resolverKey];
+  let remapped=false;
+  mocks[sourceKey]=reader;
+  mocks[resolverKey]={resolveSemanticPostingAccount:async(_tx,input)=>({id:remapped&&input.mappingKey==="GOODS_RECEIVED_CLEARING"?"changed":input.mappingKey})};
+  const preview=load("lib/enterprise/accounting/supplier-return-fx-journal-plan.ts");
+  mocks[sourceKey]=previousSource;mocks[resolverKey]=previousResolver;
+  const input={sourceMovementId:origin.id,supplierInvoiceId:invoice.id,quantity:d(2),dispatchDate:new Date("2026-10-20T00:00:00Z"),creditDate:new Date("2026-10-21T00:00:00Z")};
+  tx.enterpriseExchangeRate={findFirst:async()=>assert.fail("historical journal preview must not fetch current rate")};
+  const expected=await preview.prepareUntouchedSupplierReturnFxJournalsTx(tx,"org-a",input);
+  assert.equal(expected.status,"PREVIEW_ONLY");
+  assert.equal(expected.dispatch.totalDebit.toFixed(),"39201.75");
+  assert.equal(expected.credit.totalCredit.toFixed(),"39201.75");
+  assert.deepEqual(expected.dispatch.lines.map(l=>[l.ledgerAccountId,l.debit.toFixed(),l.credit.toFixed()]),[["GOODS_RECEIVED_CLEARING","39201.75","0"],["INVENTORY","0","39201.75"]]);
+  assert.deepEqual(expected.credit.lines.map(l=>[l.ledgerAccountId,l.debit.toFixed(),l.credit.toFixed()]),[["ACCOUNTS_PAYABLE","39201.75","0"],["GOODS_RECEIVED_CLEARING","0","39201.75"]]);
+  assert.equal(expected.dispatch.lines[0].inventoryItemId,"fx-item");
+  assert.equal(expected.credit.lines[0].businessPartyId,"fx-party");
+  assert.ok([...expected.dispatch.lines,...expected.credit.lines].every(l=>l.exchangeRate.eq("2800.125")&&l.transactionAmount.eq(14)));
+  const deniedPreview=change=>assert.rejects(preview.prepareUntouchedSupplierReturnFxJournalsTx(tx,"org-a",{...input,...change}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  await deniedPreview({dispatchDate:new Date("2026-10-18")});
+  await deniedPreview({creditDate:new Date("2026-10-19")});
+  remapped=true;await deniedPreview({});remapped=false;
+  assert.equal((await preview.prepareUntouchedSupplierReturnFxJournalsTx(tx,"org-a",input)).credit.totalDebit.toFixed(),"39201.75");
 }
 
 // DB adapter: independent verified source documents and journal proofs.

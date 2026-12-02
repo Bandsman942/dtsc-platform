@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3a (DRAFT)** : fermeture des périmètres de preuve secondaires, aperçu des écritures fonctionnelles historiques à taux commun, sans autorisation de posting. Contrats de mutation FX et autres lots restant ; CI requise.
+
 > **#1212 lot 2D.2b.2b (DRAFT)** : preuve de sources non récursive pour acquisitions distinctes du même tiers, groupement journal/GRNI/Dette et authentification de chaque réception intacte. Lecture seule, CI requise.
 
 > **#1212 lot 2D.2b.2a (DRAFT)** : preuve bornée d'une dette collective avec factures de charges distinctes intactes, chaque source et snapshot authentifiés. Aucun posting FX ; autres acquisitions et ajustements GRNI non admis.
