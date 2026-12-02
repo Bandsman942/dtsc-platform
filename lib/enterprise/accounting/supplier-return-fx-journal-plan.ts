@@ -45,7 +45,9 @@ export async function prepareUntouchedSupplierReturnFxJournalsTx(
     transactionCurrencyCode:plan.currencyCode,transactionAmount:plan.transactionAmount,exchangeRate:rate,functionalAmount:functional,
   });
   const stockDimensions={inventoryItemId:proof.inventoryItemId,siteId:proof.ledgerEvidence.siteId};
-  const supplierDimensions={businessPartyId:proof.ledgerEvidence.businessPartyId};
+  const businessPartyId=proof.ledgerEvidence.businessPartyId;
+  if(!businessPartyId)return fail();
+  const supplierDimensions={businessPartyId};
   // Preserve the dimensions of the original recognition entries. The two
   // clearing legs are opposite, and no artificial FX result is generated.
   return {status:"PREVIEW_ONLY" as const,source:proof,dispatch:{

@@ -754,8 +754,8 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   assert.equal(expected.status,"PREVIEW_ONLY");
   assert.equal(expected.dispatch.totalDebit.toFixed(),"39201.75");
   assert.equal(expected.credit.totalCredit.toFixed(),"39201.75");
-  assert.deepEqual(expected.dispatch.lines.map(l=>[l.ledgerAccountId,l.debit.toFixed(),l.credit.toFixed()]),[["GOODS_RECEIVED_CLEARING","39201.75","0"],["INVENTORY","0","39201.75"]]);
-  assert.deepEqual(expected.credit.lines.map(l=>[l.ledgerAccountId,l.debit.toFixed(),l.credit.toFixed()]),[["ACCOUNTS_PAYABLE","39201.75","0"],["GOODS_RECEIVED_CLEARING","0","39201.75"]]);
+  assert.equal(JSON.stringify(expected.dispatch.lines.map(l=>[l.ledgerAccountId,l.debit.toFixed(),l.credit.toFixed()])),JSON.stringify([["GOODS_RECEIVED_CLEARING","39201.75","0"],["INVENTORY","0","39201.75"]]));
+  assert.equal(JSON.stringify(expected.credit.lines.map(l=>[l.ledgerAccountId,l.debit.toFixed(),l.credit.toFixed()])),JSON.stringify([["ACCOUNTS_PAYABLE","39201.75","0"],["GOODS_RECEIVED_CLEARING","0","39201.75"]]));
   assert.equal(expected.dispatch.lines[0].inventoryItemId,"fx-item");
   assert.equal(expected.credit.lines[0].businessPartyId,"fx-party");
   assert.ok([...expected.dispatch.lines,...expected.credit.lines].every(l=>l.exchangeRate.eq("2800.125")&&l.transactionAmount.eq(14)));
