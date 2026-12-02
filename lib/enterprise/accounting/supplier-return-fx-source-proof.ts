@@ -14,11 +14,10 @@ const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECO
  * transaction snapshot. Differing functional GRNI amounts are NOT considered
  * reconciled merely because each historical journal is independently balanced.
  * Until the canonical original clearing adjustment is proved, refuse them.
- * GL proof admits isolated slices or independently authenticated, untouched
- * non-stock invoices of the same supplier; other shared or untagged postings
- * are rejected. A later posting contract must lock invoice, stock and period;
- * this reader alone cannot authorize it. */
-export async function proveUntouchedSupplierReturnFxSourceTx(
+ * Internal source proof deliberately has no recursive GL traversal. The
+ * outer reader authenticates and partitions the bounded ledger slice.
+ * This helper alone does not authorize a return. */
+async function readUntouchedFxAcquisitionBasisTx(
   tx:Prisma.TransactionClient,organizationId:string,
   input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal},
 ){
@@ -95,6 +94,24 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
     l.businessPartyId===invoice.businessPartyId&&l.inventoryItemId==null&&
     l.siteId==null&&l.projectId==null&&l.departmentId==null&&l.assetId==null;
   if(!receiptJournal.lines.every(receiptDimensions)||!journal.lines.every(invoiceDimensions))return fail();
+  const transactionAmount=exactInventoryQuantity(input.quantity).times(line.unitPrice);
+  if(transactionAmount.decimalPlaces()>6)return fail();
+  await assertSupplierReturnSettlementCoveredTx(tx,organizationId,invoice,transactionAmount,invoice.currencyCode);
+  const plan=planSupplierReturnHistoricalFx({currencyCode:invoice.currencyCode,functionalCurrencyCode:config.functionalCurrencyCode,transactionTotal:invoice.grandTotal,receipt:receiptProof,invoice:invoiceProof,prior:[],transactionAmount});
+  return {config,invoice,origin,layer,receiptEvent,receiptJournal,journal,stock,receiptClearing,payable,warehouse,invoiceDimensions,paired,plan};
+}
+
+/** Read-only: prove the original acquisition and independently attributed
+ * additional open invoices on the shared payable/GRNI control accounts.
+ * Each other acquisition must use a different article and a distinct,
+ * untouched receipt; the entire bounded ledger slice must be explained.
+ * No current-rate lookup, revaluation, adjustment or posting is authorized. */
+export async function proveUntouchedSupplierReturnFxSourceTx(
+  tx:Prisma.TransactionClient,organizationId:string,
+  input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal},
+){
+  const source=await readUntouchedFxAcquisitionBasisTx(tx,organizationId,input);
+  const {config,invoice,origin,layer,receiptEvent,receiptJournal,journal,stock,receiptClearing,payable,warehouse,invoiceDimensions,paired,plan}=source;
   const ledgerScope:Prisma.EnterpriseJournalLineWhereInput={
     organizationId,journalEntry:{organizationId,status:{in:["POSTED","REVERSED"]}},
     OR:[
@@ -108,25 +125,50 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   const otherLedgerLines=await tx.enterpriseJournalLine.count({where:{...ledgerScope,journalEntryId:{notIn:[receiptJournal.id,journal.id]}}});
   if(otherLedgerLines>100)return fail();
   const otherInvoiceIds=new Set<string>();
+  const otherAcquisitionIds=new Set<string>();
+  const otherReceiptIds=new Set<string>();
+  let earliestReceiptDate=receiptJournal.accountingDate;
   if(otherLedgerLines){
     const extra=await tx.enterpriseJournalLine.findMany({where:{...ledgerScope,journalEntryId:{notIn:[receiptJournal.id,journal.id]}},
       include:{journalEntry:{include:{lines:true}}},take:101});
     if(extra.length!==otherLedgerLines||new Set(extra.map(l=>l.id)).size!==extra.length)return fail();
-    for(const candidate of extra){
-      const entry=candidate.journalEntry;
-      // Only one attributable payable leg from a separate, unpaid, non-stock
-      // invoice. Never subtract a payment, credit, receipt or manual entry
-      // merely because it shares a party or has an offsetting amount.
-      if(candidate.organizationId!==organizationId||candidate.journalEntryId!==entry.id||
-        candidate.ledgerAccountId!==payable.id||!invoiceDimensions(candidate)||
-        !candidate.debit.isZero()||!candidate.credit.gt(0)||
+    const groups=new Map<string,typeof extra>();
+    for(const row of extra){
+      if(row.organizationId!==organizationId||row.journalEntryId!==row.journalEntry.id||!invoiceDimensions(row))return fail();
+      const group=groups.get(row.journalEntryId)??[];
+      group.push(row);groups.set(row.journalEntryId,group);
+    }
+    for(const rows of groups.values()){
+      const entry=rows[0].journalEntry;
+      const candidate=rows.find(l=>l.ledgerAccountId===payable.id);
+      if(!candidate||!candidate.debit.isZero()||!candidate.credit.gt(0)||
         entry.sourceEntityType!=="EnterpriseSupplierInvoice"||entry.postingEvent!=="SUPPLIER_INVOICE_POSTED"||
         !entry.sourceEntityId||entry.sourceEntityId===invoice.id||otherInvoiceIds.has(entry.sourceEntityId)||
         entry.lines.length!==2||!entry.lines.every(invoiceDimensions)||
-        entry.lines.filter(l=>l.id===candidate.id&&l.ledgerAccountId===payable.id&&l.credit.eq(candidate.credit)&&l.debit.isZero()).length!==1)return fail();
+        rows.some(r=>entry.lines.filter(l=>l.id===r.id&&l.ledgerAccountId===r.ledgerAccountId&&l.credit.eq(r.credit)&&l.debit.eq(r.debit)).length!==1))return fail();
       const other=await tx.enterpriseSupplierInvoice.findFirst({where:{organizationId,id:entry.sourceEntityId,status:"POSTED",archivedAt:null},
         include:{items:{where:{organizationId},take:2}}});
       const item=other?.items[0];
+      if(other?.purchaseReceiptId){
+        if(other.organizationId!==organizationId||other.id!==entry.sourceEntityId||
+          other.supplierId!==invoice.supplierId||other.businessPartyId!==invoice.businessPartyId||
+          other.purchaseReceiptId===invoice.purchaseReceiptId||otherReceiptIds.has(other.purchaseReceiptId)||
+          !item||other.items.length!==1||!item.quantity.gt(0)||rows.length!==2||
+          rows.filter(l=>l.ledgerAccountId===receiptClearing.id&&l.debit.gt(0)&&l.credit.isZero()).length!==1)return fail();
+        const movements=await tx.enterpriseStockMovement.findMany({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:other.purchaseReceiptId},select:{id:true},take:2});
+        if(movements.length!==1)return fail();
+        const secondary=await readUntouchedFxAcquisitionBasisTx(tx,organizationId,{sourceMovementId:movements[0].id,supplierInvoiceId:other.id,quantity:item.quantity});
+        if(secondary.invoice.id!==other.id||secondary.invoice.supplierId!==invoice.supplierId||
+          secondary.invoice.businessPartyId!==invoice.businessPartyId||secondary.origin.inventoryItemId===origin.inventoryItemId||
+          secondary.receiptJournal.id===receiptJournal.id||secondary.journal.id!==entry.id||
+          secondary.stock.id!==stock.id||secondary.receiptClearing.id!==receiptClearing.id||secondary.payable.id!==payable.id||
+          !paired(entry,receiptClearing.id,payable.id,secondary.plan.payableFunctional))return fail();
+        if(await tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:other.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:{in:["POSTED","REVERSED"]}}})!==1)return fail();
+        if(secondary.receiptJournal.accountingDate<earliestReceiptDate)earliestReceiptDate=secondary.receiptJournal.accountingDate;
+        otherReceiptIds.add(other.purchaseReceiptId);otherAcquisitionIds.add(other.id);otherInvoiceIds.add(other.id);
+        continue;
+      }
+      if(rows.length!==1)return fail();
       if(!other||other.id!==entry.sourceEntityId||other.organizationId!==organizationId||
         other.supplierId!==invoice.supplierId||other.businessPartyId!==invoice.businessPartyId||
         !other.postedAt||other.purchaseId||other.purchaseReceiptId||other.expenseId||other.assetId||other.projectId||
@@ -155,11 +197,7 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   if(originalLedgerLines!==4)return fail();
   // Still refuse revaluation until there is a canonical attributed inverse
   // proof; a tenant-wide close could lack the dimensions needed here.
-  if(await tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseFxRevaluation",status:{in:["POSTED","REVERSED"]},accountingDate:{gte:receiptJournal.accountingDate}}}))return fail();
-  const transactionAmount=exactInventoryQuantity(input.quantity).times(line.unitPrice);
-  if(transactionAmount.decimalPlaces()>6)return fail();
-  await assertSupplierReturnSettlementCoveredTx(tx,organizationId,invoice,transactionAmount,invoice.currencyCode);
-  const plan=planSupplierReturnHistoricalFx({currencyCode:invoice.currencyCode,functionalCurrencyCode:config.functionalCurrencyCode,transactionTotal:invoice.grandTotal,receipt:receiptProof,invoice:invoiceProof,prior:[],transactionAmount});
+  if(await tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseFxRevaluation",status:{in:["POSTED","REVERSED"]},accountingDate:{gte:earliestReceiptDate}}}))return fail();
   return {plan,receiptJournalId:receiptJournal.id,invoiceJournalId:journal.id,stockAccountId:stock.id,clearingAccountId:receiptClearing.id,payableAccountId:payable.id,originCostLayerId:layer.id,receiptEventId:receiptEvent.id,
-    ledgerEvidence:{basis:otherInvoiceIds.size?"ATTRIBUTED_OPEN_EXPENSE_INVOICES" as const:"ISOLATED_ORIGINAL_ENTRIES" as const,siteId:warehouse.siteId,businessPartyId:invoice.businessPartyId,originalLedgerLines,otherLedgerLines,otherInvoiceIds:[...otherInvoiceIds].sort()}};
+    ledgerEvidence:{basis:otherAcquisitionIds.size?"ATTRIBUTED_OPEN_ACQUISITIONS" as const:otherInvoiceIds.size?"ATTRIBUTED_OPEN_EXPENSE_INVOICES" as const:"ISOLATED_ORIGINAL_ENTRIES" as const,siteId:warehouse.siteId,businessPartyId:invoice.businessPartyId,originalLedgerLines,otherLedgerLines,otherInvoiceIds:[...otherInvoiceIds].sort(),otherAcquisitionIds:[...otherAcquisitionIds].sort()}};
 }

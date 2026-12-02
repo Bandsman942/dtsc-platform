@@ -636,9 +636,11 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const origin={id:"fx-origin",organizationId:"org-a",stockLotId:"fx-lot",sourceEntityId:"fx-receipt",sourceLineId:"fx-line",inventoryItemId:"fx-item",warehouseId:"fx-wh",storageLocationId:null,quantity:d(10)};
   const layer={id:"fx-layer",unitCost:d(7),totalCost:d(70),exactTotalCostBasis:false};
   const receiptEvent={id:"fx-event",journalEntryId:"fx-stock-j",exactTotalCostBasis:false};
-  mocks[poolKey]={inspectUnconsumedAcquisitionPoolTx:async(_tx,org,movement,currency,options)=>{assert.equal(org,"org-a");assert.equal(movement,origin.id);assert.equal(currency,"USD");assert.equal(options.functionalCurrencyCode,"CDF");return {origin,layer,receiptEvent};}};
+  let secondaryOrigin={...origin,id:"fx-origin-2",stockLotId:"fx-lot-2",inventoryItemId:"fx-item-2",sourceEntityId:"fx-receipt-2",sourceLineId:"fx-line-2"};
+  const secondaryLayer={...layer,id:"fx-layer-2"},secondaryEvent={...receiptEvent,id:"fx-event-2",journalEntryId:"fx-stock-j-2"};
+  mocks[poolKey]={inspectUnconsumedAcquisitionPoolTx:async(_tx,org,movement,currency,options)=>{assert.equal(org,"org-a");assert.equal(currency,"USD");assert.equal(options.functionalCurrencyCode,"CDF");if(movement===secondaryOrigin.id)return {origin:secondaryOrigin,layer:secondaryLayer,receiptEvent:secondaryEvent};assert.equal(movement,origin.id);return {origin,layer,receiptEvent};}};
   let settlementDenied=false;
-  mocks[settleKey]={...prevSettle,assertSupplierReturnSettlementCoveredTx:async(_tx,org,invoice,amount,currency)=>{assert.equal(org,"org-a");assert.ok(["fx-invoice","fx-other"].includes(invoice.id));assert.equal(amount.toFixed(),invoice.id==="fx-invoice"?"14":"70");assert.equal(currency,"USD");if(settlementDenied)throw Object.assign(new Error("unproved"),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});}};
+  mocks[settleKey]={...prevSettle,assertSupplierReturnSettlementCoveredTx:async(_tx,org,invoice,amount,currency)=>{assert.equal(org,"org-a");assert.ok(["fx-invoice","fx-other","fx-bill-2"].includes(invoice.id));assert.equal(amount.toFixed(),invoice.id==="fx-invoice"?"14":"70");assert.equal(currency,"USD");if(settlementDenied)throw Object.assign(new Error("unproved"),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});}};
   mocks[fxKey]=load("lib/enterprise/accounting/supplier-return-fx-plan.ts");
   const reader=load("lib/enterprise/accounting/supplier-return-fx-source-proof.ts");
   mocks[poolKey]=prevPool;mocks[settleKey]=prevSettle;mocks[fxKey]=prevFx;
@@ -651,11 +653,19 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const rawExpense=make("fx-other-j","EnterpriseSupplierInvoice","fx-other","SUPPLIER_INVOICE_POSTED","2800.125",["OPERATING_EXPENSE","ACCOUNTS_PAYABLE"]);
   const expenseJournal={...rawExpense,lines:rawExpense.lines.map((l,i)=>({...l,id:"fx-other-line-"+i}))};
   const extraLine={...expenseJournal.lines[1],journalEntry:expenseJournal};
+  const acquisitionInvoice={...invoice,id:"fx-bill-2",purchaseId:"fx-purchase-2",purchaseReceiptId:"fx-receipt-2",items:[{...invoice.items[0],catalogItemId:"fx-cat-2"}],threeWayMatch:{...invoice.threeWayMatch,purchaseId:"fx-purchase-2",purchaseReceiptId:"fx-receipt-2"}};
+  const rawStock2=make("fx-stock-j-2","EnterpriseInventoryAccountingEvent","fx-event-2","INVENTORY_RECEIPT_VALUED","2800.125",["INVENTORY","GOODS_RECEIVED_CLEARING"]);
+  const stock2={...rawStock2,lines:rawStock2.lines.map((l,i)=>({...l,id:"stock2-"+i,inventoryItemId:"fx-item-2"}))};
+  const rawBill2=make("fx-bill-j-2","EnterpriseSupplierInvoice","fx-bill-2","SUPPLIER_INVOICE_POSTED","2800.125",["GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"]);
+  const bill2={...rawBill2,lines:rawBill2.lines.map((l,i)=>({...l,id:"bill2-"+i}))};
+  const acquisitionRows=bill2.lines.map(l=>({...l,journalEntry:bill2}));
+  let activeAcquisition=acquisitionInvoice,activeStock2=stock2,receiptMovements=[{id:secondaryOrigin.id}];
   let activeOther=expenseInvoice,extraRows=[],duplicateOther=1;
   let activeInvoice=invoice,activeBill=bill,activeStock=stock,revaluation=0,creditCount=0,badLink=false,extraLedger=0,originalLedger=4;
   const tx={enterpriseFinanceConfiguration:{findUnique:async()=>({functionalCurrencyCode:"CDF",automaticPostingEnabled:true,inventoryValuationMethod:"WEIGHTED_AVERAGE"})},
-    enterpriseSupplierInvoice:{findFirst:async({where})=>where.id==="fx-other"?activeOther:activeInvoice,count:async()=>1},
-    enterprisePurchaseReceiptItem:{findFirst:async()=>({purchaseItemId:"fx-p-line",quantityReceived:d(10),receipt:{purchaseId:"fx-purchase",purchase:{supplierId:"fx-supplier",currency:"USD"}},purchaseItem:{purchaseId:"fx-purchase",unitPrice:d(7),taxAmount:d(0)}})},
+    enterpriseSupplierInvoice:{findFirst:async({where})=>where.id==="fx-other"?activeOther:where.id==="fx-bill-2"?activeAcquisition:activeInvoice,count:async()=>1},
+    enterpriseStockMovement:{findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(take,2);return where.sourceEntityId==="fx-receipt-2"?receiptMovements:[];}},
+    enterprisePurchaseReceiptItem:{findFirst:async({where})=>{const suffix=where.id==="fx-line-2"?"-2":"";return {purchaseItemId:"fx-p-line"+suffix,quantityReceived:d(10),receipt:{purchaseId:"fx-purchase"+suffix,purchase:{supplierId:"fx-supplier",currency:"USD"}},purchaseItem:{purchaseId:"fx-purchase"+suffix,unitPrice:d(7),taxAmount:d(0)}};}},
     enterpriseInventoryItem:{findFirst:async()=>({id:"fx-item"})},enterprisePurchaseReceiptItemStockLink:{findFirst:async()=>badLink?null:{}},enterprisePurchaseReceiptOperationalLink:{findFirst:async()=>({})},
     enterprisePurchaseItemCatalogLink:{findFirst:async()=>({unitConversionJson:null})},
     enterpriseSupplierCreditNote:{count:async()=>creditCount},enterpriseSupplierReturnRequest:{count:async()=>0},pharmacyProductExtension:{count:async()=>0},enterpriseSectorInventoryEvent:{count:async()=>0},
@@ -672,8 +682,8 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
       if(where.journalEntryId.notIn){assert.equal(where.journalEntryId.notIn.join(","),"fx-stock-j,fx-bill-j");return extraLedger;}
       assert.equal(where.journalEntryId.in.join(","),"fx-stock-j,fx-bill-j");return originalLedger;
     }},
-    enterpriseJournalEntry:{findFirst:async()=>activeStock,findMany:async()=>[activeBill],count:async({where})=>where.sourceEntityId==="fx-other"?duplicateOther:revaluation},
-    enterpriseJournalReversal:{count:async()=>0},enterpriseExchangeRateSnapshot:{findUnique:async({where})=>{const k=where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode;return {...k,source:"ENTERPRISE_RATE",rateDate:day,rate:k.sourceEntityId==="fx-event"?activeStock.lines[0].exchangeRate:activeBill.lines[0].exchangeRate};}},
+    enterpriseJournalEntry:{findFirst:async({where})=>where.id==="fx-stock-j-2"?activeStock2:activeStock,findMany:async({where})=>[where.sourceEntityId==="fx-bill-2"?bill2:activeBill],count:async({where})=>["fx-other","fx-bill-2"].includes(where.sourceEntityId)?duplicateOther:revaluation},
+    enterpriseJournalReversal:{count:async()=>0},enterpriseExchangeRateSnapshot:{findUnique:async({where})=>{const k=where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode;return {...k,source:"ENTERPRISE_RATE",rateDate:day,rate:k.sourceEntityId==="fx-event"?activeStock.lines[0].exchangeRate:k.sourceEntityId==="fx-event-2"?activeStock2.lines[0].exchangeRate:k.sourceEntityId==="fx-bill-2"?bill2.lines[0].exchangeRate:activeBill.lines[0].exchangeRate};}},
   };
   const proof=()=>reader.proveUntouchedSupplierReturnFxSourceTx(tx,"org-a",{sourceMovementId:origin.id,supplierInvoiceId:invoice.id,quantity:d(2)});
   const denied=()=>assert.rejects(proof(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
@@ -708,6 +718,19 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   extraRows=[extraLine,extraLine];extraLedger=2;await denied();
   extraRows=[extraLine];extraLedger=1;
   assert.equal((await proof()).plan.payableFunctional.toFixed(),"39201.75");
+  extraRows=[...acquisitionRows,extraLine];extraLedger=3;
+  const multiple=await proof();
+  assert.equal(multiple.ledgerEvidence.basis,"ATTRIBUTED_OPEN_ACQUISITIONS");
+  assert.equal(multiple.ledgerEvidence.otherAcquisitionIds.join(","),"fx-bill-2");
+  assert.equal(multiple.ledgerEvidence.otherInvoiceIds.join(","),"fx-bill-2,fx-other");
+  assert.equal(multiple.plan.payableFunctional.toFixed(),"39201.75");
+  extraRows=[acquisitionRows[1]];extraLedger=1;await denied();
+  extraRows=acquisitionRows;extraLedger=2;
+  receiptMovements=[{id:secondaryOrigin.id},{id:"split"}];await denied();receiptMovements=[{id:secondaryOrigin.id}];
+  secondaryOrigin={...secondaryOrigin,inventoryItemId:origin.inventoryItemId};await denied();secondaryOrigin={...secondaryOrigin,inventoryItemId:"fx-item-2"};
+  activeAcquisition={...acquisitionInvoice,amountPaid:d(1)};await denied();activeAcquisition=acquisitionInvoice;
+  activeStock2={...stock2,lines:[{...stock2.lines[0],ledgerAccountId:"OPERATING_EXPENSE"},stock2.lines[1]]};await denied();activeStock2=stock2;
+  assert.equal((await proof()).plan.stockFunctional.toFixed(),"39201.75");
 }
 
 // DB adapter: independent verified source documents and journal proofs.

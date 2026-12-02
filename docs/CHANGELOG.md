@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 lot 2D.2b.2b (DRAFT)
+
+- Attribution de factures d'achats distinctes sur les comptes collectifs avec preuves de réception et de journal, QA ajoutée. Pas de mutation ni migration.
+
 ## 2026-12-02 — #1212 lot 2D.2b.2a (DRAFT)
 
 - Attribution de dettes distinctes sur compte collectif pour le lecteur FX, avec vérification des sources, snapshots et soldes, QA ajoutée. Lecture seule, aucune migration.

@@ -1,3 +1,5 @@
+> **#1212 lot 2D.2b.2b (DRAFT)** : preuve de sources non récursive pour acquisitions distinctes du même tiers, groupement journal/GRNI/Dette et authentification de chaque réception intacte. Lecture seule, CI requise.
+
 > **#1212 lot 2D.2b.2a (DRAFT)** : preuve bornée d'une dette collective avec factures de charges distinctes intactes, chaque source et snapshot authentifiés. Aucun posting FX ; autres acquisitions et ajustements GRNI non admis.
 
 > **#1212 correctif QA FX (DRAFT)** : correction du fixture de journal historique utilisé avant initialisation, détectée par les régressions CI. Toutes les assertions conservées, nouvelle CI nécessaire.
