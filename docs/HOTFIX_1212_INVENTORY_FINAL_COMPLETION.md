@@ -336,3 +336,7 @@ Le registre des lots affiche désormais les rappels hérités de la famille arti
 ### Lot 3A.1 — preuve de la source d'un inverse bancaire (DRAFT)
 
 Extraction du lecteur canonique du remboursement fournisseur confirmé (banque, mouvement de trésorerie, journal et lignes, tenant et devise), réutilisé par le calcul de capacité. Le prérequis interne d'inverse refuse les paiements rapprochés, les allocations, les rapprochements réservés ou confirmés, l'absence d'indépendance des quatre acteurs et les montants fonctionnels/transactionnels divergents. QA de délégates positive et négative ajoutée. Ce lecteur n'autorise aucune mutation et n'est pas exposé par API. Le service d'inverse devra encore verrouiller créance/paiement, revalider l'intégralité de la capacité, la validation assignée, la révision, les permissions/site et la période ouverte, puis prouver et appliquer atomiquement les inverses et le solde de trésorerie. Aucun nouveau schéma. CI et OWNER_E2E restent requis.
+
+### Correctif CI registre qualité — 02/12/2026
+
+Run 46950288892 sur 44fd575 : régression interrompue dans `qa-inventory-recall-failsafe-1212.mjs`, import alias quantity-display introuvable dans le VM isolé. Le loader QA existant charge désormais le vrai helper, sans mock de son résultat ni suppression d'assertions. Analyse syntaxique JS uniquement ; nouvelle exécution CI nécessaire.

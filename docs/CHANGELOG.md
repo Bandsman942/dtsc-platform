@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 correctif CI qualité (DRAFT)
+
+- Résolution de l'alias quantity-display dans le VM de QA rappel ; assertions conservées. CI requise.
+
 ## 2026-12-02 — #1212 lot 3A.1 (DRAFT)
 
 - Preuve source partagée du remboursement bancaire et prérequis interne de contrepassation, lecture seule et QA négative. Aucune mutation activée ni migration.

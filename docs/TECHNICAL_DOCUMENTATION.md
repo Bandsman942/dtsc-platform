@@ -1,3 +1,5 @@
+> **#1212 correctif CI qualité (DRAFT)** : charge le helper de quantité réel dans la QA rappel failsafe ; aucun test désactivé. CI requise.
+
 > **#1212 lot 3A.1 (DRAFT)** : preuve source canonique du remboursement bancaire et garde interne préalable à son inverse, sans mutation ni API nouvelle. CI requise ; service atomique et preuve historique de l'inverse restant.
 
 > **#1212 lots 6H / 7 (DRAFT)** : registre qualité Design 2.0, rappels effectifs avant pagination, quantités exactes et unité dans exports, garde PATCH, quatre recettes sectorielles enrichies. CI requise.

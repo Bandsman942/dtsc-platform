@@ -1,3 +1,4 @@
+import { workflowTestLoader } from "./lib/workflow-test-loader.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
@@ -74,6 +75,7 @@ const mocks = {
     },
   },
   "@/lib/enterprise/inventory/lot-allocation": {},
+  "@/lib/enterprise/inventory/quantity-display": workflowTestLoader({})("@/lib/enterprise/inventory/quantity-display"),
   "@/lib/enterprise/inventory/service": {
     requireInventoryStockAuthorityTx: async (_tx, org, actor, warehouse) => {
       assert.equal(org, "org-a");
