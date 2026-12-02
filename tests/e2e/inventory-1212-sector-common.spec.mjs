@@ -433,6 +433,7 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
       // recalled archived sister at another depot. No physical row is edited.
       const sister=await prisma.enterpriseStockLot.create({data:{...scope,warehouseId:secondWarehouseId,
         lotNumber:runKey+"-USABLE",expiryDate:iso(day(30)),status:"QUARANTINED",recallReference:"RECALL-LEGACY-"+runKey,
+        qualityReason:"Historical recall fixture: isolated sister batch",qualityChangedByUserId:actor,qualityChangedAt:new Date(),
         archivedAt:new Date(),createdByUserId:actor}});
       expect(sister.recallReference).toBeTruthy();
       const snapshot=()=>Promise.all([

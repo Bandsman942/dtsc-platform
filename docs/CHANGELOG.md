@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 reprise CI (DRAFT)
+
+- Corrige les fixtures #1228 et sectorielles de rappel, conserve les contraintes et ajoute une régression de rappel par couple article/lot.
+
 ## 2026-12-02 — #1212 lot 3A.2 (DRAFT)
 
 - Preuve historique de contrepassation bancaire : journal opposé, trésorerie, événement de paiement et séparation des acteurs. QA ajoutée ; aucune mutation ni libération de capacité activée.

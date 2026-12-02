@@ -1,3 +1,5 @@
+> **#1212 reprise CI** : fixture des totaux avec recherche bornée des rappels, contrôle multi-articles ; fixture PostgreSQL avec motif, acteur, date qualité. Aucun changement de garde métier.
+
 > **#1212 lot 3A.2 (DRAFT)** : preuve interne de l'inverse bancaire historisé, journal opposé et événement lié, sans mutation ni libération de capacité ; CI requise.
 
 > **#1212 correctif CI qualité (DRAFT)** : charge le helper de quantité réel dans la QA rappel failsafe ; aucun test désactivé. CI requise.
