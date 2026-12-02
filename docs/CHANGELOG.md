@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 lot 6G / 5 (DRAFT)
+
+- Exclusion des familles de lots rappelés de la disponibilité, des totaux et des nouvelles allocations, QA et recettes sectorielles ajoutées. Aucune migration.
+
 ## 2026-12-02 — #1212 lot 2D.3b.1 (DRAFT)
 
 - Liaison du gel FX à la version de soumission et à la décision d'approbation exactes, contrôles de concordance et QA négative. Aucune migration ni activation.

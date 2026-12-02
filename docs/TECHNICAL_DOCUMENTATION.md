@@ -1,3 +1,5 @@
+> **#1212 lot 6G / 5 (DRAFT)** : disponibilité et allocation FEFO unifiées avec les rappels multisites sur toutes les pages, réservations et préparation RETAIL ; quatre recettes HTTP sectorielles ajoutées. Stock physique inchangé. CI requise.
+
 > **#1212 lot 2D.3b.1 (DRAFT)** : gel FX lié à la version de soumission effectivement approuvée, rejet des preuves divergentes avant snapshot. Pas de mutation canonique activée ; CI requise.
 
 > **#1212 lot 2D.3b (DRAFT)** : contrat interne de gel du taux historique sur le dossier approuvé, verrou facture/demande et provenance immuable. Pas encore raccordé au dispatch canonique, CI requise.

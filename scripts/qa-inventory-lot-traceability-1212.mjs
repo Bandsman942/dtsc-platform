@@ -177,6 +177,23 @@ const parameters = { balances: stock, reservations: [], holds: [], quantity: 50,
 const assigned = allocationTools.planReservationLotAllocations(parameters);
 assert.equal(assigned.shortfall.toFixed(), "0");
 assert.equal(assigned.allocations.map(row => row.stockLotId + ":" + row.quantity).join(","), "early:30,late:20");
+// Cross-warehouse recall removes the batch from FEFO, without changing physical balances.
+const afterRecall=allocationTools.planReservationLotAllocations({...parameters,recalledLotIds:new Set(["early"])});
+assert.equal(afterRecall.allocations.map(row=>row.stockLotId+":"+row.quantity).join(","),"late:50");
+assert.equal(allocationTools.planReservationLotAllocations({...parameters,recalledLotIds:new Set(["early","late"])}).shortfall.toFixed(),"50");
+{
+  const calls=[];
+  const candidates=[{inventoryItemId:"sku-a",stockLotId:"local-a",stockLot:{lotNumber:"BATCH"}},{inventoryItemId:"sku-a",stockLotId:"local-a2",stockLot:{lotNumber:"BATCH"}},{inventoryItemId:"sku-b",stockLotId:"local-b",stockLot:{lotNumber:"BATCH"}},{inventoryItemId:"sku-a",stockLotId:"local-c",stockLot:{lotNumber:"OTHER"}}];
+  const tx={enterpriseStockLot:{findMany:async({where,select})=>{
+    calls.push(where);assert.equal(where.organizationId,"org-a");assert.equal(where.recallReference.not,null);
+    assert.equal(where.OR.length,3);assert.equal("warehouseId" in where,false);assert.equal("archivedAt" in where,false);
+    assert.equal(JSON.stringify(select),JSON.stringify({inventoryItemId:true,lotNumber:true}));
+    return [{inventoryItemId:"sku-a",lotNumber:"BATCH"}];
+  }}};
+  const recalled=await allocationTools.readRecalledLotIdsTx(tx,"org-a",candidates);
+  assert.equal([...recalled].sort().join(","),"local-a,local-a2");assert.equal(calls.length,1);
+  assert.equal((await allocationTools.readRecalledLotIdsTx(tx,"org-a",[])).size,0);assert.equal(calls.length,1);
+}
 const promise = { quantity: d(50), fulfilledQuantity: d(0), lotAllocations: assigned.allocations };
 assert.equal(allocationTools.reservationLotRemaining(promise, "early").toFixed(), "30");
 assert.equal(allocationTools.reservationLotRemaining(promise, "late").toFixed(), "20");

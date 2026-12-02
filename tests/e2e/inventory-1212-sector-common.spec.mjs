@@ -425,6 +425,38 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
       ])).toEqual(initial);
     } finally { await context.close(); }
   });
+  for(const sectorCode of sectors){
+    test(sectorCode+" — historical sister recall is excluded from all availability totals",async({browser})=>{
+      const {organizationId,warehouseId,secondWarehouseId,inventoryItemId,actor}=fixtureBySector.get(sectorCode);
+      const scope={organizationId,inventoryItemId};
+      // Deliberately simulate an old import with an AVAILABLE local lot and
+      // recalled archived sister at another depot. No physical row is edited.
+      const sister=await prisma.enterpriseStockLot.create({data:{...scope,warehouseId:secondWarehouseId,
+        lotNumber:runKey+"-USABLE",expiryDate:iso(day(30)),status:"QUARANTINED",recallReference:"RECALL-LEGACY-"+runKey,
+        archivedAt:new Date(),createdByUserId:actor}});
+      expect(sister.recallReference).toBeTruthy();
+      const snapshot=()=>Promise.all([
+        prisma.enterpriseInventoryBalance.findMany({where:scope,orderBy:{id:"asc"}}),
+        prisma.enterpriseStockMovement.findMany({where:scope,orderBy:{id:"asc"}}),
+        prisma.enterpriseInventoryCostLayer.findMany({where:scope,orderBy:{id:"asc"}}),
+      ]);
+      const before=await snapshot();
+      const context=await browser.newContext();
+      try{
+        await signIn(context,organizationId,adminEmail,adminPassword);
+        const result=await read(await context.request.get(baseUrl+"/api/enterprise/"+organizationId+"/inventory?warehouseId="+warehouseId+"&search="+runKey));
+        expect(result.status,JSON.stringify(result.body)).toBe(200);
+        expect(result.body.items[0]).toMatchObject({id:inventoryItemId,quantityOnHand:100,quantityAvailable:0,quantityReserved:0});
+        for(const totals of [result.body.quantityTotals,result.body.generalQuantityTotals,result.body.pageQuantityTotals]){
+          expect(totals.find(row=>row.metric==="sellable")?.value).toBe("0");
+          expect(totals.find(row=>row.metric==="onHand")?.value).toBe("100");
+        }
+        expect(JSON.stringify(result.body)).not.toContain(sister.id);
+        expect(JSON.stringify(result.body)).not.toContain(sister.recallReference);
+        expect(await snapshot()).toEqual(before);
+      }finally{await context.close();}
+    });
+  }
   test("A user belonging to the seeded organization cannot read or write isolated sector tenants", async ({ browser }) => {
     const target = fixtureBySector.get("PHARMACY");
     const context = await browser.newContext();
