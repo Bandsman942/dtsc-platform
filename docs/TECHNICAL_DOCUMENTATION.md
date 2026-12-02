@@ -1,3 +1,5 @@
+> **#1212 lot 3A.1 (DRAFT)** : preuve source canonique du remboursement bancaire et garde interne préalable à son inverse, sans mutation ni API nouvelle. CI requise ; service atomique et preuve historique de l'inverse restant.
+
 > **#1212 lots 6H / 7 (DRAFT)** : registre qualité Design 2.0, rappels effectifs avant pagination, quantités exactes et unité dans exports, garde PATCH, quatre recettes sectorielles enrichies. CI requise.
 
 > **#1212 lot 6G / 5 (DRAFT)** : disponibilité et allocation FEFO unifiées avec les rappels multisites sur toutes les pages, réservations et préparation RETAIL ; quatre recettes HTTP sectorielles ajoutées. Stock physique inchangé. CI requise.

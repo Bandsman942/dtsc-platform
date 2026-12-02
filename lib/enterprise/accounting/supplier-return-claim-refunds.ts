@@ -18,6 +18,70 @@ export async function lockSupplierClaimRefundTx(tx: Prisma.TransactionClient, or
   await tx.$queryRaw(Prisma.sql`SELECT id FROM "EnterpriseSupplierReturnRequest" WHERE id = ${claimId} AND "organizationId" = ${organizationId} FOR UPDATE`);
 }
 
+// Shared proof of the original confirmed bank refund. No journal or balance
+// may be changed by this reader. Reused by capacity and future domain inverse.
+export async function provePostedSupplierClaimRefundTx(
+  tx: Prisma.TransactionClient, organizationId: string, payment: EnterprisePayment,
+  claim: { id: string; organizationId: string; currencyCode: string; settlementClaimAccountId: string | null },
+  invoice: { businessPartyId: string | null },
+) {
+  if (claim.organizationId !== organizationId || payment.organizationId !== organizationId ||
+      payment.supplierReturnClaimId !== claim.id || !claim.settlementClaimAccountId ||
+      !invoice.businessPartyId || payment.businessPartyId !== invoice.businessPartyId ||
+      payment.paymentType !== SUPPLIER_RETURN_REFUND_TYPE || payment.direction !== "INBOUND" ||
+      payment.methodType !== "BANK_TRANSFER" || !payment.financialAccountId ||
+      payment.currencyCode !== claim.currencyCode || !payment.amount.isFinite() ||
+      !payment.amount.gt(0) || !payment.unallocatedAmount.isZero() || payment.reversedAt ||
+      !["CONFIRMED", "RECONCILED"].includes(payment.status) ||
+      !payment.confirmedAt || !payment.confirmedByUserId) return bad();
+  const [bank, treasury, entries] = await Promise.all([
+    tx.enterpriseFinancialAccount.findFirst({ where: { organizationId, id: payment.financialAccountId } }),
+    tx.enterpriseTreasuryTransaction.findMany({ where: { organizationId, paymentId: payment.id }, take: 2 }),
+    tx.enterpriseJournalEntry.findMany({ where: { organizationId, sourceEntityType: "EnterprisePayment", sourceEntityId: payment.id }, include: { lines: true }, take: 2 }),
+  ]);
+  const movement = treasury[0], entry = entries[0];
+  if (treasury.length !== 1 || entries.length !== 1 || !bank?.ledgerAccountId ||
+      movement.financialAccountId !== bank.id || movement.status !== "CONFIRMED" || movement.reversedAt ||
+      movement.transactionType !== SUPPLIER_RETURN_REFUND_TYPE || movement.direction !== "INBOUND" ||
+      movement.currencyCode !== claim.currencyCode || !movement.amount.equals(payment.amount) ||
+      movement.transactionDate.getTime() !== payment.paymentDate.getTime() ||
+      entry.status !== "POSTED" || !entry.postedAt || entry.reversedAt || entry.reversalOfEntryId ||
+      entry.postingEvent !== EVENT || entry.postingVersion !== 1 || entry.functionalCurrencyCode !== claim.currencyCode ||
+      !entry.totalDebit.equals(payment.amount) || !entry.totalCredit.equals(payment.amount) || entry.lines.length !== 2 ||
+      bank.ledgerAccountId === claim.settlementClaimAccountId ||
+      !entry.lines.some(line => line.ledgerAccountId === bank.ledgerAccountId && line.debit.equals(payment.amount) && line.credit.isZero()) ||
+      !entry.lines.some(line => line.ledgerAccountId === claim.settlementClaimAccountId && line.credit.equals(payment.amount) && line.debit.isZero()) ||
+      entry.lines.some(line => line.businessPartyId !== invoice.businessPartyId || line.transactionCurrencyCode !== claim.currencyCode || !line.exchangeRate?.equals(1)) ||
+      await tx.enterpriseJournalReversal.count({ where: { organizationId, OR: [{ originalEntryId: entry.id }, { reversalEntryId: entry.id }] } })) return bad();
+  return { bank, movement, entry };
+}
+
+/** Initial inverse source proof only, not an authorization or a mutation.
+ * The future service must additionally lock the claim and payment, recheck
+ * full claim capacity, RBAC/site, approval, revision and the open period. */
+export async function proveSupplierClaimRefundInverseSourceTx(
+  tx: Prisma.TransactionClient, organizationId: string, actorUserId: string,
+  payment: EnterprisePayment,
+  claim: { id: string; organizationId: string; currencyCode: string; settlementClaimAccountId: string | null },
+  invoice: { businessPartyId: string | null },
+) {
+  if (payment.status !== "CONFIRMED" || payment.reconciledAt ||
+      !actorUserId || !payment.approvedByUserId || !payment.initiatedByUserId ||
+      !payment.confirmedByUserId ||
+      new Set([payment.initiatedByUserId, payment.approvedByUserId, payment.confirmedByUserId, actorUserId]).size !== 4)
+    return bad();
+  const proof = await provePostedSupplierClaimRefundTx(tx, organizationId, payment, claim, invoice);
+  const [allocations, reconciliation] = await Promise.all([
+    tx.enterprisePaymentAllocation.count({ where: { organizationId, paymentId: payment.id } }),
+    tx.enterpriseReconciliationMatch.findFirst({ where: { organizationId, paymentId: payment.id,
+      status: { in: ["RESERVED", "CONFIRMED"] } }, select: { id: true } }),
+  ]);
+  if (allocations !== 0 || reconciliation || proof.entry.accountingDate.getTime() !== payment.paymentDate.getTime() ||
+      proof.entry.lines.some(line => !line.transactionAmount?.equals(payment.amount) ||
+        !line.functionalAmount?.equals(payment.amount))) return bad();
+  return proof;
+}
+
 export async function readSupplierClaimRefundEvidenceTx(
   tx: Prisma.TransactionClient, organizationId: string, claimId: string, excludePaymentId?: string,
   excludeCompensationId?: string,
@@ -71,25 +135,7 @@ export async function readSupplierClaimRefundEvidenceTx(
       continue;
     }
     if (!["CONFIRMED", "RECONCILED"].includes(payment.status) || !payment.confirmedAt || !payment.confirmedByUserId) return bad();
-    const [bank, treasury, entries] = await Promise.all([
-      tx.enterpriseFinancialAccount.findFirst({ where: { organizationId, id: payment.financialAccountId } }),
-      tx.enterpriseTreasuryTransaction.findMany({ where: { organizationId, paymentId: payment.id }, take: 2 }),
-      tx.enterpriseJournalEntry.findMany({ where: { organizationId, sourceEntityType: "EnterprisePayment", sourceEntityId: payment.id }, include: { lines: true }, take: 2 }),
-    ]);
-    const movement = treasury[0], entry = entries[0];
-    if (treasury.length !== 1 || entries.length !== 1 || !bank?.ledgerAccountId ||
-        movement.financialAccountId !== bank.id || movement.status !== "CONFIRMED" || movement.reversedAt ||
-        movement.transactionType !== SUPPLIER_RETURN_REFUND_TYPE || movement.direction !== "INBOUND" ||
-        movement.currencyCode !== claim.currencyCode || !movement.amount.equals(payment.amount) ||
-        movement.transactionDate.getTime() !== payment.paymentDate.getTime() ||
-        entry.status !== "POSTED" || !entry.postedAt || entry.reversedAt || entry.reversalOfEntryId ||
-        entry.postingEvent !== EVENT || entry.postingVersion !== 1 || entry.functionalCurrencyCode !== claim.currencyCode ||
-        !entry.totalDebit.equals(payment.amount) || !entry.totalCredit.equals(payment.amount) || entry.lines.length !== 2 ||
-        bank.ledgerAccountId === claim.settlementClaimAccountId ||
-        !entry.lines.some(line => line.ledgerAccountId === bank.ledgerAccountId && line.debit.equals(payment.amount) && line.credit.isZero()) ||
-        !entry.lines.some(line => line.ledgerAccountId === claim.settlementClaimAccountId && line.credit.equals(payment.amount) && line.debit.isZero()) ||
-        entry.lines.some(line => line.businessPartyId !== invoice.businessPartyId || line.transactionCurrencyCode !== claim.currencyCode || !line.exchangeRate?.equals(1)) ||
-        await tx.enterpriseJournalReversal.count({ where: { organizationId, OR: [{ originalEntryId: entry.id }, { reversalEntryId: entry.id }] } })) return bad();
+    await provePostedSupplierClaimRefundTx(tx, organizationId, payment, claim, invoice);
     refunded = refunded.plus(payment.amount);
   }
   const compensations = await tx.enterpriseSupplierClaimCompensation.findMany({

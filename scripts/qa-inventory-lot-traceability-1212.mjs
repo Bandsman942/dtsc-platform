@@ -1711,6 +1711,45 @@ console.log("Recovery concurrency normalizes only known transaction conflicts; u
 mocks["@/lib/enterprise/accounting/supplier-return-payment-proof"] = supplierPaymentProof;
 const compensationService = load("lib/enterprise/accounting/supplier-return-claim-refunds.ts");
 const cmpDate = new Date("2026-11-20T00:00:00Z");
+/* Lot 3: original bank refund proof (read-only); no mutation delegate. */
+const inverseRefundClaim = {id:"refund-claim",organizationId:"org-a",currencyCode:"USD",settlementClaimAccountId:"claim-ledger"};
+const inverseRefundInvoice = {businessPartyId:"refund-party"};
+const inverseRefundPayment = {id:"refund-pay",organizationId:"org-a",supplierReturnClaimId:"refund-claim",
+  paymentType:"SUPPLIER_RETURN_REFUND",direction:"INBOUND",methodType:"BANK_TRANSFER",currencyCode:"USD",
+  financialAccountId:"refund-bank",businessPartyId:"refund-party",amount:d(9),unallocatedAmount:d(0),
+  status:"CONFIRMED",confirmedAt:cmpDate,confirmedByUserId:"refund-confirmer",approvedByUserId:"refund-approver",
+  initiatedByUserId:"refund-initiator",paymentDate:cmpDate,reversedAt:null,reconciledAt:null};
+const inverseRefundBank={id:"refund-bank",ledgerAccountId:"bank-ledger"};
+const inverseRefundMovement={financialAccountId:"refund-bank",status:"CONFIRMED",reversedAt:null,
+  transactionType:"SUPPLIER_RETURN_REFUND",direction:"INBOUND",currencyCode:"USD",amount:d(9),transactionDate:cmpDate};
+const inverseRefundEntry={id:"refund-journal",status:"POSTED",postedAt:cmpDate,reversedAt:null,reversalOfEntryId:null,
+  postingEvent:"SUPPLIER_RETURN_REFUND_CONFIRMED",postingVersion:1,functionalCurrencyCode:"USD",
+  accountingDate:cmpDate,totalDebit:d(9),totalCredit:d(9),lines:[
+    {ledgerAccountId:"bank-ledger",debit:d(9),credit:d(0),businessPartyId:"refund-party",transactionCurrencyCode:"USD",exchangeRate:d(1),transactionAmount:d(9),functionalAmount:d(9)},
+    {ledgerAccountId:"claim-ledger",debit:d(0),credit:d(9),businessPartyId:"refund-party",transactionCurrencyCode:"USD",exchangeRate:d(1),transactionAmount:d(9),functionalAmount:d(9)}
+  ]};
+let inverseRefundAllocationCount=0,inverseRefundMatch=null,inverseRefundReversalCount=0;
+const inverseRefundTx={
+  enterpriseFinancialAccount:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"refund-bank");return inverseRefundBank;}},
+  enterpriseTreasuryTransaction:{findMany:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.paymentId,"refund-pay");return [inverseRefundMovement];}},
+  enterpriseJournalEntry:{findMany:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.sourceEntityId,"refund-pay");assert.equal(where.sourceEntityType,"EnterprisePayment");return [inverseRefundEntry];}},
+  enterpriseJournalReversal:{count:async({where})=>{assert.equal(where.organizationId,"org-a");return inverseRefundReversalCount;}},
+  enterprisePaymentAllocation:{count:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.paymentId,"refund-pay");return inverseRefundAllocationCount;}},
+  enterpriseReconciliationMatch:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.paymentId,"refund-pay");return inverseRefundMatch;}},
+};
+const inverseRefundRead=(payment=inverseRefundPayment,actor="refund-independent",claim=inverseRefundClaim)=>
+  compensationService.proveSupplierClaimRefundInverseSourceTx(inverseRefundTx,"org-a",actor,payment,claim,inverseRefundInvoice);
+const inverseRefundRefusal={code:"SUPPLIER_RETURN_REFUND_EVIDENCE_REQUIRED",status:409};
+assert.equal((await inverseRefundRead()).entry.id,"refund-journal");
+for(const actor of ["refund-initiator","refund-approver","refund-confirmer"])await assert.rejects(inverseRefundRead(inverseRefundPayment,actor),inverseRefundRefusal);
+for(const [field,value] of [["status","RECONCILED"],["organizationId","org-b"],["supplierReturnClaimId","other-claim"],["reconciledAt",cmpDate]])await assert.rejects(inverseRefundRead({...inverseRefundPayment,[field]:value}),inverseRefundRefusal);
+inverseRefundAllocationCount=1;await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundAllocationCount=0;
+inverseRefundMatch={id:"match"};await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundMatch=null;
+inverseRefundReversalCount=1;await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundReversalCount=0;
+inverseRefundEntry.lines[0].functionalAmount=d(8);await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundEntry.lines[0].functionalAmount=d(9);
+inverseRefundMovement.amount=d(8);await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundMovement.amount=d(9);
+console.log("Supplier bank refund inverse source proof: actor independence, tenant, journals, treasury, allocation and reconciliation checks; no mutation");
+
 const cmpCreditDate = new Date("2026-11-19T00:00:00Z");
 const cmpInvoice = {id:"target-invoice",organizationId:"org-a",number:"INV-TARGET",supplierId:"supplier-a",
   businessPartyId:"party-a",currencyCode:"USD",status:"POSTED",archivedAt:null,postedAt:cmpDate,invoiceDate:cmpDate,

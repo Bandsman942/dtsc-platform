@@ -1,3 +1,7 @@
+## 2026-12-02 — #1212 lot 3A.1 (DRAFT)
+
+- Preuve source partagée du remboursement bancaire et prérequis interne de contrepassation, lecture seule et QA négative. Aucune mutation activée ni migration.
+
 ## 2026-12-02 — #1212 lots 6H / 7 (DRAFT)
 
 - Registre des lots : cohérence des rappels, filtres et métriques, quantités historiques exactes et unité, export enrichi, garde des modifications et recettes HTTP. Aucune migration.
