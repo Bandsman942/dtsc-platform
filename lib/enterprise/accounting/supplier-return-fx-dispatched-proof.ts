@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type EnterpriseExchangeRateSnapshot } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { assertSupplierReturnJournalBasisTx, assertSupplierReturnCreditDateTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 import { assertSupplierReturnSettlementCoveredTx } from "@/lib/enterprise/accounting/supplier-return-settlement";
@@ -158,7 +158,7 @@ export async function proveDispatchedSupplierReturnFxBasisTx(
     !request.totalCost.times(rate).toDecimalPlaces(6,Prisma.Decimal.ROUND_HALF_UP).eq(plan.stockFunctional))return fail();
   const provenance=`SUPPLIER_RETURN_HISTORICAL:${receiptJournal.id}:${bill.id}`;
   for(const [type,id] of [["EnterpriseSupplierReturnRequest",request.id],["EnterpriseInventoryAccountingEvent",dispatch.id]]){
-    const snapshot=await tx.enterpriseExchangeRateSnapshot.findUnique({where:{organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode:{
+    const snapshot:EnterpriseExchangeRateSnapshot|null=await tx.enterpriseExchangeRateSnapshot.findUnique({where:{organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode:{
       organizationId,sourceEntityType:type,sourceEntityId:id,sourceCurrencyCode:currency,targetCurrencyCode:functional}}});
     if(!snapshot||snapshot.organizationId!==organizationId||snapshot.sourceEntityType!==type||snapshot.sourceEntityId!==id||
       snapshot.sourceCurrencyCode!==currency||snapshot.targetCurrencyCode!==functional||!snapshot.rate.eq(rate)||

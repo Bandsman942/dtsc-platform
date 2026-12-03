@@ -1,3 +1,7 @@
+## 2026-12-03 — Correctif TS7022 #1212
+
+- Typage Prisma explicite du snapshot historique post-dispatch ; contrôles inchangés.
+
 ## 2026-12-03 — #1212 lot 2D.3f (DRAFT)
 
 - Preuve physique et décision immuable post-dispatch FX ; harmonisation du périmètre isolé au gel de la preuve, sans activation utilisateur.
