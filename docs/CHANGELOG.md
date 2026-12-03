@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3i (DRAFT)
+
+- Préflight FX : rejet anticipé des journaux inversés ou ambigus et dimensions analytiques non prises en charge par la preuve durable ; QA étendue, aucune activation.
+
 ## 2026-12-03 — #1212 lot 2D.3h (DRAFT)
 
 - Raccordement de l'avoir FX au moteur comptable canonique et contrôle final de l'allocation, du journal et des projections avant réconciliation. Préflight et certification restent nécessaires.

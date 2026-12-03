@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3i (DRAFT)** : alignement des preuves de journaux FX avant gel et après expédition ; refus des dimensions analytiques libres et reconnaissances de facture inversées ou ambiguës. CI requise ; parcours FX non activé.
+
 > **#1212 lot 2D.3h (DRAFT)** : branche historique pour avoir lié FX, deux transitions canoniques, contrôle après allocation et avant RECONCILED ; période ouverte et snapshot historique. Préflight d'expédition et certification non terminés.
 
 > **#1212 lot 2D.3g (DRAFT)** : préparation de l'avoir FX canonique à partir du lecteur durable, paire fournisseur/GRNI, snapshot source avec provenance historique ; CI et intégration restantes.

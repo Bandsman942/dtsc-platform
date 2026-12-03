@@ -71,7 +71,7 @@ async function readUntouchedFxAcquisitionBasisTx(
     tx.pharmacyProductExtension.count({where:{organizationId,catalogItemId:line.catalogItemId}}),
     tx.enterpriseSectorInventoryEvent.count({where:{organizationId,catalogItemId:line.catalogItemId}}),
     tx.enterpriseJournalEntry.findFirst({where:{organizationId,id:receiptEvent.journalEntryId!},include:{lines:true}}),
-    tx.enterpriseJournalEntry.findMany({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:invoice.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:"POSTED"},include:{lines:true},take:2}),
+    tx.enterpriseJournalEntry.findMany({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:invoice.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:{in:["POSTED","REVERSED"]}},include:{lines:true},take:2}),
   ]);
   if(!receiptLine||!item||competing!==1||!stockLink||!operational||credits||returns||pharmacy||sector||
     !receiptJournal?.postedAt||invoiceJournals.length!==1||
@@ -82,7 +82,7 @@ async function readUntouchedFxAcquisitionBasisTx(
   const catalogLink=await tx.enterprisePurchaseItemCatalogLink.findFirst({where:{organizationId,purchaseItemId:receiptLine.purchaseItemId,catalogItemId:line.catalogItemId,expectedItemType:"GOODS"}});
   if(!catalogLink||catalogLink.unitConversionJson!=null)return fail();
   const journal=invoiceJournals[0];
-  if(!journal.postedAt||receiptJournal.postedAt>journal.postedAt||journal.accountingDate.getTime()!==invoice.invoiceDate.getTime())return fail();
+  if(journal.status!=="POSTED"||!journal.postedAt||receiptJournal.postedAt>journal.postedAt||journal.accountingDate.getTime()!==invoice.invoiceDate.getTime())return fail();
   const basis={currencyCode:invoice.currencyCode,functionalCurrencyCode:config.functionalCurrencyCode,total:invoice.grandTotal};
   const [receiptProof,invoiceProof]=await Promise.all([
     assertSupplierReturnJournalBasisTx(tx,organizationId,receiptJournal,{...basis,sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:receiptEvent.id,postingEvent:"INVENTORY_RECEIPT_VALUED"}),
@@ -109,10 +109,10 @@ async function readUntouchedFxAcquisitionBasisTx(
   if(!warehouse?.siteId)return fail();
   const receiptDimensions=(l:typeof journal.lines[number])=>
     l.inventoryItemId===origin.inventoryItemId&&l.siteId===warehouse.siteId&&
-    l.businessPartyId==null&&l.projectId==null&&l.departmentId==null&&l.assetId==null;
+    l.businessPartyId==null&&l.projectId==null&&l.departmentId==null&&l.assetId==null&&!l.analyticReference;
   const invoiceDimensions=(l:typeof journal.lines[number])=>
     l.businessPartyId===invoice.businessPartyId&&l.inventoryItemId==null&&
-    l.siteId==null&&l.projectId==null&&l.departmentId==null&&l.assetId==null;
+    l.siteId==null&&l.projectId==null&&l.departmentId==null&&l.assetId==null&&!l.analyticReference;
   if(!receiptJournal.lines.every(receiptDimensions)||!journal.lines.every(invoiceDimensions))return fail();
   const transactionAmount=exactInventoryQuantity(input.quantity).times(line.unitPrice);
   if(transactionAmount.decimalPlaces()>6)return fail();

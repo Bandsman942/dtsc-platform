@@ -678,7 +678,7 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const acquisitionRows=bill2.lines.map(l=>({...l,journalEntry:bill2}));
   let activeAcquisition=acquisitionInvoice,activeStock2=stock2,receiptMovements=[{id:secondaryOrigin.id}],secondaryOriginal=2,secondaryOther=0;
   let activeOther=expenseInvoice,extraRows=[],duplicateOther=1;
-  let activeInvoice=invoice,activeBill=bill,activeStock=stock,revaluation=0,creditCount=0,badLink=false,extraLedger=0,originalLedger=4;
+  let activeInvoice=invoice,activeBill=bill,activeStock=stock,revaluation=0,creditCount=0,badLink=false,extraLedger=0,originalLedger=4,duplicateBill=false;
   const tx={enterpriseFinanceConfiguration:{findUnique:async()=>({functionalCurrencyCode:"CDF",automaticPostingEnabled:true,inventoryValuationMethod:"WEIGHTED_AVERAGE"})},
     enterpriseSupplierInvoice:{findFirst:async({where})=>where.id==="fx-other"?activeOther:where.id==="fx-bill-2"?activeAcquisition:activeInvoice,count:async()=>1},
     enterpriseStockMovement:{findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(take,2);return where.sourceEntityId==="fx-receipt-2"?receiptMovements:[];}},
@@ -704,7 +704,7 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
       if(where.journalEntryId.notIn){assert.equal(where.journalEntryId.notIn.join(","),"fx-stock-j,fx-bill-j");return extraLedger;}
       assert.equal(where.journalEntryId.in.join(","),"fx-stock-j,fx-bill-j");return originalLedger;
     }},
-    enterpriseJournalEntry:{findFirst:async({where})=>where.id==="fx-stock-j-2"?activeStock2:activeStock,findMany:async({where})=>[where.sourceEntityId==="fx-bill-2"?bill2:activeBill],count:async({where})=>["fx-other","fx-bill-2"].includes(where.sourceEntityId)?duplicateOther:revaluation},
+    enterpriseJournalEntry:{findFirst:async({where})=>where.id==="fx-stock-j-2"?activeStock2:activeStock,findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.status.in.join(","),"POSTED,REVERSED");assert.equal(take,2);return where.sourceEntityId==="fx-bill-2"?[bill2]:duplicateBill?[activeBill,{...activeBill,id:"fx-duplicate-reversed",status:"REVERSED"}]:[activeBill];},count:async({where})=>["fx-other","fx-bill-2"].includes(where.sourceEntityId)?duplicateOther:revaluation},
     enterpriseJournalReversal:{count:async()=>0},enterpriseExchangeRateSnapshot:{findUnique:async({where})=>{const k=where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode;return {...k,source:"ENTERPRISE_RATE",rateDate:day,rate:k.sourceEntityId==="fx-event"?activeStock.lines[0].exchangeRate:k.sourceEntityId==="fx-event-2"?activeStock2.lines[0].exchangeRate:k.sourceEntityId==="fx-bill-2"?bill2.lines[0].exchangeRate:activeBill.lines[0].exchangeRate};}},
   };
   const proof=()=>reader.proveUntouchedSupplierReturnFxSourceTx(tx,"org-a",{sourceMovementId:origin.id,supplierInvoiceId:invoice.id,quantity:d(2)});
@@ -723,6 +723,10 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   activeBill={...bill,lines:[{...bill.lines[0],businessPartyId:"foreign-party"},bill.lines[1]]};await denied();activeBill=bill;
   activeStock={...stock,lines:[{...stock.lines[0],siteId:"foreign-site"},stock.lines[1]]};await denied();activeStock=stock;
   activeInvoice={...invoice,businessPartyId:null};await denied();activeInvoice=invoice;
+  activeStock={...stock,lines:[{...stock.lines[0],analyticReference:"unexpected-dimension"},stock.lines[1]]};await denied();activeStock=stock;
+  activeBill={...bill,lines:[bill.lines[0],{...bill.lines[1],analyticReference:"unexpected-dimension"}]};await denied();activeBill=bill;
+  activeBill={...bill,status:"REVERSED"};await denied();activeBill=bill;
+  duplicateBill=true;await denied();duplicateBill=false;
   const verified=await proof();
   assert.equal(verified.ledgerEvidence.basis,"ISOLATED_ORIGINAL_ENTRIES");
   assert.equal(verified.ledgerEvidence.originalLedgerLines,4);assert.equal(verified.ledgerEvidence.otherLedgerLines,0);
@@ -818,6 +822,9 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   assert.equal(writes,0);
   extraLedger=1;extraRows=[extraLine];await deniedFreeze();extraLedger=0;extraRows=[];
   assert.equal(writes,0,"Wider preview must not authorize a dispatch which the credit reader cannot reconcile");
+  activeBill={...bill,lines:[{...bill.lines[0],analyticReference:"unexpected-dimension"},bill.lines[1]]};await deniedFreeze();activeBill=bill;
+  duplicateBill=true;await deniedFreeze();duplicateBill=false;
+  assert.equal(writes,0,"A source which cannot be reconciled after dispatch must not freeze an FX snapshot");
   const frozen=await doFreeze();
   assert.equal(frozen.snapshotId,"fx-frozen");assert.equal(storedSnapshot.rate.toFixed(),"2800.125");
   assert.equal(storedSnapshot.source,"SUPPLIER_RETURN_HISTORICAL:fx-stock-j:fx-bill-j");
