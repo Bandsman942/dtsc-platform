@@ -254,7 +254,7 @@ export async function assertReconciledMixedSupplierReturnPoolTx(
 }
 
 type PayableCapacityInput = { outstandingAmount: Prisma.Decimal; currencyCode: string };
-type ReservedReturn = { totalCost: Prisma.Decimal; recoverableTaxAmount: Prisma.Decimal; currencyCode: string; settlementPayableAmount?: Prisma.Decimal|null; settlementClaimAmount?: Prisma.Decimal|null };
+type ReservedReturn = { historicalFxPending?: boolean; totalCost: Prisma.Decimal; recoverableTaxAmount: Prisma.Decimal; currencyCode: string; settlementPayableAmount?: Prisma.Decimal|null; settlementClaimAmount?: Prisma.Decimal|null };
 
 export function supplierReturnPayableCapacity(payable: PayableCapacityInput, pending: ReservedReturn[]) {
   const validMoney = (value: Prisma.Decimal) => value.isFinite() && value.gte(0) && value.decimalPlaces() <= 6;
@@ -272,22 +272,40 @@ export function supplierReturnPayableCapacity(payable: PayableCapacityInput, pen
     }
     return sum.plus(gross);
   },new Prisma.Decimal(0));
+  // Until historical FX reconciliation supports intervening allocations, the
+  // entire unpaid invoice must remain available for its exact credit proof.
+  // This is a temporary availability restriction, not a new debt or credit.
+  if (pending.some(row=>row.historicalFxPending)) {
+    if (pending.length!==1 || reserved.gt(payable.outstandingAmount) || pending[0].settlementClaimAmount!=null || pending[0].settlementPayableAmount!=null) return fail();
+    return {reserved:payable.outstandingAmount,available:new Prisma.Decimal(0)};
+  }
   return { reserved, available:Prisma.Decimal.max(0,payable.outstandingAmount.minus(reserved)) };
+}
+
+/** A persisted return-specific FX snapshot identifies an in-flight historical
+ * credit contract even if the current functional currency configuration changes.
+ * Do not infer the reservation from a current exchange rate. */
+async function readHistoricalFxPendingReturnIdsTx(tx:Prisma.TransactionClient,organizationId:string,ids:string[]) {
+  if(!ids.length)return new Set<string>();
+  const rows=await tx.enterpriseExchangeRateSnapshot.findMany({where:{organizationId,sourceEntityType:"EnterpriseSupplierReturnRequest",sourceEntityId:{in:ids}},select:{sourceEntityId:true},distinct:["sourceEntityId"]});
+  return new Set(rows.map(row=>row.sourceEntityId));
 }
 
 /** Page-bounded summary, never expose return motives or approval identities
  * to a Finance-only reader. Call inside the same snapshot as the balances. */
 export async function supplierReturnFinanceProjectionTx(tx: Prisma.TransactionClient, organizationId: string, invoiceIds: string[]) {
-  if (!invoiceIds.length) return new Map<string, { id:string; reference:string; status:string; purchaseId:string; sourceMovementId:string; totalCost:Prisma.Decimal; recoverableTaxAmount:Prisma.Decimal; currencyCode:string; supplierCreditNoteId:string|null; settlementPayableAmount:Prisma.Decimal|null; settlementClaimAmount:Prisma.Decimal|null }>();
+  if (!invoiceIds.length) return new Map<string, { id:string; reference:string; status:string; purchaseId:string; sourceMovementId:string; totalCost:Prisma.Decimal; recoverableTaxAmount:Prisma.Decimal; currencyCode:string; supplierCreditNoteId:string|null; settlementPayableAmount:Prisma.Decimal|null; settlementClaimAmount:Prisma.Decimal|null; historicalFxPending:boolean }>();
   const rows = await tx.enterpriseSupplierReturnRequest.findMany({where:{organizationId,supplierInvoiceId:{in:invoiceIds},status:{in:["DISPATCHED","RECONCILED"]}},
     orderBy:[{status:"asc"},{dispatchedAt:"desc"},{id:"desc"}],
     select:{id:true,supplierInvoiceId:true,reference:true,status:true,purchaseId:true,sourceMovementId:true,totalCost:true,recoverableTaxAmount:true,currencyCode:true,supplierCreditNoteId:true,settlementPayableAmount:true,settlementClaimAmount:true}});
   // DISPATCHED sorts before RECONCILED; retain the active reservation or latest closed return.
-  return new Map(rows.slice().reverse().map(row=>[row.supplierInvoiceId,row]));
+  const fx=await readHistoricalFxPendingReturnIdsTx(tx,organizationId,rows.filter(row=>row.status==="DISPATCHED").map(row=>row.id));
+  return new Map(rows.slice().reverse().map(row=>[row.supplierInvoiceId,{...row,historicalFxPending:row.status==="DISPATCHED"&&fx.has(row.id)}]));
 }
 
 export async function assertSupplierPaymentCapacityTx(tx: Prisma.TransactionClient, organizationId: string, payable: { supplierInvoiceId: string; outstandingAmount: Prisma.Decimal; currencyCode: string }, amount: Prisma.Decimal) {
-  const pending = await tx.enterpriseSupplierReturnRequest.findMany({ where: { organizationId, supplierInvoiceId: payable.supplierInvoiceId, status: "DISPATCHED" }, select: { totalCost: true, recoverableTaxAmount: true, currencyCode: true, settlementPayableAmount:true, settlementClaimAmount:true } });
+  const pending = await tx.enterpriseSupplierReturnRequest.findMany({ where: { organizationId, supplierInvoiceId: payable.supplierInvoiceId, status: "DISPATCHED" }, select: { id:true,totalCost: true, recoverableTaxAmount: true, currencyCode: true, settlementPayableAmount:true, settlementClaimAmount:true } });
+  const fx=await readHistoricalFxPendingReturnIdsTx(tx,organizationId,pending.map(row=>row.id));
   const compensations = await tx.enterpriseSupplierClaimCompensation.findMany({
     where: { organizationId, payable: { supplierInvoiceId: payable.supplierInvoiceId }, status: { in: ["PENDING_APPROVAL", "APPROVED"] } },
     select: { amount: true, currencyCode: true }, take: 101,
@@ -295,7 +313,7 @@ export async function assertSupplierPaymentCapacityTx(tx: Prisma.TransactionClie
   if (compensations.length > 100 || compensations.some(row => row.currencyCode !== payable.currencyCode ||
     !row.amount.isFinite() || !row.amount.gt(0))) return fail();
   const reservedCompensation = compensations.reduce((sum,row)=>sum.plus(row.amount),new Prisma.Decimal(0));
-  const { reserved: reservedReturns } = supplierReturnPayableCapacity(payable, pending);
+  const { reserved: reservedReturns } = supplierReturnPayableCapacity(payable, pending.map(row=>({...row,historicalFxPending:fx.has(row.id)})));
   const reserved = reservedReturns.plus(reservedCompensation);
   const available = Prisma.Decimal.max(0,payable.outstandingAmount.minus(reserved));
   if (reserved.gt(payable.outstandingAmount) || amount.gt(available)) throw new EnterpriseAccountingError("SUPPLIER_RETURN_PAYABLE_RESERVED", 409, { reservedAmount: reserved.toFixed(), allocatableAmount: available.toFixed(), currencyCode: payable.currencyCode });

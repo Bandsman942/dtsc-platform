@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3j (DRAFT)
+
+- Protection de la dette contre une allocation intercalaire pendant la réconciliation FX ; projection et mutation partagent la capacité canonique. Aucune activation.
+
 ## 2026-12-03 — #1212 lot 2D.3i (DRAFT)
 
 - Préflight FX : rejet anticipé des journaux inversés ou ambigus et dimensions analytiques non prises en charge par la preuve durable ; QA étendue, aucune activation.
