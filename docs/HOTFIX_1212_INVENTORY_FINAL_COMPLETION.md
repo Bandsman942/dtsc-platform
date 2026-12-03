@@ -408,3 +408,7 @@ Le lecteur post-dispatch vérifie également le mouvement d'entrée d'origine, l
 ### Correctif compilation 2D.3f (03/12/2026)
 
 CI de `6e02b87` : Quality gates 47180739633, job 144519172862, erreur TS7022 sur `snapshot` dans le lecteur post-dispatch ; annotation explicite `EnterpriseExchangeRateSnapshot | null`, sans désactiver le contrôle strict ni modifier les conditions. Publication groupée avec 2D.3f ; nouvelle CI nécessaire.
+
+### Lot 2D.3g — préparation du posting historique de l'avoir
+
+Le bridge interne reconstruit la preuve durable via `proveDispatchedSupplierReturnFxBasisTx` sous verrou facture, contrôle le document canonique (type, source, date, référence, devise, exactement deux lignes, tiers et dimensions), puis prépare Débit Fournisseurs / Crédit GRNI au taux historique. Snapshot immuable par source avoir, provenance et date d'origine, upsert sans écrasement, refus des divergences. QA de délégates avec vraie preuve durable : 14 USD à 2800.125 donnent 39201.75 CDF sur chaque côté ; refus de document, tiers, compte, dimension, montant, autre écriture et snapshot contradictoires. Syntaxe JS contrôlée uniquement. Aucun raccordement du bridge au moteur ni activation utilisateur ; restant : intégration aux deux transitions canoniques, preuve finale après allocation, préflight FX et E2E PostgreSQL. Aucune migration.

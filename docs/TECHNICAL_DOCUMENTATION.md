@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3g (DRAFT)** : préparation de l'avoir FX canonique à partir du lecteur durable, paire fournisseur/GRNI, snapshot source avec provenance historique ; CI et intégration restantes.
+
 > **Correctif TS7022 #1212** : type Prisma explicite du snapshot post-dispatch, aucun assouplissement du type-check. Nouvelle CI requise.
 
 > **#1212 lot 2D.3f (DRAFT)** : preuve post-dispatch de l'origine physique, de la couche résiduelle, du solde et de la décision indépendante ; gel limité au même périmètre isolé que l'avoir. Aucune mutation FX activée ; tests CI nécessaires.

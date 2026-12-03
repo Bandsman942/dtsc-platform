@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3g (DRAFT)
+
+- Bridge de préparation de l'avoir fournisseur FX à partir de preuve durable, paire fournisseur/GRNI et snapshot historique immuable. Pas d'activation.
+
 ## 2026-12-03 — Correctif TS7022 #1212
 
 - Typage Prisma explicite du snapshot historique post-dispatch ; contrôles inchangés.

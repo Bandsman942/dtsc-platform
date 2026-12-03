@@ -939,6 +939,36 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   settlementDenied=true;await denyCredit();settlementDenied=false;
   remapped=true;await denyCredit();remapped=false;
   assert.equal((await proveCredit()).functionalAmount.toFixed(),"39201.75");
+  credit.number="CN-FX-1";
+  const creditDoc={organizationId:"org-a",sourceEntityType:"EnterpriseSupplierCreditNote",sourceEntityId:credit.id,sourceModule:"FINANCE_PAYABLES",
+    journalType:"PURCHASES",accountingDate:creditAt,documentDate:creditAt,reference:credit.number,description:"Supplier credit",currencyCode:"USD",
+    lines:[{accountMappingKey:"ACCOUNTS_PAYABLE",description:"Payable reduction",debit:d(14),transactionAmount:d(14),transactionCurrencyCode:"USD",businessPartyId:"fx-party"},
+      {accountMappingKey:"GOODS_RECEIVED_CLEARING",description:"Return clearing",credit:d(14),transactionAmount:d(14),transactionCurrencyCode:"USD",businessPartyId:"fx-party"}]};
+  const proofKey="@/lib/enterprise/accounting/supplier-return-fx-dispatched-proof",oldProofModule=mocks[proofKey];
+  mocks[proofKey]=postDispatch;
+  mocks[resolverKey]={resolveSemanticPostingAccount:async(_tx,input)=>({id:remapped&&input.mappingKey==="GOODS_RECEIVED_CLEARING"?"changed":input.mappingKey})};
+  const creditBridge=load("lib/enterprise/accounting/supplier-return-fx-credit-posting-basis.ts");
+  mocks[proofKey]=oldProofModule;mocks[resolverKey]=previousResolver;
+  const creditInput={requestId:approved.id,creditId:credit.id,functionalCurrencyCode:"CDF",document:creditDoc};
+  const prepareCredit=(changes={})=>creditBridge.prepareHistoricalSupplierReturnCreditLinesTx(durableTx,"org-a",{...creditInput,...changes});
+  const preparedCredit=await prepareCredit();
+  assert.equal(preparedCredit.totalDebit.toFixed(),"39201.75");assert.equal(preparedCredit.totalCredit.toFixed(),"39201.75");
+  assert.ok(preparedCredit.lines.every(l=>l.exchangeRate.eq("2800.125")&&l.transactionAmount.eq(14)&&l.businessPartyId==="fx-party"));
+  const denyCreditBridge=changes=>assert.rejects(prepareCredit(changes),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
+  await denyCreditBridge({functionalCurrencyCode:"EUR"});
+  for(const change of [{reference:"wrong"},{sourceEntityId:"wrong"},{journalType:"GENERAL"},{functionalBalanceMappings:{debitShortfall:"FX_LOSS",creditShortfall:"FX_GAIN"}},
+    {lines:[{...creditDoc.lines[0],businessPartyId:"wrong"},creditDoc.lines[1]]},{lines:[{...creditDoc.lines[0],transactionAmount:d(15)},creditDoc.lines[1]]},
+    {lines:[{...creditDoc.lines[0],inventoryItemId:"fx-item"},creditDoc.lines[1]]},{lines:[{...creditDoc.lines[0],accountMappingKey:"OPERATING_EXPENSE"},creditDoc.lines[1]]},
+    {lines:[creditDoc.lines[0],creditDoc.lines[0]]}])await denyCreditBridge({document:{...creditDoc,...change}});
+  unknownLedger=1;await denyCreditBridge({});unknownLedger=0;
+  let creditSnapshot=null,creditSnapshotWrites=0;
+  durableTx.enterpriseExchangeRateSnapshot.upsert=async({where,create,update})=>{
+    assert.equal(where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode.sourceEntityId,credit.id);assert.equal(Object.keys(update).length,0);
+    if(!creditSnapshot){creditSnapshot={...create,id:"fx-credit-rate"};creditSnapshotWrites++;}return creditSnapshot;};
+  const persistCredit=()=>creditBridge.persistHistoricalSupplierReturnCreditSnapshotTx(durableTx,"org-a",credit.id,preparedCredit);
+  assert.equal((await persistCredit()).rate.toFixed(),"2800.125");assert.equal((await persistCredit()).id,"fx-credit-rate");assert.equal(creditSnapshotWrites,1);
+  creditSnapshot={...creditSnapshot,rate:d(2850)};await assert.rejects(persistCredit(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
+  console.log("Historical FX credit bridge: exact canonical payable and clearing pair; durable source proof, immutable credit snapshot; no posting activation");
   console.log("Post-dispatch historical FX credit proof: durable snapshots, three canonical journals, exact approved credit line and isolated ledger, no mutation");
     storedSnapshot={...storedSnapshot,rate:d(2850)};await deniedBridge({});await deniedFreeze();assert.equal(writes,1);
   console.log("Historical dispatch authority and event snapshot: same transaction only, provenance, replay and conflict checks");
