@@ -73,7 +73,8 @@ export async function proveSupplierClaimRefundInverseSourceTx(
   const proof = await provePostedSupplierClaimRefundTx(tx, organizationId, payment, claim, invoice);
   const [allocations, reconciliation] = await Promise.all([
     tx.enterprisePaymentAllocation.count({ where: { organizationId, paymentId: payment.id } }),
-    tx.enterpriseReconciliationMatch.findFirst({ where: { organizationId, paymentId: payment.id,
+    tx.enterpriseReconciliationMatch.findFirst({ where: { organizationId,
+      OR: [{paymentId:payment.id},{treasuryTransactionId:proof.movement.id},{journalEntryId:proof.entry.id}],
       status: { in: ["RESERVED", "CONFIRMED"] } }, select: { id: true } }),
   ]);
   if (allocations !== 0 || reconciliation || proof.entry.accountingDate.getTime() !== payment.paymentDate.getTime() ||
@@ -101,21 +102,19 @@ export async function proveReversedSupplierClaimRefundTx(
       !payment.reversedAt || payment.reconciledAt || payment.reversedAt < payment.confirmedAt ||
       !payment.reversalReason || payment.reversalReason.trim().length < 8) return bad();
 
-  const [bank, movements, originals, allocations, match, events] = await Promise.all([
+  const [bank, movements, originals, allocations, events] = await Promise.all([
     tx.enterpriseFinancialAccount.findFirst({ where: { organizationId, id: payment.financialAccountId } }),
     tx.enterpriseTreasuryTransaction.findMany({ where: { organizationId, paymentId: payment.id }, take: 2 }),
     tx.enterpriseJournalEntry.findMany({ where: { organizationId, sourceEntityType: "EnterprisePayment",
       sourceEntityId: payment.id }, include: { lines: true }, take: 2 }),
     tx.enterprisePaymentAllocation.count({ where: { organizationId, paymentId: payment.id } }),
-    tx.enterpriseReconciliationMatch.findFirst({ where: { organizationId, paymentId: payment.id,
-      status: { in: ["RESERVED", "CONFIRMED"] } }, select: { id: true } }),
     tx.enterprisePaymentEvent.findMany({ where: { organizationId, paymentId: payment.id,
       eventType: "SUPPLIER_RETURN_REFUND_REVERSED" }, take: 2 }),
   ]);
   const movement = movements[0], original = originals[0], event = events[0];
   if (!bank?.ledgerAccountId || bank.accountType !== "BANK" || bank.currencyCode !== claim.currencyCode ||
       bank.ledgerAccountId === claim.settlementClaimAccountId ||
-      movements.length !== 1 || originals.length !== 1 || events.length !== 1 || allocations || match ||
+      movements.length !== 1 || originals.length !== 1 || events.length !== 1 || allocations ||
       movement.status !== "REVERSED" || !movement.reversedAt || movement.financialAccountId !== bank.id ||
       movement.transactionType !== SUPPLIER_RETURN_REFUND_TYPE || movement.direction !== "INBOUND" ||
       movement.currencyCode !== claim.currencyCode || !movement.amount.equals(payment.amount) ||
@@ -146,6 +145,13 @@ export async function proveReversedSupplierClaimRefundTx(
       inverse.preparedByUserId !== event.actorUserId || inverse.approvedByUserId !== event.actorUserId ||
       await tx.enterpriseJournalReversal.count({ where: { organizationId, originalEntryId: inverse.id } }))
     return bad();
+
+  // Legacy reservations can omit paymentId or link the wrong treasury row.
+  // Check every evidence identity, including the opposite journal, before
+  // restoring capacity. A cancelled reservation is historical only.
+  if (await tx.enterpriseReconciliationMatch.findFirst({where:{organizationId,
+    status:{in:["RESERVED","CONFIRMED"]},OR:[{paymentId:payment.id},
+      {treasuryTransactionId:movement.id},{journalEntryId:{in:[original.id,inverse.id]}}]},select:{id:true}})) return bad();
 
   const exactLine = (lines: typeof original.lines, accountId: string, debit: Prisma.Decimal, credit: Prisma.Decimal) =>
     lines.some(line => line.organizationId === organizationId && line.ledgerAccountId === accountId &&

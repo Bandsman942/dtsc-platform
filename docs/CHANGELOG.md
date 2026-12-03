@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 3A.6 / 4 (DRAFT)
+
+- Protection croisée des rapprochements et des preuves de contrepassation fournisseur : paiement, mouvement et deux journaux ; pas de mutation des historiques.
+
 ## 2026-12-03 — #1212 lot 3A.5 (DRAFT)
 
 - Interface de correction bancaire FR/EN dans les deux workspaces, capacité indicative serveur et politique step-up centrale ; test statique conservé et renforcé.

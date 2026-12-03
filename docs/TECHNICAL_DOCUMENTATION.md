@@ -1,3 +1,5 @@
+> **#1212 lot 3A.6 / 4 (DRAFT)** : réservation de rapprochement bloquante sur chaque identité canonique d'un remboursement bancaire et de son inverse ; refus du journal inverse comme preuve bancaire, contrôle de provenance des journaux liés. Certification requise.
+
 > **#1212 lot 3A.5 (DRAFT)** : capacité `canReverseSupplierRefund` indicative, action spécialisée dans les deux interfaces Paiements, motif/date/step-up ; contrôles définitifs transactionnels inchangés. Politique centrale step-up inclut explicitement la nouvelle action. Nouvelle CI requise.
 
 > **#1212 lot 3A.4 (DRAFT)** : `POST /api/enterprise/{organizationId}/payments/{paymentId}/transition`, action `REVERSE_SUPPLIER_REFUND`, révision, motif 8–500 caractères, date civile. Finance reverse/manage + lecture Payables et step-up. Correction comptable uniquement, pas de transfert bancaire. Recette PostgreSQL/HTTP en attente de CI ; interface utilisateur à intégrer.

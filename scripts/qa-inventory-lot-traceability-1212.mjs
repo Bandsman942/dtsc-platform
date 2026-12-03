@@ -1720,7 +1720,7 @@ const inverseRefundPayment = {id:"refund-pay",organizationId:"org-a",supplierRet
   status:"CONFIRMED",confirmedAt:cmpDate,confirmedByUserId:"refund-confirmer",approvedByUserId:"refund-approver",
   initiatedByUserId:"refund-initiator",paymentDate:cmpDate,reversedAt:null,reconciledAt:null};
 const inverseRefundBank={id:"refund-bank",ledgerAccountId:"bank-ledger"};
-const inverseRefundMovement={financialAccountId:"refund-bank",status:"CONFIRMED",reversedAt:null,
+const inverseRefundMovement={id:"refund-treasury",financialAccountId:"refund-bank",status:"CONFIRMED",reversedAt:null,
   transactionType:"SUPPLIER_RETURN_REFUND",direction:"INBOUND",currencyCode:"USD",amount:d(9),transactionDate:cmpDate};
 const inverseRefundEntry={id:"refund-journal",status:"POSTED",postedAt:cmpDate,reversedAt:null,reversalOfEntryId:null,
   postingEvent:"SUPPLIER_RETURN_REFUND_CONFIRMED",postingVersion:1,functionalCurrencyCode:"USD",
@@ -1735,7 +1735,7 @@ const inverseRefundTx={
   enterpriseJournalEntry:{findMany:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.sourceEntityId,"refund-pay");assert.equal(where.sourceEntityType,"EnterprisePayment");return [inverseRefundEntry];}},
   enterpriseJournalReversal:{count:async({where})=>{assert.equal(where.organizationId,"org-a");return inverseRefundReversalCount;}},
   enterprisePaymentAllocation:{count:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.paymentId,"refund-pay");return inverseRefundAllocationCount;}},
-  enterpriseReconciliationMatch:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.paymentId,"refund-pay");return inverseRefundMatch;}},
+  enterpriseReconciliationMatch:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.deepEqual(Array.from(where.status.in),["RESERVED","CONFIRMED"]);assert.equal(where.OR[0].paymentId,"refund-pay");assert.equal(where.OR[1].treasuryTransactionId,"refund-treasury");assert.equal(where.OR[2].journalEntryId,"refund-journal");return inverseRefundMatch;}},
 };
 const inverseRefundRead=(payment=inverseRefundPayment,actor="refund-independent",claim=inverseRefundClaim)=>
   compensationService.proveSupplierClaimRefundInverseSourceTx(inverseRefundTx,"org-a",actor,payment,claim,inverseRefundInvoice);
@@ -1744,7 +1744,7 @@ assert.equal((await inverseRefundRead()).entry.id,"refund-journal");
 for(const actor of ["refund-initiator","refund-approver","refund-confirmer"])await assert.rejects(inverseRefundRead(inverseRefundPayment,actor),inverseRefundRefusal);
 for(const [field,value] of [["status","RECONCILED"],["organizationId","org-b"],["supplierReturnClaimId","other-claim"],["reconciledAt",cmpDate]])await assert.rejects(inverseRefundRead({...inverseRefundPayment,[field]:value}),inverseRefundRefusal);
 inverseRefundAllocationCount=1;await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundAllocationCount=0;
-inverseRefundMatch={id:"match"};await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundMatch=null;
+for(const linked of [{paymentId:"refund-pay"},{treasuryTransactionId:"refund-treasury"},{journalEntryId:"refund-journal"}]){inverseRefundMatch={id:"match",...linked};await assert.rejects(inverseRefundRead(),inverseRefundRefusal);}inverseRefundMatch=null;
 inverseRefundReversalCount=1;await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundReversalCount=0;
 inverseRefundEntry.lines[0].functionalAmount=d(8);await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundEntry.lines[0].functionalAmount=d(9);
 inverseRefundMovement.amount=d(8);await assert.rejects(inverseRefundRead(),inverseRefundRefusal);inverseRefundMovement.amount=d(9);
@@ -1770,6 +1770,7 @@ const historicalRefundEvent={actorUserId:"refund-independent",createdAt:historic
   originalJournalEntryId:"refund-journal",reversalJournalEntryId:"refund-inverse",treasuryTransactionId:"refund-treasury",
   reason:historicalRefundReason}};
 const historicalRefundTx={...inverseRefundTx,
+  enterpriseReconciliationMatch:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.deepEqual(Array.from(where.status.in),["RESERVED","CONFIRMED"]);assert.equal(where.OR[0].paymentId,"refund-pay");assert.equal(where.OR[1].treasuryTransactionId,"refund-treasury");assert.deepEqual(Array.from(where.OR[2].journalEntryId.in),["refund-journal","refund-inverse"]);return inverseRefundMatch;}},
   enterpriseFinancialAccount:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");return historicalRefundBank;}},
   enterpriseTreasuryTransaction:{findMany:async({where})=>{assert.equal(where.paymentId,"refund-pay");return [historicalRefundMovement];}},
   enterpriseJournalEntry:{findMany:async({where})=>{assert.equal(where.sourceEntityId,"refund-pay");return [historicalRefundOriginal];},
@@ -1791,7 +1792,7 @@ for(const [obj,field,value] of [
 ]){const previous=obj[field];obj[field]=value;try{await assert.rejects(historicalRefundRead(),inverseRefundRefusal);}finally{obj[field]=previous;}}
 inverseRefundReversalCount=1;await assert.rejects(historicalRefundRead(),inverseRefundRefusal);inverseRefundReversalCount=0;
 inverseRefundAllocationCount=1;await assert.rejects(historicalRefundRead(),inverseRefundRefusal);inverseRefundAllocationCount=0;
-inverseRefundMatch={id:"match"};await assert.rejects(historicalRefundRead(),inverseRefundRefusal);inverseRefundMatch=null;
+for(const linked of [{paymentId:"refund-pay"},{treasuryTransactionId:"refund-treasury"},{journalEntryId:"refund-journal"},{journalEntryId:"refund-inverse"}]){inverseRefundMatch={id:"match",...linked};await assert.rejects(historicalRefundRead(),inverseRefundRefusal);}inverseRefundMatch=null;
 await assert.rejects(historicalRefundRead({...historicalRefundPayment,status:"CONFIRMED"}),inverseRefundRefusal);
 await assert.rejects(historicalRefundRead({...historicalRefundPayment,organizationId:"org-b"}),inverseRefundRefusal);
 console.log("Supplier bank refund reversed history: exact opposite journals, treasury, independent event, no second reversal or reconciliation; read-only");
