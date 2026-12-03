@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3h (DRAFT)** : branche historique pour avoir lié FX, deux transitions canoniques, contrôle après allocation et avant RECONCILED ; période ouverte et snapshot historique. Préflight d'expédition et certification non terminés.
+
 > **#1212 lot 2D.3g (DRAFT)** : préparation de l'avoir FX canonique à partir du lecteur durable, paire fournisseur/GRNI, snapshot source avec provenance historique ; CI et intégration restantes.
 
 > **Correctif TS7022 #1212** : type Prisma explicite du snapshot post-dispatch, aucun assouplissement du type-check. Nouvelle CI requise.

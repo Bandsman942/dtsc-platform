@@ -646,6 +646,14 @@ export async function verifySupplierReturnCreditTx(tx: Prisma.TransactionClient,
       item.sourceInvoiceItemId !== original.id || item.catalogItemId !== original.catalogItemId || !item.quantity.equals(commercial.quantity) || !item.totalAmount.equals(credit.grandTotal) || (commercial.conversionId !== null && (!commercial.unitPrice.eq(original.unitPrice) || Boolean(supplement)!==commercial.capitalizedTax.gt(0))) ||
       movement.stockLotId !== dispatched.stockLotId || movement.inventoryItemId !== dispatched.inventoryItemId || movement.warehouseId !== dispatched.warehouseId || !movement.quantity.equals(dispatched.quantity) ||
       event.inventoryItemId !== dispatched.inventoryItemId || !event.quantity.equals(dispatched.quantity) || Boolean(event.exactTotalCostBasis)!==Boolean(dispatched.exactTotalCostBasis) || !event.unitCost.equals(dispatched.unitCost) || !event.totalCost.equals(dispatched.totalCost) || event.currencyCode !== dispatched.currencyCode) return fail();
+  // Foreign returns must prove the historical carrying basis, not reuse
+  // the identity-currency journal comparisons below. The canonical writer
+  // rechecks this proof under the same invoice lock before posting.
+  if(invoiceJournal.functionalCurrencyCode!==credit.currencyCode){
+    const {proveDispatchedSupplierReturnFxBasisTx}=await import("@/lib/enterprise/accounting/supplier-return-fx-dispatched-proof");
+    await proveDispatchedSupplierReturnFxBasisTx(tx,organizationId,{requestId:dispatched.id,creditId:credit.id,creditDate:credit.creditDate});
+    return dispatched;
+  }
   const priorReturns=await tx.enterpriseSupplierReturnRequest.findMany({where:{organizationId,supplierInvoiceId:credit.supplierInvoiceId,status:"RECONCILED"},orderBy:[{dispatchedAt:"asc"},{id:"asc"}]});
   const prior=await readPriorReconciledSupplierReturnCreditsTx(tx,organizationId,{supplierInvoiceId:credit.supplierInvoiceId,sourceMovementId:dispatched.sourceMovementId,originCostLayerId:dispatched.originCostLayerId,receiptAccountingEventId:dispatched.receiptAccountingEventId,original,currencyCode:credit.currencyCode,currentCreditId:credit.id,commercialConversionId:commercial.conversionId,stockFactor:commercial.factor,
     ...(supplement||dispatched.exactTotalCostBasis?{}:{receiptScope:{receiptId:dispatched.receiptId,receiptItemId:dispatched.receiptItemId,purchaseId:dispatched.purchaseId,inventoryItemId:dispatched.inventoryItemId,warehouseId:dispatched.warehouseId,supplierId:dispatched.supplierId}})},priorReturns);
@@ -699,10 +707,16 @@ export async function verifySupplierReturnCreditTx(tx: Prisma.TransactionClient,
 
 /** Called only after the real credit, journal and payable allocation have
  * been posted in the same transaction. */
-export async function completeSupplierReturnCreditTx(tx: Prisma.TransactionClient, organizationId: string, credit: CreditEvidence, journalEntryId: string, actorUserId: string) {
+export async function completeSupplierReturnCreditTx(tx: Prisma.TransactionClient, organizationId: string, credit: CreditEvidence, journalEntryId: string, actorUserId: string, historicalBasis?: import("@/lib/enterprise/accounting/supplier-return-fx-credit-posting-basis").HistoricalSupplierReturnCreditBasis) {
   const linked = await tx.enterpriseSupplierReturnRequest.findFirst({ where: { organizationId, supplierCreditNoteId: credit.id, supplierInvoiceId:credit.supplierInvoiceId } });
   if (!linked) return;
   if (linked.status !== "DISPATCHED") return fail();
+  if(historicalBasis){
+    const {assertHistoricalSupplierReturnCreditCompletionTx}=await import("@/lib/enterprise/accounting/supplier-return-fx-credit-posting-basis");
+    await assertHistoricalSupplierReturnCreditCompletionTx(tx,organizationId,actorUserId,{
+      requestId:linked.id,creditId:credit.id,journalEntryId,basis:historicalBasis,
+    });
+  }
   if(linked.settlementClaimAmount?.gt(0)){
     const journal=await tx.enterpriseJournalEntry.findFirst({where:{organizationId,id:journalEntryId,status:"POSTED",sourceEntityType:"EnterpriseSupplierCreditNote",sourceEntityId:credit.id,postingEvent:"SUPPLIER_CREDIT_NOTE_POSTED",postingVersion:1},include:{lines:true}});
     if(!journal||!journal.postedAt||journal.reversedAt||journal.reversalOfEntryId||journal.functionalCurrencyCode!==credit.currencyCode||

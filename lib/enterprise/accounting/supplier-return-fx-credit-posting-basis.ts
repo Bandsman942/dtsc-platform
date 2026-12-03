@@ -69,3 +69,68 @@ export async function persistHistoricalSupplierReturnCreditSnapshotTx(
     saved.rateDate.getTime()!==data.rateDate.getTime()||saved.source!==data.source)return fail();
   return saved;
 }
+
+
+export type HistoricalSupplierReturnCreditBasis=Awaited<ReturnType<typeof proveDispatchedSupplierReturnFxBasisTx>>;
+
+/** Final invariant, after the canonical journal, allocation and document
+ * updates but BEFORE RECONCILED. All writes must roll back on disagreement. */
+export async function assertHistoricalSupplierReturnCreditCompletionTx(
+  tx:Prisma.TransactionClient,organizationId:string,actorUserId:string,
+  input:{requestId:string;creditId:string;journalEntryId:string;basis:HistoricalSupplierReturnCreditBasis},
+){
+  const {basis}=input;
+  if(basis.requestId!==input.requestId||basis.creditId!==input.creditId)return fail();
+  const [request,credit,journal,snapshot]=await Promise.all([
+    tx.enterpriseSupplierReturnRequest.findFirst({where:{organizationId,id:input.requestId,status:"DISPATCHED",supplierCreditNoteId:input.creditId}}),
+    tx.enterpriseSupplierCreditNote.findFirst({where:{organizationId,id:input.creditId,status:"POSTED"},include:{supplierInvoice:{include:{payable:true}}}}),
+    tx.enterpriseJournalEntry.findFirst({where:{organizationId,id:input.journalEntryId},include:{lines:true}}),
+    tx.enterpriseExchangeRateSnapshot.findUnique({where:{organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode:{
+      organizationId,sourceEntityType:"EnterpriseSupplierCreditNote",sourceEntityId:input.creditId,sourceCurrencyCode:basis.currencyCode,targetCurrencyCode:basis.functionalCurrencyCode}}}),
+  ]);
+  const invoice=credit?.supplierInvoice,payable=invoice?.payable;
+  if(!request||request.organizationId!==organizationId||request.id!==input.requestId||request.status!=="DISPATCHED"||
+    request.supplierCreditNoteId!==input.creditId||request.creditJournalEntryId||request.currencyCode!==basis.currencyCode||
+    !request.totalCost.eq(basis.transactionAmount)||!request.recoverableTaxAmount.isZero()||request.settlementClaimAmount!=null||
+    !credit||credit.organizationId!==organizationId||credit.id!==input.creditId||credit.status!=="POSTED"||!credit.postedAt||
+    credit.currencyCode!==basis.currencyCode||credit.creditDate.getTime()!==basis.accountingDate.getTime()||
+    !credit.grandTotal.eq(basis.transactionAmount)||!credit.subtotal.eq(basis.transactionAmount)||!credit.taxTotal.isZero()||
+    !invoice||invoice.organizationId!==organizationId||invoice.id!==request.supplierInvoiceId||
+    invoice.businessPartyId!==basis.businessPartyId||invoice.currencyCode!==basis.currencyCode||
+    !invoice.amountPaid.isZero()||!invoice.amountCompensated.isZero()||!invoice.amountCredited.eq(basis.transactionAmount)||
+    !invoice.outstandingAmount.eq(invoice.grandTotal.minus(basis.transactionAmount))||invoice.outstandingAmount.lt(0)||
+    invoice.status!==(invoice.outstandingAmount.isZero()?"PAID":"POSTED")||
+    !payable||payable.organizationId!==organizationId||payable.supplierInvoiceId!==invoice.id||
+    payable.currencyCode!==basis.currencyCode||payable.businessPartyId!==basis.businessPartyId||payable.supplierId!==invoice.supplierId||
+    !payable.originalAmount.eq(invoice.grandTotal)||!payable.allocatedAmount.isZero()||!payable.compensatedAmount.isZero()||
+    !payable.creditedAmount.eq(basis.transactionAmount)||!payable.outstandingAmount.eq(invoice.outstandingAmount)||
+    payable.status!==(payable.outstandingAmount.isZero()?"CLOSED":"OPEN")||
+    !journal||journal.organizationId!==organizationId||journal.id!==input.journalEntryId||journal.status!=="POSTED"||
+    !journal.postedAt||journal.postedByUserId!==actorUserId||journal.reversedAt||journal.reversalOfEntryId||journal.postingVersion!==1||
+    journal.sourceEntityType!=="EnterpriseSupplierCreditNote"||journal.sourceEntityId!==credit.id||journal.postingEvent!=="SUPPLIER_CREDIT_NOTE_POSTED"||
+    journal.functionalCurrencyCode!==basis.functionalCurrencyCode||journal.accountingDate.getTime()!==basis.accountingDate.getTime()||
+    !journal.totalDebit.eq(basis.functionalAmount)||!journal.totalCredit.eq(basis.functionalAmount)||journal.lines.length!==2||
+    !snapshot||snapshot.organizationId!==organizationId||snapshot.sourceEntityType!=="EnterpriseSupplierCreditNote"||snapshot.sourceEntityId!==credit.id||
+    snapshot.sourceCurrencyCode!==basis.currencyCode||snapshot.targetCurrencyCode!==basis.functionalCurrencyCode||
+    !snapshot.rate.eq(basis.rate)||snapshot.rateDate.getTime()!==basis.rateDate.getTime()||snapshot.source!==basis.provenance)return fail();
+  const seen=new Set<string>();
+  for(const line of journal.lines){
+    const debit=line.ledgerAccountId===basis.payableAccountId;
+    if(seen.has(line.ledgerAccountId)||(!debit&&line.ledgerAccountId!==basis.clearingAccountId)||
+      line.organizationId!==organizationId||line.journalEntryId!==journal.id||line.businessPartyId!==basis.businessPartyId||
+      line.projectId||line.departmentId||line.siteId||line.assetId||line.inventoryItemId||line.analyticReference||
+      line.transactionCurrencyCode!==basis.currencyCode||!line.transactionAmount?.eq(basis.transactionAmount)||
+      !line.exchangeRate?.eq(basis.rate)||!line.functionalAmount.eq(basis.functionalAmount)||
+      !line.debit.eq(debit?basis.functionalAmount:0)||!line.credit.eq(debit?0:basis.functionalAmount))return fail();
+    seen.add(line.ledgerAccountId);
+  }
+  const [allocations,reversals]=await Promise.all([
+    tx.enterprisePayableAllocation.findMany({where:{organizationId,payableId:payable.id,status:"CONFIRMED"},take:2}),
+    tx.enterpriseJournalReversal.count({where:{organizationId,OR:[{originalEntryId:journal.id},{reversalEntryId:journal.id}]}}),
+  ]);
+  const allocation=allocations[0];
+  if(seen.size!==2||reversals||allocations.length!==1||!allocation||allocation.organizationId!==organizationId||
+    allocation.payableId!==payable.id||allocation.sourceType!=="SUPPLIER_CREDIT_NOTE"||allocation.sourceId!==credit.id||
+    allocation.status!=="CONFIRMED"||allocation.reversedAt||allocation.createdByUserId!==actorUserId||
+    !allocation.amount.eq(basis.transactionAmount)||allocation.allocationDate.getTime()!==basis.accountingDate.getTime())return fail();
+}

@@ -153,7 +153,7 @@ export async function approveAndPostSupplierCreditNote(organizationId: string, c
     await tx.enterprisePayable.update({ where: { id: payable.id }, data: { creditedAmount: { increment: credit.grandTotal }, outstandingAmount: outstanding, status: outstanding.isZero() ? "CLOSED" : "OPEN" } });
     await tx.enterpriseSupplierInvoice.update({ where: { id: credit.supplierInvoiceId }, data: { amountCredited: { increment: credit.grandTotal }, outstandingAmount: outstanding, status: outstanding.isZero() ? "PAID" : credit.supplierInvoice.status, revision: { increment: 1 } } });
     const posted = await tx.enterpriseSupplierCreditNote.update({ where: { id: credit.id }, data: { status: "POSTED", postedAt: new Date(), revision: { increment: 1 } } });
-    await completeSupplierReturnCreditTx(tx, organizationId, credit, posting.entry.id, actorUserId);
+    await completeSupplierReturnCreditTx(tx, organizationId, credit, posting.entry.id, actorUserId, posting.historicalSupplierReturnCreditBasis);
     await publishFinanceEvent(tx, { organizationId, entityType: "EnterpriseSupplierCreditNote", entityId: credit.id, eventType: "SUPPLIER_CREDIT_NOTE_POSTED", summary: `Supplier credit note ${credit.number} posted`, actorUserId, fromStatus: credit.status, toStatus: "POSTED", metadataJson: { payableId: payable.id, journalEntryId: posting.entry.id } });
     return posted;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

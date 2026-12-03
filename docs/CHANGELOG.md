@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3h (DRAFT)
+
+- Raccordement de l'avoir FX au moteur comptable canonique et contrôle final de l'allocation, du journal et des projections avant réconciliation. Préflight et certification restent nécessaires.
+
 ## 2026-12-03 — #1212 lot 2D.3g (DRAFT)
 
 - Bridge de préparation de l'avoir fournisseur FX à partir de preuve durable, paire fournisseur/GRNI et snapshot historique immuable. Pas d'activation.

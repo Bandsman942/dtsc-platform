@@ -435,7 +435,7 @@ export async function postApprovedSupplierCreditNote(
     await tx.enterprisePayable.update({ where: { id: payable.id }, data: { creditedAmount: { increment: payableReduction }, outstandingAmount: outstanding, status: outstanding.isZero() ? "CLOSED" : "OPEN" } });
     await tx.enterpriseSupplierInvoice.update({ where: { id: credit.supplierInvoiceId }, data: { amountCredited: { increment: payableReduction }, outstandingAmount: outstanding, status: outstanding.isZero() ? "PAID" : credit.supplierInvoice.status, revision: { increment: 1 } } });
     const posted = await tx.enterpriseSupplierCreditNote.update({ where: { id: credit.id }, data: { status: "POSTED", postedAt: new Date(), revision: { increment: 1 } } });
-    await completeSupplierReturnCreditTx(tx, organizationId, credit, posting.entry.id, actorUserId);
+    await completeSupplierReturnCreditTx(tx, organizationId, credit, posting.entry.id, actorUserId, posting.historicalSupplierReturnCreditBasis);
     await publishFinanceEvent(tx, {
       organizationId,
       entityType: "EnterpriseSupplierCreditNote",

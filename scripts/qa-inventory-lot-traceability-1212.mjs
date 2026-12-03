@@ -968,6 +968,26 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const persistCredit=()=>creditBridge.persistHistoricalSupplierReturnCreditSnapshotTx(durableTx,"org-a",credit.id,preparedCredit);
   assert.equal((await persistCredit()).rate.toFixed(),"2800.125");assert.equal((await persistCredit()).id,"fx-credit-rate");assert.equal(creditSnapshotWrites,1);
   creditSnapshot={...creditSnapshot,rate:d(2850)};await assert.rejects(persistCredit(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
+  creditSnapshot={...creditSnapshot,rate:d("2800.125")};
+  const completedPayable={id:"fx-payable",organizationId:"org-a",supplierInvoiceId:invoice.id,supplierId:invoice.supplierId,businessPartyId:"fx-party",currencyCode:"USD",originalAmount:d(70),allocatedAmount:d(0),compensatedAmount:d(0),creditedAmount:d(14),outstandingAmount:d(56),status:"OPEN"};
+  const completedInvoice={...durableInvoice,amountCredited:d(14),outstandingAmount:d(56),payable:completedPayable};
+  const completedCredit={...credit,status:"POSTED",postedAt:creditAt,supplierInvoice:completedInvoice};
+  const completedJournal={...durableJournal,id:"fx-credit-j",sourceEntityType:"EnterpriseSupplierCreditNote",sourceEntityId:credit.id,postingEvent:"SUPPLIER_CREDIT_NOTE_POSTED",accountingDate:creditAt,postedAt:creditAt,postedByUserId:"credit-poster",lines:preparedCredit.lines.map(l=>({...l,organizationId:"org-a",journalEntryId:"fx-credit-j"}))};
+  const completedAllocation={organizationId:"org-a",payableId:completedPayable.id,sourceType:"SUPPLIER_CREDIT_NOTE",sourceId:credit.id,status:"CONFIRMED",createdByUserId:"credit-poster",amount:d(14),allocationDate:creditAt};
+  let completedAllocations=[completedAllocation],completionReversal=0;
+  const completedTx={...durableTx,enterpriseSupplierCreditNote:{findFirst:async()=>completedCredit},enterpriseJournalEntry:{findFirst:async()=>completedJournal},enterpriseExchangeRateSnapshot:{findUnique:async()=>creditSnapshot},
+    enterprisePayableAllocation:{findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.payableId,completedPayable.id);assert.equal(take,2);return completedAllocations;}},
+    enterpriseJournalReversal:{count:async()=>completionReversal}};
+  const assertCompletion=()=>creditBridge.assertHistoricalSupplierReturnCreditCompletionTx(completedTx,"org-a","credit-poster",{requestId:approved.id,creditId:credit.id,journalEntryId:completedJournal.id,basis:preparedCredit.basis});
+  await assertCompletion();
+  const denyCompletion=()=>assert.rejects(assertCompletion(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
+  for(const [row,key,value] of [[completedInvoice,"outstandingAmount",d(55)],[completedPayable,"creditedAmount",d(13)],[completedCredit,"status","APPROVED"],[completedJournal,"postedByUserId","wrong"],[completedJournal.lines[0],"exchangeRate",d(2850)],[completedAllocation,"amount",d(13)],[completedAllocation,"sourceId","wrong"],[creditSnapshot,"source","ENTERPRISE_RATE"]]){
+    const before=row[key];row[key]=value;try{await denyCompletion();}finally{row[key]=before;}
+  }
+  completionReversal=1;await denyCompletion();completionReversal=0;
+  completedAllocations=[];await denyCompletion();completedAllocations=[completedAllocation,completedAllocation];await denyCompletion();completedAllocations=[completedAllocation];
+  await assertCompletion();
+  console.log("Historical FX credit completion: journal, immutable snapshot, exact payable allocation, invoice and payable projections before reconciliation");
   console.log("Historical FX credit bridge: exact canonical payable and clearing pair; durable source proof, immutable credit snapshot; no posting activation");
   console.log("Post-dispatch historical FX credit proof: durable snapshots, three canonical journals, exact approved credit line and isolated ledger, no mutation");
     storedSnapshot={...storedSnapshot,rate:d(2850)};await deniedBridge({});await deniedFreeze();assert.equal(writes,1);
