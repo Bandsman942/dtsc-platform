@@ -14,7 +14,7 @@ import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
 import { planReservationLotAllocations, readRecalledLotIdsTx, readInvoiceLotAllocations, reservationExactBalanceRemaining, reservationLegacyRemaining, reservationLotRemaining, type InvoiceLotAllocation } from "@/lib/enterprise/inventory/lot-allocation";
 import { assertRetailLotPolicyTx, businessDateKey, lotIsExpired } from "@/lib/enterprise/retail/inventory-policy";
 import { readActiveRetailInvoiceStockHoldsTx } from "@/lib/enterprise/retail/invoice-stock-holds";
-import { applyStockMovementTx } from "@/lib/enterprise/inventory/service";
+import { applyStockMovementTx, assertNoPendingHistoricalFxReturnStockTx } from "@/lib/enterprise/inventory/service";
 import { requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
 import { requireRetailSiteCapability } from "@/lib/enterprise/retail/site-access";
@@ -126,6 +126,8 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
     if (catalogs.length !== uniqueItems.size) throw new EnterpriseRetailError("RETAIL_CATALOG_ITEM_INVALID", 409);
 
     const byCatalog = new Map(catalogs.map((item) => [item.id, item]));
+    await assertNoPendingHistoricalFxReturnStockTx(tx, organizationId,
+      inventoryItems.filter(item => byCatalog.get(item.catalogItemId)?.trackInventory).map(item => item.id));
     const inventoryByCatalog = new Map(inventoryItems.map((item) => [item.catalogItemId, item]));
     const selectedLots = [...new Set(input.lines.map((line) => line.stockLotId).filter((id): id is string => Boolean(id)))];
     const [lots, balances, reservations, retailHolds] = await Promise.all([

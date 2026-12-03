@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3m (DRAFT)** : protection des réservations et promesses Retail pendant le rapprochement FX, message dédié. CI et activation restantes.
+
 > **#1212 lot 2D.3l (DRAFT)** : protection des nouveaux mouvements de stock pendant le rapprochement historique FX, à l'échelle article/tenant ; CI et autres activités intercalaires restantes.
 
 > **#1212 / #1042 (DRAFT)** : reprise bornée des conflits sérialisables de préparation facture RETAIL, sans modifier les gardes ni la recette E2E.

@@ -130,7 +130,7 @@ let persistedMovement;
 let unitScale = 6;
 const movementTx = {
   enterpriseInventoryReservation: { findMany: async () => promises },
-  enterpriseSupplierReturnRequest: { findMany: async ({where,select,take}) => { assert.equal(where.organizationId,"tenant-a");assert.equal(where.inventoryItemId,"item-1");assert.equal(where.status,"DISPATCHED");assert.equal(select.id,true);assert.equal(take,101);assert.equal(where.warehouseId,undefined);return pendingHistoricalReturns; } },
+  enterpriseSupplierReturnRequest: { findMany: async ({where,select,take}) => { assert.equal(where.organizationId,"tenant-a");assert.ok(where.inventoryItemId.in.includes("item-1"));assert.equal(new Set(where.inventoryItemId.in).size,where.inventoryItemId.in.length);assert.equal(where.status,"DISPATCHED");assert.equal(select.id,true);assert.equal(take,101);assert.equal(where.warehouseId,undefined);return pendingHistoricalReturns; } },
   enterpriseExchangeRateSnapshot: { findFirst: async ({where}) => { assert.equal(where.organizationId,"tenant-a");assert.equal(where.sourceEntityType,"EnterpriseSupplierReturnRequest");return snapshotIds.some(id=>where.sourceEntityId.in.includes(id))?{id:"historical-snapshot"}:null; } },
   enterpriseStockMovement: {
     findFirst: async () => replayMovement,
@@ -174,14 +174,16 @@ promises=[];
 const beforeFxMovement=moved;
 pendingHistoricalReturns=[{id:"return-a"}];snapshotIds=["return-a"];
 for(const change of [{direction:"IN",movementType:"PURCHASE_RECEIPT"},{direction:"OUT",movementType:"SALE_FULFILLMENT"},{warehouseId:"store-b"}]){
-  await assert.rejects(inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor",{...outbound,...change}),{code:"SUPPLIER_RETURN_OPEN_OPERATIONS"});
+  await assert.rejects(inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor",{...outbound,...change}),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
 }
 assert.equal(moved,beforeFxMovement);
+await assert.rejects(inventoryModule.exports.assertNoPendingHistoricalFxReturnStockTx(movementTx,"tenant-a",["item-1","item-1","other-item"]),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+await inventoryModule.exports.assertNoPendingHistoricalFxReturnStockTx({},"tenant-a",[]);
 replayMovement={id:"previous-movement"};
 assert.equal((await inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor",outbound)).idempotent,true);
 replayMovement=null;
 pendingHistoricalReturns=Array.from({length:101},(_,i)=>({id:"return-"+i}));
-await assert.rejects(inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor",outbound),{code:"SUPPLIER_RETURN_OPEN_OPERATIONS"});
+await assert.rejects(inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor",outbound),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
 pendingHistoricalReturns=[{id:"ordinary-return"}];snapshotIds=["unrelated-return"];
 await inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor",outbound);
 assert.equal(moved,beforeFxMovement+1);
@@ -214,6 +216,8 @@ await inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor"
 assert.equal(persistedMovement.balanceAfter.toFixed(),"0.000001");
 balance.quantityOnHand = new Decimal(5); outstandingHold = new Decimal(0);
 
+assert.match(checkout, /await assertNoPendingHistoricalFxReturnStockTx\(tx, organizationId,/);
+assert.match(reservations, /await assertNoPendingHistoricalFxReturnStockTx\(tx,organizationId,\[inventoryItem.id\]\)/);
 // All reservation sources must share the same canonical invoice lines.
 assert.match(checkout, /readActiveRetailInvoiceStockHoldsTx\(tx, \{ organizationId, warehouseId: input\.warehouseId/);
 assert.match(checkout, /\.minus\(retailHolds\.filter\(/);

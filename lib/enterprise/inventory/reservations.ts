@@ -4,7 +4,7 @@ import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/ente
 import { publishEnterpriseEvent } from "@/lib/enterprise/crm-sales/helpers";
 import { readSalesUnitConversion } from "@/lib/enterprise/crm-sales/quantity";
 import type { inventoryReservationCreateSchema } from "@/lib/enterprise/inventory/reservation-schemas";
-import { applyStockMovementTx, requireInventoryStockAuthorityTx, assertCommonInventoryCatalogAuthorityTx } from "@/lib/enterprise/inventory/service";
+import { applyStockMovementTx, requireInventoryStockAuthorityTx, assertCommonInventoryCatalogAuthorityTx, assertNoPendingHistoricalFxReturnStockTx } from "@/lib/enterprise/inventory/service";
 import { readActiveRetailInvoiceStockHoldsTx } from "@/lib/enterprise/retail/invoice-stock-holds";
 import { prisma } from "@/lib/prisma";
 import { consumeReservationLotAllocations, planReservationLotAllocations, readReservationLotAllocations, readRecalledLotIdsTx } from "@/lib/enterprise/inventory/lot-allocation";
@@ -210,6 +210,7 @@ export async function createEnterpriseInventoryReservation(organizationId: strin
     if (remainingStockQuantity.lt(input.quantity)) throw new EnterpriseDomainError("RESERVATION_EXCEEDS_ORDER_REMAINING", 409);
     requireInventoryQuantity(input.quantity, inventoryItem.catalogItem.unitOfMeasure.decimalScale, { positive: true });
     await assertCommonInventoryCatalogAuthorityTx(tx,organizationId,catalogItemId);
+    await assertNoPendingHistoricalFxReturnStockTx(tx,organizationId,[inventoryItem.id]);
 
     if (options?.requireTracked && !conversion && !inventoryItem.lotTracking && !inventoryItem.expiryTracking) throw new EnterpriseDomainError("INVENTORY_RESERVATION_TRACKED_ITEM_REQUIRED", 409);
     const orderPromises = await tx.enterpriseInventoryReservation.findMany({ where: { organizationId, salesOrderItemId: input.salesOrderItemId, status: "ACTIVE", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { quantity: true, fulfilledQuantity: true } });

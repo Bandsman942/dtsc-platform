@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3m (DRAFT)
+
+- Garde des engagements de stock et message contextualisé en attente de rapprochement historique FX.
+
 ## 2026-12-03 — #1212 lot 2D.3l (DRAFT)
 
 - Garde canonique des mouvements physiques d'un article en attente d'avoir FX historique, sans modifier les soldes ni le rejeu.

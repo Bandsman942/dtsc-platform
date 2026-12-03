@@ -14,7 +14,7 @@ class EnterpriseRetailError extends Error {
 const decimal = (value) => new Prisma.Decimal(value);
 const state = {
   existing: null, outerExisting: null, checkout: null, invoiceCreated: false, movements: [], valuations: [], updated: false, rejectValuation: false,
-  settings: {}, denyCapability: false, capabilityChecks: [], transactionAttempts: 0, retriableFailures: 0,
+  settings: {}, denyCapability: false, capabilityChecks: [], transactionAttempts: 0, retriableFailures: 0, fxPending: false, fxGuardChecks: 0,
 };
 const tx = {
   enterpriseRetailInvoiceCheckout: {
@@ -72,7 +72,7 @@ vm.runInNewContext(compiled, {
       if (state.denyCapability) throw new EnterpriseRetailError("RETAIL_SITE_ACCESS_DENIED", 403);
     } };
     if (id === "@/lib/enterprise/retail/transaction-retry") return retryModule.exports;
-    if (id === "@/lib/enterprise/inventory/service") return { applyStockMovementTx: async (_tx, _org, _actor, movement) => { state.movements.push(movement); return { movement: { id: `issued-${state.movements.length}` } }; } };
+    if (id === "@/lib/enterprise/inventory/service") return { assertNoPendingHistoricalFxReturnStockTx: async (_tx, org, ids) => { assert.equal(org,"tenant");assert.equal(Array.from(ids).join(","),"inventory");state.fxGuardChecks++;if(state.fxPending)throw new EnterpriseRetailError("SUPPLIER_RETURN_FX_RECONCILIATION_PENDING",409); }, applyStockMovementTx: async (_tx, _org, _actor, movement) => { state.movements.push(movement); return { movement: { id: `issued-${state.movements.length}` } }; } };
     if (id === "@/lib/enterprise/retail/accounting") return { valueRetailInvoiceFulfillmentIssueTx: async (_tx, org, actor, movementId, invoiceId, currencyCode) => {
       if (state.rejectValuation) throw new EnterpriseRetailError("RETAIL_INVENTORY_COST_LAYER_REQUIRED", 409);
       state.valuations.push({ org, actor, movementId, invoiceId, currencyCode });
@@ -114,6 +114,10 @@ await assert.rejects(prepareRetailInvoice("tenant", "owner", input), { code: "RE
 assert.equal(state.transactionAttempts - attemptsBeforeRetry, 2, "Serializable conflict must retry once, then run normal guards");
 await assert.rejects(prepareRetailInvoice("tenant", "owner", input), { code: "RETAIL_INVOICE_CHECKOUT_NOT_ACTIVE" });
 assert.equal(state.invoiceCreated, false, "Owner-only draft is disabled for existing tenants");
+state.settings={invoiceCheckoutEnabled:true};state.fxPending=true;
+await assert.rejects(prepareRetailInvoice("tenant","owner",input),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+assert.equal(state.fxGuardChecks,1);assert.equal(state.invoiceCreated,false,"FX pending stock cannot produce a new invoice promise");
+state.settings={};state.fxPending=false;
 
 const checkout = {
   id: "checkout", siteId: "shop-A", salesInvoiceId: "finance-invoice", warehouseId: "warehouse", stockPostedAt: null,
