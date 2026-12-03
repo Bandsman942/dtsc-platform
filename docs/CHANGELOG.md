@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 3A.4 (DRAFT)
+
+- Action dédiée de correction d'un remboursement fournisseur bancaire via la transition sécurisée des paiements, avec step-up et recette HTTP/PostgreSQL étendue.
+
 ## 2026-12-03 — #1212 lot 3A.3b (DRAFT)
 
 - Transaction interne d'inverse bancaire, preuve historique avant restauration de capacité, protection des journaux, replay exact. Pas d'API activée ; certification requise.

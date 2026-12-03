@@ -1,3 +1,5 @@
+> **#1212 lot 3A.4 (DRAFT)** : `POST /api/enterprise/{organizationId}/payments/{paymentId}/transition`, action `REVERSE_SUPPLIER_REFUND`, révision, motif 8–500 caractères, date civile. Finance reverse/manage + lecture Payables et step-up. Correction comptable uniquement, pas de transfert bancaire. Recette PostgreSQL/HTTP en attente de CI ; interface utilisateur à intégrer.
+
 > **#1212 lot 3A.3b (DRAFT)** : transaction sérialisable interne de correction d'un remboursement bancaire erroné, journal inverse, solde opérationnel, preuve et capacité recalculée ; pas d'endpoint public, QA PostgreSQL requise.
 
 > **#1212 lot 3A.3a (DRAFT)** : préparation verrouillée de l'inverse d'un remboursement bancaire erroné ; calcul de capacité et trésorerie sans écriture ni endpoint. CI requise.

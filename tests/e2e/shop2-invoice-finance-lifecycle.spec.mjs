@@ -3429,6 +3429,83 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
           const secondSummary=await context.owner.request.get(base+"/payments?supplierReturnClaimId="+encodeURIComponent(secondId));
           expect(secondSummary.status(),await secondSummary.text()).toBe(200);
           expect((await secondSummary.json()).claim).toMatchObject({id:secondId,original:"7",available:"7",refunded:"0",compensated:"0"});
+          if(scenario===70){
+            // The first partial refund remains booked; correct only the second
+            // erroneous receipt, after proving both claims and their origins.
+            const erroneous=await prisma.enterprisePayment.findFirstOrThrow({where:{organizationId,
+              supplierReturnClaimId:raceId,reference:historyKey+"-REFUND-"+scenario+"-1",status:"CONFIRMED"}});
+            const original=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,
+              sourceEntityType:"EnterprisePayment",sourceEntityId:erroneous.id,postingEvent:"SUPPLIER_RETURN_REFUND_CONFIRMED"},include:{lines:true}});
+            const inversePath=base+"/payments/"+erroneous.id+"/transition";
+            const inverseInput={action:"REVERSE_SUPPLIER_REFUND",revision:erroneous.revision,
+              reason:"Duplicate bank credit recorded in error",accountingDate:returnBusinessContext.businessDate};
+            const beforeBank=await prisma.enterpriseFinancialAccount.findUniqueOrThrow({where:{id:fixture.bank.id}});
+            const stable=async()=>Promise.all([
+              prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:raceId}}),
+              prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondId}}),
+              prisma.enterpriseSupplierInvoice.findUniqueOrThrow({where:{id:raceInvoice.id}}),
+              prisma.enterprisePayable.findUniqueOrThrow({where:{id:racePayable.id}}),
+              prisma.enterpriseStockMovement.findMany({where:{organizationId,inventoryItemId:raceSource.inventoryItemId},orderBy:{id:"asc"}}),
+              prisma.enterpriseInventoryBalance.findMany({where:{organizationId,inventoryItemId:raceSource.inventoryItemId},orderBy:{id:"asc"}}),
+              prisma.enterpriseInventoryCostLayer.findMany({where:{organizationId,inventoryItemId:raceSource.inventoryItemId},orderBy:{id:"asc"}}),
+              prisma.enterpriseCashMovement.count({where:{organizationId,paymentId:erroneous.id}}),
+              prisma.enterprisePaymentAllocation.count({where:{organizationId,paymentId:erroneous.id}}),
+            ]);
+            const beforeStable=await stable();
+            await ensureStepUp(context.owner,ownerPassword);
+            await ensureStepUp(context.settler,cashierPassword);
+            await ensureStepUp(context.preparer,cashierPassword);
+            for(const actor of [context.owner,context.settler,context.preparer]){
+              const denied=await post(actor,inversePath,inverseInput);
+              expect(denied.status,JSON.stringify(denied.body)).toBe(409);
+            }
+            await ensureStepUp(context.returnSettler,cashierPassword);
+            const wrong=await post(context.returnSettler,inversePath,{...inverseInput,revision:erroneous.revision+1});
+            expect(wrong.status,JSON.stringify(wrong.body)).toBe(409);
+            expect(await prisma.enterprisePayment.findUniqueOrThrow({where:{id:erroneous.id}})).toEqual(erroneous);
+            expect(await prisma.enterpriseFinancialAccount.findUniqueOrThrow({where:{id:fixture.bank.id}})).toEqual(beforeBank);
+            expect(await stable()).toEqual(beforeStable);
+            const outcomes=await Promise.all([post(context.returnSettler,inversePath,inverseInput),post(context.returnSettler,inversePath,inverseInput)]);
+            expect(outcomes.some(result=>result.status===200),JSON.stringify(outcomes)).toBe(true);
+            expect(outcomes.every(result=>[200,409].includes(result.status)),JSON.stringify(outcomes)).toBe(true);
+            const replay=await post(context.returnSettler,inversePath,inverseInput);
+            expect(replay.status,JSON.stringify(replay.body)).toBe(200);
+            expect(replay.body.payment).toMatchObject({id:erroneous.id,status:"REVERSED",revision:erroneous.revision+1});
+            const bankAfter=await prisma.enterpriseFinancialAccount.findUniqueOrThrow({where:{id:fixture.bank.id}});
+            expect(bankAfter.operationalBalance.equals(beforeBank.operationalBalance.minus(erroneous.amount))).toBe(true);
+            expect(bankAfter.reconciledBalance.equals(beforeBank.reconciledBalance)).toBe(true);
+            expect(bankAfter.revision).toBe(beforeBank.revision+1);
+            const treasury=await prisma.enterpriseTreasuryTransaction.findMany({where:{organizationId,paymentId:erroneous.id}});
+            expect(treasury).toHaveLength(1);expect(treasury[0].status).toBe("REVERSED");
+            expect(treasury[0].reconciliationStatus).toBe("UNRECONCILED");
+            const events=await prisma.enterprisePaymentEvent.findMany({where:{organizationId,paymentId:erroneous.id,eventType:"SUPPLIER_RETURN_REFUND_REVERSED"}});
+            expect(events).toHaveLength(1);
+            const links=await prisma.enterpriseJournalReversal.findMany({where:{organizationId,originalEntryId:original.id}});
+            expect(links).toHaveLength(1);
+            const opposite=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:links[0].reversalEntryId},include:{lines:true}});
+            expect(opposite.status).toBe("POSTED");expect(opposite.reversalOfEntryId).toBe(original.id);
+            expect(opposite.lines).toHaveLength(2);
+            for(const line of original.lines){
+              const other=opposite.lines.find(row=>row.ledgerAccountId===line.ledgerAccountId);
+              expect(other.debit.equals(line.credit)&&other.credit.equals(line.debit)).toBe(true);
+              expect(other.transactionAmount.equals(line.transactionAmount)&&other.exchangeRate.equals(line.exchangeRate)).toBe(true);
+            }
+            const originalAfter=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:original.id},include:{lines:true}});
+            expect(originalAfter.status).toBe("REVERSED");
+            expect(originalAfter.lines.sort((a,b)=>a.id.localeCompare(b.id))).toEqual(original.lines.sort((a,b)=>a.id.localeCompare(b.id)));
+            for(const journalId of [original.id,opposite.id]){
+              const denied=await post(context.returnSettler,base+"/journal-entries/"+journalId+"/reverse",{reason:"Generic correction must not bypass domain",accountingDate:inverseInput.accountingDate});
+              expect(denied.status,JSON.stringify(denied.body)).toBe(409);
+              expect(denied.body.error).toBe("SUPPLIER_RETURN_REFUND_DOMAIN_WORKFLOW_REQUIRED");
+            }
+            const after=await context.owner.request.get(claimPath);
+            expect(after.status(),await after.text()).toBe(200);
+            expect((await after.json()).claim).toMatchObject({refunded:"5",remaining:"8",available:"8",reserved:"0"});
+            const sibling=await context.owner.request.get(base+"/payments?supplierReturnClaimId="+encodeURIComponent(secondId));
+            expect(sibling.status()).toBe(200);
+            expect((await sibling.json()).claim).toMatchObject({available:"7",refunded:"0"});
+            expect(await stable()).toEqual(beforeStable);
+          }
         }
       }
       if(freshAcquisition){
