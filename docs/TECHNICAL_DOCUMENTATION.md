@@ -1,3 +1,5 @@
+> **#1212 lot 3A.3b (DRAFT)** : transaction sérialisable interne de correction d'un remboursement bancaire erroné, journal inverse, solde opérationnel, preuve et capacité recalculée ; pas d'endpoint public, QA PostgreSQL requise.
+
 > **#1212 lot 3A.3a (DRAFT)** : préparation verrouillée de l'inverse d'un remboursement bancaire erroné ; calcul de capacité et trésorerie sans écriture ni endpoint. CI requise.
 
 > **#1212 certification sectorielle (03/12/2026)** : réutilisation en mémoire des sessions authentifiées par tenant dans les tests Playwright, contexte neuf par scénario ; aucun changement de sécurité de production.

@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 3A.3b (DRAFT)
+
+- Transaction interne d'inverse bancaire, preuve historique avant restauration de capacité, protection des journaux, replay exact. Pas d'API activée ; certification requise.
+
 ## 2026-12-03 — #1212 lot 3A.3a (DRAFT)
 
 - Préparation interne de l'inverse bancaire : verrous, approbation, site, période, capacité et projection exacte ; aucune mutation activée.

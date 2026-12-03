@@ -84,7 +84,7 @@ export async function proveSupplierClaimRefundInverseSourceTx(
 
 /** Historical proof of a reversed bank refund. The original payment,
  * treasury row and both journals remain the canonical evidence. The reader
- * does not release capacity until the domain inverse is implemented. */
+ * releases capacity only after this full historical proof succeeds. */
 export async function proveReversedSupplierClaimRefundTx(
   tx: Prisma.TransactionClient, organizationId: string, payment: EnterprisePayment,
   claim: { id: string; organizationId: string; currencyCode: string; settlementClaimAccountId: string | null },
@@ -217,8 +217,13 @@ export async function readSupplierClaimRefundEvidenceTx(
     if (payment.paymentType !== SUPPLIER_RETURN_REFUND_TYPE || payment.direction !== "INBOUND" ||
         payment.methodType !== "BANK_TRANSFER" || !payment.financialAccountId || !payment.reference ||
         payment.businessPartyId !== invoice.businessPartyId || payment.currencyCode !== claim.currencyCode ||
-        !payment.amount.gt(0) || !payment.unallocatedAmount.isZero() || payment.reversedAt ||
+        !payment.amount.isFinite() || !payment.amount.gt(0) || !payment.unallocatedAmount.isZero() ||
         payment.paymentDate < credit.creditDate) return bad();
+    if (payment.status === "REVERSED") {
+      await proveReversedSupplierClaimRefundTx(tx, organizationId, payment, claim, invoice);
+      continue;
+    }
+    if (payment.reversedAt) return bad();
     if (["DRAFT", "PENDING_APPROVAL", "APPROVED"].includes(payment.status)) {
       if (payment.confirmedAt) return bad();
       reserved = reserved.plus(payment.amount);
