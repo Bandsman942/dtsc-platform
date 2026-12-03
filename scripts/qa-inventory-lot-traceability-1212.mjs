@@ -822,7 +822,40 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   assert.equal(storedSnapshot.rateDate.getTime(),day.getTime());
   assert.equal(writes,1);assert.ok(locks>=2);
   assert.equal((await doFreeze()).snapshotId,"fx-frozen");assert.equal(writes,1);
-  storedSnapshot={...storedSnapshot,rate:d(2850)};await deniedFreeze();assert.equal(writes,1);
+  // Bind the frozen proof to the exact canonical dispatch event and builder
+  // output; this adapter must never consult the current market rate.
+  const dispatchMovement={id:"fx-dispatch-movement",organizationId:"org-a",sourceEntityType:"EnterpriseSupplierReturnRequest",sourceEntityId:approved.id,
+    movementType:"SUPPLIER_RETURN_OUT",direction:"OUT",createdByUserId:"requester",inventoryItemId:approved.inventoryItemId,warehouseId:approved.warehouseId,
+    stockLotId:approved.stockLotId,storageLocationId:approved.storageLocationId,sourceLineId:approved.receiptItemId,
+    idempotencyKey:"supplier-return:"+approved.id+":dispatch",quantity:approved.quantity};
+  const dispatchEvent={id:"fx-dispatch-event",organizationId:"org-a",eventType:"SUPPLIER_RETURN",status:"APPROVED",journalEntryId:null,
+    stockMovementId:dispatchMovement.id,inventoryItemId:approved.inventoryItemId,currencyCode:"USD",quantity:d(2),unitCost:d(7),totalCost:d(14),exactTotalCostBasis:false};
+  const dispatchDocument={organizationId:"org-a",sourceModule:"FINANCE_INVENTORY",sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:dispatchEvent.id,
+    journalType:"INVENTORY",accountingDate:input.dispatchDate,documentDate:input.dispatchDate,reference:dispatchMovement.id,currencyCode:"USD",description:"Return",
+    lines:[{accountMappingKey:"GOODS_RECEIVED_CLEARING",description:"Return",debit:d(14),transactionCurrencyCode:"USD",transactionAmount:d(14),inventoryItemId:"fx-item",siteId:"fx-site"},
+      {accountMappingKey:"INVENTORY",description:"Return",credit:d(14),transactionCurrencyCode:"USD",transactionAmount:d(14),inventoryItemId:"fx-item",siteId:"fx-site"}]};
+  const bridgeTx={...tx,enterpriseInventoryAccountingEvent:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,dispatchEvent.id);return dispatchEvent;}},
+    enterpriseStockMovement:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,dispatchMovement.id);return dispatchMovement;}},
+    enterpriseExchangeRateSnapshot:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"fx-frozen");assert.equal(where.sourceEntityId,"fx-request");return storedSnapshot;}}};
+  const bridge=load("lib/enterprise/accounting/supplier-return-fx-posting-basis.ts");
+  const bridgeInput={requestId:approved.id,revision:2,eventId:dispatchEvent.id,functionalCurrencyCode:"CDF",document:dispatchDocument,frozen};
+  const prepareBridge=(change={})=>bridge.prepareFrozenSupplierReturnDispatchLinesTx(bridgeTx,"org-a","requester",{...bridgeInput,...change});
+  const prepared=await prepareBridge();
+  assert.equal(prepared.totalDebit.toFixed(),"39201.75");assert.equal(prepared.totalCredit.toFixed(),"39201.75");
+  assert.ok(prepared.lines.every(l=>l.exchangeRate.eq("2800.125")&&l.transactionAmount.eq(14)));
+  assert.equal(prepared.historicalRate.source,"SUPPLIER_RETURN_HISTORICAL:fx-stock-j:fx-bill-j");
+  const deniedBridge=change=>assert.rejects(prepareBridge(change),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
+  await deniedBridge({functionalCurrencyCode:"EUR"});await deniedBridge({revision:3});
+  for(const change of [{accountingDate:new Date("2026-12-01")},{sourceEntityId:"foreign-event"},{functionalBalanceMappings:{debitShortfall:"FX_LOSS",creditShortfall:"FX_GAIN"}},
+    {lines:[{...dispatchDocument.lines[0],siteId:"foreign-site"},dispatchDocument.lines[1]]},{lines:[{...dispatchDocument.lines[0],transactionAmount:d(15)},dispatchDocument.lines[1]]},
+    {lines:[{...dispatchDocument.lines[0],accountMappingKey:"OPERATING_EXPENSE"},dispatchDocument.lines[1]]},{lines:[dispatchDocument.lines[0],dispatchDocument.lines[0]]}])
+    await deniedBridge({document:{...dispatchDocument,...change}});
+  for(const [row,key,value] of [[dispatchEvent,"totalCost",d(15)],[dispatchEvent,"status","POSTED"],[dispatchMovement,"sourceEntityId","foreign-request"],[dispatchMovement,"createdByUserId","another-actor"],[dispatchMovement,"stockLotId","foreign-lot"]]){
+    const before=row[key];row[key]=value;try{await deniedBridge({});}finally{row[key]=before;}
+  }
+  remapped=true;await deniedBridge({});remapped=false;
+  storedSnapshot={...storedSnapshot,rate:d(2850)};await deniedBridge({});await deniedFreeze();assert.equal(writes,1);
+  console.log("Supplier return historical FX posting bridge: exact frozen rate, source event and movement, canonical dimensions, debit/credit, no rate fallback; posting not activated");
 }
 
 // DB adapter: independent verified source documents and journal proofs.

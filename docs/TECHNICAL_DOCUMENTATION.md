@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3c (DRAFT)** : liaison du snapshot historique à l'événement, mouvement et document canonique d'expédition ; lignes fonctionnelles exactes et équilibrées sans taux courant. Adaptateur interne non raccordé au posting ; CI requise.
+
 > **#1212 lot 4B.2 (DRAFT)** : date de correction civile validée et comparée à la date comptable persistée ; QA d'intégration du lecteur de solde daté avec preuve historique réelle et délégates simulés. CI requise.
 
 > **#1212 reprise #324 (DRAFT)** : déclaration d'action harmonisée avec le contrat statique existant, test inchangé ; CI requise.

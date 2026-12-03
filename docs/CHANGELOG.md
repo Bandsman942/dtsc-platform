@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3c (DRAFT)
+
+- Adaptateur interne de préparation du posting de retour fournisseur multidevise, à partir du taux historique gelé et des preuves de source. Aucune activation de mutation.
+
 ## 2026-12-03 — #1212 lot 4B.2 (DRAFT)
 
 - Validation civile canonique de la date de correction et test d'intégration du calcul de solde daté, sans changement de la gate #670.
