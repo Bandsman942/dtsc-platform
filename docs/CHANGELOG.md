@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 reprise CI (DRAFT)
+
+- Sessions authentifiées par tenant réutilisées dans les scénarios isolés ; conserve le rate limiter réel et toutes les assertions.
+
 ## 2026-12-02 — #1212 reprise CI (DRAFT)
 
 - Corrige les fixtures #1228 et sectorielles de rappel, conserve les contraintes et ajoute une régression de rappel par couple article/lot.

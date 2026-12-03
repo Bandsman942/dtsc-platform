@@ -26,6 +26,9 @@ const d = value => new Prisma.Decimal(value);
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 const iso = value => new Date(value + "T00:00:00.000Z");
 const fixtureBySector = new Map();
+// Only in-memory state from a real sign-in, keyed by exact tenant. Each test
+// still uses a fresh browser context. No rate-limit reset, bypass or fake token.
+const adminSessionByTenant = new Map();
 
 async function read(response) {
   return { status: response.status(), body: await response.json().catch(() => null), headers: response.headers() };
@@ -36,6 +39,21 @@ async function signIn(context, organizationId, email, password) {
     headers: { origin: baseUrl, referer: baseUrl + "/auth/sign-in" },
   }));
   expect(res.status, JSON.stringify(res.body)).toBe(200);
+}
+
+async function openAdminContext(browser, organizationId) {
+  const stored = adminSessionByTenant.get(organizationId);
+  const context = await browser.newContext(stored ? { storageState: stored } : {});
+  try {
+    if (!stored) {
+      await signIn(context, organizationId, adminEmail, adminPassword);
+      adminSessionByTenant.set(organizationId, await context.storageState());
+    }
+    return context;
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
 }
 
 test.describe.serial("#1212 common inventory contract in independent sector tenants", () => {
@@ -106,6 +124,7 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
   test.afterAll(async () => {
     // Retain isolated fixtures as diagnostic evidence; the CI Postgres service
     // is destroyed with the job. Never delete real stock or audit rows.
+    adminSessionByTenant.clear();
     await prisma.$disconnect();
   });
 
@@ -116,9 +135,8 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
       const foreign = fixtureBySector.get(sectors.find(value => value !== sectorCode));
       const scope = { organizationId, inventoryItemId };
       const path = "/api/enterprise/" + organizationId + "/inventory";
-      const context = await browser.newContext();
+      const context = await openAdminContext(browser, organizationId);
       try {
-        await signIn(context, organizationId, adminEmail, adminPassword);
         const get = async url => read(await context.request.get(baseUrl + url));
         const post = async data => read(await context.request.post(baseUrl + path + "/lots", {
           data, headers: { origin: baseUrl, referer: baseUrl + "/enterprise-modules/INVENTORY_LOGISTICS" },
@@ -348,11 +366,10 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
       prisma.enterpriseJournalEntry.count({ where: { organizationId } }),
       prisma.enterpriseInventoryAccountingEvent.count({ where: { organizationId, inventoryItemId } }),
     ]);
-    const context = await browser.newContext();
+    const context = await openAdminContext(browser, organizationId);
     const api = baseUrl + "/api/enterprise/" + organizationId + "/inventory/lots";
     const headers = { origin: baseUrl, referer: baseUrl + "/enterprise-modules/INVENTORY_LOGISTICS" };
     try {
-      await signIn(context, organizationId, adminEmail, adminPassword);
       const recall = await read(await context.request.patch(api, { headers, data: {
         id: lots[0].id, revision: lots[0].revision, recall: true,
         qualityReason: "Prevent delivery of the affected test batch",
@@ -442,9 +459,8 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
         prisma.enterpriseInventoryCostLayer.findMany({where:scope,orderBy:{id:"asc"}}),
       ]);
       const before=await snapshot();
-      const context=await browser.newContext();
+      const context=await openAdminContext(browser,organizationId);
       try{
-        await signIn(context,organizationId,adminEmail,adminPassword);
         const result=await read(await context.request.get(baseUrl+"/api/enterprise/"+organizationId+"/inventory?warehouseId="+warehouseId+"&search="+runKey));
         expect(result.status,JSON.stringify(result.body)).toBe(200);
         expect(result.body.items[0]).toMatchObject({id:inventoryItemId,quantityOnHand:100,quantityAvailable:0,quantityReserved:0});

@@ -348,3 +348,7 @@ Le lecteur interne authentifie un remboursement REVERSED par la ligne de trésor
 ### Reprise CI — 02/12/2026
 
 Sur `868a94be`, 16/18 workflows réussis, dont compilation, lint et build dans Shop 2. Deux échecs constatés : QA #1228 sans délégué StockLot après extension des totaux ; fixture PostgreSQL de rappel archivé sans motif, date et acteur qualité. Les deux fixtures sont complétées, sans modifier les contraintes SQL ni désactiver les assertions. Le mock des totaux contrôle les requêtes bornées, la portée tenant et couple article/lot, la distinction des articles partageant le numéro, et les quantités réservées et physiques inchangées. Le scénario E2E reste identique avec les métadonnées qualité requises. Nouvelle CI obligatoire. Lot 3A.2 inclus ; aucune mutation financière activée.
+
+### Reprise CI — 03/12/2026
+
+`769c5a4` : 17/18 workflows réussis ; Quality gates et migrations réussis. Dans Shop 2 behavioral (46964940773), huit scénarios sectoriels réussis ; le neuvième (Manufacturing) reçoit HTTP 429 lors de la neuvième connexion administrateur de la suite, avant le test métier. Le dixième n'est pas exécuté. Réutilisation en mémoire de l'état d'authentification réel par tenant, contexte navigateur neuf par scénario, quatre connexions administrateur au lieu de neuf, connexion lecteur indépendante conservée. Aucun changement du rate limiter, aucun reset Redis, aucun token inventé, aucun test métier supprimé. Pas d'écriture des sessions sur disque ; purge de la map en fin de suite. Nouvelle CI requise.
