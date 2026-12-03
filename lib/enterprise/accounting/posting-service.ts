@@ -8,6 +8,7 @@ import { financeReference, idempotencyKey, money, publishFinanceEvent, sumDecima
 import { getPostingPeriod } from "@/lib/enterprise/accounting/periods";
 import { getPostingBuilderV2 } from "@/lib/enterprise/accounting/posting-registry-v2";
 import type { PostingDocument, PostingLineDraft } from "@/lib/enterprise/accounting/posting-types";
+import type { FrozenSupplierReturnDispatchBasis } from "@/lib/enterprise/accounting/supplier-return-fx-posting-basis";
 import { resolveSemanticPostingAccount } from "@/lib/enterprise/accounting/semantic-account-resolver";
 import { ensureSystemFiscalCalendarForDateTx } from "@/lib/enterprise/accounting/system-accounting-continuity";
 import { capitalizeNonRecoverableAcquisitionCostTx } from "@/lib/enterprise/accounting/inventory-acquisition-cost-service";
@@ -160,9 +161,16 @@ export async function postBusinessEventTx(
   organizationId: string,
   actorUserId: string,
   input: PostingInput,
-  options?: { supplierInvoiceTransition?: true; supplierCreditTransition?: true; inventoryTransferTransition?: true; cashVarianceQualification?: true; supplierClaimRefundTransition?: true; supplierClaimCompensationTransition?: true },
+  options?: { supplierInvoiceTransition?: true; supplierCreditTransition?: true; inventoryTransferTransition?: true; cashVarianceQualification?: true; supplierClaimRefundTransition?: true; supplierClaimCompensationTransition?: true; supplierReturnHistoricalDispatch?: {requestId:string;revision:number;frozen:FrozenSupplierReturnDispatchBasis} },
 ) {
   const version = input.postingVersion || 1;
+  const historicalDispatch=options?.supplierReturnHistoricalDispatch;
+  if(historicalDispatch){
+    if(input.postingEvent!=="INVENTORY_SUPPLIER_RETURN_VALUED"||version!==1||input.sourceEntityType!=="EnterpriseInventoryAccountingEvent")
+      throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);
+    const {assertFrozenSupplierReturnDispatchAuthorityTx}=await import("@/lib/enterprise/accounting/supplier-return-fx-frozen-basis");
+    assertFrozenSupplierReturnDispatchAuthorityTx(tx,organizationId,actorUserId,historicalDispatch);
+  }
   if (input.postingEvent === "SUPPLIER_CLAIM_COMPENSATION_POSTED" &&
       (!options?.supplierClaimCompensationTransition || version !== 1 || input.sourceEntityType !== "EnterpriseSupplierClaimCompensation"))
     throw new EnterpriseAccountingError("SUPPLIER_RETURN_COMPENSATION_DRAFT_CONFLICT",409);
@@ -238,15 +246,31 @@ export async function postBusinessEventTx(
     requiredMappingKeys: postingSemanticRequirements(document),
     requiredJournalTypes: [document.journalType],
   });
+  // Foreign supplier return journals must never silently use the market rate
+  // or be posted outside the source workflow. Other events keep their
+  // existing conversion policy.
+  if(input.postingEvent==="INVENTORY_SUPPLIER_RETURN_VALUED" &&
+    (document.currencyCode!==configuration.functionalCurrencyCode)!==Boolean(historicalDispatch))
+    throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);
   const [period, journal] = await Promise.all([
-    getPostingPeriod(tx, organizationId, document.accountingDate, { allowSoftClosed: true }),
+    getPostingPeriod(tx, organizationId, document.accountingDate, { allowSoftClosed: !historicalDispatch }),
     tx.enterpriseJournal.findFirst({
       where: { organizationId, journalType: document.journalType, isActive: true },
       orderBy: { createdAt: "asc" },
     }),
   ]);
   if (!journal) throw new EnterpriseAccountingError("POSTING_JOURNAL_REQUIRED", 409, { journalType: document.journalType });
-  const prepared = await prepareFunctionalLines(tx, {
+  const prepared = historicalDispatch ? await (async()=>{
+    if(period.status!=="OPEN") throw new EnterpriseAccountingError("FINANCE_PERIOD_CLOSED",409);
+    const {prepareFrozenSupplierReturnDispatchLinesTx,persistSupplierReturnDispatchPostingSnapshotTx}=
+      await import("@/lib/enterprise/accounting/supplier-return-fx-posting-basis");
+    const result=await prepareFrozenSupplierReturnDispatchLinesTx(tx,organizationId,actorUserId,{
+      ...historicalDispatch,eventId:input.sourceEntityId,document,
+      functionalCurrencyCode:configuration.functionalCurrencyCode,
+    });
+    await persistSupplierReturnDispatchPostingSnapshotTx(tx,organizationId,input.sourceEntityId,result);
+    return result;
+  })() : await prepareFunctionalLines(tx, {
     organizationId,
     sourceEntityType: input.sourceEntityType,
     sourceEntityId: input.sourceEntityId,

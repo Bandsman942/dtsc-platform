@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3d (DRAFT)
+
+- Raccordement interne du taux historique d'expédition au writer canonique avec preuve transactionnelle et snapshot d'événement ; refus générique FX et période ouverte. Correction du fixture de remapping.
+
 ## 2026-12-03 — #1212 lot 2D.3c (DRAFT)
 
 - Adaptateur interne de préparation du posting de retour fournisseur multidevise, à partir du taux historique gelé et des preuves de source. Aucune activation de mutation.

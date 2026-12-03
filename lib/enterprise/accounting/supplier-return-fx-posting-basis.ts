@@ -4,7 +4,8 @@ import type { PostingDocument } from "@/lib/enterprise/accounting/posting-types"
 import { resolveSemanticPostingAccount } from "@/lib/enterprise/accounting/semantic-account-resolver";
 import type { freezeApprovedSupplierReturnFxBasisTx } from "@/lib/enterprise/accounting/supplier-return-fx-frozen-basis";
 
-type FrozenBasis=Awaited<ReturnType<typeof freezeApprovedSupplierReturnFxBasisTx>>;
+export type FrozenSupplierReturnDispatchBasis=Awaited<ReturnType<typeof freezeApprovedSupplierReturnFxBasisTx>>;
+type FrozenBasis=FrozenSupplierReturnDispatchBasis;
 const fail=():never=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
 const dimensions=["businessPartyId","projectId","departmentId","siteId","assetId","inventoryItemId"] as const;
 
@@ -97,4 +98,29 @@ export async function prepareFrozenSupplierReturnDispatchLinesTx(
   if(seen.size!==2)return fail();
   return {lines:prepared,totalDebit:functional,totalCredit:functional,snapshotId:snapshot.id,
     historicalRate:{rate,rateDate:snapshot.rateDate,source:snapshot.source,sourceCurrencyCode:currency,targetCurrencyCode:input.functionalCurrencyCode}};
+}
+
+
+/** Persist the same authenticated rate under the actual posting source.
+ * Call only after the transaction-local authority and canonical document
+ * have passed the bridge, and before the journal is created. A conflicting
+ * pre-existing source snapshot is never accepted or overwritten. */
+export async function persistSupplierReturnDispatchPostingSnapshotTx(
+  tx:Prisma.TransactionClient,organizationId:string,eventId:string,
+  prepared:Awaited<ReturnType<typeof prepareFrozenSupplierReturnDispatchLinesTx>>,
+){
+  const {historicalRate}=prepared;
+  const key={organizationId,sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:eventId,
+    sourceCurrencyCode:historicalRate.sourceCurrencyCode,targetCurrencyCode:historicalRate.targetCurrencyCode};
+  const data={...key,rate:historicalRate.rate,rateDate:historicalRate.rateDate,
+    source:historicalRate.source};
+  const saved=await tx.enterpriseExchangeRateSnapshot.upsert({
+    where:{organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode:key},
+    update:{},create:data,
+  });
+  if(!saved||saved.organizationId!==organizationId||saved.sourceEntityType!==key.sourceEntityType||
+    saved.sourceEntityId!==eventId||saved.sourceCurrencyCode!==key.sourceCurrencyCode||
+    saved.targetCurrencyCode!==key.targetCurrencyCode||!saved.rate.eq(data.rate)||
+    saved.rateDate.getTime()!==data.rateDate.getTime()||saved.source!==data.source)return fail();
+  return saved;
 }

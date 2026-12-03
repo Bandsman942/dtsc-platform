@@ -4,12 +4,26 @@ import { prepareUntouchedSupplierReturnFxJournalsTx } from "@/lib/enterprise/acc
 
 const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
 
+// Transaction-local provenance: a structurally identical object or a proof
+// obtained in another transaction must not authorize historical posting.
+const frozenAuthorities=new WeakMap<object,{tx:Prisma.TransactionClient;organizationId:string;actorUserId:string;requestId:string;revision:number}>();
+export function assertFrozenSupplierReturnDispatchAuthorityTx(
+  tx:Prisma.TransactionClient,organizationId:string,actorUserId:string,
+  input:{requestId:string;revision:number;frozen:object},
+){
+  const authority=frozenAuthorities.get(input.frozen);
+  if(!authority||authority.tx!==tx||authority.organizationId!==organizationId||
+    authority.actorUserId!==actorUserId||authority.requestId!==input.requestId||authority.revision!==input.revision)return fail();
+}
+
+
 /** Internal dispatch prerequisite, not a workflow or a client input.
  * Only call inside the canonical Serializable dispatch transaction BEFORE
  * any stock movement. The caller still enforces tenant/module/site RBAC and
  * must atomically post the dispatch or roll the entire transaction back.
  * A snapshot is not permission to post, and never replaces source journals.
- * No activation/caller in this tranche. */
+ * The canonical posting engine may consume the transaction-local authority;
+ * the dispatch workflow is not yet activated for foreign currencies. */
 export async function freezeApprovedSupplierReturnFxBasisTx(
   tx:Prisma.TransactionClient,organizationId:string,actorUserId:string,
   input:{requestId:string;revision:number;dispatchDate:Date},
@@ -75,5 +89,7 @@ export async function freezeApprovedSupplierReturnFxBasisTx(
     saved.sourceEntityId!==key.sourceEntityId||saved.sourceCurrencyCode!==key.sourceCurrencyCode||
     saved.targetCurrencyCode!==key.targetCurrencyCode||!saved.rate.eq(data.rate)||
     saved.rateDate.getTime()!==data.rateDate.getTime()||saved.source!==data.source)return fail();
-  return {snapshotId:saved.id,preview};
+  const frozen={snapshotId:saved.id,preview};
+  frozenAuthorities.set(frozen,{tx,organizationId,actorUserId,requestId:locked.id,revision:locked.revision});
+  return frozen;
 }

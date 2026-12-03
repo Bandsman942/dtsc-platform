@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3d (DRAFT)** : option interne de posting historique d'expédition, autorité transactionnelle et snapshot d'événement immuable ; workflow d'expédition toujours non activé pour le FX. CI requise.
+
 > **#1212 lot 2D.3c (DRAFT)** : liaison du snapshot historique à l'événement, mouvement et document canonique d'expédition ; lignes fonctionnelles exactes et équilibrées sans taux courant. Adaptateur interne non raccordé au posting ; CI requise.
 
 > **#1212 lot 4B.2 (DRAFT)** : date de correction civile validée et comparée à la date comptable persistée ; QA d'intégration du lecteur de solde daté avec preuve historique réelle et délégates simulés. CI requise.

@@ -837,7 +837,9 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const bridgeTx={...tx,enterpriseInventoryAccountingEvent:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,dispatchEvent.id);return dispatchEvent;}},
     enterpriseStockMovement:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,dispatchMovement.id);return dispatchMovement;}},
     enterpriseExchangeRateSnapshot:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"fx-frozen");assert.equal(where.sourceEntityId,"fx-request");return storedSnapshot;}}};
+  mocks[resolverKey]={resolveSemanticPostingAccount:async(_tx,input)=>({id:remapped&&input.mappingKey==="GOODS_RECEIVED_CLEARING"?"changed":input.mappingKey})};
   const bridge=load("lib/enterprise/accounting/supplier-return-fx-posting-basis.ts");
+  mocks[resolverKey]=previousResolver;
   const bridgeInput={requestId:approved.id,revision:2,eventId:dispatchEvent.id,functionalCurrencyCode:"CDF",document:dispatchDocument,frozen};
   const prepareBridge=(change={})=>bridge.prepareFrozenSupplierReturnDispatchLinesTx(bridgeTx,"org-a","requester",{...bridgeInput,...change});
   const prepared=await prepareBridge();
@@ -854,7 +856,25 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
     const before=row[key];row[key]=value;try{await deniedBridge({});}finally{row[key]=before;}
   }
   remapped=true;await deniedBridge({});remapped=false;
-  storedSnapshot={...storedSnapshot,rate:d(2850)};await deniedBridge({});await deniedFreeze();assert.equal(writes,1);
+  const authorityInput={requestId:approved.id,revision:2,frozen};
+  assert.doesNotThrow(()=>freeze.assertFrozenSupplierReturnDispatchAuthorityTx(tx,"org-a","requester",authorityInput));
+  for(const [otherTx,org,actor,authority] of [[bridgeTx,"org-a","requester",authorityInput],[tx,"org-b","requester",authorityInput],[tx,"org-a","other-actor",authorityInput],[tx,"org-a","requester",{...authorityInput,frozen:{...frozen}}],[tx,"org-a","requester",{...authorityInput,revision:3}]])
+    assert.throws(()=>freeze.assertFrozenSupplierReturnDispatchAuthorityTx(otherTx,org,actor,authority),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
+  let eventSnapshot=null,eventSnapshotWrites=0;
+  bridgeTx.enterpriseExchangeRateSnapshot.upsert=async({where,create,update})=>{
+    assert.equal(where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode.sourceEntityId,dispatchEvent.id);
+    assert.equal(Object.keys(update).length,0);
+    if(!eventSnapshot){eventSnapshot={id:"fx-event-rate",...create};eventSnapshotWrites++;}
+    return eventSnapshot;
+  };
+  const persist=()=>bridge.persistSupplierReturnDispatchPostingSnapshotTx(bridgeTx,"org-a",dispatchEvent.id,prepared);
+  assert.equal((await persist()).rate.toFixed(),"2800.125");
+  assert.equal(eventSnapshot.sourceEntityType,"EnterpriseInventoryAccountingEvent");assert.equal(eventSnapshot.rateDate.getTime(),day.getTime());
+  assert.equal((await persist()).id,"fx-event-rate");assert.equal(eventSnapshotWrites,1);
+  eventSnapshot={...eventSnapshot,source:"ENTERPRISE_RATE"};await assert.rejects(persist(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
+  eventSnapshot={...eventSnapshot,source:prepared.historicalRate.source,rate:d(2850)};await assert.rejects(persist(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
+    storedSnapshot={...storedSnapshot,rate:d(2850)};await deniedBridge({});await deniedFreeze();assert.equal(writes,1);
+  console.log("Historical dispatch authority and event snapshot: same transaction only, provenance, replay and conflict checks");
   console.log("Supplier return historical FX posting bridge: exact frozen rate, source event and movement, canonical dimensions, debit/credit, no rate fallback; posting not activated");
 }
 
