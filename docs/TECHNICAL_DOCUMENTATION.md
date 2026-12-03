@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3e (DRAFT)** : preuve post-dispatch FX en lecture seule, basée sur les snapshots et trois journaux, dette non réglée et ligne d'avoir approuvée. Périmètre isolé ; raccordement et certification à compléter.
+
 > **#1212 lot 2D.3d (DRAFT)** : option interne de posting historique d'expédition, autorité transactionnelle et snapshot d'événement immuable ; workflow d'expédition toujours non activé pour le FX. CI requise.
 
 > **#1212 lot 2D.3c (DRAFT)** : liaison du snapshot historique à l'événement, mouvement et document canonique d'expédition ; lignes fonctionnelles exactes et équilibrées sans taux courant. Adaptateur interne non raccordé au posting ; CI requise.

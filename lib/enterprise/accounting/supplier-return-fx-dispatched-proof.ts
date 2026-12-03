@@ -1,0 +1,150 @@
+import { Prisma } from "@prisma/client";
+import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { assertSupplierReturnJournalBasisTx, assertSupplierReturnCreditDateTx } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
+import { assertSupplierReturnSettlementCoveredTx } from "@/lib/enterprise/accounting/supplier-return-settlement";
+import { resolveSemanticPostingAccount } from "@/lib/enterprise/accounting/semantic-account-resolver";
+import { planSupplierReturnHistoricalFx } from "@/lib/enterprise/accounting/supplier-return-fx-plan";
+
+const fail=():never=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
+type Journal=Prisma.EnterpriseJournalEntryGetPayload<{include:{lines:true}}>;
+
+/** Rebuild the historical journal basis after physical dispatch. No in-memory
+ * dispatch token survives the transaction. This reader deliberately admits
+ * only the isolated three-journal case; other ledger activity, settlement,
+ * revaluation, tax and ambiguous sources must remain blocked. It is not
+ * credit approval or posting authorization. Caller must hold invoice lock. */
+export async function proveDispatchedSupplierReturnFxBasisTx(
+  tx:Prisma.TransactionClient,organizationId:string,
+  input:{requestId:string;creditId:string;creditDate:Date},
+){
+  const request=await tx.enterpriseSupplierReturnRequest.findFirst({where:{organizationId,id:input.requestId,status:"DISPATCHED",supplierCreditNoteId:input.creditId}});
+  if(!request||request.organizationId!==organizationId||request.id!==input.requestId||request.status!=="DISPATCHED"||
+    request.supplierCreditNoteId!==input.creditId||!request.supplierCreditReference||!request.dispatchedAt||
+    !request.dispatchMovementId||!request.dispatchAccountingEventId||!request.decidedAt||
+    request.dispatchedByUserId!==request.requestedByUserId||request.creditJournalEntryId||request.reconciledAt||
+    request.exactTotalCostBasis||request.commercialConversionId||request.commercialQuantity!=null||
+    request.commercialUnitPrice!=null||request.commercialUnitCode!=null||request.commercialConversionFactor!=null||
+    !request.recoverableTaxAmount.isZero()||!request.commercialCapitalizedTax.isZero()||
+    request.settlementClaimAmount!=null||request.settlementPayableAmount!=null||request.settlementClaimAccountId!=null||
+    !request.quantity.gt(0)||!request.unitCost.gt(0)||!request.quantity.times(request.unitCost).eq(request.totalCost)||
+    !Number.isFinite(input.creditDate.getTime()))return fail();
+  const [config,invoice,credit,receipt,dispatch,movement,warehouse]=await Promise.all([
+    tx.enterpriseFinanceConfiguration.findUnique({where:{organizationId}}),
+    tx.enterpriseSupplierInvoice.findFirst({where:{organizationId,id:request.supplierInvoiceId,status:"POSTED",archivedAt:null},include:{items:{where:{organizationId},take:2}}}),
+    tx.enterpriseSupplierCreditNote.findFirst({where:{organizationId,id:input.creditId,supplierInvoiceId:request.supplierInvoiceId,status:"APPROVED"}}),
+    tx.enterpriseInventoryAccountingEvent.findFirst({where:{organizationId,id:request.receiptAccountingEventId,eventType:"RECEIPT",status:"POSTED"}}),
+    tx.enterpriseInventoryAccountingEvent.findFirst({where:{organizationId,id:request.dispatchAccountingEventId,eventType:"SUPPLIER_RETURN",status:"POSTED"}}),
+    tx.enterpriseStockMovement.findFirst({where:{organizationId,id:request.dispatchMovementId}}),
+    tx.enterpriseWarehouse.findFirst({where:{organizationId,id:request.warehouseId},select:{siteId:true}}),
+  ]);
+  const currency=request.currencyCode,functional=config?.functionalCurrencyCode;
+  const item=invoice?.items[0];
+  if(!config?.automaticPostingEnabled||config.inventoryValuationMethod!=="WEIGHTED_AVERAGE"||!functional||functional===currency||
+    !invoice||invoice.organizationId!==organizationId||invoice.id!==request.supplierInvoiceId||invoice.status!=="POSTED"||!invoice.postedAt||invoice.archivedAt||
+    invoice.purchaseId!==request.purchaseId||invoice.purchaseReceiptId!==request.receiptId||invoice.supplierId!==request.supplierId||
+    !invoice.businessPartyId||invoice.currencyCode!==currency||invoice.projectId||invoice.assetId||invoice.expenseId||
+    !invoice.taxTotal.isZero()||!invoice.amountPaid.isZero()||!invoice.amountCredited.isZero()||!invoice.amountCompensated.isZero()||
+    !invoice.outstandingAmount.eq(invoice.grandTotal)||!invoice.subtotal.eq(invoice.grandTotal)||
+    invoice.items.length!==1||!item||item.id!==request.supplierInvoiceItemId||!item.catalogItemId||
+    !item.taxAmount.isZero()||!item.unitPrice.eq(request.unitCost)||!item.netAmount.eq(invoice.grandTotal)||
+    !item.totalAmount.eq(item.netAmount)||!item.quantity.times(item.unitPrice).eq(item.netAmount)||request.quantity.gt(item.quantity)||
+    !credit||credit.organizationId!==organizationId||credit.id!==input.creditId||credit.supplierInvoiceId!==invoice.id||credit.status!=="APPROVED"||
+    !credit.approvedByUserId||credit.approvedByUserId===credit.createdByUserId||credit.postedAt||credit.currencyCode!==currency||
+    credit.creditDate.getTime()!==input.creditDate.getTime()||!credit.taxTotal.isZero()||!credit.subtotal.eq(request.totalCost)||!credit.grandTotal.eq(request.totalCost)||
+    !receipt||receipt.organizationId!==organizationId||receipt.id!==request.receiptAccountingEventId||receipt.status!=="POSTED"||
+    receipt.eventType!=="RECEIPT"||!receipt.journalEntryId||receipt.stockMovementId!==request.sourceMovementId||
+    receipt.inventoryItemId!==request.inventoryItemId||receipt.currencyCode!==currency||receipt.exactTotalCostBasis||
+    !receipt.quantity.eq(item.quantity)||!receipt.unitCost.eq(item.unitPrice)||!receipt.totalCost.eq(invoice.grandTotal)||
+    !dispatch||dispatch.organizationId!==organizationId||dispatch.id!==request.dispatchAccountingEventId||dispatch.status!=="POSTED"||
+    dispatch.eventType!=="SUPPLIER_RETURN"||!dispatch.journalEntryId||dispatch.stockMovementId!==request.dispatchMovementId||
+    dispatch.inventoryItemId!==request.inventoryItemId||dispatch.currencyCode!==currency||dispatch.exactTotalCostBasis||
+    !dispatch.quantity.eq(request.quantity)||!dispatch.unitCost.eq(request.unitCost)||!dispatch.totalCost.eq(request.totalCost)||
+    dispatch.createdAt.getTime()!==request.dispatchedAt.getTime()||
+    !movement||movement.organizationId!==organizationId||movement.id!==request.dispatchMovementId||movement.direction!=="OUT"||
+    movement.movementType!=="SUPPLIER_RETURN_OUT"||movement.sourceEntityType!=="EnterpriseSupplierReturnRequest"||movement.sourceEntityId!==request.id||
+    movement.sourceLineId!==request.receiptItemId||movement.createdByUserId!==request.dispatchedByUserId||
+    movement.inventoryItemId!==request.inventoryItemId||movement.warehouseId!==request.warehouseId||
+    movement.stockLotId!==request.stockLotId||movement.storageLocationId!==request.storageLocationId||
+    movement.idempotencyKey!=="supplier-return:"+request.id+":dispatch"||!movement.quantity.eq(request.quantity)||!warehouse?.siteId)return fail();
+  const creditLines=await tx.enterpriseSupplierCreditNoteItem.findMany({where:{organizationId,supplierCreditNoteId:credit.id},take:2});
+  const creditLine=creditLines[0];
+  if(creditLines.length!==1||!creditLine||creditLine.organizationId!==organizationId||creditLine.supplierCreditNoteId!==credit.id||
+    creditLine.sourceInvoiceItemId!==item.id||creditLine.catalogItemId!==item.catalogItemId||
+    !creditLine.quantity.eq(request.quantity)||!creditLine.unitPrice.eq(request.unitCost)||
+    !creditLine.netAmount.eq(request.totalCost)||!creditLine.totalAmount.eq(request.totalCost)||!creditLine.taxAmount.isZero())return fail();
+  await assertSupplierReturnCreditDateTx(tx,organizationId,credit.creditDate,request.dispatchedAt);
+  const [receiptJournal,dispatchJournal,bills]=await Promise.all([
+    tx.enterpriseJournalEntry.findFirst({where:{organizationId,id:receipt.journalEntryId},include:{lines:true}}),
+    tx.enterpriseJournalEntry.findFirst({where:{organizationId,id:dispatch.journalEntryId},include:{lines:true}}),
+    tx.enterpriseJournalEntry.findMany({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:invoice.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:{in:["POSTED","REVERSED"]}},include:{lines:true},take:2}),
+  ]);
+  const bill=bills[0];
+  if(!receiptJournal||!dispatchJournal||bills.length!==1||!bill||
+    receiptJournal.id!==receipt.journalEntryId||dispatchJournal.id!==dispatch.journalEntryId||
+    dispatchJournal.organizationId!==organizationId||dispatchJournal.status!=="POSTED"||!dispatchJournal.postedAt||
+    dispatchJournal.reversedAt||dispatchJournal.reversalOfEntryId||dispatchJournal.postingVersion!==1||
+    dispatchJournal.sourceEntityType!=="EnterpriseInventoryAccountingEvent"||dispatchJournal.sourceEntityId!==dispatch.id||
+    dispatchJournal.postingEvent!=="INVENTORY_SUPPLIER_RETURN_VALUED"||dispatchJournal.functionalCurrencyCode!==functional||
+    dispatchJournal.postedByUserId!==request.dispatchedByUserId||dispatchJournal.accountingDate<receiptJournal.accountingDate||
+    dispatchJournal.accountingDate<bill.accountingDate||credit.creditDate<dispatchJournal.accountingDate||
+    bill.accountingDate.getTime()!==invoice.invoiceDate.getTime()||new Set([receiptJournal.id,bill.id,dispatchJournal.id]).size!==3)return fail();
+  const common={currencyCode:currency,functionalCurrencyCode:functional,total:invoice.grandTotal};
+  const [receiptBasis,billBasis]=await Promise.all([
+    assertSupplierReturnJournalBasisTx(tx,organizationId,receiptJournal,{...common,sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:receipt.id,postingEvent:"INVENTORY_RECEIPT_VALUED"}),
+    assertSupplierReturnJournalBasisTx(tx,organizationId,bill,{...common,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:invoice.id,postingEvent:"SUPPLIER_INVOICE_POSTED"}),
+  ]);
+  const rate=receiptBasis.rate;
+  const plan=planSupplierReturnHistoricalFx({currencyCode:currency,functionalCurrencyCode:functional,
+    transactionTotal:invoice.grandTotal,receipt:receiptBasis,invoice:billBasis,prior:[],transactionAmount:request.totalCost});
+  if(!rate.eq(billBasis.rate)||!plan.fxGain.isZero()||!plan.fxLoss.isZero()||
+    !request.totalCost.times(rate).toDecimalPlaces(6,Prisma.Decimal.ROUND_HALF_UP).eq(plan.stockFunctional))return fail();
+  const provenance=`SUPPLIER_RETURN_HISTORICAL:${receiptJournal.id}:${bill.id}`;
+  for(const [type,id] of [["EnterpriseSupplierReturnRequest",request.id],["EnterpriseInventoryAccountingEvent",dispatch.id]]){
+    const snapshot=await tx.enterpriseExchangeRateSnapshot.findUnique({where:{organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode:{
+      organizationId,sourceEntityType:type,sourceEntityId:id,sourceCurrencyCode:currency,targetCurrencyCode:functional}}});
+    if(!snapshot||snapshot.organizationId!==organizationId||snapshot.sourceEntityType!==type||snapshot.sourceEntityId!==id||
+      snapshot.sourceCurrencyCode!==currency||snapshot.targetCurrencyCode!==functional||!snapshot.rate.eq(rate)||
+      snapshot.rateDate.getTime()!==receiptJournal.accountingDate.getTime()||snapshot.source!==provenance)return fail();
+  }
+  const resolve=(mappingKey:string,accountingDate:Date)=>resolveSemanticPostingAccount(tx,{organizationId,mappingKey,accountingDate});
+  const [stock,clearing,invoiceClearing,payable,dispatchStock,dispatchClearing,creditClearing,creditPayable]=await Promise.all([
+    resolve("INVENTORY",receiptJournal.accountingDate),resolve("GOODS_RECEIVED_CLEARING",receiptJournal.accountingDate),
+    resolve("GOODS_RECEIVED_CLEARING",bill.accountingDate),resolve("ACCOUNTS_PAYABLE",bill.accountingDate),
+    resolve("INVENTORY",dispatchJournal.accountingDate),resolve("GOODS_RECEIVED_CLEARING",dispatchJournal.accountingDate),
+    resolve("GOODS_RECEIVED_CLEARING",credit.creditDate),resolve("ACCOUNTS_PAYABLE",credit.creditDate),
+  ]);
+  if(new Set([stock.id,clearing.id,payable.id]).size!==3||stock.id!==dispatchStock.id||
+    [invoiceClearing.id,dispatchClearing.id,creditClearing.id].some(id=>id!==clearing.id)||payable.id!==creditPayable.id)return fail();
+  const exactPair=(entry:Journal,debitId:string,creditId:string,amount:Prisma.Decimal,total:Prisma.Decimal,inventory:boolean)=>
+    entry.lines.length===2&&entry.totalDebit.eq(total)&&entry.totalCredit.eq(total)&&
+    entry.lines.every(l=>l.organizationId===organizationId&&l.journalEntryId===entry.id&&
+      l.transactionCurrencyCode===currency&&l.transactionAmount?.eq(amount)&&l.exchangeRate?.eq(rate)&&l.functionalAmount.eq(total)&&
+      !l.projectId&&!l.departmentId&&!l.assetId&&!l.analyticReference&&
+      (inventory?l.inventoryItemId===request.inventoryItemId&&l.siteId===warehouse.siteId&&!l.businessPartyId:
+        l.businessPartyId===invoice.businessPartyId&&!l.inventoryItemId&&!l.siteId))&&
+    entry.lines.some(l=>l.ledgerAccountId===debitId&&l.debit.eq(total)&&l.credit.isZero())&&
+    entry.lines.some(l=>l.ledgerAccountId===creditId&&l.credit.eq(total)&&l.debit.isZero());
+  if(!exactPair(receiptJournal,stock.id,clearing.id,invoice.grandTotal,receiptBasis.functionalTotal,true)||
+    !exactPair(bill,clearing.id,payable.id,invoice.grandTotal,billBasis.functionalTotal,false)||
+    !exactPair(dispatchJournal,clearing.id,stock.id,request.totalCost,plan.stockFunctional,true))return fail();
+  const ids=[receiptJournal.id,bill.id,dispatchJournal.id];
+  const ledgerScope:Prisma.EnterpriseJournalLineWhereInput={organizationId,journalEntry:{organizationId,status:{in:["POSTED","REVERSED"]}},OR:[
+    {ledgerAccountId:stock.id,OR:[{inventoryItemId:request.inventoryItemId},{inventoryItemId:null}]},
+    {ledgerAccountId:payable.id,OR:[{businessPartyId:invoice.businessPartyId},{businessPartyId:null}]},
+    {ledgerAccountId:clearing.id,OR:[{inventoryItemId:request.inventoryItemId},{businessPartyId:invoice.businessPartyId},{inventoryItemId:null,businessPartyId:null}]},
+  ]};
+  const [known,extra,reversal,revaluation,otherCredits,otherReturns]=await Promise.all([
+    tx.enterpriseJournalLine.count({where:{...ledgerScope,journalEntryId:{in:ids}}}),
+    tx.enterpriseJournalLine.count({where:{...ledgerScope,journalEntryId:{notIn:ids}}}),
+    tx.enterpriseJournalReversal.count({where:{organizationId,OR:[{originalEntryId:dispatchJournal.id},{reversalEntryId:dispatchJournal.id}]}}),
+    tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseFxRevaluation",status:{in:["POSTED","REVERSED"]},accountingDate:{gte:receiptJournal.accountingDate}}}),
+    tx.enterpriseSupplierCreditNote.count({where:{organizationId,supplierInvoiceId:invoice.id,id:{not:credit.id},status:{notIn:["CANCELLED","REJECTED"]}}}),
+    tx.enterpriseSupplierReturnRequest.count({where:{organizationId,supplierInvoiceId:invoice.id,id:{not:request.id},status:{notIn:["CANCELLED","REJECTED"]}}}),
+  ]);
+  if(known!==6||extra||reversal||revaluation||otherCredits||otherReturns)return fail();
+  await assertSupplierReturnSettlementCoveredTx(tx,organizationId,invoice,request.totalCost,currency);
+  return {requestId:request.id,creditId:credit.id,dispatchJournalId:dispatchJournal.id,
+    receiptJournalId:receiptJournal.id,invoiceJournalId:bill.id,currencyCode:currency,functionalCurrencyCode:functional,
+    transactionAmount:request.totalCost,functionalAmount:plan.payableFunctional,rate,rateDate:receiptJournal.accountingDate,
+    provenance,accountingDate:credit.creditDate,businessPartyId:invoice.businessPartyId,payableAccountId:payable.id,clearingAccountId:clearing.id};
+}

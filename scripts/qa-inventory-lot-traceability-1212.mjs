@@ -873,6 +873,52 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   assert.equal((await persist()).id,"fx-event-rate");assert.equal(eventSnapshotWrites,1);
   eventSnapshot={...eventSnapshot,source:"ENTERPRISE_RATE"};await assert.rejects(persist(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
   eventSnapshot={...eventSnapshot,source:prepared.historicalRate.source,rate:d(2850)};await assert.rejects(persist(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
+  // Reconstruct the credit basis in a different transaction, using durable
+  // receipt, bill and dispatch journals and both historical snapshots.
+  eventSnapshot={...eventSnapshot,rate:d("2800.125")};
+  const creditAt=input.creditDate,dispatchedAt=new Date("2026-10-20T10:00:00Z");
+  const dispatchedRequest={...approved,status:"DISPATCHED",revision:4,dispatchedAt,dispatchedByUserId:"requester",
+    dispatchMovementId:dispatchMovement.id,dispatchAccountingEventId:dispatchEvent.id,supplierCreditNoteId:"fx-credit",supplierCreditReference:"SUPPLIER-CN"};
+  const durableReceipt={...receiptEvent,organizationId:"org-a",status:"POSTED",eventType:"RECEIPT",stockMovementId:origin.id,inventoryItemId:approved.inventoryItemId,currencyCode:"USD",quantity:d(10),unitCost:d(7),totalCost:d(70)};
+  const durableDispatch={...dispatchEvent,status:"POSTED",journalEntryId:"fx-dispatch-j",createdAt:dispatchedAt};
+  const durableInvoice={...invoice,status:"POSTED"};
+  const credit={id:"fx-credit",organizationId:"org-a",supplierInvoiceId:invoice.id,status:"APPROVED",createdByUserId:"credit-maker",approvedByUserId:"credit-approver",creditDate:creditAt,currencyCode:"USD",subtotal:d(14),grandTotal:d(14),taxTotal:d(0)};
+  const creditItem={organizationId:"org-a",supplierCreditNoteId:credit.id,sourceInvoiceItemId:invoice.items[0].id,catalogItemId:invoice.items[0].catalogItemId,quantity:d(2),unitPrice:d(7),netAmount:d(14),totalAmount:d(14),taxAmount:d(0)};
+  const durableJournal={...stock,id:"fx-dispatch-j",sourceEntityId:durableDispatch.id,postingEvent:"INVENTORY_SUPPLIER_RETURN_VALUED",accountingDate:input.dispatchDate,postedAt:dispatchedAt,postedByUserId:"requester",totalDebit:d("39201.75"),totalCredit:d("39201.75"),lines:prepared.lines.map(l=>({...l,organizationId:"org-a",journalEntryId:"fx-dispatch-j"}))};
+  let unknownLedger=0,knownLedger=6,dispatchReversal=0,extraCredit=0,extraReturn=0;
+  const durableTx={...bridgeTx,
+    organization:{findFirst:async()=>({timezone:"Africa/Kinshasa"})},
+    enterpriseSupplierReturnRequest:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,dispatchedRequest.id);return dispatchedRequest;},count:async()=>extraReturn},
+    enterpriseSupplierInvoice:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");return durableInvoice;}},
+    enterpriseSupplierCreditNote:{findFirst:async({where})=>{assert.equal(where.id,credit.id);return credit;},count:async()=>extraCredit},
+    enterpriseSupplierCreditNoteItem:{findMany:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.supplierCreditNoteId,credit.id);return [creditItem];}},
+    enterpriseInventoryAccountingEvent:{findFirst:async({where})=>where.id===durableReceipt.id?durableReceipt:durableDispatch},
+    enterpriseJournalEntry:{findFirst:async({where})=>where.id===stock.id?stock:durableJournal,findMany:async()=>[bill],count:async()=>revaluation},
+    enterpriseJournalReversal:{count:async({where})=>where.OR[0].originalEntryId===durableJournal.id?dispatchReversal:0},
+    enterpriseJournalLine:{count:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.OR.length,3);assert.equal((where.journalEntryId.in??where.journalEntryId.notIn).join(","),"fx-stock-j,fx-bill-j,fx-dispatch-j");return where.journalEntryId.in?knownLedger:unknownLedger;}},
+    enterpriseExchangeRateSnapshot:{findUnique:async({where})=>{const k=where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode;assert.equal(k.organizationId,"org-a");return k.sourceEntityId===dispatchedRequest.id?storedSnapshot:k.sourceEntityId===durableDispatch.id?eventSnapshot:tx.enterpriseExchangeRateSnapshot.findUnique({where});}},
+  };
+  const durableCreditKey="@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
+  const oldDurableCredit=mocks[durableCreditKey];
+  mocks[durableCreditKey]=returnCredit;
+  mocks[fxKey]=load("lib/enterprise/accounting/supplier-return-fx-plan.ts");
+  mocks[settleKey]={...prevSettle,assertSupplierReturnSettlementCoveredTx:async(_tx,org,inv,amount,currency)=>{assert.equal(org,"org-a");assert.equal(inv.id,invoice.id);assert.equal(amount.toFixed(),"14");assert.equal(currency,"USD");if(settlementDenied)throw Object.assign(new Error("unproved"),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});}};
+  mocks[resolverKey]={resolveSemanticPostingAccount:async(_tx,input)=>({id:remapped&&input.mappingKey==="GOODS_RECEIVED_CLEARING"?"changed":input.mappingKey})};
+  const postDispatch=load("lib/enterprise/accounting/supplier-return-fx-dispatched-proof.ts");
+  mocks[durableCreditKey]=oldDurableCredit;mocks[fxKey]=prevFx;mocks[settleKey]=prevSettle;mocks[resolverKey]=previousResolver;
+  const proveCredit=()=>postDispatch.proveDispatchedSupplierReturnFxBasisTx(durableTx,"org-a",{requestId:approved.id,creditId:credit.id,creditDate:creditAt});
+  const durable=await proveCredit();assert.equal(durable.functionalAmount.toFixed(),"39201.75");assert.equal(durable.rate.toFixed(),"2800.125");assert.equal(durable.payableAccountId,"ACCOUNTS_PAYABLE");
+  const denyCredit=()=>assert.rejects(proveCredit(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
+  for(const [row,key,value] of [[creditItem,"netAmount",d(15)],[credit,"approvedByUserId","credit-maker"],[durableInvoice,"amountPaid",d(1)],[durableReceipt,"stockMovementId","wrong"],[durableDispatch,"status","APPROVED"],[durableJournal,"status","REVERSED"],[durableJournal.lines[0],"siteId","foreign-site"],[durableJournal.lines[1],"exchangeRate",d(2850)],[eventSnapshot,"source","ENTERPRISE_RATE"],[storedSnapshot,"rate",d(2850)],[dispatchedRequest,"supplierCreditNoteId","wrong"]]){
+    const before=row[key];row[key]=value;try{await denyCredit();}finally{row[key]=before;}
+  }
+  unknownLedger=1;await denyCredit();unknownLedger=0;knownLedger=5;await denyCredit();knownLedger=6;
+  dispatchReversal=1;await denyCredit();dispatchReversal=0;revaluation=1;await denyCredit();revaluation=0;
+  extraCredit=1;await denyCredit();extraCredit=0;extraReturn=1;await denyCredit();extraReturn=0;
+  settlementDenied=true;await denyCredit();settlementDenied=false;
+  remapped=true;await denyCredit();remapped=false;
+  assert.equal((await proveCredit()).functionalAmount.toFixed(),"39201.75");
+  console.log("Post-dispatch historical FX credit proof: durable snapshots, three canonical journals, exact approved credit line and isolated ledger, no mutation");
     storedSnapshot={...storedSnapshot,rate:d(2850)};await deniedBridge({});await deniedFreeze();assert.equal(writes,1);
   console.log("Historical dispatch authority and event snapshot: same transaction only, provenance, replay and conflict checks");
   console.log("Supplier return historical FX posting bridge: exact frozen rate, source event and movement, canonical dimensions, debit/credit, no rate fallback; posting not activated");

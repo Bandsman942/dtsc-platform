@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3e (DRAFT)
+
+- Lecture durable de la preuve multidevise de l'avoir après expédition : snapshots, facture, mouvement et trois journaux, périmètre comptable isolé. Aucune activation.
+
 ## 2026-12-03 — #1212 lot 2D.3d (DRAFT)
 
 - Raccordement interne du taux historique d'expédition au writer canonique avec preuve transactionnelle et snapshot d'événement ; refus générique FX et période ouverte. Correction du fixture de remapping.
