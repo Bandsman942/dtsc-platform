@@ -125,12 +125,15 @@ vm.runInNewContext(serviceJavaScript, {
 });
 const balance = { id: "balance-1", revision: 1, quantityOnHand: new Decimal(5), quantityReserved: new Decimal(0) };
 let promises = [];
+let pendingHistoricalReturns = [], snapshotIds = [], replayMovement = null;
 let persistedMovement;
 let unitScale = 6;
 const movementTx = {
   enterpriseInventoryReservation: { findMany: async () => promises },
+  enterpriseSupplierReturnRequest: { findMany: async ({where,select,take}) => { assert.equal(where.organizationId,"tenant-a");assert.equal(where.inventoryItemId,"item-1");assert.equal(where.status,"DISPATCHED");assert.equal(select.id,true);assert.equal(take,101);assert.equal(where.warehouseId,undefined);return pendingHistoricalReturns; } },
+  enterpriseExchangeRateSnapshot: { findFirst: async ({where}) => { assert.equal(where.organizationId,"tenant-a");assert.equal(where.sourceEntityType,"EnterpriseSupplierReturnRequest");return snapshotIds.some(id=>where.sourceEntityId.in.includes(id))?{id:"historical-snapshot"}:null; } },
   enterpriseStockMovement: {
-    findFirst: async () => null,
+    findFirst: async () => replayMovement,
     create: async ({ data }) => { persistedMovement = data; moved++; return { id: "movement-1" }; },
   },
   enterpriseInventoryItem: { findFirst: async () => ({ catalogItemId: "catalog-1", allowNegativeStock: false, catalogItem: { id:"catalog-1", trackInventory: true, unitOfMeasure: { decimalScale: unitScale } } }) },
@@ -163,6 +166,26 @@ assert.equal(moved, 3, "Cancelled invoice must no longer reduce stock availabili
 promises = [{ quantity: new Decimal(3), fulfilledQuantity: new Decimal(0), lotAllocations: [{ balanceId: "balance-1", stockLotId: "lot-1", storageLocationId: null, quantity: "3", fulfilledQuantity: "0" }] }];
 await assert.rejects(inventoryModule.exports.applyStockMovementTx(movementTx, "tenant-a", "actor", outbound), { code: "INVENTORY_RESERVATION_STOCK_HELD" });
 await assert.doesNotReject(inventoryModule.exports.applyStockMovementTx(movementTx, "tenant-a", "actor", { ...outbound, quantity: 2 }));
+
+// A dispatched FX return must retain its isolated physical and ledger proof.
+// Both directions and all locations are protected; exact movement replay
+// remains idempotent. A different return snapshot cannot lock this item.
+promises=[];
+const beforeFxMovement=moved;
+pendingHistoricalReturns=[{id:"return-a"}];snapshotIds=["return-a"];
+for(const change of [{direction:"IN",movementType:"PURCHASE_RECEIPT"},{direction:"OUT",movementType:"SALE_FULFILLMENT"},{warehouseId:"store-b"}]){
+  await assert.rejects(inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor",{...outbound,...change}),{code:"SUPPLIER_RETURN_OPEN_OPERATIONS"});
+}
+assert.equal(moved,beforeFxMovement);
+replayMovement={id:"previous-movement"};
+assert.equal((await inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor",outbound)).idempotent,true);
+replayMovement=null;
+pendingHistoricalReturns=Array.from({length:101},(_,i)=>({id:"return-"+i}));
+await assert.rejects(inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor",outbound),{code:"SUPPLIER_RETURN_OPEN_OPERATIONS"});
+pendingHistoricalReturns=[{id:"ordinary-return"}];snapshotIds=["unrelated-return"];
+await inventoryModule.exports.applyStockMovementTx(movementTx,"tenant-a","actor",outbound);
+assert.equal(moved,beforeFxMovement+1);
+pendingHistoricalReturns=[];snapshotIds=[];
 
 // #1228: exact decimal movements, no silent physical-ledger rounding.
 promises = [];

@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3l (DRAFT)
+
+- Garde canonique des mouvements physiques d'un article en attente d'avoir FX historique, sans modifier les soldes ni le rejeu.
+
 ## 2026-12-03 — #1042 concurrence de préparation facture (DRAFT)
 
 - Retry transactionnel borné à cinq tentatives, délai progressif ; refus métier inchangés. Nouvelle CI requise.

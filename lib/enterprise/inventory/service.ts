@@ -87,6 +87,29 @@ export async function assertCommonInventoryCatalogAuthorityTx(
   if (pharmacy || sector) throw new EnterpriseDomainError("STOCK_RECLASS_SECTOR_AUTHORITY",409);
 }
 
+/** Preserve the isolated historical FX proof while the dispatched return
+ * awaits its linked credit. The ledger scope includes this item across
+ * warehouses, so a second physical movement anywhere in the same tenant
+ * is deliberately refused. Ordinary same-currency returns are unaffected.
+ * This is a temporary stock-write restriction, not a quantity reservation.
+ * Call in the mutation transaction; no actor or client override is accepted. */
+export async function assertNoPendingHistoricalFxReturnStockTx(
+  tx: Prisma.TransactionClient, organizationId: string, inventoryItemId: string,
+) {
+  const pending = await tx.enterpriseSupplierReturnRequest.findMany({
+    where: { organizationId, inventoryItemId, status: "DISPATCHED" },
+    select: { id: true }, take: 101,
+  });
+  if (pending.length > 100) throw new EnterpriseDomainError("SUPPLIER_RETURN_OPEN_OPERATIONS", 409);
+  if (!pending.length) return;
+  const historical = await tx.enterpriseExchangeRateSnapshot.findFirst({
+    where: { organizationId, sourceEntityType: "EnterpriseSupplierReturnRequest",
+      sourceEntityId: { in: pending.map(row => row.id) } },
+    select: { id: true },
+  });
+  if (historical) throw new EnterpriseDomainError("SUPPLIER_RETURN_OPEN_OPERATIONS", 409);
+}
+
 function inventoryReference(prefix: string) {
   return `${prefix}-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 6).toUpperCase()}`;
 }
@@ -165,6 +188,7 @@ export async function applyStockMovementTx(
     if(!source || !dest || !dispatch || source.lotNumber!==dest.lotNumber || source.expiryDate?.getTime()!==dest.expiryDate?.getTime() || source.productionDate?.getTime()!==dest.productionDate?.getTime() || (source.recallReference && source.recallReference!==dest.recallReference)) throw new EnterpriseDomainError("STOCK_TRANSFER_ISOLATED_RECEIPT_INVALID",409);
   }
   const { inventoryItem, stockLot } = await assertInventoryCoordinates(tx, organizationId, input, writeOff || isolatedReceipt || supplierReturn);
+  await assertNoPendingHistoricalFxReturnStockTx(tx, organizationId, input.inventoryItemId);
   await assertNoRecalledLotConsumptionTx(tx, {
     organizationId, inventoryItemId: input.inventoryItemId,
     stockLot: stockLot ? { lotNumber: stockLot.lotNumber, recallReference: stockLot.recallReference } : null,
