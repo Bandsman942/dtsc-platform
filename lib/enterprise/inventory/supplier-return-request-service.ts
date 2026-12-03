@@ -162,7 +162,7 @@ export async function decideSupplierReturnRequest(args: { organizationId: string
     const version = await tx.enterpriseApprovalSubmissionVersion.findFirst({ where: { organizationId, approvalId, versionNumber: 1 } });
     if (!version || (args.action !== "CANCEL" && version.id !== args.reviewedVersionId)) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
     if (args.action === "APPROVE") {
-      const check = await inspectSupplierReturnTx(tx, organizationId, actorUserId, { ...request, supplierReturnSourceMovementId: request.sourceMovementId });
+      const check = await inspectSupplierReturnTx(tx, organizationId, actorUserId, { ...request, supplierReturnSourceMovementId: request.sourceMovementId },{historicalIntent:{requestId:request.id,status:"PENDING_APPROVAL"}});
       if (check.receipt.purchaseId !== request.purchaseId || check.receipt.id !== request.receiptId || check.receiptItem.id !== request.receiptItemId ||
         check.invoice.id !== request.supplierInvoiceId || check.invoiceItem.id !== request.supplierInvoiceItemId || check.invoice.supplierId !== request.supplierId ||
         check.receiptValue.id !== request.receiptAccountingEventId || check.originLayer.id !== request.originCostLayerId ||
@@ -207,13 +207,23 @@ export async function dispatchSupplierReturn(organizationId: string, purchaseId:
     const decision = await tx.enterpriseApprovalDecision.findFirst({ where: { organizationId, approvalId: approval.id, actorUserId: approval.approverUserId, decision: "APPROVE" } });
     if (!decision) throw new EnterpriseDomainError("SUPPLIER_RETURN_DISPATCH_DENIED", 403);
     await tx.$queryRaw(Prisma.sql`SELECT id FROM "EnterpriseSupplierInvoice" WHERE id = ${request.supplierInvoiceId} AND "organizationId" = ${organizationId} FOR UPDATE`);
-    const check = await inspectSupplierReturnTx(tx, organizationId, actorUserId, { ...request, supplierReturnSourceMovementId: request.sourceMovementId });
+    const dispatchAt=new Date();
+    const check = await inspectSupplierReturnTx(tx, organizationId, actorUserId, { ...request, supplierReturnSourceMovementId: request.sourceMovementId },{historicalIntent:{requestId:request.id,status:"APPROVED"},at:dispatchAt});
     if (check.receipt.purchaseId !== request.purchaseId || check.receipt.id !== request.receiptId || check.receiptItem.id !== request.receiptItemId ||
       check.invoice.id !== request.supplierInvoiceId || check.invoiceItem.id !== request.supplierInvoiceItemId || check.invoice.supplierId !== request.supplierId ||
       check.receiptValue.id !== request.receiptAccountingEventId || check.originLayer.id !== request.originCostLayerId ||
       Boolean(request.exactTotalCostBasis)!==Boolean(check.exactTotalCostBasis) || !matchesCommercialTerms(request, check) || !check.unitCost.equals(request.unitCost) || !check.totalCost.equals(request.totalCost) || !check.recoverableTaxAmount.equals(request.recoverableTaxAmount) || check.currencyCode !== request.currencyCode) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
     // The reviewed split must still be valid under the invoice lock.
     await assertFrozenSupplierReturnClaimPlanTx(tx, organizationId, check.invoice, request.totalCost.plus(request.recoverableTaxAmount), request.currencyCode, new Date(), request);
+    // Obtain the historical authority in this exact transaction before
+    // physical mutation. No caller-supplied rate or frozen token is accepted.
+    const historicalFx=check.historicalFx?await (async()=>{
+      const {freezeApprovedSupplierReturnFxBasisTx}=await import("@/lib/enterprise/accounting/supplier-return-fx-frozen-basis");
+      const frozen=await freezeApprovedSupplierReturnFxBasisTx(tx,organizationId,actorUserId,{
+        requestId:request.id,revision:input.revision,dispatchDate:check.historicalFxAccountingDate,
+      });
+      return {requestId:request.id,revision:input.revision,frozen};
+    })():undefined;
     const movement = await applyStockMovementTx(tx, organizationId, actorUserId, {
       inventoryItemId: request.inventoryItemId, warehouseId: request.warehouseId, storageLocationId: request.storageLocationId,
       stockLotId: request.stockLotId, movementType: "SUPPLIER_RETURN_OUT", direction: "OUT", quantity: request.quantity,
@@ -233,10 +243,10 @@ export async function dispatchSupplierReturn(organizationId: string, purchaseId:
     const postingEvent = "INVENTORY_SUPPLIER_RETURN_VALUED" as const;
     const event = await tx.enterpriseInventoryAccountingEvent.create({ data: {
       organizationId, inventoryItemId: request.inventoryItemId, stockMovementId: movement.movement.id, eventType: "SUPPLIER_RETURN", quantity: request.quantity,
-      unitCost: request.unitCost, totalCost: request.totalCost, currencyCode: request.currencyCode, status: "APPROVED", ...(request.exactTotalCostBasis?{exactTotalCostBasis:true}:{}),
+      unitCost: request.unitCost, totalCost: request.totalCost, currencyCode: request.currencyCode, status: "APPROVED", ...(historicalFx?{createdAt:dispatchAt}:{}), ...(request.exactTotalCostBasis?{exactTotalCostBasis:true}:{}),
       idempotencyKey: idempotencyKey({ organizationId, sourceEntityType: "EnterpriseStockMovement", sourceEntityId: movement.movement.id, postingEvent, postingVersion: 1 }),
     } });
-    const posting = await postBusinessEventTx(tx, organizationId, actorUserId, { postingEvent, sourceEntityType: "EnterpriseInventoryAccountingEvent", sourceEntityId: event.id });
+    const posting = await postBusinessEventTx(tx, organizationId, actorUserId, { postingEvent, sourceEntityType: "EnterpriseInventoryAccountingEvent", sourceEntityId: event.id },historicalFx?{supplierReturnHistoricalDispatch:historicalFx}:undefined);
     await tx.enterpriseInventoryAccountingEvent.update({ where: { id: event.id }, data: { status: "POSTED", journalEntryId: posting.entry.id } });
     const changed = await tx.enterpriseSupplierReturnRequest.updateMany({ where: { organizationId, id: request.id, status: "APPROVED", revision: input.revision }, data: {
       status: "DISPATCHED", dispatchedAt: event.createdAt, dispatchedByUserId: actorUserId, dispatchReference: input.dispatchReference,

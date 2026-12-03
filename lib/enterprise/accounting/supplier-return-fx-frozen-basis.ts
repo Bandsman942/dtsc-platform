@@ -23,7 +23,7 @@ export function assertFrozenSupplierReturnDispatchAuthorityTx(
  * must atomically post the dispatch or roll the entire transaction back.
  * A snapshot is not permission to post, and never replaces source journals.
  * The canonical posting engine may consume the transaction-local authority;
- * the dispatch workflow is not yet activated for foreign currencies. */
+ * only the exact isolated historical acquisition is eligible. */
 export async function freezeApprovedSupplierReturnFxBasisTx(
   tx:Prisma.TransactionClient,organizationId:string,actorUserId:string,
   input:{requestId:string;revision:number;dispatchDate:Date},

@@ -249,7 +249,7 @@ const approvedRtv = {
 const approvalRtv = { id: "review-a", requestedByUserId: "requester", approverUserId: "approver", status: "APPROVED" };
 const dispatch = { requestId: "rtv-a", revision: 2, dispatchReference: "SHIP-123" };
 let rtv = { ...approvedRtv }, canManageValue = true, payableBalance = d(70), approvalEvidence = true;
-let quantityRemaining = d(4), writes = [], failPost = false, txOptions;
+let quantityRemaining = d(4), writes = [], failPost = false, txOptions, fxDispatch=false, fxFreezeFailure=false;
 let activeReturnCompensation = 0;
 const sourceOut = { id: "out-a", movementType: "SUPPLIER_RETURN_OUT", direction: "OUT", sourceEntityType: "EnterpriseSupplierReturnRequest",
   sourceEntityId: "rtv-a", quantity: d(2), inventoryItemId: "item-a", warehouseId: "wh-a", stockLotId: "lot-a", warehouse: { siteId: "site-a" } };
@@ -310,11 +310,12 @@ mocks["@/lib/enterprise/approval-assignment"] = {};
 mocks["@/lib/enterprise/procurement/access"] = {};
 mocks["@/lib/enterprise/inventory/supplier-return-preflight"] = {
   assertSupplierReturnAccess: async () => {},
-  inspectSupplierReturnTx: async (_tx, org, actor, input) => {
+  inspectSupplierReturnTx: async (_tx, org, actor, input, options) => {
     assert.equal(org,"org-a"); assert.equal(actor,"requester"); assert.equal(input.supplierReturnSourceMovementId,"receipt-movement-a");
+    assert.equal(options.historicalIntent.requestId,"rtv-a");assert.equal(options.historicalIntent.status,"APPROVED");
     return { receipt:{id:"receipt-a",purchaseId:"po-a"}, receiptItem:{id:"receipt-item-a"}, invoice:{id:"invoice-a",organizationId:"org-a",supplierId:"supplier-a",businessPartyId:null,currencyCode:"USD",grandTotal:d(70),amountPaid:d(70).minus(payableBalance),amountCredited:d(0),amountCompensated:d(0),outstandingAmount:payableBalance}, invoiceItem:{id:"invoice-item-a"},
       receiptValue:{id:"receipt-event-a"}, originLayer:{id:"origin-layer-a",remainingQuantity:quantityRemaining},
-      unitCost:d(7),totalCost:d(14),recoverableTaxAmount:d(0),creditTotal:d(14),currencyCode:"USD" };
+      unitCost:d(7),totalCost:d(14),recoverableTaxAmount:d(0),creditTotal:d(14),currencyCode:"USD",historicalFx:fxDispatch,historicalFxAccountingDate:new Date("2026-10-20T00:00:00Z") };
   },
 };
 mocks["@/lib/enterprise/accounting/helpers"] = { idempotencyKey: () => "value-a", publishFinanceEvent: async () => { writes.push("audit"); } };
@@ -326,8 +327,9 @@ mocks["@/lib/enterprise/inventory/service"] = {
   },
 };
 mocks["@/lib/enterprise/accounting/posting-service"] = {
-  postBusinessEventTx: async (_tx, org, actor, input) => {
+  postBusinessEventTx: async (_tx, org, actor, input, options) => {
     assert.equal(org,"org-a"); assert.equal(actor,"requester"); assert.equal(input.postingEvent,"INVENTORY_SUPPLIER_RETURN_VALUED");
+    if(fxDispatch){assert.equal(options.supplierReturnHistoricalDispatch.requestId,"rtv-a");assert.equal(options.supplierReturnHistoricalDispatch.revision,2);assert.equal(options.supplierReturnHistoricalDispatch.frozen.snapshotId,"test-frozen");}else assert.equal(options,undefined);
     if (failPost) throw Error("closed period"); writes.push("journal"); return {entry:{id:"journal-a"}};
   },
 };
@@ -343,6 +345,12 @@ assert.throws(()=>supplierReturnCommercialTerms({...frozenCommercial,commercialC
 assert.throws(()=>supplierReturnCommercialTerms({...frozenCommercial,commercialUnitCode:null}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
 const settlement = load("lib/enterprise/accounting/supplier-return-settlement.ts");
 mocks["@/lib/enterprise/accounting/supplier-return-settlement"] = settlement;
+mocks["@/lib/enterprise/accounting/supplier-return-fx-frozen-basis"]={freezeApprovedSupplierReturnFxBasisTx:async(tx,org,actor,input)=>{
+  assert.equal(tx,rtvTx);assert.equal(org,"org-a");assert.equal(actor,"requester");assert.equal(input.requestId,"rtv-a");assert.equal(input.revision,2);
+  assert.equal(input.dispatchDate.toISOString(),"2026-10-20T00:00:00.000Z");assert.equal(writes.length,0);
+  if(fxFreezeFailure)throw new TestDomainError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);
+  writes.push("freeze");return {snapshotId:"test-frozen"};
+}};
 const returnSvc = load("lib/enterprise/inventory/supplier-return-request-service.ts");
 const qtySchema = returnSvc.supplierReturnRequestSchema.shape.quantity;
 for (const quantity of ["2","1.125","0.001","0.000001","999999999999.999999"]) assert.equal(qtySchema.safeParse(quantity).success,true);
@@ -408,6 +416,17 @@ try {
   assert.equal(attempts,1);
 }finally{rtvTx.$queryRaw=originalSupplierLock;}
 assert.equal(rtv.status,"APPROVED");assert.equal(quantityRemaining.toFixed(),"4");assert.equal(writes.length,0);
+fxDispatch=true;fxFreezeFailure=true;
+await assert.rejects(doDispatch(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+assert.equal(writes.length,0);assert.equal(quantityRemaining.toFixed(),"4");
+fxFreezeFailure=false;failPost=true;
+await assert.rejects(doDispatch(),/closed period/);
+assert.equal(writes.length,0);assert.equal(quantityRemaining.toFixed(),"4");assert.equal(rtv.status,"APPROVED");
+failPost=false;
+await doDispatch();
+assert.equal(writes.join(","),"freeze,movement,layer,event,journal,event-posted,state,audit");
+assert.equal(rtv.status,"DISPATCHED");assert.equal(quantityRemaining.toFixed(),"2");
+rtv={...approvedRtv};quantityRemaining=d(4);writes=[];fxDispatch=false;
 const dispatched = await doDispatch();
 assert.equal(dispatched.request.status,"DISPATCHED"); assert.equal(dispatched.request.dispatchMovementId,"out-a");
 assert.equal(dispatched.request.dispatchAccountingEventId,"event-a"); assert.equal(quantityRemaining.toFixed(),"2");

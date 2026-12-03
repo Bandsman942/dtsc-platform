@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3q (DRAFT)
+
+- Retour fournisseur FX : préflight, décision et dispatch avec autorité historique dans la transaction canonique (premier cas isolé).
+
 ## 2026-12-03 — #1212 lot 2D.3p (DRAFT)
 
 - Préservation des périodes ouvertes et de la configuration comptable historique pendant rapprochement FX.
