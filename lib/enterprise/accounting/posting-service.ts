@@ -192,6 +192,10 @@ export async function postBusinessEventTx(
   }
   if (input.postingEvent === "CASH_VARIANCE_POSTED" && (!options?.cashVarianceQualification || input.sourceEntityType !== "EnterpriseCashDiscrepancy" || version !== 1)) throw new EnterpriseAccountingError("CASH_VARIANCE_QUALIFICATION_REQUIRED", 409);
   if (existingBatch?.status === "PROCESSING") throw new EnterpriseAccountingError("POSTING_ALREADY_PROCESSING", 409);
+  if(input.postingEvent==="FX_CLOSING_REVALUATION_POSTED" || input.sourceEntityType==="EnterpriseFxRevaluation") {
+    const {assertNoPendingHistoricalFxRevaluationTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertNoPendingHistoricalFxRevaluationTx(tx,organizationId);
+  }
   const batch = existingBatch
     ? await tx.enterprisePostingBatch.update({
         where: { id: existingBatch.id },

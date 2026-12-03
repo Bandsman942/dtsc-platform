@@ -1179,6 +1179,18 @@ const fxReservationReader={findMany:async({where,select,distinct})=>{assert.equa
 const creditTx = {...rtvTx,enterpriseExchangeRateSnapshot:fxReservationReader,enterpriseSupplierClaimCompensation:{...rtvTx.enterpriseSupplierClaimCompensation,findMany:async()=>activeCompensationForPayment},enterpriseInventoryAcquisitionCostSupplement:{findFirst:async()=>null},enterpriseSupplierReturnRequest:{findFirst:async()=>rtv,findMany:async({where})=>where.status==="RECONCILED"?[]:[rtv]},
   enterpriseSupplierCreditNote:{findFirst:async()=>fakeCredit},enterpriseSupplierCreditNoteItem:{findMany:async()=>[fakeLine]}};
 await assert.rejects(postingBuilder.buildSupplierCreditNotePosting(creditTx,{organizationId:"org-a",sourceEntityType:"EnterpriseSupplierCreditNote",sourceEntityId:"credit-a"}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+{
+  let pendingClosingReturns=[];
+  const closingTx={enterpriseSupplierReturnRequest:{findMany:async({where,select,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.status,"DISPATCHED");assert.equal(select.id,true);assert.equal(take,101);return pendingClosingReturns;}},enterpriseExchangeRateSnapshot:fxReservationReader};
+  await returnCredit.assertNoPendingHistoricalFxRevaluationTx(closingTx,"org-a");
+  pendingClosingReturns=[{id:"return-a"}];activeFxReservations=["foreign-return"];
+  await returnCredit.assertNoPendingHistoricalFxRevaluationTx(closingTx,"org-a");
+  activeFxReservations=["return-a"];
+  await assert.rejects(returnCredit.assertNoPendingHistoricalFxRevaluationTx(closingTx,"org-a"),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+  pendingClosingReturns=Array.from({length:101},(_,i)=>({id:"return-"+i}));
+  await assert.rejects(returnCredit.assertNoPendingHistoricalFxRevaluationTx(closingTx,"org-a"),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+  activeFxReservations=[];
+}
 const capacity=returnCredit.supplierReturnPayableCapacity({currencyCode:"USD",outstandingAmount:d(70)},[rtv]);
 assert.equal(capacity.reserved.toFixed(),"14");assert.equal(capacity.available.toFixed(),"56");
 const fxCapacity=returnCredit.supplierReturnPayableCapacity({currencyCode:"USD",outstandingAmount:d(70)},[{...rtv,historicalFxPending:true}]);

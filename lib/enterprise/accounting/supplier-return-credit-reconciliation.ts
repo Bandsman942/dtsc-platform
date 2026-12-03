@@ -291,6 +291,18 @@ async function readHistoricalFxPendingReturnIdsTx(tx:Prisma.TransactionClient,or
   return new Set(rows.map(row=>row.sourceEntityId));
 }
 
+/** The first historical FX credit proof excludes all tenant revaluations
+ * after the original acquisition date. Until attributed revaluation and its
+ * linked inverse are supported, preserve that proof across the entire tenant.
+ * Invoke inside the canonical posting transaction, after exact replay lookup. */
+export async function assertNoPendingHistoricalFxRevaluationTx(tx:Prisma.TransactionClient,organizationId:string) {
+  const pending=await tx.enterpriseSupplierReturnRequest.findMany({
+    where:{organizationId,status:"DISPATCHED"},select:{id:true},take:101,
+  });
+  if(pending.length>100 || (await readHistoricalFxPendingReturnIdsTx(tx,organizationId,pending.map(row=>row.id))).size)
+    throw new EnterpriseAccountingError("SUPPLIER_RETURN_FX_RECONCILIATION_PENDING",409);
+}
+
 /** Page-bounded summary, never expose return motives or approval identities
  * to a Finance-only reader. Call inside the same snapshot as the balances. */
 export async function supplierReturnFinanceProjectionTx(tx: Prisma.TransactionClient, organizationId: string, invoiceIds: string[]) {

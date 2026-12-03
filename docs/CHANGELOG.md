@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3n (DRAFT)
+
+- Protection de la réévaluation de clôture pendant le rapprochement FX d'un retour expédié.
+
 ## 2026-12-03 — #1212 lot 2D.3m (DRAFT)
 
 - Garde des engagements de stock et message contextualisé en attente de rapprochement historique FX.

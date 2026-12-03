@@ -77,6 +77,7 @@ requireTokens("lib/enterprise/accounting/c5-error-response.ts", [
   "ASSET_DISPOSAL_LEDGER_BASIS_INVALID",
   "c5FinanceErrorResponse",
 ]);
+requireTokens("lib/enterprise/accounting/posting-service.ts", ["FX_CLOSING_REVALUATION_POSTED", "assertNoPendingHistoricalFxRevaluationTx(tx,organizationId)"]);
 requireTokens("lib/enterprise/accounting/reversal-service.ts", ["SYSTEM_CLOSING"]);
 requireTokens("lib/enterprise/accounting/journal-template-registry.ts", [
   "FX_CLOSING_REVALUATION_POSTED",
