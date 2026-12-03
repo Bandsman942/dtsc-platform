@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 4B.1 (DRAFT)
+
+- Rapprochement borné des corrections de remboursements erronés de même date comptable, avec preuve canonique et garde maintenue pour les inverses hors périmètre.
+
 ## 2026-12-03 — #1212 reprise QA i18n (DRAFT)
 
 - Catalogue central FR/EN des corrections bancaires et gate #324 étendue aux capacités et aux traductions des deux workspaces.

@@ -1796,6 +1796,38 @@ for(const linked of [{paymentId:"refund-pay"},{treasuryTransactionId:"refund-tre
 await assert.rejects(historicalRefundRead({...historicalRefundPayment,status:"CONFIRMED"}),inverseRefundRefusal);
 await assert.rejects(historicalRefundRead({...historicalRefundPayment,organizationId:"org-b"}),inverseRefundRefusal);
 console.log("Supplier bank refund reversed history: exact opposite journals, treasury, independent event, no second reversal or reconciliation; read-only");
+/* Lot 4: statement-period netting of a proven erroneous bank receipt.
+ * Real historical proof; only database delegates and civil window are fixtures. */
+const correctionWindow={gte:new Date("2026-11-19T23:00:00Z"),lt:new Date("2026-11-22T23:00:00Z")};
+const correctionMovement={...historicalRefundMovement,organizationId:"org-a",paymentId:"refund-pay",reference:"BANK-9",createdAt:cmpDate};
+const correctionOriginal={...historicalRefundOriginal,sourceEntityType:"EnterprisePayment",sourceEntityId:"refund-pay",postedByUserId:"refund-confirmer"};
+const correctionInverse={...historicalRefundInverse,accountingDate:cmpDate};
+const correctionEvent={...historicalRefundEvent,metadataJson:{...historicalRefundEvent.metadataJson,correctionDate:"2026-11-20",amount:"9",currency:"USD"}};
+const correctionClaim={...inverseRefundClaim,status:"RECONCILED",reconciledAt:cmpDate,settlementClaimAmount:d(20),creditJournalEntryId:"claim-journal",supplierInvoiceId:"invoice-a",supplierId:"supplier-a"};
+const correctionInvoice={...inverseRefundInvoice,id:"invoice-a",organizationId:"org-a",status:"POSTED",currencyCode:"USD",supplierId:"supplier-a"};
+const correctionTx={...historicalRefundTx,
+  enterprisePayment:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"refund-pay");return historicalRefundPayment;}},
+  enterpriseSupplierReturnRequest:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"refund-claim");return correctionClaim;}},
+  enterpriseSupplierInvoice:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"invoice-a");return correctionInvoice;}},
+  enterpriseFinancialAccount:{findFirst:async()=>({...historicalRefundBank,organizationId:"org-a"})},
+  enterpriseTreasuryTransaction:{findMany:async()=>[correctionMovement]},
+  enterpriseJournalEntry:{findMany:async()=>[correctionOriginal],findFirst:async()=>correctionInverse},
+  enterprisePaymentEvent:{findMany:async()=>[correctionEvent]},
+};
+const correctionProofModuleKey="@/lib/enterprise/accounting/supplier-return-claim-refunds";
+const savedCorrectionProofModule=mocks[correctionProofModuleKey];mocks[correctionProofModuleKey]=compensationService;
+const sameDayCorrection=load("lib/enterprise/accounting/supplier-refund-reconciliation-proof.ts");
+if(savedCorrectionProofModule)mocks[correctionProofModuleKey]=savedCorrectionProofModule;else delete mocks[correctionProofModuleKey];
+const checkCorrection=(movement=correctionMovement,window=correctionWindow)=>sameDayCorrection.assertSameDaySupplierRefundCorrectionTx(correctionTx,"org-a","refund-bank","USD",movement,window);
+const correctionRefusal={code:"RECONCILIATION_HISTORICAL_REVERSAL_REVIEW_REQUIRED",status:409};
+assert.equal((await checkCorrection()).inverseJournalEntryId,"refund-inverse");
+for(const change of [{organizationId:"org-b"},{financialAccountId:"other-bank"},{currencyCode:"CDF"},{transactionType:"SUPPLIER_PAYMENT"},{reversedAt:null},{createdAt:new Date("2026-11-23T00:00:00Z")},{reference:"other-ref"},{fundingOperationId:"other-source"}])await assert.rejects(checkCorrection({...correctionMovement,...change}),correctionRefusal);
+await assert.rejects(checkCorrection(correctionMovement,{gte:correctionWindow.gte,lt:new Date("2026-11-21T00:00:00Z")}),correctionRefusal);
+for(const [obj,key,value] of [[correctionInverse,"accountingDate",historicalRefundAt],[correctionEvent.metadataJson,"amount","8"],[correctionEvent.metadataJson,"correctionDate","2026-11-21"],[correctionEvent.metadataJson,"currency","CDF"],[correctionClaim,"status","DISPATCHED"],[correctionInvoice,"supplierId","other-supplier"]]){
+  const before=obj[key];obj[key]=value;try{await assert.rejects(checkCorrection(),correctionRefusal);}finally{obj[key]=before;}
+}
+console.log("Supplier refund statement correction: same accounting date, both recognition timestamps in window, exact source, amount and currency; cross-period and generic inverses refused");
+
 /* Lot 3A.3a: locked preflight before any financial mutation. The underlying
  * original/history proofs above are executed separately with real code. */
 const refundPrepPayment={...inverseRefundPayment,revision:4,reference:"BANK-9",idempotencyKey:"refund-idempotency"};
