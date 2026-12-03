@@ -23,6 +23,22 @@ vm.runInNewContext(output, {
   module: retryModule, exports: retryModule.exports, Promise, Set, Error, setTimeout,
 });
 const { withRetailTransactionRetry } = retryModule.exports;
+// The checkout-specific policy must survive repeated serialization aborts
+// without retrying deterministic business errors or exceeding its bound.
+const checkoutSource = fs.readFileSync("lib/enterprise/retail/invoice-checkout.ts", "utf8");
+assert.match(checkoutSource, /withRetailTransactionRetry\(\(\) => prisma\.\$transaction/);
+assert.match(checkoutSource, /\{ maxAttempts: 5, baseDelayMs: 100 \}\)/);
+let controlledAttempts=0;
+const serializationConflict={code:"P2034"};
+assert.equal(await withRetailTransactionRetry(async()=>{if(++controlledAttempts<5)throw serializationConflict;return "fresh snapshot";},{maxAttempts:5,baseDelayMs:0}),"fresh snapshot");
+assert.equal(controlledAttempts,5);
+controlledAttempts=0;
+await assert.rejects(withRetailTransactionRetry(async()=>{controlledAttempts++;throw serializationConflict;},{maxAttempts:5,baseDelayMs:0}),error=>error===serializationConflict);
+assert.equal(controlledAttempts,5);
+controlledAttempts=0;
+const denial={code:"NEGATIVE_STOCK_FORBIDDEN"};
+await assert.rejects(withRetailTransactionRetry(async()=>{controlledAttempts++;throw denial;},{maxAttempts:5,baseDelayMs:0}),error=>error===denial);
+assert.equal(controlledAttempts,1);
 const prisma = new PrismaClient();
 const tableName = '"QaRetail1042Serialization"';
 

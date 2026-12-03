@@ -1,3 +1,7 @@
+## 2026-12-03 — #1042 concurrence de préparation facture (DRAFT)
+
+- Retry transactionnel borné à cinq tentatives, délai progressif ; refus métier inchangés. Nouvelle CI requise.
+
 ## 2026-12-03 — #1212 lot 2D.3k (DRAFT)
 
 - Préparation du préflight historique FX pour la décision indépendante ; lecture seule, refus des intentions divergentes ou concurrentes.

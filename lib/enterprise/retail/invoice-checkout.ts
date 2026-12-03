@@ -246,7 +246,11 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
       where: { id: checkoutRecord.id }, include: { lines: true },
     });
     return { checkout, invoice, stockWarnings, idempotent: false };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 }));
+  // A last-unit promise can contend with both the competing checkout and
+  // other serializable Finance writers. Retry the entire transaction from a
+  // fresh snapshot, within the shared helper\'s bounded five-attempt policy.
+  // Never retry a business denial or weaken the stock-availability check.
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 }), { maxAttempts: 5, baseDelayMs: 100 });
 }
 
 /** Finance may allocate a payment only to the store that issued this Retail

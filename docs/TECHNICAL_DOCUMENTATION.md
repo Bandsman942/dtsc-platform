@@ -1,3 +1,5 @@
+> **#1212 / #1042 (DRAFT)** : reprise bornée des conflits sérialisables de préparation facture RETAIL, sans modifier les gardes ni la recette E2E.
+
 > **#1212 lot 2D.3k (DRAFT)** : relecture FX de l'intention soumise exacte, sans autorité de posting ; activation et CI restantes.
 
 > **#1212 lot 2D.3j (DRAFT)** : réservation temporaire de toute la dette pour une demande FX expédiée avec snapshot historique ; capacité canonique commune aux paiements et listes factures/dettes. Aucune activation, CI requise.
