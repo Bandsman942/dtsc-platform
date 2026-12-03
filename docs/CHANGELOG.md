@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 reprise QA #324 (DRAFT)
+
+- Espacement canonique de la déclaration d'action dans l'interface historique ; aucune assertion retirée.
+
 ## 2026-12-03 — #1212 lot 4B.1 (DRAFT)
 
 - Rapprochement borné des corrections de remboursements erronés de même date comptable, avec preuve canonique et garde maintenue pour les inverses hors périmètre.

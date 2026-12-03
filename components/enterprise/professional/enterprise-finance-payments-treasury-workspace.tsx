@@ -72,7 +72,7 @@ function paymentActions(record: FinanceRecord, locale: FinanceLocale): FinanceAc
     const caps = record.capabilities as { canReconcile?: boolean; canReverseSupplierRefund?: boolean } | undefined;
     return [
       ...(caps?.canReconcile ? [{action:"RECONCILE",label:financeT(locale,"actionMarkReconciled"),icon:CheckCircle2}] : []),
-      ...(caps?.canReverseSupplierRefund ? [{action:"REVERSE_SUPPLIER_REFUND",label:financeT(locale, "actionReverseSupplierRefund"),icon:Undo2}] : []),
+      ...(caps?.canReverseSupplierRefund ? [{ action: "REVERSE_SUPPLIER_REFUND", label: financeT(locale, "actionReverseSupplierRefund"), icon: Undo2 }] : []),
     ];
   }
   if (status === "DRAFT") return [

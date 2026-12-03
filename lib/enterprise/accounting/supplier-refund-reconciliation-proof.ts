@@ -1,4 +1,4 @@
-import { Prisma, type EnterpriseTreasuryTransaction } from "@prisma/client";
+import type { Prisma, EnterpriseTreasuryTransaction } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { proveReversedSupplierClaimRefundTx } from "@/lib/enterprise/accounting/supplier-return-claim-refunds";
 

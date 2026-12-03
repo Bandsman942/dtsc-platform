@@ -1,3 +1,5 @@
+> **#1212 reprise #324 (DRAFT)** : déclaration d'action harmonisée avec le contrat statique existant, test inchangé ; CI requise.
+
 > **#1212 lot 4B.1 (DRAFT)** : une paire de remboursement bancaire erroné et inverse de même date comptable est admissible au solde daté uniquement après preuve canonique et reconnaissance intégralement dans la fenêtre. Aucun mouvement bancaire inventé ; inverses hors périmètre refusés. CI requise.
 
 > **#1212 reprise i18n (DRAFT)** : cinq nouvelles clés du catalogue Finance communes aux deux interfaces, gate #324 adaptée à la signature complète et renforcée. Nouvelle CI requise.
