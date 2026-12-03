@@ -1207,6 +1207,14 @@ await assert.rejects(postingBuilder.buildSupplierCreditNotePosting(creditTx,{org
   pendingClosingReturns=[{id:"return-a"}];activeFxReservations=["foreign-return"];
   await returnCredit.assertNoPendingHistoricalFxRevaluationTx(closingTx,"org-a");
   activeFxReservations=["return-a"];
+  await assert.rejects(returnCredit.assertNoPendingHistoricalFxReconciliationTx(closingTx,"org-a"),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+  for(const key of ["INVENTORY","GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"])
+    await assert.rejects(returnCredit.assertHistoricalFxMappingChangeAllowedTx(closingTx,"org-a",key),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+  await returnCredit.assertHistoricalFxMappingChangeAllowedTx({},"org-a","SALES_REVENUE");
+  let linkedAccount=true;
+  const accountTx={...closingTx,enterpriseAccountMapping:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.ledgerAccountId,"account-a");assert.equal(where.mappingKey.in.join(","),"INVENTORY,GOODS_RECEIVED_CLEARING,ACCOUNTS_PAYABLE");return linkedAccount?{id:"mapping-a"}:null;}}};
+  await assert.rejects(returnCredit.assertHistoricalFxAccountDeactivationAllowedTx(accountTx,"org-a","account-a"),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+  linkedAccount=false;await returnCredit.assertHistoricalFxAccountDeactivationAllowedTx(accountTx,"org-a","account-a");
   await assert.rejects(returnCredit.assertNoPendingHistoricalFxRevaluationTx(closingTx,"org-a"),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
   pendingClosingReturns=Array.from({length:101},(_,i)=>({id:"return-"+i}));
   await assert.rejects(returnCredit.assertNoPendingHistoricalFxRevaluationTx(closingTx,"org-a"),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});

@@ -295,12 +295,28 @@ async function readHistoricalFxPendingReturnIdsTx(tx:Prisma.TransactionClient,or
  * after the original acquisition date. Until attributed revaluation and its
  * linked inverse are supported, preserve that proof across the entire tenant.
  * Invoke inside the canonical posting transaction, after exact replay lookup. */
-export async function assertNoPendingHistoricalFxRevaluationTx(tx:Prisma.TransactionClient,organizationId:string) {
+export async function assertNoPendingHistoricalFxReconciliationTx(tx:Prisma.TransactionClient,organizationId:string) {
   const pending=await tx.enterpriseSupplierReturnRequest.findMany({
     where:{organizationId,status:"DISPATCHED"},select:{id:true},take:101,
   });
   if(pending.length>100 || (await readHistoricalFxPendingReturnIdsTx(tx,organizationId,pending.map(row=>row.id))).size)
     throw new EnterpriseAccountingError("SUPPLIER_RETURN_FX_RECONCILIATION_PENDING",409);
+}
+
+// Keep the existing posting boundary and name for the revaluation contract.
+export const assertNoPendingHistoricalFxRevaluationTx=assertNoPendingHistoricalFxReconciliationTx;
+
+export async function assertHistoricalFxMappingChangeAllowedTx(tx:Prisma.TransactionClient,organizationId:string,mappingKey:string){
+  if(["INVENTORY","GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"].includes(mappingKey))
+    await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);
+}
+
+// A legacy account deactivation path does not check historical use.
+// Protect actual mapped accounts from deactivation, even if the mapping was
+// scheduled for a future date. Other accounts retain their ordinary policy.
+export async function assertHistoricalFxAccountDeactivationAllowedTx(tx:Prisma.TransactionClient,organizationId:string,accountId:string){
+  const mapping=await tx.enterpriseAccountMapping.findFirst({where:{organizationId,ledgerAccountId:accountId,mappingKey:{in:["INVENTORY","GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"]}},select:{id:true}});
+  if(mapping)await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);
 }
 
 type HistoricalFxLedgerLine={ledgerAccountId:string;inventoryItemId?:string|null;businessPartyId?:string|null};

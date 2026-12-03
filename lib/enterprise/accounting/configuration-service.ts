@@ -101,6 +101,12 @@ export async function upsertFinanceConfiguration(
     if (existing && input.revision && existing.revision !== input.revision) {
       throw new EnterpriseAccountingError("FINANCE_CONFIGURATION_REVISION_CONFLICT", 409, { currentRevision: existing.revision });
     }
+    if(existing&&(existing.functionalCurrencyCode!==input.functionalCurrencyCode||
+      existing.inventoryValuationMethod!==input.inventoryValuationMethod||
+      existing.automaticPostingEnabled!==input.automaticPostingEnabled)){
+      const {assertNoPendingHistoricalFxReconciliationTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+      await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);
+    }
     const configuration = await tx.enterpriseFinanceConfiguration.upsert({
       where: { organizationId },
       update: {

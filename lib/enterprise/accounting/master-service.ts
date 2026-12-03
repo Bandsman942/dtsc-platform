@@ -104,6 +104,8 @@ export async function deactivateLedgerAccount(organizationId: string, accountId:
     if (!account) throw new EnterpriseAccountingError("LEDGER_ACCOUNT_NOT_FOUND", 404);
     if (account.revision !== revision) throw new EnterpriseAccountingError("LEDGER_ACCOUNT_REVISION_CONFLICT", 409);
     if (account.isSystemAccount) throw new EnterpriseAccountingError("SYSTEM_ACCOUNT_REQUIRES_REINFORCED_PERMISSION", 403);
+    const {assertHistoricalFxAccountDeactivationAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertHistoricalFxAccountDeactivationAllowedTx(tx,organizationId,account.id);
     const updated = await tx.enterpriseLedgerAccount.update({ where: { id: account.id }, data: { isActive: false, revision: { increment: 1 } } });
     await publishFinanceEvent(tx, { organizationId, entityType: "EnterpriseLedgerAccount", entityId: account.id, eventType: "LEDGER_ACCOUNT_DEACTIVATED", summary: `Ledger account ${account.code} deactivated`, actorUserId, fromStatus: "ACTIVE", toStatus: "INACTIVE" });
     return updated;
@@ -122,10 +124,12 @@ export async function upsertAccountMapping(organizationId: string, actorUserId: 
   return prisma.$transaction(async (tx) => {
     const account = await tx.enterpriseLedgerAccount.findFirst({ where: { id: input.ledgerAccountId, organizationId, isActive: true, archivedAt: null } });
     if (!account) throw new EnterpriseAccountingError("ACCOUNT_MAPPING_LEDGER_INVALID", 409);
+    const {assertHistoricalFxMappingChangeAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertHistoricalFxMappingChangeAllowedTx(tx,organizationId,input.mappingKey);
     const mapping = await tx.enterpriseAccountMapping.create({ data: { organizationId, chartId: account.chartId, mappingKey: input.mappingKey, ledgerAccountId: account.id, sourceModule: input.sourceModule || null, sourceEntityType: input.sourceEntityType || null, effectiveFrom: input.effectiveFrom || null, effectiveTo: input.effectiveTo || null, createdByUserId: actorUserId } });
     await publishFinanceEvent(tx, { organizationId, entityType: "EnterpriseAccountMapping", entityId: mapping.id, eventType: "ACCOUNT_MAPPING_CREATED", summary: `Account mapping ${mapping.mappingKey} created`, actorUserId, toStatus: "ACTIVE", metadataJson: { ledgerAccountId: account.id } });
     return mapping;
-  });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
 export async function createTaxCode(

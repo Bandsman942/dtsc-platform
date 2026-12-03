@@ -112,6 +112,8 @@ export async function createManualAccountMapping(
 ) {
   return prisma.$transaction(async (tx) => {
     if (input.mappingKey === "SUPPLIER_RETURN_CLAIMS") return provisionSupplierReturnClaimMappingTx(tx, organizationId, actorUserId, input);
+    const {assertHistoricalFxMappingChangeAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertHistoricalFxMappingChangeAllowedTx(tx,organizationId,input.mappingKey);
     const { account } = await assertManualMappingTarget(tx, organizationId, input.mappingKey, input.ledgerAccountId);
     const duplicate = await tx.enterpriseAccountMapping.findFirst({
       where: {
@@ -164,6 +166,8 @@ export async function updateManualAccountMapping(
     if (current.mappingKey === "SUPPLIER_RETURN_CLAIMS" || current.ledgerAccount.chart.templateCode) {
       throw new EnterpriseAccountingError("ACCOUNT_MAPPING_TEMPLATE_MANAGED", 409, { templateReference: current.ledgerAccount.chart.templateCode });
     }
+    const {assertHistoricalFxMappingChangeAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertHistoricalFxMappingChangeAllowedTx(tx,organizationId,current.mappingKey);
     const { account } = await assertManualMappingTarget(tx, organizationId, current.mappingKey, input.ledgerAccountId, current.chartId);
     if (input.effectiveFrom && input.effectiveTo && input.effectiveTo < input.effectiveFrom) {
       throw new EnterpriseAccountingError("ACCOUNT_MAPPING_DATE_RANGE_INVALID", 409);
@@ -212,6 +216,8 @@ export async function deactivateManualAccountMapping(
       throw new EnterpriseAccountingError("ACCOUNT_MAPPING_TEMPLATE_MANAGED", 409, { templateReference: current.ledgerAccount.chart.templateCode });
     }
     if (!current.isActive) return current;
+    const {assertHistoricalFxMappingChangeAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertHistoricalFxMappingChangeAllowedTx(tx,organizationId,current.mappingKey);
     const updated = await tx.enterpriseAccountMapping.update({
       where: { id: current.id },
       data: { isActive: false, effectiveTo: current.effectiveTo || new Date(), revision: { increment: 1 } },

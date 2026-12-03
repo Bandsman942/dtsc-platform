@@ -171,6 +171,8 @@ export async function applySafeChartTemplateUpgrade(organizationId: string, char
   return prisma.$transaction(async (tx) => {
     const chart = await tx.enterpriseChartOfAccounts.findFirst({ where: { id: chartId, organizationId, revision } });
     if (!chart) throw new EnterpriseAccountingError("CHART_OF_ACCOUNTS_REVISION_CONFLICT", 409);
+    const {assertNoPendingHistoricalFxReconciliationTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);
     const existingByCode = new Map((await tx.enterpriseLedgerAccount.findMany({ where: { organizationId, chartId } })).map((account) => [account.code, account]));
     const targetByCode = new Map(target.accounts.map((account) => [account.code, account]));
     for (const source of preview.diff.accounts.added) {

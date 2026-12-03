@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3p (DRAFT)
+
+- Préservation des périodes ouvertes et de la configuration comptable historique pendant rapprochement FX.
+
 ## 2026-12-03 — #1212 lot 2D.3o (DRAFT)
 
 - Garde des écritures intercalaires intersectant les comptes et dimensions historiques d'un retour fournisseur FX expédié.
