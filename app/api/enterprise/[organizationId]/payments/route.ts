@@ -166,6 +166,14 @@ export async function GET(req: Request, { params }: Params) {
   }) : [];
   const assignedIds = new Set(assignedApprovals.map((approval) => approval.targetEntityId));
   const capabilities = auth.access.capabilities;
+  const supplierRefundCandidates = items.filter(item => item.paymentType === "SUPPLIER_RETURN_REFUND" && item.status === "CONFIRMED" &&
+    !item.reversedAt && !item.reconciledAt && item.confirmedByUserId && item.approvedByUserId &&
+    ![item.initiatedByUserId,item.approvedByUserId,item.confirmedByUserId].includes(auth.session.userId));
+  const supplierRefundAccess = capabilities.canManage && supplierRefundCandidates.length > 0 && Boolean(await getEnterpriseAccountingAccess({session:auth.session,organizationId,moduleCode:"FINANCE_PAYABLES",action:"view"}));
+  const supplierRefundIds = supplierRefundAccess ? supplierRefundCandidates.map(item=>item.id) : [];
+  const activeRefundMatches = supplierRefundIds.length ? await prisma.enterpriseReconciliationMatch.findMany({where:{organizationId,paymentId:{in:supplierRefundIds},status:{in:["RESERVED","CONFIRMED"]}},select:{paymentId:true}}) : [];
+  const matchedRefundIds = new Set(activeRefundMatches.map(row=>row.paymentId));
+  const eligibleRefundIds = new Set(supplierRefundIds);
   // Strip the cash-session relation before any API projection. Only a
   // server-derived blocker/notice may be returned, never the session object.
   const paymentRows = items.map(({ cashSession, ...item }) => ({ cashSession, item }));
@@ -200,6 +208,7 @@ export async function GET(req: Request, { params }: Params) {
         canCancel: capabilities.canSubmit && ["DRAFT", "PENDING_APPROVAL"].includes(item.status) && item.initiatedByUserId === auth.session.userId,
         canConfirm,
         canReconcile: capabilities.canManage && item.status === "CONFIRMED",
+        canReverseSupplierRefund: eligibleRefundIds.has(item.id) && !matchedRefundIds.has(item.id) && item.methodType === "BANK_TRANSFER" && item.direction === "INBOUND" && item.unallocatedAmount.isZero() && Boolean(item.supplierReturnClaimId && item.financialAccountId) && item._count.allocations === 0,
         canReverse: capabilities.canManage && item.paymentType !== "SUPPLIER_RETURN_REFUND" && ["CONFIRMED", "RECONCILED"].includes(item.status),
         canAllocate: capabilities.canWrite && ["CONFIRMED", "RECONCILED"].includes(item.status) && item.unallocatedAmount.gt(0),
       },

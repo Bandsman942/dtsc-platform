@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 3A.5 (DRAFT)
+
+- Interface de correction bancaire FR/EN dans les deux workspaces, capacité indicative serveur et politique step-up centrale ; test statique conservé et renforcé.
+
 ## 2026-12-03 — #1212 lot 3A.4 (DRAFT)
 
 - Action dédiée de correction d'un remboursement fournisseur bancaire via la transition sécurisée des paiements, avec step-up et recette HTTP/PostgreSQL étendue.

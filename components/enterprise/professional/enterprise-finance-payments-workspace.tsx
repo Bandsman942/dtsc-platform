@@ -51,6 +51,7 @@ type PaymentCapabilities = {
   canConfirm?: boolean;
   canReconcile?: boolean;
   canReverse?: boolean;
+  canReverseSupplierRefund?: boolean;
   canAllocate?: boolean;
 };
 type PaymentConfirmationState = {
@@ -92,6 +93,7 @@ function paymentActions(record: Payment, locale: FinanceLocale) {
   if (caps.canCancel) actions.push({ action: "CANCEL", label: financeT(locale, "actionCancel"), icon: XCircle, destructive: true });
   if (caps.canConfirm) actions.push({ action: "CONFIRM", label: financeT(locale, "actionConfirm"), icon: ShieldCheck });
   if (caps.canReconcile) actions.push({ action: "RECONCILE", label: financeT(locale, "actionMarkReconciled"), icon: CheckCircle2 });
+  if (caps.canReverseSupplierRefund) actions.push({ action: "REVERSE_SUPPLIER_REFUND", label: locale === "en" ? "Correct erroneous bank refund" : "Corriger le remboursement bancaire erroné", icon: Undo2, destructive: true });
   if (caps.canReverse) actions.push({ action: "REVERSE", label: financeT(locale, "actionReverse"), icon: Undo2, destructive: true });
   return actions;
 }
@@ -234,6 +236,7 @@ export function EnterpriseFinancePaymentsWorkspace(props: Props) {
         action: actionTarget.action,
         reason: String(form.get("reason") || "") || undefined,
         revision: actionTarget.record.revision,
+        ...(actionTarget.action === "REVERSE_SUPPLIER_REFUND" ? { accountingDate: String(form.get("accountingDate") || "") } : {}),
         ...(actionTarget.action === "SUBMIT" ? { approverUserId: String(form.get("approverUserId") || "") } : {}),
       });
       setActionTarget(null); setDetail(null); setRefreshKey((value) => value + 1); setMessage(t("financeWorkflowUpdated"));
@@ -366,9 +369,15 @@ export function EnterpriseFinancePaymentsWorkspace(props: Props) {
     <Dialog open={Boolean(actionTarget)} onClose={() => { if (!busy) setActionTarget(null); }} title={actionTarget ? `${actionTarget.label} · ${actionTarget.record.number}` : ""} description={t("sodAndPeriodChecked")} presentation="editor" className="max-w-xl">
       {actionTarget ? <form onSubmit={transition} className="grid gap-4">
         {actionTarget.action === "SUBMIT" && canSubmit ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_PAYMENTS" locale={rawLocale} /> : null}
-        {["CANCEL", "REVERSE"].includes(actionTarget.action) ? <Field label={t("decisionReasonComment")}><textarea name="reason" minLength={4} rows={4} required disabled={busy} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 disabled:opacity-60" /><p className="mt-2 text-xs leading-5 text-dtsc-muted">{t("rejectionReasonMinimumHint")}</p></Field> : <Field label={t("decisionReasonComment")}><textarea name="reason" rows={3} disabled={busy} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 disabled:opacity-60" /><p className="mt-2 text-xs leading-5 text-dtsc-muted">{t("decisionCommentOptionalHint")}</p></Field>}
+        {actionTarget.action === "REVERSE_SUPPLIER_REFUND" ? <section className="grid gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3">
+          <p className="text-sm font-semibold">{locale === "en" ? "Accounting correction only — no bank transfer" : "Correction comptable uniquement — aucun virement bancaire"}</p>
+          <p className="text-xs leading-5 text-dtsc-muted">{locale === "en" ? "Use only for a receipt entered in error, not for money actually returned to the supplier. The original journal remains in history. An independent Finance manager and an open period are required." : "À utiliser uniquement pour un encaissement saisi par erreur, pas pour des fonds réellement renvoyés au fournisseur. L’écriture initiale reste dans l’historique. Un gestionnaire Finance indépendant et une période ouverte sont requis."}</p>
+          <FinanceDetailValue label={t("amount")}>{financeMoney(actionTarget.record.amount, actionTarget.record.currencyCode, locale)}</FinanceDetailValue>
+          <Field label={locale === "en" ? "Correction accounting date" : "Date comptable de correction"}><Input name="accountingDate" type="date" defaultValue={businessContext?.businessDate || ""} min={actionTarget.record.paymentDate.slice(0,10)} max={businessContext?.businessDate || undefined} required disabled={busy} /></Field>
+          <Field label={locale === "en" ? "Required correction reason (8–500 characters)" : "Motif obligatoire de correction (8–500 caractères)"}><textarea name="reason" minLength={8} maxLength={500} rows={4} required disabled={busy} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2" /></Field>
+        </section> : ["CANCEL", "REVERSE"].includes(actionTarget.action) ? <Field label={t("decisionReasonComment")}><textarea name="reason" minLength={4} rows={4} required disabled={busy} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 disabled:opacity-60" /><p className="mt-2 text-xs leading-5 text-dtsc-muted">{t("rejectionReasonMinimumHint")}</p></Field> : <Field label={t("decisionReasonComment")}><textarea name="reason" rows={3} disabled={busy} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 disabled:opacity-60" /><p className="mt-2 text-xs leading-5 text-dtsc-muted">{t("decisionCommentOptionalHint")}</p></Field>}
         <FinanceCriticalStepUpFields action={actionTarget.action} locale={locale} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setActionTarget(null)}>{t("cancel")}</Button><Button type="submit" disabled={busy || (actionTarget.action === "APPROVE" && !canApprove) || (actionTarget.action === "CONFIRM" && !canWrite) || (["RECONCILE", "REVERSE"].includes(actionTarget.action) && !canManage)}>{busy ? (locale === "en" ? "Processing…" : "Traitement…") : t("confirmAction")}</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setActionTarget(null)}>{t("cancel")}</Button><Button type="submit" disabled={busy || (actionTarget.action === "APPROVE" && !canApprove) || (actionTarget.action === "CONFIRM" && !canWrite) || (["RECONCILE", "REVERSE", "REVERSE_SUPPLIER_REFUND"].includes(actionTarget.action) && !canManage)}>{busy ? (locale === "en" ? "Processing…" : "Traitement…") : t("confirmAction")}</Button></div>
       </form> : null}
     </Dialog>
 

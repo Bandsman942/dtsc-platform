@@ -66,7 +66,15 @@ type ActionTarget = { record: FinanceRecord; action: string; label: string; kind
 
 const financeT = (locale: FinanceLocale, key: EnterpriseFinanceKey) => translateEnterpriseFinance(locale, key);
 
-function paymentActions(status: string | undefined, locale: FinanceLocale): FinanceAction[] {
+function paymentActions(record: FinanceRecord, locale: FinanceLocale): FinanceAction[] {
+  const status = record.status;
+  if (record.paymentType === "SUPPLIER_RETURN_REFUND" && ["CONFIRMED","RECONCILED"].includes(String(status))) {
+    const caps = record.capabilities as { canReconcile?: boolean; canReverseSupplierRefund?: boolean } | undefined;
+    return [
+      ...(caps?.canReconcile ? [{action:"RECONCILE",label:financeT(locale,"actionMarkReconciled"),icon:CheckCircle2}] : []),
+      ...(caps?.canReverseSupplierRefund ? [{action:"REVERSE_SUPPLIER_REFUND",label:locale==="en"?"Correct erroneous bank refund":"Corriger le remboursement bancaire erroné",icon:Undo2}] : []),
+    ];
+  }
   if (status === "DRAFT") return [
     { action: "SUBMIT", label: financeT(locale, "actionSubmit"), icon: Send },
     { action: "CANCEL", label: financeT(locale, "actionCancel"), icon: XCircle },
@@ -235,6 +243,7 @@ export function EnterpriseFinancePaymentsTreasuryWorkspace({
         action: actionTarget.action,
         reason: String(form.get("reason") || "") || undefined,
         revision: actionTarget.record.revision,
+        ...(actionTarget.action === "REVERSE_SUPPLIER_REFUND" ? { accountingDate: String(form.get("accountingDate") || "") } : {}),
         ...(actionTarget.kind === "payment" && actionTarget.action === "SUBMIT"
           ? { approverUserId: String(form.get("approverUserId") || "") }
           : {}),
@@ -396,7 +405,7 @@ export function EnterpriseFinancePaymentsTreasuryWorkspace({
             {detail.maskedReference ? <FinanceDetailValue label={t("maskedReference")}>{String(detail.maskedReference)}</FinanceDetailValue> : null}
           </FinanceDetailGrid>
           {canManage && isPayments && ["CONFIRMED", "RECONCILED"].includes(String(detail.status)) && Number(detail.unallocatedAmount || 0) > 0 ? <Button onClick={() => setAllocationTarget(detail as Payment)}><CircleDollarSign className="h-4 w-4" />{t("allocatePayment")}</Button> : null}
-          {canManage ? <div data-responsive-actions>{(isPayments ? paymentActions(detail.status, locale) : tab === "transfers" ? transferActions(detail.status, locale) : []).map((action) => { const Icon = action.icon; return <Button key={action.action} variant={["CANCEL", "REVERSE"].includes(action.action) ? "destructive" : "outline"} onClick={() => setActionTarget({ record: detail, action: action.action, label: action.label, kind: isPayments ? "payment" : "transfer" })}><Icon className="h-4 w-4" />{action.label}</Button>; })}</div> : null}
+          {canManage ? <div data-responsive-actions>{(isPayments ? paymentActions(detail, locale) : tab === "transfers" ? transferActions(detail.status, locale) : []).map((action) => { const Icon = action.icon; return <Button key={action.action} variant={["CANCEL", "REVERSE", "REVERSE_SUPPLIER_REFUND"].includes(action.action) ? "destructive" : "outline"} onClick={() => setActionTarget({ record: detail, action: action.action, label: action.label, kind: isPayments ? "payment" : "transfer" })}><Icon className="h-4 w-4" />{action.label}</Button>; })}</div> : null}
           <FinanceCollaboration organizationId={organizationId} moduleCode={moduleCode} record={detail} locale={locale} />
         </div> : null}
       </Dialog>
@@ -404,7 +413,12 @@ export function EnterpriseFinancePaymentsTreasuryWorkspace({
       <Dialog open={Boolean(actionTarget)} onClose={() => setActionTarget(null)} title={actionTarget ? `${actionTarget.label} · ${String(actionTarget.record.number || actionTarget.record.reference || "")}` : ""} className="max-w-xl">
         {actionTarget ? <form onSubmit={transition} className="grid gap-4">
           {actionTarget.kind === "payment" && actionTarget.action === "SUBMIT" ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_PAYMENTS" locale={requestedLocale} /> : null}
-          <Field label={t("reason")}><textarea name="reason" rows={4} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base" /></Field>
+          {actionTarget.action === "REVERSE_SUPPLIER_REFUND" ? <section className="grid gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3">
+            <p className="text-sm font-semibold">{locale==="en"?"Accounting correction only; no bank transfer.":"Correction comptable uniquement ; aucun virement bancaire."}</p>
+            <p className="text-xs text-dtsc-muted">{locale==="en"?"Only an erroneous, unreconciled receipt may be corrected.":"Seul un encaissement erroné et non rapproché peut être corrigé."}</p>
+            <Field label={locale==="en"?"Correction accounting date":"Date comptable de correction"}><Input name="accountingDate" type="date" min={String(actionTarget.record.paymentDate || "").slice(0,10)} required /></Field>
+            <Field label={locale==="en"?"Required reason (8–500 characters)":"Motif obligatoire (8–500 caractères)"}><textarea name="reason" minLength={8} maxLength={500} required rows={4} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2" /></Field>
+          </section> : <Field label={t("reason")}><textarea name="reason" rows={4} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base" /></Field>}
           <p className="text-sm text-dtsc-muted">{t("sodSelfApprovalBlocked")}</p>
           <FinanceCriticalStepUpFields action={actionTarget.action} locale={locale} />
           <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setActionTarget(null)}>{t("cancel")}</Button><Button type="submit">{t("confirm")}</Button></div>

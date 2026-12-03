@@ -1,3 +1,5 @@
+> **#1212 lot 3A.5 (DRAFT)** : capacité `canReverseSupplierRefund` indicative, action spécialisée dans les deux interfaces Paiements, motif/date/step-up ; contrôles définitifs transactionnels inchangés. Politique centrale step-up inclut explicitement la nouvelle action. Nouvelle CI requise.
+
 > **#1212 lot 3A.4 (DRAFT)** : `POST /api/enterprise/{organizationId}/payments/{paymentId}/transition`, action `REVERSE_SUPPLIER_REFUND`, révision, motif 8–500 caractères, date civile. Finance reverse/manage + lecture Payables et step-up. Correction comptable uniquement, pas de transfert bancaire. Recette PostgreSQL/HTTP en attente de CI ; interface utilisateur à intégrer.
 
 > **#1212 lot 3A.3b (DRAFT)** : transaction sérialisable interne de correction d'un remboursement bancaire erroné, journal inverse, solde opérationnel, preuve et capacité recalculée ; pas d'endpoint public, QA PostgreSQL requise.

@@ -46,7 +46,7 @@ export async function POST(req: Request, { params }: Params) {
           : "submit";
   const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_PAYMENTS", action, { mutation: true, limit: 100 });
   if (!auth.ok) return auth.response;
-  if (requiresPaymentStepUp(parsed.data.action === "REVERSE_SUPPLIER_REFUND" ? "REVERSE" : parsed.data.action) && !(await hasRecentStepUp(auth.session))) {
+  if (requiresPaymentStepUp(parsed.data.action) && !(await hasRecentStepUp(auth.session))) {
     await writeAuditLog({
       userId: auth.session.userId, action: "AUTH_CRITICAL_MUTATION_STEPUP_DENIED",
       entity: "EnterprisePayment", entityId: paymentId, request: req, result: "DENIED",

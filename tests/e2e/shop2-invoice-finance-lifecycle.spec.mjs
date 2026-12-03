@@ -3452,6 +3452,20 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
               prisma.enterprisePaymentAllocation.count({where:{organizationId,paymentId:erroneous.id}}),
             ]);
             const beforeStable=await stable();
+            // Capability is advisory; only the independent authorized manager
+            // sees the specialized action. The server still proves the source
+            // under lock on every mutation.
+            const recordPath=base+"/payments?recordId="+encodeURIComponent(erroneous.id);
+            for(const actor of [context.owner,context.settler,context.preparer]){
+              const response=await actor.request.get(recordPath);
+              expect(response.status()).toBe(200);
+              const row=(await response.json()).items[0];
+              expect(row.capabilities.canReverseSupplierRefund).toBe(false);
+              expect(row.capabilities.canReverse).toBe(false);
+            }
+            const independentRecord=await context.returnSettler.request.get(recordPath);
+            expect(independentRecord.status()).toBe(200);
+            expect((await independentRecord.json()).items[0].capabilities).toMatchObject({canReverseSupplierRefund:true,canReverse:false});
             await ensureStepUp(context.owner,ownerPassword);
             await ensureStepUp(context.settler,cashierPassword);
             await ensureStepUp(context.preparer,cashierPassword);
@@ -3505,6 +3519,9 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
             expect(sibling.status()).toBe(200);
             expect((await sibling.json()).claim).toMatchObject({available:"7",refunded:"0"});
             expect(await stable()).toEqual(beforeStable);
+            const correctedRecord=await context.returnSettler.request.get(recordPath);
+            expect(correctedRecord.status()).toBe(200);
+            expect((await correctedRecord.json()).items[0].capabilities).toMatchObject({canReverseSupplierRefund:false,canReverse:false});
           }
         }
       }
