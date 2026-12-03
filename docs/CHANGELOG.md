@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3k (DRAFT)
+
+- Préparation du préflight historique FX pour la décision indépendante ; lecture seule, refus des intentions divergentes ou concurrentes.
+
 ## 2026-12-03 — #1212 lot 2D.3j (DRAFT)
 
 - Protection de la dette contre une allocation intercalaire pendant la réconciliation FX ; projection et mutation partagent la capacité canonique. Aucune activation.

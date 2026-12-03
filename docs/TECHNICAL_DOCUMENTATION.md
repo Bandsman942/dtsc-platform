@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3k (DRAFT)** : relecture FX de l'intention soumise exacte, sans autorité de posting ; activation et CI restantes.
+
 > **#1212 lot 2D.3j (DRAFT)** : réservation temporaire de toute la dette pour une demande FX expédiée avec snapshot historique ; capacité canonique commune aux paiements et listes factures/dettes. Aucune activation, CI requise.
 
 > **#1212 lot 2D.3i (DRAFT)** : alignement des preuves de journaux FX avant gel et après expédition ; refus des dimensions analytiques libres et reconnaissances de facture inversées ou ambiguës. CI requise ; parcours FX non activé.

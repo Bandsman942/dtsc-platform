@@ -19,7 +19,7 @@ const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECO
  * This helper alone does not authorize a return. */
 async function readUntouchedFxAcquisitionBasisTx(
   tx:Prisma.TransactionClient,organizationId:string,
-  input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal;approvedRequestId?:string},
+  input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal;approvedRequestId?:string;pendingRequestId?:string},
 ){
   if(!input.quantity.isFinite()||!input.quantity.gt(0)||input.quantity.decimalPlaces()>6)return fail();
   const config=await tx.enterpriseFinanceConfiguration.findUnique({where:{organizationId},select:{functionalCurrencyCode:true,automaticPostingEnabled:true,inventoryValuationMethod:true}});
@@ -40,12 +40,16 @@ async function readUntouchedFxAcquisitionBasisTx(
     !origin.sourceLineId||layer.exactTotalCostBasis||receiptEvent.exactTotalCostBasis||
     !line.quantity.eq(origin.quantity)||!line.unitPrice.eq(layer.unitCost)||!line.netAmount.eq(layer.totalCost)||
     !exactInventoryQuantity(line.quantity).times(line.unitPrice).eq(line.netAmount)||input.quantity.gt(origin.quantity))return fail();
-  // A future dispatch can re-prove one exact reviewed intent, never exclude
-  // arbitrary competing requests. This does not confer approval authority.
-  if(input.approvedRequestId){
-    const approved=await tx.enterpriseSupplierReturnRequest.findFirst({where:{organizationId,id:input.approvedRequestId,status:"APPROVED",supplierInvoiceId:invoice.id,sourceMovementId:origin.id}});
-    if(!approved||approved.organizationId!==organizationId||approved.status!=="APPROVED"||
-      approved.id!==input.approvedRequestId||approved.sourceMovementId!==origin.id||
+  // Read-only reproof of one exact submitted or approved intent. Pending
+  // review must not acquire the transaction-local dispatch authority.
+  if(input.approvedRequestId&&input.pendingRequestId)return fail();
+  const intentId=input.approvedRequestId??input.pendingRequestId;
+  const intentStatus=input.approvedRequestId?"APPROVED":"PENDING_APPROVAL";
+  if(intentId){
+    const approved=await tx.enterpriseSupplierReturnRequest.findFirst({where:{organizationId,id:intentId,status:intentStatus,supplierInvoiceId:invoice.id,sourceMovementId:origin.id}});
+    if(!approved||approved.organizationId!==organizationId||approved.status!==intentStatus||
+      approved.revision!==(intentStatus==="APPROVED"?2:1)||
+      approved.id!==intentId||approved.sourceMovementId!==origin.id||
       approved.supplierInvoiceId!==invoice.id||approved.supplierInvoiceItemId!==line.id||
       approved.purchaseId!==invoice.purchaseId||approved.receiptId!==invoice.purchaseReceiptId||approved.receiptItemId!==origin.sourceLineId||
       approved.supplierId!==invoice.supplierId||approved.inventoryItemId!==origin.inventoryItemId||approved.warehouseId!==origin.warehouseId||
@@ -57,7 +61,8 @@ async function readUntouchedFxAcquisitionBasisTx(
       approved.commercialQuantity!=null||approved.commercialUnitPrice!=null||approved.commercialUnitCode!=null||
       approved.commercialConversionId!=null||approved.commercialConversionFactor!=null||
       approved.settlementPayableAmount!=null||approved.settlementClaimAmount!=null||approved.settlementClaimAccountId!=null||
-      !approved.decidedAt||approved.dispatchedAt||approved.dispatchMovementId||approved.dispatchAccountingEventId||
+      (intentStatus==="APPROVED"?!approved.decidedAt:approved.decidedAt!=null)||
+      approved.dispatchedAt||approved.dispatchMovementId||approved.dispatchAccountingEventId||
       approved.supplierCreditNoteId||approved.creditJournalEntryId||approved.cancelledAfterApprovalAt)return fail();
   }
   const [receiptLine,item,competing,stockLink,operational,credits,returns,pharmacy,sector,receiptJournal,invoiceJournals]=await Promise.all([
@@ -67,7 +72,7 @@ async function readUntouchedFxAcquisitionBasisTx(
     tx.enterprisePurchaseReceiptItemStockLink.findFirst({where:{organizationId,purchaseReceiptItemId:origin.sourceLineId,stockMovementId:origin.id,serviceAccepted:false}}),
     tx.enterprisePurchaseReceiptOperationalLink.findFirst({where:{organizationId,purchaseReceiptId:invoice.purchaseReceiptId,status:"POSTED",warehouseId:origin.warehouseId,storageLocationId:origin.storageLocationId,serviceAccepted:false}}),
     tx.enterpriseSupplierCreditNote.count({where:{organizationId,supplierInvoiceId:invoice.id,status:{notIn:["CANCELLED","REJECTED"]}}}),
-    tx.enterpriseSupplierReturnRequest.count({where:{organizationId,supplierInvoiceId:invoice.id,status:{notIn:["REJECTED","CANCELLED"]},...(input.approvedRequestId?{id:{not:input.approvedRequestId}}:{})}}),
+    tx.enterpriseSupplierReturnRequest.count({where:{organizationId,supplierInvoiceId:invoice.id,status:{notIn:["REJECTED","CANCELLED"]},...(intentId?{id:{not:intentId}}:{})}}),
     tx.pharmacyProductExtension.count({where:{organizationId,catalogItemId:line.catalogItemId}}),
     tx.enterpriseSectorInventoryEvent.count({where:{organizationId,catalogItemId:line.catalogItemId}}),
     tx.enterpriseJournalEntry.findFirst({where:{organizationId,id:receiptEvent.journalEntryId!},include:{lines:true}}),
@@ -128,7 +133,7 @@ async function readUntouchedFxAcquisitionBasisTx(
  * No current-rate lookup, revaluation, adjustment or posting is authorized. */
 export async function proveUntouchedSupplierReturnFxSourceTx(
   tx:Prisma.TransactionClient,organizationId:string,
-  input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal;approvedRequestId?:string},
+  input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal;approvedRequestId?:string;pendingRequestId?:string},
 ){
   const source=await readUntouchedFxAcquisitionBasisTx(tx,organizationId,input);
   const {config,invoice,origin,layer,receiptEvent,receiptJournal,journal,stock,receiptClearing,payable,warehouse,invoiceDimensions,paired,plan,receiptProof,invoiceProof}=source;

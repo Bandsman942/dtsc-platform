@@ -805,6 +805,23 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
     assert.equal(Object.keys(update).length,0);assert.equal(where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode.sourceEntityId,"fx-request");
     if(!storedSnapshot){storedSnapshot={id:"fx-frozen",...create};writes++;}return storedSnapshot;
   };
+  // A pending review may exclude only its exact immutable submitted intent.
+  // This path is read-only and cannot be used in place of dispatch approval.
+  extraLedger=0;extraRows=[];
+  activeRequest={...approved,status:"PENDING_APPROVAL",revision:1,decidedAt:null};
+  const pendingInput={...input,pendingRequestId:approved.id};
+  const pendingPreview=()=>preview.prepareUntouchedSupplierReturnFxJournalsTx(tx,"org-a",pendingInput);
+  assert.equal((await pendingPreview()).status,"PREVIEW_ONLY");
+  assert.equal((await pendingPreview()).dispatch.totalDebit.toFixed(),"39201.75");
+  for(const drift of [{organizationId:"org-b"},{revision:2},{decidedAt:day},{quantity:d(3)},{status:"APPROVED"},{supplierInvoiceItemId:"wrong"},{dispatchMovementId:"existing"}]){
+    activeRequest={...approved,status:"PENDING_APPROVAL",revision:1,decidedAt:null,...drift};
+    await assert.rejects(pendingPreview(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  }
+  activeRequest={...approved,status:"PENDING_APPROVAL",revision:1,decidedAt:null};
+  competingReturns=1;await assert.rejects(pendingPreview(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});competingReturns=0;
+  await assert.rejects(preview.prepareUntouchedSupplierReturnFxJournalsTx(tx,"org-a",{...pendingInput,approvedRequestId:approved.id}),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  assert.equal(writes,0);assert.equal(locks,0);
+  activeRequest=approved;
   const previewKey="@/lib/enterprise/accounting/supplier-return-fx-journal-plan",previousPreview=mocks[previewKey];
   mocks[previewKey]=preview;
   const freeze=load("lib/enterprise/accounting/supplier-return-fx-frozen-basis.ts");

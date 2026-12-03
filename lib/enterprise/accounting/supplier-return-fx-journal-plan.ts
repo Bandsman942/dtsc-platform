@@ -14,7 +14,7 @@ const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECO
  * No rate may be supplied by the client or looked up at the return date. */
 export async function prepareUntouchedSupplierReturnFxJournalsTx(
   tx:Prisma.TransactionClient,organizationId:string,
-  input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal;dispatchDate:Date;creditDate:Date;approvedRequestId?:string},
+  input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal;dispatchDate:Date;creditDate:Date;approvedRequestId?:string;pendingRequestId?:string},
 ){
   const proof=await proveUntouchedSupplierReturnFxSourceTx(tx,organizationId,input);
   const {plan,historicalRates,sourceAccountingDates}=proof;

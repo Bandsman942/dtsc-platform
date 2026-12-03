@@ -424,3 +424,7 @@ Le lecteur des acquisitions FX recherche maintenant les journaux de facture POST
 ### Lot 2D.3j — protection de la dette pendant la réconciliation FX (candidat)
 
 La présence d'un snapshot historique d'une demande DISPATCHED réserve temporairement la totalité du solde fournisseur à l'aide du contrat canonique de capacité, partagé par les mutations de paiement et les projections factures/dettes. Une demande réconciliée ne réserve plus rien. Le montant de l'avoir et le solde légal restent inchangés ; aucun taux courant n'est consulté. Cette restriction conservatrice protège le cas initial sans allocation intermédiaire et ne couvre pas encore tous les mouvements de stock, écritures comptables ni réservations indirectes. QA de délégates étendue, analyse syntaxique JS uniquement ; CI et E2E PostgreSQL requis. Aucun changement de schéma ni activation FX.
+
+### Lot 2D.3k — relecture de l'intention avant décision FX (candidat)
+
+La preuve historique et l'aperçu des journaux acceptent désormais une intention PENDING_APPROVAL exacte (révision 1, sans décision) ou APPROVED exacte (révision 2, décision présente), jamais les deux. Le seul dossier exclu du contrôle des retours concurrents est celui dont toutes les coordonnées, quantités et conditions historiques sont prouvées. Aucun verrou, gel ni autorité de posting ne sont accordés par cette lecture. Tests de délégates sur dérive, concurrence, identité, état, révision et absence d'écriture. Pas de raccordement aux transitions, pas de migration. CI requise.
