@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 reprise QA i18n (DRAFT)
+
+- Catalogue central FR/EN des corrections bancaires et gate #324 étendue aux capacités et aux traductions des deux workspaces.
+
 ## 2026-12-03 — #1212 lot 3A.6 / 4 (DRAFT)
 
 - Protection croisée des rapprochements et des preuves de contrepassation fournisseur : paiement, mouvement et deux journaux ; pas de mutation des historiques.

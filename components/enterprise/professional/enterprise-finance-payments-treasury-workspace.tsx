@@ -72,7 +72,7 @@ function paymentActions(record: FinanceRecord, locale: FinanceLocale): FinanceAc
     const caps = record.capabilities as { canReconcile?: boolean; canReverseSupplierRefund?: boolean } | undefined;
     return [
       ...(caps?.canReconcile ? [{action:"RECONCILE",label:financeT(locale,"actionMarkReconciled"),icon:CheckCircle2}] : []),
-      ...(caps?.canReverseSupplierRefund ? [{action:"REVERSE_SUPPLIER_REFUND",label:locale==="en"?"Correct erroneous bank refund":"Corriger le remboursement bancaire erroné",icon:Undo2}] : []),
+      ...(caps?.canReverseSupplierRefund ? [{action:"REVERSE_SUPPLIER_REFUND",label:financeT(locale, "actionReverseSupplierRefund"),icon:Undo2}] : []),
     ];
   }
   if (status === "DRAFT") return [
@@ -414,10 +414,10 @@ export function EnterpriseFinancePaymentsTreasuryWorkspace({
         {actionTarget ? <form onSubmit={transition} className="grid gap-4">
           {actionTarget.kind === "payment" && actionTarget.action === "SUBMIT" ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_PAYMENTS" locale={requestedLocale} /> : null}
           {actionTarget.action === "REVERSE_SUPPLIER_REFUND" ? <section className="grid gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3">
-            <p className="text-sm font-semibold">{locale==="en"?"Accounting correction only; no bank transfer.":"Correction comptable uniquement ; aucun virement bancaire."}</p>
-            <p className="text-xs text-dtsc-muted">{locale==="en"?"Only an erroneous, unreconciled receipt may be corrected.":"Seul un encaissement erroné et non rapproché peut être corrigé."}</p>
-            <Field label={locale==="en"?"Correction accounting date":"Date comptable de correction"}><Input name="accountingDate" type="date" min={String(actionTarget.record.paymentDate || "").slice(0,10)} required /></Field>
-            <Field label={locale==="en"?"Required reason (8–500 characters)":"Motif obligatoire (8–500 caractères)"}><textarea name="reason" minLength={8} maxLength={500} required rows={4} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2" /></Field>
+            <p className="text-sm font-semibold">{t("supplierRefundCorrectionTitle")}</p>
+            <p className="text-xs text-dtsc-muted">{t("supplierRefundCorrectionHelp")}</p>
+            <Field label={t("supplierRefundCorrectionDate")}><Input name="accountingDate" type="date" min={String(actionTarget.record.paymentDate || "").slice(0,10)} required /></Field>
+            <Field label={t("supplierRefundCorrectionReason")}><textarea name="reason" minLength={8} maxLength={500} required rows={4} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2" /></Field>
           </section> : <Field label={t("reason")}><textarea name="reason" rows={4} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base" /></Field>}
           <p className="text-sm text-dtsc-muted">{t("sodSelfApprovalBlocked")}</p>
           <FinanceCriticalStepUpFields action={actionTarget.action} locale={locale} />
