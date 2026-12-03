@@ -1795,6 +1795,58 @@ inverseRefundMatch={id:"match"};await assert.rejects(historicalRefundRead(),inve
 await assert.rejects(historicalRefundRead({...historicalRefundPayment,status:"CONFIRMED"}),inverseRefundRefusal);
 await assert.rejects(historicalRefundRead({...historicalRefundPayment,organizationId:"org-b"}),inverseRefundRefusal);
 console.log("Supplier bank refund reversed history: exact opposite journals, treasury, independent event, no second reversal or reconciliation; read-only");
+/* Lot 3A.3a: locked preflight before any financial mutation. The underlying
+ * original/history proofs above are executed separately with real code. */
+const refundPrepPayment={...inverseRefundPayment,revision:4,reference:"BANK-9",idempotencyKey:"refund-idempotency"};
+const refundPrepEvidence={claim:{...inverseRefundClaim,settlementClaimAmount:d(20)},invoice:inverseRefundInvoice,
+  siteId:"site-a",refunded:d(9),compensated:d(2),reserved:d(3),remaining:d(9),available:d(6)};
+const refundPrepSource={bank:{...historicalRefundBank,organizationId:"org-a",status:"ACTIVE",archivedAt:null,
+  siteId:"site-a",operationalBalance:d(60)},movement:{...inverseRefundMovement,organizationId:"org-a",paymentId:"refund-pay",
+  reconciliationStatus:"UNRECONCILED",createdByUserId:"refund-confirmer",reference:"BANK-9"},
+  entry:{...inverseRefundEntry,organizationId:"org-a",sourceEntityType:"EnterprisePayment",sourceEntityId:"refund-pay",
+    postedByUserId:"refund-confirmer",lines:inverseRefundEntry.lines.map(line=>({...line,organizationId:"org-a"}))}};
+let refundPrepScope=null,refundPrepPeriod="OPEN",refundPrepApproval=true,refundPrepPaymentFound=true;
+const refundPrepLocks=[];
+const refundPrepTx={
+  $queryRaw:async query=>{assert.ok(query.sql.includes("FOR UPDATE"));assert.ok(query.values.includes("org-a"));
+    refundPrepLocks.push(query.sql.includes('"EnterprisePayment"')?"payment":"bank");return [];},
+  enterprisePayment:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"refund-pay");return refundPrepPaymentFound?refundPrepPayment:null;}}
+};
+const refundPrep=workflowTestLoader({
+  "@/lib/enterprise/accounting/errors":{EnterpriseAccountingError:TestDomainError},
+  "@/lib/enterprise/accounting/periods":{getPostingPeriod:async(tx,org,date,options)=>{assert.equal(tx,refundPrepTx);assert.equal(org,"org-a");assert.equal(date.toISOString(),"2026-11-21T00:00:00.000Z");assert.equal(options,undefined);return {id:"period-open",status:refundPrepPeriod};}},
+  "@/lib/enterprise/business-context":{getEnterpriseBusinessContext:async()=>({timezone:"Africa/Kinshasa",functionalCurrencyCode:"USD"}),formatEnterpriseBusinessDate:()=>"2026-12-03"},
+  "@/lib/enterprise/retail/site-access":{retailFinanceReadSiteScope:async(org,actor,capability,tx)=>{assert.equal(org,"org-a");assert.equal(actor,"refund-independent");assert.equal(capability,"COLLECT_PAYMENT");assert.equal(tx,refundPrepTx);return refundPrepScope;}},
+  "@/lib/enterprise/accounting/supplier-return-claim-refunds":{
+    SUPPLIER_RETURN_REFUND_TYPE:"SUPPLIER_RETURN_REFUND",
+    lockSupplierClaimRefundTx:async(tx,org,id)=>{assert.equal(tx,refundPrepTx);assert.equal(org,"org-a");assert.equal(id,"refund-claim");refundPrepLocks.push("claim");},
+    assertSupplierClaimRefundAssignedApprovalTx:async()=>{if(!refundPrepApproval)throw new TestDomainError("SUPPLIER_RETURN_REFUND_EVIDENCE_REQUIRED",409);},
+    readSupplierClaimRefundEvidenceTx:async(tx,org,id,excluded)=>{assert.equal(tx,refundPrepTx);assert.equal(org,"org-a");assert.equal(id,"refund-claim");assert.equal(excluded,undefined);return refundPrepEvidence;},
+    proveSupplierClaimRefundInverseSourceTx:async(tx,org,actor,payment,claim,invoice)=>{assert.equal(tx,refundPrepTx);assert.equal(org,"org-a");assert.equal(actor,"refund-independent");assert.equal(payment,refundPrepPayment);assert.equal(claim,refundPrepEvidence.claim);assert.equal(invoice,refundPrepEvidence.invoice);return refundPrepSource;},
+  }
+})("@/lib/enterprise/accounting/supplier-claim-refund-inverse");
+const refundPrepInput={paymentId:"refund-pay",revision:4,reason:"Duplicate bank entry",accountingDate:"2026-11-21"};
+const refundPrepRead=(input=refundPrepInput)=>refundPrep.prepareSupplierClaimRefundInverseTx(refundPrepTx,"org-a","refund-independent",input);
+const refundPrepResult=await refundPrepRead();
+assert.deepEqual(refundPrepLocks,["payment","claim","bank"]);
+assert.equal(refundPrepResult.remainingAfter.toFixed(),"18");
+assert.equal(refundPrepResult.availableAfter.toFixed(),"15");
+assert.equal(refundPrepResult.refundedAfter.toFixed(),"0");
+assert.equal(refundPrepResult.bankOperationalBalanceAfter.toFixed(),"51");
+for(const [field,value] of [["revision",3],["reason","short"],["accountingDate","2026-11-31"],["accountingDate","2026-11-19"],["accountingDate","2026-12-04"]])await assert.rejects(refundPrepRead({...refundPrepInput,[field]:value}),inverseRefundRefusal);
+refundPrepPeriod="SOFT_CLOSED";await assert.rejects(refundPrepRead(),inverseRefundRefusal);refundPrepPeriod="OPEN";
+refundPrepApproval=false;await assert.rejects(refundPrepRead(),inverseRefundRefusal);refundPrepApproval=true;
+refundPrepScope=["foreign-site"];await assert.rejects(refundPrepRead(),{code:"SUPPLIER_RETURN_REFUND_ACCESS_FORBIDDEN",status:403});refundPrepScope=["site-a"];await refundPrepRead();refundPrepScope=null;
+refundPrepPaymentFound=false;await assert.rejects(refundPrepRead(),{code:"PAYMENT_NOT_FOUND",status:404});refundPrepPaymentFound=true;
+for(const [obj,field,value] of [[refundPrepPayment,"organizationId","org-b"],[refundPrepPayment,"cashSessionId","cash"],
+  [refundPrepSource.bank,"status","INACTIVE"],[refundPrepSource.bank,"siteId","foreign-site"],
+  [refundPrepSource.movement,"reconciliationStatus","RECONCILED"],[refundPrepSource.entry,"postedByUserId","other"],
+  [refundPrepSource.entry.lines[0],"projectId","project"],[refundPrepEvidence,"refunded",d(8)],
+  [refundPrepEvidence,"available",d(5)]]){
+  const previous=obj[field];obj[field]=value;try{await assert.rejects(refundPrepRead(),inverseRefundRefusal);}finally{obj[field]=previous;}
+}
+console.log("Supplier bank refund locked inverse preflight: lock order, revision, approval, scope, period, exact capacity and bank projection; no mutation");
+
 
 
 const cmpCreditDate = new Date("2026-11-19T00:00:00Z");

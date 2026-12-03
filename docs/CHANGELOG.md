@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 3A.3a (DRAFT)
+
+- Préparation interne de l'inverse bancaire : verrous, approbation, site, période, capacité et projection exacte ; aucune mutation activée.
+
 ## 2026-12-03 — #1212 reprise CI (DRAFT)
 
 - Sessions authentifiées par tenant réutilisées dans les scénarios isolés ; conserve le rate limiter réel et toutes les assertions.
