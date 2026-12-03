@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3o (DRAFT)
+
+- Garde des écritures intercalaires intersectant les comptes et dimensions historiques d'un retour fournisseur FX expédié.
+
 ## 2026-12-03 — #1212 lot 2D.3n (DRAFT)
 
 - Protection de la réévaluation de clôture pendant le rapprochement FX d'un retour expédié.

@@ -303,6 +303,64 @@ export async function assertNoPendingHistoricalFxRevaluationTx(tx:Prisma.Transac
     throw new EnterpriseAccountingError("SUPPLIER_RETURN_FX_RECONCILIATION_PENDING",409);
 }
 
+type HistoricalFxLedgerLine={ledgerAccountId:string;inventoryItemId?:string|null;businessPartyId?:string|null};
+
+/** Prevent a newly posted or reversed journal from invalidating the exact
+ * isolated control-account slice needed for the pending historical credit.
+ * Use the original journal accounts, never today's semantic mappings.
+ * Unrelated, properly attributed journal lines remain postable.
+ * The only exemption is the request whose historical credit basis has
+ * already been authenticated by the canonical posting bridge in this tx.
+ * Call only within the surrounding serializable write transaction. */
+export async function assertHistoricalFxLedgerActivityAllowedTx(
+  tx:Prisma.TransactionClient,organizationId:string,lines:HistoricalFxLedgerLine[],
+  reconciledCreditRequestId?:string,
+){
+  const pending=await tx.enterpriseSupplierReturnRequest.findMany({
+    where:{organizationId,status:"DISPATCHED"},
+    select:{id:true,inventoryItemId:true,receiptAccountingEventId:true,supplierInvoiceId:true},take:101,
+  });
+  const blocked=():never=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_FX_RECONCILIATION_PENDING",409);};
+  if(pending.length>100)return blocked();
+  if(!pending.length)return;
+  const snapshots=await tx.enterpriseExchangeRateSnapshot.findMany({
+    where:{organizationId,sourceEntityType:"EnterpriseSupplierReturnRequest",sourceEntityId:{in:pending.map(row=>row.id)}},
+    select:{sourceEntityId:true,source:true},take:101,
+  });
+  if(snapshots.length>100 || new Set(snapshots.map(row=>row.sourceEntityId)).size!==snapshots.length)return blocked();
+  for(const snapshot of snapshots){
+    const request=pending.find(row=>row.id===snapshot.sourceEntityId);
+    if(!request)return blocked();
+    if(request.id===reconciledCreditRequestId)continue;
+    const [prefix,receiptId,billId,...extra]=snapshot.source.split(":");
+    if(prefix!=="SUPPLIER_RETURN_HISTORICAL"||!receiptId||!billId||receiptId===billId||extra.length)return blocked();
+    const journals=await tx.enterpriseJournalEntry.findMany({
+      where:{organizationId,id:{in:[receiptId,billId]},status:"POSTED"},include:{lines:true},take:3,
+    });
+    const receipt=journals.find(row=>row.id===receiptId),bill=journals.find(row=>row.id===billId);
+    if(journals.length!==2||!receipt||!bill||receipt.organizationId!==organizationId||bill.organizationId!==organizationId||
+      receipt.sourceEntityType!=="EnterpriseInventoryAccountingEvent"||receipt.sourceEntityId!==request.receiptAccountingEventId||
+      receipt.postingEvent!=="INVENTORY_RECEIPT_VALUED"||bill.sourceEntityType!=="EnterpriseSupplierInvoice"||
+      bill.sourceEntityId!==request.supplierInvoiceId||bill.postingEvent!=="SUPPLIER_INVOICE_POSTED"||
+      receipt.reversedAt||bill.reversedAt||receipt.lines.length!==2||bill.lines.length!==2)return blocked();
+    const stock=receipt.lines.find(row=>row.debit.gt(0)&&row.credit.isZero());
+    const grni=receipt.lines.find(row=>row.credit.gt(0)&&row.debit.isZero());
+    const billGrni=bill.lines.find(row=>row.debit.gt(0)&&row.credit.isZero());
+    const payable=bill.lines.find(row=>row.credit.gt(0)&&row.debit.isZero());
+    if(!stock||!grni||!billGrni||!payable||grni.ledgerAccountId!==billGrni.ledgerAccountId||
+      new Set([stock.ledgerAccountId,grni.ledgerAccountId,payable.ledgerAccountId]).size!==3||
+      !payable.businessPartyId||billGrni.businessPartyId!==payable.businessPartyId||
+      receipt.lines.some(row=>row.organizationId!==organizationId||row.inventoryItemId!==request.inventoryItemId)||
+      bill.lines.some(row=>row.organizationId!==organizationId))return blocked();
+    const item=request.inventoryItemId,party=payable.businessPartyId;
+    if(lines.some(line=>
+      (line.ledgerAccountId===stock.ledgerAccountId&&(line.inventoryItemId===item||line.inventoryItemId==null))||
+      (line.ledgerAccountId===payable.ledgerAccountId&&(line.businessPartyId===party||line.businessPartyId==null))||
+      (line.ledgerAccountId===grni.ledgerAccountId&&(line.inventoryItemId===item||line.businessPartyId===party||
+        (line.inventoryItemId==null&&line.businessPartyId==null)))))return blocked();
+  }
+}
+
 /** Page-bounded summary, never expose return motives or approval identities
  * to a Finance-only reader. Call inside the same snapshot as the balances. */
 export async function supplierReturnFinanceProjectionTx(tx: Prisma.TransactionClient, organizationId: string, invoiceIds: string[]) {

@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3o (DRAFT)** : conservation du périmètre GL historique pendant rapprochement FX, contrôle des quatre chemins de publication, aucun taux/mapping courant. CI nécessaire.
+
 > **#1212 lot 2D.3n (DRAFT)** : garde canonique de nouvelle réévaluation pendant rapprochement FX historique, sans effet sur le rejeu. CI et activation restantes.
 
 > **#1212 lot 2D.3m (DRAFT)** : protection des réservations et promesses Retail pendant le rapprochement FX, message dédié. CI et activation restantes.

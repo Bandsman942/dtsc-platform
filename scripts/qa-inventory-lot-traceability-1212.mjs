@@ -945,6 +945,27 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const postDispatch=load("lib/enterprise/accounting/supplier-return-fx-dispatched-proof.ts");
   mocks[durableCreditKey]=oldDurableCredit;mocks[fxKey]=prevFx;mocks[settleKey]=prevSettle;mocks[resolverKey]=previousResolver;
   const proveCredit=()=>postDispatch.proveDispatchedSupplierReturnFxBasisTx(durableTx,"org-a",{requestId:approved.id,creditId:credit.id,creditDate:creditAt});
+  // The GL guard uses the historical account IDs and identical dimension
+  // predicates, including undimensioned postings, not current mappings.
+  const scopeRequest={id:approved.id,inventoryItemId:origin.inventoryItemId,receiptAccountingEventId:receiptEvent.id,supplierInvoiceId:invoice.id};
+  let scopedRequests=[scopeRequest],scopedSnapshots=[{sourceEntityId:approved.id,source:"SUPPLIER_RETURN_HISTORICAL:fx-stock-j:fx-bill-j"}],scopedJournals=[stock,bill];
+  const ledgerTx={
+    enterpriseSupplierReturnRequest:{findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.status,"DISPATCHED");assert.equal(take,101);return scopedRequests;}},
+    enterpriseExchangeRateSnapshot:{findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.sourceEntityType,"EnterpriseSupplierReturnRequest");assert.equal(take,101);return scopedSnapshots;}},
+    enterpriseJournalEntry:{findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.status,"POSTED");assert.equal(take,3);assert.equal(where.id.in.join(","),"fx-stock-j,fx-bill-j");return scopedJournals;}},
+  };
+  const ledgerGuard=(lines,exempt)=>returnCredit.assertHistoricalFxLedgerActivityAllowedTx(ledgerTx,"org-a",lines,exempt);
+  const unrelated={ledgerAccountId:"OPERATING_EXPENSE"};
+  await ledgerGuard([unrelated,{ledgerAccountId:"INVENTORY",inventoryItemId:"other"},{ledgerAccountId:"ACCOUNTS_PAYABLE",businessPartyId:"other"},{ledgerAccountId:"GOODS_RECEIVED_CLEARING",inventoryItemId:"other"}]);
+  const intersecting=[{ledgerAccountId:"INVENTORY",inventoryItemId:"fx-item"},{ledgerAccountId:"INVENTORY"},{ledgerAccountId:"ACCOUNTS_PAYABLE",businessPartyId:"fx-party"},{ledgerAccountId:"ACCOUNTS_PAYABLE"},{ledgerAccountId:"GOODS_RECEIVED_CLEARING",inventoryItemId:"fx-item"},{ledgerAccountId:"GOODS_RECEIVED_CLEARING",businessPartyId:"fx-party"},{ledgerAccountId:"GOODS_RECEIVED_CLEARING"}];
+  for(const line of intersecting)await assert.rejects(ledgerGuard([unrelated,line]),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+  await ledgerGuard(intersecting,approved.id);
+  await assert.rejects(ledgerGuard(intersecting,"other-return"),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+  scopedJournals=[stock];await assert.rejects(ledgerGuard([unrelated]),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});scopedJournals=[stock,bill];
+  scopedSnapshots=[{sourceEntityId:approved.id,source:"ENTERPRISE_RATE"}];await assert.rejects(ledgerGuard([unrelated]),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+  scopedSnapshots=[];await ledgerGuard(intersecting);
+  scopedRequests=[];await ledgerGuard(intersecting);
+  console.log("Historical FX pending GL guard: exact source accounts, dimension isolation, no unrelated posting denial");
   const durable=await proveCredit();assert.equal(durable.functionalAmount.toFixed(),"39201.75");assert.equal(durable.rate.toFixed(),"2800.125");assert.equal(durable.payableAccountId,"ACCOUNTS_PAYABLE");
   const denyCredit=()=>assert.rejects(proveCredit(),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",status:409});
   for(const [row,key,value] of [[creditItem,"netAmount",d(15)],[credit,"approvedByUserId","credit-maker"],[durableInvoice,"amountPaid",d(1)],[durableReceipt,"stockMovementId","wrong"],[durableDispatch,"status","APPROVED"],[durableJournal,"status","REVERSED"],[durableJournal.lines[0],"siteId","foreign-site"],[durableJournal.lines[1],"exchangeRate",d(2850)],[eventSnapshot,"source","ENTERPRISE_RATE"],[storedSnapshot,"rate",d(2850)],[dispatchedRequest,"supplierCreditNoteId","wrong"]]){

@@ -210,6 +210,8 @@ export async function postJournalEntry(organizationId: string, entryId: string, 
       throw new EnterpriseAccountingError("JOURNAL_ENTRY_TOTALS_CHANGED", 409);
     }
     assertIndependentActor({ actorUserId, relatedUserIds: entry.journal.requiresApproval ? [entry.preparedByUserId] : [], errorCode: "JOURNAL_ENTRY_SELF_POST_FORBIDDEN" });
+    const {assertHistoricalFxLedgerActivityAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertHistoricalFxLedgerActivityAllowedTx(tx,organizationId,entry.lines);
     const posted = await tx.enterpriseJournalEntry.update({
       where: { id: entry.id },
       data: { status: "POSTED", postedByUserId: actorUserId, postedAt: new Date(), revision: { increment: 1 } },

@@ -237,6 +237,7 @@ const FINANCE_ERROR_MESSAGES: Record<string, string> = {
   SUPPLIER_RETURN_DOMAIN_REVERSAL_REQUIRED: "Cette écriture appartient à un retour fournisseur expédié ou rapproché. Une correction coordonnée du stock et de la dette est nécessaire.",
   SUPPLIER_RETURN_PAYABLE_RESERVED: "Une partie de cette dette est réservée à un avoir fournisseur en attente de rapprochement. Réduisez le montant affecté ou comptabilisez d’abord l’avoir lié.",
   SUPPLIER_RETURN_CREDIT_REFERENCE_REQUIRED: "Renseignez ensemble le retour expédié et la référence de l’avoir reçu du fournisseur.",
+  SUPPLIER_RETURN_FX_RECONCILIATION_PENDING: "Un retour fournisseur multidevise expédié attend son avoir comptabilisé. Terminez ce rapprochement avant toute écriture affectant ses comptes et dimensions historiques.",
   SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED: "Cette facture est liée à un retour fournisseur expédié. Rapprochez l’avoir de ce retour avant toute comptabilisation.",
   SUPPLIER_RETURN_CREDIT_REPLACEMENT_INVALID: "Le remplacement exige le document rejeté actuel, sa révision et une nouvelle référence fournisseur. Un document remplacé ne peut plus être soumis. Actualisez les données.",
   SUPPLIER_CREDIT_NOTE_EXCEEDS_OPEN_PAYABLE: "Le montant de l’avoir fournisseur dépasse le solde de dette encore ouvert. Rechargez la dette avant de comptabiliser l’avoir.",

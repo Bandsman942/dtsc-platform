@@ -300,6 +300,8 @@ export async function postBusinessEventTx(
     lines: document.lines,
     functionalBalanceMappings: document.functionalBalanceMappings,
   });
+  const {assertHistoricalFxLedgerActivityAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+  await assertHistoricalFxLedgerActivityAllowedTx(tx,organizationId,prepared.lines,historicalSupplierReturnCreditBasis?historicalCredit?.id:undefined);
   const entry = await tx.enterpriseJournalEntry.create({
     data: {
       organizationId,
