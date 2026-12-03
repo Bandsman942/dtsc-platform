@@ -75,6 +75,12 @@ export async function freezeApprovedSupplierReturnFxBasisTx(
     quantity:locked.quantity,dispatchDate:input.dispatchDate,creditDate:input.dispatchDate,approvedRequestId:locked.id,
   });
   const {source}=preview;
+  // The durable credit reader currently certifies only the isolated
+  // acquisition. Do not freeze a dispatch authority for a wider preview
+  // which cannot subsequently be reconciled by that same contract.
+  if(source.ledgerEvidence.basis!=="ISOLATED_ORIGINAL_ENTRIES"||
+    source.ledgerEvidence.originalLedgerLines!==4||source.ledgerEvidence.otherLedgerLines!==0||
+    source.ledgerEvidence.otherInvoiceIds.length||source.ledgerEvidence.otherAcquisitionIds.length)return fail();
   const key={organizationId,sourceEntityType:"EnterpriseSupplierReturnRequest",sourceEntityId:locked.id,
     sourceCurrencyCode:source.plan.currencyCode,targetCurrencyCode:source.plan.functionalCurrencyCode};
   const data={...key,rate:source.historicalRates.receipt,rateDate:source.sourceAccountingDates.receipt,

@@ -66,6 +66,64 @@ export async function proveDispatchedSupplierReturnFxBasisTx(
     movement.inventoryItemId!==request.inventoryItemId||movement.warehouseId!==request.warehouseId||
     movement.stockLotId!==request.stockLotId||movement.storageLocationId!==request.storageLocationId||
     movement.idempotencyKey!=="supplier-return:"+request.id+":dispatch"||!movement.quantity.eq(request.quantity)||!warehouse?.siteId)return fail();
+  // Prove the physical source and the independent, immutable approval after
+  // dispatch, not just the linked event IDs or mutable request fields.
+  const [origin,layer,receiptLink,approvals]=await Promise.all([
+    tx.enterpriseStockMovement.findFirst({where:{organizationId,id:request.sourceMovementId}}),
+    tx.enterpriseInventoryCostLayer.findFirst({where:{organizationId,id:request.originCostLayerId}}),
+    tx.enterprisePurchaseReceiptItemStockLink.findFirst({where:{organizationId,purchaseReceiptItemId:request.receiptItemId,stockMovementId:request.sourceMovementId,serviceAccepted:false}}),
+    tx.enterpriseApproval.findMany({where:{organizationId,targetEntityType:"EnterpriseSupplierReturnRequest",targetEntityId:request.id,status:"APPROVED",archivedAt:null},take:2}),
+  ]);
+  const approval=approvals[0];
+  if(!origin||origin.organizationId!==organizationId||origin.id!==request.sourceMovementId||
+    origin.direction!=="IN"||origin.movementType!=="PURCHASE_RECEIPT"||origin.sourceEntityType!=="EnterprisePurchaseReceipt"||
+    origin.sourceEntityId!==request.receiptId||origin.sourceLineId!==request.receiptItemId||
+    origin.inventoryItemId!==request.inventoryItemId||origin.warehouseId!==request.warehouseId||
+    origin.stockLotId!==request.stockLotId||origin.storageLocationId!==request.storageLocationId||
+    !origin.quantity.eq(receipt.quantity)||origin.occurredAt>movement.occurredAt||
+    !layer||layer.organizationId!==organizationId||layer.id!==request.originCostLayerId||layer.sourceMovementId!==origin.id||
+    layer.inventoryItemId!==request.inventoryItemId||layer.warehouseId!==request.warehouseId||
+    layer.valuationMethod!=="WEIGHTED_AVERAGE"||layer.currencyCode!==currency||layer.exactTotalCostBasis||
+    layer.effectiveAt.getTime()!==origin.occurredAt.getTime()||
+    !layer.quantity.eq(origin.quantity)||!layer.unitCost.eq(receipt.unitCost)||!layer.totalCost.eq(receipt.totalCost)||
+    !layer.remainingQuantity.eq(origin.quantity.minus(request.quantity))||
+    !receiptLink||receiptLink.organizationId!==organizationId||receiptLink.purchaseReceiptItemId!==request.receiptItemId||
+    receiptLink.stockMovementId!==origin.id||receiptLink.serviceAccepted||
+    approvals.length!==1||!approval||approval.organizationId!==organizationId||approval.targetEntityId!==request.id||
+    approval.targetEntityType!=="EnterpriseSupplierReturnRequest"||approval.status!=="APPROVED"||approval.revision!==2||
+    approval.archivedAt||approval.requestedByUserId!==request.requestedByUserId||!approval.approverUserId||
+    approval.approverUserId===request.requestedByUserId||!approval.decidedAt||
+    approval.decidedAt.getTime()!==request.decidedAt.getTime()||approval.decidedAt>movement.occurredAt)return fail();
+  const version=await tx.enterpriseApprovalSubmissionVersion.findFirst({where:{organizationId,approvalId:approval.id,versionNumber:1}});
+  const reviewed=version?.snapshotJson;
+  if(!version||version.organizationId!==organizationId||version.approvalId!==approval.id||version.versionNumber!==1||
+    version.submittedByUserId!==request.requestedByUserId||version.submittedAt>request.decidedAt||
+    !reviewed||typeof reviewed!=="object"||Array.isArray(reviewed)||
+    reviewed.reference!==request.reference||reviewed.reason!==request.reason||reviewed.revision!==1||
+    reviewed.currency!==currency||reviewed.quantity!==request.quantity.toFixed()||reviewed.unitCost!==request.unitCost.toFixed()||
+    reviewed.stockValue!==request.totalCost.toFixed()||reviewed.totalAmount!==request.totalCost.toFixed()||
+    reviewed.recoverableTaxAmount!=="0"||reviewed.commercialConversionId!=null||
+    reviewed.settlementClaimAmount!=null||reviewed.settlementPayableAmount!=null)return fail();
+  const decisions=await tx.enterpriseApprovalDecision.findMany({where:{organizationId,approvalId:approval.id,actorUserId:approval.approverUserId,decision:"APPROVE"},take:2});
+  const decision=decisions[0];
+  if(decisions.length!==1||!decision||decision.organizationId!==organizationId||decision.approvalId!==approval.id||
+    decision.actorUserId!==approval.approverUserId||decision.decision!=="APPROVE"||decision.submissionVersionId!==version.id||
+    decision.idempotencyKey!=="supplier-return-review:"+approval.id+":"+version.id)return fail();
+  const scope={organizationId,inventoryItemId:request.inventoryItemId,warehouseId:request.warehouseId};
+  const [movements,layers,balances,supplements]=await Promise.all([
+    tx.enterpriseStockMovement.count({where:scope}),
+    tx.enterpriseInventoryCostLayer.count({where:scope}),
+    tx.enterpriseInventoryBalance.findMany({where:scope,take:2}),
+    tx.enterpriseInventoryAcquisitionCostSupplement.count({where:{organizationId,OR:[{costLayerId:layer.id},{receiptAccountingEventId:receipt.id}]}}),
+  ]);
+  const balance=balances[0];
+  // The first supported credit is the exact, otherwise untouched acquisition.
+  // Do not infer carrying value from a subsequently consumed/replenished pool.
+  if(movements!==2||layers!==1||balances.length!==1||!balance||
+    balance.organizationId!==organizationId||balance.inventoryItemId!==request.inventoryItemId||balance.warehouseId!==request.warehouseId||
+    balance.stockLotId!==request.stockLotId||balance.storageLocationId!==request.storageLocationId||
+    !balance.quantityOnHand.eq(layer.remainingQuantity)||!balance.quantityReserved.isZero()||
+    movement.balanceAfter==null||!movement.balanceAfter.eq(layer.remainingQuantity)||supplements)return fail();
   const creditLines=await tx.enterpriseSupplierCreditNoteItem.findMany({where:{organizationId,supplierCreditNoteId:credit.id},take:2});
   const creditLine=creditLines[0];
   if(creditLines.length!==1||!creditLine||creditLine.organizationId!==organizationId||creditLine.supplierCreditNoteId!==credit.id||

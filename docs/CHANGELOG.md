@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 2D.3f (DRAFT)
+
+- Preuve physique et décision immuable post-dispatch FX ; harmonisation du périmètre isolé au gel de la preuve, sans activation utilisateur.
+
 ## 2026-12-03 — #1212 lot 2D.3e (DRAFT)
 
 - Lecture durable de la preuve multidevise de l'avoir après expédition : snapshots, facture, mouvement et trois journaux, périmètre comptable isolé. Aucune activation.

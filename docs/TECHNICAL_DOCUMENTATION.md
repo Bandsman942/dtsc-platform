@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3f (DRAFT)** : preuve post-dispatch de l'origine physique, de la couche résiduelle, du solde et de la décision indépendante ; gel limité au même périmètre isolé que l'avoir. Aucune mutation FX activée ; tests CI nécessaires.
+
 > **#1212 lot 2D.3e (DRAFT)** : preuve post-dispatch FX en lecture seule, basée sur les snapshots et trois journaux, dette non réglée et ligne d'avoir approuvée. Périmètre isolé ; raccordement et certification à compléter.
 
 > **#1212 lot 2D.3d (DRAFT)** : option interne de posting historique d'expédition, autorité transactionnelle et snapshot d'événement immuable ; workflow d'expédition toujours non activé pour le FX. CI requise.

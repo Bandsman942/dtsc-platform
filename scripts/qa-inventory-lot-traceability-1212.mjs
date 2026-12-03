@@ -816,6 +816,8 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   activeRequest={...approved,totalCost:d(15)};await deniedFreeze();activeRequest=approved;
   competingReturns=1;await deniedFreeze();competingReturns=0;
   assert.equal(writes,0);
+  extraLedger=1;extraRows=[extraLine];await deniedFreeze();extraLedger=0;extraRows=[];
+  assert.equal(writes,0,"Wider preview must not authorize a dispatch which the credit reader cannot reconcile");
   const frozen=await doFreeze();
   assert.equal(frozen.snapshotId,"fx-frozen");assert.equal(storedSnapshot.rate.toFixed(),"2800.125");
   assert.equal(storedSnapshot.source,"SUPPLIER_RETURN_HISTORICAL:fx-stock-j:fx-bill-j");
@@ -886,7 +888,19 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const creditItem={organizationId:"org-a",supplierCreditNoteId:credit.id,sourceInvoiceItemId:invoice.items[0].id,catalogItemId:invoice.items[0].catalogItemId,quantity:d(2),unitPrice:d(7),netAmount:d(14),totalAmount:d(14),taxAmount:d(0)};
   const durableJournal={...stock,id:"fx-dispatch-j",sourceEntityId:durableDispatch.id,postingEvent:"INVENTORY_SUPPLIER_RETURN_VALUED",accountingDate:input.dispatchDate,postedAt:dispatchedAt,postedByUserId:"requester",totalDebit:d("39201.75"),totalCredit:d("39201.75"),lines:prepared.lines.map(l=>({...l,organizationId:"org-a",journalEntryId:"fx-dispatch-j"}))};
   let unknownLedger=0,knownLedger=6,dispatchReversal=0,extraCredit=0,extraReturn=0;
+  const durableOrigin={...origin,direction:"IN",movementType:"PURCHASE_RECEIPT",sourceEntityType:"EnterprisePurchaseReceipt",occurredAt:day};
+  const durableMovement={...dispatchMovement,occurredAt:dispatchedAt,balanceAfter:d(8)};
+  const durableLayer={...layer,organizationId:"org-a",sourceMovementId:origin.id,inventoryItemId:approved.inventoryItemId,warehouseId:approved.warehouseId,
+    currencyCode:"USD",valuationMethod:"WEIGHTED_AVERAGE",effectiveAt:day,quantity:d(10),remainingQuantity:d(8)};
+  const durableBalance={organizationId:"org-a",inventoryItemId:approved.inventoryItemId,warehouseId:approved.warehouseId,stockLotId:approved.stockLotId,storageLocationId:null,quantityOnHand:d(8),quantityReserved:d(0)};
+  const durableLink={organizationId:"org-a",purchaseReceiptItemId:approved.receiptItemId,stockMovementId:origin.id,serviceAccepted:false};
+  let physicalMovements=2,physicalLayers=1,physicalSupplements=0;
   const durableTx={...bridgeTx,
+    enterpriseStockMovement:{findFirst:async({where})=>where.id===origin.id?durableOrigin:durableMovement,count:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.inventoryItemId,approved.inventoryItemId);return physicalMovements;}},
+    enterpriseInventoryCostLayer:{findFirst:async({where})=>{assert.equal(where.id,layer.id);return durableLayer;},count:async()=>physicalLayers},
+    enterpriseInventoryBalance:{findMany:async()=>[durableBalance]},
+    enterpriseInventoryAcquisitionCostSupplement:{count:async()=>physicalSupplements},
+    enterprisePurchaseReceiptItemStockLink:{findFirst:async()=>durableLink},
     organization:{findFirst:async()=>({timezone:"Africa/Kinshasa"})},
     enterpriseSupplierReturnRequest:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,dispatchedRequest.id);return dispatchedRequest;},count:async()=>extraReturn},
     enterpriseSupplierInvoice:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");return durableInvoice;}},
@@ -912,6 +926,13 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   for(const [row,key,value] of [[creditItem,"netAmount",d(15)],[credit,"approvedByUserId","credit-maker"],[durableInvoice,"amountPaid",d(1)],[durableReceipt,"stockMovementId","wrong"],[durableDispatch,"status","APPROVED"],[durableJournal,"status","REVERSED"],[durableJournal.lines[0],"siteId","foreign-site"],[durableJournal.lines[1],"exchangeRate",d(2850)],[eventSnapshot,"source","ENTERPRISE_RATE"],[storedSnapshot,"rate",d(2850)],[dispatchedRequest,"supplierCreditNoteId","wrong"]]){
     const before=row[key];row[key]=value;try{await denyCredit();}finally{row[key]=before;}
   }
+  for(const [row,key,value] of [[durableOrigin,"sourceLineId","wrong"],[durableOrigin,"stockLotId","wrong"],[durableMovement,"balanceAfter",d(9)],[durableLayer,"remainingQuantity",d(9)],[durableLayer,"sourceMovementId","wrong"],[durableBalance,"quantityReserved",d(1)],[durableBalance,"quantityOnHand",d(9)],[durableLink,"serviceAccepted",true]]){
+    const before=row[key];row[key]=value;try{await denyCredit();}finally{row[key]=before;}
+  }
+  physicalMovements=3;await denyCredit();physicalMovements=2;physicalLayers=2;await denyCredit();physicalLayers=1;physicalSupplements=1;await denyCredit();physicalSupplements=0;
+  approver="requester";await denyCredit();approver="approver";
+  decisionVersion="foreign-version";await denyCredit();decisionVersion=reviewedVersion.id;
+  activeVersion={...reviewedVersion,snapshotJson:{...reviewed,stockValue:"15"}};await denyCredit();activeVersion=reviewedVersion;
   unknownLedger=1;await denyCredit();unknownLedger=0;knownLedger=5;await denyCredit();knownLedger=6;
   dispatchReversal=1;await denyCredit();dispatchReversal=0;revaluation=1;await denyCredit();revaluation=0;
   extraCredit=1;await denyCredit();extraCredit=0;extraReturn=1;await denyCredit();extraReturn=0;
