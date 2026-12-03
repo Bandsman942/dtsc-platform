@@ -1,3 +1,7 @@
+## 2026-12-03 — #1212 lot 4B.2 (DRAFT)
+
+- Validation civile canonique de la date de correction et test d'intégration du calcul de solde daté, sans changement de la gate #670.
+
 ## 2026-12-03 — #1212 reprise QA #324 (DRAFT)
 
 - Espacement canonique de la déclaration d'action dans l'interface historique ; aucune assertion retirée.

@@ -384,3 +384,7 @@ Le lecteur de solde daté conserve la preuve du solde opérationnel courant et l
 ### Correctif de forme QA #324 — 03/12/2026
 
 Quality gates 47153939835 sur `0368b25` échoue exclusivement sur le contrôle rapporté du token `action: "REVERSE_SUPPLIER_REFUND"` dans l'interface historique : la déclaration utilisait `action:"…"`. Convention d'espacement restaurée sans modifier l'action, le test, les permissions ni les traductions. Publication groupée avec 4B.1 ; nouvelle certification nécessaire.
+
+### Lot 4B.2 — contrat de date civile et test d'intégration du solde (03/12/2026)
+
+Sur `425e6f9`, 7/18 workflows réussis dont Shop 2 behavioral ; Quality gates 47155451043 échoue au contrôle #670 du raccourci UTC dans la preuve de correction. Le journal d'exécution confirme que #324 et la preuve de correction bancaire ont réussi. La date de correction est maintenant validée par le contrat de date civile commun puis comparée à la représentation exacte de la date comptable persistée à minuit UTC, sans dériver un jour métier d'un timestamp. Test #670 conservé. QA enrichie : dates invalides, horodatages et espaces refusés ; lecteur de solde daté réel avec preuve historique réelle et délégates simulés, fenêtre locale Kinshasa, solde ouverture 100 + 30 - 10 = 120, paire erronée 9 net zéro, écart du solde courant, période précédente, source générique et limite de preuves. Pas de migration ni modification du workflow. Syntaxe JS analysée uniquement ; nouvelle CI et recette PostgreSQL nécessaires. Le FX reste non activé.

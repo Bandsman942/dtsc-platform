@@ -1,5 +1,6 @@
 import type { Prisma, EnterpriseTreasuryTransaction } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { isValidEnterpriseActivityCivilDate } from "@/lib/enterprise/enterprise-activity-civil-date";
 import { proveReversedSupplierClaimRefundTx } from "@/lib/enterprise/accounting/supplier-return-claim-refunds";
 
 const fail=():never=>{throw new EnterpriseAccountingError("RECONCILIATION_HISTORICAL_REVERSAL_REVIEW_REQUIRED",409);};
@@ -42,7 +43,10 @@ export async function assertSameDaySupplierRefundCorrectionTx(
     original.accountingDate.getTime()!==movement.transactionDate.getTime()||
     !inside(original.postedAt)||!inside(original.reversedAt)||!inside(inverse.postedAt)||!inside(event.createdAt)||
     !metadata||typeof metadata!=="object"||Array.isArray(metadata)||
-    metadata.correctionDate!==inverse.accountingDate.toISOString().slice(0,10)||
+    typeof metadata.correctionDate!=="string"||!isValidEnterpriseActivityCivilDate(metadata.correctionDate)||
+    // accountingDate is a persisted civil-date value encoded at midnight UTC.
+    // Compare that exact representation; never infer a business day from an instant.
+    new Date(metadata.correctionDate+"T00:00:00.000Z").getTime()!==inverse.accountingDate.getTime()||
     metadata.amount!==payment.amount.toFixed()||metadata.currency!==currencyCode)return fail();
   return {paymentId:payment.id,treasuryTransactionId:movement.id,originalJournalEntryId:original.id,inverseJournalEntryId:inverse.id};
 }

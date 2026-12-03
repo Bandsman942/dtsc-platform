@@ -1816,6 +1816,7 @@ const correctionTx={...historicalRefundTx,
 };
 const correctionProofModuleKey="@/lib/enterprise/accounting/supplier-return-claim-refunds";
 const savedCorrectionProofModule=mocks[correctionProofModuleKey];mocks[correctionProofModuleKey]=compensationService;
+mocks["@/lib/enterprise/enterprise-activity-civil-date"]=load("lib/enterprise/enterprise-activity-civil-date.ts");
 const sameDayCorrection=load("lib/enterprise/accounting/supplier-refund-reconciliation-proof.ts");
 if(savedCorrectionProofModule)mocks[correctionProofModuleKey]=savedCorrectionProofModule;else delete mocks[correctionProofModuleKey];
 const checkCorrection=(movement=correctionMovement,window=correctionWindow)=>sameDayCorrection.assertSameDaySupplierRefundCorrectionTx(correctionTx,"org-a","refund-bank","USD",movement,window);
@@ -1826,7 +1827,55 @@ await assert.rejects(checkCorrection(correctionMovement,{gte:correctionWindow.gt
 for(const [obj,key,value] of [[correctionInverse,"accountingDate",historicalRefundAt],[correctionEvent.metadataJson,"amount","8"],[correctionEvent.metadataJson,"correctionDate","2026-11-21"],[correctionEvent.metadataJson,"currency","CDF"],[correctionClaim,"status","DISPATCHED"],[correctionInvoice,"supplierId","other-supplier"]]){
   const before=obj[key];obj[key]=value;try{await assert.rejects(checkCorrection(),correctionRefusal);}finally{obj[key]=before;}
 }
+for(const malformed of ["2026-02-30","2026-11-20T00:00:00Z","2026-11-20 "]) {
+  const before=correctionEvent.metadataJson.correctionDate;
+  correctionEvent.metadataJson.correctionDate=malformed;
+  try{await assert.rejects(checkCorrection(),correctionRefusal);}finally{correctionEvent.metadataJson.correctionDate=before;}
+}
 console.log("Supplier refund statement correction: same accounting date, both recognition timestamps in window, exact source, amount and currency; cross-period and generic inverses refused");
+// Execute the actual dated balance reader with the actual correction proof.
+// An erroneous 9 USD receipt and its inverse must not become an additional
+// bank line or change the independently derived 120 USD closing balance.
+const proofKey="@/lib/enterprise/accounting/supplier-refund-reconciliation-proof";
+const civilKey="@/lib/enterprise/retail/civil-date";
+const oldProof=mocks[proofKey],oldCivil=mocks[civilKey];
+mocks[proofKey]=sameDayCorrection;mocks[civilKey]=load("lib/enterprise/retail/civil-date.ts");
+const datedBalanceReader=load("lib/enterprise/accounting/reconciliation-dated-balance.ts");
+if(oldProof)mocks[proofKey]=oldProof;else delete mocks[proofKey];
+if(oldCivil)mocks[civilKey]=oldCivil;else delete mocks[civilKey];
+let datedCorrections=[correctionMovement],datedOperational=d(120),datedPrevious=null,datedGroupCalls=0;
+const datedTx={...correctionTx,
+  $executeRaw:async query=>{assert.ok(query.sql.includes("FOR UPDATE"));assert.ok(query.values.includes("org-a"));},
+  organization:{findFirst:async()=>({timezone:"Africa/Kinshasa"})},
+  enterpriseFinanceConfiguration:{findUnique:async()=>({functionalCurrencyCode:"USD"})},
+  enterpriseFinancialAccount:{findFirst:async()=>({...historicalRefundBank,organizationId:"org-a",openingBalance:d(100),operationalBalance:datedOperational})},
+  enterpriseReconciliationSession:{findFirst:async()=>datedPrevious},
+  enterpriseTreasuryTransaction:{
+    findMany:async({where,take})=>{
+      if(where.paymentId==="refund-pay")return [correctionMovement];
+      assert.equal(where.organizationId,"org-a");assert.equal(where.financialAccountId,"refund-bank");
+      assert.equal(where.status,"REVERSED");assert.equal(take,101);
+      assert.equal(where.OR[1].reversedAt.gte.toISOString(),correctionWindow.gte.toISOString());
+      assert.equal(where.OR[1].reversedAt.lt.toISOString(),correctionWindow.lt.toISOString());
+      return datedCorrections;
+    },
+    groupBy:async({where})=>{
+      datedGroupCalls++;assert.equal(where.organizationId,"org-a");assert.equal(where.financialAccountId,"refund-bank");
+      if(where.transactionDate)assert.equal(where.transactionDate.lt.toISOString(),correctionWindow.lt.toISOString());
+      else assert.equal(where.status,"CONFIRMED");
+      return [{direction:"INBOUND",currencyCode:"USD",_sum:{amount:d(30)}},{direction:"OUTBOUND",currencyCode:"USD",_sum:{amount:d(10)}}];
+    },
+  },
+};
+const readDated=()=>datedBalanceReader.datedReconciliationBalanceTx(datedTx,"org-a","refund-bank",new Date("2026-11-20"),new Date("2026-11-22"));
+assert.equal((await readDated()).toFixed(),"120");assert.equal(datedGroupCalls,2);
+datedOperational=d(129);await assert.rejects(readDated(),{code:"RECONCILIATION_BOOK_BALANCE_UNVERIFIED",status:409});datedOperational=d(120);
+datedPrevious={id:"completed"};await assert.rejects(readDated(),{code:"RECONCILIATION_PERIOD_MISMATCH",status:409});datedPrevious=null;
+datedCorrections=[{...correctionMovement,transactionType:"SUPPLIER_PAYMENT"}];await assert.rejects(readDated(),correctionRefusal);
+datedCorrections=Array.from({length:101},()=>correctionMovement);await assert.rejects(readDated(),correctionRefusal);
+datedCorrections=[];assert.equal((await readDated()).toFixed(),"120");
+console.log("Dated bank balance integration: proven net-zero correction, actual aggregation, opening balance, drift, previous period, unsupported source and evidence limit");
+
 
 /* Lot 3A.3a: locked preflight before any financial mutation. The underlying
  * original/history proofs above are executed separately with real code. */
