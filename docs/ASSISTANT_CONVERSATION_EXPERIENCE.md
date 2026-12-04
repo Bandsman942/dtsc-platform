@@ -141,3 +141,5 @@ Aperçu et messages partagent désormais le rendu textuel sécurisé. Editeur de
 
 ### Tranche 5 (DRAFT)
 Soulignage, surlignage, listes de contrôle non interactives dans les messages reçus, commandes d'annulation/rétablissement bornées en mémoire et invalidation lors d'un changement externe. Le compositeur reste Markdown assisté. Toute recherche Brave dans l'agent exige désormais une demande publique explicite correspondant au code outil et utilise ses arguments plutôt que les arguments du modèle, même en contexte non classé privé. Les demandes négatives de recherche et les villes inconnues en minuscules sont traitées conservativement. Aucune certification live, aucun nouveau droit. QA ciblée et CI requises.
+
+La CI de 4ca9098c a validé la gouvernance, les migrations et a atteint la régression ; #547 supposait un unique site d'exécution. Le contrôle distingue désormais le préflight serveur borné (sans continuation fournisseur inventée) des appels issus du modèle (continuation obligatoire avant exécution). La vérification live des deux protocoles fournisseurs reste bloquante avant E2E final.
