@@ -13,9 +13,9 @@ const fail = () => { throw new EnterpriseAccountingError("SYSCOHADA_MERCHANDISE_
 export function merchandisePolicyReadiness() {
   const dataset: {path:string|null;sha256:string|null;accountCount:number|null;groupCount:number|null} = source.canonicalDataset;
   // Metadata alone is not an accountant’s review; never interpret a populated path as legal approval.
-  const reviewed=typeof dataset.path==="string" && typeof dataset.sha256==="string" && /^[a-f0-9]{64}$/.test(dataset.sha256) && typeof dataset.accountCount==="number" && dataset.accountCount>0 && typeof dataset.groupCount==="number" && dataset.groupCount>0 && source.legalUseStatus==="VERIFIED";
+  const reviewed=typeof dataset.path==="string" && typeof dataset.sha256==="string" && /^[a-f0-9]{64}$/.test(dataset.sha256) && typeof dataset.accountCount==="number" && dataset.accountCount>0 && typeof dataset.groupCount==="number" && dataset.groupCount>0 && source.verificationStatus==="DATASET_VERIFIED" && source.legalUseStatus==="AUTHORIZED_FOR_DTSC_IMPLEMENTATION";
   return {policyVersion:MERCHANDISE_POSTING_POLICY_VERSION,reference:SYSCOHADA_MERCHANDISE_DRAFT_REFERENCE,
-    datasetReviewed:reviewed,sourceFileVerified:source.verificationStatus==="SOURCE_FILE_VERIFIED",
+    datasetReviewed:reviewed,sourceFileVerified:["SOURCE_FILE_VERIFIED","DATASET_VERIFIED"].includes(source.verificationStatus),
     canPost:false,blockers:[...(!reviewed?["CANONICAL_DATASET_REVIEW_REQUIRED"]:[]),"CONTROLLED_ACTIVATION_REQUIRED","INVENTORY_POLICY_E2E_REQUIRED"]};
 }
 
