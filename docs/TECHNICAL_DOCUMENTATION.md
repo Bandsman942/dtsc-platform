@@ -1,3 +1,5 @@
+> **PAY-4B #1176 (candidat v1.24.7)** : HMAC natif MaishaPay sur octets bruts bornés, fail-closed 503/401, preuve signée et contrôles de concordance avant activation/rejeu. Réconciliation ciblée de #1180 sur main f0d4d19b, sans migration. QA HTTP, unitaire et PostgreSQL isolé ; CI nouvelle, secret effectif, Sandbox réel, OWNER_E2E requis. Voir [runbook](HOTFIX_PAY4B_MAISHAPAY_CALLBACK_1176_20261114.md). Aucune production.
+
 > **#1212 lot 2D.4b.1 (DRAFT)** : preuve autonome des acquisitions FX indépendantes, réutilisée avant expédition ; aucune extension de mutation. CI requise.
 
 > **#1212 lot 2D.4a (DRAFT)** : retour FX sur acquisition avec dette de charges indépendante du même fournisseur, version de preuve liée et protection des nouvelles intentions. CI requise.

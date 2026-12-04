@@ -1,3 +1,8 @@
+## 2026-12-04 — P0 PAY-4B #1176 — MaishaPay HMAC (candidat v1.24.7, NON FUSIONNÉ)
+
+- Reprise ciblée de #1180 sur main f0d4d19b ; vérification du HMAC natif avant lecture JSON et persistance, rejet des secrets nus, preuve signée immuable, vérification du montant/devise/provider/référence et rejeu.
+- Limitation du corps en streaming à 256 KiB et refus du secret vide ; QA HTTP du vrai handler en plus des tests unitaires et PostgreSQL existants. Aucune migration. Nouvelle CI sur main v1.24.6 et Sandbox authentique requis ; aucun E2E ou déploiement présumé.
+
 ## 2026-12-04 — #1212 lot 2D.4b.1 (DRAFT)
 
 - Factorise et renforce la preuve des acquisitions historiques indépendantes pour préparer la relecture après expédition ; aucune nouvelle activation.
