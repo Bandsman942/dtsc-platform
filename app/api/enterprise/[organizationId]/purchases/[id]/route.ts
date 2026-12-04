@@ -85,6 +85,11 @@ export async function GET(req: Request, { params }: Params) {
           settlement: { payableReduction: split.payableReduction.toFixed(), supplierClaim: split.supplierClaim.toFixed(),
             remainingPayable: split.remainingPayable.toFixed(), requiresSupplierClaim: split.requiresSupplierClaim, paymentProof, claimReady },
           unitCost: check.unitCost.toFixed(), creditUnitPrice: check.creditUnitPrice.toFixed(), ...(check.commercial ? { commercialQuantity:check.commercial.commercialQuantity.toFixed(), commercialUnitCode:check.commercial.commercialUnitCode } : {}), nonrecoverableTaxAmount: check.nonrecoverableTaxAmount.toFixed(), totalCost: check.totalCost.toFixed(), recoverableTaxAmount: check.recoverableTaxAmount.toFixed(), creditTotal: check.creditTotal.toFixed(), currencyCode: check.currencyCode,
+          // Business-only historical valuation, from the same read-only
+          // proof used by the request. Do not expose internal GL identifiers.
+          ...(check.historicalFx?{historicalFx:{functionalCurrencyCode:check.historicalFxFunctionalCurrencyCode,
+            rate:check.historicalFxRate.toFixed(),functionalAmount:check.historicalFxFunctionalAmount.toFixed(),
+            basis:"ORIGINAL_ACQUISITION" as const}}:{}),
           receiptReference: check.receipt.reference, invoiceReference: check.invoice.number };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "supplier-return-preflight", purchaseId: id } });
