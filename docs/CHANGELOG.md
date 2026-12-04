@@ -1,3 +1,7 @@
+## 2026-12-04 — #1212 lot 2D.4b.1 (DRAFT)
+
+- Factorise et renforce la preuve des acquisitions historiques indépendantes pour préparer la relecture après expédition ; aucune nouvelle activation.
+
 ## 2026-12-04 — #1212 lot 2D.4a (DRAFT)
 
 - Étend le premier parcours FX aux dettes de charges indépendantes, sous preuve immuable et contrôle de concurrence.

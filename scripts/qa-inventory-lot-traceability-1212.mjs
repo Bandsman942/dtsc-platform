@@ -770,6 +770,21 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   assert.equal(multiple.ledgerEvidence.otherAcquisitionIds.join(","),"fx-bill-2");
   assert.equal(multiple.ledgerEvidence.otherInvoiceIds.join(","),"fx-bill-2,fx-other");
   assert.equal(multiple.plan.payableFunctional.toFixed(),"39201.75");
+  const secondaryScope={supplierId:"fx-supplier",businessPartyId:"fx-party",primaryReceiptId:"fx-receipt",
+    stockAccountId:"INVENTORY",clearingAccountId:"GOODS_RECEIVED_CLEARING",payableAccountId:"ACCOUNTS_PAYABLE"};
+  const independent=(entry=bill2,other=acquisitionInvoice,rows=acquisitionRows,scope=secondaryScope)=>
+    reader.proveHistoricalFxIndependentAcquisitionTx(tx,"org-a",entry,other,rows,scope);
+  const independentProof=await independent();
+  assert.equal(independentProof.invoiceId,"fx-bill-2");assert.equal(independentProof.receiptId,"fx-receipt-2");
+  assert.equal(independentProof.inventoryItemId,"fx-item-2");assert.equal(independentProof.receiptJournalId,"fx-stock-j-2");
+  assert.equal(independentProof.invoiceJournalId,"fx-bill-j-2");
+  const rejectIndependent=(...args)=>assert.rejects(independent(...args),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  await rejectIndependent({...bill2,organizationId:"org-b"});
+  await rejectIndependent(bill2,{...acquisitionInvoice,organizationId:"org-b"});
+  await rejectIndependent(bill2,acquisitionInvoice,[acquisitionRows[0],acquisitionRows[0]]);
+  await rejectIndependent(bill2,acquisitionInvoice,[{...acquisitionRows[0],businessPartyId:"foreign-party"},acquisitionRows[1]]);
+  await rejectIndependent(bill2,acquisitionInvoice,acquisitionRows,{...secondaryScope,primaryReceiptId:"fx-receipt-2"});
+
   extraRows=[acquisitionRows[1]];extraLedger=1;await denied();
   extraRows=acquisitionRows;extraLedger=2;
   receiptMovements=[{id:secondaryOrigin.id},{id:"split"}];await denied();receiptMovements=[{id:secondaryOrigin.id}];

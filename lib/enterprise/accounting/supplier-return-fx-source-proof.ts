@@ -160,6 +160,55 @@ async function readUntouchedFxAcquisitionBasisTx(
   return {config,invoice,origin,layer,receiptEvent,receiptJournal,journal,stock,receiptClearing,payable,warehouse,invoiceDimensions,paired,plan,receiptProof,invoiceProof};
 }
 
+type AcquisitionLedgerRow=Prisma.EnterpriseJournalLineGetPayload<{include:{journalEntry:{include:{lines:true}}}}>;
+
+/** Independently reprove an untouched secondary acquisition, without
+ * reading the primary physical pool. No mutation or dispatch authority. */
+export async function proveHistoricalFxIndependentAcquisitionTx(
+  tx:Prisma.TransactionClient,organizationId:string,entry:ExpenseJournal,other:ExpenseInvoice,
+  rows:AcquisitionLedgerRow[],
+  scope:{supplierId:string;businessPartyId:string|null;primaryReceiptId:string;stockAccountId:string;clearingAccountId:string;payableAccountId:string},
+){
+  const item=other.items[0],receiptId=other.purchaseReceiptId;
+  const dimensions=(l:ExpenseJournal["lines"][number])=>l.businessPartyId===scope.businessPartyId&&
+    l.inventoryItemId==null&&l.siteId==null&&l.projectId==null&&l.departmentId==null&&l.assetId==null&&!l.analyticReference;
+  if(!scope.businessPartyId||other.organizationId!==organizationId||other.id!==entry.sourceEntityId||
+    entry.organizationId!==organizationId||entry.sourceEntityType!=="EnterpriseSupplierInvoice"||
+    entry.postingEvent!=="SUPPLIER_INVOICE_POSTED"||
+    other.supplierId!==scope.supplierId||other.businessPartyId!==scope.businessPartyId||
+    !receiptId||receiptId===scope.primaryReceiptId||!item||other.items.length!==1||!item.quantity.gt(0)||
+    rows.length!==2||new Set(rows.map(l=>l.id)).size!==2||
+    entry.lines.length!==2||!entry.lines.every(dimensions)||
+    rows.some(r=>r.organizationId!==organizationId||r.journalEntryId!==entry.id||r.journalEntry.id!==entry.id||
+      !dimensions(r)||entry.lines.filter(l=>l.id===r.id&&l.ledgerAccountId===r.ledgerAccountId&&
+        l.debit.eq(r.debit)&&l.credit.eq(r.credit)).length!==1)||
+    rows.filter(l=>l.ledgerAccountId===scope.clearingAccountId&&l.debit.gt(0)&&l.credit.isZero()).length!==1||
+    rows.filter(l=>l.ledgerAccountId===scope.payableAccountId&&l.debit.isZero()&&l.credit.gt(0)).length!==1)return fail();
+  const movements=await tx.enterpriseStockMovement.findMany({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:receiptId},select:{id:true},take:2});
+  if(movements.length!==1)return fail();
+  const secondary=await readUntouchedFxAcquisitionBasisTx(tx,organizationId,{sourceMovementId:movements[0].id,supplierInvoiceId:other.id,quantity:item.quantity});
+  const total=secondary.plan.payableFunctional;
+  if(secondary.invoice.id!==other.id||secondary.invoice.purchaseReceiptId!==receiptId||
+    secondary.invoice.supplierId!==scope.supplierId||secondary.invoice.businessPartyId!==scope.businessPartyId||
+    secondary.journal.id!==entry.id||secondary.stock.id!==scope.stockAccountId||
+    secondary.receiptClearing.id!==scope.clearingAccountId||secondary.payable.id!==scope.payableAccountId||
+    !entry.lines.some(l=>l.ledgerAccountId===scope.clearingAccountId&&l.debit.eq(total)&&l.credit.isZero())||
+    !entry.lines.some(l=>l.ledgerAccountId===scope.payableAccountId&&l.credit.eq(total)&&l.debit.isZero()))return fail();
+  if(await tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:other.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:{in:["POSTED","REVERSED"]}}})!==1)return fail();
+  const secondaryScope:Prisma.EnterpriseJournalLineWhereInput={
+    organizationId,journalEntry:{organizationId,status:{in:["POSTED","REVERSED"]}},
+    ledgerAccountId:{in:[scope.stockAccountId,scope.clearingAccountId]},inventoryItemId:secondary.origin.inventoryItemId,
+  };
+  const [secondaryOriginal,secondaryOther]=await Promise.all([
+    tx.enterpriseJournalLine.count({where:{...secondaryScope,journalEntryId:secondary.receiptJournal.id}}),
+    tx.enterpriseJournalLine.count({where:{...secondaryScope,journalEntryId:{not:secondary.receiptJournal.id}}}),
+  ]);
+  if(secondaryOriginal!==2||secondaryOther!==0)return fail();
+  return {invoiceId:other.id,receiptId,inventoryItemId:secondary.origin.inventoryItemId,
+    receiptJournalId:secondary.receiptJournal.id,invoiceJournalId:secondary.journal.id,
+    receiptAccountingDate:secondary.receiptJournal.accountingDate};
+}
+
 /** Read-only: prove the original acquisition and independently attributed
  * additional open invoices on the shared payable/GRNI control accounts.
  * Each other acquisition must use a different article and a distinct,
@@ -170,7 +219,7 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   input:{sourceMovementId:string;supplierInvoiceId:string;quantity:Prisma.Decimal;approvedRequestId?:string;pendingRequestId?:string},
 ){
   const source=await readUntouchedFxAcquisitionBasisTx(tx,organizationId,input);
-  const {config,invoice,origin,layer,receiptEvent,receiptJournal,journal,stock,receiptClearing,payable,warehouse,invoiceDimensions,paired,plan,receiptProof,invoiceProof}=source;
+  const {config,invoice,origin,layer,receiptEvent,receiptJournal,journal,stock,receiptClearing,payable,warehouse,invoiceDimensions,plan,receiptProof,invoiceProof}=source;
   const ledgerScope:Prisma.EnterpriseJournalLineWhereInput={
     organizationId,journalEntry:{organizationId,status:{in:["POSTED","REVERSED"]}},
     OR:[
@@ -210,39 +259,17 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
         rows.some(r=>entry.lines.filter(l=>l.id===r.id&&l.ledgerAccountId===r.ledgerAccountId&&l.credit.eq(r.credit)&&l.debit.eq(r.debit)).length!==1))return fail();
       const other=await tx.enterpriseSupplierInvoice.findFirst({where:{organizationId,id:entry.sourceEntityId,status:"POSTED",archivedAt:null},
         include:{items:{where:{organizationId},take:2}}});
-      const item=other?.items[0];
       if(other?.purchaseReceiptId){
-        if(other.organizationId!==organizationId||other.id!==entry.sourceEntityId||
-          other.supplierId!==invoice.supplierId||other.businessPartyId!==invoice.businessPartyId||
-          other.purchaseReceiptId===invoice.purchaseReceiptId||otherReceiptIds.has(other.purchaseReceiptId)||
-          !item||other.items.length!==1||!item.quantity.gt(0)||rows.length!==2||
-          rows.filter(l=>l.ledgerAccountId===receiptClearing.id&&l.debit.gt(0)&&l.credit.isZero()).length!==1)return fail();
-        const movements=await tx.enterpriseStockMovement.findMany({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:other.purchaseReceiptId},select:{id:true},take:2});
-        if(movements.length!==1)return fail();
-        const secondary=await readUntouchedFxAcquisitionBasisTx(tx,organizationId,{sourceMovementId:movements[0].id,supplierInvoiceId:other.id,quantity:item.quantity});
-        if(secondary.invoice.id!==other.id||secondary.invoice.supplierId!==invoice.supplierId||
-          secondary.invoice.businessPartyId!==invoice.businessPartyId||attributedArticleIds.has(secondary.origin.inventoryItemId)||
-          attributedReceiptJournalIds.has(secondary.receiptJournal.id)||secondary.journal.id!==entry.id||
-          secondary.stock.id!==stock.id||secondary.receiptClearing.id!==receiptClearing.id||secondary.payable.id!==payable.id||
-          !paired(entry,receiptClearing.id,payable.id,secondary.plan.payableFunctional))return fail();
-        if(await tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:other.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:{in:["POSTED","REVERSED"]}}})!==1)return fail();
-        // The primary ledger slice deliberately omits the other article's
-        // inventory/GRNI dimensions. Prove that independent slice explicitly;
-        // otherwise an unrelated manual correction could be hidden there.
-        const secondaryScope:Prisma.EnterpriseJournalLineWhereInput={
-          organizationId,journalEntry:{organizationId,status:{in:["POSTED","REVERSED"]}},
-          ledgerAccountId:{in:[stock.id,receiptClearing.id]},
-          inventoryItemId:secondary.origin.inventoryItemId,
-        };
-        const [secondaryOriginal,secondaryOther]=await Promise.all([
-          tx.enterpriseJournalLine.count({where:{...secondaryScope,journalEntryId:secondary.receiptJournal.id}}),
-          tx.enterpriseJournalLine.count({where:{...secondaryScope,journalEntryId:{not:secondary.receiptJournal.id}}}),
-        ]);
-        if(secondaryOriginal!==2||secondaryOther!==0)return fail();
-        attributedArticleIds.add(secondary.origin.inventoryItemId);
-        attributedReceiptJournalIds.add(secondary.receiptJournal.id);
-        if(secondary.receiptJournal.accountingDate<earliestReceiptDate)earliestReceiptDate=secondary.receiptJournal.accountingDate;
-        otherReceiptIds.add(other.purchaseReceiptId);otherAcquisitionIds.add(other.id);otherInvoiceIds.add(other.id);
+        const secondary=await proveHistoricalFxIndependentAcquisitionTx(tx,organizationId,entry,other,rows,{
+          supplierId:invoice.supplierId,businessPartyId:invoice.businessPartyId,primaryReceiptId:invoice.purchaseReceiptId!,
+          stockAccountId:stock.id,clearingAccountId:receiptClearing.id,payableAccountId:payable.id,
+        });
+        if(otherReceiptIds.has(secondary.receiptId)||attributedArticleIds.has(secondary.inventoryItemId)||
+          attributedReceiptJournalIds.has(secondary.receiptJournalId))return fail();
+        attributedArticleIds.add(secondary.inventoryItemId);
+        attributedReceiptJournalIds.add(secondary.receiptJournalId);
+        if(secondary.receiptAccountingDate<earliestReceiptDate)earliestReceiptDate=secondary.receiptAccountingDate;
+        otherReceiptIds.add(secondary.receiptId);otherAcquisitionIds.add(secondary.invoiceId);otherInvoiceIds.add(secondary.invoiceId);
         continue;
       }
       if(rows.length!==1)return fail();
