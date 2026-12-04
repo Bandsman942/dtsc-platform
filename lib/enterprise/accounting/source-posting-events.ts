@@ -13,6 +13,7 @@ export function fundingPostingEvent(fundingType: string): PostingEvent {
 export function paymentPostingEvent(paymentType: string) {
   if (paymentType === "CUSTOMER_PAYMENT") return "CUSTOMER_PAYMENT_CONFIRMED" as const;
   if (paymentType === "SUPPLIER_PAYMENT") return "SUPPLIER_PAYMENT_CONFIRMED" as const;
+  if (paymentType === "SUPPLIER_RETURN_REFUND") return "SUPPLIER_RETURN_REFUND_CONFIRMED" as const;
   if (paymentType === "PAYROLL_PAYMENT") return "PAYROLL_PAYMENT_CONFIRMED" as const;
   if (paymentType === "EXPENSE_SETTLEMENT") return "EXPENSE_SETTLEMENT_CONFIRMED" as const;
   return null;

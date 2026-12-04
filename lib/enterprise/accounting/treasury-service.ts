@@ -162,13 +162,24 @@ export async function confirmReconciliationMatch(organizationId: string, session
     }) : null;
     const journalEntry = input.journalEntryId ? await tx.enterpriseJournalEntry.findFirst({
       where: { id: input.journalEntryId, organizationId, status: "POSTED", accountingDate: { gte: session.periodStart, lte: session.periodEnd }, lines: { some: { ledgerAccountId: session.financialAccount.ledgerAccountId } } },
-      select: { id: true },
+      select: { id: true, sourceEntityType: true, sourceEntityId: true, postingEvent: true,
+        reversalOf: { select: { postingEvent: true } } },
     }) : null;
 
     if (input.bankStatementLineId && !line) throw new EnterpriseAccountingError("RECONCILIATION_BANK_LINE_INVALID", 409);
     if (input.paymentId && !payment) throw new EnterpriseAccountingError("RECONCILIATION_PAYMENT_INVALID", 409);
     if (transaction?.paymentId && !payment) throw new EnterpriseAccountingError("RECONCILIATION_LINKED_PAYMENT_INVALID", 409);
     if (input.journalEntryId && !journalEntry) throw new EnterpriseAccountingError("RECONCILIATION_JOURNAL_ENTRY_INVALID", 409);
+    // A correction journal is not a bank receipt. An original refund journal
+    // can only support the exact canonical refund payment and treasury row.
+    if (journalEntry?.reversalOf?.postingEvent === "SUPPLIER_RETURN_REFUND_CONFIRMED" ||
+        (journalEntry?.postingEvent === "SUPPLIER_RETURN_REFUND_CONFIRMED" &&
+          (journalEntry.sourceEntityType !== "EnterprisePayment" || !payment ||
+            payment.paymentType !== "SUPPLIER_RETURN_REFUND" || journalEntry.sourceEntityId !== payment.id ||
+            transaction?.paymentId !== payment.id || transaction.transactionType !== "SUPPLIER_RETURN_REFUND")) ||
+        (payment?.paymentType === "SUPPLIER_RETURN_REFUND" && journalEntry &&
+          (journalEntry.postingEvent !== "SUPPLIER_RETURN_REFUND_CONFIRMED" || journalEntry.sourceEntityId !== payment.id)))
+      throw new EnterpriseAccountingError("RECONCILIATION_JOURNAL_ENTRY_INVALID",409);
     if (!line && !transaction && !payment && !journalEntry) throw new EnterpriseAccountingError("RECONCILIATION_MATCH_TARGET_REQUIRED", 409);
     if (!line || !transaction) throw new EnterpriseAccountingError("RECONCILIATION_EVIDENCE_REQUIRED", 409);
     const lineAmount = Prisma.Decimal.max(line.debit.abs(), line.credit.abs());

@@ -70,6 +70,152 @@ export function planWeightedAverageResidualQuantities(
   });
 }
 
+type IssueCostLayer = Parameters<typeof exactInventoryIssueCost>[0][number];
+
+/** The single arithmetic path used by posting and historical replay.
+ * Physical lot selection is intentionally independent of cost allocation. */
+export function planInventoryIssueAllocation(layers: IssueCostLayer[], issueQuantity: Prisma.Decimal) {
+  const availableQuantity=layers.reduce((sum,layer)=>sum.plus(layer.remainingQuantity),exactInventoryQuantity(0));
+  const residualLayers=planWeightedAverageResidualQuantities(layers,issueQuantity);
+  const exactTotalCostBasis=layers.some(layer=>layer.exactTotalCostBasis);
+  let unitCost: Prisma.Decimal, totalCost: Prisma.Decimal;
+  if(exactTotalCostBasis) {
+    ({unitCost,totalCost}=exactInventoryIssueCost(layers,residualLayers,issueQuantity));
+  } else {
+    const availableValue=sumDecimals(layers.map(layer=>layer.remainingQuantity.times(layer.unitCost)));
+    unitCost=money(availableValue.dividedBy(availableQuantity));
+    totalCost=money(issueQuantity.times(unitCost));
+  }
+  return {residualLayers,unitCost,totalCost,exactTotalCostBasis};
+}
+
+/** Read-only arithmetic proof for a single historical ordinary CUMP issue.
+ * The caller must establish chronology, source identity, journal and all
+ * layers immediately before this event. This does not authorize any return.
+ * Reject legacy rounding drift instead of silently allocating an adjustment. */
+export function proveOrdinaryInventoryIssueAllocation(
+  layers: IssueCostLayer[],
+  event: {quantity:Prisma.Decimal;unitCost:Prisma.Decimal;totalCost:Prisma.Decimal;exactTotalCostBasis:boolean},
+) {
+  const unproven=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
+  if(!layers.length||layers.length>100||event.exactTotalCostBasis||
+    layers.some(layer=>layer.exactTotalCostBasis||!layer.remainingQuantity.isFinite()||!layer.quantity.isFinite()||
+      !layer.unitCost.isFinite()||!layer.totalCost.isFinite()||!layer.quantity.gt(0)||
+      layer.quantity.decimalPlaces()>6||!layer.remainingQuantity.gt(0)||layer.remainingQuantity.gt(layer.quantity)||
+      !layer.unitCost.gt(0)||layer.unitCost.decimalPlaces()>6||
+      !exactInventoryQuantity(layer.quantity).times(layer.unitCost).eq(layer.totalCost))||
+    !event.quantity.isFinite()||!event.quantity.gt(0)||event.quantity.decimalPlaces()>6||
+    !event.totalCost.isFinite()||!event.totalCost.gt(0)||!event.unitCost.isFinite()||!event.unitCost.gt(0))return unproven();
+  const plan=planInventoryIssueAllocation(layers,event.quantity);
+  if(!plan.unitCost.eq(event.unitCost)||!plan.totalCost.eq(event.totalCost))return unproven();
+  const residualById=new Map(plan.residualLayers.map(layer=>[layer.id,layer.remainingQuantity]));
+  let removedValue=exactInventoryQuantity(0),removedQuantity=exactInventoryQuantity(0);
+  for(const layer of layers) {
+    const remaining=residualById.get(layer.id);
+    if(!remaining||remaining.gt(layer.remainingQuantity))return unproven();
+    const removed=exactInventoryQuantity(layer.remainingQuantity).minus(remaining);
+    removedQuantity=removedQuantity.plus(removed);
+    removedValue=removedValue.plus(removed.times(layer.unitCost));
+  }
+  if(!removedQuantity.eq(event.quantity)||!removedValue.eq(event.totalCost))return unproven();
+  return plan;
+}
+
+type OrdinaryReplayEvent = {
+  id:string;
+  recognizedAt:Date;
+  stockLotId:string;
+  storageLocationId:string|null;
+  kind:"RECEIPT"|"LOSS"|"SUPPLIER_RETURN";
+  quantity:Prisma.Decimal;
+  unitCost:Prisma.Decimal;
+  totalCost:Prisma.Decimal;
+  exactTotalCostBasis:boolean;
+  layerId?:string;
+  originMovementId?:string;
+};
+
+/** Reconstruct both physical coordinates and accounting layers from a bounded
+ * chronological set of independently verified purchase/loss/return events. Never
+ * resolve equal recognition times by an arbitrary ID order. The caller must
+ * prove source documents/journals; this helper never reads or writes the DB. */
+export function replayOrdinaryPurchaseLossHistory(
+  events:ReadonlyArray<OrdinaryReplayEvent>,
+  storedLayers:ReadonlyArray<IssueCostLayer>,
+  balances:ReadonlyArray<{stockLotId:string|null;storageLocationId:string|null;quantityOnHand:Prisma.Decimal;quantityReserved:Prisma.Decimal}>,
+) {
+  const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
+  if(!events.length||events.length>100||!storedLayers.length||storedLayers.length>100||balances.length>100||
+    new Set(events.map(event=>event.id)).size!==events.length||
+    new Set(storedLayers.map(layer=>layer.id)).size!==storedLayers.length)return fail();
+  const key=(lot:string|null,location:string|null)=>JSON.stringify([lot,location]);
+  const physical=new Map<string,Prisma.Decimal>();
+  const accounting=new Map<string,IssueCostLayer>();
+  const origins=new Map<string,{coordinate:string;layerId:string}>();
+  let previous=-Infinity;
+  for(const event of [...events].sort((a,b)=>a.recognizedAt.getTime()-b.recognizedAt.getTime())){
+    const timestamp=event.recognizedAt.getTime();
+    if(!event.id||!event.stockLotId||!Number.isFinite(timestamp)||timestamp<=previous||
+      !event.quantity.isFinite()||!event.quantity.gt(0)||event.quantity.decimalPlaces()>6||
+      !event.unitCost.isFinite()||!event.unitCost.gt(0)||event.unitCost.decimalPlaces()>6||
+      !event.totalCost.isFinite()||!event.totalCost.gt(0)||event.totalCost.decimalPlaces()>6||
+      event.exactTotalCostBasis)return fail();
+    previous=timestamp;
+    const coordinate=key(event.stockLotId,event.storageLocationId);
+    const current=physical.get(coordinate)??exactInventoryQuantity(0);
+    if(event.kind==="RECEIPT"){
+      const layer=storedLayers.find(row=>row.id===event.layerId);
+      if(event.originMovementId!==undefined||!layer||accounting.has(layer.id)||physical.has(coordinate)||layer.exactTotalCostBasis||
+        !layer.quantity.eq(event.quantity)||!layer.unitCost.eq(event.unitCost)||!layer.totalCost.eq(event.totalCost)||
+        !exactInventoryQuantity(event.quantity).times(event.unitCost).eq(event.totalCost))return fail();
+      accounting.set(layer.id,{...layer,remainingQuantity:layer.quantity});
+      origins.set(event.id,{coordinate,layerId:layer.id});
+      physical.set(coordinate,event.quantity);
+    }else if(event.kind==="LOSS"){
+      if(event.originMovementId!==undefined||event.layerId!==undefined||current.lt(event.quantity))return fail();
+      const active=[...accounting.values()].filter(layer=>layer.remainingQuantity.gt(0));
+      const plan=proveOrdinaryInventoryIssueAllocation(active,event);
+      for(const residual of plan.residualLayers){
+        const layer=accounting.get(residual.id);
+        if(!layer)return fail();
+        accounting.set(layer.id,{...layer,remainingQuantity:residual.remainingQuantity});
+      }
+      physical.set(coordinate,current.minus(event.quantity));
+    }else if(event.kind==="SUPPLIER_RETURN"){
+      // Unlike a loss, a coordinated purchase return consumes the original
+      // acquisition layer, not a new proportional CUMP allocation.
+      const origin=event.originMovementId?origins.get(event.originMovementId):undefined;
+      const layer=origin&&accounting.get(origin.layerId);
+      if(!origin||!layer||origin.coordinate!==coordinate||event.layerId!==origin.layerId||
+        current.lt(event.quantity)||layer.remainingQuantity.lt(event.quantity)||
+        !layer.unitCost.eq(event.unitCost)||
+        !exactInventoryQuantity(event.quantity).times(layer.unitCost).eq(event.totalCost))return fail();
+      const before=[...accounting.values()].reduce((sum,row)=>sum.plus(exactInventoryQuantity(row.remainingQuantity).times(row.unitCost)),exactInventoryQuantity(0));
+      const next=layer.remainingQuantity.minus(event.quantity);
+      const after=[...accounting.values()].reduce((sum,row)=>sum.plus(exactInventoryQuantity(row.id===layer.id?next:row.remainingQuantity).times(row.unitCost)),exactInventoryQuantity(0));
+      if(!before.minus(after).eq(event.totalCost)||!money(before).minus(money(after)).eq(event.totalCost))return fail();
+      accounting.set(layer.id,{...layer,remainingQuantity:next});
+      physical.set(coordinate,current.minus(event.quantity));
+    }else return fail();
+  }
+  if(accounting.size!==storedLayers.length||storedLayers.some(layer=>!accounting.get(layer.id)?.remainingQuantity.eq(layer.remainingQuantity)))return fail();
+  const seen=new Set<string>();
+  let physicalQuantity=exactInventoryQuantity(0);
+  for(const balance of balances){
+    const coordinate=key(balance.stockLotId,balance.storageLocationId);
+    if(seen.has(coordinate)||!balance.quantityOnHand.isFinite()||balance.quantityOnHand.lt(0)||
+      !balance.quantityReserved.isZero()||
+      !(physical.get(coordinate)??exactInventoryQuantity(0)).eq(balance.quantityOnHand))return fail();
+    seen.add(coordinate);
+    physicalQuantity=physicalQuantity.plus(balance.quantityOnHand);
+  }
+  if([...physical].some(([coordinate,quantity])=>quantity.gt(0)&&!seen.has(coordinate)))return fail();
+  const accountingQuantity=[...accounting.values()].reduce((sum,layer)=>sum.plus(layer.remainingQuantity),exactInventoryQuantity(0));
+  const value=[...accounting.values()].reduce((sum,layer)=>sum.plus(exactInventoryQuantity(layer.remainingQuantity).times(layer.unitCost)),exactInventoryQuantity(0));
+  if(!physicalQuantity.eq(accountingQuantity))return fail();
+  return {quantity:accountingQuantity,value,layerCount:accounting.size};
+}
+
 export async function valueInventoryReceipt(
   organizationId: string,
   stockMovementId: string,
@@ -236,17 +382,7 @@ export async function valueInventoryIssueTx(
     }
     if (!availableQuantity.greaterThan(0)) throw new EnterpriseAccountingError("INVENTORY_COST_LAYER_REQUIRED", 409);
 
-    const residualLayers = planWeightedAverageResidualQuantities(layers, issueQuantity);
-    const exactTotalCostBasis = layers.some(layer => layer.exactTotalCostBasis);
-    let unitCost: Prisma.Decimal;
-    let totalCost: Prisma.Decimal;
-    if (exactTotalCostBasis) {
-      ({ unitCost, totalCost } = exactInventoryIssueCost(layers, residualLayers, issueQuantity));
-    } else {
-      const availableValue = sumDecimals(layers.map(layer => layer.remainingQuantity.times(layer.unitCost)));
-      unitCost = money(availableValue.dividedBy(availableQuantity));
-      totalCost = money(issueQuantity.times(unitCost));
-    }
+    const {residualLayers,exactTotalCostBasis,unitCost,totalCost}=planInventoryIssueAllocation(layers,issueQuantity);
 
     for (const layer of residualLayers) {
       await tx.enterpriseInventoryCostLayer.update({ where: { id: layer.id }, data: { remainingQuantity: layer.remainingQuantity } });

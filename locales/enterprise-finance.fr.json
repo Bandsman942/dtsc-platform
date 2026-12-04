@@ -667,5 +667,10 @@
   "retailReturnFinancePending": "Avoir et remboursements en validation Finance",
   "retailReturnCompleted": "Avoir et retour finalisés",
   "retailReturnRejected": "Retour refusé",
-  "retailReturnRefundPending": "Avoir comptabilisé — remboursement client à effectuer"
+  "retailReturnRefundPending": "Avoir comptabilisé — remboursement client à effectuer",
+  "actionReverseSupplierRefund": "Corriger le remboursement bancaire erroné",
+  "supplierRefundCorrectionTitle": "Correction comptable uniquement — aucun virement bancaire",
+  "supplierRefundCorrectionHelp": "À utiliser uniquement pour un encaissement saisi par erreur, pas pour des fonds réellement renvoyés au fournisseur. L’écriture initiale reste dans l’historique. Un gestionnaire Finance indépendant et une période ouverte sont requis.",
+  "supplierRefundCorrectionDate": "Date comptable de correction",
+  "supplierRefundCorrectionReason": "Motif obligatoire de correction (8–500 caractères)"
 }

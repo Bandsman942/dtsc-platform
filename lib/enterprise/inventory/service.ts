@@ -19,6 +19,7 @@ import type {
 import { prisma } from "@/lib/prisma";
 import { prepareValuedTransferDispatchTx, completeValuedTransferDispatchTx, prepareValuedTransferReceiptTx, completeValuedTransferReceiptTx } from "@/lib/enterprise/accounting/inventory-transfer-service";
 import { lotExpiryDateKey, reservationExactBalanceRemaining, reservationLegacyRemaining, reservationLotRemaining } from "@/lib/enterprise/inventory/lot-allocation";
+import { assertNoRecalledLotConsumptionTx } from "@/lib/enterprise/inventory/stock-recall-gate";
 import { exactInventoryQuantity, addInventoryQuantities, requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 
 type StockMovementInput = z.infer<typeof stockMovementCreateSchema>;
@@ -86,6 +87,31 @@ export async function assertCommonInventoryCatalogAuthorityTx(
   if (pharmacy || sector) throw new EnterpriseDomainError("STOCK_RECLASS_SECTOR_AUTHORITY",409);
 }
 
+/** Preserve the isolated historical FX proof while the dispatched return
+ * awaits its linked credit. The ledger scope includes this item across
+ * warehouses, so a second physical movement anywhere in the same tenant
+ * is deliberately refused. Ordinary same-currency returns are unaffected.
+ * This is a temporary stock-write restriction, not a quantity reservation.
+ * Call in the mutation transaction; no actor or client override is accepted. */
+export async function assertNoPendingHistoricalFxReturnStockTx(
+  tx: Prisma.TransactionClient, organizationId: string, inventoryItemIds: string[],
+) {
+  const ids = [...new Set(inventoryItemIds)];
+  if (!ids.length) return;
+  const pending = await tx.enterpriseSupplierReturnRequest.findMany({
+    where: { organizationId, inventoryItemId: { in: ids }, status: "DISPATCHED" },
+    select: { id: true }, take: 101,
+  });
+  if (pending.length > 100) throw new EnterpriseDomainError("SUPPLIER_RETURN_FX_RECONCILIATION_PENDING", 409);
+  if (!pending.length) return;
+  const historical = await tx.enterpriseExchangeRateSnapshot.findFirst({
+    where: { organizationId, sourceEntityType: "EnterpriseSupplierReturnRequest",
+      sourceEntityId: { in: pending.map(row => row.id) } },
+    select: { id: true },
+  });
+  if (historical) throw new EnterpriseDomainError("SUPPLIER_RETURN_FX_RECONCILIATION_PENDING", 409);
+}
+
 function inventoryReference(prefix: string) {
   return `${prefix}-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 6).toUpperCase()}`;
 }
@@ -101,7 +127,7 @@ async function assertInventoryCoordinates(tx: Prisma.TransactionClient, organiza
       ? tx.enterpriseStorageLocation.findFirst({ where: { id: input.storageLocationId, organizationId, warehouseId: input.warehouseId, status: "ACTIVE", archivedAt: null }, select: { id: true } })
       : Promise.resolve(null),
     input.stockLotId
-      ? tx.enterpriseStockLot.findFirst({ where: { id: input.stockLotId, organizationId, inventoryItemId: input.inventoryItemId, warehouseId: input.warehouseId, status: allowUnavailableLot ? {in:["AVAILABLE","BLOCKED","QUARANTINED"]} : "AVAILABLE", archivedAt: null }, select: { id: true, storageLocationId: true, expiryDate: true } })
+      ? tx.enterpriseStockLot.findFirst({ where: { id: input.stockLotId, organizationId, inventoryItemId: input.inventoryItemId, warehouseId: input.warehouseId, status: allowUnavailableLot ? {in:["AVAILABLE","BLOCKED","QUARANTINED"]} : "AVAILABLE", archivedAt: null }, select: { id: true, storageLocationId: true, expiryDate: true, lotNumber: true, recallReference: true } })
       : Promise.resolve(null),
   ]);
   if (!inventoryItem || !inventoryItem.catalogItem.trackInventory) throw new EnterpriseDomainError("INVENTORY_ITEM_NOT_FOUND", 404);
@@ -164,6 +190,12 @@ export async function applyStockMovementTx(
     if(!source || !dest || !dispatch || source.lotNumber!==dest.lotNumber || source.expiryDate?.getTime()!==dest.expiryDate?.getTime() || source.productionDate?.getTime()!==dest.productionDate?.getTime() || (source.recallReference && source.recallReference!==dest.recallReference)) throw new EnterpriseDomainError("STOCK_TRANSFER_ISOLATED_RECEIPT_INVALID",409);
   }
   const { inventoryItem, stockLot } = await assertInventoryCoordinates(tx, organizationId, input, writeOff || isolatedReceipt || supplierReturn);
+  await assertNoPendingHistoricalFxReturnStockTx(tx, organizationId, [input.inventoryItemId]);
+  await assertNoRecalledLotConsumptionTx(tx, {
+    organizationId, inventoryItemId: input.inventoryItemId,
+    stockLot: stockLot ? { lotNumber: stockLot.lotNumber, recallReference: stockLot.recallReference } : null,
+    movementType: input.movementType,
+  });
   if (inventoryItem.expiryTracking && stockLot?.expiryDate && ["SALE_FULFILLMENT", "RETURN_IN", "PRODUCTION_CONSUMPTION", "CUSTODY_RECOVERY_IN"].includes(input.movementType)) {
     const organization = await tx.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { timezone: true } });
     const components = new Intl.DateTimeFormat("en-CA", { timeZone: organization.timezone || "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());

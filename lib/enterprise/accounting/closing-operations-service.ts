@@ -140,6 +140,8 @@ export async function closeFiscalYearWithRetainedEarnings(
       throw new EnterpriseAccountingError("YEAR_END_NEXT_OPEN_FISCAL_YEAR_REQUIRED", 409);
     }
 
+    const {assertNoPendingHistoricalFxReconciliationTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);
     const posting = await postBusinessEventTx(tx, organizationId, actorUserId, {
       postingEvent: "YEAR_END_CLOSED",
       sourceEntityType: "EnterpriseFiscalYear",

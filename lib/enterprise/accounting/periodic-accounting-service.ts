@@ -371,6 +371,8 @@ export async function executePeriodicAccountingTemplate(
 
     const amount = money(template.defaultAmount);
     const allocated = allocateTemplateLines(amount, template.lines);
+    const {assertHistoricalFxLedgerActivityAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertHistoricalFxLedgerActivityAllowedTx(tx,organizationId,template.lines);
     const execution = await tx.enterprisePeriodicAccountingExecution.create({
       data: {
         organizationId,

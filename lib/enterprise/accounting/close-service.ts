@@ -97,6 +97,8 @@ export async function transitionFinancialClose(
       const current = await tx.enterpriseFinancialClose.findFirst({ where: { id: closeId, organizationId } });
       const retryable = current?.status === "DRAFT" || current?.status === "BLOCKED";
       if (!current || !retryable || current.revision !== input.revision) throw new EnterpriseAccountingError("FINANCIAL_CLOSE_CONFLICT", 409);
+      if(fresh.ready){const {assertNoPendingHistoricalFxReconciliationTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+        await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);}
       const updated = await tx.enterpriseFinancialClose.update({
         where: { id: current.id },
         data: {
@@ -161,6 +163,8 @@ export async function transitionFinancialClose(
     if (input.action === "CLOSE") {
       if (close.status !== "APPROVED") throw new EnterpriseAccountingError("FINANCIAL_CLOSE_NOT_APPROVED", 409);
       assertIndependentActor({ actorUserId, relatedUserIds: [close.requestedByUserId], errorCode: "FINANCIAL_CLOSE_SELF_CLOSE_FORBIDDEN" });
+      const {assertNoPendingHistoricalFxReconciliationTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+      await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);
       const freshUnbalanced = await tx.enterpriseJournalEntry.count({ where: { organizationId, fiscalPeriodId: close.fiscalPeriodId, status: { in: ["DRAFT", "PENDING_APPROVAL", "APPROVED"] } } });
       if (freshUnbalanced > 0) throw new EnterpriseAccountingError("FINANCIAL_CLOSE_NEW_BLOCKERS", 409);
       const updated = await tx.enterpriseFinancialClose.update({ where: { id: close.id }, data: { status: "CLOSED", closedByUserId: actorUserId, closedAt: new Date(), revision: { increment: 1 } } });

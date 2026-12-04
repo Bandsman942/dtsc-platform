@@ -11,6 +11,7 @@ import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
 const ERROR_MESSAGES: Record<string, string> = {
+  SUPPLIER_RETURN_FX_RECONCILIATION_PENDING: "Un retour fournisseur multidevise attend son avoir comptabilisé. Demandez à Finance de terminer le rapprochement avant de vendre, réserver ou déplacer cet article.",
   INVENTORY_PHYSICAL_QUANTITY_PRECISION: "La quantité dépasse la capacité du stock ou ses six décimales maximales. Corrigez la quantité sans l’arrondir.",
   INVENTORY_UNIT_QUANTITY_PRECISION: "La quantité ne respecte pas la précision de l’unité du catalogue. Utilisez une quantité compatible avec cette unité.",
   INVENTORY_UNIT_CONVERSION_INVALID: "La conversion d’unité n’est pas valide. Vérifiez les unités et leur facteur de conversion.",

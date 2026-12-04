@@ -1,6 +1,38 @@
 import type { Prisma } from "@prisma/client";
 import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 
+/** Return only candidate IDs whose article/batch has a recalled sister.
+ * Span all tenant warehouses and archived lots, without exposing their IDs.
+ * Caller must scope candidates to authorized stock before this lookup. */
+export async function readRecalledLotIdsTx(
+  tx:Pick<Prisma.TransactionClient,"enterpriseStockLot">,
+  organizationId:string,
+  candidates:ReadonlyArray<{inventoryItemId:string;stockLotId:string|null;stockLot:{lotNumber:string}|null}>,
+):Promise<Set<string>>{
+  const pairs=new Map<string,{inventoryItemId:string;lotNumber:string}>();
+  const localByPair=new Map<string,Set<string>>();
+  for(const candidate of candidates){
+    if(!candidate.stockLotId||!candidate.stockLot)continue;
+    const pair={inventoryItemId:candidate.inventoryItemId,lotNumber:candidate.stockLot.lotNumber};
+    const key=JSON.stringify([pair.inventoryItemId,pair.lotNumber]);
+    pairs.set(key,pair);
+    const ids=localByPair.get(key)??new Set<string>();
+    ids.add(candidate.stockLotId);localByPair.set(key,ids);
+  }
+  const recalled=new Set<string>(),entries=[...pairs.values()];
+  for(let offset=0;offset<entries.length;offset+=200){
+    const rows=await tx.enterpriseStockLot.findMany({
+      where:{organizationId,recallReference:{not:null},OR:entries.slice(offset,offset+200)},
+      select:{inventoryItemId:true,lotNumber:true},distinct:["inventoryItemId","lotNumber"],
+    });
+    for(const row of rows){
+      const local=localByPair.get(JSON.stringify([row.inventoryItemId,row.lotNumber]));
+      for(const id of local??[])recalled.add(id);
+    }
+  }
+  return recalled;
+}
+
 export type LotAllocationCandidate = {
   id: string;
   status: string;
@@ -118,6 +150,7 @@ export function planReservationLotAllocations(input: {
   businessDate: string;
   requireExpiry: boolean;
   storageLocationId?: string | null;
+  recalledLotIds?: ReadonlySet<string>;
 }) {
   const zero = () => exactInventoryQuantity(0);
   const legacy = input.reservations.reduce((sum, entry) => sum.plus(reservationLegacyRemaining(entry)), zero()).plus(input.holds.filter((hold) => !hold.stockLotId).reduce((sum, hold) => sum.plus(hold.quantity), zero()));
@@ -127,7 +160,7 @@ export function planReservationLotAllocations(input: {
   const candidates: LotAllocationCandidate[] = [];
   const balances = [...input.balances].sort((a, b) => Number(Boolean(input.storageLocationId && b.storageLocationId === input.storageLocationId)) - Number(Boolean(input.storageLocationId && a.storageLocationId === input.storageLocationId)) || a.id.localeCompare(b.id));
   for (const balance of balances) {
-    if (!balance.stockLotId || !balance.stockLot || balance.stockLot.archivedAt || balance.stockLot.status !== "AVAILABLE") continue;
+    if (!balance.stockLotId || !balance.stockLot || balance.stockLot.archivedAt || balance.stockLot.status !== "AVAILABLE" || input.recalledLotIds?.has(balance.stockLotId)) continue;
     if (input.storageLocationId && balance.storageLocationId !== input.storageLocationId) continue;
     const exact = input.reservations.reduce((sum, entry) => sum.plus(reservationExactBalanceRemaining(entry, balance.id)), zero());
     const reserved = exactInventoryQuantity(balance.quantityReserved).plus(exact).plus(legacy);

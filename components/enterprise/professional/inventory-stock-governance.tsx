@@ -10,12 +10,13 @@ import { InventoryHistoricalLotDialog, type HistoricalInventoryItem } from "@/co
 import { notifyToast } from "@/lib/client-toast";
 import { customerFacingError } from "@/lib/customer-facing-language";
 import { ErpDesign2RegisterTools } from "@/components/enterprise/professional/erp-design2-register";
+import { localizeInventoryQuantity } from "@/lib/enterprise/inventory/quantity-display";
 import { professionalErpT } from "@/components/enterprise/professional/professional-erp-i18n";
 
 type Item = HistoricalInventoryItem & { sectorManaged?: boolean; minimumQuantity: string | number | null; reorderQuantity: string | number | null; lotTracking: boolean; expiryTracking: boolean };
 type BatchOption = { id: string; expiryTracking: boolean; catalogItem: { code: string; name: string } };
 type Warehouse = { id: string; code: string; name: string };
-type Lot = { sectorManaged?: boolean; warehouse?: Warehouse|null; expired?: boolean; expiresSoon?:boolean; recallReference?:string|null; qualityReason?:string|null; qualityChangedAt?:string|null; qualityChangedByUserId?:string|null; id: string; revision: number; lotNumber: string; warehouseId: string; status: string; productionDate: string | null; expiryDate: string | null; notes: string | null; quantityOnHand: string; quantityReserved: string; inventoryItem: { catalogItem: { name: string; code: string } } };
+type Lot = { effectiveRecalled?:boolean; inheritedRecall?:boolean; quantityPrecisionMismatch?:boolean; stockUnit?:{code:string;name:string;symbol:string|null;decimalScale:number}; sectorManaged?: boolean; warehouse?: Warehouse|null; expired?: boolean; expiresSoon?:boolean; recallReference?:string|null; qualityReason?:string|null; qualityChangedAt?:string|null; qualityChangedByUserId?:string|null; id: string; revision: number; lotNumber: string; warehouseId: string; status: string; productionDate: string | null; expiryDate: string | null; notes: string | null; quantityOnHand: string; quantityReserved: string; inventoryItem: { catalogItem: { name: string; code: string } } };
 type TraceMovement={id:string;movementType:string;direction:string;quantity:string;occurredAt:string;sourceEntityType:string|null;sourceEntityId:string|null;sourceLineId:string|null;warehouse:{name:string;code:string};stockLot:{lotNumber:string;status:string;recallReference:string|null}|null};
 const dateInput = (value: string | null) => value ? value.slice(0, 10) : "";
 const formatDate = (value: string | null, en: boolean) => value ? new Intl.DateTimeFormat(en ? "en-GB" : "fr-FR").format(new Date(value)) : "—";
@@ -154,11 +155,58 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
     try {
       const payload = { inventoryItemId: String(form.get("inventoryItemId") || ""), warehouseId: String(form.get("warehouseId") || ""), lotNumber: String(form.get("lotNumber") || "").trim(), productionDate: String(form.get("productionDate") || "") || null, expiryDate: String(form.get("expiryDate") || "") || null, notes: String(form.get("notes") || "") || null };
       const response = await fetch(`/api/enterprise/${organizationId}/inventory/lots`, { method: editLot ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(editLot ? { id: editLot.id, revision: editLot.revision, status: nextStatus||editLot.status, productionDate: payload.productionDate, expiryDate: payload.expiryDate, notes: payload.notes, ...((recall||nextStatus!==editLot.status)?{qualityReason:String(form.get("qualityReason")||"").trim()}:{}), ...(recall?{recall:true}:{}) } : payload) });
-      const body = await response.json().catch(() => null) as { message?: string;recallReference?:string;affectedLots?:number } | null;
+      const body = await response.json().catch(() => null) as { message?: string;recallReference?:string;affectedLots?:number;notifications?:{recipients:number;queued:number;failed:number;discoveryFailed?:boolean} } | null;
       if (!response.ok) throw new Error(body?.message || (en ? "Batch save failed." : "Enregistrement du lot impossible."));
-      setLotDialog(false); setEditLot(null); refresh(); if(body?.recallReference){notifyToast({title:en?"Recall registered":"Rappel enregistré",description:`${body.recallReference} · ${body.affectedLots||0} ${en?"batch records quarantined":"fiches de lot mises en quarantaine"}`,tone:"success"});return;} notifyToast({ title: en ? "Batch metadata recorded; quantity unchanged" : "Lot enregistré ; quantité inchangée", description: en ? "Record the physical receipt through an approved stock adjustment or goods receipt." : "Enregistrez la réception physique par une entrée de stock approuvée.", tone: "success" });
+      setLotDialog(false); setEditLot(null); refresh(); if(body?.recallReference){
+         const alerts=body.notifications;
+         const notificationSummary=alerts
+           ? (en ? ` · ${alerts.queued}/${alerts.recipients} manager alerts queued`
+             : ` · ${alerts.queued}/${alerts.recipients} alertes responsables enregistrées`)
+           : "";
+         notifyToast({title:en?"Recall registered":"Rappel enregistré",description:`${body.recallReference} · ${body.affectedLots||0} ${en?"batch records quarantined":"fiches de lot mises en quarantaine"}${notificationSummary}`,tone:"success"});
+         if(alerts?.discoveryFailed){
+           notifyToast({title:en?"Recall notifications need retry":"Alertes de rappel à relancer",
+             description:en?"The warehouse manager list could not be verified. The batches remain quarantined; retry notifications from a recalled batch."
+               :"Les responsables des dépôts n'ont pas pu être vérifiés. Les lots restent en quarantaine ; relancez les alertes depuis un lot rappelé.",
+             tone:"error"});
+         }else if(alerts?.failed){
+           notifyToast({title:en?"Recall notification issue":"Alerte de rappel incomplète",
+             description:en
+               ? `${alerts.failed} manager notifications could not be queued. The affected batches remain quarantined.`
+               : `${alerts.failed} notifications n'ont pas pu être enregistrées. Les lots restent en quarantaine.`,
+             tone:"error"});
+         }
+         return;
+       } notifyToast({ title: en ? "Batch metadata recorded; quantity unchanged" : "Lot enregistré ; quantité inchangée", description: en ? "Record the physical receipt through an approved stock adjustment or goods receipt." : "Enregistrez la réception physique par une entrée de stock approuvée.", tone: "success" });
     } catch (caught) { notifyToast({ title: en ? "Batch not saved" : "Lot non enregistré", description: customerFacingError(caught, locale), tone: "error" }); }
     finally { setBusy(false); }
+  }
+
+  async function retryRecallAlerts(lot:Lot) {
+    if(!canRecall||!lot.recallReference||busy)return;
+    setBusy(true);
+    try {
+      const response=await fetch(`/api/enterprise/${organizationId}/inventory/lots`,{
+        method:"PATCH",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"RETRY_RECALL_ALERTS",id:lot.id,revision:lot.revision}),
+      });
+      const body=await response.json().catch(()=>null) as {
+        message?:string;notifications?:{recipients:number;queued:number;failed:number};
+      }|null;
+      if(!response.ok||!body?.notifications)
+        throw new Error(body?.message||(en?"Unable to retry recall alerts.":"Relance des alertes impossible."));
+      const alert=body.notifications;
+      notifyToast({title:en?"Recall alerts checked":"Alertes de rappel vérifiées",
+        description:en?`${alert.queued}/${alert.recipients} notifications available. No stock changes were made.`
+          :`${alert.queued}/${alert.recipients} notifications disponibles. Aucun changement de stock.`,
+        tone:"success"});
+      if(alert.failed)notifyToast({title:en?"Notifications still unavailable":"Notifications toujours indisponibles",
+        description:en?`${alert.failed} alerts could not be queued. The lots remain quarantined.`
+          :`${alert.failed} alertes n'ont pas pu être enregistrées. Les lots restent en quarantaine.`,
+        tone:"error"});
+    }catch(error){
+      notifyToast({title:en?"Retry rejected":"Relance refusée",description:customerFacingError(error,locale),tone:"error"});
+    }finally{setBusy(false);}
   }
 
   return <section data-testid="inventory-stock-governance" className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-4">
@@ -211,21 +259,26 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
               {key:"warehouse",labelFr:"Dépôt",labelEn:"Warehouse",get:row=>String((row.warehouse as Warehouse|null)?.code||"")+" · "+String((row.warehouse as Warehouse|null)?.name||"")},
               {key:"production",labelFr:"Date de production",labelEn:"Production date",get:row=>dateInput(typeof row.productionDate==="string"?row.productionDate:null)},
               {key:"expiry",labelFr:"Péremption",labelEn:"Expiry date",get:row=>dateInput(typeof row.expiryDate==="string"?row.expiryDate:null)},
-              {key:"quality",labelFr:"Statut qualité",labelEn:"Quality status",get:row=>statusOptions.find(option=>option.id===(row.recallReference?"RECALLED":row.status))?.label||"—"},
+              {key:"quality",labelFr:"Statut qualité",labelEn:"Quality status",get:row=>statusOptions.find(option=>option.id===(row.effectiveRecalled||row.recallReference?"RECALLED":row.status))?.label||"—"},
               {key:"alert",labelFr:"Alerte péremption",labelEn:"Expiry alert",get:row=>row.expired?t("inventory.batchExpired"):row.expiresSoon?t("inventory.batchExpiring"):""},
               {key:"onHand",labelFr:"Stock physique",labelEn:"Physical stock",get:row=>String(row.quantityOnHand??"")},
               {key:"reserved",labelFr:"Réservé au solde",labelEn:"Balance reservation",get:row=>String(row.quantityReserved??"")},
+              {key:"unit",labelFr:"Unité de stock",labelEn:"Stock unit",get:row=>String((row.stockUnit as Lot["stockUnit"])?.symbol||(row.stockUnit as Lot["stockUnit"])?.code||"")},
+              {key:"precision",labelFr:"Précision historique",labelEn:"Historical precision",get:row=>row.quantityPrecisionMismatch?(en?"Check unit precision":"Précision à vérifier"):""},
+              {key:"familyRecall",labelFr:"Rappel de famille",labelEn:"Batch-family recall",get:row=>row.inheritedRecall?(en?"Recalled in another record":"Rappel sur une autre fiche"):""},
               {key:"recall",labelFr:"Référence rappel",labelEn:"Recall reference",get:row=>String(row.recallReference||"")},
               {key:"reason",labelFr:"Motif qualité",labelEn:"Quality reason",get:row=>String(row.qualityReason||"")},
             ]} />
         </div>
         <div className="grid gap-2" aria-busy={lotsLoading}>{lotsLoading?<p role="status" className="text-xs text-dtsc-muted">{en?"Loading batches…":"Chargement des lots…"}</p>:lots.length?lots.map(lot=><article key={lot.id} className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border bg-dtsc-page p-3">
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-black text-dtsc-ink">{lot.inventoryItem.catalogItem.name} · {lot.lotNumber}</p><p className="text-xs text-dtsc-muted">{lot.warehouse?.name||warehouses.find(warehouse=>warehouse.id===lot.warehouseId)?.name||"—"} · {en?"Expires":"Péremption"} {formatCivilDate(lot.expiryDate,en)}</p></div><span className={`rounded-full px-2 py-1 text-xs font-semibold ${lot.recallReference||lot.expired?"bg-red-500/15 text-red-700 dark:text-red-200":lot.expiresSoon&&lot.status==="AVAILABLE"?"bg-amber-500/15 text-amber-800 dark:text-amber-200":lot.status==="AVAILABLE"?"bg-emerald-500/15 text-emerald-700 dark:text-emerald-300":"bg-amber-500/15 text-amber-800 dark:text-amber-200"}`}>{lot.recallReference?(en?"Recalled":"Rappelé"):lot.expired?(en?"Expired":"Périmé"):lot.expiresSoon&&lot.status==="AVAILABLE"?(en?"Expires soon":"Péremption proche"):lot.status==="AVAILABLE"?(en?"Available":"Disponible"):lot.status==="QUARANTINED"?(en?"Quarantined":"En quarantaine"):(en?"Blocked":"Bloqué")}</span></div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs"><span>{en?"Physical stock":"Stock physique"} <strong>{lot.quantityOnHand}</strong></span><span>{en?"Balance reservation":"Réservé au solde"} <strong>{lot.quantityReserved}</strong></span></div>
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-black text-dtsc-ink">{lot.inventoryItem.catalogItem.name} · {lot.lotNumber}</p><p className="text-xs text-dtsc-muted">{lot.warehouse?.name||warehouses.find(warehouse=>warehouse.id===lot.warehouseId)?.name||"—"} · {en?"Expires":"Péremption"} {formatCivilDate(lot.expiryDate,en)}</p></div><span className={`rounded-full px-2 py-1 text-xs font-semibold ${lot.effectiveRecalled||lot.recallReference||lot.expired?"bg-red-500/15 text-red-700 dark:text-red-200":lot.expiresSoon&&lot.status==="AVAILABLE"?"bg-amber-500/15 text-amber-800 dark:text-amber-200":lot.status==="AVAILABLE"?"bg-emerald-500/15 text-emerald-700 dark:text-emerald-300":"bg-amber-500/15 text-amber-800 dark:text-amber-200"}`}>{lot.effectiveRecalled||lot.recallReference?(en?"Recalled":"Rappelé"):lot.expired?(en?"Expired":"Périmé"):lot.expiresSoon&&lot.status==="AVAILABLE"?(en?"Expires soon":"Péremption proche"):lot.status==="AVAILABLE"?(en?"Available":"Disponible"):lot.status==="QUARANTINED"?(en?"Quarantined":"En quarantaine"):(en?"Blocked":"Bloqué")}</span></div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs"><span>{en?"Physical stock":"Stock physique"} <strong>{localizeInventoryQuantity(lot.quantityOnHand,en?"en-GB":"fr-FR")} {lot.stockUnit?.symbol||lot.stockUnit?.code}</strong></span><span>{en?"Balance reservation":"Réservé au solde"} <strong>{localizeInventoryQuantity(lot.quantityReserved,en?"en-GB":"fr-FR")} {lot.stockUnit?.symbol||lot.stockUnit?.code}</strong></span></div>
+          {lot.inheritedRecall?<p className="rounded-lg bg-red-500/10 p-2 text-xs font-semibold text-red-700 dark:text-red-200">{en?"Blocked by a batch-family recall. The local record is not proof of availability.":"Bloqué par un rappel de famille de lots. Le statut local ne garantit pas la disponibilité."}</p>:null}
+          {lot.quantityPrecisionMismatch?<p className="text-xs font-semibold text-amber-700 dark:text-amber-200">{en?"Historical quantity kept at its exact precision. Check the stock unit.":"Quantité historique conservée sans arrondi. Vérifiez la précision de l’unité."}</p>:null}
           {lot.recallReference?<p className="break-words font-semibold text-xs text-red-700 dark:text-red-200">{lot.recallReference}</p>:null}
           {lot.qualityReason?<p className="break-words text-xs text-dtsc-muted">{lot.qualityReason}</p>:null}
           {lot.sectorManaged?<p className="text-xs text-dtsc-muted">{en?"Read-only projection. Use the dedicated sector register.":"Projection en lecture seule. Utilisez le registre sectoriel dédié."}</p>:null}
-          <div data-responsive-actions className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={!canRegisterLot||Boolean(lot.recallReference)||Boolean(lot.sectorManaged)} onClick={()=>openEditLot(lot)}>{en?"Quality / edit":"Qualité / modifier"}</Button><Button type="button" variant="outline" size="sm" onClick={()=>{setTraceLot(lot);setTracePage(1);setTraceItems([]);}}>{en?"Trace movements":"Tracer les mouvements"}</Button></div>
+          <div data-responsive-actions className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={!canRegisterLot||Boolean(lot.effectiveRecalled||lot.recallReference)||Boolean(lot.sectorManaged)} onClick={()=>openEditLot(lot)}>{en?"Quality / edit":"Qualité / modifier"}</Button><Button type="button" variant="outline" size="sm" onClick={()=>{setTraceLot(lot);setTracePage(1);setTraceItems([]);}}>{en?"Trace movements":"Tracer les mouvements"}</Button>{lot.recallReference&&canRecall&&!lot.sectorManaged?<Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void retryRecallAlerts(lot)}>{en?"Retry recall alerts":"Relancer les alertes"}</Button>:null}</div>
         </article>):<p className="text-xs text-dtsc-muted">{en?"No batch for these filters.":"Aucun lot pour ces filtres."}</p>}</div>
         <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-dtsc-muted"><span>{en ? "Page" : "Page"} {page}/{pages}</span><div className="flex gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>{en ? "Previous" : "Précédent"}</Button><Button variant="outline" disabled={page >= pages} onClick={() => setPage((value) => value + 1)}>{en ? "Next" : "Suivant"}</Button></div></div>
       </div>

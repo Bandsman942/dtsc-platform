@@ -26,6 +26,9 @@ const d = value => new Prisma.Decimal(value);
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 const iso = value => new Date(value + "T00:00:00.000Z");
 const fixtureBySector = new Map();
+// Only in-memory state from a real sign-in, keyed by exact tenant. Each test
+// still uses a fresh browser context. No rate-limit reset, bypass or fake token.
+const adminSessionByTenant = new Map();
 
 async function read(response) {
   return { status: response.status(), body: await response.json().catch(() => null), headers: response.headers() };
@@ -36,6 +39,21 @@ async function signIn(context, organizationId, email, password) {
     headers: { origin: baseUrl, referer: baseUrl + "/auth/sign-in" },
   }));
   expect(res.status, JSON.stringify(res.body)).toBe(200);
+}
+
+async function openAdminContext(browser, organizationId) {
+  const stored = adminSessionByTenant.get(organizationId);
+  const context = await browser.newContext(stored ? { storageState: stored } : {});
+  try {
+    if (!stored) {
+      await signIn(context, organizationId, adminEmail, adminPassword);
+      adminSessionByTenant.set(organizationId, await context.storageState());
+    }
+    return context;
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
 }
 
 test.describe.serial("#1212 common inventory contract in independent sector tenants", () => {
@@ -106,6 +124,7 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
   test.afterAll(async () => {
     // Retain isolated fixtures as diagnostic evidence; the CI Postgres service
     // is destroyed with the job. Never delete real stock or audit rows.
+    adminSessionByTenant.clear();
     await prisma.$disconnect();
   });
 
@@ -116,9 +135,8 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
       const foreign = fixtureBySector.get(sectors.find(value => value !== sectorCode));
       const scope = { organizationId, inventoryItemId };
       const path = "/api/enterprise/" + organizationId + "/inventory";
-      const context = await browser.newContext();
+      const context = await openAdminContext(browser, organizationId);
       try {
-        await signIn(context, organizationId, adminEmail, adminPassword);
         const get = async url => read(await context.request.get(baseUrl + url));
         const post = async data => read(await context.request.post(baseUrl + path + "/lots", {
           data, headers: { origin: baseUrl, referer: baseUrl + "/enterprise-modules/INVENTORY_LOGISTICS" },
@@ -321,6 +339,166 @@ test.describe.serial("#1212 common inventory contract in independent sector tena
     });
   }
 
+  test("Lot 6 #1215: real two-warehouse recall, deduplicated active managers, retry and no stock or ledger mutation", async ({ browser }) => {
+    const target = fixtureBySector.get("COMMERCE_RETAIL");
+    expect(target).toBeTruthy();
+    const { organizationId, warehouseId, secondWarehouseId, inventoryItemId, actor } = target;
+    const reader = await prisma.user.findUniqueOrThrow({ where: { email: readerEmail } });
+    // Only disposable synthetic organizations are written. Two physical
+    // warehouses share the same batch and the same active manager.
+    await prisma.organizationMember.create({ data: {
+      organizationId, userId: reader.id, role: "MEMBER", status: "ACTIVE", joinedAt: new Date(),
+    } });
+    await prisma.enterpriseWarehouse.updateMany({
+      where: { organizationId, id: { in: [warehouseId, secondWarehouseId] } },
+      data: { managerUserId: reader.id },
+    });
+    const lotNumber = runKey + "-CROSS-WAREHOUSE-RECALL";
+    const lots = await Promise.all([warehouseId, secondWarehouseId].map(id =>
+      prisma.enterpriseStockLot.create({ data: {
+        organizationId, inventoryItemId, warehouseId: id, lotNumber,
+        expiryDate: iso(day(60)), status: "AVAILABLE", createdByUserId: actor,
+      } }),
+    ));
+    const initial = await Promise.all([
+      prisma.enterpriseStockMovement.count({ where: { organizationId, inventoryItemId } }),
+      prisma.enterpriseInventoryBalance.count({ where: { organizationId, inventoryItemId } }),
+      prisma.enterpriseJournalEntry.count({ where: { organizationId } }),
+      prisma.enterpriseInventoryAccountingEvent.count({ where: { organizationId, inventoryItemId } }),
+    ]);
+    const context = await openAdminContext(browser, organizationId);
+    const api = baseUrl + "/api/enterprise/" + organizationId + "/inventory/lots";
+    const headers = { origin: baseUrl, referer: baseUrl + "/enterprise-modules/INVENTORY_LOGISTICS" };
+    try {
+      const recall = await read(await context.request.patch(api, { headers, data: {
+        id: lots[0].id, revision: lots[0].revision, recall: true,
+        qualityReason: "Prevent delivery of the affected test batch",
+      } }));
+      expect(recall.status, JSON.stringify(recall.body)).toBe(200);
+      expect(recall.body).toMatchObject({ ok: true, status: "QUARANTINED", affectedLots: 2 });
+      expect(recall.body.recallReference).toMatch(/^RECALL-/);
+      expect(recall.body.notifications).toMatchObject({
+        recipients: 1, queued: 1, failed: 0, discoveryFailed: false,
+      });
+      expect(JSON.stringify(recall.body)).not.toContain(reader.id);
+      expect(JSON.stringify(recall.body)).not.toContain(lotNumber);
+      const after = await prisma.enterpriseStockLot.findMany({
+        where: { organizationId, inventoryItemId, lotNumber },
+        orderBy: { warehouseId: "asc" },
+      });
+      expect(after).toHaveLength(2);
+      for (const lot of after) {
+        expect(lot.status).toBe("QUARANTINED");
+        expect(lot.recallReference).toBe(recall.body.recallReference);
+        expect(lot.revision).toBe(2);
+      }
+      const notices = await prisma.notification.findMany({
+        where: { organizationId, userId: reader.id, title: "Alerte qualité des stocks" },
+      });
+      expect(notices).toHaveLength(1);
+      expect(notices[0].body).not.toContain(lotNumber);
+      expect(notices[0].body).not.toContain(warehouseId);
+      const retry = await read(await context.request.patch(api, { headers, data: {
+        action: "RETRY_RECALL_ALERTS", id: lots[0].id, revision: 2,
+      } }));
+      expect(retry.status, JSON.stringify(retry.body)).toBe(200);
+      expect(retry.body.notifications).toMatchObject({ recipients: 1, queued: 1, failed: 0 });
+      expect(await prisma.notification.count({ where: { organizationId, userId: reader.id, title: "Alerte qualité des stocks" } })).toBe(1);
+      // An inactive global account must not receive a fresh notification
+      // even when its organization membership remains ACTIVE. Test only
+      // on the disposable CI database and restore status for later tests.
+      await prisma.user.update({ where: { id: reader.id }, data: { status: "SUSPENDED" } });
+      try {
+        const suspendedRetry = await read(await context.request.patch(api, { headers, data: {
+          action: "RETRY_RECALL_ALERTS", id: lots[0].id, revision: 2,
+        } }));
+        expect(suspendedRetry.status, JSON.stringify(suspendedRetry.body)).toBe(200);
+        expect(suspendedRetry.body.notifications).toMatchObject({
+          recipients: 0, queued: 0, failed: 0,
+        });
+        // The retry endpoint omits discoveryFailed on successful reads;
+        // an omitted field and explicit false both mean no discovery error.
+        expect(suspendedRetry.body.notifications.discoveryFailed ?? false).toBe(false);
+        expect(await prisma.notification.count({ where: {
+          organizationId, userId: reader.id, title: "Alerte qualité des stocks",
+        } })).toBe(1);
+      } finally {
+        await prisma.user.update({ where: { id: reader.id }, data: { status: "ACTIVE" } });
+      }
+      const stale = await read(await context.request.patch(api, { headers, data: {
+        action: "RETRY_RECALL_ALERTS", id: lots[0].id, revision: 1,
+      } }));
+      expect(stale.status).toBe(409);
+      const unquarantine = await read(await context.request.patch(api, { headers, data: {
+        id: lots[0].id, revision: 2, status: "AVAILABLE",
+        qualityReason: "Invalid attempted release after recall",
+      } }));
+      expect(unquarantine.status).toBe(409);
+      expect(await Promise.all([
+        prisma.enterpriseStockMovement.count({ where: { organizationId, inventoryItemId } }),
+        prisma.enterpriseInventoryBalance.count({ where: { organizationId, inventoryItemId } }),
+        prisma.enterpriseJournalEntry.count({ where: { organizationId } }),
+        prisma.enterpriseInventoryAccountingEvent.count({ where: { organizationId, inventoryItemId } }),
+      ])).toEqual(initial);
+    } finally { await context.close(); }
+  });
+  for(const sectorCode of sectors){
+    test(sectorCode+" — historical sister recall is excluded from all availability totals",async({browser})=>{
+      const {organizationId,warehouseId,secondWarehouseId,inventoryItemId,actor}=fixtureBySector.get(sectorCode);
+      const scope={organizationId,inventoryItemId};
+      // Deliberately simulate an old import with an AVAILABLE local lot and
+      // recalled archived sister at another depot. No physical row is edited.
+      const sister=await prisma.enterpriseStockLot.create({data:{...scope,warehouseId:secondWarehouseId,
+        lotNumber:runKey+"-USABLE",expiryDate:iso(day(30)),status:"QUARANTINED",recallReference:"RECALL-LEGACY-"+runKey,
+        qualityReason:"Historical recall fixture: isolated sister batch",qualityChangedByUserId:actor,qualityChangedAt:new Date(),
+        archivedAt:new Date(),createdByUserId:actor}});
+      expect(sister.recallReference).toBeTruthy();
+      const snapshot=()=>Promise.all([
+        prisma.enterpriseInventoryBalance.findMany({where:scope,orderBy:{id:"asc"}}),
+        prisma.enterpriseStockMovement.findMany({where:scope,orderBy:{id:"asc"}}),
+        prisma.enterpriseInventoryCostLayer.findMany({where:scope,orderBy:{id:"asc"}}),
+      ]);
+      const before=await snapshot();
+      const context=await openAdminContext(browser,organizationId);
+      try{
+        const result=await read(await context.request.get(baseUrl+"/api/enterprise/"+organizationId+"/inventory?warehouseId="+warehouseId+"&search="+runKey));
+        expect(result.status,JSON.stringify(result.body)).toBe(200);
+        expect(result.body.items[0]).toMatchObject({id:inventoryItemId,quantityOnHand:100,quantityAvailable:0,quantityReserved:0});
+        for(const totals of [result.body.quantityTotals,result.body.generalQuantityTotals,result.body.pageQuantityTotals]){
+          const sellable=totals.find(row=>row.metric==="sellable"),physical=totals.find(row=>row.metric==="onHand");
+          expect(sellable).toBeTruthy();expect(physical).toBeTruthy();
+          expect(d(sellable.value).eq(0)).toBe(true);
+          expect(d(physical.value).eq(100)).toBe(true);
+        }
+        expect(JSON.stringify(result.body)).not.toContain(sister.id);
+        expect(JSON.stringify(result.body)).not.toContain(sister.recallReference);
+        const register=baseUrl+"/api/enterprise/"+organizationId+"/inventory/lots?warehouseId="+warehouseId+"&search="+encodeURIComponent(runKey+"-USABLE");
+        const recalled=await read(await context.request.get(register+"&status=RECALLED"));
+        expect(recalled.status,JSON.stringify(recalled.body)).toBe(200);
+        expect(recalled.body.pagination.total).toBe(1);
+        expect(recalled.body.metrics.recalled).toBe(1);
+        expect(recalled.body.metrics.isolated).toBe(1);
+        expect(recalled.body.items[0]).toMatchObject({effectiveRecalled:true,inheritedRecall:true,recallReference:null,status:"AVAILABLE"});
+        expect(d(recalled.body.items[0].quantityOnHand).eq(30)).toBe(true);
+        expect(recalled.body.items[0].stockUnit.code).toBe("EA");
+        expect(JSON.stringify(recalled.body)).not.toContain(sister.id);
+        expect(JSON.stringify(recalled.body)).not.toContain(sister.recallReference);
+        const available=await read(await context.request.get(register+"&status=AVAILABLE"));
+        expect(available.status).toBe(200);expect(available.body.pagination.total).toBe(0);
+        const metric=await read(await context.request.get(register+"&expiry=RECALLED"));
+        expect(metric.status).toBe(200);expect(metric.body.pagination.total).toBe(1);
+        if(sectorCode==="COMMERCE_RETAIL"||sectorCode==="MANUFACTURING"){
+          const local=recalled.body.items[0];
+          const denied=await read(await context.request.patch(baseUrl+"/api/enterprise/"+organizationId+"/inventory/lots",{
+            headers:{origin:baseUrl,referer:baseUrl+"/enterprise-modules/INVENTORY_LOGISTICS"},
+            data:{id:local.id,revision:local.revision,status:"BLOCKED",qualityReason:"Attempt to modify a recalled family"},
+          }));
+          expect(denied.status).toBe(409);expect(denied.body.error).toBe("INVENTORY_LOT_RECALLED");
+        }
+        expect(await snapshot()).toEqual(before);
+      }finally{await context.close();}
+    });
+  }
   test("A user belonging to the seeded organization cannot read or write isolated sector tenants", async ({ browser }) => {
     const target = fixtureBySector.get("PHARMACY");
     const context = await browser.newContext();

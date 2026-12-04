@@ -9,6 +9,8 @@ import { CheckCircle2, ExternalLink, FileCheck2, RefreshCcw, Send, UserRoundCog,
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { readSupplierReturnHistoricalFxSnapshot } from "@/lib/enterprise/inventory/supplier-return-fx-display";
+import { SupplierReturnHistoricalFxCard } from "@/components/enterprise/core-v2/supplier-return-historical-fx-card";
 
 type ApprovalVersion = {
   id: string;
@@ -107,6 +109,7 @@ export function ApprovalCoordinationPanel({ organizationId, approvalId, locale, 
   if (!data) return <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{message}</p>;
 
   const latestVersion = data.versions[0] || null;
+  const historicalFx = data.supplierReturn ? readSupplierReturnHistoricalFxSnapshot(latestVersion?.snapshotJson) : null;
   const canFinalDecision = (data.capabilities.canApprove || data.capabilities.canReject) && Boolean(latestVersion);
 
   return <div className="grid min-w-0 gap-5 border-t border-dtsc-border pt-4">
@@ -137,6 +140,7 @@ export function ApprovalCoordinationPanel({ organizationId, approvalId, locale, 
     {latestVersion ? <section className="grid gap-3 rounded-2xl border border-dtsc-border p-4">
       <div className="flex flex-wrap items-center gap-2"><FileCheck2 className="h-4 w-4 text-dtsc-blue" /><h4 className="font-black text-dtsc-ink">{approvalReviewLabel(locale, "snapshot")}</h4><StatusBadge>v{latestVersion.versionNumber}</StatusBadge></div>
       <div className="grid gap-2 sm:grid-cols-2">{snapshotEntries(latestVersion.snapshotJson).map(([field, value]) => <div key={field} className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page p-3"><p className="text-xs font-black text-dtsc-muted">{approvalSnapshotFieldLabel(locale, field)}</p><p className="mt-1 break-words text-sm text-dtsc-ink">{formatSnapshotValue(value, locale)}</p></div>)}</div>
+      {historicalFx&&typeof latestVersion.snapshotJson.currency==="string"?<SupplierReturnHistoricalFxCard value={historicalFx} currencyCode={latestVersion.snapshotJson.currency} locale={locale}/>:null}
       {Array.isArray(latestVersion.snapshotJson.batchAllocations) ? <div className="grid gap-2"><h5 className="font-semibold">{approvalSnapshotFieldLabel(locale, "batchAllocations")}</h5>{latestVersion.snapshotJson.batchAllocations.map((entry: unknown, index: number) => { if (!entry || typeof entry !== "object") return null; const record = entry as Record<string, unknown>; return <div key={index} className="grid gap-2 rounded-xl border border-dtsc-border p-3 sm:grid-cols-2">{["lotNumber", "quantity", "productionDate", "expiryDate"].map((field) => <p key={field} className="break-words"><strong className="text-xs text-dtsc-muted">{approvalSnapshotFieldLabel(locale, field)}</strong><br />{formatSnapshotValue(record[field], locale)}</p>)}</div>; })}</div> : null}
       {latestVersion.submissionComment ? <p className="rounded-xl border border-dtsc-border p-3 text-sm text-dtsc-muted">{latestVersion.submissionComment}</p> : null}
     </section> : null}
@@ -168,7 +172,7 @@ export function ApprovalCoordinationPanel({ organizationId, approvalId, locale, 
   </div>;
 }
 
-const SNAPSHOT_FIELDS = new Set(["returnReference","historicalCostCeiling","estimatedSellingAmount","completionCost","sellingCost","estimatedNetValue","evidenceReference","article", "lotNumber", "warehouse", "location", "purchaseReference", "receiptReference", "supplierInvoiceReference", "unitCost", "stockValue", "recoverableTaxAmount", "quantity", "reason", "title", "description", "status", "priority", "requestType", "reference", "revision", "startAt", "dueAt", "endAt", "locationMode", "currency", "amount", "totalAmount", "sourceAmount", "sourceCurrencyCode", "targetAmount", "targetCurrencyCode", "updatedAt"]);
+const SNAPSHOT_FIELDS = new Set(["returnReference","historicalCostCeiling","estimatedSellingAmount","completionCost","sellingCost","estimatedNetValue","evidenceReference","article", "lotNumber", "warehouse", "location", "purchaseReference", "receiptReference", "supplierInvoiceReference", "unitCost", "stockValue", "recoverableTaxAmount", "settlementPayableAmount", "settlementClaimAmount", "quantity", "reason", "title", "description", "status", "priority", "requestType", "reference", "revision", "startAt", "dueAt", "endAt", "locationMode", "currency", "amount", "totalAmount", "sourceAmount", "sourceCurrencyCode", "targetAmount", "targetCurrencyCode", "updatedAt"]);
 
 function snapshotEntries(snapshot: Record<string, unknown>) {
   return Object.entries(snapshot).filter(([field, value]) => SNAPSHOT_FIELDS.has(field) && value !== null && value !== undefined && value !== "");

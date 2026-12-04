@@ -7,7 +7,7 @@ import { getPostingPeriod } from "@/lib/enterprise/accounting/periods";
 import { assertAcquisitionJournalCorrectionAllowedTx } from "@/lib/enterprise/accounting/inventory-acquisition-cost-guards";
 import { assertNoCashVarianceCanonicalLinkTx } from "@/lib/enterprise/accounting/cash-variance-canonical-service";
 
-export type JournalReversalAuthorization = "USER" | "APPROVED_PERIODIC_TEMPLATE" | "SYSTEM_CLOSING" | "DOMAIN_INVERSE" | "CASH_VARIANCE_REVIEW";
+export type JournalReversalAuthorization = "USER" | "APPROVED_PERIODIC_TEMPLATE" | "SYSTEM_CLOSING" | "DOMAIN_INVERSE" | "CASH_VARIANCE_REVIEW" | "SUPPLIER_REFUND_INVERSE";
 
 export async function reverseJournalEntryTx(
   tx: Prisma.TransactionClient,
@@ -20,13 +20,52 @@ export async function reverseJournalEntryTx(
   await tx.$executeRaw(Prisma.sql`SELECT id FROM "EnterpriseJournalEntry" WHERE id = ${originalEntryId} AND "organizationId" = ${organizationId} FOR UPDATE`);
   const original = await tx.enterpriseJournalEntry.findFirst({
     where: { id: originalEntryId, organizationId },
-    include: { lines: true, journal: true },
+    include: { lines: true, journal: true, reversalOf: { select: { postingEvent: true } } },
   });
   if (!original) throw new EnterpriseAccountingError("JOURNAL_ENTRY_NOT_FOUND", 404);
   if(original.sourceEntityType && original.sourceEntityId) await assertNoCashVarianceCanonicalLinkTx(tx,organizationId,original.sourceEntityType,original.sourceEntityId);
 
+  // Enforce the domain boundary BEFORE the generic idempotent reversal lookup.
+  // Otherwise a second generic request could retrieve a domain journal inverse
+  // and incorrectly report an authorized journal reversal after completion.
+  if (original.postingEvent === "SUPPLIER_CLAIM_COMPENSATION_POSTED" &&
+      (options?.authorization !== "DOMAIN_INVERSE" ||
+        original.sourceEntityType !== "EnterpriseSupplierClaimCompensation"))
+    throw new EnterpriseAccountingError("SUPPLIER_RETURN_DOMAIN_REVERSAL_REQUIRED",409);
+  if (original.postingEvent === "REVERSAL" && await tx.enterpriseSupplierClaimCompensation.count({
+    where: { organizationId, status: "REVERSED", reversalJournalEntryId: original.id },
+  })) throw new EnterpriseAccountingError("SUPPLIER_RETURN_DOMAIN_REVERSAL_REQUIRED", 409);
+
+  // The specialized domain transaction must first mark its exact payment and
+  // original treasury movement reversed. Generic callers cannot use this
+  // authorization to reverse an unrelated entry or retrieve a prior inverse.
+  if (original.reversalOf?.postingEvent === "SUPPLIER_RETURN_REFUND_CONFIRMED")
+    throw new EnterpriseAccountingError("SUPPLIER_RETURN_REFUND_DOMAIN_WORKFLOW_REQUIRED",409);
+  const refundInverse = options?.authorization === "SUPPLIER_REFUND_INVERSE";
+  if (refundInverse || original.postingEvent === "SUPPLIER_RETURN_REFUND_CONFIRMED") {
+    if (!refundInverse || original.postingEvent !== "SUPPLIER_RETURN_REFUND_CONFIRMED" ||
+        original.sourceEntityType !== "EnterprisePayment" || !original.sourceEntityId ||
+        original.status !== "POSTED" || original.reversedAt || original.reversalOfEntryId)
+      throw new EnterpriseAccountingError("SUPPLIER_RETURN_REFUND_DOMAIN_WORKFLOW_REQUIRED",409);
+    const payment = await tx.enterprisePayment.findFirst({ where: { organizationId,
+      id: original.sourceEntityId, paymentType: "SUPPLIER_RETURN_REFUND", status: "REVERSED" } });
+    if (!payment?.reversedAt || payment.reversalReason !== input.reason || payment.reconciledAt ||
+        !payment.supplierReturnClaimId || !payment.financialAccountId ||
+        !payment.confirmedAt || !payment.confirmedByUserId || !payment.approvedByUserId ||
+        new Set([payment.initiatedByUserId,payment.approvedByUserId,payment.confirmedByUserId,actorUserId]).size !== 4 ||
+        payment.paymentDate > input.accountingDate || !payment.amount.equals(original.totalDebit) ||
+        !payment.amount.equals(original.totalCredit))
+      throw new EnterpriseAccountingError("SUPPLIER_RETURN_REFUND_DOMAIN_WORKFLOW_REQUIRED",409);
+    const movements = await tx.enterpriseTreasuryTransaction.findMany({where:{organizationId,paymentId:payment.id},take:2});
+    if (movements.length !== 1 || movements[0].status !== "REVERSED" || !movements[0].reversedAt ||
+        movements[0].financialAccountId !== payment.financialAccountId || !movements[0].amount.equals(payment.amount) ||
+        movements[0].direction !== "INBOUND" || movements[0].reconciliationStatus !== "UNRECONCILED")
+      throw new EnterpriseAccountingError("SUPPLIER_RETURN_REFUND_DOMAIN_WORKFLOW_REQUIRED",409);
+  }
+
   const existing = await tx.enterpriseJournalReversal.findFirst({ where: { organizationId, originalEntryId } });
   if (existing) {
+    if (refundInverse) throw new EnterpriseAccountingError("SUPPLIER_RETURN_REFUND_DOMAIN_WORKFLOW_REQUIRED",409);
     return tx.enterpriseJournalEntry.findFirstOrThrow({
       where: { id: existing.reversalEntryId, organizationId },
       include: { lines: true },
@@ -52,6 +91,20 @@ export async function reverseJournalEntryTx(
     if (linked) throw new EnterpriseAccountingError("SUPPLIER_RETURN_DOMAIN_REVERSAL_REQUIRED",409);
   }
 
+  if (original.postingEvent === "SUPPLIER_INVOICE_POSTED" && original.sourceEntityId &&
+      await tx.enterpriseSupplierClaimCompensation.count({ where: {
+        organizationId, status: "POSTED", payable: { supplierInvoiceId: original.sourceEntityId },
+      } })) throw new EnterpriseAccountingError("SUPPLIER_RETURN_DOMAIN_REVERSAL_REQUIRED",409);
+
+  // Claims rely on the original supplier payment and allocation journals.
+  if (original.sourceEntityId && ["SUPPLIER_PAYMENT_CONFIRMED","PAYMENT_ALLOCATION_CONFIRMED"].includes(original.postingEvent || "")) {
+    const allocations=await tx.enterprisePaymentAllocation.findMany({where:{organizationId,payableId:{not:null},
+      ...(original.postingEvent==="SUPPLIER_PAYMENT_CONFIRMED"?{paymentId:original.sourceEntityId}:{id:original.sourceEntityId})},select:{payable:{select:{supplierInvoiceId:true}}}});
+    const invoiceIds=allocations.flatMap(row=>row.payable?[row.payable.supplierInvoiceId]:[]);
+    if(invoiceIds.length&&await tx.enterpriseSupplierReturnRequest.count({where:{organizationId,supplierInvoiceId:{in:invoiceIds},status:{in:["DISPATCHED","RECONCILED"]},settlementClaimAmount:{gt:0}}}))
+      throw new EnterpriseAccountingError("SUPPLIER_RETURN_DOMAIN_REVERSAL_REQUIRED",409);
+  }
+
   if (["INVENTORY_CUSTODY_RECOVERY_VALUED","INVENTORY_ISSUE_VALUED","SALES_CREDIT_NOTE_POSTED"].includes(original.postingEvent || "")) {
     const linked=await tx.enterpriseInventoryReturnRecoveryAssessment.findFirst({where:{organizationId,status:"EXECUTED",OR:[
       {recoveryJournalEntryId:original.id},{originalIssueJournalId:original.id},
@@ -67,7 +120,9 @@ export async function reverseJournalEntryTx(
     });
   }
 
-  const period = await getPostingPeriod(tx, organizationId, input.accountingDate, { allowSoftClosed: true });
+  const period = await getPostingPeriod(tx, organizationId, input.accountingDate, { allowSoftClosed: !refundInverse });
+  const {assertHistoricalFxLedgerActivityAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+  await assertHistoricalFxLedgerActivityAllowedTx(tx,organizationId,original.lines);
   const reversal = await tx.enterpriseJournalEntry.create({
     data: {
       organizationId,

@@ -30,6 +30,8 @@ export async function submitFinancialCloseForAssignedApproval(
 
     let approvalId: string | null = null;
     if (fresh.ready) {
+      const {assertNoPendingHistoricalFxReconciliationTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+      await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);
       const approval = await createAccountingApprovalAssignment(tx, {
         organizationId,
         targetEntityType: "EnterpriseFinancialClose",
