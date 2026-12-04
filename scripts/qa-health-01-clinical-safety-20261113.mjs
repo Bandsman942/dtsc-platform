@@ -93,3 +93,17 @@ assert.match(read("lib/health-laboratory.ts"),/chiefComplaint:null,provisionalDi
 assert.match(kpi,/MISSING_DOCUMENTS","INTERNAL_REVIEW","WAITING_INSURER"/,"Insurance pending KPI must use actual claim status machine");
 assert.match(kpi,/PARTIAL_PAID","PENDING_INSURANCE"/,"Open invoices must include insurance-pending balances");
 console.log("✅ HEALTH-01 P0: independent lab results, clinical authorization, PHI-minimized projection, tenant-safe canonical metrics");
+
+
+const labDetail=read("app/api/enterprise/[organizationId]/healthcare/laboratory/[requestId]/route.ts");
+const labList=read("app/api/enterprise/[organizationId]/healthcare/laboratory/route.ts");
+assert.doesNotMatch(labDetail,/patient:true|consultation:\{include:/,"Lab detail must never select entire patient/consultation");
+assert.match(labDetail,/chiefComplaint:access\.canViewSensitive,provisionalDiagnosis:access\.canViewSensitive/);
+assert.match(labList,/access\.canCreate\?prisma\.healthPatient\.findMany/);
+assert.match(labList,/access\.canViewSensitive\?prisma\.healthConsultation\.findMany/);
+for(const source of [labDetail,labList,labApi]){
+  assert.match(source,/request:maskHealthLabSensitive\(request,access\.canViewSensitive\)/);
+  assert.match(source,/private, no-store/);
+  assert.doesNotMatch(source,/metadata:\{organizationId,reason:parsed\.data\.reason\}/,"No clinical free text in generic audit");
+}
+assert.match(read("lib/health-staff-access.ts"),/availabilityStatus:\s*\{ not: "SUSPENDED" \}.*permissionsJson/);

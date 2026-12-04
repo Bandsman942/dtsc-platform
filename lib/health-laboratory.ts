@@ -12,14 +12,23 @@ const activeStatuses=["DRAFT","REQUESTED","PENDING_SAMPLE","SAMPLED","ANALYZING"
 
 export function maskHealthLabSensitive<T extends Record<string,unknown>>(item:T,canViewSensitive:boolean){
   if(canViewSensitive)return item;
+  // Explicit nested allowlists: adding a clinical column to either model
+  // must not accidentally expose it to a non-clinical lab reader.
+  const patient=item.patient;
+  const p=patient&&typeof patient==="object"?patient as Record<string,unknown>:null;
+  const safePatient=p?{id:p.id,legacyRecordId:p.legacyRecordId,patientNumber:p.patientNumber,
+    fullName:p.fullName,phonePrimary:p.phonePrimary,sex:p.sex,birthDate:p.birthDate}:patient;
   const consultation=item.consultation;
-  const safeConsultation=consultation&&typeof consultation==="object"
-    ? {...consultation as Record<string,unknown>,chiefComplaint:null,provisionalDiagnosis:null}
-    : consultation;
+  const c=consultation&&typeof consultation==="object"?consultation as Record<string,unknown>:null;
+  const professional=c?.professional;
+  const safeConsultation=c?{id:c.id,consultationNumber:c.consultationNumber,patientId:c.patientId,
+    professional:professional&&typeof professional==="object"?{name:(professional as Record<string,unknown>).name}:professional,
+    chiefComplaint:null,provisionalDiagnosis:null}:consultation;
   return {...item,clinicalIndication:null,medicalNotes:null,resultText:null,resultValuesJson:null,
     resultUnit:null,referenceRange:null,resultInterpretation:null,abnormalityLevel:null,
-    resultFileUrl:null,internalNotes:null,laboratoryNotes:null,items:[],events:[],
-    consultation:safeConsultation};
+    resultFileUrl:null,internalNotes:null,laboratoryNotes:null,sampleNotes:null,sampleQuality:null,
+    cancellationReason:null,correctionReason:null,items:[],events:[],
+    ...(patient!==undefined?{patient:safePatient}:{}),consultation:safeConsultation};
 }
 
 export async function validateHealthLabReferences(organizationId:string,data:Partial<HealthLabInput>,existingPatientId?:string){

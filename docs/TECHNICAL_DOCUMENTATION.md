@@ -1,3 +1,5 @@
+> **HEALTH-01 #1234 (candidat)** : détail laboratoire à sélection minimale, projections et mutations masquées hors permission, révocation médicale lors d'une suspension ; pas de texte clinique dans l'audit générique du laboratoire. Voir le runbook HEALTH-01. #1146 demeure ouvert.
+
 > **#1212 lot 2D.4b.1 (DRAFT)** : preuve autonome des acquisitions FX indépendantes, réutilisée avant expédition ; aucune extension de mutation. CI requise.
 
 > **#1212 lot 2D.4a (DRAFT)** : retour FX sur acquisition avec dette de charges indépendante du même fournisseur, version de preuve liée et protection des nouvelles intentions. CI requise.
