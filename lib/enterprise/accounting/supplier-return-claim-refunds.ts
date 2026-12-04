@@ -428,6 +428,8 @@ export async function readSupplierClaimCompensationEvidenceTx(
   });
   if (!payable) return reject();
   const target = payable.supplierInvoice;
+  const {assertHistoricalFxSecondaryInvoiceIntentAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+  await assertHistoricalFxSecondaryInvoiceIntentAllowedTx(tx,organizationId,target);
   if (target.id === proof.invoice.id || target.organizationId !== organizationId ||
       target.supplierId !== proof.claim.supplierId || payable.supplierId !== target.supplierId ||
       target.businessPartyId !== proof.invoice.businessPartyId || payable.businessPartyId !== target.businessPartyId ||

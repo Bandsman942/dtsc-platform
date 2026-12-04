@@ -291,6 +291,15 @@ async function readHistoricalFxPendingReturnIdsTx(tx:Prisma.TransactionClient,or
   return new Set(rows.map(row=>row.sourceEntityId));
 }
 
+/** Protect an attributed secondary invoice from new credit or compensation
+ * intent while its open balance supports an in-flight historical return.
+ * The primary linked credit remains permitted. */
+export async function assertHistoricalFxSecondaryInvoiceIntentAllowedTx(tx:Prisma.TransactionClient,organizationId:string,invoice:{id:string;supplierId:string}){
+  const pending=await tx.enterpriseSupplierReturnRequest.findMany({where:{organizationId,supplierId:invoice.supplierId,supplierInvoiceId:{not:invoice.id},status:"DISPATCHED"},select:{id:true},take:101});
+  if(pending.length>100||(await readHistoricalFxPendingReturnIdsTx(tx,organizationId,pending.map(row=>row.id))).size)
+    throw new EnterpriseAccountingError("SUPPLIER_RETURN_FX_RECONCILIATION_PENDING",409);
+}
+
 /** The first historical FX credit proof excludes all tenant revaluations
  * after the original acquisition date. Until attributed revaluation and its
  * linked inverse are supported, preserve that proof across the entire tenant.
@@ -307,7 +316,7 @@ export async function assertNoPendingHistoricalFxReconciliationTx(tx:Prisma.Tran
 export const assertNoPendingHistoricalFxRevaluationTx=assertNoPendingHistoricalFxReconciliationTx;
 
 export async function assertHistoricalFxMappingChangeAllowedTx(tx:Prisma.TransactionClient,organizationId:string,mappingKey:string){
-  if(["INVENTORY","GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"].includes(mappingKey))
+  if(["INVENTORY","GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE","OPERATING_EXPENSE"].includes(mappingKey))
     await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);
 }
 
@@ -315,7 +324,7 @@ export async function assertHistoricalFxMappingChangeAllowedTx(tx:Prisma.Transac
 // Protect actual mapped accounts from deactivation, even if the mapping was
 // scheduled for a future date. Other accounts retain their ordinary policy.
 export async function assertHistoricalFxAccountDeactivationAllowedTx(tx:Prisma.TransactionClient,organizationId:string,accountId:string){
-  const mapping=await tx.enterpriseAccountMapping.findFirst({where:{organizationId,ledgerAccountId:accountId,mappingKey:{in:["INVENTORY","GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"]}},select:{id:true}});
+  const mapping=await tx.enterpriseAccountMapping.findFirst({where:{organizationId,ledgerAccountId:accountId,mappingKey:{in:["INVENTORY","GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE","OPERATING_EXPENSE"]}},select:{id:true}});
   if(mapping)await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);
 }
 

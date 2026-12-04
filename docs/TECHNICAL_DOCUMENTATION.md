@@ -1,3 +1,5 @@
+> **#1212 lot 2D.4a (DRAFT)** : retour FX sur acquisition avec dette de charges indépendante du même fournisseur, version de preuve liée et protection des nouvelles intentions. CI requise.
+
 > **#1212 lot 7 / 2D.3u (DRAFT)** : scénario FX étendu validé sur 9a2fe83 ; projection et présentation de la valorisation historique dans Achats/Validations. CI requise.
 
 > **#1212 lot 2D.3t (DRAFT, fixture corrigée)** : premier scénario FX HTTP validé sur d36e06c ; nouvelle projection métier et recette de protection/libération des opérations intercalaires, CI requise.

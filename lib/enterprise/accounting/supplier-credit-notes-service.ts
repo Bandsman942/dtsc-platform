@@ -18,6 +18,8 @@ export async function createSupplierCreditNote(organizationId: string, actorUser
     await lockSupplierReturnInvoiceTx(tx, organizationId, input.invoiceId);
     const invoice = await tx.enterpriseSupplierInvoice.findFirst({ where: { id: input.invoiceId, organizationId, status: { in: ["POSTED", "PARTIALLY_PAID", "PAID"] } }, include: { payable: true } });
     if (!invoice?.payable) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_NOT_CREDITABLE", 409);
+    const {assertHistoricalFxSecondaryInvoiceIntentAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertHistoricalFxSecondaryInvoiceIntentAllowedTx(tx,organizationId,invoice);
     // Explicit linked identity takes priority, so an exact replay of an old
     // reconciled document cannot attach to the newest live return. Generic
     // notes remain forbidden once the invoice has any coordinated return.

@@ -12,7 +12,7 @@ type Journal=Prisma.EnterpriseJournalEntryGetPayload<{include:{lines:true}}>;
 
 /** Rebuild the historical journal basis after physical dispatch. No in-memory
  * dispatch token survives the transaction. This reader deliberately admits
- * only the isolated three-journal case; other ledger activity, settlement,
+ * only the original three journals plus frozen independent expense invoices; other ledger activity, settlement,
  * revaluation, tax and ambiguous sources must remain blocked. It is not
  * credit approval or posting authorization. Caller must hold invoice lock. */
 export async function proveDispatchedSupplierReturnFxBasisTx(
@@ -178,9 +178,6 @@ export async function proveDispatchedSupplierReturnFxBasisTx(
   ]);
   if(new Set([stock.id,clearing.id,payable.id]).size!==3||stock.id!==dispatchStock.id||
     [invoiceClearing.id,dispatchClearing.id,creditClearing.id].some(id=>id!==clearing.id)||payable.id!==creditPayable.id)return fail();
-  const {assertReviewedSupplierReturnFxTerms}=await import("@/lib/enterprise/accounting/supplier-return-fx-frozen-basis");
-  assertReviewedSupplierReturnFxTerms(reviewed,{functionalCurrencyCode:functional,rate:rate.toFixed(),functionalAmount:plan.stockFunctional.toFixed(),
-    receiptJournalId:receiptJournal.id,invoiceJournalId:bill.id,stockAccountId:stock.id,clearingAccountId:clearing.id,payableAccountId:payable.id});
   const exactPair=(entry:Journal,debitId:string,creditId:string,amount:Prisma.Decimal,total:Prisma.Decimal,inventory:boolean)=>
     entry.lines.length===2&&entry.totalDebit.eq(total)&&entry.totalCredit.eq(total)&&
     entry.lines.every(l=>l.organizationId===organizationId&&l.journalEntryId===entry.id&&
@@ -207,7 +204,28 @@ export async function proveDispatchedSupplierReturnFxBasisTx(
     tx.enterpriseSupplierCreditNote.count({where:{organizationId,supplierInvoiceId:invoice.id,id:{not:credit.id},status:{notIn:["CANCELLED","REJECTED"]}}}),
     tx.enterpriseSupplierReturnRequest.count({where:{organizationId,supplierInvoiceId:invoice.id,id:{not:request.id},status:{notIn:["CANCELLED","REJECTED"]}}}),
   ]);
-  if(known!==6||extra||reversal||revaluation||otherCredits||otherReturns)return fail();
+  if(known!==6||extra>100||reversal||revaluation||otherCredits||otherReturns)return fail();
+  const expenseJournalIds:string[]=[];
+  if(extra){
+    const {proveHistoricalFxExpenseInvoiceTx}=await import("@/lib/enterprise/accounting/supplier-return-fx-source-proof");
+    const rows=await tx.enterpriseJournalLine.findMany({where:{...ledgerScope,journalEntryId:{notIn:ids}},include:{journalEntry:{include:{lines:true}}},take:101});
+    if(rows.length!==extra||new Set(rows.map(row=>row.id)).size!==extra)return fail();
+    const invoiceIds=new Set<string>();
+    for(const row of rows){
+      const entry=row.journalEntry;
+      if(row.organizationId!==organizationId||row.journalEntryId!==entry.id||row.ledgerAccountId!==payable.id||
+        row.businessPartyId!==invoice.businessPartyId||!row.debit.isZero()||!row.credit.gt(0)||
+        !entry.sourceEntityId||entry.sourceEntityId===invoice.id||invoiceIds.has(entry.sourceEntityId)||
+        expenseJournalIds.includes(entry.id)||entry.lines.filter(l=>l.id===row.id&&l.ledgerAccountId===row.ledgerAccountId&&l.debit.eq(row.debit)&&l.credit.eq(row.credit)).length!==1)return fail();
+      const other=await tx.enterpriseSupplierInvoice.findFirst({where:{organizationId,id:entry.sourceEntityId,status:"POSTED",archivedAt:null},include:{items:{where:{organizationId},take:2}}});
+      await proveHistoricalFxExpenseInvoiceTx(tx,organizationId,entry,other,{supplierId:invoice.supplierId,businessPartyId:invoice.businessPartyId,functionalCurrencyCode:functional,stockAccountId:stock.id,clearingAccountId:clearing.id,payableAccountId:payable.id});
+      invoiceIds.add(entry.sourceEntityId);expenseJournalIds.push(entry.id);
+    }
+  }
+  const {assertReviewedSupplierReturnFxTerms}=await import("@/lib/enterprise/accounting/supplier-return-fx-frozen-basis");
+  assertReviewedSupplierReturnFxTerms(reviewed,{functionalCurrencyCode:functional,rate:rate.toFixed(),functionalAmount:plan.stockFunctional.toFixed(),
+    receiptJournalId:receiptJournal.id,invoiceJournalId:bill.id,stockAccountId:stock.id,clearingAccountId:clearing.id,payableAccountId:payable.id,
+    ...(expenseJournalIds.length?{attributedExpenseJournals:JSON.stringify(expenseJournalIds.sort())}:{})});
   await assertSupplierReturnSettlementCoveredTx(tx,organizationId,invoice,request.totalCost,currency);
   return {requestId:request.id,creditId:credit.id,dispatchJournalId:dispatchJournal.id,
     receiptJournalId:receiptJournal.id,invoiceJournalId:bill.id,currencyCode:currency,functionalCurrencyCode:functional,

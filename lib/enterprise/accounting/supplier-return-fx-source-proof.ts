@@ -9,6 +9,40 @@ import { planSupplierReturnHistoricalFx } from "@/lib/enterprise/accounting/supp
 
 const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
 
+type ExpenseJournal=Prisma.EnterpriseJournalEntryGetPayload<{include:{lines:true}}>;
+type ExpenseInvoice=Prisma.EnterpriseSupplierInvoiceGetPayload<{include:{items:true}}>;
+type ExpenseScope={supplierId:string;businessPartyId:string|null;functionalCurrencyCode:string;stockAccountId:string;clearingAccountId:string;payableAccountId:string};
+
+/** Reprove an independently attributed, untouched open expense invoice. */
+export async function proveHistoricalFxExpenseInvoiceTx(tx:Prisma.TransactionClient,organizationId:string,entry:ExpenseJournal,other:ExpenseInvoice|null,scope:ExpenseScope){
+  const item=other?.items[0];
+  const dimensions=(l:ExpenseJournal["lines"][number])=>l.businessPartyId===scope.businessPartyId&&l.inventoryItemId==null&&l.siteId==null&&l.projectId==null&&l.departmentId==null&&l.assetId==null&&!l.analyticReference;
+  const paired=(journal:ExpenseJournal,debitId:string,creditId:string,total:Prisma.Decimal)=>journal.lines.length===2&&journal.lines.every(dimensions)&&journal.lines.some(l=>l.ledgerAccountId===debitId&&l.debit.eq(total)&&l.credit.isZero())&&journal.lines.some(l=>l.ledgerAccountId===creditId&&l.credit.eq(total)&&l.debit.isZero());
+  if(!scope.businessPartyId||entry.sourceEntityType!=="EnterpriseSupplierInvoice"||entry.postingEvent!=="SUPPLIER_INVOICE_POSTED")return fail();
+  if(!other||other.id!==entry.sourceEntityId||other.organizationId!==organizationId||
+    other.supplierId!==scope.supplierId||other.businessPartyId!==scope.businessPartyId||
+    !other.postedAt||other.purchaseId||other.purchaseReceiptId||other.expenseId||other.assetId||other.projectId||
+    other.items.length!==1||!item||item.catalogItemId||item.projectId||item.expenseAccountId||item.inventoryAccountId||item.assetAccountId||item.clearingAccountId||
+    !other.taxTotal.isZero()||!item.taxAmount.isZero()||!other.amountPaid.isZero()||
+    !other.amountCredited.isZero()||!other.amountCompensated.isZero()||
+    !other.outstandingAmount.eq(other.grandTotal)||!other.subtotal.eq(other.grandTotal)||
+    !item.netAmount.eq(other.grandTotal)||!item.totalAmount.eq(item.netAmount)||
+    other.invoiceDate.getTime()!==entry.accountingDate.getTime())return fail();
+  const [historical,expense,otherPayable,duplicates,otherCredits,otherReturns]=await Promise.all([
+    assertSupplierReturnJournalBasisTx(tx,organizationId,entry,{sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:other.id,postingEvent:"SUPPLIER_INVOICE_POSTED",currencyCode:other.currencyCode,functionalCurrencyCode:scope.functionalCurrencyCode,total:other.grandTotal}),
+    resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"OPERATING_EXPENSE",accountingDate:entry.accountingDate}),
+    resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"ACCOUNTS_PAYABLE",accountingDate:entry.accountingDate}),
+    tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:other.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:{in:["POSTED","REVERSED"]}}}),
+    tx.enterpriseSupplierCreditNote.count({where:{organizationId,supplierInvoiceId:other.id,status:{notIn:["CANCELLED","REJECTED"]}}}),
+    tx.enterpriseSupplierReturnRequest.count({where:{organizationId,supplierInvoiceId:other.id,status:{notIn:["REJECTED","CANCELLED"]}}}),
+  ]);
+  if(duplicates!==1||otherCredits||otherReturns||otherPayable.id!==scope.payableAccountId||
+    [scope.stockAccountId,scope.clearingAccountId,scope.payableAccountId].includes(expense.id)||
+    !paired(entry,expense.id,scope.payableAccountId,historical.functionalTotal))return fail();
+  await assertSupplierReturnSettlementCoveredTx(tx,organizationId,other,other.grandTotal,other.currencyCode);
+  return other.id;
+}
+
 /** Initial read-only evidence for an untouched, single-receipt foreign currency
  * acquisition. No posting or authorization. The caller must use a stable
  * transaction snapshot. Differing functional GRNI amounts are NOT considered
@@ -150,6 +184,7 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
   const otherLedgerLines=await tx.enterpriseJournalLine.count({where:{...ledgerScope,journalEntryId:{notIn:[receiptJournal.id,journal.id]}}});
   if(otherLedgerLines>100)return fail();
   const otherInvoiceIds=new Set<string>();
+  const expenseJournalIds=new Set<string>();
   const otherAcquisitionIds=new Set<string>();
   const otherReceiptIds=new Set<string>();
   const attributedArticleIds=new Set([origin.inventoryItemId]);
@@ -211,27 +246,12 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
         continue;
       }
       if(rows.length!==1)return fail();
-      if(!other||other.id!==entry.sourceEntityId||other.organizationId!==organizationId||
-        other.supplierId!==invoice.supplierId||other.businessPartyId!==invoice.businessPartyId||
-        !other.postedAt||other.purchaseId||other.purchaseReceiptId||other.expenseId||other.assetId||other.projectId||
-        other.items.length!==1||!item||item.catalogItemId||item.projectId||item.expenseAccountId||item.inventoryAccountId||item.assetAccountId||item.clearingAccountId||
-        !other.taxTotal.isZero()||!item.taxAmount.isZero()||!other.amountPaid.isZero()||
-        !other.amountCredited.isZero()||!other.amountCompensated.isZero()||
-        !other.outstandingAmount.eq(other.grandTotal)||!other.subtotal.eq(other.grandTotal)||
-        !item.netAmount.eq(other.grandTotal)||!item.totalAmount.eq(item.netAmount)||
-        other.invoiceDate.getTime()!==entry.accountingDate.getTime())return fail();
-      const [historical,expense,otherPayable,duplicates,otherCredits,otherReturns]=await Promise.all([
-        assertSupplierReturnJournalBasisTx(tx,organizationId,entry,{sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:other.id,postingEvent:"SUPPLIER_INVOICE_POSTED",currencyCode:other.currencyCode,functionalCurrencyCode:config.functionalCurrencyCode,total:other.grandTotal}),
-        resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"OPERATING_EXPENSE",accountingDate:entry.accountingDate}),
-        resolveSemanticPostingAccount(tx,{organizationId,mappingKey:"ACCOUNTS_PAYABLE",accountingDate:entry.accountingDate}),
-        tx.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:other.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:{in:["POSTED","REVERSED"]}}}),
-        tx.enterpriseSupplierCreditNote.count({where:{organizationId,supplierInvoiceId:other.id,status:{notIn:["CANCELLED","REJECTED"]}}}),
-        tx.enterpriseSupplierReturnRequest.count({where:{organizationId,supplierInvoiceId:other.id,status:{notIn:["REJECTED","CANCELLED"]}}}),
-      ]);
-      if(duplicates!==1||otherCredits||otherReturns||otherPayable.id!==payable.id||
-        [stock.id,receiptClearing.id,payable.id].includes(expense.id)||
-        !paired(entry,expense.id,payable.id,historical.functionalTotal))return fail();
-      await assertSupplierReturnSettlementCoveredTx(tx,organizationId,other,other.grandTotal,other.currencyCode);
+      await proveHistoricalFxExpenseInvoiceTx(tx,organizationId,entry,other,{
+        supplierId:invoice.supplierId,businessPartyId:invoice.businessPartyId,functionalCurrencyCode:config.functionalCurrencyCode,
+        stockAccountId:stock.id,clearingAccountId:receiptClearing.id,payableAccountId:payable.id,
+      });
+      if(!other)return fail();
+      expenseJournalIds.add(entry.id);
       otherInvoiceIds.add(other.id);
     }
   }
@@ -244,5 +264,5 @@ export async function proveUntouchedSupplierReturnFxSourceTx(
     historicalRates:{receipt:receiptProof.rate,invoice:invoiceProof.rate},
     sourceAccountingDates:{receipt:receiptJournal.accountingDate,invoice:journal.accountingDate},
     inventoryItemId:origin.inventoryItemId,warehouseId:origin.warehouseId,supplierInvoiceId:invoice.id,
-    ledgerEvidence:{basis:otherAcquisitionIds.size?"ATTRIBUTED_OPEN_ACQUISITIONS" as const:otherInvoiceIds.size?"ATTRIBUTED_OPEN_EXPENSE_INVOICES" as const:"ISOLATED_ORIGINAL_ENTRIES" as const,siteId:warehouse.siteId,businessPartyId:invoice.businessPartyId,originalLedgerLines,otherLedgerLines,otherInvoiceIds:[...otherInvoiceIds].sort(),otherAcquisitionIds:[...otherAcquisitionIds].sort()}};
+    ledgerEvidence:{basis:otherAcquisitionIds.size?"ATTRIBUTED_OPEN_ACQUISITIONS" as const:otherInvoiceIds.size?"ATTRIBUTED_OPEN_EXPENSE_INVOICES" as const:"ISOLATED_ORIGINAL_ENTRIES" as const,siteId:warehouse.siteId,businessPartyId:invoice.businessPartyId,originalLedgerLines,otherLedgerLines,otherInvoiceIds:[...otherInvoiceIds].sort(),otherAcquisitionIds:[...otherAcquisitionIds].sort(),expenseJournalIds:[...expenseJournalIds].sort()}};
 }

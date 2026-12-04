@@ -119,8 +119,10 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
         ...(intent?.status==="PENDING_APPROVAL"?{pendingRequestId:intent.requestId}:intent?.status==="APPROVED"?{approvedRequestId:intent.requestId}:{}),
       });
       const {source}=preview;
-      if(source.ledgerEvidence.basis!=="ISOLATED_ORIGINAL_ENTRIES"||source.ledgerEvidence.originalLedgerLines!==4||
-        source.ledgerEvidence.otherLedgerLines!==0||source.ledgerEvidence.otherInvoiceIds.length||source.ledgerEvidence.otherAcquisitionIds.length||
+      if(source.ledgerEvidence.originalLedgerLines!==4||source.ledgerEvidence.otherAcquisitionIds.length||
+    (source.ledgerEvidence.basis!=="ISOLATED_ORIGINAL_ENTRIES"&&source.ledgerEvidence.basis!=="ATTRIBUTED_OPEN_EXPENSE_INVOICES")||
+    source.ledgerEvidence.otherLedgerLines!==source.ledgerEvidence.otherInvoiceIds.length||
+    source.ledgerEvidence.expenseJournalIds.length!==source.ledgerEvidence.otherInvoiceIds.length||
         source.originCostLayerId!==originLayer.id||source.receiptEventId!==receiptValue.id||
         !source.plan.transactionAmount.eq(exactInventoryQuantity(qty).times(receiptValue.unitCost)))
         blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
@@ -132,7 +134,7 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
         historicalFxFunctionalAmount:source.plan.stockFunctional,
         historicalFxReview:{functionalCurrencyCode:source.plan.functionalCurrencyCode,rate:source.historicalRates.receipt.toFixed(),
           functionalAmount:source.plan.stockFunctional.toFixed(),receiptJournalId:source.receiptJournalId,invoiceJournalId:source.invoiceJournalId,
-          stockAccountId:source.stockAccountId,clearingAccountId:source.clearingAccountId,payableAccountId:source.payableAccountId}};
+          stockAccountId:source.stockAccountId,clearingAccountId:source.clearingAccountId,payableAccountId:source.payableAccountId,...(source.ledgerEvidence.expenseJournalIds.length?{attributedExpenseJournals:JSON.stringify(source.ledgerEvidence.expenseJournalIds)}:{})}};
     }catch(error){
       if(error instanceof EnterpriseAccountingError)blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
       throw error;

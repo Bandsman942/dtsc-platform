@@ -1,3 +1,7 @@
+## 2026-12-04 — #1212 lot 2D.4a (DRAFT)
+
+- Étend le premier parcours FX aux dettes de charges indépendantes, sous preuve immuable et contrôle de concurrence.
+
 ## 2026-12-04 — #1212 lot 7 / 2D.3u (DRAFT)
 
 - Valorisation historique FX visible dans le préflight, la version soumise et l'historique autorisé.

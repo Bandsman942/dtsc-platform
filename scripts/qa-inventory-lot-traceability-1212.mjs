@@ -754,6 +754,7 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const shared=await proof();
   assert.equal(shared.ledgerEvidence.basis,"ATTRIBUTED_OPEN_EXPENSE_INVOICES");
   assert.equal(shared.ledgerEvidence.otherInvoiceIds.join(","),"fx-other");
+  assert.equal(shared.ledgerEvidence.expenseJournalIds.join(","),"fx-other-j");
   assert.equal(shared.plan.stockFunctional.toFixed(),"39201.75");
   activeOther={...expenseInvoice,amountPaid:d(1)};await denied();activeOther=expenseInvoice;
   activeOther={...expenseInvoice,purchaseReceiptId:"other-receipt"};await denied();activeOther=expenseInvoice;
@@ -996,6 +997,12 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   scopedSnapshots=[{sourceEntityId:approved.id,source:"ENTERPRISE_RATE"}];await assert.rejects(ledgerGuard([unrelated]),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
   scopedSnapshots=[];await ledgerGuard(intersecting);
   scopedRequests=[];await ledgerGuard(intersecting);
+  let secondaryPending=[{id:"fx-request"}],secondarySnapshots=[{sourceEntityId:"fx-request"}];
+  const secondaryTx={enterpriseSupplierReturnRequest:{findMany:async({where,take})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.supplierId,"fx-supplier");assert.equal(where.supplierInvoiceId.not,"fx-other");assert.equal(where.status,"DISPATCHED");assert.equal(take,101);return secondaryPending;}},
+    enterpriseExchangeRateSnapshot:{findMany:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.sourceEntityType,"EnterpriseSupplierReturnRequest");return secondarySnapshots;}}};
+  const secondaryGuard=()=>returnCredit.assertHistoricalFxSecondaryInvoiceIntentAllowedTx(secondaryTx,"org-a",{id:"fx-other",supplierId:"fx-supplier"});
+  await assert.rejects(secondaryGuard(),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
+  secondarySnapshots=[];await secondaryGuard();secondaryPending=[];await secondaryGuard();
   console.log("Historical FX pending GL guard: exact source accounts, dimension isolation, no unrelated posting denial");
   const receiptDayBefore=stock.accountingDate,dispatchDayBefore=durableJournal.accountingDate;
   const frozenRateDate=storedSnapshot.rateDate,eventRateDate=eventSnapshot.rateDate;
@@ -1020,7 +1027,18 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   approver="requester";await denyCredit();approver="approver";
   decisionVersion="foreign-version";await denyCredit();decisionVersion=reviewedVersion.id;
   activeVersion={...reviewedVersion,snapshotJson:{...reviewed,stockValue:"15"}};await denyCredit();activeVersion=reviewedVersion;
-  unknownLedger=1;await denyCredit();unknownLedger=0;knownLedger=5;await denyCredit();knownLedger=6;
+  const previousSourceProof=mocks[sourceKey],oldDurableFind=durableTx.enterpriseSupplierInvoice.findFirst,oldDurableCount=durableTx.enterpriseJournalEntry.count;
+  mocks[sourceKey]=reader;
+  durableTx.enterpriseJournalLine.findMany=async()=>[extraLine];
+  durableTx.enterpriseSupplierInvoice.findFirst=async({where})=>where.id==="fx-other"?activeOther:durableInvoice;
+  durableTx.enterpriseJournalEntry.count=async({where})=>where.sourceEntityId==="fx-other"?1:revaluation;
+  unknownLedger=1;await denyCredit();
+  activeVersion={...reviewedVersion,snapshotJson:{...reviewed,historicalFx:{...reviewed.historicalFx,attributedExpenseJournals:JSON.stringify(["fx-other-j"])}}};
+  assert.equal((await proveCredit()).functionalAmount.toFixed(),"39201.75");
+  activeOther={...expenseInvoice,amountPaid:d(1)};await denyCredit();activeOther=expenseInvoice;
+  activeVersion={...reviewedVersion,snapshotJson:{...reviewed,historicalFx:{...reviewed.historicalFx,attributedExpenseJournals:JSON.stringify(["other-journal"])}}};await denyCredit();
+  activeVersion=reviewedVersion;unknownLedger=0;durableTx.enterpriseSupplierInvoice.findFirst=oldDurableFind;durableTx.enterpriseJournalEntry.count=oldDurableCount;mocks[sourceKey]=previousSourceProof;
+  knownLedger=5;await denyCredit();knownLedger=6;
   dispatchReversal=1;await denyCredit();dispatchReversal=0;revaluation=1;await denyCredit();revaluation=0;
   extraCredit=1;await denyCredit();extraCredit=0;extraReturn=1;await denyCredit();extraReturn=0;
   settlementDenied=true;await denyCredit();settlementDenied=false;
@@ -1250,11 +1268,11 @@ await assert.rejects(postingBuilder.buildSupplierCreditNotePosting(creditTx,{org
   await returnCredit.assertNoPendingHistoricalFxRevaluationTx(closingTx,"org-a");
   activeFxReservations=["return-a"];
   await assert.rejects(returnCredit.assertNoPendingHistoricalFxReconciliationTx(closingTx,"org-a"),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
-  for(const key of ["INVENTORY","GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE"])
+  for(const key of ["INVENTORY","GOODS_RECEIVED_CLEARING","ACCOUNTS_PAYABLE","OPERATING_EXPENSE"])
     await assert.rejects(returnCredit.assertHistoricalFxMappingChangeAllowedTx(closingTx,"org-a",key),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
   await returnCredit.assertHistoricalFxMappingChangeAllowedTx({},"org-a","SALES_REVENUE");
   let linkedAccount=true;
-  const accountTx={...closingTx,enterpriseAccountMapping:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.ledgerAccountId,"account-a");assert.equal(where.mappingKey.in.join(","),"INVENTORY,GOODS_RECEIVED_CLEARING,ACCOUNTS_PAYABLE");return linkedAccount?{id:"mapping-a"}:null;}}};
+  const accountTx={...closingTx,enterpriseAccountMapping:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.ledgerAccountId,"account-a");assert.equal(where.mappingKey.in.join(","),"INVENTORY,GOODS_RECEIVED_CLEARING,ACCOUNTS_PAYABLE,OPERATING_EXPENSE");return linkedAccount?{id:"mapping-a"}:null;}}};
   await assert.rejects(returnCredit.assertHistoricalFxAccountDeactivationAllowedTx(accountTx,"org-a","account-a"),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
   linkedAccount=false;await returnCredit.assertHistoricalFxAccountDeactivationAllowedTx(accountTx,"org-a","account-a");
   await assert.rejects(returnCredit.assertNoPendingHistoricalFxRevaluationTx(closingTx,"org-a"),{code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING"});
@@ -2261,7 +2279,7 @@ const cmpTx = {
   enterprisePayable:{findFirst:async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"target-payable");return cmpScope?cmpPayable:null;}},
   enterprisePayableAllocation:{count:async({where})=>{assert.equal(where.organizationId,"org-a");return cmpAllocations;}},
   enterprisePaymentAllocation:{count:async()=>cmpPaymentAllocations},
-  enterpriseSupplierReturnRequest:{count:async()=>cmpReturns},
+  enterpriseSupplierReturnRequest:{count:async()=>cmpReturns,findMany:async()=>[]},
   enterpriseSupplierCreditNote:{count:async()=>cmpCredits},
   enterpriseJournalEntry:{findMany:async()=>[cmpJournal]},
   enterpriseJournalReversal:{count:async()=>cmpReversals},

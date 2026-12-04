@@ -4,7 +4,7 @@ import { prepareUntouchedSupplierReturnFxJournalsTx } from "@/lib/enterprise/acc
 
 const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
 
-type FxReviewTerms={functionalCurrencyCode:string;rate:string;functionalAmount:string;receiptJournalId:string;invoiceJournalId:string;stockAccountId:string;clearingAccountId:string;payableAccountId:string};
+type FxReviewTerms={functionalCurrencyCode:string;rate:string;functionalAmount:string;receiptJournalId:string;invoiceJournalId:string;stockAccountId:string;clearingAccountId:string;payableAccountId:string;attributedExpenseJournals?:string};
 export function assertReviewedSupplierReturnFxTerms(reviewed:Prisma.JsonValue,expected:FxReviewTerms){
   if(!reviewed||typeof reviewed!=="object"||Array.isArray(reviewed))return fail();
   const terms=reviewed.historicalFx;
@@ -31,7 +31,7 @@ export function assertFrozenSupplierReturnDispatchAuthorityTx(
  * must atomically post the dispatch or roll the entire transaction back.
  * A snapshot is not permission to post, and never replaces source journals.
  * The canonical posting engine may consume the transaction-local authority;
- * only the exact isolated historical acquisition is eligible. */
+ * only the historical acquisition and independently proved open expense invoices are eligible. */
 export async function freezeApprovedSupplierReturnFxBasisTx(
   tx:Prisma.TransactionClient,organizationId:string,actorUserId:string,
   input:{requestId:string;revision:number;dispatchDate:Date},
@@ -83,15 +83,16 @@ export async function freezeApprovedSupplierReturnFxBasisTx(
     quantity:locked.quantity,dispatchDate:input.dispatchDate,creditDate:input.dispatchDate,approvedRequestId:locked.id,
   });
   const {source}=preview;
-  // The durable credit reader currently certifies only the isolated
-  // acquisition. Do not freeze a dispatch authority for a wider preview
+  // The durable credit reader certifies the isolated acquisition and
+  // attributed open expense invoices, not other acquisitions. Do not freeze a dispatch authority for a wider preview
   // which cannot subsequently be reconciled by that same contract.
-  if(source.ledgerEvidence.basis!=="ISOLATED_ORIGINAL_ENTRIES"||
-    source.ledgerEvidence.originalLedgerLines!==4||source.ledgerEvidence.otherLedgerLines!==0||
-    source.ledgerEvidence.otherInvoiceIds.length||source.ledgerEvidence.otherAcquisitionIds.length)return fail();
+  if(source.ledgerEvidence.originalLedgerLines!==4||source.ledgerEvidence.otherAcquisitionIds.length||
+    (source.ledgerEvidence.basis!=="ISOLATED_ORIGINAL_ENTRIES"&&source.ledgerEvidence.basis!=="ATTRIBUTED_OPEN_EXPENSE_INVOICES")||
+    source.ledgerEvidence.otherLedgerLines!==source.ledgerEvidence.otherInvoiceIds.length||
+    source.ledgerEvidence.expenseJournalIds.length!==source.ledgerEvidence.otherInvoiceIds.length)return fail();
   assertReviewedSupplierReturnFxTerms(reviewed,{functionalCurrencyCode:source.plan.functionalCurrencyCode,rate:source.historicalRates.receipt.toFixed(),
     functionalAmount:source.plan.stockFunctional.toFixed(),receiptJournalId:source.receiptJournalId,invoiceJournalId:source.invoiceJournalId,
-    stockAccountId:source.stockAccountId,clearingAccountId:source.clearingAccountId,payableAccountId:source.payableAccountId});
+    stockAccountId:source.stockAccountId,clearingAccountId:source.clearingAccountId,payableAccountId:source.payableAccountId,...(source.ledgerEvidence.expenseJournalIds.length?{attributedExpenseJournals:JSON.stringify(source.ledgerEvidence.expenseJournalIds)}:{})});
   const key={organizationId,sourceEntityType:"EnterpriseSupplierReturnRequest",sourceEntityId:locked.id,
     sourceCurrencyCode:source.plan.currencyCode,targetCurrencyCode:source.plan.functionalCurrencyCode};
   const data={...key,rate:source.historicalRates.receipt,rateDate:source.sourceAccountingDates.receipt,
