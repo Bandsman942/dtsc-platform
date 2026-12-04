@@ -1,3 +1,5 @@
+> **#1243 tranche 4 (DRAFT)** : aperçu et rendu commun, édition de tableaux bornée, limite API conservée, opt-out des lectures planifiées. QA/CI et recette visuelle nécessaires.
+
 > **#1243 tranche 3 (DRAFT)** : reçus structurés et protection du retry ; isolation des brouillons par discussion et des réponses asynchrones ; contenu sémantique textuel. CI et recette authentifiée requises.
 
 > **#1243 Conversational Experience (DRAFT)** : plan de lecture diagnostic ERP borné, commandes de mise en forme Markdown et collage TSV, récupération réseau. Voir `docs/ASSISTANT_CONVERSATION_EXPERIENCE.md` ; aucune certification live ou activation nouvelle.

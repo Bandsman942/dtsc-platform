@@ -12,6 +12,7 @@ const RISK_READ_PRIORITY = [
 export function isEnterpriseRiskRead(question: string) {
   const text = question.trim();
   if (text.length > 500) return false;
+  if (/(?:sans (?:consulter|lire|acc[eé]der)|ne (?:consulte|lis) pas|without (?:reading|accessing|consulting)|do not (?:read|access|consult))/i.test(text)) return false;
   // Only explicit diagnostic questions; mixed/action requests keep the agent's normal policy.
   if (/\b(?:cr[ée]e|cr[ée]er|supprime|modifie|annule|envoie|valide|ex[ée]cute|create|delete|send|approve|execute)\b/i.test(text)) return false;
   return /^(?:identifi(?:e|er|ez)|analys(?:e|er|ez)|[ée]valu(?:e|er|ez)|d[ée]tect(?:e|er|ez)|quels? sont|quelles? sont|identify|analy[sz]e|assess|what are)\b/i.test(text)

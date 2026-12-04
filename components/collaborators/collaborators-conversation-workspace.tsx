@@ -57,7 +57,8 @@ import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { collaborationExperienceT } from "@/lib/collaboration-experience-i18n";
 import { formatRelativeUserDateTime, formatUserDateTime, type UserDatePreferences } from "@/lib/user-format";
 import { cn } from "@/lib/utils";
-import { parseCollaborationInline, parseCollaborationText } from "@/lib/collaboration-text-format";
+import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
+import { COLLABORATION_TEXT_LIMIT } from "@/lib/collaboration-text-format";
 
 type UserOption = { id: string; name: string; email: string; avatarUrl?: string | null; jobTitle?: string | null; role?: string; lastSeenAt?: string | null; contactSince?: string | null };
 type GroupMember = { id: string; role: string; status: string; userId: string; joinedAt: string; user: UserOption };
@@ -495,7 +496,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
   }, [activeGroup, canManage, content, currentUserId]);
 
   async function sendText() {
-    if (!activeGroup || !content.trim() || sending) return;
+    if (!activeGroup || !content.trim() || sending || content.length > COLLABORATION_TEXT_LIMIT) return;
     const groupId = activeGroup.id;
     const payload = { content: content.trim(), mentionedUserIds: resolveMentionedUserIds(content), messageType: "TEXT", replyToId: replyTo?.id || "" };
     const signature = JSON.stringify(payload);
@@ -1236,36 +1237,7 @@ function ProfessionalMessageContent({ message, currentUserId, mine, onMention }:
     return parts;
   }
 
-  function renderInline(content: string) {
-    return parseCollaborationInline(content).map((part, index) => {
-      if (part.kind === "code") return <code key={index} className="rounded bg-current/10 px-1 font-mono">{part.text}</code>;
-      const children = renderText(part.text);
-      if (part.kind === "strong") return <strong key={index}>{children}</strong>;
-      if (part.kind === "em") return <em key={index}>{children}</em>;
-      if (part.kind === "strike") return <s key={index}>{children}</s>;
-      return <span key={index}>{children}</span>;
-    });
-  }
-
-  return <div className="min-w-0 max-w-full space-y-2 text-sm leading-relaxed [overflow-wrap:anywhere]">
-    {parseCollaborationText(message.content).map((block, index) => {
-      if (block.kind === "text") return <p key={index} className="whitespace-pre-wrap break-words">{renderInline(block.text)}</p>;
-      if (block.kind === "code") return <pre key={index} tabIndex={0} data-horizontal-rail data-no-group-swipe className="max-w-full overflow-x-auto rounded-lg border border-current/25 p-2 text-xs"><code>{block.text}</code></pre>;
-      if (block.kind === "quote") return <blockquote key={index} className="border-l-2 border-current/40 pl-2">{renderInline(block.text)}</blockquote>;
-      if (block.kind === "heading") return <p role="heading" aria-level={block.level + 2} key={index} className={cn("font-semibold", block.level === 1 ? "text-base" : "text-sm")}>{renderInline(block.text)}</p>;
-      if (block.kind === "list") {
-        const List = block.ordered ? "ol" : "ul";
-        return <List key={index} className={cn("space-y-1 pl-5", block.ordered ? "list-decimal" : "list-disc")}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item)}</li>)}</List>;
-      }
-      if (block.kind !== "table") return null;
-      return <div key={index} data-horizontal-rail data-no-group-swipe tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-current/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead><tr>{block.header.map((cell, column) => <th key={column} scope="col" className="border-b border-current/25 px-2 py-2 align-top font-semibold">{renderInline(cell)}</th>)}</tr></thead>
-            <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-b border-current/15 last:border-b-0">{row.map((cell, column) => <td key={column} className="px-2 py-2 align-top">{renderInline(cell)}</td>)}</tr>)}</tbody>
-          </table>
-        </div>;
-    })}
-  </div>;
+  return <CollaborationFormattedText content={message.content} renderText={renderText} />;
 }
 
 function normalizeMessageExternalUrl(value: string) {

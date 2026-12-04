@@ -235,5 +235,18 @@
   "formatList": "Liste à puces",
   "formatNumberedList": "Liste numérotée",
   "formatQuote": "Citation",
-  "formatCode": "Code"
+  "formatCode": "Code",
+  "formatMessageTooLong": "Le message dépasse la limite de 4 000 caractères. Raccourcissez-le avant l’envoi.",
+  "formatTableLimit": "Le tableau sélectionné dépasse la limite de 30 lignes de données de cet éditeur. Modifiez son texte directement.",
+  "formatTableHelp": "Créez un tableau ou sélectionnez un tableau Markdown complet pour le modifier. Pour supprimer une ligne ou colonne finale, videz d’abord ses cellules.",
+  "formatPreview": "Aperçu",
+  "formatAddRow": "Ajouter une ligne",
+  "formatRemoveRow": "Retirer la dernière ligne",
+  "formatAddColumn": "Ajouter une colonne",
+  "formatRemoveColumn": "Retirer la dernière colonne",
+  "formatHeaderCell": "En-tête",
+  "formatCell": "Cellule",
+  "formatDraftChanged": "Le brouillon a changé. Fermez et ouvrez à nouveau l’éditeur.",
+  "formatTableInvalid": "Vérifiez la taille du message et retirez les barres verticales, tabulations ou retours à la ligne dans les cellules.",
+  "formatApplyTable": "Insérer le tableau"
 }

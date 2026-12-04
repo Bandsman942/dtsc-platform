@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { isEnterpriseRiskRead, selectRiskReadCodes } from "../lib/ai/agent/operational-risk-plan.ts";
-import { parseCollaborationText, parseCollaborationInline, spreadsheetTextToMarkdown } from "../lib/collaboration-text-format.ts";
+import { parseCollaborationText, parseCollaborationInline, spreadsheetTextToMarkdown, serializeCollaborationTable, COLLABORATION_TEXT_LIMIT } from "../lib/collaboration-text-format.ts";
 
 const message = "**Objet : relevé**\n\n| Date | Entrée | Sortie | Détail |\n|---|---|---|---|\n|28/11/2026|—|10 USD|Pièces|\n|29/11/2026|—|10 USD|Réparateur|\n\nMerci.";
 const blocks = parseCollaborationText(message);
@@ -28,3 +28,11 @@ assert.deepEqual(parseCollaborationText("## Rapport\n- Un\n- Deux\n> Citation\n1
 assert.deepEqual(parseCollaborationText("```txt\n|A|B|\n|---|---|\n|1|2|\n```"), [{kind:"code",text:"|A|B|\n|---|---|\n|1|2|"}]);
 assert.deepEqual(parseCollaborationInline("`**code**`"), [{kind:"code",text:"**code**"}]);
 console.log("PASS #1243: semantic blocks and literal fenced code.");
+
+assert.equal(COLLABORATION_TEXT_LIMIT, 4000);
+assert.equal(serializeCollaborationTable([["Date", "USD"], ["1/12", "10"]]), "| Date | USD |\n| --- | --- |\n| 1/12 | 10 |");
+assert.equal(serializeCollaborationTable([["A", "B"], ["a|b", "c"]]), null);
+assert.equal(serializeCollaborationTable([["A", "B"], ["a".repeat(4000), "c"]]), null);
+assert.deepEqual(parseCollaborationText("4. A\n5. B\n9. C"), [{kind:"list",ordered:true,start:4,items:["A","B"]},{kind:"list",ordered:true,start:9,items:["C"]}]);
+assert.equal(isEnterpriseRiskRead("Identifie les risques opérationnels sans consulter les données de mon entreprise"), false);
+console.log("PASS #1243: bounded table serialization, explicit numbering, risk read opt-out.");

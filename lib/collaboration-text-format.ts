@@ -1,10 +1,12 @@
 /** Conservative text-only presentation of existing collaboration messages.
  * No HTML, remote media, link resolution or authorization in this parser.
  * Unsupported or malformed markup remains literal. */
+export const COLLABORATION_TEXT_LIMIT = 4000;
+
 export type CollaborationTextBlock =
   | { kind: "text" | "quote" | "code"; text: string }
   | { kind: "heading"; level: number; text: string }
-  | { kind: "list"; ordered: boolean; items: string[] }
+  | { kind: "list"; ordered: boolean; start: number; items: string[] }
   | { kind: "table"; header: string[]; rows: string[][] };
 
 function splitRow(line: string): string[] | null {
@@ -40,13 +42,15 @@ export function parseCollaborationText(content: string): CollaborationTextBlock[
     if (listItem) {
       flush();
       const ordered = Boolean(listItem[2]);
+      const start = ordered ? Number(listItem[2]) : 1;
+      if (ordered && (!Number.isSafeInteger(start) || start > 999999)) { pending.push(lines[i]); continue; }
       const items = [listItem[3]];
       while (i + 1 < lines.length && items.length < 100) {
         const next = lines[i + 1].match(/^(?:([-+*])|(\d+)\.)\s+(.+)$/);
-        if (!next || Boolean(next[2]) !== ordered) break;
+        if (!next || Boolean(next[2]) !== ordered || (ordered && Number(next[2]) !== start + items.length)) break;
         items.push(next[3]); i++;
       }
-      blocks.push({kind: "list", ordered, items});
+      blocks.push({kind: "list", ordered, start, items});
       continue;
     }
     const header = splitRow(lines[i]);
@@ -100,7 +104,14 @@ export function spreadsheetTextToMarkdown(text: string): string | null {
   const rows = text.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n").map(row => row.split("\t"));
   const width = rows[0]?.length || 0;
   if (width < 2 || width > 12 || rows.length < 2 || rows.length > 101 || text.length > 8000) return null;
-  if (!rows.every(row => row.length === width && row.every(cell => !/[|\r\n]/.test(cell)))) return null;
-  const row = (cells: string[]) => "| " + cells.join(" | ") + " |";
-  return [row(rows[0]), row(Array.from({ length: width }, () => "---")), ...rows.slice(1).map(row)].join("\n");
+  return serializeCollaborationTable(rows);
+}
+
+export function serializeCollaborationTable(rows: readonly (readonly string[])[]): string | null {
+  const width = rows[0]?.length || 0;
+  if (width < 2 || width > 12 || rows.length < 2 || rows.length > 101) return null;
+  if (!rows.every(row => row.length === width && row.every(cell => !/[|\r\n\t]/.test(cell)))) return null;
+  const row = (cells: readonly string[]) => "| " + cells.join(" | ") + " |";
+  const result = [row(rows[0]), row(Array.from({ length: width }, () => "---")), ...rows.slice(1).map(row)].join("\n");
+  return result.length <= COLLABORATION_TEXT_LIMIT ? result : null;
 }

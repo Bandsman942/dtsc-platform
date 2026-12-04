@@ -1,0 +1,40 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { parseCollaborationInline, parseCollaborationText } from "@/lib/collaboration-text-format";
+import { cn } from "@/lib/utils";
+
+/** A single, text-only render path for the sent message and its draft preview.
+ * The caller supplies permission-aware mentions/links when displaying a persisted message. */
+export function CollaborationFormattedText({ content, renderText = (text) => text }: { content: string; renderText?: (text: string) => ReactNode }) {
+  function renderInline(content: string) {
+    return parseCollaborationInline(content).map((part, index) => {
+      if (part.kind === "code") return <code key={index} className="rounded bg-current/10 px-1 font-mono">{part.text}</code>;
+      const children = renderText(part.text);
+      if (part.kind === "strong") return <strong key={index}>{children}</strong>;
+      if (part.kind === "em") return <em key={index}>{children}</em>;
+      if (part.kind === "strike") return <s key={index}>{children}</s>;
+      return <span key={index}>{children}</span>;
+    });
+  }
+
+  return <div className="min-w-0 max-w-full space-y-2 text-sm leading-relaxed [overflow-wrap:anywhere]">
+    {parseCollaborationText(content).map((block, index) => {
+      if (block.kind === "text") return <p key={index} className="whitespace-pre-wrap break-words">{renderInline(block.text)}</p>;
+      if (block.kind === "code") return <pre key={index} tabIndex={0} data-horizontal-rail data-no-group-swipe className="max-w-full overflow-x-auto rounded-lg border border-current/25 p-2 text-xs"><code>{block.text}</code></pre>;
+      if (block.kind === "quote") return <blockquote key={index} className="border-l-2 border-current/40 pl-2">{renderInline(block.text)}</blockquote>;
+      if (block.kind === "heading") return <p role="heading" aria-level={block.level + 2} key={index} className={cn("font-semibold", block.level === 1 ? "text-base" : "text-sm")}>{renderInline(block.text)}</p>;
+      if (block.kind === "list") {
+        const List = block.ordered ? "ol" : "ul";
+        return <List key={index} start={block.ordered ? block.start : undefined} className={cn("space-y-1 pl-5", block.ordered ? "list-decimal" : "list-disc")}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item)}</li>)}</List>;
+      }
+      if (block.kind !== "table") return null;
+      return <div key={index} data-horizontal-rail data-no-group-swipe tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-current/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead><tr>{block.header.map((cell, column) => <th key={column} scope="col" className="border-b border-current/25 px-2 py-2 align-top font-semibold">{renderInline(cell)}</th>)}</tr></thead>
+            <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-b border-current/15 last:border-b-0">{row.map((cell, column) => <td key={column} className="px-2 py-2 align-top">{renderInline(cell)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>;
+    })}
+  </div>;
+}

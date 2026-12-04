@@ -235,5 +235,18 @@
   "formatList": "Bulleted list",
   "formatNumberedList": "Numbered list",
   "formatQuote": "Quote",
-  "formatCode": "Code"
+  "formatCode": "Code",
+  "formatMessageTooLong": "The message exceeds 4,000 characters. Shorten it before sending.",
+  "formatTableLimit": "The selected table exceeds this editor’s 30 data-row limit. Edit its text directly.",
+  "formatTableHelp": "Create a table or select a complete Markdown table to edit it. Empty the last row or column before removing it.",
+  "formatPreview": "Preview",
+  "formatAddRow": "Add row",
+  "formatRemoveRow": "Remove last row",
+  "formatAddColumn": "Add column",
+  "formatRemoveColumn": "Remove last column",
+  "formatHeaderCell": "Header",
+  "formatCell": "Cell",
+  "formatDraftChanged": "The draft has changed. Close and reopen the editor.",
+  "formatTableInvalid": "Check the message length and remove vertical bars, tabs or line breaks from cells.",
+  "formatApplyTable": "Insert table"
 }

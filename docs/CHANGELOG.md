@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 tranche 4 (DRAFT)
+
+- Aperçu partagé avec le rendu des messages, éditeur visuel borné de tableaux et validation de taille, numérotation conservée. Le moteur d'édition riche complet et la certification restent à terminer.
+
 ## 2026-12-04 — #1243 tranche 3 (DRAFT)
 
 - Reçus structurés des lectures planifiées, QA de non-rejeu renforcée ; brouillons par discussion, rejet des résultats obsolètes et commandes titres/listes/citations/code. Certification en attente.
