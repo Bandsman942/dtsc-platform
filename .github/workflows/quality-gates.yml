@@ -476,7 +476,7 @@ jobs:
 
   authenticated-browser-acceptance:
     name: Authenticated browser acceptance
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'area:collaboration'))
     needs: [quality, migration]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -547,6 +547,8 @@ jobs:
           done
           cat /tmp/dtsc-next.log
           exit 1
+      - name: Rich Messenger authenticated browser acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1243-rich-messenger.spec.mjs
       - name: Authenticated ERP browser acceptance
         run: pnpm e2e:erp-professional
       - name: UX-06 visual, WCAG and navigation budgets (synthetic ERP tenant)

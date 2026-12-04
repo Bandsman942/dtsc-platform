@@ -1,0 +1,85 @@
+import { expect, test } from "@playwright/test";
+
+const baseUrl = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
+const organizationId = process.env.E2E_ORGANIZATION_ID;
+const email = process.env.E2E_ADMIN_EMAIL;
+const password = process.env.E2E_ADMIN_PASSWORD;
+
+async function login(context, address, secret, org) {
+  // Never run this mutation test on a deployed site.
+  if (!["127.0.0.1", "localhost"].includes(new URL(baseUrl).hostname) || organizationId !== "e2e-erp-professional-org" || !address?.endsWith("@example.test") || !secret) {
+    throw new Error("Requires the isolated synthetic acceptance environment");
+  }
+  const response = await context.request.post(baseUrl + "/api/auth/sign-in", {
+    data: {email: address, password: secret, ...(org ? {organizationId: org} : {}), next: "/collaborators"},
+    headers: {origin: baseUrl, referer: baseUrl + "/auth/sign-in"},
+  });
+  expect(response.ok(), "Synthetic authentication failed").toBeTruthy();
+}
+async function group(context, name) {
+  const response = await context.request.post(baseUrl + "/api/collaborators/groups", {
+    data: {name, groupType: "GROUP", visibility: "PRIVATE"},
+    headers: {origin: baseUrl, referer: baseUrl + "/collaborators"},
+  });
+  expect(response.status()).toBe(201);
+  return (await response.json()).group.id;
+}
+
+test("Rich Messenger: authenticated send, formatting, safe clipboard, local overflow, thread isolation", async ({browser}) => {
+  const context = await browser.newContext({viewport: {width: 1440, height: 900}});
+  try {
+    await login(context, email, password, organizationId);
+    const first = await group(context, "QA1243 Rich A " + Date.now());
+    const second = await group(context, "QA1243 Rich B " + Date.now());
+    const page = await context.newPage();
+    await page.goto(baseUrl + "/collaborators?groupId=" + first);
+    const pane = page.locator("[data-collaborators-conversation-pane]");
+    const editor = pane.getByRole("textbox", {name: /écrire un message|write a message/i});
+    await expect(editor).toBeVisible();
+    await editor.fill("Draft A 1243");
+    await page.locator('[data-conversation-id="' + second + '"]').click();
+    await expect(editor).toHaveValue("");
+    await editor.fill("Draft B 1243");
+    await page.locator('[data-conversation-id="' + first + '"]').click();
+    await expect(editor).toHaveValue("Draft A 1243");
+    await editor.fill("");
+    await page.setViewportSize({width:390,height:844});
+    await expect(editor).toBeVisible();
+    await editor.evaluate(node => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "Rapport\nImportant");
+      data.setData("text/html", "<h2>Rapport</h2><p><strong>Important</strong></p>");
+      node.dispatchEvent(new ClipboardEvent("paste", {clipboardData:data, bubbles:true, cancelable:true}));
+    });
+    await expect(editor).toHaveValue(/## Rapport[\s\S]*\*\*Important\*\*/);
+    await editor.fill("**Rapport 1243**\n\n| Date | USD |\n| --- | --- |\n| 04/12 | 10 |\n\n++Souligné++ et ==Vérifier==\n\n[[color:red]]Alerte[[/color]]\n\n<script>window.__qa1243Executed=1</script>");
+    const sent = await editor.inputValue();
+    const request = page.waitForResponse(response => response.url().endsWith("/api/collaborators/groups/" + first + "/messages") && response.request().method() === "POST");
+    await pane.getByRole("button", {name:/^(Envoyer|Send)$/i}).click();
+    const response = await request;
+    expect(response.ok()).toBeTruthy();
+    await expect(editor).toHaveValue("");
+    const message = pane.locator("[data-message-id]").filter({hasText:"Rapport 1243"});
+    await expect(message.locator("strong").filter({hasText:"Rapport 1243"})).toBeVisible();
+    await expect(message.getByRole("table")).toBeVisible();
+    await expect(message.getByRole("cell",{name:"10",exact:true})).toBeVisible();
+    await expect(message.locator("u")).toHaveText("Souligné");
+    await expect(message.locator("mark")).toHaveText("Vérifier");
+    await expect(message.getByText("Alerte",{exact:true})).toBeVisible();
+    expect(await page.evaluate(() => window.__qa1243Executed)).toBeUndefined();
+    const data = await context.request.get(baseUrl + "/api/collaborators/groups/" + first + "/messages");
+    expect(data.ok()).toBeTruthy();
+    expect((await data.json()).messages.some(m => m.content === sent)).toBeTruthy();
+    await page.reload();
+    await expect(message.getByRole("table")).toBeVisible();
+    for (const width of [320,360,375,390,414,768,1024,1440]) {
+      await page.setViewportSize({width,height:844});
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+    }
+    const other = await browser.newContext();
+    try {
+      await login(other, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD);
+      expect((await other.request.get(baseUrl + "/api/collaborators/groups/" + first + "/messages")).status()).toBe(403);
+    } finally { await other.close(); }
+  } finally { await context.close(); }
+});

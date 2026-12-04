@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 recette navigateur (DRAFT)
+
+- Ajout de la recette Rich Messenger authentifiée sur tenant synthétique et branchement au job CI existant pour les PR collaboration. Aucun résultat E2E affirmé.
+
 ## 2026-12-04 — #1243 tranche 6 (DRAFT)
 
 - Palette textuelle limitée et collage enrichi conservateur via template inerte, fallback texte. Aucun changement de seuil de performance stock.
