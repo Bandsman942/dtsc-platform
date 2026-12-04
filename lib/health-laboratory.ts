@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { validateAssignableHealthProfessional } from "@/lib/health-staff";
 import type { healthLabRequestCreateSchema, healthLabActionSchema } from "@/lib/health-laboratory-validators";
@@ -8,6 +9,12 @@ export type HealthLabInput=z.infer<typeof healthLabRequestCreateSchema>;
 type HealthLabActionInput=z.infer<typeof healthLabActionSchema>;
 const nil=(value?:string)=>value?.trim()||null;
 const requestNumber=()=>`LAB-${new Date().getFullYear()}-${randomUUID().slice(0,8).toUpperCase()}`;
+// Use the existing timestamp as a strictly advancing server-side revision.
+const nextRevision=(previous:Date)=>new Date(Math.max(Date.now(),previous.getTime()+1));
+async function labTransaction<T>(work:(tx:Prisma.TransactionClient)=>Promise<T>):Promise<T>{
+  try{return await prisma.$transaction(work,{isolationLevel:"Serializable"});}
+  catch(error){if(error&&typeof error==="object"&&"code" in error&&error.code==="P2034")throw new Error("STATE_CHANGED");throw error;}
+}
 const activeStatuses=["DRAFT","REQUESTED","PENDING_SAMPLE","SAMPLED","ANALYZING","RESULT_ENTERED","PENDING_VALIDATION"];
 
 export function maskHealthLabSensitive<T extends Record<string,unknown>>(item:T,canViewSensitive:boolean){
@@ -31,16 +38,16 @@ export function maskHealthLabSensitive<T extends Record<string,unknown>>(item:T,
     ...(patient!==undefined?{patient:safePatient}:{}),consultation:safeConsultation};
 }
 
-export async function validateHealthLabReferences(organizationId:string,data:Partial<HealthLabInput>,existingPatientId?:string){
+export async function validateHealthLabReferences(organizationId:string,data:Partial<HealthLabInput>,existingPatientId?:string,db:Prisma.TransactionClient=prisma){
   const patientId=data.patientId||existingPatientId;
   const testIds=data.testIds||[];
   const [patient,consultation,requester,assignee,tests,medicalRecord]=await Promise.all([
-    patientId?prisma.healthPatient.findFirst({where:{id:patientId,organizationId,status:{notIn:["ARCHIVED","DECEASED"]}},select:{id:true,legacyRecordId:true,fullName:true}}):null,
-    data.consultationId?prisma.healthConsultation.findFirst({where:{id:data.consultationId,organizationId},select:{id:true,patientId:true,consultationNumber:true}}):null,
-    data.requestedById?validateAssignableHealthProfessional(organizationId,data.requestedById,true):null,
-    data.assignedLabStaffId?validateAssignableHealthProfessional(organizationId,data.assignedLabStaffId,true):null,
-    testIds.length?prisma.healthLabTestCatalog.findMany({where:{organizationId,id:{in:testIds},isActive:true},select:{id:true,labelFr:true,sampleType:true,defaultUnit:true,referenceRange:true}}):[],
-    patientId?prisma.healthMedicalRecord.findFirst({where:{organizationId,patientId,status:"ACTIVE"},select:{id:true}}):null,
+    patientId?db.healthPatient.findFirst({where:{id:patientId,organizationId,status:{notIn:["ARCHIVED","DECEASED"]}},select:{id:true,legacyRecordId:true,fullName:true}}):null,
+    data.consultationId?db.healthConsultation.findFirst({where:{id:data.consultationId,organizationId},select:{id:true,patientId:true,consultationNumber:true}}):null,
+    data.requestedById?validateAssignableHealthProfessional(organizationId,data.requestedById,true,db):null,
+    data.assignedLabStaffId?validateAssignableHealthProfessional(organizationId,data.assignedLabStaffId,true,db):null,
+    testIds.length?db.healthLabTestCatalog.findMany({where:{organizationId,id:{in:testIds},isActive:true},select:{id:true,labelFr:true,sampleType:true,defaultUnit:true,referenceRange:true}}):[],
+    patientId?db.healthMedicalRecord.findFirst({where:{organizationId,patientId,status:"ACTIVE"},select:{id:true}}):null,
   ]);
   if(!patient)return {error:"Ce patient n’appartient pas à cette entreprise."};
   if(data.consultationId&&!consultation)return {error:"Cette consultation n’appartient pas à cette entreprise."};
@@ -56,12 +63,16 @@ export async function validateHealthLabReferences(organizationId:string,data:Par
 }
 
 export async function createHealthLabRequest(organizationId:string,actorUserId:string,data:HealthLabInput){
-  const refs=await validateHealthLabReferences(organizationId,data);if(refs.error||!refs.patient||!refs.tests?.length)throw new Error("INVALID_REFERENCE");
-  const main=refs.tests.find(test=>test.id===data.mainTestId)!;
-  return prisma.$transaction(async tx=>{
+  return labTransaction(async tx=>{
+    const refs=await validateHealthLabReferences(organizationId,data,undefined,tx);if(refs.error||!refs.patient||!refs.tests?.length)throw new Error("INVALID_REFERENCE");
+    const main=refs.tests.find(test=>test.id===data.mainTestId);if(!main)throw new Error("INVALID_REFERENCE");
     const number=requestNumber();
     const legacy=await tx.enterpriseSectorRecord.create({data:{organizationId,sectorCode:"HEALTH_CARE",moduleCode:"LABORATORY",recordType:"LAB_REQUEST",title:`Examen · ${number}`,summary:null,status:"REQUESTED",priority:data.priority,assignedToUserId:nil(data.assignedLabStaffId),createdById:actorUserId,payloadJson:{patientRecordId:refs.patient!.legacyRecordId,consultationId:refs.consultation?.id||null,labRequestNumber:number}}});
-    const request=await tx.healthLabRequest.create({data:{organizationId,legacyRecordId:legacy.id,labRequestNumber:number,patientId:refs.patient!.id,consultationId:nil(data.consultationId),medicalRecordId:refs.medicalRecord?.id||null,requestedById:data.requestedById,assignedLabStaffId:nil(data.assignedLabStaffId),mainTestId:data.mainTestId,testLabel:main.labelFr,clinicalIndication:nil(data.clinicalIndication),medicalNotes:nil(data.medicalNotes),sampleType:data.sampleType,priority:data.priority,status:"REQUESTED",confidentialityLevel:data.confidentialityLevel,expectedSampleAt:data.expectedSampleAt,internalNotes:nil(data.internalNotes),laboratoryNotes:nil(data.laboratoryNotes),createdById:actorUserId,items:{create:refs.tests.map(test=>({organizationId,testCatalogId:test.id,testLabel:test.labelFr,sampleType:test.sampleType,unit:test.defaultUnit,referenceRange:test.referenceRange}))}}});
+    const request=await tx.healthLabRequest.create({data:{organizationId,legacyRecordId:legacy.id,labRequestNumber:number,patientId:refs.patient!.id,consultationId:nil(data.consultationId),medicalRecordId:refs.medicalRecord?.id||null,requestedById:data.requestedById,assignedLabStaffId:nil(data.assignedLabStaffId),mainTestId:data.mainTestId,testLabel:main.labelFr,clinicalIndication:nil(data.clinicalIndication),medicalNotes:nil(data.medicalNotes),sampleType:data.sampleType,priority:data.priority,status:"REQUESTED",confidentialityLevel:data.confidentialityLevel,expectedSampleAt:data.expectedSampleAt,internalNotes:nil(data.internalNotes),laboratoryNotes:nil(data.laboratoryNotes),createdById:actorUserId}});
+    // Composite tenant FK shares organizationId with the parent. Prisma nested
+    // unchecked create does not accept that scalar; explicit writes use the
+    // same transaction and retain the tenant constraint for every item.
+    await tx.healthLabRequestItem.createMany({data:refs.tests.map(test=>({organizationId,labRequestId:request.id,testCatalogId:test.id,testLabel:test.labelFr,sampleType:test.sampleType,unit:test.defaultUnit,referenceRange:test.referenceRange}))});
     await tx.healthLabEvent.create({data:{organizationId,labRequestId:request.id,eventType:"CREATED",summary:"Demande laboratoire créée.",toStatus:"REQUESTED",actorUserId}});
     return request;
   });
@@ -70,16 +81,47 @@ export async function createHealthLabRequest(organizationId:string,actorUserId:s
 export async function updateHealthLabRequest(organizationId:string,requestId:string,actorUserId:string,data:Partial<HealthLabInput>&{reason?:string}){
   const existing=await prisma.healthLabRequest.findFirst({where:{id:requestId,organizationId},include:{items:true}});if(!existing)return null;
   if(["VALIDATED","TRANSMITTED","CANCELLED","REJECTED"].includes(existing.status))throw new Error("REQUEST_LOCKED");
-  if(existing.sampledAt&&(data.patientId&&data.patientId!==existing.patientId||data.consultationId!==undefined&&nil(data.consultationId)!==existing.consultationId))throw new Error("RELATION_LOCKED");
-  if(data.testIds&&(!["DRAFT","REQUESTED","PENDING_SAMPLE"].includes(existing.status)||Boolean(existing.sampledAt)))throw new Error("TEST_CATALOG_LOCKED_AFTER_SAMPLING");
-  const refs=await validateHealthLabReferences(organizationId,data,existing.patientId);if(refs.error)throw new Error("INVALID_REFERENCE");
-  if(data.sampleType&&!data.testIds&&existing.items.some(item=>item.sampleType!==data.sampleType))throw new Error("INVALID_SAMPLE_TYPE");
-  const main=data.mainTestId?refs.tests?.find(test=>test.id===data.mainTestId):undefined;
-  return prisma.$transaction(async tx=>{
-    const request=await tx.healthLabRequest.update({where:{id:existing.id},data:{patientId:data.patientId,consultationId:data.consultationId===undefined?undefined:nil(data.consultationId),requestedById:data.requestedById,assignedLabStaffId:data.assignedLabStaffId===undefined?undefined:nil(data.assignedLabStaffId),mainTestId:data.mainTestId,testLabel:main?.labelFr,clinicalIndication:data.clinicalIndication===undefined?undefined:nil(data.clinicalIndication),medicalNotes:data.medicalNotes===undefined?undefined:nil(data.medicalNotes),sampleType:data.sampleType,priority:data.priority,confidentialityLevel:data.confidentialityLevel,expectedSampleAt:data.expectedSampleAt,internalNotes:data.internalNotes===undefined?undefined:nil(data.internalNotes),laboratoryNotes:data.laboratoryNotes===undefined?undefined:nil(data.laboratoryNotes),updatedById:actorUserId}});
-    if(data.testIds&&refs.tests){await tx.healthLabRequestItem.deleteMany({where:{organizationId,labRequestId:existing.id}});await tx.healthLabRequestItem.createMany({data:refs.tests.map(test=>({organizationId,labRequestId:existing.id,testCatalogId:test.id,testLabel:test.labelFr,sampleType:test.sampleType,unit:test.defaultUnit,referenceRange:test.referenceRange}))});}
+  const patientId=data.patientId??existing.patientId;
+  const consultationId=data.consultationId===undefined?existing.consultationId:nil(data.consultationId);
+  const relationChanged=patientId!==existing.patientId||consultationId!==existing.consultationId;
+  const preSample=["DRAFT","REQUESTED","PENDING_SAMPLE"].includes(existing.status)&&!existing.sampledAt;
+  if(!preSample&&relationChanged)throw new Error("RELATION_LOCKED");
+  const catalogChanged=data.testIds!==undefined||data.mainTestId!==undefined&&data.mainTestId!==existing.mainTestId;
+  if(catalogChanged&&!preSample)throw new Error("TEST_CATALOG_LOCKED_AFTER_SAMPLING");
+  const effectiveSample=data.sampleType??existing.sampleType;
+  if(!preSample&&effectiveSample!==existing.sampleType)throw new Error("INVALID_SAMPLE_TYPE");
+  const effectiveMain=data.mainTestId??existing.mainTestId;
+  return labTransaction(async tx=>{
+    // Check the complete effective relation, not just fields supplied in PATCH.
+    const refs=await validateHealthLabReferences(organizationId,{
+      ...data,patientId,consultationId:consultationId??"",
+      testIds:catalogChanged?(data.testIds??existing.items.map(item=>item.testCatalogId??"")):undefined,
+      mainTestId:catalogChanged?effectiveMain??undefined:undefined,
+      sampleType:effectiveSample as HealthLabInput["sampleType"]??undefined,
+    },existing.patientId,tx);
+    if(refs.error||!refs.patient)throw new Error("INVALID_REFERENCE");
+    if(catalogChanged&&(!effectiveMain||!refs.tests?.some(test=>test.id===effectiveMain)))throw new Error("INVALID_REFERENCE");
+    if(!catalogChanged&&data.sampleType&&existing.items.some(item=>item.sampleType!==data.sampleType))throw new Error("INVALID_SAMPLE_TYPE");
+    // Do not silently relink an already sampled request to another patient record.
+    if(existing.medicalRecordId&&!relationChanged){
+      const record=await tx.healthMedicalRecord.findFirst({where:{id:existing.medicalRecordId,organizationId,patientId},select:{id:true}});
+      if(!record)throw new Error("INVALID_REFERENCE");
+    }
+    const main=catalogChanged?refs.tests?.find(test=>test.id===effectiveMain):undefined;
+    const guarded=await tx.healthLabRequest.updateMany({where:{id:existing.id,organizationId,status:existing.status,updatedAt:existing.updatedAt},data:{
+      patientId,consultationId,medicalRecordId:relationChanged?refs.medicalRecord?.id??null:undefined,
+      requestedById:data.requestedById,assignedLabStaffId:data.assignedLabStaffId===undefined?undefined:nil(data.assignedLabStaffId),
+      mainTestId:data.mainTestId,testLabel:main?.labelFr,clinicalIndication:data.clinicalIndication===undefined?undefined:nil(data.clinicalIndication),
+      medicalNotes:data.medicalNotes===undefined?undefined:nil(data.medicalNotes),sampleType:data.sampleType,priority:data.priority,
+      confidentialityLevel:data.confidentialityLevel,expectedSampleAt:data.expectedSampleAt,
+      internalNotes:data.internalNotes===undefined?undefined:nil(data.internalNotes),laboratoryNotes:data.laboratoryNotes===undefined?undefined:nil(data.laboratoryNotes),
+      updatedById:actorUserId,updatedAt:nextRevision(existing.updatedAt),
+    }});
+    if(guarded.count!==1)throw new Error("STATE_CHANGED");
+    if(data.testIds&&refs.tests){await tx.healthLabRequestItem.deleteMany({where:{organizationId,labRequestId:existing.id}});await tx.healthLabRequestItem.createMany({data:refs.tests.map(test=>({organizationId,labRequestId:existing.id,testCatalogId:test.id,testLabel:test.labelFr,sampleType:test.sampleType,unit:test.defaultUnit,referenceRange:test.referenceRange,status:existing.status}))});}
+    if(relationChanged&&existing.legacyRecordId)await tx.enterpriseSectorRecord.updateMany({where:{id:existing.legacyRecordId,organizationId},data:{payloadJson:{patientRecordId:refs.patient.legacyRecordId,consultationId:refs.consultation?.id??null,labRequestNumber:existing.labRequestNumber},updatedById:actorUserId}});
     await tx.healthLabEvent.create({data:{organizationId,labRequestId:existing.id,eventType:"UPDATED",summary:data.reason?.trim()||"Demande laboratoire modifiée.",fromStatus:existing.status,toStatus:existing.status,actorUserId}});
-    return request;
+    return tx.healthLabRequest.findFirstOrThrow({where:{id:existing.id,organizationId}});
   });
 }
 
@@ -108,9 +150,10 @@ export async function actionHealthLabRequest(organizationId:string,requestId:str
   if(["cancel","reject_request","reject_sample","correct_result"].includes(data.action)&&!data.reason?.trim())throw new Error("REASON_REQUIRED");
   if(data.action==="collect_sample"&&data.sampledById&&!await validateAssignableHealthProfessional(organizationId,data.sampledById,true))throw new Error("INVALID_SAMPLER");
   const now=new Date();
-  return prisma.$transaction(async tx=>{
+  return labTransaction(async tx=>{
     const items=await tx.healthLabRequestItem.findMany({where:{organizationId,labRequestId:requestId},orderBy:[{createdAt:"asc"},{id:"asc"}]});
     if(!items.length && ["enter_result","validate_result","correct_result","transmit_result"].includes(data.action))throw new Error("RESULT_ITEMS_MISSING");
+    if(data.action==="collect_sample"&&data.sampleType&&items.some(item=>item.sampleType!==data.sampleType))throw new Error("INVALID_SAMPLE_TYPE");
     const itemIds=new Set(items.map(item=>item.id));
     const results=data.action==="enter_result"
       ? data.itemResults ?? (items.length===1&&data.resultText?.trim()?[{
@@ -125,12 +168,12 @@ export async function actionHealthLabRequest(organizationId:string,requestId:str
     }
     if(data.action==="validate_result"&&items.some(item=>!item.resultText?.trim()))throw new Error("RESULT_ITEMS_INCOMPLETE");
     const first=results.length===1?results[0]:null;
-    const guarded=await tx.healthLabRequest.updateMany({where:{id:requestId,organizationId,status:existing.status},data:{
-      status:transition.to,updatedById:actorUserId,
+    const guarded=await tx.healthLabRequest.updateMany({where:{id:requestId,organizationId,status:existing.status,updatedAt:existing.updatedAt},data:{
+      status:transition.to,updatedById:actorUserId,updatedAt:nextRevision(existing.updatedAt),
       sampledAt:data.action==="collect_sample"?(data.sampledAt||now):existing.sampledAt,
       sampledById:data.action==="collect_sample"?(nil(data.sampledById)||actorUserId):existing.sampledById,
-      sampleType:data.sampleType||existing.sampleType,sampleQuality:data.sampleQuality||existing.sampleQuality,
-      sampleNotes:data.sampleNotes===undefined?existing.sampleNotes:nil(data.sampleNotes),
+      sampleType:existing.sampleType,sampleQuality:data.action==="collect_sample"||data.action==="reject_sample"?data.sampleQuality||existing.sampleQuality:existing.sampleQuality,
+      sampleNotes:(data.action==="collect_sample"||data.action==="reject_sample")&&data.sampleNotes!==undefined?nil(data.sampleNotes):existing.sampleNotes,
       resultText:data.action==="enter_result"?(first?.resultText||null):existing.resultText,
       resultUnit:data.action==="enter_result"?(nil(first?.unit)||null):existing.resultUnit,
       referenceRange:data.action==="enter_result"?(nil(first?.referenceRange)||null):existing.referenceRange,
@@ -164,5 +207,5 @@ export async function actionHealthLabRequest(organizationId:string,requestId:str
       summary:data.reason?.trim()||`Statut laboratoire : ${existing.status} → ${transition.to}.`,
       fromStatus:existing.status,toStatus:transition.to,actorUserId}});
     return tx.healthLabRequest.findFirstOrThrow({where:{id:requestId,organizationId}});
-  },{isolationLevel:"Serializable"});
+  });
 }

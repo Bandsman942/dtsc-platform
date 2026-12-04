@@ -117,6 +117,8 @@ jobs:
         run: pnpm qa:global-outbox:postgres
       - name: HEALTH-01 legacy redaction isolated PostgreSQL integration
         run: node scripts/qa-health-01-legacy-postgres.mjs
+      - name: HEALTH-01 #1237 isolated laboratory mutation concurrency PostgreSQL
+        run: node scripts/qa-health-01-lab-atomic-postgres.mjs
       - name: P0 manual SaaS settlement account PostgreSQL integration
         run: pnpm qa:hotfix-1041-settlement:postgres
       - name: HEALTH-05 medical billing finance preflight PostgreSQL integration

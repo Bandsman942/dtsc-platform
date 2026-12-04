@@ -1,3 +1,5 @@
+> **HEALTH-01 #1237 (candidat)** : révision monotone updatedAt avec statut et tenant, transactions Serializable, liens effectifs contrôlés, QA PostgreSQL locale obligatoire. Voir le runbook HEALTH-01 ; #1236 reste ouvert.
+
 > **HEALTH-01 #1234 (candidat)** : détail laboratoire à sélection minimale, projections et mutations masquées hors permission, révocation médicale lors d'une suspension ; pas de texte clinique dans l'audit générique du laboratoire. Voir le runbook HEALTH-01. #1146 demeure ouvert.
 
 > **#1212 lot 2D.4b.1 (DRAFT)** : preuve autonome des acquisitions FX indépendantes, réutilisée avant expédition ; aucune extension de mutation. CI requise.

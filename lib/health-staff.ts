@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { healthStaffCreateSchema } from "@/lib/health-staff-validators";
 
@@ -81,7 +82,7 @@ export async function listAssignableHealthStaff(organizationId: string, clinical
   return prisma.healthStaffAssignment.findMany({ where: { organizationId, status: "ACTIVE", availabilityStatus: { notIn: ["SUSPENDED", "UNAVAILABLE", "ON_LEAVE"] }, ...(clinicalOnly ? { enterprisePosition: { positionCode: { in: clinicalPositionCodes } } } : {}) }, orderBy: { user: { name: "asc" } }, select: { user: { select: { id: true, name: true } }, availabilityStatus: true, enterprisePosition: { select: { positionCode: true, labelFr: true } }, enterpriseDepartment: { select: { id: true, labelFr: true } }, healthSpecialty: { select: { labelFr: true } } } });
 }
 
-export async function validateAssignableHealthProfessional(organizationId: string, userId: string, clinicalOnly = false) {
+export async function validateAssignableHealthProfessional(organizationId: string, userId: string, clinicalOnly = false, db:Prisma.TransactionClient=prisma) {
   const clinicalPositionCodes = ["MEDICAL_DIRECTOR","DOCTOR","SPECIALIST_DOCTOR","NURSE","HEAD_NURSE","LAB_TECHNICIAN","LAB_MANAGER","PHARMACIST","ASSISTANT_PHARMACIST","OTHER_HEALTH_PROFESSIONAL"];
-  return prisma.healthStaffAssignment.findFirst({ where: { organizationId, userId, status: "ACTIVE", availabilityStatus: { notIn: ["SUSPENDED", "UNAVAILABLE", "ON_LEAVE"] }, ...(clinicalOnly ? { enterprisePosition: { positionCode: { in: clinicalPositionCodes } } } : {}) }, select: { id: true, userId: true, enterpriseDepartmentId: true } });
+  return db.healthStaffAssignment.findFirst({ where: { organizationId, userId, status: "ACTIVE", availabilityStatus: { notIn: ["SUSPENDED", "UNAVAILABLE", "ON_LEAVE"] }, ...(clinicalOnly ? { enterprisePosition: { positionCode: { in: clinicalPositionCodes } } } : {}) }, select: { id: true, userId: true, enterpriseDepartmentId: true } });
 }

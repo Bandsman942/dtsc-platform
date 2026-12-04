@@ -1,3 +1,7 @@
+## 2026-12-04 — HEALTH-01 #1237 (v1.24.8 candidate)
+
+- Garde de révision atomique des demandes et actions de laboratoire, relations patient-consultation-dossier cohérentes avant prélèvement, conflits 409 et recette PostgreSQL isolée. Historique de corrections et formulaires obsolètes restent #1236.
+
 ## 2026-12-04 — HEALTH-01 #1234 (v1.24.7 candidate)
 
 - Ferme les projections imbriquées trop larges du laboratoire, masque les réponses de mutation et exclut les affectations suspendues des permissions médicales. Aucune migration ni activation externe ; CI et recette propriétaire requises.
