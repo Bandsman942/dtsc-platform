@@ -79,19 +79,23 @@ export function parseCollaborationText(content: string): CollaborationTextBlock[
   return blocks;
 }
 
-export type CollaborationInline = { kind: "text" | "strong" | "em" | "strike" | "code" | "underline" | "highlight"; text: string };
+export const COLLABORATION_COLORS = ["blue", "green", "red", "amber", "violet"] as const;
+export type CollaborationColor = typeof COLLABORATION_COLORS[number];
+export type CollaborationInline = { kind: "text" | "strong" | "em" | "strike" | "code" | "underline" | "highlight"; text: string } | {kind: "color"; color: CollaborationColor; text: string};
 
 export function parseCollaborationInline(text: string): CollaborationInline[] {
   const result: CollaborationInline[] = [];
-  const expression = /(`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|(?<![\p{L}\p{N}+])\+\+([^\s+\n](?:[^+\n]*[^\s+\n])?)\+\+(?![\p{L}\p{N}+])|(?<![\p{L}\p{N}=])==([^\s=\n](?:[^=\n]*[^\s=\n])?)==(?![\p{L}\p{N}=])|(?<![\p{L}\p{N}*])\*((?!\s)[^*\n]*?[^\s*])\*(?![\p{L}\p{N}*]))/gu;
+  const expression = /(\[\[color:(blue|green|red|amber|violet)\]\]([^\[\]\n]+)\[\[\/color\]\]|`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|(?<![\p{L}\p{N}+])\+\+([^\s+\n](?:[^+\n]*[^\s+\n])?)\+\+(?![\p{L}\p{N}+])|(?<![\p{L}\p{N}=])==([^\s=\n](?:[^=\n]*[^\s=\n])?)==(?![\p{L}\p{N}=])|(?<![\p{L}\p{N}*])\*((?!\s)[^*\n]*?[^\s*])\*(?![\p{L}\p{N}*]))/gu;
   let cursor = 0;
   for (const match of text.matchAll(expression)) {
     const index = match.index ?? 0;
     if (index > cursor) result.push({ kind: "text", text: text.slice(cursor, index) });
     if (index > 0 && text[index - 1] === "\\") {
       result.push({ kind: "text", text: match[0] });
+    } else if (match[2] !== undefined) {
+      result.push({kind: "color", color: match[2] as CollaborationColor, text: match[3]});
     } else {
-      result.push({ kind: match[2] !== undefined ? "code" : match[3] !== undefined || match[4] !== undefined ? "strong" : match[5] !== undefined ? "strike" : match[6] !== undefined ? "underline" : match[7] !== undefined ? "highlight" : "em", text: match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? match[8] });
+      result.push({ kind: match[4] !== undefined ? "code" : match[5] !== undefined || match[6] !== undefined ? "strong" : match[7] !== undefined ? "strike" : match[8] !== undefined ? "underline" : match[9] !== undefined ? "highlight" : "em", text: match[4] ?? match[5] ?? match[6] ?? match[7] ?? match[8] ?? match[9] ?? match[10] });
     }
     cursor = index + match[0].length;
   }

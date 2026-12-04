@@ -253,5 +253,11 @@
   "formatHighlight": "Surligner",
   "formatChecklist": "Liste de contrôle",
   "formatUndo": "Annuler la modification",
-  "formatRedo": "Rétablir la modification"
+  "formatRedo": "Rétablir la modification",
+  "formatColors": "Couleurs",
+  "formatColorBlue": "Bleu",
+  "formatColorGreen": "Vert",
+  "formatColorRed": "Rouge",
+  "formatColorAmber": "Ambre",
+  "formatColorViolet": "Violet"
 }

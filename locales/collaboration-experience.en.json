@@ -253,5 +253,11 @@
   "formatHighlight": "Highlight",
   "formatChecklist": "Checklist",
   "formatUndo": "Undo edit",
-  "formatRedo": "Redo edit"
+  "formatRedo": "Redo edit",
+  "formatColors": "Colors",
+  "formatColorBlue": "Blue",
+  "formatColorGreen": "Green",
+  "formatColorRed": "Red",
+  "formatColorAmber": "Amber",
+  "formatColorViolet": "Violet"
 }

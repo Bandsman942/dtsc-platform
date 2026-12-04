@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 tranche 6 (DRAFT)
+
+- Palette textuelle limitée et collage enrichi conservateur via template inerte, fallback texte. Aucun changement de seuil de performance stock.
+
 ## 2026-12-04 — #1243 tranche 5 (DRAFT)
 
 - Soulignage, surlignage, checklist, annuler/rétablir ; durcissement des recherches Brave et de la détection horaire. Recette et certification encore nécessaires.

@@ -51,3 +51,8 @@ history = stepCollaborationDraft(history,"**A** B","undo");
 history = recordCollaborationDraft(history,"**A**","C");
 assert.equal(history.future.length,0);
 console.log("PASS #1243: inline marks and bounded undo/redo, external reset.");
+
+assert.deepEqual(parseCollaborationInline("[[color:red]]Alerte[[/color]]"), [{kind:"color",color:"red",text:"Alerte"}]);
+assert.deepEqual(parseCollaborationInline("[[color:expression()]]A[[/color]]"), [{kind:"text",text:"[[color:expression()]]A[[/color]]"}]);
+assert.deepEqual(parseCollaborationInline("**gras** *italique* ++U++ ==S=="), [{kind:"strong",text:"gras"},{kind:"text",text:" "},{kind:"em",text:"italique"},{kind:"text",text:" "},{kind:"underline",text:"U"},{kind:"text",text:" "},{kind:"highlight",text:"S"}]);
+console.log("PASS #1243: allowlisted palette and existing formatting.");

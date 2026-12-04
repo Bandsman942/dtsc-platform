@@ -1,8 +1,16 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { parseCollaborationInline, parseCollaborationText } from "@/lib/collaboration-text-format";
+import { parseCollaborationInline, parseCollaborationText, type CollaborationColor } from "@/lib/collaboration-text-format";
 import { cn } from "@/lib/utils";
+
+const COLOR_STYLES: Record<CollaborationColor, string> = {
+  blue: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-100",
+  green: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100",
+  red: "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-100",
+  amber: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100",
+  violet: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-100",
+};
 
 /** A single, text-only render path for the sent message and its draft preview.
  * The caller supplies permission-aware mentions/links when displaying a persisted message. */
@@ -11,6 +19,7 @@ export function CollaborationFormattedText({ content, renderText = (text) => tex
     return parseCollaborationInline(content).map((part, index) => {
       if (part.kind === "code") return <code key={index} className="rounded bg-current/10 px-1 font-mono">{part.text}</code>;
       const children = renderText(part.text);
+      if (part.kind === "color") return <span key={index} className={cn("rounded-sm px-0.5", COLOR_STYLES[part.color])}>{children}</span>;
       if (part.kind === "strong") return <strong key={index}>{children}</strong>;
       if (part.kind === "em") return <em key={index}>{children}</em>;
       if (part.kind === "strike") return <s key={index}>{children}</s>;
