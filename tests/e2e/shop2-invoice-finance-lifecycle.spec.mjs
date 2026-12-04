@@ -3976,6 +3976,22 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       expect(check.status(),await check.text()).toBe(200);
       expect(await check.json()).toMatchObject({currencyCode:fxCurrency,unitCost:"7",totalCost:"14",creditTotal:"14",canSubmitRequest:true,
         historicalFx:{functionalCurrencyCode:fixture.currencyCode,rate:"2.5",functionalAmount:"35",basis:"ORIGINAL_ACQUISITION"}});
+      const fxPage=await context.owner.newPage();
+      try{
+        for(const width of [320,1440]){
+          await fxPage.setViewportSize({width,height:900});
+          await fxPage.goto("/enterprise-modules/SUPPLIERS_PURCHASES?purchase="+encodeURIComponent(purchase.id)+"&returnMovement="+encodeURIComponent(origin.id));
+          await fxPage.getByRole("button",{name:/^(Vérifier un retour fournisseur|Check supplier return)$/}).click();
+          const form=fxPage.locator("[data-supplier-return-preflight]");
+          await form.getByRole("textbox",{name:/Quantité à retourner|Quantity to return/}).fill("2");
+          await form.getByRole("button",{name:/^(Vérifier|Check)$/}).click();
+          const evidence=form.locator("[data-supplier-return-fx-basis]");
+          await expect(evidence).toBeVisible();
+          await expect(evidence.locator("[data-supplier-return-fx-rate]")).toHaveText(new RegExp("1 "+fxCurrency+" = 2[.,]5 "+fixture.currencyCode));
+          await expect(evidence.locator("[data-supplier-return-fx-amount]")).toHaveText("35 "+fixture.currencyCode);
+          expect(await fxPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+        }
+      }finally{await fxPage.close();}
       const submitted=await post(context.owner,path+"?action=submit-supplier-return",{movementId:origin.id,quantity:"2",reason:"Historical foreign acquisition return",approverUserId:fixture.settler.id,idempotencyKey:key});
       expect(submitted.status,JSON.stringify(submitted.body)).toBe(201);
       const id=submitted.body.request.id;
@@ -3983,6 +3999,21 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       expect(coordination.status()).toBe(200);
       const review=await coordination.json();
       expect(review.versions[0].snapshotJson.historicalFx).toMatchObject({functionalCurrencyCode:fixture.currencyCode,rate:"2.5",functionalAmount:"35",receiptJournalId:receiptJournal.id,invoiceJournalId:billJournal.id});
+      const readTrace=async()=>{
+        const response=await context.owner.request.get(path+"?view=receipt-lots&movementId="+encodeURIComponent(origin.id));
+        expect(response.status()).toBe(200);return (await response.json()).items[0];
+      };
+      const expectedDisplay={functionalCurrencyCode:fixture.currencyCode,rate:"2.5",functionalAmount:"35",basis:"ORIGINAL_ACQUISITION"};
+      expect((await readTrace()).supplierReturnRequest.historicalFx).toEqual(expectedDisplay);
+      const approvalPage=await context.settler.newPage();
+      try{
+        await approvalPage.setViewportSize({width:390,height:900});
+        await approvalPage.goto("/enterprise-modules/VALIDATIONS?approval="+encodeURIComponent(submitted.body.approvalId));
+        const evidence=approvalPage.locator("[data-supplier-return-fx-basis]");
+        await expect(evidence).toBeVisible();
+        await expect(evidence.locator("[data-supplier-return-fx-amount]")).toHaveText("35 "+fixture.currencyCode);
+        expect(await approvalPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+      }finally{await approvalPage.close();}
       const decision=await post(context.settler,base+"/approvals/"+submitted.body.approvalId+"/actions",{action:"APPROVE",revision:review.approval.revision,reviewedVersionId:review.versions[0].id});
       expect(decision.status,JSON.stringify(decision.body)).toBe(200);
       const approved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id}});
@@ -4065,6 +4096,7 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       expect(credited.status,JSON.stringify(credited.body)).toBe(200);
       const complete=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id}});
       expect(complete.status).toBe("RECONCILED");
+      expect((await readTrace()).supplierReturnHistory.find(row=>row.id===id).historicalFx).toEqual(expectedDisplay);
       const creditJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:complete.creditJournalEntryId},include:{lines:true}});
       expect(creditJournal.totalDebit.eq(35)&&creditJournal.totalCredit.eq(35)&&creditJournal.lines.every(line=>line.exchangeRate.eq(fxRate)&&line.transactionAmount.eq(14))).toBe(true);
       const settledPayable=await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:invoice.id}});

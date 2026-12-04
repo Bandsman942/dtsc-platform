@@ -2617,3 +2617,13 @@ await import("./qa-inventory-recall-retry-route-1212.mjs");
 await import("./qa-inventory-recall-failsafe-1212.mjs");
 await import("./qa-supplier-claim-compensation-inverse-1212.mjs");
 await import("./qa-supplier-compensation-reversed-allocation-1212.mjs");
+
+// Exact immutable terms, no internal account or journal IDs.
+{
+ const display=load("lib/enterprise/inventory/supplier-return-fx-display.ts");
+ const expected={functionalCurrencyCode:"CDF",rate:"2800.125000000001",functionalAmount:"39201.750001",basis:"ORIGINAL_ACQUISITION"};
+ const snapshot={historicalFx:{...expected,receiptJournalId:"private-receipt",invoiceJournalId:"private-invoice",payableAccountId:"private-account"}};
+ assert.equal(JSON.stringify(display.readSupplierReturnHistoricalFxSnapshot(snapshot)),JSON.stringify(expected));
+ for(const bad of [null,{},[],{historicalFx:{...expected,rate:"0"}},{historicalFx:{...expected,rate:2.5}},{historicalFx:{...expected,rate:"1.0000000000001"}},{historicalFx:{...expected,functionalAmount:"-1"}},{historicalFx:{...expected,functionalCurrencyCode:"cdf"}}])assert.equal(display.readSupplierReturnHistoricalFxSnapshot(bad),null);
+ console.log("Supplier return FX display: exact immutable terms, no internal account or journal IDs");
+}

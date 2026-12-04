@@ -1,3 +1,7 @@
+## 2026-12-04 — #1212 lot 7 / 2D.3u (DRAFT)
+
+- Valorisation historique FX visible dans le préflight, la version soumise et l'historique autorisé.
+
 ## 2026-12-04 — #1212 lot 2D.3t (DRAFT)
 
 - Correction du champ obligatoire `createdByUserId` dans la fixture du fournisseur indépendant ; aucune assertion modifiée.

@@ -11,6 +11,7 @@ import { proveSupplierReturnClaimCapacityTx } from "@/lib/enterprise/accounting/
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import { formatEnterpriseBusinessDate, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
 import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
+import { readSupplierReturnHistoricalFxSnapshot } from "@/lib/enterprise/inventory/supplier-return-fx-display";
 import { assertSupplierReturnAccess, inspectSupplierReturnTx } from "@/lib/enterprise/inventory/supplier-return-preflight";
 import { withdrawApprovedSupplierReturn, supplierReturnWithdrawalSchema, dispatchSupplierReturn, supplierReturnDispatchSchema, requireSupplierReturnParticipantAccess, submitSupplierReturnRequest, supplierReturnApprovalCandidates, supplierReturnRequestSchema, SUPPLIER_RETURN_TARGET } from "@/lib/enterprise/inventory/supplier-return-request-service";
 import { notifyUser } from "@/lib/notifications";
@@ -162,6 +163,12 @@ export async function GET(req: Request, { params }: Params) {
       resolveEnterpriseModuleCapabilities({organizationId,userId:session.userId,moduleCode:"FINANCE_PAYABLES"}),
     ]) : [null,null];
     const authorizedRequests = requests.filter(request=>requestApprovals.some(approval=>approval.targetEntityId===request.id));
+    // Only previously authorized approval participants; no internal GL IDs.
+    const versions=requestApprovals.length?await prisma.enterpriseApprovalSubmissionVersion.findMany({
+      where:{organizationId,approvalId:{in:requestApprovals.map(approval=>approval.id)},versionNumber:1},
+      select:{approvalId:true,snapshotJson:true},
+    }):[];
+    const historicalFxByApproval=new Map(versions.map(version=>[version.approvalId,readSupplierReturnHistoricalFxSnapshot(version.snapshotJson)]));
     const creditIds=authorizedRequests.flatMap(request=>request.supplierCreditNoteId?[request.supplierCreditNoteId]:[]);
     const [currentCredits,creditReplacements]=creditIds.length?await Promise.all([
       prisma.enterpriseSupplierCreditNote.findMany({where:{organizationId,id:{in:creditIds}},select:{id:true,status:true,revision:true,createdByUserId:true,postedAt:true}}),
@@ -176,7 +183,10 @@ export async function GET(req: Request, { params }: Params) {
       const supplement=supplementByLine.get(request.supplierInvoiceItemId);
       const credit=request.supplierCreditNoteId?creditById.get(request.supplierCreditNoteId):null;
       const replaced=request.supplierCreditNoteId?replacementById.get(request.supplierCreditNoteId):null;
+      const approvalId=requestApprovals.find(approval=>approval.targetEntityId===request.id)?.id||null;
+      const historicalFx=approvalId?historicalFxByApproval.get(approvalId):null;
       return [request.sourceMovementId, {
+      ...(historicalFx?{historicalFx}:{}),
       id:request.id, reference:request.reference,status:request.status,quantity:request.quantity,revision:request.revision,unitCost:request.unitCost,creditUnitPrice:request.commercialUnitPrice||supplement?.originalUnitCost||request.unitCost,commercialQuantity:request.commercialQuantity,commercialUnitCode:request.commercialUnitCode,nonrecoverableTaxAmount:request.commercialQuantity?request.commercialCapitalizedTax:supplement?request.totalCost.minus(request.quantity.times(supplement.originalUnitCost)):new Prisma.Decimal(0),totalCost:request.totalCost,recoverableTaxAmount:request.recoverableTaxAmount,creditTotal:request.totalCost.plus(request.recoverableTaxAmount),currencyCode:request.currencyCode,
       settlementPayableAmount:request.settlementPayableAmount,settlementClaimAmount:request.settlementClaimAmount,
       dispatchReference:request.dispatchReference,dispatchedAt:request.dispatchedAt,dispatchBusinessDate:request.dispatchedAt && businessContext ? formatEnterpriseBusinessDate(request.dispatchedAt,businessContext.timezone) : null,supplierCreditNoteId:request.supplierCreditNoteId,supplierCreditReference:request.supplierCreditReference,
@@ -187,7 +197,7 @@ export async function GET(req: Request, { params }: Params) {
       canReplaceCredit:financePayables?.canCreate===true && request.status==="DISPATCHED" && credit?.status==="REJECTED" && !credit.postedAt && credit.createdByUserId===session.userId,
       supplierCreditStatus:credit?.status||null,supplierCreditRevision:credit?.revision||null,
       previousCreditNoteId:replaced?.previousCreditNoteId||null,previousSupplierCreditReference:replaced?.previousSupplierReference||null,
-      approvalId:requestApprovals.find((approval) => approval.targetEntityId === request.id)?.id || null,
+      approvalId,
     }] as const;});
     type ProjectedRequest=(typeof projectedRequests)[number][1];
     const requestByMovement=new Map<string,ProjectedRequest>();

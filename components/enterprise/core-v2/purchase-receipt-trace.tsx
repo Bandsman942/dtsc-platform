@@ -9,8 +9,10 @@ import { StatusBadge } from "@/components/workspace/status-badge";
 import { formatEnterpriseDate } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { purchaseFormGuidance, type PurchaseFormGuidanceKey } from "@/lib/enterprise/purchase-form-i18n";
 import { isInventoryQuantityInputValid } from "@/lib/enterprise/inventory/quantity-display";
+import type { SupplierReturnHistoricalFxDisplay } from "@/lib/enterprise/inventory/supplier-return-fx-display";
+import { SupplierReturnHistoricalFxCard } from "@/components/enterprise/core-v2/supplier-return-historical-fx-card";
 
-type ReturnRequestSummary = { id?: string; reference: string; status: string; quantity: string; commercialQuantity?: string | null; commercialUnitCode?: string | null; approvalId: string | null; revision?: number; unitCost?: string; creditUnitPrice?: string; nonrecoverableTaxAmount?: string; totalCost?: string; recoverableTaxAmount?: string; creditTotal?: string; settlementPayableAmount?: string|null; settlementClaimAmount?: string|null; currencyCode?: string; canDispatch?: boolean; canWithdraw?: boolean; canCreateCredit?: boolean; canReplaceCredit?: boolean; supplierCreditStatus?: string|null; supplierCreditRevision?: number|null; previousCreditNoteId?: string|null; previousSupplierCreditReference?: string|null; dispatchReference?: string | null; dispatchedAt?: string | null; dispatchBusinessDate?: string | null; supplierCreditNoteId?: string | null; supplierCreditReference?: string | null; supplierInvoiceId?: string; supplierInvoiceItemId?: string };
+type ReturnRequestSummary = { historicalFx?: SupplierReturnHistoricalFxDisplay; id?: string; reference: string; status: string; quantity: string; commercialQuantity?: string | null; commercialUnitCode?: string | null; approvalId: string | null; revision?: number; unitCost?: string; creditUnitPrice?: string; nonrecoverableTaxAmount?: string; totalCost?: string; recoverableTaxAmount?: string; creditTotal?: string; settlementPayableAmount?: string|null; settlementClaimAmount?: string|null; currencyCode?: string; canDispatch?: boolean; canWithdraw?: boolean; canCreateCredit?: boolean; canReplaceCredit?: boolean; supplierCreditStatus?: string|null; supplierCreditRevision?: number|null; previousCreditNoteId?: string|null; previousSupplierCreditReference?: string|null; dispatchReference?: string | null; dispatchedAt?: string | null; dispatchBusinessDate?: string | null; supplierCreditNoteId?: string | null; supplierCreditReference?: string | null; supplierInvoiceId?: string; supplierInvoiceItemId?: string };
 type TraceRow = {
   supplierReturnRequest?: ReturnRequestSummary | null;
   supplierReturnHistory?: ReturnRequestSummary[];
@@ -22,7 +24,7 @@ type TraceRow = {
 };
 type TraceResponse = { items: TraceRow[]; canCheckSupplierReturn?: boolean; pagination: { page: number; pageSize: number; total: number; pageCount: number } };
 
-type ReturnPreview = { eligible: true; readOnly: true; settlement: { payableReduction: string; supplierClaim: string; remainingPayable: string; requiresSupplierClaim: boolean; paymentProof: "NOT_REQUIRED" | "PROVEN" | "UNPROVEN"; claimReady: boolean }; quantity: string; commercialQuantity?: string; commercialUnitCode?: string; remaining: string; unitCost: string; creditUnitPrice: string; nonrecoverableTaxAmount: string; totalCost: string; recoverableTaxAmount: string; creditTotal: string; currencyCode: string; receiptReference: string; invoiceReference: string; canSubmitRequest?: boolean };
+type ReturnPreview = { historicalFx?: SupplierReturnHistoricalFxDisplay; eligible: true; readOnly: true; settlement: { payableReduction: string; supplierClaim: string; remainingPayable: string; requiresSupplierClaim: boolean; paymentProof: "NOT_REQUIRED" | "PROVEN" | "UNPROVEN"; claimReady: boolean }; quantity: string; commercialQuantity?: string; commercialUnitCode?: string; remaining: string; unitCost: string; creditUnitPrice: string; nonrecoverableTaxAmount: string; totalCost: string; recoverableTaxAmount: string; creditTotal: string; currencyCode: string; receiptReference: string; invoiceReference: string; canSubmitRequest?: boolean };
 
 function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefresh }: { organizationId: string; purchaseId: string; row: TraceRow; locale: string; onRefresh: () => void }) {
   const t = (key: PurchaseFormGuidanceKey) => purchaseFormGuidance(locale, key);
@@ -69,7 +71,7 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
       const body = await response.json();
       if (!response.ok || body.ok !== true || !body.request) { setError(typeof body.message === "string" ? body.message : t("returnRequestFailed")); return; }
       setRequest({ id:body.request.id, reference: body.request.reference, status: body.request.status, quantity: body.request.quantity, commercialQuantity:preview.commercialQuantity, commercialUnitCode:preview.commercialUnitCode, approvalId: body.approvalId, revision:body.request.revision, unitCost:preview.unitCost, creditUnitPrice:preview.creditUnitPrice, nonrecoverableTaxAmount:preview.nonrecoverableTaxAmount, totalCost:preview.totalCost, recoverableTaxAmount:preview.recoverableTaxAmount, creditTotal:preview.creditTotal, settlementPayableAmount:body.request.settlementPayableAmount,settlementClaimAmount:body.request.settlementClaimAmount,currencyCode:preview.currencyCode });
-      setPreview(null); setOpen(false); setMessage(t("returnRequestSubmitted"));
+      setPreview(null); setOpen(false); setMessage(t("returnRequestSubmitted")); onRefresh();
     } catch { setError(t("returnRequestFailed")); }
     finally { setBusy(false); }
   }
@@ -130,6 +132,7 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
       <p>{t("returnCreditAmount")} : <strong>{money(request.creditTotal||request.totalCost,request.currencyCode)}</strong></p>
       {request.settlementClaimAmount&&Number(request.settlementClaimAmount)>0?<><p>{t("returnSettlementPayableReduction")} : <strong>{money(request.settlementPayableAmount||"0",request.currencyCode)}</strong></p><p>{t("returnSettlementClaim")} : <strong>{money(request.settlementClaimAmount,request.currencyCode)}</strong></p></>:null}
     </div>:null}
+    {row.supplierReturnRequest?.id===request.id&&row.supplierReturnRequest?.historicalFx&&request.currencyCode?<SupplierReturnHistoricalFxCard value={row.supplierReturnRequest.historicalFx} currencyCode={request.currencyCode} locale={locale}/>:null}
     {request.dispatchReference?<p className="break-words">{t("returnDispatchReference")} : {request.dispatchReference}</p>:null}
     {request.supplierCreditReference?<p className="break-words">{t("returnCreditReference")} : {request.supplierCreditReference}</p>:null}
     {request.status==="CANCELLED"?<p className="text-dtsc-muted">{t("returnWithdrawHistory")}</p>:null}
@@ -181,6 +184,7 @@ function SupplierReturnCheck({ organizationId, purchaseId, row, locale, onRefres
         {Number(preview.recoverableTaxAmount)>0?<p>{t("returnCreditRecoverableTax")} : <strong>{money(preview.recoverableTaxAmount,preview.currencyCode)}</strong></p>:null}
         {Number(preview.nonrecoverableTaxAmount)>0?<p>{t("returnCreditCapitalizedTax")} : <strong>{money(preview.nonrecoverableTaxAmount,preview.currencyCode)}</strong></p>:null}
         <p>{t("returnCreditAmount")} : <strong>{money(preview.creditTotal,preview.currencyCode)}</strong></p>
+        {preview.historicalFx?<SupplierReturnHistoricalFxCard value={preview.historicalFx} currencyCode={preview.currencyCode} locale={locale}/>:null}
         <p className="break-words">{t("returnCheckInvoice")} : {preview.invoiceReference}</p>
         <p>{t("returnSettlementPayableReduction")} : <strong>{money(preview.settlement.payableReduction, preview.currencyCode)}</strong></p>
         <p>{t("returnSettlementRemainingPayable")} : <strong>{money(preview.settlement.remainingPayable, preview.currencyCode)}</strong></p>
@@ -271,12 +275,13 @@ export function PurchaseReceiptTrace({ organizationId, purchaseId, locale, focus
                 {previous.commercialQuantity?<span>{t("returnCommercialQuantity")} : {previous.commercialQuantity} {previous.commercialUnitCode}</span>:null}
                 {previous.creditTotal&&previous.currencyCode?<span>{t("returnCreditAmount")} : {new Intl.NumberFormat(locale,{style:"currency",currency:previous.currencyCode,maximumFractionDigits:6}).format(Number(previous.creditTotal))}</span>:null}
                 {previous.settlementClaimAmount&&previous.currencyCode?<span>{t("returnSettlementRecognized")} : {new Intl.NumberFormat(locale,{style:"currency",currency:previous.currencyCode,maximumFractionDigits:6}).format(Number(previous.settlementClaimAmount))}</span>:null}
+                {previous.historicalFx&&previous.currencyCode?<SupplierReturnHistoricalFxCard value={previous.historicalFx} currencyCode={previous.currencyCode} locale={locale}/>:null}
                 {previous.dispatchReference?<span className="break-words">{t("returnDispatchReference")} : {previous.dispatchReference}</span>:null}
                 {previous.supplierCreditNoteId?<a className="w-fit break-words text-dtsc-blue underline" href={`/enterprise-modules/FINANCE_PAYABLES?supplierCreditNoteId=${encodeURIComponent(previous.supplierCreditNoteId)}`}>{t("returnCreditReview")} · {previous.supplierCreditReference}</a>:null}
                 {previous.approvalId?<a className="w-fit break-words text-dtsc-blue underline" href={`/enterprise-modules/VALIDATIONS?approval=${encodeURIComponent(previous.approvalId)}`}>{t("returnRequestReview")}</a>:null}
               </div>)}</div>
             </details>:null}
-            {lot && result?.canCheckSupplierReturn ? <SupplierReturnCheck organizationId={organizationId} purchaseId={purchaseId} row={row} locale={locale} onRefresh={() => void load(result.pagination.page,appliedSearch)} /> : null}
+            {lot && result?.canCheckSupplierReturn ? <SupplierReturnCheck key={organizationId+":"+row.id+":"+(row.supplierReturnRequest?.id||"none")+":"+(row.supplierReturnRequest?.revision||0)+":"+(row.supplierReturnRequest?.supplierCreditRevision||0)} organizationId={organizationId} purchaseId={purchaseId} row={row} locale={locale} onRefresh={() => void load(result.pagination.page,appliedSearch)} /> : null}
           </article>;
         })}
       </div>

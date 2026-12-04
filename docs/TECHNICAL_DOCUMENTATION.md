@@ -1,3 +1,5 @@
+> **#1212 lot 7 / 2D.3u (DRAFT)** : scénario FX étendu validé sur 9a2fe83 ; projection et présentation de la valorisation historique dans Achats/Validations. CI requise.
+
 > **#1212 lot 2D.3t (DRAFT, fixture corrigée)** : premier scénario FX HTTP validé sur d36e06c ; nouvelle projection métier et recette de protection/libération des opérations intercalaires, CI requise.
 
 > **#1212 lot 2D.3s (DRAFT)** : recette FX dans un tenant CI isolé et preuve de la valorisation historique dans la version soumise à approbation. CI requise.
