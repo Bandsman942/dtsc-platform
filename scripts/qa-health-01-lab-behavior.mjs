@@ -152,3 +152,75 @@ assignment.availabilityStatus="AVAILABLE";assignment.status="ARCHIVED";assert.eq
 assignment.status="ACTIVE";assignment.organizationId="org-b";assert.equal((await permission()).length,0);
 assignment.organizationId="org-a";assignment.permissionsJson=["health.laboratory.view_sensitive",null,3];assert.equal((await permission()).length,1);
 console.log("HEALTH-01 #1234: nested PHI redaction and clinical suspension behavior");
+
+
+// Exercise actual HTTP handlers with fake clinical data and mocked persistence.
+// The real Zod schemas, RBAC resolver and projection are used.
+let canView=false, suspended=false, failure=false, calls=0, patientReads=0, consultationReads=0;
+let auditRows=[];
+const mockUser={userId:"actor"};
+const routeDb={
+  healthStaffAssignment:{findFirst:async({where})=>where.organizationId==="org-a"&&where.userId==="actor"&&where.status==="ACTIVE"&&!suspended?{
+    permissionsJson:["health.laboratory.update_request","health.laboratory.correct_validated_result",...(canView?["health.laboratory.view_sensitive"]:[])]
+  }:null},
+  healthLabRequest:{
+    findFirst:async({where,include})=>{
+      assert.equal(where.organizationId,"org-a");
+      assert.notEqual(include.patient,true);assert.notEqual(include.consultation,true);
+      assert.equal(include.patient.select.knownAllergies,undefined);
+      assert.equal(include.consultation.select.chiefComplaint,canView);
+      return fixture;
+    },
+    findMany:async({where,include})=>{assert.equal(where.organizationId,"org-a");assert.equal(include.consultation.select.chiefComplaint,undefined);return [fixture]},
+  },
+  healthPatient:{findMany:async()=>{patientReads++;return []}},
+  healthConsultation:{findMany:async()=>{consultationReads++;return []}},
+  healthLabTestCatalog:{findMany:async()=>[]},
+};
+const routeLoad=workflowTestLoader({
+  "next/server":{NextResponse:{json:(data,init={})=>Response.json(data,init)}},
+  "@/lib/auth":{getSession:async()=>mockUser},
+  "@/lib/audit":{writeAuditLog:async(row)=>auditRows.push(row.metadata),writeApiLog:async()=>{}},
+  "@/lib/prisma":{prisma:routeDb},
+  "@/lib/enterprise-sector-templates":{ENTERPRISE_MANAGER_ROLES:new Set(["OWNER"]),requireEnterpriseMembership:async(_session,org)=>org==="org-a"?{role:"OWNER",organization:{sectorCode:"HEALTH_CARE"}}:null,canAccessEnterpriseModule:async()=>true},
+  "@/lib/rate-limit":{getRateLimitKey:()=> "test",rateLimit:async()=>({ok:true})},
+  "@/lib/request-security":{isSameOriginRequest:()=>true},
+  "@/lib/health-staff":{listAssignableHealthStaff:async()=>[]},
+  "@/lib/health-laboratory":{...lab,
+    updateHealthLabRequest:async()=>{calls++;if(failure)throw Error(privateText);return fixture},
+    actionHealthLabRequest:async()=>{calls++;if(failure)throw Error(privateText);return fixture},
+  },
+});
+const prefix="@/app/api/enterprise/[organizationId]/healthcare/laboratory";
+const detailRoute=routeLoad(prefix+"/[requestId]/route");
+const actionRoute=routeLoad(prefix+"/[requestId]/actions/route");
+const listRoute=routeLoad(prefix+"/route");
+const params=(org="org-a")=>({params:Promise.resolve({organizationId:org,requestId:"lab-test"})});
+const request=(method="GET",body)=>new Request("https://test.invalid/lab",{method,...(body?{body:JSON.stringify(body),headers:{"Content-Type":"application/json"}}:{})});
+const noLeak=async(response,status)=>{
+  assert.equal(response.status,status);
+  assert.equal(response.headers.get("Cache-Control"),"private, no-store");
+  assert.ok(!(await response.text()).includes(privateText));
+};
+await noLeak(await detailRoute.GET(request(),params()),200);
+await noLeak(await listRoute.GET(request(),params()),200);
+assert.equal(patientReads,0);assert.equal(consultationReads,0);
+await noLeak(await detailRoute.PATCH(request("PATCH",{reason:privateText}),params()),200);
+await noLeak(await actionRoute.POST(request("POST",{action:"correct_result",reason:privateText}),params()),200);
+assert.equal(calls,2);assert.ok(!JSON.stringify(auditRows).includes(privateText));
+failure=true;
+await noLeak(await detailRoute.PATCH(request("PATCH",{reason:privateText}),params()),409);
+await noLeak(await actionRoute.POST(request("POST",{action:"correct_result",reason:privateText}),params()),409);
+failure=false;canView=true;
+const allowedDetail=await detailRoute.GET(request(),params());
+assert.equal(allowedDetail.status,200);assert.equal((await allowedDetail.json()).request.resultText,privateText);
+assert.equal((await listRoute.GET(request(),params())).status,200);
+assert.equal(consultationReads,1);
+suspended=true;canView=false;
+await noLeak(await detailRoute.GET(request(),params()),200);
+const countBefore=calls;
+assert.equal((await detailRoute.PATCH(request("PATCH",{reason:privateText}),params())).status,403);
+assert.equal((await actionRoute.POST(request("POST",{action:"correct_result",reason:privateText}),params())).status,403);
+assert.equal(calls,countBefore);
+assert.equal((await detailRoute.GET(request(),params("org-b"))).status,403);
+console.log("HEALTH-01 #1234: real GET/PATCH/action handlers, masking, denied writes and sanitized errors");
