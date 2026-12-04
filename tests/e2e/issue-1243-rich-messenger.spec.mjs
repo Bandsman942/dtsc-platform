@@ -11,10 +11,13 @@ async function login(context, address, secret, org) {
     throw new Error("Requires the isolated synthetic acceptance environment");
   }
   const response = await context.request.post(baseUrl + "/api/auth/sign-in", {
-    data: {email: address, password: secret, ...(org ? {organizationId: org} : {}), next: "/collaborators"},
+    data: {email: address, password: secret, organizationId: org || "", next: "/collaborators"},
     headers: {origin: baseUrl, referer: baseUrl + "/auth/sign-in"},
   });
-  expect(response.ok(), "Synthetic authentication failed").toBeTruthy();
+  const payload = await response.json().catch(() => ({}));
+  expect(response.ok(), `Synthetic authentication HTTP ${response.status()}: ${payload.error || "unknown"}`).toBeTruthy();
+  expect(payload.ok).toBe(true);
+  expect(payload.mfaRequired || payload.mfaEnrollmentRequired || false).toBe(false);
 }
 async function group(context, name) {
   const response = await context.request.post(baseUrl + "/api/collaborators/groups", {

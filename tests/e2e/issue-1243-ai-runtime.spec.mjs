@@ -20,10 +20,13 @@ function assertIsolated() {
 }
 async function login(context, email, password, org) {
   const r = await context.request.post(base + "/api/auth/sign-in", {
-    data: {email, password, ...(org ? {organizationId:org} : {}), next:"/dashboard"},
+    data: {email, password, organizationId: org || "", next:"/dashboard"},
     headers: {origin:base,referer:base+"/auth/sign-in"},
   });
-  expect(r.ok(),"Synthetic sign-in").toBeTruthy();
+  const payload = await r.json().catch(() => ({}));
+  expect(r.ok(),`Synthetic sign-in HTTP ${r.status()}: ${payload.error || "unknown"}`).toBeTruthy();
+  expect(payload.ok).toBe(true);
+  expect(payload.mfaRequired || payload.mfaEnrollmentRequired || false).toBe(false);
 }
 
 test("QA1243 actual Time MCP protocol, authentication, current instant and conversion", async ({request}) => {

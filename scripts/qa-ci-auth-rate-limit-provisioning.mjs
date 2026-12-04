@@ -6,6 +6,7 @@ const files = {
   signIn: "app/api/auth/sign-in/route.ts",
   accounting: ".github/workflows/accounting-acceptance.yml",
   shop2: ".github/workflows/shop2-behavioral.yml",
+  quality: ".github/workflows/quality-gates.yml",
   proxy: "scripts/ci-upstash-redis-rest-proxy.mjs",
   regression: "scripts/run-regression-qa-ci.mjs",
 };
@@ -131,4 +132,17 @@ for (const spec of shop2Specs) {
   }
 }
 
+const browserWorkflow = read(files.quality).split("  authenticated-browser-acceptance:\n")[1];
+if (!browserWorkflow) throw new Error("Authenticated browser CI job is missing");
+for (const token of ["image: redis:7-alpine", "UPSTASH_REDIS_REST_URL: http://127.0.0.1:8079", "UPSTASH_REDIS_REST_TOKEN:", "CI_REDIS_REST_TOKEN:", "node scripts/ci-upstash-redis-rest-proxy.mjs", "/healthz", "Stop isolated Redis REST proxy"]) {
+  requireToken(browserWorkflow, token, "authenticated browser Redis contract");
+}
+for (const name of ["Authenticated ERP browser acceptance", "UX-06 visual, WCAG and navigation budgets (synthetic ERP tenant)", "Hotfix 574 Finance owner acceptance", "Hotfix 576 Finance owner acceptance", "Public Experience V2 isolated browser acceptance"]) {
+  const reset = browserWorkflow.indexOf("- name: Reset isolated Redis before " + name + "\n");
+  const acceptance = browserWorkflow.indexOf("- name: " + name + "\n");
+  if (reset < 0 || acceptance <= reset) throw new Error("Missing isolated Redis reset before " + name);
+  const block = browserWorkflow.slice(reset, acceptance);
+  requireToken(block, '--data \'["FLUSHDB"]\'', name + " reset");
+  requireToken(block, "http://127.0.0.1:8079/", name + " loopback only");
+}
 console.log("QA CI auth rate-limit provisioning: OK — browser acceptances provision isolated Redis REST while Production remains fail-closed");
