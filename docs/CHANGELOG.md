@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 brouillons privés (DRAFT)
+
+- Sauvegarde/restauration/suppression explicites du texte par membership, migration additive, conflit de version et contrôle d'accès, test navigateur étendu.
+
 ## 2026-12-04 — #1243 durcissement de la recette (DRAFT)
 
 - Contrat transversal de non-rejeu étendu aux sites d'exécution autorisés, lecture de risque Télécom incluse et réduction des lectures répétées. Validation CI requise.

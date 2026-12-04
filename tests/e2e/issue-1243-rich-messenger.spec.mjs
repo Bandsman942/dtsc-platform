@@ -37,6 +37,19 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     const editor = pane.getByRole("textbox", {name: /écrire un message|write a message/i});
     await expect(editor).toBeVisible();
     await editor.fill("Draft A 1243");
+    await pane.getByRole("button",{name:/^(Brouillon privé|Private draft)$/}).click();
+    await page.getByRole("dialog").getByRole("button",{name:/Enregistrer le texte actuel|Save current text/}).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.reload();
+    await expect(editor).toBeVisible();
+    await pane.getByRole("button",{name:/^(Brouillon privé|Private draft)$/}).click();
+    await page.getByRole("dialog").getByRole("button",{name:/Restaurer et remplacer le texte|Restore and replace text/}).click();
+    await expect(editor).toHaveValue("Draft A 1243");
+    const draftUrl=baseUrl+"/api/collaborators/groups/"+first+"/draft";
+    const stored=(await (await context.request.get(draftUrl)).json()).draft;
+    expect(stored.content).toBe("Draft A 1243");
+    const badRevision=await context.request.put(draftUrl,{headers:{origin:baseUrl},data:{content:"stale",revision:"00000000-0000-4000-8000-000000000000"}});
+    expect(badRevision.status()).toBe(409);
     await page.locator('[data-conversation-id="' + second + '"]').click();
     await expect(editor).toHaveValue("");
     await editor.fill("Draft B 1243");
@@ -88,6 +101,7 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     try {
       await login(other, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD);
       expect((await other.request.get(baseUrl + "/api/collaborators/groups/" + first + "/messages")).status()).toBe(403);
+      expect((await other.request.get(draftUrl)).status()).toBe(403);
     } finally { await other.close(); }
   } finally { await context.close(); }
 });

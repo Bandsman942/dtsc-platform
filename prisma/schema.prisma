@@ -6618,6 +6618,8 @@ model CollaborationGroupMember {
   group     CollaborationGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  privateDraft CollaborationPrivateDraft?
+
   @@unique([groupId, userId])
   @@index([userId, status, updatedAt])
   @@index([groupId, role])

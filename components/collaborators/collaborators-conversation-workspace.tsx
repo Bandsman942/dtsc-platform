@@ -242,6 +242,8 @@ export function CollaboratorsConversationWorkspace(props: Props) {
   const [inviteSearch, setInviteSearch] = useState("");
   const [selectedInviteUserIds, setSelectedInviteUserIds] = useState<string[]>([]);
   const [feedback, setFeedback] = useState("");
+  const [savedDraft, setSavedDraft] = useState<{ groupId:string; local:string; remote:{content:string;revision:string}|null } | null>(null);
+  const [draftBusy, setDraftBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [directBlock, setDirectBlock] = useState<{ blockedByMe: boolean; blockedMe: boolean } | null>(null);
   const messageListRef = useRef<HTMLDivElement | null>(null);
@@ -256,6 +258,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
     activeGroupRef.current = groupId;
     groupEpochRef.current += 1;
     setMessages([]);
+    setSavedDraft(null);
     setVoices({});
     setLoadingOlder(false);
     setHasMore(false);
@@ -494,6 +497,38 @@ export function CollaboratorsConversationWorkspace(props: Props) {
       .map((member) => ({ kind: "USER" as const, member })));
     return suggestions;
   }, [activeGroup, canManage, content, currentUserId]);
+
+  async function openSavedDraft() {
+    if (!activeGroupId || draftBusy || sending) return;
+    const groupId = activeGroupId;
+    const epoch = groupEpochRef.current;
+    setDraftBusy(true);
+    try {
+      const response = await fetch(`/api/collaborators/groups/${groupId}/draft`, {cache:"no-store"});
+      if (!response.ok) throw new Error("draft");
+      const body = await response.json() as {draft:{content:string;revision:string}|null};
+      if (epoch !== groupEpochRef.current) return;
+      setSavedDraft({groupId,local:content,remote:body.draft});
+    } catch {
+      if (epoch === groupEpochRef.current) setFeedback(t("savedDraftError"));
+    } finally { setDraftBusy(false); }
+  }
+
+  async function persistSavedDraft(remove = false) {
+    const snapshot = savedDraft;
+    if (!snapshot || snapshot.groupId !== activeGroupId || draftBusy || sending || snapshot.local !== content) return;
+    setDraftBusy(true);
+    try {
+      const response = await fetch(`/api/collaborators/groups/${snapshot.groupId}/draft`, {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:remove ? "" : snapshot.local,revision:snapshot.remote?.revision || null})});
+      if (activeGroupRef.current !== snapshot.groupId) return;
+      if (response.status === 409) {setSavedDraft(null);setFeedback(t("savedDraftConflict"));return;}
+      if (!response.ok) throw new Error("draft");
+      setSavedDraft(null);
+      setFeedback(t(remove ? "savedDraftDeleted" : "savedDraftSaved"));
+    } catch {
+      if (activeGroupRef.current === snapshot.groupId) setFeedback(t("savedDraftError"));
+    } finally {setDraftBusy(false);}
+  }
 
   async function sendText() {
     if (!activeGroup || !content.trim() || sending || content.length > COLLABORATION_TEXT_LIMIT) return;
@@ -1055,11 +1090,23 @@ export function CollaboratorsConversationWorkspace(props: Props) {
               {messages.map((message) => <MessageBubble key={message.id} message={message} voice={voiceByMessage[message.id]} currentUserId={currentUserId} userPreferences={userPreferences} canManage={canManage} t={t} onReply={setReplyTo} onEdit={(item) => { setEditMessage(item); setEditContent(item.content); }} onDelete={(item) => void deleteMessage(item)} onInfo={(id) => void openReadInfo(id)} onReact={(item) => void toggleReaction(item)} onPin={(item) => void togglePin(item)} onReport={(item) => void reportMessage(item)} onAttachment={(id) => void openAttachment(id)} onJumpToMessage={(id) => void jumpToMessage(id)} onMention={setMentionAction} onMeetingChanged={() => loadMessages(activeGroup.id)} onError={setFeedback} />)}
               {!messages.length ? <p className="py-12 text-center text-sm font-semibold text-dtsc-muted">{t("noMessage")}</p> : null}
             </div>
-            <VoiceConversationComposer key={activeGroup.id} groupId={activeGroup.id} value={content} onChange={setContent} onSendText={sendText} onSendVoice={sendVoice} sending={sending} placeholder={t("writeMessage")} onError={setFeedback} labels={{ record: t("record"), cancel: t("cancel"), send: t("send"), recording: t("recording") }} before={<><input ref={attachmentInputRef} type="file" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); }} /><div className="mb-2 flex justify-end"><Button type="button" variant="outline" size="sm" disabled={sending} onClick={() => attachmentInputRef.current?.click()}><Paperclip className="h-4 w-4" />{collaborationExperienceT(userPreferences.locale, "conversationUiAttach")}</Button></div>{replyTo ? <div className="mb-2 flex items-center gap-2 rounded-xl border border-cyan-300/50 bg-cyan-400/10 px-3 py-2 text-xs"><span className="min-w-0 flex-1"><strong>{t("reply")} · {replyTo.author.name}</strong><span className="block truncate text-dtsc-muted">{replyTo.deletedAt ? "—" : replyTo.content}</span></span><button type="button" onClick={() => setReplyTo(null)}><X className="h-4 w-4" /></button></div> : null}{mentionSuggestions.length ? <div className="absolute bottom-20 left-3 z-20 w-[min(28rem,calc(100%-1.5rem))] rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-xl">{mentionSuggestions.map((suggestion) => suggestion.kind === "ALL" ? <button key="mention-all" type="button" onClick={() => insertMentionSuggestion(suggestion)} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-dtsc-soft"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-700"><AtSign className="h-4 w-4" /></span><span><strong className="block text-sm text-dtsc-ink">@tous</strong><span className="block text-xs text-dtsc-muted">{collaborationExperienceT(userPreferences.locale, "conversationUiNotifyEveryActiveMember")}</span></span></button> : <button key={suggestion.member.id} type="button" onClick={() => insertMentionSuggestion(suggestion)} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-dtsc-soft"><ConversationAvatar title={suggestion.member.user.name} avatarUrl={suggestion.member.user.avatarUrl} className="h-8 w-8" /><span className="min-w-0"><strong className="block truncate text-sm text-dtsc-ink">{suggestion.member.user.name}</strong><span className="block truncate text-xs text-dtsc-muted">{suggestion.member.user.jobTitle || suggestion.member.user.email}</span></span></button>)}</div> : null}</>} className="relative" />
+            <VoiceConversationComposer key={activeGroup.id} groupId={activeGroup.id} value={content} onChange={setContent} onSendText={sendText} onSendVoice={sendVoice} sending={sending} placeholder={t("writeMessage")} onError={setFeedback} labels={{ record: t("record"), cancel: t("cancel"), send: t("send"), recording: t("recording") }} before={<><input ref={attachmentInputRef} type="file" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); }} /><div className="mb-2 flex flex-wrap justify-end gap-1"><Button type="button" variant="ghost" size="sm" disabled={sending || draftBusy} onClick={() => void openSavedDraft()}>{t("savedDraft")}</Button><Button type="button" variant="outline" size="sm" disabled={sending} onClick={() => attachmentInputRef.current?.click()}><Paperclip className="h-4 w-4" />{collaborationExperienceT(userPreferences.locale, "conversationUiAttach")}</Button></div>{replyTo ? <div className="mb-2 flex items-center gap-2 rounded-xl border border-cyan-300/50 bg-cyan-400/10 px-3 py-2 text-xs"><span className="min-w-0 flex-1"><strong>{t("reply")} · {replyTo.author.name}</strong><span className="block truncate text-dtsc-muted">{replyTo.deletedAt ? "—" : replyTo.content}</span></span><button type="button" onClick={() => setReplyTo(null)}><X className="h-4 w-4" /></button></div> : null}{mentionSuggestions.length ? <div className="absolute bottom-20 left-3 z-20 w-[min(28rem,calc(100%-1.5rem))] rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-xl">{mentionSuggestions.map((suggestion) => suggestion.kind === "ALL" ? <button key="mention-all" type="button" onClick={() => insertMentionSuggestion(suggestion)} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-dtsc-soft"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-700"><AtSign className="h-4 w-4" /></span><span><strong className="block text-sm text-dtsc-ink">@tous</strong><span className="block text-xs text-dtsc-muted">{collaborationExperienceT(userPreferences.locale, "conversationUiNotifyEveryActiveMember")}</span></span></button> : <button key={suggestion.member.id} type="button" onClick={() => insertMentionSuggestion(suggestion)} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-dtsc-soft"><ConversationAvatar title={suggestion.member.user.name} avatarUrl={suggestion.member.user.avatarUrl} className="h-8 w-8" /><span className="min-w-0"><strong className="block truncate text-sm text-dtsc-ink">{suggestion.member.user.name}</strong><span className="block truncate text-xs text-dtsc-muted">{suggestion.member.user.jobTitle || suggestion.member.user.email}</span></span></button>)}</div> : null}</>} className="relative" />
           </>
         ) : <div className="flex h-full items-center justify-center p-6 text-center"><div><UsersRound className="mx-auto h-12 w-12 text-cyan-600" /><p className="mt-4 font-black text-dtsc-ink">{t("noConversation")}</p></div></div>}
       </main>
 
+      <Dialog open={Boolean(savedDraft)} title={t("savedDraft")} description={t("savedDraftHelp")} onClose={() => {if (!draftBusy) setSavedDraft(null);}}>
+        {savedDraft ? <div className="grid min-w-0 gap-3">
+          <div className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink">{savedDraft.remote?.content || t("savedDraftEmpty")}</div>
+          {savedDraft.local !== content ? <p role="alert" className="text-sm text-dtsc-muted">{t("formatDraftChanged")}</p> : null}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" disabled={draftBusy} onClick={()=>setSavedDraft(null)}>{t("cancel")}</Button>
+            <Button type="button" variant="outline" disabled={draftBusy || !savedDraft.remote || savedDraft.local !== content} onClick={()=>void persistSavedDraft(true)}>{t("savedDraftDelete")}</Button>
+            <Button type="button" variant="outline" disabled={draftBusy || !savedDraft.remote || savedDraft.local !== content || savedDraft.groupId !== activeGroupId} onClick={()=>{if(savedDraft.remote){setContent(savedDraft.remote.content);setMentionedUserIds([]);setReplyTo(null);setSavedDraft(null);}}}>{t("savedDraftRestore")}</Button>
+            <Button type="button" disabled={draftBusy || !content.trim() || content.length > COLLABORATION_TEXT_LIMIT || savedDraft.local !== content} onClick={()=>void persistSavedDraft()}>{t("savedDraftSave")}</Button>
+          </div>
+        </div> : null}
+      </Dialog>
       <Dialog open={filterDialogOpen} title={collaborationExperienceT(userPreferences.locale, "conversationUiConversationFilters")} onClose={() => { setFilterDialogOpen(false); setEditingCustomFilter(null); }}>
         <div className="grid gap-5">
           <form key={editingCustomFilter?.id || "new-filter"} onSubmit={saveCustomFilter} className="grid gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3">

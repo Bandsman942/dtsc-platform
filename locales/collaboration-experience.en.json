@@ -263,5 +263,15 @@
   "formatVisualEditor": "Visual editor",
   "formatVisualEditorHelp": "Visually edit simple formatting and tables. Messages remain text-based; complex styles may be simplified. Cancel preserves the original draft.",
   "formatVisualInvalid": "This content cannot be converted within the limits or contains an unsupported structure. Simplify it or cancel.",
-  "formatVisualApply": "Apply to draft"
+  "formatVisualApply": "Apply to draft",
+  "savedDraft": "Private draft",
+  "savedDraftHelp": "Explicitly save the text of this conversation to your account, or replace current text with the saved version. Reply targets and mention selections are not saved.",
+  "savedDraftError": "Unable to access the private draft. Please retry.",
+  "savedDraftConflict": "The draft changed on another device. Reopen it before editing.",
+  "savedDraftSaved": "Private draft saved.",
+  "savedDraftDeleted": "Saved draft deleted.",
+  "savedDraftEmpty": "No saved draft.",
+  "savedDraftDelete": "Delete saved version",
+  "savedDraftRestore": "Restore and replace text",
+  "savedDraftSave": "Save current text"
 }

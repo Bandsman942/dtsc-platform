@@ -143,3 +143,12 @@ model CollaborationConversationFilter {
   @@unique([userId, name])
   @@index([userId, position, updatedAt])
 }
+
+ // Private drafts belong to one membership, never the shared group/message projection.
+model CollaborationPrivateDraft {
+  memberId  String @id
+  content   String @db.VarChar(4000)
+  revision  String
+  updatedAt DateTime @updatedAt
+  member    CollaborationGroupMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+}

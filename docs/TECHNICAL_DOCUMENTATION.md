@@ -1,3 +1,5 @@
+> **#1243** : migration additive CollaborationPrivateDraft, GET/PUT `/api/collaborators/groups/[id]/draft`, membership actif, no-store, révision optimiste, suppression explicite et lors d'un envoi correspondant. Pas de stockage navigateur. Migration à certifier avant livraison.
+
 > **#1243** : mode visuel restreint via RichTextEditor, stockage textuel inchangé. Validation de compatibilité et de sécurité du mode visuel requise.
 
 > **#1243 tranche 6 (DRAFT)** : palette fermée, extraction de contenu de presse-papiers HTML inerte, limite de message et contrôles existants conservés. Recette requise.

@@ -263,5 +263,15 @@
   "formatVisualEditor": "Édition visuelle",
   "formatVisualEditorHelp": "Modifiez visuellement les formats simples et les tableaux. Le message reste textuel ; les styles complexes peuvent être simplifiés. Annuler conserve le brouillon initial.",
   "formatVisualInvalid": "Ce contenu ne peut pas être converti sans dépasser les limites ou perdre une structure non prise en charge. Simplifiez-le ou annulez.",
-  "formatVisualApply": "Appliquer au brouillon"
+  "formatVisualApply": "Appliquer au brouillon",
+  "savedDraft": "Brouillon privé",
+  "savedDraftHelp": "Enregistrez explicitement le texte de cette discussion sur votre compte, ou remplacez le texte actuel par la version enregistrée. Les réponses liées et sélections de mentions ne sont pas sauvegardées.",
+  "savedDraftError": "Impossible d’accéder au brouillon privé. Réessayez.",
+  "savedDraftConflict": "Le brouillon a changé sur un autre appareil. Rouvrez-le avant de modifier.",
+  "savedDraftSaved": "Brouillon privé enregistré.",
+  "savedDraftDeleted": "Brouillon enregistré supprimé.",
+  "savedDraftEmpty": "Aucun brouillon enregistré.",
+  "savedDraftDelete": "Supprimer la version enregistrée",
+  "savedDraftRestore": "Restaurer et remplacer le texte",
+  "savedDraftSave": "Enregistrer le texte actuel"
 }
