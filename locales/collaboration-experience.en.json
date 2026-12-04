@@ -248,5 +248,10 @@
   "formatCell": "Cell",
   "formatDraftChanged": "The draft has changed. Close and reopen the editor.",
   "formatTableInvalid": "Check the message length and remove vertical bars, tabs or line breaks from cells.",
-  "formatApplyTable": "Insert table"
+  "formatApplyTable": "Insert table",
+  "formatUnderline": "Underline",
+  "formatHighlight": "Highlight",
+  "formatChecklist": "Checklist",
+  "formatUndo": "Undo edit",
+  "formatRedo": "Redo edit"
 }

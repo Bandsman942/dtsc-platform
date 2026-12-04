@@ -290,21 +290,20 @@ async function createAgentLoopStream(input: AgentLoopInput) {
             // material. Never relay provider-proposed Brave arguments in that
             // context. Only a separate, explicit, safe PUBLIC search request
             // authored by the user can provide the actual outbound query.
-            if (externalBrave && classifiedPrivate &&
-              (!explicitPublicSearch || explicitPublicSearch.toolCode !== toolCode)) {
+            if (externalBrave && (!explicitPublicSearch || explicitPublicSearch.toolCode !== toolCode)) {
               await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep, kind: "TOOL", status: "DENIED", toolCode, reasonCode: "MCP_PUBLIC_DATA_ONLY" });
               messages.push({ role: "tool", toolCallId: toolCall.id, name: toolCode, content: buildAgentToolResultMessage({ toolCode, status: "DENIED", reasonCode: "MCP_PUBLIC_DATA_ONLY" }) });
               hasStructuredToolContext = true;
               continue;
             }
-            const isolatedPublicBrave = externalBrave && classifiedPrivate && explicitPublicSearch?.toolCode === toolCode;
+            const isolatedPublicBrave = externalBrave && explicitPublicSearch?.toolCode === toolCode;
             const execution = await executeAiTool({
               toolCode,
               args: isolatedPublicBrave ? explicitPublicSearch.args : toolCall.arguments ?? {},
               context: {
                 ...toolContextBase,
                 turnId: `${input.runId}:${currentStep}:${toolCallCount + 1}`,
-                ...(isolatedPublicBrave ? { dataClassifications: ["PUBLIC" as const] } : {}),
+                ...(isolatedPublicBrave && classifiedPrivate ? { dataClassifications: ["PUBLIC" as const] } : {}),
               },
             });
             toolCallCount += 1;

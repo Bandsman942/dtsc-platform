@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { collaborationExperienceT } from "@/lib/collaboration-experience-i18n";
 import { cn } from "@/lib/utils";
-import { COLLABORATION_TEXT_LIMIT, parseCollaborationText, serializeCollaborationTable, spreadsheetTextToMarkdown } from "@/lib/collaboration-text-format";
+import { COLLABORATION_TEXT_LIMIT, parseCollaborationText, serializeCollaborationTable, spreadsheetTextToMarkdown, newCollaborationDraftHistory, recordCollaborationDraft, stepCollaborationDraft } from "@/lib/collaboration-text-format";
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 
 type VoicePayload = { blob: Blob; durationMs: number; waveform: number[] };
@@ -109,6 +109,7 @@ export function VoiceConversationComposer({
   const [voiceCapabilities, setVoiceCapabilities] = useState<VoiceCapabilities>(DEFAULT_VOICE_CAPABILITIES);
   const [aiOpen, setAiOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
+  const [history, setHistory] = useState(() => newCollaborationDraftHistory(value));
   const [previewOpen, setPreviewOpen] = useState(false);
   const [tableDraft, setTableDraft] = useState<{ source: string; start: number; end: number; rows: string[][] } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
@@ -125,16 +126,35 @@ export function VoiceConversationComposer({
   const aiLocale = labels?.send === "Send" ? "en" : "fr";
   const aiT = (key: Parameters<typeof collaborationExperienceT>[1]) => collaborationExperienceT(aiLocale, key);
 
+  // Parent-driven changes (successful send, mention insertion, group state)
+  // must not allow undo to resurrect a message that has already been sent.
+  useEffect(() => {
+    setHistory(current => current.current === value ? current : newCollaborationDraftHistory(value));
+  }, [value]);
+
+  function updateDraft(next: string) {
+    setHistory(current => recordCollaborationDraft(current, value, next));
+    onChange(next);
+  }
+
+  function moveHistory(direction: "undo" | "redo") {
+    if (disabled || sending || aiBusy) return;
+    const next = stepCollaborationDraft(history, value, direction);
+    setHistory(next);
+    if (next.current !== value) onChange(next.current);
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  }
+
   function insertFormatting(prefix: string, suffix = "", fallback = "") {
     const field = textareaRef.current;
-    if (!field || disabled || sending) return;
+    if (!field || disabled || sending || aiBusy) return;
     const start = field.selectionStart;
     const end = field.selectionEnd;
     const selected = value.slice(start, end) || fallback;
     const inserted = prefix + selected + suffix;
     const next = value.slice(0, start) + inserted + value.slice(end);
     if (next.length > COLLABORATION_TEXT_LIMIT) { onError?.(aiT("formatMessageTooLong")); return; }
-    onChange(next);
+    updateDraft(next);
     window.requestAnimationFrame(() => {
       field.focus();
       field.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
@@ -146,11 +166,11 @@ export function VoiceConversationComposer({
   const tableResult = tableDraft && tableMarkdown !== null
     ? tableDraft.source.slice(0, tableDraft.start) + "\n" + tableMarkdown + "\n" + tableDraft.source.slice(tableDraft.end)
     : null;
-  const tableCanApply = Boolean(tableDraft && tableResult !== null && tableResult.length <= COLLABORATION_TEXT_LIMIT && value === tableDraft.source && !disabled && !sending);
+  const tableCanApply = Boolean(tableDraft && tableResult !== null && tableResult.length <= COLLABORATION_TEXT_LIMIT && value === tableDraft.source && !disabled && !sending && !aiBusy);
 
   function openTableEditor() {
     const field = textareaRef.current;
-    if (!field || disabled || sending) return;
+    if (!field || disabled || sending || aiBusy) return;
     const start = field.selectionStart;
     const end = field.selectionEnd;
     const selected = value.slice(start, end).trim();
@@ -270,7 +290,7 @@ export function VoiceConversationComposer({
       const body = await response.json().catch(() => null) as { content?: string; message?: string } | null;
       if (!response.ok || !body?.content) throw new Error(body?.message || aiT("aiComposeError"));
       if (!mountedRef.current) return;
-      onChange(body.content);
+      updateDraft(body.content);
       setAiOpen(false);
       if (action === "PROPOSE_REPLY") setReplyContext("");
       window.requestAnimationFrame(() => textareaRef.current?.focus());
@@ -300,7 +320,7 @@ export function VoiceConversationComposer({
       const content = await readTextResponse(response);
       if (!content) throw new Error(aiT("aiComposeError"));
       if (!mountedRef.current) return;
-      onChange(content);
+      updateDraft(content);
       setAgentInstruction("");
       setAiOpen(false);
       window.requestAnimationFrame(() => textareaRef.current?.focus());
@@ -443,14 +463,16 @@ export function VoiceConversationComposer({
           </div>
         ) : (
           <form
-            onSubmit={(event) => { event.preventDefault(); if (value.trim() && !textTooLong && !disabled && !sending) void onSendText(); }}
+            onSubmit={(event) => { event.preventDefault(); if (value.trim() && !textTooLong && !disabled && !sending && !aiBusy) void onSendText(); }}
             className="min-w-0 rounded-[1.55rem] border border-dtsc-border bg-dtsc-page p-2 shadow-[0_8px_28px_rgba(0,43,91,0.08)] focus-within:border-cyan-400/60 focus-within:shadow-[0_10px_34px_rgba(6,182,212,0.10)]"
           >
             <div className="flex min-w-0 flex-wrap items-center gap-1 px-1">
               <Button type="button" variant="ghost" size="sm" disabled={disabled || sending} aria-expanded={formatOpen} onClick={() => setFormatOpen(current => !current)}>{aiT("formatMessage")}</Button>
               {formatOpen ? <>
-                {([{ label: "formatBold", symbol: "B", prefix: "**", suffix: "**" }, { label: "formatItalic", symbol: "I", prefix: "*", suffix: "*" }, { label: "formatStrike", symbol: "S", prefix: "~~", suffix: "~~" }] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix, item.suffix)}>{item.symbol}</Button>)}
-                {([{label:"formatHeading", symbol:"H", prefix:"\n## ", suffix:"\n"}, {label:"formatList",symbol:"•",prefix:"\n- ",suffix:"\n"}, {label:"formatNumberedList",symbol:"1.",prefix:"\n1. ",suffix:"\n"}, {label:"formatQuote",symbol:"❝",prefix:"\n> ",suffix:"\n"}, {label:"formatCode",symbol:"<>",prefix:"`",suffix:"`"}] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix,item.suffix)}>{item.symbol}</Button>)}
+                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending || aiBusy || history.current !== value || !history.past.length} aria-label={aiT("formatUndo")} title={aiT("formatUndo")} onMouseDown={event => event.preventDefault()} onClick={() => moveHistory("undo")}>↶</Button>
+                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending || aiBusy || history.current !== value || !history.future.length} aria-label={aiT("formatRedo")} title={aiT("formatRedo")} onMouseDown={event => event.preventDefault()} onClick={() => moveHistory("redo")}>↷</Button>
+                {([{ label: "formatBold", symbol: "B", prefix: "**", suffix: "**" }, { label: "formatItalic", symbol: "I", prefix: "*", suffix: "*" }, { label: "formatStrike", symbol: "S", prefix: "~~", suffix: "~~" }, { label: "formatUnderline", symbol: "U", prefix: "++", suffix: "++" }, { label: "formatHighlight", symbol: "▧", prefix: "==", suffix: "==" }] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix, item.suffix)}>{item.symbol}</Button>)}
+                {([{label:"formatHeading", symbol:"H", prefix:"\n## ", suffix:"\n"}, {label:"formatList",symbol:"•",prefix:"\n- ",suffix:"\n"}, {label:"formatNumberedList",symbol:"1.",prefix:"\n1. ",suffix:"\n"}, {label:"formatQuote",symbol:"❝",prefix:"\n> ",suffix:"\n"}, {label:"formatChecklist",symbol:"☐",prefix:"\n- [ ] ",suffix:"\n"}, {label:"formatCode",symbol:"<>",prefix:"`",suffix:"`"}] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix,item.suffix)}>{item.symbol}</Button>)}
                 <Button type="button" variant="ghost" size="sm" disabled={disabled || sending} onMouseDown={event => event.preventDefault()} onClick={openTableEditor}>{aiT("formatTable")}</Button>
                 <Button type="button" variant="ghost" size="sm" disabled={!value.trim()} onClick={() => setPreviewOpen(true)}>{aiT("formatPreview")}</Button>
               </> : null}
@@ -458,7 +480,7 @@ export function VoiceConversationComposer({
             <textarea
               ref={textareaRef}
               value={value}
-              onChange={(event) => onChange(event.target.value)}
+              onChange={(event) => updateDraft(event.target.value)}
               onPaste={(event) => {
                 const markdown = spreadsheetTextToMarkdown(event.clipboardData.getData("text/plain"));
                 if (!markdown) return;
@@ -467,14 +489,19 @@ export function VoiceConversationComposer({
                 const start = field.selectionStart;
                 const next = value.slice(0, start) + "\n" + markdown + "\n" + value.slice(field.selectionEnd);
                 if (next.length > COLLABORATION_TEXT_LIMIT) { onError?.(aiT("formatMessageTooLong")); return; }
-                onChange(next);
+                updateDraft(next);
                 window.requestAnimationFrame(() => field.setSelectionRange(start + markdown.length + 2, start + markdown.length + 2));
               }}
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing) return;
-                if ((event.ctrlKey || event.metaKey) && ["b", "i"].includes(event.key.toLowerCase())) {
+                if ((event.ctrlKey || event.metaKey) && ["z", "y"].includes(event.key.toLowerCase())) {
                   event.preventDefault();
-                  const marker = event.key.toLowerCase() === "b" ? "**" : "*";
+                  moveHistory(event.key.toLowerCase() === "y" || event.shiftKey ? "redo" : "undo");
+                  return;
+                }
+                if ((event.ctrlKey || event.metaKey) && ["b", "i", "u"].includes(event.key.toLowerCase())) {
+                  event.preventDefault();
+                  const marker = event.key.toLowerCase() === "b" ? "**" : event.key.toLowerCase() === "u" ? "++" : "*";
                   insertFormatting(marker, marker);
                   return;
                 }
@@ -488,7 +515,7 @@ export function VoiceConversationComposer({
               aria-invalid={textTooLong}
               placeholder={placeholder}
               className="max-h-44 min-h-12 w-full resize-none bg-transparent px-3 py-2.5 text-base leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted"
-              disabled={disabled || sending}
+              disabled={disabled || sending || aiBusy}
               aria-label={placeholder}
             />
             {textTooLong ? <p role="alert" className="px-3 text-xs text-red-600 dark:text-red-300">{aiT("formatMessageTooLong")}</p> : null}
@@ -507,7 +534,7 @@ export function VoiceConversationComposer({
               </Button>
               <div className="flex min-w-0 items-center gap-1.5">
                 {value.trim() ? (
-                  <Button type="submit" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white" disabled={disabled || sending || textTooLong} aria-label={labels?.send || "Envoyer"}>
+                  <Button type="submit" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white" disabled={disabled || sending || aiBusy || textTooLong} aria-label={labels?.send || "Envoyer"}>
                     <Send className="h-4 w-4" />
                   </Button>
                 ) : (
@@ -555,7 +582,7 @@ export function VoiceConversationComposer({
           {!tableCanApply ? <p role="status" className="text-sm text-dtsc-muted">{aiT(value !== tableDraft.source ? "formatDraftChanged" : "formatTableInvalid")}</p> : null}
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setTableDraft(null)}>{labels?.cancel || aiT("cancel")}</Button>
-            <Button type="button" disabled={!tableCanApply} onClick={() => { if (tableCanApply && tableResult !== null) { onChange(tableResult); setTableDraft(null); } }}>{aiT("formatApplyTable")}</Button>
+            <Button type="button" disabled={!tableCanApply} onClick={() => { if (tableCanApply && tableResult !== null) { updateDraft(tableResult); setTableDraft(null); } }}>{aiT("formatApplyTable")}</Button>
           </div>
         </div> : null}
       </Dialog>

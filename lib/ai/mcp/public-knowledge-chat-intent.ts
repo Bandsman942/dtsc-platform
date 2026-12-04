@@ -25,8 +25,9 @@ const zones: Array<{ pattern: RegExp; zone: string }> = [
 const sensitiveQueryPattern = /(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|\b(?:mot de passe|password|num[eé]ro de carte|mon compte bancaire|dossier patient|identifiant personnel)\b|\bsk-[a-z\d_-]{18,}\b)/i;
 
 export function detectPublicChatMcpIntent(content: string): PublicChatMcpIntent | null {
-  const text = content.trim().slice(0, 1000);
-  if (!text || sensitiveQueryPattern.test(text)) return null;
+  const text = content.trim();
+  if (!text || text.length > 1000 || sensitiveQueryPattern.test(text)) return null;
+  if (/(?:sans (?:recherche|chercher|consulter)|ne (?:cherche|recherche|consulte) pas|without (?:searching|browsing)|do not (?:search|browse))/i.test(text)) return null;
 
   const implicitNow = /(?:quelle?\s+heure\s+est[-\s]?il|what\s+time\s+is\s+it|il\s+est\s+quelle?\s+heure)/i.test(text);
   const asksCurrentTime = implicitNow || (
@@ -40,7 +41,7 @@ export function detectPublicChatMcpIntent(content: string): PublicChatMcpIntent 
   if (asksCurrentTime && text.length <= 260) {
     const specified = zones.find((entry) => entry.pattern.test(text));
     // Do not silently answer Kinshasa if another unknown city was requested.
-    const hasUnknownLocation = /(?:\s(?:à|au|aux|in)\s+)([A-ZÀ-ÖØ-Ý][\p{L}\s-]{2,30})\s*\??$/u.test(text) && !specified;
+    const hasUnknownLocation = /(?:\s(?:à|au|aux|in)\s+)([\p{L}][\p{L}\s-]{1,40})\s*\??$/iu.test(text) && !specified;
     if (!hasUnknownLocation) {
       return { toolCode: "MCP_TIME_GET_CURRENT_TIME", args: { timezone: specified?.zone || "Africa/Kinshasa" } };
     }

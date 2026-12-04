@@ -14,6 +14,8 @@ export function CollaborationFormattedText({ content, renderText = (text) => tex
       if (part.kind === "strong") return <strong key={index}>{children}</strong>;
       if (part.kind === "em") return <em key={index}>{children}</em>;
       if (part.kind === "strike") return <s key={index}>{children}</s>;
+      if (part.kind === "underline") return <u key={index}>{children}</u>;
+      if (part.kind === "highlight") return <mark key={index} className="rounded-sm bg-amber-200 text-slate-900 dark:bg-amber-300 dark:text-slate-950">{children}</mark>;
       return <span key={index}>{children}</span>;
     });
   }
@@ -26,7 +28,7 @@ export function CollaborationFormattedText({ content, renderText = (text) => tex
       if (block.kind === "heading") return <p role="heading" aria-level={block.level + 2} key={index} className={cn("font-semibold", block.level === 1 ? "text-base" : "text-sm")}>{renderInline(block.text)}</p>;
       if (block.kind === "list") {
         const List = block.ordered ? "ol" : "ul";
-        return <List key={index} start={block.ordered ? block.start : undefined} className={cn("space-y-1 pl-5", block.ordered ? "list-decimal" : "list-disc")}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item)}</li>)}</List>;
+        return <List key={index} start={block.ordered ? block.start : undefined} className={cn("space-y-1 pl-5", block.ordered ? "list-decimal" : "list-disc")}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{!block.ordered && /^\[[ xX]\]\s/.test(item) ? <span className="inline-flex items-baseline gap-1.5"><span role="checkbox" aria-checked={/^\[[xX]\]/.test(item)} aria-disabled="true" className="shrink-0">{/^\[[xX]\]/.test(item) ? "☑" : "☐"}</span><span>{renderInline(item.slice(4))}</span></span> : renderInline(item)}</li>)}</List>;
       }
       if (block.kind !== "table") return null;
       return <div key={index} data-horizontal-rail data-no-group-swipe tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-current/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">

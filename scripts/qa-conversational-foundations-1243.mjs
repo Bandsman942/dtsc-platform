@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { isEnterpriseRiskRead, selectRiskReadCodes } from "../lib/ai/agent/operational-risk-plan.ts";
-import { parseCollaborationText, parseCollaborationInline, spreadsheetTextToMarkdown, serializeCollaborationTable, COLLABORATION_TEXT_LIMIT } from "../lib/collaboration-text-format.ts";
+import { parseCollaborationText, parseCollaborationInline, spreadsheetTextToMarkdown, serializeCollaborationTable, COLLABORATION_TEXT_LIMIT, newCollaborationDraftHistory, recordCollaborationDraft, stepCollaborationDraft } from "../lib/collaboration-text-format.ts";
 
 const message = "**Objet : relevé**\n\n| Date | Entrée | Sortie | Détail |\n|---|---|---|---|\n|28/11/2026|—|10 USD|Pièces|\n|29/11/2026|—|10 USD|Réparateur|\n\nMerci.";
 const blocks = parseCollaborationText(message);
@@ -36,3 +36,18 @@ assert.equal(serializeCollaborationTable([["A", "B"], ["a".repeat(4000), "c"]]),
 assert.deepEqual(parseCollaborationText("4. A\n5. B\n9. C"), [{kind:"list",ordered:true,start:4,items:["A","B"]},{kind:"list",ordered:true,start:9,items:["C"]}]);
 assert.equal(isEnterpriseRiskRead("Identifie les risques opérationnels sans consulter les données de mon entreprise"), false);
 console.log("PASS #1243: bounded table serialization, explicit numbering, risk read opt-out.");
+
+assert.deepEqual(parseCollaborationInline("++souligné++ et ==important==").map(x=>x.kind), ["underline","text","highlight"]);
+assert.deepEqual(parseCollaborationInline("x++ et a==b"), [{kind:"text",text:"x++ et a==b"}]);
+let history = newCollaborationDraftHistory("A");
+history = recordCollaborationDraft(history,"A","**A**");
+history = recordCollaborationDraft(history,"**A**","**A** B");
+history = stepCollaborationDraft(history,"**A** B","undo");
+assert.equal(history.current,"**A**");
+history = stepCollaborationDraft(history,"**A**","redo");
+assert.equal(history.current,"**A** B");
+assert.deepEqual(stepCollaborationDraft(history,"","undo"),newCollaborationDraftHistory(""));
+history = stepCollaborationDraft(history,"**A** B","undo");
+history = recordCollaborationDraft(history,"**A**","C");
+assert.equal(history.future.length,0);
+console.log("PASS #1243: inline marks and bounded undo/redo, external reset.");

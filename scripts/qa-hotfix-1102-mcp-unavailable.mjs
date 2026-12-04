@@ -92,3 +92,7 @@ assert.equal(pkg.scripts["qa:hotfix-1102"], "node --experimental-strip-types scr
 assert.ok(pkg.scripts["qa:regression"].includes("qa-hotfix-1102-mcp-unavailable.mjs"));
 
 console.log("PASS #1102: standard-chat Time/Kinshasa + Brave Web/news intents, sensitive exclusion, audited Tool Gateway, in-process authenticated MCP SDK transport, external routes retained and Console live probe.");
+
+assert.equal(detectPublicChatMcpIntent("Quelle heure est-il à brazzaville ?"), null);
+assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités politiques de la RDC sans chercher sur le web ?"), null);
+assert.ok(agent.includes('if (externalBrave && (!explicitPublicSearch || explicitPublicSearch.toolCode !== toolCode))'), 'Every Brave call must use a matching explicit public user request');

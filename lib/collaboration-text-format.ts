@@ -79,11 +79,11 @@ export function parseCollaborationText(content: string): CollaborationTextBlock[
   return blocks;
 }
 
-export type CollaborationInline = { kind: "text" | "strong" | "em" | "strike" | "code"; text: string };
+export type CollaborationInline = { kind: "text" | "strong" | "em" | "strike" | "code" | "underline" | "highlight"; text: string };
 
 export function parseCollaborationInline(text: string): CollaborationInline[] {
   const result: CollaborationInline[] = [];
-  const expression = /(`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|(?<![\p{L}\p{N}*])\*((?!\s)[^*\n]*?[^\s*])\*(?![\p{L}\p{N}*]))/gu;
+  const expression = /(`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|(?<![\p{L}\p{N}+])\+\+([^\s+\n](?:[^+\n]*[^\s+\n])?)\+\+(?![\p{L}\p{N}+])|(?<![\p{L}\p{N}=])==([^\s=\n](?:[^=\n]*[^\s=\n])?)==(?![\p{L}\p{N}=])|(?<![\p{L}\p{N}*])\*((?!\s)[^*\n]*?[^\s*])\*(?![\p{L}\p{N}*]))/gu;
   let cursor = 0;
   for (const match of text.matchAll(expression)) {
     const index = match.index ?? 0;
@@ -91,7 +91,7 @@ export function parseCollaborationInline(text: string): CollaborationInline[] {
     if (index > 0 && text[index - 1] === "\\") {
       result.push({ kind: "text", text: match[0] });
     } else {
-      result.push({ kind: match[2] !== undefined ? "code" : match[3] !== undefined || match[4] !== undefined ? "strong" : match[5] !== undefined ? "strike" : "em", text: match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] });
+      result.push({ kind: match[2] !== undefined ? "code" : match[3] !== undefined || match[4] !== undefined ? "strong" : match[5] !== undefined ? "strike" : match[6] !== undefined ? "underline" : match[7] !== undefined ? "highlight" : "em", text: match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? match[8] });
     }
     cursor = index + match[0].length;
   }
@@ -114,4 +114,24 @@ export function serializeCollaborationTable(rows: readonly (readonly string[])[]
   const row = (cells: readonly string[]) => "| " + cells.join(" | ") + " |";
   const result = [row(rows[0]), row(Array.from({ length: width }, () => "---")), ...rows.slice(1).map(row)].join("\n");
   return result.length <= COLLABORATION_TEXT_LIMIT ? result : null;
+}
+
+/** Bounded, in-memory undo/redo. An external replacement invalidates all old entries. */
+export type CollaborationDraftHistory = { current: string; past: string[]; future: string[] };
+export function newCollaborationDraftHistory(current: string): CollaborationDraftHistory {
+  return { current, past: [], future: [] };
+}
+export function recordCollaborationDraft(history: CollaborationDraftHistory, current: string, next: string): CollaborationDraftHistory {
+  const base = history.current === current ? history : newCollaborationDraftHistory(current);
+  if (next === current) return base;
+  return { current: next, past: [...base.past, current].slice(-50), future: [] };
+}
+export function stepCollaborationDraft(history: CollaborationDraftHistory, current: string, direction: "undo" | "redo"): CollaborationDraftHistory {
+  if (history.current !== current) return newCollaborationDraftHistory(current);
+  const source = direction === "undo" ? history.past : history.future;
+  if (!source.length) return history;
+  const previous = source[source.length - 1];
+  return direction === "undo"
+    ? { current: previous, past: source.slice(0, -1), future: [...history.future, current].slice(-50) }
+    : { current: previous, past: [...history.past, current].slice(-50), future: source.slice(0, -1) };
 }
