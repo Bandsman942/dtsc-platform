@@ -7,7 +7,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { collaborationExperienceT } from "@/lib/collaboration-experience-i18n";
 import { cn } from "@/lib/utils";
 import { COLLABORATION_TEXT_LIMIT, parseCollaborationText, serializeCollaborationTable, spreadsheetTextToMarkdown, newCollaborationDraftHistory, recordCollaborationDraft, stepCollaborationDraft } from "@/lib/collaboration-text-format";
-import { richClipboardToText } from "@/lib/collaboration-clipboard";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { collaborationTextToEditorHtml, richClipboardToText } from "@/lib/collaboration-clipboard";
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 
 type VoicePayload = { blob: Blob; durationMs: number; waveform: number[] };
@@ -113,6 +114,7 @@ export function VoiceConversationComposer({
   const [history, setHistory] = useState(() => newCollaborationDraftHistory(value));
   const [previewOpen, setPreviewOpen] = useState(false);
   const [colorOpen, setColorOpen] = useState(false);
+  const [visualDraft, setVisualDraft] = useState<{source:string; html:string; initial:string; edited:string | null; changed:boolean} | null>(null);
   const [tableDraft, setTableDraft] = useState<{ source: string; start: number; end: number; rows: string[][] } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [replyContext, setReplyContext] = useState("");
@@ -169,6 +171,12 @@ export function VoiceConversationComposer({
     ? tableDraft.source.slice(0, tableDraft.start) + "\n" + tableMarkdown + "\n" + tableDraft.source.slice(tableDraft.end)
     : null;
   const tableCanApply = Boolean(tableDraft && tableResult !== null && tableResult.length <= COLLABORATION_TEXT_LIMIT && value === tableDraft.source && !disabled && !sending && !aiBusy);
+
+  function openVisualEditor() {
+    if (disabled || sending || aiBusy) return;
+    const html = collaborationTextToEditorHtml(value);
+    setVisualDraft({source:value,html,initial:html,edited:value,changed:false});
+  }
 
   function openTableEditor() {
     const field = textareaRef.current;
@@ -480,6 +488,7 @@ export function VoiceConversationComposer({
                 {colorOpen ? <div className="flex flex-wrap gap-1" role="group" aria-label={aiT("formatColors")}>
                   {([{color:"blue", label:"formatColorBlue", css:"bg-blue-100 text-blue-900"},{color:"green",label:"formatColorGreen",css:"bg-emerald-100 text-emerald-900"},{color:"red",label:"formatColorRed",css:"bg-rose-100 text-rose-900"},{color:"amber",label:"formatColorAmber",css:"bg-amber-100 text-amber-900"},{color:"violet",label:"formatColorViolet",css:"bg-violet-100 text-violet-900"}] as const).map(item => <Button key={item.color} type="button" variant="ghost" size="icon" className={cn("h-10 w-10 shrink-0",item.css)} aria-label={aiT(item.label)} title={aiT(item.label)} disabled={disabled || sending || aiBusy} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(`[[color:${item.color}]]`,"[[/color]]")}>A</Button>)}
                 </div> : null}
+                <Button type="button" variant="ghost" size="sm" disabled={disabled || sending || aiBusy} onClick={openVisualEditor}>{aiT("formatVisualEditor")}</Button>
                 <Button type="button" variant="ghost" size="sm" disabled={!value.trim()} onClick={() => setPreviewOpen(true)}>{aiT("formatPreview")}</Button>
               </> : null}
             </div>
@@ -564,6 +573,16 @@ export function VoiceConversationComposer({
         )}
       </div>
 
+      <Dialog open={Boolean(visualDraft)} onClose={() => setVisualDraft(null)} title={aiT("formatVisualEditor")} description={aiT("formatVisualEditorHelp")} presentation="editor">
+        {visualDraft ? <div className="grid min-w-0 gap-3">
+          <RichTextEditor textName="collaborationVisualText" htmlName="collaborationVisualHtml" placeholder={aiT("formatVisualEditor")} defaultValue={visualDraft.initial} collaborationMode={{locale:aiLocale}} minHeightClassName="min-h-44" maxHeightClassName="max-h-[52dvh]" disabled={disabled || sending || aiBusy} onContentChange={({html,text}) => setVisualDraft(current => current ? {...current, html, changed:true, edited: !text.trim() && !html.includes("<table") ? "" : richClipboardToText(html,document)} : null)} />
+          {visualDraft.edited === null || value !== visualDraft.source ? <p role="alert" className="text-sm text-dtsc-muted">{aiT(value !== visualDraft.source ? "formatDraftChanged" : "formatVisualInvalid")}</p> : null}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setVisualDraft(null)}>{labels?.cancel || aiT("cancel")}</Button>
+            <Button type="button" disabled={visualDraft.edited === null || value !== visualDraft.source || disabled || sending || aiBusy} onClick={() => { if (visualDraft.edited !== null && value === visualDraft.source) { if(visualDraft.changed) updateDraft(visualDraft.edited); setVisualDraft(null); } }}>{aiT("formatVisualApply")}</Button>
+          </div>
+        </div> : null}
+      </Dialog>
       <Dialog open={previewOpen} onClose={() => setPreviewOpen(false)} title={aiT("formatPreview")} presentation="editor">
         <div className="min-w-0 max-w-full text-dtsc-ink"><CollaborationFormattedText content={value} /></div>
       </Dialog>

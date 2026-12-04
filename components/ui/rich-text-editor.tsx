@@ -3,6 +3,8 @@
 import { forwardRef, useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type MouseEvent, type MutableRefObject } from "react";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Code2, Eraser, Heading1, Heading2, Highlighter, ImagePlus, IndentDecrease, IndentIncrease, Italic, Link2, List, ListOrdered, Minus, Palette, Quote, Redo2, SmilePlus, Strikethrough, Table2, Trash2, Underline, Undo2, Unlink, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { collaborationTextToEditorHtml, richClipboardToText } from "@/lib/collaboration-clipboard";
+import { collaborationExperienceT } from "@/lib/collaboration-experience-i18n";
 
 type RichTextEditorProps = {
   textName: string;
@@ -16,6 +18,8 @@ type RichTextEditorProps = {
   allowVideoEmbed?: boolean;
   imageUploadUrl?: string;
   onContentChange?: (content: { text: string; html: string }) => void;
+  /** Restricted, text-token-compatible editor; no remote content or arbitrary paste. */
+  collaborationMode?: { locale: "fr" | "en" };
 };
 
 const MAX_EDITOR_IMAGE_WIDTH = 960;
@@ -84,7 +88,7 @@ const paragraphSpacings = [
 ];
 
 export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(function RichTextEditor(
-  { textName, htmlName, placeholder, disabled, defaultValue = "", minHeightClassName = "min-h-44", maxHeightClassName = "max-h-80", allowImageUpload = false, allowVideoEmbed = false, imageUploadUrl = "/api/admin/publications/images", onContentChange },
+  { textName, htmlName, placeholder, disabled, defaultValue = "", minHeightClassName = "min-h-44", maxHeightClassName = "max-h-80", allowImageUpload = false, allowVideoEmbed = false, imageUploadUrl = "/api/admin/publications/images", onContentChange, collaborationMode },
   ref
 ) {
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -170,11 +174,14 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(fu
     sync();
   }
 
+  const ct = (key: Parameters<typeof collaborationExperienceT>[1]) => collaborationExperienceT(collaborationMode?.locale || "fr", key);
+
   function command(name: string, value?: string) {
     if (disabled) {
       return;
     }
-    editorRef.current?.focus();
+    if (collaborationMode) restoreSelection();
+    else editorRef.current?.focus();
     document.execCommand(name, false, value);
     sync();
   }
@@ -399,6 +406,13 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(fu
     }
 
     const range = rememberSelection();
+    if (collaborationMode) {
+      event.preventDefault();
+      const content = richClipboardToText(event.clipboardData.getData("text/html"), event.currentTarget.ownerDocument);
+      if (content !== null) insertHtml(collaborationTextToEditorHtml(content), range);
+      else { restoreSelection(range); document.execCommand("insertText", false, event.clipboardData.getData("text/plain")); sync(); }
+      return;
+    }
     const pastedImages = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
     if (allowImageUpload && pastedImages.length) {
       event.preventDefault();
@@ -459,6 +473,7 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(fu
   }
 
   async function handleDrop(event: DragEvent<HTMLDivElement>) {
+    if (collaborationMode) { event.preventDefault(); return; }
     if (disabled || !allowImageUpload) {
       return;
     }
@@ -525,7 +540,11 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(fu
 
   return (
     <div ref={shellRef} className="relative overflow-hidden rounded-xl border border-dtsc-border bg-dtsc-surface">
-      <div className="sticky top-0 z-10 max-h-60 overflow-y-auto border-b border-dtsc-border bg-dtsc-surface/95 px-3 py-2 backdrop-blur" role="toolbar" aria-label="Outils d’édition riche">
+      {collaborationMode ? <div role="toolbar" aria-label={ct("formatMessage")} className="flex max-h-40 flex-wrap gap-1 overflow-y-auto border-b border-dtsc-border bg-dtsc-surface p-2">
+        {([{key:"formatBold",icon:Bold,cmd:"bold"},{key:"formatItalic",icon:Italic,cmd:"italic"},{key:"formatUnderline",icon:Underline,cmd:"underline"},{key:"formatStrike",icon:Strikethrough,cmd:"strikeThrough"},{key:"formatHighlight",icon:Highlighter,cmd:"hiliteColor",value:"#fef08a"},{key:"formatHeading",icon:Heading2,cmd:"formatBlock",value:"h2"},{key:"formatList",icon:List,cmd:"insertUnorderedList"},{key:"formatNumberedList",icon:ListOrdered,cmd:"insertOrderedList"},{key:"formatQuote",icon:Quote,cmd:"formatBlock",value:"blockquote"},{key:"formatCode",icon:Code2,cmd:"formatBlock",value:"pre"},{key:"formatUndo",icon:Undo2,cmd:"undo"},{key:"formatRedo",icon:Redo2,cmd:"redo"}] as const).map(item => <Button key={item.key} type="button" size="icon" variant="ghost" className="h-11 w-11" disabled={disabled} title={ct(item.key)} aria-label={ct(item.key)} onMouseDown={event=>{rememberSelection();event.preventDefault();}} onClick={()=>command(item.cmd,"value" in item ? item.value : undefined)}><item.icon className="h-4 w-4" /></Button>)}
+        <Button type="button" variant="outline" size="sm" disabled={disabled} onMouseDown={event=>{rememberSelection();event.preventDefault();}} onClick={insertTable}>{ct("formatTable")}</Button>
+        <select disabled={disabled} defaultValue="" aria-label={ct("formatColors")} className="h-11 rounded border border-dtsc-border bg-dtsc-page px-2 text-sm text-dtsc-ink" onMouseDown={()=>rememberSelection()} onChange={event=>{if(event.target.value)command("foreColor",event.target.value);event.currentTarget.value="";}}><option value="">{ct("formatColors")}</option>{([{key:"formatColorBlue",hex:"#1d4ed8"},{key:"formatColorGreen",hex:"#047857"},{key:"formatColorRed",hex:"#b91c1c"},{key:"formatColorAmber",hex:"#b45309"},{key:"formatColorViolet",hex:"#6d28d9"}] as const).map(item=><option key={item.key} value={item.hex}>{ct(item.key)}</option>)}</select>
+      </div> : <div className="sticky top-0 z-10 max-h-60 overflow-y-auto border-b border-dtsc-border bg-dtsc-surface/95 px-3 py-2 backdrop-blur" role="toolbar" aria-label="Outils d’édition riche">
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => command("undo")} title="Annuler"><Undo2 className="h-4 w-4" /></Button>
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => command("redo")} title="Rétablir"><Redo2 className="h-4 w-4" /></Button>
@@ -568,19 +587,21 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(fu
         </div>
         <p className="mt-2 text-xs leading-5 text-dtsc-muted">Titres, citations, code, liens, tableaux, listes, alignements, interlignes, espacements de paragraphes, images, vidéos, couleurs, historique et émojis sont disponibles dans cette primitive partagée.</p>
         {editorMessage ? <span className="mt-2 inline-flex rounded-full border border-dtsc-border bg-dtsc-page px-3 py-1 text-xs font-bold text-dtsc-blue">{editorMessage}</span> : null}
-      </div>
+      </div>}
       <div
         ref={setRefs}
         contentEditable={!disabled}
         suppressContentEditableWarning
         onPaste={handlePaste}
         onDrop={handleDrop}
-        onDragOver={allowImageUpload ? (event) => event.preventDefault() : undefined}
+        onDragOver={allowImageUpload || collaborationMode ? (event) => event.preventDefault() : undefined}
+        role={collaborationMode ? "textbox" : undefined}
+        aria-multiline={collaborationMode ? true : undefined}
         onInput={handleInput}
         onClick={handleEditorClick}
         onKeyUp={rememberSelection}
         onScroll={handleEditorScroll}
-        className={`${minHeightClassName} ${maxHeightClassName} w-full overflow-y-auto px-3 py-3 text-sm leading-7 text-dtsc-ink outline-none empty:before:text-dtsc-muted empty:before:content-[attr(data-placeholder)] [&_a]:font-bold [&_a]:text-dtsc-blue [&_a]:underline [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figcaption]:font-bold [&_figcaption]:text-dtsc-muted [&_figure]:mx-auto [&_figure]:my-4 [&_figure]:max-w-[640px] [&_img]:max-h-[320px] [&_img]:w-full [&_img]:rounded-2xl [&_img]:border [&_img]:border-dtsc-border [&_img]:bg-dtsc-page [&_img]:object-contain [&_blockquote]:border-l-4 [&_blockquote]:border-cyan-400 [&_blockquote]:bg-dtsc-page [&_blockquote]:px-4 [&_blockquote]:py-2 [&_code]:rounded [&_code]:bg-dtsc-soft [&_code]:px-1 [&_hr]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-slate-950 [&_pre]:p-3 [&_pre]:text-slate-100 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-dtsc-border [&_td]:p-2 [&_th]:border [&_th]:border-dtsc-border [&_th]:bg-dtsc-soft [&_th]:p-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6`}
+        className={`${minHeightClassName} ${maxHeightClassName} ${collaborationMode ? "min-w-0 overflow-x-auto [overflow-wrap:anywhere] [&_h1]:text-lg [&_h2]:text-base [&_h3]:font-semibold [&_h1]:font-bold [&_h2]:font-bold" : ""} w-full overflow-y-auto px-3 py-3 text-sm leading-7 text-dtsc-ink outline-none empty:before:text-dtsc-muted empty:before:content-[attr(data-placeholder)] [&_a]:font-bold [&_a]:text-dtsc-blue [&_a]:underline [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figcaption]:font-bold [&_figcaption]:text-dtsc-muted [&_figure]:mx-auto [&_figure]:my-4 [&_figure]:max-w-[640px] [&_img]:max-h-[320px] [&_img]:w-full [&_img]:rounded-2xl [&_img]:border [&_img]:border-dtsc-border [&_img]:bg-dtsc-page [&_img]:object-contain [&_blockquote]:border-l-4 [&_blockquote]:border-cyan-400 [&_blockquote]:bg-dtsc-page [&_blockquote]:px-4 [&_blockquote]:py-2 [&_code]:rounded [&_code]:bg-dtsc-soft [&_code]:px-1 [&_hr]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-slate-950 [&_pre]:p-3 [&_pre]:text-slate-100 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-dtsc-border [&_td]:p-2 [&_th]:border [&_th]:border-dtsc-border [&_th]:bg-dtsc-soft [&_th]:p-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6`}
         data-placeholder={placeholder || "Rédigez votre message..."}
         aria-label={placeholder || "Editeur de contenu riche"}
       />

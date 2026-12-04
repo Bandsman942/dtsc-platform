@@ -52,6 +52,14 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
       node.dispatchEvent(new ClipboardEvent("paste", {clipboardData:data, bubbles:true, cancelable:true}));
     });
     await expect(editor).toHaveValue(/## Rapport[\s\S]*\*\*Important\*\*/);
+    await pane.getByRole("button",{name:/^(Mise en forme|Formatting)$/}).click();
+    await pane.getByRole("button",{name:/^(Édition visuelle|Visual editor)$/}).click();
+    const dialog = page.getByRole("dialog");
+    const visual = dialog.getByRole("textbox",{name:/^(Édition visuelle|Visual editor)$/});
+    await expect(visual.locator("strong")).toHaveText("Important");
+    await visual.fill("Texte visuel 1243");
+    await dialog.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
+    await expect(editor).toHaveValue("Texte visuel 1243");
     await editor.fill("**Rapport 1243**\n\n| Date | USD |\n| --- | --- |\n| 04/12 | 10 |\n\n++Souligné++ et ==Vérifier==\n\n[[color:red]]Alerte[[/color]]\n\n<script>window.__qa1243Executed=1</script>");
     const sent = await editor.inputValue();
     const request = page.waitForResponse(response => response.url().endsWith("/api/collaborators/groups/" + first + "/messages") && response.request().method() === "POST");

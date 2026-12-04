@@ -1,3 +1,5 @@
+> **#1243** : mode visuel restreint via RichTextEditor, stockage textuel inchangé. Validation de compatibilité et de sécurité du mode visuel requise.
+
 > **#1243 tranche 6 (DRAFT)** : palette fermée, extraction de contenu de presse-papiers HTML inerte, limite de message et contrôles existants conservés. Recette requise.
 
 > **#1243 tranche 4 (DRAFT)** : aperçu et rendu commun, édition de tableaux bornée, limite API conservée, opt-out des lectures planifiées. QA/CI et recette visuelle nécessaires.

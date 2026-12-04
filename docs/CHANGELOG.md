@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 édition visuelle (DRAFT)
+
+- Mode visuel restreint dans la primitive RichTextEditor existante, conversion textuelle bornée et confirmation explicite, sans persistance HTML. Recette navigateur étendue.
+
 ## 2026-12-04 — #1243 recette navigateur (DRAFT)
 
 - Ajout de la recette Rich Messenger authentifiée sur tenant synthétique et branchement au job CI existant pour les PR collaboration. Aucun résultat E2E affirmé.

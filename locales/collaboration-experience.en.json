@@ -259,5 +259,9 @@
   "formatColorGreen": "Green",
   "formatColorRed": "Red",
   "formatColorAmber": "Amber",
-  "formatColorViolet": "Violet"
+  "formatColorViolet": "Violet",
+  "formatVisualEditor": "Visual editor",
+  "formatVisualEditorHelp": "Visually edit simple formatting and tables. Messages remain text-based; complex styles may be simplified. Cancel preserves the original draft.",
+  "formatVisualInvalid": "This content cannot be converted within the limits or contains an unsupported structure. Simplify it or cancel.",
+  "formatVisualApply": "Apply to draft"
 }
