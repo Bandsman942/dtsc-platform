@@ -1,3 +1,5 @@
+> **#1243 Conversational Experience (DRAFT)** : plan de lecture diagnostic ERP borné, commandes de mise en forme Markdown et collage TSV, récupération réseau. Voir `docs/ASSISTANT_CONVERSATION_EXPERIENCE.md` ; aucune certification live ou activation nouvelle.
+
 > **HEALTH-01 #1237 (candidat)** : révision monotone updatedAt avec statut et tenant, transactions Serializable, liens effectifs contrôlés, QA PostgreSQL locale obligatoire. Voir le runbook HEALTH-01 ; #1236 reste ouvert.
 
 > **HEALTH-01 #1234 (candidat)** : détail laboratoire à sélection minimale, projections et mutations masquées hors permission, révocation médicale lors d'une suspension ; pas de texte clinique dans l'audit générique du laboratoire. Voir le runbook HEALTH-01. #1146 demeure ouvert.

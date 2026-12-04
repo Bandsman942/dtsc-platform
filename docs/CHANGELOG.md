@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 tranche 2 (DRAFT)
+
+- Plan initial de lectures métier autorisées pour les diagnostics de risque, commandes de mise en forme et collage TSV borné, corrections de récupération réseau entreprise et collaboration. Recette complète toujours requise.
+
 ## 2026-12-04 — #1243 Conversational Experience, fondations (DRAFT, candidat v1.24.9)
 
 - Première tranche : reconnaissance d'une question d'actualité publique, récupération de l'état du chat après une interruption réseau, rendu conservateur de tableaux et emphases dans les messages existants. Pas de migration, pas de nouveaux droits, pas de certification live. Hotfix 1 incomplet ; voir le contrat conversationnel.

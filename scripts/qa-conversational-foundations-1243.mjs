@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { parseCollaborationText, parseCollaborationInline } from "../lib/collaboration-text-format.ts";
+import { isEnterpriseRiskRead, selectRiskReadCodes } from "../lib/ai/agent/operational-risk-plan.ts";
+import { parseCollaborationText, parseCollaborationInline, spreadsheetTextToMarkdown } from "../lib/collaboration-text-format.ts";
 
 const message = "**Objet : relevé**\n\n| Date | Entrée | Sortie | Détail |\n|---|---|---|---|\n|28/11/2026|—|10 USD|Pièces|\n|29/11/2026|—|10 USD|Réparateur|\n\nMerci.";
 const blocks = parseCollaborationText(message);
@@ -13,3 +14,12 @@ assert.deepEqual(parseCollaborationInline("**gras** et *italique* ~~barré~~").m
 assert.deepEqual(parseCollaborationInline("https://example.com/a_b"), [{kind:"text",text:"https://example.com/a_b"}]);
 assert.deepEqual(parseCollaborationInline("2 * 3 * 4").map(x=>x.text).join(""), "2 * 3 * 4");
 console.log("PASS #1243: conservative text and table parsing; no HTML evaluation.");
+
+assert.equal(spreadsheetTextToMarkdown("Date\tSortie\n28/11/2026\t10 USD"), "| Date | Sortie |\n| --- | --- |\n| 28/11/2026 | 10 USD |");
+assert.equal(spreadsheetTextToMarkdown("a\tb\nc"), null);
+assert.equal(spreadsheetTextToMarkdown("a\tb\nc|d\te"), null);
+assert.equal(isEnterpriseRiskRead("Identifie les risques opérationnels de l’entreprise"), true);
+assert.equal(isEnterpriseRiskRead("Identifie les risques de l’entreprise et envoie un message"), false);
+assert.equal(isEnterpriseRiskRead("Explique le risque de crédit"), false);
+assert.deepEqual(selectRiskReadCodes([{code:"ERP_INVENTORY_READ",mode:"READ"},{code:"ERP_RETAIL_CLOSE_READ",mode:"READ"},{code:"FINANCE_TREASURY_READ",mode:"MUTATE"},{code:"MCP_BRAVE_SEARCH_WEB",mode:"READ"}]), ["ERP_RETAIL_CLOSE_READ","ERP_INVENTORY_READ"]);
+console.log("PASS #1243: bounded TSV conversion and read-only risk selection.");

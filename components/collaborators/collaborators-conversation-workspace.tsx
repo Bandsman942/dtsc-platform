@@ -451,12 +451,18 @@ export function CollaboratorsConversationWorkspace(props: Props) {
     const clientMessageId = pendingTextClientIdRef.current || crypto.randomUUID();
     pendingTextClientIdRef.current = clientMessageId;
     setSending(true);
-    const response = await fetch(`/api/collaborators/groups/${activeGroup.id}/messages`, {
+    let response: Response;
+    try {
+      response = await fetch(`/api/collaborators/groups/${activeGroup.id}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: content.trim(), mentionedUserIds: resolveMentionedUserIds(content), messageType: "TEXT", replyToId: replyTo?.id || "", clientMessageId }),
-    });
-    setSending(false);
+      });
+    } catch {
+      return setFeedback(collaborationExperienceT(userPreferences.locale, "conversationUiUnableToSendMessageRetryWillNotDuplicateIt"));
+    } finally {
+      setSending(false);
+    }
     if (!response.ok) return setFeedback(collaborationExperienceT(userPreferences.locale, "conversationUiUnableToSendMessageRetryWillNotDuplicateIt"));
     pendingTextClientIdRef.current = null;
     setContent("");

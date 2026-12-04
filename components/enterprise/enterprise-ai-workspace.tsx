@@ -146,8 +146,10 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, sector
       if (!response.ok || !response.body) { const body = await response.json().catch(() => null); throw new Error(body?.message || (en ? "AI response unavailable." : "Réponse IA impossible.")); }
       const conversationId = response.headers.get("X-Conversation-Id"); if (conversationId) setActiveConversationId(conversationId);
       const reader = response.body.getReader(); const decoder = new TextDecoder(); while (true) { const { done, value } = await reader.read(); if (done) break; const chunk = decoder.decode(value, { stream: true }); setMessages((current) => current.map((item) => item.id === assistantDraftId ? { ...item, content: item.content + chunk } : item)); }
+      const finalChunk = decoder.decode();
+      if (finalChunk) setMessages((current) => current.map((item) => item.id === assistantDraftId ? { ...item, content: item.content + finalChunk } : item));
       await Promise.all([loadConversations(conversationId || activeConversationId), loadUsage()]);
-    } catch (error) { toastError(error instanceof Error ? error.message : (en ? "Message not sent." : "Message non envoyé.")); setMessages((current) => current.filter((item) => item.id !== userDraft.id && item.id !== assistantDraftId)); } finally { setLoadingChat(false); }
+    } catch (error) { toastError(error instanceof Error ? error.message : (en ? "Message not sent." : "Message non envoyé.")); setMessages((current) => current.filter((item) => item.id !== assistantDraftId || Boolean(item.content))); } finally { setLoadingChat(false); }
   }
 
   async function copyMessage(target: ChatMessage) { await navigator.clipboard?.writeText(target.content); setCopiedMessageId(target.id); window.setTimeout(() => setCopiedMessageId(""), 1300); }

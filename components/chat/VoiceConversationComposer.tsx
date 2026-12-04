@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { collaborationExperienceT } from "@/lib/collaboration-experience-i18n";
 import { cn } from "@/lib/utils";
+import { spreadsheetTextToMarkdown } from "@/lib/collaboration-text-format";
 
 type VoicePayload = { blob: Blob; durationMs: number; waveform: number[] };
 type VoiceCapabilities = { enabled: boolean; maxDurationSeconds: number; maxFileSizeBytes: number };
@@ -106,6 +107,7 @@ export function VoiceConversationComposer({
   const [recordingMs, setRecordingMs] = useState(0);
   const [voiceCapabilities, setVoiceCapabilities] = useState<VoiceCapabilities>(DEFAULT_VOICE_CAPABILITIES);
   const [aiOpen, setAiOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [replyContext, setReplyContext] = useState("");
   const [agentInstruction, setAgentInstruction] = useState("");
@@ -119,6 +121,20 @@ export function VoiceConversationComposer({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const aiLocale = labels?.send === "Send" ? "en" : "fr";
   const aiT = (key: Parameters<typeof collaborationExperienceT>[1]) => collaborationExperienceT(aiLocale, key);
+
+  function insertFormatting(prefix: string, suffix = "", fallback = "") {
+    const field = textareaRef.current;
+    if (!field || disabled || sending) return;
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    const selected = value.slice(start, end) || fallback;
+    const inserted = prefix + selected + suffix;
+    onChange(value.slice(0, start) + inserted + value.slice(end));
+    window.requestAnimationFrame(() => {
+      field.focus();
+      field.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
+    });
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -376,11 +392,35 @@ export function VoiceConversationComposer({
             onSubmit={(event) => { event.preventDefault(); if (value.trim()) void onSendText(); }}
             className="min-w-0 rounded-[1.55rem] border border-dtsc-border bg-dtsc-page p-2 shadow-[0_8px_28px_rgba(0,43,91,0.08)] focus-within:border-cyan-400/60 focus-within:shadow-[0_10px_34px_rgba(6,182,212,0.10)]"
           >
+            <div className="flex min-w-0 flex-wrap items-center gap-1 px-1">
+              <Button type="button" variant="ghost" size="sm" disabled={disabled || sending} aria-expanded={formatOpen} onClick={() => setFormatOpen(current => !current)}>{aiT("formatMessage")}</Button>
+              {formatOpen ? <>
+                {([{ label: "formatBold", symbol: "B", prefix: "**", suffix: "**" }, { label: "formatItalic", symbol: "I", prefix: "*", suffix: "*" }, { label: "formatStrike", symbol: "S", prefix: "~~", suffix: "~~" }] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix, item.suffix)}>{item.symbol}</Button>)}
+                <Button type="button" variant="ghost" size="sm" disabled={disabled || sending} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting("\n", "\n", "| A | B |\n| --- | --- |\n|   |   |")}>{aiT("formatTable")}</Button>
+              </> : null}
+            </div>
             <textarea
               ref={textareaRef}
               value={value}
               onChange={(event) => onChange(event.target.value)}
+              onPaste={(event) => {
+                const markdown = spreadsheetTextToMarkdown(event.clipboardData.getData("text/plain"));
+                if (!markdown) return;
+                event.preventDefault();
+                const field = event.currentTarget;
+                const start = field.selectionStart;
+                const next = value.slice(0, start) + "\n" + markdown + "\n" + value.slice(field.selectionEnd);
+                onChange(next);
+                window.requestAnimationFrame(() => field.setSelectionRange(start + markdown.length + 2, start + markdown.length + 2));
+              }}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if ((event.ctrlKey || event.metaKey) && ["b", "i"].includes(event.key.toLowerCase())) {
+                  event.preventDefault();
+                  const marker = event.key.toLowerCase() === "b" ? "**" : "*";
+                  insertFormatting(marker, marker);
+                  return;
+                }
                 if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && value.trim()) {
                   event.preventDefault();
                   void onSendText();

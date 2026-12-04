@@ -225,5 +225,10 @@
   "conversationUiTransfer": "Transférer",
   "conversationUiRemove": "Retirer",
   "conversationUiKilobytesShort": "Ko",
-  "conversationUiBackToDiscussions": "Retour aux discussions"
+  "conversationUiBackToDiscussions": "Retour aux discussions",
+  "formatMessage": "Mise en forme",
+  "formatBold": "Gras",
+  "formatItalic": "Italique",
+  "formatStrike": "Barré",
+  "formatTable": "Tableau"
 }

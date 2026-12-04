@@ -66,3 +66,13 @@ export function parseCollaborationInline(text: string): CollaborationInline[] {
   if (cursor < text.length) result.push({ kind: "text", text: text.slice(cursor) });
   return result;
 }
+
+/** Convert a bounded rectangular spreadsheet selection to Markdown without interpreting HTML. */
+export function spreadsheetTextToMarkdown(text: string): string | null {
+  const rows = text.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n").map(row => row.split("\t"));
+  const width = rows[0]?.length || 0;
+  if (width < 2 || width > 12 || rows.length < 2 || rows.length > 101 || text.length > 8000) return null;
+  if (!rows.every(row => row.length === width && row.every(cell => !/[|\r\n]/.test(cell)))) return null;
+  const row = (cells: string[]) => "| " + cells.join(" | ") + " |";
+  return [row(rows[0]), row(Array.from({ length: width }, () => "---")), ...rows.slice(1).map(row)].join("\n");
+}
