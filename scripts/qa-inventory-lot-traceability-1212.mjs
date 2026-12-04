@@ -1037,7 +1037,9 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   assert.equal((await proveCredit()).functionalAmount.toFixed(),"39201.75");
   activeOther={...expenseInvoice,amountPaid:d(1)};await denyCredit();activeOther=expenseInvoice;
   activeVersion={...reviewedVersion,snapshotJson:{...reviewed,historicalFx:{...reviewed.historicalFx,attributedExpenseJournals:JSON.stringify(["other-journal"])}}};await denyCredit();
-  activeVersion=reviewedVersion;unknownLedger=0;durableTx.enterpriseSupplierInvoice.findFirst=oldDurableFind;durableTx.enterpriseJournalEntry.count=oldDurableCount;mocks[sourceKey]=previousSourceProof;
+  // Keep the real dynamically loaded expense proof and its delegates alive
+  // through the credit-posting bridge negative cases below.
+  activeVersion=reviewedVersion;unknownLedger=0;
   knownLedger=5;await denyCredit();knownLedger=6;
   dispatchReversal=1;await denyCredit();dispatchReversal=0;revaluation=1;await denyCredit();revaluation=0;
   extraCredit=1;await denyCredit();extraCredit=0;extraReturn=1;await denyCredit();extraReturn=0;
@@ -1065,7 +1067,14 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
     {lines:[{...creditDoc.lines[0],businessPartyId:"wrong"},creditDoc.lines[1]]},{lines:[{...creditDoc.lines[0],transactionAmount:d(15)},creditDoc.lines[1]]},
     {lines:[{...creditDoc.lines[0],inventoryItemId:"fx-item"},creditDoc.lines[1]]},{lines:[{...creditDoc.lines[0],accountMappingKey:"OPERATING_EXPENSE"},creditDoc.lines[1]]},
     {lines:[creditDoc.lines[0],creditDoc.lines[0]]}])await denyCreditBridge({document:{...creditDoc,...change}});
-  unknownLedger=1;await denyCreditBridge({});unknownLedger=0;
+  // A real but unattributed expense journal must still fail the bridge.
+  unknownLedger=1;await denyCreditBridge({});
+  // The ledger count and fetched rows must agree; no missing proof is accepted.
+  durableTx.enterpriseJournalLine.findMany=async()=>[];await denyCreditBridge({});
+  unknownLedger=0;
+  durableTx.enterpriseSupplierInvoice.findFirst=oldDurableFind;
+  durableTx.enterpriseJournalEntry.count=oldDurableCount;
+  mocks[sourceKey]=previousSourceProof;
   let creditSnapshot=null,creditSnapshotWrites=0;
   durableTx.enterpriseExchangeRateSnapshot.upsert=async({where,create,update})=>{
     assert.equal(where.organizationId_sourceEntityType_sourceEntityId_sourceCurrencyCode_targetCurrencyCode.sourceEntityId,credit.id);assert.equal(Object.keys(update).length,0);
