@@ -4038,7 +4038,7 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       const independentLabel="Independent supplier "+key;
       const independentSupplier=await prisma.enterpriseSupplier.create({data:{organizationId,legalName:independentLabel,displayName:independentLabel,normalizedName:independentLabel.toLowerCase(),status:"ACTIVE",createdByUserId:owner.id}});
       const independentParty=await prisma.enterpriseBusinessParty.create({data:{organizationId,partyType:"ORGANIZATION",legalName:independentLabel,displayName:independentLabel,normalizedName:independentLabel.toLowerCase(),code:key+"-INDEPENDENT",status:"ACTIVE",createdByUserId:owner.id}});
-      await prisma.enterpriseBusinessPartyRole.create({data:{organizationId,businessPartyId:independentParty.id,roleCode:"SUPPLIER",status:"ACTIVE"}});
+      await prisma.enterpriseBusinessPartyRole.create({data:{organizationId,businessPartyId:independentParty.id,roleCode:"SUPPLIER",status:"ACTIVE",createdByUserId:owner.id}});
       await prisma.enterpriseSupplierPartyLink.create({data:{organizationId,supplierId:independentSupplier.id,businessPartyId:independentParty.id,createdByUserId:owner.id}});
       const independent=await draftExpense(independentSupplier.id,independentParty.id,"-ALLOWED");
       const allowed=await post(context.owner,base+"/supplier-invoices/"+independent.id+"/transition",{action:"POST",revision:independent.revision});

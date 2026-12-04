@@ -1,4 +1,4 @@
-> **#1212 lot 2D.3t (DRAFT)** : premier scénario FX HTTP validé sur d36e06c ; nouvelle projection métier et recette de protection/libération des opérations intercalaires, CI requise.
+> **#1212 lot 2D.3t (DRAFT, fixture corrigée)** : premier scénario FX HTTP validé sur d36e06c ; nouvelle projection métier et recette de protection/libération des opérations intercalaires, CI requise.
 
 > **#1212 lot 2D.3s (DRAFT)** : recette FX dans un tenant CI isolé et preuve de la valorisation historique dans la version soumise à approbation. CI requise.
 

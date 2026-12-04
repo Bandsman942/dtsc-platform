@@ -1,5 +1,7 @@
 ## 2026-12-04 — #1212 lot 2D.3t (DRAFT)
 
+- Correction du champ obligatoire `createdByUserId` dans la fixture du fournisseur indépendant ; aucune assertion modifiée.
+
 - Projection du taux historique et recette de réservation, isolation et reprise des opérations financières après rapprochement FX.
 
 ## 2026-12-04 — #1212 lot 2D.3s (DRAFT)
