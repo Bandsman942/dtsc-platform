@@ -46,7 +46,8 @@ export function detectPublicChatMcpIntent(content: string): PublicChatMcpIntent 
     }
   }
 
-  const news = /(?:\bactualit[eé]s?\b|\bnouvelles?\b|\bnews\b)/i.test(text) &&
+  const directNewsQuestion = /^(?:quelles?\s+sont\s+les\s+actualit[eé]s?|what\s+(?:is|are)\s+the\s+news)\s+(?:[\p{L}\p{N}’'-]+\s+){0,4}(?:de|du|des|sur|en|about|in|of)\s+\S/iu.test(text);
+  const news = directNewsQuestion || /(?:\bactualit[eé]s?\b|\bnouvelles?\b|\bnews\b)/i.test(text) &&
     /(?:\b(?:derni[eè]res?|r[eé]centes?|aujourd['’]hui|latest|breaking)\b|\b(?:sur|concernant|about|of)\b)/i.test(text);
   const explicitWeb = /\b(?:cherche|recherche|rechercher|chercher|trouve|trouver|search|look\s+up|find)\b.{0,70}\b(?:web|internet|en ligne|online|brave)\b/i.test(text) ||
     /^\s*(?:recherche\s+web|cherche\s+(?:sur\s+)?(?:internet|web)|search\s+(?:the\s+)?web)\b/i.test(text);

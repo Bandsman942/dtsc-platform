@@ -57,6 +57,7 @@ import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { collaborationExperienceT } from "@/lib/collaboration-experience-i18n";
 import { formatRelativeUserDateTime, formatUserDateTime, type UserDatePreferences } from "@/lib/user-format";
 import { cn } from "@/lib/utils";
+import { parseCollaborationInline, parseCollaborationText } from "@/lib/collaboration-text-format";
 
 type UserOption = { id: string; name: string; email: string; avatarUrl?: string | null; jobTitle?: string | null; role?: string; lastSeenAt?: string | null; contactSince?: string | null };
 type GroupMember = { id: string; role: string; status: string; userId: string; joinedAt: string; user: UserOption };
@@ -1138,36 +1139,60 @@ function ProfessionalMessageContent({ message, currentUserId, mine, onMention }:
   const mentionSource = [message.mentionAll ? "@(?:tous|all)" : "", ...mentionLabels].filter(Boolean).join("|");
   const externalSource = "(?:https?:\\/\\/|www\\.)[^\\s<]+|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,24}(?:\\/[^\\s<]*)?";
   const matcher = new RegExp(`(${externalSource}${mentionSource ? `|${mentionSource}` : ""})`, "giu");
-  const parts: Array<ReactNode> = [];
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-  while ((match = matcher.exec(message.content)) !== null) {
-    if (match.index > cursor) parts.push(message.content.slice(cursor, match.index));
-    const token = match[0];
-    if (token.startsWith("@")) {
-      const all = /^@(tous|all)$/iu.test(token);
-      const user = mentionByLabel.get(token.toLocaleLowerCase());
-      if (all) {
-        parts.push(<button key={`${match.index}-all`} type="button" onClick={() => onMention({ kind: "ALL", memberCount: mentionedUsers.length })} className={cn("inline rounded px-1 font-black underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400", mine ? "bg-white/15 text-white" : "bg-cyan-500/12 text-cyan-700 dark:text-cyan-200")}>@tous</button>);
-      } else if (user) {
-        parts.push(<button key={`${match.index}-${user.id}`} type="button" onClick={() => onMention({ kind: "USER", user })} className={cn("inline rounded px-1 font-black underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400", user.id === currentUserId ? "bg-amber-300/25 text-amber-900 dark:text-amber-200" : mine ? "bg-white/15 text-white" : "bg-cyan-500/12 text-cyan-700 dark:text-cyan-200")}>{token}</button>);
-      } else parts.push(token);
-    } else {
-      if (match.index > 0 && message.content[match.index - 1] === "@") {
-        parts.push(token);
-        cursor = match.index + token.length;
-        continue;
+  function renderText(content: string): ReactNode[] {
+    matcher.lastIndex = 0;
+    const parts: Array<ReactNode> = [];
+    let cursor = 0;
+    let match: RegExpExecArray | null;
+    while ((match = matcher.exec(content)) !== null) {
+      if (match.index > cursor) parts.push(content.slice(cursor, match.index));
+      const token = match[0];
+      if (token.startsWith("@")) {
+        const all = /^@(tous|all)$/iu.test(token);
+        const user = mentionByLabel.get(token.toLocaleLowerCase());
+        if (all) {
+          parts.push(<button key={`${match.index}-all`} type="button" onClick={() => onMention({ kind: "ALL", memberCount: mentionedUsers.length })} className={cn("inline rounded px-1 font-black underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400", mine ? "bg-white/15 text-white" : "bg-cyan-500/12 text-cyan-700 dark:text-cyan-200")}>@tous</button>);
+        } else if (user) {
+          parts.push(<button key={`${match.index}-${user.id}`} type="button" onClick={() => onMention({ kind: "USER", user })} className={cn("inline rounded px-1 font-black underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400", user.id === currentUserId ? "bg-amber-300/25 text-amber-900 dark:text-amber-200" : mine ? "bg-white/15 text-white" : "bg-cyan-500/12 text-cyan-700 dark:text-cyan-200")}>{token}</button>);
+        } else parts.push(token);
+      } else {
+        if (match.index > 0 && content[match.index - 1] === "@") {
+          parts.push(token);
+          cursor = match.index + token.length;
+          continue;
+        }
+        const trailing = token.match(/[.,;:!?…)}\]]+$/u)?.[0] || "";
+        const clean = trailing ? token.slice(0, -trailing.length) : token;
+        const href = normalizeMessageExternalUrl(clean);
+        parts.push(href ? <a key={`${match.index}-link`} href={href} target="_blank" rel="noopener noreferrer nofollow" className={cn("font-bold underline underline-offset-2", mine ? "text-white" : "text-cyan-700 dark:text-cyan-200")}>{clean}</a> : clean);
+        if (trailing) parts.push(trailing);
       }
-      const trailing = token.match(/[.,;:!?…)}\]]+$/u)?.[0] || "";
-      const clean = trailing ? token.slice(0, -trailing.length) : token;
-      const href = normalizeMessageExternalUrl(clean);
-      parts.push(href ? <a key={`${match.index}-link`} href={href} target="_blank" rel="noopener noreferrer nofollow" className={cn("font-bold underline underline-offset-2", mine ? "text-white" : "text-cyan-700 dark:text-cyan-200")}>{clean}</a> : clean);
-      if (trailing) parts.push(trailing);
+      cursor = match.index + token.length;
     }
-    cursor = match.index + token.length;
+    if (cursor < content.length) parts.push(content.slice(cursor));
+    return parts;
   }
-  if (cursor < message.content.length) parts.push(message.content.slice(cursor));
-  return <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{parts}</p>;
+
+  function renderInline(content: string) {
+    return parseCollaborationInline(content).map((part, index) => {
+      const children = renderText(part.text);
+      if (part.kind === "strong") return <strong key={index}>{children}</strong>;
+      if (part.kind === "em") return <em key={index}>{children}</em>;
+      if (part.kind === "strike") return <s key={index}>{children}</s>;
+      return <span key={index}>{children}</span>;
+    });
+  }
+
+  return <div className="min-w-0 max-w-full space-y-2 text-sm leading-relaxed [overflow-wrap:anywhere]">
+    {parseCollaborationText(message.content).map((block, index) => block.kind === "text"
+      ? <p key={index} className="whitespace-pre-wrap break-words">{renderInline(block.text)}</p>
+      : <div key={index} data-horizontal-rail data-no-group-swipe tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-current/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead><tr>{block.header.map((cell, column) => <th key={column} scope="col" className="border-b border-current/25 px-2 py-2 align-top font-semibold">{renderInline(cell)}</th>)}</tr></thead>
+            <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-b border-current/15 last:border-b-0">{row.map((cell, column) => <td key={column} className="px-2 py-2 align-top">{renderInline(cell)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>)}
+  </div>;
 }
 
 function normalizeMessageExternalUrl(value: string) {
@@ -1220,7 +1245,7 @@ function MessageBubble({ message, voice, currentUserId, userPreferences, canMana
     ...(mine && message.messageType === "TEXT" && !message.deletedAt ? [{ key: "edit", label: t("edit"), icon: Pencil, onSelect: () => onEdit(message) }] : []),
     ...((mine || canManage) && !message.deletedAt && !meetingMessage ? [{ key: "delete", label: t("deleteMessage"), icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => onDelete(message) }] : []),
   ];
-  return <div data-message-id={message.id} tabIndex={-1} className={cn("flex scroll-mt-20 outline-none focus:[&>div]:ring-2 focus:[&>div]:ring-cyan-400", mine ? "justify-end" : "justify-start")}><div className={cn("group relative max-w-[88%] rounded-2xl px-3 py-2 shadow-sm sm:max-w-[72%]", mine ? "rounded-br-md bg-cyan-600 text-white" : "rounded-bl-md border border-dtsc-border bg-dtsc-surface text-dtsc-ink", meetingMessage && "border border-dtsc-border bg-dtsc-surface text-dtsc-ink")}><div className="flex items-start gap-2"><div className="min-w-0 flex-1">{!mine && !meetingMessage ? <p className="mb-1 text-[0.7rem] font-black text-cyan-700 dark:text-cyan-300">{message.author.name}</p> : null}{message.replyTo && !meetingMessage ? <button type="button" onClick={() => onJumpToMessage(message.replyTo!.id)} aria-label={collaborationExperienceT(userPreferences.locale, "conversationUiGoToOriginalMessage")} className={cn("mb-2 block w-full rounded-lg border-l-2 px-2 py-1 text-left text-[0.7rem]", mine ? "border-white/70 bg-white/10" : "border-cyan-500 bg-dtsc-page")}><strong className="block truncate">{message.replyTo.author.name}</strong><span className="block truncate opacity-75">{message.replyTo.deletedAt ? "—" : message.replyTo.content}</span></button> : null}{message.deletedAt ? <p className="italic opacity-70">{collaborationExperienceT(userPreferences.locale, "conversationUiMessageDeleted")}</p> : meetingMessage ? <CollaborationMeetingMessageContent messageType={message.messageType} content={message.content} meetingLink={message.meetingLink} meetingFollowUp={message.meetingFollowUp} preferences={userPreferences} onChanged={onMeetingChanged} onError={onError} /> : message.messageType === "VOICE" ? <div className="min-w-[220px]"><p className="mb-1 text-xs font-bold">{t("messageVoice")}</p>{voice?.audioUrl ? <audio controls preload="none" src={voice.audioUrl} className="h-9 w-full max-w-[280px]" /> : <p className="text-xs opacity-70">{t("conversationUiAudioUnavailable")}</p>}</div> : <ProfessionalMessageContent message={message} currentUserId={currentUserId} mine={mine} onMention={onMention} />}{message.attachments?.length ? <div className="mt-2 grid gap-1">{message.attachments.map((attachment) => <button key={attachment.id} type="button" onClick={() => onAttachment(attachment.id)} className={cn("flex items-center gap-2 rounded-lg border px-2 py-2 text-left text-xs", mine ? "border-white/25 bg-white/10" : "border-dtsc-border bg-dtsc-page")}><Paperclip className="h-3.5 w-3.5" /><span className="min-w-0 flex-1 truncate">{attachment.originalName}</span><span className="shrink-0 opacity-70">{Math.ceil(attachment.sizeBytes / 1024)} {t("conversationUiKilobytesShort")}</span></button>)}</div> : null}{message.reactions?.length ? <div className="mt-2 flex flex-wrap gap-1">{Object.entries(message.reactions.reduce<Record<string, number>>((acc, reaction) => ({ ...acc, [reaction.reactionType]: (acc[reaction.reactionType] || 0) + 1 }), {})).map(([reaction, count]) => <button key={reaction} type="button" onClick={() => onReact(message)} className={cn("rounded-full border px-2 py-0.5 text-[0.68rem] font-bold", mine ? "border-white/25 bg-white/10" : "border-dtsc-border bg-dtsc-page")}>♥ {count}</button>)}</div> : null}<p className={cn("mt-1 flex items-center justify-end gap-1 text-right text-[0.62rem] font-semibold", mine && !meetingMessage ? "text-white/70" : "text-dtsc-muted")}><span>{formatRelativeUserDateTime(message.createdAt, userPreferences)}{message.editedAt || message.status === "EDITED" ? (collaborationExperienceT(userPreferences.locale, "conversationUiEdited")) : ""}{message.pinnedAt ? (collaborationExperienceT(userPreferences.locale, "conversationUiPinned")) : ""}</span>{mine && !meetingMessage ? <MessageReceiptIndicator summary={message.receiptSummary} locale={userPreferences.locale} /> : null}</p></div><ActionMenu items={items} label="Message" orientation="horizontal" className={cn("-mr-1 -mt-1 scale-75 opacity-70 transition group-hover:opacity-100", mine && !meetingMessage ? "[&_button]:border-white/20 [&_button]:bg-white/10 [&_button]:text-white" : "")} /></div></div></div>;
+  return <div data-message-id={message.id} tabIndex={-1} className={cn("flex scroll-mt-20 outline-none focus:[&>div]:ring-2 focus:[&>div]:ring-cyan-400", mine ? "justify-end" : "justify-start")}><div className={cn("group relative min-w-0 max-w-[88%] rounded-2xl px-3 py-2 shadow-sm sm:max-w-[72%]", mine ? "rounded-br-md bg-cyan-600 text-white" : "rounded-bl-md border border-dtsc-border bg-dtsc-surface text-dtsc-ink", meetingMessage && "border border-dtsc-border bg-dtsc-surface text-dtsc-ink")}><div className="flex items-start gap-2"><div className="min-w-0 flex-1">{!mine && !meetingMessage ? <p className="mb-1 text-[0.7rem] font-black text-cyan-700 dark:text-cyan-300">{message.author.name}</p> : null}{message.replyTo && !meetingMessage ? <button type="button" onClick={() => onJumpToMessage(message.replyTo!.id)} aria-label={collaborationExperienceT(userPreferences.locale, "conversationUiGoToOriginalMessage")} className={cn("mb-2 block w-full rounded-lg border-l-2 px-2 py-1 text-left text-[0.7rem]", mine ? "border-white/70 bg-white/10" : "border-cyan-500 bg-dtsc-page")}><strong className="block truncate">{message.replyTo.author.name}</strong><span className="block truncate opacity-75">{message.replyTo.deletedAt ? "—" : message.replyTo.content}</span></button> : null}{message.deletedAt ? <p className="italic opacity-70">{collaborationExperienceT(userPreferences.locale, "conversationUiMessageDeleted")}</p> : meetingMessage ? <CollaborationMeetingMessageContent messageType={message.messageType} content={message.content} meetingLink={message.meetingLink} meetingFollowUp={message.meetingFollowUp} preferences={userPreferences} onChanged={onMeetingChanged} onError={onError} /> : message.messageType === "VOICE" ? <div className="min-w-[220px]"><p className="mb-1 text-xs font-bold">{t("messageVoice")}</p>{voice?.audioUrl ? <audio controls preload="none" src={voice.audioUrl} className="h-9 w-full max-w-[280px]" /> : <p className="text-xs opacity-70">{t("conversationUiAudioUnavailable")}</p>}</div> : <ProfessionalMessageContent message={message} currentUserId={currentUserId} mine={mine} onMention={onMention} />}{message.attachments?.length ? <div className="mt-2 grid gap-1">{message.attachments.map((attachment) => <button key={attachment.id} type="button" onClick={() => onAttachment(attachment.id)} className={cn("flex items-center gap-2 rounded-lg border px-2 py-2 text-left text-xs", mine ? "border-white/25 bg-white/10" : "border-dtsc-border bg-dtsc-page")}><Paperclip className="h-3.5 w-3.5" /><span className="min-w-0 flex-1 truncate">{attachment.originalName}</span><span className="shrink-0 opacity-70">{Math.ceil(attachment.sizeBytes / 1024)} {t("conversationUiKilobytesShort")}</span></button>)}</div> : null}{message.reactions?.length ? <div className="mt-2 flex flex-wrap gap-1">{Object.entries(message.reactions.reduce<Record<string, number>>((acc, reaction) => ({ ...acc, [reaction.reactionType]: (acc[reaction.reactionType] || 0) + 1 }), {})).map(([reaction, count]) => <button key={reaction} type="button" onClick={() => onReact(message)} className={cn("rounded-full border px-2 py-0.5 text-[0.68rem] font-bold", mine ? "border-white/25 bg-white/10" : "border-dtsc-border bg-dtsc-page")}>♥ {count}</button>)}</div> : null}<p className={cn("mt-1 flex items-center justify-end gap-1 text-right text-[0.62rem] font-semibold", mine && !meetingMessage ? "text-white/70" : "text-dtsc-muted")}><span>{formatRelativeUserDateTime(message.createdAt, userPreferences)}{message.editedAt || message.status === "EDITED" ? (collaborationExperienceT(userPreferences.locale, "conversationUiEdited")) : ""}{message.pinnedAt ? (collaborationExperienceT(userPreferences.locale, "conversationUiPinned")) : ""}</span>{mine && !meetingMessage ? <MessageReceiptIndicator summary={message.receiptSummary} locale={userPreferences.locale} /> : null}</p></div><ActionMenu items={items} label="Message" orientation="horizontal" className={cn("-mr-1 -mt-1 scale-75 opacity-70 transition group-hover:opacity-100", mine && !meetingMessage ? "[&_button]:border-white/20 [&_button]:bg-white/10 [&_button]:text-white" : "")} /></div></div></div>;
 }
 
 function buildGroupMenu({ activeGroup, activePreference, canManage, isOwner, t, onInfo, onFavorite, onPin, onArchive, onNotifications, onPresenceJournal, onPhoto, onStory, onInvite, onSettings, onCalls, onLeave }: { activeGroup: Group; activePreference: Preference; canManage: boolean; isOwner: boolean; t: (key: Parameters<typeof collaborationExperienceT>[1]) => string; onInfo: () => void; onFavorite: () => void; onPin: () => void; onArchive: () => void; onNotifications: () => void; onPresenceJournal: () => void; onPhoto: () => void; onStory: () => void; onInvite: () => void; onSettings: () => void; onCalls: () => void; onLeave: () => void }): ActionMenuItem[] {

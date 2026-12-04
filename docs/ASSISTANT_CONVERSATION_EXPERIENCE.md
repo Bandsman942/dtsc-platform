@@ -123,3 +123,9 @@ Le chantier respecte le pipeline imposé :
 `feature branch → Quality Gates → review → merge normal main → unique Vercel Production → prisma migrate deploy → build`
 
 Aucun déploiement Preview fonctionnel n'est requis et aucun déploiement Vercel manuel ne doit être exécuté.
+
+## Programme Conversational Experience — Design 2.0 (2026-12-04)
+
+Issues #1243, #1244, #1245, #1246 : quatre livraisons successives, sans changement de version du design system. Les historiques, le RBAC, les quotas et les workflows restent distincts.
+
+Première tranche #1243 (DRAFT) : le détecteur accepte une question directe d’actualité ; le filtre public et le Gateway demeurent inchangés. Le chat général libère son état d’envoi sur erreur de lecture/réseau sans réessai automatique. La messagerie interprète un sous-ensemble borné de tableaux Markdown avec barres extérieures et emphases simples via React (aucun HTML injecté), en réutilisant le traitement des liens et mentions. Les messages historiques restent textuels, le stockage est inchangé. D2-01/02 : conteneurs compacts, défilement horizontal local des tableaux ; D2-03 à D2-06 : aucune agrégation ni export métier nouveau. D2-07 : QA ciblée, CI et OWNER_E2E obligatoires. Vérifier mobile 320–1440, FR/EN, clair/sombre, mentions, liens, appels, édition et rechargement, actualités RDC, erreur réseau et refus de recherche privée. Aucun E2E exécuté à ce stade. Rollback par revert, aucune migration. L'éditeur riche, le choix intelligent des outils, les lectures ERP certifiées et les autres critères de #1243 restent ouverts.

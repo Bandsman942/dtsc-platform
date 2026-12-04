@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 Conversational Experience, fondations (DRAFT, candidat v1.24.9)
+
+- Première tranche : reconnaissance d'une question d'actualité publique, récupération de l'état du chat après une interruption réseau, rendu conservateur de tableaux et emphases dans les messages existants. Pas de migration, pas de nouveaux droits, pas de certification live. Hotfix 1 incomplet ; voir le contrat conversationnel.
+
 ## 2026-12-04 — HEALTH-01 #1237 (v1.24.8 candidate)
 
 - Garde de révision atomique des demandes et actions de laboratoire, relations patient-consultation-dossier cohérentes avant prélèvement, conflits 409 et recette PostgreSQL isolée. Historique de corrections et formulaires obsolètes restent #1236.

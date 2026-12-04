@@ -23,6 +23,9 @@ assert.equal(detectPublicChatMcpIntent("cherche sur le web documentation Model C
 assert.equal(detectPublicChatMcpIntent("Recherche web la documentation MCP")?.toolCode, "MCP_BRAVE_SEARCH_WEB");
 assert.equal(detectPublicChatMcpIntent("Cherche les dernières actualités sur Next.js")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
 assert.equal(detectPublicChatMcpIntent("What is the latest news about Vercel?")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
+assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités politiques de la République Démocratique du Congo ?")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
+assert.equal(detectPublicAgentSearchIntent("Quelles sont les actualités de notre entreprise SHOP BCN ?"), null);
+assert.equal(detectPublicChatMcpIntent("Explique la notion d’actualité politique"), null);
 assert.equal(detectPublicChatMcpIntent("Quels sont les prix des abonnements DTSC ?"), null, "No unrelated MCP call");
 assert.equal(detectPublicAgentSearchIntent("Cherche les dernières actualités sur Next.js")?.toolCode, "MCP_BRAVE_SEARCH_NEWS", "Explicit public news available to enterprise agents.");
 assert.equal(detectPublicAgentSearchIntent("Recherche web la documentation MCP")?.toolCode, "MCP_BRAVE_SEARCH_WEB", "Explicit public Web search available to enterprise agents.");
