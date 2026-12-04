@@ -13,6 +13,7 @@ import { enterprisePurchaseVisibilityWhere } from "@/lib/enterprise/procurement/
 import { publishEnterpriseEvent } from "@/lib/enterprise/crm-sales/helpers";
 import { applyStockMovementTx } from "@/lib/enterprise/inventory/service";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
+import { prepareSupplierReturnClaimPlanTx, assertFrozenSupplierReturnClaimPlanTx } from "@/lib/enterprise/accounting/supplier-return-settlement";
 import { idempotencyKey, publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
 
 export const SUPPLIER_RETURN_TARGET = "EnterpriseSupplierReturnRequest";
@@ -100,6 +101,7 @@ export async function submitSupplierReturnRequest(organizationId: string, purcha
     if (check.receipt.purchaseId !== purchaseId) throw new EnterpriseDomainError("SUPPLIER_RETURN_ORIGIN_INVALID", 404);
     const open = await tx.enterpriseSupplierReturnRequest.findFirst({ where: { organizationId, supplierInvoiceId: check.invoice.id, status: { in: ["PENDING_APPROVAL", "APPROVED", "DISPATCHED"] } }, select: { id: true } });
     if (open) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_ALREADY_OPEN");
+    const claimPlan=await prepareSupplierReturnClaimPlanTx(tx, organizationId, check.invoice, check.creditTotal, check.currencyCode, new Date());
     const request = await tx.enterpriseSupplierReturnRequest.create({ data: {
       organizationId, reference: "RTV-" + randomUUID().slice(0, 12).toUpperCase(), purchaseId,
       receiptId: check.receipt.id, receiptItemId: check.receiptItem.id, sourceMovementId: origin.id,
@@ -108,7 +110,7 @@ export async function submitSupplierReturnRequest(organizationId: string, purcha
       receiptAccountingEventId: check.receiptValue.id, originCostLayerId: check.originLayer.id,
       quantity: input.quantity, unitCost: check.unitCost, totalCost: check.totalCost, recoverableTaxAmount: check.recoverableTaxAmount, currencyCode: check.currencyCode,
       ...(check.commercial ?? {}), ...(check.exactTotalCostBasis?{exactTotalCostBasis:true}:{}),
-      reason: input.reason, requestedByUserId: actorUserId, idempotencyKey: input.idempotencyKey,
+      reason: input.reason, requestedByUserId: actorUserId, idempotencyKey: input.idempotencyKey, ...claimPlan,
     } });
     const approval = await tx.enterpriseApproval.create({ data: { organizationId, targetEntityType: SUPPLIER_RETURN_TARGET, targetEntityId: request.id, requestedByUserId: actorUserId, approverUserId: input.approverUserId, status: "PENDING" } });
     // Store the immutable review at submission; never reconstruct from later
@@ -125,6 +127,8 @@ export async function submitSupplierReturnRequest(organizationId: string, purcha
         location: location ? location.code + " · " + location.name : null, purchaseReference: purchase.reference, receiptReference: check.receipt.reference,
         supplierInvoiceReference: check.invoice.number, quantity: request.quantity.toFixed(), unitCost: request.unitCost.toFixed(), stockValue: request.totalCost.toFixed(), recoverableTaxAmount: request.recoverableTaxAmount.toFixed(), totalAmount: request.totalCost.plus(request.recoverableTaxAmount).toFixed(),
         ...(check.commercial ? { commercialQuantity: check.commercial.commercialQuantity.toFixed(), commercialUnitCode: check.commercial.commercialUnitCode, commercialUnitPrice: check.commercial.commercialUnitPrice.toFixed(), commercialConversionFactor: check.commercial.commercialConversionFactor.toFixed(), commercialConversionId: check.commercial.commercialConversionId } : {}),
+        ...(claimPlan.settlementClaimAmount ? {settlementPayableAmount:claimPlan.settlementPayableAmount!.toFixed(),settlementClaimAmount:claimPlan.settlementClaimAmount.toFixed()} : {}),
+        ...(check.historicalFx?{historicalFx:check.historicalFxReview}:{}),
         currency: request.currencyCode, reason: request.reason, revision: request.revision },
     } });
     await tx.enterpriseEntityLink.create({ data: { organizationId, sourceModule: "SUPPLIERS_PURCHASES", sourceEntityType: SUPPLIER_RETURN_TARGET, sourceEntityId: request.id,
@@ -159,11 +163,16 @@ export async function decideSupplierReturnRequest(args: { organizationId: string
     const version = await tx.enterpriseApprovalSubmissionVersion.findFirst({ where: { organizationId, approvalId, versionNumber: 1 } });
     if (!version || (args.action !== "CANCEL" && version.id !== args.reviewedVersionId)) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
     if (args.action === "APPROVE") {
-      const check = await inspectSupplierReturnTx(tx, organizationId, actorUserId, { ...request, supplierReturnSourceMovementId: request.sourceMovementId });
+      const check = await inspectSupplierReturnTx(tx, organizationId, actorUserId, { ...request, supplierReturnSourceMovementId: request.sourceMovementId },{historicalIntent:{requestId:request.id,status:"PENDING_APPROVAL"}});
       if (check.receipt.purchaseId !== request.purchaseId || check.receipt.id !== request.receiptId || check.receiptItem.id !== request.receiptItemId ||
         check.invoice.id !== request.supplierInvoiceId || check.invoiceItem.id !== request.supplierInvoiceItemId || check.invoice.supplierId !== request.supplierId ||
         check.receiptValue.id !== request.receiptAccountingEventId || check.originLayer.id !== request.originCostLayerId ||
         Boolean(request.exactTotalCostBasis)!==Boolean(check.exactTotalCostBasis) || !matchesCommercialTerms(request, check) || !check.unitCost.equals(request.unitCost) || !check.totalCost.equals(request.totalCost) || !check.recoverableTaxAmount.equals(request.recoverableTaxAmount) || check.currencyCode !== request.currencyCode) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
+      if(check.historicalFx){
+        const {assertReviewedSupplierReturnFxTerms}=await import("@/lib/enterprise/accounting/supplier-return-fx-frozen-basis");
+        assertReviewedSupplierReturnFxTerms(version.snapshotJson,check.historicalFxReview);
+      }
+      await assertFrozenSupplierReturnClaimPlanTx(tx, organizationId, check.invoice, check.creditTotal, check.currencyCode, new Date(), request);
     }
     const status = args.action === "APPROVE" ? "APPROVED" : args.action === "REJECT" ? "REJECTED" : "CANCELLED";
     const now = new Date();
@@ -203,15 +212,23 @@ export async function dispatchSupplierReturn(organizationId: string, purchaseId:
     const decision = await tx.enterpriseApprovalDecision.findFirst({ where: { organizationId, approvalId: approval.id, actorUserId: approval.approverUserId, decision: "APPROVE" } });
     if (!decision) throw new EnterpriseDomainError("SUPPLIER_RETURN_DISPATCH_DENIED", 403);
     await tx.$queryRaw(Prisma.sql`SELECT id FROM "EnterpriseSupplierInvoice" WHERE id = ${request.supplierInvoiceId} AND "organizationId" = ${organizationId} FOR UPDATE`);
-    const check = await inspectSupplierReturnTx(tx, organizationId, actorUserId, { ...request, supplierReturnSourceMovementId: request.sourceMovementId });
+    const dispatchAt=new Date();
+    const check = await inspectSupplierReturnTx(tx, organizationId, actorUserId, { ...request, supplierReturnSourceMovementId: request.sourceMovementId },{historicalIntent:{requestId:request.id,status:"APPROVED"},at:dispatchAt});
     if (check.receipt.purchaseId !== request.purchaseId || check.receipt.id !== request.receiptId || check.receiptItem.id !== request.receiptItemId ||
       check.invoice.id !== request.supplierInvoiceId || check.invoiceItem.id !== request.supplierInvoiceItemId || check.invoice.supplierId !== request.supplierId ||
       check.receiptValue.id !== request.receiptAccountingEventId || check.originLayer.id !== request.originCostLayerId ||
       Boolean(request.exactTotalCostBasis)!==Boolean(check.exactTotalCostBasis) || !matchesCommercialTerms(request, check) || !check.unitCost.equals(request.unitCost) || !check.totalCost.equals(request.totalCost) || !check.recoverableTaxAmount.equals(request.recoverableTaxAmount) || check.currencyCode !== request.currencyCode) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
-    // Paid or insufficient payable requires a different reconciliation/refund
-    // path. Do not create a dispatch that the current credit engine cannot close.
-    const payable = await tx.enterprisePayable.findUnique({ where: { supplierInvoiceId: request.supplierInvoiceId } });
-    if (!payable || payable.organizationId !== organizationId || payable.outstandingAmount.lt(request.totalCost.plus(request.recoverableTaxAmount))) throw new EnterpriseDomainError("SUPPLIER_RETURN_PAYABLE_INSUFFICIENT",409);
+    // The reviewed split must still be valid under the invoice lock.
+    await assertFrozenSupplierReturnClaimPlanTx(tx, organizationId, check.invoice, request.totalCost.plus(request.recoverableTaxAmount), request.currencyCode, new Date(), request);
+    // Obtain the historical authority in this exact transaction before
+    // physical mutation. No caller-supplied rate or frozen token is accepted.
+    const historicalFx=check.historicalFx?await (async()=>{
+      const {freezeApprovedSupplierReturnFxBasisTx}=await import("@/lib/enterprise/accounting/supplier-return-fx-frozen-basis");
+      const frozen=await freezeApprovedSupplierReturnFxBasisTx(tx,organizationId,actorUserId,{
+        requestId:request.id,revision:input.revision,dispatchDate:check.historicalFxAccountingDate,
+      });
+      return {requestId:request.id,revision:input.revision,frozen};
+    })():undefined;
     const movement = await applyStockMovementTx(tx, organizationId, actorUserId, {
       inventoryItemId: request.inventoryItemId, warehouseId: request.warehouseId, storageLocationId: request.storageLocationId,
       stockLotId: request.stockLotId, movementType: "SUPPLIER_RETURN_OUT", direction: "OUT", quantity: request.quantity,
@@ -219,8 +236,10 @@ export async function dispatchSupplierReturn(organizationId: string, purchaseId:
       idempotencyKey: "supplier-return:" + request.id + ":dispatch", reason: request.reason,
     }, { approvedSupplierReturnId: request.id });
     if (movement.idempotent) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
-    // Same-cost CUMP preflight proves exact removal from the original layer
-    // without changing the cost of other batches.
+    // The preflight proves exact acquisition-cost removal from the origin
+    // layer: same-cost CUMP, a mixed acquisition pool with reconciled
+    // returns, or a fully proved purchase/loss/reconciled-return replay.
+    // Other layers and their historical cost remain untouched.
     const updatedLayer = await tx.enterpriseInventoryCostLayer.updateMany({
       where: { organizationId, id: request.originCostLayerId, remainingQuantity: { equals: check.originLayer.remainingQuantity, gte: request.quantity } },
       data: { remainingQuantity: { decrement: request.quantity } },
@@ -229,10 +248,10 @@ export async function dispatchSupplierReturn(organizationId: string, purchaseId:
     const postingEvent = "INVENTORY_SUPPLIER_RETURN_VALUED" as const;
     const event = await tx.enterpriseInventoryAccountingEvent.create({ data: {
       organizationId, inventoryItemId: request.inventoryItemId, stockMovementId: movement.movement.id, eventType: "SUPPLIER_RETURN", quantity: request.quantity,
-      unitCost: request.unitCost, totalCost: request.totalCost, currencyCode: request.currencyCode, status: "APPROVED", ...(request.exactTotalCostBasis?{exactTotalCostBasis:true}:{}),
+      unitCost: request.unitCost, totalCost: request.totalCost, currencyCode: request.currencyCode, status: "APPROVED", ...(historicalFx?{createdAt:dispatchAt}:{}), ...(request.exactTotalCostBasis?{exactTotalCostBasis:true}:{}),
       idempotencyKey: idempotencyKey({ organizationId, sourceEntityType: "EnterpriseStockMovement", sourceEntityId: movement.movement.id, postingEvent, postingVersion: 1 }),
     } });
-    const posting = await postBusinessEventTx(tx, organizationId, actorUserId, { postingEvent, sourceEntityType: "EnterpriseInventoryAccountingEvent", sourceEntityId: event.id });
+    const posting = await postBusinessEventTx(tx, organizationId, actorUserId, { postingEvent, sourceEntityType: "EnterpriseInventoryAccountingEvent", sourceEntityId: event.id },historicalFx?{supplierReturnHistoricalDispatch:historicalFx}:undefined);
     await tx.enterpriseInventoryAccountingEvent.update({ where: { id: event.id }, data: { status: "POSTED", journalEntryId: posting.entry.id } });
     const changed = await tx.enterpriseSupplierReturnRequest.updateMany({ where: { organizationId, id: request.id, status: "APPROVED", revision: input.revision }, data: {
       status: "DISPATCHED", dispatchedAt: event.createdAt, dispatchedByUserId: actorUserId, dispatchReference: input.dispatchReference,

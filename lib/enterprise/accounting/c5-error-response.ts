@@ -3,6 +3,7 @@ import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { financeErrorResponse } from "@/lib/enterprise/accounting/http";
 
 const C5_ERROR_MESSAGES: Record<string, string> = {
+  SUPPLIER_RETURN_FX_RECONCILIATION_PENDING: "Un avoir de retour fournisseur multidevise reste à comptabiliser. Terminez ce rapprochement avant une nouvelle réévaluation de change, afin de conserver la preuve historique.",
   FX_REVALUATION_SOURCE_INVALID: "La source de réévaluation FX est invalide. Rechargez la période et recommencez.",
   FX_REVALUATION_FOREIGN_CURRENCY_REQUIRED: "Choisissez une devise étrangère différente de la devise fonctionnelle pour lancer la réévaluation.",
   FX_REVALUATION_NEXT_OPEN_PERIOD_REQUIRED: "Ouvrez la période comptable suivante avant la réévaluation : DTSC doit pouvoir créer la contrepassation automatique liée.",

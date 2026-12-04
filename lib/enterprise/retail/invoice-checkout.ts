@@ -11,10 +11,10 @@ import { resolveExchangeRateDetails, snapshotExchangeRate } from "@/lib/enterpri
 import { resolveRetailCommercialPricingDecisions } from "@/lib/enterprise/retail/commercial-engine";
 import { valueRetailInvoiceFulfillmentIssueTx } from "@/lib/enterprise/retail/accounting";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
-import { planReservationLotAllocations, readInvoiceLotAllocations, reservationExactBalanceRemaining, reservationLegacyRemaining, reservationLotRemaining, type InvoiceLotAllocation } from "@/lib/enterprise/inventory/lot-allocation";
+import { planReservationLotAllocations, readRecalledLotIdsTx, readInvoiceLotAllocations, reservationExactBalanceRemaining, reservationLegacyRemaining, reservationLotRemaining, type InvoiceLotAllocation } from "@/lib/enterprise/inventory/lot-allocation";
 import { assertRetailLotPolicyTx, businessDateKey, lotIsExpired } from "@/lib/enterprise/retail/inventory-policy";
 import { readActiveRetailInvoiceStockHoldsTx } from "@/lib/enterprise/retail/invoice-stock-holds";
-import { applyStockMovementTx } from "@/lib/enterprise/inventory/service";
+import { applyStockMovementTx, assertNoPendingHistoricalFxReturnStockTx } from "@/lib/enterprise/inventory/service";
 import { requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
 import { requireRetailSiteCapability } from "@/lib/enterprise/retail/site-access";
@@ -126,14 +126,17 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
     if (catalogs.length !== uniqueItems.size) throw new EnterpriseRetailError("RETAIL_CATALOG_ITEM_INVALID", 409);
 
     const byCatalog = new Map(catalogs.map((item) => [item.id, item]));
+    await assertNoPendingHistoricalFxReturnStockTx(tx, organizationId,
+      inventoryItems.filter(item => byCatalog.get(item.catalogItemId)?.trackInventory).map(item => item.id));
     const inventoryByCatalog = new Map(inventoryItems.map((item) => [item.catalogItemId, item]));
     const selectedLots = [...new Set(input.lines.map((line) => line.stockLotId).filter((id): id is string => Boolean(id)))];
     const [lots, balances, reservations, retailHolds] = await Promise.all([
       selectedLots.length ? tx.enterpriseStockLot.findMany({ where: { organizationId, warehouseId: input.warehouseId, id: { in: selectedLots }, status: "AVAILABLE", archivedAt: null }, select: { id: true, inventoryItemId: true } }) : Promise.resolve([]),
-      tx.enterpriseInventoryBalance.findMany({ where: { organizationId, warehouseId: input.warehouseId, inventoryItemId: { in: inventoryItems.map((item) => item.id) } }, select: { id: true, inventoryItemId: true, stockLotId: true, storageLocationId: true, quantityOnHand: true, quantityReserved: true, stockLot: { select: { status: true, archivedAt: true, expiryDate: true } }, storageLocation: { select: { status: true, archivedAt: true } } } }),
+      tx.enterpriseInventoryBalance.findMany({ where: { organizationId, warehouseId: input.warehouseId, inventoryItemId: { in: inventoryItems.map((item) => item.id) } }, select: { id: true, inventoryItemId: true, stockLotId: true, storageLocationId: true, quantityOnHand: true, quantityReserved: true, stockLot: { select: { status: true, archivedAt: true, expiryDate: true, lotNumber: true } }, storageLocation: { select: { status: true, archivedAt: true } } } }),
       tx.enterpriseInventoryReservation.findMany({ where: { organizationId, warehouseId: input.warehouseId, inventoryItemId: { in: inventoryItems.map((item) => item.id) }, status: "ACTIVE", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { inventoryItemId: true, quantity: true, fulfilledQuantity: true, lotAllocations: true } }),
       readActiveRetailInvoiceStockHoldsTx(tx, { organizationId, warehouseId: input.warehouseId, inventoryItemIds: inventoryItems.map((item) => item.id) }),
     ]);
+    const recalledLotIds=await readRecalledLotIdsTx(tx,organizationId,balances);
     const lotById = new Map(lots.map((lot) => [lot.id, lot]));
     const verified = await Promise.all(input.lines.map(line=>quantityResolver ? quantityResolver(tx, organizationId, line) : {quantity:line.quantity,conversion:null}));
     if (JSON.stringify(verified)!==JSON.stringify(projections)) throw new EnterpriseRetailError("CATALOG_CONVERSION_REVISION_CONFLICT",409);
@@ -155,6 +158,7 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
         if (auto) {
           const plan = planReservationLotAllocations({
             balances: rows.filter((row) => !row.storageLocationId || (row.storageLocation?.status === "ACTIVE" && !row.storageLocation.archivedAt)),
+            recalledLotIds,
             reservations: reservations.filter((row) => row.inventoryItemId === inventory.id),
             holds: retailHolds.filter((row) => row.inventoryItemId === inventory.id),
             quantity: line.quantity, businessDate: businessDateKey(new Date(), organization.timezone || "UTC"), requireExpiry: inventory.expiryTracking,
@@ -244,7 +248,11 @@ export async function prepareRetailInvoice(organizationId: string, actorUserId: 
       where: { id: checkoutRecord.id }, include: { lines: true },
     });
     return { checkout, invoice, stockWarnings, idempotent: false };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 }));
+  // A last-unit promise can contend with both the competing checkout and
+  // other serializable Finance writers. Retry the entire transaction from a
+  // fresh snapshot, within the shared helper\'s bounded five-attempt policy.
+  // Never retry a business denial or weaken the stock-availability check.
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 }), { maxAttempts: 5, baseDelayMs: 100 });
 }
 
 /** Finance may allocate a payment only to the store that issued this Retail

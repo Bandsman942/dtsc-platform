@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
+import { workflowTestLoader } from "../../scripts/lib/workflow-test-loader.mjs";
 
 const prisma = new PrismaClient();
 const baseUrl = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
@@ -16,9 +17,9 @@ function testPasswordHash(password) {
   return `pbkdf2:210000:${salt}:${pbkdf2Sync(password, salt, 210000, 32, "sha256").toString("base64url")}`;
 }
 
-async function signIn(context, email, password) {
+async function signIn(context, email, password, targetOrganizationId=organizationId) {
   const response = await context.request.post(`${baseUrl}/api/auth/sign-in`, {
-    data: { email, password, organizationId, next: "/enterprise-modules/RETAIL_POS" },
+    data: { email, password, organizationId:targetOrganizationId, next: "/enterprise-modules/RETAIL_POS" },
     headers: { origin: baseUrl, referer: `${baseUrl}/auth/sign-in` },
   });
   expect(response.status(), `Sign-in ${email}: ${await response.text()}`).toBe(200);
@@ -2492,12 +2493,13 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     // Independent purchases and real three-actor bank payments: race the
     // allocation of a confirmed supplier advance against physical dispatch.
     // No direct payable, payment, allocation, movement or journal fixture.
-    for (const scenario of [57,56,64.96,67.2,0,-1,-2]) {
+    for (const scenario of [57,56,64.96,67.2,0,-1,-2,70,65]) {
       const repeatedReturn=scenario===-2;
+      const claimScenario=scenario===70||scenario===65;
       const paymentAmount=repeatedReturn?48.72:scenario===-1?64.96:scenario;
       const multiTax=scenario===67.2, nonrecoverable=scenario<=0, freshAcquisition=scenario===-1||repeatedReturn;
       const taxed=paymentAmount===64.96||multiTax||nonrecoverable;
-      const invoiceGross=multiTax?"84":taxed?"81.2":"70", invoiceVat=multiTax?"14":taxed?"11.2":"0", returnVat=multiTax?"2.8":taxed?"2.24":"0", creditGross=multiTax?"16.8":taxed?"16.24":"14", exactAllocation=repeatedReturn?"48.72":multiTax?"67.2":taxed?"64.96":"56";
+      const invoiceGross=multiTax?"84":taxed?"81.2":"70", invoiceVat=multiTax?"14":taxed?"11.2":"0", returnVat=multiTax?"2.8":taxed?"2.24":"0", creditGross=multiTax?"16.8":taxed?"16.24":"14", exactAllocation=claimScenario?String(paymentAmount):repeatedReturn?"48.72":multiTax?"67.2":taxed?"64.96":"56";
       const suffix="PAYMENT-RACE-"+scenario;
       const stockReturnValue=freshAcquisition?"16.24":"14", reservedRecoverable=freshAcquisition?"0":returnVat;
       // The positive nonrecoverable case needs an entirely untouched pool.
@@ -2521,15 +2523,22 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       const raceReceipt=await post(context.owner,base+"/purchases/"+racePurchase.id+"/receive",{
         revision:racePurchase.revision,receivedAt:new Date().toISOString(),warehouseId:fixture.warehouse.id,
         items:[{purchaseItemId:racePurchase.items[0].id,quantityReceived:10}],
-        lotAllocations:[{purchaseItemId:racePurchase.items[0].id,batches:[{lotNumber:suffix,productionDate:null,expiryDate:allocationPayload.allocations[0].expiryDate,quantity:10}]}],
+        lotAllocations:[{purchaseItemId:racePurchase.items[0].id,batches:[{lotNumber:suffix,productionDate:null,expiryDate:allocationPayload.allocations[0].expiryDate,quantity:scenario===65?8:10},...(scenario===65?[{lotNumber:suffix+"-SIBLING",productionDate:null,expiryDate:allocationPayload.allocations[0].expiryDate,quantity:2}]:[])]}],
       });
       expect(raceReceipt.status,JSON.stringify(raceReceipt.body)).toBe(201);
-      const raceSource=await prisma.enterpriseStockMovement.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:raceReceipt.body.receipt.id,movementType:"PURCHASE_RECEIPT"},include:{stockLot:true}});
+      const raceSource=await prisma.enterpriseStockMovement.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:raceReceipt.body.receipt.id,movementType:"PURCHASE_RECEIPT",stockLot:{lotNumber:suffix}},include:{stockLot:true}});
+      const raceSibling=scenario===65?await prisma.enterpriseStockMovement.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:raceReceipt.body.receipt.id,movementType:"PURCHASE_RECEIPT",stockLot:{lotNumber:suffix+"-SIBLING"}},include:{stockLot:true}}):null;
       const valuedRace=await post(context.owner,base+"/stock-movements/"+raceSource.id+"/value-receipt",{unitCost:"7",currencyCode:fixture.currencyCode});
       expect(valuedRace.status,JSON.stringify(valuedRace.body)).toBe(200);
       expect(valuedRace.body.event.status).toBe("POSTED");
       const isolatedRace=await patchLot(context.owner,{id:raceSource.stockLotId,revision:raceSource.stockLot.revision,status:"QUARANTINED",qualityReason:"Independent payment dispatch competition"});
       expect(isolatedRace.status,JSON.stringify(isolatedRace.body)).toBe(200);
+      if(raceSibling){
+        const valuation=await post(context.owner,base+"/stock-movements/"+raceSibling.id+"/value-receipt",{unitCost:"7",currencyCode:fixture.currencyCode});
+        expect(valuation.status,JSON.stringify(valuation.body)).toBe(200);
+        const isolate=await patchLot(context.owner,{id:raceSibling.stockLotId,revision:raceSibling.stockLot.revision,status:"QUARANTINED",qualityReason:"Second defective lot of the same receipt"});
+        expect(isolate.status,JSON.stringify(isolate.body)).toBe(200);
+      }
       // Posting uses the genuine Finance service; only approved invoice and
       // matching purchase inputs are seeded, as for the earlier fixture.
       const raceInvoice=await prisma.enterpriseSupplierInvoice.create({data:{
@@ -2640,6 +2649,66 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
         const tooMuch=await context.owner.request.get(racePurchasePath+"?view=supplier-return-preflight&movementId="+encodeURIComponent(raceSource.id)+"&quantity=9");
         expect(tooMuch.status()).toBe(409);
       }
+      const prepareRacePayment=async()=>{
+        const racePayment=await post(context.owner,base+"/payments",{direction:"OUTBOUND",paymentType:"SUPPLIER_PAYMENT",methodType:"BANK_TRANSFER",financialAccountId:fixture.bank.id,businessPartyId:supplierParty.id,currencyCode:fixture.currencyCode,amount:String(paymentAmount),paymentDate:returnBusinessContext.businessDate,reference:historyKey+"-"+suffix,idempotencyKey:historyKey+"-"+suffix+"-payment"});
+        expect(racePayment.status,JSON.stringify(racePayment.body)).toBe(201);
+        const racePaymentId=racePayment.body.payment.id;
+        const racePaymentPath=base+"/payments/"+racePaymentId;
+        const paymentSubmittedRace=await post(context.owner,racePaymentPath+"/transition",{action:"SUBMIT",revision:racePayment.body.payment.revision,approverUserId:fixture.settler.id});
+        expect(paymentSubmittedRace.status,JSON.stringify(paymentSubmittedRace.body)).toBe(200);
+        const paymentApprovedRace=await post(context.settler,racePaymentPath+"/transition",{action:"APPROVE",revision:paymentSubmittedRace.body.payment.revision});
+        expect(paymentApprovedRace.status,JSON.stringify(paymentApprovedRace.body)).toBe(200);
+        await ensureStepUp(context.preparer,cashierPassword);
+        const paymentConfirmedRace=await post(context.preparer,racePaymentPath+"/transition",{action:"CONFIRM",revision:paymentApprovedRace.body.payment.revision});
+        expect(paymentConfirmedRace.status,JSON.stringify(paymentConfirmedRace.body)).toBe(200);
+        expect(paymentConfirmedRace.body.payment.status).toBe("CONFIRMED");
+        expect(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId,paymentId:racePaymentId,status:"CONFIRMED"}})).toBe(1);
+        const paymentJournalRace=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePayment",sourceEntityId:racePaymentId,postingEvent:"SUPPLIER_PAYMENT_CONFIRMED",status:"POSTED"}});
+        expect(paymentJournalRace.totalDebit.equals(paymentAmount)&&paymentJournalRace.totalCredit.equals(paymentAmount)).toBe(true);
+
+        return {racePaymentId,racePaymentPath,paymentJournalRace};
+      };
+      const earlyPayment=claimScenario?await prepareRacePayment():null;
+      let earlyAllocation=null, claimAccountId=null;
+      if(claimScenario){
+        earlyAllocation=await post(context.owner,earlyPayment.racePaymentPath+"/allocations",{payableId:racePayable.id,amount:String(paymentAmount)});
+        expect([200,201],JSON.stringify(earlyAllocation.body)).toContain(earlyAllocation.status);
+        const checkPath=racePurchasePath+"?view=supplier-return-preflight&movementId="+encodeURIComponent(raceSource.id)+"&quantity=2";
+        const existingMapping=await prisma.enterpriseAccountMapping.findFirst({where:{organizationId,mappingKey:"SUPPLIER_RETURN_CLAIMS",isActive:true}});
+        if(!existingMapping){
+          const blocked=await context.owner.request.get(checkPath);
+          expect(blocked.status(),await blocked.text()).toBe(200);
+          expect(await blocked.json()).toMatchObject({canSubmitRequest:false,settlement:{paymentProof:"PROVEN",claimReady:false}});
+          const refused=await post(context.owner,racePurchasePath+"?action=submit-supplier-return",{movementId:raceSource.id,quantity:"2",reason:"No dedicated account before claim approval",approverUserId:fixture.settler.id,idempotencyKey:historyKey+"-unconfigured-claim"});
+          expect(refused.status,JSON.stringify(refused.body)).toBe(409);
+          const account=await prisma.enterpriseLedgerAccount.findFirstOrThrow({where:{organizationId,code:"409",isActive:true,archivedAt:null}});
+          const rejectParent=await post(context.owner,base+"/account-mappings",{mappingKey:"SUPPLIER_RETURN_CLAIMS",ledgerAccountId:account.id});
+          expect(rejectParent.status,JSON.stringify(rejectParent.body)).toBe(409);
+          const advance=await prisma.enterpriseLedgerAccount.findFirstOrThrow({where:{organizationId,code:"4091",isActive:true,archivedAt:null}});
+          const rejectAdvance=await post(context.owner,base+"/account-mappings",{mappingKey:"SUPPLIER_RETURN_CLAIMS",ledgerAccountId:advance.id});
+          expect(rejectAdvance.status,JSON.stringify(rejectAdvance.body)).toBe(409);
+          const child=await post(context.owner,base+"/ledger-accounts",{chartId:account.chartId,parentId:account.id,code:"4099001212",nameFr:"Créances retours test",nameEn:"Return claims test",currencyCode:fixture.currencyCode});
+          expect(child.status,JSON.stringify(child.body)).toBe(201);
+          claimAccountId=child.body.account.id;
+          const unrelated=await post(context.owner,base+"/account-mappings",{mappingKey:"SUPPLIER_ADVANCES",ledgerAccountId:claimAccountId});
+          expect(unrelated.status,JSON.stringify(unrelated.body)).toBe(409);
+          const mapping=await post(context.owner,base+"/account-mappings",{mappingKey:"SUPPLIER_RETURN_CLAIMS",ledgerAccountId:claimAccountId});
+          expect(mapping.status,JSON.stringify(mapping.body)).toBe(201);
+          const restricted=await prisma.enterpriseLedgerAccount.findUniqueOrThrow({where:{id:claimAccountId}});
+          expect(restricted.isControlAccount).toBe(true);expect(restricted.allowDirectPosting).toBe(false);
+          const projected=await context.owner.request.get(base+"/account-mappings?recordId="+encodeURIComponent(mapping.body.mapping.id));
+          expect(projected.status()).toBe(200);
+          expect((await projected.json()).items[0]).toMatchObject({claimExtension:true,capabilities:{canEdit:false,canDeactivate:false}});
+          const unchanged=await prisma.enterpriseLedgerAccount.findUniqueOrThrow({where:{id:account.id}});
+          expect(unchanged).toEqual(account);
+        }else claimAccountId=existingMapping.ledgerAccountId;
+        const ready=await context.owner.request.get(checkPath);
+        expect(ready.status(),await ready.text()).toBe(200);
+        expect(await ready.json()).toMatchObject({canSubmitRequest:true,settlement:{paymentProof:"PROVEN",claimReady:true,payableReduction:String(70-paymentAmount),supplierClaim:String(paymentAmount-56),remainingPayable:"0"}});
+        const beforeClaim=await prisma.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierCreditNote"}});
+        expect(await prisma.enterpriseSupplierReturnRequest.count({where:{organizationId,supplierInvoiceId:raceInvoice.id}})).toBe(0);
+        expect(await prisma.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierCreditNote"}})).toBe(beforeClaim);
+      }
       const submittedRace=await post(context.owner,racePurchasePath+"?action=submit-supplier-return",{movementId:raceSource.id,quantity:"2",reason:"Physical supplier return competing with payable allocation",approverUserId:fixture.settler.id,idempotencyKey:historyKey+"-"+suffix});
       expect(submittedRace.status,JSON.stringify(submittedRace.body)).toBe(201);
       const raceId=submittedRace.body.request.id;
@@ -2666,22 +2735,9 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       expect(approvedRace.totalCost.equals(stockReturnValue)).toBe(true);
       expect(approvedRace.recoverableTaxAmount.equals(reservedRecoverable)).toBe(true);
       expect(raceReview.versions[0].snapshotJson).toMatchObject({stockValue:stockReturnValue,recoverableTaxAmount:reservedRecoverable,totalAmount:creditGross});
+      if(claimScenario){expect(raceReview.versions[0].snapshotJson).toMatchObject({settlementPayableAmount:String(70-paymentAmount),settlementClaimAmount:String(paymentAmount-56)});expect(approvedRace.settlementClaimAccountId).toBe(claimAccountId);}
 
-      const racePayment=await post(context.owner,base+"/payments",{direction:"OUTBOUND",paymentType:"SUPPLIER_PAYMENT",methodType:"BANK_TRANSFER",financialAccountId:fixture.bank.id,businessPartyId:supplierParty.id,currencyCode:fixture.currencyCode,amount:String(paymentAmount),paymentDate:returnBusinessContext.businessDate,reference:historyKey+"-"+suffix,idempotencyKey:historyKey+"-"+suffix+"-payment"});
-      expect(racePayment.status,JSON.stringify(racePayment.body)).toBe(201);
-      const racePaymentId=racePayment.body.payment.id;
-      const racePaymentPath=base+"/payments/"+racePaymentId;
-      const paymentSubmittedRace=await post(context.owner,racePaymentPath+"/transition",{action:"SUBMIT",revision:racePayment.body.payment.revision,approverUserId:fixture.settler.id});
-      expect(paymentSubmittedRace.status,JSON.stringify(paymentSubmittedRace.body)).toBe(200);
-      const paymentApprovedRace=await post(context.settler,racePaymentPath+"/transition",{action:"APPROVE",revision:paymentSubmittedRace.body.payment.revision});
-      expect(paymentApprovedRace.status,JSON.stringify(paymentApprovedRace.body)).toBe(200);
-      await ensureStepUp(context.preparer,cashierPassword);
-      const paymentConfirmedRace=await post(context.preparer,racePaymentPath+"/transition",{action:"CONFIRM",revision:paymentApprovedRace.body.payment.revision});
-      expect(paymentConfirmedRace.status,JSON.stringify(paymentConfirmedRace.body)).toBe(200);
-      expect(paymentConfirmedRace.body.payment.status).toBe("CONFIRMED");
-      expect(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId,paymentId:racePaymentId,status:"CONFIRMED"}})).toBe(1);
-      const paymentJournalRace=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePayment",sourceEntityId:racePaymentId,postingEvent:"SUPPLIER_PAYMENT_CONFIRMED",status:"POSTED"}});
-      expect(paymentJournalRace.totalDebit.equals(paymentAmount)&&paymentJournalRace.totalCredit.equals(paymentAmount)).toBe(true);
+      const {racePaymentId,racePaymentPath,paymentJournalRace}=earlyPayment||await prepareRacePayment();
 
       const shipPath=racePurchasePath+"?action=dispatch-supplier-return";
       const shipInput={requestId:raceId,revision:approvedRace.revision,dispatchReference:historyKey+"-"+suffix+"-SHIP"};
@@ -2701,7 +2757,7 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
           await prisma.enterpriseFiscalPeriod.update({where:{id:returnPeriod.id},data:{status:returnPeriod.status}});
         }
       }
-      let [ship,allocated]=await Promise.all([post(context.owner,shipPath,shipInput),post(context.owner,allocatePath,allocateInput)]);
+      let [ship,allocated]=claimScenario?[await post(context.owner,shipPath,shipInput),earlyAllocation]:await Promise.all([post(context.owner,shipPath,shipInput),post(context.owner,allocatePath,allocateInput)]);
       expect([200,409]).toContain(ship.status);
       expect([200,201,409]).toContain(allocated.status);
       expect(ship.status===200||allocOk(allocated),JSON.stringify({ship,allocated})).toBe(true);
@@ -2747,7 +2803,7 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       }
       const shippedJournal=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,id:shippedValue.journalEntryId},include:{lines:true}});
       expect(shippedJournal.totalDebit.equals(stockReturnValue)&&shippedJournal.totalCredit.equals(stockReturnValue)).toBe(true);
-      expect((await prisma.enterpriseInventoryBalance.findFirstOrThrow({where:{organizationId,stockLotId:raceSource.stockLotId}})).quantityOnHand.equals(repeatedReturn?6:8)).toBe(true);
+      expect((await prisma.enterpriseInventoryBalance.findFirstOrThrow({where:{organizationId,stockLotId:raceSource.stockLotId}})).quantityOnHand.equals(repeatedReturn||scenario===65?6:8)).toBe(true);
       expect((await prisma.enterprisePayment.findUniqueOrThrow({where:{id:racePaymentId}})).unallocatedAmount.equals(new Prisma.Decimal(String(paymentAmount)).minus(exactAllocation))).toBe(true);
       expect(await prisma.enterprisePaymentAllocation.count({where:{organizationId,paymentId:racePaymentId}})).toBe(1);
       const allocationRace=await prisma.enterprisePaymentAllocation.findFirstOrThrow({where:{organizationId,paymentId:racePaymentId,payableId:racePayable.id}});
@@ -2756,7 +2812,7 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       expect(allocationJournalRace.totalDebit.equals(exactAllocation)&&allocationJournalRace.totalCredit.equals(exactAllocation)).toBe(true);
       const racePayableView=await context.owner.request.get(base+"/payables?recordId="+encodeURIComponent(racePayable.id));
       expect(racePayableView.status()).toBe(200);
-      expect((await racePayableView.json()).items[0]).toMatchObject({outstandingAmount:creditGross,supplierReturnReservedAmount:creditGross,supplierReturnAllocatableAmount:"0"});
+      expect((await racePayableView.json()).items[0]).toMatchObject({outstandingAmount:claimScenario?String(70-paymentAmount):creditGross,supplierReturnReservedAmount:claimScenario?String(70-paymentAmount):creditGross,supplierReturnAllocatableAmount:"0"});
       const raceTrace=await context.owner.request.get(racePurchasePath+"?view=receipt-lots&movementId="+encodeURIComponent(raceSource.id));
       expect(raceTrace.status()).toBe(200);
       const raceCreditDay=(await raceTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
@@ -2772,7 +2828,7 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       expect(postedRaceCredit.status,JSON.stringify(postedRaceCredit.body)).toBe(200);
       const closedRacePayable=await prisma.enterprisePayable.findUniqueOrThrow({where:{id:racePayable.id}});
       expect(closedRacePayable.status).toBe("CLOSED");expect(closedRacePayable.outstandingAmount.isZero()).toBe(true);
-      expect(closedRacePayable.allocatedAmount.equals(exactAllocation)&&closedRacePayable.creditedAmount.equals(repeatedReturn?"32.48":creditGross)).toBe(true);
+      expect(closedRacePayable.allocatedAmount.equals(exactAllocation)&&closedRacePayable.creditedAmount.equals(claimScenario?String(70-paymentAmount):repeatedReturn?"32.48":creditGross)).toBe(true);
       const closedRace=await prisma.enterpriseSupplierReturnRequest.findFirstOrThrow({where:{organizationId,id:raceId}});
       expect(closedRace.status).toBe("RECONCILED");
       if(repeatedReturn){
@@ -2803,7 +2859,673 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
         expect(vatJournal.lines.some(line=>line.ledgerAccountId===shippedJournal.lines?.find(l=>l.debit.equals(stockReturnValue))?.ledgerAccountId&&line.credit.equals(stockReturnValue))).toBe(true);
         if(freshAcquisition)expect(vatJournal.lines.some(line=>line.ledgerAccountId===originalTaxLine.ledgerAccountId)).toBe(false);
       }
-      expect(await prisma.enterprisePayableAllocation.count({where:{organizationId,payableId:racePayable.id,sourceType:"SUPPLIER_CREDIT_NOTE",sourceId:raceCredit.body.creditNote.id}})).toBe(1);
+      expect(await prisma.enterprisePayableAllocation.count({where:{organizationId,payableId:racePayable.id,sourceType:"SUPPLIER_CREDIT_NOTE",sourceId:raceCredit.body.creditNote.id}})).toBe(scenario===70?0:1);
+      if(claimScenario){
+        expect(closedRace.settlementClaimAmount.equals(paymentAmount-56)).toBe(true);
+        expect(closedRace.settlementPayableAmount.equals(70-paymentAmount)).toBe(true);
+        expect(closedRace.settlementClaimAccountId).toBe(claimAccountId);
+        const closedInvoice=await prisma.enterpriseSupplierInvoice.findFirstOrThrow({where:{organizationId,id:raceInvoice.id}});
+        expect(closedInvoice.amountPaid.equals(paymentAmount)&&closedInvoice.amountCredited.equals(70-paymentAmount)&&closedInvoice.outstandingAmount.isZero()).toBe(true);
+        const claimJournal=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,id:closedRace.creditJournalEntryId},include:{lines:true}});
+        expect(claimJournal.totalDebit.equals(14)&&claimJournal.totalCredit.equals(14)).toBe(true);
+        expect(claimJournal.lines).toHaveLength(scenario===70?2:3);
+        expect(claimJournal.lines.some(line=>line.ledgerAccountId===claimAccountId&&line.debit.equals(paymentAmount-56)&&line.credit.isZero())).toBe(true);
+        expect(claimJournal.lines.some(line=>line.ledgerAccountId===shippedJournal.lines.find(l=>l.debit.gt(0)).ledgerAccountId&&line.credit.equals(14))).toBe(true);
+        expect(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId,paymentId:racePaymentId}})).toBe(1);
+        const repeated=await post(context.owner,raceCreditPath+"/post",{revision:approvedRaceCredit.body.creditNote.revision});
+        expect(repeated.status,JSON.stringify(repeated.body)).toBe(200);
+        expect(await prisma.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierCreditNote",sourceEntityId:raceCredit.body.creditNote.id}})).toBe(1);
+        const next=await context.owner.request.get(racePurchasePath+"?view=supplier-return-preflight&movementId="+encodeURIComponent((raceSibling||raceSource).id)+"&quantity=1");
+        expect(next.status(),await next.text()).toBe(200);
+        expect(await next.json()).toMatchObject({canSubmitRequest:true,settlement:{payableReduction:"0",supplierClaim:"7",paymentProof:"PROVEN",claimReady:true}});
+        for(const journalId of [paymentJournalRace.id,allocationJournalRace.id,claimJournal.id]){
+          const reversed=await post(context.owner,base+"/journal-entries/"+journalId+"/reverse",{reason:"Attempt isolated reversal of claim evidence",accountingDate:returnBusinessContext.businessDate});
+          expect(reversed.status,JSON.stringify(reversed.body)).toBe(409);
+          expect(reversed.body.error).toBe("SUPPLIER_RETURN_DOMAIN_REVERSAL_REQUIRED");
+        }
+        const view=await context.owner.request.get(racePurchasePath+"?view=receipt-lots&movementId="+encodeURIComponent(raceSource.id));
+        expect(view.status()).toBe(200);
+        expect((await view.json()).items[0].supplierReturnHistory[0]).toMatchObject({id:raceId,status:"RECONCILED",settlementClaimAmount:String(paymentAmount-56),settlementPayableAmount:String(70-paymentAmount)});
+        // Real inbound BANK receipt via canonical Finance payment approval.
+        // No mocked settlement balance, payment, treasury row or journal.
+        const claimPath=base+"/payments?supplierReturnClaimId="+encodeURIComponent(raceId);
+        const openClaim=await context.owner.request.get(claimPath);
+        expect(openClaim.status(),await openClaim.text()).toBe(200);
+        expect((await openClaim.json()).claim).toMatchObject({id:raceId,original:String(paymentAmount-56),refunded:"0",reserved:"0",available:String(paymentAmount-56),canCreate:true});
+
+        // A second invoice is a genuine POSTED supplier debt. As with the
+        // source invoice above, only the approved document is seeded; the
+        // actual Finance transition creates both its ledger and payable.
+        const targetInvoice=await prisma.enterpriseSupplierInvoice.create({data:{
+          organizationId,number:historyKey+"-COMP-TARGET-"+scenario,supplierId:supplier.id,businessPartyId:supplierParty.id,
+          status:"APPROVED",invoiceDate:new Date(returnBusinessContext.businessDate+"T00:00:00.000Z"),
+          currencyCode:fixture.currencyCode,subtotal:"12",taxTotal:"0",grandTotal:"12",outstandingAmount:"12",
+          approvedAt:new Date(),approvedByUserId:fixture.settler.id,createdByUserId:fixture.owner.id,
+          items:{create:{description:"Supplier compensation target service",quantity:"1",unitPrice:"12",netAmount:"12",taxAmount:"0",totalAmount:"12"}},
+        }});
+        await ensureStepUp(context.owner,ownerPassword);
+        const postedTarget=await post(context.owner,base+"/supplier-invoices/"+targetInvoice.id+"/transition",{action:"POST",revision:targetInvoice.revision});
+        expect(postedTarget.status,JSON.stringify(postedTarget.body)).toBe(200);
+        const targetPayable=await prisma.enterprisePayable.findFirstOrThrow({where:{organizationId,supplierInvoiceId:targetInvoice.id}});
+        const targetSnapshot=await prisma.enterpriseSupplierInvoice.findUniqueOrThrow({where:{id:targetInvoice.id}});
+        const targetJournal=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:targetInvoice.id,postingEvent:"SUPPLIER_INVOICE_POSTED"},include:{lines:true}});
+        const compensationPath=claimPath+"&compensationPayableId="+encodeURIComponent(targetPayable.id);
+        const expectCompensation=async(available)=>{
+          const response=await context.owner.request.get(compensationPath);
+          expect(response.status(),await response.text()).toBe(200);
+          expect((await response.json()).claim.compensation).toMatchObject({
+            payableId:targetPayable.id,invoiceReference:targetInvoice.number,currencyCode:fixture.currencyCode,
+            openPayable:"12",unreservedClaim:String(available),maximum:String(Math.min(available,12)),executionAvailable:false,
+          });
+        };
+        await expectCompensation(paymentAmount-56);
+        const plannedAmount=Math.min(paymentAmount-56,12);
+        const planPath=compensationPath+"&compensationAmount="+plannedAmount+"&compensationDate="+returnBusinessContext.businessDate;
+        const planned=await context.owner.request.get(planPath);
+        expect(planned.status(),await planned.text()).toBe(200);
+        expect((await planned.json()).claim.compensation.plan).toMatchObject({
+          accountingDate:returnBusinessContext.businessDate,amount:String(plannedAmount),
+          debitPayable:String(plannedAmount),creditSupplierClaim:String(plannedAmount),
+          payableAfter:String(12-plannedAmount),targetUnreservedAfter:String(12-plannedAmount),
+          unreservedClaimAfter:String(paymentAmount-56-plannedAmount),
+          treasuryImpact:"0",executionAvailable:false,
+        });
+        for(const suffix of ["&compensationAmount=0","&compensationAmount=0.0000001","&compensationAmount=99","&compensationDate=2099-01-01","&compensationDate=2026-02-30"]){
+          const invalid=new URL("https://example.test"+planPath);
+          const [key,value]=suffix.slice(1).split("=");
+          invalid.searchParams.set(key,value);
+          const refused=await context.owner.request.get(invalid.pathname+invalid.search);
+          expect(refused.status(),await refused.text()).toBe(409);
+        }
+        expect((await context.owner.request.get(compensationPath+"&compensationAmount=1")).status()).toBe(409);
+
+        const compensationDraftInput={action:"PREPARE_COMPENSATION",claimId:raceId,payableId:targetPayable.id,
+          amount:String(plannedAmount),accountingDate:returnBusinessContext.businessDate,supplierReference:historyKey+"-OFFSET-"+scenario,
+          reason:"Supplier compensation proposal without reservation",idempotencyKey:historyKey+"-comp-draft-"+scenario};
+        const compensationDraft=await post(context.owner,base+"/payables",compensationDraftInput);
+        expect(compensationDraft.status,JSON.stringify(compensationDraft.body)).toBe(201);
+        const compensationId=compensationDraft.body.compensation.id;
+        expect(compensationDraft.body.compensation).toMatchObject({claimId:raceId,payableId:targetPayable.id,
+          amount:String(plannedAmount),status:"DRAFT",revision:1,reservationActive:false,executionAvailable:false});
+        expect(compensationDraft.body.compensation.claimAccountId).toBeUndefined();
+        const draftReplay=await post(context.owner,base+"/payables",compensationDraftInput);
+        expect(draftReplay.status,JSON.stringify(draftReplay.body)).toBe(201);
+        expect(draftReplay.body.compensation.id).toBe(compensationId);
+        const wrongReplay=await post(context.owner,base+"/payables",{...compensationDraftInput,reason:"Different request with same idempotency key"});
+        expect(wrongReplay.status,JSON.stringify(wrongReplay.body)).toBe(409);
+        const draftRead=await context.owner.request.get(base+"/payables?compensationId="+encodeURIComponent(compensationId));
+        expect(draftRead.status(),await draftRead.text()).toBe(200);
+        expect((await draftRead.json()).compensation.id).toBe(compensationId);
+        const historyPath=base+"/payables?claimCompensationsFor="+encodeURIComponent(raceId)+"&page=1";
+        const historyResponse=await context.owner.request.get(historyPath);
+        expect(historyResponse.status(),await historyResponse.text()).toBe(200);
+        const historyBody=await historyResponse.json();
+        expect(historyBody.pagination.pageSize).toBe(25);
+        const firstHistory=historyBody.items.find(row=>row.id===compensationId);
+        expect(firstHistory).toMatchObject({claimId:raceId,payableId:targetPayable.id,
+          targetInvoiceNumber:targetInvoice.number,status:"DRAFT",reservationActive:false});
+        for(const privateField of ["claimAccountId","payableAccountId","sourceCreditJournalId",
+          "targetInvoiceJournalId","idempotencyKey"])expect(firstHistory[privateField]).toBeUndefined();
+        expect((await context.owner.request.get(historyPath+"&compensationId="+compensationId)).status()).toBe(400);
+        expect((await context.owner.request.get(base+"/payables?claimCompensationsFor="+raceId+"&page=0")).status()).toBe(400);
+        const onlyDrafts=await context.owner.request.get(historyPath+"&compensationStatus=DRAFT");
+        expect(onlyDrafts.status(),await onlyDrafts.text()).toBe(200);
+        expect((await onlyDrafts.json()).items.some(row=>row.id===compensationId)).toBe(true);
+        expect((await context.owner.request.get(historyPath+"&compensationStatus=UNSAFE")).status()).toBe(400);
+        const frozenDraft=await prisma.enterpriseSupplierClaimCompensation.findUniqueOrThrow({where:{id:compensationId}});
+        expect(frozenDraft.targetInvoiceJournalId).toBe(targetJournal.id);
+        expect(frozenDraft.claimAccountId).not.toBe(frozenDraft.payableAccountId);
+        await expect(prisma.enterpriseSupplierClaimCompensation.update({where:{id:compensationId},data:{amount:"1"}})).rejects.toThrow();
+        expect(await prisma.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierClaimCompensation",sourceEntityId:compensationId}})).toBe(0);
+        expect(await prisma.enterprisePayableAllocation.count({where:{organizationId,payableId:targetPayable.id}})).toBe(0);
+        await expectCompensation(paymentAmount-56); // draft is explicitly not a reservation.
+
+
+        // Compensation has its own two-sided reservation and assigned decision:
+        // scenario 70 uses a third Finance actor to post a real non-cash offset
+        // against a separate new debt. Scenario 65 rejects a reserved offset;
+        // both retain the preceding refund lifecycle as an independent proof.
+        const compensatedAmount=scenario===70?1:0;
+        if(scenario===70){
+          const offsetInvoice=await prisma.enterpriseSupplierInvoice.create({data:{
+            organizationId,number:historyKey+"-COMP-POST-"+scenario,supplierId:supplier.id,businessPartyId:supplierParty.id,
+            status:"APPROVED",invoiceDate:new Date(returnBusinessContext.businessDate+"T00:00:00.000Z"),
+            currencyCode:fixture.currencyCode,subtotal:"1",taxTotal:"0",grandTotal:"1",outstandingAmount:"1",
+            approvedAt:new Date(),approvedByUserId:fixture.settler.id,createdByUserId:fixture.owner.id,
+            items:{create:{description:"Non-cash compensation test debt",quantity:"1",unitPrice:"1",
+              netAmount:"1",taxAmount:"0",totalAmount:"1"}},
+          }});
+          const offsetInvoicePost=await post(context.owner,base+"/supplier-invoices/"+offsetInvoice.id+"/transition",
+            {action:"POST",revision:offsetInvoice.revision});
+          expect(offsetInvoicePost.status,JSON.stringify(offsetInvoicePost.body)).toBe(200);
+          const offsetPayable=await prisma.enterprisePayable.findFirstOrThrow({where:{organizationId,supplierInvoiceId:offsetInvoice.id}});
+          const offsetDraft=await post(context.owner,base+"/payables",{
+            ...compensationDraftInput,payableId:offsetPayable.id,amount:"1",
+            idempotencyKey:compensationDraftInput.idempotencyKey+"-posted",
+            supplierReference:compensationDraftInput.supplierReference+"-POST",
+          });
+          expect(offsetDraft.status,JSON.stringify(offsetDraft.body)).toBe(201);
+          const offsetId=offsetDraft.body.compensation.id;
+          const offsetSubmit=await post(context.owner,base+"/payables",{
+            action:"SUBMIT_COMPENSATION",compensationId:offsetId,revision:1,approverUserId:fixture.settler.id,
+          });
+          expect(offsetSubmit.status,JSON.stringify(offsetSubmit.body)).toBe(200);
+          expect(offsetSubmit.body.compensation).toMatchObject({status:"PENDING_APPROVAL",revision:2,reservationActive:true});
+          const reservedClaim=await context.owner.request.get(claimPath);
+          expect(reservedClaim.status(),await reservedClaim.text()).toBe(200);
+          expect((await reservedClaim.json()).claim).toMatchObject({
+            compensated:"0",compensationReserved:"1",reserved:"1",
+            remaining:String(paymentAmount-56),available:String(paymentAmount-57),
+          });
+          // A bank refund cannot consume the same USD while the non-cash
+          // settlement reserves it; the exact target is reserved too.
+          const payablesReserved=await context.owner.request.get(base+"/payables?recordId="+encodeURIComponent(offsetPayable.id));
+          expect(payablesReserved.status(),await payablesReserved.text()).toBe(200);
+          const reservedRow=(await payablesReserved.json()).items[0];
+          expect(reservedRow).toMatchObject({id:offsetPayable.id,compensationReservedAmount:"1",
+            payableAllocatableAmount:"0",supplierReturnAllocatableAmount:"0"});
+          const reservedTarget=await context.owner.request.get(claimPath+"&compensationPayableId="+encodeURIComponent(offsetPayable.id));
+          expect(reservedTarget.status(),await reservedTarget.text()).toBe(200);
+          expect((await reservedTarget.json()).claim.compensation).toMatchObject({
+            targetReserved:"1",targetAvailable:"0",maximum:"0",executionAvailable:false,
+          });
+          const duplicateBank=await post(context.owner,base+"/payments",{
+            paymentType:"SUPPLIER_RETURN_REFUND",direction:"INBOUND",methodType:"BANK_TRANSFER",
+            supplierReturnClaimId:raceId,businessPartyId:supplierParty.id,financialAccountId:fixture.bank.id,
+            currencyCode:fixture.currencyCode,amount:String(paymentAmount-56),
+            paymentDate:returnBusinessContext.businessDate,reference:historyKey+"-RESERVED-REFUND",
+            idempotencyKey:historyKey+"-reserved-refund",
+          });
+          expect(duplicateBank.status,JSON.stringify(duplicateBank.body)).toBe(409);
+          const offsetApprove=await post(context.settler,base+"/payables",{
+            action:"APPROVE_COMPENSATION",compensationId:offsetId,revision:2,
+          });
+          expect(offsetApprove.status,JSON.stringify(offsetApprove.body)).toBe(200);
+          expect(offsetApprove.body.compensation).toMatchObject({status:"APPROVED",revision:3,reservationActive:true});
+          const selfPost=await post(context.owner,base+"/payables",{
+            action:"POST_COMPENSATION",compensationId:offsetId,revision:3,
+          });
+          expect(selfPost.status,JSON.stringify(selfPost.body)).toBe(409);
+          await ensureStepUp(context.preparer,cashierPassword);
+          const offsetPost=await post(context.preparer,base+"/payables",{
+            action:"POST_COMPENSATION",compensationId:offsetId,revision:3,
+          });
+          expect(offsetPost.status,JSON.stringify(offsetPost.body)).toBe(200);
+          expect(offsetPost.body.compensation).toMatchObject({status:"POSTED",revision:4,reservationActive:false});
+          const offsetReplay=await post(context.preparer,base+"/payables",{
+            action:"POST_COMPENSATION",compensationId:offsetId,revision:3,
+          });
+          expect(offsetReplay.status,JSON.stringify(offsetReplay.body)).toBe(200);
+          expect(offsetReplay.body.compensation).toMatchObject({id:offsetId,status:"POSTED",revision:4});
+          expect(Object.hasOwn(offsetReplay.body.compensation,"postingJournalEntryId")).toBe(false,
+            "The public Finance response must not disclose internal accounting journal identifiers");
+          const postedComp=await prisma.enterpriseJournalEntry.findFirstOrThrow({
+            where:{organizationId,sourceEntityType:"EnterpriseSupplierClaimCompensation",sourceEntityId:offsetId,
+              postingEvent:"SUPPLIER_CLAIM_COMPENSATION_POSTED",status:"POSTED"},include:{lines:true},
+          });
+          expect(postedComp.lines).toHaveLength(2);
+          expect(postedComp.totalDebit.equals(1)&&postedComp.totalCredit.equals(1)).toBe(true);
+          expect(postedComp.lines.some(line=>line.ledgerAccountId===claimAccountId&&line.credit.equals(1)&&line.debit.isZero())).toBe(true);
+          expect(postedComp.lines.some(line=>line.ledgerAccountId!==claimAccountId&&line.debit.equals(1)&&line.credit.isZero())).toBe(true);
+          const linkedAlloc=await prisma.enterprisePayableAllocation.findMany({where:{
+            organizationId,payableId:offsetPayable.id,sourceType:"SUPPLIER_CLAIM_COMPENSATION",sourceId:offsetId}});
+          expect(linkedAlloc).toHaveLength(1);expect(linkedAlloc[0].amount.equals(1)).toBe(true);
+          const settledPayable=await prisma.enterprisePayable.findUniqueOrThrow({where:{id:offsetPayable.id}});
+          const settledInvoice=await prisma.enterpriseSupplierInvoice.findUniqueOrThrow({where:{id:offsetInvoice.id}});
+          expect(settledPayable.outstandingAmount.isZero()).toBe(true);
+          expect(settledInvoice.outstandingAmount.isZero()).toBe(true);
+          expect(settledPayable.compensatedAmount.equals(1)).toBe(true);
+          expect(settledInvoice.amountCompensated.equals(1)).toBe(true);
+          expect(settledPayable.creditedAmount.isZero()).toBe(true);
+          expect(settledInvoice.amountCredited.isZero()).toBe(true);
+          expect(settledPayable.allocatedAmount.isZero()).toBe(true);
+          expect(settledInvoice.amountPaid.isZero()).toBe(true);
+          expect(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId,transactionType:"SUPPLIER_CLAIM_COMPENSATION"}})).toBe(0);
+          const reverseComp=await post(context.owner,base+"/journal-entries/"+postedComp.id+"/reverse",
+            {reason:"Generic reversal cannot separate supplier offset",accountingDate:returnBusinessContext.businessDate});
+          expect(reverseComp.status,JSON.stringify(reverseComp.body)).toBe(409);
+          const reverseTarget=await post(context.owner,base+"/journal-entries/"+(await prisma.enterpriseJournalEntry.findFirstOrThrow({
+            where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:offsetInvoice.id,postingEvent:"SUPPLIER_INVOICE_POSTED"}
+          })).id+"/reverse",{reason:"Invoice is linked to posted offset",accountingDate:returnBusinessContext.businessDate});
+          expect(reverseTarget.status,JSON.stringify(reverseTarget.body)).toBe(409);
+          const offsetHistory=await context.owner.request.get(historyPath);
+          expect(offsetHistory.status(),await offsetHistory.text()).toBe(200);
+          const offsetRow=(await offsetHistory.json()).items.find(row=>row.id===offsetId);
+          expect(offsetRow).toMatchObject({status:"POSTED",targetInvoiceNumber:offsetInvoice.number,
+            reservationActive:false});
+          expect(Object.hasOwn(offsetRow,"postingJournalEntryId")).toBe(false,
+            "The Finance history must not disclose internal posting references");
+          expect(Object.hasOwn(offsetRow,"reversalJournalEntryId")).toBe(false,
+            "The Finance history must not disclose internal reversal references");
+          expect(postedComp.id).toBeTruthy(); // Journal provenance is verified directly in the server-side fixture above.
+          const afterOffset=await context.owner.request.get(claimPath);
+          expect(afterOffset.status(),await afterOffset.text()).toBe(200);
+          expect((await afterOffset.json()).claim).toMatchObject({refunded:"0",compensated:"1",compensationReserved:"0",
+            reserved:"0",remaining:String(paymentAmount-57),available:String(paymentAmount-57)});
+
+          // Real HTTP/PostgreSQL domain inverse, not a simulated journal
+          // update: requester, approver and poster cannot undo their offset.
+          const inverseInput={action:"REVERSE_COMPENSATION",compensationId:offsetId,revision:4,
+            reason:"Independent correction with full accounting reversal evidence",
+            accountingDate:returnBusinessContext.businessDate};
+          for(const restrictedActor of [context.owner,context.settler,context.preparer]){
+            const denied=await post(restrictedActor,base+"/payables",inverseInput);
+            expect(denied.status,JSON.stringify(denied.body)).toBe(409);
+            expect(denied.body.error).toBe("SUPPLIER_RETURN_COMPENSATION_SELF_INVERSE_FORBIDDEN");
+          }
+          await ensureStepUp(context.returnSettler,cashierPassword);
+          const inverted=await post(context.returnSettler,base+"/payables",inverseInput);
+          expect(inverted.status,JSON.stringify(inverted.body)).toBe(200);
+          expect(inverted.body.compensation).toMatchObject({status:"REVERSED",revision:5,reservationActive:false});
+          expect(Object.hasOwn(inverted.body.compensation,"reversalJournalEntryId")).toBe(false);
+          const inverseReplay=await post(context.returnSettler,base+"/payables",inverseInput);
+          expect(inverseReplay.status,JSON.stringify(inverseReplay.body)).toBe(200);
+          expect(inverseReplay.body.compensation).toMatchObject({id:offsetId,status:"REVERSED",revision:5});
+          const reversedOffset=await prisma.enterpriseSupplierClaimCompensation.findUniqueOrThrow({
+            where:{organizationId_id:{organizationId,id:offsetId}},
+          });
+          expect(reversedOffset.reversalJournalEntryId).toBeTruthy();
+          const oppositeJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({
+            where:{id:reversedOffset.reversalJournalEntryId},include:{lines:true},
+          });
+          expect(oppositeJournal.status).toBe("POSTED");
+          expect(oppositeJournal.reversalOfEntryId).toBe(postedComp.id);
+          expect(oppositeJournal.lines).toHaveLength(2);
+          expect(oppositeJournal.totalDebit.equals(1)&&oppositeJournal.totalCredit.equals(1)).toBe(true);
+          const attemptInverseOfInverse=await post(context.returnSettler,
+            base+"/journal-entries/"+oppositeJournal.id+"/reverse",{
+              reason:"Generic reversal must not undo domain inverse evidence",
+              accountingDate:returnBusinessContext.businessDate,
+            });
+          expect(attemptInverseOfInverse.status,JSON.stringify(attemptInverseOfInverse.body)).toBe(409);
+          expect(attemptInverseOfInverse.body.error).toBe("SUPPLIER_RETURN_DOMAIN_REVERSAL_REQUIRED");
+          const immutableOriginal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:postedComp.id}});
+          expect(immutableOriginal.status).toBe("REVERSED");
+          const oldJournalGenericReplay=await post(context.owner,
+            base+"/journal-entries/"+postedComp.id+"/reverse",{
+              reason:"Old supplier offset reversal must remain a domain-only action",
+              accountingDate:returnBusinessContext.businessDate,
+            });
+          expect(oldJournalGenericReplay.status,JSON.stringify(oldJournalGenericReplay.body)).toBe(409);
+          expect(oldJournalGenericReplay.body.error).toBe("SUPPLIER_RETURN_DOMAIN_REVERSAL_REQUIRED");
+          expect(await prisma.enterpriseJournalReversal.count({
+            where:{organizationId,originalEntryId:postedComp.id,reversalEntryId:oppositeJournal.id},
+          })).toBe(1);
+          const reversedAllocation=await prisma.enterprisePayableAllocation.findFirstOrThrow({
+            where:{organizationId,payableId:offsetPayable.id,sourceType:"SUPPLIER_CLAIM_COMPENSATION",sourceId:offsetId},
+          });
+          expect(reversedAllocation.status).toBe("REVERSED");
+          expect(reversedAllocation.reversedAt).toBeTruthy();
+          const restoredPayable=await prisma.enterprisePayable.findUniqueOrThrow({where:{id:offsetPayable.id}});
+          const restoredInvoice=await prisma.enterpriseSupplierInvoice.findUniqueOrThrow({where:{id:offsetInvoice.id}});
+          expect(restoredPayable.compensatedAmount.isZero()&&restoredInvoice.amountCompensated.isZero()).toBe(true);
+          expect(restoredPayable.outstandingAmount.equals(1)&&restoredInvoice.outstandingAmount.equals(1)).toBe(true);
+          expect(restoredPayable.status).toBe("OPEN");
+          expect(restoredInvoice.status).toBe("POSTED");
+          const reversedClaim=await context.owner.request.get(claimPath);
+          expect(reversedClaim.status(),await reversedClaim.text()).toBe(200);
+          expect((await reversedClaim.json()).claim).toMatchObject({compensated:"0",
+            compensationReserved:"0",remaining:String(paymentAmount-56),available:String(paymentAmount-56)});
+          const reversedHistory=await context.owner.request.get(historyPath+"&compensationStatus=REVERSED");
+          expect(reversedHistory.status(),await reversedHistory.text()).toBe(200);
+          const reversedRow=(await reversedHistory.json()).items.find(row=>row.id===offsetId);
+          expect(reversedRow).toMatchObject({status:"REVERSED",revision:5,reservationActive:false});
+          expect(Object.hasOwn(reversedRow,"reversalJournalEntryId")).toBe(false);
+          expect(await prisma.enterpriseTreasuryTransaction.count({
+            where:{organizationId,transactionType:"SUPPLIER_CLAIM_COMPENSATION"},
+          })).toBe(0);
+
+          // A second allocation against the restored SAME debt is permitted
+          // only after verifying the immutable original, opposite journal and
+          // reversal record. It restores the expected end-of-scenario balance.
+          const secondDraft=await post(context.owner,base+"/payables",{
+            ...compensationDraftInput,payableId:offsetPayable.id,amount:"1",
+            idempotencyKey:compensationDraftInput.idempotencyKey+"-reused-after-inverse",
+            supplierReference:compensationDraftInput.supplierReference+"-REUSED",
+          });
+          expect(secondDraft.status,JSON.stringify(secondDraft.body)).toBe(201);
+          const secondId=secondDraft.body.compensation.id;
+          const secondSubmit=await post(context.owner,base+"/payables",{
+            action:"SUBMIT_COMPENSATION",compensationId:secondId,revision:1,approverUserId:fixture.settler.id,
+          });
+          expect(secondSubmit.status,JSON.stringify(secondSubmit.body)).toBe(200);
+          const secondApproved=await post(context.settler,base+"/payables",{
+            action:"APPROVE_COMPENSATION",compensationId:secondId,revision:2,
+          });
+          expect(secondApproved.status,JSON.stringify(secondApproved.body)).toBe(200);
+          const secondPosting=await post(context.preparer,base+"/payables",{
+            action:"POST_COMPENSATION",compensationId:secondId,revision:3,
+          });
+          expect(secondPosting.status,JSON.stringify(secondPosting.body)).toBe(200);
+          expect(secondPosting.body.compensation).toMatchObject({status:"POSTED",revision:4});
+          const reallocated=await prisma.enterprisePayable.findUniqueOrThrow({where:{id:offsetPayable.id}});
+          expect(reallocated.compensatedAmount.equals(1)&&reallocated.outstandingAmount.isZero()).toBe(true);
+          const restoredClaimAfterReallocation=await context.owner.request.get(claimPath);
+          expect(restoredClaimAfterReallocation.status(),await restoredClaimAfterReallocation.text()).toBe(200);
+          expect((await restoredClaimAfterReallocation.json()).claim).toMatchObject({
+            compensated:"1",compensationReserved:"0",available:String(paymentAmount-57),
+          });
+        } else {
+          const rejectionDraft=await post(context.owner,base+"/payables",{
+            ...compensationDraftInput,amount:"1",idempotencyKey:compensationDraftInput.idempotencyKey+"-rejected",
+            supplierReference:compensationDraftInput.supplierReference+"-REJECT",
+          });
+          expect(rejectionDraft.status,JSON.stringify(rejectionDraft.body)).toBe(201);
+          const rejectionId=rejectionDraft.body.compensation.id;
+          const rejectionSubmit=await post(context.owner,base+"/payables",{
+            action:"SUBMIT_COMPENSATION",compensationId:rejectionId,revision:1,approverUserId:fixture.settler.id,
+          });
+          expect(rejectionSubmit.status,JSON.stringify(rejectionSubmit.body)).toBe(200);
+          const rejectionProof=await context.owner.request.get(claimPath);
+          expect(rejectionProof.status(),await rejectionProof.text()).toBe(200);
+          expect((await rejectionProof.json()).claim).toMatchObject({compensationReserved:"1",available:String(paymentAmount-57)});
+          const reject=await post(context.settler,base+"/payables",{
+            action:"REJECT_COMPENSATION",compensationId:rejectionId,revision:2,
+            reason:"Supplier offset rejected by assigned financial approver",
+          });
+          expect(reject.status,JSON.stringify(reject.body)).toBe(200);
+          expect(reject.body.compensation).toMatchObject({status:"REJECTED",revision:3,reservationActive:false});
+          const rejectedHistory=await context.owner.request.get(historyPath);
+          expect(rejectedHistory.status(),await rejectedHistory.text()).toBe(200);
+          expect((await rejectedHistory.json()).items.find(row=>row.id===rejectionId))
+            .toMatchObject({status:"REJECTED",reservationActive:false});
+          const afterReject=await context.owner.request.get(claimPath);
+          expect(afterReject.status(),await afterReject.text()).toBe(200);
+          expect((await afterReject.json()).claim).toMatchObject({compensationReserved:"0",available:String(paymentAmount-56)});
+          expect(await prisma.enterpriseJournalEntry.count({where:{organizationId,
+            sourceEntityType:"EnterpriseSupplierClaimCompensation",sourceEntityId:rejectionId}})).toBe(0);
+          expect(await prisma.enterprisePayableAllocation.count({where:{organizationId,payableId:targetPayable.id}})).toBe(0);
+
+          // True concurrent submissions against the SAME 9 USD claim, but two
+          // distinct posted 12 USD debts. One and only one can reserve it.
+          const concurrentInvoice=await prisma.enterpriseSupplierInvoice.create({data:{
+            organizationId,number:historyKey+"-CONCURRENT-COMP-"+scenario,
+            supplierId:supplier.id,businessPartyId:supplierParty.id,status:"APPROVED",
+            invoiceDate:new Date(returnBusinessContext.businessDate+"T00:00:00.000Z"),
+            currencyCode:fixture.currencyCode,subtotal:"12",taxTotal:"0",grandTotal:"12",outstandingAmount:"12",
+            approvedAt:new Date(),approvedByUserId:fixture.settler.id,createdByUserId:fixture.owner.id,
+            items:{create:{description:"Second independent target debt",quantity:"1",unitPrice:"12",
+              netAmount:"12",taxAmount:"0",totalAmount:"12"}},
+          }});
+          const concurrentPosted=await post(context.owner,base+"/supplier-invoices/"+concurrentInvoice.id+
+            "/transition",{action:"POST",revision:concurrentInvoice.revision});
+          expect(concurrentPosted.status,JSON.stringify(concurrentPosted.body)).toBe(200);
+          const concurrentPayable=await prisma.enterprisePayable.findFirstOrThrow({
+            where:{organizationId,supplierInvoiceId:concurrentInvoice.id}});
+          const raceInputs=[targetPayable.id,concurrentPayable.id].map((payableId,i)=>({
+            ...compensationDraftInput,payableId,amount:"9",
+            supplierReference:historyKey+"-CONCURRENT-COMP-"+scenario+"-"+i,
+            idempotencyKey:historyKey+"-concurrent-comp-"+scenario+"-"+i,
+          }));
+          // Draft creation locks immutable claim evidence and may serialize.
+          // The business race begins at SUBMIT, where each intent competes to
+          // reserve the same nine dollars on different supplier invoices.
+          const raceDrafts=[];
+          for(const input of raceInputs) raceDrafts.push(await post(context.owner,base+"/payables",input));
+          for(const draft of raceDrafts)expect(draft.status,JSON.stringify(draft.body)).toBe(201);
+          const raceResults=await Promise.all(raceDrafts.map(draft=>post(context.owner,base+"/payables",{
+            action:"SUBMIT_COMPENSATION",compensationId:draft.body.compensation.id,
+            revision:1,approverUserId:fixture.settler.id,
+          })));
+          expect(raceResults.map(result=>result.status).sort((a,b)=>a-b)).toEqual([200,409]);
+          const winner=raceResults.find(result=>result.status===200).body.compensation;
+          const rejectedRacer=raceResults.find(result=>result.status===409);
+          expect(rejectedRacer.body.error).toBeTruthy();
+          const raceProof=await context.owner.request.get(claimPath);
+          expect(raceProof.status(),await raceProof.text()).toBe(200);
+          expect((await raceProof.json()).claim).toMatchObject({compensationReserved:"9",available:"0"});
+          const raceReject=await post(context.settler,base+"/payables",{
+            action:"REJECT_COMPENSATION",compensationId:winner.id,revision:2,
+            reason:"Concurrent offset test, release all held supplier funds",
+          });
+          expect(raceReject.status,JSON.stringify(raceReject.body)).toBe(200);
+          const released=await context.owner.request.get(claimPath);
+          expect(released.status(),await released.text()).toBe(200);
+          expect((await released.json()).claim).toMatchObject({compensationReserved:"0",available:"9"});
+          expect(await prisma.enterprisePayableAllocation.count({where:{
+            organizationId,payableId:{in:[targetPayable.id,concurrentPayable.id]},
+            sourceType:"SUPPLIER_CLAIM_COMPENSATION"}})).toBe(0);
+        }
+
+        // Refuse the source invoice itself and any unfound target.
+        expect((await context.owner.request.get(claimPath+"&compensationPayableId="+encodeURIComponent(racePayable.id))).status()).toBe(409);
+        expect((await context.owner.request.get(claimPath+"&compensationPayableId=absent-target-"+scenario)).status()).toBe(409);
+        expect((await context.owner.request.get(base+"/payments?compensationPayableId="+encodeURIComponent(targetPayable.id))).status()).toBe(409);
+        const initialBank=await prisma.enterpriseFinancialAccount.findUniqueOrThrow({where:{id:fixture.bank.id}});
+        const refundBase={paymentType:"SUPPLIER_RETURN_REFUND",direction:"INBOUND",methodType:"BANK_TRANSFER",supplierReturnClaimId:raceId,businessPartyId:supplierParty.id,financialAccountId:fixture.bank.id,currencyCode:fixture.currencyCode,paymentDate:returnBusinessContext.businessDate};
+        const impossible=await post(context.owner,base+"/payments",{...refundBase,amount:String(paymentAmount-55),reference:historyKey+"-OVER-REFUND-"+scenario,idempotencyKey:historyKey+"-over-refund-"+scenario});
+        expect(impossible.status,JSON.stringify(impossible.body)).toBe(409);
+        let refundedAmount=0;
+        for(const [idx,refundAmount] of (scenario===70?[5,8]:[9]).entries()){
+          const input={...refundBase,amount:String(refundAmount),reference:historyKey+"-REFUND-"+scenario+"-"+idx,idempotencyKey:historyKey+"-refund-"+scenario+"-"+idx};
+          const draft=await post(context.owner,base+"/payments",input);
+          expect(draft.status,JSON.stringify(draft.body)).toBe(201);
+          const refundId=draft.body.payment.id, refundPath=base+"/payments/"+refundId;
+          expect(draft.body.payment).toMatchObject({paymentType:"SUPPLIER_RETURN_REFUND",supplierReturnClaimId:raceId,status:"DRAFT",unallocatedAmount:"0"});
+          const retry=await post(context.owner,base+"/payments",input);
+          expect(retry.status,JSON.stringify(retry.body)).toBe(201);expect(retry.body.payment.id).toBe(refundId);
+          expect(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId,paymentId:refundId}})).toBe(0);
+          const openReserved=await context.owner.request.get(claimPath);
+          expect(openReserved.status(),await openReserved.text()).toBe(200);
+          expect((await openReserved.json()).claim).toMatchObject({refunded:String(refundedAmount),reserved:String(refundAmount),remaining:String(paymentAmount-56-compensatedAmount-refundedAmount),available:String(paymentAmount-56-compensatedAmount-refundedAmount-refundAmount)});
+          await expectCompensation(paymentAmount-56-compensatedAmount-refundedAmount-refundAmount);
+          const stalePlan=await context.owner.request.get(planPath);
+          expect(stalePlan.status(),await stalePlan.text()).toBe(409);
+          if(idx===0){
+            const staleNew=await post(context.owner,base+"/payables",{...compensationDraftInput,idempotencyKey:compensationDraftInput.idempotencyKey+"-stale"});
+            expect(staleNew.status,JSON.stringify(staleNew.body)).toBe(409);
+            const cancelInput={action:"CANCEL_COMPENSATION_DRAFT",compensationId,revision:1,reason:"Supplier proposal no longer available"};
+            const cancel=await post(context.owner,base+"/payables",cancelInput);
+            expect(cancel.status,JSON.stringify(cancel.body)).toBe(200);
+            expect(cancel.body.compensation).toMatchObject({status:"CANCELLED",revision:2,reservationActive:false,executionAvailable:false});
+            const cancelReplay=await post(context.owner,base+"/payables",cancelInput);
+            expect(cancelReplay.status,JSON.stringify(cancelReplay.body)).toBe(200);
+            expect(cancelReplay.body.compensation.revision).toBe(2);
+            expect(await prisma.enterprisePayableAllocation.count({where:{organizationId,payableId:targetPayable.id}})).toBe(0);
+          }
+          const excessive=await post(context.owner,base+"/payments",{...refundBase,amount:String(paymentAmount-55-refundedAmount-refundAmount),reference:input.reference+"-EXCESS",idempotencyKey:input.idempotencyKey+"-excess"});
+          expect(excessive.status,JSON.stringify(excessive.body)).toBe(409);
+          const submit=await post(context.owner,refundPath+"/transition",{action:"SUBMIT",revision:draft.body.payment.revision,approverUserId:fixture.settler.id});
+          expect(submit.status,JSON.stringify(submit.body)).toBe(200);
+          const approve=await post(context.settler,refundPath+"/transition",{action:"APPROVE",revision:submit.body.payment.revision});
+          expect(approve.status,JSON.stringify(approve.body)).toBe(200);
+          await ensureStepUp(context.preparer,cashierPassword);
+          const confirm=await post(context.preparer,refundPath+"/transition",{action:"CONFIRM",revision:approve.body.payment.revision});
+          expect(confirm.status,JSON.stringify(confirm.body)).toBe(200);
+          expect(confirm.body.payment.status).toBe("CONFIRMED");
+          const retryConfirm=await post(context.preparer,refundPath+"/transition",{action:"CONFIRM",revision:approve.body.payment.revision});
+          expect(retryConfirm.status,JSON.stringify(retryConfirm.body)).toBe(200);
+          const receipt=await prisma.enterpriseTreasuryTransaction.findFirstOrThrow({where:{organizationId,paymentId:refundId,transactionType:"SUPPLIER_RETURN_REFUND"}});
+          expect(receipt.direction).toBe("INBOUND");expect(receipt.amount.equals(refundAmount)).toBe(true);
+          expect(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId,paymentId:refundId}})).toBe(1);
+          const entry=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePayment",sourceEntityId:refundId,postingEvent:"SUPPLIER_RETURN_REFUND_CONFIRMED",status:"POSTED"},include:{lines:true}});
+          expect(entry.lines).toHaveLength(2);
+          expect(entry.totalDebit.equals(refundAmount)&&entry.totalCredit.equals(refundAmount)).toBe(true);
+          expect(entry.lines.some(line=>line.ledgerAccountId===fixture.bank.ledgerAccountId&&line.debit.equals(refundAmount)&&line.credit.isZero())).toBe(true);
+          expect(entry.lines.some(line=>line.ledgerAccountId===claimAccountId&&line.credit.equals(refundAmount)&&line.debit.isZero())).toBe(true);
+          expect(await prisma.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterprisePayment",sourceEntityId:refundId}})).toBe(1);
+          expect(await prisma.enterprisePaymentAllocation.count({where:{organizationId,paymentId:refundId}})).toBe(0);
+          const reverse=await post(context.owner,base+"/journal-entries/"+entry.id+"/reverse",{reason:"Attempt isolated claim refund reversal",accountingDate:returnBusinessContext.businessDate});
+          expect(reverse.status,JSON.stringify(reverse.body)).toBe(409);
+          expect(reverse.body.error).toBe("SUPPLIER_RETURN_REFUND_DOMAIN_WORKFLOW_REQUIRED");
+          refundedAmount+=refundAmount;
+          const summary=await context.owner.request.get(claimPath);
+          expect(summary.status(),await summary.text()).toBe(200);
+          expect((await summary.json()).claim).toMatchObject({refunded:String(refundedAmount),reserved:"0",remaining:String(paymentAmount-56-compensatedAmount-refundedAmount),available:String(paymentAmount-56-compensatedAmount-refundedAmount),canCreate:refundedAmount<paymentAmount-56-compensatedAmount});
+          await expectCompensation(paymentAmount-56-compensatedAmount-refundedAmount);
+        }
+        expect((await prisma.enterpriseFinancialAccount.findUniqueOrThrow({where:{id:fixture.bank.id}})).operationalBalance.equals(initialBank.operationalBalance.plus(paymentAmount-56-compensatedAmount))).toBe(true);
+        expect(await prisma.enterpriseSupplierInvoice.findUniqueOrThrow({where:{id:closedInvoice.id}})).toEqual(closedInvoice);
+        expect(await prisma.enterprisePayable.findUniqueOrThrow({where:{id:closedRacePayable.id}})).toEqual(closedRacePayable);
+        expect(await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:raceId}})).toEqual(closedRace);
+        expect(await prisma.enterpriseSupplierInvoice.findUniqueOrThrow({where:{id:targetInvoice.id}})).toEqual(targetSnapshot);
+        expect(await prisma.enterprisePayable.findUniqueOrThrow({where:{id:targetPayable.id}})).toEqual(targetPayable);
+        expect(await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:targetJournal.id},include:{lines:true}})).toEqual(targetJournal);
+        expect(await prisma.enterprisePayableAllocation.count({where:{organizationId,payableId:targetPayable.id}})).toBe(0);
+        expect(await prisma.enterprisePaymentAllocation.count({where:{organizationId,payableId:targetPayable.id}})).toBe(0);
+        // A second physical return against the same paid invoice is allowed
+        // only after cumulative proof of all gross claims, not the net balance
+        // left after the first refund. Exercise the real HTTP transitions.
+        if(claimScenario){
+          const secondSource=raceSibling||raceSource;
+          const beforeSecondTreasury=await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}});
+          const beforeSecondPayments=await prisma.enterprisePayment.count({where:{organizationId}});
+          const secondInput={movementId:secondSource.id,quantity:"1",reason:"Second proven physical return on the same paid receipt",approverUserId:fixture.settler.id,idempotencyKey:historyKey+"-second-claim-"+scenario};
+          const second=await post(context.owner,racePurchasePath+"?action=submit-supplier-return",secondInput);
+          expect(second.status,JSON.stringify(second.body)).toBe(201);
+          const secondId=second.body.request.id;
+          expect(second.body.request).toMatchObject({status:"PENDING_APPROVAL",quantity:"1"});
+          const frozenSecond=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{organizationId_id:{organizationId,id:secondId}}});
+          expect(frozenSecond.settlementClaimAmount.equals(7)&&frozenSecond.settlementPayableAmount.isZero()).toBe(true);
+          expect(frozenSecond.settlementClaimAccountId).toBe(claimAccountId);
+          const secondReplay=await post(context.owner,racePurchasePath+"?action=submit-supplier-return",secondInput);
+          expect(secondReplay.status).toBe(200);expect(secondReplay.body.idempotent).toBe(true);expect(secondReplay.body.request.id).toBe(secondId);
+          const coord=await context.settler.request.get(base+"/approvals/"+second.body.approvalId+"/coordination");
+          expect(coord.status()).toBe(200);
+          const review=await coord.json();
+          expect(review.versions[0].snapshotJson).toMatchObject({settlementClaimAmount:"7",settlementPayableAmount:"0",totalAmount:"7"});
+          const decision=await post(context.settler,base+"/approvals/"+second.body.approvalId+"/actions",{action:"APPROVE",revision:review.approval.revision,reviewedVersionId:review.versions[0].id});
+          expect(decision.status,JSON.stringify(decision.body)).toBe(200);
+          const request=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondId}});
+          const shipment=await post(context.owner,shipPath,{requestId:secondId,revision:request.revision,dispatchReference:historyKey+"-SECOND-CLAIM-SHIP-"+scenario});
+          expect(shipment.status,JSON.stringify(shipment.body)).toBe(200);
+          const secondTrace=await context.owner.request.get(racePurchasePath+"?view=receipt-lots&movementId="+encodeURIComponent(secondSource.id));
+          expect(secondTrace.status()).toBe(200);
+          const secondDay=(await secondTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+          const note=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:raceInvoice.id,supplierReturnId:secondId,supplierCreditReference:historyKey+"-SECOND-CLAIM-CREDIT-"+scenario,creditDate:secondDay,reason:"Second independently approved return",items:[{sourceInvoiceItemId:request.supplierInvoiceItemId,description:raceProduct.name,quantity:"1",unitPrice:"7"}]});
+          expect(note.status,JSON.stringify(note.body)).toBe(201);
+          const path=base+"/supplier-credit-notes/"+note.body.creditNote.id;
+          const submitted=await post(context.owner,path+"/transition",{action:"SUBMIT",revision:note.body.creditNote.revision,approverUserId:fixture.settler.id});
+          expect(submitted.status,JSON.stringify(submitted.body)).toBe(200);
+          const approved=await post(context.settler,path+"/transition",{action:"APPROVE",revision:submitted.body.creditNote.revision});
+          expect(approved.status,JSON.stringify(approved.body)).toBe(200);
+          await ensureStepUp(context.owner,ownerPassword);
+          const posted=await post(context.owner,path+"/post",{revision:approved.body.creditNote.revision});
+          expect(posted.status,JSON.stringify(posted.body)).toBe(200);
+          const finished=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondId}});
+          expect(finished.status).toBe("RECONCILED");
+          const secondJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:finished.creditJournalEntryId},include:{lines:true}});
+          expect(secondJournal.totalDebit.equals(7)&&secondJournal.totalCredit.equals(7)).toBe(true);
+          expect(secondJournal.lines.some(line=>line.ledgerAccountId===claimAccountId&&line.debit.equals(7)&&line.credit.isZero())).toBe(true);
+          expect(await prisma.enterprisePayableAllocation.count({where:{organizationId,payableId:racePayable.id,sourceType:"SUPPLIER_CREDIT_NOTE",sourceId:note.body.creditNote.id}})).toBe(0);
+          expect((await prisma.enterpriseInventoryBalance.findFirstOrThrow({where:{organizationId,stockLotId:secondSource.stockLotId}})).quantityOnHand.equals(raceSibling?1:7)).toBe(true);
+          if(raceSibling){
+            expect(finished.sourceMovementId).not.toBe(closedRace.sourceMovementId);
+            expect(finished.originCostLayerId).not.toBe(closedRace.originCostLayerId);
+            expect(finished.receiptAccountingEventId).not.toBe(closedRace.receiptAccountingEventId);
+            expect((await prisma.enterpriseInventoryBalance.findFirstOrThrow({where:{organizationId,stockLotId:raceSource.stockLotId}})).quantityOnHand.equals(6)).toBe(true);
+          }
+          expect((await prisma.enterpriseSupplierReturnRequest.aggregate({where:{organizationId,supplierInvoiceId:raceInvoice.id,status:"RECONCILED"},_sum:{settlementClaimAmount:true}}))._sum.settlementClaimAmount.equals(paymentAmount-56+7)).toBe(true);
+          expect(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}})).toBe(beforeSecondTreasury);
+          expect(await prisma.enterprisePayment.count({where:{organizationId}})).toBe(beforeSecondPayments);
+          expect(await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:raceId}})).toEqual(closedRace);
+          const secondPayable=await prisma.enterprisePayable.findUniqueOrThrow({where:{id:closedRacePayable.id}});
+          expect(secondPayable.status).toBe(closedRacePayable.status);
+          for(const field of ["originalAmount","allocatedAmount","creditedAmount","compensatedAmount","outstandingAmount"]){
+            expect(secondPayable[field].equals(closedRacePayable[field])).toBe(true);
+          }
+          const firstSummary=await context.owner.request.get(claimPath);
+          expect(firstSummary.status(),await firstSummary.text()).toBe(200);
+          expect((await firstSummary.json()).claim).toMatchObject({id:raceId,original:String(paymentAmount-56),available:"0",remaining:"0"});
+          const secondSummary=await context.owner.request.get(base+"/payments?supplierReturnClaimId="+encodeURIComponent(secondId));
+          expect(secondSummary.status(),await secondSummary.text()).toBe(200);
+          expect((await secondSummary.json()).claim).toMatchObject({id:secondId,original:"7",available:"7",refunded:"0",compensated:"0"});
+          if(scenario===70){
+            // The first partial refund remains booked; correct only the second
+            // erroneous receipt, after proving both claims and their origins.
+            const erroneous=await prisma.enterprisePayment.findFirstOrThrow({where:{organizationId,
+              supplierReturnClaimId:raceId,reference:historyKey+"-REFUND-"+scenario+"-1",status:"CONFIRMED"}});
+            const original=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,
+              sourceEntityType:"EnterprisePayment",sourceEntityId:erroneous.id,postingEvent:"SUPPLIER_RETURN_REFUND_CONFIRMED"},include:{lines:true}});
+            const inversePath=base+"/payments/"+erroneous.id+"/transition";
+            const inverseInput={action:"REVERSE_SUPPLIER_REFUND",revision:erroneous.revision,
+              reason:"Duplicate bank credit recorded in error",accountingDate:returnBusinessContext.businessDate};
+            const beforeBank=await prisma.enterpriseFinancialAccount.findUniqueOrThrow({where:{id:fixture.bank.id}});
+            const stable=async()=>Promise.all([
+              prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:raceId}}),
+              prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondId}}),
+              prisma.enterpriseSupplierInvoice.findUniqueOrThrow({where:{id:raceInvoice.id}}),
+              prisma.enterprisePayable.findUniqueOrThrow({where:{id:racePayable.id}}),
+              prisma.enterpriseStockMovement.findMany({where:{organizationId,inventoryItemId:raceSource.inventoryItemId},orderBy:{id:"asc"}}),
+              prisma.enterpriseInventoryBalance.findMany({where:{organizationId,inventoryItemId:raceSource.inventoryItemId},orderBy:{id:"asc"}}),
+              prisma.enterpriseInventoryCostLayer.findMany({where:{organizationId,inventoryItemId:raceSource.inventoryItemId},orderBy:{id:"asc"}}),
+              prisma.enterpriseCashMovement.count({where:{organizationId,paymentId:erroneous.id}}),
+              prisma.enterprisePaymentAllocation.count({where:{organizationId,paymentId:erroneous.id}}),
+            ]);
+            const beforeStable=await stable();
+            // Capability is advisory; only the independent authorized manager
+            // sees the specialized action. The server still proves the source
+            // under lock on every mutation.
+            const recordPath=base+"/payments?recordId="+encodeURIComponent(erroneous.id);
+            for(const actor of [context.owner,context.settler,context.preparer]){
+              const response=await actor.request.get(recordPath);
+              expect(response.status()).toBe(200);
+              const row=(await response.json()).items[0];
+              expect(row.capabilities.canReverseSupplierRefund).toBe(false);
+              expect(row.capabilities.canReverse).toBe(false);
+            }
+            const independentRecord=await context.returnSettler.request.get(recordPath);
+            expect(independentRecord.status()).toBe(200);
+            expect((await independentRecord.json()).items[0].capabilities).toMatchObject({canReverseSupplierRefund:true,canReverse:false});
+            await ensureStepUp(context.owner,ownerPassword);
+            await ensureStepUp(context.settler,cashierPassword);
+            await ensureStepUp(context.preparer,cashierPassword);
+            for(const actor of [context.owner,context.settler,context.preparer]){
+              const denied=await post(actor,inversePath,inverseInput);
+              expect(denied.status,JSON.stringify(denied.body)).toBe(409);
+            }
+            await ensureStepUp(context.returnSettler,cashierPassword);
+            const wrong=await post(context.returnSettler,inversePath,{...inverseInput,revision:erroneous.revision+1});
+            expect(wrong.status,JSON.stringify(wrong.body)).toBe(409);
+            expect(await prisma.enterprisePayment.findUniqueOrThrow({where:{id:erroneous.id}})).toEqual(erroneous);
+            expect(await prisma.enterpriseFinancialAccount.findUniqueOrThrow({where:{id:fixture.bank.id}})).toEqual(beforeBank);
+            expect(await stable()).toEqual(beforeStable);
+            const outcomes=await Promise.all([post(context.returnSettler,inversePath,inverseInput),post(context.returnSettler,inversePath,inverseInput)]);
+            expect(outcomes.some(result=>result.status===200),JSON.stringify(outcomes)).toBe(true);
+            expect(outcomes.every(result=>[200,409].includes(result.status)),JSON.stringify(outcomes)).toBe(true);
+            const replay=await post(context.returnSettler,inversePath,inverseInput);
+            expect(replay.status,JSON.stringify(replay.body)).toBe(200);
+            expect(replay.body.payment).toMatchObject({id:erroneous.id,status:"REVERSED",revision:erroneous.revision+1});
+            const bankAfter=await prisma.enterpriseFinancialAccount.findUniqueOrThrow({where:{id:fixture.bank.id}});
+            expect(bankAfter.operationalBalance.equals(beforeBank.operationalBalance.minus(erroneous.amount))).toBe(true);
+            expect(bankAfter.reconciledBalance.equals(beforeBank.reconciledBalance)).toBe(true);
+            expect(bankAfter.revision).toBe(beforeBank.revision+1);
+            const treasury=await prisma.enterpriseTreasuryTransaction.findMany({where:{organizationId,paymentId:erroneous.id}});
+            expect(treasury).toHaveLength(1);expect(treasury[0].status).toBe("REVERSED");
+            expect(treasury[0].reconciliationStatus).toBe("UNRECONCILED");
+            const events=await prisma.enterprisePaymentEvent.findMany({where:{organizationId,paymentId:erroneous.id,eventType:"SUPPLIER_RETURN_REFUND_REVERSED"}});
+            expect(events).toHaveLength(1);
+            const links=await prisma.enterpriseJournalReversal.findMany({where:{organizationId,originalEntryId:original.id}});
+            expect(links).toHaveLength(1);
+            const opposite=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:links[0].reversalEntryId},include:{lines:true}});
+            expect(opposite.status).toBe("POSTED");expect(opposite.reversalOfEntryId).toBe(original.id);
+            expect(opposite.lines).toHaveLength(2);
+            for(const line of original.lines){
+              const other=opposite.lines.find(row=>row.ledgerAccountId===line.ledgerAccountId);
+              expect(other.debit.equals(line.credit)&&other.credit.equals(line.debit)).toBe(true);
+              expect(other.transactionAmount.equals(line.transactionAmount)&&other.exchangeRate.equals(line.exchangeRate)).toBe(true);
+            }
+            const originalAfter=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:original.id},include:{lines:true}});
+            expect(originalAfter.status).toBe("REVERSED");
+            expect(originalAfter.lines.sort((a,b)=>a.id.localeCompare(b.id))).toEqual(original.lines.sort((a,b)=>a.id.localeCompare(b.id)));
+            for(const journalId of [original.id,opposite.id]){
+              const denied=await post(context.returnSettler,base+"/journal-entries/"+journalId+"/reverse",{reason:"Generic correction must not bypass domain",accountingDate:inverseInput.accountingDate});
+              expect(denied.status,JSON.stringify(denied.body)).toBe(409);
+              expect(denied.body.error).toBe("SUPPLIER_RETURN_REFUND_DOMAIN_WORKFLOW_REQUIRED");
+            }
+            const after=await context.owner.request.get(claimPath);
+            expect(after.status(),await after.text()).toBe(200);
+            expect((await after.json()).claim).toMatchObject({refunded:"5",remaining:"8",available:"8",reserved:"0"});
+            const sibling=await context.owner.request.get(base+"/payments?supplierReturnClaimId="+encodeURIComponent(secondId));
+            expect(sibling.status()).toBe(200);
+            expect((await sibling.json()).claim).toMatchObject({available:"7",refunded:"0"});
+            expect(await stable()).toEqual(beforeStable);
+            const correctedRecord=await context.returnSettler.request.get(recordPath);
+            expect(correctedRecord.status()).toBe(200);
+            expect((await correctedRecord.json()).items[0].capabilities).toMatchObject({canReverseSupplierRefund:false,canReverse:false});
+          }
+        }
+      }
       if(freshAcquisition){
         // Rebuild all three historical states AFTER dispatch and credit posting.
         // Use actual recognition timestamps from committed evidence, not guessed
@@ -2895,6 +3617,533 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       expect(legacy?.valuationBasis).toBe("CURRENT_LAYER_PROJECTION");
     }
     expect(await prisma.enterpriseInventoryCostLayer.findMany({where:{organizationId,inventoryItemId:mixedItem.id},orderBy:{id:"asc"}})).toEqual(beforeReports);
+
+    // Untouched heterogeneous acquisitions: reverse the identifiable
+    // purchase, not an ordinary CUMP consumption. Every receipt, valuation,
+    // approval, shipment and credit runs through the actual HTTP services.
+    const intactSku=historyKey+"-INTACT-MIXED";
+    const intactProduct=await prisma.enterpriseCatalogItem.create({data:{organizationId,code:intactSku,sku:intactSku,name:"E2E intact mixed acquisition "+historyKey,normalizedName:intactSku.toLowerCase(),itemType:"PRODUCT",unitOfMeasureId:fixture.product.unitOfMeasureId,indicativeSalePrice:20,indicativeCost:7,currency:fixture.currencyCode,taxable:false,trackInventory:true,createdByUserId:fixture.owner.id}});
+    const intactItem=await prisma.enterpriseInventoryItem.create({data:{organizationId,catalogItemId:intactProduct.id,lotTracking:true,expiryTracking:true,createdByUserId:fixture.owner.id}});
+    const intact=[];
+    for(const [suffix,cost] of [["INTACT-A",5],["INTACT-B",9]]){
+      const purchase=await orderForPurchase(intactProduct,10,suffix,supplier.id);
+      await prisma.enterprisePurchaseItem.update({where:{id:purchase.items[0].id},data:{unitPrice:cost,lineSubtotal:10*cost,lineTotal:10*cost}});
+      await prisma.enterprisePurchase.update({where:{id:purchase.id},data:{subtotalAmount:10*cost,totalAmount:10*cost}});
+      const path=base+"/purchases/"+purchase.id;
+      const receipt=await post(context.owner,path+"/receive",{revision:purchase.revision,receivedAt:new Date().toISOString(),warehouseId:fixture.warehouse.id,items:[{purchaseItemId:purchase.items[0].id,quantityReceived:10}],lotAllocations:[{purchaseItemId:purchase.items[0].id,batches:[{lotNumber:suffix,productionDate:null,expiryDate:allocationPayload.allocations[0].expiryDate,quantity:10}]}]});
+      expect(receipt.status,JSON.stringify(receipt.body)).toBe(201);
+      const movement=await prisma.enterpriseStockMovement.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:receipt.body.receipt.id,movementType:"PURCHASE_RECEIPT"},include:{stockLot:true}});
+      const valuation=await post(context.owner,base+"/stock-movements/"+movement.id+"/value-receipt",{unitCost:String(cost),currencyCode:fixture.currencyCode});
+      expect(valuation.status,JSON.stringify(valuation.body)).toBe(200);
+      const layer=await prisma.enterpriseInventoryCostLayer.findFirstOrThrow({where:{organizationId,sourceMovementId:movement.id}});
+      const event=await prisma.enterpriseInventoryAccountingEvent.findFirstOrThrow({where:{organizationId,stockMovementId:movement.id,eventType:"RECEIPT",status:"POSTED"}});
+      const journal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:event.journalEntryId}});
+      const isolate=await patchLot(context.owner,{id:movement.stockLotId,revision:movement.stockLot.revision,status:"QUARANTINED",qualityReason:"Defect found in untouched receipt"});
+      expect(isolate.status,JSON.stringify(isolate.body)).toBe(200);
+      const invoice=await prisma.enterpriseSupplierInvoice.create({data:{organizationId,number:historyKey+"-"+suffix,supplierId:supplier.id,businessPartyId:supplierParty.id,purchaseId:purchase.id,purchaseReceiptId:receipt.body.receipt.id,status:"APPROVED",invoiceDate:new Date(returnBusinessContext.businessDate+"T00:00:00.000Z"),currencyCode:fixture.currencyCode,subtotal:10*cost,taxTotal:0,grandTotal:10*cost,outstandingAmount:10*cost,approvedAt:new Date(),approvedByUserId:fixture.settler.id,createdByUserId:fixture.owner.id,
+        items:{create:{catalogItemId:intactProduct.id,description:intactProduct.name,quantity:10,unitPrice:cost,netAmount:10*cost,taxAmount:0,totalAmount:10*cost}},
+        threeWayMatch:{create:{purchaseId:purchase.id,purchaseReceiptId:receipt.body.receipt.id,quantityVariance:0,priceVariance:0,taxVariance:0,currencyMatches:true,supplierMatches:true,withinTolerance:true,status:"MATCHED",checkedAt:new Date()}}}});
+      await ensureStepUp(context.owner,ownerPassword);
+      const posted=await post(context.owner,base+"/supplier-invoices/"+invoice.id+"/transition",{action:"POST",revision:invoice.revision});
+      expect(posted.status,JSON.stringify(posted.body)).toBe(200);
+      intact.push({path,invoice,movement,layer,cutoff:recognized(movement.occurredAt,movement.createdAt,event.createdAt,journal.accountingDate,journal.postedAt,layer.effectiveAt,layer.createdAt)});
+    }
+    const [cheap,expensive]=intact;
+    const previewPath=cheap.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(cheap.movement.id)+"&quantity=2";
+    const intactPreview=await context.owner.request.get(previewPath);
+    expect(intactPreview.status(),await intactPreview.text()).toBe(200);
+    expect(await intactPreview.json()).toMatchObject({remaining:"10",unitCost:"5",totalCost:"10",creditTotal:"10",canSubmitRequest:true});
+    const intactRequest=await post(context.owner,cheap.path+"?action=submit-supplier-return",{movementId:cheap.movement.id,quantity:"2",reason:"Return untouched identifiable acquisition",approverUserId:fixture.settler.id,idempotencyKey:intactSku+"-return"});
+    expect(intactRequest.status,JSON.stringify(intactRequest.body)).toBe(201);
+    const intactId=intactRequest.body.request.id;
+    const intactCoord=await context.settler.request.get(base+"/approvals/"+intactRequest.body.approvalId+"/coordination");
+    expect(intactCoord.status()).toBe(200);const intactReview=await intactCoord.json();
+    expect(intactReview.versions[0].snapshotJson).toMatchObject({unitCost:"5",stockValue:"10",totalAmount:"10"});
+    const intactDecision=await post(context.settler,base+"/approvals/"+intactRequest.body.approvalId+"/actions",{action:"APPROVE",revision:intactReview.approval.revision,reviewedVersionId:intactReview.versions[0].id});
+    expect(intactDecision.status,JSON.stringify(intactDecision.body)).toBe(200);
+    const intactApproved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:intactId}});
+    const intactDispatch=await post(context.owner,cheap.path+"?action=dispatch-supplier-return",{requestId:intactId,revision:intactApproved.revision,dispatchReference:intactSku+"-SHIP"});
+    expect(intactDispatch.status,JSON.stringify(intactDispatch.body)).toBe(200);
+    const intactDispatched=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:intactId}});
+    const intactMovement=await prisma.enterpriseStockMovement.findUniqueOrThrow({where:{id:intactDispatched.dispatchMovementId}});
+    const intactEvent=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:intactDispatched.dispatchAccountingEventId}});
+    const intactJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:intactEvent.journalEntryId}});
+    expect(intactEvent.totalCost.equals(10)&&intactJournal.totalDebit.equals(10)&&intactJournal.totalCredit.equals(10)).toBe(true);
+    const intactReceiptTrace=await context.owner.request.get(cheap.path+"?view=receipt-lots&movementId="+encodeURIComponent(cheap.movement.id));
+    expect(intactReceiptTrace.status()).toBe(200);
+    const creditDay=(await intactReceiptTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+    const intactCredit=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:cheap.invoice.id,supplierReturnId:intactId,supplierCreditReference:intactSku+"-CREDIT",creditDate:creditDay,reason:"Exact original acquisition credit",items:[{sourceInvoiceItemId:intactApproved.supplierInvoiceItemId,description:intactProduct.name,quantity:"2",unitPrice:"5"}]});
+    expect(intactCredit.status,JSON.stringify(intactCredit.body)).toBe(201);
+    const intactCreditPath=base+"/supplier-credit-notes/"+intactCredit.body.creditNote.id;
+    const intactSubmitted=await post(context.owner,intactCreditPath+"/transition",{action:"SUBMIT",revision:intactCredit.body.creditNote.revision,approverUserId:fixture.settler.id});
+    expect(intactSubmitted.status,JSON.stringify(intactSubmitted.body)).toBe(200);
+    const intactCreditApproved=await post(context.settler,intactCreditPath+"/transition",{action:"APPROVE",revision:intactSubmitted.body.creditNote.revision});
+    expect(intactCreditApproved.status,JSON.stringify(intactCreditApproved.body)).toBe(200);
+    const intactCreditPosted=await post(context.owner,intactCreditPath+"/post",{revision:intactCreditApproved.body.creditNote.revision});
+    expect(intactCreditPosted.status,JSON.stringify(intactCreditPosted.body)).toBe(200);
+    expect((await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:intactId}})).status).toBe("RECONCILED");
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:cheap.invoice.id}})).outstandingAmount.equals(40)).toBe(true);
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:expensive.invoice.id}})).outstandingAmount.equals(90)).toBe(true);
+    expect((await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:cheap.layer.id}})).remainingQuantity.equals(8)).toBe(true);
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:expensive.layer.id}})).toEqual(expensive.layer);
+    const intactCutoff=recognized(intactMovement.occurredAt,intactMovement.createdAt,intactEvent.createdAt,intactJournal.accountingDate,intactJournal.postedAt);
+    for(const [cutoff,quantity,value] of historicalCheckpoints([[cheap.cutoff,"10","50"],[expensive.cutoff,"20","140"],[intactCutoff,"18","130"]])){
+      const report=await post(context.owner,base+"/financial-statements",{statementType:"INVENTORY_VALUATION",periodStart:new Date(cheap.cutoff.getTime()-86400000).toISOString(),periodEnd:cutoff.toISOString(),currencyCode:fixture.currencyCode,publish:false});
+      expect(report.status,JSON.stringify(report.body)).toBe(201);
+      const row=report.body.snapshot.find(r=>r.inventoryItemId===intactItem.id&&r.warehouseId===fixture.warehouse.id);
+      expect(row).toMatchObject({valuationBasis:"VERIFIED_HISTORY"});
+      expect(new Prisma.Decimal(row.quantity).equals(quantity)&&new Prisma.Decimal(row.value).equals(value)).toBe(true);
+    }
+    // The previous exact return is now fully reconciled. B remains eligible
+    // at its own cost, not the pool's average; the preflight is read-only.
+    const cheapAfterFirstReturn=await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:cheap.layer.id}});
+    const secondMixed=await context.owner.request.get(expensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(expensive.movement.id)+"&quantity=1");
+    expect(secondMixed.status(),await secondMixed.text()).toBe(200);
+    expect(await secondMixed.json()).toMatchObject({remaining:"10",unitCost:"9",totalCost:"9",creditTotal:"9",canSubmitRequest:true});
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:expensive.layer.id}})).toEqual(expensive.layer);
+    const secondMixedRequest=await post(context.owner,expensive.path+"?action=submit-supplier-return",{movementId:expensive.movement.id,quantity:"1",reason:"Second acquisition return after reconciled first acquisition",approverUserId:fixture.settler.id,idempotencyKey:intactSku+"-return-B"});
+    expect(secondMixedRequest.status,JSON.stringify(secondMixedRequest.body)).toBe(201);
+    const secondMixedId=secondMixedRequest.body.request.id;
+    const secondMixedCoord=await context.settler.request.get(base+"/approvals/"+secondMixedRequest.body.approvalId+"/coordination");
+    expect(secondMixedCoord.status()).toBe(200);const secondMixedReview=await secondMixedCoord.json();
+    const secondMixedDecision=await post(context.settler,base+"/approvals/"+secondMixedRequest.body.approvalId+"/actions",{action:"APPROVE",revision:secondMixedReview.approval.revision,reviewedVersionId:secondMixedReview.versions[0].id});
+    expect(secondMixedDecision.status,JSON.stringify(secondMixedDecision.body)).toBe(200);
+    const secondMixedApproved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondMixedId}});
+    const secondMixedShip=await post(context.owner,expensive.path+"?action=dispatch-supplier-return",{requestId:secondMixedId,revision:secondMixedApproved.revision,dispatchReference:intactSku+"-SHIP-B"});
+    expect(secondMixedShip.status,JSON.stringify(secondMixedShip.body)).toBe(200);
+    const secondMixedDispatched=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondMixedId}});
+    const secondMixedEvent=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:secondMixedDispatched.dispatchAccountingEventId}});
+    const secondMixedMovement=await prisma.enterpriseStockMovement.findUniqueOrThrow({where:{id:secondMixedDispatched.dispatchMovementId}});
+    const secondMixedJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:secondMixedEvent.journalEntryId}});
+    expect(secondMixedEvent.totalCost.equals(9)&&secondMixedJournal.totalDebit.equals(9)&&secondMixedJournal.totalCredit.equals(9)).toBe(true);
+    const secondMixedTrace=await context.owner.request.get(expensive.path+"?view=receipt-lots&movementId="+encodeURIComponent(expensive.movement.id));
+    expect(secondMixedTrace.status()).toBe(200);
+    const secondMixedDay=(await secondMixedTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+    const secondMixedCredit=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:expensive.invoice.id,supplierReturnId:secondMixedId,supplierCreditReference:intactSku+"-CREDIT-B",creditDate:secondMixedDay,reason:"Second exact acquisition credit",items:[{sourceInvoiceItemId:secondMixedApproved.supplierInvoiceItemId,description:intactProduct.name,quantity:"1",unitPrice:"9"}]});
+    expect(secondMixedCredit.status,JSON.stringify(secondMixedCredit.body)).toBe(201);
+    const secondMixedCreditPath=base+"/supplier-credit-notes/"+secondMixedCredit.body.creditNote.id;
+    const secondMixedSubmitted=await post(context.owner,secondMixedCreditPath+"/transition",{action:"SUBMIT",revision:secondMixedCredit.body.creditNote.revision,approverUserId:fixture.settler.id});
+    expect(secondMixedSubmitted.status,JSON.stringify(secondMixedSubmitted.body)).toBe(200);
+    const secondMixedCreditApproved=await post(context.settler,secondMixedCreditPath+"/transition",{action:"APPROVE",revision:secondMixedSubmitted.body.creditNote.revision});
+    expect(secondMixedCreditApproved.status,JSON.stringify(secondMixedCreditApproved.body)).toBe(200);
+    await ensureStepUp(context.owner,ownerPassword);
+    const secondMixedCreditPosted=await post(context.owner,secondMixedCreditPath+"/post",{revision:secondMixedCreditApproved.body.creditNote.revision});
+    expect(secondMixedCreditPosted.status,JSON.stringify(secondMixedCreditPosted.body)).toBe(200);
+    expect((await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondMixedId}})).status).toBe("RECONCILED");
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:cheap.invoice.id}})).outstandingAmount.equals(40)).toBe(true);
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:expensive.invoice.id}})).outstandingAmount.equals(81)).toBe(true);
+    const mixedResidualLayers=await prisma.enterpriseInventoryCostLayer.findMany({where:{organizationId,inventoryItemId:intactItem.id}});
+    expect(mixedResidualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity),new Prisma.Decimal(0)).equals(17)).toBe(true);
+    expect(mixedResidualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity.times(row.unitCost)),new Prisma.Decimal(0)).equals(121)).toBe(true);
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:cheap.layer.id}})).toEqual(cheapAfterFirstReturn);
+    expect((await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:expensive.layer.id}})).remainingQuantity.equals(9)).toBe(true);
+    const secondMixedCutoff=recognized(secondMixedMovement.occurredAt,secondMixedMovement.createdAt,secondMixedEvent.createdAt,secondMixedJournal.accountingDate,secondMixedJournal.postedAt);
+    expect(secondMixedCutoff.getTime()).toBeGreaterThanOrEqual(intactCutoff.getTime());
+    const secondMixedReport=await post(context.owner,base+"/financial-statements",{statementType:"INVENTORY_VALUATION",periodStart:new Date(cheap.cutoff.getTime()-86400000).toISOString(),periodEnd:secondMixedCutoff.toISOString(),currencyCode:fixture.currencyCode,publish:false});
+    expect(secondMixedReport.status,JSON.stringify(secondMixedReport.body)).toBe(201);
+    const secondMixedReportRow=secondMixedReport.body.snapshot.find(r=>r.inventoryItemId===intactItem.id&&r.warehouseId===fixture.warehouse.id);
+    expect(secondMixedReportRow).toMatchObject({valuationBasis:"VERIFIED_HISTORY"});
+    expect(new Prisma.Decimal(secondMixedReportRow.quantity).equals(17)&&new Prisma.Decimal(secondMixedReportRow.value).equals(121)).toBe(true);
+
+    {
+    // Independent purchase/loss/return pool: reverse the identifiable
+    // remaining acquisition cost after a proved ordinary CUMP loss. Every receipt, valuation,
+    // approval, shipment and credit runs through the actual HTTP services.
+    const afterLossSku=historyKey+"-AFTERLOSS-MIXED";
+    const afterLossProduct=await prisma.enterpriseCatalogItem.create({data:{organizationId,code:afterLossSku,sku:afterLossSku,name:"E2E purchase loss mixed acquisition "+historyKey,normalizedName:afterLossSku.toLowerCase(),itemType:"PRODUCT",unitOfMeasureId:fixture.product.unitOfMeasureId,indicativeSalePrice:20,indicativeCost:7,currency:fixture.currencyCode,taxable:false,trackInventory:true,createdByUserId:fixture.owner.id}});
+    const afterLossItem=await prisma.enterpriseInventoryItem.create({data:{organizationId,catalogItemId:afterLossProduct.id,lotTracking:true,expiryTracking:true,createdByUserId:fixture.owner.id}});
+    const afterLoss=[];
+    for(const [suffix,cost] of [["AFTERLOSS-A",5],["AFTERLOSS-B",9]]){
+      const purchase=await orderForPurchase(afterLossProduct,10,suffix,supplier.id);
+      await prisma.enterprisePurchaseItem.update({where:{id:purchase.items[0].id},data:{unitPrice:cost,lineSubtotal:10*cost,lineTotal:10*cost}});
+      await prisma.enterprisePurchase.update({where:{id:purchase.id},data:{subtotalAmount:10*cost,totalAmount:10*cost}});
+      const path=base+"/purchases/"+purchase.id;
+      const receipt=await post(context.owner,path+"/receive",{revision:purchase.revision,receivedAt:new Date().toISOString(),warehouseId:fixture.warehouse.id,items:[{purchaseItemId:purchase.items[0].id,quantityReceived:10}],lotAllocations:[{purchaseItemId:purchase.items[0].id,batches:[{lotNumber:suffix,productionDate:null,expiryDate:allocationPayload.allocations[0].expiryDate,quantity:10}]}]});
+      expect(receipt.status,JSON.stringify(receipt.body)).toBe(201);
+      const movement=await prisma.enterpriseStockMovement.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:receipt.body.receipt.id,movementType:"PURCHASE_RECEIPT"},include:{stockLot:true}});
+      const valuation=await post(context.owner,base+"/stock-movements/"+movement.id+"/value-receipt",{unitCost:String(cost),currencyCode:fixture.currencyCode});
+      expect(valuation.status,JSON.stringify(valuation.body)).toBe(200);
+      const layer=await prisma.enterpriseInventoryCostLayer.findFirstOrThrow({where:{organizationId,sourceMovementId:movement.id}});
+      const event=await prisma.enterpriseInventoryAccountingEvent.findFirstOrThrow({where:{organizationId,stockMovementId:movement.id,eventType:"RECEIPT",status:"POSTED"}});
+      const journal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:event.journalEntryId}});
+      const isolate=await patchLot(context.owner,{id:movement.stockLotId,revision:movement.stockLot.revision,status:"QUARANTINED",qualityReason:"Defect found before independent loss"});
+      expect(isolate.status,JSON.stringify(isolate.body)).toBe(200);
+      const invoice=await prisma.enterpriseSupplierInvoice.create({data:{organizationId,number:historyKey+"-"+suffix,supplierId:supplier.id,businessPartyId:supplierParty.id,purchaseId:purchase.id,purchaseReceiptId:receipt.body.receipt.id,status:"APPROVED",invoiceDate:new Date(returnBusinessContext.businessDate+"T00:00:00.000Z"),currencyCode:fixture.currencyCode,subtotal:10*cost,taxTotal:0,grandTotal:10*cost,outstandingAmount:10*cost,approvedAt:new Date(),approvedByUserId:fixture.settler.id,createdByUserId:fixture.owner.id,
+        items:{create:{catalogItemId:afterLossProduct.id,description:afterLossProduct.name,quantity:10,unitPrice:cost,netAmount:10*cost,taxAmount:0,totalAmount:10*cost}},
+        threeWayMatch:{create:{purchaseId:purchase.id,purchaseReceiptId:receipt.body.receipt.id,quantityVariance:0,priceVariance:0,taxVariance:0,currencyMatches:true,supplierMatches:true,withinTolerance:true,status:"MATCHED",checkedAt:new Date()}}}});
+      await ensureStepUp(context.owner,ownerPassword);
+      const posted=await post(context.owner,base+"/supplier-invoices/"+invoice.id+"/transition",{action:"POST",revision:invoice.revision});
+      expect(posted.status,JSON.stringify(posted.body)).toBe(200);
+      afterLoss.push({path,invoice,movement,layer,cutoff:recognized(movement.occurredAt,movement.createdAt,event.createdAt,journal.accountingDate,journal.postedAt,layer.effectiveAt,layer.createdAt)});
+    }
+    const [lossCheap,lossExpensive]=afterLoss;
+    const afterLossAdjustment=await post(context.owner,base+"/stock-adjustments",{inventoryItemId:afterLossItem.id,warehouseId:fixture.warehouse.id,stockLotId:lossCheap.movement.stockLotId,adjustmentType:"OUT",lossReason:"DAMAGE",quantity:4,reason:"Independent approved loss before supplier return",approverUserId:fixture.settler.id,idempotencyKey:afterLossSku+"-loss"});
+    expect(afterLossAdjustment.status,JSON.stringify(afterLossAdjustment.body)).toBe(201);
+    const afterLossApprovedAdjustment=await post(context.settler,base+"/stock-adjustments/"+afterLossAdjustment.body.adjustment.id+"/decision",{decision:"APPROVE",revision:afterLossAdjustment.body.adjustment.revision});
+    expect(afterLossApprovedAdjustment.status,JSON.stringify(afterLossApprovedAdjustment.body)).toBe(200);
+    const afterLossExpensiveBefore=await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossExpensive.layer.id}});
+    expect(afterLossExpensiveBefore.remainingQuantity.equals(8)).toBe(true);
+    const excessiveAfterLoss=await context.owner.request.get(lossCheap.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(lossCheap.movement.id)+"&quantity=7");
+    expect(excessiveAfterLoss.status()).toBe(409);
+    const afterLossPreviewPath=lossCheap.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(lossCheap.movement.id)+"&quantity=2";
+    const afterLossPreview=await context.owner.request.get(afterLossPreviewPath);
+    expect(afterLossPreview.status(),await afterLossPreview.text()).toBe(200);
+    expect(await afterLossPreview.json()).toMatchObject({remaining:"6",unitCost:"5",totalCost:"10",creditTotal:"10",canSubmitRequest:true});
+    const afterLossRequest=await post(context.owner,lossCheap.path+"?action=submit-supplier-return",{movementId:lossCheap.movement.id,quantity:"2",reason:"Return remaining acquisition after approved loss",approverUserId:fixture.settler.id,idempotencyKey:afterLossSku+"-return"});
+    expect(afterLossRequest.status,JSON.stringify(afterLossRequest.body)).toBe(201);
+    const afterLossId=afterLossRequest.body.request.id;
+    const afterLossCoord=await context.settler.request.get(base+"/approvals/"+afterLossRequest.body.approvalId+"/coordination");
+    expect(afterLossCoord.status()).toBe(200);const afterLossReview=await afterLossCoord.json();
+    expect(afterLossReview.versions[0].snapshotJson).toMatchObject({unitCost:"5",stockValue:"10",totalAmount:"10"});
+    const afterLossDecision=await post(context.settler,base+"/approvals/"+afterLossRequest.body.approvalId+"/actions",{action:"APPROVE",revision:afterLossReview.approval.revision,reviewedVersionId:afterLossReview.versions[0].id});
+    expect(afterLossDecision.status,JSON.stringify(afterLossDecision.body)).toBe(200);
+    const afterLossApproved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:afterLossId}});
+    const afterLossDispatch=await post(context.owner,lossCheap.path+"?action=dispatch-supplier-return",{requestId:afterLossId,revision:afterLossApproved.revision,dispatchReference:afterLossSku+"-SHIP"});
+    expect(afterLossDispatch.status,JSON.stringify(afterLossDispatch.body)).toBe(200);
+    const afterLossDispatched=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:afterLossId}});
+    const afterLossMovement=await prisma.enterpriseStockMovement.findUniqueOrThrow({where:{id:afterLossDispatched.dispatchMovementId}});
+    const afterLossEvent=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:afterLossDispatched.dispatchAccountingEventId}});
+    const afterLossJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:afterLossEvent.journalEntryId}});
+    expect(afterLossEvent.totalCost.equals(10)&&afterLossJournal.totalDebit.equals(10)&&afterLossJournal.totalCredit.equals(10)).toBe(true);
+    const beforeReconciliation=await context.owner.request.get(lossExpensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(lossExpensive.movement.id)+"&quantity=1");
+    expect(beforeReconciliation.status()).toBe(409);
+    const afterLossReceiptTrace=await context.owner.request.get(lossCheap.path+"?view=receipt-lots&movementId="+encodeURIComponent(lossCheap.movement.id));
+    expect(afterLossReceiptTrace.status()).toBe(200);
+    const afterLossCreditDay=(await afterLossReceiptTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+    const afterLossCredit=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:lossCheap.invoice.id,supplierReturnId:afterLossId,supplierCreditReference:afterLossSku+"-CREDIT",creditDate:afterLossCreditDay,reason:"Exact remaining acquisition credit after CUMP loss",items:[{sourceInvoiceItemId:afterLossApproved.supplierInvoiceItemId,description:afterLossProduct.name,quantity:"2",unitPrice:"5"}]});
+    expect(afterLossCredit.status,JSON.stringify(afterLossCredit.body)).toBe(201);
+    const afterLossCreditPath=base+"/supplier-credit-notes/"+afterLossCredit.body.creditNote.id;
+    const afterLossSubmitted=await post(context.owner,afterLossCreditPath+"/transition",{action:"SUBMIT",revision:afterLossCredit.body.creditNote.revision,approverUserId:fixture.settler.id});
+    expect(afterLossSubmitted.status,JSON.stringify(afterLossSubmitted.body)).toBe(200);
+    const afterLossCreditApproved=await post(context.settler,afterLossCreditPath+"/transition",{action:"APPROVE",revision:afterLossSubmitted.body.creditNote.revision});
+    expect(afterLossCreditApproved.status,JSON.stringify(afterLossCreditApproved.body)).toBe(200);
+    const afterLossCreditPosted=await post(context.owner,afterLossCreditPath+"/post",{revision:afterLossCreditApproved.body.creditNote.revision});
+    expect(afterLossCreditPosted.status,JSON.stringify(afterLossCreditPosted.body)).toBe(200);
+    expect((await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:afterLossId}})).status).toBe("RECONCILED");
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:lossCheap.invoice.id}})).outstandingAmount.equals(40)).toBe(true);
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:lossExpensive.invoice.id}})).outstandingAmount.equals(90)).toBe(true);
+    expect((await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossCheap.layer.id}})).remainingQuantity.equals(6)).toBe(true);
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossExpensive.layer.id}})).toEqual(afterLossExpensiveBefore);
+    const afterLossLayers=await prisma.enterpriseInventoryCostLayer.findMany({where:{organizationId,inventoryItemId:afterLossItem.id}});
+    expect(afterLossLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity),new Prisma.Decimal(0)).equals(14)).toBe(true);
+    expect(afterLossLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity.times(row.unitCost)),new Prisma.Decimal(0)).equals(102)).toBe(true);
+    const afterLossCutoff=recognized(afterLossMovement.occurredAt,afterLossMovement.createdAt,afterLossEvent.createdAt,afterLossJournal.accountingDate,afterLossJournal.postedAt);
+    const afterLossReport=await post(context.owner,base+"/financial-statements",{statementType:"INVENTORY_VALUATION",periodStart:new Date(lossCheap.cutoff.getTime()-86400000).toISOString(),periodEnd:afterLossCutoff.toISOString(),currencyCode:fixture.currencyCode,publish:false});
+    expect(afterLossReport.status,JSON.stringify(afterLossReport.body)).toBe(201);
+    const afterLossRow=afterLossReport.body.snapshot.find(r=>r.inventoryItemId===afterLossItem.id&&r.warehouseId===fixture.warehouse.id);
+    expect(afterLossRow).toMatchObject({valuationBasis:"VERIFIED_HISTORY"});
+    expect(new Prisma.Decimal(afterLossRow.quantity).equals(14)&&new Prisma.Decimal(afterLossRow.value).equals(102)).toBe(true);
+    // A previous fully reconciled return permits another origin in the
+    // same CUMP pool, but not more than either residual quantity.
+    const nextAfterLoss=await context.owner.request.get(lossCheap.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(lossCheap.movement.id)+"&quantity=1");
+    expect(nextAfterLoss.status(),await nextAfterLoss.text()).toBe(200);
+    expect(await nextAfterLoss.json()).toMatchObject({remaining:"4",unitCost:"5",totalCost:"5",creditTotal:"5",canSubmitRequest:true});
+    const overAccounting=await context.owner.request.get(lossExpensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(lossExpensive.movement.id)+"&quantity=9");
+    expect(overAccounting.status()).toBe(409);
+    const lossCheapAfterFirstReturn=await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossCheap.layer.id}});
+    const secondAfterLoss=await context.owner.request.get(lossExpensive.path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(lossExpensive.movement.id)+"&quantity=1");
+    expect(secondAfterLoss.status(),await secondAfterLoss.text()).toBe(200);
+    expect(await secondAfterLoss.json()).toMatchObject({remaining:"10",unitCost:"9",totalCost:"9",creditTotal:"9",canSubmitRequest:true});
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossExpensive.layer.id}})).toEqual(afterLossExpensiveBefore);
+    const secondAfterLossRequest=await post(context.owner,lossExpensive.path+"?action=submit-supplier-return",{movementId:lossExpensive.movement.id,quantity:"1",reason:"Second acquisition return after loss and reconciled first return",approverUserId:fixture.settler.id,idempotencyKey:afterLossSku+"-return-B"});
+    expect(secondAfterLossRequest.status,JSON.stringify(secondAfterLossRequest.body)).toBe(201);
+    const secondAfterLossId=secondAfterLossRequest.body.request.id;
+    const secondAfterLossCoord=await context.settler.request.get(base+"/approvals/"+secondAfterLossRequest.body.approvalId+"/coordination");
+    expect(secondAfterLossCoord.status()).toBe(200);const secondAfterLossReview=await secondAfterLossCoord.json();
+    const secondAfterLossDecision=await post(context.settler,base+"/approvals/"+secondAfterLossRequest.body.approvalId+"/actions",{action:"APPROVE",revision:secondAfterLossReview.approval.revision,reviewedVersionId:secondAfterLossReview.versions[0].id});
+    expect(secondAfterLossDecision.status,JSON.stringify(secondAfterLossDecision.body)).toBe(200);
+    const secondAfterLossApproved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondAfterLossId}});
+    const secondAfterLossShip=await post(context.owner,lossExpensive.path+"?action=dispatch-supplier-return",{requestId:secondAfterLossId,revision:secondAfterLossApproved.revision,dispatchReference:afterLossSku+"-SHIP-B"});
+    expect(secondAfterLossShip.status,JSON.stringify(secondAfterLossShip.body)).toBe(200);
+    const secondAfterLossDispatched=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondAfterLossId}});
+    const secondAfterLossEvent=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:secondAfterLossDispatched.dispatchAccountingEventId}});
+    const secondAfterLossMovement=await prisma.enterpriseStockMovement.findUniqueOrThrow({where:{id:secondAfterLossDispatched.dispatchMovementId}});
+    const secondAfterLossJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:secondAfterLossEvent.journalEntryId}});
+    expect(secondAfterLossEvent.totalCost.equals(9)&&secondAfterLossJournal.totalDebit.equals(9)&&secondAfterLossJournal.totalCredit.equals(9)).toBe(true);
+    const secondAfterLossTrace=await context.owner.request.get(lossExpensive.path+"?view=receipt-lots&movementId="+encodeURIComponent(lossExpensive.movement.id));
+    expect(secondAfterLossTrace.status()).toBe(200);
+    const secondAfterLossDay=(await secondAfterLossTrace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+    const secondAfterLossCredit=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:lossExpensive.invoice.id,supplierReturnId:secondAfterLossId,supplierCreditReference:afterLossSku+"-CREDIT-B",creditDate:secondAfterLossDay,reason:"Second exact acquisition credit after loss",items:[{sourceInvoiceItemId:secondAfterLossApproved.supplierInvoiceItemId,description:afterLossProduct.name,quantity:"1",unitPrice:"9"}]});
+    expect(secondAfterLossCredit.status,JSON.stringify(secondAfterLossCredit.body)).toBe(201);
+    const secondAfterLossCreditPath=base+"/supplier-credit-notes/"+secondAfterLossCredit.body.creditNote.id;
+    const secondAfterLossSubmitted=await post(context.owner,secondAfterLossCreditPath+"/transition",{action:"SUBMIT",revision:secondAfterLossCredit.body.creditNote.revision,approverUserId:fixture.settler.id});
+    expect(secondAfterLossSubmitted.status,JSON.stringify(secondAfterLossSubmitted.body)).toBe(200);
+    const secondAfterLossCreditApproved=await post(context.settler,secondAfterLossCreditPath+"/transition",{action:"APPROVE",revision:secondAfterLossSubmitted.body.creditNote.revision});
+    expect(secondAfterLossCreditApproved.status,JSON.stringify(secondAfterLossCreditApproved.body)).toBe(200);
+    await ensureStepUp(context.owner,ownerPassword);
+    const secondAfterLossCreditPosted=await post(context.owner,secondAfterLossCreditPath+"/post",{revision:secondAfterLossCreditApproved.body.creditNote.revision});
+    expect(secondAfterLossCreditPosted.status,JSON.stringify(secondAfterLossCreditPosted.body)).toBe(200);
+    expect((await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id:secondAfterLossId}})).status).toBe("RECONCILED");
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:lossCheap.invoice.id}})).outstandingAmount.equals(40)).toBe(true);
+    expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:lossExpensive.invoice.id}})).outstandingAmount.equals(81)).toBe(true);
+    const afterLossResidualLayers=await prisma.enterpriseInventoryCostLayer.findMany({where:{organizationId,inventoryItemId:afterLossItem.id}});
+    expect(afterLossResidualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity),new Prisma.Decimal(0)).equals(13)).toBe(true);
+    expect(afterLossResidualLayers.reduce((sum,row)=>sum.plus(row.remainingQuantity.times(row.unitCost)),new Prisma.Decimal(0)).equals(93)).toBe(true);
+    expect(await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossCheap.layer.id}})).toEqual(lossCheapAfterFirstReturn);
+    expect((await prisma.enterpriseInventoryCostLayer.findUniqueOrThrow({where:{id:lossExpensive.layer.id}})).remainingQuantity.equals(7)).toBe(true);
+    const secondAfterLossCutoff=recognized(secondAfterLossMovement.occurredAt,secondAfterLossMovement.createdAt,secondAfterLossEvent.createdAt,secondAfterLossJournal.accountingDate,secondAfterLossJournal.postedAt);
+    expect(secondAfterLossCutoff.getTime()).toBeGreaterThanOrEqual(afterLossCutoff.getTime());
+    const secondAfterLossReport=await post(context.owner,base+"/financial-statements",{statementType:"INVENTORY_VALUATION",periodStart:new Date(lossCheap.cutoff.getTime()-86400000).toISOString(),periodEnd:secondAfterLossCutoff.toISOString(),currencyCode:fixture.currencyCode,publish:false});
+    expect(secondAfterLossReport.status,JSON.stringify(secondAfterLossReport.body)).toBe(201);
+    const secondAfterLossReportRow=secondAfterLossReport.body.snapshot.find(r=>r.inventoryItemId===afterLossItem.id&&r.warehouseId===fixture.warehouse.id);
+    expect(secondAfterLossReportRow).toMatchObject({valuationBasis:"VERIFIED_HISTORY"});
+    expect(new Prisma.Decimal(secondAfterLossReportRow.quantity).equals(13)&&new Prisma.Decimal(secondAfterLossReportRow.value).equals(93)).toBe(true);
+    const afterLossPhysical=await prisma.enterpriseInventoryBalance.findMany({where:{organizationId,inventoryItemId:afterLossItem.id,warehouseId:fixture.warehouse.id}});
+    expect(afterLossPhysical.filter(row=>row.stockLotId===lossCheap.movement.stockLotId).reduce((sum,row)=>sum.plus(row.quantityOnHand),new Prisma.Decimal(0)).equals(4)).toBe(true);
+    expect(afterLossPhysical.filter(row=>row.stockLotId===lossExpensive.movement.stockLotId).reduce((sum,row)=>sum.plus(row.quantityOnHand),new Prisma.Decimal(0)).equals(9)).toBe(true);
+
+    }
+
+    // First isolated historical FX supplier return. Actual receipt, valuation,
+    // posting, independent approval, dispatch and credit HTTP transitions;
+    // only master/source documents are fixture-created, never ledger proof.
+    const fxBaselineOrganization=organizationId, fxBaselineFixture=fixture;
+    for(const sharedExpense of [false,true]){
+      // A deliberately isolated contract cannot be certified in a tenant
+      // populated by the preceding tax/capitalization and manual GL cases.
+      // Preserve all existing journals and use a separate disposable tenant.
+      const key=historyKey+"-HISTORICAL-FX"+(sharedExpense?"-SHARED":"");
+      const organizationId=key.toLowerCase();
+      const base="/api/enterprise/"+organizationId;
+      const {owner,settler,currencyCode}=fxBaselineFixture;
+      const subscription=await prisma.organizationSubscription.findFirstOrThrow({where:{organizationId:fxBaselineOrganization,status:"ACTIVE"}});
+      const enabledModules=await prisma.enterpriseModule.findMany({where:{organizationId:fxBaselineOrganization},select:{moduleCode:true,labelFr:true,labelEn:true,moduleCategory:true,isEnabled:true,isCore:true,requiresPlanLevel:true,sortOrder:true}});
+      await prisma.organization.create({data:{id:organizationId,name:"Isolated historical FX acceptance",slug:organizationId,organizationType:"CLIENT",status:"ACTIVE",sector:"COMMERCE_RETAIL",sectorCode:"COMMERCE_RETAIL",timezone:"Africa/Kinshasa",createdByDtscUserId:owner.id}});
+      await prisma.organizationMember.createMany({data:[{organizationId,userId:owner.id,role:"OWNER",status:"ACTIVE",joinedAt:new Date()},{organizationId,userId:settler.id,role:"ADMIN_ENTREPRISE",status:"ACTIVE",joinedAt:new Date()}]});
+      await prisma.organizationSubscription.create({data:{organizationId,planId:subscription.planId,status:"ACTIVE",startedAt:new Date(Date.now()-86400000),expiresAt:new Date(Date.now()+86400000),createdByDtscUserId:owner.id,updatedByDtscUserId:owner.id}});
+      await prisma.enterpriseModule.createMany({data:enabledModules.map(row=>({...row,organizationId}))});
+      await prisma.enterpriseRetailConfiguration.create({data:{organizationId,createdByUserId:owner.id,settingsJson:{invoiceCheckoutEnabled:true,siteStaffIsolationEnabled:false}}});
+      await prisma.enterpriseFinanceConfiguration.create({data:{organizationId,functionalCurrencyCode:currencyCode,inventoryValuationMethod:"WEIGHTED_AVERAGE",automaticPostingEnabled:true,createdByUserId:owner.id}});
+      const setup=workflowTestLoader({"@/lib/prisma":{prisma},"@/lib/enterprise/workflows/domain-events":{enqueueWorkflowDomainEvent:async()=>{}}});
+      const {ensureDefaultSystemAccountingBaselineTx}=setup("@/lib/enterprise/accounting/chart-template-application-service");
+      await prisma.$transaction(tx=>ensureDefaultSystemAccountingBaselineTx(tx,organizationId,owner.id),{isolationLevel:"Serializable",timeout:30000});
+      const now=new Date(),year=now.getUTCFullYear();
+      const startDate=new Date(Date.UTC(year-1,11,31)),endDate=new Date(Date.UTC(year+1,0,2)-1);
+      const fiscal=await prisma.enterpriseFiscalYear.create({data:{organizationId,code:"FX-ACCEPTANCE",startDate,endDate,status:"OPEN",createdByUserId:owner.id,openedAt:now}});
+      await prisma.enterpriseFiscalPeriod.create({data:{organizationId,fiscalYearId:fiscal.id,code:"FX-OPEN",startDate,endDate,status:"OPEN",createdByUserId:owner.id}});
+      const site=await prisma.enterpriseSite.create({data:{organizationId,code:"FX-SITE",name:"FX acceptance site",siteType:"STORE",timezone:"Africa/Kinshasa",createdByUserId:owner.id}});
+      const warehouse=await prisma.enterpriseWarehouse.create({data:{organizationId,siteId:site.id,code:"FX-WH",name:"FX acceptance warehouse",createdByUserId:owner.id}});
+      const unit=await prisma.enterpriseUnitOfMeasure.create({data:{organizationId,code:"UNIT",name:"Unit",decimalScale:0}});
+      const fixture={owner,settler,currencyCode,site,warehouse,product:{unitOfMeasureId:unit.id}};
+      const context={owner:await browser.newContext({baseURL:baseUrl}),settler:await browser.newContext({baseURL:baseUrl})};
+      try {
+      await Promise.all([signIn(context.owner,ownerEmail,ownerPassword,organizationId),signIn(context.settler,settlerEmail,cashierPassword,organizationId)]);
+      expect(await prisma.enterpriseJournalEntry.count({where:{organizationId}})).toBe(0);
+      const patchLot=async(ctx,data)=>{const res=await ctx.request.patch(base+"/inventory/lots",{data,headers:{origin:baseUrl,referer:baseUrl+"/enterprise-modules/INVENTORY_LOGISTICS"}});return {status:res.status(),body:await res.json().catch(()=>null)};};
+      const fxCurrency=fixture.currencyCode==="CDF"?"USD":"CDF";
+      const fxContextResponse=await context.owner.request.get(base+"/business-context");
+      expect(fxContextResponse.status()).toBe(200);
+      const fxDay=(await fxContextResponse.json()).businessDate;
+      const fxCivil=new Date(fxDay+"T00:00:00.000Z");
+      const fxRate=new Prisma.Decimal("2.5");
+      // Choose the same rate at both original accounting dates. The fixture
+      // is explicitly restricted to the disposable CI database above.
+      const originalRate=await prisma.enterpriseExchangeRate.create({data:{organizationId,sourceCurrencyCode:fxCurrency,targetCurrencyCode:fixture.currencyCode,rate:fxRate,
+        rateDate:new Date(Math.min(fxCivil.getTime(),Date.now())-1),source:key,status:"ACTIVE",createdByUserId:fixture.owner.id}});
+      const label="Isolated FX supplier "+key;
+      const fxSupplier=await prisma.enterpriseSupplier.create({data:{organizationId,legalName:label,displayName:label,normalizedName:label.toLowerCase(),status:"ACTIVE",createdByUserId:fixture.owner.id}});
+      const fxParty=await prisma.enterpriseBusinessParty.create({data:{organizationId,partyType:"ORGANIZATION",legalName:label,displayName:label,normalizedName:label.toLowerCase(),code:key,status:"ACTIVE",createdByUserId:fixture.owner.id}});
+      await prisma.enterpriseBusinessPartyRole.create({data:{organizationId,businessPartyId:fxParty.id,roleCode:"SUPPLIER",status:"ACTIVE",createdByUserId:fixture.owner.id}});
+      await prisma.enterpriseSupplierPartyLink.create({data:{organizationId,supplierId:fxSupplier.id,businessPartyId:fxParty.id,createdByUserId:fixture.owner.id}});
+      const product=await prisma.enterpriseCatalogItem.create({data:{organizationId,code:key,sku:key,name:"Isolated foreign acquisition",normalizedName:key.toLowerCase(),itemType:"PRODUCT",unitOfMeasureId:fixture.product.unitOfMeasureId,indicativeCost:7,currency:fxCurrency,taxable:false,trackInventory:true,createdByUserId:fixture.owner.id}});
+      const stockItem=await prisma.enterpriseInventoryItem.create({data:{organizationId,catalogItemId:product.id,lotTracking:true,expiryTracking:true,createdByUserId:fixture.owner.id}});
+      const purchase=await prisma.enterprisePurchase.create({data:{organizationId,reference:key,title:"Isolated FX receipt",status:"ORDERED",supplierId:fxSupplier.id,requestedByUserId:owner.id,buyerUserId:owner.id,currency:fxCurrency,subtotalAmount:70,totalAmount:70,orderedAt:new Date(),createdByUserId:owner.id,items:{create:{description:product.name,quantity:10,unit:"UNIT",unitPrice:7,lineSubtotal:70,taxAmount:0,lineTotal:70}}},include:{items:true}});
+      await prisma.enterprisePurchaseItemCatalogLink.create({data:{organizationId,purchaseItemId:purchase.items[0].id,catalogItemId:product.id,unitOfMeasureId:unit.id,expectedItemType:"GOODS"}});
+      const path=base+"/purchases/"+purchase.id;
+      const received=await post(context.owner,path+"/receive",{revision:purchase.revision,receivedAt:new Date().toISOString(),warehouseId:fixture.warehouse.id,items:[{purchaseItemId:purchase.items[0].id,quantityReceived:10}],lotAllocations:[{purchaseItemId:purchase.items[0].id,batches:[{lotNumber:key,productionDate:null,expiryDate:allocationPayload.allocations[0].expiryDate,quantity:10}]}]});
+      expect(received.status,JSON.stringify(received.body)).toBe(201);
+      const origin=await prisma.enterpriseStockMovement.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:received.body.receipt.id},include:{stockLot:true}});
+      const valuation=await post(context.owner,base+"/stock-movements/"+origin.id+"/value-receipt",{unitCost:"7",currencyCode:fxCurrency});
+      expect(valuation.status,JSON.stringify(valuation.body)).toBe(200);
+      const receiptEvent=await prisma.enterpriseInventoryAccountingEvent.findFirstOrThrow({where:{organizationId,stockMovementId:origin.id,eventType:"RECEIPT",status:"POSTED"}});
+      const receiptJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:receiptEvent.journalEntryId},include:{lines:true}});
+      expect(receiptJournal.totalDebit.eq(175)).toBe(true);
+      const invoice=await prisma.enterpriseSupplierInvoice.create({data:{organizationId,number:key,supplierId:fxSupplier.id,businessPartyId:fxParty.id,purchaseId:purchase.id,purchaseReceiptId:received.body.receipt.id,status:"APPROVED",invoiceDate:fxCivil,currencyCode:fxCurrency,subtotal:70,taxTotal:0,grandTotal:70,outstandingAmount:70,approvedAt:new Date(),approvedByUserId:fixture.settler.id,createdByUserId:fixture.owner.id,
+        items:{create:{catalogItemId:product.id,description:product.name,quantity:10,unitPrice:7,netAmount:70,taxAmount:0,totalAmount:70}},
+        threeWayMatch:{create:{purchaseId:purchase.id,purchaseReceiptId:received.body.receipt.id,quantityVariance:0,priceVariance:0,taxVariance:0,currencyMatches:true,supplierMatches:true,withinTolerance:true,status:"MATCHED",checkedAt:new Date()}}}});
+      await ensureStepUp(context.owner,ownerPassword);
+      const posted=await post(context.owner,base+"/supplier-invoices/"+invoice.id+"/transition",{action:"POST",revision:invoice.revision});
+      expect(posted.status,JSON.stringify(posted.body)).toBe(200);
+      const billJournal=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:invoice.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:"POSTED"},include:{lines:true}});
+      expect(billJournal.totalDebit.eq(175)).toBe(true);
+      expect(await prisma.enterpriseJournalEntry.count({where:{organizationId,status:"POSTED"}})).toBe(2);
+      expect(receiptJournal.lines).toHaveLength(2);expect(billJournal.lines).toHaveLength(2);
+      // Second scenario proves a pre-existing same-supplier expense debt,
+      // not fabricated ledger rows. It must stay completely unchanged.
+      let sharedInvoice=null,sharedJournal=null,sharedPayable=null;
+      if(sharedExpense){
+        sharedInvoice=await prisma.enterpriseSupplierInvoice.create({data:{organizationId,number:key+"-EXPENSE",supplierId:fxSupplier.id,businessPartyId:fxParty.id,
+          status:"APPROVED",invoiceDate:fxCivil,currencyCode:fixture.currencyCode,subtotal:12,taxTotal:0,grandTotal:12,outstandingAmount:12,approvedAt:new Date(),approvedByUserId:settler.id,createdByUserId:owner.id,
+          items:{create:{description:"Existing independent expense",quantity:1,unitPrice:12,netAmount:12,taxAmount:0,totalAmount:12}}},include:{items:true}});
+        const expensePost=await post(context.owner,base+"/supplier-invoices/"+sharedInvoice.id+"/transition",{action:"POST",revision:sharedInvoice.revision});
+        expect(expensePost.status,JSON.stringify(expensePost.body)).toBe(200);
+        sharedJournal=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:sharedInvoice.id,status:"POSTED"},include:{lines:true}});
+        sharedPayable=await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:sharedInvoice.id}});
+      }
+      const isolate=await patchLot(context.owner,{id:origin.stockLotId,revision:origin.stockLot.revision,status:"QUARANTINED",qualityReason:"Defect isolated before FX supplier return"});
+      expect(isolate.status,JSON.stringify(isolate.body)).toBe(200);
+      // A different current rate must not reprice the receipt or the payable.
+      const changedRate=await prisma.enterpriseExchangeRate.create({data:{organizationId,sourceCurrencyCode:fxCurrency,targetCurrencyCode:fixture.currencyCode,rate:3.5,rateDate:fxCivil,source:key+"-CHANGED",status:"ACTIVE",createdByUserId:fixture.owner.id}});
+      const check=await context.owner.request.get(path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(origin.id)+"&quantity=2");
+      expect(check.status(),await check.text()).toBe(200);
+      expect(await check.json()).toMatchObject({currencyCode:fxCurrency,unitCost:"7",totalCost:"14",creditTotal:"14",canSubmitRequest:true,
+        historicalFx:{functionalCurrencyCode:fixture.currencyCode,rate:"2.5",functionalAmount:"35",basis:"ORIGINAL_ACQUISITION"}});
+      if(!sharedExpense){const fxPage=await context.owner.newPage();
+      try{
+        for(const width of [320,1440]){
+          await fxPage.setViewportSize({width,height:900});
+          await fxPage.goto("/enterprise-modules/SUPPLIERS_PURCHASES?purchase="+encodeURIComponent(purchase.id)+"&returnMovement="+encodeURIComponent(origin.id));
+          await fxPage.getByRole("button",{name:/^(Vérifier un retour fournisseur|Check supplier return)$/}).click();
+          const form=fxPage.locator("[data-supplier-return-preflight]");
+          await form.getByRole("textbox",{name:/Quantité à retourner|Quantity to return/}).fill("2");
+          await form.getByRole("button",{name:/^(Vérifier|Check)$/}).click();
+          const evidence=form.locator("[data-supplier-return-fx-basis]");
+          await expect(evidence).toBeVisible();
+          await expect(evidence.locator("[data-supplier-return-fx-rate]")).toHaveText(new RegExp("1 "+fxCurrency+" = 2[.,]5 "+fixture.currencyCode));
+          await expect(evidence.locator("[data-supplier-return-fx-amount]")).toHaveText("35 "+fixture.currencyCode);
+          expect(await fxPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+        }
+      }finally{await fxPage.close();}}
+      const submitted=await post(context.owner,path+"?action=submit-supplier-return",{movementId:origin.id,quantity:"2",reason:"Historical foreign acquisition return",approverUserId:fixture.settler.id,idempotencyKey:key});
+      expect(submitted.status,JSON.stringify(submitted.body)).toBe(201);
+      const id=submitted.body.request.id;
+      const coordination=await context.settler.request.get(base+"/approvals/"+submitted.body.approvalId+"/coordination");
+      expect(coordination.status()).toBe(200);
+      const review=await coordination.json();
+      expect(review.versions[0].snapshotJson.historicalFx).toMatchObject({functionalCurrencyCode:fixture.currencyCode,rate:"2.5",functionalAmount:"35",receiptJournalId:receiptJournal.id,invoiceJournalId:billJournal.id});
+      const readTrace=async()=>{
+        const response=await context.owner.request.get(path+"?view=receipt-lots&movementId="+encodeURIComponent(origin.id));
+        expect(response.status()).toBe(200);return (await response.json()).items[0];
+      };
+      const expectedDisplay={functionalCurrencyCode:fixture.currencyCode,rate:"2.5",functionalAmount:"35",basis:"ORIGINAL_ACQUISITION"};
+      expect((await readTrace()).supplierReturnRequest.historicalFx).toEqual(expectedDisplay);
+      if(sharedExpense)expect(review.versions[0].snapshotJson.historicalFx.attributedExpenseJournals).toBe(JSON.stringify([sharedJournal.id]));
+      if(!sharedExpense){const approvalPage=await context.settler.newPage();
+      try{
+        await approvalPage.setViewportSize({width:390,height:900});
+        await approvalPage.goto("/enterprise-modules/VALIDATIONS?approval="+encodeURIComponent(submitted.body.approvalId));
+        const evidence=approvalPage.locator("[data-supplier-return-fx-basis]");
+        await expect(evidence).toBeVisible();
+        await expect(evidence.locator("[data-supplier-return-fx-amount]")).toHaveText("35 "+fixture.currencyCode);
+        expect(await approvalPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+      }finally{await approvalPage.close();}}
+      const decision=await post(context.settler,base+"/approvals/"+submitted.body.approvalId+"/actions",{action:"APPROVE",revision:review.approval.revision,reviewedVersionId:review.versions[0].id});
+      expect(decision.status,JSON.stringify(decision.body)).toBe(200);
+      const approved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id}});
+      const shipment={requestId:id,revision:approved.revision,dispatchReference:key+"-SHIP"};
+      const shipped=await post(context.owner,path+"?action=dispatch-supplier-return",shipment);
+      expect(shipped.status,JSON.stringify(shipped.body)).toBe(200);
+      const dispatched=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id}});
+      const event=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:dispatched.dispatchAccountingEventId}});
+      const journal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:event.journalEntryId},include:{lines:true}});
+      expect(journal.totalDebit.eq(35)&&journal.totalCredit.eq(35)&&event.totalCost.eq(14)).toBe(true);
+      expect(journal.lines.every(line=>line.exchangeRate.eq(fxRate)&&line.transactionAmount.eq(14))).toBe(true);
+      const replay=await post(context.owner,path+"?action=dispatch-supplier-return",shipment);
+      expect(replay.status,JSON.stringify(replay.body)).toBe(200);
+      const layer=await prisma.enterpriseInventoryCostLayer.findFirstOrThrow({where:{organizationId,sourceMovementId:origin.id}});
+      expect(layer.remainingQuantity.eq(8)).toBe(true);
+      const pendingPayable=await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:invoice.id}});
+      expect(pendingPayable.outstandingAmount.eq(70)).toBe(true);
+      const financeProjection=async(reserved,available,pending)=>{
+        for(const [endpoint,recordId] of [["payables",pendingPayable.id],["supplier-invoices",invoice.id]]){
+          const response=await context.owner.request.get(base+"/"+endpoint+"?recordId="+encodeURIComponent(recordId));
+          expect(response.status(),await response.text()).toBe(200);
+          const payload=await response.json();
+          expect(payload.items).toHaveLength(1);
+          expect(payload.items[0]).toMatchObject({id:recordId,supplierReturnReservedAmount:reserved,
+            supplierReturnAllocatableAmount:available,supplierReturn:{id,historicalFxPending:pending}});
+        }
+      };
+      await financeProjection("70","0",true);
+      if(sharedExpense){
+        const forbiddenCredit=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:sharedInvoice.id,creditDate:fxDay,reason:"Attempt competing expense credit during historical return",items:[{sourceInvoiceItemId:sharedInvoice.items[0].id,description:"Expense credit",quantity:"1",unitPrice:"12"}]});
+        expect(forbiddenCredit.status,JSON.stringify(forbiddenCredit.body)).toBe(409);
+        expect(forbiddenCredit.body.error).toBe("SUPPLIER_RETURN_FX_RECONCILIATION_PENDING");
+        expect(await prisma.enterpriseSupplierCreditNote.count({where:{organizationId,supplierInvoiceId:sharedInvoice.id}})).toBe(0);
+      }
+      // Real PostgreSQL readers under a serializable transaction: both
+      // allocation capacity and revaluation guards must refuse the pending
+      // contract. These are additional assertions, not substitutes for HTTP.
+      const {assertSupplierPaymentCapacityTx,assertNoPendingHistoricalFxRevaluationTx}=setup("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+      await expect(prisma.$transaction(tx=>assertSupplierPaymentCapacityTx(tx,organizationId,pendingPayable,new Prisma.Decimal(1)),{isolationLevel:"Serializable"}))
+        .rejects.toMatchObject({code:"SUPPLIER_RETURN_PAYABLE_RESERVED",status:409});
+      await expect(prisma.$transaction(tx=>assertNoPendingHistoricalFxRevaluationTx(tx,organizationId),{isolationLevel:"Serializable"}))
+        .rejects.toMatchObject({code:"SUPPLIER_RETURN_FX_RECONCILIATION_PENDING",status:409});
+      // A second real supplier invoice must not invalidate the exact
+      // outstanding historical proof; a distinct supplier can still post.
+      const draftExpense=async(supplierId,businessPartyId,suffix)=>prisma.enterpriseSupplierInvoice.create({data:{
+        organizationId,number:key+suffix,supplierId,businessPartyId,status:"APPROVED",invoiceDate:fxCivil,
+        currencyCode:fixture.currencyCode,subtotal:12,taxTotal:0,grandTotal:12,outstandingAmount:12,
+        approvedAt:new Date(),approvedByUserId:settler.id,createdByUserId:owner.id,
+        items:{create:{description:"Independent supplier invoice "+suffix,quantity:1,unitPrice:12,netAmount:12,taxAmount:0,totalAmount:12}},
+      }});
+      const intersecting=await draftExpense(fxSupplier.id,fxParty.id,"-BLOCKED");
+      await ensureStepUp(context.owner,ownerPassword);
+      const refused=await post(context.owner,base+"/supplier-invoices/"+intersecting.id+"/transition",{action:"POST",revision:intersecting.revision});
+      expect(refused.status,JSON.stringify(refused.body)).toBe(409);
+      expect(refused.body.error).toBe("SUPPLIER_RETURN_FX_RECONCILIATION_PENDING");
+      expect((await prisma.enterpriseSupplierInvoice.findUniqueOrThrow({where:{id:intersecting.id}})).status).toBe("APPROVED");
+      expect(await prisma.enterprisePayable.count({where:{organizationId,supplierInvoiceId:intersecting.id}})).toBe(0);
+      expect(await prisma.enterpriseJournalEntry.count({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:intersecting.id}})).toBe(0);
+      const independentLabel="Independent supplier "+key;
+      const independentSupplier=await prisma.enterpriseSupplier.create({data:{organizationId,legalName:independentLabel,displayName:independentLabel,normalizedName:independentLabel.toLowerCase(),status:"ACTIVE",createdByUserId:owner.id}});
+      const independentParty=await prisma.enterpriseBusinessParty.create({data:{organizationId,partyType:"ORGANIZATION",legalName:independentLabel,displayName:independentLabel,normalizedName:independentLabel.toLowerCase(),code:key+"-INDEPENDENT",status:"ACTIVE",createdByUserId:owner.id}});
+      await prisma.enterpriseBusinessPartyRole.create({data:{organizationId,businessPartyId:independentParty.id,roleCode:"SUPPLIER",status:"ACTIVE",createdByUserId:owner.id}});
+      await prisma.enterpriseSupplierPartyLink.create({data:{organizationId,supplierId:independentSupplier.id,businessPartyId:independentParty.id,createdByUserId:owner.id}});
+      const independent=await draftExpense(independentSupplier.id,independentParty.id,"-ALLOWED");
+      const allowed=await post(context.owner,base+"/supplier-invoices/"+independent.id+"/transition",{action:"POST",revision:independent.revision});
+      expect(allowed.status,JSON.stringify(allowed.body)).toBe(200);
+      const independentPayable=await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:independent.id}});
+      expect(independentPayable.outstandingAmount.eq(12)).toBe(true);
+      await prisma.$transaction(tx=>assertSupplierPaymentCapacityTx(tx,organizationId,independentPayable,new Prisma.Decimal(1)),{isolationLevel:"Serializable"});
+      // Verify the read proof cannot accept a movement/invoice belonging to
+      // the other authenticated organization, even with both memberships.
+      const crossTenant=await context.owner.request.get("/api/enterprise/"+fxBaselineOrganization+"/purchases/"+purchase.id+"?view=supplier-return-preflight&movementId="+encodeURIComponent(origin.id)+"&quantity=2");
+      expect([403,404]).toContain(crossTenant.status());
+      const trace=await context.owner.request.get(path+"?view=receipt-lots&movementId="+encodeURIComponent(origin.id));
+      expect(trace.status()).toBe(200);
+      const creditDate=(await trace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+      const note=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:invoice.id,supplierReturnId:id,supplierCreditReference:key+"-CREDIT",creditDate,reason:"Exact historical FX supplier credit",items:[{sourceInvoiceItemId:approved.supplierInvoiceItemId,description:product.name,quantity:"2",unitPrice:"7"}]});
+      expect(note.status,JSON.stringify(note.body)).toBe(201);
+      const notePath=base+"/supplier-credit-notes/"+note.body.creditNote.id;
+      const sent=await post(context.owner,notePath+"/transition",{action:"SUBMIT",revision:note.body.creditNote.revision,approverUserId:fixture.settler.id});
+      expect(sent.status,JSON.stringify(sent.body)).toBe(200);
+      const checked=await post(context.settler,notePath+"/transition",{action:"APPROVE",revision:sent.body.creditNote.revision});
+      expect(checked.status,JSON.stringify(checked.body)).toBe(200);
+      await ensureStepUp(context.owner,ownerPassword);
+      const credited=await post(context.owner,notePath+"/post",{revision:checked.body.creditNote.revision});
+      expect(credited.status,JSON.stringify(credited.body)).toBe(200);
+      const complete=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id}});
+      expect(complete.status).toBe("RECONCILED");
+      expect((await readTrace()).supplierReturnHistory.find(row=>row.id===id).historicalFx).toEqual(expectedDisplay);
+      const creditJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:complete.creditJournalEntryId},include:{lines:true}});
+      expect(creditJournal.totalDebit.eq(35)&&creditJournal.totalCredit.eq(35)&&creditJournal.lines.every(line=>line.exchangeRate.eq(fxRate)&&line.transactionAmount.eq(14))).toBe(true);
+      const settledPayable=await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:invoice.id}});
+      expect(settledPayable.outstandingAmount.eq(56)).toBe(true);
+      await financeProjection("0","56",false);
+      if(sharedExpense){
+        expect(await prisma.enterprisePayable.findUniqueOrThrow({where:{id:sharedPayable.id}})).toEqual(sharedPayable);
+        expect(await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:sharedJournal.id},include:{lines:true}})).toEqual(sharedJournal);
+        const allowedCredit=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:sharedInvoice.id,creditDate:fxDay,reason:"Expense credit after historical reconciliation",items:[{sourceInvoiceItemId:sharedInvoice.items[0].id,description:"Expense credit",quantity:"1",unitPrice:"12"}]});
+        expect(allowedCredit.status,JSON.stringify(allowedCredit.body)).toBe(201);
+      }
+      await prisma.$transaction(tx=>assertSupplierPaymentCapacityTx(tx,organizationId,settledPayable,new Prisma.Decimal(56)),{isolationLevel:"Serializable"});
+      await prisma.$transaction(tx=>assertNoPendingHistoricalFxRevaluationTx(tx,organizationId),{isolationLevel:"Serializable"});
+      // The former competing invoice is now postable; the reservation
+      // must not linger after successful reconciliation.
+      const unblocked=await post(context.owner,base+"/supplier-invoices/"+intersecting.id+"/transition",{action:"POST",revision:intersecting.revision});
+      expect(unblocked.status,JSON.stringify(unblocked.body)).toBe(200);
+      expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:intersecting.id}})).outstandingAmount.eq(12)).toBe(true);
+      expect(await prisma.enterpriseStockMovement.count({where:{organizationId,inventoryItemId:stockItem.id}})).toBe(2);
+      expect(await prisma.enterprisePayableAllocation.count({where:{organizationId,sourceType:"SUPPLIER_CREDIT_NOTE",sourceId:note.body.creditNote.id}})).toBe(1);
+      const snapshots=await prisma.enterpriseExchangeRateSnapshot.findMany({where:{organizationId,sourceEntityId:{in:[id,event.id,note.body.creditNote.id]}}});
+      expect(snapshots).toHaveLength(3);
+      expect(snapshots.every(row=>row.rate.eq(fxRate)&&row.source==="SUPPLIER_RETURN_HISTORICAL:"+receiptJournal.id+":"+billJournal.id)).toBe(true);
+      // Restore only disposable test rate rows, leaving immutable snapshots.
+      await prisma.enterpriseExchangeRate.deleteMany({where:{organizationId,id:{in:[originalRate.id,changedRate.id]}}});
+      console.log("#1212 historical FX: same-day real receipt, dispatch 14 / 35, credit 14 / 35, quantity 8 and payable 56; sharedExpense="+sharedExpense);
+      }finally{await Promise.all([context.owner.close(),context.settler.close()]);}
+    }
 
     // Three equal-cost lots of one unit: independent 3-decimal rounding
     // used to leave 2.001 in the cost pool after a real loss of one unit.

@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { assertSameDaySupplierRefundCorrectionTx } from "@/lib/enterprise/accounting/supplier-refund-reconciliation-proof";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { formatEnterpriseBusinessDate, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
 import { civilMidnightUtc, followingCivilDate } from "@/lib/enterprise/retail/civil-date";
@@ -12,8 +13,9 @@ export async function reconciliationTreasuryWindow(db: Db, organizationId: strin
 }
 
 /** Reconstruct the operational book balance, not the current wallet balance.
- * Historical in-place reversals inside the selected period need a separate
- * movement representation; refuse certification rather than invent it. */
+ * Only fully proven same-date erroneous bank receipts and their corrections
+ * can be netted within one statement window. All other in-place reversals
+ * retain the historical review guard. */
 export async function datedReconciliationBalanceTx(tx: Prisma.TransactionClient, organizationId: string, financialAccountId: string, periodStart: Date, periodEnd: Date, sessionId?: string) {
   await tx.$executeRaw(Prisma.sql`SELECT id FROM "EnterpriseFinancialAccount" WHERE id = ${financialAccountId} AND "organizationId" = ${organizationId} FOR UPDATE`);
   const account = await tx.enterpriseFinancialAccount.findFirst({where:{id:financialAccountId,organizationId,status:"ACTIVE",archivedAt:null}});
@@ -21,7 +23,11 @@ export async function datedReconciliationBalanceTx(tx: Prisma.TransactionClient,
   const window = await reconciliationTreasuryWindow(tx,organizationId,periodStart,periodEnd);
   const previous = await tx.enterpriseReconciliationSession.findFirst({where:{organizationId,financialAccountId,status:"COMPLETED",...(sessionId?{id:{not:sessionId}}:{}),periodEnd:{gte:periodStart}},select:{id:true}});
   if(previous) throw new EnterpriseAccountingError("RECONCILIATION_PERIOD_MISMATCH",409);
-  if(await tx.enterpriseTreasuryTransaction.findFirst({where:{organizationId,financialAccountId,status:"REVERSED",OR:[{reversedAt:null},{reversedAt:window},{transactionDate:window}]},select:{id:true}})) throw new EnterpriseAccountingError("RECONCILIATION_HISTORICAL_REVERSAL_REVIEW_REQUIRED",409);
+  const corrections=await tx.enterpriseTreasuryTransaction.findMany({where:{organizationId,financialAccountId,status:"REVERSED",OR:[{reversedAt:null},{reversedAt:window},{transactionDate:window}]},orderBy:{id:"asc"},take:101});
+  if(corrections.length>100) throw new EnterpriseAccountingError("RECONCILIATION_HISTORICAL_REVERSAL_REVIEW_REQUIRED",409);
+  for(const movement of corrections) {
+    await assertSameDaySupplierRefundCorrectionTx(tx,organizationId,financialAccountId,account.currencyCode,movement,window);
+  }
   const groups = await tx.enterpriseTreasuryTransaction.groupBy({by:["direction","currencyCode"],where:{organizationId,financialAccountId,status:"CONFIRMED"},_sum:{amount:true}});
   const past = await tx.enterpriseTreasuryTransaction.groupBy({by:["direction","currencyCode"],where:{organizationId,financialAccountId,transactionDate:{lt:window.lt},OR:[{status:"CONFIRMED"},{status:"REVERSED",reversedAt:{gte:window.lt}}]},_sum:{amount:true}});
   function balance(rows: typeof groups) {

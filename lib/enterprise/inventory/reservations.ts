@@ -4,10 +4,10 @@ import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/ente
 import { publishEnterpriseEvent } from "@/lib/enterprise/crm-sales/helpers";
 import { readSalesUnitConversion } from "@/lib/enterprise/crm-sales/quantity";
 import type { inventoryReservationCreateSchema } from "@/lib/enterprise/inventory/reservation-schemas";
-import { applyStockMovementTx, requireInventoryStockAuthorityTx, assertCommonInventoryCatalogAuthorityTx } from "@/lib/enterprise/inventory/service";
+import { applyStockMovementTx, requireInventoryStockAuthorityTx, assertCommonInventoryCatalogAuthorityTx, assertNoPendingHistoricalFxReturnStockTx } from "@/lib/enterprise/inventory/service";
 import { readActiveRetailInvoiceStockHoldsTx } from "@/lib/enterprise/retail/invoice-stock-holds";
 import { prisma } from "@/lib/prisma";
-import { consumeReservationLotAllocations, planReservationLotAllocations, readReservationLotAllocations } from "@/lib/enterprise/inventory/lot-allocation";
+import { consumeReservationLotAllocations, planReservationLotAllocations, readReservationLotAllocations, readRecalledLotIdsTx } from "@/lib/enterprise/inventory/lot-allocation";
 import { businessDateKey, lotIsExpired } from "@/lib/enterprise/retail/inventory-policy";
 import { assertRecordedInventoryUnit, exactInventoryQuantity, requireInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 import { projectCatalogConversion } from "@/lib/enterprise/master-data/unit-conversions";
@@ -90,7 +90,7 @@ export async function getEnterpriseInventoryAvailability(organizationId: string,
     }),
     prisma.enterpriseInventoryBalance.findMany({
       where: { organizationId, inventoryItemId: inventoryItem.id },
-      select: { id: true, warehouseId: true, stockLotId: true, storageLocationId: true, quantityOnHand: true, quantityReserved: true, stockLot: { select: { status: true, archivedAt: true, expiryDate: true } }, storageLocation: { select: { status: true, archivedAt: true } } },
+      select: { id: true, warehouseId: true, stockLotId: true, storageLocationId: true, quantityOnHand: true, quantityReserved: true, stockLot: { select: { status: true, archivedAt: true, expiryDate: true, lotNumber: true } }, storageLocation: { select: { status: true, archivedAt: true } } },
     }),
     prisma.enterpriseInventoryReservation.findMany({
       where: activeReservationWhere(organizationId, inventoryItem.id),
@@ -100,6 +100,7 @@ export async function getEnterpriseInventoryAvailability(organizationId: string,
     tracked ? prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { timezone: true } }) : Promise.resolve(null),
   ]);
 
+  const recalledLotIds=tracked?await readRecalledLotIdsTx(prisma,organizationId,balances.map(row=>({...row,inventoryItemId:inventoryItem.id}))):new Set<string>();
   const balanceByWarehouse = new Map<string, { onHand: Prisma.Decimal; legacyReserved: Prisma.Decimal }>();
   for (const row of balances) {
     const current = balanceByWarehouse.get(row.warehouseId) || { onHand: decimal(), legacyReserved: decimal() };
@@ -127,7 +128,7 @@ export async function getEnterpriseInventoryAvailability(organizationId: string,
     if (tracked) {
       const rows = balances.filter((row) => row.warehouseId === warehouse.id && row.quantityOnHand.gt(0) && (!row.storageLocationId || (row.storageLocation?.status === "ACTIVE" && !row.storageLocation.archivedAt)));
       const physical = rows.reduce((sum, row) => sum.plus(row.quantityOnHand), decimal());
-      const plan = physical.gt(0) ? planReservationLotAllocations({ balances: rows, reservations: reservations.filter((row) => row.warehouseId === warehouse.id), holds: retailHolds.filter((row) => row.warehouseId === warehouse.id), quantity: physical, businessDate: businessDateKey(new Date(), organization?.timezone || "UTC"), requireExpiry: inventoryItem.expiryTracking }) : null;
+      const plan = physical.gt(0) ? planReservationLotAllocations({ balances: rows, reservations: reservations.filter((row) => row.warehouseId === warehouse.id), holds: retailHolds.filter((row) => row.warehouseId === warehouse.id), quantity: physical, businessDate: businessDateKey(new Date(), organization?.timezone || "UTC"), requireExpiry: inventoryItem.expiryTracking, recalledLotIds }) : null;
       available = plan ? plan.allocations.reduce((sum, row) => sum.plus(row.quantity), decimal()) : decimal();
     }
     totalAvailable = totalAvailable.plus(available);
@@ -209,6 +210,7 @@ export async function createEnterpriseInventoryReservation(organizationId: strin
     if (remainingStockQuantity.lt(input.quantity)) throw new EnterpriseDomainError("RESERVATION_EXCEEDS_ORDER_REMAINING", 409);
     requireInventoryQuantity(input.quantity, inventoryItem.catalogItem.unitOfMeasure.decimalScale, { positive: true });
     await assertCommonInventoryCatalogAuthorityTx(tx,organizationId,catalogItemId);
+    await assertNoPendingHistoricalFxReturnStockTx(tx,organizationId,[inventoryItem.id]);
 
     if (options?.requireTracked && !conversion && !inventoryItem.lotTracking && !inventoryItem.expiryTracking) throw new EnterpriseDomainError("INVENTORY_RESERVATION_TRACKED_ITEM_REQUIRED", 409);
     const orderPromises = await tx.enterpriseInventoryReservation.findMany({ where: { organizationId, salesOrderItemId: input.salesOrderItemId, status: "ACTIVE", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { quantity: true, fulfilledQuantity: true } });
@@ -258,11 +260,12 @@ export async function createEnterpriseInventoryReservation(organizationId: strin
       const [trackedBalances, organization] = await Promise.all([
         tx.enterpriseInventoryBalance.findMany({
           where: { organizationId, inventoryItemId: inventoryItem.id, warehouseId: input.warehouseId, stockLotId: { not: null }, quantityOnHand: { gt: 0 }, OR: [{ storageLocationId: null }, { storageLocation: { status: "ACTIVE", archivedAt: null } }] },
-          select: { id: true, stockLotId: true, storageLocationId: true, quantityOnHand: true, quantityReserved: true, stockLot: { select: { status: true, archivedAt: true, expiryDate: true } } },
+          select: { id: true, stockLotId: true, storageLocationId: true, quantityOnHand: true, quantityReserved: true, stockLot: { select: { status: true, archivedAt: true, expiryDate: true, lotNumber: true } } },
         }),
         tx.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { timezone: true } }),
       ]);
-      const plan = planReservationLotAllocations({ balances: trackedBalances, reservations: activeReservations, holds: retailHolds, quantity: input.quantity, businessDate: businessDateKey(new Date(), organization.timezone || "UTC"), requireExpiry: inventoryItem.expiryTracking, storageLocationId: input.storageLocationId });
+      const recalledLotIds=await readRecalledLotIdsTx(tx,organizationId,trackedBalances.map(row=>({...row,inventoryItemId:inventoryItem.id})));
+      const plan = planReservationLotAllocations({ balances: trackedBalances, recalledLotIds, reservations: activeReservations, holds: retailHolds, quantity: input.quantity, businessDate: businessDateKey(new Date(), organization.timezone || "UTC"), requireExpiry: inventoryItem.expiryTracking, storageLocationId: input.storageLocationId });
       if (plan.shortfall.gt(0)) throw new EnterpriseDomainError("INVENTORY_RESERVATION_INSUFFICIENT", 409);
       lotAllocations = plan.allocations;
     }

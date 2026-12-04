@@ -1,7 +1,276 @@
-## 2026-11-30 — P0 PAY-4B #1176 — MaishaPay HMAC (candidat v1.24.6, NON FUSIONNÉ)
+## 2026-12-04 — P0 PAY-4B #1176 — MaishaPay HMAC (candidat v1.24.7, NON FUSIONNÉ)
 
-- Reprise ciblée de #1180 sur main f7213bbc ; vérification du HMAC natif avant lecture JSON et persistance, rejet des secrets nus, preuve signée immuable, vérification du montant/devise/provider/référence et rejeu.
-- Limitation du corps en streaming à 256 KiB et refus du secret vide ; QA HTTP du vrai handler en plus des tests unitaires et PostgreSQL existants. Aucune migration. CI et Sandbox authentique requis ; aucun E2E ou déploiement présumé.
+- Reprise ciblée de #1180 sur main f0d4d19b ; vérification du HMAC natif avant lecture JSON et persistance, rejet des secrets nus, preuve signée immuable, vérification du montant/devise/provider/référence et rejeu.
+- Limitation du corps en streaming à 256 KiB et refus du secret vide ; QA HTTP du vrai handler en plus des tests unitaires et PostgreSQL existants. Aucune migration. Nouvelle CI sur main v1.24.6 et Sandbox authentique requis ; aucun E2E ou déploiement présumé.
+
+## 2026-12-04 — #1212 lot 2D.4b.1 (DRAFT)
+
+- Factorise et renforce la preuve des acquisitions historiques indépendantes pour préparer la relecture après expédition ; aucune nouvelle activation.
+
+## 2026-12-04 — #1212 lot 2D.4a (DRAFT)
+
+- Étend le premier parcours FX aux dettes de charges indépendantes, sous preuve immuable et contrôle de concurrence.
+
+## 2026-12-04 — #1212 lot 7 / 2D.3u (DRAFT)
+
+- Valorisation historique FX visible dans le préflight, la version soumise et l'historique autorisé.
+
+## 2026-12-04 — #1212 lot 2D.3t (DRAFT)
+
+- Correction du champ obligatoire `createdByUserId` dans la fixture du fournisseur indépendant ; aucune assertion modifiée.
+
+- Projection du taux historique et recette de réservation, isolation et reprise des opérations financières après rapprochement FX.
+
+## 2026-12-04 — #1212 lot 2D.3s (DRAFT)
+
+- Recette FX isolée et validation immuable des conditions historiques par l'approbateur.
+
+## 2026-12-04 — #1212 lot 2D.3r (DRAFT)
+
+- Correction de chronologie du retour FX le jour de réception et ajout du scénario réel de rapprochement historique.
+
+## 2026-12-03 — #1212 lot 2D.3q (DRAFT)
+
+- Retour fournisseur FX : préflight, décision et dispatch avec autorité historique dans la transaction canonique (premier cas isolé).
+
+## 2026-12-03 — #1212 lot 2D.3p (DRAFT)
+
+- Préservation des périodes ouvertes et de la configuration comptable historique pendant rapprochement FX.
+
+## 2026-12-03 — #1212 lot 2D.3o (DRAFT)
+
+- Garde des écritures intercalaires intersectant les comptes et dimensions historiques d'un retour fournisseur FX expédié.
+
+## 2026-12-03 — #1212 lot 2D.3n (DRAFT)
+
+- Protection de la réévaluation de clôture pendant le rapprochement FX d'un retour expédié.
+
+## 2026-12-03 — #1212 lot 2D.3m (DRAFT)
+
+- Garde des engagements de stock et message contextualisé en attente de rapprochement historique FX.
+
+## 2026-12-03 — #1212 lot 2D.3l (DRAFT)
+
+- Garde canonique des mouvements physiques d'un article en attente d'avoir FX historique, sans modifier les soldes ni le rejeu.
+
+## 2026-12-03 — #1042 concurrence de préparation facture (DRAFT)
+
+- Retry transactionnel borné à cinq tentatives, délai progressif ; refus métier inchangés. Nouvelle CI requise.
+
+## 2026-12-03 — #1212 lot 2D.3k (DRAFT)
+
+- Préparation du préflight historique FX pour la décision indépendante ; lecture seule, refus des intentions divergentes ou concurrentes.
+
+## 2026-12-03 — #1212 lot 2D.3j (DRAFT)
+
+- Protection de la dette contre une allocation intercalaire pendant la réconciliation FX ; projection et mutation partagent la capacité canonique. Aucune activation.
+
+## 2026-12-03 — #1212 lot 2D.3i (DRAFT)
+
+- Préflight FX : rejet anticipé des journaux inversés ou ambigus et dimensions analytiques non prises en charge par la preuve durable ; QA étendue, aucune activation.
+
+## 2026-12-03 — #1212 lot 2D.3h (DRAFT)
+
+- Raccordement de l'avoir FX au moteur comptable canonique et contrôle final de l'allocation, du journal et des projections avant réconciliation. Préflight et certification restent nécessaires.
+
+## 2026-12-03 — #1212 lot 2D.3g (DRAFT)
+
+- Bridge de préparation de l'avoir fournisseur FX à partir de preuve durable, paire fournisseur/GRNI et snapshot historique immuable. Pas d'activation.
+
+## 2026-12-03 — Correctif TS7022 #1212
+
+- Typage Prisma explicite du snapshot historique post-dispatch ; contrôles inchangés.
+
+## 2026-12-03 — #1212 lot 2D.3f (DRAFT)
+
+- Preuve physique et décision immuable post-dispatch FX ; harmonisation du périmètre isolé au gel de la preuve, sans activation utilisateur.
+
+## 2026-12-03 — #1212 lot 2D.3e (DRAFT)
+
+- Lecture durable de la preuve multidevise de l'avoir après expédition : snapshots, facture, mouvement et trois journaux, périmètre comptable isolé. Aucune activation.
+
+## 2026-12-03 — #1212 lot 2D.3d (DRAFT)
+
+- Raccordement interne du taux historique d'expédition au writer canonique avec preuve transactionnelle et snapshot d'événement ; refus générique FX et période ouverte. Correction du fixture de remapping.
+
+## 2026-12-03 — #1212 lot 2D.3c (DRAFT)
+
+- Adaptateur interne de préparation du posting de retour fournisseur multidevise, à partir du taux historique gelé et des preuves de source. Aucune activation de mutation.
+
+## 2026-12-03 — #1212 lot 4B.2 (DRAFT)
+
+- Validation civile canonique de la date de correction et test d'intégration du calcul de solde daté, sans changement de la gate #670.
+
+## 2026-12-03 — #1212 reprise QA #324 (DRAFT)
+
+- Espacement canonique de la déclaration d'action dans l'interface historique ; aucune assertion retirée.
+
+## 2026-12-03 — #1212 lot 4B.1 (DRAFT)
+
+- Rapprochement borné des corrections de remboursements erronés de même date comptable, avec preuve canonique et garde maintenue pour les inverses hors périmètre.
+
+## 2026-12-03 — #1212 reprise QA i18n (DRAFT)
+
+- Catalogue central FR/EN des corrections bancaires et gate #324 étendue aux capacités et aux traductions des deux workspaces.
+
+## 2026-12-03 — #1212 lot 3A.6 / 4 (DRAFT)
+
+- Protection croisée des rapprochements et des preuves de contrepassation fournisseur : paiement, mouvement et deux journaux ; pas de mutation des historiques.
+
+## 2026-12-03 — #1212 lot 3A.5 (DRAFT)
+
+- Interface de correction bancaire FR/EN dans les deux workspaces, capacité indicative serveur et politique step-up centrale ; test statique conservé et renforcé.
+
+## 2026-12-03 — #1212 lot 3A.4 (DRAFT)
+
+- Action dédiée de correction d'un remboursement fournisseur bancaire via la transition sécurisée des paiements, avec step-up et recette HTTP/PostgreSQL étendue.
+
+## 2026-12-03 — #1212 lot 3A.3b (DRAFT)
+
+- Transaction interne d'inverse bancaire, preuve historique avant restauration de capacité, protection des journaux, replay exact. Pas d'API activée ; certification requise.
+
+## 2026-12-03 — #1212 lot 3A.3a (DRAFT)
+
+- Préparation interne de l'inverse bancaire : verrous, approbation, site, période, capacité et projection exacte ; aucune mutation activée.
+
+## 2026-12-03 — #1212 reprise CI (DRAFT)
+
+- Sessions authentifiées par tenant réutilisées dans les scénarios isolés ; conserve le rate limiter réel et toutes les assertions.
+
+## 2026-12-02 — #1212 reprise CI (DRAFT)
+
+- Corrige les fixtures #1228 et sectorielles de rappel, conserve les contraintes et ajoute une régression de rappel par couple article/lot.
+
+## 2026-12-02 — #1212 lot 3A.2 (DRAFT)
+
+- Preuve historique de contrepassation bancaire : journal opposé, trésorerie, événement de paiement et séparation des acteurs. QA ajoutée ; aucune mutation ni libération de capacité activée.
+
+## 2026-12-02 — #1212 correctif CI qualité (DRAFT)
+
+- Résolution de l'alias quantity-display dans le VM de QA rappel ; assertions conservées. CI requise.
+
+## 2026-12-02 — #1212 lot 3A.1 (DRAFT)
+
+- Preuve source partagée du remboursement bancaire et prérequis interne de contrepassation, lecture seule et QA négative. Aucune mutation activée ni migration.
+
+## 2026-12-02 — #1212 lots 6H / 7 (DRAFT)
+
+- Registre des lots : cohérence des rappels, filtres et métriques, quantités historiques exactes et unité, export enrichi, garde des modifications et recettes HTTP. Aucune migration.
+
+## 2026-12-02 — #1212 lot 6G / 5 (DRAFT)
+
+- Exclusion des familles de lots rappelés de la disponibilité, des totaux et des nouvelles allocations, QA et recettes sectorielles ajoutées. Aucune migration.
+
+## 2026-12-02 — #1212 lot 2D.3b.1 (DRAFT)
+
+- Liaison du gel FX à la version de soumission et à la décision d'approbation exactes, contrôles de concordance et QA négative. Aucune migration ni activation.
+
+## 2026-12-02 — #1212 lot 2D.3b (DRAFT)
+
+- Prérequis interne de gel du taux historique à partir des sources authentifiées et de la demande approuvée, sans nouvelle migration ni activation de posting. QA ajoutée.
+
+## 2026-12-02 — #1212 lot 2D.3a (DRAFT)
+
+- Contrôles GL indépendants des acquisitions secondaires et aperçu des journaux FX historiques équilibrés, avec contrôle des comptes aux dates des opérations et refus des écarts non prouvés. QA ajoutée, aucune mutation activée ni migration.
+
+## 2026-12-02 — #1212 lot 2D.2b.2b (DRAFT)
+
+- Attribution de factures d'achats distinctes sur les comptes collectifs avec preuves de réception et de journal, QA ajoutée. Pas de mutation ni migration.
+
+## 2026-12-02 — #1212 lot 2D.2b.2a (DRAFT)
+
+- Attribution de dettes distinctes sur compte collectif pour le lecteur FX, avec vérification des sources, snapshots et soldes, QA ajoutée. Lecture seule, aucune migration.
+
+## 2026-12-01 — #1212 correctif QA 2D.2b.1 (DRAFT)
+
+- Fixture FX autonome pour éliminer le ReferenceError de la CI, sans modification du moteur métier ni suppression de tests.
+
+## 2026-12-01 — #1212 lot 2D.2b.1 (DRAFT)
+
+- Garde de preuve GL isolé pour une acquisition FX intacte, contrôle des dimensions historiques et des lignes supplémentaires sur toutes dates/devises. QA ajoutée, aucune mutation ni migration. CI requise.
+
+## 2026-12-01 — #1212 lot 2D.2a (DRAFT)
+
+- Preuve transactionnelle initiale des sources FX, garde des écarts GRNI non rapprochés, précision du taux conforme au schéma. QA ajoutée, lecture seule, aucune migration. CI requise.
+
+## 2026-12-01 — #1212 lot 2D.1 (DRAFT)
+
+- Plan pur FX de retour fournisseur à coût historique, conservation des bases fonctionnelles et résidus cumulés, QA ajoutée. Pas de posting ni migration, CI à certifier.
+
+## 2026-12-01 — #1212 lot 2C.4b.2b (DRAFT)
+
+- Activation des retours successifs après historique achat/perte/retours prouvé ; refus des expéditions non réconciliées et des dépassements physiques/comptables. Recette HTTP ajoutée, aucune migration. CI à certifier.
+
+## 2026-12-01 — #1212 lot 2C.4b.2a (DRAFT)
+
+- Preuve transactionnelle des retours historiques réconciliés dans le replay achat/perte, avec rapprochement des avoirs et comptes historiques. QA de délégates ajoutée ; pas de mutation nouvelle ni migration. CI à certifier.
+
+## 2026-12-01 — #1212 lot 2C.4b.1 (DRAFT)
+
+- Replay chronologique des pertes CUMP et retours successifs sur couche d'acquisition identifiée ; tests ajoutés, aucune mutation activée ni migration. CI requise.
+
+## 2026-12-01 — #1212 lot 2C.4a (DRAFT)
+
+- Préflight du premier retour fournisseur après perte CUMP prouvée, conservation de la valeur et double borne physique/comptable ; recette HTTP ajoutée, aucun schéma. CI à certifier.
+
+## 2026-12-01 — #1212 lot 2C.3b (DRAFT)
+
+- Adaptateur transactionnel de preuve achat/perte CUMP, contrôle des pièces, journaux et approbations avant replay ; QA de délégates ajoutée, aucun posting ni migration. CI à certifier.
+
+## 2026-12-01 — #1212 lot 2C.3a (DRAFT)
+
+- Relecture chronologique pure des achats et pertes CUMP, rapprochement indépendant des soldes physiques et des couches comptables ; QA ajoutée. Aucune mutation activée ni migration. CI à certifier.
+
+## 2026-12-01 — #1212 lot 2C.2 (DRAFT)
+
+- Factorisation du calcul de sortie CUMP et preuve arithmétique d'une allocation historique exacte ; QA ajoutée. Aucun changement de formule de posting voulu, aucun retour après consommation activé ni migration. CI à certifier.
+
+## 2026-12-01 — #1212 lot 2C.1 (DRAFT)
+
+- Préflight retour : les couches épuisées de coût différent ne contournent plus la preuve de pool hétérogène ; QA de détection ajoutée, aucun posting ni migration. CI à certifier.
+
+## 2026-12-01 — #1212 lot 2B.4 / 4 (DRAFT)
+
+- Vérification des comptes et montants historiques de l'avoir avant réouverture du pool hétérogène ; QA positive et négative ajoutée, sans nouvelle migration. CI à certifier.
+
+## 2026-12-01 — #1212 lots 2B.3 / 4 (DRAFT)
+
+- QA : preuve historique après le second retour, intégrité du journal et des couches ; contrôle syntaxique anticipé des specs Shop 2. Aucun changement métier ou migration. CI à certifier.
+
+## 2026-12-01 — #1212 lot 2B.3 (DRAFT)
+
+- Réconciliation résiduelle par couche après retours d'acquisition antérieurs prouvés ; ventes, pertes et transferts restent exclus. QA et HTTP/DB à certifier.
+
+## 2026-12-01 — #1212 lot 2B.2 (DRAFT)
+
+- Premier retour d'acquisition identifié dans un pool hétérogène intact, preuve physique et comptable de toutes les couches. Aucun coût moyen de consommation appliqué au retour d'achat ; pools consommés toujours refusés. CI à certifier.
+
+## 2026-12-01 — #1212 lot 2B.1 (DRAFT)
+
+- Preuve historique de conversion d'un journal à partir du snapshot canonique, sans taux courant ; corrections de la recette précédente. Aucun retour multidevise activé. CI non certifiée.
+
+## 2026-12-01 — #1212 lot 2A (DRAFT)
+
+- Preuve des bases historiques de valorisation : contrôle des journaux et des montants transactionnels/fonctionnels à taux unitaire, non-contrepassation, QA négative. Aucun FX activé ; CI non certifiée.
+
+## 2026-12-01 — #1212 lot 1H.3 (DRAFT)
+
+- Créances successives sur lots frères d’une même ligne de réception prouvée ; contrôle des journaux de valorisation et des coordonnées physiques distinctes. Recette HTTP/DB étendue et QA négative. CI non certifiée.
+
+## 2026-12-01 — #1212 lot 1H.2 (DRAFT)
+
+- Créances successives sur une même réception : preuve cumulée des montants reconnus, même après règlement, et distinction entre avoir TTC et réduction de dette. Recette HTTP/DB et QA renforcées ; CI à certifier.
+
+## 2026-12-01 — #1212 lot 1H.1 (DRAFT)
+
+- Refus des retours sur dette réservée par compensation et contrôle du compte d’avance pour chaque allocation historique. Message FR/EN, QA de non-mutation, contrôle des montants invalides et preuve de deux allocations historiques d'un même paiement. Aucun schéma modifié ; CI globale non certifiée.
+
+## 2026-12-01 — #1212 reprise Inventory & Lot Traceability 2.0 (candidat v1.24.6, DRAFT)
+
+- Réconciliation ciblée de la PR #1215 (140 commits historiques, 101 commits de retard) sur main f7213bbc ; conservation des quantités commerciales et conversions exactes, des totaux filtrés Finance, du registre canonique de posting et des qualifications d'écart caisse.
+- Réintégration des preuves fournisseur, créances, remboursements, compensations/inverses et alertes/gardes globales de rappel de lot ; six migrations additives reprises sans modification des migrations historiques.
+- Tests QA et E2E historiques réintégrés sans suppression de couverture ; adaptation des points de jonction à main. Nouvelle CI obligatoire, aucune preuve historique transférée au nouveau SHA.
+- Restent les réserves métier des huit lots (multi-origines, FX, valorisation, fiscalité, contrepassations hors compensation, rapprochement, secteurs, UX/exports et recette globale). Aucun OWNER_E2E final ni déploiement. Voir docs/HOTFIX_1212_INVENTORY_FINAL_COMPLETION.md.
 
 ## 2026-11-25 — HOTFIX #1228 — Data Intelligence & Consistency 2.0 (v1.24.5 candidate DRAFT)
 

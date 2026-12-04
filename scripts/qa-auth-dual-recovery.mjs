@@ -67,7 +67,7 @@ const criticalActions = read("lib/auth/critical-actions.ts");
 const paymentUi = read("components/enterprise/professional/enterprise-finance-payments-workspace.tsx");
 const treasuryUi = read("components/enterprise/professional/enterprise-finance-payments-treasury-workspace.tsx");
 const criticalStepUpUi = read("components/enterprise/professional/finance-critical-step-up.tsx");
-for (const action of ["APPROVE", "CONFIRM", "RECONCILE", "REVERSE"]) {
+for (const action of ["APPROVE", "CONFIRM", "RECONCILE", "REVERSE", "REVERSE_SUPPLIER_REFUND"]) {
   assert.ok(criticalActions.includes('"' + action + '"'), "Payment action " + action + " must require step-up");
 }
 assert.ok(paymentRoute.includes("requiresPaymentStepUp(parsed.data.action)"), "Finance API must enforce step-up independently of UI");

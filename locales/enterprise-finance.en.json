@@ -667,5 +667,10 @@
   "retailReturnFinancePending": "Credit and refunds awaiting Finance approval",
   "retailReturnCompleted": "Credit and return completed",
   "retailReturnRejected": "Return rejected",
-  "retailReturnRefundPending": "Credit note posted — customer refund outstanding"
+  "retailReturnRefundPending": "Credit note posted — customer refund outstanding",
+  "actionReverseSupplierRefund": "Correct erroneous bank refund",
+  "supplierRefundCorrectionTitle": "Accounting correction only — no bank transfer",
+  "supplierRefundCorrectionHelp": "Use only for a receipt entered in error, not for money actually returned to the supplier. The original journal remains in history. An independent Finance manager and an open period are required.",
+  "supplierRefundCorrectionDate": "Correction accounting date",
+  "supplierRefundCorrectionReason": "Required correction reason (8–500 characters)"
 }

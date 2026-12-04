@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { isValidEnterpriseActivityCivilDate } from "@/lib/enterprise/enterprise-activity-civil-date";
+import { getEnterpriseAccountingAccess } from "@/lib/enterprise/accounting/access";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeErrorResponse, financeValidationErrorResponse } from "@/lib/enterprise/accounting/http";
 import {
@@ -17,10 +20,19 @@ import { requiresPaymentStepUp } from "@/lib/auth/critical-actions";
 
 type Params = { params: Promise<{ organizationId: string; paymentId: string }> };
 
+// Deliberately distinct from generic REVERSE. This action corrects a bank
+// receipt recorded in error; it is not an instruction to transfer real funds.
+const supplierRefundInverseSchema = z.object({
+  action: z.literal("REVERSE_SUPPLIER_REFUND"),
+  revision: z.number().int().positive(),
+  reason: z.string().trim().min(8).max(500),
+  accountingDate: z.string().refine(isValidEnterpriseActivityCivilDate),
+}).strict();
+
 export async function POST(req: Request, { params }: Params) {
   const startedAt = Date.now();
   const { organizationId, paymentId } = await params;
-  const parsed = assignedPaymentTransitionSchema.safeParse(await req.json().catch(() => null));
+  const parsed = z.union([assignedPaymentTransitionSchema, supplierRefundInverseSchema]).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return financeValidationErrorResponse(parsed.error);
 
   const action = parsed.data.action === "APPROVE"
@@ -29,7 +41,7 @@ export async function POST(req: Request, { params }: Params) {
       ? "pay"
       : parsed.data.action === "RECONCILE"
         ? "reconcile"
-        : parsed.data.action === "REVERSE"
+        : (parsed.data.action === "REVERSE" || parsed.data.action === "REVERSE_SUPPLIER_REFUND")
           ? "reverse"
           : "submit";
   const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_PAYMENTS", action, { mutation: true, limit: 100 });
@@ -54,7 +66,15 @@ export async function POST(req: Request, { params }: Params) {
           select: { paymentType: true },
         })
       : null;
-    const payment = parsed.data.action === "SUBMIT"
+    if (parsed.data.action === "REVERSE_SUPPLIER_REFUND" &&
+        !await getEnterpriseAccountingAccess({ session: auth.session, organizationId, moduleCode: "FINANCE_PAYABLES", action: "view" })) {
+      throw new EnterpriseAccountingError("SUPPLIER_RETURN_REFUND_ACCESS_FORBIDDEN",403);
+    }
+    const payment = parsed.data.action === "REVERSE_SUPPLIER_REFUND"
+      ? await (await import("@/lib/enterprise/accounting/supplier-claim-refund-inverse")).reverseSupplierClaimRefund(
+          organizationId, auth.session.userId, { paymentId, revision: parsed.data.revision, reason: parsed.data.reason, accountingDate: parsed.data.accountingDate },
+        )
+      : parsed.data.action === "SUBMIT"
       ? await submitPaymentForAssignedApproval(organizationId, paymentId, auth.session.userId, parsed.data)
       : parsed.data.action === "APPROVE"
         ? await approvePaymentAssignedApproval(organizationId, paymentId, auth.session.userId, parsed.data)
@@ -92,7 +112,7 @@ export async function POST(req: Request, { params }: Params) {
       startedAt,
       metadata: { organizationId, domain: "payments", action: parsed.data.action },
     });
-    return NextResponse.json({ ok: true, payment });
+    return NextResponse.json({ ok: true, payment }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const reasonCode = error instanceof EnterpriseAccountingError ? error.code : "PAYMENT_TRANSITION_FAILED";
     const statusCode = error instanceof EnterpriseAccountingError ? error.status : 500;

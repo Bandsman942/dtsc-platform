@@ -34,6 +34,7 @@ const expectedActions = {
   actionConfirm: ["Confirmer", "Confirm"],
   actionMarkReconciled: ["Marquer rapproché", "Mark reconciled"],
   actionReverse: ["Contrepasser", "Reverse"],
+  actionReverseSupplierRefund: ["Corriger le remboursement bancaire erroné", "Correct erroneous bank refund"],
   actionExecuteAndConfirm: ["Exécuter et confirmer", "Execute and confirm"],
 };
 for (const [key, [frValue, enValue]] of Object.entries(expectedActions)) {
@@ -82,7 +83,15 @@ check(
 );
 
 check(payments.includes('translateEnterpriseFinance'), "Paiements/Trésorerie utilise le catalogue enterprise-finance");
-check(payments.includes('paymentActions(detail.status, locale)'), "Paiements projette les actions selon la locale");
+check(payments.includes('paymentActions(detail, locale)'), "Paiements projette les actions selon la locale et les capacités du paiement complet");
+const modernPayments = fs.readFileSync("components/enterprise/professional/enterprise-finance-payments-workspace.tsx", "utf8");
+for (const source of [payments,modernPayments]) {
+  check(source.includes('financeT(locale, "actionReverseSupplierRefund")'), "Contrepassation fournisseur utilise le catalogue Finance");
+  check(source.includes('canReverseSupplierRefund'), "Contrepassation fournisseur utilise la capacité serveur dédiée");
+  for (const key of ["supplierRefundCorrectionTitle","supplierRefundCorrectionHelp","supplierRefundCorrectionDate","supplierRefundCorrectionReason"]) {
+    check(typeof fr[key] === "string" && typeof en[key] === "string" && source.includes('t("'+key+'")'), key+" localisé dans les deux workspaces");
+  }
+}
 check(payments.includes('transferActions(detail.status, locale)'), "Transferts projette les actions selon la locale");
 check(payments.includes('{action.label}</Button>'), "Paiements/Trésorerie rend un libellé client et non le code API");
 check(payments.includes('label: action.label'), "Le dialogue d’action conserve le libellé localisé sélectionné");
@@ -99,7 +108,7 @@ check(
   invoice.includes('action: isReceivables ? "ISSUE" : "POST"'),
   "Factures conserve les codes API ISSUE/POST selon la famille comptable",
 );
-for (const code of ["SUBMIT", "CANCEL", "APPROVE", "CONFIRM", "RECONCILE", "REVERSE"]) {
+for (const code of ["SUBMIT", "CANCEL", "APPROVE", "CONFIRM", "RECONCILE", "REVERSE", "REVERSE_SUPPLIER_REFUND"]) {
   check(payments.includes(`action: "${code}"`), `Paiements/Trésorerie conserve le code API ${code}`);
 }
 

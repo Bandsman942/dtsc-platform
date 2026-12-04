@@ -32,6 +32,11 @@ async function assertAccountsPostable(
     where: { organizationId, id: { in: [...new Set(accountIds)] }, isActive: true, archivedAt: null },
   });
   if (accounts.length !== new Set(accountIds).size) throw new EnterpriseAccountingError("JOURNAL_ACCOUNT_INVALID", 409);
+  const controlIds = accounts.filter(account => account.isControlAccount && !account.allowDirectPosting).map(account => account.id);
+  // A caller cannot bypass this dedicated ledger by supplying a fake sourceEntityId.
+  if (controlIds.length && await tx.enterpriseAccountMapping.count({ where: { organizationId, ledgerAccountId: { in: controlIds }, mappingKey: "SUPPLIER_RETURN_CLAIMS" } })) {
+    throw new EnterpriseAccountingError("JOURNAL_DIRECT_POSTING_FORBIDDEN", 409);
+  }
   if (options?.manualEntry && accounts.some((account) => !account.allowDirectPosting)) {
     throw new EnterpriseAccountingError("JOURNAL_DIRECT_POSTING_FORBIDDEN", 409);
   }
@@ -205,6 +210,8 @@ export async function postJournalEntry(organizationId: string, entryId: string, 
       throw new EnterpriseAccountingError("JOURNAL_ENTRY_TOTALS_CHANGED", 409);
     }
     assertIndependentActor({ actorUserId, relatedUserIds: entry.journal.requiresApproval ? [entry.preparedByUserId] : [], errorCode: "JOURNAL_ENTRY_SELF_POST_FORBIDDEN" });
+    const {assertHistoricalFxLedgerActivityAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
+    await assertHistoricalFxLedgerActivityAllowedTx(tx,organizationId,entry.lines);
     const posted = await tx.enterpriseJournalEntry.update({
       where: { id: entry.id },
       data: { status: "POSTED", postedByUserId: actorUserId, postedAt: new Date(), revision: { increment: 1 } },

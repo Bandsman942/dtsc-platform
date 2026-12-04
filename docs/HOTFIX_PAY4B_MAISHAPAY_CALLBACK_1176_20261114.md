@@ -1,6 +1,6 @@
 # P0 PAY-4B #1176 — Signature HMAC native des webhooks MaishaPay
 
-**Candidat v1.24.6 / reprise ciblée de #1180 sur main f7213bbc, NON FUSIONNÉE. Aucun callback ni paiement Production exécuté.**
+**Candidat v1.24.7 / reprise ciblée de #1180 sur main f0d4d19b, NON FUSIONNÉE. Aucun callback ni paiement Production exécuté.**
 
 ## Source primaire consultée (14 novembre 2026)
 
@@ -45,3 +45,7 @@ La signature HMAC vérifie l'authenticité/intégrité du message signé et le s
 ## Repli
 
 Aucun schéma DB modifié ; revert Git possible après revue sécurité. Ne pas revenir à la branche permissive en Production. Préférer corriger le secret / la configuration côté prestataire et reproposer la livraison après les tests, plutôt que réactiver un callback non authentifié.
+
+
+## Réconciliation après #1233 (04/12/2026)
+Main v1.24.6 ; intégration du delta PAY-4B sans écraser les migrations, QA ni documentation Inventory. v1.24.7 candidate. Nouveau SHA et nouvelle CI obligatoires ; aucun Sandbox authentique ni secret effectif présumé.
