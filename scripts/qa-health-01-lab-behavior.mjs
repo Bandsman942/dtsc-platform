@@ -7,7 +7,7 @@ function harness(initialItems=[
 ]){
   const organizationId="test-org";
   let request={id:"request-1",organizationId,status:"ANALYZING",legacyRecordId:"legacy-1",
-    resultText:null,resultUnit:null,referenceRange:null,resultInterpretation:null,abnormalityLevel:null};
+    resultText:null,resultUnit:null,referenceRange:null,resultInterpretation:null,abnormalityLevel:null,updatedAt:new Date("2026-01-01T00:00:00Z")};
   let items=initialItems.map(x=>({...x,labRequestId:request.id,organizationId}));
   let events=[];
   let staleUpdate=false;
@@ -26,7 +26,7 @@ function harness(initialItems=[
           updateMany:async ({where,data})=>{let n=0;for(const x of items){if(x.organizationId===where.organizationId&&x.labRequestId===where.labRequestId){Object.assign(x,data);n++}}return {count:n}},
         },
         healthLabRequest:{
-          updateMany:async ({where,data})=>{if(staleUpdate||where.organizationId!==organizationId||where.status!==request.status)return {count:0};Object.assign(request,data);return {count:1}},
+          updateMany:async ({where,data})=>{if(staleUpdate||where.organizationId!==organizationId||where.status!==request.status||where.updatedAt.getTime()!==request.updatedAt.getTime())return {count:0};Object.assign(request,data);return {count:1}},
           findFirstOrThrow:async ({where})=>{assert.equal(where.organizationId,organizationId);return {...request}},
         },
         enterpriseSectorRecord:{updateMany:async()=>({count:1})},
