@@ -1,3 +1,5 @@
+> **#1243 tranche 3 (DRAFT)** : reçus structurés et protection du retry ; isolation des brouillons par discussion et des réponses asynchrones ; contenu sémantique textuel. CI et recette authentifiée requises.
+
 > **#1243 Conversational Experience (DRAFT)** : plan de lecture diagnostic ERP borné, commandes de mise en forme Markdown et collage TSV, récupération réseau. Voir `docs/ASSISTANT_CONVERSATION_EXPERIENCE.md` ; aucune certification live ou activation nouvelle.
 
 > **HEALTH-01 #1237 (candidat)** : révision monotone updatedAt avec statut et tenant, transactions Serializable, liens effectifs contrôlés, QA PostgreSQL locale obligatoire. Voir le runbook HEALTH-01 ; #1236 reste ouvert.

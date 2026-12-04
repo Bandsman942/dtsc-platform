@@ -230,5 +230,10 @@
   "formatBold": "Bold",
   "formatItalic": "Italic",
   "formatStrike": "Strikethrough",
-  "formatTable": "Table"
+  "formatTable": "Table",
+  "formatHeading": "Heading",
+  "formatList": "Bulleted list",
+  "formatNumberedList": "Numbered list",
+  "formatQuote": "Quote",
+  "formatCode": "Code"
 }

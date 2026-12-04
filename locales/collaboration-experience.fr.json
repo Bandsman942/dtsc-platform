@@ -230,5 +230,10 @@
   "formatBold": "Gras",
   "formatItalic": "Italique",
   "formatStrike": "Barré",
-  "formatTable": "Tableau"
+  "formatTable": "Tableau",
+  "formatHeading": "Titre",
+  "formatList": "Liste à puces",
+  "formatNumberedList": "Liste numérotée",
+  "formatQuote": "Citation",
+  "formatCode": "Code"
 }

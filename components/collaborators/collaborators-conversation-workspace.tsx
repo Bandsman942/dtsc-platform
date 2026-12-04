@@ -32,7 +32,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { ConversationAvatar } from "@/components/chat/ConversationAvatar";
 import { ConversationHeader } from "@/components/chat/ConversationHeader";
 import { ConversationListItem } from "@/components/chat/ConversationListItem";
@@ -169,7 +169,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
   const t = useCallback((key: Parameters<typeof collaborationExperienceT>[1]) => collaborationExperienceT(userPreferences.locale, key), [userPreferences.locale]);
   const [groups, setGroups] = useState(props.initialGroups);
   const [invitations, setInvitations] = useState(props.initialInvitations);
-  const [activeGroupId, setActiveGroupId] = useState(initialActiveGroupId && props.initialGroups.some((group) => group.id === initialActiveGroupId) ? initialActiveGroupId : "");
+  const [activeGroupId, setActiveGroupIdState] = useState(initialActiveGroupId && props.initialGroups.some((group) => group.id === initialActiveGroupId) ? initialActiveGroupId : "");
   const [mobileListOpen, setMobileListOpen] = useState(!initialActiveGroupId);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
@@ -181,9 +181,36 @@ export function CollaboratorsConversationWorkspace(props: Props) {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [content, setContent] = useState("");
-  const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
-  const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
+  // Drafts stay in memory and are scoped by conversation, including reply and mentions.
+  const [drafts, setDrafts] = useState<Record<string, { content: string; mentionedUserIds: string[]; replyTo: GroupMessage | null }>>({});
+  const draft = drafts[activeGroupId];
+  const content = draft?.content || "";
+  const mentionedUserIds = draft?.mentionedUserIds || [];
+  const replyTo = draft?.replyTo || null;
+  function setContent(next: SetStateAction<string>) {
+    const groupId = activeGroupId;
+    if (!groupId) return;
+    setDrafts(current => {
+      const previous = current[groupId] || { content: "", mentionedUserIds: [], replyTo: null };
+      return { ...current, [groupId]: { ...previous, content: typeof next === "function" ? next(previous.content) : next } };
+    });
+  }
+  function setMentionedUserIds(next: SetStateAction<string[]>) {
+    const groupId = activeGroupId;
+    if (!groupId) return;
+    setDrafts(current => {
+      const previous = current[groupId] || { content: "", mentionedUserIds: [], replyTo: null };
+      return { ...current, [groupId]: { ...previous, mentionedUserIds: typeof next === "function" ? next(previous.mentionedUserIds) : next } };
+    });
+  }
+  function setReplyTo(next: GroupMessage | null) {
+    const groupId = activeGroupId;
+    if (!groupId) return;
+    setDrafts(current => {
+      const previous = current[groupId] || { content: "", mentionedUserIds: [], replyTo: null };
+      return { ...current, [groupId]: { ...previous, replyTo: next } };
+    });
+  }
   const [profiles, setProfiles] = useState<Record<string, string | null>>({});
   const [preferences, setPreferences] = useState<Record<string, Preference>>({});
   const [stories, setStories] = useState<Story[]>([]);
@@ -220,7 +247,20 @@ export function CollaboratorsConversationWorkspace(props: Props) {
   const [initialScrollTarget, setInitialScrollTarget] = useState<string | null>(null);
   const historyExpandedRef = useRef(false);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
-  const pendingTextClientIdRef = useRef<string | null>(null);
+  const pendingTextClientIdRef = useRef(new Map<string, { id: string; signature: string }>());
+  const activeGroupRef = useRef(activeGroupId);
+  const groupEpochRef = useRef(0);
+  function setActiveGroupId(groupId: string) {
+    if (activeGroupRef.current === groupId) return;
+    activeGroupRef.current = groupId;
+    groupEpochRef.current += 1;
+    setMessages([]);
+    setVoices({});
+    setLoadingOlder(false);
+    setHasMore(false);
+    setNextCursor(null);
+    setActiveGroupIdState(groupId);
+  }
   useToastMessage(feedback);
 
   const activeGroup = groups.find((group) => group.id === activeGroupId) || null;
@@ -271,7 +311,8 @@ export function CollaboratorsConversationWorkspace(props: Props) {
   }, []);
 
   const loadMessages = useCallback(async (groupId: string, cursor?: string | null, focusedMessageId?: string | null, preserveHistory = false, preferUnread = false) => {
-    if (!groupId) return;
+    if (!groupId || activeGroupRef.current !== groupId) return;
+    const epoch = groupEpochRef.current;
     const list = messageListRef.current;
     const previousHeight = list?.scrollHeight || 0;
     const previousTop = list?.scrollTop || 0;
@@ -281,8 +322,11 @@ export function CollaboratorsConversationWorkspace(props: Props) {
     const targetMessageId = focusedMessageId || (preferUnread ? initialMessageId : null);
     if (!cursor && targetMessageId) params.set("messageId", targetMessageId);
     else if (!cursor && preferUnread) params.set("firstUnread", "1");
-    const response = await fetch(`/api/collaborators/groups/${groupId}/messages?${params.toString()}`, { cache: "no-store" });
+    const response = await fetch(`/api/collaborators/groups/${groupId}/messages?${params.toString()}`, { cache: "no-store" }).catch(() => null);
+    if (epoch !== groupEpochRef.current || activeGroupRef.current !== groupId) return;
+    if (!response) { setLoadingOlder(false); return; }
     const body = await response.json().catch(() => null) as { messages?: GroupMessage[]; nextCursor?: string | null; hasMore?: boolean; firstUnreadMessageId?: string | null } | null;
+    if (epoch !== groupEpochRef.current || activeGroupRef.current !== groupId) return;
     if (response.ok && body) {
       const incoming = body.messages || [];
       setMessages((current) => cursor
@@ -296,6 +340,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
       setHasMore(Boolean(body.hasMore));
       if (cursor) {
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          if (epoch !== groupEpochRef.current) return;
           const element = messageListRef.current;
           if (element) element.scrollTop = previousTop + (element.scrollHeight - previousHeight);
         }));
@@ -305,11 +350,14 @@ export function CollaboratorsConversationWorkspace(props: Props) {
   }, [initialMessageId]);
 
   const loadVoices = useCallback(async (groupId: string) => {
-    if (!groupId) return setVoices({});
-    const response = await fetch(`/api/collaborators/groups/${groupId}/voice`, { cache: "no-store" });
-    if (!response.ok) return setVoices({});
-    const body = await response.json() as { voices?: Voice[] };
-    setVoices(Object.fromEntries((body.voices || []).map((voice) => [voice.messageId, voice])));
+    if (!groupId || activeGroupRef.current !== groupId) return;
+    const epoch = groupEpochRef.current;
+    const response = await fetch(`/api/collaborators/groups/${groupId}/voice`, { cache: "no-store" }).catch(() => null);
+    if (epoch !== groupEpochRef.current) return;
+    if (!response?.ok) return setVoices({});
+    const body = await response.json().catch(() => null) as { voices?: Voice[] } | null;
+    if (epoch !== groupEpochRef.current) return;
+    setVoices(Object.fromEntries((body?.voices || []).map((voice) => [voice.messageId, voice])));
   }, []);
 
   // Keep the server-side unread flag in sync when navigating away from the
@@ -448,15 +496,19 @@ export function CollaboratorsConversationWorkspace(props: Props) {
 
   async function sendText() {
     if (!activeGroup || !content.trim() || sending) return;
-    const clientMessageId = pendingTextClientIdRef.current || crypto.randomUUID();
-    pendingTextClientIdRef.current = clientMessageId;
+    const groupId = activeGroup.id;
+    const payload = { content: content.trim(), mentionedUserIds: resolveMentionedUserIds(content), messageType: "TEXT", replyToId: replyTo?.id || "" };
+    const signature = JSON.stringify(payload);
+    const pending = pendingTextClientIdRef.current.get(groupId);
+    const clientMessageId = pending?.signature === signature ? pending.id : crypto.randomUUID();
+    pendingTextClientIdRef.current.set(groupId, { id: clientMessageId, signature });
     setSending(true);
     let response: Response;
     try {
       response = await fetch(`/api/collaborators/groups/${activeGroup.id}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: content.trim(), mentionedUserIds: resolveMentionedUserIds(content), messageType: "TEXT", replyToId: replyTo?.id || "", clientMessageId }),
+      body: JSON.stringify({ ...payload, clientMessageId }),
       });
     } catch {
       return setFeedback(collaborationExperienceT(userPreferences.locale, "conversationUiUnableToSendMessageRetryWillNotDuplicateIt"));
@@ -464,10 +516,15 @@ export function CollaboratorsConversationWorkspace(props: Props) {
       setSending(false);
     }
     if (!response.ok) return setFeedback(collaborationExperienceT(userPreferences.locale, "conversationUiUnableToSendMessageRetryWillNotDuplicateIt"));
-    pendingTextClientIdRef.current = null;
-    setContent("");
-    setMentionedUserIds([]);
-    setReplyTo(null);
+    pendingTextClientIdRef.current.delete(groupId);
+    setDrafts(current => {
+      const previous = current[groupId];
+      // An async success must not erase a newer draft or the destination conversation.
+      if (!previous || previous.content !== content || previous.replyTo?.id !== replyTo?.id || JSON.stringify(previous.mentionedUserIds) !== JSON.stringify(mentionedUserIds)) return current;
+      const next = { ...current };
+      delete next[groupId];
+      return next;
+    });
     await Promise.all([loadMessages(activeGroup.id), refreshGroups()]);
   }
 
@@ -997,7 +1054,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
               {messages.map((message) => <MessageBubble key={message.id} message={message} voice={voiceByMessage[message.id]} currentUserId={currentUserId} userPreferences={userPreferences} canManage={canManage} t={t} onReply={setReplyTo} onEdit={(item) => { setEditMessage(item); setEditContent(item.content); }} onDelete={(item) => void deleteMessage(item)} onInfo={(id) => void openReadInfo(id)} onReact={(item) => void toggleReaction(item)} onPin={(item) => void togglePin(item)} onReport={(item) => void reportMessage(item)} onAttachment={(id) => void openAttachment(id)} onJumpToMessage={(id) => void jumpToMessage(id)} onMention={setMentionAction} onMeetingChanged={() => loadMessages(activeGroup.id)} onError={setFeedback} />)}
               {!messages.length ? <p className="py-12 text-center text-sm font-semibold text-dtsc-muted">{t("noMessage")}</p> : null}
             </div>
-            <VoiceConversationComposer value={content} onChange={setContent} onSendText={sendText} onSendVoice={sendVoice} sending={sending} placeholder={t("writeMessage")} onError={setFeedback} labels={{ record: t("record"), cancel: t("cancel"), send: t("send"), recording: t("recording") }} before={<><input ref={attachmentInputRef} type="file" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); }} /><div className="mb-2 flex justify-end"><Button type="button" variant="outline" size="sm" disabled={sending} onClick={() => attachmentInputRef.current?.click()}><Paperclip className="h-4 w-4" />{collaborationExperienceT(userPreferences.locale, "conversationUiAttach")}</Button></div>{replyTo ? <div className="mb-2 flex items-center gap-2 rounded-xl border border-cyan-300/50 bg-cyan-400/10 px-3 py-2 text-xs"><span className="min-w-0 flex-1"><strong>{t("reply")} · {replyTo.author.name}</strong><span className="block truncate text-dtsc-muted">{replyTo.deletedAt ? "—" : replyTo.content}</span></span><button type="button" onClick={() => setReplyTo(null)}><X className="h-4 w-4" /></button></div> : null}{mentionSuggestions.length ? <div className="absolute bottom-20 left-3 z-20 w-[min(28rem,calc(100%-1.5rem))] rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-xl">{mentionSuggestions.map((suggestion) => suggestion.kind === "ALL" ? <button key="mention-all" type="button" onClick={() => insertMentionSuggestion(suggestion)} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-dtsc-soft"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-700"><AtSign className="h-4 w-4" /></span><span><strong className="block text-sm text-dtsc-ink">@tous</strong><span className="block text-xs text-dtsc-muted">{collaborationExperienceT(userPreferences.locale, "conversationUiNotifyEveryActiveMember")}</span></span></button> : <button key={suggestion.member.id} type="button" onClick={() => insertMentionSuggestion(suggestion)} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-dtsc-soft"><ConversationAvatar title={suggestion.member.user.name} avatarUrl={suggestion.member.user.avatarUrl} className="h-8 w-8" /><span className="min-w-0"><strong className="block truncate text-sm text-dtsc-ink">{suggestion.member.user.name}</strong><span className="block truncate text-xs text-dtsc-muted">{suggestion.member.user.jobTitle || suggestion.member.user.email}</span></span></button>)}</div> : null}</>} className="relative" />
+            <VoiceConversationComposer key={activeGroup.id} groupId={activeGroup.id} value={content} onChange={setContent} onSendText={sendText} onSendVoice={sendVoice} sending={sending} placeholder={t("writeMessage")} onError={setFeedback} labels={{ record: t("record"), cancel: t("cancel"), send: t("send"), recording: t("recording") }} before={<><input ref={attachmentInputRef} type="file" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); }} /><div className="mb-2 flex justify-end"><Button type="button" variant="outline" size="sm" disabled={sending} onClick={() => attachmentInputRef.current?.click()}><Paperclip className="h-4 w-4" />{collaborationExperienceT(userPreferences.locale, "conversationUiAttach")}</Button></div>{replyTo ? <div className="mb-2 flex items-center gap-2 rounded-xl border border-cyan-300/50 bg-cyan-400/10 px-3 py-2 text-xs"><span className="min-w-0 flex-1"><strong>{t("reply")} · {replyTo.author.name}</strong><span className="block truncate text-dtsc-muted">{replyTo.deletedAt ? "—" : replyTo.content}</span></span><button type="button" onClick={() => setReplyTo(null)}><X className="h-4 w-4" /></button></div> : null}{mentionSuggestions.length ? <div className="absolute bottom-20 left-3 z-20 w-[min(28rem,calc(100%-1.5rem))] rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-xl">{mentionSuggestions.map((suggestion) => suggestion.kind === "ALL" ? <button key="mention-all" type="button" onClick={() => insertMentionSuggestion(suggestion)} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-dtsc-soft"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-700"><AtSign className="h-4 w-4" /></span><span><strong className="block text-sm text-dtsc-ink">@tous</strong><span className="block text-xs text-dtsc-muted">{collaborationExperienceT(userPreferences.locale, "conversationUiNotifyEveryActiveMember")}</span></span></button> : <button key={suggestion.member.id} type="button" onClick={() => insertMentionSuggestion(suggestion)} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-dtsc-soft"><ConversationAvatar title={suggestion.member.user.name} avatarUrl={suggestion.member.user.avatarUrl} className="h-8 w-8" /><span className="min-w-0"><strong className="block truncate text-sm text-dtsc-ink">{suggestion.member.user.name}</strong><span className="block truncate text-xs text-dtsc-muted">{suggestion.member.user.jobTitle || suggestion.member.user.email}</span></span></button>)}</div> : null}</>} className="relative" />
           </>
         ) : <div className="flex h-full items-center justify-center p-6 text-center"><div><UsersRound className="mx-auto h-12 w-12 text-cyan-600" /><p className="mt-4 font-black text-dtsc-ink">{t("noConversation")}</p></div></div>}
       </main>
@@ -1181,6 +1238,7 @@ function ProfessionalMessageContent({ message, currentUserId, mine, onMention }:
 
   function renderInline(content: string) {
     return parseCollaborationInline(content).map((part, index) => {
+      if (part.kind === "code") return <code key={index} className="rounded bg-current/10 px-1 font-mono">{part.text}</code>;
       const children = renderText(part.text);
       if (part.kind === "strong") return <strong key={index}>{children}</strong>;
       if (part.kind === "em") return <em key={index}>{children}</em>;
@@ -1190,14 +1248,23 @@ function ProfessionalMessageContent({ message, currentUserId, mine, onMention }:
   }
 
   return <div className="min-w-0 max-w-full space-y-2 text-sm leading-relaxed [overflow-wrap:anywhere]">
-    {parseCollaborationText(message.content).map((block, index) => block.kind === "text"
-      ? <p key={index} className="whitespace-pre-wrap break-words">{renderInline(block.text)}</p>
-      : <div key={index} data-horizontal-rail data-no-group-swipe tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-current/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+    {parseCollaborationText(message.content).map((block, index) => {
+      if (block.kind === "text") return <p key={index} className="whitespace-pre-wrap break-words">{renderInline(block.text)}</p>;
+      if (block.kind === "code") return <pre key={index} tabIndex={0} data-horizontal-rail data-no-group-swipe className="max-w-full overflow-x-auto rounded-lg border border-current/25 p-2 text-xs"><code>{block.text}</code></pre>;
+      if (block.kind === "quote") return <blockquote key={index} className="border-l-2 border-current/40 pl-2">{renderInline(block.text)}</blockquote>;
+      if (block.kind === "heading") return <p role="heading" aria-level={block.level + 2} key={index} className={cn("font-semibold", block.level === 1 ? "text-base" : "text-sm")}>{renderInline(block.text)}</p>;
+      if (block.kind === "list") {
+        const List = block.ordered ? "ol" : "ul";
+        return <List key={index} className={cn("space-y-1 pl-5", block.ordered ? "list-decimal" : "list-disc")}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item)}</li>)}</List>;
+      }
+      if (block.kind !== "table") return null;
+      return <div key={index} data-horizontal-rail data-no-group-swipe tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-current/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
           <table className="w-full border-collapse text-left text-xs">
             <thead><tr>{block.header.map((cell, column) => <th key={column} scope="col" className="border-b border-current/25 px-2 py-2 align-top font-semibold">{renderInline(cell)}</th>)}</tr></thead>
             <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-b border-current/15 last:border-b-0">{row.map((cell, column) => <td key={column} className="px-2 py-2 align-top">{renderInline(cell)}</td>)}</tr>)}</tbody>
           </table>
-        </div>)}
+        </div>;
+    })}
   </div>;
 }
 

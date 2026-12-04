@@ -150,7 +150,9 @@ export function VoiceConversationComposer({
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
     mountedRef.current = false;
     cancelledRef.current = true;
     const recorder = recorderRef.current;
@@ -160,6 +162,7 @@ export function VoiceConversationComposer({
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     recorderRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -218,6 +221,7 @@ export function VoiceConversationComposer({
       });
       const body = await response.json().catch(() => null) as { content?: string; message?: string } | null;
       if (!response.ok || !body?.content) throw new Error(body?.message || aiT("aiComposeError"));
+      if (!mountedRef.current) return;
       onChange(body.content);
       setAiOpen(false);
       if (action === "PROPOSE_REPLY") setReplyContext("");
@@ -247,6 +251,7 @@ export function VoiceConversationComposer({
       }
       const content = await readTextResponse(response);
       if (!content) throw new Error(aiT("aiComposeError"));
+      if (!mountedRef.current) return;
       onChange(content);
       setAgentInstruction("");
       setAiOpen(false);
@@ -296,6 +301,7 @@ export function VoiceConversationComposer({
         },
         video: false,
       });
+      if (!mountedRef.current) { stream.getTracks().forEach(track => track.stop()); return; }
       const audioTrack = stream.getAudioTracks()[0];
       if (!audioTrack || audioTrack.readyState !== "live") throw new DOMException("Microphone unavailable", "NotReadableError");
 
@@ -396,6 +402,7 @@ export function VoiceConversationComposer({
               <Button type="button" variant="ghost" size="sm" disabled={disabled || sending} aria-expanded={formatOpen} onClick={() => setFormatOpen(current => !current)}>{aiT("formatMessage")}</Button>
               {formatOpen ? <>
                 {([{ label: "formatBold", symbol: "B", prefix: "**", suffix: "**" }, { label: "formatItalic", symbol: "I", prefix: "*", suffix: "*" }, { label: "formatStrike", symbol: "S", prefix: "~~", suffix: "~~" }] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix, item.suffix)}>{item.symbol}</Button>)}
+                {([{label:"formatHeading", symbol:"H", prefix:"\n## ", suffix:"\n"}, {label:"formatList",symbol:"•",prefix:"\n- ",suffix:"\n"}, {label:"formatNumberedList",symbol:"1.",prefix:"\n1. ",suffix:"\n"}, {label:"formatQuote",symbol:"❝",prefix:"\n> ",suffix:"\n"}, {label:"formatCode",symbol:"<>",prefix:"`",suffix:"`"}] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix,item.suffix)}>{item.symbol}</Button>)}
                 <Button type="button" variant="ghost" size="sm" disabled={disabled || sending} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting("\n", "\n", "| A | B |\n| --- | --- |\n|   |   |")}>{aiT("formatTable")}</Button>
               </> : null}
             </div>

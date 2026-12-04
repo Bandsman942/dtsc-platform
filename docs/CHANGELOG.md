@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 tranche 3 (DRAFT)
+
+- Reçus structurés des lectures planifiées, QA de non-rejeu renforcée ; brouillons par discussion, rejet des résultats obsolètes et commandes titres/listes/citations/code. Certification en attente.
+
 ## 2026-12-04 — #1243 tranche 2 (DRAFT)
 
 - Plan initial de lectures métier autorisées pour les diagnostics de risque, commandes de mise en forme et collage TSV borné, corrections de récupération réseau entreprise et collaboration. Recette complète toujours requise.

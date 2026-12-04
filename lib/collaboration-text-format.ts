@@ -2,7 +2,9 @@
  * No HTML, remote media, link resolution or authorization in this parser.
  * Unsupported or malformed markup remains literal. */
 export type CollaborationTextBlock =
-  | { kind: "text"; text: string }
+  | { kind: "text" | "quote" | "code"; text: string }
+  | { kind: "heading"; level: number; text: string }
+  | { kind: "list"; ordered: boolean; items: string[] }
   | { kind: "table"; header: string[]; rows: string[][] };
 
 function splitRow(line: string): string[] | null {
@@ -21,6 +23,32 @@ export function parseCollaborationText(content: string): CollaborationTextBlock[
     pending = [];
   };
   for (let i = 0; i < lines.length; i++) {
+    const fence = lines[i].match(/^\s*```[\w+-]*\s*$/);
+    if (fence) {
+      const closing = lines.findIndex((line, index) => index > i && /^\s*```\s*$/.test(line));
+      if (closing < 0) { pending.push(...lines.slice(i)); break; }
+      flush();
+      blocks.push({ kind: "code", text: lines.slice(i + 1, closing).join("\n") });
+      i = closing;
+      continue;
+    }
+    const heading = lines[i].match(/^(#{1,3})\s+(.+)$/);
+    if (heading) { flush(); blocks.push({kind: "heading", level: heading[1].length, text: heading[2]}); continue; }
+    const quote = lines[i].match(/^>\s+(.+)$/);
+    if (quote) { flush(); blocks.push({kind: "quote", text: quote[1]}); continue; }
+    const listItem = lines[i].match(/^(?:([-+*])|(\d+)\.)\s+(.+)$/);
+    if (listItem) {
+      flush();
+      const ordered = Boolean(listItem[2]);
+      const items = [listItem[3]];
+      while (i + 1 < lines.length && items.length < 100) {
+        const next = lines[i + 1].match(/^(?:([-+*])|(\d+)\.)\s+(.+)$/);
+        if (!next || Boolean(next[2]) !== ordered) break;
+        items.push(next[3]); i++;
+      }
+      blocks.push({kind: "list", ordered, items});
+      continue;
+    }
     const header = splitRow(lines[i]);
     const separator = splitRow(lines[i + 1] || "");
     if (!header || !separator || separator.length !== header.length || !separator.every((cell) => /^:?-{3,}:?$/.test(cell))) {
@@ -47,11 +75,11 @@ export function parseCollaborationText(content: string): CollaborationTextBlock[
   return blocks;
 }
 
-export type CollaborationInline = { kind: "text" | "strong" | "em" | "strike"; text: string };
+export type CollaborationInline = { kind: "text" | "strong" | "em" | "strike" | "code"; text: string };
 
 export function parseCollaborationInline(text: string): CollaborationInline[] {
   const result: CollaborationInline[] = [];
-  const expression = /(\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|(?<![\p{L}\p{N}*])\*((?!\s)[^*\n]*?[^\s*])\*(?![\p{L}\p{N}*]))/gu;
+  const expression = /(`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|(?<![\p{L}\p{N}*])\*((?!\s)[^*\n]*?[^\s*])\*(?![\p{L}\p{N}*]))/gu;
   let cursor = 0;
   for (const match of text.matchAll(expression)) {
     const index = match.index ?? 0;
@@ -59,7 +87,7 @@ export function parseCollaborationInline(text: string): CollaborationInline[] {
     if (index > 0 && text[index - 1] === "\\") {
       result.push({ kind: "text", text: match[0] });
     } else {
-      result.push({ kind: match[2] !== undefined || match[3] !== undefined ? "strong" : match[4] !== undefined ? "strike" : "em", text: match[2] ?? match[3] ?? match[4] ?? match[5] });
+      result.push({ kind: match[2] !== undefined ? "code" : match[3] !== undefined || match[4] !== undefined ? "strong" : match[5] !== undefined ? "strike" : "em", text: match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] });
     }
     cursor = index + match[0].length;
   }

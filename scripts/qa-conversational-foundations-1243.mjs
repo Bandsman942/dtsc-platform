@@ -23,3 +23,8 @@ assert.equal(isEnterpriseRiskRead("Identifie les risques de l’entreprise et en
 assert.equal(isEnterpriseRiskRead("Explique le risque de crédit"), false);
 assert.deepEqual(selectRiskReadCodes([{code:"ERP_INVENTORY_READ",mode:"READ"},{code:"ERP_RETAIL_CLOSE_READ",mode:"READ"},{code:"FINANCE_TREASURY_READ",mode:"MUTATE"},{code:"MCP_BRAVE_SEARCH_WEB",mode:"READ"}]), ["ERP_RETAIL_CLOSE_READ","ERP_INVENTORY_READ"]);
 console.log("PASS #1243: bounded TSV conversion and read-only risk selection.");
+
+assert.deepEqual(parseCollaborationText("## Rapport\n- Un\n- Deux\n> Citation\n1. A\n2. B").map(x=>x.kind), ["heading","list","quote","list"]);
+assert.deepEqual(parseCollaborationText("```txt\n|A|B|\n|---|---|\n|1|2|\n```"), [{kind:"code",text:"|A|B|\n|---|---|\n|1|2|"}]);
+assert.deepEqual(parseCollaborationInline("`**code**`"), [{kind:"code",text:"**code**"}]);
+console.log("PASS #1243: semantic blocks and literal fenced code.");
