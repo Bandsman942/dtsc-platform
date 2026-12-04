@@ -8,6 +8,7 @@ import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { createAiAgentRun, isAiAgentCancellationRequested, recordAiAgentStep, updateAiAgentRunProgress } from "@/lib/ai/agent/persistence";
 import { listAuthorizedAgentTools } from "@/lib/ai/agent/tools";
 import { detectPublicAgentSearchIntent } from "@/lib/ai/mcp/public-knowledge-chat-intent";
+import { isEnterpriseRiskRead, selectRiskReadCodes } from "@/lib/ai/agent/operational-risk-plan";
 import { buildAgentToolResultMessage } from "@/lib/ai/agent/tool-result";
 import { AiAgentCancelledError, consumeAiAgentModelTurn } from "@/lib/ai/agent/turn";
 import { estimateAiCost } from "@/lib/ai/costs";
@@ -83,23 +84,17 @@ async function createAgentLoopStream(input: AgentLoopInput) {
   const authorizedTools = input.contextCode === "PERSONAL"
     ? authorizedForScope.filter((entry) => PERSONAL_TOOL_CODES.has(entry.definition.code))
     : authorizedForScope;
-  const authorizedByCode = new Map(authorizedTools.map((entry) => [entry.definition.code, entry]));
   const governance = await getAiPlatformPolicy();
   const maxReadTools = Math.min(input.budget.maxToolCalls, governance.assistantSettings.agentMaxReadToolsPerRun);
-  const mostRecentUserQuestion = [...input.messages].reverse().find((message) => message.role === "user")?.content.slice(0, 1000) || "";
-  const isOperationalRiskAnalysis = /(?:risqu(?:e|es)|risk(?:s)?|anomal(?:ie|ies)|opérationnel|operational)/i.test(mostRecentUserQuestion);
-  // Broad risk analysis must not offer the entire ERP registry in one turn.
-  // Keep only already-authorized read tools; never add an entitlement.
-  const riskPriorities = [
-    "ERP_TASKS_READ", "ERP_PROJECTS_READ", "ERP_REQUESTS_READ",
-    "FINANCE_OVERVIEW_READ", "ERP_INVENTORY_READ", "ERP_WORKFLOWS_READ",
-  ];
-  const riskToolSet = new Set(riskPriorities);
-  const scopedTools = isOperationalRiskAnalysis
-    ? authorizedTools.filter((entry) => entry.definition.mode === "READ" && riskToolSet.has(entry.definition.code))
+  const isOperationalRiskAnalysis = input.contextCode === "ORGANIZATION" && isEnterpriseRiskRead(input.explicitPublicUserRequest || "");
+  const riskCodes = isOperationalRiskAnalysis ? selectRiskReadCodes(authorizedTools.map(entry => entry.definition)) : [];
+  const riskToolSet = new Set<string>(riskCodes);
+  const offeredTools = isOperationalRiskAnalysis
+    ? authorizedTools.filter(entry => entry.definition.mode === "READ" && riskToolSet.has(entry.definition.code))
     : authorizedTools;
-  const offeredTools = scopedTools.length ? scopedTools : authorizedTools;
-  const providerTools = offeredTools.map((entry) => entry.providerTool);
+  // Never execute a model-proposed tool that was excluded from the current scope.
+  const authorizedByCode = new Map(offeredTools.map(entry => [entry.definition.code, entry]));
+  const providerTools = offeredTools.map(entry => entry.providerTool);
   const controllerAbort = new AbortController();
   if (input.signal) {
     if (input.signal.aborted) controllerAbort.abort();
@@ -118,6 +113,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
       let lastProviderCode: string | null = null;
       let lastModelCode: string | null = null;
       let hasStructuredToolContext = messages.some((message) => message.role === "tool");
+      const successfulPlannedReads = new Set<string>();
       const activeElapsed = () => (input.activeDurationMs || 0) + (Date.now() - segmentStartedAt);
       const finish = async (result: AiAgentCompletion) => {
         await input.onFinished?.(result);
@@ -126,6 +122,30 @@ async function createAgentLoopStream(input: AgentLoopInput) {
       };
 
       try {
+        // The first two reads are server-planned, audited and budgeted; no model
+        // guess, mutation or extra entitlement. Further reads remain model-selected.
+        if (isOperationalRiskAnalysis && input.currentStep === 0 && input.toolCallCount === 0) {
+          let plannedReceiptCount = 0;
+          const initialCodes = riskCodes.slice(0, Math.min(2, maxReadTools, input.budget.maxToolCalls));
+          for (const toolCode of initialCodes) {
+            if (controllerAbort.signal.aborted || await isAiAgentCancellationRequested(input.runId)) throw new AiAgentCancelledError();
+            if (isAgentBudgetExceeded({ budget: input.budget, currentStep, toolCallCount, totalTokens: usage.totalTokens, estimatedCost: usage.estimatedCost, elapsedMs: activeElapsed() })) break;
+            const plannedCallId = `call_dtsc_risk_${toolCallCount + 1}`;
+            const plannedToolCall = { id: plannedCallId, name: toolCode, arguments: {} };
+            const execution = await executeAiTool({ toolCode, args: plannedToolCall.arguments, context: { ...toolContextBase, turnId: `${input.runId}:risk:${toolCallCount + 1}` } });
+            toolCallCount += 1;
+            readToolCallCount += 1;
+            await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep, kind: "TOOL", status: execution.status, toolCode, reasonCode: execution.reasonCode || null, metadata: { auditId: execution.auditId || null, origin: "SERVER_RISK_PLAN", providerToolCallId: plannedCallId } });
+            await updateAiAgentRunProgress({ runId: input.runId, currentStep, toolCallCount, usage });
+            // Use the same canonical call/result protocol as model-originated calls.
+            // Never place a read receipt in a user or system message.
+            messages.push({ role: "assistant", content: "", toolCalls: [plannedToolCall] });
+            messages.push({ role: "tool", toolCallId: plannedCallId, name: toolCode, content: buildAgentToolResultMessage({ toolCode, status: execution.status, ok: execution.ok, reasonCode: execution.reasonCode || null, result: execution.ok ? execution.result ?? null : null }) });
+            if (execution.ok) successfulPlannedReads.add(toolCode);
+            plannedReceiptCount += 1;
+          }
+          hasStructuredToolContext = hasStructuredToolContext || plannedReceiptCount > 0;
+        }
         while (true) {
           if (controllerAbort.signal.aborted || (await isAiAgentCancellationRequested(input.runId))) throw new AiAgentCancelledError();
           const exceeded = isAgentBudgetExceeded({ budget: input.budget, currentStep, toolCallCount, totalTokens: usage.totalTokens, estimatedCost: usage.estimatedCost, elapsedMs: activeElapsed() });
@@ -150,7 +170,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
                 ? []
                 : providerTools.filter((tool) => {
                     const definition = authorizedByCode.get(tool.code)?.definition;
-                    return definition?.mode !== "READ" || readToolCallCount < maxReadTools;
+                    return !successfulPlannedReads.has(tool.code) && (definition?.mode !== "READ" || readToolCallCount < maxReadTools);
                   });
               routed = await routeAiStream({
                 requestedModel: input.requestedModel,
@@ -158,7 +178,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
                 context: input.contextCode,
                 locale: input.locale,
                 messages,
-                instructions: input.instructions,
+                instructions: isOperationalRiskAnalysis ? input.instructions + (input.locale === "en" ? "\nRisk diagnosis: distinguish successful, empty, denied and unconsulted sources. Never invent amounts or coverage; explicitly acknowledge missing evidence." : "\nDiagnostic de risques : distingue sources lues, vides, refusées et non consultées. N'invente ni montants ni couverture ; indique explicitement les preuves manquantes.") : input.instructions,
                 userId: input.userId,
                 // Storage ownership may be organization-scoped; PERSONAL may never
                 // grant a tenant data classification or ERP tool authority.
@@ -272,21 +292,20 @@ async function createAgentLoopStream(input: AgentLoopInput) {
             // material. Never relay provider-proposed Brave arguments in that
             // context. Only a separate, explicit, safe PUBLIC search request
             // authored by the user can provide the actual outbound query.
-            if (externalBrave && classifiedPrivate &&
-              (!explicitPublicSearch || explicitPublicSearch.toolCode !== toolCode)) {
+            if (externalBrave && (!explicitPublicSearch || explicitPublicSearch.toolCode !== toolCode)) {
               await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep, kind: "TOOL", status: "DENIED", toolCode, reasonCode: "MCP_PUBLIC_DATA_ONLY" });
               messages.push({ role: "tool", toolCallId: toolCall.id, name: toolCode, content: buildAgentToolResultMessage({ toolCode, status: "DENIED", reasonCode: "MCP_PUBLIC_DATA_ONLY" }) });
               hasStructuredToolContext = true;
               continue;
             }
-            const isolatedPublicBrave = externalBrave && classifiedPrivate && explicitPublicSearch?.toolCode === toolCode;
+            const isolatedPublicBrave = externalBrave && explicitPublicSearch?.toolCode === toolCode;
             const execution = await executeAiTool({
               toolCode,
               args: isolatedPublicBrave ? explicitPublicSearch.args : toolCall.arguments ?? {},
               context: {
                 ...toolContextBase,
                 turnId: `${input.runId}:${currentStep}:${toolCallCount + 1}`,
-                ...(isolatedPublicBrave ? { dataClassifications: ["PUBLIC" as const] } : {}),
+                ...(isolatedPublicBrave && classifiedPrivate ? { dataClassifications: ["PUBLIC" as const] } : {}),
               },
             });
             toolCallCount += 1;
@@ -327,7 +346,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
       await updateAiAgentRunProgress({ runId: input.runId, status: "CANCELLED", reasonCode: "CLIENT_DISCONNECTED", completed: true, cancelled: true }).catch(() => undefined);
     },
   });
-  return { runId: input.runId, stream, budget: input.budget, exposedToolCodes: authorizedTools.map((entry) => entry.definition.code) };
+  return { runId: input.runId, stream, budget: input.budget, exposedToolCodes: offeredTools.map((entry) => entry.definition.code) };
 }
 
 export async function createInteractiveAiAgentStream(input: {

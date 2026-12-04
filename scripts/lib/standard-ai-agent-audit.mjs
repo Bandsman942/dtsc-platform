@@ -85,7 +85,7 @@ export function runStandardAiAgentAudit(mode = "all") {
     const retryLoopStart = runtime.indexOf("let modelRetryAttempt = 0");
     const retryLoopEnd = retryLoopStart >= 0 ? runtime.indexOf("lastProviderCode = turn.providerCode", retryLoopStart) : -1;
     const retryLoopSource = retryLoopStart >= 0 && retryLoopEnd > retryLoopStart ? runtime.slice(retryLoopStart, retryLoopEnd) : "";
-    const toolExecutionIndex = runtime.indexOf("const execution = await executeAiTool");
+    const toolExecutionIndices = [...runtime.matchAll(/await executeAiTool\(/g)].map(match => match.index);
 
     check(runtime.includes("executeAiTool"), "Agent mutations must inherit canonical Tool Gateway idempotency");
     check(toolExecutor.includes("claimAiToolExecution") || toolExecutor.includes("idempotency"), "Canonical Tool Gateway idempotency contract must remain present");
@@ -97,7 +97,9 @@ export function runStandardAiAgentAudit(mode = "all") {
         runtime.includes('phase: "POST_TOOL_MODEL"') &&
         retryLoopEnd > retryLoopStart &&
         !retryLoopSource.includes("executeAiTool") &&
-        toolExecutionIndex > retryLoopEnd
+        toolExecutionIndices.length > 0 &&
+        toolExecutionIndices.some(index => index > retryLoopEnd) &&
+        toolExecutionIndices.every(index => index < retryLoopStart || index > retryLoopEnd)
       ),
       "Agent runtime may retry only the post-tool model turn and must never replay a successful tool execution",
     );

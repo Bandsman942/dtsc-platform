@@ -48,9 +48,13 @@ assert(runtime.includes('messages.push({ role: "tool", toolCallId: toolCall.id')
 assert(!runtime.includes('messages.push({ role: "user", content: buildAgentToolResultMessage'), "Runtime must never disguise a tool result as a user message");
 const retryIndex = runtime.indexOf("let modelRetryAttempt = 0");
 const retryEnd = retryIndex >= 0 ? runtime.indexOf("lastProviderCode = turn.providerCode", retryIndex) : -1;
-const executionIndex = runtime.indexOf("const execution = await executeAiTool");
+const executionIndices = [...runtime.matchAll(/await executeAiTool\(/g)].map(match => match.index);
 const retrySource = retryIndex >= 0 && retryEnd > retryIndex ? runtime.slice(retryIndex, retryEnd) : "";
-assert(retryIndex >= 0 && retryEnd > retryIndex && executionIndex > retryEnd && !retrySource.includes("executeAiTool"), "Tool execution must remain outside the post-tool model retry loop so a successful tool is never replayed");
+assert(retryIndex >= 0 && retryEnd > retryIndex && executionIndices.length >= 2 && executionIndices.every(index => index < retryIndex || index > retryEnd) && !retrySource.includes("executeAiTool"), "Every tool execution must remain outside the post-tool model retry loop so a successful tool is never replayed");
+const preflight = runtime.slice(runtime.indexOf("if (isOperationalRiskAnalysis && input.currentStep === 0"), retryIndex);
+assert(preflight.includes("input.toolCallCount === 0") && preflight.includes("isAgentBudgetExceeded") && preflight.includes("isAiAgentCancellationRequested"), "Planned reads must execute only on a fresh run and respect budgets and cancellation");
+assert(preflight.includes('role: "assistant", content: "", toolCalls: [plannedToolCall]') && preflight.includes('role: "tool", toolCallId: plannedCallId') && !preflight.includes('role: "user"'), "Server-planned reads require structural receipts, never simulated user messages");
+assert(executionIndices.some(index => index > retryEnd), "Model-originated execution must remain outside the retry loop");
 
 assert(failures.includes("RETRYABLE_PROVIDER_REASONS") && failures.includes("SERVICE_TEMPORARILY_UNAVAILABLE"), "Agent failures must separate retryable provider failures from safe client categories");
 assert(failures.includes("getAiAgentClientFailureMessage") && failures.includes("Le service IA a été temporairement indisponible"), "Safe agent failure copy must exist in FR/EN");

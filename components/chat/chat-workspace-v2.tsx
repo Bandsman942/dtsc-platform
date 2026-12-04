@@ -224,22 +224,30 @@ export function ChatWorkspaceV2({
     const assistantId = crypto.randomUUID();
     setMessages((current) => [...current, userMessage, { id: assistantId, role: "assistant", content: "", createdAt: new Date().toISOString() }]);
     setInput(""); setIsStreaming(true); followOutputRef.current = true;
-    const response = await fetch("/api/chat/v2", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId: activeConversationId || undefined, content }) });
-    if (!response.ok || !response.body) {
-      const body = await response.json().catch(() => null) as AssistantErrorBody;
+    try {
+      const response = await fetch("/api/chat/v2", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId: activeConversationId || undefined, content }) });
+      if (!response.ok || !response.body) {
+        const body = await response.json().catch(() => null) as AssistantErrorBody;
+        setMessages((current) => current.filter((item) => item.id !== assistantId));
+        return toastError(getAssistantRequestError(body, en));
+      }
+      const createdId = response.headers.get("X-Conversation-Id");
+      if (createdId && createdId !== activeConversationId) setActiveConversationId(createdId);
+      const reader = response.body.getReader(); const decoder = new TextDecoder();
+      while (true) { const { done, value } = await reader.read(); if (done) break; const chunk = decoder.decode(value, { stream: true }); setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: item.content + chunk } : item)); }
+      const finalChunk = decoder.decode();
+      if (finalChunk) setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: item.content + finalChunk } : item));
+      setDailyUsage((current) => ({ ...current, messagesToday: Math.min(current.dailyMessageLimit, current.messagesToday + 1) }));
+      const persistedId = createdId || activeConversationId;
+      await refreshConversations(persistedId || undefined);
+      if (persistedId) await loadConversation(persistedId);
+    } catch {
+      // A disconnected request may already have been persisted. Do not retry automatically.
+      setMessages((current) => current.filter((item) => item.id !== assistantId || Boolean(item.content)));
+      toastError(getAssistantRequestError({ reasonCode: "STREAM_INTERRUPTED" }, en));
+    } finally {
       setIsStreaming(false);
-      setMessages((current) => current.filter((item) => item.id !== assistantId));
-      return toastError(getAssistantRequestError(body, en));
     }
-    const createdId = response.headers.get("X-Conversation-Id");
-    if (createdId && createdId !== activeConversationId) setActiveConversationId(createdId);
-    const reader = response.body.getReader(); const decoder = new TextDecoder();
-    while (true) { const { done, value } = await reader.read(); if (done) break; const chunk = decoder.decode(value, { stream: true }); setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: item.content + chunk } : item)); }
-    setIsStreaming(false);
-    setDailyUsage((current) => ({ ...current, messagesToday: Math.min(current.dailyMessageLimit, current.messagesToday + 1) }));
-    const persistedId = createdId || activeConversationId;
-    await refreshConversations(persistedId || undefined);
-    if (persistedId) await loadConversation(persistedId);
   }
 
   async function reactToMessage(message: ChatMessage, value: 1 | -1) {

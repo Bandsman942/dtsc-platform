@@ -1,3 +1,17 @@
+> **#1243** : formules textuelles bornées rendues en MathML via AST fermé ; aucune évaluation ou macro. Recette requise.
+
+> **#1243** : migration additive CollaborationPrivateDraft, GET/PUT `/api/collaborators/groups/[id]/draft`, membership actif, no-store, révision optimiste, suppression explicite et lors d'un envoi correspondant. Pas de stockage navigateur. Migration à certifier avant livraison.
+
+> **#1243** : mode visuel restreint via RichTextEditor, stockage textuel inchangé. Validation de compatibilité et de sécurité du mode visuel requise.
+
+> **#1243 tranche 6 (DRAFT)** : palette fermée, extraction de contenu de presse-papiers HTML inerte, limite de message et contrôles existants conservés. Recette requise.
+
+> **#1243 tranche 4 (DRAFT)** : aperçu et rendu commun, édition de tableaux bornée, limite API conservée, opt-out des lectures planifiées. QA/CI et recette visuelle nécessaires.
+
+> **#1243 tranche 3 (DRAFT)** : reçus structurés et protection du retry ; isolation des brouillons par discussion et des réponses asynchrones ; contenu sémantique textuel. CI et recette authentifiée requises.
+
+> **#1243 Conversational Experience (DRAFT)** : plan de lecture diagnostic ERP borné, commandes de mise en forme Markdown et collage TSV, récupération réseau. Voir `docs/ASSISTANT_CONVERSATION_EXPERIENCE.md` ; aucune certification live ou activation nouvelle.
+
 > **HEALTH-01 #1237 (candidat)** : révision monotone updatedAt avec statut et tenant, transactions Serializable, liens effectifs contrôlés, QA PostgreSQL locale obligatoire. Voir le runbook HEALTH-01 ; #1236 reste ouvert.
 
 > **HEALTH-01 #1234 (candidat)** : détail laboratoire à sélection minimale, projections et mutations masquées hors permission, révocation médicale lors d'une suspension ; pas de texte clinique dans l'audit générique du laboratoire. Voir le runbook HEALTH-01. #1146 demeure ouvert.

@@ -1,3 +1,55 @@
+## 2026-12-04 — #1243 recette native IA (DRAFT)
+
+- Ajout de tests d'intégration réels Time MCP et lectures ERP natives, reçus PostgreSQL, isolation, outils désactivés et séparation des devises ; preuve de synthèse fournisseur et Brave live distincte.
+
+## 2026-12-04 — #1243 correction du build de recette (DRAFT)
+
+- Alignement du build navigateur authentifié sur le contrat CI Quality déjà obligatoire (8 GiB, non-duplication TypeScript/ESLint), après OOM du checker à 6 GiB. Aucun test fonctionnel retiré.
+
+## 2026-12-04 — #1243 formules bornées (DRAFT)
+
+- Formules MathML à grammaire fermée, bouton d'insertion et recette enrichie. Aucun moteur LaTeX complet.
+
+## 2026-12-04 — #1243 brouillons privés (DRAFT)
+
+- Sauvegarde/restauration/suppression explicites du texte par membership, migration additive, conflit de version et contrôle d'accès, test navigateur étendu.
+
+## 2026-12-04 — #1243 durcissement de la recette (DRAFT)
+
+- Contrat transversal de non-rejeu étendu aux sites d'exécution autorisés, lecture de risque Télécom incluse et réduction des lectures répétées. Validation CI requise.
+
+## 2026-12-04 — #1243 édition visuelle (DRAFT)
+
+- Mode visuel restreint dans la primitive RichTextEditor existante, conversion textuelle bornée et confirmation explicite, sans persistance HTML. Recette navigateur étendue.
+
+## 2026-12-04 — #1243 recette navigateur (DRAFT)
+
+- Ajout de la recette Rich Messenger authentifiée sur tenant synthétique et branchement au job CI existant pour les PR collaboration. Aucun résultat E2E affirmé.
+
+## 2026-12-04 — #1243 tranche 6 (DRAFT)
+
+- Palette textuelle limitée et collage enrichi conservateur via template inerte, fallback texte. Aucun changement de seuil de performance stock.
+
+## 2026-12-04 — #1243 tranche 5 (DRAFT)
+
+- Soulignage, surlignage, checklist, annuler/rétablir ; durcissement des recherches Brave et de la détection horaire. Recette et certification encore nécessaires.
+
+## 2026-12-04 — #1243 tranche 4 (DRAFT)
+
+- Aperçu partagé avec le rendu des messages, éditeur visuel borné de tableaux et validation de taille, numérotation conservée. Le moteur d'édition riche complet et la certification restent à terminer.
+
+## 2026-12-04 — #1243 tranche 3 (DRAFT)
+
+- Reçus structurés des lectures planifiées, QA de non-rejeu renforcée ; brouillons par discussion, rejet des résultats obsolètes et commandes titres/listes/citations/code. Certification en attente.
+
+## 2026-12-04 — #1243 tranche 2 (DRAFT)
+
+- Plan initial de lectures métier autorisées pour les diagnostics de risque, commandes de mise en forme et collage TSV borné, corrections de récupération réseau entreprise et collaboration. Recette complète toujours requise.
+
+## 2026-12-04 — #1243 Conversational Experience, fondations (DRAFT, candidat v1.24.9)
+
+- Première tranche : reconnaissance d'une question d'actualité publique, récupération de l'état du chat après une interruption réseau, rendu conservateur de tableaux et emphases dans les messages existants. Pas de migration, pas de nouveaux droits, pas de certification live. Hotfix 1 incomplet ; voir le contrat conversationnel.
+
 ## 2026-12-04 — HEALTH-01 #1237 (v1.24.8 candidate)
 
 - Garde de révision atomique des demandes et actions de laboratoire, relations patient-consultation-dossier cohérentes avant prélèvement, conflits 409 et recette PostgreSQL isolée. Historique de corrections et formulaires obsolètes restent #1236.

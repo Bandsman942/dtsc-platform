@@ -476,7 +476,7 @@ jobs:
 
   authenticated-browser-acceptance:
     name: Authenticated browser acceptance
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'area:collaboration'))
     needs: [quality, migration]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -494,10 +494,27 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public
       AUTH_SECRET: e2e-auth-secret-with-more-than-thirty-two-characters-2026
       APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_PUBLIC_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_CONSOLE_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_ACCOUNT_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_SUPPORT_URL: http://127.0.0.1:3000
+      UPSTASH_REDIS_REST_URL: http://127.0.0.1:8079
+      UPSTASH_REDIS_REST_TOKEN: dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      CI_REDIS_REST_TOKEN: dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}
       CRON_SECRET: e2e-cron-secret-with-more-than-twenty-four-characters
       E2E_BASE_URL: http://127.0.0.1:3000
       E2E_ORGANIZATION_ID: e2e-erp-professional-org
@@ -509,6 +526,8 @@ jobs:
       E2E_CRON_SECRET: e2e-cron-secret-with-more-than-twenty-four-characters
       E2E_EXPIRED_INVITATION_TOKEN: e2e-expired-invitation-token
       DEFAULT_ADMIN_BOOTSTRAP_ENABLED: "false"
+      # Synthetic local MCP credential, never a production key or certification flag.
+      MCP_PUBLIC_TIME_TOKEN: qa1243-local-time-only-not-a-production-credential
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -521,6 +540,20 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Start isolated Redis REST proxy
+        run: |
+          nohup node scripts/ci-upstash-redis-rest-proxy.mjs >/tmp/dtsc-ci-redis-rest.log 2>&1 &
+          echo $! >/tmp/dtsc-ci-redis-rest.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error \
+              -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+              http://127.0.0.1:8079/healthz >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/dtsc-ci-redis-rest.log
+          exit 1
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Generate Prisma client
@@ -528,9 +561,13 @@ jobs:
       - name: Apply migrations
         run: pnpm prisma:deploy
       - name: Build
+        # This job needs a successful Quality job on the same checkout. Reuse
+        # its mandatory Type check / Lint proof; avoid the known duplicate
+        # Next.js checker OOM. Match the successful Quality build heap limit.
         run: pnpm build
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          DTSC_CI_STATIC_CHECKS_PASSED: "true"
+          NODE_OPTIONS: --max-old-space-size=8192
       - name: Seed isolated authenticated ERP acceptance
         run: node scripts/seed-erp-professional-e2e.mjs
       - name: Install Playwright browser
@@ -547,14 +584,56 @@ jobs:
           done
           cat /tmp/dtsc-next.log
           exit 1
+      - name: Rich Messenger authenticated browser acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1243-rich-messenger.spec.mjs tests/e2e/issue-1243-ai-runtime.spec.mjs
+      - name: Reset isolated Redis before Authenticated ERP browser acceptance
+        run: |
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Authenticated ERP browser acceptance
         run: pnpm e2e:erp-professional
+      - name: Reset isolated Redis before UX-06 visual, WCAG and navigation budgets (synthetic ERP tenant)
+        run: |
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: UX-06 visual, WCAG and navigation budgets (synthetic ERP tenant)
         run: pnpm exec playwright test tests/e2e/ux-visual-accessibility.spec.mjs
+      - name: Reset isolated Redis before Hotfix 574 Finance owner acceptance
+        run: |
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Hotfix 574 Finance owner acceptance
         run: pnpm exec playwright test tests/e2e/hotfix-574-finance-owner.spec.mjs
+      - name: Reset isolated Redis before Hotfix 576 Finance owner acceptance
+        run: |
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Hotfix 576 Finance owner acceptance
         run: pnpm exec playwright test tests/e2e/hotfix-576-finance-owner.spec.mjs
+      - name: Reset isolated Redis before Public Experience V2 isolated browser acceptance
+        run: |
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Public Experience V2 isolated browser acceptance
         run: pnpm exec playwright test tests/e2e/public-experience-v2.spec.mjs
       - name: Stop application
@@ -562,6 +641,12 @@ jobs:
         run: |
           if [ -f /tmp/dtsc-next.pid ]; then
             kill "$(cat /tmp/dtsc-next.pid)" || true
+          fi
+      - name: Stop isolated Redis REST proxy
+        if: always()
+        run: |
+          if [ -f /tmp/dtsc-ci-redis-rest.pid ]; then
+            kill "$(cat /tmp/dtsc-ci-redis-rest.pid)" || true
           fi
       - name: Upload browser diagnostics
         if: failure()
@@ -573,6 +658,7 @@ jobs:
             playwright-report
             test-results
             /tmp/dtsc-next.log
+            /tmp/dtsc-ci-redis-rest.log
       - name: Upload UX-06 visual evidence
         if: always()
         uses: actions/upload-artifact@v7

@@ -23,6 +23,9 @@ assert.equal(detectPublicChatMcpIntent("cherche sur le web documentation Model C
 assert.equal(detectPublicChatMcpIntent("Recherche web la documentation MCP")?.toolCode, "MCP_BRAVE_SEARCH_WEB");
 assert.equal(detectPublicChatMcpIntent("Cherche les dernières actualités sur Next.js")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
 assert.equal(detectPublicChatMcpIntent("What is the latest news about Vercel?")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
+assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités politiques de la République Démocratique du Congo ?")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
+assert.equal(detectPublicAgentSearchIntent("Quelles sont les actualités de notre entreprise SHOP BCN ?"), null);
+assert.equal(detectPublicChatMcpIntent("Explique la notion d’actualité politique"), null);
 assert.equal(detectPublicChatMcpIntent("Quels sont les prix des abonnements DTSC ?"), null, "No unrelated MCP call");
 assert.equal(detectPublicAgentSearchIntent("Cherche les dernières actualités sur Next.js")?.toolCode, "MCP_BRAVE_SEARCH_NEWS", "Explicit public news available to enterprise agents.");
 assert.equal(detectPublicAgentSearchIntent("Recherche web la documentation MCP")?.toolCode, "MCP_BRAVE_SEARCH_WEB", "Explicit public Web search available to enterprise agents.");
@@ -89,3 +92,7 @@ assert.equal(pkg.scripts["qa:hotfix-1102"], "node --experimental-strip-types scr
 assert.ok(pkg.scripts["qa:regression"].includes("qa-hotfix-1102-mcp-unavailable.mjs"));
 
 console.log("PASS #1102: standard-chat Time/Kinshasa + Brave Web/news intents, sensitive exclusion, audited Tool Gateway, in-process authenticated MCP SDK transport, external routes retained and Console live probe.");
+
+assert.equal(detectPublicChatMcpIntent("Quelle heure est-il à brazzaville ?"), null);
+assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités politiques de la RDC sans chercher sur le web ?"), null);
+assert.ok(agent.includes('if (externalBrave && (!explicitPublicSearch || explicitPublicSearch.toolCode !== toolCode))'), 'Every Brave call must use a matching explicit public user request');
