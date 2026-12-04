@@ -33,6 +33,17 @@ assert.equal(detectPublicChatMcpIntent("Recherche sur le web mon mot de passe"),
 assert.equal(detectPublicChatMcpIntent("cherche sur le web secret@test.example"), null, "Never send an email address to Brave");
 assert.equal(detectPublicChatMcpIntent("cherche sur le web mon compte bancaire"), null, "Never send private bank details to Brave");
 
+// CX1: exact public question from the reported incident, without "latest".
+const countryNews = "Quelles sont les actualités politiques de la République Démocratique du Congo ?";
+assert.deepEqual(detectPublicChatMcpIntent(countryNews), {
+  toolCode: "MCP_BRAVE_SEARCH_NEWS",
+  args: { query: "actualités politiques République démocratique du Congo", count: 5 },
+});
+assert.equal(detectPublicAgentSearchIntent(countryNews)?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
+assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités économiques en RDC ?")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
+assert.equal(detectPublicAgentSearchIntent("Quelles sont les actualités politiques de notre entreprise SHOP BCN ?"), null);
+assert.equal(detectPublicAgentSearchIntent("Quelles sont les actualités politiques de la RDC ? dossier patient 123456"), null);
+
 const handlerTime = read("lib/ai/mcp/public-knowledge-time-handler.ts");
 const handlerBrave = read("lib/ai/mcp/public-knowledge-brave-handler.ts");
 const routeTime = read("app/api/internal/mcp/time/route.ts");

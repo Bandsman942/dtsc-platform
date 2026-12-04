@@ -46,6 +46,17 @@ export function detectPublicChatMcpIntent(content: string): PublicChatMcpIntent 
     }
   }
 
+  // An unambiguous public-country question is an explicit news intent even
+  // without "latest". Keep the first expansion narrow: no private identifiers,
+  // appended instructions or arbitrary organization names can enter this path.
+  const publicCountryNews = /^(?:quelles?\s+sont\s+les\s+actualit[eé]s|donne(?:-moi)?\s+les\s+actualit[eé]s)\s+(politiques?|[eé]conomiques?|sociales?|sanitaires?)\s+(?:de\s+la|en|du|de)\s+(?:r[eé]publique\s+d[eé]mocratique\s+du\s+congo|rdc)\s*[?!.]?\s*$/iu.exec(text);
+  if (publicCountryNews && content.trim().length === text.length) {
+    return {
+      toolCode: "MCP_BRAVE_SEARCH_NEWS",
+      args: { query: "actualités " + publicCountryNews[1].toLocaleLowerCase("fr") + " République démocratique du Congo", count: 5 },
+    };
+  }
+
   const news = /(?:\bactualit[eé]s?\b|\bnouvelles?\b|\bnews\b)/i.test(text) &&
     /(?:\b(?:derni[eè]res?|r[eé]centes?|aujourd['’]hui|latest|breaking)\b|\b(?:sur|concernant|about|of)\b)/i.test(text);
   const explicitWeb = /\b(?:cherche|recherche|rechercher|chercher|trouve|trouver|search|look\s+up|find)\b.{0,70}\b(?:web|internet|en ligne|online|brave)\b/i.test(text) ||

@@ -1,0 +1,22 @@
+# CX1 — première tranche du hotfix #1239 (candidate, non livrée)
+
+Base main : `c85eb97935cbc3ecf89ca1afd6bb1a68630c9c28`, version 1.24.8. Candidate PATCH 1.24.9 uniquement pour cette tranche corrective; recalculer le bump si le périmètre devient feat ou si main avance.
+
+## Correctif
+La formulation « Quelles sont les actualités politiques de la République Démocratique du Congo ? » ne satisfaisait pas le détecteur étroit #1102. Le nouveau cas reconnaît les questions publiques FR portant sur les actualités politiques, économiques, sociales ou sanitaires de la RDC. La requête est reconstruite à partir d'une catégorie bornée et d'un pays constant. Aucun nouvel envoi de contexte RAG/CAG/ERP, aucune extension de droits, aucune modification du Tool Gateway, aucune certification MCP présumée. Les règles de confidentialité et de quota existantes restent applicables. La généralisation des intentions et des langues reste dans #1239.
+
+## Contrats et preuves
+- Test de régression ajouté au script existant `qa:hotfix-1102`, déjà inclus dans `qa:regression`.
+- Vérification comportementale isolée de huit cas effectuée sur la logique JS équivalente; elle ne remplace pas la compilation TS, le script complet, CI, ni l'appel Brave authentifié.
+- D2-01 à D2-06 : aucune modification de surface, de chiffre métier, de formulaire ou d'export dans cette tranche. D2-07 : preuves et exclusions explicites.
+- Pas de migration ni changement de dépendance.
+- Quality Gates et OWNER_E2E : NON EXÉCUTÉS à la préparation. Le clone local est inaccessible dans l'environnement d'intervention; CI requise. La PR doit rester draft et ne pas être fusionnée.
+- Recette : question exacte, sources Brave réelles si outil autorisé, refus privé, Time Kinshasa, panne/limite correctement signalée.
+- Rollback : revert de la PR après validation si nécessaire; aucune migration.
+
+## Programme
+- #1239 CX1 : runtime, MCP/ERP, messagerie riche et socle commun (25 % d'effort cible).
+- #1240 CX2 : harnais IA Design 2.0, flux événementiel, multimodal et réponses interactives (55 % cumul cible).
+- #1241 CX3 : Studio, recherche approfondie, preuves et collaboration (80 %).
+- #1242 CX4 : intelligence métier, simulations, radar, agents, gouvernance et certification (100 %).
+Ces pourcentages ne sont pas des mesures d'avancement. Les quatre issues portent les critères détaillés. Les fonctionnalités restantes de CX1, notamment Rich Messenger, ne sont pas livrées par cette tranche. Aucune nouvelle surface UI ne peut contourner le Design System 2.0 ou les règles locales.
