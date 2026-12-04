@@ -113,6 +113,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
       let lastProviderCode: string | null = null;
       let lastModelCode: string | null = null;
       let hasStructuredToolContext = messages.some((message) => message.role === "tool");
+      const successfulPlannedReads = new Set<string>();
       const activeElapsed = () => (input.activeDurationMs || 0) + (Date.now() - segmentStartedAt);
       const finish = async (result: AiAgentCompletion) => {
         await input.onFinished?.(result);
@@ -140,6 +141,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
             // Never place a read receipt in a user or system message.
             messages.push({ role: "assistant", content: "", toolCalls: [plannedToolCall] });
             messages.push({ role: "tool", toolCallId: plannedCallId, name: toolCode, content: buildAgentToolResultMessage({ toolCode, status: execution.status, ok: execution.ok, reasonCode: execution.reasonCode || null, result: execution.ok ? execution.result ?? null : null }) });
+            if (execution.ok) successfulPlannedReads.add(toolCode);
             plannedReceiptCount += 1;
           }
           hasStructuredToolContext = hasStructuredToolContext || plannedReceiptCount > 0;
@@ -168,7 +170,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
                 ? []
                 : providerTools.filter((tool) => {
                     const definition = authorizedByCode.get(tool.code)?.definition;
-                    return definition?.mode !== "READ" || readToolCallCount < maxReadTools;
+                    return !successfulPlannedReads.has(tool.code) && (definition?.mode !== "READ" || readToolCallCount < maxReadTools);
                   });
               routed = await routeAiStream({
                 requestedModel: input.requestedModel,

@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 durcissement de la recette (DRAFT)
+
+- Contrat transversal de non-rejeu étendu aux sites d'exécution autorisés, lecture de risque Télécom incluse et réduction des lectures répétées. Validation CI requise.
+
 ## 2026-12-04 — #1243 édition visuelle (DRAFT)
 
 - Mode visuel restreint dans la primitive RichTextEditor existante, conversion textuelle bornée et confirmation explicite, sans persistance HTML. Recette navigateur étendue.
