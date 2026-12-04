@@ -63,12 +63,16 @@ export async function validateHealthLabReferences(organizationId:string,data:Par
 }
 
 export async function createHealthLabRequest(organizationId:string,actorUserId:string,data:HealthLabInput){
-  const refs=await validateHealthLabReferences(organizationId,data);if(refs.error||!refs.patient||!refs.tests?.length)throw new Error("INVALID_REFERENCE");
-  const main=refs.tests.find(test=>test.id===data.mainTestId)!;
-  return prisma.$transaction(async tx=>{
+  return labTransaction(async tx=>{
+    const refs=await validateHealthLabReferences(organizationId,data,undefined,tx);if(refs.error||!refs.patient||!refs.tests?.length)throw new Error("INVALID_REFERENCE");
+    const main=refs.tests.find(test=>test.id===data.mainTestId);if(!main)throw new Error("INVALID_REFERENCE");
     const number=requestNumber();
     const legacy=await tx.enterpriseSectorRecord.create({data:{organizationId,sectorCode:"HEALTH_CARE",moduleCode:"LABORATORY",recordType:"LAB_REQUEST",title:`Examen · ${number}`,summary:null,status:"REQUESTED",priority:data.priority,assignedToUserId:nil(data.assignedLabStaffId),createdById:actorUserId,payloadJson:{patientRecordId:refs.patient!.legacyRecordId,consultationId:refs.consultation?.id||null,labRequestNumber:number}}});
-    const request=await tx.healthLabRequest.create({data:{organizationId,legacyRecordId:legacy.id,labRequestNumber:number,patientId:refs.patient!.id,consultationId:nil(data.consultationId),medicalRecordId:refs.medicalRecord?.id||null,requestedById:data.requestedById,assignedLabStaffId:nil(data.assignedLabStaffId),mainTestId:data.mainTestId,testLabel:main.labelFr,clinicalIndication:nil(data.clinicalIndication),medicalNotes:nil(data.medicalNotes),sampleType:data.sampleType,priority:data.priority,status:"REQUESTED",confidentialityLevel:data.confidentialityLevel,expectedSampleAt:data.expectedSampleAt,internalNotes:nil(data.internalNotes),laboratoryNotes:nil(data.laboratoryNotes),createdById:actorUserId,items:{create:refs.tests.map(test=>({organizationId,testCatalogId:test.id,testLabel:test.labelFr,sampleType:test.sampleType,unit:test.defaultUnit,referenceRange:test.referenceRange}))}}});
+    const request=await tx.healthLabRequest.create({data:{organizationId,legacyRecordId:legacy.id,labRequestNumber:number,patientId:refs.patient!.id,consultationId:nil(data.consultationId),medicalRecordId:refs.medicalRecord?.id||null,requestedById:data.requestedById,assignedLabStaffId:nil(data.assignedLabStaffId),mainTestId:data.mainTestId,testLabel:main.labelFr,clinicalIndication:nil(data.clinicalIndication),medicalNotes:nil(data.medicalNotes),sampleType:data.sampleType,priority:data.priority,status:"REQUESTED",confidentialityLevel:data.confidentialityLevel,expectedSampleAt:data.expectedSampleAt,internalNotes:nil(data.internalNotes),laboratoryNotes:nil(data.laboratoryNotes),createdById:actorUserId}});
+    // Composite tenant FK shares organizationId with the parent. Prisma nested
+    // unchecked create does not accept that scalar; explicit writes use the
+    // same transaction and retain the tenant constraint for every item.
+    await tx.healthLabRequestItem.createMany({data:refs.tests.map(test=>({organizationId,labRequestId:request.id,testCatalogId:test.id,testLabel:test.labelFr,sampleType:test.sampleType,unit:test.defaultUnit,referenceRange:test.referenceRange}))});
     await tx.healthLabEvent.create({data:{organizationId,labRequestId:request.id,eventType:"CREATED",summary:"Demande laboratoire créée.",toStatus:"REQUESTED",actorUserId}});
     return request;
   });

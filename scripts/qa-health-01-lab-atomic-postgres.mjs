@@ -9,7 +9,8 @@ const prisma=new PrismaClient();
 const key=randomUUID(),org="qa-lab-"+key,other="qa-lab-other-"+key;
 const actor="qa-lab-a-"+key,second="qa-lab-b-"+key;
 const patients=[],consultations=[],records=[];
-const requestIds=[];
+const requestIds=[],legacyIds=[];
+let catalog=[];
 const createPatient=async(organizationId,tag)=>{
   const patient=await prisma.healthPatient.create({data:{organizationId,patientNumber:tag,fullName:"FICTITIOUS_QA",sex:"F",phonePrimary:"TEST",address:"TEST",emergencyContactName:"TEST",emergencyContactRelationship:"TEST",emergencyContactPhone:"TEST",createdById:actor}});
   patients.push(patient.id);
@@ -19,9 +20,27 @@ const createPatient=async(organizationId,tag)=>{
   records.push(record.id);
   return {patient,consultation,record};
 };
-const makeRequest=async(status,person,organizationId=org)=>{
-  const r=await prisma.healthLabRequest.create({data:{organizationId,labRequestNumber:randomUUID(),patientId:person.patient.id,consultationId:person.consultation.id,medicalRecordId:person.record.id,requestedById:actor,testLabel:"FICTITIOUS_TEST",sampleType:"BLOOD",status,createdById:actor,items:{create:[{organizationId,testLabel:"TEST_A",sampleType:"BLOOD",status,resultText:status==="PENDING_VALIDATION"?"A":null},{organizationId,testLabel:"TEST_B",sampleType:"BLOOD",status,resultText:status==="PENDING_VALIDATION"?"B":null}]}}});
-  requestIds.push(r.id);return r;
+const makeRequest=async(status,person)=>{
+  const r=await plain.createHealthLabRequest(org,actor,{
+    patientId:person.patient.id,consultationId:person.consultation.id,requestedById:actor,
+    mainTestId:catalog[0].id,testIds:catalog.map(x=>x.id),sampleType:"BLOOD",
+    priority:"ROUTINE",confidentialityLevel:"MEDICAL_STANDARD",
+  });
+  requestIds.push(r.id);legacyIds.push(r.legacyRecordId);
+  const created=await snapshot(r.id);
+  assert.equal(created.items.length,2);
+  assert.deepEqual(created.items.map(x=>x.testCatalogId).sort(),catalog.map(x=>x.id).sort());
+  assert.equal(created.events.length,1);
+  assert.equal(created.medicalRecordId,person.record.id);
+  if(status!=="REQUESTED"){
+    // Fixture setup only: advance to a valid pending state using the real
+    // service. Never bypass the service in the scenarios being certified.
+    await plain.actionHealthLabRequest(org,r.id,actor,{action:"collect_sample",sampleType:"BLOOD"});
+    await plain.actionHealthLabRequest(org,r.id,actor,{action:"start_analysis"});
+    await plain.actionHealthLabRequest(org,r.id,actor,{action:"enter_result",itemResults:created.items.map((item,index)=>({itemId:item.id,resultText:"BASE"+index}))});
+  }
+  assert.equal((await snapshot(r.id)).status,status);
+  return r;
 };
 const snapshot=id=>prisma.healthLabRequest.findUniqueOrThrow({where:{id},include:{items:{orderBy:{id:"asc"}},events:{orderBy:{createdAt:"asc"}}}});
 const plain=workflowTestLoader({"@/lib/prisma":{prisma}})("@/lib/health-laboratory");
@@ -56,6 +75,13 @@ async function assertRace(id,first,secondCall){
 try{
   await prisma.user.createMany({data:[actor,second].map(id=>({id,name:"FICTITIOUS_QA_ACTOR",email:id+"@example.invalid",passwordHash:"TEST_ONLY"}))});
   await prisma.organization.createMany({data:[org,other].map(id=>({id,name:"FICTITIOUS_QA_TENANT",status:"ACTIVE"}))});
+  const dept=await prisma.enterpriseDepartment.create({data:{organizationId:org,departmentCode:"QA_LAB",labelFr:"QA",labelEn:"QA"}});
+  const position=await prisma.enterprisePosition.create({data:{organizationId:org,positionCode:"LAB_TECHNICIAN",labelFr:"QA",labelEn:"QA",departmentId:dept.id}});
+  for(const userId of [actor,second]){
+    const member=await prisma.organizationMember.create({data:{organizationId:org,userId,status:"ACTIVE"}});
+    await prisma.healthStaffAssignment.create({data:{organizationId:org,organizationMemberId:member.id,userId,enterprisePositionId:position.id,enterpriseDepartmentId:dept.id,createdById:actor}});
+  }
+  for(const code of ["QA_A","QA_B"])catalog.push(await prisma.healthLabTestCatalog.create({data:{organizationId:org,code,labelFr:code,category:"BIOCHEMISTRY",sampleType:"BLOOD",createdById:actor}}));
   const a=await createPatient(org,"A"),b=await createPatient(org,"B"),c=await createPatient(other,"C");
   const sample=await makeRequest("REQUESTED",a);
   const sampled=await assertRace(sample.id,
@@ -100,6 +126,12 @@ try{
   await prisma.healthLabEvent.deleteMany({where:{organizationId:{in:[org,other]},labRequestId:{in:requestIds}}});
   await prisma.healthLabRequestItem.deleteMany({where:{organizationId:{in:[org,other]},labRequestId:{in:requestIds}}});
   await prisma.healthLabRequest.deleteMany({where:{organizationId:{in:[org,other]},id:{in:requestIds}}});
+  await prisma.enterpriseSectorRecord.deleteMany({where:{organizationId:org,id:{in:legacyIds}}});
+  await prisma.healthLabTestCatalog.deleteMany({where:{organizationId:org,id:{in:catalog.map(x=>x.id)}}});
+  await prisma.healthStaffAssignment.deleteMany({where:{organizationId:org,userId:{in:[actor,second]}}});
+  await prisma.organizationMember.deleteMany({where:{organizationId:org,userId:{in:[actor,second]}}});
+  await prisma.enterprisePosition.deleteMany({where:{organizationId:org,positionCode:"LAB_TECHNICIAN"}});
+  await prisma.enterpriseDepartment.deleteMany({where:{organizationId:org,departmentCode:"QA_LAB"}});
   await prisma.healthMedicalRecord.deleteMany({where:{id:{in:records},organizationId:{in:[org,other]}}});
   await prisma.healthConsultation.deleteMany({where:{id:{in:consultations},organizationId:{in:[org,other]}}});
   await prisma.healthPatient.deleteMany({where:{id:{in:patients},organizationId:{in:[org,other]}}});
