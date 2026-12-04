@@ -1,3 +1,7 @@
+## 2026-12-04 — #1212 lot 2D.3s (DRAFT)
+
+- Recette FX isolée et validation immuable des conditions historiques par l'approbateur.
+
 ## 2026-12-04 — #1212 lot 2D.3r (DRAFT)
 
 - Correction de chronologie du retour FX le jour de réception et ajout du scénario réel de rapprochement historique.

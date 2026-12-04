@@ -178,6 +178,9 @@ export async function proveDispatchedSupplierReturnFxBasisTx(
   ]);
   if(new Set([stock.id,clearing.id,payable.id]).size!==3||stock.id!==dispatchStock.id||
     [invoiceClearing.id,dispatchClearing.id,creditClearing.id].some(id=>id!==clearing.id)||payable.id!==creditPayable.id)return fail();
+  const {assertReviewedSupplierReturnFxTerms}=await import("@/lib/enterprise/accounting/supplier-return-fx-frozen-basis");
+  assertReviewedSupplierReturnFxTerms(reviewed,{functionalCurrencyCode:functional,rate:rate.toFixed(),functionalAmount:plan.stockFunctional.toFixed(),
+    receiptJournalId:receiptJournal.id,invoiceJournalId:bill.id,stockAccountId:stock.id,clearingAccountId:clearing.id,payableAccountId:payable.id});
   const exactPair=(entry:Journal,debitId:string,creditId:string,amount:Prisma.Decimal,total:Prisma.Decimal,inventory:boolean)=>
     entry.lines.length===2&&entry.totalDebit.eq(total)&&entry.totalCredit.eq(total)&&
     entry.lines.every(l=>l.organizationId===organizationId&&l.journalEntryId===entry.id&&

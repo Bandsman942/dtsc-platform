@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
+import { workflowTestLoader } from "../../scripts/lib/workflow-test-loader.mjs";
 
 const prisma = new PrismaClient();
 const baseUrl = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
@@ -16,9 +17,9 @@ function testPasswordHash(password) {
   return `pbkdf2:210000:${salt}:${pbkdf2Sync(password, salt, 210000, 32, "sha256").toString("base64url")}`;
 }
 
-async function signIn(context, email, password) {
+async function signIn(context, email, password, targetOrganizationId=organizationId) {
   const response = await context.request.post(`${baseUrl}/api/auth/sign-in`, {
-    data: { email, password, organizationId, next: "/enterprise-modules/RETAIL_POS" },
+    data: { email, password, organizationId:targetOrganizationId, next: "/enterprise-modules/RETAIL_POS" },
     headers: { origin: baseUrl, referer: `${baseUrl}/auth/sign-in` },
   });
   expect(response.status(), `Sign-in ${email}: ${await response.text()}`).toBe(200);
@@ -3896,8 +3897,39 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
     // First isolated historical FX supplier return. Actual receipt, valuation,
     // posting, independent approval, dispatch and credit HTTP transitions;
     // only master/source documents are fixture-created, never ledger proof.
+    const fxBaselineOrganization=organizationId, fxBaselineFixture=fixture;
     {
+      // A deliberately isolated contract cannot be certified in a tenant
+      // populated by the preceding tax/capitalization and manual GL cases.
+      // Preserve all existing journals and use a separate disposable tenant.
       const key=historyKey+"-HISTORICAL-FX";
+      const organizationId=key.toLowerCase();
+      const base="/api/enterprise/"+organizationId;
+      const {owner,settler,currencyCode}=fxBaselineFixture;
+      const subscription=await prisma.organizationSubscription.findFirstOrThrow({where:{organizationId:fxBaselineOrganization,status:"ACTIVE"}});
+      const enabledModules=await prisma.enterpriseModule.findMany({where:{organizationId:fxBaselineOrganization},select:{moduleCode:true,labelFr:true,labelEn:true,moduleCategory:true,isEnabled:true,isCore:true,requiresPlanLevel:true,sortOrder:true}});
+      await prisma.organization.create({data:{id:organizationId,name:"Isolated historical FX acceptance",slug:organizationId,organizationType:"CLIENT",status:"ACTIVE",sector:"COMMERCE_RETAIL",sectorCode:"COMMERCE_RETAIL",timezone:"Africa/Kinshasa",createdByDtscUserId:owner.id}});
+      await prisma.organizationMember.createMany({data:[{organizationId,userId:owner.id,role:"OWNER",status:"ACTIVE",joinedAt:new Date()},{organizationId,userId:settler.id,role:"ADMIN_ENTREPRISE",status:"ACTIVE",joinedAt:new Date()}]});
+      await prisma.organizationSubscription.create({data:{organizationId,planId:subscription.planId,status:"ACTIVE",startedAt:new Date(Date.now()-86400000),expiresAt:new Date(Date.now()+86400000),createdByDtscUserId:owner.id,updatedByDtscUserId:owner.id}});
+      await prisma.enterpriseModule.createMany({data:enabledModules.map(row=>({...row,organizationId}))});
+      await prisma.enterpriseRetailConfiguration.create({data:{organizationId,createdByUserId:owner.id,settingsJson:{invoiceCheckoutEnabled:true,siteStaffIsolationEnabled:false}}});
+      await prisma.enterpriseFinanceConfiguration.create({data:{organizationId,functionalCurrencyCode:currencyCode,inventoryValuationMethod:"WEIGHTED_AVERAGE",automaticPostingEnabled:true,createdByUserId:owner.id}});
+      const setup=workflowTestLoader({"@/lib/prisma":{prisma},"@/lib/enterprise/workflows/domain-events":{enqueueWorkflowDomainEvent:async()=>{}}});
+      const {ensureDefaultSystemAccountingBaselineTx}=setup("@/lib/enterprise/accounting/chart-template-application-service");
+      await prisma.$transaction(tx=>ensureDefaultSystemAccountingBaselineTx(tx,organizationId,owner.id),{isolationLevel:"Serializable",timeout:30000});
+      const now=new Date(),year=now.getUTCFullYear();
+      const startDate=new Date(Date.UTC(year-1,11,31)),endDate=new Date(Date.UTC(year+1,0,2)-1);
+      const fiscal=await prisma.enterpriseFiscalYear.create({data:{organizationId,code:"FX-ACCEPTANCE",startDate,endDate,status:"OPEN",createdByUserId:owner.id,openedAt:now}});
+      await prisma.enterpriseFiscalPeriod.create({data:{organizationId,fiscalYearId:fiscal.id,code:"FX-OPEN",startDate,endDate,status:"OPEN",createdByUserId:owner.id}});
+      const site=await prisma.enterpriseSite.create({data:{organizationId,code:"FX-SITE",name:"FX acceptance site",siteType:"STORE",timezone:"Africa/Kinshasa",createdByUserId:owner.id}});
+      const warehouse=await prisma.enterpriseWarehouse.create({data:{organizationId,siteId:site.id,code:"FX-WH",name:"FX acceptance warehouse",createdByUserId:owner.id}});
+      const unit=await prisma.enterpriseUnitOfMeasure.create({data:{organizationId,code:"UNIT",name:"Unit",decimalScale:0}});
+      const fixture={owner,settler,currencyCode,site,warehouse,product:{unitOfMeasureId:unit.id}};
+      const context={owner:await browser.newContext({baseURL:baseUrl}),settler:await browser.newContext({baseURL:baseUrl})};
+      try {
+      await Promise.all([signIn(context.owner,ownerEmail,ownerPassword,organizationId),signIn(context.settler,settlerEmail,cashierPassword,organizationId)]);
+      expect(await prisma.enterpriseJournalEntry.count({where:{organizationId}})).toBe(0);
+      const patchLot=async(ctx,data)=>{const res=await ctx.request.patch(base+"/inventory/lots",{data,headers:{origin:baseUrl,referer:baseUrl+"/enterprise-modules/INVENTORY_LOGISTICS"}});return {status:res.status(),body:await res.json().catch(()=>null)};};
       const fxCurrency=fixture.currencyCode==="CDF"?"USD":"CDF";
       const fxContextResponse=await context.owner.request.get(base+"/business-context");
       expect(fxContextResponse.status()).toBe(200);
@@ -3915,8 +3947,8 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       await prisma.enterpriseSupplierPartyLink.create({data:{organizationId,supplierId:fxSupplier.id,businessPartyId:fxParty.id,createdByUserId:fixture.owner.id}});
       const product=await prisma.enterpriseCatalogItem.create({data:{organizationId,code:key,sku:key,name:"Isolated foreign acquisition",normalizedName:key.toLowerCase(),itemType:"PRODUCT",unitOfMeasureId:fixture.product.unitOfMeasureId,indicativeCost:7,currency:fxCurrency,taxable:false,trackInventory:true,createdByUserId:fixture.owner.id}});
       const stockItem=await prisma.enterpriseInventoryItem.create({data:{organizationId,catalogItemId:product.id,lotTracking:true,expiryTracking:true,createdByUserId:fixture.owner.id}});
-      const purchase=await orderForPurchase(product,10,"HISTORICAL-FX",fxSupplier.id);
-      await prisma.enterprisePurchase.update({where:{id:purchase.id},data:{currency:fxCurrency}});
+      const purchase=await prisma.enterprisePurchase.create({data:{organizationId,reference:key,title:"Isolated FX receipt",status:"ORDERED",supplierId:fxSupplier.id,requestedByUserId:owner.id,buyerUserId:owner.id,currency:fxCurrency,subtotalAmount:70,totalAmount:70,orderedAt:new Date(),createdByUserId:owner.id,items:{create:{description:product.name,quantity:10,unit:"UNIT",unitPrice:7,lineSubtotal:70,taxAmount:0,lineTotal:70}}},include:{items:true}});
+      await prisma.enterprisePurchaseItemCatalogLink.create({data:{organizationId,purchaseItemId:purchase.items[0].id,catalogItemId:product.id,unitOfMeasureId:unit.id,expectedItemType:"GOODS"}});
       const path=base+"/purchases/"+purchase.id;
       const received=await post(context.owner,path+"/receive",{revision:purchase.revision,receivedAt:new Date().toISOString(),warehouseId:fixture.warehouse.id,items:[{purchaseItemId:purchase.items[0].id,quantityReceived:10}],lotAllocations:[{purchaseItemId:purchase.items[0].id,batches:[{lotNumber:key,productionDate:null,expiryDate:allocationPayload.allocations[0].expiryDate,quantity:10}]}]});
       expect(received.status,JSON.stringify(received.body)).toBe(201);
@@ -3934,6 +3966,8 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       expect(posted.status,JSON.stringify(posted.body)).toBe(200);
       const billJournal=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:invoice.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:"POSTED"},include:{lines:true}});
       expect(billJournal.totalDebit.eq(175)).toBe(true);
+      expect(await prisma.enterpriseJournalEntry.count({where:{organizationId,status:"POSTED"}})).toBe(2);
+      expect(receiptJournal.lines).toHaveLength(2);expect(billJournal.lines).toHaveLength(2);
       const isolate=await patchLot(context.owner,{id:origin.stockLotId,revision:origin.stockLot.revision,status:"QUARANTINED",qualityReason:"Defect isolated before FX supplier return"});
       expect(isolate.status,JSON.stringify(isolate.body)).toBe(200);
       // A different current rate must not reprice the receipt or the payable.
@@ -3947,6 +3981,7 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       const coordination=await context.settler.request.get(base+"/approvals/"+submitted.body.approvalId+"/coordination");
       expect(coordination.status()).toBe(200);
       const review=await coordination.json();
+      expect(review.versions[0].snapshotJson.historicalFx).toMatchObject({functionalCurrencyCode:fixture.currencyCode,rate:"2.5",functionalAmount:"35",receiptJournalId:receiptJournal.id,invoiceJournalId:billJournal.id});
       const decision=await post(context.settler,base+"/approvals/"+submitted.body.approvalId+"/actions",{action:"APPROVE",revision:review.approval.revision,reviewedVersionId:review.versions[0].id});
       expect(decision.status,JSON.stringify(decision.body)).toBe(200);
       const approved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id}});
@@ -3989,6 +4024,7 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
       // Restore only disposable test rate rows, leaving immutable snapshots.
       await prisma.enterpriseExchangeRate.deleteMany({where:{organizationId,id:{in:[originalRate.id,changedRate.id]}}});
       console.log("#1212 historical FX: same-day real receipt, dispatch 14 / 35, credit 14 / 35, quantity 8 and payable 56");
+      }finally{await Promise.all([context.owner.close(),context.settler.close()]);}
     }
 
     // Three equal-cost lots of one unit: independent 3-decimal rounding

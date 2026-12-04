@@ -129,7 +129,10 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
         unitCost:receiptValue.unitCost,creditUnitPrice:invoiceItem.unitPrice,commercial:null,exactTotalCostBasis:false,
         totalCost,recoverableTaxAmount:zero,nonrecoverableTaxAmount:zero,creditTotal:totalCost,historicalFx:true as const,
         historicalFxAccountingDate:date,historicalFxRate:source.historicalRates.receipt,historicalFxFunctionalCurrencyCode:config.functionalCurrencyCode,
-        historicalFxFunctionalAmount:source.plan.stockFunctional};
+        historicalFxFunctionalAmount:source.plan.stockFunctional,
+        historicalFxReview:{functionalCurrencyCode:source.plan.functionalCurrencyCode,rate:source.historicalRates.receipt.toFixed(),
+          functionalAmount:source.plan.stockFunctional.toFixed(),receiptJournalId:source.receiptJournalId,invoiceJournalId:source.invoiceJournalId,
+          stockAccountId:source.stockAccountId,clearingAccountId:source.clearingAccountId,payableAccountId:source.payableAccountId}};
     }catch(error){
       if(error instanceof EnterpriseAccountingError)blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
       throw error;

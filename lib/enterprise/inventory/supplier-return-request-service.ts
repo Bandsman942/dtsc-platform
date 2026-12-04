@@ -128,6 +128,7 @@ export async function submitSupplierReturnRequest(organizationId: string, purcha
         supplierInvoiceReference: check.invoice.number, quantity: request.quantity.toFixed(), unitCost: request.unitCost.toFixed(), stockValue: request.totalCost.toFixed(), recoverableTaxAmount: request.recoverableTaxAmount.toFixed(), totalAmount: request.totalCost.plus(request.recoverableTaxAmount).toFixed(),
         ...(check.commercial ? { commercialQuantity: check.commercial.commercialQuantity.toFixed(), commercialUnitCode: check.commercial.commercialUnitCode, commercialUnitPrice: check.commercial.commercialUnitPrice.toFixed(), commercialConversionFactor: check.commercial.commercialConversionFactor.toFixed(), commercialConversionId: check.commercial.commercialConversionId } : {}),
         ...(claimPlan.settlementClaimAmount ? {settlementPayableAmount:claimPlan.settlementPayableAmount!.toFixed(),settlementClaimAmount:claimPlan.settlementClaimAmount.toFixed()} : {}),
+        ...(check.historicalFx?{historicalFx:check.historicalFxReview}:{}),
         currency: request.currencyCode, reason: request.reason, revision: request.revision },
     } });
     await tx.enterpriseEntityLink.create({ data: { organizationId, sourceModule: "SUPPLIERS_PURCHASES", sourceEntityType: SUPPLIER_RETURN_TARGET, sourceEntityId: request.id,
@@ -167,6 +168,10 @@ export async function decideSupplierReturnRequest(args: { organizationId: string
         check.invoice.id !== request.supplierInvoiceId || check.invoiceItem.id !== request.supplierInvoiceItemId || check.invoice.supplierId !== request.supplierId ||
         check.receiptValue.id !== request.receiptAccountingEventId || check.originLayer.id !== request.originCostLayerId ||
         Boolean(request.exactTotalCostBasis)!==Boolean(check.exactTotalCostBasis) || !matchesCommercialTerms(request, check) || !check.unitCost.equals(request.unitCost) || !check.totalCost.equals(request.totalCost) || !check.recoverableTaxAmount.equals(request.recoverableTaxAmount) || check.currencyCode !== request.currencyCode) throw new EnterpriseDomainConflictError("SUPPLIER_RETURN_CONFLICT");
+      if(check.historicalFx){
+        const {assertReviewedSupplierReturnFxTerms}=await import("@/lib/enterprise/accounting/supplier-return-fx-frozen-basis");
+        assertReviewedSupplierReturnFxTerms(version.snapshotJson,check.historicalFxReview);
+      }
       await assertFrozenSupplierReturnClaimPlanTx(tx, organizationId, check.invoice, check.creditTotal, check.currencyCode, new Date(), request);
     }
     const status = args.action === "APPROVE" ? "APPROVED" : args.action === "REJECT" ? "REJECTED" : "CANCELLED";

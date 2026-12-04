@@ -4,6 +4,14 @@ import { prepareUntouchedSupplierReturnFxJournalsTx } from "@/lib/enterprise/acc
 
 const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
 
+type FxReviewTerms={functionalCurrencyCode:string;rate:string;functionalAmount:string;receiptJournalId:string;invoiceJournalId:string;stockAccountId:string;clearingAccountId:string;payableAccountId:string};
+export function assertReviewedSupplierReturnFxTerms(reviewed:Prisma.JsonValue,expected:FxReviewTerms){
+  if(!reviewed||typeof reviewed!=="object"||Array.isArray(reviewed))return fail();
+  const terms=reviewed.historicalFx;
+  if(!terms||typeof terms!=="object"||Array.isArray(terms)||Object.keys(terms).length!==Object.keys(expected).length||
+    Object.entries(expected).some(([key,value])=>terms[key]!==value))return fail();
+}
+
 // Transaction-local provenance: a structurally identical object or a proof
 // obtained in another transaction must not authorize historical posting.
 const frozenAuthorities=new WeakMap<object,{tx:Prisma.TransactionClient;organizationId:string;actorUserId:string;requestId:string;revision:number}>();
@@ -81,6 +89,9 @@ export async function freezeApprovedSupplierReturnFxBasisTx(
   if(source.ledgerEvidence.basis!=="ISOLATED_ORIGINAL_ENTRIES"||
     source.ledgerEvidence.originalLedgerLines!==4||source.ledgerEvidence.otherLedgerLines!==0||
     source.ledgerEvidence.otherInvoiceIds.length||source.ledgerEvidence.otherAcquisitionIds.length)return fail();
+  assertReviewedSupplierReturnFxTerms(reviewed,{functionalCurrencyCode:source.plan.functionalCurrencyCode,rate:source.historicalRates.receipt.toFixed(),
+    functionalAmount:source.plan.stockFunctional.toFixed(),receiptJournalId:source.receiptJournalId,invoiceJournalId:source.invoiceJournalId,
+    stockAccountId:source.stockAccountId,clearingAccountId:source.clearingAccountId,payableAccountId:source.payableAccountId});
   const key={organizationId,sourceEntityType:"EnterpriseSupplierReturnRequest",sourceEntityId:locked.id,
     sourceCurrencyCode:source.plan.currencyCode,targetCurrencyCode:source.plan.functionalCurrencyCode};
   const data={...key,rate:source.historicalRates.receipt,rateDate:source.sourceAccountingDates.receipt,

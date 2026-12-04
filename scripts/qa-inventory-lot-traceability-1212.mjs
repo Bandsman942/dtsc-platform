@@ -816,7 +816,8 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
     supplierId:"fx-supplier",inventoryItemId:"fx-item",warehouseId:"fx-wh",stockLotId:"fx-lot",storageLocationId:null,
     receiptAccountingEventId:"fx-event",originCostLayerId:"fx-layer",currencyCode:"USD",quantity:d(2),unitCost:d(7),totalCost:d(14),
     exactTotalCostBasis:false,recoverableTaxAmount:d(0),commercialCapitalizedTax:d(0)};
-  const reviewed={reference:approved.reference,reason:approved.reason,currency:"USD",revision:1,quantity:"2",unitCost:"7",stockValue:"14",recoverableTaxAmount:"0",totalAmount:"14"};
+  const reviewed={reference:approved.reference,reason:approved.reason,currency:"USD",revision:1,quantity:"2",unitCost:"7",stockValue:"14",recoverableTaxAmount:"0",totalAmount:"14",
+    historicalFx:{functionalCurrencyCode:"CDF",rate:"2800.125",functionalAmount:"39201.75",receiptJournalId:"fx-stock-j",invoiceJournalId:"fx-bill-j",stockAccountId:"INVENTORY",clearingAccountId:"GOODS_RECEIVED_CLEARING",payableAccountId:"ACCOUNTS_PAYABLE"}};
   const reviewedVersion={id:"fx-version",organizationId:"org-a",approvalId:"fx-approval",versionNumber:1,submittedByUserId:"requester",submittedAt:day,snapshotJson:reviewed};
   let activeRequest=approved,activeVersion=reviewedVersion,decisionVersion=reviewedVersion.id,approver="approver",decisions=1,competingReturns=0,storedSnapshot=null,writes=0,locks=0;
   tx.enterpriseSupplierReturnRequest.findFirst=async({where})=>{assert.equal(where.organizationId,"org-a");assert.equal(where.id,"fx-request");return activeRequest;};
@@ -849,6 +850,12 @@ console.log("Weighted-average cost-layer quantity allocation: exact residual, de
   const previewKey="@/lib/enterprise/accounting/supplier-return-fx-journal-plan",previousPreview=mocks[previewKey];
   mocks[previewKey]=preview;
   const freeze=load("lib/enterprise/accounting/supplier-return-fx-frozen-basis.ts");
+  const previousFrozenModule=mocks["@/lib/enterprise/accounting/supplier-return-fx-frozen-basis"];
+  mocks["@/lib/enterprise/accounting/supplier-return-fx-frozen-basis"]=freeze;
+  for(const [key,value] of Object.entries(reviewed.historicalFx)){
+    assert.throws(()=>freeze.assertReviewedSupplierReturnFxTerms({...reviewed,historicalFx:{...reviewed.historicalFx,[key]:value+"-altered"}},reviewed.historicalFx),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
+  }
+  assert.throws(()=>freeze.assertReviewedSupplierReturnFxTerms({...reviewed,historicalFx:undefined},reviewed.historicalFx),{code:"SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED"});
   mocks[previewKey]=previousPreview;
   const freezeInput={requestId:"fx-request",revision:2,dispatchDate:input.dispatchDate};
   const doFreeze=()=>freeze.freezeApprovedSupplierReturnFxBasisTx(tx,"org-a","requester",freezeInput);
