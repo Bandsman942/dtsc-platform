@@ -73,7 +73,7 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     await visual.fill("Texte visuel 1243");
     await dialog.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
     await expect(editor).toHaveValue("Texte visuel 1243");
-    await editor.fill("**Rapport 1243**\n\n| Date | USD |\n| --- | --- |\n| 04/12 | 10 |\n\n++Souligné++ et ==Vérifier==\n\n[[color:red]]Alerte[[/color]]\n\n<script>window.__qa1243Executed=1</script>");
+    await editor.fill("**Rapport 1243**\n\n| Date | USD |\n| --- | --- |\n| 04/12 | 10 |\n\n++Souligné++ et ==Vérifier==\n\n[[color:red]]Alerte[[/color]]\n\n[[math:x^{2}+1]]\n\n<script>window.__qa1243Executed=1</script>");
     const sent = await editor.inputValue();
     const request = page.waitForResponse(response => response.url().endsWith("/api/collaborators/groups/" + first + "/messages") && response.request().method() === "POST");
     await pane.getByRole("button", {name:/^(Envoyer|Send)$/i}).click();
@@ -86,6 +86,7 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     await expect(message.getByRole("cell",{name:"10",exact:true})).toBeVisible();
     await expect(message.locator("u")).toHaveText("Souligné");
     await expect(message.locator("mark")).toHaveText("Vérifier");
+    await expect(message.locator("math msup")).toBeVisible();
     await expect(message.getByText("Alerte",{exact:true})).toBeVisible();
     expect(await page.evaluate(() => window.__qa1243Executed)).toBeUndefined();
     const data = await context.request.get(baseUrl + "/api/collaborators/groups/" + first + "/messages");

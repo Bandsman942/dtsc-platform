@@ -97,6 +97,7 @@ function escapeText(text: string) {
 /** Generate editor markup solely from text tokens, never user-supplied HTML. */
 export function collaborationTextToEditorHtml(text: string): string {
   const inline = (source: string) => parseCollaborationInline(source).map(part => {
+    if (part.kind === "math") return escapeText("[[math:" + part.text + "]]");
     const body = escapeText(part.text).replace(/\n/g,"<br>");
     if (part.kind === "color") return '<span style="color:' + COLOR_HEX[part.color] + '">' + body + '</span>';
     const tag = ({strong:"strong",em:"em",strike:"s",underline:"u",highlight:"mark",code:"code"} as const)[part.kind as "strong"|"em"|"strike"|"underline"|"highlight"|"code"];

@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 formules bornées (DRAFT)
+
+- Formules MathML à grammaire fermée, bouton d'insertion et recette enrichie. Aucun moteur LaTeX complet.
+
 ## 2026-12-04 — #1243 brouillons privés (DRAFT)
 
 - Sauvegarde/restauration/suppression explicites du texte par membership, migration additive, conflit de version et contrôle d'accès, test navigateur étendu.

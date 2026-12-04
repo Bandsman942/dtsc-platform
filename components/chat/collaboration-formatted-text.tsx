@@ -1,8 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
+import { parseCollaborationMath, type FormulaNode } from "@/lib/collaboration-math";
 import { parseCollaborationInline, parseCollaborationText, type CollaborationColor } from "@/lib/collaboration-text-format";
 import { cn } from "@/lib/utils";
+
+function formulaElement(node:FormulaNode):ReactNode {
+  if(node.kind === "row") return createElement("mrow",null,...node.children.map(formulaElement));
+  if(node.kind === "fraction" || node.kind === "power" || node.kind === "subscript") return createElement(node.kind === "fraction"?"mfrac":node.kind === "power"?"msup":"msub",null,formulaElement(node.left),formulaElement(node.right));
+  if(node.kind === "root") return createElement("msqrt",null,formulaElement(node.child));
+  if("text" in node) return createElement(node.kind === "number"?"mn":node.kind === "symbol"?"mi":"mo",null,node.text);
+  return null;
+}
 
 const COLOR_STYLES: Record<CollaborationColor, string> = {
   blue: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-100",
@@ -17,6 +26,10 @@ const COLOR_STYLES: Record<CollaborationColor, string> = {
 export function CollaborationFormattedText({ content, renderText = (text) => text }: { content: string; renderText?: (text: string) => ReactNode }) {
   function renderInline(content: string) {
     return parseCollaborationInline(content).map((part, index) => {
+      if (part.kind === "math") {
+        const formula = parseCollaborationMath(part.text);
+        return formula ? <span key={index} className="inline-block max-w-full overflow-x-auto align-middle" aria-label={part.text}>{createElement("math",{xmlns:"http://www.w3.org/1998/Math/MathML"},formulaElement(formula))}</span> : <span key={index}>{`[[math:${part.text}]]`}</span>;
+      }
       if (part.kind === "code") return <code key={index} className="rounded bg-current/10 px-1 font-mono">{part.text}</code>;
       const children = renderText(part.text);
       if (part.kind === "color") return <span key={index} className={cn("rounded-sm px-0.5", COLOR_STYLES[part.color])}>{children}</span>;

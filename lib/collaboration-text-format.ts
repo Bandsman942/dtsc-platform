@@ -81,17 +81,19 @@ export function parseCollaborationText(content: string): CollaborationTextBlock[
 
 export const COLLABORATION_COLORS = ["blue", "green", "red", "amber", "violet"] as const;
 export type CollaborationColor = typeof COLLABORATION_COLORS[number];
-export type CollaborationInline = { kind: "text" | "strong" | "em" | "strike" | "code" | "underline" | "highlight"; text: string } | {kind: "color"; color: CollaborationColor; text: string};
+export type CollaborationInline = { kind: "text" | "strong" | "em" | "strike" | "code" | "underline" | "highlight" | "math"; text: string } | {kind: "color"; color: CollaborationColor; text: string};
 
 export function parseCollaborationInline(text: string): CollaborationInline[] {
   const result: CollaborationInline[] = [];
-  const expression = /(\[\[color:(blue|green|red|amber|violet)\]\]([^\[\]\n]+)\[\[\/color\]\]|`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|(?<![\p{L}\p{N}+])\+\+([^\s+\n](?:[^+\n]*[^\s+\n])?)\+\+(?![\p{L}\p{N}+])|(?<![\p{L}\p{N}=])==([^\s=\n](?:[^=\n]*[^\s=\n])?)==(?![\p{L}\p{N}=])|(?<![\p{L}\p{N}*])\*((?!\s)[^*\n]*?[^\s*])\*(?![\p{L}\p{N}*]))/gu;
+  const expression = /(\[\[color:(blue|green|red|amber|violet)\]\]([^\[\]\n]+)\[\[\/color\]\]|`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|(?<![\p{L}\p{N}+])\+\+([^\s+\n](?:[^+\n]*[^\s+\n])?)\+\+(?![\p{L}\p{N}+])|(?<![\p{L}\p{N}=])==([^\s=\n](?:[^=\n]*[^\s=\n])?)==(?![\p{L}\p{N}=])|(?<![\p{L}\p{N}*])\*((?!\s)[^*\n]*?[^\s*])\*(?![\p{L}\p{N}*])|\[\[math:[^\[\]\r\n]{1,200}\]\])/gu;
   let cursor = 0;
   for (const match of text.matchAll(expression)) {
     const index = match.index ?? 0;
     if (index > cursor) result.push({ kind: "text", text: text.slice(cursor, index) });
     if (index > 0 && text[index - 1] === "\\") {
       result.push({ kind: "text", text: match[0] });
+    } else if (match[0].startsWith("[[math:")) {
+      result.push({kind:"math",text:match[0].slice(7,-2)});
     } else if (match[2] !== undefined) {
       result.push({kind: "color", color: match[2] as CollaborationColor, text: match[3]});
     } else {

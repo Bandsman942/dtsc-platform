@@ -156,3 +156,6 @@ Le contrôle transversal `standard-ai-agent-audit` couvre maintenant tous les si
 
 ### Brouillons durables privés
 Migration additive `20261204221000_collaboration_private_drafts`, une ligne par membership avec FK cascade. L'utilisateur choisit explicitement sauvegarder/restaurer/supprimer le texte (pas de localStorage, pas de partage implicite, réponses et sélections de mentions non persistées). GET/PUT autorisés par membership actif et contexte/abonnement, no-store, limites, même origine pour écriture, comparaison de revision UUID pour éviter l'écrasement concurrent ; envoi réussi supprime seulement le brouillon textuel correspondant. Aucun changement des historiques ni des règles de publication. Recette dédiée étendue (rechargement, conflit, non-membre). Les anciens brouillons restent en mémoire jusqu'à sauvegarde explicite. Migration et recette non certifiées à ce stade.
+
+### Formules
+Syntaxe textuelle bornée `[[math:x^{2}+1]]`, fractions `\\frac{1}{2}`, racines `\\sqrt{4}`, indices, puissances, opérateurs et lettres. AST fermé rendu en MathML natif, 200 caractères, profondeur 8, aucun macro, HTML ou évaluation. Syntaxe invalide affichée littéralement. Dans le mode visuel, le jeton mathématique reste éditable sous forme textuelle. QA et recette navigateur étendues, non exécutées sur ce commit.

@@ -273,5 +273,7 @@
   "savedDraftEmpty": "Aucun brouillon enregistré.",
   "savedDraftDelete": "Supprimer la version enregistrée",
   "savedDraftRestore": "Restaurer et remplacer le texte",
-  "savedDraftSave": "Enregistrer le texte actuel"
+  "savedDraftSave": "Enregistrer le texte actuel",
+  "formatMath": "Formule mathématique",
+  "formatMathHelp": "Formule simple : x^{2}, x_{i}, \\frac{1}{2}, \\sqrt{4}. Aperçu avant envoi."
 }

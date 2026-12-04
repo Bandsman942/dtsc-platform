@@ -273,5 +273,7 @@
   "savedDraftEmpty": "No saved draft.",
   "savedDraftDelete": "Delete saved version",
   "savedDraftRestore": "Restore and replace text",
-  "savedDraftSave": "Save current text"
+  "savedDraftSave": "Save current text",
+  "formatMath": "Math formula",
+  "formatMathHelp": "Simple formula: x^{2}, x_{i}, \\frac{1}{2}, \\sqrt{4}. Preview before sending."
 }

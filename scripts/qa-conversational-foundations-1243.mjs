@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { parseCollaborationMath } from "../lib/collaboration-math.ts";
 import { isEnterpriseRiskRead, selectRiskReadCodes } from "../lib/ai/agent/operational-risk-plan.ts";
 import { parseCollaborationText, parseCollaborationInline, spreadsheetTextToMarkdown, serializeCollaborationTable, COLLABORATION_TEXT_LIMIT, newCollaborationDraftHistory, recordCollaborationDraft, stepCollaborationDraft } from "../lib/collaboration-text-format.ts";
 
@@ -56,3 +57,12 @@ assert.deepEqual(parseCollaborationInline("[[color:red]]Alerte[[/color]]"), [{ki
 assert.deepEqual(parseCollaborationInline("[[color:expression()]]A[[/color]]"), [{kind:"text",text:"[[color:expression()]]A[[/color]]"}]);
 assert.deepEqual(parseCollaborationInline("**gras** *italique* ++U++ ==S=="), [{kind:"strong",text:"gras"},{kind:"text",text:" "},{kind:"em",text:"italique"},{kind:"text",text:" "},{kind:"underline",text:"U"},{kind:"text",text:" "},{kind:"highlight",text:"S"}]);
 console.log("PASS #1243: allowlisted palette and existing formatting.");
+
+assert.deepEqual(parseCollaborationInline("[[math:x^{2}+1]]"),[{kind:"math",text:"x^{2}+1"}]);
+assert.equal(parseCollaborationMath("x^{2}+1")?.kind,"row");
+assert.equal(parseCollaborationMath("\\frac{1}{2}")?.children[0].kind,"fraction");
+assert.equal(parseCollaborationMath("\\sqrt{4}")?.children[0].kind,"root");
+assert.equal(parseCollaborationMath("\\href{https://example.test}{x}"),null);
+assert.equal(parseCollaborationMath("x^{"),null);
+assert.equal(parseCollaborationMath("1".repeat(201)),null);
+console.log("PASS #1243: bounded formula AST and malformed/executable syntax rejected.");

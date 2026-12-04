@@ -1,3 +1,5 @@
+> **#1243** : formules textuelles bornées rendues en MathML via AST fermé ; aucune évaluation ou macro. Recette requise.
+
 > **#1243** : migration additive CollaborationPrivateDraft, GET/PUT `/api/collaborators/groups/[id]/draft`, membership actif, no-store, révision optimiste, suppression explicite et lors d'un envoi correspondant. Pas de stockage navigateur. Migration à certifier avant livraison.
 
 > **#1243** : mode visuel restreint via RichTextEditor, stockage textuel inchangé. Validation de compatibilité et de sécurité du mode visuel requise.
