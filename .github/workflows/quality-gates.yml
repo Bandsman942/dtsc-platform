@@ -509,6 +509,8 @@ jobs:
       E2E_CRON_SECRET: e2e-cron-secret-with-more-than-twenty-four-characters
       E2E_EXPIRED_INVITATION_TOKEN: e2e-expired-invitation-token
       DEFAULT_ADMIN_BOOTSTRAP_ENABLED: "false"
+      # Synthetic local MCP credential, never a production key or certification flag.
+      MCP_PUBLIC_TIME_TOKEN: qa1243-local-time-only-not-a-production-credential
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -552,7 +554,7 @@ jobs:
           cat /tmp/dtsc-next.log
           exit 1
       - name: Rich Messenger authenticated browser acceptance
-        run: pnpm exec playwright test tests/e2e/issue-1243-rich-messenger.spec.mjs
+        run: pnpm exec playwright test tests/e2e/issue-1243-rich-messenger.spec.mjs tests/e2e/issue-1243-ai-runtime.spec.mjs
       - name: Authenticated ERP browser acceptance
         run: pnpm e2e:erp-professional
       - name: UX-06 visual, WCAG and navigation budgets (synthetic ERP tenant)

@@ -1,3 +1,7 @@
+## 2026-12-04 — #1243 recette native IA (DRAFT)
+
+- Ajout de tests d'intégration réels Time MCP et lectures ERP natives, reçus PostgreSQL, isolation, outils désactivés et séparation des devises ; preuve de synthèse fournisseur et Brave live distincte.
+
 ## 2026-12-04 — #1243 correction du build de recette (DRAFT)
 
 - Alignement du build navigateur authentifié sur le contrat CI Quality déjà obligatoire (8 GiB, non-duplication TypeScript/ESLint), après OOM du checker à 6 GiB. Aucun test fonctionnel retiré.
