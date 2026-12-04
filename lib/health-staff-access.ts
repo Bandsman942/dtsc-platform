@@ -29,6 +29,6 @@ export async function getHealthStaffAccess({ session, organizationId, action }: 
 }
 
 export async function getHealthStaffMedicalPermissions(userId: string, organizationId: string) {
-  const assignment = await prisma.healthStaffAssignment.findFirst({ where: { organizationId, userId, status: "ACTIVE" }, select: { permissionsJson: true } });
+  const assignment = await prisma.healthStaffAssignment.findFirst({ where: { organizationId, userId, status: "ACTIVE", availabilityStatus: { not: "SUSPENDED" } }, select: { permissionsJson: true } });
   return permissions(assignment?.permissionsJson);
 }

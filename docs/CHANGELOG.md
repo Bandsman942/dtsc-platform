@@ -1,3 +1,7 @@
+## 2026-12-04 — HEALTH-01 #1234 (v1.24.7 candidate)
+
+- Ferme les projections imbriquées trop larges du laboratoire, masque les réponses de mutation et exclut les affectations suspendues des permissions médicales. Aucune migration ni activation externe ; CI et recette propriétaire requises.
+
 ## 2026-12-04 — #1212 lot 2D.4b.1 (DRAFT)
 
 - Factorise et renforce la preuve des acquisitions historiques indépendantes pour préparer la relecture après expédition ; aucune nouvelle activation.

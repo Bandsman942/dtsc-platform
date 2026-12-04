@@ -105,3 +105,50 @@ assert.equal(single.state().request.resultText,"95");
 await single.action({action:"validate_result"});
 assert.equal(single.state().request.status,"VALIDATED");
 console.log("✅ HEALTH-01 comportement labo : deux tests indépendants, sécurité tenant, erreurs atomiques, correction, concurrence, legacy unitaire");
+
+
+// #1234: the real projection must strip nested clinical fields, including
+// fields added to the patient/consultation models in the future.
+const lab=workflowTestLoader({"@/lib/prisma":{prisma:{}},"@/lib/health-staff":{}})("@/lib/health-laboratory");
+const privateText="FICTIONAL_CLINICAL_ONLY";
+const fixture={id:"lab-test",organizationId:"org-a",status:"VALIDATED",
+  clinicalIndication:privateText,medicalNotes:privateText,resultText:privateText,
+  sampleNotes:privateText,sampleQuality:"CONTAMINATED",cancellationReason:privateText,correctionReason:privateText,
+  internalNotes:privateText,laboratoryNotes:privateText,resultFileUrl:privateText,
+  patient:{id:"patient-a",fullName:"Fictional patient",patientNumber:"PAT-A",
+    knownAllergies:privateText,chronicTreatments:privateText,medicalNotes:privateText,futureClinicalColumn:privateText},
+  consultation:{id:"consult-a",patientId:"patient-a",consultationNumber:"CNS-A",
+    chiefComplaint:privateText,provisionalDiagnosis:privateText,finalDiagnosis:privateText,
+    prescriptionText:privateText,historyOfPresentIllness:privateText,futureClinicalColumn:privateText,
+    professional:{name:"Fictional clinician",email:privateText}},
+  items:[{resultText:privateText}],events:[{summary:privateText}]};
+const masked=lab.maskHealthLabSensitive(fixture,false);
+assert.ok(!JSON.stringify(masked).includes(privateText));
+assert.equal(masked.patient.fullName,"Fictional patient");
+assert.equal(masked.consultation.consultationNumber,"CNS-A");
+assert.equal(masked.consultation.professional.name,"Fictional clinician");
+assert.equal(masked.sampleQuality,null);
+assert.equal(masked.items.length,0);assert.equal(masked.events.length,0);
+assert.equal(lab.maskHealthLabSensitive(fixture,true),fixture);
+assert.equal(fixture.patient.knownAllergies,privateText,"Projection must not mutate source");
+const mutation=lab.maskHealthLabSensitive({id:"lab-test",resultText:privateText,correctionReason:privateText},false);
+assert.ok(!JSON.stringify(mutation).includes(privateText));assert.equal(mutation.id,"lab-test");
+assert.equal(lab.maskHealthLabSensitive({patient:null,consultation:null},false).consultation,null);
+
+// Exercise the actual permission resolver, not a string-only assertion.
+let assignment={organizationId:"org-a",userId:"actor",status:"ACTIVE",availabilityStatus:"AVAILABLE",permissionsJson:["health.laboratory.view_sensitive"]};
+const staff=workflowTestLoader({
+  "@/lib/enterprise-sector-templates":{},
+  "@/lib/prisma":{prisma:{healthStaffAssignment:{findFirst:async({where})=>{
+    assert.equal(where.availabilityStatus.not,"SUSPENDED");
+    return assignment.organizationId===where.organizationId&&assignment.userId===where.userId&&
+      assignment.status===where.status&&assignment.availabilityStatus!==where.availabilityStatus.not?assignment:null;
+  }}}},
+})("@/lib/health-staff-access");
+const permission=()=>staff.getHealthStaffMedicalPermissions("actor","org-a");
+assert.equal((await permission()).includes("health.laboratory.view_sensitive"),true);
+assignment.availabilityStatus="SUSPENDED";assert.equal((await permission()).length,0);
+assignment.availabilityStatus="AVAILABLE";assignment.status="ARCHIVED";assert.equal((await permission()).length,0);
+assignment.status="ACTIVE";assignment.organizationId="org-b";assert.equal((await permission()).length,0);
+assignment.organizationId="org-a";assignment.permissionsJson=["health.laboratory.view_sensitive",null,3];assert.equal((await permission()).length,1);
+console.log("HEALTH-01 #1234: nested PHI redaction and clinical suspension behavior");
