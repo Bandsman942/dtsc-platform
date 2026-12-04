@@ -1,3 +1,7 @@
+## 2026-12-04 — #1212 lot 2D.3r (DRAFT)
+
+- Correction de chronologie du retour FX le jour de réception et ajout du scénario réel de rapprochement historique.
+
 ## 2026-12-03 — #1212 lot 2D.3q (DRAFT)
 
 - Retour fournisseur FX : préflight, décision et dispatch avec autorité historique dans la transaction canonique (premier cas isolé).

@@ -4,6 +4,8 @@ import { proveUntouchedSupplierReturnFxSourceTx } from "@/lib/enterprise/account
 import { resolveSemanticPostingAccount } from "@/lib/enterprise/accounting/semantic-account-resolver";
 import { exactInventoryQuantity } from "@/lib/enterprise/inventory/quantity-policy";
 
+import { formatEnterpriseBusinessDate, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
+
 const fail=()=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
 
 /** Expected functional journals, NOT PostingDocument and NOT a write API.
@@ -20,8 +22,14 @@ export async function prepareUntouchedSupplierReturnFxJournalsTx(
   const {plan,historicalRates,sourceAccountingDates}=proof;
   const rate=historicalRates.receipt;
   const validDate=(date:Date)=>Number.isFinite(date.getTime());
-  if(!validDate(input.dispatchDate)||!validDate(input.creditDate)||
-    input.dispatchDate<sourceAccountingDates.receipt||input.dispatchDate<sourceAccountingDates.invoice||
+  if(!validDate(input.dispatchDate)||!validDate(input.creditDate))return fail();
+  // Receipts carry an instant, whereas invoice/return/credit dates are
+  // civil accounting days encoded at UTC midnight. Comparing raw instants
+  // wrongly rejects a same-day receipt and dispatch in the enterprise zone.
+  const {timezone}=await getEnterpriseBusinessContext(tx,organizationId);
+  const receiptDay=formatEnterpriseBusinessDate(sourceAccountingDates.receipt,timezone);
+  const dispatchDay=formatEnterpriseBusinessDate(input.dispatchDate,"UTC");
+  if(dispatchDay<receiptDay||input.dispatchDate<sourceAccountingDates.invoice||
     input.creditDate<input.dispatchDate||
     !rate.eq(historicalRates.invoice)||!plan.fxGain.isZero()||!plan.fxLoss.isZero()||
     !plan.stockFunctional.eq(plan.payableFunctional)||!plan.clearingFunctional.eq(plan.stockFunctional))return fail();

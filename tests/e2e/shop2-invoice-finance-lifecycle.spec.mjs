@@ -3893,6 +3893,104 @@ test("#1042 real Finance settlement and five-actor credit, refund and inventory 
 
     }
 
+    // First isolated historical FX supplier return. Actual receipt, valuation,
+    // posting, independent approval, dispatch and credit HTTP transitions;
+    // only master/source documents are fixture-created, never ledger proof.
+    {
+      const key=historyKey+"-HISTORICAL-FX";
+      const fxCurrency=fixture.currencyCode==="CDF"?"USD":"CDF";
+      const fxContextResponse=await context.owner.request.get(base+"/business-context");
+      expect(fxContextResponse.status()).toBe(200);
+      const fxDay=(await fxContextResponse.json()).businessDate;
+      const fxCivil=new Date(fxDay+"T00:00:00.000Z");
+      const fxRate=new Prisma.Decimal("2.5");
+      // Choose the same rate at both original accounting dates. The fixture
+      // is explicitly restricted to the disposable CI database above.
+      const originalRate=await prisma.enterpriseExchangeRate.create({data:{organizationId,sourceCurrencyCode:fxCurrency,targetCurrencyCode:fixture.currencyCode,rate:fxRate,
+        rateDate:new Date(Math.min(fxCivil.getTime(),Date.now())-1),source:key,status:"ACTIVE",createdByUserId:fixture.owner.id}});
+      const label="Isolated FX supplier "+key;
+      const fxSupplier=await prisma.enterpriseSupplier.create({data:{organizationId,legalName:label,displayName:label,normalizedName:label.toLowerCase(),status:"ACTIVE",createdByUserId:fixture.owner.id}});
+      const fxParty=await prisma.enterpriseBusinessParty.create({data:{organizationId,partyType:"ORGANIZATION",legalName:label,displayName:label,normalizedName:label.toLowerCase(),code:key,status:"ACTIVE",createdByUserId:fixture.owner.id}});
+      await prisma.enterpriseBusinessPartyRole.create({data:{organizationId,businessPartyId:fxParty.id,roleCode:"SUPPLIER",status:"ACTIVE",createdByUserId:fixture.owner.id}});
+      await prisma.enterpriseSupplierPartyLink.create({data:{organizationId,supplierId:fxSupplier.id,businessPartyId:fxParty.id,createdByUserId:fixture.owner.id}});
+      const product=await prisma.enterpriseCatalogItem.create({data:{organizationId,code:key,sku:key,name:"Isolated foreign acquisition",normalizedName:key.toLowerCase(),itemType:"PRODUCT",unitOfMeasureId:fixture.product.unitOfMeasureId,indicativeCost:7,currency:fxCurrency,taxable:false,trackInventory:true,createdByUserId:fixture.owner.id}});
+      const stockItem=await prisma.enterpriseInventoryItem.create({data:{organizationId,catalogItemId:product.id,lotTracking:true,expiryTracking:true,createdByUserId:fixture.owner.id}});
+      const purchase=await orderForPurchase(product,10,"HISTORICAL-FX",fxSupplier.id);
+      await prisma.enterprisePurchase.update({where:{id:purchase.id},data:{currency:fxCurrency}});
+      const path=base+"/purchases/"+purchase.id;
+      const received=await post(context.owner,path+"/receive",{revision:purchase.revision,receivedAt:new Date().toISOString(),warehouseId:fixture.warehouse.id,items:[{purchaseItemId:purchase.items[0].id,quantityReceived:10}],lotAllocations:[{purchaseItemId:purchase.items[0].id,batches:[{lotNumber:key,productionDate:null,expiryDate:allocationPayload.allocations[0].expiryDate,quantity:10}]}]});
+      expect(received.status,JSON.stringify(received.body)).toBe(201);
+      const origin=await prisma.enterpriseStockMovement.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterprisePurchaseReceipt",sourceEntityId:received.body.receipt.id},include:{stockLot:true}});
+      const valuation=await post(context.owner,base+"/stock-movements/"+origin.id+"/value-receipt",{unitCost:"7",currencyCode:fxCurrency});
+      expect(valuation.status,JSON.stringify(valuation.body)).toBe(200);
+      const receiptEvent=await prisma.enterpriseInventoryAccountingEvent.findFirstOrThrow({where:{organizationId,stockMovementId:origin.id,eventType:"RECEIPT",status:"POSTED"}});
+      const receiptJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:receiptEvent.journalEntryId},include:{lines:true}});
+      expect(receiptJournal.totalDebit.eq(175)).toBe(true);
+      const invoice=await prisma.enterpriseSupplierInvoice.create({data:{organizationId,number:key,supplierId:fxSupplier.id,businessPartyId:fxParty.id,purchaseId:purchase.id,purchaseReceiptId:received.body.receipt.id,status:"APPROVED",invoiceDate:fxCivil,currencyCode:fxCurrency,subtotal:70,taxTotal:0,grandTotal:70,outstandingAmount:70,approvedAt:new Date(),approvedByUserId:fixture.settler.id,createdByUserId:fixture.owner.id,
+        items:{create:{catalogItemId:product.id,description:product.name,quantity:10,unitPrice:7,netAmount:70,taxAmount:0,totalAmount:70}},
+        threeWayMatch:{create:{purchaseId:purchase.id,purchaseReceiptId:received.body.receipt.id,quantityVariance:0,priceVariance:0,taxVariance:0,currencyMatches:true,supplierMatches:true,withinTolerance:true,status:"MATCHED",checkedAt:new Date()}}}});
+      await ensureStepUp(context.owner,ownerPassword);
+      const posted=await post(context.owner,base+"/supplier-invoices/"+invoice.id+"/transition",{action:"POST",revision:invoice.revision});
+      expect(posted.status,JSON.stringify(posted.body)).toBe(200);
+      const billJournal=await prisma.enterpriseJournalEntry.findFirstOrThrow({where:{organizationId,sourceEntityType:"EnterpriseSupplierInvoice",sourceEntityId:invoice.id,postingEvent:"SUPPLIER_INVOICE_POSTED",status:"POSTED"},include:{lines:true}});
+      expect(billJournal.totalDebit.eq(175)).toBe(true);
+      const isolate=await patchLot(context.owner,{id:origin.stockLotId,revision:origin.stockLot.revision,status:"QUARANTINED",qualityReason:"Defect isolated before FX supplier return"});
+      expect(isolate.status,JSON.stringify(isolate.body)).toBe(200);
+      // A different current rate must not reprice the receipt or the payable.
+      const changedRate=await prisma.enterpriseExchangeRate.create({data:{organizationId,sourceCurrencyCode:fxCurrency,targetCurrencyCode:fixture.currencyCode,rate:3.5,rateDate:fxCivil,source:key+"-CHANGED",status:"ACTIVE",createdByUserId:fixture.owner.id}});
+      const check=await context.owner.request.get(path+"?view=supplier-return-preflight&movementId="+encodeURIComponent(origin.id)+"&quantity=2");
+      expect(check.status(),await check.text()).toBe(200);
+      expect(await check.json()).toMatchObject({currencyCode:fxCurrency,unitCost:"7",totalCost:"14",creditTotal:"14",canSubmitRequest:true});
+      const submitted=await post(context.owner,path+"?action=submit-supplier-return",{movementId:origin.id,quantity:"2",reason:"Historical foreign acquisition return",approverUserId:fixture.settler.id,idempotencyKey:key});
+      expect(submitted.status,JSON.stringify(submitted.body)).toBe(201);
+      const id=submitted.body.request.id;
+      const coordination=await context.settler.request.get(base+"/approvals/"+submitted.body.approvalId+"/coordination");
+      expect(coordination.status()).toBe(200);
+      const review=await coordination.json();
+      const decision=await post(context.settler,base+"/approvals/"+submitted.body.approvalId+"/actions",{action:"APPROVE",revision:review.approval.revision,reviewedVersionId:review.versions[0].id});
+      expect(decision.status,JSON.stringify(decision.body)).toBe(200);
+      const approved=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id}});
+      const shipment={requestId:id,revision:approved.revision,dispatchReference:key+"-SHIP"};
+      const shipped=await post(context.owner,path+"?action=dispatch-supplier-return",shipment);
+      expect(shipped.status,JSON.stringify(shipped.body)).toBe(200);
+      const dispatched=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id}});
+      const event=await prisma.enterpriseInventoryAccountingEvent.findUniqueOrThrow({where:{id:dispatched.dispatchAccountingEventId}});
+      const journal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:event.journalEntryId},include:{lines:true}});
+      expect(journal.totalDebit.eq(35)&&journal.totalCredit.eq(35)&&event.totalCost.eq(14)).toBe(true);
+      expect(journal.lines.every(line=>line.exchangeRate.eq(fxRate)&&line.transactionAmount.eq(14))).toBe(true);
+      const replay=await post(context.owner,path+"?action=dispatch-supplier-return",shipment);
+      expect(replay.status,JSON.stringify(replay.body)).toBe(200);
+      const layer=await prisma.enterpriseInventoryCostLayer.findFirstOrThrow({where:{organizationId,sourceMovementId:origin.id}});
+      expect(layer.remainingQuantity.eq(8)).toBe(true);
+      expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:invoice.id}})).outstandingAmount.eq(70)).toBe(true);
+      const trace=await context.owner.request.get(path+"?view=receipt-lots&movementId="+encodeURIComponent(origin.id));
+      expect(trace.status()).toBe(200);
+      const creditDate=(await trace.json()).items[0].supplierReturnRequest.dispatchBusinessDate;
+      const note=await post(context.owner,base+"/supplier-credit-notes",{invoiceId:invoice.id,supplierReturnId:id,supplierCreditReference:key+"-CREDIT",creditDate,reason:"Exact historical FX supplier credit",items:[{sourceInvoiceItemId:approved.supplierInvoiceItemId,description:product.name,quantity:"2",unitPrice:"7"}]});
+      expect(note.status,JSON.stringify(note.body)).toBe(201);
+      const notePath=base+"/supplier-credit-notes/"+note.body.creditNote.id;
+      const sent=await post(context.owner,notePath+"/transition",{action:"SUBMIT",revision:note.body.creditNote.revision,approverUserId:fixture.settler.id});
+      expect(sent.status,JSON.stringify(sent.body)).toBe(200);
+      const checked=await post(context.settler,notePath+"/transition",{action:"APPROVE",revision:sent.body.creditNote.revision});
+      expect(checked.status,JSON.stringify(checked.body)).toBe(200);
+      await ensureStepUp(context.owner,ownerPassword);
+      const credited=await post(context.owner,notePath+"/post",{revision:checked.body.creditNote.revision});
+      expect(credited.status,JSON.stringify(credited.body)).toBe(200);
+      const complete=await prisma.enterpriseSupplierReturnRequest.findUniqueOrThrow({where:{id}});
+      expect(complete.status).toBe("RECONCILED");
+      const creditJournal=await prisma.enterpriseJournalEntry.findUniqueOrThrow({where:{id:complete.creditJournalEntryId},include:{lines:true}});
+      expect(creditJournal.totalDebit.eq(35)&&creditJournal.totalCredit.eq(35)&&creditJournal.lines.every(line=>line.exchangeRate.eq(fxRate)&&line.transactionAmount.eq(14))).toBe(true);
+      expect((await prisma.enterprisePayable.findUniqueOrThrow({where:{supplierInvoiceId:invoice.id}})).outstandingAmount.eq(56)).toBe(true);
+      expect(await prisma.enterpriseStockMovement.count({where:{organizationId,inventoryItemId:stockItem.id}})).toBe(2);
+      expect(await prisma.enterprisePayableAllocation.count({where:{organizationId,sourceType:"SUPPLIER_CREDIT_NOTE",sourceId:note.body.creditNote.id}})).toBe(1);
+      const snapshots=await prisma.enterpriseExchangeRateSnapshot.findMany({where:{organizationId,sourceEntityId:{in:[id,event.id,note.body.creditNote.id]}}});
+      expect(snapshots).toHaveLength(3);
+      expect(snapshots.every(row=>row.rate.eq(fxRate)&&row.source==="SUPPLIER_RETURN_HISTORICAL:"+receiptJournal.id+":"+billJournal.id)).toBe(true);
+      // Restore only disposable test rate rows, leaving immutable snapshots.
+      await prisma.enterpriseExchangeRate.deleteMany({where:{organizationId,id:{in:[originalRate.id,changedRate.id]}}});
+      console.log("#1212 historical FX: same-day real receipt, dispatch 14 / 35, credit 14 / 35, quantity 8 and payable 56");
+    }
+
     // Three equal-cost lots of one unit: independent 3-decimal rounding
     // used to leave 2.001 in the cost pool after a real loss of one unit.
     const fractionalSku=historyKey+"-CUMP-RESIDUAL";

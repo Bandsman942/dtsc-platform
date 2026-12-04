@@ -5,6 +5,8 @@ import { assertSupplierReturnSettlementCoveredTx } from "@/lib/enterprise/accoun
 import { resolveSemanticPostingAccount } from "@/lib/enterprise/accounting/semantic-account-resolver";
 import { planSupplierReturnHistoricalFx } from "@/lib/enterprise/accounting/supplier-return-fx-plan";
 
+import { formatEnterpriseBusinessDate, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
+
 const fail=():never=>{throw new EnterpriseAccountingError("SUPPLIER_RETURN_CREDIT_RECONCILIATION_REQUIRED",409);};
 type Journal=Prisma.EnterpriseJournalEntryGetPayload<{include:{lines:true}}>;
 
@@ -143,9 +145,12 @@ export async function proveDispatchedSupplierReturnFxBasisTx(
     dispatchJournal.reversedAt||dispatchJournal.reversalOfEntryId||dispatchJournal.postingVersion!==1||
     dispatchJournal.sourceEntityType!=="EnterpriseInventoryAccountingEvent"||dispatchJournal.sourceEntityId!==dispatch.id||
     dispatchJournal.postingEvent!=="INVENTORY_SUPPLIER_RETURN_VALUED"||dispatchJournal.functionalCurrencyCode!==functional||
-    dispatchJournal.postedByUserId!==request.dispatchedByUserId||dispatchJournal.accountingDate<receiptJournal.accountingDate||
+    dispatchJournal.postedByUserId!==request.dispatchedByUserId||
     dispatchJournal.accountingDate<bill.accountingDate||credit.creditDate<dispatchJournal.accountingDate||
     bill.accountingDate.getTime()!==invoice.invoiceDate.getTime()||new Set([receiptJournal.id,bill.id,dispatchJournal.id]).size!==3)return fail();
+  const {timezone}=await getEnterpriseBusinessContext(tx,organizationId);
+  if(formatEnterpriseBusinessDate(dispatchJournal.accountingDate,"UTC")<formatEnterpriseBusinessDate(receiptJournal.accountingDate,timezone)||
+    !receiptJournal.postedAt||!bill.postedAt||receiptJournal.postedAt>bill.postedAt||bill.postedAt>dispatchJournal.postedAt)return fail();
   const common={currencyCode:currency,functionalCurrencyCode:functional,total:invoice.grandTotal};
   const [receiptBasis,billBasis]=await Promise.all([
     assertSupplierReturnJournalBasisTx(tx,organizationId,receiptJournal,{...common,sourceEntityType:"EnterpriseInventoryAccountingEvent",sourceEntityId:receipt.id,postingEvent:"INVENTORY_RECEIPT_VALUED"}),

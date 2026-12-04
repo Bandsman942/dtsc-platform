@@ -1,3 +1,5 @@
+> **#1212 lot 2D.3r (DRAFT)** : comparaison civile des dates FX et recette HTTP/PostgreSQL du parcours isolé avec taux courant différent. CI requise.
+
 > **#1212 lot 2D.3q (DRAFT)** : raccordement du premier parcours FX historique isolé au préflight et dispatch canonique ; CI et recette PostgreSQL obligatoires.
 
 > **#1212 lot 2D.3p (DRAFT)** : protection des périodes et paramètres comptables structurants durant un rapprochement FX historique, CI requise.
