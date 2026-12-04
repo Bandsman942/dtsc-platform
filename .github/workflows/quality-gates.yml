@@ -528,9 +528,13 @@ jobs:
       - name: Apply migrations
         run: pnpm prisma:deploy
       - name: Build
+        # This job needs a successful Quality job on the same checkout. Reuse
+        # its mandatory Type check / Lint proof; avoid the known duplicate
+        # Next.js checker OOM. Match the successful Quality build heap limit.
         run: pnpm build
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          DTSC_CI_STATIC_CHECKS_PASSED: "true"
+          NODE_OPTIONS: --max-old-space-size=8192
       - name: Seed isolated authenticated ERP acceptance
         run: node scripts/seed-erp-professional-e2e.mjs
       - name: Install Playwright browser

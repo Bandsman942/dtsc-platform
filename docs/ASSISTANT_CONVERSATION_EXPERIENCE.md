@@ -159,3 +159,6 @@ Migration additive `20261204221000_collaboration_private_drafts`, une ligne par 
 
 ### Formules
 Syntaxe textuelle bornée `[[math:x^{2}+1]]`, fractions `\\frac{1}{2}`, racines `\\sqrt{4}`, indices, puissances, opérateurs et lettres. AST fermé rendu en MathML natif, 200 caractères, profondeur 8, aucun macro, HTML ou évaluation. Syntaxe invalide affichée littéralement. Dans le mode visuel, le jeton mathématique reste éditable sous forme textuelle. QA et recette navigateur étendues, non exécutées sur ce commit.
+
+### Correction infrastructure recette navigateur
+Le job `Authenticated browser acceptance` du run 47417427979, SHA `bf0d827b`, a échoué avant démarrage de Playwright : épuisement du heap V8 à 6 GiB dans le contrôle Next.js dupliqué. Quality (type-check, lint, régression, build) et Migration étaient verts, ainsi que les 15 workflows complémentaires. Le job dépend déjà de Quality et Migration du même run : il reprend donc le contrat de build CI `DTSC_CI_STATIC_CHECKS_PASSED=true` et le plafond 8192 MiB déjà employés avec succès dans Quality. Les contrôles obligatoires ne sont pas supprimés, aucune recette ni aucun seuil métier n'est modifié. Nouveau run requis, E2E et certification live toujours non acquis.
