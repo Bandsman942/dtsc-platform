@@ -14,7 +14,7 @@ async function login(context,email,password,organizationId){
 test("QA1245 real version save, conflict, source preservation and owner isolation",async({browser})=>{
   assertIsolated();test.setTimeout(120_000);
   const db=new PrismaClient(), owner=await browser.newContext(), outsider=await browser.newContext();
-  let personal, enterprise, module;
+  let personal, enterprise, module, shareGroup;
   const sourceIds=[];
   const headers={origin:base,referer:base+"/dashboard"};
   try{
@@ -28,6 +28,7 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     const original="QA1245 original\n<script>window.__qa1245=1</script>";
     const p=await db.message.create({data:{conversationId:personal.id,organizationId:personal.organizationId??null,role:"assistant",content:original}});
     const actor=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
+    shareGroup=await db.collaborationGroup.create({data:{name:"QA1245 private share",ownerId:actor.id,organizationId:org,visibility:"PRIVATE",groupType:"GROUP",contextType:"ORGANIZATION",members:{create:{userId:actor.id,role:"OWNER",status:"ACTIVE"}}}});
     const currentSource=await db.enterpriseAiKnowledgeSource.create({data:{organizationId:org,createdById:actor.id,title:"QA1245 verified source",status:"READY",confidentiality:"INTERNAL",sourceVersion:2,indexVersion:"qa1245-index",indexedAt:new Date()}});
     sourceIds.push(currentSource.id);
     const changedSource=await db.enterpriseAiKnowledgeSource.create({data:{organizationId:org,createdById:actor.id,title:"QA1245 changed source",status:"READY",confidentiality:"INTERNAL",sourceVersion:3,indexVersion:"qa1245-index"}});
@@ -88,6 +89,18 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);}
       await page.reload();
       const readAfter=await owner.request.get(base+query);expect((await readAfter.json()).selected.content).toBe("Browser saved version");
+      const shareTargets=base+"/api/chat/v2?operation=artifact-share-targets&scope="+scope+"&messageId="+msg.id+"&revision=3";
+      const targets=await owner.request.get(shareTargets);expect(targets.ok()).toBeTruthy();
+      expect((await targets.json()).targets.map(g=>g.id)).toContain(shareGroup.id);
+      const sharePayload={content:"UNTRUSTED_PLACEHOLDER",messageType:"TEXT",clientMessageId:"qa1245-share-"+scope,artifactShare:{scope,messageId:msg.id,revision:3,memberIds:[actor.id],confirmed:true}};
+      const groupUrl=base+"/api/collaborators/groups/"+shareGroup.id+"/messages";
+      expect([403,404]).toContain((await outsider.request.post(groupUrl,{headers,data:sharePayload})).status());
+      expect((await owner.request.post(groupUrl,{headers,data:{...sharePayload,artifactShare:{...sharePayload.artifactShare,memberIds:[actor.id,"foreign-user"]}}})).status()).toBe(403);
+      const shared=await owner.request.post(groupUrl,{headers,data:sharePayload});expect(shared.status()).toBe(201);
+      const sharedBody=await shared.json();expect(sharedBody.message.content).toBe("QA1245 document · v3\n\nBrowser saved version");
+      const repeat=await owner.request.post(groupUrl,{headers,data:sharePayload});expect(repeat.status()).toBe(200);
+      expect((await repeat.json()).message.id).toBe(sharedBody.message.id);
+      expect((await db.collaborationGroupMessage.count({where:{groupId:shareGroup.id,clientMessageId:sharePayload.clientMessageId}}))).toBe(1);
       const structured={kind:"table",title:"QA1245 structured data",context:"Synthetic data, no real accounts",headers:["Reference","Amount"],rows:[["000123","12.3400"],["=1+1","-0.50"]]};
       const tableSource="\x60\x60\x60dtsc-widget\n"+JSON.stringify(structured)+"\n\x60\x60\x60";
       const v4=await owner.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:{...payload,expectedRevision:3,content:tableSource}});expect(v4.status()).toBe(201);
@@ -130,6 +143,7 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     expect((await db.enterpriseAiMessage.findUniqueOrThrow({where:{id:e.id}})).content).toBe(original);
   } finally {
     await owner.close();await outsider.close();
+    if(shareGroup)await db.collaborationGroup.deleteMany({where:{id:shareGroup.id}});
     if(personal)await db.conversation.deleteMany({where:{id:personal.id}});
     if(enterprise){await db.enterpriseAiConversationPreference.deleteMany({where:{organizationId:org,conversationId:enterprise.id}});await db.enterpriseAiConversation.deleteMany({where:{id:enterprise.id,organizationId:org}});}
     if(sourceIds.length)await db.enterpriseAiKnowledgeSource.deleteMany({where:{organizationId:org,id:{in:sourceIds}}});

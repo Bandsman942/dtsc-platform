@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { authorizeArtifactShare, checkArtifactShare } from "@/lib/ai/assistant-artifact-service";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { assertGroupMemberForSession, canManageGroup, containsCollaborationMentionAll, groupMemberUserIds, markGroupMessagesRead, parseMentionedUserIds, touchUserPresence, writeGroupAudit } from "@/lib/collaboration";
@@ -205,6 +206,13 @@ export async function POST(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Invalid message" }, { status: 400 });
   }
+  const artifactShare=parsed.data.artifactShare;
+  if(artifactShare){
+    if(parsed.data.messageType!=="TEXT"||parsed.data.sharedChatbotConversationId||parsed.data.replyToId||parsed.data.threadRootId||parsed.data.mentionedUserIds.length||!parsed.data.clientMessageId) return NextResponse.json({error:"INVALID_ARTIFACT_SHARE"},{status:400});
+    const copy=await authorizeArtifactShare(session,id,artifactShare);
+    if(!copy)return NextResponse.json({error:"ARTIFACT_SHARE_NOT_ALLOWED"},{status:403});
+    parsed.data.content=copy.content;
+  }
   if (parsed.data.clientMessageId) {
     const existing = await prisma.collaborationGroupMessage.findFirst({
       where: { groupId: id, authorId: session.userId, clientMessageId: parsed.data.clientMessageId },
@@ -254,7 +262,7 @@ export async function POST(req: Request, { params }: Params) {
   const sharedSnapshotUrl = sharedSnapshotId ? new URL(`/collaborators/shared-conversations/${sharedSnapshotId}`, req.url).toString() : null;
   const messageContent = sharedSnapshotUrl ? `${parsed.data.content}\n\nSnapshot consultable: ${sharedSnapshotUrl}` : parsed.data.content;
   const memberUserIds = await groupMemberUserIds(id);
-  const mentionAll = containsCollaborationMentionAll(parsed.data.content);
+  const mentionAll = !artifactShare && containsCollaborationMentionAll(parsed.data.content);
   if (mentionAll && !canManageGroup(member, session.role)) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt, metadata: { reason: "mention_all_requires_group_management" } });
     return NextResponse.json({ error: "Mention @tous réservée aux responsables du groupe" }, { status: 403 });
@@ -263,6 +271,8 @@ export async function POST(req: Request, { params }: Params) {
     ? memberUserIds.filter((userId) => userId !== session.userId)
     : await parseMentionedUserIds(parsed.data.mentionedUserIds, memberUserIds);
   const message = await prisma.$transaction(async (tx) => {
+    const verifiedShare=artifactShare?await checkArtifactShare(tx,session,id,artifactShare):null;
+    if(artifactShare&&(!verifiedShare||verifiedShare.content!==messageContent))return null;
     const savedMessage = await tx.collaborationGroupMessage.create({
       data: {
         groupId: id,
@@ -294,7 +304,7 @@ export async function POST(req: Request, { params }: Params) {
         },
       });
     }
-    if (parsed.data.messageType === "TEXT") {
+    if (parsed.data.messageType === "TEXT" && !artifactShare) {
       // Remove only the private draft corresponding exactly to this sent text.
       await tx.collaborationPrivateDraft.deleteMany({ where: { memberId: member.id, content: parsed.data.content } });
     }
@@ -303,7 +313,11 @@ export async function POST(req: Request, { params }: Params) {
       where: { id: savedMessage.id },
       include: messageInclude,
     });
+  },artifactShare?{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}:undefined).catch(error=>{
+    if(artifactShare&&error instanceof Prisma.PrismaClientKnownRequestError&&["P2034","P2002"].includes(error.code))return null;
+    throw error;
   });
+  if(!message)return NextResponse.json({error:"ARTIFACT_SHARE_CHANGED"},{status:409});
   await markGroupMessagesRead({ groupId: id, userId: session.userId, messageIds: [message.id] });
 
   const candidates = mentionedUserIds.length
@@ -323,13 +337,13 @@ export async function POST(req: Request, { params }: Params) {
   await Promise.all(recipients.map((userId) => notifyUser({
     userId,
     title: mentionAll ? "Mention @tous dans une conversation DTSC" : mentionedUserIds.includes(userId) ? "Mention dans une conversation DTSC" : "Nouveau message professionnel",
-    body: `${session.name}: ${parsed.data.content.slice(0, 160)}`,
+    body: artifactShare ? `${session.name} a partagé une version du Studio.` : `${session.name}: ${parsed.data.content.slice(0, 160)}`,
     type: "COLLABORATION",
     targetUrl: collaboratorsNotificationTarget(id, message.id),
     organizationId: member.group.organizationId,
     idempotencyKey: `collaboration:message:${message.id}:${userId}`,
   })));
-  await writeGroupAudit({ groupId: id, actorId: session.userId, action: "message.create", entityType: "CollaborationGroupMessage", entityId: message.id });
+  await writeGroupAudit({ groupId: id, actorId: session.userId, action: artifactShare ? "message.artifact.share" : "message.create", entityType: "CollaborationGroupMessage", entityId: message.id });
   await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: sharedSnapshotId ? { sharedSnapshotId } : undefined });
   return NextResponse.json({ ok: true, message, snapshotUrl: sharedSnapshotUrl }, { status: 201 });
 }

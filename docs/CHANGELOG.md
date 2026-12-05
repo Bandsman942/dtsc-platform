@@ -1,3 +1,8 @@
+## 2026-12-05 — v1.26.0 — Partage de versions (candidat)
+
+### Ajouté
+- Partage explicite d’une copie textuelle enregistrée dans un groupe privé admissible, avec contrôle des destinataires et journalisation.
+
 ## 2026-12-05 — v1.26.0 — Présentations (candidat)
 
 ### Ajouté

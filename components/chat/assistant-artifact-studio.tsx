@@ -1,6 +1,7 @@
 "use client";
 
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
+import { AssistantArtifactSharePanel } from "@/components/chat/assistant-artifact-share-panel";
 import { AssistantArtifactPresentation } from "@/components/chat/assistant-artifact-presentation";
 import { AssistantArtifactTables } from "@/components/chat/assistant-artifact-tables";
 import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
@@ -179,6 +180,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
           {exportTables.length ? <div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportTables")}</p>{exportTables.map((table,index)=><Button key={index} type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportTable(index)}>{t("exportExcel")} · {index+1}. {table.title}</Button>)}</div>:null}
         </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
       </form> : null}
+      {snapshot?.selected&&snapshot.canEdit?<AssistantArtifactSharePanel key={snapshot.selected.id} scope={scope} messageId={messageId} version={snapshot.selected} locale={locale} disabled={loading||saving}/>:null}
       {snapshot && snapshot.canEdit && latest ? <AssistantResearchPanel scope={scope} messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /> : null}
       {snapshot ? <details data-artifact-evidence className="min-w-0 rounded-lg border border-dtsc-border p-3">
         <summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{t("evidenceTitle")}</summary>

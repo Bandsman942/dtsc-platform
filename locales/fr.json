@@ -1363,6 +1363,20 @@
     "presentationInvalid": "Complétez les titres et lignes dans les limites indiquées ; la présentation ne peut pas être enregistrée.",
     "presentationChanged": "Le brouillon a changé. Annulez puis ouvrez à nouveau l’éditeur.",
     "presentationApplied": "Présentation ajoutée au brouillon.",
-    "exportPptx": "PowerPoint (.pptx)"
+    "exportPptx": "PowerPoint (.pptx)",
+    "shareTitle": "Partager une copie enregistrée",
+    "shareHelp": "Partagez uniquement cette version dans un groupe privé du même contexte. Les membres pourront lire, copier et conserver ce message ; la suppression de la source ne révoque pas la copie et les futurs membres peuvent voir l’historique selon les règles du groupe. Aucun historique IA ni brouillon n’est transmis.",
+    "shareFind": "Charger les groupes autorisés",
+    "shareGroup": "Groupe destinataire",
+    "shareMembers": "Membres actuels",
+    "shareConfirm": "Je confirme le partage de cette version avec ces membres.",
+    "shareSend": "Partager la version",
+    "shareSent": "Copie partagée dans la conversation.",
+    "shareError": "Partage non autorisé, indisponible ou groupe modifié. Actualisez les destinataires. En cas de réponse réseau inconnue, vérifiez la conversation avant de renvoyer.",
+    "shareLarge": "Cette copie dépasse la limite de 4 000 caractères d’un message. Exportez le fichier et utilisez les pièces jointes.",
+    "shareNoGroups": "Aucun groupe privé admissible dans ce contexte.",
+    "shareLoading": "Chargement…",
+    "shareSending": "Partage…",
+    "shareVersion": "Version partagée"
   }
 }

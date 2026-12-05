@@ -1,3 +1,5 @@
+> **#1245 — partage textuel (DRAFT)** : copie versionnée vérifiée côté serveur via le flux canonique des messages, destinataires contrôlés, limite 4 000 caractères. Pas d'accès partagé à l'original ni édition collaborative. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
 > **#1245 — présentations (DRAFT)** : bloc terminal de diapositives textuelles validées, PPTX natif 16:9 avec formes éditables, sans conversion automatique ni partage. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
 
 > **#1245 — tableaux éditables (DRAFT)** : plage source canonique, remplacement limité au bloc validé, cellules textuelles, application au brouillon et versionnement distinct. ZIP volumineux et largeur PDF durcis. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.

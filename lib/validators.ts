@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { artifactShareSchema } from "@/lib/ai/assistant-artifact-contract";
 import { ENTERPRISE_INVITABLE_ROLES } from "@/lib/enterprise/member-invitation-roles";
 import {
   PHARMACY_ADMINISTRATION_ROUTES,
@@ -956,6 +957,7 @@ export const collaborationMessageSchema = z.object({
   replyToId: z.string().max(120).optional().or(z.literal("")),
   threadRootId: z.string().max(120).optional().or(z.literal("")),
   sharedChatbotConversationId: z.string().max(120).optional().or(z.literal("")),
+  artifactShare:artifactShareSchema.optional(),
   mentionedUserIds: z.array(z.string().min(5)).max(500).default([]),
 });
 

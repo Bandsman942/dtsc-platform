@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
+import { assertGroupMemberForSession } from "@/lib/collaboration";
+import { canUseFeature } from "@/lib/billing/entitlements";
 import { getSession } from "@/lib/auth";
 import { getActiveOrganizationId, requireActiveOrganizationMembership } from "@/lib/organizations";
 import { readArtifactEvidence } from "@/lib/ai/assistant-artifact-evidence";
@@ -8,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
-import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, artifactReadSchema, artifactSaveSchema, type ArtifactScope } from "@/lib/ai/assistant-artifact-contract";
+import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, artifactReadSchema, artifactSaveSchema, artifactShareSchema, artifactShareText, type ArtifactShare, type ArtifactScope } from "@/lib/ai/assistant-artifact-contract";
 import type { SessionPayload } from "@/lib/session";
 
 function reply(body: unknown, status = 200) {
@@ -122,4 +124,67 @@ export async function saveAssistantArtifact(req: Request) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034", "P2003"].includes(error.code)) return reply({ error: "REVISION_CONFLICT" }, 409);
     throw error;
   }
+}
+
+
+// Sharing creates a deliberate text copy, not an authorization grant to the
+// original conversation. Only private groups in the exact source context.
+const shareGroupWhere=(organizationId:string|null):Prisma.CollaborationGroupWhereInput=>({
+  organizationId,status:"ACTIVE",archived:false,visibility:"PRIVATE",
+  groupType:{in:["GROUP","PROJECT","DIRECT"]},
+});
+async function shareVersion(db:Prisma.TransactionClient,session:SessionPayload,scope:ArtifactScope,messageId:string,revision:number,organizationId:string|null){
+  const source=await findAuthorizedArtifactSource(db,session,scope,messageId,organizationId);
+  if(!source?.canEdit)return null;
+  return db.assistantArtifactVersion.findFirst({where:{...sourceWhere(scope,messageId,organizationId),revision},select:versionSelect});
+}
+async function eligibleGroupMembers(db:Prisma.TransactionClient,organizationId:string|null,ids:string[]){
+  if(!ids.length||ids.length>100)return false;
+  const active=await db.user.count({where:{id:{in:ids},status:"ACTIVE"}});
+  if(active!==ids.length)return false;
+  if(!organizationId)return true;
+  return await db.organizationMember.count({where:{organizationId,userId:{in:ids},status:"ACTIVE",removedAt:null}})===ids.length;
+}
+export async function listArtifactShareTargets(req:Request){
+  const session=await getSession();if(!session)return reply({error:"UNAUTHORIZED"},401);
+  const limited=await rateLimit(getRateLimitKey(req,"artifact-share-targets:"+session.userId),40,60*60*1000);
+  if(!limited.ok)return reply({error:"RATE_LIMITED"},429);
+  const q=new URL(req.url).searchParams;
+  const parsed=artifactReadSchema.safeParse({scope:q.get("scope"),messageId:q.get("messageId"),revision:q.get("revision")??undefined});
+  if(!parsed.success||!parsed.data.revision)return reply({error:"INVALID_INPUT"},400);
+  const {scope,messageId,revision}=parsed.data,organizationId=getActiveOrganizationId(session);
+  if(!await allowedScope(session,scope,organizationId,true))return reply({error:"FORBIDDEN"},403);
+  if(organizationId&&!(await canUseFeature(organizationId,"collaborators")).allowed)return reply({error:"FORBIDDEN"},403);
+  const version=await shareVersion(prisma,session,scope,messageId,revision,organizationId);
+  if(!version)return reply({error:"NOT_FOUND"},404);
+  if(artifactShareText(version).length>4000)return reply({error:"TOO_LARGE"},413);
+  const groups=await prisma.collaborationGroup.findMany({
+    where:{...shareGroupWhere(organizationId),members:{some:{userId:session.userId,status:"ACTIVE"}}},
+    orderBy:{lastActivityAt:"desc"},take:50,
+    select:{id:true,name:true,members:{where:{status:"ACTIVE"},select:{userId:true,user:{select:{name:true}}},take:101}},
+  });
+  const allIds=[...new Set(groups.flatMap(g=>g.members.map(m=>m.userId)))];
+  const activeIds=new Set((await prisma.user.findMany({where:{id:{in:allIds},status:"ACTIVE"},select:{id:true}})).map(u=>u.id));
+  const orgIds=organizationId?new Set((await prisma.organizationMember.findMany({where:{organizationId,userId:{in:allIds},status:"ACTIVE",removedAt:null},select:{userId:true}})).map(m=>m.userId)):null;
+  const targets=groups.filter(g=>g.members.length<=100&&g.members.length>0&&g.members.every(m=>activeIds.has(m.userId)&&(!orgIds||orgIds.has(m.userId)))).map(g=>({id:g.id,name:g.name,members:g.members.map(m=>({id:m.userId,name:m.user.name}))}));
+  return reply({targets});
+}
+
+/** Recheck every recipient and the exact immutable revision in the canonical
+ * message transaction; a changed group or missing source fails closed. */
+export async function checkArtifactShare(db:Prisma.TransactionClient,session:SessionPayload,groupId:string,input:ArtifactShare){
+  const organizationId=getActiveOrganizationId(session);
+  const group=await db.collaborationGroup.findFirst({where:{id:groupId,...shareGroupWhere(organizationId),members:{some:{userId:session.userId,status:"ACTIVE"}}},select:{members:{where:{status:"ACTIVE"},select:{userId:true},take:101}}});
+  if(!group)return null;
+  const ids=group.members.map(m=>m.userId).sort();
+  if(JSON.stringify(ids)!==JSON.stringify([...input.memberIds].sort())||!await eligibleGroupMembers(db,organizationId,ids))return null;
+  const version=await shareVersion(db,session,input.scope,input.messageId,input.revision,organizationId);
+  if(!version)return null;
+  const content=artifactShareText(version);
+  if(content.length>4000)return null;
+  return {content,versionId:version.id};
+}
+export async function authorizeArtifactShare(session:SessionPayload,groupId:string,input:ArtifactShare){
+  if(!artifactShareSchema.safeParse(input).success||!await allowedScope(session,input.scope,getActiveOrganizationId(session),true)||!await assertGroupMemberForSession(groupId,session))return null;
+  return checkArtifactShare(prisma,session,groupId,input);
 }

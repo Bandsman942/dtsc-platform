@@ -136,3 +136,15 @@ export function artifactPptxEntries(version:ArtifactVersion){
   });
   return entries;
 }
+
+
+export const artifactShareSchema=z.strictObject({
+  scope:artifactScope,messageId:sourceId,revision:z.number().int().min(1).max(ARTIFACT_VERSION_LIMIT),
+  memberIds:z.array(sourceId).min(1).max(100).refine(ids=>new Set(ids).size===ids.length),
+  confirmed:z.literal(true),
+});
+export type ArtifactShare=z.infer<typeof artifactShareSchema>;
+export type ArtifactShareTarget={id:string;name:string;members:Array<{id:string;name:string}>};
+export function artifactShareText(version:Pick<ArtifactVersion,"title"|"revision"|"content">){
+  return version.title+" · v"+version.revision+"\n\n"+version.content;
+}

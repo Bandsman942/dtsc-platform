@@ -1363,6 +1363,20 @@
     "presentationInvalid": "Complete titles and lines within the stated limits; the presentation cannot be saved.",
     "presentationChanged": "The draft changed. Cancel and reopen the editor.",
     "presentationApplied": "Presentation applied to draft.",
-    "exportPptx": "PowerPoint (.pptx)"
+    "exportPptx": "PowerPoint (.pptx)",
+    "shareTitle": "Share a saved copy",
+    "shareHelp": "Share only this version in a private group in the same context. Members may read, copy and retain this message; deleting the source does not revoke the copy, and future members may see history under group rules. No AI conversation history or unsaved draft is sent.",
+    "shareFind": "Load authorized groups",
+    "shareGroup": "Recipient group",
+    "shareMembers": "Current members",
+    "shareConfirm": "I confirm sharing this version with these members.",
+    "shareSend": "Share version",
+    "shareSent": "Copy shared in the conversation.",
+    "shareError": "Sharing is unauthorized, unavailable or group membership changed. Refresh recipients. If the network outcome is unknown, check the conversation before sending again.",
+    "shareLarge": "This copy exceeds the 4,000-character message limit. Export the file and use attachments.",
+    "shareNoGroups": "No eligible private group in this context.",
+    "shareLoading": "Loading…",
+    "shareSending": "Sharing…",
+    "shareVersion": "Shared version"
   }
 }
