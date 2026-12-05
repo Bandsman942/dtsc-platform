@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { artifactReadSchema, artifactSaveSchema, artifactExport, ARTIFACT_CONTENT_LIMIT } from "../lib/ai/assistant-artifact-contract.ts";
+import { artifactReadSchema, artifactSaveSchema, artifactExport, artifactDocxEntries, assertArtifactXmlText, ARTIFACT_CONTENT_LIMIT } from "../lib/ai/assistant-artifact-contract.ts";
 const base = { scope:"personal", messageId:"msg-1", expectedRevision:0, title:" Rapport ", content:"\u00e9\n<script>not executed</script>\n" };
 assert.equal(artifactSaveSchema.parse(base).title,"Rapport");
 assert.equal(artifactSaveSchema.parse(base).content,base.content);
@@ -27,3 +27,11 @@ console.log("QA #1245 artifact validation, exact exports, immutable version and 
 
 const evidence=readFileSync("lib/ai/assistant-artifact-evidence.ts","utf8");
 for(const token of ["citationsJson","organizationId: input.organizationId","userId: input.userId",'status: "READY"',"archivedAt: null","input.canReadSensitive","source.sourceVersion === reference.sourceVersion","source.indexVersion === reference.indexVersion","unavailableCount: raw.length - visible.length"]) assert.ok(evidence.includes(token),token);
+
+const docx=artifactDocxEntries({...version,content:"One & two\n\n<script>\t=SUM(A1)\né 日本語"});
+assert.deepEqual(docx.map(x=>x.name),["[Content_Types].xml","_rels/.rels","word/document.xml"]);
+const documentXml=docx[2].content;
+assert.ok(documentXml.includes("One &amp; two")&&documentXml.includes("&lt;script&gt;")&&documentXml.includes("<w:tab/>")&&documentXml.includes("é 日本語"));
+assert.doesNotMatch(documentXml,/<script>|<w:instrText|<w:altChunk/);
+assert.throws(()=>assertArtifactXmlText("\u0000"));
+assert.throws(()=>artifactDocxEntries({...version,content:"Bad\u000b"}));

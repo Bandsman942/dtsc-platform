@@ -1,6 +1,7 @@
 import { z } from "zod";
 export const ASSISTANT_RESEARCH_ENDPOINT = "/api/chat/v2?operation=research";
 export const researchInputSchema = z.strictObject({
+  scope: z.enum(["personal","enterprise"]),
   messageId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
   queries: z.tuple([z.string().trim().min(3).max(260),z.string().trim().min(3).max(260)]).refine(([a,b])=>a.toLocaleLowerCase()!==b.toLocaleLowerCase()),
   publicOnly: z.literal(true),

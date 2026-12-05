@@ -38,9 +38,9 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     const page=await owner.newPage();
     for(const [scope,msg,path] of [["personal",p,"/chat?conversationId="+personal.id],["enterprise",e,"/enterprise-modules/AI_ASSISTANT?conversationId="+enterprise.id]]){
       const query="/api/chat/v2?operation=artifact&scope="+scope+"&messageId="+msg.id;
-      if(scope==="personal"){
+      {
         const research="/api/chat/v2?operation=research";
-        const payload={messageId:msg.id,queries:["open source databases","database scalability"],publicOnly:true};
+        const payload={scope,messageId:msg.id,queries:["open source databases","database scalability"],publicOnly:true};
         expect([403,404]).toContain((await outsider.request.post(base+research,{headers,data:payload})).status());
         expect((await owner.request.post(base+research,{headers,data:{...payload,queries:["my customer invoice","database scalability"]}})).status()).toBe(400);
         expect((await owner.request.post(base+research,{headers,data:{...payload,publicOnly:false}})).status()).toBe(400);
@@ -73,6 +73,8 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await studio.getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(3);
       const download=page.waitForEvent("download");await studio.getByRole("button",{name:"JSON (.json)"}).click();expect((await download).suggestedFilename()).toBe("QA1245-document-v3.json");
+      const wordDownload=page.waitForEvent("download");await studio.getByRole("button",{name:"Word (.docx)",exact:true}).click();const word=await wordDownload;expect(word.suggestedFilename()).toBe("QA1245-document-v3.docx");
+      const wordBytes=await (await import("node:fs/promises")).readFile(await word.path());expect(wordBytes.readUInt32LE(0)).toBe(0x04034b50);expect(wordBytes.includes(Buffer.from("word/document.xml"))).toBe(true);expect(wordBytes.includes(Buffer.from("Browser saved version"))).toBe(true);
       expect(await page.evaluate(()=>window.__qa1245)).toBeUndefined();
       for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);}
       await page.reload();

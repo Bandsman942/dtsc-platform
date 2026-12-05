@@ -1,3 +1,5 @@
+> **#1245 — exports initiaux et recherche entreprise (DRAFT)** : Word OpenXML textuel, Excel des widgets tableaux validés, gateway READ entreprise avec scope signé. Pas de PDF, PPTX, formatage Word complet ni preuve fournisseur. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
 > **#1245 — recherche publique (DRAFT)** : deux appels READ Brave via Tool Gateway, confirmation publique explicite, pas de contexte documentaire envoyé, état terminal réel, rapport textuel versionnable. Pas de certification de page ni de synthèse de contradictions. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
 
 > **#1245 — Evidence Engine (DRAFT)** : références documentaires persistées revalidées côté serveur, sans fausse preuve ni autorisation nouvelle. Studio consolidé sur route conversationnelle existante afin de respecter le budget ROUTES-01 inchangé. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.

@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { translate } from "@/lib/i18n";
 import { toastSuccess } from "@/lib/client-toast";
+import type { ArtifactScope } from "@/lib/ai/assistant-artifact-contract";
 import { ASSISTANT_RESEARCH_ENDPOINT,researchReportText,type ResearchReport } from "@/lib/ai/assistant-research-contract";
-export function AssistantResearchPanel({messageId,locale,disabled,onAppend,remaining}:{messageId:string;locale:string;disabled:boolean;onAppend:(report:string)=>void;remaining:number}){
+export function AssistantResearchPanel({scope,messageId,locale,disabled,onAppend,remaining}:{scope:ArtifactScope;messageId:string;locale:string;disabled:boolean;onAppend:(report:string)=>void;remaining:number}){
   const t=(key:string)=>translate(locale,"assistantArtifact."+key);
   const [first,setFirst]=useState(""),[second,setSecond]=useState(""),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[report,setReport]=useState<ResearchReport|null>(null),[added,setAdded]=useState(false);
   const request=useRef<AbortController|null>(null);
@@ -14,7 +15,7 @@ export function AssistantResearchPanel({messageId,locale,disabled,onAppend,remai
     event.preventDefault();if(disabled||request.current||!confirmed||!first.trim()||!second.trim())return;
     const controller=new AbortController();request.current=controller;setBusy(true);setError("");setReport(null);setAdded(false);
     try{
-      const response=await fetch(ASSISTANT_RESEARCH_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messageId,queries:[first,second],publicOnly:true}),signal:controller.signal});
+      const response=await fetch(ASSISTANT_RESEARCH_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scope,messageId,queries:[first,second],publicOnly:true}),signal:controller.signal});
       const body=await response.json();if(controller.signal.aborted)return;
       if(!response.ok){setError(t(response.status===400?"researchRejected":"researchError"));return;}
       setReport(body as ResearchReport);

@@ -140,7 +140,7 @@ function concatBytes(chunks: Uint8Array[]) {
   return result;
 }
 
-function zipStore(entries: Array<{ name: string; content: string }>) {
+export function zipStore(entries: Array<{ name: string; content: string }>) {
   const localChunks: Uint8Array[] = [];
   const centralChunks: Uint8Array[] = [];
   let localOffset = 0;

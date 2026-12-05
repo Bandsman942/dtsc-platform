@@ -1,3 +1,8 @@
+## 2026-12-05 — v1.26.0 — Recherche entreprise et exports (candidat)
+
+### Ajouté
+- Recherche publique contrôlée dans le Studio Entreprise, Word natif éditable et export Excel des tableaux structurés sauvegardés.
+
 ## 2026-12-05 — v1.26.0 — Recherche publique structurée (candidat)
 
 ### Ajouté

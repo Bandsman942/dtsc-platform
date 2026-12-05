@@ -1314,6 +1314,11 @@
     "researchAppend": "Ajouter les résultats au brouillon",
     "researchLimit": "Le rapport dépasse l’espace restant du document.",
     "researchCaveat": "Extraits de résultats de recherche, non vérifiés sur les pages originales. Les divergences restent à analyser. Aucun jugement de fiabilité ni conclusion automatique.",
-    "researchAdded": "Rapport ajouté au brouillon, à enregistrer."
+    "researchAdded": "Rapport ajouté au brouillon, à enregistrer.",
+    "exportWord": "Word (.docx)",
+    "exportWordHelp": "Word conserve le texte source et les paragraphes ; les marqueurs Markdown restent visibles. Export de la version enregistrée uniquement.",
+    "exportTables": "Tableaux structurés de cette version",
+    "exportExcel": "Excel (.xlsx)",
+    "exportError": "Export impossible. Vérifiez les caractères du document ou utilisez le format texte."
   }
 }

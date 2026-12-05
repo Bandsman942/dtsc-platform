@@ -1314,6 +1314,11 @@
     "researchAppend": "Add results to draft",
     "researchLimit": "Report exceeds remaining document space.",
     "researchCaveat": "Search result excerpts, not verified on the original pages. Differences still need analysis. No automatic reliability judgment or conclusion.",
-    "researchAdded": "Report added to draft; save to persist it."
+    "researchAdded": "Report added to draft; save to persist it.",
+    "exportWord": "Word (.docx)",
+    "exportWordHelp": "Word preserves source text and paragraphs; Markdown markers remain visible. Exports use the saved version only.",
+    "exportTables": "Structured tables in this version",
+    "exportExcel": "Excel (.xlsx)",
+    "exportError": "Export failed. Check the document characters or use the text format."
   }
 }

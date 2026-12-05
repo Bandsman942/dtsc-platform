@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
 import { AssistantResearchPanel } from "@/components/chat/assistant-research-panel";
 import { FilePenLine } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -9,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
-import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
+import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, artifactDocxEntries, assertArtifactXmlText, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
 
 export function AssistantArtifactOpen({ locale, onOpen }: { locale: string; onOpen: () => void }) {
   const label = translate(locale, "assistantArtifact.open");
@@ -79,6 +81,26 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   }
   async function mayDiscard() { return !dirty || (await confirmSensitiveAction({ title: t("unsaved"), description: t("closeWarning"), confirmLabel: t("close"), tone: "warning" })).confirmed; }
   async function close() { if (!saving && await mayDiscard()) onClose(); }
+  const exportTables = useMemo(() => snapshot?.selected ? splitAssistantResponse(snapshot.selected.content).flatMap(part => part.kind === "widget" && part.widget.kind === "table" ? [part.widget] : []) : [], [snapshot?.selected]);
+  async function exportWord() {
+    if (!snapshot?.selected) return;
+    try {
+      const { zipStore } = await import("@/lib/reporting/professional-export");
+      const saved = snapshot.selected;
+      const bytes = zipStore(artifactDocxEntries(saved));
+      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const url = URL.createObjectURL(new Blob([buffer], { type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+      const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/, ".docx");anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    } catch { toastError(t("exportError")); }
+  }
+  async function exportTable(index:number) {
+    const saved=snapshot?.selected,table=exportTables[index];if(!saved||!table)return;
+    try {
+      const { downloadProfessionalXlsx } = await import("@/lib/reporting/professional-export");
+      for(const value of [saved.title,table.title,table.context,...table.headers,...table.rows.flat()])assertArtifactXmlText(value);
+      downloadProfessionalXlsx({title:table.title,subtitle:table.context,filenameBase:artifactExport(saved,"txt").filename.replace(/\.txt$/, "")+"-table-"+(index+1),generatedLabel:saved.createdAt,kpis:[],chart:[],columns:table.headers.map((label,i)=>({key:"c"+i,label})),rows:table.rows.map(row=>Object.fromEntries(row.map((value,i)=>["c"+i,value]))),insights:[]});
+    } catch { toastError(t("exportError")); }
+  }
   function exportSaved(format: "md" | "txt" | "json") {
     if (!snapshot?.selected) return;
     const file = artifactExport(snapshot.selected, format);
@@ -112,10 +134,12 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         {snapshot.latestRevision >= ARTIFACT_VERSION_LIMIT ? <p className="text-xs text-dtsc-muted">{t("versionLimit")}</p> : null}
         {snapshot.selected ? <div className="space-y-2 border-t border-dtsc-border pt-3">
           <p className="font-semibold">{t("export")} · {t("version")} {snapshot.selected.revision}</p>
-          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson"][index])}</Button>)}</div>
+          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button></div>
+          <p className="text-xs text-dtsc-muted">{t("exportWordHelp")}</p>
+          {exportTables.length ? <div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportTables")}</p>{exportTables.map((table,index)=><Button key={index} type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportTable(index)}>{t("exportExcel")} · {index+1}. {table.title}</Button>)}</div>:null}
         </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
       </form> : null}
-      {snapshot && scope === "personal" && snapshot.canEdit && latest ? <AssistantResearchPanel messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /> : null}
+      {snapshot && snapshot.canEdit && latest ? <AssistantResearchPanel scope={scope} messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /> : null}
       {snapshot ? <details data-artifact-evidence className="min-w-0 rounded-lg border border-dtsc-border p-3">
         <summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{t("evidenceTitle")}</summary>
         <p className="mt-2 text-xs text-dtsc-muted">{t("evidenceHelp")}</p>
