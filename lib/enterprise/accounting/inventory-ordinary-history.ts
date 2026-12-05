@@ -3,15 +3,24 @@ import { inventoryCostLayerValueSql } from "@/lib/enterprise/accounting/inventor
 
 /** Transfer recognition dates come from immutable movements and posted journals.
  * The IN_TRANSIT record is a location dimension, not a fictitious warehouse.
- * A completed receipt must independently prove its destination layer. */
+ * A completed receipt must independently prove its destination layer.
+ * Transfer journals encode the organization's local business date as UTC
+ * midnight, not as an instant. Interpret this date marker at local midnight
+ * before comparing it with UTC movement, creation and posting timestamps.
+ * Actual posting and movement instants still bound recognition. */
 export function verifiedInventoryTransfersSql(organizationId:string): Prisma.Sql {
   return Prisma.sql`
     SELECT v.id, v."organizationId", v."currencyCode", v.quantity, v."totalCost",
       line."inventoryItemId", t."sourceWarehouseId",t."destinationWarehouseId",
       v."dispatchMovementId",v."receiptMovementId",v."destinationCostLayerId",
-      GREATEST(v."createdAt",v."dispatchedAt",dm."createdAt",dm."occurredAt",dj."accountingDate",dj."postedAt") AS "dispatchRecognized",
-      CASE WHEN v.status='RECEIVED' THEN GREATEST(v."receivedAt",rm."createdAt",rm."occurredAt",rl."createdAt",rl."effectiveAt",rj."accountingDate",rj."postedAt") END AS "receiptRecognized"
+      GREATEST(v."createdAt",v."dispatchedAt",dm."createdAt",dm."occurredAt",
+        CASE WHEN dj."accountingDate"=DATE_TRUNC('day',dj."accountingDate")
+          THEN TIMEZONE('UTC',TIMEZONE(org.timezone,dj."accountingDate")) ELSE dj."accountingDate" END,dj."postedAt") AS "dispatchRecognized",
+      CASE WHEN v.status='RECEIVED' THEN GREATEST(v."receivedAt",rm."createdAt",rm."occurredAt",rl."createdAt",rl."effectiveAt",
+        CASE WHEN rj."accountingDate"=DATE_TRUNC('day',rj."accountingDate")
+          THEN TIMEZONE('UTC',TIMEZONE(org.timezone,rj."accountingDate")) ELSE rj."accountingDate" END,rj."postedAt") END AS "receiptRecognized"
     FROM "EnterpriseInventoryTransferValuation" v
+    JOIN "Organization" org ON org.id=v."organizationId"
     JOIN "EnterpriseStockTransferLine" line ON line."organizationId"=v."organizationId" AND line.id=v."transferLineId"
     JOIN "EnterpriseStockTransfer" t ON t."organizationId"=line."organizationId" AND t.id=line."stockTransferId"
     JOIN "EnterpriseStockMovement" dm ON dm."organizationId"=v."organizationId" AND dm.id=v."dispatchMovementId"
