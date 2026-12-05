@@ -47,11 +47,11 @@ export function parseAssistantWidget(raw: string): AssistantWidget | null {
 
 /** Interpret only closed top-level dtsc-widget fences, never nested ordinary
  * code fences, and retain malformed or unsupported markup as Markdown. */
-export function splitAssistantResponse(content: string): AssistantResponsePart[] {
-  if (content.length > 200_000) return [{ kind: "markdown", content }];
-  const parts: AssistantResponsePart[] = [];
+type LocatedAssistantWidget = { widget: AssistantWidget; startLine: number; endLine: number };
+export function locateAssistantWidgets(content: string): LocatedAssistantWidget[] {
+  if (content.length > 200_000) return [];
+  const located: LocatedAssistantWidget[] = [];
   const lines = content.split("\n");
-  let cursor = 0;
   let open: { marker: string; info: string; index: number } | null = null;
   let widgets = 0;
   for (let index = 0; index < lines.length; index++) {
@@ -69,16 +69,28 @@ export function splitAssistantResponse(content: string): AssistantResponsePart[]
     if (open.info === "dtsc-widget" && widgets < 8) {
       const parsed = parseAssistantWidget(lines.slice(open.index + 1, index).join("\n"));
       if (parsed) {
-        if (open.index > cursor) parts.push({ kind: "markdown", content: lines.slice(cursor, open.index).join("\n") });
-        parts.push({ kind: "widget", widget: parsed });
-        cursor = index + 1;
+        located.push({ widget: parsed, startLine: open.index, endLine: index });
         widgets++;
       }
     }
     open = null;
   }
-  if (cursor < lines.length) parts.push({ kind: "markdown", content: lines.slice(cursor).join("\n") });
-  return parts.length ? parts : [{ kind: "markdown", content }];
+  return located;
+}
+
+export function splitAssistantResponse(content: string): AssistantResponsePart[] {
+  const located=locateAssistantWidgets(content);
+  if(!located.length)return [{kind:"markdown",content}];
+  const lines=content.split("\n");
+  const parts:AssistantResponsePart[]=[];
+  let cursor=0;
+  for(const item of located){
+    if(item.startLine>cursor)parts.push({kind:"markdown",content:lines.slice(cursor,item.startLine).join("\n")});
+    parts.push({kind:"widget",widget:item.widget});
+    cursor=item.endLine+1;
+  }
+  if(cursor<lines.length)parts.push({kind:"markdown",content:lines.slice(cursor).join("\n")});
+  return parts;
 }
 
 /** This is a presentation hint, not a capability, source or action grant. */

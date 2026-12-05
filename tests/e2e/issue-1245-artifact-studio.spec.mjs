@@ -98,6 +98,15 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       const sheet=await sheetDownload;expect(sheet.suggestedFilename()).toBe("QA1245-document-v4-table-1.xlsx");
       const workbook=new ExcelJS.Workbook();await workbook.xlsx.readFile(await sheet.path());
       const dataSheet=workbook.getWorksheet("Données");expect(dataSheet.getCell("A2").value).toBe("000123");expect(dataSheet.getCell("B2").value).toBe("12.3400");expect(dataSheet.getCell("A3").value).toBe("=1+1");expect(dataSheet.getCell("B3").value).toBe("-0.50");
+      const editor=page.locator("[data-artifact-table-editor]");
+      await editor.getByRole("button",{name:/Modifier le tableau|Edit table/}).click();
+      await editor.locator("[data-artifact-table-cell=\"0:1\"]").fill("12.3500");
+      await editor.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
+      await expect(page.locator("[data-artifact-content]")).toHaveValue(/12\.3500/);
+      await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
+      await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(5);
+      const persisted=(await (await owner.request.get(base+query)).json()).selected.content;expect(persisted).toContain("12.3500");expect(persisted).toContain("000123");expect(persisted).toContain("=1+1");
+      const previous=(await (await owner.request.get(base+query+"&revision=4")).json()).selected.content;expect(previous).toBe(tableSource);
       await page.reload();
     }
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);

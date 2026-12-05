@@ -42,3 +42,21 @@ assert.ok(pdf.startsWith("%PDF-1.4")&&pdf.includes("Line 119")&&pdf.includes("En
 assert.throws(()=>renderArtifactPdfBytes({title:"QA",revision:1,content:"日本語"}),/ARTIFACT_PDF_UNSUPPORTED_CHARACTER/);
 const studio=readFileSync("components/chat/assistant-artifact-studio.tsx","utf8");
 assert.match(studio,/formatSelection/);assert.match(studio,/<CollaborationFormattedText content=\{content\}/);
+
+const {locateAssistantWidgets,replaceArtifactTable}=await import("../lib/ai/assistant-artifact-tables.ts");
+const fence="\x60\x60\x60";
+const table={kind:"table",title:"Amounts",context:"Synthetic",headers:["Ref","Amount"],rows:[["000123","12.3400"],["=1+1","-0.50"]]};
+const block=fence+"dtsc-widget\n"+JSON.stringify(table)+"\n"+fence;
+const input="Prefix\n"+block+"\nBetween\r\n"+block+"\nSuffix";
+const located=locateAssistantWidgets(input);assert.equal(located.length,2);
+const changed={...table,rows:[["000123","12.3500"],["=1+1","-0.50"]]};
+const replaced=replaceArtifactTable(input,located[1],changed);
+assert.equal(replaced,"Prefix\n"+block+"\nBetween\r\n"+fence+"dtsc-widget\n"+JSON.stringify(changed)+"\n"+fence+"\nSuffix");
+assert.equal(replaceArtifactTable(input,located[1],{...table,rows:[["missing"]]}),null);
+assert.equal(replaceArtifactTable(input,located[1],{...table,rows:[["","12"]]}),null);
+assert.equal(replaceArtifactTable("Extra\n"+input,located[1],changed),null);
+assert.equal(locateAssistantWidgets(fence+"js\n"+block+"\n"+fence).length,0);
+const {zipStore}=await import("../lib/reporting/professional-export.ts");
+const huge=zipStore([{name:"large.xml",content:"é".repeat(100000)}]);
+assert.equal(Buffer.from(huge).readUInt32LE(0),0x04034b50);
+assert.equal(Buffer.from(huge).readUInt32LE(18),200000);

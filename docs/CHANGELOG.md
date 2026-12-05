@@ -1,3 +1,8 @@
+## 2026-12-05 — v1.26.0 — Tableaux éditables (candidat)
+
+### Ajouté
+- Modifiez les cellules, en-têtes et lignes des tableaux structurés directement dans le Studio, puis enregistrez une version et exportez-la en Excel.
+
 ## 2026-12-05 — v1.26.0 — PDF et édition assistée (candidat)
 
 ### Ajouté

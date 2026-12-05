@@ -279,10 +279,10 @@ export function renderArtifactPdfBytes(document: {title:string;revision:number;c
     y=770;
   }
   function put(value:string,bold=false){
-    // 72 characters at 10pt is a conservative fit for Helvetica.
+    // 48 characters at 10pt fits even wide Helvetica glyphs.
     // Keep indentation, empty paragraphs and long uninterrupted words.
     const chars=Array.from(value.replace(/\t/g,"    "));
-    const chunks=chars.length?Array.from({length:Math.ceil(chars.length/72)},(_,i)=>chars.slice(i*72,(i+1)*72).join("")):[""];
+    const chunks=chars.length?Array.from({length:Math.ceil(chars.length/48)},(_,i)=>chars.slice(i*48,(i+1)*48).join("")):[""];
     for(const chunk of chunks){
       if(y<52)nextPage();
       text(page,36,y,10,chunk,bold);y-=14;

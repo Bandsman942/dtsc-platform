@@ -1332,6 +1332,20 @@
     "researchCoverage": "Distinct source comparison",
     "researchCoverageHelp": "Shared sources do not prove factual agreement. Different excerpts do not prove a contradiction.",
     "researchAngles": "Research angles:",
-    "researchDifferent": "Different excerpts to review"
+    "researchDifferent": "Different excerpts to review",
+    "tableEditor": "Structured table editor",
+    "tableEditorHelp": "Changes stay in the draft. Save a version before exporting. Cells contain text only, never executable formulas.",
+    "tableHeader": "Column",
+    "tableCell": "Cell",
+    "tableRow": "Row",
+    "tableAddRow": "Add row",
+    "tableRemoveRow": "Delete row",
+    "tableApply": "Apply to draft",
+    "tableCancel": "Cancel table changes",
+    "tableInvalid": "Invalid or oversized table. Fill every cell (100 characters maximum) and header (120 characters maximum).",
+    "tableChanged": "The draft changed. Reload the table before applying changes.",
+    "tableApplied": "Table updated in draft.",
+    "tableEdit": "Edit table",
+    "tableReset": "Reload table"
   }
 }

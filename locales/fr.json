@@ -1332,6 +1332,20 @@
     "researchCoverage": "Comparaison des sources distinctes",
     "researchCoverageHelp": "Les sources communes ne prouvent pas un accord factuel. Des extraits différents ne prouvent pas une contradiction.",
     "researchAngles": "Angles de recherche :",
-    "researchDifferent": "Extraits différents à examiner"
+    "researchDifferent": "Extraits différents à examiner",
+    "tableEditor": "Édition des tableaux structurés",
+    "tableEditorHelp": "Les modifications restent dans le brouillon. Enregistrez une version avant export. Les cellules contiennent uniquement du texte, jamais des formules exécutées.",
+    "tableHeader": "Colonne",
+    "tableCell": "Cellule",
+    "tableRow": "Ligne",
+    "tableAddRow": "Ajouter une ligne",
+    "tableRemoveRow": "Supprimer la ligne",
+    "tableApply": "Appliquer au brouillon",
+    "tableCancel": "Annuler les changements du tableau",
+    "tableInvalid": "Tableau invalide ou trop volumineux. Renseignez chaque cellule (100 caractères maximum) et chaque titre de colonne (120 caractères maximum).",
+    "tableChanged": "Le brouillon a changé. Rechargez le tableau avant d’appliquer vos modifications.",
+    "tableApplied": "Tableau modifié dans le brouillon.",
+    "tableEdit": "Modifier le tableau",
+    "tableReset": "Recharger le tableau"
   }
 }
