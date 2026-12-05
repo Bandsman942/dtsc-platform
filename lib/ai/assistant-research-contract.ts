@@ -102,3 +102,40 @@ export function researchReviewText(report:ResearchReport,review:ResearchReview,l
   for(const item of comparisons)lines.push("[S"+item.first+"] / [S"+item.second+"] — "+(item.status==="potential_conflict"?(fr?"Contradiction potentielle":"Potential contradiction"):item.status==="consistent"?(fr?"Concordance déclarée":"Reported consistency"):(fr?"Non concluant":"Inconclusive"))+" : "+line(item.note));
   return lines.join("\n");
 }
+
+export const ASSISTANT_RESEARCH_SYNTHESIS_ENDPOINT="/api/chat/v2?operation=research-synthesis";
+export const researchSynthesisInput=researchRunReadSchema.extend({expected:expectedRun,confirmed:z.literal(true)});
+const synthesisLine=(max:number)=>z.string().trim().min(1).max(max).refine(v=>!/[\u0000-\u001f\u007f]/.test(v));
+const evidenceQuote=z.strictObject({reference:z.number().int().min(1).max(40),quote:synthesisLine(400).min(12)});
+const synthesisSchema=z.strictObject({
+  claims:z.array(z.strictObject({statement:synthesisLine(500),evidence:z.array(evidenceQuote).min(1).max(4)})).max(8),
+  contradictions:z.array(z.strictObject({explanation:synthesisLine(500),first:evidenceQuote,second:evidenceQuote})).max(5),
+  limitations:z.array(synthesisLine(300)).min(1).max(5),
+});
+export type ResearchSynthesis=z.infer<typeof synthesisSchema>;
+/** Server-derived excerpts only, without the user's search queries, URLs, chat or tenant history. */
+export function synthesisEvidence(report:ResearchReport){
+  const coverage=researchCoverage(report);
+  return coverage.map(item=>({reference:item.reference,title:item.hit.title,excerpts:[...new Set(report.steps.flatMap(step=>step.status==="success"?step.hits.filter(hit=>hit.url===item.hit.url).map(hit=>hit.description):[]))].filter(Boolean)})).filter(item=>item.excerpts.length);
+}
+export function parseResearchSynthesis(report:ResearchReport,raw:string):ResearchSynthesis|null{
+  if(raw.length>18000)return null;
+  let value:unknown;try{value=JSON.parse(raw);}catch{return null;}
+  const parsed=synthesisSchema.safeParse(value);if(!parsed.success)return null;
+  const evidence=new Map(synthesisEvidence(report).map(item=>[item.reference,item.excerpts]));
+  const valid=(quote:z.infer<typeof evidenceQuote>)=>Boolean(evidence.get(quote.reference)?.some(excerpt=>excerpt.includes(quote.quote)));
+  if(parsed.data.claims.some(claim=>claim.evidence.some(quote=>!valid(quote))))return null;
+  if(parsed.data.contradictions.some(item=>item.first.reference===item.second.reference||!valid(item.first)||!valid(item.second)))return null;
+  return parsed.data;
+}
+export function researchSynthesisText(report:ResearchReport,synthesis:ResearchSynthesis,locale:string){
+  const valid=parseResearchSynthesis(report,JSON.stringify(synthesis));if(!valid)return null;
+  const fr=locale!=="en",quote=(v:z.infer<typeof evidenceQuote>)=>"[S"+v.reference+"] « "+v.quote+" »";
+  const lines=[fr?"### Synthèse IA provisoire":"### Provisional AI synthesis",fr?"Les citations sont présentes dans les extraits de recherche, pas dans des pages vérifiées. Les interprétations restent à contrôler.":"Quotations match search excerpts, not verified pages. Interpretations require review."];
+  for(const claim of valid.claims)lines.push("",claim.statement,...claim.evidence.map(quote));
+  lines.push("",fr?"### Contradictions potentielles à vérifier":"### Potential contradictions to review");
+  if(!valid.contradictions.length)lines.push(fr?"Aucune contradiction proposée ; cela ne prouve pas la concordance.":"No contradiction proposed; this does not prove agreement.");
+  for(const item of valid.contradictions)lines.push("",item.explanation,quote(item.first),quote(item.second));
+  lines.push("",fr?"### Limites":"### Limitations",...valid.limitations);
+  return lines.join("\n");
+}

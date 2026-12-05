@@ -1253,6 +1253,13 @@
     "notGeneralLedger": "This is not yet complete double-entry bookkeeping."
   },
   "assistantArtifact": {
+    "synthesisTitle": "AI evidence synthesis",
+    "synthesisHelp": "Proposal based on saved public excerpts. Exact quotations checked; interpretations and potential contradictions require review. No original-page access.",
+    "synthesisGenerate": "Generate AI synthesis",
+    "synthesisConfirm": "Send only public titles and excerpts to the authorized AI provider and use AI quota? No private document or history is sent.",
+    "synthesisPersonalConfirm": "Send only public titles and excerpts to the authorized AI provider and use AI quota? A synthesis request will appear in your personal chat history. No private document or history is sent.",
+    "synthesisError": "Synthesis unavailable, interrupted or invalid quotations. No unvalidated result is shown.",
+    "synthesisAppend": "Add report and synthesis",
     "pollCreate": "Poll",
     "pollHelp": "Single-choice poll in this private group. Active members can change or withdraw their vote. Only totals and your own choice are shown.",
     "pollQuestion": "Question",

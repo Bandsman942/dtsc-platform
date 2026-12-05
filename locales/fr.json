@@ -1253,6 +1253,13 @@
     "notGeneralLedger": "Il ne s’agit pas encore d’une comptabilité complète en partie double."
   },
   "assistantArtifact": {
+    "synthesisTitle": "Synthèse IA des preuves",
+    "synthesisHelp": "Proposition générée à partir des extraits publics enregistrés. Citations textuelles contrôlées, interprétations et contradictions potentielles à relire. Aucun accès aux pages originales.",
+    "synthesisGenerate": "Générer la synthèse IA",
+    "synthesisConfirm": "Envoyer uniquement les titres et extraits publics au fournisseur IA autorisé et consommer le quota IA ? Aucun document privé ni historique transmis.",
+    "synthesisPersonalConfirm": "Envoyer uniquement les titres et extraits publics au fournisseur IA autorisé et consommer le quota IA ? Une demande de synthèse sera inscrite dans votre historique personnel. Aucun document privé ni historique transmis.",
+    "synthesisError": "Synthèse indisponible, interrompue ou citations invalides. Aucun résultat non validé n’est affiché.",
+    "synthesisAppend": "Ajouter le rapport et la synthèse",
     "pollCreate": "Sondage",
     "pollHelp": "Sondage à choix unique dans ce groupe privé. Les membres actifs peuvent modifier ou retirer leur vote. Seuls les totaux et votre propre choix sont affichés.",
     "pollQuestion": "Question",

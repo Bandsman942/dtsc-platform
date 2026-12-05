@@ -52,3 +52,17 @@ assert.equal(researchReviewText(reviewReport,{...review,comparisons:[{...review.
 assert.equal(researchReviewText(reviewReport,{...review,sources:[review.sources[0]]},"en"),null);
 assert.equal(researchReviewText(reviewReport,{...review,comparisons:[...review.comparisons,{...review.comparisons[0],first:2,second:1}]},"en"),null);
 assert.equal(researchReviewText(reviewReport,{sources:[],comparisons:[]},"en"),"");
+
+const {researchSynthesisInput,synthesisEvidence,parseResearchSynthesis,researchSynthesisText}=await import("../lib/ai/assistant-research-contract.ts");
+const synthReport=researchReport([{...steps[0],hits:[{...hits[0],description:"Exact first excerpt from the index."}]},{...steps[1],status:"success",hits:[{...hits[0],url:"https://example.org/",description:"Exact second excerpt from the index."}]}]);
+const synth={claims:[{statement:"Provisional finding",evidence:[{reference:1,quote:"Exact first excerpt"}]}],contradictions:[{explanation:"Potential discrepancy",first:{reference:1,quote:"Exact first excerpt"},second:{reference:2,quote:"Exact second excerpt"}}],limitations:["Search snippets only"]};
+assert.deepEqual(parseResearchSynthesis(synthReport,JSON.stringify(synth)),synth);
+assert.equal(parseResearchSynthesis(synthReport,JSON.stringify({...synth,claims:[{statement:"Forged",evidence:[{reference:1,quote:"Fabricated quotation"}]}]})),null);
+assert.equal(parseResearchSynthesis(synthReport,JSON.stringify({...synth,contradictions:[{...synth.contradictions[0],second:{reference:1,quote:"Exact first excerpt"}}]})),null);
+assert.equal(parseResearchSynthesis(synthReport,JSON.stringify({...synth,claims:[{statement:"Forged",evidence:[{reference:40,quote:"Exact first excerpt"}]}]})),null);
+assert.match(researchSynthesisText(synthReport,synth,"en"),/Provisional AI synthesis/);
+assert.doesNotMatch(JSON.stringify(synthesisEvidence(synthReport)),/example\\.com|checkedAt|auditId|query/);
+const synthInput={scope:"personal",messageId:"qa-1",expected:{id:"run-1",revision:1},confirmed:true};
+assert.equal(researchSynthesisInput.safeParse(synthInput).success,true);
+assert.equal(researchSynthesisInput.safeParse({...synthInput,excerpts:[]}).success,false);
+assert.equal(researchSynthesisInput.safeParse({...synthInput,confirmed:false}).success,false);

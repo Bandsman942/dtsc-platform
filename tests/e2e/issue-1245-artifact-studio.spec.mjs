@@ -97,6 +97,11 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
         expect((await owner.request.post(checkpoint,{headers,data:{...payload,action:"create",queries:["my customer invoice","database scalability"]}})).status()).toBe(400);
         const createdRun=await owner.request.post(checkpoint,{headers,data:{...payload,action:"create"}});expect(createdRun.status()).toBe(201);
         const run=(await createdRun.json()).run;expect(run.results).toEqual([null,null]);
+        const synthUrl=base+"/api/chat/v2?operation=research-synthesis",synthInput={scope,messageId:msg.id,expected:{id:run.id,revision:run.revision},confirmed:true};
+        expect([403,404]).toContain((await outsider.request.post(synthUrl,{headers,data:synthInput})).status());
+        expect((await owner.request.post(synthUrl,{headers,data:{...synthInput,confirmed:false}})).status()).toBe(400);
+        expect((await owner.request.post(synthUrl,{headers,data:{...synthInput,excerpts:[]}})).status()).toBe(400);
+        expect((await owner.request.post(synthUrl,{headers,data:synthInput})).status()).toBe(409);
         expect((await (await owner.request.get(readCheckpoint)).json()).run).toEqual(run);
         expect((await owner.request.post(checkpoint,{headers,data:{...payload,action:"create"}})).status()).toBe(409);
         const mutation={scope,messageId:msg.id,action:"delete",expected:{id:run.id,revision:run.revision},confirmed:true};
