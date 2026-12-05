@@ -260,6 +260,8 @@ export function CollaboratorsConversationWorkspace(props: Props) {
     activeGroupRef.current = groupId;
     groupEpochRef.current += 1;
     setMessages([]);
+    setEditMessage(null);
+    setEditGroupId("");
     setSavedDraft(null);
     setVoices({});
     setLoadingOlder(false);

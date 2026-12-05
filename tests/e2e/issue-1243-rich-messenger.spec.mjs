@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 
 const baseUrl = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const organizationId = process.env.E2E_ORGANIZATION_ID;
@@ -29,6 +30,7 @@ async function group(context, name) {
 }
 
 test("Rich Messenger: authenticated send, formatting, safe clipboard, local overflow, thread isolation", async ({browser}) => {
+  test.setTimeout(120_000);
   const context = await browser.newContext({viewport: {width: 1440, height: 900}});
   try {
     await login(context, email, password, organizationId);
@@ -201,10 +203,36 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
     }
     const other = await browser.newContext();
+    const dbUrl = new URL(process.env.DATABASE_URL || "postgresql://invalid.invalid/invalid");
+    if (!["127.0.0.1","localhost"].includes(dbUrl.hostname) || dbUrl.pathname !== "/dtsc_browser_acceptance") throw Error("Requires isolated attachment fixture database");
+    const db = new PrismaClient();
+    let imageMessage;
     try {
       await login(other, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD);
       expect((await other.request.get(baseUrl + "/api/collaborators/groups/" + first + "/messages")).status()).toBe(403);
       expect((await other.request.get(draftUrl)).status()).toBe(403);
-    } finally { await other.close(); }
+      const actor=await db.user.findUniqueOrThrow({where:{email}});
+      imageMessage=await db.collaborationGroupMessage.create({data:{groupId:first,authorId:actor.id,content:"QA1245.png",messageType:"IMAGE",status:"SENT"}});
+      const attachment=await db.collaborationMessageAttachment.create({data:{groupId:first,messageId:imageMessage.id,uploaderId:actor.id,storageBucket:"qa1245-fixture",storagePath:"collaboration/"+first+"/attachments/"+imageMessage.id+"/qa.png",originalName:"QA1245.png",mimeType:"image/png",sizeBytes:68}});
+      const attachmentUrl=baseUrl+"/api/collaborators/attachments/"+attachment.id;
+      expect((await other.request.get(attachmentUrl)).status()).toBe(404);
+      // Real DB metadata and authorization above; only the unavailable isolated
+      // object-storage signing/bytes are intercepted for the renderer test.
+      const syntheticUrl=baseUrl+"/qa1245-synthetic-image.png";
+      await page.route(attachmentUrl,route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({url:syntheticUrl,mimeType:"image/png",originalName:"QA1245.png",sizeBytes:68})}));
+      await page.route(syntheticUrl,route=>route.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=","base64")}));
+      const imageReady=waitForConversationReady();
+      await page.reload();expect((await imageReady).ok()).toBeTruthy();
+      const image=page.locator('[data-message-id="'+imageMessage.id+'"] [data-collaboration-image-attachment]');
+      await image.scrollIntoViewIfNeeded();
+      await expect(image.locator("img")).toBeVisible();
+      await expect.poll(()=>image.locator("img").evaluate(node=>node.naturalWidth)).toBeGreaterThan(0);
+      await image.getByRole("button",{name:/Agrandir l’image|Enlarge image/i}).click();
+      await expect(page.getByRole("dialog").locator("img")).toBeVisible();
+      await page.getByRole("dialog").getByRole("link",{name:/Ouvrir l’image originale|Open original image/i}).toHaveAttribute("href",syntheticUrl);
+      await page.keyboard.press("Escape");
+      await db.collaborationGroupMessage.update({where:{id:imageMessage.id},data:{deletedAt:new Date(),status:"DELETED"}});
+      expect((await context.request.get(attachmentUrl)).status()).toBe(404);
+    } finally { await other.close(); if(imageMessage)await db.collaborationGroupMessage.deleteMany({where:{id:imageMessage.id}});await db.$disconnect(); }
   } finally { await context.close(); }
 });

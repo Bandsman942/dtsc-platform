@@ -36,10 +36,10 @@ export function CollaborationImageAttachment({attachment,locale}:{attachment:Ima
     return()=>{observer.disconnect();controllerRef.current?.abort();};
   },[load]);
   const failed=()=>{setUrl("");setState("error");};
-  return <div ref={root} data-collaboration-image-attachment className="w-full min-w-0 max-w-[24rem] rounded-xl">
-    {state==="ready"&&url?<button type="button" aria-label={t("messageImageOpen")+": "+attachment.originalName} onClick={()=>setOpen(true)} className="block min-w-0 max-w-full rounded-xl focus-visible:outline focus-visible:outline-2">
+  return <div ref={root} data-collaboration-image-attachment className="w-72 min-w-0 max-w-full rounded-xl">
+    {state==="ready"&&url?<button type="button" aria-label={t("messageImageOpen")+": "+attachment.originalName} onClick={()=>setOpen(true)} className="block w-full min-w-0 max-w-full rounded-xl focus-visible:outline focus-visible:outline-2">
       {/* eslint-disable-next-line @next/next/no-img-element -- private signed URLs must bypass shared Next image caching */}
-      <img src={url} alt={attachment.originalName} decoding="async" referrerPolicy="no-referrer" onError={failed} className="block max-h-80 w-auto max-w-full rounded-xl object-contain"/>
+      <img src={url} alt={attachment.originalName} decoding="async" referrerPolicy="no-referrer" onError={failed} className="block max-h-80 w-full max-w-full rounded-xl object-contain"/>
     </button>:<div role="status" className="flex min-h-24 min-w-0 flex-wrap items-center gap-2 rounded-xl border border-current/20 p-3 text-xs"><ImageIcon aria-hidden="true" className="h-5 w-5 shrink-0"/><span className="min-w-0 flex-1 break-words">{attachment.originalName}<span className="block opacity-80">{t(state==="error"?"messageImageUnavailable":"messageImageLoading")}</span></span>{state==="error"?<Button type="button" variant="outline" size="sm" onClick={()=>void load()}><RefreshCw className="h-4 w-4"/>{t("messageImageRetry")}</Button>:null}</div>}
     <Dialog open={open} title={t("messageImageTitle")} description={attachment.originalName} className="max-w-5xl" onClose={()=>setOpen(false)}>
       {state==="ready"&&url?<div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
