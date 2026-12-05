@@ -64,3 +64,6 @@ Evidence Engine à partir de citations et reçus outils canoniques ; Deep Resear
 
 ## Plan public multi-angles et registre des références
 - Plan modifiable de deux à quatre requêtes publiques distinctes, confirmation réinitialisée à chaque modification, limite inchangée de 12 appels fournisseur par utilisateur et par heure via réserve préalable fail-closed (les réservations refusées ou interrompues peuvent consommer du quota). L’exécution reste parallèle et bornée dans une requête HTTP. Chaque résultat indique étape, date réelle de consultation, état et référence technique si disponible ; registre S1…Sn par URL dédupliquée, liens aux étapes, différences d’extraits à examiner. L’insertion volontaire dans le brouillon et son enregistrement créent une version persistante textuelle. Pas de reprise durable d’un run, de lecture automatique des pages, de contradiction sémantique ou de certification factuelle. QA contrat ajoutée, fournisseur live non certifié.
+
+## Stabilisation QA Node
+- La CI du commit `93dd0ec` a échoué sur Regression QA : Node 22 en mode natif `--experimental-strip-types` ne résout pas l’import relatif TS sans extension. Import explicite `.ts` et option TypeScript `allowImportingTsExtensions` (configuration existante `noEmit: true`, résolution bundler). Aucun test supprimé ni neutralisé ; nouvelle CI requise.

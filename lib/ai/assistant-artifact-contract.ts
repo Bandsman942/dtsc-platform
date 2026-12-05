@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseAssistantWidget, type AssistantWidget } from "./assistant-rich-response";
+import { parseAssistantWidget, type AssistantWidget } from "./assistant-rich-response.ts";
 
 export const ARTIFACT_CONTENT_LIMIT = 100_000;
 export const ARTIFACT_VERSION_LIMIT = 30;
