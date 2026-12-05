@@ -35,20 +35,41 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     const first = await group(context, "QA1243 Rich A " + Date.now());
     const second = await group(context, "QA1243 Rich B " + Date.now());
     const page = await context.newPage();
+    // SSR exposes the composer before React has attached handlers. The initial
+    // message request originates from the mounted conversation effect, not SSR.
+    const waitForConversationReady = () => page.waitForResponse(response =>
+      response.request().method() === "GET" &&
+      new URL(response.url()).pathname === "/api/collaborators/groups/" + first + "/messages" &&
+      new URL(response.url()).searchParams.get("firstUnread") === "1",
+      {timeout:15_000});
+    const initialReady = waitForConversationReady();
     await page.goto(baseUrl + "/collaborators?groupId=" + first);
+    expect((await initialReady).ok()).toBeTruthy();
     const pane = page.locator("[data-collaborators-conversation-pane]");
     const editor = pane.getByRole("textbox", {name: /écrire un message|write a message/i});
     await expect(editor).toBeVisible();
     await editor.fill("Draft A 1243");
     await pane.getByRole("button",{name:/^(Brouillon privé|Private draft)$/}).click();
-    await page.getByRole("dialog").getByRole("button",{name:/Enregistrer le texte actuel|Save current text/}).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
-    await page.reload();
-    await expect(editor).toBeVisible();
-    await pane.getByRole("button",{name:/^(Brouillon privé|Private draft)$/}).click();
-    await page.getByRole("dialog").getByRole("button",{name:/Restaurer et remplacer le texte|Restore and replace text/}).click();
-    await expect(editor).toHaveValue("Draft A 1243");
     const draftUrl=baseUrl+"/api/collaborators/groups/"+first+"/draft";
+    const savedResponse=page.waitForResponse(response => response.url()===draftUrl && response.request().method()==="PUT",{timeout:15_000});
+    await page.getByRole("dialog").getByRole("button",{name:/Enregistrer le texte actuel|Save current text/}).click({timeout:15_000});
+    expect((await savedResponse).ok()).toBeTruthy();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    const persisted=await context.request.get(draftUrl);
+    expect(persisted.ok()).toBeTruthy();
+    expect((await persisted.json()).draft?.content).toBe("Draft A 1243");
+    const reloadReady=waitForConversationReady();
+    await page.reload();
+    expect((await reloadReady).ok()).toBeTruthy();
+    await expect(editor).toBeVisible();
+    const restoreResponse=page.waitForResponse(response => response.url()===draftUrl && response.request().method()==="GET",{timeout:15_000});
+    await pane.getByRole("button",{name:/^(Brouillon privé|Private draft)$/}).click({timeout:15_000});
+    const restored=await restoreResponse;
+    expect(restored.ok()).toBeTruthy();
+    expect((await restored.json()).draft?.content).toBe("Draft A 1243");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button",{name:/Restaurer et remplacer le texte|Restore and replace text/}).click({timeout:15_000});
+    await expect(editor).toHaveValue("Draft A 1243");
     const stored=(await (await context.request.get(draftUrl)).json()).draft;
     expect(stored.content).toBe("Draft A 1243");
     const badRevision=await context.request.put(draftUrl,{headers:{origin:baseUrl},data:{content:"stale",revision:"00000000-0000-4000-8000-000000000000"}});
@@ -95,7 +116,9 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     const data = await context.request.get(baseUrl + "/api/collaborators/groups/" + first + "/messages");
     expect(data.ok()).toBeTruthy();
     expect((await data.json()).messages.some(m => m.content === sent)).toBeTruthy();
+    const messageReloadReady=waitForConversationReady();
     await page.reload();
+    expect((await messageReloadReady).ok()).toBeTruthy();
     await expect(message.getByRole("table")).toBeVisible();
     for (const width of [320,360,375,390,414,768,1024,1440]) {
       await page.setViewportSize({width,height:844});
