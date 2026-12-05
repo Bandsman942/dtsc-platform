@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Mic, Send, Sparkles, Square, Trash2 } from "lucide-react";
+import { Bot, Mic, Send, Sparkles, Square, Trash2, Type } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -20,7 +20,7 @@ const DEFAULT_VOICE_CAPABILITIES: VoiceCapabilities = {
   maxDurationSeconds: 300,
   maxFileSizeBytes: 16 * 1024 * 1024,
 };
-const MAX_COMPOSER_HEIGHT = 176;
+const MAX_COMPOSER_HEIGHT = 144;
 
 function formatDuration(ms: number) {
   const totalSeconds = Math.max(0, Math.round(ms / 1000));
@@ -89,6 +89,7 @@ export function VoiceConversationComposer({
   disabled = false,
   sending = false,
   before,
+  actions,
   onError,
   labels,
   className,
@@ -102,6 +103,7 @@ export function VoiceConversationComposer({
   disabled?: boolean;
   sending?: boolean;
   before?: ReactNode;
+  actions?: ReactNode;
   onError?: (message: string) => void;
   labels?: { record?: string; cancel?: string; send?: string; recording?: string };
   className?: string;
@@ -246,9 +248,28 @@ export function VoiceConversationComposer({
   useEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
-    textarea.style.height = "auto";
-    textarea.style.height = `${Math.min(textarea.scrollHeight, MAX_COMPOSER_HEIGHT)}px`;
-    textarea.style.overflowY = textarea.scrollHeight > MAX_COMPOSER_HEIGHT ? "auto" : "hidden";
+    const resize = () => {
+      textarea.style.height = "auto";
+      const height = textarea.scrollHeight;
+      textarea.style.height = `${Math.min(height, MAX_COMPOSER_HEIGHT)}px`;
+      textarea.style.overflowY = height > MAX_COMPOSER_HEIGHT ? "auto" : "hidden";
+    };
+    resize();
+    let width = textarea.clientWidth;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      if (width === textarea.clientWidth) return;
+      width = textarea.clientWidth;
+      resize();
+    });
+    observer?.observe(textarea);
+    return () => observer?.disconnect();
+  }, [value, recording]);
+
+  useEffect(() => {
+    if (!value) {
+      setFormatOpen(false);
+      setColorOpen(false);
+    }
   }, [value]);
 
   useEffect(() => {
@@ -458,7 +479,7 @@ export function VoiceConversationComposer({
 
   return (
     <>
-      <div className={cn("shrink-0 border-t border-dtsc-border bg-dtsc-surface px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:px-4 sm:pb-4", className)}>
+      <div data-collaboration-composer="true" className={cn("relative min-w-0 max-w-full shrink-0 border-t border-dtsc-border bg-dtsc-surface px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-3", className)}>
         {before}
         {recording ? (
           <div className="flex min-w-0 items-center gap-2 rounded-[1.35rem] border border-dtsc-border bg-dtsc-page p-1.5 shadow-[0_4px_20px_rgba(0,43,91,0.05)]">
@@ -476,24 +497,22 @@ export function VoiceConversationComposer({
             onSubmit={(event) => { event.preventDefault(); if (value.trim() && !textTooLong && !disabled && !sending && !aiBusy) void onSendText(); }}
             className="min-w-0 rounded-[1.55rem] border border-dtsc-border bg-dtsc-page p-2 shadow-[0_8px_28px_rgba(0,43,91,0.08)] focus-within:border-cyan-400/60 focus-within:shadow-[0_10px_34px_rgba(6,182,212,0.10)]"
           >
-            <div className="flex min-w-0 flex-wrap items-center gap-1 px-1">
-              <Button type="button" variant="ghost" size="sm" disabled={disabled || sending} aria-expanded={formatOpen} onClick={() => setFormatOpen(current => !current)}>{aiT("formatMessage")}</Button>
-              {formatOpen ? <>
+            {formatOpen ? <div data-horizontal-rail data-no-group-swipe data-collaboration-format-rail className="flex min-w-0 max-w-full flex-nowrap items-center gap-1 overflow-x-auto px-1 pb-1 [&>button]:shrink-0">
                 <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending || aiBusy || history.current !== value || !history.past.length} aria-label={aiT("formatUndo")} title={aiT("formatUndo")} onMouseDown={event => event.preventDefault()} onClick={() => moveHistory("undo")}>↶</Button>
                 <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending || aiBusy || history.current !== value || !history.future.length} aria-label={aiT("formatRedo")} title={aiT("formatRedo")} onMouseDown={event => event.preventDefault()} onClick={() => moveHistory("redo")}>↷</Button>
                 {([{ label: "formatBold", symbol: "B", prefix: "**", suffix: "**" }, { label: "formatItalic", symbol: "I", prefix: "*", suffix: "*" }, { label: "formatStrike", symbol: "S", prefix: "~~", suffix: "~~" }, { label: "formatUnderline", symbol: "U", prefix: "++", suffix: "++" }, { label: "formatHighlight", symbol: "▧", prefix: "==", suffix: "==" }] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix, item.suffix)}>{item.symbol}</Button>)}
                 {([{label:"formatHeading", symbol:"H", prefix:"\n## ", suffix:"\n"}, {label:"formatList",symbol:"•",prefix:"\n- ",suffix:"\n"}, {label:"formatNumberedList",symbol:"1.",prefix:"\n1. ",suffix:"\n"}, {label:"formatQuote",symbol:"❝",prefix:"\n> ",suffix:"\n"}, {label:"formatChecklist",symbol:"☐",prefix:"\n- [ ] ",suffix:"\n"}, {label:"formatCode",symbol:"<>",prefix:"`",suffix:"`"}] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix,item.suffix)}>{item.symbol}</Button>)}
                 <Button type="button" variant="ghost" size="sm" disabled={disabled || sending} onMouseDown={event => event.preventDefault()} onClick={openTableEditor}>{aiT("formatTable")}</Button>
                 <Button type="button" variant="ghost" size="sm" disabled={disabled || sending || aiBusy} aria-expanded={colorOpen} onMouseDown={event => event.preventDefault()} onClick={() => setColorOpen(current => !current)}>{aiT("formatColors")}</Button>
-                {colorOpen ? <div className="flex flex-wrap gap-1" role="group" aria-label={aiT("formatColors")}>
+                {colorOpen ? <div className="flex shrink-0 flex-nowrap gap-1" role="group" aria-label={aiT("formatColors")}>
                   {([{color:"blue", label:"formatColorBlue", css:"bg-blue-100 text-blue-900"},{color:"green",label:"formatColorGreen",css:"bg-emerald-100 text-emerald-900"},{color:"red",label:"formatColorRed",css:"bg-rose-100 text-rose-900"},{color:"amber",label:"formatColorAmber",css:"bg-amber-100 text-amber-900"},{color:"violet",label:"formatColorViolet",css:"bg-violet-100 text-violet-900"}] as const).map(item => <Button key={item.color} type="button" variant="ghost" size="icon" className={cn("h-10 w-10 shrink-0",item.css)} aria-label={aiT(item.label)} title={aiT(item.label)} disabled={disabled || sending || aiBusy} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(`[[color:${item.color}]]`,"[[/color]]")}>A</Button>)}
                 </div> : null}
                 <Button type="button" variant="ghost" size="sm" disabled={disabled || sending || aiBusy} title={aiT("formatMathHelp")} aria-label={aiT("formatMath")} onMouseDown={event=>event.preventDefault()} onClick={()=>insertFormatting("[[math:","]]", "x^{2}+1")}>∑</Button>
                 <Button type="button" variant="ghost" size="sm" disabled={disabled || sending || aiBusy} onClick={openVisualEditor}>{aiT("formatVisualEditor")}</Button>
                 <Button type="button" variant="ghost" size="sm" disabled={!value.trim()} onClick={() => setPreviewOpen(true)}>{aiT("formatPreview")}</Button>
-              </> : null}
-            </div>
+            </div> : null}
             <textarea
+              data-collaboration-draft
               ref={textareaRef}
               value={value}
               onChange={(event) => updateDraft(event.target.value)}
@@ -532,17 +551,19 @@ export function VoiceConversationComposer({
               maxLength={COLLABORATION_TEXT_LIMIT}
               aria-invalid={textTooLong}
               placeholder={placeholder}
-              className="max-h-44 min-h-12 w-full resize-none bg-transparent px-3 py-2.5 text-base leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted"
+              className="block max-h-44 min-h-9 w-full resize-none bg-transparent px-2 py-1.5 text-base leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted"
               disabled={disabled || sending || aiBusy}
               aria-label={placeholder}
             />
             {textTooLong ? <p role="alert" className="px-3 text-xs text-red-600 dark:text-red-300">{aiT("formatMessageTooLong")}</p> : null}
-            <div className="mt-1 flex min-w-0 items-center justify-between gap-2 border-t border-dtsc-border/70 px-1 pt-1.5">
+            <div data-collaboration-composer-actions className="flex min-w-0 flex-wrap items-center gap-1 border-t border-dtsc-border/70 pt-1">
+              {actions}
+              <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-full" disabled={disabled || sending || aiBusy} aria-label={aiT("formatMessage")} title={aiT("formatMessage")} aria-expanded={formatOpen} onMouseDown={event => event.preventDefault()} onClick={() => setFormatOpen(current => !current)}><Type className="h-5 w-5" /></Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 shrink-0 rounded-full text-cyan-600"
+                className="h-11 w-11 shrink-0 rounded-full text-cyan-600"
                 disabled={disabled || sending || aiBusy}
                 onClick={openAiCopilot}
                 aria-label={aiT("aiCopilot")}
@@ -550,16 +571,16 @@ export function VoiceConversationComposer({
               >
                 <Sparkles className="h-5 w-5" />
               </Button>
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="ml-auto flex min-w-0 items-center gap-1">
                 {value.trim() ? (
-                  <Button type="submit" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white" disabled={disabled || sending || aiBusy || textTooLong} aria-label={labels?.send || "Envoyer"}>
+                  <Button type="submit" size="icon" className="h-11 w-11 shrink-0 rounded-full bg-[#002b5b] text-white" disabled={disabled || sending || aiBusy || textTooLong} aria-label={labels?.send || "Envoyer"}>
                     <Send className="h-4 w-4" />
                   </Button>
                 ) : (
                   <Button
                     type="button"
                     size="icon"
-                    className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white"
+                    className="h-11 w-11 shrink-0 rounded-full bg-[#002b5b] text-white"
                     disabled={disabled || sending || !voiceCapabilities.enabled}
                     onClick={() => void startRecording()}
                     aria-label={labels?.record || "Enregistrer un vocal"}

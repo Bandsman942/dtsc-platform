@@ -82,6 +82,39 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     await editor.fill("");
     await page.setViewportSize({width:390,height:844});
     await expect(editor).toBeVisible();
+    const actionRail = pane.locator("[data-collaboration-composer-actions]");
+    const composerForm = pane.locator('[data-collaboration-composer="true"] > form');
+    const draftHeight = () => editor.evaluate(node => node.getBoundingClientRect().height);
+    for (const width of [320,360,390,414]) {
+      await page.setViewportSize({width,height:844});
+      await expect(editor).toBeVisible();
+      await expect.poll(draftHeight).toBeLessThanOrEqual(44);
+      expect(await composerForm.evaluate(node => node.getBoundingClientRect().height)).toBeLessThanOrEqual(115);
+      const controls = actionRail.getByRole("button");
+      await expect(controls).toHaveCount(5);
+      const boxes = await controls.evaluateAll(nodes => nodes.map(node => {
+        const r = node.getBoundingClientRect();
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};
+      }));
+      for (let i=0;i<boxes.length;i++) {
+        expect(boxes[i].width).toBeGreaterThanOrEqual(40);
+        expect(boxes[i].height).toBeGreaterThanOrEqual(40);
+        for (let j=i+1;j<boxes.length;j++) {
+          const a=boxes[i],b=boxes[j];
+          expect(a.right<=b.left+1 || b.right<=a.left+1 || a.bottom<=b.top+1 || b.bottom<=a.top+1).toBeTruthy();
+        }
+      }
+      await expect(actionRail.getByRole("button",{name:/^(Joindre|Attach)$/})).toBeVisible();
+      await expect(actionRail.getByRole("button",{name:/^(Copilote IA DTSC|DTSC AI copilot)$/})).toBeVisible();
+      await editor.fill("Ligne 1\nLigne 2\nLigne 3");
+      await expect.poll(draftHeight).toBeGreaterThan(44);
+      await editor.fill(Array.from({length:20},(_,i)=>"Ligne "+i).join("\n"));
+      await expect.poll(draftHeight).toBeLessThanOrEqual(145);
+      await expect.poll(()=>editor.evaluate(node=>node.scrollHeight-node.clientHeight)).toBeGreaterThan(0);
+      await editor.fill("");
+      await expect.poll(draftHeight).toBeLessThanOrEqual(44);
+    }
+    await page.setViewportSize({width:390,height:844});
     await editor.evaluate(node => {
       const data = new DataTransfer();
       data.setData("text/plain", "Rapport\nImportant");
@@ -111,7 +144,7 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     await expect(visual.locator("strong")).toHaveText("Important");
     await dialog.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
     await expect(editor).toHaveValue(/^## Texte visuel 1243\s+\*\*Important\*\*$/);
-    await editor.fill("**Rapport 1243**\n\n| Date | USD |\n| --- | --- |\n| 04/12 | 10 |\n\n++Souligné++ et ==Vérifier==\n\n[[color:red]]Alerte[[/color]]\n\n[[math:x^{2}+1]]\n\n<script>window.__qa1243Executed=1</script>");
+    await editor.fill("**Rapport 1243**\n\n| Date | Entrée | Sortie | Détail |\n| --- | --- | --- | --- |\n| Vendredi 4 décembre 2026 | 10 | — | Rapport de test du tableau défilant |\n\n++Souligné++ et ==Vérifier==\n\n[[color:red]]Alerte[[/color]]\n\n[[math:x^{2}+1]]\n\n<script>window.__qa1243Executed=1</script>");
     const sent = await editor.inputValue();
     const request = page.waitForResponse(response => response.url().endsWith("/api/collaborators/groups/" + first + "/messages") && response.request().method() === "POST",{timeout:15_000});
     await pane.getByRole("button", {name:/^(Envoyer|Send)$/i}).click();
@@ -136,6 +169,14 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     await expect(message.getByRole("table")).toBeVisible();
     for (const width of [320,360,375,390,414,768,1024,1440]) {
       await page.setViewportSize({width,height:844});
+      const rail=message.locator("[data-collaboration-table-scroll]");
+      await expect(rail).toBeVisible();
+      if(width<=414) {
+        await expect.poll(()=>rail.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeGreaterThan(8);
+        await rail.evaluate(node=>{node.scrollLeft=node.scrollWidth;});
+        await expect.poll(()=>rail.evaluate(node=>node.scrollLeft)).toBeGreaterThan(0);
+        await expect(rail.getByRole("columnheader",{name:"Date",exact:true})).toHaveCSS("word-break","normal");
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
     }
     const other = await browser.newContext();

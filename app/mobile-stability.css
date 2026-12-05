@@ -107,7 +107,7 @@
 [data-dtsc-responsive-root] textarea.max-h-44 {
   max-height: 9rem !important;
   overflow-x: hidden !important;
-  overflow-y: auto !important;
+  overflow-y: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -366,4 +366,12 @@
     visibility: hidden !important;
     transform: none !important;
   }
+}
+
+/* A rich message table permits both axes: horizontal inside the bubble and
+ * vertical in the conversation, unlike a chip-only rail. */
+[data-collaboration-table-scroll][data-horizontal-rail],
+[data-collaboration-table-scroll][data-horizontal-rail] > *,
+[data-collaboration-table-scroll][data-horizontal-rail] button {
+  touch-action: pan-x pan-y !important;
 }

@@ -18,3 +18,13 @@ Statut : développement, NON certifié. Aucun déploiement de branche.
 
 ## Preuves initiales
 QA lecteur UTF-8/abort ajoutée à la gate de régression. Exécution CI et validation navigateur restent NOT_EXECUTED au moment du commit. Aucun nouveau secret ni migration. Rollback par PR revert conforme à la gouvernance.
+
+## Extension Mes collaborateurs — OWNER 05/12/2026 (PR #1249)
+
+L'ancien rail de pièces jointes en position absolue chevauchait l'action IA. La mise en forme occupait une ligne même fermée et les plafonds de hauteur étaient concurrents. Le tableau dans un rail horizontal était forcé à 100%, comprimant les mots.
+
+- Pièce jointe, brouillon privé, formatage, IA et vocal/envoi dans le flux normal, cibles distinctes nommées ; formatage dépliable horizontalement.
+- Zone initiale d'une ligne, croissance plafonnée à 144px, scroll interne au-delà, retour à la taille initiale au vidage, adaptation à la largeur et conservation des contrats clavier/IME.
+- Tableaux à largeur intrinsèque et colonnes lisibles dans un rail local, sans changement de contenu, d'API ni de RBAC.
+- QA #295 et recette navigateur Rich Messenger renforcées pour la géométrie des actions, le plafond de saisie, le scroll horizontal local et le viewport. CI, mobile tactile réel, direct/groupe, FR/EN, clair/sombre, fichier et IA : NOT_EXECUTED.
+- Version candidate 1.25.0 (minor exigé pour feat depuis 1.24.9). Aucun déploiement ni migration. Le reste du Hotfix 2 demeure ouvert.

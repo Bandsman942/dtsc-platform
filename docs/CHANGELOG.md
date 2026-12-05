@@ -1,3 +1,8 @@
+## 2026-12-05 — #1244 Mes collaborateurs : composer et tableaux (DRAFT)
+
+- Actions dans le flux normal sans superposition, formatage repliable, saisie d'une ligne puis croissance à 144px maximum et scroll interne. Tableaux à largeur intrinsèque défilant dans la bulle.
+- QA #295 et Rich Messenger renforcées. CI et OWNER_E2E requis. Version candidate 1.25.0 (SemVer de la PR feat), sans livraison Production.
+
 ## 2026-12-05 — #1244 harnais interactifs IA (DRAFT)
 
 - Ouverture du Hotfix 2 : lecteur UTF-8 commun aux deux assistants, arrêt local explicite du flux via AbortController, conservation des réponses partielles et brouillons mémoire par conversation. L'arrêt client ne constitue pas un accusé de cancellation serveur ; une relecture de l'historique peut être nécessaire. Aucun stockage navigateur durable des prompts.

@@ -1,3 +1,5 @@
+> **#1244 / PR #1249 (DRAFT)** : composer compact Mes collaborateurs, commandes distinctes, croissance plafonnée à 144px, tableaux à largeur intrinsèque et scroll local. API, stockage et RBAC inchangés. Voir `docs/HOTFIX_1244_INTERACTIVE_ASSISTANT_HARNESS.md`. CI et OWNER_E2E requis.
+
 > **#1243** : formules textuelles bornées rendues en MathML via AST fermé ; aucune évaluation ou macro. Recette requise.
 
 > **#1243** : migration additive CollaborationPrivateDraft, GET/PUT `/api/collaborators/groups/[id]/draft`, membership actif, no-store, révision optimiste, suppression explicite et lors d'un envoi correspondant. Pas de stockage navigateur. Migration à certifier avant livraison.

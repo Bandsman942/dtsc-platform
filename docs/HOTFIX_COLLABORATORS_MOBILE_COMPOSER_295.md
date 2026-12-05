@@ -31,3 +31,7 @@ Le polish immersif appliquait `border-radius: 9999px` au formulaire du composite
 - le contrat `VisualViewport` utilisé pour le clavier.
 
 OWNER_E2E reste requis sur mobile réel avant merge.
+
+## Actualisation PR #1249 — 5 décembre 2026
+
+Les anciennes contraintes de 6rem et de positionnement absolu sont remplacées par le contrat partagé : zone initiale d'une ligne, plafond de 144px, commandes dans un rail normal, formatage repliable. QA #295 et Rich Messenger étendues ; recette réelle requise. Voir le hotfix #1244.
