@@ -94,12 +94,26 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     const dialog = page.getByRole("dialog");
     const visual = dialog.getByRole("textbox",{name:/^(Édition visuelle|Visual editor)$/});
     await expect(visual.locator("strong")).toHaveText("Important");
-    await visual.fill("Texte visuel 1243");
+    // Edit only the existing heading: its semantic block must survive the
+    // visual-editor round trip, not be silently converted to plain text.
+    await expect(visual.locator("h2")).toHaveText("Rapport");
+    const heading = visual.locator("h2");
+    await heading.click();
+    await heading.evaluate(node => {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    });
+    await page.keyboard.insertText("Texte visuel 1243");
+    await expect(heading).toHaveText("Texte visuel 1243");
+    await expect(visual.locator("strong")).toHaveText("Important");
     await dialog.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
-    await expect(editor).toHaveValue("Texte visuel 1243");
+    await expect(editor).toHaveValue(/^## Texte visuel 1243\s+\*\*Important\*\*$/);
     await editor.fill("**Rapport 1243**\n\n| Date | USD |\n| --- | --- |\n| 04/12 | 10 |\n\n++Souligné++ et ==Vérifier==\n\n[[color:red]]Alerte[[/color]]\n\n[[math:x^{2}+1]]\n\n<script>window.__qa1243Executed=1</script>");
     const sent = await editor.inputValue();
-    const request = page.waitForResponse(response => response.url().endsWith("/api/collaborators/groups/" + first + "/messages") && response.request().method() === "POST");
+    const request = page.waitForResponse(response => response.url().endsWith("/api/collaborators/groups/" + first + "/messages") && response.request().method() === "POST",{timeout:15_000});
     await pane.getByRole("button", {name:/^(Envoyer|Send)$/i}).click();
     const response = await request;
     expect(response.ok()).toBeTruthy();
