@@ -1,3 +1,7 @@
+## 2026-12-05 — #1244 Stabilisation calendrier et recette navigateur (DRAFT)
+
+- Validation des dates civiles sans conversion naïve UTC ; tests limites grégoriennes. Ajout d'une recette navigateur authentifiée des dix widgets dans les deux assistants avec données synthétiques isolées. Certification réelle encore requise.
+
 ## 2026-12-05 — #1244 Rich Response Engine v2 (DRAFT)
 
 - Calendrier mensuel avec sélection de date locale, diagrammes linéaires, comparateurs multicritères, formules MathML bornées et aperçus de texte repliables. Dix types de présentation en lecture seule au total, sans mutation ni promesse d'action.

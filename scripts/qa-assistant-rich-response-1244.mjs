@@ -21,12 +21,18 @@ for (const sample of [...samples,...advanced]) assert.deepEqual(parseAssistantWi
 for (const sample of advanced) assert.deepEqual(splitAssistantResponse(fence(sample)),[{kind:"widget",widget:sample}]);
 assert.equal(assistantCalendarDays("2028-02").filter(Boolean).length,29);
 assert.equal(assistantCalendarDays("2027-02").filter(Boolean).length,28);
+assert.equal(assistantCalendarDays("1900-02").filter(Boolean).length,28);
+assert.equal(assistantCalendarDays("2000-02").filter(Boolean).length,29);
+assert.equal(assistantCalendarDays("2026-04").filter(Boolean).length,30);
+assert.equal(assistantCalendarDays("2026-12").filter(Boolean).length,31);
 assert.equal(assistantCalendarDays("2026-12").length % 7,0);
 assert.equal(assistantCalendarDays("2026-12").indexOf("2026-12-01"),1);
 assert.deepEqual(assistantCalendarDays("2026-13"),[]);
 for (const invalid of [
   {...advanced[0],month:"2027-02",events:[{date:"2027-02-29",label:"Invalid"}]},
   {...advanced[0],events:[{date:"2028-03-01",label:"Wrong month"}]},
+  {...advanced[0],month:"1900-02",events:[{date:"1900-02-29",label:"Invalid century"}]},
+  {...advanced[0],month:"2026-04",events:[{date:"2026-04-31",label:"Invalid day"}]},
   {...advanced[1],steps:[{label:"One only"}]},
   {...advanced[2],criteria:[{label:"Price",values:["One"]}]},
   {...advanced[3],expression:"x".repeat(201)},

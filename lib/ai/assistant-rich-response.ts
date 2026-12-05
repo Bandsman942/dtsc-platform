@@ -7,9 +7,15 @@ const decimal = z.string().regex(/^-?(?:0|[1-9]\d{0,11})(?:\.\d{1,8})?$/);
 const base = { title: label, context: description };
 const month = z.string().regex(/^[1-9]\d{3}-(?:0[1-9]|1[0-2])$/);
 const date = z.string().regex(/^[1-9]\d{3}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/).refine(value => {
-  const parsed = new Date(value + "T00:00:00Z");
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  // A civil date is not an instant. Validate the Gregorian month directly,
+  // without deriving a business date from a UTC timestamp.
+  const [year, monthNumber, day] = value.split("-").map(Number);
+  return monthNumber >= 1 && monthNumber <= 12 && day >= 1 && day <= daysInCivilMonth(year, monthNumber);
 });
+function daysInCivilMonth(year: number, monthNumber: number): number {
+  if (monthNumber === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
+  return [4, 6, 9, 11].includes(monthNumber) ? 30 : 31;
+}
 const option = z.strictObject({ label, detail: description.optional() });
 const widget = z.discriminatedUnion("kind", [
   z.strictObject({ ...base, kind: z.literal("kpi"), items: z.array(z.strictObject({ label, value: valueText, unit: label, detail: description.optional() })).min(1).max(8) }),
@@ -98,7 +104,7 @@ export function assistantCalendarDays(monthValue: string): Array<string | null> 
   if (!month.safeParse(monthValue).success) return [];
   const [year, m] = monthValue.split("-").map(Number);
   const offset = (new Date(Date.UTC(year, m - 1, 1)).getUTCDay() + 6) % 7;
-  const count = new Date(Date.UTC(year, m, 0)).getUTCDate();
+  const count = daysInCivilMonth(year, m);
   const days: Array<string | null> = Array.from({length:offset}, () => null);
   for (let day = 1; day <= count; day++) days.push(monthValue + "-" + String(day).padStart(2, "0"));
   while (days.length % 7) days.push(null);

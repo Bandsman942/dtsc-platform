@@ -53,3 +53,9 @@ L'ancien rail de pièces jointes en position absolue chevauchait l'action IA. La
 
 ### Correction de régression #337
 Le run 47547213703 sur e4feda7 a échoué dans l'audit deeplinks #337 : il exigeait encore Streamdown directement dans chaque harnais. L'audit vérifie désormais le chemin partagé AssistantMessage → AssistantResponseBody → Streamdown et conserve toutes les vérifications RBAC. Le résolveur de liens internes s'applique uniquement aux segments Markdown et non aux données JSON de widgets. Nouvelle CI obligatoire.
+
+## Stabilisation dates civiles et recette navigateur #1244
+
+Le run 47547941511 et les gates sectorielles ont rencontré la règle #670 interdisant la dérivation naïve d'une date métier par ISO UTC. La validation du calendrier utilise désormais les longueurs de mois grégoriennes explicites, y compris les siècles et années bissextiles ; aucun contrôle #670 n'est modifié. Les tests couvrent aussi avril 31 et février 1900.
+
+La recette authentifiée ajoute un scénario Playwright dédié au rendu des dix widgets dans les deux workspaces réels, en créant les conversations par leurs API autorisées puis en insérant des messages synthétiques uniquement dans la base locale isolée. Vérifie valeurs exactes, calendrier interactif, MathML, aperçu inerte, défilement local et réouverture. Ce scénario certifie seulement rendu et historique ; il ne simule ni ne certifie le fournisseur IA, les mutations, les variantes, les fichiers ou la reprise. Le label area:collaboration déclenche le job navigateur existant, sans affaiblir les Quality Gates. Tests à exécuter sur le nouveau SHA.
