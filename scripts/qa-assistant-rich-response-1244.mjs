@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { parseAssistantWidget, splitAssistantResponse, buildAssistantWidgetInstruction } from "../lib/ai/assistant-rich-response.ts";
+import { parseAssistantWidget, splitAssistantResponse, buildAssistantWidgetInstruction, assistantCalendarDays } from "../lib/ai/assistant-rich-response.ts";
 const base = {title:"Test",context:"Synthetic test data"};
 const samples = [
   {...base,kind:"kpi",items:[{label:"Total",value:"0.0100",unit:"USD"}]},
@@ -9,8 +9,30 @@ const samples = [
   {...base,kind:"timeline",items:[{when:"2026-12-05",label:"Test",detail:"Event"}]},
   {...base,kind:"alert",tone:"warning",detail:"<script>alert(1)</script>"},
 ];
+const advanced = [
+  {...base,kind:"calendar",month:"2028-02",events:[{date:"2028-02-29",label:"Test"}]},
+  {...base,kind:"flow",steps:[{label:"First"},{label:"Second"}]},
+  {...base,kind:"comparison",options:[{label:"A"},{label:"B"}],criteria:[{label:"Price",values:["12.00 USD","10.000 USD"]}]},
+  {...base,kind:"formula",expression:"x^{2}+1"},
+  {...base,kind:"preview",label:"Draft",text:"<script>throw 1</script>"},
+];
 const fence = (object) => "\x60\x60\x60dtsc-widget\n"+JSON.stringify(object)+"\n\x60\x60\x60";
-for (const sample of samples) assert.deepEqual(parseAssistantWidget(JSON.stringify(sample)),sample);
+for (const sample of [...samples,...advanced]) assert.deepEqual(parseAssistantWidget(JSON.stringify(sample)),sample);
+for (const sample of advanced) assert.deepEqual(splitAssistantResponse(fence(sample)),[{kind:"widget",widget:sample}]);
+assert.equal(assistantCalendarDays("2028-02").filter(Boolean).length,29);
+assert.equal(assistantCalendarDays("2027-02").filter(Boolean).length,28);
+assert.equal(assistantCalendarDays("2026-12").length % 7,0);
+assert.equal(assistantCalendarDays("2026-12").indexOf("2026-12-01"),1);
+assert.deepEqual(assistantCalendarDays("2026-13"),[]);
+for (const invalid of [
+  {...advanced[0],month:"2027-02",events:[{date:"2027-02-29",label:"Invalid"}]},
+  {...advanced[0],events:[{date:"2028-03-01",label:"Wrong month"}]},
+  {...advanced[1],steps:[{label:"One only"}]},
+  {...advanced[2],criteria:[{label:"Price",values:["One"]}]},
+  {...advanced[3],expression:"x".repeat(201)},
+  {...advanced[4],text:"x".repeat(8001)},
+  {...advanced[4],url:"https://example.test"},
+]) assert.equal(parseAssistantWidget(JSON.stringify(invalid)),null);
 const content = "Intro\n\n"+samples.map(fence).join("\n\n")+"\n\nEnd";
 const parts = splitAssistantResponse(content);
 assert.deepEqual(parts.filter(part=>part.kind==="widget").map(part=>part.widget),samples);
@@ -42,7 +64,9 @@ for (const path of ["app/api/chat/v2/route.ts","app/api/enterprise/ai/chat/route
 }
 const renderer=fs.readFileSync("components/chat/assistant-rich-content.tsx","utf8");
 assert.match(renderer,/data-assistant-rich-widget/);
+assert.match(renderer,/parseCollaborationMath\(expression\)/);
+assert.match(renderer,/aria-pressed=\{active===date\}/);
 assert.match(renderer,/data-horizontal-rail data-no-group-swipe/);
 assert.doesNotMatch(renderer,/dangerouslySetInnerHTML|fetch\(|eval\(/);
-for (const locale of ["fr","en"]) assert.equal(Object.keys(JSON.parse(fs.readFileSync("locales/"+locale+".json","utf8")).assistantRich).length,6);
+for (const locale of ["fr","en"]) assert.equal(Object.keys(JSON.parse(fs.readFileSync("locales/"+locale+".json","utf8")).assistantRich).length,11);
 console.log("QA #1244 bounded rich response schemas, inert widgets, fallback and FR/EN: PASS");

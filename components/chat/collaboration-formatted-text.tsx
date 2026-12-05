@@ -5,7 +5,7 @@ import { parseCollaborationMath, type FormulaNode } from "@/lib/collaboration-ma
 import { parseCollaborationInline, parseCollaborationText, type CollaborationColor } from "@/lib/collaboration-text-format";
 import { cn } from "@/lib/utils";
 
-function formulaElement(node:FormulaNode):ReactNode {
+export function formulaElement(node:FormulaNode):ReactNode {
   if(node.kind === "row") return createElement("mrow",null,...node.children.map(formulaElement));
   if(node.kind === "fraction" || node.kind === "power" || node.kind === "subscript") return createElement(node.kind === "fraction"?"mfrac":node.kind === "power"?"msup":"msub",null,formulaElement(node.left),formulaElement(node.right));
   if(node.kind === "root") return createElement("msqrt",null,formulaElement(node.child));

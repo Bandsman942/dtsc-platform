@@ -5,7 +5,12 @@
     "label": "Libellé",
     "info": "Information",
     "warning": "Attention",
-    "danger": "Risque"
+    "danger": "Risque",
+    "criterion": "Critère",
+    "formulaText": "Formule affichée en texte : notation non prise en charge.",
+    "events": "événement(s) présenté(s)",
+    "allEvents": "Tous les événements présentés",
+    "noEvents": "Aucun événement dans cette présentation."
   },
   "enterpriseActivities": {
     "unavailableTitle": "Activités entreprise indisponibles"

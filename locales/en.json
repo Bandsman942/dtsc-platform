@@ -5,7 +5,12 @@
     "label": "Label",
     "info": "Information",
     "warning": "Caution",
-    "danger": "Risk"
+    "danger": "Risk",
+    "criterion": "Criterion",
+    "formulaText": "Formula shown as text: unsupported notation.",
+    "events": "presented event(s)",
+    "allEvents": "All presented events",
+    "noEvents": "No events in this presentation."
   },
   "enterpriseActivities": {
     "unavailableTitle": "Enterprise activities unavailable"

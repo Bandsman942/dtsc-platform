@@ -1,3 +1,8 @@
+## 2026-12-05 — #1244 Rich Response Engine v2 (DRAFT)
+
+- Calendrier mensuel avec sélection de date locale, diagrammes linéaires, comparateurs multicritères, formules MathML bornées et aperçus de texte repliables. Dix types de présentation en lecture seule au total, sans mutation ni promesse d'action.
+- Tests de calendrier et de schémas étendus, langues FR/EN. CI et OWNER_E2E requis.
+
 ## 2026-12-05 — #1244 Rich Response Engine v1 (DRAFT)
 
 - Rendu partagé des blocs de présentation IA bornés : KPI, graphiques en barres signés, tableaux défilants, chronologies et alertes. Données en lecture seule, vérification à la source explicite, Markdown historique conservé ; aucune action ou agrégation automatique.

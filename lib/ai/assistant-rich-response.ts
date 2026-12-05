@@ -5,12 +5,23 @@ const description = z.string().trim().min(1).max(500);
 const valueText = z.string().trim().min(1).max(100);
 const decimal = z.string().regex(/^-?(?:0|[1-9]\d{0,11})(?:\.\d{1,8})?$/);
 const base = { title: label, context: description };
+const month = z.string().regex(/^[1-9]\d{3}-(?:0[1-9]|1[0-2])$/);
+const date = z.string().regex(/^[1-9]\d{3}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/).refine(value => {
+  const parsed = new Date(value + "T00:00:00Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+});
+const option = z.strictObject({ label, detail: description.optional() });
 const widget = z.discriminatedUnion("kind", [
   z.strictObject({ ...base, kind: z.literal("kpi"), items: z.array(z.strictObject({ label, value: valueText, unit: label, detail: description.optional() })).min(1).max(8) }),
   z.strictObject({ ...base, kind: z.literal("bar"), unit: label, items: z.array(z.strictObject({ label, value: decimal })).min(1).max(20) }),
   z.strictObject({ ...base, kind: z.literal("table"), headers: z.array(label).min(1).max(10), rows: z.array(z.array(valueText).min(1).max(10)).min(1).max(50) }),
   z.strictObject({ ...base, kind: z.literal("timeline"), items: z.array(z.strictObject({ when: label, label, detail: description })).min(1).max(20) }),
   z.strictObject({ ...base, kind: z.literal("alert"), tone: z.enum(["info", "warning", "danger"]), detail: description }),
+  z.strictObject({ ...base, kind: z.literal("calendar"), month, events: z.array(z.strictObject({ date, label, detail: description.optional() })).max(40) }),
+  z.strictObject({ ...base, kind: z.literal("flow"), steps: z.array(z.strictObject({ label, detail: description.optional() })).min(2).max(12) }),
+  z.strictObject({ ...base, kind: z.literal("comparison"), options: z.array(option).min(2).max(5), criteria: z.array(z.strictObject({ label, values: z.array(valueText).min(2).max(5) })).min(1).max(15) }),
+  z.strictObject({ ...base, kind: z.literal("formula"), expression: z.string().trim().min(1).max(200), detail: description.optional() }),
+  z.strictObject({ ...base, kind: z.literal("preview"), label, text: z.string().min(1).max(8_000) }),
 ]);
 export type AssistantWidget = z.infer<typeof widget>;
 export type AssistantResponsePart = { kind: "markdown"; content: string } | { kind: "widget"; widget: AssistantWidget };
@@ -23,6 +34,8 @@ export function parseAssistantWidget(raw: string): AssistantWidget | null {
   if (!result.success) return null;
   const parsed = result.data;
   if (parsed.kind === "table" && parsed.rows.some(row => row.length !== parsed.headers.length)) return null;
+  if (parsed.kind === "calendar" && parsed.events.some(event => !event.date.startsWith(parsed.month + "-"))) return null;
+  if (parsed.kind === "comparison" && parsed.criteria.some(criterion => criterion.values.length !== parsed.options.length)) return null;
   return parsed;
 }
 
@@ -73,5 +86,21 @@ export function buildAssistantWidgetInstruction(locale: string) {
     '{"kind":"table","title":"...","context":"...","headers":["..."],"rows":[["..."]]}',
     '{"kind":"timeline","title":"...","context":"...","items":[{"when":"...","label":"...","detail":"..."}]}',
     '{"kind":"alert","title":"...","context":"...","tone":"warning","detail":"..."}',
-  ].join("\n") + "\n" + (locale === "en" ? "Bar values must be plain decimal strings, with the same explicit unit for every item; no percentages or totals inferred by the renderer." : "Les valeurs du graphique sont des chaînes décimales simples de même unité explicite ; le moteur n'infère aucun pourcentage ni total.");
+    '{"kind":"calendar","title":"...","context":"...","month":"2026-12","events":[{"date":"2026-12-05","label":"...","detail":"..."}]}',
+    '{"kind":"flow","title":"...","context":"...","steps":[{"label":"..."},{"label":"..."}]}',
+    '{"kind":"comparison","title":"...","context":"...","options":[{"label":"A"},{"label":"B"}],"criteria":[{"label":"...","values":["...","..."]}]}',
+    '{"kind":"formula","title":"...","context":"...","expression":"x^{2}+1","detail":"..."}',
+    '{"kind":"preview","title":"...","context":"...","label":"...","text":"..."}',
+  ].join("\n") + "\n" + (locale === "en" ? "Bar values must be plain decimal strings, with the same explicit unit for every item; no percentages or totals inferred by the renderer. Calendar dates are explicit ISO dates within the given month, not bookings. Flow is a linear sequence. Formula supports basic operators, powers, subscripts, fractions and roots only, without evaluation. Preview is plain text only, not an executable document." : "Les valeurs du graphique sont des chaînes décimales simples de même unité explicite ; le moteur n'infère aucun pourcentage ni total. Les dates du calendrier sont explicites au format ISO dans le mois indiqué, sans réservation. Le diagramme est une séquence linéaire. La formule accepte opérateurs simples, puissances, indices, fractions et racines, sans évaluation. L'aperçu est du texte brut, pas un document exécutable.");
+}
+
+export function assistantCalendarDays(monthValue: string): Array<string | null> {
+  if (!month.safeParse(monthValue).success) return [];
+  const [year, m] = monthValue.split("-").map(Number);
+  const offset = (new Date(Date.UTC(year, m - 1, 1)).getUTCDay() + 6) % 7;
+  const count = new Date(Date.UTC(year, m, 0)).getUTCDate();
+  const days: Array<string | null> = Array.from({length:offset}, () => null);
+  for (let day = 1; day <= count; day++) days.push(monthValue + "-" + String(day).padStart(2, "0"));
+  while (days.length % 7) days.push(null);
+  return days;
 }
