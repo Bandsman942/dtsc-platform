@@ -1,3 +1,4 @@
+import "server-only";
 import {Prisma} from "@prisma/client";
 import {NextResponse} from "next/server";
 import {getSession} from "@/lib/auth";
@@ -51,5 +52,5 @@ async function pollRequest(req:Request,{params}:Params,write:boolean){
     throw error;
   }
 }
-export async function GET(req:Request,params:Params){return pollRequest(req,params,false);}
-export async function POST(req:Request,params:Params){return pollRequest(req,params,true);}
+export async function readCollaborationPoll(req:Request,params:Params){return pollRequest(req,params,false);}
+export async function mutateCollaborationPoll(req:Request,params:Params){return pollRequest(req,params,true);}

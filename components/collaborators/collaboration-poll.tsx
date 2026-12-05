@@ -41,7 +41,7 @@ export function CollaborationPollCard({messageId,content,locale}:{messageId:stri
   async function request(option?:number|null){
     if(lock.current)return;lock.current=true;setBusy(true);setError("");
     try{
-      const response=await fetch("/api/collaborators/messages/"+encodeURIComponent(messageId)+"/poll",option===undefined?{cache:"no-store"}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({option})});
+      const response=await fetch("/api/collaborators/messages/"+encodeURIComponent(messageId)+"?operation=poll",option===undefined?{cache:"no-store"}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({option})});
       if(!response.ok){setError(t("pollError"));setResult(null);return;}
       setResult(await response.json() as PollResult);
     }catch{setError(t("pollError"));setResult(null);}

@@ -45,9 +45,11 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     expect((await owner.request.post(pollMessages,{headers,data:{...pollInput,mentionedUserIds:[actor.id]}})).status()).toBe(400);
     const pollCreated=await owner.request.post(pollMessages,{headers,data:pollInput});expect(pollCreated.status()).toBe(201);
     const pollMessage=(await pollCreated.json()).message;
-    const pollUrl=base+"/api/collaborators/messages/"+pollMessage.id+"/poll";
+    const pollUrl=base+"/api/collaborators/messages/"+pollMessage.id+"?operation=poll";
     expect((await owner.request.post(pollMessages,{headers,data:pollInput})).status()).toBe(200);
     expect(await (await owner.request.get(pollUrl)).json()).toEqual({counts:[0,0],total:0,own:null});
+    expect((await owner.request.get(base+"/api/collaborators/messages/"+pollMessage.id+"?operation=unknown")).status()).toBe(404);
+    expect((await owner.request.post(base+"/api/collaborators/messages/"+pollMessage.id+"?operation=unknown",{headers,data:{option:0}})).status()).toBe(404);
     expect([403,404]).toContain((await outsider.request.get(pollUrl)).status());
     expect([403,404]).toContain((await outsider.request.post(pollUrl,{headers,data:{option:0}})).status());
     expect((await owner.request.post(pollUrl,{headers,data:{option:2}})).status()).toBe(400);

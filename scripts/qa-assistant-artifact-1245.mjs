@@ -133,3 +133,10 @@ assert.equal(pollVoteSchema.safeParse({option:0,memberId:"other"}).success,false
 assert.equal(pollGroupAllowed({visibility:"PRIVATE",groupType:"PROJECT",status:"ACTIVE"}),true);
 assert.equal(pollGroupAllowed({visibility:"PRIVATE",groupType:"DIRECT",status:"ACTIVE"}),false);
 assert.equal(pollGroupAllowed({visibility:"PUBLIC",groupType:"PROJECT",status:"ACTIVE"}),false);
+
+const pollService=readFileSync("lib/collaboration-poll-service.ts","utf8");
+const pollMessageRoute=readFileSync("app/api/collaborators/messages/[id]/route.ts","utf8");
+const pollClient=readFileSync("components/collaborators/collaboration-poll.tsx","utf8");
+for(const token of ["assertGroupMemberForSession","isSameOriginRequest","requireActiveOrganizationMembership","TransactionIsolationLevel.Serializable","collaborationPollVote.upsert","collaborationPollVote.deleteMany"])assert.ok(pollService.includes(token),token);
+for(const token of ["readCollaborationPoll(req, params)","mutateCollaborationPoll(req, params)",'searchParams.get("operation") !== "poll"',"export async function PATCH","export async function DELETE"])assert.ok(pollMessageRoute.includes(token),token);
+assert.ok(pollClient.includes('"?operation=poll"'));
