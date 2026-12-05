@@ -3,6 +3,8 @@
 import { Archive, Bot, Copy, Download, FolderKanban, FolderPlus, Info, Pencil, Pin, PinOff, Plus, Search, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Streamdown } from "streamdown";
+import { readAssistantTextStream } from "@/lib/ai/assistant-text-stream";
+import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyState, AssistantMessage, type AssistantPreferenceState } from "@/components/chat/assistant-conversation-ui";
 import { AiToolConfirmationDock } from "@/components/chat/ai-tool-confirmation-dock";
@@ -63,9 +65,19 @@ export function ChatWorkspaceV2({
   const en = locale === "en";
   const [conversations, setConversations] = useState(initialConversations.map(withDefaultPreference));
   const [projects, setProjects] = useState(initialProjects);
-  const [activeConversationId, setActiveConversationId] = useState(initialConversationId || initialConversations[0]?.id || "");
+  const [activeConversationId, setActiveConversationIdState] = useState(initialConversationId || initialConversations[0]?.id || "");
+  const activeConversationIdRef = useRef(activeConversationId);
+  const requestRef = useRef<AbortController | null>(null);
+  const setActiveConversationId = useCallback((id: string) => {
+    if (id === activeConversationIdRef.current) return;
+    requestRef.current?.abort();
+    activeConversationIdRef.current = id;
+    setActiveConversationIdState(id);
+    setMessages([]);
+  }, []);
+  useEffect(() => () => requestRef.current?.abort(), []);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useScopedAssistantDraft(activeConversationId);
   const [isStreaming, setIsStreaming] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(!initialConversationId);
   const [filter, setFilter] = useState<Filter>("ALL");
@@ -108,10 +120,11 @@ export function ChatWorkspaceV2({
     if (nextId) setActiveConversationId(nextId);
   }
 
-  const loadConversation = useCallback(async (id: string) => {
+  const loadConversation = useCallback(async (id: string, reconcile = false) => {
     if (!id) return setMessages([]);
     const response = await fetch(`/api/conversations/${encodeURIComponent(id)}`);
     const body = await response.json().catch(() => null);
+    if (activeConversationIdRef.current !== id || (requestRef.current && !reconcile)) return;
     if (!response.ok) return toastError(en ? "Unable to load this conversation." : "Impossible de charger cette conversation.");
     setMessages(body?.conversation?.messages || []);
     if (body?.conversation?.preference) setConversations((current) => current.map((item) => item.id === id ? { ...item, preference: { ...EMPTY_PREFERENCE, ...body.conversation.preference } } : item));
@@ -219,33 +232,42 @@ export function ChatWorkspaceV2({
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = input.trim();
-    if (!content || isStreaming || activePreference.archivedAt) return;
+    if (!content || isStreaming || requestRef.current || activePreference.archivedAt) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
     const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", content, createdAt: new Date().toISOString() };
     const assistantId = crypto.randomUUID();
     setMessages((current) => [...current, userMessage, { id: assistantId, role: "assistant", content: "", createdAt: new Date().toISOString() }]);
     setInput(""); setIsStreaming(true); followOutputRef.current = true;
     try {
-      const response = await fetch("/api/chat/v2", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId: activeConversationId || undefined, content }) });
+      const response = await fetch("/api/chat/v2", { method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal, body: JSON.stringify({ conversationId: activeConversationId || undefined, content }) });
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null) as AssistantErrorBody;
         setMessages((current) => current.filter((item) => item.id !== assistantId));
         return toastError(getAssistantRequestError(body, en));
       }
       const createdId = response.headers.get("X-Conversation-Id");
-      if (createdId && createdId !== activeConversationId) setActiveConversationId(createdId);
-      const reader = response.body.getReader(); const decoder = new TextDecoder();
-      while (true) { const { done, value } = await reader.read(); if (done) break; const chunk = decoder.decode(value, { stream: true }); setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: item.content + chunk } : item)); }
-      const finalChunk = decoder.decode();
-      if (finalChunk) setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: item.content + finalChunk } : item));
+      controller.signal.throwIfAborted();
+      if (createdId && createdId !== activeConversationId) {
+        activeConversationIdRef.current = createdId;
+        setActiveConversationIdState(createdId);
+      }
+      await readAssistantTextStream(response.body, controller.signal, chunk => {
+        setMessages(current => current.map(item => item.id === assistantId ? {...item, content: item.content + chunk} : item));
+      });
+      controller.signal.throwIfAborted();
       setDailyUsage((current) => ({ ...current, messagesToday: Math.min(current.dailyMessageLimit, current.messagesToday + 1) }));
       const persistedId = createdId || activeConversationId;
-      await refreshConversations(persistedId || undefined);
-      if (persistedId) await loadConversation(persistedId);
+      await refreshConversations();
+      if (!controller.signal.aborted && persistedId && activeConversationIdRef.current === persistedId) await loadConversation(persistedId, true);
     } catch {
       // A disconnected request may already have been persisted. Do not retry automatically.
       setMessages((current) => current.filter((item) => item.id !== assistantId || Boolean(item.content)));
-      toastError(getAssistantRequestError({ reasonCode: "STREAM_INTERRUPTED" }, en));
+      if (controller.signal.aborted) {
+        if (activeConversationIdRef.current === activeConversationId) toastInfo(en ? "Response stopped locally. Reload history to check saved messages." : "Réponse arrêtée localement. Rechargez l’historique pour vérifier les messages enregistrés.");
+      } else toastError(getAssistantRequestError({ reasonCode: "STREAM_INTERRUPTED" }, en));
     } finally {
+      if (requestRef.current === controller) requestRef.current = null;
       setIsStreaming(false);
     }
   }
@@ -323,7 +345,7 @@ export function ChatWorkspaceV2({
         <div ref={messageScrollRef} onScroll={(event) => { const node = event.currentTarget; followOutputRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-dtsc-page py-2">
           {!messages.length ? <AssistantEmptyState title={en ? "What can I help you with?" : "Comment puis-je vous aider ?"} description={en ? "Ask DTSC Assistant to clarify a need, analyze your private business context or work from your authorized documents." : "Demandez à l’Assistant DTSC de cadrer un besoin, d’analyser votre contexte d’entreprise privé ou de travailler à partir de vos documents autorisés."} suggestions={suggestions} onSuggestion={setInput} /> : messages.map((chatMessage) => <AssistantMessage key={chatMessage.id} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={chatMessage.role === "assistant" && chatMessage.content && !isStreaming ? <><button type="button" onClick={() => void reactToMessage(chatMessage, 1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === 1 ? "bg-cyan-500/12 text-cyan-700" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Like"><ThumbsUp className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void reactToMessage(chatMessage, -1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === -1 ? "bg-rose-500/10 text-rose-700" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Dislike"><ThumbsDown className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void copyText(chatMessage.content, chatMessage.id)} className="rounded-full p-2 text-dtsc-muted hover:bg-dtsc-soft" aria-label="Copy"><Copy className="h-3.5 w-3.5" /></button><span className="text-[0.65rem] font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? (en ? "Copied" : "Copié") : ""}</span></> : undefined}>{chatMessage.role === "assistant" ? <Streamdown>{chatMessage.content || "…"}</Streamdown> : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>}</AssistantMessage>)}
         </div>
-        <AssistantComposer value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={limitReached || Boolean(activePreference.archivedAt)} sending={isStreaming} modelLabel={modelLabel} onSettings={() => setSettingsOpen(true)} contextChips={[{ key: "docs", label: en ? "Personal documents" : "Documents personnels", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }]} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "General help only. Use Enterprise AI for authorized ERP data and Agent mode for actions." : "Aide générale uniquement. Utilisez IA Entreprise pour les données ERP autorisées et le mode Agent pour agir.")} />
+        <AssistantComposer value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={limitReached || Boolean(activePreference.archivedAt)} sending={isStreaming} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsOpen(true)} contextChips={[{ key: "docs", label: en ? "Personal documents" : "Documents personnels", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }]} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "General help only. Use Enterprise AI for authorized ERP data and Agent mode for actions." : "Aide générale uniquement. Utilisez IA Entreprise pour les données ERP autorisées et le mode Agent pour agir.")} />
       </main>
       <AiToolConfirmationDock conversationId={activeConversationId || null} locale={locale} />
 

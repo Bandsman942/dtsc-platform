@@ -1,3 +1,8 @@
+## 2026-12-05 — #1244 harnais interactifs IA (DRAFT)
+
+- Ouverture du Hotfix 2 : lecteur UTF-8 commun aux deux assistants, arrêt local explicite du flux via AbortController, conservation des réponses partielles et brouillons mémoire par conversation. L'arrêt client ne constitue pas un accusé de cancellation serveur ; une relecture de l'historique peut être nécessaire. Aucun stockage navigateur durable des prompts.
+- Première tranche en cours de certification ; protocole d'événements typés, moteur de widgets interactifs, multimodal, variantes, reprise et certification complète restent dans #1244.
+
 ## 2026-12-05 — #1243 reçu de session navigateur (DRAFT)
 
 - La connexion UI réelle réussit sur `05bb2878`, mais Chromium libère sa réponse lors de la navigation. La recette exige maintenant une session enregistrée courante via le GET serveur protégé après navigation, sans simuler la connexion ni changer la sécurité.

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Check, ChevronDown, FileSearch, Loader2, PlugZap, Send, Settings2, Sparkles } from "lucide-react";
+import { Bot, Check, ChevronDown, FileSearch, Loader2, PlugZap, Send, Settings2, Sparkles, Square } from "lucide-react";
 import { cloneElement, isValidElement, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/components/chat/assistant-markdown";
 import { Button } from "@/components/ui/button";
@@ -114,6 +114,8 @@ export function AssistantComposer({
   modelLabel,
   onSettings,
   helper,
+  onStop,
+  locale = "fr",
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -125,6 +127,8 @@ export function AssistantComposer({
   modelLabel?: string;
   onSettings?: () => void;
   helper?: string;
+  onStop?: () => void;
+  locale?: string | null;
 }) {
   return (
     <div className="shrink-0 bg-gradient-to-t from-dtsc-surface via-dtsc-surface to-transparent px-2 pb-[calc(0.55rem+env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-4">
@@ -154,11 +158,18 @@ export function AssistantComposer({
           </div>
           <Button type="button" variant="ghost" size="icon" onClick={() => window.location.assign("/ai/apps")} className="h-9 w-9 shrink-0 rounded-full" aria-label="Applications connectées" title="Applications connectées"><PlugZap className="h-4 w-4" /></Button>
           {onSettings ? <Button type="button" variant="ghost" size="icon" onClick={onSettings} className="h-9 w-9 shrink-0 rounded-full" aria-label="Assistant settings"><Settings2 className="h-4 w-4" /></Button> : null}
-          <Button type="submit" size="icon" disabled={disabled || sending || !value.trim()} className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white hover:bg-[#001736]" aria-label="Send">
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          </Button>
+          {sending && onStop ? (
+            <Button type="button" size="icon" variant="outline" onClick={onStop} className="h-10 w-10 shrink-0 rounded-full" aria-label={locale === "en" ? "Stop response" : "Arrêter la réponse"} title={locale === "en" ? "Stop response" : "Arrêter la réponse"}>
+              <Square className="h-4 w-4 fill-current" />
+            </Button>
+          ) : (
+            <Button type="submit" size="icon" disabled={disabled || sending || !value.trim()} className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white hover:bg-[#001736]" aria-label={locale === "en" ? "Send" : "Envoyer"}>
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            </Button>
+          )}
         </div>
       </form>
+      {sending ? <p role="status" className="mx-auto mt-1 max-w-3xl text-center text-xs text-dtsc-muted">{locale === "en" ? "Receiving response…" : "Réponse en cours…"}</p> : null}
       {helper ? <p className="mx-auto mt-1.5 max-w-3xl px-3 text-center text-[0.65rem] font-semibold text-dtsc-muted">{helper}</p> : null}
     </div>
   );
