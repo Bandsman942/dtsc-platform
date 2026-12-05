@@ -32,10 +32,12 @@ export function AssistantRichContent({ content, className }: { content: string; 
 /** Shared presentation-only renderer for both assistants. Unfinished local
  * responses remain ordinary Markdown until reconciled with server history. */
 export function AssistantResponseBody({ children, locale, enabled }: { children: string; locale: string; enabled: boolean }) {
+  const [origin, setOrigin] = useState("");
+  useEffect(() => { setOrigin(window.location.origin); }, []);
   const parts = useMemo(() => enabled ? splitAssistantResponse(children) : [{ kind: "markdown" as const, content: children }], [children, enabled]);
   return <div className="min-w-0 max-w-full space-y-3">
     {parts.map((part, index) => part.kind === "markdown"
-      ? <Streamdown key={index}>{part.content}</Streamdown>
+      ? <Streamdown key={index}>{origin ? resolveAssistantModuleDeeplinks(part.content, origin) : part.content}</Streamdown>
       : <RichResponseWidget key={index} widget={part.widget} locale={locale} />)}
   </div>;
 }

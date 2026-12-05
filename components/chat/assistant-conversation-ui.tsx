@@ -2,6 +2,7 @@
 
 import { Bot, Check, ChevronDown, FileSearch, Loader2, PlugZap, Send, Settings2, Sparkles, Square } from "lucide-react";
 import { cloneElement, isValidElement, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/components/chat/assistant-markdown";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -42,6 +43,7 @@ export function AssistantMessage({
   const resolvedChildren = role === "assistant"
     && origin
     && isValidElement<{ children?: ReactNode }>(children)
+    && children.type !== AssistantResponseBody
     && typeof children.props.children === "string"
     ? cloneElement(children, { children: resolveAssistantModuleDeeplinks(children.props.children, origin) })
     : children;
