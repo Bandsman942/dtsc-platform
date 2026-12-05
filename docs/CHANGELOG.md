@@ -1,3 +1,7 @@
+## 2026-12-05 — #1243 alignement de la recette ERP sur la connexion sécurisée (DRAFT)
+
+- Après réussite de Rich Messenger, Time et des lectures ERP sur `935f3077` (run 47532631080), correction du helper historique : identifiants complets, découverte explicite des espaces, choix de l'espace et vérification du reçu de connexion. Aucun comportement produit ni contrôle de sécurité modifié ; nouvelle CI requise.
+
 ## 2026-12-04 — #1243 recette native IA (DRAFT)
 
 - Ajout de tests d'intégration réels Time MCP et lectures ERP natives, reçus PostgreSQL, isolation, outils désactivés et séparation des devises ; preuve de synthèse fournisseur et Brave live distincte.

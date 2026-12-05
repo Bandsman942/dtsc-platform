@@ -9,25 +9,35 @@ async function signIn(page, email, password, next = "/dashboard") {
   await page.goto(`/auth/sign-in?next=${encodeURIComponent(next)}`);
   const emailInput = page.locator('input[name="email"]');
   await emailInput.fill(email);
+  await page.locator('input[name="password"]').fill(password);
   const organization = page.locator('select[name="organizationId"]');
+  // Workspace discovery is credential-authenticated and explicitly requested.
+  // Blurring the email alone no longer performs an account-enumerating lookup.
+  const discover = page.getByRole("button", { name: /^(Charger mes espaces|Find my spaces)$/i });
+  await expect(discover).toBeEnabled();
+  const lookupPromise = page.waitForResponse((response) => response.url().endsWith("/api/auth/organizations") && response.request().method() === "POST", { timeout: 15_000 });
+  await discover.click();
+  const lookupResponse = await lookupPromise;
+  expect(lookupResponse.ok(), `Organisation lookup failed with ${lookupResponse.status()}`).toBeTruthy();
+  const lookupBody = await lookupResponse.json();
+  expect(Array.isArray(lookupBody.organizations)).toBeTruthy();
 
   if (email === process.env.E2E_ADMIN_EMAIL) {
-    const lookupPromise = page.waitForResponse((response) => response.url().endsWith("/api/auth/organizations") && response.request().method() === "POST");
-    await emailInput.blur();
-    const lookupResponse = await lookupPromise;
-    expect(lookupResponse.ok(), `Organisation lookup failed with ${lookupResponse.status()}`).toBeTruthy();
-    const lookupBody = await lookupResponse.json().catch(() => ({ organizations: [] }));
-    expect(Array.isArray(lookupBody.organizations)).toBeTruthy();
     expect(lookupBody.organizations.some((item) => item.id === organizationId), `Organisation ${organizationId} is missing from authenticated login choices`).toBeTruthy();
     await expect(organization.locator(`option[value="${organizationId}"]`)).toHaveCount(1);
     await organization.selectOption(organizationId);
   } else {
-    await emailInput.blur();
+    await organization.selectOption("");
   }
 
-  await page.locator('input[name="password"]').fill(password);
+  const signInResponse = page.waitForResponse((response) => response.url().endsWith("/api/auth/sign-in") && response.request().method() === "POST", { timeout: 15_000 });
   await page.getByRole("button", { name: /connexion|se connecter/i }).click();
-  await page.waitForLoadState("networkidle");
+  const response = await signInResponse;
+  expect(response.ok(), `Sign-in failed with ${response.status()}`).toBeTruthy();
+  const payload = await response.json();
+  expect(payload.ok).toBe(true);
+  expect(payload.mfaRequired || payload.mfaEnrollmentRequired || false).toBe(false);
+  await page.waitForURL((url) => !url.pathname.startsWith("/auth/"), { timeout: 15_000 });
 }
 
 async function api(page, method, path, data) {
