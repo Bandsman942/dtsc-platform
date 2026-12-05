@@ -1,3 +1,8 @@
+## 2026-12-05 — #1244 Protocole de réponse assistant v1 (DRAFT)
+
+- Négociation NDJSON versionnée pour les deux harnais, delta textuel inerte et terminal serveur après persistance/audit, compatibilité text/plain. Flux incomplet, événement invalide, interruption et échec ne sont plus traités comme une fin normale par le lecteur v1.
+- QA protocole renforcée. CI et recette authentifiée requises ; reprise durable, variantes, multimodal et widgets restent en développement.
+
 ## 2026-12-05 — #1244 Mes collaborateurs : composer et tableaux (DRAFT)
 
 - Actions dans le flux normal sans superposition, formatage repliable, saisie d'une ligne puis croissance à 144px maximum et scroll interne. Tableaux à largeur intrinsèque défilant dans la bulle.

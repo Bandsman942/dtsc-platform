@@ -3,7 +3,7 @@
 import { Archive, BarChart3, Bot, Copy, Database, Download, Edit3, FileText, FolderKanban, FolderPlus, History, Info, Pencil, Pin, PinOff, Plus, RefreshCw, Search, Settings, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Streamdown } from "streamdown";
-import { readAssistantTextStream } from "@/lib/ai/assistant-text-stream";
+import { ASSISTANT_EVENT_MEDIA_TYPE, readAssistantResponse } from "@/lib/ai/assistant-text-stream";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyState, AssistantMessage, type AssistantPreferenceState } from "@/components/chat/assistant-conversation-ui";
@@ -155,18 +155,18 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, sector
     const userDraft: ChatMessage = { id: `draft-${Date.now()}`, role: "user", content: trimmed, createdAt: new Date().toISOString() }; const assistantDraftId = `assistant-${Date.now()}`;
     setMessages((current) => [...current, userDraft, { id: assistantDraftId, role: "assistant", content: "", createdAt: new Date().toISOString() }]); setMessage("");
     try {
-      const response = await fetch("/api/enterprise/ai/chat", { method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal, body: JSON.stringify({ organizationId, conversationId: activeConversationId || "", content: trimmed, useKnowledge: settingsDraft.useKnowledge, useTools: settingsDraft.useTools, reasoningEffort: settingsDraft.reasoningEffort }) });
+      const response = await fetch("/api/enterprise/ai/chat", { method: "POST", headers: { "Content-Type": "application/json", Accept: ASSISTANT_EVENT_MEDIA_TYPE }, signal: controller.signal, body: JSON.stringify({ organizationId, conversationId: activeConversationId || "", content: trimmed, useKnowledge: settingsDraft.useKnowledge, useTools: settingsDraft.useTools, reasoningEffort: settingsDraft.reasoningEffort }) });
       if (!response.ok || !response.body) { const body = await response.json().catch(() => null); throw new Error(body?.message || (en ? "AI response unavailable." : "Réponse IA impossible.")); }
       controller.signal.throwIfAborted();
       const conversationId = response.headers.get("X-Conversation-Id");
       if (conversationId) { turnConversationId = conversationId; activeConversationIdRef.current = conversationId; setActiveConversationIdState(conversationId); }
-      await readAssistantTextStream(response.body, controller.signal, chunk => {
+      await readAssistantResponse(response, controller.signal, chunk => {
         setMessages(current => current.map(item => item.id === assistantDraftId ? {...item, content: item.content + chunk} : item));
       });
       controller.signal.throwIfAborted();
       await Promise.all([loadConversations(conversationId || activeConversationId, controller), loadUsage()]);
     } catch (error) {
-      if (!controller.signal.aborted) toastError(error instanceof Error ? error.message : (en ? "Message not sent." : "Message non envoyé."));
+      if (!controller.signal.aborted) toastError(error instanceof Error && !/^(ASSISTANT_|STREAM_INTERRUPTED|Unexpected |JSON)/.test(error.message) ? error.message : (en ? "Response interrupted. Reload history to check saved messages." : "Réponse interrompue. Rechargez l’historique pour vérifier les messages enregistrés."));
       else if (activeConversationIdRef.current === turnConversationId) toastInfo(en ? "Response stopped locally. Reload history to check saved messages." : "Réponse arrêtée localement. Rechargez l’historique pour vérifier les messages enregistrés.");
       setMessages(current => current.filter(item => item.id !== assistantDraftId || Boolean(item.content)));
     } finally { if (requestRef.current === controller) requestRef.current = null; setLoadingChat(false); }

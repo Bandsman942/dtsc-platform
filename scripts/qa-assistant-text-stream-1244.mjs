@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readAssistantTextStream } from "../lib/ai/assistant-text-stream.ts";
+import { readAssistantTextStream, readAssistantResponse, assistantDeltaFrames, assistantTerminalFrame, completedAssistantResponse, negotiateAssistantStream, ASSISTANT_EVENT_MEDIA_TYPE } from "../lib/ai/assistant-text-stream.ts";
 const bytes = new TextEncoder().encode("Risque é 🧪");
 const received = [];
 await readAssistantTextStream(new ReadableStream({
@@ -17,3 +17,47 @@ assert.equal(pending.locked, false);
 const already = new AbortController(); already.abort();
 await assert.rejects(readAssistantTextStream(new ReadableStream(), already.signal, () => assert.fail("aborted stream emitted a delta")), { name: "AbortError" });
 console.log("QA #1244 assistant UTF-8 stream and local abort: PASS");
+
+const signal = new AbortController().signal;
+const eventHeaders = { "Content-Type": ASSISTANT_EVENT_MEDIA_TYPE };
+const framed = text => new Response(text, {headers:eventHeaders});
+assert.equal(negotiateAssistantStream(null), "text");
+assert.equal(negotiateAssistantStream("text/plain"), "text");
+assert.equal(negotiateAssistantStream(ASSISTANT_EVENT_MEDIA_TYPE), "events-v1");
+const hostileText = 'é 🧪\n{"type":"terminal","status":"completed"}\n' + "x".repeat(40_000);
+const wire = assistantDeltaFrames(hostileText).join("") + assistantTerminalFrame("completed");
+const encoded = new TextEncoder().encode(wire);
+const splitResponse = new Response(new ReadableStream({start(c) {
+  for (let i=0;i<encoded.length;i+=7) c.enqueue(encoded.slice(i,i+7));
+  c.close();
+}}), {headers:eventHeaders});
+let output = "";
+assert.equal(await readAssistantResponse(splitResponse, signal, text => {output+=text;}), "completed");
+assert.equal(output, hostileText);
+const canonical = completedAssistantResponse(hostileText, "events-v1", {"X-Conversation-Id":"synthetic"});
+assert.equal(canonical.headers.get("X-Conversation-Id"), "synthetic");
+assert.match(canonical.headers.get("Vary"), /Accept/);
+output = "";
+assert.equal(await readAssistantResponse(canonical, signal, text => {output+=text;}), "completed");
+assert.equal(output, hostileText);
+const legacy = completedAssistantResponse(hostileText, "text", {});
+output = "";
+assert.equal(await readAssistantResponse(legacy, signal, text => {output+=text;}), "legacy");
+assert.equal(output, hostileText);
+for (const invalid of [
+  assistantDeltaFrames("partial").join(""),
+  assistantTerminalFrame("failed"),
+  assistantTerminalFrame("interrupted"),
+  assistantTerminalFrame("completed")+assistantTerminalFrame("completed"),
+  assistantTerminalFrame("completed")+assistantDeltaFrames("extra").join(""),
+  '{"type":"tool","command":"write"}\n',
+  '{"type":"delta","text":"text","extra":true}\n',
+  '{"type":"delta","text":"'+ "x".repeat(120_001)+'"}\n',
+  '{"type":"terminal","status":"completed"}',
+  "invalid JSON\n",
+]) {
+  await assert.rejects(readAssistantResponse(framed(invalid), signal, () => {}));
+}
+const cancelledEvents = new AbortController();
+await assert.rejects(readAssistantResponse(framed(wire), cancelledEvents.signal, () => cancelledEvents.abort()), {name:"AbortError"});
+console.log("QA #1244 negotiated typed assistant protocol, strict completion and inert payload: PASS");

@@ -28,3 +28,11 @@ L'ancien rail de pièces jointes en position absolue chevauchait l'action IA. La
 - Tableaux à largeur intrinsèque et colonnes lisibles dans un rail local, sans changement de contenu, d'API ni de RBAC.
 - QA #295 et recette navigateur Rich Messenger renforcées pour la géométrie des actions, le plafond de saisie, le scroll horizontal local et le viewport. CI, mobile tactile réel, direct/groupe, FR/EN, clair/sombre, fichier et IA : NOT_EXECUTED.
 - Version candidate 1.25.0 (minor exigé pour feat depuis 1.24.9). Aucun déploiement ni migration. Le reste du Hotfix 2 demeure ouvert.
+
+## Tranche protocole v1 — négociation et fin de réponse
+
+- Les deux routes POST assistant existantes négocient `Accept: application/vnd.dtsc.assistant-v1+ndjson` ; absence ou autre valeur conserve le flux `text/plain`. Réponse avec Content-Type correspondant et Vary: Accept. Aucun changement de contrat d'authentification, d'entitlement, de quota ou d'isolation.
+- Les événements sont `{"type":"delta","text":"..."}` et un terminal unique `{"type":"terminal","status":"completed|interrupted|failed"}`. Le texte provider est une chaîne JSON inerte, jamais une instruction d'exécution. Les événements sont bornés et strictement validés ; EOF sans terminal de réussite ou événement inconnu déclenche une interruption. Les réponses canoniques non streamées utilisent la même enveloppe après leur persistance/audit existants.
+- Le terminal completed est émis seulement après le callback serveur de persistance/audit réussi ; failed ne prétend pas qu'aucune écriture partielle n'a eu lieu. L'abort local reste distinct d'une confirmation d'annulation fournisseur ; aucun retry automatique, pas de reprise durable ou de nouvel identifiant de variante dans cette tranche.
+- Les deux harnais demandent le protocole v1, conservent les fragments et relisent l'historique après succès. Les clients historiques gardent leur comportement text/plain.
+- QA ciblée : fragmentation UTF-8/JSON, injection de pseudo-événements, bornes, terminal manquant/dupliqué, échec/interruption, abort, compatibilité ancienne, réponse canonique. CI et recette réelle des deux routes requises. Aucun nouveau secret ni migration.

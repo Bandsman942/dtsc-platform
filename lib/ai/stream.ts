@@ -1,5 +1,6 @@
 import { AiProviderError } from "@/lib/ai/errors";
 import type { AiProviderEvent } from "@/lib/ai/provider-events";
+import { assistantDeltaFrames, assistantTerminalFrame, type AssistantStreamFormat } from "@/lib/ai/assistant-text-stream";
 
 export type AiStreamUsage = {
   inputTokens: number;
@@ -19,6 +20,7 @@ type StreamCallbacks = {
   source: ReadableStream<AiProviderEvent>;
   signal?: AbortSignal;
   interruptedMessage: string;
+  format?: AssistantStreamFormat;
   onCompleted: (result: AiStreamConsumption) => Promise<void>;
   onInterrupted: (result: AiStreamConsumption) => Promise<void>;
   onFailed: (error: unknown, result: AiStreamConsumption) => Promise<void>;
@@ -28,7 +30,7 @@ function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
-export function createAuditedAiTextStream({ source, signal, interruptedMessage, onCompleted, onInterrupted, onFailed }: StreamCallbacks) {
+export function createAuditedAiTextStream({ source, signal, interruptedMessage, format = "text", onCompleted, onInterrupted, onFailed }: StreamCallbacks) {
   const encoder = new TextEncoder();
   const startedAt = Date.now();
   let reader: ReadableStreamDefaultReader<AiProviderEvent> | null = null;
@@ -57,7 +59,11 @@ export function createAuditedAiTextStream({ source, signal, interruptedMessage, 
           if (value.type === "TEXT_DELTA") {
             if (!firstTokenAt) firstTokenAt = Date.now();
             content += value.text;
-            if (!consumerCancelled) controller.enqueue(encoder.encode(value.text));
+            if (!consumerCancelled && !interruptionRequested) {
+              if (format === "events-v1") {
+                for (const frame of assistantDeltaFrames(value.text)) controller.enqueue(encoder.encode(frame));
+              } else controller.enqueue(encoder.encode(value.text));
+            }
           } else if (value.type === "USAGE") {
             usage = {
               inputTokens: value.inputTokens,
@@ -92,17 +98,19 @@ export function createAuditedAiTextStream({ source, signal, interruptedMessage, 
       try {
         if (interruptionRequested || consumerCancelled) {
           await onInterrupted(result);
+          if (!consumerCancelled && format === "events-v1") controller.enqueue(encoder.encode(assistantTerminalFrame("interrupted")));
         } else if (readError) {
           await onFailed(readError, result);
-          if (!consumerCancelled) controller.enqueue(encoder.encode("\n\n" + interruptedMessage));
+          if (!consumerCancelled) controller.enqueue(encoder.encode(format === "events-v1" ? assistantTerminalFrame("failed") : "\n\n" + interruptedMessage));
         } else {
           await onCompleted(result);
+          if (!consumerCancelled && format === "events-v1") controller.enqueue(encoder.encode(assistantTerminalFrame("completed")));
         }
       } catch (callbackError) {
         await onFailed(callbackError, result).catch(() => undefined);
         if (!consumerCancelled) {
           try {
-            controller.enqueue(encoder.encode("\n\n" + interruptedMessage));
+            controller.enqueue(encoder.encode(format === "events-v1" ? assistantTerminalFrame("failed") : "\n\n" + interruptedMessage));
           } catch {
             // Consumer may already be closed.
           }

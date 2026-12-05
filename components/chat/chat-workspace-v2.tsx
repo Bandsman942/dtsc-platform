@@ -3,7 +3,7 @@
 import { Archive, Bot, Copy, Download, FolderKanban, FolderPlus, Info, Pencil, Pin, PinOff, Plus, Search, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Streamdown } from "streamdown";
-import { readAssistantTextStream } from "@/lib/ai/assistant-text-stream";
+import { ASSISTANT_EVENT_MEDIA_TYPE, readAssistantResponse } from "@/lib/ai/assistant-text-stream";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyState, AssistantMessage, type AssistantPreferenceState } from "@/components/chat/assistant-conversation-ui";
@@ -241,7 +241,7 @@ export function ChatWorkspaceV2({
     setMessages((current) => [...current, userMessage, { id: assistantId, localOnly: true, role: "assistant", content: "", createdAt: new Date().toISOString() }]);
     setInput(""); setIsStreaming(true); followOutputRef.current = true;
     try {
-      const response = await fetch("/api/chat/v2", { method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal, body: JSON.stringify({ conversationId: activeConversationId || undefined, content }) });
+      const response = await fetch("/api/chat/v2", { method: "POST", headers: { "Content-Type": "application/json", Accept: ASSISTANT_EVENT_MEDIA_TYPE }, signal: controller.signal, body: JSON.stringify({ conversationId: activeConversationId || undefined, content }) });
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null) as AssistantErrorBody;
         setMessages((current) => current.filter((item) => item.id !== assistantId));
@@ -254,7 +254,7 @@ export function ChatWorkspaceV2({
         activeConversationIdRef.current = createdId;
         setActiveConversationIdState(createdId);
       }
-      await readAssistantTextStream(response.body, controller.signal, chunk => {
+      await readAssistantResponse(response, controller.signal, chunk => {
         setMessages(current => current.map(item => item.id === assistantId ? {...item, content: item.content + chunk} : item));
       });
       controller.signal.throwIfAborted();

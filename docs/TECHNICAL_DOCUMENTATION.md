@@ -1,3 +1,5 @@
+> **#1244 / PR #1249 (DRAFT)** : les routes POST `/api/chat/v2` et `/api/enterprise/ai/chat` négocient `Accept: application/vnd.dtsc.assistant-v1+ndjson`, Content-Type correspondant et terminal unique après persistance/audit. Les anciens clients conservent text/plain ; les contrôles d'accès et limites existants ne changent pas. En cas de flux interrompu/invalide, ne pas renvoyer automatiquement une demande potentiellement persistée. Voir `docs/HOTFIX_1244_INTERACTIVE_ASSISTANT_HARNESS.md`. CI et OWNER_E2E requis.
+
 > **#1244 / PR #1249 (DRAFT)** : composer compact Mes collaborateurs, commandes distinctes, croissance plafonnée à 144px, tableaux à largeur intrinsèque et scroll local. API, stockage et RBAC inchangés. Voir `docs/HOTFIX_1244_INTERACTIVE_ASSISTANT_HARNESS.md`. CI et OWNER_E2E requis.
 
 > **#1243** : formules textuelles bornées rendues en MathML via AST fermé ; aucune évaluation ou macro. Recette requise.

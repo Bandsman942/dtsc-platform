@@ -22,6 +22,7 @@ import {
 import { routeAiStream } from "@/lib/ai/orchestrator";
 import { buildLanguageInstruction } from "@/lib/ai/prompts";
 import { createAuditedAiTextStream, type AiStreamConsumption } from "@/lib/ai/stream";
+import { assistantStreamContentType, negotiateAssistantStream } from "@/lib/ai/assistant-text-stream";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseAiAccess } from "@/lib/enterprise-ai/access";
@@ -42,6 +43,7 @@ const jsonValue = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prism
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  const streamFormat = negotiateAssistantStream(req.headers.get("accept"));
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) {
     await writeApiLog({
@@ -439,6 +441,7 @@ export async function POST(req: Request) {
 
     const stream = createAuditedAiTextStream({
       source: routed.stream,
+      format: streamFormat,
       signal: req.signal,
       interruptedMessage: getAiErrorMessage("STREAM_INTERRUPTED", locale),
       onCompleted: (result) => persistAssistant(result, true),
@@ -465,7 +468,8 @@ export async function POST(req: Request) {
 
     return new Response(stream, {
       headers: {
-        "Content-Type": "text/plain; charset=utf-8",
+        "Content-Type": assistantStreamContentType(streamFormat),
+        "Vary": "Accept",
         "Cache-Control": "no-cache, no-transform",
         "X-Conversation-Id": conversationId,
         "X-AI-Provider": routed.providerCode,
