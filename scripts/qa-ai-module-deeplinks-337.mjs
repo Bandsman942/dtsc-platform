@@ -6,6 +6,7 @@ const resolver = read("components/chat/assistant-markdown.tsx");
 const conversationUi = read("components/chat/assistant-conversation-ui.tsx");
 const chatbot = read("components/chat/chat-workspace-v2.tsx");
 const enterpriseAssistant = read("components/enterprise/enterprise-ai-workspace.tsx");
+const richResponse = read("components/chat/assistant-rich-content.tsx");
 const moduleHub = read("app/modules/page.tsx");
 
 const failures = [];
@@ -23,8 +24,10 @@ need(conversationUi.includes("cloneElement"), "La réponse Streamdown existante 
 need(conversationUi.includes("ASSISTANT_LINK_STYLES"), "Les liens IA doivent utiliser le style partagé accessible.");
 need(resolver.includes("text-cyan-600") && resolver.includes("underline") && resolver.includes("focus-visible"), "Les liens doivent être cyan, soulignés et disposer d’un focus visible.");
 
-need(chatbot.includes("AssistantMessage") && chatbot.includes("<Streamdown>"), "Le Chatbot V2 doit continuer à rendre les réponses via AssistantMessage + Streamdown.");
-need(enterpriseAssistant.includes("AssistantMessage") && enterpriseAssistant.includes("<Streamdown>"), "L’Assistant IA Entreprise V2 doit continuer à rendre les réponses via AssistantMessage + Streamdown.");
+need(chatbot.includes("AssistantMessage") && chatbot.includes("<AssistantResponseBody") && richResponse.includes("<Streamdown"), "Le Chatbot V2 doit continuer à rendre les réponses via AssistantMessage + Streamdown.");
+need(enterpriseAssistant.includes("AssistantMessage") && enterpriseAssistant.includes("<AssistantResponseBody") && richResponse.includes("<Streamdown"), "L’Assistant IA Entreprise V2 doit continuer à rendre les réponses via AssistantMessage + Streamdown.");
+
+need(conversationUi.includes("children.type !== AssistantResponseBody") && richResponse.includes("resolveAssistantModuleDeeplinks(part.content, origin)"), "Le résolveur doit agir sur les segments Markdown, jamais sur les données JSON des widgets.");
 
 need(moduleHub.includes("getEnterpriseNavigationModules(organizationId, user.id, user.locale)"), "Le hub modules doit continuer à calculer les modules entreprise selon organisation + utilisateur.");
 need(moduleHub.includes("standardCodeAllowed"), "Le hub modules doit conserver le filtrage des modules standards selon le contexte.");

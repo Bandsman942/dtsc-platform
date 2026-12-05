@@ -18,6 +18,8 @@ import { completeAiModelCall, failAiModelCall, interruptAiModelCall, startAiMode
 import { routeAiStream } from "@/lib/ai/orchestrator";
 import { buildLanguageInstruction } from "@/lib/ai/prompts";
 import { createAuditedAiTextStream, type AiStreamConsumption } from "@/lib/ai/stream";
+import { assistantStreamContentType, negotiateAssistantStream, completedAssistantResponse } from "@/lib/ai/assistant-text-stream";
+import { buildAssistantWidgetInstruction } from "@/lib/ai/assistant-rich-response";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { truncate } from "@/lib/format";
@@ -35,6 +37,7 @@ import { chatRequestSchema } from "@/lib/validators";
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  const streamFormat = negotiateAssistantStream(req.headers.get("accept"));
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) {
     await writeApiLog({ request: req, statusCode: 403, startedAt, metadata: { action: "chat_v2_origin_denied" } });
@@ -138,7 +141,7 @@ export async function POST(req: Request) {
     await prisma.message.create({ data: { conversationId: conversation.id, organizationId, role: "assistant", content: privateAction.reply, model: provisionalModel } });
     await prisma.conversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { model: provisionalModel, conversationId: conversation.id, ...privateAction.metadata } });
-    return new Response(privateAction.reply, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Conversation-Id": conversation.id, "X-AI-Execution": "CANONICAL_TOOL" } });
+    return completedAssistantResponse(privateAction.reply, streamFormat, { "Cache-Control": "no-cache, no-transform", "X-Conversation-Id": conversation.id, "X-AI-Execution": "CANONICAL_TOOL" });
   }
 
   // The general DTSC chatbot is deliberately personal/product-scoped. Enterprise
@@ -211,15 +214,12 @@ export async function POST(req: Request) {
         ...preparedTurn.auditMetadata,
       },
     });
-    return new Response(publicMcpAnswer.reply, {
-      headers: {
-        "Content-Type": "text/plain; charset=utf-8",
-        "Cache-Control": "no-cache, no-transform",
-        "X-Conversation-Id": conversation.id,
-        "X-AI-Execution": "CANONICAL_TOOL",
-        "X-AI-Tool": publicMcpAnswer.toolCode,
-        "X-AI-Tool-Status": publicMcpAnswer.status,
-      },
+    return completedAssistantResponse(publicMcpAnswer.reply, streamFormat, {
+      "Cache-Control": "no-cache, no-transform",
+      "X-Conversation-Id": conversation.id,
+      "X-AI-Execution": "CANONICAL_TOOL",
+      "X-AI-Tool": publicMcpAnswer.toolCode,
+      "X-AI-Tool-Status": publicMcpAnswer.status,
     });
   }
 
@@ -260,7 +260,7 @@ export async function POST(req: Request) {
       context: "PERSONAL",
       locale,
       messages,
-      instructions,
+      instructions: streamFormat === "events-v1" ? instructions + "\n\n" + buildAssistantWidgetInstruction(locale) : instructions,
       userId: session.userId,
       organizationId: null,
       assistantCode: preparedTurn.routePolicy.assistantCode,
@@ -326,6 +326,7 @@ export async function POST(req: Request) {
 
   const stream = createAuditedAiTextStream({
     source: routed.stream,
+    format: streamFormat,
     signal: req.signal,
     interruptedMessage: getAiErrorMessage("STREAM_INTERRUPTED", locale),
     onCompleted: (result) => persistAssistant(result, true),
@@ -339,7 +340,8 @@ export async function POST(req: Request) {
 
   return new Response(stream, {
     headers: {
-      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Type": assistantStreamContentType(streamFormat),
+      "Vary": "Accept",
       "Cache-Control": "no-cache, no-transform",
       "X-Conversation-Id": conversation.id,
       "X-AI-Provider": routed.providerCode,

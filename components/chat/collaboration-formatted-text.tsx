@@ -5,7 +5,7 @@ import { parseCollaborationMath, type FormulaNode } from "@/lib/collaboration-ma
 import { parseCollaborationInline, parseCollaborationText, type CollaborationColor } from "@/lib/collaboration-text-format";
 import { cn } from "@/lib/utils";
 
-function formulaElement(node:FormulaNode):ReactNode {
+export function formulaElement(node:FormulaNode):ReactNode {
   if(node.kind === "row") return createElement("mrow",null,...node.children.map(formulaElement));
   if(node.kind === "fraction" || node.kind === "power" || node.kind === "subscript") return createElement(node.kind === "fraction"?"mfrac":node.kind === "power"?"msup":"msub",null,formulaElement(node.left),formulaElement(node.right));
   if(node.kind === "root") return createElement("msqrt",null,formulaElement(node.child));
@@ -53,10 +53,10 @@ export function CollaborationFormattedText({ content, renderText = (text) => tex
         return <List key={index} start={block.ordered ? block.start : undefined} className={cn("space-y-1 pl-5", block.ordered ? "list-decimal" : "list-disc")}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{!block.ordered && /^\[[ xX]\]\s/.test(item) ? <span className="inline-flex items-baseline gap-1.5"><span role="checkbox" aria-checked={/^\[[xX]\]/.test(item)} aria-disabled="true" className="shrink-0">{/^\[[xX]\]/.test(item) ? "☑" : "☐"}</span><span>{renderInline(item.slice(4))}</span></span> : renderInline(item)}</li>)}</List>;
       }
       if (block.kind !== "table") return null;
-      return <div key={index} data-horizontal-rail data-no-group-swipe tabIndex={0} className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-current/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead><tr>{block.header.map((cell, column) => <th key={column} scope="col" className="border-b border-current/25 px-2 py-2 align-top font-semibold">{renderInline(cell)}</th>)}</tr></thead>
-            <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-b border-current/15 last:border-b-0">{row.map((cell, column) => <td key={column} className="px-2 py-2 align-top">{renderInline(cell)}</td>)}</tr>)}</tbody>
+      return <div key={index} data-horizontal-rail data-no-group-swipe data-collaboration-table-scroll tabIndex={0} role="region" aria-label={block.header.join(" · ")} className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:thin] rounded-lg border border-current/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+          <table className="w-max min-w-full table-auto border-collapse text-left text-xs [overflow-wrap:break-word] [word-break:normal]">
+            <thead><tr>{block.header.map((cell, column) => <th key={column} scope="col" className="min-w-[6rem] max-w-[20rem] border-b border-current/25 px-2 py-2 align-top font-semibold">{renderInline(cell)}</th>)}</tr></thead>
+            <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-b border-current/15 last:border-b-0">{row.map((cell, column) => <td key={column} className="min-w-[6rem] max-w-[20rem] px-2 py-2 align-top">{renderInline(cell)}</td>)}</tr>)}</tbody>
           </table>
         </div>;
     })}

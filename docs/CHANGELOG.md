@@ -1,3 +1,40 @@
+## 2026-12-05 — #1244 Livraison essentielle (DRAFT)
+
+- Compositeur des assistants à hauteur adaptative et réutilisation d'une question enregistrée comme nouveau brouillon modifiable, sans écraser l'historique. Sélecteur calendrier déterministe et recette navigateur étendue.
+
+## 2026-12-05 — #1244 Réconciliation manuelle de l’historique (DRAFT)
+
+- Les deux assistants distinguent arrêt local, fin confirmée et état inconnu ; une relecture explicite de l'historique évite un renvoi automatique. Garde des réponses tardives, libellés FR/EN. Pas de garantie de reprise fournisseur durable.
+
+## 2026-12-05 — #1244 Stabilisation calendrier et recette navigateur (DRAFT)
+
+- Validation des dates civiles sans conversion naïve UTC ; tests limites grégoriennes. Ajout d'une recette navigateur authentifiée des dix widgets dans les deux assistants avec données synthétiques isolées. Certification réelle encore requise.
+
+## 2026-12-05 — #1244 Rich Response Engine v2 (DRAFT)
+
+- Calendrier mensuel avec sélection de date locale, diagrammes linéaires, comparateurs multicritères, formules MathML bornées et aperçus de texte repliables. Dix types de présentation en lecture seule au total, sans mutation ni promesse d'action.
+- Tests de calendrier et de schémas étendus, langues FR/EN. CI et OWNER_E2E requis.
+
+## 2026-12-05 — #1244 Rich Response Engine v1 (DRAFT)
+
+- Rendu partagé des blocs de présentation IA bornés : KPI, graphiques en barres signés, tableaux défilants, chronologies et alertes. Données en lecture seule, vérification à la source explicite, Markdown historique conservé ; aucune action ou agrégation automatique.
+- QA de validation et sécurité ajoutée ; CI et recette navigateur des deux assistants requises. Les autres types de widgets et fonctionnalités du Hotfix 2 restent ouverts.
+
+## 2026-12-05 — #1244 Protocole de réponse assistant v1 (DRAFT)
+
+- Négociation NDJSON versionnée pour les deux harnais, delta textuel inerte et terminal serveur après persistance/audit, compatibilité text/plain. Flux incomplet, événement invalide, interruption et échec ne sont plus traités comme une fin normale par le lecteur v1.
+- QA protocole renforcée. CI et recette authentifiée requises ; reprise durable, variantes, multimodal et widgets restent en développement.
+
+## 2026-12-05 — #1244 Mes collaborateurs : composer et tableaux (DRAFT)
+
+- Actions dans le flux normal sans superposition, formatage repliable, saisie d'une ligne puis croissance à 144px maximum et scroll interne. Tableaux à largeur intrinsèque défilant dans la bulle.
+- QA #295 et Rich Messenger renforcées. CI et OWNER_E2E requis. Version candidate 1.25.0 (SemVer de la PR feat), sans livraison Production.
+
+## 2026-12-05 — #1244 harnais interactifs IA (DRAFT)
+
+- Ouverture du Hotfix 2 : lecteur UTF-8 commun aux deux assistants, arrêt local explicite du flux via AbortController, conservation des réponses partielles et brouillons mémoire par conversation. L'arrêt client ne constitue pas un accusé de cancellation serveur ; une relecture de l'historique peut être nécessaire. Aucun stockage navigateur durable des prompts.
+- Première tranche en cours de certification ; protocole d'événements typés, moteur de widgets interactifs, multimodal, variantes, reprise et certification complète restent dans #1244.
+
 ## 2026-12-05 — #1243 reçu de session navigateur (DRAFT)
 
 - La connexion UI réelle réussit sur `05bb2878`, mais Chromium libère sa réponse lors de la navigation. La recette exige maintenant une session enregistrée courante via le GET serveur protégé après navigation, sans simuler la connexion ni changer la sécurité.

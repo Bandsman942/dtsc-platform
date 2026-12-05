@@ -104,7 +104,8 @@ assert(assistantUi.includes("Context and sources") && assistantUi.includes("Conv
 assert(assistantUi.includes("/ai/apps") && assistantUi.includes("Applications connectées"), "Assistant composer and settings must expose the connected applications center");
 assert(chatWorkspace.includes("PINNED") && chatWorkspace.includes("ARCHIVED") && chatWorkspace.includes("Exporter en Markdown"), "Chatbot contextual menu must support pin/archive/export");
 assert(chatWorkspace.includes("Documents personnels") && !chatWorkspace.includes('key: "company"'), "General chatbot must expose personal documents without an enterprise-context toggle");
-assert(chatWorkspace.includes('import { Streamdown } from "streamdown"') && chatWorkspace.includes("<Streamdown") && assistantUi.includes("dtsc-assistant-markdown"), "General Chatbot v2 must render assistant output with the shared rich streaming Markdown surface");
+const richResponse = read("components/chat/assistant-rich-content.tsx");
+assert(chatWorkspace.includes("<AssistantResponseBody") && richResponse.includes('import { Streamdown } from "streamdown"') && richResponse.includes("<Streamdown") && assistantUi.includes("dtsc-assistant-markdown"), "General Chatbot v2 must render assistant output with the shared rich streaming Markdown surface");
 assert(legacyChatWorkspace.includes('import { Streamdown } from "streamdown"') && legacyChatWorkspace.includes("<Streamdown") && legacyChatWorkspace.includes("dtsc-assistant-markdown"), "Legacy Chatbot history/streaming must keep the same rich Markdown renderer");
 assert(legacyChatRoute.includes("buildLanguageInstruction") && legacyChatRoute.includes("format enrichi DTSC"), "Legacy general Chatbot must apply the shared rich presentation and product-awareness policy");
 assert(chatWorkspace.includes("/api/chat/v2") && chatRoute.includes("getChatConversationPreference"), "Chatbot v2 must apply persisted preferences server-side");
@@ -122,7 +123,7 @@ assert(chatPage.includes('<AssistantImmersiveWorkspaceShell variant="chatbot">')
 assert(enterprisePage.includes('<AssistantImmersiveWorkspaceShell variant="enterprise">'), "Enterprise assistant page must mount the immersive workspace shell");
 
 assert(enterprisePage.includes("EnterpriseAiWorkspace") && enterprisePage.includes("listCatalogAiModelsForUi"), "Enterprise AI module must use the new workspace with the canonical model catalog");
-assert(enterpriseWorkspace.includes('import { Streamdown } from "streamdown"') && enterpriseWorkspace.includes("<Streamdown"), "Enterprise assistant messages must use the existing rich streaming Markdown renderer");
+assert(enterpriseWorkspace.includes("<AssistantResponseBody") && richResponse.includes("<Streamdown"), "Enterprise assistant messages must use the existing rich streaming Markdown renderer");
 assert(enterpriseWorkspace.includes("Sources internes") && enterpriseWorkspace.includes("Outils métier"), "Enterprise assistant must expose only real internal sources and read tools");
 assert(enterpriseWorkspace.includes("asCitations") && enterpriseWorkspace.includes("feedbackValue") && enterpriseWorkspace.includes("ThumbsUp") && enterpriseWorkspace.includes("ThumbsDown"), "Enterprise assistant must render citations and persistent feedback controls");
 assert(enterpriseWorkspace.includes("PINNED") && enterpriseWorkspace.includes("ARCHIVED") && enterpriseWorkspace.includes("Exporter en Markdown"), "Enterprise conversation menu must include pin/archive/export");
@@ -205,7 +206,7 @@ assert(mcpConsoleUi.includes("server.readEvidence === null") && mcpConsoleUi.inc
 
 
 assert(collaboratorComposer.includes('aiT("aiCopilot")') && collaboratorComposer.includes("PROPOSE_REPLY") && collaboratorI18n.includes("translateCollaborationExperience") && collaboratorI18nFr.includes('"aiCopilot": "Copilote IA DTSC"') && collaboratorI18nEn.includes('"aiCopilot": "DTSC AI copilot"'), "Mes collaborateurs composer must expose the DTSC AI drafting copilot through the canonical FR/EN i18n contract");
-assert(collaboratorComposer.includes("MAX_COMPOSER_HEIGHT = 176") && collaboratorComposer.includes('className="max-h-44 min-h-12 w-full') && collaboratorComposer.includes("border-t border-dtsc-border/70"), "Collaboration AI drafts must use a full-width mobile composer with a separate professional action rail");
+assert(collaboratorComposer.includes("MAX_COMPOSER_HEIGHT = 144") && collaboratorComposer.includes('className="block max-h-44 min-h-9 w-full') && collaboratorComposer.includes("data-collaboration-composer-actions") && collaboratorComposer.includes("border-t border-dtsc-border/70"), "Collaboration AI drafts must use a full-width mobile composer with a separate professional action rail");
 assert(!collaboratorComposer.includes('className="flex min-w-0 items-end gap-2 rounded-[1.35rem]'), "Collaboration composer must not squeeze long AI drafts between horizontal action buttons");
 assert(collaboratorComposer.includes('aiT("aiPrivacyNote")') && collaboratorI18nFr.includes("vous décidez toujours de l’envoi") && collaboratorI18nFr.includes("n’envoie aucun message à votre place") && collaboratorI18nEn.includes("always decide whether to send") && collaboratorI18nEn.includes("sends no message on your behalf"), "Collaboration AI drafting must keep explicit user control over sending in the canonical FR/EN i18n source of truth");
 assert(collaboratorAiCompose.includes("routeAiStream") && collaboratorAiCompose.includes("prepareAiTurn"), "Collaboration AI drafting must use the canonical DTSC AI runtime");
@@ -214,3 +215,7 @@ assert(collaboratorAiCompose.includes("Retourne uniquement le texte final") && c
 
 assert(vercel.includes('"main": true') && vercel.includes('"*": false') && vercel.includes("ignoreCommand"), "Vercel must remain production-only from main");
 console.log("Assistant UI/UX, rich chatbot output, versioned product awareness, current Google MCP OAuth scopes, canonical module labels, encrypted tenant-safe OAuth, mobile collaboration composer and production-only CI/CD QA passed.");
+
+const sharedComposer = read("components/chat/assistant-conversation-ui.tsx");
+assert(sharedComposer.includes("data-assistant-composer-input") && sharedComposer.includes("Math.min(height, 160)") && sharedComposer.includes("ResizeObserver"), "Assistant composer must grow within a bounded height");
+assert(chatWorkspace.includes("<AssistantReusePrompt") && enterpriseWorkspace.includes("<AssistantReusePrompt"), "Both assistants must allow safe reuse of a persisted question as an editable draft");

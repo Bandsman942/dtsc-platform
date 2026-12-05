@@ -1,11 +1,13 @@
 "use client";
 
-import { Bot, Check, ChevronDown, FileSearch, Loader2, PlugZap, Send, Settings2, Sparkles } from "lucide-react";
-import { cloneElement, isValidElement, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Bot, Check, ChevronDown, FileSearch, Loader2, Pencil, PlugZap, Send, Settings2, Sparkles, Square } from "lucide-react";
+import { cloneElement, isValidElement, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/components/chat/assistant-markdown";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { translate } from "@/lib/i18n";
 
 export type AssistantPreferenceState = {
   modelOverride: string | null;
@@ -42,6 +44,7 @@ export function AssistantMessage({
   const resolvedChildren = role === "assistant"
     && origin
     && isValidElement<{ children?: ReactNode }>(children)
+    && children.type !== AssistantResponseBody
     && typeof children.props.children === "string"
     ? cloneElement(children, { children: resolveAssistantModuleDeeplinks(children.props.children, origin) })
     : children;
@@ -114,6 +117,8 @@ export function AssistantComposer({
   modelLabel,
   onSettings,
   helper,
+  onStop,
+  locale = "fr",
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -125,11 +130,32 @@ export function AssistantComposer({
   modelLabel?: string;
   onSettings?: () => void;
   helper?: string;
+  onStop?: () => void;
+  locale?: string | null;
 }) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const node = textareaRef.current;
+    if (!node) return;
+    const resize = () => {
+      node.style.height = "auto";
+      const height = node.scrollHeight;
+      node.style.height = Math.min(height, 160) + "px";
+      node.style.overflowY = height > 160 ? "auto" : "hidden";
+    };
+    resize();
+    let width = node.clientWidth;
+    const observer = new ResizeObserver(() => { if (width !== node.clientWidth) { width = node.clientWidth; resize(); } });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [value]);
   return (
     <div className="shrink-0 bg-gradient-to-t from-dtsc-surface via-dtsc-surface to-transparent px-2 pb-[calc(0.55rem+env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-4">
       <form onSubmit={onSubmit} className="mx-auto w-full max-w-3xl rounded-[1.65rem] border border-dtsc-border bg-dtsc-surface p-2 shadow-[0_12px_42px_rgba(0,23,54,0.12)]">
         <textarea
+          ref={textareaRef}
+          data-assistant-composer-input
+          aria-label={placeholder}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
@@ -141,7 +167,7 @@ export function AssistantComposer({
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
-          className="max-h-40 min-h-12 w-full resize-none bg-transparent px-3 py-2 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted/75"
+          className="block max-h-40 min-h-12 w-full resize-none bg-transparent px-3 py-2 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted/75"
         />
         <div className="flex min-w-0 items-center gap-1.5 px-1 pb-1">
           <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -154,11 +180,18 @@ export function AssistantComposer({
           </div>
           <Button type="button" variant="ghost" size="icon" onClick={() => window.location.assign("/ai/apps")} className="h-9 w-9 shrink-0 rounded-full" aria-label="Applications connectées" title="Applications connectées"><PlugZap className="h-4 w-4" /></Button>
           {onSettings ? <Button type="button" variant="ghost" size="icon" onClick={onSettings} className="h-9 w-9 shrink-0 rounded-full" aria-label="Assistant settings"><Settings2 className="h-4 w-4" /></Button> : null}
-          <Button type="submit" size="icon" disabled={disabled || sending || !value.trim()} className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white hover:bg-[#001736]" aria-label="Send">
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          </Button>
+          {sending && onStop ? (
+            <Button type="button" size="icon" variant="outline" onClick={onStop} className="h-10 w-10 shrink-0 rounded-full" aria-label={locale === "en" ? "Stop response" : "Arrêter la réponse"} title={locale === "en" ? "Stop response" : "Arrêter la réponse"}>
+              <Square className="h-4 w-4 fill-current" />
+            </Button>
+          ) : (
+            <Button type="submit" size="icon" disabled={disabled || sending || !value.trim()} className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white hover:bg-[#001736]" aria-label={locale === "en" ? "Send" : "Envoyer"}>
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            </Button>
+          )}
         </div>
       </form>
+      {sending ? <p role="status" className="mx-auto mt-1 max-w-3xl text-center text-xs text-dtsc-muted">{locale === "en" ? "Receiving response…" : "Réponse en cours…"}</p> : null}
       {helper ? <p className="mx-auto mt-1.5 max-w-3xl px-3 text-center text-[0.65rem] font-semibold text-dtsc-muted">{helper}</p> : null}
     </div>
   );
@@ -234,4 +267,24 @@ export function AssistantConversationSettingsDialog({
       </div>
     </Dialog>
   );
+}
+
+/** A local stop/transport error is not a server cancellation receipt. This
+ * control only reads canonical history; never sends or replays a turn. */
+export function AssistantHistoryRecovery({ state, locale, busy, onRead }: {
+  state: "uncertain" | "stopped" | "saved"; locale: string; busy: boolean; onRead: () => void;
+}) {
+  const t = (key: string) => translate(locale, "assistantRich." + key);
+  const key = state === "saved" ? "historySaved" : state === "stopped" ? "historyStopped" : "historyUncertain";
+  return <div data-assistant-history-recovery role="status" className="mx-3 mb-1 flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 text-xs text-dtsc-ink sm:mx-5">
+    <span className="min-w-0 flex-1">{t(key)}</span>
+    <Button type="button" variant="outline" size="sm" className="min-h-10 shrink-0" disabled={busy} onClick={onRead}>{t("historyRefresh")}</Button>
+  </div>;
+}
+
+/** Reuse an existing question as a new editable draft. It never alters
+ * historical messages, executes a turn or overwrites a different draft. */
+export function AssistantReusePrompt({ locale, disabled, onReuse }: { locale: string; disabled: boolean; onReuse: () => void }) {
+  const label = translate(locale, "assistantRich.reusePrompt");
+  return <button data-assistant-reuse-prompt type="button" aria-label={label} title={label} disabled={disabled} onClick={onReuse} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 disabled:opacity-50"><Pencil aria-hidden="true" className="h-3.5 w-3.5" /><span>{label}</span></button>;
 }

@@ -1,3 +1,15 @@
+> **#1244 / PR #1249 (DRAFT)** : livraison essentielle recentrée à la demande OWNER ; réutilisation des questions comme brouillon explicite, compositeur borné, widgets inertes, confirmation via autorité canonique. Les approfondissements restent dans le programme #1240 ; CI et OWNER_E2E obligatoires.
+
+> **#1244 / PR #1249 (DRAFT)** : réconciliation manuelle en lecture seule des historiques après interruption/échec de lecture. Aucun rejeu automatique, aucun accusé fournisseur inventé ; garde des changements de conversation. Voir `docs/HOTFIX_1244_INTERACTIVE_ASSISTANT_HARNESS.md`. CI et OWNER_E2E requis.
+
+> **#1244 / PR #1249 (DRAFT)** : Rich Response Engine v2 ajoute cinq présentations bornées (calendrier, flow linéaire, comparaison, formule MathML sûre, aperçu texte). État interactif local uniquement ; aucune mutation calendrier ou ERP. Contrats de stockage et permissions inchangés. CI et OWNER_E2E requis.
+
+> **#1244 / PR #1249 (DRAFT)** : moteur de présentation v1 des réponses IA, blocs Markdown `dtsc-widget` validés par schéma fermé (KPI, barres, table, timeline, alerte), bornés, inertes et affichés après réconciliation. Les routes négociées v1 reçoivent l'instruction de format ; stockage Markdown et droits existants inchangés. Les données générées ne constituent pas une preuve métier. Voir `docs/HOTFIX_1244_INTERACTIVE_ASSISTANT_HARNESS.md` ; CI et OWNER_E2E requis.
+
+> **#1244 / PR #1249 (DRAFT)** : les routes POST `/api/chat/v2` et `/api/enterprise/ai/chat` négocient `Accept: application/vnd.dtsc.assistant-v1+ndjson`, Content-Type correspondant et terminal unique après persistance/audit. Les anciens clients conservent text/plain ; les contrôles d'accès et limites existants ne changent pas. En cas de flux interrompu/invalide, ne pas renvoyer automatiquement une demande potentiellement persistée. Voir `docs/HOTFIX_1244_INTERACTIVE_ASSISTANT_HARNESS.md`. CI et OWNER_E2E requis.
+
+> **#1244 / PR #1249 (DRAFT)** : composer compact Mes collaborateurs, commandes distinctes, croissance plafonnée à 144px, tableaux à largeur intrinsèque et scroll local. API, stockage et RBAC inchangés. Voir `docs/HOTFIX_1244_INTERACTIVE_ASSISTANT_HARNESS.md`. CI et OWNER_E2E requis.
+
 > **#1243** : formules textuelles bornées rendues en MathML via AST fermé ; aucune évaluation ou macro. Recette requise.
 
 > **#1243** : migration additive CollaborationPrivateDraft, GET/PUT `/api/collaborators/groups/[id]/draft`, membership actif, no-store, révision optimiste, suppression explicite et lors d'un envoi correspondant. Pas de stockage navigateur. Migration à certifier avant livraison.

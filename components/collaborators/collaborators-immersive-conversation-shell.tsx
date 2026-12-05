@@ -106,9 +106,6 @@ export function CollaboratorsImmersiveConversationShell(props: Props) {
         messageRow.prepend(avatar);
       }
 
-      const textarea = root.querySelector<HTMLTextAreaElement>("main form textarea");
-      const composer = textarea?.closest<HTMLElement>("form")?.parentElement;
-      if (composer) composer.dataset.collaborationComposer = "true";
     };
 
     const apply = () => {
@@ -262,41 +259,12 @@ export function CollaboratorsImmersiveConversationShell(props: Props) {
           border-top-color: color-mix(in srgb, var(--dtsc-border) 58%, transparent);
         }
 
-        [data-collaboration-immersive-root] [data-collaboration-composer="true"] > .mb-2.flex.justify-end {
-          position: absolute;
-          z-index: 4;
-          left: 0.7rem;
-          bottom: calc(0.7rem + env(safe-area-inset-bottom));
-          margin: 0;
-        }
-
-        [data-collaboration-immersive-root] [data-collaboration-composer="true"] > .mb-2.flex.justify-end > button {
-          width: 2.75rem;
-          min-width: 2.75rem;
-          height: 2.75rem;
-          padding: 0;
-          border-radius: 9999px;
-          font-size: 0;
-        }
-
         [data-collaboration-immersive-root] [data-collaboration-composer="true"] > form {
-          margin-left: 3.15rem;
-          overflow: hidden;
           border-radius: 1.25rem;
         }
 
-        [data-collaboration-immersive-root] [data-collaboration-composer="true"] > form > textarea {
-          min-height: 2.75rem !important;
-          max-height: 6rem !important;
-          overflow-y: auto !important;
+        [data-collaboration-immersive-root] [data-collaboration-draft] {
           overscroll-behavior: contain;
-          scrollbar-width: thin;
-        }
-
-        [data-collaboration-immersive-root] [data-collaboration-composer="true"] > form > textarea + div {
-          margin-top: 0.125rem;
-          padding-top: 0.25rem;
-          border-top-color: color-mix(in srgb, var(--dtsc-border) 52%, transparent);
         }
 
         @media (max-width: 639px) {
@@ -305,8 +273,8 @@ export function CollaboratorsImmersiveConversationShell(props: Props) {
           }
 
           [data-collaboration-immersive-root] [data-collaboration-composer="true"] {
-            padding-top: 0.6rem !important;
-            padding-bottom: calc(0.6rem + env(safe-area-inset-bottom)) !important;
+            padding-top: 0.35rem !important;
+            padding-bottom: calc(0.35rem + env(safe-area-inset-bottom)) !important;
           }
 
           [data-collaboration-immersive-root] [data-collaboration-composer="true"] > form {
