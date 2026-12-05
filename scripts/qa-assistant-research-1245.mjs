@@ -33,3 +33,12 @@ assert.match(registryReport,/\[S1\] https:\/\/example\.com\/path · steps 1, 2/)
 assert.match(registryReport,/\[S2\] https:\/\/example\.org\//);
 assert.match(registryReport,/Audit reference: id/);
 assert.match(service,/assistant-public-research-query:/);
+
+const {researchRunMutationSchema,researchRunStateSchema}=await import("../lib/ai/assistant-research-contract.ts");
+assert.equal(researchRunMutationSchema.safeParse({...input,action:"create"}).success,true);
+const stepInput={scope:"personal",messageId:"qa-1",action:"step",expected:{id:"run-1",revision:1},index:0,publicOnly:true};
+assert.equal(researchRunMutationSchema.safeParse(stepInput).success,true);
+for(const invalid of [{...stepInput,index:4},{...stepInput,publicOnly:false},{...stepInput,query:"injected"},{...stepInput,organizationId:"foreign"}])assert.equal(researchRunMutationSchema.safeParse(invalid).success,false);
+assert.equal(researchRunStateSchema.safeParse({queries:input.queries,results:[null,null]}).success,true);
+assert.equal(researchRunStateSchema.safeParse({queries:input.queries,results:[{...steps[0],query:"wrong"},null]}).success,false);
+for(const token of ["leaseUntil","revision:{increment:1}","TransactionIsolationLevel.Serializable","findAuthorizedArtifactSource","assistantResearchRun.deleteMany"])assert.ok(service.includes(token),token);

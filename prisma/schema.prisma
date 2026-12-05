@@ -621,6 +621,7 @@ model Message {
   user              User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   artifactVersions  AssistantArtifactVersion[]
+  researchRun       AssistantResearchRun?
 
   @@index([conversationId, createdAt])
   @@index([userId, organizationId])
@@ -732,6 +733,7 @@ model EnterpriseAiMessage {
   user            User?                    @relation("EnterpriseAiMessageUser", fields: [userId], references: [id], onDelete: SetNull)
 
   artifactVersions AssistantArtifactVersion[]
+  researchRun      AssistantResearchRun?
 
   @@index([organizationId, conversationId, createdAt])
   @@index([organizationId, userId, createdAt])

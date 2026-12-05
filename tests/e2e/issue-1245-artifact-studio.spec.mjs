@@ -59,6 +59,18 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
         expect([403,404]).toContain((await outsider.request.post(base+research,{headers,data:payload})).status());
         expect((await owner.request.post(base+research,{headers,data:{...payload,queries:["my customer invoice","database scalability"]}})).status()).toBe(400);
         expect((await owner.request.post(base+research,{headers,data:{...payload,publicOnly:false}})).status()).toBe(400);
+        const checkpoint=base+"/api/chat/v2?operation=research-run", readCheckpoint=checkpoint+"&scope="+scope+"&messageId="+msg.id;
+        expect([403,404]).toContain((await outsider.request.get(readCheckpoint)).status());
+        expect((await owner.request.post(checkpoint,{headers,data:{...payload,action:"create",queries:["my customer invoice","database scalability"]}})).status()).toBe(400);
+        const createdRun=await owner.request.post(checkpoint,{headers,data:{...payload,action:"create"}});expect(createdRun.status()).toBe(201);
+        const run=(await createdRun.json()).run;expect(run.results).toEqual([null,null]);
+        expect((await (await owner.request.get(readCheckpoint)).json()).run).toEqual(run);
+        expect((await owner.request.post(checkpoint,{headers,data:{...payload,action:"create"}})).status()).toBe(409);
+        const mutation={scope,messageId:msg.id,action:"delete",expected:{id:run.id,revision:run.revision},confirmed:true};
+        expect([403,404]).toContain((await outsider.request.post(checkpoint,{headers,data:mutation})).status());
+        expect((await owner.request.post(checkpoint,{headers,data:{...mutation,expected:{id:run.id,revision:run.revision+1}}})).status()).toBe(409);
+        expect((await owner.request.post(checkpoint,{headers,data:mutation})).status()).toBe(200);
+        expect((await (await owner.request.get(readCheckpoint)).json()).run).toBeNull();
       }
       const read=await owner.request.get(base+query);expect(read.ok()).toBeTruthy();
       const initial=await read.json();expect(initial.latestRevision).toBe(0);

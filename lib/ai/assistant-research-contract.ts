@@ -9,8 +9,24 @@ export const researchInputSchema = z.strictObject({
   queries: z.array(z.string().trim().min(3).max(RESEARCH_QUERY_LIMIT)).min(RESEARCH_MIN_QUERIES).max(RESEARCH_MAX_QUERIES).refine(queries=>new Set(queries.map(query=>query.toLowerCase())).size===queries.length),
   publicOnly: z.literal(true),
 });
+export const ASSISTANT_RESEARCH_RUN_ENDPOINT="/api/chat/v2?operation=research-run";
+export const researchRunReadSchema=researchInputSchema.pick({scope:true,messageId:true});
+const expectedRun=z.strictObject({id:z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),revision:z.number().int().positive().max(1000000)});
+export const researchRunMutationSchema=z.discriminatedUnion("action",[
+  researchInputSchema.extend({action:z.literal("create")}),
+  researchRunReadSchema.extend({action:z.literal("step"),expected:expectedRun,index:z.number().int().min(0).max(RESEARCH_MAX_QUERIES-1),publicOnly:z.literal(true)}),
+  researchRunReadSchema.extend({action:z.literal("delete"),expected:expectedRun,confirmed:z.literal(true)}),
+]);
 export type ResearchHit={title:string;url:string;description:string;age:string|null};
 export type ResearchStep={query:string;status:"success"|"unavailable";checkedAt:string;auditId:string|null;hits:ResearchHit[]};
+export type ResearchRun={id:string;revision:number;queries:string[];results:Array<ResearchStep|null>;leaseUntil:string|null};
+export const researchRunStateSchema=z.strictObject({
+  queries:researchInputSchema.shape.queries,
+  results:z.array(z.strictObject({
+    query:z.string().min(3).max(RESEARCH_QUERY_LIMIT),status:z.enum(["success","unavailable"]),checkedAt:z.iso.datetime(),auditId:z.string().max(128).nullable(),
+    hits:z.array(z.strictObject({title:z.string().max(220),url:z.string().max(2048).refine(value=>{try{const url=new URL(value);return ["https:","http:"].includes(url.protocol)&&!url.username&&!url.password;}catch{return false;}}),description:z.string().max(600),age:z.string().max(80).nullable()})).max(10),
+  }).nullable()).min(RESEARCH_MIN_QUERIES).max(RESEARCH_MAX_QUERIES),
+}).refine(state=>state.queries.length===state.results.length&&state.results.every((step,i)=>!step||step.query===state.queries[i]&&(step.status==="success"||step.hits.length===0)));
 export type ResearchReport={status:"completed"|"partial"|"unavailable";steps:ResearchStep[]};
 const text=(value:unknown,max:number)=>typeof value==="string"?value.replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max):"";
 export function parseResearchHits(raw:unknown):ResearchHit[]|null{
