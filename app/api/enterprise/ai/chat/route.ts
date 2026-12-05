@@ -23,6 +23,7 @@ import { routeAiStream } from "@/lib/ai/orchestrator";
 import { buildLanguageInstruction } from "@/lib/ai/prompts";
 import { createAuditedAiTextStream, type AiStreamConsumption } from "@/lib/ai/stream";
 import { assistantStreamContentType, negotiateAssistantStream } from "@/lib/ai/assistant-text-stream";
+import { buildAssistantWidgetInstruction } from "@/lib/ai/assistant-rich-response";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseAiAccess } from "@/lib/enterprise-ai/access";
@@ -269,7 +270,7 @@ export async function POST(req: Request) {
         context: "ORGANIZATION",
         locale,
         messages,
-        instructions,
+        instructions: streamFormat === "events-v1" ? instructions + "\n\n" + buildAssistantWidgetInstruction(locale) : instructions,
         userId: session.userId,
         organizationId: data.organizationId,
         assistantCode: preparedTurn.routePolicy.assistantCode,

@@ -1,4 +1,12 @@
 {
+  "assistantRich": {
+    "generated": "Présentation générée par l’IA — vérifier les données à la source.",
+    "showData": "Afficher les données du graphique",
+    "label": "Libellé",
+    "info": "Information",
+    "warning": "Attention",
+    "danger": "Risque"
+  },
   "enterpriseActivities": {
     "unavailableTitle": "Activités entreprise indisponibles"
   },

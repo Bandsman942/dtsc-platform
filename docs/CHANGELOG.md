@@ -1,3 +1,8 @@
+## 2026-12-05 — #1244 Rich Response Engine v1 (DRAFT)
+
+- Rendu partagé des blocs de présentation IA bornés : KPI, graphiques en barres signés, tableaux défilants, chronologies et alertes. Données en lecture seule, vérification à la source explicite, Markdown historique conservé ; aucune action ou agrégation automatique.
+- QA de validation et sécurité ajoutée ; CI et recette navigateur des deux assistants requises. Les autres types de widgets et fonctionnalités du Hotfix 2 restent ouverts.
+
 ## 2026-12-05 — #1244 Protocole de réponse assistant v1 (DRAFT)
 
 - Négociation NDJSON versionnée pour les deux harnais, delta textuel inerte et terminal serveur après persistance/audit, compatibilité text/plain. Flux incomplet, événement invalide, interruption et échec ne sont plus traités comme une fin normale par le lecteur v1.

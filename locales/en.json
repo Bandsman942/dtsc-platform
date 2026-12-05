@@ -1,4 +1,12 @@
 {
+  "assistantRich": {
+    "generated": "AI-generated presentation — verify the data against the source.",
+    "showData": "Show chart data",
+    "label": "Label",
+    "info": "Information",
+    "warning": "Caution",
+    "danger": "Risk"
+  },
   "enterpriseActivities": {
     "unavailableTitle": "Enterprise activities unavailable"
   },
