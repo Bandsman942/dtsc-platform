@@ -172,6 +172,14 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       const svgFile=await svgDownload;expect(svgFile.suggestedFilename()).toBe("QA1245-document-v7-graphic-1.svg");const svgBytes=await (await import("node:fs/promises")).readFile(await svgFile.path(),"utf8");expect(svgBytes).toContain("-12.3400 · CDF");
       const pngDownload=page.waitForEvent("download");await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/PNG \(\.png\).*QA1245 chart/}).click();
       const pngFile=await pngDownload;expect(pngFile.suggestedFilename()).toBe("QA1245-document-v7-graphic-1.png");const pngBytes=await (await import("node:fs/promises")).readFile(await pngFile.path());expect(pngBytes.subarray(0,8).toString("hex")).toBe("89504e470d0a1a0a");expect(pngBytes.readUInt32BE(16)).toBe(1200);
+      const widgetEditor=page.locator("[data-artifact-widget-editor]");await widgetEditor.locator("summary").click();
+      await widgetEditor.getByRole("button",{name:/Modifier l’objet|Edit object/}).click();
+      await widgetEditor.locator("[data-artifact-widget-value=\"0\"]").fill("-12.3500");
+      await widgetEditor.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
+      await expect(page.locator("[data-artifact-content]")).toHaveValue(/-12\.3500/);
+      await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
+      await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(8);
+      expect((await (await owner.request.get(base+query+"&revision=7")).json()).selected.content).toBe(chartSource);
       await page.reload();
     }
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);

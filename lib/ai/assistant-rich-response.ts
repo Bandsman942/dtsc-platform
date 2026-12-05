@@ -140,3 +140,25 @@ export function replaceArtifactTable(content:string,original:Located,next:Artifa
   const value=[...lines.slice(0,original.startLine),...replacement,...lines.slice(original.endLine+1)].join("\n");
   return value.length<=100000?value:null;
 }
+
+// Structured editing never changes widget kind or interprets arbitrary code.
+export function editArtifactWidget(content:string,original:Located,raw:string):string|null{
+  const current=locateAssistantWidgets(content).find(item=>item.startLine===original.startLine&&item.endLine===original.endLine);
+  if(!current||JSON.stringify(current.widget)!==JSON.stringify(original.widget))return null;
+  const next=parseAssistantWidget(raw);
+  if(!next||next.kind!==current.widget.kind)return null;
+  const lines=content.split("\n"),fence="\x60\x60\x60";
+  const cr=lines[current.endLine].endsWith("\r")?"\r":"";
+  const value=[...lines.slice(0,current.startLine),fence+"dtsc-widget"+cr,JSON.stringify(next)+cr,fence+cr,...lines.slice(current.endLine+1)].join("\n");
+  return value.length<=100000?value:null;
+}
+export function appendArtifactWidget(content:string,raw:string):string|null{
+  const next=parseAssistantWidget(raw),before=locateAssistantWidgets(content);
+  if(!next||before.length>=8)return null;
+  const fence="\x60\x60\x60",value=content+"\n\n"+fence+"dtsc-widget\n"+JSON.stringify(next)+"\n"+fence;
+  if(value.length>100000)return null;
+  const after=locateAssistantWidgets(value);
+  // Refuse append into an unclosed code fence or one that changes earlier widgets.
+  if(after.length!==before.length+1||JSON.stringify(after.slice(0,-1))!==JSON.stringify(before)||JSON.stringify(after[after.length-1].widget)!==JSON.stringify(next))return null;
+  return value;
+}

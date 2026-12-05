@@ -102,3 +102,10 @@ assert.equal(artifactShareText(version),version.title+" · v2\n\n"+version.conte
 const messageRoute=readFileSync("app/api/collaborators/groups/[id]/messages/route.ts","utf8");
 for(const token of ["authorizeArtifactShare(session,id,artifactShare)","checkArtifactShare(tx,session,id,artifactShare)","TransactionIsolationLevel.Serializable","!artifactShare && containsCollaborationMentionAll","message.artifact.share"])assert.ok(messageRoute.includes(token),token);
 for(const token of ['visibility:"PRIVATE"','groupType:{in:["GROUP","PROJECT","DIRECT"]}','removedAt:null','artifactShareText(version)','input.memberIds','sourceWhere(scope,messageId,organizationId)'])assert.ok(route.includes(token),token);
+
+const {editArtifactWidget,appendArtifactWidget}=await import("../lib/ai/assistant-rich-response.ts");
+const bar={kind:"bar",title:"Chart",context:"Synthetic",unit:"CDF",items:[{label:"A",value:"-12.3400"}]};
+const added=appendArtifactWidget("Original",JSON.stringify(bar));assert.ok(added.startsWith("Original\n\n"));const loc=locateAssistantWidgets(added)[0];assert.deepEqual(loc.widget,bar);
+const modified=editArtifactWidget(added,loc,JSON.stringify({...bar,items:[{label:"A",value:"-12.3500"}]}));assert.ok(modified.includes("-12.3500"));assert.ok(added.includes("-12.3400"));
+assert.equal(editArtifactWidget(added,loc,JSON.stringify(table)),null);assert.equal(editArtifactWidget(added,loc,JSON.stringify({...bar,items:[{label:"A",value:"NaN"}]})),null);assert.equal(editArtifactWidget("Extra\n"+added,loc,JSON.stringify(bar)),null);
+assert.equal(appendArtifactWidget(fence+"js\n",JSON.stringify(bar)),null);assert.equal(appendArtifactWidget(Array(8).fill(block).join("\n"),JSON.stringify(bar)),null);

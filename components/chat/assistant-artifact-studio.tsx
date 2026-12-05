@@ -3,6 +3,7 @@
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 import { AssistantArtifactSharePanel } from "@/components/chat/assistant-artifact-share-panel";
 import { AssistantArtifactPresentation } from "@/components/chat/assistant-artifact-presentation";
+import { AssistantArtifactWidgets } from "@/components/chat/assistant-artifact-widgets";
 import { AssistantArtifactTables } from "@/components/chat/assistant-artifact-tables";
 import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
 import { AssistantResearchPanel } from "@/components/chat/assistant-research-panel";
@@ -196,6 +197,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         <label className="grid min-w-0 gap-1 font-semibold">{t("content")}<textarea ref={editorRef} data-artifact-content value={content} onChange={event => setContent(event.target.value)} required maxLength={ARTIFACT_CONTENT_LIMIT} readOnly={!snapshot.canEdit || !latest || saving || loading} rows={14} className="min-h-52 w-full min-w-0 resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-normal text-dtsc-ink focus-visible:outline focus-visible:outline-2" /></label>
         <AssistantArtifactPresentation content={content} title={title} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
         <AssistantArtifactTables content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
+        <AssistantArtifactWidgets content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
         {previewOpen?<section data-artifact-preview className="min-w-0 max-h-[36dvh] overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-3 [overflow-wrap:anywhere]"><h3 className="mb-2 font-semibold">{t("preview")}</h3><CollaborationFormattedText content={content}/></section>:null}
         <div data-responsive-actions className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <span role="status" className="text-xs text-dtsc-muted">{content.length.toLocaleString(locale === "en" ? "en" : "fr")} / {ARTIFACT_CONTENT_LIMIT.toLocaleString(locale === "en" ? "en" : "fr")}{dirty ? " · " + t("unsaved") : ""}</span>
