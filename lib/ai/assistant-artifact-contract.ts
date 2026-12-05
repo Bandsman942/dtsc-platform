@@ -60,3 +60,79 @@ export function artifactDocxEntries(version:ArtifactVersion) {
     {name:"word/document.xml",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+paragraphs+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>'},
   ];
 }
+
+
+/** Presentation data is a single terminal block of a private artifact draft.
+ * Only explicit editor actions create or replace it; no generated markup executes. */
+const deckSchema=z.strictObject({slides:z.array(z.strictObject({
+  title:z.string().min(1).max(80).refine(v=>!!v.trim()&&!/[\r\n\t]/.test(v)),
+  lines:z.array(z.string().min(1).max(100).refine(v=>!!v.trim()&&!/[\r\n\t]/.test(v))).min(1).max(5),
+})).min(1).max(20)});
+export type ArtifactDeck=z.infer<typeof deckSchema>;
+const deckStart="\n\n\x60\x60\x60dtsc-presentation\n",deckEnd="\n\x60\x60\x60";
+export function readArtifactDeck(content:string):{prefix:string;deck:ArtifactDeck}|null{
+  if(content.length>ARTIFACT_CONTENT_LIMIT||!content.endsWith(deckEnd))return null;
+  const start=content.lastIndexOf(deckStart);
+  if(start<0)return null;
+  try{
+    const parsed=deckSchema.safeParse(JSON.parse(content.slice(start+deckStart.length,-deckEnd.length)));
+    if(!parsed.success)return null;
+    for(const slide of parsed.data.slides){assertArtifactXmlText(slide.title);slide.lines.forEach(assertArtifactXmlText);}
+    return {prefix:content.slice(0,start),deck:parsed.data};
+  }catch{return null;}
+}
+export function writeArtifactDeck(content:string,deck:ArtifactDeck):string|null{
+  const parsed=deckSchema.safeParse(deck);
+  if(!parsed.success)return null;
+  try{for(const slide of parsed.data.slides){assertArtifactXmlText(slide.title);slide.lines.forEach(assertArtifactXmlText);}}
+  catch{return null;}
+  const previous=readArtifactDeck(content);
+  if(!previous&&content.includes(deckStart))return null;
+  const next=(previous?.prefix??content)+deckStart+JSON.stringify(parsed.data)+deckEnd;
+  return next.length<=ARTIFACT_CONTENT_LIMIT?next:null;
+}
+
+const pNs="http://schemas.openxmlformats.org/presentationml/2006/main";
+const aNs="http://schemas.openxmlformats.org/drawingml/2006/main";
+const rNs="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const xmlHeader='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const namespaces=' xmlns:p="'+pNs+'" xmlns:a="'+aNs+'" xmlns:r="'+rNs+'"';
+const rels=(items:Array<[string,string,string]>)=>xmlHeader+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+items.map(([id,type,target])=>'<Relationship Id="'+id+'" Type="'+rNs+'/'+type+'" Target="'+target+'"/>').join("")+'</Relationships>';
+const group='<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+const colorMap='<p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/>';
+const override='<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>';
+const solid=(hex:string)=>'<a:solidFill><a:srgbClr val="'+hex+'"/></a:solidFill>';
+function slideShape(id:number,name:string,x:number,y:number,w:number,h:number,lines:string[],size:number,color:string,bold=false){
+  const paragraphs=lines.map(line=>'<a:p><a:pPr marL="0" indent="0"/><a:r><a:rPr lang="fr-FR" sz="'+size+'" b="'+(bold?1:0)+'">'+solid(color)+'<a:latin typeface="Aptos"/></a:rPr><a:t>'+artifactXml(line)+'</a:t></a:r><a:endParaRPr lang="fr-FR" sz="'+size+'"/></a:p>').join("");
+  return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="'+name+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+paragraphs+'</p:txBody></p:sp>';
+}
+/** Native editable OOXML shapes. Fixed, readable 16:9 layout, no external
+ * relationships or active content; source text is escaped. */
+export function artifactPptxEntries(version:ArtifactVersion){
+  const parsed=readArtifactDeck(version.content);
+  if(!parsed)throw Error("ARTIFACT_DECK_INVALID");
+  const slides=parsed.deck.slides;
+  const entries:Array<{name:string;content:string}>=[];
+  const push=(name:string,content:string)=>entries.push({name,content});
+  const typePrefix="application/vnd.openxmlformats-officedocument.presentationml.";
+  const types=[["/ppt/presentation.xml",typePrefix+"presentation.main+xml"],["/ppt/slideMasters/slideMaster1.xml",typePrefix+"slideMaster+xml"],["/ppt/slideLayouts/slideLayout1.xml",typePrefix+"slideLayout+xml"],["/ppt/theme/theme1.xml","application/vnd.openxmlformats-officedocument.theme+xml"],...slides.map((_,i)=>["/ppt/slides/slide"+(i+1)+".xml",typePrefix+"slide+xml"])];
+  push("[Content_Types].xml",xmlHeader+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+types.map(([part,type])=>'<Override PartName="'+part+'" ContentType="'+type+'"/>').join("")+'</Types>');
+  push("_rels/.rels",rels([["rId1","officeDocument","ppt/presentation.xml"]]));
+  push("ppt/presentation.xml",xmlHeader+'<p:presentation'+namespaces+'><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>'+slides.map((_,i)=>'<p:sldId id="'+(256+i)+'" r:id="rId'+(i+2)+'"/>').join("")+'</p:sldIdLst><p:sldSz cx="12192000" cy="6858000" type="screen16x9"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle/></p:presentation>');
+  push("ppt/_rels/presentation.xml.rels",rels([["rId1","slideMaster","slideMasters/slideMaster1.xml"],...slides.map((_,i):[string,string,string]=>["rId"+(i+2),"slide","slides/slide"+(i+1)+".xml"])]));
+  push("ppt/slideMasters/slideMaster1.xml",xmlHeader+'<p:sldMaster'+namespaces+'><p:cSld><p:spTree>'+group+'</p:spTree></p:cSld>'+colorMap+'<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>');
+  push("ppt/slideMasters/_rels/slideMaster1.xml.rels",rels([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"],["rId2","theme","../theme/theme1.xml"]]));
+  push("ppt/slideLayouts/slideLayout1.xml",xmlHeader+'<p:sldLayout'+namespaces+' type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>'+group+'</p:spTree></p:cSld>'+override+'</p:sldLayout>');
+  push("ppt/slideLayouts/_rels/slideLayout1.xml.rels",rels([["rId1","slideMaster","../slideMasters/slideMaster1.xml"]]));
+  const palette=[["dk1","172B3A"],["lt1","FFFFFF"],["dk2","334155"],["lt2","F1F5F9"],["accent1","087EA4"],["accent2","147D64"],["accent3","B45309"],["accent4","7C3AED"],["accent5","2563EB"],["accent6","BE185D"],["hlink","2563EB"],["folHlink","7C3AED"]];
+  const fontSet=(name:string)=>'<a:'+name+'><a:latin typeface="Aptos"/><a:ea typeface=""/><a:cs typeface=""/></a:'+name+'>';
+  const themeFill='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
+  push("ppt/theme/theme1.xml",xmlHeader+'<a:theme xmlns:a="'+aNs+'" name="DTSC"><a:themeElements><a:clrScheme name="DTSC">'+palette.map(([key,value])=>'<a:'+key+'><a:srgbClr val="'+value+'"/></a:'+key+'>').join("")+'</a:clrScheme><a:fontScheme name="DTSC">'+fontSet("majorFont")+fontSet("minorFont")+'</a:fontScheme><a:fmtScheme name="DTSC"><a:fillStyleLst>'+themeFill.repeat(3)+'</a:fillStyleLst><a:lnStyleLst>'+[6350,12700,19050].map(w=>'<a:ln w="'+w+'">'+themeFill+'</a:ln>').join("")+'</a:lnStyleLst><a:effectStyleLst>'+('<a:effectStyle><a:effectLst/></a:effectStyle>').repeat(3)+'</a:effectStyleLst><a:bgFillStyleLst>'+themeFill.repeat(3)+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>');
+  slides.forEach((slide,i)=>{
+    const name="slide"+(i+1);
+    const shapes=slideShape(2,"Title",650000,450000,10892000,1200000,[slide.title],3000,"172B3A",true)+slideShape(3,"Body",650000,1850000,10892000,4000000,slide.lines,2200,"334155")+slideShape(4,"Footer",650000,6200000,10892000,350000,["DTSC Platform · v"+version.revision+" · "+(i+1)+"/"+slides.length],1100,"087EA4");
+    push("ppt/slides/"+name+".xml",xmlHeader+'<p:sld'+namespaces+'><p:cSld><p:bg><p:bgPr>'+solid("FFFFFF")+'<a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+shapes+'</p:spTree></p:cSld>'+override+'</p:sld>');
+    push("ppt/slides/_rels/"+name+".xml.rels",rels([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"]]));
+  });
+  return entries;
+}

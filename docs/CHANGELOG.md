@@ -1,3 +1,8 @@
+## 2026-12-05 — v1.26.0 — Présentations (candidat)
+
+### Ajouté
+- Studio de diapositives textuelles versionnées et export PowerPoint natif éditable.
+
 ## 2026-12-05 — v1.26.0 — Tableaux éditables (candidat)
 
 ### Ajouté

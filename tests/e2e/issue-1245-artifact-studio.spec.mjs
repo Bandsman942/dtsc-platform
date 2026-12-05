@@ -107,6 +107,23 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(5);
       const persisted=(await (await owner.request.get(base+query)).json()).selected.content;expect(persisted).toContain("12.3500");expect(persisted).toContain("000123");expect(persisted).toContain("=1+1");
       const previous=(await (await owner.request.get(base+query+"&revision=4")).json()).selected.content;expect(previous).toBe(tableSource);
+      const presentation=page.locator("[data-artifact-presentation]");
+      await presentation.locator("summary").click();
+      await presentation.getByRole("button",{name:/Créer une présentation|Create presentation/}).click();
+      await presentation.locator("[data-artifact-slide-title]").fill("QA1245 native slide");
+      await presentation.locator("[data-artifact-slide-line]").fill("12.3400");
+      await presentation.getByRole("button",{name:/Appliquer la présentation au brouillon|Apply presentation to draft/}).click();
+      await expect(page.locator("[data-artifact-content]")).toHaveValue(/QA1245 native slide/);
+      await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
+      await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(6);
+      const pptDownload=page.waitForEvent("download");
+      await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:"PowerPoint (.pptx)",exact:true}).click();
+      const ppt=await pptDownload;expect(ppt.suggestedFilename()).toBe("QA1245-document-v6.pptx");
+      const pptBytes=await (await import("node:fs/promises")).readFile(await ppt.path());
+      expect(pptBytes.readUInt32LE(0)).toBe(0x04034b50);
+      expect(pptBytes.includes(Buffer.from("ppt/slides/slide1.xml"))).toBe(true);
+      expect(pptBytes.includes(Buffer.from("QA1245 native slide"))).toBe(true);
+      expect((await (await owner.request.get(base+query+"&revision=5")).json()).selected.content).toBe(persisted);
       await page.reload();
     }
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);

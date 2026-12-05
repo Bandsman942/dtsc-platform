@@ -1346,6 +1346,23 @@
     "tableChanged": "The draft changed. Reload the table before applying changes.",
     "tableApplied": "Table updated in draft.",
     "tableEdit": "Edit table",
-    "tableReset": "Reload table"
+    "tableReset": "Reload table",
+    "presentation": "Presentation studio",
+    "presentationHelp": "Create up to 20 text slides, apply to the draft, then save a version. Existing text is preserved; only the presentation block is exported to PowerPoint.",
+    "presentationCreate": "Create presentation",
+    "presentationEdit": "Edit presentation",
+    "presentationSlide": "Slide",
+    "presentationTitle": "Slide title",
+    "presentationLine": "Content line",
+    "presentationAddSlide": "Add slide",
+    "presentationRemoveSlide": "Delete slide",
+    "presentationAddLine": "Add line",
+    "presentationRemoveLine": "Delete line",
+    "presentationApply": "Apply presentation to draft",
+    "presentationCancel": "Cancel changes",
+    "presentationInvalid": "Complete titles and lines within the stated limits; the presentation cannot be saved.",
+    "presentationChanged": "The draft changed. Cancel and reopen the editor.",
+    "presentationApplied": "Presentation applied to draft.",
+    "exportPptx": "PowerPoint (.pptx)"
   }
 }

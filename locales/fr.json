@@ -1346,6 +1346,23 @@
     "tableChanged": "Le brouillon a changé. Rechargez le tableau avant d’appliquer vos modifications.",
     "tableApplied": "Tableau modifié dans le brouillon.",
     "tableEdit": "Modifier le tableau",
-    "tableReset": "Recharger le tableau"
+    "tableReset": "Recharger le tableau",
+    "presentation": "Studio de présentations",
+    "presentationHelp": "Créez jusqu’à 20 diapositives textuelles, puis appliquez au brouillon et enregistrez une version. Le texte existant est conservé ; seul le bloc de présentation est exporté en PowerPoint.",
+    "presentationCreate": "Créer une présentation",
+    "presentationEdit": "Modifier la présentation",
+    "presentationSlide": "Diapositive",
+    "presentationTitle": "Titre de la diapositive",
+    "presentationLine": "Ligne de contenu",
+    "presentationAddSlide": "Ajouter une diapositive",
+    "presentationRemoveSlide": "Supprimer la diapositive",
+    "presentationAddLine": "Ajouter une ligne",
+    "presentationRemoveLine": "Supprimer la ligne",
+    "presentationApply": "Appliquer la présentation au brouillon",
+    "presentationCancel": "Annuler les modifications",
+    "presentationInvalid": "Complétez les titres et lignes dans les limites indiquées ; la présentation ne peut pas être enregistrée.",
+    "presentationChanged": "Le brouillon a changé. Annulez puis ouvrez à nouveau l’éditeur.",
+    "presentationApplied": "Présentation ajoutée au brouillon.",
+    "exportPptx": "PowerPoint (.pptx)"
   }
 }
