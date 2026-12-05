@@ -4,9 +4,10 @@ import { Archive, Bot, Copy, Download, FolderKanban, FolderPlus, Info, Pencil, P
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_EVENT_MEDIA_TYPE, readAssistantResponse } from "@/lib/ai/assistant-text-stream";
+import { translate } from "@/lib/i18n";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyState, AssistantMessage, type AssistantPreferenceState } from "@/components/chat/assistant-conversation-ui";
+import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyState, AssistantHistoryRecovery, AssistantMessage, type AssistantPreferenceState } from "@/components/chat/assistant-conversation-ui";
 import { AiToolConfirmationDock } from "@/components/chat/ai-tool-confirmation-dock";
 import { AssistantThreadBackButton } from "@/components/chat/assistant-thread-back-button";
 import { Button } from "@/components/ui/button";
@@ -68,9 +69,15 @@ export function ChatWorkspaceV2({
   const [activeConversationId, setActiveConversationIdState] = useState(initialConversationId || initialConversations[0]?.id || "");
   const activeConversationIdRef = useRef(activeConversationId);
   const requestRef = useRef<AbortController | null>(null);
+  const historyEpochRef = useRef(0);
+  const recoveryReadRef = useRef(false);
+  const [historyRecovery, setHistoryRecovery] = useState<{ id: string | null; state: "uncertain" | "stopped" | "saved" } | null>(null);
+  const [recoveringHistory, setRecoveringHistory] = useState(false);
   const setActiveConversationId = useCallback((id: string) => {
     if (id === activeConversationIdRef.current) return;
     requestRef.current?.abort();
+    historyEpochRef.current++;
+    setHistoryRecovery(null);
     activeConversationIdRef.current = id;
     setActiveConversationIdState(id);
     setMessages([]);
@@ -121,13 +128,15 @@ export function ChatWorkspaceV2({
   }
 
   const loadConversation = useCallback(async (id: string, reconcile = false) => {
-    if (!id) return setMessages([]);
-    const response = await fetch(`/api/conversations/${encodeURIComponent(id)}`);
+    if (!id) { setMessages([]); return false; }
+    const epoch = historyEpochRef.current;
+    const response = await fetch(`/api/conversations/${encodeURIComponent(id)}`, { cache: "no-store" });
     const body = await response.json().catch(() => null);
-    if (activeConversationIdRef.current !== id || (requestRef.current && !requestRef.current.signal.aborted && !reconcile)) return;
-    if (!response.ok) return toastError(en ? "Unable to load this conversation." : "Impossible de charger cette conversation.");
+    if (historyEpochRef.current !== epoch || activeConversationIdRef.current !== id || (requestRef.current && !reconcile)) return false;
+    if (!response.ok || !Array.isArray(body?.conversation?.messages)) { toastError(en ? "Unable to load this conversation." : "Impossible de charger cette conversation."); return false; }
     setMessages(body?.conversation?.messages || []);
     if (body?.conversation?.preference) setConversations((current) => current.map((item) => item.id === id ? { ...item, preference: { ...EMPTY_PREFERENCE, ...body.conversation.preference } } : item));
+    return true;
   }, [en]);
 
   useEffect(() => { void refreshConversations(); }, []);
@@ -229,13 +238,40 @@ export function ChatWorkspaceV2({
     setProjectDialog(null); setSelectedProject(null); await refreshConversations(activeConversationId);
   }
 
+  async function recoverHistory() {
+    if (requestRef.current || recoveryReadRef.current || !historyRecovery) return;
+    const id = historyRecovery.id;
+    const epoch = historyEpochRef.current;
+    recoveryReadRef.current = true;
+    setRecoveringHistory(true);
+    try {
+      if (id) {
+        if (activeConversationIdRef.current !== id) return;
+        if (await loadConversation(id)) {
+          if (historyEpochRef.current === epoch) setHistoryRecovery(null);
+          toastInfo(translate(locale, "assistantRich.historyRead"));
+        }
+      } else {
+        await refreshConversations();
+        if (historyEpochRef.current !== epoch) return;
+        setMessages([]);
+        setHistoryOpen(true);
+        setHistoryRecovery(null);
+        toastInfo(translate(locale, "assistantRich.historyChoose"));
+      }
+    } catch { toastError(translate(locale, "assistantRich.historyReadError")); }
+    finally { recoveryReadRef.current = false; setRecoveringHistory(false); }
+  }
+
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = input.trim();
-    if (!content || isStreaming || requestRef.current || activePreference.archivedAt) return;
+    if (!content || isStreaming || requestRef.current || recoveryReadRef.current || historyRecovery || activePreference.archivedAt) return;
     const controller = new AbortController();
     requestRef.current = controller;
+    const epoch = ++historyEpochRef.current;
     let turnConversationId = activeConversationId;
+    let confirmed = false;
     const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", content, createdAt: new Date().toISOString() };
     const assistantId = crypto.randomUUID();
     setMessages((current) => [...current, userMessage, { id: assistantId, localOnly: true, role: "assistant", content: "", createdAt: new Date().toISOString() }]);
@@ -244,8 +280,7 @@ export function ChatWorkspaceV2({
       const response = await fetch("/api/chat/v2", { method: "POST", headers: { "Content-Type": "application/json", Accept: ASSISTANT_EVENT_MEDIA_TYPE }, signal: controller.signal, body: JSON.stringify({ conversationId: activeConversationId || undefined, content }) });
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null) as AssistantErrorBody;
-        setMessages((current) => current.filter((item) => item.id !== assistantId));
-        return toastError(getAssistantRequestError(body, en));
+        throw new Error(getAssistantRequestError(body, en));
       }
       const createdId = response.headers.get("X-Conversation-Id");
       controller.signal.throwIfAborted();
@@ -254,20 +289,26 @@ export function ChatWorkspaceV2({
         activeConversationIdRef.current = createdId;
         setActiveConversationIdState(createdId);
       }
-      await readAssistantResponse(response, controller.signal, chunk => {
+      const terminal = await readAssistantResponse(response, controller.signal, chunk => {
         setMessages(current => current.map(item => item.id === assistantId ? {...item, content: item.content + chunk} : item));
       });
       controller.signal.throwIfAborted();
+      confirmed = terminal === "completed";
       setDailyUsage((current) => ({ ...current, messagesToday: Math.min(current.dailyMessageLimit, current.messagesToday + 1) }));
       const persistedId = createdId || activeConversationId;
       await refreshConversations();
-      if (!controller.signal.aborted && persistedId && activeConversationIdRef.current === persistedId) await loadConversation(persistedId, true);
-    } catch {
-      // A disconnected request may already have been persisted. Do not retry automatically.
-      setMessages((current) => current.filter((item) => item.id !== assistantId || Boolean(item.content)));
-      if (controller.signal.aborted) {
-        if (activeConversationIdRef.current === turnConversationId) toastInfo(en ? "Response stopped locally. Reload history to check saved messages." : "Réponse arrêtée localement. Rechargez l’historique pour vérifier les messages enregistrés.");
-      } else toastError(getAssistantRequestError({ reasonCode: "STREAM_INTERRUPTED" }, en));
+      if (!controller.signal.aborted && persistedId && activeConversationIdRef.current === persistedId) {
+        if (!await loadConversation(persistedId, true)) throw new Error("HISTORY_UNAVAILABLE");
+      }
+    } catch (error) {
+      // A disconnected request may already have been persisted. No automatic resend.
+      if (historyEpochRef.current !== epoch || activeConversationIdRef.current !== turnConversationId) return;
+      setMessages(current => current.filter(item => item.id !== assistantId || Boolean(item.content)));
+      setHistoryRecovery({id: turnConversationId || null, state: confirmed ? "saved" : controller.signal.aborted ? "stopped" : "uncertain"});
+      if (!controller.signal.aborted && !confirmed) {
+        const detail = error instanceof Error && !/^(ASSISTANT_|STREAM_INTERRUPTED|HISTORY_UNAVAILABLE)/.test(error.message) ? error.message : translate(locale, "assistantRich.historyUncertain");
+        toastError(detail);
+      }
     } finally {
       if (requestRef.current === controller) requestRef.current = null;
       setIsStreaming(false);
@@ -347,7 +388,8 @@ export function ChatWorkspaceV2({
         <div ref={messageScrollRef} onScroll={(event) => { const node = event.currentTarget; followOutputRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-dtsc-page py-2">
           {!messages.length ? <AssistantEmptyState title={en ? "What can I help you with?" : "Comment puis-je vous aider ?"} description={en ? "Ask DTSC Assistant to clarify a need, analyze your private business context or work from your authorized documents." : "Demandez à l’Assistant DTSC de cadrer un besoin, d’analyser votre contexte d’entreprise privé ou de travailler à partir de vos documents autorisés."} suggestions={suggestions} onSuggestion={setInput} /> : messages.map((chatMessage) => <AssistantMessage key={chatMessage.id} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={chatMessage.role === "assistant" && chatMessage.content && !chatMessage.localOnly && !isStreaming ? <><button type="button" onClick={() => void reactToMessage(chatMessage, 1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === 1 ? "bg-cyan-500/12 text-cyan-700" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Like"><ThumbsUp className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void reactToMessage(chatMessage, -1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === -1 ? "bg-rose-500/10 text-rose-700" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Dislike"><ThumbsDown className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void copyText(chatMessage.content, chatMessage.id)} className="rounded-full p-2 text-dtsc-muted hover:bg-dtsc-soft" aria-label="Copy"><Copy className="h-3.5 w-3.5" /></button><span className="text-[0.65rem] font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? (en ? "Copied" : "Copié") : ""}</span></> : undefined}>{chatMessage.role === "assistant" ? <AssistantResponseBody locale={locale} enabled={!chatMessage.localOnly}>{chatMessage.content || "…"}</AssistantResponseBody> : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>}</AssistantMessage>)}
         </div>
-        <AssistantComposer value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={limitReached || Boolean(activePreference.archivedAt)} sending={isStreaming} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsOpen(true)} contextChips={[{ key: "docs", label: en ? "Personal documents" : "Documents personnels", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }]} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "General help only. Use Enterprise AI for authorized ERP data and Agent mode for actions." : "Aide générale uniquement. Utilisez IA Entreprise pour les données ERP autorisées et le mode Agent pour agir.")} />
+        {historyRecovery ? <AssistantHistoryRecovery state={historyRecovery.state} locale={locale} busy={isStreaming || recoveringHistory} onRead={() => void recoverHistory()} /> : null}
+        <AssistantComposer value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={limitReached || Boolean(activePreference.archivedAt) || Boolean(historyRecovery) || recoveringHistory} sending={isStreaming} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsOpen(true)} contextChips={[{ key: "docs", label: en ? "Personal documents" : "Documents personnels", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }]} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "General help only. Use Enterprise AI for authorized ERP data and Agent mode for actions." : "Aide générale uniquement. Utilisez IA Entreprise pour les données ERP autorisées et le mode Agent pour agir.")} />
       </main>
       <AiToolConfirmationDock conversationId={activeConversationId || null} locale={locale} />
 

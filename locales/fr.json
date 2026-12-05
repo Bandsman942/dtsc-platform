@@ -10,7 +10,14 @@
     "formulaText": "Formule affichée en texte : notation non prise en charge.",
     "events": "événement(s) présenté(s)",
     "allEvents": "Tous les événements présentés",
-    "noEvents": "Aucun événement dans cette présentation."
+    "noEvents": "Aucun événement dans cette présentation.",
+    "historySaved": "Fin de réponse confirmée, historique à actualiser.",
+    "historyStopped": "Réception arrêtée localement. L'état côté serveur reste à vérifier.",
+    "historyUncertain": "Réponse non confirmée. Vérifiez l’historique avant un nouvel envoi.",
+    "historyRefresh": "Vérifier l’historique",
+    "historyRead": "Historique relu. Une réponse absente peut encore être en cours d’enregistrement.",
+    "historyChoose": "Historique relu. Sélectionnez la conversation concernée.",
+    "historyReadError": "Lecture de l’historique impossible. Réessayez sans renvoyer la demande."
   },
   "enterpriseActivities": {
     "unavailableTitle": "Activités entreprise indisponibles"

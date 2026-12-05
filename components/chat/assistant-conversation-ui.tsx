@@ -7,6 +7,7 @@ import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/compon
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { translate } from "@/lib/i18n";
 
 export type AssistantPreferenceState = {
   modelOverride: string | null;
@@ -247,4 +248,17 @@ export function AssistantConversationSettingsDialog({
       </div>
     </Dialog>
   );
+}
+
+/** A local stop/transport error is not a server cancellation receipt. This
+ * control only reads canonical history; never sends or replays a turn. */
+export function AssistantHistoryRecovery({ state, locale, busy, onRead }: {
+  state: "uncertain" | "stopped" | "saved"; locale: string; busy: boolean; onRead: () => void;
+}) {
+  const t = (key: string) => translate(locale, "assistantRich." + key);
+  const key = state === "saved" ? "historySaved" : state === "stopped" ? "historyStopped" : "historyUncertain";
+  return <div data-assistant-history-recovery role="status" className="mx-3 mb-1 flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 text-xs text-dtsc-ink sm:mx-5">
+    <span className="min-w-0 flex-1">{t(key)}</span>
+    <Button type="button" variant="outline" size="sm" className="min-h-10 shrink-0" disabled={busy} onClick={onRead}>{t("historyRefresh")}</Button>
+  </div>;
 }

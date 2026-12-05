@@ -10,7 +10,14 @@
     "formulaText": "Formula shown as text: unsupported notation.",
     "events": "presented event(s)",
     "allEvents": "All presented events",
-    "noEvents": "No events in this presentation."
+    "noEvents": "No events in this presentation.",
+    "historySaved": "Response completion confirmed; refresh history.",
+    "historyStopped": "Reception stopped locally. Server status is still unverified.",
+    "historyUncertain": "Response not confirmed. Check history before sending again.",
+    "historyRefresh": "Check history",
+    "historyRead": "History reloaded. A missing response may still be saving.",
+    "historyChoose": "History reloaded. Select the relevant conversation.",
+    "historyReadError": "Unable to read history. Retry without resending the request."
   },
   "enterpriseActivities": {
     "unavailableTitle": "Enterprise activities unavailable"

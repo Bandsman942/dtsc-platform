@@ -1,3 +1,7 @@
+## 2026-12-05 — #1244 Réconciliation manuelle de l’historique (DRAFT)
+
+- Les deux assistants distinguent arrêt local, fin confirmée et état inconnu ; une relecture explicite de l'historique évite un renvoi automatique. Garde des réponses tardives, libellés FR/EN. Pas de garantie de reprise fournisseur durable.
+
 ## 2026-12-05 — #1244 Stabilisation calendrier et recette navigateur (DRAFT)
 
 - Validation des dates civiles sans conversion naïve UTC ; tests limites grégoriennes. Ajout d'une recette navigateur authentifiée des dix widgets dans les deux assistants avec données synthétiques isolées. Certification réelle encore requise.

@@ -1,3 +1,5 @@
+> **#1244 / PR #1249 (DRAFT)** : réconciliation manuelle en lecture seule des historiques après interruption/échec de lecture. Aucun rejeu automatique, aucun accusé fournisseur inventé ; garde des changements de conversation. Voir `docs/HOTFIX_1244_INTERACTIVE_ASSISTANT_HARNESS.md`. CI et OWNER_E2E requis.
+
 > **#1244 / PR #1249 (DRAFT)** : Rich Response Engine v2 ajoute cinq présentations bornées (calendrier, flow linéaire, comparaison, formule MathML sûre, aperçu texte). État interactif local uniquement ; aucune mutation calendrier ou ERP. Contrats de stockage et permissions inchangés. CI et OWNER_E2E requis.
 
 > **#1244 / PR #1249 (DRAFT)** : moteur de présentation v1 des réponses IA, blocs Markdown `dtsc-widget` validés par schéma fermé (KPI, barres, table, timeline, alerte), bornés, inertes et affichés après réconciliation. Les routes négociées v1 reçoivent l'instruction de format ; stockage Markdown et droits existants inchangés. Les données générées ne constituent pas une preuve métier. Voir `docs/HOTFIX_1244_INTERACTIVE_ASSISTANT_HARNESS.md` ; CI et OWNER_E2E requis.

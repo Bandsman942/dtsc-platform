@@ -63,3 +63,15 @@ let deliveredAfterAbort = 0;
 await assert.rejects(readAssistantResponse(framed(wire), cancelledEvents.signal, () => { deliveredAfterAbort++; cancelledEvents.abort(); }), {name:"AbortError"});
 assert.equal(deliveredAfterAbort, 1);
 console.log("QA #1244 negotiated typed assistant protocol, strict completion and inert payload: PASS");
+
+const { readFileSync } = await import("node:fs");
+for (const path of ["components/chat/chat-workspace-v2.tsx","components/enterprise/enterprise-ai-workspace.tsx"]) {
+  const source = readFileSync(path,"utf8");
+  assert.match(source,/historyEpochRef\.current !== epoch/);
+  assert.match(source,/confirmed = terminal === "completed"/);
+  assert.match(source,/recoveryReadRef\.current \|\| historyRecovery/);
+  assert.match(source,/<AssistantHistoryRecovery/);
+  const recovery = source.slice(source.indexOf("async function recoverHistory()"),source.indexOf("async function sendMessage("));
+  assert.doesNotMatch(recovery,/method:\s*"POST"|sendMessage\(/);
+}
+console.log("QA #1244 guarded read-only history recovery wiring: PASS");

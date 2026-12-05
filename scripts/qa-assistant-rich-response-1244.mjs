@@ -74,5 +74,5 @@ assert.match(renderer,/parseCollaborationMath\(expression\)/);
 assert.match(renderer,/aria-pressed=\{active===date\}/);
 assert.match(renderer,/data-horizontal-rail data-no-group-swipe/);
 assert.doesNotMatch(renderer,/dangerouslySetInnerHTML|fetch\(|eval\(/);
-for (const locale of ["fr","en"]) assert.equal(Object.keys(JSON.parse(fs.readFileSync("locales/"+locale+".json","utf8")).assistantRich).length,11);
+for (const locale of ["fr","en"]) assert.equal(Object.keys(JSON.parse(fs.readFileSync("locales/"+locale+".json","utf8")).assistantRich).length,18);
 console.log("QA #1244 bounded rich response schemas, inert widgets, fallback and FR/EN: PASS");
