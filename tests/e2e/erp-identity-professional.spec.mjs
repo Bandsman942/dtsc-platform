@@ -127,10 +127,16 @@ test.describe("ERP professionnel et identité relationnelle", () => {
 
     // The current create flow opens the saved department's detail immediately.
     // Verify and close it before testing the separate list-to-detail path.
-    const createdDetail = admin.getByRole("dialog").last();
+    const departmentsWorkspace = admin.locator("#enterprise-admin-departments").getByRole("dialog").and(admin.locator('[data-workspace-section-open="true"]'));
+    const createdDetail = admin.getByRole("dialog", { name: departmentName, exact: true });
+    await expect(departmentsWorkspace).toBeVisible();
     await expect(createdDetail.getByText(departmentName, { exact: true })).toBeVisible();
     await createdDetail.getByRole("button", { name: /^fermer$/i }).click();
-    await expect(admin.getByRole("dialog")).toHaveCount(0);
+    // The full-screen Design 2.0 section is itself a dialog. Only the detail
+    // must close; the underlying department workspace must remain usable.
+    await expect(createdDetail).toHaveCount(0);
+    await expect(departmentsWorkspace).toBeVisible();
+    await expect(admin.getByRole("dialog")).toHaveCount(1);
 
     const departmentCard = admin.getByRole("button", { name: new RegExp(departmentName, "i") }).first();
     await expect(departmentCard).toBeVisible();
@@ -150,6 +156,10 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     expect(deactivateResponse.ok(), `Désactivation département échouée avec ${deactivateResponse.status()}`).toBeTruthy();
     await expect(admin.getByText(/département désactivé/i).first()).toBeVisible();
 
+    // Return from the modal section before interacting with navigation behind it.
+    await departmentsWorkspace.getByRole("button", { name: /^retour au module$/i }).click();
+    await expect(departmentsWorkspace).toHaveCount(0);
+    await expect(admin.getByRole("dialog")).toHaveCount(0);
     await mobileNavigation.selectOption("security");
     await expect(admin).toHaveURL(/\/enterprise-admin\?section=security/);
     await expect(mobileNavigation).toHaveValue("security");
@@ -173,6 +183,12 @@ test.describe("ERP professionnel et identité relationnelle", () => {
       scrollWidth: document.documentElement.scrollWidth,
     }));
     expect(finalViewport.scrollWidth - finalViewport.clientWidth, `Débordement horizontal après mutations: ${JSON.stringify(finalViewport)}`).toBeLessThanOrEqual(2);
+
+    const securityWorkspace = admin.locator("#enterprise-admin-security").getByRole("dialog").and(admin.locator('[data-workspace-section-open="true"]'));
+    await expect(securityWorkspace).toBeVisible();
+    await expect(admin.getByRole("dialog", { name: "Sécurité de l’organisation", exact: true })).toHaveCount(0);
+    await securityWorkspace.getByRole("button", { name: /^retour au module$/i }).click();
+    await expect(admin.getByRole("dialog")).toHaveCount(0);
 
     // The same signed-in session must expose the desktop rail at desktop width.
     await admin.setViewportSize({ width: 1440, height: 900 });
