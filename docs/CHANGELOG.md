@@ -1,3 +1,7 @@
+## 2026-12-05 — #1244 Livraison essentielle (DRAFT)
+
+- Compositeur des assistants à hauteur adaptative et réutilisation d'une question enregistrée comme nouveau brouillon modifiable, sans écraser l'historique. Sélecteur calendrier déterministe et recette navigateur étendue.
+
 ## 2026-12-05 — #1244 Réconciliation manuelle de l’historique (DRAFT)
 
 - Les deux assistants distinguent arrêt local, fin confirmée et état inconnu ; une relecture explicite de l'historique évite un renvoi automatique. Garde des réponses tardives, libellés FR/EN. Pas de garantie de reprise fournisseur durable.

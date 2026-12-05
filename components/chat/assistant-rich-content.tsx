@@ -153,7 +153,7 @@ function RichCalendar({ widget, locale }: { widget: Extract<AssistantWidget,{kin
       {days.map((date,index)=>{
         if (!date) return <span key={index} aria-hidden="true"/>;
         const count = widget.events.filter(event=>event.date===date).length;
-        return <button key={date} type="button" aria-label={dateLabel(date)+" · "+count+" "+t("events")} aria-pressed={active===date} onClick={()=>setSelected(current=>current===date?null:date)} className={cn("flex min-h-10 min-w-0 flex-col items-center justify-center rounded-md border px-0.5 py-1 text-xs tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500",active===date?"border-cyan-500 bg-cyan-500/15 text-dtsc-ink":"border-dtsc-border bg-dtsc-surface text-dtsc-ink")}>
+        return <button key={date} type="button" data-assistant-calendar-date={date} aria-label={dateLabel(date)+" · "+count+" "+t("events")} aria-pressed={active===date} onClick={()=>setSelected(current=>current===date?null:date)} className={cn("flex min-h-10 min-w-0 flex-col items-center justify-center rounded-md border px-0.5 py-1 text-xs tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500",active===date?"border-cyan-500 bg-cyan-500/15 text-dtsc-ink":"border-dtsc-border bg-dtsc-surface text-dtsc-ink")}>
           <span>{Number(date.slice(-2))}</span>{count ? <span className="text-[0.6rem] font-bold text-cyan-700 dark:text-cyan-300">{count}</span> : null}
         </button>;
       })}

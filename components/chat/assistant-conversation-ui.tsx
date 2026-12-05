@@ -1,7 +1,7 @@
 "use client";
 
-import { Bot, Check, ChevronDown, FileSearch, Loader2, PlugZap, Send, Settings2, Sparkles, Square } from "lucide-react";
-import { cloneElement, isValidElement, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Bot, Check, ChevronDown, FileSearch, Loader2, Pencil, PlugZap, Send, Settings2, Sparkles, Square } from "lucide-react";
+import { cloneElement, isValidElement, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/components/chat/assistant-markdown";
 import { Button } from "@/components/ui/button";
@@ -133,10 +133,29 @@ export function AssistantComposer({
   onStop?: () => void;
   locale?: string | null;
 }) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const node = textareaRef.current;
+    if (!node) return;
+    const resize = () => {
+      node.style.height = "auto";
+      const height = node.scrollHeight;
+      node.style.height = Math.min(height, 160) + "px";
+      node.style.overflowY = height > 160 ? "auto" : "hidden";
+    };
+    resize();
+    let width = node.clientWidth;
+    const observer = new ResizeObserver(() => { if (width !== node.clientWidth) { width = node.clientWidth; resize(); } });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [value]);
   return (
     <div className="shrink-0 bg-gradient-to-t from-dtsc-surface via-dtsc-surface to-transparent px-2 pb-[calc(0.55rem+env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-4">
       <form onSubmit={onSubmit} className="mx-auto w-full max-w-3xl rounded-[1.65rem] border border-dtsc-border bg-dtsc-surface p-2 shadow-[0_12px_42px_rgba(0,23,54,0.12)]">
         <textarea
+          ref={textareaRef}
+          data-assistant-composer-input
+          aria-label={placeholder}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
@@ -148,7 +167,7 @@ export function AssistantComposer({
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
-          className="max-h-40 min-h-12 w-full resize-none bg-transparent px-3 py-2 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted/75"
+          className="block max-h-40 min-h-12 w-full resize-none bg-transparent px-3 py-2 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted/75"
         />
         <div className="flex min-w-0 items-center gap-1.5 px-1 pb-1">
           <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -261,4 +280,11 @@ export function AssistantHistoryRecovery({ state, locale, busy, onRead }: {
     <span className="min-w-0 flex-1">{t(key)}</span>
     <Button type="button" variant="outline" size="sm" className="min-h-10 shrink-0" disabled={busy} onClick={onRead}>{t("historyRefresh")}</Button>
   </div>;
+}
+
+/** Reuse an existing question as a new editable draft. It never alters
+ * historical messages, executes a turn or overwrites a different draft. */
+export function AssistantReusePrompt({ locale, disabled, onReuse }: { locale: string; disabled: boolean; onReuse: () => void }) {
+  const label = translate(locale, "assistantRich.reusePrompt");
+  return <button data-assistant-reuse-prompt type="button" aria-label={label} title={label} disabled={disabled} onClick={onReuse} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 disabled:opacity-50"><Pencil aria-hidden="true" className="h-3.5 w-3.5" /><span>{label}</span></button>;
 }

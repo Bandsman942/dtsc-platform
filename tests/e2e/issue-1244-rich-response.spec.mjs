@@ -35,7 +35,7 @@ test("QA1244 persisted rich response widgets in both real assistant workspaces",
   const context=await browser.newContext({viewport:{width:1440,height:900}});
   let personal,enterprise,createdModule;
   try {
-    await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
+    const owner = await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
     const module=await db.enterpriseModule.findUnique({where:{organizationId_moduleCode:{organizationId,moduleCode:"AI_ASSISTANT"}}});
     if(!module) createdModule=await db.enterpriseModule.create({data:{organizationId,moduleCode:"AI_ASSISTANT",labelFr:"Assistant QA",labelEn:"QA assistant",moduleCategory:"INTELLIGENCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
     else expect(module.isEnabled).toBe(true);
@@ -49,6 +49,9 @@ test("QA1244 persisted rich response widgets in both real assistant workspaces",
     const enterpriseResponse=await context.request.post(base+"/api/enterprise/ai/conversations",{headers,data:{organizationId,title:"QA1244 presentation"}});
     expect(enterpriseResponse.status()).toBe(201);
     enterprise=(await enterpriseResponse.json()).conversation;
+    const question = "QA1244 question originale";
+    await db.message.create({data:{conversationId:personal.id,userId:owner.id,organizationId:personal.organizationId??null,role:"user",content:question,createdAt:new Date(Date.now()-1000)}});
+    await db.enterpriseAiMessage.create({data:{organizationId,conversationId:enterprise.id,userId:owner.id,role:"user",content:question,createdAt:new Date(Date.now()-1000)}});
     // Seed only synthetic assistant messages into authorized conversations.
     // These are renderer/history fixtures, NOT a simulated successful provider.
     for(const [index,content] of contents.entries()){
@@ -62,6 +65,24 @@ test("QA1244 persisted rich response widgets in both real assistant workspaces",
       await page.goto(base+path);
       const widgets=page.locator("[data-assistant-rich-widget]");
       await expect(widgets).toHaveCount(10);
+      const composer=page.locator("[data-assistant-composer-input]");
+      const reuse=page.locator("[data-assistant-reuse-prompt]");
+      await expect(reuse).toHaveCount(1);
+      await reuse.focus();
+      await reuse.click();
+      await expect(composer).toHaveValue(question);
+      await expect(reuse).toBeDisabled();
+      await composer.fill("Modified draft");
+      await expect(page.getByText(question,{exact:true})).toBeAttached();
+      await composer.fill("");
+      const initialHeight=await composer.evaluate(node=>node.getBoundingClientRect().height);
+      await composer.fill("Line one\nLine two\nLine three");
+      await expect.poll(()=>composer.evaluate(node=>node.getBoundingClientRect().height)).toBeGreaterThan(initialHeight);
+      await composer.fill(Array.from({length:20},(_,i)=>"Line "+i).join("\n"));
+      await expect.poll(()=>composer.evaluate(node=>node.getBoundingClientRect().height)).toBeLessThanOrEqual(161);
+      await expect.poll(()=>composer.evaluate(node=>node.scrollHeight-node.clientHeight)).toBeGreaterThan(5);
+      await composer.fill("");
+      await expect.poll(()=>composer.evaluate(node=>node.getBoundingClientRect().height)).toBeLessThanOrEqual(initialHeight+1);
       for(const fixture of fixtures) await expect(page.locator('[data-assistant-rich-widget="'+fixture.kind+'"]')).toHaveCount(1);
       const calendar=page.locator('[data-assistant-rich-widget="calendar"]');
       const preview=page.locator('[data-assistant-rich-widget="preview"]');
@@ -70,7 +91,8 @@ test("QA1244 persisted rich response widgets in both real assistant workspaces",
       await expect(page.locator('[data-assistant-rich-widget="bar"]')).toContainText("-10.25");
       await expect(page.locator('[data-assistant-rich-widget="formula"] math msup')).toBeAttached();
       await expect(calendar.getByText("QA1244 day six",{exact:true})).toBeAttached();
-      const day=calendar.getByRole("button",{name:/5 décembre 2026|5 December 2026|December 5, 2026/i});
+      const day=calendar.locator('[data-assistant-calendar-date="2026-12-05"]');
+      await expect(day).toHaveAccessibleName(/\b5 décembre 2026\b|\b5 December 2026\b|December 5, 2026/i);
       await day.click();
       await expect(day).toHaveAttribute("aria-pressed","true");
       await expect(calendar.getByText("QA1244 day five",{exact:true})).toBeVisible();

@@ -17,7 +17,8 @@
     "historyRefresh": "Vérifier l’historique",
     "historyRead": "Historique relu. Une réponse absente peut encore être en cours d’enregistrement.",
     "historyChoose": "Historique relu. Sélectionnez la conversation concernée.",
-    "historyReadError": "Lecture de l’historique impossible. Réessayez sans renvoyer la demande."
+    "historyReadError": "Lecture de l’historique impossible. Réessayez sans renvoyer la demande.",
+    "reusePrompt": "Réutiliser et modifier"
   },
   "enterpriseActivities": {
     "unavailableTitle": "Activités entreprise indisponibles"
