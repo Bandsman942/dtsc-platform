@@ -1,6 +1,7 @@
 ## 2026-12-05 — #1243 reçu de session navigateur (DRAFT)
 
 - La connexion UI réelle réussit sur `05bb2878`, mais Chromium libère sa réponse lors de la navigation. La recette exige maintenant une session enregistrée courante via le GET serveur protégé après navigation, sans simuler la connexion ni changer la sécurité.
+- Isolation du budget Redis jetable entre les tests ERP (onze connexions au total, huit autorisées par IP/fenêtre), avec gardes CI/loopback/base/organisation/jeton strictes ; aucun changement de la limite du produit ni des données métier.
 
 ## 2026-12-05 — #1243 alignement de la recette ERP sur la connexion sécurisée (DRAFT)
 

@@ -56,6 +56,33 @@ test.describe("ERP professionnel et identité relationnelle", () => {
   test.describe.configure({ mode: "serial" });
   test.skip(!configured, "Secrets E2E authentifiés non configurés dans GitHub/Production.");
 
+  test.beforeEach(async ({ request }) => {
+    const token = process.env.CI_REDIS_REST_TOKEN;
+    if (!token) return;
+    const base = new URL(process.env.E2E_BASE_URL);
+    const db = new URL(process.env.DATABASE_URL);
+    const redis = process.env.UPSTASH_REDIS_REST_URL;
+    if (process.env.CI !== "true" ||
+        !["localhost", "127.0.0.1"].includes(base.hostname) ||
+        !["localhost", "127.0.0.1"].includes(db.hostname) ||
+        db.pathname !== "/dtsc_browser_acceptance" ||
+        organizationId !== "e2e-erp-professional-org" ||
+        redis !== "http://127.0.0.1:8079" ||
+        token !== process.env.UPSTASH_REDIS_REST_TOKEN ||
+        !/^dtsc-ci-\d+-\d+$/.test(token)) {
+      throw new Error("Redis reset requires the canonical disposable CI fixture");
+    }
+    // Eleven UI logins share one runner IP. Each test gets a fresh disposable
+    // Redis budget; the real eight-attempt policy and business DB stay intact.
+    const response = await request.post(redis + "/", {
+      headers: { authorization: "Bearer " + token },
+      data: ["FLUSHDB"],
+      maxRedirects: 0,
+    });
+    expect(response.ok(), "Disposable Redis reset must succeed").toBeTruthy();
+    expect((await response.json()).result).toBe("OK");
+  });
+
   test("administration entreprise #475 : configuration, départements, sécurité et mobile", async ({ browser }) => {
     const admin = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-admin");
