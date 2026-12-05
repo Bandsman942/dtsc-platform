@@ -3,6 +3,7 @@
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 import { AssistantArtifactSharePanel } from "@/components/chat/assistant-artifact-share-panel";
 import { AssistantArtifactPresentation } from "@/components/chat/assistant-artifact-presentation";
+import { AssistantArtifactForms } from "@/components/chat/assistant-artifact-forms";
 import { AssistantArtifactWidgets } from "@/components/chat/assistant-artifact-widgets";
 import { AssistantArtifactTables } from "@/components/chat/assistant-artifact-tables";
 import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
@@ -198,6 +199,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         <AssistantArtifactPresentation content={content} title={title} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
         <AssistantArtifactTables content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
         <AssistantArtifactWidgets content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
+        <AssistantArtifactForms content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
         {previewOpen?<section data-artifact-preview className="min-w-0 max-h-[36dvh] overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-3 [overflow-wrap:anywhere]"><h3 className="mb-2 font-semibold">{t("preview")}</h3><CollaborationFormattedText content={content}/></section>:null}
         <div data-responsive-actions className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <span role="status" className="text-xs text-dtsc-muted">{content.length.toLocaleString(locale === "en" ? "en" : "fr")} / {ARTIFACT_CONTENT_LIMIT.toLocaleString(locale === "en" ? "en" : "fr")}{dirty ? " · " + t("unsaved") : ""}</span>

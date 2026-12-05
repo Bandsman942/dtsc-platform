@@ -109,3 +109,14 @@ const added=appendArtifactWidget("Original",JSON.stringify(bar));assert.ok(added
 const modified=editArtifactWidget(added,loc,JSON.stringify({...bar,items:[{label:"A",value:"-12.3500"}]}));assert.ok(modified.includes("-12.3500"));assert.ok(added.includes("-12.3400"));
 assert.equal(editArtifactWidget(added,loc,JSON.stringify(table)),null);assert.equal(editArtifactWidget(added,loc,JSON.stringify({...bar,items:[{label:"A",value:"NaN"}]})),null);assert.equal(editArtifactWidget("Extra\n"+added,loc,JSON.stringify(bar)),null);
 assert.equal(appendArtifactWidget(fence+"js\n",JSON.stringify(bar)),null);assert.equal(appendArtifactWidget(Array(8).fill(block).join("\n"),JSON.stringify(bar)),null);
+
+const {artifactFormSchema,artifactFormComplete,locateArtifactForms,writeArtifactForm}=await import("../lib/ai/assistant-artifact-form.ts");
+const privateForm={title:"Checklist",description:"Synthetic",fields:[{id:"f1",label:"Ready?",kind:"boolean",required:true,options:[],answer:""}]};
+assert.equal(artifactFormSchema.safeParse(privateForm).success,true);assert.equal(artifactFormComplete(privateForm),false);
+const formContent=writeArtifactForm("Original",null,privateForm);assert.ok(formContent.startsWith("Original\n\n"));const locatedForm=locateArtifactForms(formContent)[0];assert.deepEqual(locatedForm.form,privateForm);
+const filledForm={...privateForm,fields:[{...privateForm.fields[0],answer:"no"}]};assert.equal(artifactFormComplete(filledForm),true);
+assert.ok(writeArtifactForm(formContent,locatedForm,filledForm).includes('"answer":"no"'));assert.equal(writeArtifactForm("Other\n"+formContent,locatedForm,filledForm),null);
+assert.equal(writeArtifactForm(fence+"js\n",null,privateForm),null);
+assert.equal(artifactFormSchema.safeParse({...privateForm,fields:[{...privateForm.fields[0],answer:"maybe"}]}).success,false);
+assert.equal(artifactFormSchema.safeParse({...privateForm,fields:[{...privateForm.fields[0],kind:"choice",options:["A","A"],answer:"A"}]}).success,false);
+assert.equal(artifactFormSchema.safeParse({...privateForm,fields:[privateForm.fields[0],privateForm.fields[0]]}).success,false);

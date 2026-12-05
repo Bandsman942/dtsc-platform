@@ -195,6 +195,20 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(8);
       expect((await (await owner.request.get(base+query+"&revision=7")).json()).selected.content).toBe(chartSource);
+      const formEditor=page.locator("[data-artifact-form-editor]");await formEditor.locator("summary").click();
+      await formEditor.getByRole("button",{name:/Créer un formulaire|Create form/}).click();
+      await formEditor.locator("[data-artifact-form-title]").fill("QA1245 private form");
+      await formEditor.getByLabel(/^(Contexte|Context)$/).fill("Synthetic form");
+      await formEditor.locator("[data-artifact-form-label=\"0\"]").fill("QA answer");
+      await formEditor.getByRole("button",{name:/^(Remplissage|Fill)$/}).click();
+      await formEditor.locator("[data-artifact-form-answer=\"0\"]").fill("QA1245 exact answer");
+      await formEditor.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
+      await expect(page.locator("[data-artifact-content]")).toHaveValue(/QA1245 exact answer/);
+      await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
+      await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(9);
+      await page.reload();await page.locator("[data-assistant-artifact-open]").click();
+      const reopenedForm=page.locator("[data-artifact-form-editor]");await reopenedForm.locator("summary").click();await reopenedForm.getByRole("button",{name:/Ouvrir le formulaire|Open form/}).click();
+      await expect(reopenedForm.locator("[data-artifact-form-answer=\"0\"]")).toHaveValue("QA1245 exact answer");
       await page.reload();
     }
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);
