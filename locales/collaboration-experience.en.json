@@ -8,6 +8,7 @@
   "archived": "Archived",
   "search": "Search chats…",
   "newGroup": "New group",
+  "conversationUiCreatePoll": "Poll",
   "noConversation": "Select a chat to start.",
   "noGroup": "No chat matches this filter.",
   "noMessage": "No messages in this group.",

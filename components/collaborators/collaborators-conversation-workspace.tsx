@@ -1020,7 +1020,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
   }
 
   const groupMenu: ActionMenuItem[] = activeGroup && activePreference ? [
-    ...(pollGroupAllowed(activeGroup)?[{key:"create-poll",label:userPreferences.locale==="en"?"Poll":"Sondage",icon:ListFilter,onSelect:()=>setPollGroupId(activeGroup.id)}]:[]),
+    ...(pollGroupAllowed(activeGroup)?[{key:"create-poll",label:t("conversationUiCreatePoll"),icon:ListFilter,onSelect:()=>setPollGroupId(activeGroup.id)}]:[]),
     ...buildGroupMenu({
     activeGroup,
     activePreference,
