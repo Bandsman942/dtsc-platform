@@ -218,9 +218,12 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
       expect((await other.request.get(attachmentUrl)).status()).toBe(404);
       // Real DB metadata and authorization above; only the unavailable isolated
       // object-storage signing/bytes are intercepted for the renderer test.
-      const syntheticUrl=baseUrl+"/qa1245-synthetic-image.png";
+      // Model the actual external signed storage origin, not a public same-origin PNG
+      // (the production PWA service worker handles and caches same-origin static images).
+      // Keep the service worker and all authorization/rendering assertions enabled.
+      const syntheticUrl="https://qa1245-storage.example.test/qa1245-synthetic-image.png";
       await page.route(attachmentUrl,route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({url:syntheticUrl,mimeType:"image/png",originalName:"QA1245.png",sizeBytes:95})}));
-      await page.route(syntheticUrl,route=>route.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAJklEQVR4nGOU69nCQEvARFPTRy0YtWDUglELRi0YtWDUglELqAYAT5kBjraI9qEAAAAASUVORK5CYII=","base64")}));
+      await page.route(syntheticUrl,route=>route.fulfill({status:200,contentType:"image/png",headers:{"Cache-Control":"private, no-store"},body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAJklEQVR4nGOU69nCQEvARFPTRy0YtWDUglELRi0YtWDUglELqAYAT5kBjraI9qEAAAAASUVORK5CYII=","base64")}));
       const imageReady=waitForConversationReady();
       await page.reload();expect((await imageReady).ok()).toBeTruthy();
       const image=page.locator('[data-message-id="'+imageMessage.id+'"] [data-collaboration-image-attachment]');
