@@ -39,6 +39,21 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     const e=await db.enterpriseAiMessage.create({data:{conversationId:enterprise.id,organizationId:org,role:"assistant",content:original,citationsJson}});
     const page=await owner.newPage();
     await db.assistantMemoryNote.deleteMany({where:{userId:actor.id,organizationId:org}});
+    const sharedMemory=base+"/api/chat/v2?operation=shared-memory";
+    await db.assistantSharedMemory.deleteMany({where:{organizationId:org}});
+    const sharedInitial=await owner.request.get(sharedMemory);expect(sharedInitial.ok()).toBeTruthy();expect(await sharedInitial.json()).toEqual({note:null,canEdit:true});
+    const sharedInput={action:"save",expected:null,content:"QA1245 shared guidance",confirmed:true};
+    expect((await owner.request.post(sharedMemory,{headers,data:{...sharedInput,confirmed:false}})).status()).toBe(400);
+    expect([403,404]).toContain((await outsider.request.post(sharedMemory,{headers,data:sharedInput})).status());
+    const createdShared=await owner.request.post(sharedMemory,{headers,data:sharedInput});expect(createdShared.status()).toBe(201);
+    const sharedNote=(await createdShared.json()).note;
+    expect((await (await owner.request.get(sharedMemory)).json()).note.content).toBe(sharedInput.content);
+    expect([403,404]).toContain((await outsider.request.get(sharedMemory)).status());
+    expect((await owner.request.post(sharedMemory,{headers,data:sharedInput})).status()).toBe(409);
+    const sharedDelete={action:"delete",expected:{id:sharedNote.id,revision:sharedNote.revision},confirmed:true};
+    expect((await owner.request.post(sharedMemory,{headers,data:{...sharedDelete,expected:{id:sharedNote.id,revision:sharedNote.revision+1}}})).status()).toBe(409);
+    expect((await owner.request.post(sharedMemory,{headers,data:sharedDelete})).status()).toBe(200);
+    expect(await db.assistantSharedMemory.count({where:{organizationId:org}})).toBe(0);
     for(const [scope,msg,path] of [["personal",p,"/chat?conversationId="+personal.id],["enterprise",e,"/enterprise-modules/AI_ASSISTANT?conversationId="+enterprise.id]]){
       const query="/api/chat/v2?operation=artifact&scope="+scope+"&messageId="+msg.id;
       const memory=base+"/api/chat/v2?operation=memory", memoryUrl=memory+"&scope="+scope;
@@ -187,6 +202,7 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
   } finally {
     await owner.close();await outsider.close();
     await db.assistantMemoryNote.deleteMany({where:{organizationId:org,user:{email:process.env.E2E_ADMIN_EMAIL}}});
+    await db.assistantSharedMemory.deleteMany({where:{organizationId:org}});
     if(shareGroup)await db.collaborationGroup.deleteMany({where:{id:shareGroup.id}});
     if(personal)await db.conversation.deleteMany({where:{id:personal.id}});
     if(enterprise){await db.enterpriseAiConversationPreference.deleteMany({where:{organizationId:org,conversationId:enterprise.id}});await db.enterpriseAiConversation.deleteMany({where:{id:enterprise.id,organizationId:org}});}

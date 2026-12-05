@@ -15,3 +15,9 @@ for(const token of ["getSession()","requireActiveOrganizationMembership","getEnt
 assert.doesNotMatch(service,/executeAiTool|provider|fetch\(/);
 for(const file of ["components/chat/chat-workspace-v2.tsx","components/enterprise/enterprise-ai-workspace.tsx"])assert.match(readFileSync(file,"utf8"),/<AssistantMemoryDialog/);
 console.log("QA1245 voluntary memory scope, validation and wiring PASS (not browser proof)");
+
+const {sharedMemoryMutation}=await import("../lib/ai/assistant-memory-contract.ts");
+const shared={action:"save",expected:null,content:"Common terminology",confirmed:true};
+assert.equal(sharedMemoryMutation.safeParse(shared).success,true);
+for(const invalid of [{...shared,confirmed:false},{...shared,organizationId:"other"},{...shared,userId:"other"},{...shared,scope:"personal"},{...shared,content:" "}])assert.equal(sharedMemoryMutation.safeParse(invalid).success,false);
+for(const token of ['write?"settings":"read"','access.canManageSettings','assistantSharedMemory.findUnique','assistantSharedMemory.deleteMany','ASSISTANT_SHARED_MEMORY_SAVED','role:{in:["OWNER","ADMIN_ENTREPRISE","ADMIN_ENTERPRISE"]}'])assert.ok(service.includes(token),token);

@@ -991,6 +991,7 @@ model Organization {
   pharmacyStockLocations       PharmacyStockLocation[]
 
   assistantMemoryNotes AssistantMemoryNote[]
+  assistantSharedMemory AssistantSharedMemory?
 
   @@index([status, organizationType])
   @@index([sectorId])

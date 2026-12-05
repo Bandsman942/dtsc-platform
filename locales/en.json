@@ -1253,6 +1253,14 @@
     "notGeneralLedger": "This is not yet complete double-entry bookkeeping."
   },
   "assistantArtifact": {
+    "sharedMemoryTitle": "Company shared memory",
+    "sharedMemoryDescription": "Common Enterprise Assistant note, separate from your private memory.",
+    "sharedMemoryOpen": "Open shared memory",
+    "sharedMemoryBack": "Return to my individual memory",
+    "sharedMemoryHelp": "Visible to authorized Enterprise Assistant users. For non-confidential common guidance only. Never automatically added to conversations.",
+    "sharedMemoryReadOnly": "Read only: only authorized administrators can edit this note.",
+    "sharedMemoryConfirm": "This note will be visible to all authorized Enterprise Assistant users. Do not share personal or confidential information or secrets.",
+    "sharedMemoryDeleteConfirm": "Delete this note for the entire company? Copies already inserted into conversations remain unchanged.",
     "reviewTitle": "Evidence review and comparison",
     "reviewHelp": "Open the original pages and record your observations. These are self-reported statuses, not DTSC certification.",
     "reviewStatus": "Review status",

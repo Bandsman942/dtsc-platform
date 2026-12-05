@@ -1080,3 +1080,5 @@ La recherche publique du Studio valide deux à quatre angles distincts et réser
 Le Studio permet la création et l’édition des dix types `dtsc-widget` canoniques via validation de schéma, avec champs visuels bar/flow/KPI et édition JSON avancée. Aucun widget n’exécute de code ni d’action ERP. Le brouillon reste distinct des versions sauvegardées.
 
 Evidence Engine : revue déclarative locale par référence du rapport, observations et comparaison de paires de sources consultées. Validation des références, unicité des paires et notes obligatoires ; sauvegarde volontaire du rapport annoté dans une version. Aucun jugement factuel automatique ni lecture distante des pages.
+
+`GET/POST /api/chat/v2?operation=shared-memory` : mémoire collective distincte, organisation issue de la session, lecture via accès Assistant Entreprise, mutation via settings/manage et rôle administratif actif. Version optimiste, confirmation et audit, FK cascade. Insertion manuelle uniquement. Migration additive `20261206000000_assistant_shared_memory`.

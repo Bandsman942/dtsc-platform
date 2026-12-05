@@ -1253,6 +1253,14 @@
     "notGeneralLedger": "Il ne s’agit pas encore d’une comptabilité complète en partie double."
   },
   "assistantArtifact": {
+    "sharedMemoryTitle": "Mémoire collective de l’entreprise",
+    "sharedMemoryDescription": "Note commune de l’Assistant Entreprise, distincte de votre mémoire privée.",
+    "sharedMemoryOpen": "Ouvrir la mémoire collective",
+    "sharedMemoryBack": "Revenir à ma mémoire individuelle",
+    "sharedMemoryHelp": "Visible par les utilisateurs autorisés de l’Assistant Entreprise. Réservée aux consignes communes non confidentielles. Aucun ajout automatique aux conversations.",
+    "sharedMemoryReadOnly": "Consultation uniquement : seuls les administrateurs habilités peuvent modifier cette note.",
+    "sharedMemoryConfirm": "Cette note sera visible par tous les utilisateurs autorisés de l’Assistant Entreprise. Ne partagez aucune donnée personnelle, confidentielle ou secret.",
+    "sharedMemoryDeleteConfirm": "Supprimer cette note pour toute l’entreprise ? Les copies déjà insérées dans des conversations restent inchangées.",
     "reviewTitle": "Relecture et comparaison des preuves",
     "reviewHelp": "Ouvrez les pages originales et consignez vos observations. Ces statuts sont déclaratifs, pas une certification DTSC.",
     "reviewStatus": "État de relecture",

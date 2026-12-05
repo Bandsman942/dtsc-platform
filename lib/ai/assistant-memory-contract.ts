@@ -13,3 +13,9 @@ export function memoryContext(scope:MemoryScope,organizationId:string|null){
   if(scope==="enterprise"&&!organizationId)return null;
   return scope+":"+(organizationId?"org:"+organizationId:"global");
 }
+
+export const ASSISTANT_SHARED_MEMORY_ENDPOINT="/api/chat/v2?operation=shared-memory";
+export const sharedMemoryMutation=z.discriminatedUnion("action",[
+  z.strictObject({action:z.literal("save"),expected:version.nullable(),content:z.string().min(1).max(MEMORY_LIMIT).refine(v=>!!v.trim()&&!v.includes("\u0000")),confirmed:z.literal(true)}),
+  z.strictObject({action:z.literal("delete"),expected:version,confirmed:z.literal(true)}),
+]);
