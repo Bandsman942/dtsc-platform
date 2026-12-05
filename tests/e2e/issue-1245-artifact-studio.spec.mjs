@@ -94,6 +94,8 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await studio.getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(3);
       const download=page.waitForEvent("download");await studio.getByRole("button",{name:"JSON (.json)"}).click();expect((await download).suggestedFilename()).toBe("QA1245-document-v3.json");
+      const htmlDownload=page.waitForEvent("download");await studio.getByRole("button",{name:"HTML (.html)",exact:true}).click();const htmlFile=await htmlDownload;expect(htmlFile.suggestedFilename()).toBe("QA1245-document-v3.html");
+      const htmlBytes=await (await import("node:fs/promises")).readFile(await htmlFile.path(),"utf8");expect(htmlBytes).toContain("<pre>Browser saved version</pre>");expect(htmlBytes).toContain("Content-Security-Policy");
       const wordDownload=page.waitForEvent("download");await studio.getByRole("button",{name:"Word (.docx)",exact:true}).click();const word=await wordDownload;expect(word.suggestedFilename()).toBe("QA1245-document-v3.docx");
       const wordBytes=await (await import("node:fs/promises")).readFile(await word.path());expect(wordBytes.readUInt32LE(0)).toBe(0x04034b50);expect(wordBytes.includes(Buffer.from("word/document.xml"))).toBe(true);expect(wordBytes.includes(Buffer.from("Browser saved version"))).toBe(true);
       const pdfDownload=page.waitForEvent("download");await studio.getByRole("button",{name:"PDF (.pdf)",exact:true}).click();const pdfFile=await pdfDownload;expect(pdfFile.suggestedFilename()).toBe("QA1245-document-v3.pdf");

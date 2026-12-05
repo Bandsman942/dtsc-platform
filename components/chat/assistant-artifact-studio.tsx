@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
-import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, artifactDocxEntries, artifactPptxEntries, readArtifactDeck, assertArtifactXmlText, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
+import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, artifactTableCsv, artifactDocxEntries, artifactPptxEntries, readArtifactDeck, assertArtifactXmlText, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
 
 export function AssistantArtifactOpen({ locale, onOpen }: { locale: string; onOpen: () => void }) {
   const label = translate(locale, "assistantArtifact.open");
@@ -135,9 +135,18 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
       downloadProfessionalXlsx({title:table.title,subtitle:table.context,filenameBase:artifactExport(saved,"txt").filename.replace(/\.txt$/, "")+"-table-"+(index+1),generatedLabel:saved.createdAt,kpis:[],chart:[],columns:table.headers.map((label,i)=>({key:"c"+i,label})),rows:table.rows.map(row=>Object.fromEntries(row.map((value,i)=>["c"+i,value]))),insights:[]});
     } catch { toastError(t("exportError")); }
   }
-  function exportSaved(format: "md" | "txt" | "json") {
+  function exportCsv(index:number) {
+    const saved=snapshot?.selected,table=exportTables[index];if(!saved||!table)return;
+    try{
+      const csv=artifactTableCsv(table.headers,table.rows);
+      const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+      const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/,"")+"-table-"+(index+1)+".csv";anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{toastError(t("exportCsvError"));}
+  }
+  function exportSaved(format: "md" | "txt" | "json" | "html") {
     if (!snapshot?.selected) return;
-    const file = artifactExport(snapshot.selected, format);
+    let file: ReturnType<typeof artifactExport>;
+    try{file=artifactExport(snapshot.selected,format);}catch{toastError(t("exportError"));return;}
     const url = URL.createObjectURL(new Blob([file.text], { type: file.mime }));
     const anchor = document.createElement("a");
     anchor.href = url; anchor.download = file.filename; anchor.click();
@@ -175,9 +184,9 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         {snapshot.latestRevision >= ARTIFACT_VERSION_LIMIT ? <p className="text-xs text-dtsc-muted">{t("versionLimit")}</p> : null}
         {snapshot.selected ? <div className="space-y-2 border-t border-dtsc-border pt-3">
           <p className="font-semibold">{t("export")} · {t("version")} {snapshot.selected.revision}</p>
-          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button>{readArtifactDeck(snapshot.selected.content)?<Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentation()}>{t("exportPptx")}</Button>:null}</div>
+          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json", "html"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson", "exportHtml"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button>{readArtifactDeck(snapshot.selected.content)?<Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentation()}>{t("exportPptx")}</Button>:null}</div>
           <p className="text-xs text-dtsc-muted">{t("exportWordHelp")}</p>
-          {exportTables.length ? <div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportTables")}</p>{exportTables.map((table,index)=><Button key={index} type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportTable(index)}>{t("exportExcel")} · {index+1}. {table.title}</Button>)}</div>:null}
+          {exportTables.length ? <div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportTables")}</p><p className="text-xs text-dtsc-muted">{t("exportCsvHelp")}</p>{exportTables.map((table,index)=><div key={index} className="flex min-w-0 flex-wrap gap-2"><Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportTable(index)}>{t("exportExcel")} · {index+1}. {table.title}</Button><Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>exportCsv(index)}>{t("exportCsv")} · {index+1}. {table.title}</Button></div>)}</div>:null}
         </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
       </form> : null}
       {snapshot?.selected&&snapshot.canEdit?<AssistantArtifactSharePanel key={snapshot.selected.id} scope={scope} messageId={messageId} version={snapshot.selected} locale={locale} disabled={loading||saving}/>:null}

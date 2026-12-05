@@ -26,12 +26,12 @@ export type ArtifactSnapshot = {
 };
 
 /** Export only a saved snapshot. Never execute/render the content. */
-export function artifactExport(version: ArtifactVersion, format: "md" | "txt" | "json") {
+export function artifactExport(version: ArtifactVersion, format: "md" | "txt" | "json" | "html") {
   const basename = version.title.normalize("NFKD").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "document";
   return {
     filename: basename + "-v" + version.revision + "." + format,
-    mime: format === "json" ? "application/json;charset=utf-8" : format === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8",
-    text: format === "json" ? JSON.stringify({ title: version.title, revision: version.revision, createdAt: version.createdAt, content: version.content }, null, 2) : version.content,
+    mime: format === "html" ? "text/html;charset=utf-8" : format === "json" ? "application/json;charset=utf-8" : format === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8",
+    text: format === "html" ? artifactHtml(version) : format === "json" ? JSON.stringify({ title: version.title, revision: version.revision, createdAt: version.createdAt, content: version.content }, null, 2) : version.content,
   };
 }
 
@@ -48,6 +48,20 @@ function artifactXml(value:string) {
   assertArtifactXmlText(value);
   return value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 }
+/** Standalone inert HTML, with escaped source and no active content. */
+function artifactHtml(version: ArtifactVersion) {
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+artifactXml(version.title)+'</title><style>body{font:16px system-ui,sans-serif;max-width:72ch;margin:2rem auto;padding:0 1rem;color:#14243b}header{border-bottom:2px solid #1678a8}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}small{color:#46586b}</style></head><body><header><h1>'+artifactXml(version.title)+'</h1><small>DTSC Platform · v'+version.revision+'</small></header><pre>'+artifactXml(version.content)+'</pre></body></html>';
+}
+/** Refuse potential spreadsheet formulas instead of silently changing values. */
+export function artifactTableCsv(headers: readonly string[], rows: readonly (readonly string[])[]) {
+  if(!headers.length||headers.length>10||!rows.length||rows.length>50||rows.some(row=>row.length!==headers.length))throw Error("ARTIFACT_CSV_INVALID_TABLE");
+  const field=(value:string)=>{
+    if(/[\u0000-\u001f\u007f]/u.test(value)||(/^[\s\uFEFF]*[=+\-@＝＋－＠]/u.test(value)&&!/^-\d+(?:\.\d+)?$/.test(value)))throw Error("ARTIFACT_CSV_UNSAFE_CELL");
+    return '"'+value.replace(/"/g,'""')+'"';
+  };
+  return [headers,...rows].map(row=>row.map(field).join(",")).join("\r\n")+"\r\n";
+}
+
 /** Minimal native Word document; literal editable source, no active fields,
  * embedded HTML, external relationships, macros or model-generated XML. */
 export function artifactDocxEntries(version:ArtifactVersion) {
