@@ -232,7 +232,7 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
       await expect.poll(()=>image.locator("img").evaluate(node=>node.naturalWidth)).toBeGreaterThan(0);
       await image.getByRole("button",{name:/Agrandir l’image|Enlarge image/i}).click();
       await expect(page.getByRole("dialog").locator("img")).toBeVisible();
-      await page.getByRole("dialog").getByRole("link",{name:/Ouvrir l’image originale|Open original image/i}).toHaveAttribute("href",syntheticUrl);
+      await expect(page.getByRole("dialog").getByRole("link",{name:/Ouvrir l’image originale|Open original image/i})).toHaveAttribute("href",syntheticUrl);
       await page.keyboard.press("Escape");
       await db.collaborationGroupMessage.update({where:{id:imageMessage.id},data:{deletedAt:new Date(),status:"DELETED"}});
       expect((await context.request.get(attachmentUrl)).status()).toBe(404);
