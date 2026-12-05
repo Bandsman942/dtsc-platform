@@ -1,3 +1,5 @@
+> **#1245 — PDF et édition assistée (DRAFT)** : PDF paginé de texte source, refus explicite des caractères non représentables ; aperçu local inerte et comparaison de couverture des sources, pas de détection factuelle des contradictions. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
 > **#1245 — exports initiaux et recherche entreprise (DRAFT)** : Word OpenXML textuel, Excel des widgets tableaux validés, gateway READ entreprise avec scope signé. Pas de PDF, PPTX, formatage Word complet ni preuve fournisseur. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
 
 > **#1245 — recherche publique (DRAFT)** : deux appels READ Brave via Tool Gateway, confirmation publique explicite, pas de contexte documentaire envoyé, état terminal réel, rapport textuel versionnable. Pas de certification de page ni de synthèse de contradictions. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.

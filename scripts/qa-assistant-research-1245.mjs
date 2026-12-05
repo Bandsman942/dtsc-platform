@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {researchInputSchema,parseResearchHits,researchReport,researchReportText} from "../lib/ai/assistant-research-contract.ts";
+import {researchInputSchema,parseResearchHits,researchReport,researchReportText,researchCoverage} from "../lib/ai/assistant-research-contract.ts";
 import {detectPublicAgentSearchIntent} from "../lib/ai/mcp/public-knowledge-chat-intent.ts";
 const input={scope:"personal",messageId:"qa-1",queries:["Open source databases","Scalability patterns"],publicOnly:true};
 assert.equal(researchInputSchema.safeParse(input).success,true);
@@ -19,3 +19,7 @@ assert.equal(researchInputSchema.safeParse({...input,scope:"enterprise"}).succes
 assert.match(service,/getEnterpriseAiAccess\(session,organizationId,"chat"\)/);
 assert.match(service,/!access\?\.canChat\|\|!access\.canUseReadTools/);
 assert.match(service,/session:scope==="enterprise"\?session:/);
+
+const comparison=researchCoverage(researchReport([steps[0],{...steps[1],status:"success",hits:[{...hits[0],description:"Different excerpt"}]}]));
+assert.equal(comparison.length,1);assert.deepEqual(comparison[0].steps,[1,2]);assert.equal(comparison[0].differentExcerpts,true);
+assert.match(researchReportText(researchReport(steps),"en"),/Distinct sources: 1/);

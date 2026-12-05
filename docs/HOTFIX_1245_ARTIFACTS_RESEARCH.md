@@ -35,3 +35,8 @@ Evidence Engine à partir de citations et reçus outils canoniques ; Deep Resear
 - QA contrat, contrôle du ZIP/docx téléchargé et refus de recherche inter-utilisateur dans les deux scopes. Aucun test fournisseur live déclaré réussi.
 
 - Recette Excel ajoutée : téléchargement réel puis relecture du classeur par ExcelJS, contrôle de la référence 000123, du montant 12.3400, de la chaîne =1+1 non exécutée et du montant -0.50. Scénarios sur les deux harnais ; à exécuter en CI.
+
+## PDF textuel paginé, édition assistée et comparaison de couverture
+- Export PDF natif A4 de la version sauvegardée, pagination de tout le texte source (y compris lignes longues et lignes vides), titre, version, pied de page DTSC ; réutilise le sérialiseur professionnel. Polices WinAnsi : les caractères non représentables sont refusés explicitement, Word/TXT restent proposés. Pas de conversion intégrale du Markdown ni de rendu graphique.
+- Barre de mise en forme sur sélection du texte (gras, italique, titre, liste, code) et aperçu non actif via renderer collaboration sans résolution de liens ; aucune conversion destructrice du brouillon. Pas d'éditeur WYSIWYG complet.
+- Comparaison des sources distinctes par URL normalisée : angles couverts, extraits différents signalés à examiner, comptages intégrés au rapport. Ce n'est pas une détection sémantique des contradictions. Aucune affirmation de fiabilité ou de vérification des pages. Tests contrat et navigateur ajoutés.

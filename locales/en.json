@@ -1319,6 +1319,19 @@
     "exportWordHelp": "Word preserves source text and paragraphs; Markdown markers remain visible. Exports use the saved version only.",
     "exportTables": "Structured tables in this version",
     "exportExcel": "Excel (.xlsx)",
-    "exportError": "Export failed. Check the document characters or use the text format."
+    "exportError": "Export failed. Check the document characters or use the text format.",
+    "formatToolbar": "Text formatting",
+    "formatBold": "Bold",
+    "formatItalic": "Italic",
+    "formatHeading": "Heading",
+    "formatList": "List",
+    "formatCode": "Code",
+    "preview": "Formatted preview",
+    "exportPdf": "PDF (.pdf)",
+    "exportPdfError": "PDF unavailable for these characters. Export to Word or text to preserve them.",
+    "researchCoverage": "Distinct source comparison",
+    "researchCoverageHelp": "Shared sources do not prove factual agreement. Different excerpts do not prove a contradiction.",
+    "researchAngles": "Research angles:",
+    "researchDifferent": "Different excerpts to review"
   }
 }

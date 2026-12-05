@@ -1,5 +1,6 @@
 "use client";
 
+import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
 import { AssistantResearchPanel } from "@/components/chat/assistant-research-panel";
 import { FilePenLine } from "lucide-react";
@@ -25,6 +26,8 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [previewOpen,setPreviewOpen]=useState(false);
+  const editorRef=useRef<HTMLTextAreaElement>(null);
   const busyRef = useRef(false);
   const requestRef = useRef<AbortController | null>(null);
   const dirty = snapshot !== null && (title !== (snapshot.selected?.title ?? t("defaultTitle")) || content !== (snapshot.selected?.content ?? snapshot.original));
@@ -81,6 +84,25 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   async function mayDiscard() { return !dirty || (await confirmSensitiveAction({ title: t("unsaved"), description: t("closeWarning"), confirmLabel: t("close"), tone: "warning" })).confirmed; }
   async function close() { if (!saving && await mayDiscard()) onClose(); }
   const exportTables = useMemo(() => snapshot?.selected ? splitAssistantResponse(snapshot.selected.content).flatMap(part => part.kind === "widget" && part.widget.kind === "table" ? [part.widget] : []) : [], [snapshot?.selected]);
+  function formatSelection(before:string,after:string){
+    const node=editorRef.current;
+    if(!node||!snapshot?.canEdit||!latest||loading||saving)return;
+    const start=node.selectionStart,end=node.selectionEnd;
+    const next=content.slice(0,start)+before+content.slice(start,end)+after+content.slice(end);
+    if(next.length>ARTIFACT_CONTENT_LIMIT)return;
+    setContent(next);
+    requestAnimationFrame(()=>{node.focus();node.setSelectionRange(start+before.length,end+before.length);});
+  }
+  async function exportPdf(){
+    const saved=snapshot?.selected;if(!saved)return;
+    try{
+      const {renderArtifactPdfBytes}=await import("@/lib/reporting/professional-pdf-v2");
+      const bytes=renderArtifactPdfBytes(saved);
+      const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
+      const url=URL.createObjectURL(new Blob([buffer],{type:"application/pdf"}));
+      const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/,".pdf");anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{toastError(t("exportPdfError"));}
+  }
   async function exportWord() {
     if (!snapshot?.selected) return;
     try {
@@ -125,7 +147,12 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         </div>
         {!latest ? <p className="text-xs text-dtsc-muted">{t("viewOlder")}</p> : !snapshot.canEdit ? <p className="text-xs text-dtsc-muted">{t("readOnly")}</p> : null}
         <label className="grid min-w-0 gap-1 font-semibold">{t("documentTitle")}<Input data-artifact-title value={title} onChange={event => setTitle(event.target.value)} required maxLength={160} readOnly={!snapshot.canEdit || !latest || saving || loading} /></label>
-        <label className="grid min-w-0 gap-1 font-semibold">{t("content")}<textarea data-artifact-content value={content} onChange={event => setContent(event.target.value)} required maxLength={ARTIFACT_CONTENT_LIMIT} readOnly={!snapshot.canEdit || !latest || saving || loading} rows={14} className="min-h-52 w-full min-w-0 resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-normal text-dtsc-ink focus-visible:outline focus-visible:outline-2" /></label>
+        <div data-responsive-actions className="flex min-w-0 flex-wrap gap-1" role="group" aria-label={t("formatToolbar")}>
+          {([["formatBold","**","**"],["formatItalic","*","*"],["formatHeading","\n## ","\n"],["formatList","\n- ",""],["formatCode","\n\x60\x60\x60\n","\n\x60\x60\x60\n"]] as const).map(([key,before,after])=><Button key={key} type="button" size="sm" variant="outline" disabled={!snapshot.canEdit||!latest||saving||loading} onMouseDown={event=>event.preventDefault()} onClick={()=>formatSelection(before,after)}>{t(key)}</Button>)}
+          <Button type="button" size="sm" variant="outline" aria-pressed={previewOpen} onClick={()=>setPreviewOpen(value=>!value)}>{t("preview")}</Button>
+        </div>
+        <label className="grid min-w-0 gap-1 font-semibold">{t("content")}<textarea ref={editorRef} data-artifact-content value={content} onChange={event => setContent(event.target.value)} required maxLength={ARTIFACT_CONTENT_LIMIT} readOnly={!snapshot.canEdit || !latest || saving || loading} rows={14} className="min-h-52 w-full min-w-0 resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-normal text-dtsc-ink focus-visible:outline focus-visible:outline-2" /></label>
+        {previewOpen?<section data-artifact-preview className="min-w-0 max-h-[36dvh] overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-3 [overflow-wrap:anywhere]"><h3 className="mb-2 font-semibold">{t("preview")}</h3><CollaborationFormattedText content={content}/></section>:null}
         <div data-responsive-actions className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <span role="status" className="text-xs text-dtsc-muted">{content.length.toLocaleString(locale === "en" ? "en" : "fr")} / {ARTIFACT_CONTENT_LIMIT.toLocaleString(locale === "en" ? "en" : "fr")}{dirty ? " · " + t("unsaved") : ""}</span>
           <Button type="submit" disabled={!canSave || loading || saving}>{t(saving ? "saving" : "save")}</Button>
@@ -133,7 +160,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         {snapshot.latestRevision >= ARTIFACT_VERSION_LIMIT ? <p className="text-xs text-dtsc-muted">{t("versionLimit")}</p> : null}
         {snapshot.selected ? <div className="space-y-2 border-t border-dtsc-border pt-3">
           <p className="font-semibold">{t("export")} · {t("version")} {snapshot.selected.revision}</p>
-          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button></div>
+          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button></div>
           <p className="text-xs text-dtsc-muted">{t("exportWordHelp")}</p>
           {exportTables.length ? <div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportTables")}</p>{exportTables.map((table,index)=><Button key={index} type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportTable(index)}>{t("exportExcel")} · {index+1}. {table.title}</Button>)}</div>:null}
         </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}

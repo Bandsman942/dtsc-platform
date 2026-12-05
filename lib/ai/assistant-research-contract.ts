@@ -32,6 +32,16 @@ export function researchReport(steps:ResearchStep[]):ResearchReport{
   const count=steps.filter(step=>step.status==="success").length;
   return {status:count===steps.length&&count>0?"completed":count>0?"partial":"unavailable",steps};
 }
+/** Compare source coverage, never infer factual agreement from repeated URLs. */
+export function researchCoverage(report:ResearchReport){
+  const byUrl=new Map<string,{hit:ResearchHit;steps:number[];differentExcerpts:boolean}>();
+  report.steps.forEach((step,index)=>{if(step.status!=="success")return;for(const hit of step.hits){
+    const item=byUrl.get(hit.url);
+    if(!item)byUrl.set(hit.url,{hit,steps:[index+1],differentExcerpts:false});
+    else{if(!item.steps.includes(index+1))item.steps.push(index+1);if(item.hit.description!==hit.description)item.differentExcerpts=true;}
+  }});
+  return [...byUrl.values()];
+}
 export function researchReportText(report:ResearchReport,locale:string){
   const fr=locale!=="en";
   const lines=[fr?"## Recherche publique — extraits non vérifiés":"## Public research — unverified excerpts",fr?"Ces résultats ne prouvent pas les affirmations du rapport. Pages originales et divergences à vérifier.":"These results do not verify the report's claims. Original pages and differences require review."];
@@ -39,5 +49,7 @@ export function researchReportText(report:ResearchReport,locale:string){
     lines.push("",(fr?"Recherche : ":"Query: ")+step.query,(fr?"Consulté : ":"Retrieved: ")+step.checkedAt,step.status==="success"?(fr?"Sources : ":"Sources: ")+step.hits.length:(fr?"Indisponible":"Unavailable"));
     for(const hit of step.hits)lines.push("",hit.title,hit.url,hit.description,...(hit.age?[hit.age]:[]));
   }
+  const coverage=researchCoverage(report);
+  lines.push("",fr?"Sources distinctes : "+coverage.length:"Distinct sources: "+coverage.length,fr?"Sources communes aux recherches : "+coverage.filter(item=>item.steps.length>1).length:"Sources shared between searches: "+coverage.filter(item=>item.steps.length>1).length,fr?"Extraits différents à comparer : "+coverage.filter(item=>item.differentExcerpts).length:"Different excerpts to compare: "+coverage.filter(item=>item.differentExcerpts).length);
   return lines.join("\n");
 }

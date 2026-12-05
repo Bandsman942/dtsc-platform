@@ -1,3 +1,8 @@
+## 2026-12-05 — v1.26.0 — PDF et édition assistée (candidat)
+
+### Ajouté
+- Export PDF textuel paginé, barre de mise en forme et aperçu, comparaison de couverture des recherches publiques.
+
 ## 2026-12-05 — v1.26.0 — Recherche entreprise et exports (candidat)
 
 ### Ajouté

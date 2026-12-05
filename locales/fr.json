@@ -1319,6 +1319,19 @@
     "exportWordHelp": "Word conserve le texte source et les paragraphes ; les marqueurs Markdown restent visibles. Export de la version enregistrée uniquement.",
     "exportTables": "Tableaux structurés de cette version",
     "exportExcel": "Excel (.xlsx)",
-    "exportError": "Export impossible. Vérifiez les caractères du document ou utilisez le format texte."
+    "exportError": "Export impossible. Vérifiez les caractères du document ou utilisez le format texte.",
+    "formatToolbar": "Mise en forme du texte",
+    "formatBold": "Gras",
+    "formatItalic": "Italique",
+    "formatHeading": "Titre",
+    "formatList": "Liste",
+    "formatCode": "Code",
+    "preview": "Aperçu formaté",
+    "exportPdf": "PDF (.pdf)",
+    "exportPdfError": "PDF indisponible pour ces caractères. Exportez en Word ou texte pour les conserver.",
+    "researchCoverage": "Comparaison des sources distinctes",
+    "researchCoverageHelp": "Les sources communes ne prouvent pas un accord factuel. Des extraits différents ne prouvent pas une contradiction.",
+    "researchAngles": "Angles de recherche :",
+    "researchDifferent": "Extraits différents à examiner"
   }
 }

@@ -35,3 +35,10 @@ assert.ok(documentXml.includes("One &amp; two")&&documentXml.includes("&lt;scrip
 assert.doesNotMatch(documentXml,/<script>|<w:instrText|<w:altChunk/);
 assert.throws(()=>assertArtifactXmlText("\u0000"));
 assert.throws(()=>artifactDocxEntries({...version,content:"Bad\u000b"}));
+
+const {renderArtifactPdfBytes}=await import("../lib/reporting/professional-pdf-v2.ts");
+const pdf=Buffer.from(renderArtifactPdfBytes({title:"QA PDF",revision:3,content:"Début\n\n"+Array.from({length:120},(_,i)=>"Line "+i).join("\n")+"\nEnd (safe)"})).toString("latin1");
+assert.ok(pdf.startsWith("%PDF-1.4")&&pdf.includes("Line 119")&&pdf.includes("End \\(safe\\)")&&pdf.includes("/Count 3"));
+assert.throws(()=>renderArtifactPdfBytes({title:"QA",revision:1,content:"日本語"}),/ARTIFACT_PDF_UNSUPPORTED_CHARACTER/);
+const studio=readFileSync("components/chat/assistant-artifact-studio.tsx","utf8");
+assert.match(studio,/formatSelection/);assert.match(studio,/<CollaborationFormattedText content=\{content\}/);

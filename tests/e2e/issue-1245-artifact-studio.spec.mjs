@@ -71,11 +71,19 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await studio.locator("[data-artifact-evidence] summary").click();
       if(scope==="enterprise"){await expect(studio.getByText("QA1245 verified source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 changed source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 hidden archived source",{exact:true})).toHaveCount(0);}
       await studio.locator("[data-artifact-content]").fill("Browser saved version");
+      await studio.locator("[data-artifact-content]").evaluate(node=>node.setSelectionRange(0,7));
+      await studio.getByRole("button",{name:/^(Gras|Bold)$/}).click();
+      await expect(studio.locator("[data-artifact-content]")).toHaveValue("**Browser** saved version");
+      await studio.getByRole("button",{name:/Aperçu formaté|Formatted preview/}).click();
+      await expect(studio.locator("[data-artifact-preview] strong")).toHaveText("Browser");
+      await studio.locator("[data-artifact-content]").fill("Browser saved version");
       await studio.getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(3);
       const download=page.waitForEvent("download");await studio.getByRole("button",{name:"JSON (.json)"}).click();expect((await download).suggestedFilename()).toBe("QA1245-document-v3.json");
       const wordDownload=page.waitForEvent("download");await studio.getByRole("button",{name:"Word (.docx)",exact:true}).click();const word=await wordDownload;expect(word.suggestedFilename()).toBe("QA1245-document-v3.docx");
       const wordBytes=await (await import("node:fs/promises")).readFile(await word.path());expect(wordBytes.readUInt32LE(0)).toBe(0x04034b50);expect(wordBytes.includes(Buffer.from("word/document.xml"))).toBe(true);expect(wordBytes.includes(Buffer.from("Browser saved version"))).toBe(true);
+      const pdfDownload=page.waitForEvent("download");await studio.getByRole("button",{name:"PDF (.pdf)",exact:true}).click();const pdfFile=await pdfDownload;expect(pdfFile.suggestedFilename()).toBe("QA1245-document-v3.pdf");
+      const pdfBytes=await (await import("node:fs/promises")).readFile(await pdfFile.path());expect(pdfBytes.subarray(0,8).toString()).toBe("%PDF-1.4");expect(pdfBytes.includes(Buffer.from("Browser saved version"))).toBe(true);
       expect(await page.evaluate(()=>window.__qa1245)).toBeUndefined();
       for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);}
       await page.reload();

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { translate } from "@/lib/i18n";
 import { toastSuccess } from "@/lib/client-toast";
 import type { ArtifactScope } from "@/lib/ai/assistant-artifact-contract";
-import { ASSISTANT_RESEARCH_ENDPOINT,researchReportText,type ResearchReport } from "@/lib/ai/assistant-research-contract";
+import { ASSISTANT_RESEARCH_ENDPOINT,researchReportText,researchCoverage,type ResearchReport } from "@/lib/ai/assistant-research-contract";
 export function AssistantResearchPanel({scope,messageId,locale,disabled,onAppend,remaining}:{scope:ArtifactScope;messageId:string;locale:string;disabled:boolean;onAppend:(report:string)=>void;remaining:number}){
   const t=(key:string)=>translate(locale,"assistantArtifact."+key);
   const [first,setFirst]=useState(""),[second,setSecond]=useState(""),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[report,setReport]=useState<ResearchReport|null>(null),[added,setAdded]=useState(false);
@@ -23,6 +23,7 @@ export function AssistantResearchPanel({scope,messageId,locale,disabled,onAppend
     finally{if(request.current===controller){request.current=null;if(!controller.signal.aborted)setBusy(false);}}
   }
   const reportText=report?researchReportText(report,locale):"";
+  const coverage=report?researchCoverage(report):[];
   return <details data-assistant-research className="min-w-0 rounded-lg border border-dtsc-border p-3">
     <summary className="cursor-pointer font-semibold text-dtsc-ink">{t("researchTitle")}</summary>
     <p className="mt-2 text-xs text-dtsc-muted">{t("researchHelp")}</p>
@@ -42,6 +43,7 @@ export function AssistantResearchPanel({scope,messageId,locale,disabled,onAppend
         <p className="text-xs">{t(step.status==="success"?(step.hits.length?"researchFound":"researchEmpty"):"researchStepFailed")}{step.hits.length?" ("+step.hits.length+")":""}</p>
         {step.hits.map(hit=><div key={hit.url} className="min-w-0 border-t border-dtsc-border pt-2 text-sm"><a href={hit.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="font-semibold underline">{hit.title}</a><p className="text-xs text-dtsc-muted">{hit.url}</p><p>{hit.description}</p>{hit.age?<p className="text-xs text-dtsc-muted">{hit.age}</p>:null}</div>)}
       </div>)}
+      {coverage.length?<div data-research-coverage className="min-w-0 rounded-lg border border-dtsc-border p-2"><p className="font-semibold">{t("researchCoverage")} · {coverage.length}</p><p className="text-xs text-dtsc-muted">{t("researchCoverageHelp")}</p><ul className="mt-2 space-y-2">{coverage.map(item=><li key={item.hit.url} className="min-w-0 [overflow-wrap:anywhere]"><p className="text-sm font-medium">{item.hit.title}</p><p className="text-xs">{t("researchAngles")} {item.steps.join(", ")}{item.differentExcerpts?" · "+t("researchDifferent"):""}</p></li>)}</ul></div>:null}
       {report.status!=="unavailable"?<><Button type="button" variant="outline" disabled={disabled||added||reportText.length>remaining} onClick={()=>{onAppend(reportText);setAdded(true);toastSuccess(t("researchAdded"));}}>{t(added?"researchAdded":"researchAppend")}</Button>{reportText.length>remaining&&!added?<p className="text-xs text-dtsc-muted">{t("researchLimit")}</p>:null}</>:null}
     </section>:null}
   </details>;
