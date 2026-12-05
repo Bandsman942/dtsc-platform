@@ -25,8 +25,9 @@ const zones: Array<{ pattern: RegExp; zone: string }> = [
 const sensitiveQueryPattern = /(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|\b(?:mot de passe|password|num[eé]ro de carte|mon compte bancaire|dossier patient|identifiant personnel)\b|\bsk-[a-z\d_-]{18,}\b)/i;
 
 export function detectPublicChatMcpIntent(content: string): PublicChatMcpIntent | null {
-  const text = content.trim().slice(0, 1000);
-  if (!text || sensitiveQueryPattern.test(text)) return null;
+  const text = content.trim();
+  if (!text || text.length > 1000 || sensitiveQueryPattern.test(text)) return null;
+  if (/(?:sans (?:recherche|chercher|consulter)|ne (?:cherche|recherche|consulte) pas|without (?:searching|browsing)|do not (?:search|browse))/i.test(text)) return null;
 
   const implicitNow = /(?:quelle?\s+heure\s+est[-\s]?il|what\s+time\s+is\s+it|il\s+est\s+quelle?\s+heure)/i.test(text);
   const asksCurrentTime = implicitNow || (
@@ -40,13 +41,14 @@ export function detectPublicChatMcpIntent(content: string): PublicChatMcpIntent 
   if (asksCurrentTime && text.length <= 260) {
     const specified = zones.find((entry) => entry.pattern.test(text));
     // Do not silently answer Kinshasa if another unknown city was requested.
-    const hasUnknownLocation = /(?:\s(?:à|au|aux|in)\s+)([A-ZÀ-ÖØ-Ý][\p{L}\s-]{2,30})\s*\??$/u.test(text) && !specified;
+    const hasUnknownLocation = /(?:\s(?:à|au|aux|in)\s+)([\p{L}][\p{L}\s-]{1,40})\s*\??$/iu.test(text) && !specified;
     if (!hasUnknownLocation) {
       return { toolCode: "MCP_TIME_GET_CURRENT_TIME", args: { timezone: specified?.zone || "Africa/Kinshasa" } };
     }
   }
 
-  const news = /(?:\bactualit[eé]s?\b|\bnouvelles?\b|\bnews\b)/i.test(text) &&
+  const directNewsQuestion = /^(?:quelles?\s+sont\s+les\s+actualit[eé]s?|what\s+(?:is|are)\s+the\s+news)\s+(?:[\p{L}\p{N}’'-]+\s+){0,4}(?:de|du|des|sur|en|about|in|of)\s+\S/iu.test(text);
+  const news = directNewsQuestion || /(?:\bactualit[eé]s?\b|\bnouvelles?\b|\bnews\b)/i.test(text) &&
     /(?:\b(?:derni[eè]res?|r[eé]centes?|aujourd['’]hui|latest|breaking)\b|\b(?:sur|concernant|about|of)\b)/i.test(text);
   const explicitWeb = /\b(?:cherche|recherche|rechercher|chercher|trouve|trouver|search|look\s+up|find)\b.{0,70}\b(?:web|internet|en ligne|online|brave)\b/i.test(text) ||
     /^\s*(?:recherche\s+web|cherche\s+(?:sur\s+)?(?:internet|web)|search\s+(?:the\s+)?web)\b/i.test(text);

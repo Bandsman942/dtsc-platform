@@ -6,6 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { collaborationExperienceT } from "@/lib/collaboration-experience-i18n";
 import { cn } from "@/lib/utils";
+import { COLLABORATION_TEXT_LIMIT, parseCollaborationText, serializeCollaborationTable, spreadsheetTextToMarkdown, newCollaborationDraftHistory, recordCollaborationDraft, stepCollaborationDraft } from "@/lib/collaboration-text-format";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { collaborationTextToEditorHtml, richClipboardToText } from "@/lib/collaboration-clipboard";
+import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 
 type VoicePayload = { blob: Blob; durationMs: number; waveform: number[] };
 type VoiceCapabilities = { enabled: boolean; maxDurationSeconds: number; maxFileSizeBytes: number };
@@ -106,6 +110,12 @@ export function VoiceConversationComposer({
   const [recordingMs, setRecordingMs] = useState(0);
   const [voiceCapabilities, setVoiceCapabilities] = useState<VoiceCapabilities>(DEFAULT_VOICE_CAPABILITIES);
   const [aiOpen, setAiOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
+  const [history, setHistory] = useState(() => newCollaborationDraftHistory(value));
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [colorOpen, setColorOpen] = useState(false);
+  const [visualDraft, setVisualDraft] = useState<{source:string; html:string; initial:string; edited:string | null; changed:boolean} | null>(null);
+  const [tableDraft, setTableDraft] = useState<{ source: string; start: number; end: number; rows: string[][] } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [replyContext, setReplyContext] = useState("");
   const [agentInstruction, setAgentInstruction] = useState("");
@@ -119,6 +129,90 @@ export function VoiceConversationComposer({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const aiLocale = labels?.send === "Send" ? "en" : "fr";
   const aiT = (key: Parameters<typeof collaborationExperienceT>[1]) => collaborationExperienceT(aiLocale, key);
+
+  // Parent-driven changes (successful send, mention insertion, group state)
+  // must not allow undo to resurrect a message that has already been sent.
+  useEffect(() => {
+    setHistory(current => current.current === value ? current : newCollaborationDraftHistory(value));
+  }, [value]);
+
+  function updateDraft(next: string) {
+    setHistory(current => recordCollaborationDraft(current, value, next));
+    onChange(next);
+  }
+
+  function moveHistory(direction: "undo" | "redo") {
+    if (disabled || sending || aiBusy) return;
+    const next = stepCollaborationDraft(history, value, direction);
+    setHistory(next);
+    if (next.current !== value) onChange(next.current);
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  }
+
+  function insertFormatting(prefix: string, suffix = "", fallback = "") {
+    const field = textareaRef.current;
+    if (!field || disabled || sending || aiBusy) return;
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    const selected = value.slice(start, end) || fallback;
+    const inserted = prefix + selected + suffix;
+    const next = value.slice(0, start) + inserted + value.slice(end);
+    if (next.length > COLLABORATION_TEXT_LIMIT) { onError?.(aiT("formatMessageTooLong")); return; }
+    updateDraft(next);
+    window.requestAnimationFrame(() => {
+      field.focus();
+      field.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
+    });
+  }
+
+  const textTooLong = value.length > COLLABORATION_TEXT_LIMIT;
+  const tableMarkdown = tableDraft ? serializeCollaborationTable(tableDraft.rows) : null;
+  const tableResult = tableDraft && tableMarkdown !== null
+    ? tableDraft.source.slice(0, tableDraft.start) + "\n" + tableMarkdown + "\n" + tableDraft.source.slice(tableDraft.end)
+    : null;
+  const tableCanApply = Boolean(tableDraft && tableResult !== null && tableResult.length <= COLLABORATION_TEXT_LIMIT && value === tableDraft.source && !disabled && !sending && !aiBusy);
+
+  function openVisualEditor() {
+    if (disabled || sending || aiBusy) return;
+    const html = collaborationTextToEditorHtml(value);
+    setVisualDraft({source:value,html,initial:html,edited:value,changed:false});
+  }
+
+  function openTableEditor() {
+    const field = textareaRef.current;
+    if (!field || disabled || sending || aiBusy) return;
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    const selected = value.slice(start, end).trim();
+    const blocks = selected ? parseCollaborationText(selected) : [];
+    const table = blocks.length === 1 && blocks[0].kind === "table" ? blocks[0] : null;
+    if (table && table.rows.length > 30) { onError?.(aiT("formatTableLimit")); return; }
+    setTableDraft({
+      source: value,
+      start: table ? start : end,
+      end,
+      rows: table ? [table.header, ...table.rows] : [["", ""], ["", ""]],
+    });
+  }
+
+  function updateTableCell(row: number, column: number, cell: string) {
+    setTableDraft(current => current ? { ...current, rows: current.rows.map((cells, index) => index === row ? cells.map((value, index) => index === column ? cell : value) : cells) } : null);
+  }
+
+  function resizeTable(axis: "row" | "column", delta: 1 | -1) {
+    setTableDraft(current => {
+      if (!current) return current;
+      const rows = current.rows;
+      if (axis === "row") {
+        if (delta > 0 && rows.length < 31) return { ...current, rows: [...rows, rows[0].map(() => "")] };
+        if (delta < 0 && rows.length > 2 && rows[rows.length - 1].every(cell => !cell.trim())) return { ...current, rows: rows.slice(0, -1) };
+      } else {
+        if (delta > 0 && rows[0].length < 12) return { ...current, rows: rows.map(row => [...row, ""]) };
+        if (delta < 0 && rows[0].length > 2 && rows.every(row => !row[row.length - 1].trim())) return { ...current, rows: rows.map(row => row.slice(0, -1)) };
+      }
+      return current;
+    });
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -134,7 +228,9 @@ export function VoiceConversationComposer({
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
     mountedRef.current = false;
     cancelledRef.current = true;
     const recorder = recorderRef.current;
@@ -144,6 +240,7 @@ export function VoiceConversationComposer({
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     recorderRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -202,7 +299,8 @@ export function VoiceConversationComposer({
       });
       const body = await response.json().catch(() => null) as { content?: string; message?: string } | null;
       if (!response.ok || !body?.content) throw new Error(body?.message || aiT("aiComposeError"));
-      onChange(body.content);
+      if (!mountedRef.current) return;
+      updateDraft(body.content);
       setAiOpen(false);
       if (action === "PROPOSE_REPLY") setReplyContext("");
       window.requestAnimationFrame(() => textareaRef.current?.focus());
@@ -231,7 +329,8 @@ export function VoiceConversationComposer({
       }
       const content = await readTextResponse(response);
       if (!content) throw new Error(aiT("aiComposeError"));
-      onChange(content);
+      if (!mountedRef.current) return;
+      updateDraft(content);
       setAgentInstruction("");
       setAiOpen(false);
       window.requestAnimationFrame(() => textareaRef.current?.focus());
@@ -280,6 +379,7 @@ export function VoiceConversationComposer({
         },
         video: false,
       });
+      if (!mountedRef.current) { stream.getTracks().forEach(track => track.stop()); return; }
       const audioTrack = stream.getAudioTracks()[0];
       if (!audioTrack || audioTrack.readyState !== "live") throw new DOMException("Microphone unavailable", "NotReadableError");
 
@@ -373,25 +473,70 @@ export function VoiceConversationComposer({
           </div>
         ) : (
           <form
-            onSubmit={(event) => { event.preventDefault(); if (value.trim()) void onSendText(); }}
+            onSubmit={(event) => { event.preventDefault(); if (value.trim() && !textTooLong && !disabled && !sending && !aiBusy) void onSendText(); }}
             className="min-w-0 rounded-[1.55rem] border border-dtsc-border bg-dtsc-page p-2 shadow-[0_8px_28px_rgba(0,43,91,0.08)] focus-within:border-cyan-400/60 focus-within:shadow-[0_10px_34px_rgba(6,182,212,0.10)]"
           >
+            <div className="flex min-w-0 flex-wrap items-center gap-1 px-1">
+              <Button type="button" variant="ghost" size="sm" disabled={disabled || sending} aria-expanded={formatOpen} onClick={() => setFormatOpen(current => !current)}>{aiT("formatMessage")}</Button>
+              {formatOpen ? <>
+                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending || aiBusy || history.current !== value || !history.past.length} aria-label={aiT("formatUndo")} title={aiT("formatUndo")} onMouseDown={event => event.preventDefault()} onClick={() => moveHistory("undo")}>↶</Button>
+                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending || aiBusy || history.current !== value || !history.future.length} aria-label={aiT("formatRedo")} title={aiT("formatRedo")} onMouseDown={event => event.preventDefault()} onClick={() => moveHistory("redo")}>↷</Button>
+                {([{ label: "formatBold", symbol: "B", prefix: "**", suffix: "**" }, { label: "formatItalic", symbol: "I", prefix: "*", suffix: "*" }, { label: "formatStrike", symbol: "S", prefix: "~~", suffix: "~~" }, { label: "formatUnderline", symbol: "U", prefix: "++", suffix: "++" }, { label: "formatHighlight", symbol: "▧", prefix: "==", suffix: "==" }] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix, item.suffix)}>{item.symbol}</Button>)}
+                {([{label:"formatHeading", symbol:"H", prefix:"\n## ", suffix:"\n"}, {label:"formatList",symbol:"•",prefix:"\n- ",suffix:"\n"}, {label:"formatNumberedList",symbol:"1.",prefix:"\n1. ",suffix:"\n"}, {label:"formatQuote",symbol:"❝",prefix:"\n> ",suffix:"\n"}, {label:"formatChecklist",symbol:"☐",prefix:"\n- [ ] ",suffix:"\n"}, {label:"formatCode",symbol:"<>",prefix:"`",suffix:"`"}] as const).map(item => <Button key={item.label} type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending} aria-label={aiT(item.label)} title={aiT(item.label)} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(item.prefix,item.suffix)}>{item.symbol}</Button>)}
+                <Button type="button" variant="ghost" size="sm" disabled={disabled || sending} onMouseDown={event => event.preventDefault()} onClick={openTableEditor}>{aiT("formatTable")}</Button>
+                <Button type="button" variant="ghost" size="sm" disabled={disabled || sending || aiBusy} aria-expanded={colorOpen} onMouseDown={event => event.preventDefault()} onClick={() => setColorOpen(current => !current)}>{aiT("formatColors")}</Button>
+                {colorOpen ? <div className="flex flex-wrap gap-1" role="group" aria-label={aiT("formatColors")}>
+                  {([{color:"blue", label:"formatColorBlue", css:"bg-blue-100 text-blue-900"},{color:"green",label:"formatColorGreen",css:"bg-emerald-100 text-emerald-900"},{color:"red",label:"formatColorRed",css:"bg-rose-100 text-rose-900"},{color:"amber",label:"formatColorAmber",css:"bg-amber-100 text-amber-900"},{color:"violet",label:"formatColorViolet",css:"bg-violet-100 text-violet-900"}] as const).map(item => <Button key={item.color} type="button" variant="ghost" size="icon" className={cn("h-10 w-10 shrink-0",item.css)} aria-label={aiT(item.label)} title={aiT(item.label)} disabled={disabled || sending || aiBusy} onMouseDown={event => event.preventDefault()} onClick={() => insertFormatting(`[[color:${item.color}]]`,"[[/color]]")}>A</Button>)}
+                </div> : null}
+                <Button type="button" variant="ghost" size="sm" disabled={disabled || sending || aiBusy} title={aiT("formatMathHelp")} aria-label={aiT("formatMath")} onMouseDown={event=>event.preventDefault()} onClick={()=>insertFormatting("[[math:","]]", "x^{2}+1")}>∑</Button>
+                <Button type="button" variant="ghost" size="sm" disabled={disabled || sending || aiBusy} onClick={openVisualEditor}>{aiT("formatVisualEditor")}</Button>
+                <Button type="button" variant="ghost" size="sm" disabled={!value.trim()} onClick={() => setPreviewOpen(true)}>{aiT("formatPreview")}</Button>
+              </> : null}
+            </div>
             <textarea
               ref={textareaRef}
               value={value}
-              onChange={(event) => onChange(event.target.value)}
+              onChange={(event) => updateDraft(event.target.value)}
+              onPaste={(event) => {
+                const plain = event.clipboardData.getData("text/plain");
+                const html = event.clipboardData.getData("text/html");
+                const markdown = richClipboardToText(html, event.currentTarget.ownerDocument) || spreadsheetTextToMarkdown(plain);
+                if (!markdown) return;
+                event.preventDefault();
+                const field = event.currentTarget;
+                const start = field.selectionStart;
+                const next = value.slice(0, start) + "\n" + markdown + "\n" + value.slice(field.selectionEnd);
+                if (next.length > COLLABORATION_TEXT_LIMIT) { onError?.(aiT("formatMessageTooLong")); return; }
+                updateDraft(next);
+                window.requestAnimationFrame(() => field.setSelectionRange(start + markdown.length + 2, start + markdown.length + 2));
+              }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && value.trim()) {
+                if (event.nativeEvent.isComposing) return;
+                if ((event.ctrlKey || event.metaKey) && ["z", "y"].includes(event.key.toLowerCase())) {
+                  event.preventDefault();
+                  moveHistory(event.key.toLowerCase() === "y" || event.shiftKey ? "redo" : "undo");
+                  return;
+                }
+                if ((event.ctrlKey || event.metaKey) && ["b", "i", "u"].includes(event.key.toLowerCase())) {
+                  event.preventDefault();
+                  const marker = event.key.toLowerCase() === "b" ? "**" : event.key.toLowerCase() === "u" ? "++" : "*";
+                  insertFormatting(marker, marker);
+                  return;
+                }
+                if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && value.trim() && !textTooLong && !disabled && !sending && !aiBusy) {
                   event.preventDefault();
                   void onSendText();
                 }
               }}
               rows={1}
+              maxLength={COLLABORATION_TEXT_LIMIT}
+              aria-invalid={textTooLong}
               placeholder={placeholder}
               className="max-h-44 min-h-12 w-full resize-none bg-transparent px-3 py-2.5 text-base leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted"
-              disabled={disabled || sending}
+              disabled={disabled || sending || aiBusy}
               aria-label={placeholder}
             />
+            {textTooLong ? <p role="alert" className="px-3 text-xs text-red-600 dark:text-red-300">{aiT("formatMessageTooLong")}</p> : null}
             <div className="mt-1 flex min-w-0 items-center justify-between gap-2 border-t border-dtsc-border/70 px-1 pt-1.5">
               <Button
                 type="button"
@@ -407,7 +552,7 @@ export function VoiceConversationComposer({
               </Button>
               <div className="flex min-w-0 items-center gap-1.5">
                 {value.trim() ? (
-                  <Button type="submit" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white" disabled={disabled || sending} aria-label={labels?.send || "Envoyer"}>
+                  <Button type="submit" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white" disabled={disabled || sending || aiBusy || textTooLong} aria-label={labels?.send || "Envoyer"}>
                     <Send className="h-4 w-4" />
                   </Button>
                 ) : (
@@ -429,6 +574,46 @@ export function VoiceConversationComposer({
         )}
       </div>
 
+      <Dialog open={Boolean(visualDraft)} onClose={() => setVisualDraft(null)} title={aiT("formatVisualEditor")} description={aiT("formatVisualEditorHelp")} presentation="editor">
+        {visualDraft ? <div className="grid min-w-0 gap-3">
+          <RichTextEditor textName="collaborationVisualText" htmlName="collaborationVisualHtml" placeholder={aiT("formatVisualEditor")} defaultValue={visualDraft.initial} collaborationMode={{locale:aiLocale}} minHeightClassName="min-h-44" maxHeightClassName="max-h-[52dvh]" disabled={disabled || sending || aiBusy} onContentChange={({html,text}) => setVisualDraft(current => current ? {...current, html, changed:true, edited: !text.trim() && !html.includes("<table") ? "" : richClipboardToText(html,document)} : null)} />
+          {visualDraft.edited === null || value !== visualDraft.source ? <p role="alert" className="text-sm text-dtsc-muted">{aiT(value !== visualDraft.source ? "formatDraftChanged" : "formatVisualInvalid")}</p> : null}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setVisualDraft(null)}>{labels?.cancel || aiT("cancel")}</Button>
+            <Button type="button" disabled={visualDraft.edited === null || value !== visualDraft.source || disabled || sending || aiBusy} onClick={() => { if (visualDraft.edited !== null && value === visualDraft.source) { if(visualDraft.changed) updateDraft(visualDraft.edited); setVisualDraft(null); } }}>{aiT("formatVisualApply")}</Button>
+          </div>
+        </div> : null}
+      </Dialog>
+      <Dialog open={previewOpen} onClose={() => setPreviewOpen(false)} title={aiT("formatPreview")} presentation="editor">
+        <div className="min-w-0 max-w-full text-dtsc-ink"><CollaborationFormattedText content={value} /></div>
+      </Dialog>
+      <Dialog open={Boolean(tableDraft)} onClose={() => setTableDraft(null)} title={aiT("formatTable")} description={aiT("formatTableHelp")} presentation="editor">
+        {tableDraft ? <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+          <div className="flex min-w-0 flex-wrap gap-1" data-responsive-actions>
+            <Button type="button" size="sm" variant="outline" disabled={tableDraft.rows.length >= 31} onClick={() => resizeTable("row",1)}>{aiT("formatAddRow")}</Button>
+            <Button type="button" size="sm" variant="outline" disabled={tableDraft.rows.length <= 2 || tableDraft.rows[tableDraft.rows.length-1].some(cell => cell.trim())} onClick={() => resizeTable("row",-1)}>{aiT("formatRemoveRow")}</Button>
+            <Button type="button" size="sm" variant="outline" disabled={tableDraft.rows[0].length >= 12} onClick={() => resizeTable("column",1)}>{aiT("formatAddColumn")}</Button>
+            <Button type="button" size="sm" variant="outline" disabled={tableDraft.rows[0].length <= 2 || tableDraft.rows.some(row => row[row.length-1].trim())} onClick={() => resizeTable("column",-1)}>{aiT("formatRemoveColumn")}</Button>
+          </div>
+          <div data-horizontal-rail data-no-group-swipe tabIndex={0} aria-label={aiT("formatTable")} className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-dtsc-border">
+            <table className="w-full border-collapse text-sm">
+              <tbody>{tableDraft.rows.map((row, rowIndex) => <tr key={rowIndex} className={rowIndex === 0 ? "bg-dtsc-soft" : "border-t border-dtsc-border"}>
+                {row.map((cell, columnIndex) => {
+                  const Cell = rowIndex === 0 ? "th" : "td";
+                  return <Cell key={columnIndex} scope={rowIndex === 0 ? "col" : undefined} className="border-r border-dtsc-border p-1 last:border-r-0">
+                    <input type="text" value={cell} maxLength={COLLABORATION_TEXT_LIMIT} aria-label={`${aiT(rowIndex === 0 ? "formatHeaderCell" : "formatCell")} ${rowIndex + 1} · ${columnIndex + 1}`} onChange={event => updateTableCell(rowIndex, columnIndex, event.target.value)} className="min-h-11 w-28 max-w-full rounded border border-dtsc-border bg-dtsc-page px-2 text-dtsc-ink focus-visible:outline focus-visible:outline-2" />
+                  </Cell>;
+                })}
+              </tr>)}</tbody>
+            </table>
+          </div>
+          {!tableCanApply ? <p role="status" className="text-sm text-dtsc-muted">{aiT(value !== tableDraft.source ? "formatDraftChanged" : "formatTableInvalid")}</p> : null}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setTableDraft(null)}>{labels?.cancel || aiT("cancel")}</Button>
+            <Button type="button" disabled={!tableCanApply} onClick={() => { if (tableCanApply && tableResult !== null) { updateDraft(tableResult); setTableDraft(null); } }}>{aiT("formatApplyTable")}</Button>
+          </div>
+        </div> : null}
+      </Dialog>
       <Dialog
         open={aiOpen}
         onClose={() => !aiBusy && setAiOpen(false)}

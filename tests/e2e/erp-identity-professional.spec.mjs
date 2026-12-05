@@ -9,25 +9,40 @@ async function signIn(page, email, password, next = "/dashboard") {
   await page.goto(`/auth/sign-in?next=${encodeURIComponent(next)}`);
   const emailInput = page.locator('input[name="email"]');
   await emailInput.fill(email);
+  await page.locator('input[name="password"]').fill(password);
   const organization = page.locator('select[name="organizationId"]');
+  // Workspace discovery is credential-authenticated and explicitly requested.
+  // Blurring the email alone no longer performs an account-enumerating lookup.
+  const discover = page.getByRole("button", { name: /^(Charger mes espaces|Find my spaces)$/i });
+  await expect(discover).toBeEnabled();
+  const lookupPromise = page.waitForResponse((response) => response.url().endsWith("/api/auth/organizations") && response.request().method() === "POST", { timeout: 15_000 });
+  await discover.click();
+  const lookupResponse = await lookupPromise;
+  expect(lookupResponse.ok(), `Organisation lookup failed with ${lookupResponse.status()}`).toBeTruthy();
+  const lookupBody = await lookupResponse.json();
+  expect(Array.isArray(lookupBody.organizations)).toBeTruthy();
 
   if (email === process.env.E2E_ADMIN_EMAIL) {
-    const lookupPromise = page.waitForResponse((response) => response.url().endsWith("/api/auth/organizations") && response.request().method() === "POST");
-    await emailInput.blur();
-    const lookupResponse = await lookupPromise;
-    expect(lookupResponse.ok(), `Organisation lookup failed with ${lookupResponse.status()}`).toBeTruthy();
-    const lookupBody = await lookupResponse.json().catch(() => ({ organizations: [] }));
-    expect(Array.isArray(lookupBody.organizations)).toBeTruthy();
     expect(lookupBody.organizations.some((item) => item.id === organizationId), `Organisation ${organizationId} is missing from authenticated login choices`).toBeTruthy();
     await expect(organization.locator(`option[value="${organizationId}"]`)).toHaveCount(1);
     await organization.selectOption(organizationId);
   } else {
-    await emailInput.blur();
+    await organization.selectOption("");
   }
 
-  await page.locator('input[name="password"]').fill(password);
+  const signInResponse = page.waitForResponse((response) => response.url().endsWith("/api/auth/sign-in") && response.request().method() === "POST", { timeout: 15_000 });
   await page.getByRole("button", { name: /connexion|se connecter/i }).click();
-  await page.waitForLoadState("networkidle");
+  const response = await signInResponse;
+  expect(response.ok(), `Sign-in failed with ${response.status()}`).toBeTruthy();
+  await page.waitForURL((url) => !url.pathname.startsWith("/auth/"), { timeout: 15_000 });
+  // The browser may discard the fetch body as soon as the app navigates.
+  // Verify the actual registered session instead: an MFA challenge alone must
+  // neither navigate out of authentication nor grant this protected endpoint.
+  const sessionResponse = await page.request.get("/api/account/security/sessions");
+  expect(sessionResponse.ok(), `Session verification failed with ${sessionResponse.status()}`).toBeTruthy();
+  const session = await sessionResponse.json();
+  expect(session.currentSessionRegistered).toBe(true);
+  expect(session.sessions.some((item) => item.current === true)).toBe(true);
 }
 
 async function api(page, method, path, data) {
@@ -40,6 +55,33 @@ async function api(page, method, path, data) {
 test.describe("ERP professionnel et identité relationnelle", () => {
   test.describe.configure({ mode: "serial" });
   test.skip(!configured, "Secrets E2E authentifiés non configurés dans GitHub/Production.");
+
+  test.beforeEach(async ({ request }) => {
+    const token = process.env.CI_REDIS_REST_TOKEN;
+    if (!token) return;
+    const base = new URL(process.env.E2E_BASE_URL);
+    const db = new URL(process.env.DATABASE_URL);
+    const redis = process.env.UPSTASH_REDIS_REST_URL;
+    if (process.env.CI !== "true" ||
+        !["localhost", "127.0.0.1"].includes(base.hostname) ||
+        !["localhost", "127.0.0.1"].includes(db.hostname) ||
+        db.pathname !== "/dtsc_browser_acceptance" ||
+        organizationId !== "e2e-erp-professional-org" ||
+        redis !== "http://127.0.0.1:8079" ||
+        token !== process.env.UPSTASH_REDIS_REST_TOKEN ||
+        !/^dtsc-ci-\d+-\d+$/.test(token)) {
+      throw new Error("Redis reset requires the canonical disposable CI fixture");
+    }
+    // Eleven UI logins share one runner IP. Each test gets a fresh disposable
+    // Redis budget; the real eight-attempt policy and business DB stay intact.
+    const response = await request.post(redis + "/", {
+      headers: { authorization: "Bearer " + token },
+      data: ["FLUSHDB"],
+      maxRedirects: 0,
+    });
+    expect(response.ok(), "Disposable Redis reset must succeed").toBeTruthy();
+    expect((await response.json()).result).toBe("OK");
+  });
 
   test("administration entreprise #475 : configuration, départements, sécurité et mobile", async ({ browser }) => {
     const admin = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -67,8 +109,8 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     await expect(createDialog).toBeVisible();
     await createDialog.getByLabel(/nom en français/i).fill(departmentName);
     await createDialog.getByLabel(/nom en anglais/i).fill(`E2E Department ${Date.now()}`);
-    await createDialog.getByLabel(/^responsable$/i).selectOption({ index: 1 });
-    await createDialog.getByLabel(/^description$/i).fill("Département éphémère utilisé uniquement pour la recette navigateur authentifiée du hotfix 475.");
+    await createDialog.getByRole("combobox", { name: /^responsable\b/i }).selectOption({ index: 1 });
+    await createDialog.getByRole("textbox", { name: /^description\b/i }).fill("Département éphémère utilisé uniquement pour la recette navigateur authentifiée du hotfix 475.");
 
     const createResponsePromise = admin.waitForResponse((response) =>
       response.url().includes(`/api/enterprise/${organizationId}/administration/departments`) &&
@@ -78,6 +120,13 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     const createResponse = await createResponsePromise;
     expect(createResponse.ok(), `Création département échouée avec ${createResponse.status()}`).toBeTruthy();
     await expect(admin.getByText(/département enregistré/i).first()).toBeVisible();
+
+    // The current create flow opens the saved department's detail immediately.
+    // Verify and close it before testing the separate list-to-detail path.
+    const createdDetail = admin.getByRole("dialog").last();
+    await expect(createdDetail.getByText(departmentName, { exact: true })).toBeVisible();
+    await createdDetail.getByRole("button", { name: /^fermer$/i }).click();
+    await expect(admin.getByRole("dialog")).toHaveCount(0);
 
     const departmentCard = admin.getByRole("button", { name: new RegExp(departmentName, "i") }).first();
     await expect(departmentCard).toBeVisible();

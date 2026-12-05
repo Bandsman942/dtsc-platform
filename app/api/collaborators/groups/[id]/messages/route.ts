@@ -294,6 +294,10 @@ export async function POST(req: Request, { params }: Params) {
         },
       });
     }
+    if (parsed.data.messageType === "TEXT") {
+      // Remove only the private draft corresponding exactly to this sent text.
+      await tx.collaborationPrivateDraft.deleteMany({ where: { memberId: member.id, content: parsed.data.content } });
+    }
     await tx.collaborationGroup.update({ where: { id }, data: { lastActivityAt: new Date() } });
     return tx.collaborationGroupMessage.findUniqueOrThrow({
       where: { id: savedMessage.id },

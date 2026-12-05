@@ -60,9 +60,16 @@ assert(turn.includes("toolCalls.length > 1") && turn.includes("requiresConfirmat
 
 assert(runtime.includes("providerContinuation: turn.providerContinuation"), "Runtime must carry continuation state on the canonical assistant tool-call turn");
 assert(runtime.includes("providerContinuationItemCount") && runtime.includes("hasOpaqueReasoningState"), "Runtime audit metadata must expose only safe continuation presence/count diagnostics");
-const executionIndex = runtime.indexOf("const execution = await executeAiTool");
 const continuationPushIndex = runtime.indexOf("providerContinuation: turn.providerContinuation");
-assert(continuationPushIndex >= 0 && executionIndex > continuationPushIndex, "Provider continuation must be validated and attached before any business tool execution");
+const modelToolLoopIndex = runtime.indexOf("for (const toolCall of canonicalToolCalls)");
+const executions = [...runtime.matchAll(/await executeAiTool\(/g)].map(match => match.index);
+const plannedReadStart = runtime.indexOf("if (isOperationalRiskAnalysis && input.currentStep === 0");
+const plannedReadEnd = runtime.indexOf("hasStructuredToolContext = hasStructuredToolContext || plannedReceiptCount > 0", plannedReadStart);
+const plannedReads = runtime.slice(plannedReadStart, plannedReadEnd);
+assert(continuationPushIndex >= 0 && modelToolLoopIndex > continuationPushIndex && executions.some(index => index > modelToolLoopIndex), "Provider continuation must precede model-originated tool execution");
+assert(executions.every(index => index > modelToolLoopIndex || (index > plannedReadStart && index < plannedReadEnd)), "No tool execution outside the verified model loop or bounded server read preflight");
+assert(plannedReadStart >= 0 && plannedReadEnd > plannedReadStart && plannedReads.includes("riskCodes.slice(0, Math.min(2, maxReadTools, input.budget.maxToolCalls))") && plannedReads.includes("input.toolCallCount === 0") && plannedReads.includes('role: "tool", toolCallId: plannedCallId') && !plannedReads.includes("providerContinuation"), "Server-originated reads must have bounded fresh-run structural receipts and must never fabricate provider continuation");
+assert(runtime.includes('entry.definition.mode === "READ" && riskToolSet.has(entry.definition.code)') && runtime.includes("selectRiskReadCodes(authorizedTools.map(entry => entry.definition))"), "Preflight cannot access mutating or unauthorized tools");
 
 assert(persistence.includes("parseAiProviderContinuationState") && persistence.includes("latestModelStep") && persistence.includes("providerContinuation: readProviderContinuation"), "Confirmation resume must recover bounded opaque continuation from existing server-only model-step metadata");
 assert(resume.includes("providerContinuation: execution.providerContinuation || undefined"), "Confirmed tool resume must restore the opaque provider continuation before its tool result");
