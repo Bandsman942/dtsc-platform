@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { translate } from "@/lib/i18n";
 import { toastSuccess } from "@/lib/client-toast";
-import { locateAssistantWidgets,replaceArtifactTable,type ArtifactTable } from "@/lib/ai/assistant-artifact-tables";
+import { locateAssistantWidgets,replaceArtifactTable,type ArtifactTable } from "@/lib/ai/assistant-rich-response";
 
 type Located=ReturnType<typeof locateAssistantWidgets>[number];
 export function AssistantArtifactTables({content,locale,readOnly,onChange}:{content:string;locale:string;readOnly:boolean;onChange:(content:string)=>void}){

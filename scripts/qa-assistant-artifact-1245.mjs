@@ -43,7 +43,7 @@ assert.throws(()=>renderArtifactPdfBytes({title:"QA",revision:1,content:"日本�
 const studio=readFileSync("components/chat/assistant-artifact-studio.tsx","utf8");
 assert.match(studio,/formatSelection/);assert.match(studio,/<CollaborationFormattedText content=\{content\}/);
 
-const {locateAssistantWidgets,replaceArtifactTable}=await import("../lib/ai/assistant-artifact-tables.ts");
+const {locateAssistantWidgets,replaceArtifactTable}=await import("../lib/ai/assistant-rich-response.ts");
 const fence="\x60\x60\x60";
 const table={kind:"table",title:"Amounts",context:"Synthetic",headers:["Ref","Amount"],rows:[["000123","12.3400"],["=1+1","-0.50"]]};
 const block=fence+"dtsc-widget\n"+JSON.stringify(table)+"\n"+fence;
