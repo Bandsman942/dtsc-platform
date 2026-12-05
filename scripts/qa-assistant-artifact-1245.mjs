@@ -100,7 +100,7 @@ assert.equal(artifactShareSchema.safeParse(share).success,true);
 for(const invalid of [{...share,confirmed:false},{...share,memberIds:["user-1","user-1"]},{...share,content:"forged"},{...share,organizationId:"foreign"},{...share,revision:0}])assert.equal(artifactShareSchema.safeParse(invalid).success,false);
 assert.equal(artifactShareText(version),version.title+" · v2\n\n"+version.content);
 const messageRoute=readFileSync("app/api/collaborators/groups/[id]/messages/route.ts","utf8");
-for(const token of ["authorizeArtifactShare(session,id,artifactShare)","checkArtifactShare(tx,session,id,artifactShare)","TransactionIsolationLevel.Serializable","!artifactShare && containsCollaborationMentionAll","message.artifact.share"])assert.ok(messageRoute.includes(token),token);
+for(const token of ["authorizeArtifactShare(session,id,artifactShare)","checkArtifactShare(tx,session,id,artifactShare)","TransactionIsolationLevel.Serializable","!artifactShare && !isPoll && containsCollaborationMentionAll","message.artifact.share"])assert.ok(messageRoute.includes(token),token);
 for(const token of ['visibility:"PRIVATE"','groupType:{in:["GROUP","PROJECT","DIRECT"]}','removedAt:null','artifactShareText(version)','input.memberIds','sourceWhere(scope,messageId,organizationId)'])assert.ok(route.includes(token),token);
 
 const {editArtifactWidget,appendArtifactWidget}=await import("../lib/ai/assistant-rich-response.ts");

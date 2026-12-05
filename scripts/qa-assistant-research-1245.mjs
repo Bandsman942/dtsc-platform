@@ -61,7 +61,7 @@ assert.equal(parseResearchSynthesis(synthReport,JSON.stringify({...synth,claims:
 assert.equal(parseResearchSynthesis(synthReport,JSON.stringify({...synth,contradictions:[{...synth.contradictions[0],second:{reference:1,quote:"Exact first excerpt"}}]})),null);
 assert.equal(parseResearchSynthesis(synthReport,JSON.stringify({...synth,claims:[{statement:"Forged",evidence:[{reference:40,quote:"Exact first excerpt"}]}]})),null);
 assert.match(researchSynthesisText(synthReport,synth,"en"),/Provisional AI synthesis/);
-assert.doesNotMatch(JSON.stringify(synthesisEvidence(synthReport)),/example\\.com|checkedAt|auditId|query/);
+assert.doesNotMatch(JSON.stringify(synthesisEvidence(synthReport)),/example\.(com|org)|checkedAt|auditId|query/);
 const synthInput={scope:"personal",messageId:"qa-1",expected:{id:"run-1",revision:1},confirmed:true};
 assert.equal(researchSynthesisInput.safeParse(synthInput).success,true);
 assert.equal(researchSynthesisInput.safeParse({...synthInput,excerpts:[]}).success,false);
