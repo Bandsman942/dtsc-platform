@@ -1,0 +1,118 @@
+"use client";
+
+import { FilePenLine } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { toastError, toastSuccess } from "@/lib/client-toast";
+import { translate } from "@/lib/i18n";
+import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, artifactExport, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
+
+export function AssistantArtifactOpen({ locale, onOpen }: { locale: string; onOpen: () => void }) {
+  const label = translate(locale, "assistantArtifact.open");
+  return <button type="button" data-assistant-artifact-open aria-label={label} title={label} onClick={onOpen} className="inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-xs font-semibold text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2"><FilePenLine aria-hidden="true" className="h-4 w-4" /><span>{label}</span></button>;
+}
+
+export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: { scope: ArtifactScope; messageId: string; locale: string; onClose: () => void }) {
+  const t = useCallback((key: string) => translate(locale, "assistantArtifact." + key), [locale]);
+  const [snapshot, setSnapshot] = useState<ArtifactSnapshot | null>(null);
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const busyRef = useRef(false);
+  const requestRef = useRef<AbortController | null>(null);
+  const dirty = snapshot !== null && (title !== (snapshot.selected?.title ?? t("defaultTitle")) || content !== (snapshot.selected?.content ?? snapshot.original));
+  const latest = !!snapshot && (snapshot.selected?.revision ?? 0) === snapshot.latestRevision;
+  const canSave = !!snapshot?.canEdit && latest && snapshot.latestRevision < ARTIFACT_VERSION_LIMIT && !!title.trim() && !!content.trim() && (dirty || !snapshot.selected);
+
+  const load = useCallback(async (revision?: number) => {
+    if (busyRef.current) return;
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setLoading(true); setError("");
+    try {
+      const query = new URLSearchParams({ scope, messageId });
+      if (revision) query.set("revision", String(revision));
+      const response = await fetch("/api/ai/artifacts?" + query, { cache: "no-store", signal: controller.signal });
+      const body = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok) { setError(t(body?.error === "CONTENT_TOO_LARGE" ? "large" : "loadError")); return; }
+      const data = body as ArtifactSnapshot;
+      setSnapshot(data);
+      setTitle(data.selected?.title ?? t("defaultTitle"));
+      setContent(data.selected?.content ?? data.original);
+    } catch { if (!controller.signal.aborted) setError(t("loadError")); }
+    finally { if (!controller.signal.aborted) setLoading(false); }
+  }, [scope, messageId, t]);
+
+  useEffect(() => {
+    void load();
+    return () => requestRef.current?.abort();
+  }, [load]);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!snapshot || !canSave || loading || busyRef.current) return;
+    busyRef.current = true; setSaving(true); setError("");
+    try {
+      const response = await fetch("/api/ai/artifacts", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope, messageId, expectedRevision: snapshot.latestRevision, title, content }),
+      });
+      const body = await response.json();
+      if (!response.ok || !body?.version) {
+        const detail = t(body?.error === "REVISION_CONFLICT" ? "conflict" : "saveError");
+        setError(detail); toastError(detail); return;
+      }
+      const version = body.version as NonNullable<ArtifactSnapshot["selected"]>;
+      const { id, revision, title: savedTitle, createdAt } = version;
+      setSnapshot({ ...snapshot, latestRevision: revision, selected: version, versions: [{ id, revision, title: savedTitle, createdAt }, ...snapshot.versions] });
+      setTitle(savedTitle); setContent(version.content); toastSuccess(t("saved"));
+    } catch { setError(t("saveError")); toastError(t("saveError")); }
+    finally { busyRef.current = false; setSaving(false); }
+  }
+  function mayDiscard() { return !dirty || window.confirm(t("closeWarning")); }
+  function close() { if (!saving && mayDiscard()) onClose(); }
+  function exportSaved(format: "md" | "txt" | "json") {
+    if (!snapshot?.selected) return;
+    const file = artifactExport(snapshot.selected, format);
+    const url = URL.createObjectURL(new Blob([file.text], { type: file.mime }));
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = file.filename; anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return <Dialog open title={t("title")} description={t("description")} onClose={close} presentation="editor" className="max-w-4xl">
+    <div data-assistant-artifact-studio className="min-w-0 max-w-full space-y-3 text-sm">
+      <p className="text-xs text-dtsc-muted">{t("private")} {t("format")}</p>
+      {loading ? <p role="status">{t("loading")}</p> : null}
+      {error ? <div role="alert" className="rounded-lg border border-dtsc-border p-3 text-dtsc-ink">{error}<Button type="button" variant="outline" size="sm" className="mt-2 min-h-10" disabled={loading || saving} onClick={() => { if (mayDiscard()) void load(); }}>{t("retry")}</Button></div> : null}
+      {snapshot ? <form onSubmit={save} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+        <div data-responsive-actions className="flex min-w-0 flex-wrap items-end gap-2">
+          <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold">{t("versions")}
+            <select aria-label={t("versions")} value={snapshot.selected?.revision ?? 0} disabled={loading || saving} onChange={event => { if (mayDiscard()) void load(Number(event.target.value) || undefined); }} className="min-h-11 min-w-0 max-w-full rounded-lg border border-dtsc-border bg-dtsc-page px-2">
+              {!snapshot.versions.length ? <option value={0}>{t("source")}</option> : snapshot.versions.map(v => <option key={v.id} value={v.revision}>{t("version")} {v.revision}{v.revision === snapshot.latestRevision ? " · " + t("latest") : ""}</option>)}
+            </select>
+          </label>
+          <Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => { if (mayDiscard()) void load(); }}>{t("reload")}</Button>
+        </div>
+        {!latest ? <p className="text-xs text-dtsc-muted">{t("viewOlder")}</p> : !snapshot.canEdit ? <p className="text-xs text-dtsc-muted">{t("readOnly")}</p> : null}
+        <label className="grid min-w-0 gap-1 font-semibold">{t("documentTitle")}<Input data-artifact-title value={title} onChange={event => setTitle(event.target.value)} required maxLength={160} readOnly={!snapshot.canEdit || !latest || saving || loading} /></label>
+        <label className="grid min-w-0 gap-1 font-semibold">{t("content")}<textarea data-artifact-content value={content} onChange={event => setContent(event.target.value)} required maxLength={ARTIFACT_CONTENT_LIMIT} readOnly={!snapshot.canEdit || !latest || saving || loading} rows={14} className="min-h-52 w-full min-w-0 resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-normal text-dtsc-ink focus-visible:outline focus-visible:outline-2" /></label>
+        <div data-responsive-actions className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <span role="status" className="text-xs text-dtsc-muted">{content.length.toLocaleString(locale === "en" ? "en" : "fr")} / {ARTIFACT_CONTENT_LIMIT.toLocaleString(locale === "en" ? "en" : "fr")}{dirty ? " · " + t("unsaved") : ""}</span>
+          <Button type="submit" disabled={!canSave || loading || saving}>{t(saving ? "saving" : "save")}</Button>
+        </div>
+        {snapshot.latestRevision >= ARTIFACT_VERSION_LIMIT ? <p className="text-xs text-dtsc-muted">{t("versionLimit")}</p> : null}
+        {snapshot.selected ? <div className="space-y-2 border-t border-dtsc-border pt-3">
+          <p className="font-semibold">{t("export")} · {t("version")} {snapshot.selected.revision}</p>
+          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson"][index])}</Button>)}</div>
+        </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
+      </form> : null}
+    </div>
+  </Dialog>;
+}

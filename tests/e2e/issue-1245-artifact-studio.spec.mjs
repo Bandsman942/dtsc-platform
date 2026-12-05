@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
+const org = process.env.E2E_ORGANIZATION_ID;
+function assertIsolated(){
+  const db=new URL(process.env.DATABASE_URL || "postgresql://invalid.invalid/invalid");
+  if(!["localhost","127.0.0.1"].includes(new URL(base).hostname)||!["localhost","127.0.0.1"].includes(db.hostname)||db.pathname!=="/dtsc_browser_acceptance"||org!=="e2e-erp-professional-org"||!process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test")||!process.env.E2E_USER_EMAIL?.endsWith("@example.test")) throw Error("QA1245 requires isolated synthetic acceptance");
+}
+async function login(context,email,password,organizationId){
+  const response=await context.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email,password,organizationId:organizationId||"",next:"/dashboard"}});
+  expect(response.ok()).toBeTruthy();const auth=await response.json();expect(auth.ok).toBe(true);expect(auth.mfaRequired||auth.mfaEnrollmentRequired||false).toBe(false);
+}
+test("QA1245 real version save, conflict, source preservation and owner isolation",async({browser})=>{
+  assertIsolated();test.setTimeout(120_000);
+  const db=new PrismaClient(), owner=await browser.newContext(), outsider=await browser.newContext();
+  let personal, enterprise, module;
+  const headers={origin:base,referer:base+"/dashboard"};
+  try{
+    const existing=await db.enterpriseModule.findUnique({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"AI_ASSISTANT"}}});
+    if(!existing)module=await db.enterpriseModule.create({data:{organizationId:org,moduleCode:"AI_ASSISTANT",labelFr:"Assistant QA",labelEn:"QA assistant",moduleCategory:"INTELLIGENCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
+    else expect(existing.isEnabled).toBe(true);
+    await login(owner,process.env.E2E_ADMIN_EMAIL,process.env.E2E_ADMIN_PASSWORD,org);
+    await login(outsider,process.env.E2E_USER_EMAIL,process.env.E2E_USER_PASSWORD);
+    const personalResponse=await owner.request.post(base+"/api/conversations",{headers});expect(personalResponse.ok()).toBeTruthy();personal=(await personalResponse.json()).conversation;
+    const enterpriseResponse=await owner.request.post(base+"/api/enterprise/ai/conversations",{headers,data:{organizationId:org,title:"QA1245"}});expect(enterpriseResponse.status()).toBe(201);enterprise=(await enterpriseResponse.json()).conversation;
+    const original="QA1245 original\n<script>window.__qa1245=1</script>";
+    const p=await db.message.create({data:{conversationId:personal.id,organizationId:personal.organizationId??null,role:"assistant",content:original}});
+    const e=await db.enterpriseAiMessage.create({data:{conversationId:enterprise.id,organizationId:org,role:"assistant",content:original}});
+    const page=await owner.newPage();
+    for(const [scope,msg,path] of [["personal",p,"/chat?conversationId="+personal.id],["enterprise",e,"/enterprise-modules/AI_ASSISTANT?conversationId="+enterprise.id]]){
+      const query="/api/ai/artifacts?scope="+scope+"&messageId="+msg.id;
+      const read=await owner.request.get(base+query);expect(read.ok()).toBeTruthy();expect((await read.json()).latestRevision).toBe(0);
+      expect([403,404]).toContain((await outsider.request.get(base+query)).status());
+      const payload={scope,messageId:msg.id,expectedRevision:0,title:"QA1245 document",content:"Edited version one\né"};
+      expect([403,404]).toContain((await outsider.request.post(base+"/api/ai/artifacts",{headers,data:payload})).status());
+      const created=await owner.request.post(base+"/api/ai/artifacts",{headers,data:payload});expect(created.status()).toBe(201);expect((await created.json()).version.revision).toBe(1);
+      const concurrent=await Promise.all([1,2].map(i=>owner.request.post(base+"/api/ai/artifacts",{headers,data:{...payload,expectedRevision:1,content:"Concurrent "+i}})));
+      expect(concurrent.map(x=>x.status()).sort()).toEqual([201,409]);
+      const history=await owner.request.get(base+query+"&revision=1");expect(history.ok()).toBeTruthy();expect((await history.json()).selected.content).toBe(payload.content);
+      expect((await owner.request.post(base+"/api/ai/artifacts",{headers,data:{...payload,organizationId:"foreign"}})).status()).toBe(400);
+      await page.goto(base+path);
+      const open=page.locator("[data-assistant-artifact-open]");await expect(open).toHaveCount(1);await open.focus();await open.click();
+      const studio=page.locator("[data-assistant-artifact-studio]");await expect(studio).toBeVisible();await expect(studio.locator("[data-artifact-title]")).toHaveValue(payload.title);
+      await studio.locator("[data-artifact-content]").fill("Browser saved version");
+      await studio.getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
+      await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(3);
+      const download=page.waitForEvent("download");await studio.getByRole("button",{name:"JSON (.json)"}).click();expect((await download).suggestedFilename()).toBe("QA1245-document-v3.json");
+      expect(await page.evaluate(()=>window.__qa1245)).toBeUndefined();
+      for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);}
+      await page.reload();
+      const readAfter=await owner.request.get(base+query);expect((await readAfter.json()).selected.content).toBe("Browser saved version");
+    }
+    expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);
+    expect((await db.enterpriseAiMessage.findUniqueOrThrow({where:{id:e.id}})).content).toBe(original);
+  } finally {
+    await owner.close();await outsider.close();
+    if(personal)await db.conversation.deleteMany({where:{id:personal.id}});
+    if(enterprise){await db.enterpriseAiConversationPreference.deleteMany({where:{organizationId:org,conversationId:enterprise.id}});await db.enterpriseAiConversation.deleteMany({where:{id:enterprise.id,organizationId:org}});}
+    if(module)await db.enterpriseModule.delete({where:{id:module.id}});
+    await db.$disconnect();
+  }
+});

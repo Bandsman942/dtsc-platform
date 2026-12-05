@@ -1,0 +1,17 @@
+// An independent working copy, not a second editable conversation history.
+// Exactly one source FK is enforced by the additive database migration.
+model AssistantArtifactVersion {
+  id                  String               @id @default(cuid())
+  personalMessageId   String?
+  enterpriseMessageId String?
+  organizationId      String?
+  revision            Int
+  title               String
+  content             String
+  createdAt           DateTime             @default(now())
+  personalMessage     Message?             @relation(fields: [personalMessageId], references: [id], onDelete: Cascade)
+  enterpriseMessage   EnterpriseAiMessage? @relation(fields: [enterpriseMessageId], references: [id], onDelete: Cascade)
+
+  @@unique([personalMessageId, revision])
+  @@unique([enterpriseMessageId, revision])
+}

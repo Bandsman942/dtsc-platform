@@ -1,3 +1,8 @@
+## 2026-12-05 — v1.26.0 — Hotfix 3 (candidat)
+
+### Ajouté
+- Studio de documents privé : depuis une réponse enregistrée de chaque assistant, créer une copie de travail textuelle, enregistrer des versions et relire/exporter une version en Markdown, texte ou JSON. L'historique source demeure intact.
+
 ## 2026-12-05 — #1244 Livraison essentielle (DRAFT)
 
 - Compositeur des assistants à hauteur adaptative et réutilisation d'une question enregistrée comme nouveau brouillon modifiable, sans écraser l'historique. Sélecteur calendrier déterministe et recette navigateur étendue.

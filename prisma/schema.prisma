@@ -618,6 +618,8 @@ model Message {
   conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user              User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  artifactVersions  AssistantArtifactVersion[]
+
   @@index([conversationId, createdAt])
   @@index([userId, organizationId])
 }
@@ -726,6 +728,8 @@ model EnterpriseAiMessage {
   organization    Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   conversation    EnterpriseAiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user            User?                    @relation("EnterpriseAiMessageUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  artifactVersions AssistantArtifactVersion[]
 
   @@index([organizationId, conversationId, createdAt])
   @@index([organizationId, userId, createdAt])
