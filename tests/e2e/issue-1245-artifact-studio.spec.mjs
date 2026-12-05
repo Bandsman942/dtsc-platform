@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import ExcelJS from "exceljs";
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const org = process.env.E2E_ORGANIZATION_ID;
 function assertIsolated(){
@@ -79,6 +80,17 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);}
       await page.reload();
       const readAfter=await owner.request.get(base+query);expect((await readAfter.json()).selected.content).toBe("Browser saved version");
+      const structured={kind:"table",title:"QA1245 structured data",context:"Synthetic data, no real accounts",headers:["Reference","Amount"],rows:[["000123","12.3400"],["=1+1","-0.50"]]};
+      const tableSource="\x60\x60\x60dtsc-widget\n"+JSON.stringify(structured)+"\n\x60\x60\x60";
+      const v4=await owner.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:{...payload,expectedRevision:3,content:tableSource}});expect(v4.status()).toBe(201);
+      await page.reload();
+      await page.locator("[data-assistant-artifact-open]").click();
+      const sheetDownload=page.waitForEvent("download");
+      await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/Excel \(\.xlsx\).*QA1245 structured data/}).click();
+      const sheet=await sheetDownload;expect(sheet.suggestedFilename()).toBe("QA1245-document-v4-table-1.xlsx");
+      const workbook=new ExcelJS.Workbook();await workbook.xlsx.readFile(await sheet.path());
+      const dataSheet=workbook.getWorksheet("Données");expect(dataSheet.getCell("A2").value).toBe("000123");expect(dataSheet.getCell("B2").value).toBe("12.3400");expect(dataSheet.getCell("A3").value).toBe("=1+1");expect(dataSheet.getCell("B3").value).toBe("-0.50");
+      await page.reload();
     }
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);
     expect((await db.enterpriseAiMessage.findUniqueOrThrow({where:{id:e.id}})).content).toBe(original);

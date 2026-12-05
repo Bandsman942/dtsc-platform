@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
 import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
 import { AssistantResearchPanel } from "@/components/chat/assistant-research-panel";
 import { FilePenLine } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
