@@ -14,6 +14,7 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
   assertIsolated();test.setTimeout(120_000);
   const db=new PrismaClient(), owner=await browser.newContext(), outsider=await browser.newContext();
   let personal, enterprise, module;
+  const sourceIds=[];
   const headers={origin:base,referer:base+"/dashboard"};
   try{
     const existing=await db.enterpriseModule.findUnique({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"AI_ASSISTANT"}}});
@@ -25,11 +26,28 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     const enterpriseResponse=await owner.request.post(base+"/api/enterprise/ai/conversations",{headers,data:{organizationId:org,title:"QA1245"}});expect(enterpriseResponse.status()).toBe(201);enterprise=(await enterpriseResponse.json()).conversation;
     const original="QA1245 original\n<script>window.__qa1245=1</script>";
     const p=await db.message.create({data:{conversationId:personal.id,organizationId:personal.organizationId??null,role:"assistant",content:original}});
-    const e=await db.enterpriseAiMessage.create({data:{conversationId:enterprise.id,organizationId:org,role:"assistant",content:original}});
+    const actor=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
+    const currentSource=await db.enterpriseAiKnowledgeSource.create({data:{organizationId:org,createdById:actor.id,title:"QA1245 verified source",status:"READY",confidentiality:"INTERNAL",sourceVersion:2,indexVersion:"qa1245-index",indexedAt:new Date()}});
+    sourceIds.push(currentSource.id);
+    const changedSource=await db.enterpriseAiKnowledgeSource.create({data:{organizationId:org,createdById:actor.id,title:"QA1245 changed source",status:"READY",confidentiality:"INTERNAL",sourceVersion:3,indexVersion:"qa1245-index"}});
+    sourceIds.push(changedSource.id);
+    const archivedSource=await db.enterpriseAiKnowledgeSource.create({data:{organizationId:org,createdById:actor.id,title:"QA1245 hidden archived source",status:"ARCHIVED",archivedAt:new Date(),confidentiality:"INTERNAL"}});
+    sourceIds.push(archivedSource.id);
+    const citationsJson=[{sourceId:currentSource.id,sourceVersion:2,indexVersion:"qa1245-index",pageNumber:5,section:"QA section"},{sourceId:changedSource.id,sourceVersion:1,indexVersion:"qa1245-index",pageNumber:7},{sourceId:archivedSource.id,sourceVersion:1,indexVersion:"legacy-openai-1536-v1",title:"QA1245 hidden archived source"},{sourceId:"qa1245-missing-source",sourceVersion:1,indexVersion:"qa1245-index",title:"QA1245 fake source"}];
+    const e=await db.enterpriseAiMessage.create({data:{conversationId:enterprise.id,organizationId:org,role:"assistant",content:original,citationsJson}});
     const page=await owner.newPage();
     for(const [scope,msg,path] of [["personal",p,"/chat?conversationId="+personal.id],["enterprise",e,"/enterprise-modules/AI_ASSISTANT?conversationId="+enterprise.id]]){
       const query="/api/chat/v2?operation=artifact&scope="+scope+"&messageId="+msg.id;
-      const read=await owner.request.get(base+query);expect(read.ok()).toBeTruthy();expect((await read.json()).latestRevision).toBe(0);
+      const read=await owner.request.get(base+query);expect(read.ok()).toBeTruthy();
+      const initial=await read.json();expect(initial.latestRevision).toBe(0);
+      if(scope==="enterprise"){
+        expect(initial.evidence.status).toBe("recorded");
+        expect(initial.evidence.unavailableCount).toBe(2);
+        expect(initial.evidence.sources.map(x=>[x.title,x.status,x.pageNumber])).toEqual([["QA1245 verified source","current",5],["QA1245 changed source","changed",null]]);
+        expect(JSON.stringify(initial.evidence)).not.toContain("QA1245 hidden archived source");
+        expect(JSON.stringify(initial.evidence)).not.toContain("QA1245 fake source");
+      }else{expect(initial.evidence.status).toBe("not_recorded");expect(initial.evidence.sources).toEqual([]);}
+      expect((await owner.request.get(base+"/api/chat/v2")).status()).toBe(404);
       expect([403,404]).toContain((await outsider.request.get(base+query)).status());
       const payload={scope,messageId:msg.id,expectedRevision:0,title:"QA1245 document",content:"Edited version one\né"};
       expect([403,404]).toContain((await outsider.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:payload})).status());
@@ -38,9 +56,12 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       expect(concurrent.map(x=>x.status()).sort()).toEqual([201,409]);
       const history=await owner.request.get(base+query+"&revision=1");expect(history.ok()).toBeTruthy();expect((await history.json()).selected.content).toBe(payload.content);
       expect((await owner.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:{...payload,organizationId:"foreign"}})).status()).toBe(400);
+      await page.setViewportSize({width:1440,height:900});
       await page.goto(base+path);
       const open=page.locator("[data-assistant-artifact-open]");await expect(open).toHaveCount(1);await open.focus();await open.click();
       const studio=page.locator("[data-assistant-artifact-studio]");await expect(studio).toBeVisible();await expect(studio.locator("[data-artifact-title]")).toHaveValue(payload.title);
+      await studio.locator("[data-artifact-evidence] summary").click();
+      if(scope==="enterprise"){await expect(studio.getByText("QA1245 verified source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 changed source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 hidden archived source",{exact:true})).toHaveCount(0);}
       await studio.locator("[data-artifact-content]").fill("Browser saved version");
       await studio.getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(3);
@@ -56,6 +77,7 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     await owner.close();await outsider.close();
     if(personal)await db.conversation.deleteMany({where:{id:personal.id}});
     if(enterprise){await db.enterpriseAiConversationPreference.deleteMany({where:{organizationId:org,conversationId:enterprise.id}});await db.enterpriseAiConversation.deleteMany({where:{id:enterprise.id,organizationId:org}});}
+    if(sourceIds.length)await db.enterpriseAiKnowledgeSource.deleteMany({where:{organizationId:org,id:{in:sourceIds}}});
     if(module)await db.enterpriseModule.delete({where:{id:module.id}});
     await db.$disconnect();
   }

@@ -61,9 +61,8 @@ export async function readAssistantArtifact(req: Request) {
   if (!parsed.success) return reply({ error: "INVALID_INPUT" }, 400);
   const { scope, messageId, revision } = parsed.data;
   const organizationId = getActiveOrganizationId(session);
-  if (!await allowedScope(session, scope, organizationId, false)) return reply({ error: "FORBIDDEN" }, 403);
   const evidenceAccess = scope === "enterprise" && organizationId ? await getEnterpriseAiAccess(session, organizationId, "read") : null;
-  if (scope === "enterprise" && !evidenceAccess) return reply({ error: "FORBIDDEN" }, 403);
+  if (scope === "enterprise" ? !evidenceAccess : !await allowedScope(session, scope, organizationId, false)) return reply({ error: "FORBIDDEN" }, 403);
   const result = await prisma.$transaction(async tx => {
     const original = await source(tx, session, scope, messageId, organizationId);
     if (!original) return { error: "NOT_FOUND", status: 404 } as const;
