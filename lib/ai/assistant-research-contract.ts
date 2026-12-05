@@ -1,9 +1,12 @@
 import { z } from "zod";
 export const ASSISTANT_RESEARCH_ENDPOINT = "/api/chat/v2?operation=research";
+export const RESEARCH_MIN_QUERIES=2;
+export const RESEARCH_MAX_QUERIES=4;
+export const RESEARCH_QUERY_LIMIT=260;
 export const researchInputSchema = z.strictObject({
   scope: z.enum(["personal","enterprise"]),
   messageId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
-  queries: z.tuple([z.string().trim().min(3).max(260),z.string().trim().min(3).max(260)]).refine(([a,b])=>a.toLocaleLowerCase()!==b.toLocaleLowerCase()),
+  queries: z.array(z.string().trim().min(3).max(RESEARCH_QUERY_LIMIT)).min(RESEARCH_MIN_QUERIES).max(RESEARCH_MAX_QUERIES).refine(queries=>new Set(queries.map(query=>query.toLowerCase())).size===queries.length),
   publicOnly: z.literal(true),
 });
 export type ResearchHit={title:string;url:string;description:string;age:string|null};
@@ -40,16 +43,20 @@ export function researchCoverage(report:ResearchReport){
     if(!item)byUrl.set(hit.url,{hit,steps:[index+1],differentExcerpts:false});
     else{if(!item.steps.includes(index+1))item.steps.push(index+1);if(item.hit.description!==hit.description)item.differentExcerpts=true;}
   }});
-  return [...byUrl.values()];
+  return [...byUrl.values()].map((item,index)=>({...item,reference:index+1}));
 }
 export function researchReportText(report:ResearchReport,locale:string){
   const fr=locale!=="en";
   const lines=[fr?"## Recherche publique — extraits non vérifiés":"## Public research — unverified excerpts",fr?"Ces résultats ne prouvent pas les affirmations du rapport. Pages originales et divergences à vérifier.":"These results do not verify the report's claims. Original pages and differences require review."];
-  for(const step of report.steps){
-    lines.push("",(fr?"Recherche : ":"Query: ")+step.query,(fr?"Consulté : ":"Retrieved: ")+step.checkedAt,step.status==="success"?(fr?"Sources : ":"Sources: ")+step.hits.length:(fr?"Indisponible":"Unavailable"));
-    for(const hit of step.hits)lines.push("",hit.title,hit.url,hit.description,...(hit.age?[hit.age]:[]));
-  }
   const coverage=researchCoverage(report);
+  const references=new Map(coverage.map(item=>[item.hit.url,item.reference]));
+  for(const [index,step] of report.steps.entries()){
+    lines.push("",(fr?"Étape ":"Step ")+(index+1)+" — "+step.query,(fr?"Consulté : ":"Retrieved: ")+step.checkedAt,step.status==="success"?(fr?"Sources : ":"Sources: ")+step.hits.length:(fr?"Indisponible":"Unavailable"));
+    if(step.auditId)lines.push((fr?"Trace technique : ":"Audit reference: ")+step.auditId);
+    for(const hit of step.hits)lines.push("","[S"+references.get(hit.url)+"] "+hit.title,hit.url,hit.description,...(hit.age?[hit.age]:[]));
+  }
   lines.push("",fr?"Sources distinctes : "+coverage.length:"Distinct sources: "+coverage.length,fr?"Sources communes aux recherches : "+coverage.filter(item=>item.steps.length>1).length:"Sources shared between searches: "+coverage.filter(item=>item.steps.length>1).length,fr?"Extraits différents à comparer : "+coverage.filter(item=>item.differentExcerpts).length:"Different excerpts to compare: "+coverage.filter(item=>item.differentExcerpts).length);
+  lines.push("",fr?"### Registre des références":"### Reference register");
+  for(const item of coverage)lines.push("[S"+item.reference+"] "+item.hit.url+" · "+(fr?"étapes ":"steps ")+item.steps.join(", ")+(item.differentExcerpts?(fr?" · extraits différents à examiner":" · different excerpts to review"):""));
   return lines.join("\n");
 }

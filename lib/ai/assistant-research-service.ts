@@ -37,7 +37,13 @@ export async function runAssistantPublicResearch(req:Request){
   ]);
   if(!user||user.status!=="ACTIVE"||!source)return reply({error:"NOT_FOUND"},404);
   if(!source.canEdit||!settings.chatbotEnabled||settings.maintenanceMode)return reply({error:"UNAVAILABLE"},403);
-  // Only the two manually entered public queries cross the tool boundary.
+  // Reserve at most the original maximum of 12 external searches per user/hour.
+  // The request-level limiter above also protects validation and authorization.
+  for(let index=0;index<parsed.data.queries.length;index++){
+    const budget=await rateLimit("assistant-public-research-query:"+session.userId,12,60*60*1000,{failureMode:"closed"});
+    if(!budget.ok)return reply({error:"RATE_LIMITED"},429);
+  }
+  // Only manually entered public queries cross the tool boundary.
   // Enterprise research retains the signed organization context and its READ
   // entitlement. Personal research uses the existing public personal context.
   // Never send the document, history, model-generated query or tenant payload.

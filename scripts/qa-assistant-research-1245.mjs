@@ -4,6 +4,9 @@ import {researchInputSchema,parseResearchHits,researchReport,researchReportText,
 import {detectPublicAgentSearchIntent} from "../lib/ai/mcp/public-knowledge-chat-intent.ts";
 const input={scope:"personal",messageId:"qa-1",queries:["Open source databases","Scalability patterns"],publicOnly:true};
 assert.equal(researchInputSchema.safeParse(input).success,true);
+assert.equal(researchInputSchema.safeParse({...input,queries:[...input.queries,"Public standards","Open documentation"]}).success,true);
+assert.equal(researchInputSchema.safeParse({...input,queries:[...input.queries,"Third","Fourth","Fifth"]}).success,false);
+assert.equal(researchInputSchema.safeParse({...input,queries:[...input.queries," open source databases "]}).success,false);
 for(const invalid of [{...input,publicOnly:false},{...input,scope:"unknown"},{...input,queries:["same","SAME"]},{...input,queries:["one"]},{...input,queries:["x".repeat(261),"another"]}])assert.equal(researchInputSchema.safeParse(invalid).success,false);
 assert.equal(detectPublicAgentSearchIntent("search web my customer invoice"),null);
 const hits=parseResearchHits({untrusted:true,content:JSON.stringify({results:[{title:"Test",url:"https://example.com/path#one",description:"Excerpt"},{url:"https://example.com/path#two"},{url:"javascript:alert(1)"},{url:"https://user:pass@example.com"}]})});
@@ -23,3 +26,10 @@ assert.match(service,/session:scope==="enterprise"\?session:/);
 const comparison=researchCoverage(researchReport([steps[0],{...steps[1],status:"success",hits:[{...hits[0],description:"Different excerpt"}]}]));
 assert.equal(comparison.length,1);assert.deepEqual(comparison[0].steps,[1,2]);assert.equal(comparison[0].differentExcerpts,true);
 assert.match(researchReportText(researchReport(steps),"en"),/Distinct sources: 1/);
+
+assert.equal(comparison[0].reference,1);
+const registryReport=researchReportText(researchReport([steps[0],{...steps[1],status:"success",hits:[{...hits[0],description:"Different excerpt"},{...hits[0],url:"https://example.org/"}]}]),"en");
+assert.match(registryReport,/\[S1\] https:\/\/example\.com\/path · steps 1, 2/);
+assert.match(registryReport,/\[S2\] https:\/\/example\.org\//);
+assert.match(registryReport,/Audit reference: id/);
+assert.match(service,/assistant-public-research-query:/);
