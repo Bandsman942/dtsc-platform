@@ -34,10 +34,15 @@ async function signIn(page, email, password, next = "/dashboard") {
   await page.getByRole("button", { name: /connexion|se connecter/i }).click();
   const response = await signInResponse;
   expect(response.ok(), `Sign-in failed with ${response.status()}`).toBeTruthy();
-  const payload = await response.json();
-  expect(payload.ok).toBe(true);
-  expect(payload.mfaRequired || payload.mfaEnrollmentRequired || false).toBe(false);
   await page.waitForURL((url) => !url.pathname.startsWith("/auth/"), { timeout: 15_000 });
+  // The browser may discard the fetch body as soon as the app navigates.
+  // Verify the actual registered session instead: an MFA challenge alone must
+  // neither navigate out of authentication nor grant this protected endpoint.
+  const sessionResponse = await page.request.get("/api/account/security/sessions");
+  expect(sessionResponse.ok(), `Session verification failed with ${sessionResponse.status()}`).toBeTruthy();
+  const session = await sessionResponse.json();
+  expect(session.currentSessionRegistered).toBe(true);
+  expect(session.sessions.some((item) => item.current === true)).toBe(true);
 }
 
 async function api(page, method, path, data) {

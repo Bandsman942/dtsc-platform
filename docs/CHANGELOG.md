@@ -1,3 +1,7 @@
+## 2026-12-05 — #1243 reçu de session navigateur (DRAFT)
+
+- La connexion UI réelle réussit sur `05bb2878`, mais Chromium libère sa réponse lors de la navigation. La recette exige maintenant une session enregistrée courante via le GET serveur protégé après navigation, sans simuler la connexion ni changer la sécurité.
+
 ## 2026-12-05 — #1243 alignement de la recette ERP sur la connexion sécurisée (DRAFT)
 
 - Après réussite de Rich Messenger, Time et des lectures ERP sur `935f3077` (run 47532631080), correction du helper historique : identifiants complets, découverte explicite des espaces, choix de l'espace et vérification du reçu de connexion. Aucun comportement produit ni contrôle de sécurité modifié ; nouvelle CI requise.
