@@ -109,8 +109,8 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     await expect(createDialog).toBeVisible();
     await createDialog.getByLabel(/nom en français/i).fill(departmentName);
     await createDialog.getByLabel(/nom en anglais/i).fill(`E2E Department ${Date.now()}`);
-    await createDialog.getByLabel(/^responsable$/i).selectOption({ index: 1 });
-    await createDialog.getByLabel(/^description$/i).fill("Département éphémère utilisé uniquement pour la recette navigateur authentifiée du hotfix 475.");
+    await createDialog.getByRole("combobox", { name: /^responsable\b/i }).selectOption({ index: 1 });
+    await createDialog.getByRole("textbox", { name: /^description\b/i }).fill("Département éphémère utilisé uniquement pour la recette navigateur authentifiée du hotfix 475.");
 
     const createResponsePromise = admin.waitForResponse((response) =>
       response.url().includes(`/api/enterprise/${organizationId}/administration/departments`) &&
@@ -120,6 +120,13 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     const createResponse = await createResponsePromise;
     expect(createResponse.ok(), `Création département échouée avec ${createResponse.status()}`).toBeTruthy();
     await expect(admin.getByText(/département enregistré/i).first()).toBeVisible();
+
+    // The current create flow opens the saved department's detail immediately.
+    // Verify and close it before testing the separate list-to-detail path.
+    const createdDetail = admin.getByRole("dialog").last();
+    await expect(createdDetail.getByText(departmentName, { exact: true })).toBeVisible();
+    await createdDetail.getByRole("button", { name: /^fermer$/i }).click();
+    await expect(admin.getByRole("dialog")).toHaveCount(0);
 
     const departmentCard = admin.getByRole("button", { name: new RegExp(departmentName, "i") }).first();
     await expect(departmentCard).toBeVisible();

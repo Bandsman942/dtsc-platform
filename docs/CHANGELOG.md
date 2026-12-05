@@ -2,6 +2,7 @@
 
 - La connexion UI réelle réussit sur `05bb2878`, mais Chromium libère sa réponse lors de la navigation. La recette exige maintenant une session enregistrée courante via le GET serveur protégé après navigation, sans simuler la connexion ni changer la sécurité.
 - Isolation du budget Redis jetable entre les tests ERP (onze connexions au total, huit autorisées par IP/fenêtre), avec gardes CI/loopback/base/organisation/jeton strictes ; aucun changement de la limite du produit ni des données métier.
+- Alignement de la recette département sur les noms accessibles avec aides et vérification de l'ouverture automatique du détail après création, avant de conserver le parcours liste → détail → désactivation.
 
 ## 2026-12-05 — #1243 alignement de la recette ERP sur la connexion sécurisée (DRAFT)
 
