@@ -218,7 +218,13 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     const user = await browser.newPage();
     await signIn(user, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD, "/notifications");
     await user.goto("/notifications");
-    const invitationNotification = user.getByRole("button", { name: /invitation à relier votre compte dtsc/i }).first();
+    // Design 2.0 mounts the notification list only when its workspace is opened.
+    const notificationSection = user.getByRole("region", { name: "Centre de notifications", exact: true });
+    await expect(notificationSection).toBeVisible();
+    await notificationSection.getByRole("button", { name: /^centre de notifications/i }).click();
+    const notificationWorkspace = user.getByRole("dialog", { name: "Centre de notifications", exact: true });
+    await expect(notificationWorkspace).toBeVisible();
+    const invitationNotification = notificationWorkspace.getByRole("button", { name: /invitation à relier votre compte dtsc/i }).first();
     await expect(invitationNotification).toBeVisible();
     await invitationNotification.click();
     await expect(user).toHaveURL(/\/enterprise-links\?token=/);
