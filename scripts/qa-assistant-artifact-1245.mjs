@@ -140,3 +140,11 @@ const pollClient=readFileSync("components/collaborators/collaboration-poll.tsx",
 for(const token of ["assertGroupMemberForSession","isSameOriginRequest","requireActiveOrganizationMembership","TransactionIsolationLevel.Serializable","collaborationPollVote.upsert","collaborationPollVote.deleteMany"])assert.ok(pollService.includes(token),token);
 for(const token of ["readCollaborationPoll(req, params)","mutateCollaborationPoll(req, params)",'searchParams.get("operation") !== "poll"',"export async function PATCH","export async function DELETE"])assert.ok(pollMessageRoute.includes(token),token);
 assert.ok(pollClient.includes('"?operation=poll"'));
+
+const pollWorkspace=readFileSync("components/collaborators/collaborators-conversation-workspace.tsx","utf8");
+assert.ok(pollWorkspace.includes('key:"create-poll"'));
+assert.ok(pollWorkspace.includes("pollGroupId===activeGroup.id"));
+const composerStart=pollWorkspace.indexOf("<VoiceConversationComposer");
+const composerEnd=pollWorkspace.indexOf('className="relative" />',composerStart);
+assert.ok(composerStart>=0&&composerEnd>composerStart);
+assert.ok(!pollWorkspace.slice(composerStart,composerEnd).includes("CollaborationPollComposer"));
