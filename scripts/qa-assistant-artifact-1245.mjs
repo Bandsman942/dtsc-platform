@@ -11,7 +11,10 @@ assert.equal(artifactExport(version,"md").text,base.content);
 assert.equal(artifactExport(version,"txt").text,base.content);
 assert.equal(JSON.parse(artifactExport(version,"json").text).content,base.content);
 assert.match(artifactExport(version,"md").filename,/^[a-zA-Z0-9_-]+-v2\.md$/);
-const route=readFileSync("app/api/ai/artifacts/route.ts","utf8");
+const route=readFileSync("lib/ai/assistant-artifact-service.ts","utf8");
+assert.match(readFileSync("app/api/chat/v2/route.ts","utf8"),/operation"\) === "artifact"\) return saveAssistantArtifact/);
+assert.match(readFileSync("app/api/chat/v2/route.ts","utf8"),/return readAssistantArtifact\(req\)/);
+assert.match(route,/readArtifactEvidence/);
 for(const token of ["getSession()","requireActiveOrganizationMembership","getEnterpriseAiAccess","isSameOriginRequest(req)","await rateLimit","session.userId","expectedRevision","TransactionIsolationLevel.Serializable","REVISION_CONFLICT","private, no-store","writeAuditLog"]) assert.ok(route.includes(token),token);
 assert.doesNotMatch(route,/assistantArtifactVersion\.(update|upsert|delete)/);
 const migration=readFileSync("prisma/migrations/20261205210000_assistant_artifact_versions/migration.sql","utf8");
@@ -21,3 +24,6 @@ for(const path of ["components/chat/chat-workspace-v2.tsx","components/enterpris
 const fr=JSON.parse(readFileSync("locales/fr.json","utf8")).assistantArtifact, en=JSON.parse(readFileSync("locales/en.json","utf8")).assistantArtifact;
 assert.deepEqual(Object.keys(fr).sort(),Object.keys(en).sort());
 console.log("QA #1245 artifact validation, exact exports, immutable version and scope wiring PASS (not browser proof)");
+
+const evidence=readFileSync("lib/ai/assistant-artifact-evidence.ts","utf8");
+for(const token of ["citationsJson","organizationId: input.organizationId","userId: input.userId",'status: "READY"',"archivedAt: null","input.canReadSensitive","source.sourceVersion === reference.sourceVersion","source.indexVersion === reference.indexVersion","unavailableCount: raw.length - visible.length"]) assert.ok(evidence.includes(token),token);

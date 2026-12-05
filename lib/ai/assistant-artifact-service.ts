@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { getActiveOrganizationId, requireActiveOrganizationMembership } from "@/lib/organizations";
+import { readArtifactEvidence } from "@/lib/ai/assistant-artifact-evidence";
 import { getEnterpriseAiAccess } from "@/lib/enterprise-ai/access";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -49,7 +50,7 @@ async function source(db: Prisma.TransactionClient, session: SessionPayload, sco
 const versionSelect = { id: true, revision: true, title: true, content: true, createdAt: true } as const;
 const metaSelect = { id: true, revision: true, title: true, createdAt: true } as const;
 
-export async function GET(req: Request) {
+export async function readAssistantArtifact(req: Request) {
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return reply({ error: "UNAUTHORIZED" }, 401);
@@ -61,6 +62,8 @@ export async function GET(req: Request) {
   const { scope, messageId, revision } = parsed.data;
   const organizationId = getActiveOrganizationId(session);
   if (!await allowedScope(session, scope, organizationId, false)) return reply({ error: "FORBIDDEN" }, 403);
+  const evidenceAccess = scope === "enterprise" && organizationId ? await getEnterpriseAiAccess(session, organizationId, "read") : null;
+  if (scope === "enterprise" && !evidenceAccess) return reply({ error: "FORBIDDEN" }, 403);
   const result = await prisma.$transaction(async tx => {
     const original = await source(tx, session, scope, messageId, organizationId);
     if (!original) return { error: "NOT_FOUND", status: 404 } as const;
@@ -71,14 +74,17 @@ export async function GET(req: Request) {
     const selected = revision || latestRevision;
     const version = selected ? await tx.assistantArtifactVersion.findFirst({ where: { ...where, revision: selected }, select: versionSelect }) : null;
     if (revision && !version) return { error: "NOT_FOUND", status: 404 } as const;
-    return { data: { original: original.content, canEdit: original.canEdit, latestRevision, selected: version, versions }, status: 200 } as const;
+    const evidence = evidenceAccess && organizationId
+      ? await readArtifactEvidence(tx, { organizationId, userId: session.userId, messageId, canReadSensitive: evidenceAccess.canManageSources })
+      : { status: "not_recorded" as const, sources: [], checkedAt: new Date().toISOString(), unavailableCount: 0 };
+    return { data: { original: original.content, canEdit: original.canEdit, latestRevision, selected: version, versions, evidence }, status: 200 } as const;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   if ("error" in result) return reply({ error: result.error }, result.status);
   await writeApiLog({ request: req, startedAt, statusCode: 200, userId: session.userId, metadata: { action: "assistant_artifact_read", scope, organizationId, messageId } });
   return reply(result.data);
 }
 
-export async function POST(req: Request) {
+export async function saveAssistantArtifact(req: Request) {
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return reply({ error: "FORBIDDEN" }, 403);
   const session = await getSession();

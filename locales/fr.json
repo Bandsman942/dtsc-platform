@@ -1285,6 +1285,15 @@
     "large": "Contenu trop volumineux pour ce studio (100 000 caractères maximum).",
     "private": "Le document reste dans cette conversation et n’est pas partagé.",
     "reload": "Actualiser les versions",
-    "format": "Le contenu est conservé en texte ; aucun code ni HTML n’est exécuté."
+    "format": "Le contenu est conservé en texte ; aucun code ni HTML n’est exécuté.",
+    "evidenceTitle": "Sources et preuves de la réponse",
+    "evidenceHelp": "Sources documentaires enregistrées avec la réponse d’origine, revérifiées selon vos droits actuels. Elles ne prouvent pas chaque affirmation ni les modifications du document.",
+    "evidenceChecked": "Vérification des références :",
+    "evidenceEmpty": "Aucune source documentaire consultable enregistrée pour cette réponse.",
+    "evidencePage": "Page",
+    "evidenceCurrent": "Version de source concordante",
+    "evidenceChanged": "Source modifiée depuis la réponse : vérifier la version d’origine.",
+    "evidenceIndexed": "Dernière indexation :",
+    "evidenceUnavailable": "Références indisponibles ou non autorisées"
   }
 }

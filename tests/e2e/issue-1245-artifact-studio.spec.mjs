@@ -28,16 +28,16 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     const e=await db.enterpriseAiMessage.create({data:{conversationId:enterprise.id,organizationId:org,role:"assistant",content:original}});
     const page=await owner.newPage();
     for(const [scope,msg,path] of [["personal",p,"/chat?conversationId="+personal.id],["enterprise",e,"/enterprise-modules/AI_ASSISTANT?conversationId="+enterprise.id]]){
-      const query="/api/ai/artifacts?scope="+scope+"&messageId="+msg.id;
+      const query="/api/chat/v2?operation=artifact&scope="+scope+"&messageId="+msg.id;
       const read=await owner.request.get(base+query);expect(read.ok()).toBeTruthy();expect((await read.json()).latestRevision).toBe(0);
       expect([403,404]).toContain((await outsider.request.get(base+query)).status());
       const payload={scope,messageId:msg.id,expectedRevision:0,title:"QA1245 document",content:"Edited version one\né"};
-      expect([403,404]).toContain((await outsider.request.post(base+"/api/ai/artifacts",{headers,data:payload})).status());
-      const created=await owner.request.post(base+"/api/ai/artifacts",{headers,data:payload});expect(created.status()).toBe(201);expect((await created.json()).version.revision).toBe(1);
-      const concurrent=await Promise.all([1,2].map(i=>owner.request.post(base+"/api/ai/artifacts",{headers,data:{...payload,expectedRevision:1,content:"Concurrent "+i}})));
+      expect([403,404]).toContain((await outsider.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:payload})).status());
+      const created=await owner.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:payload});expect(created.status()).toBe(201);expect((await created.json()).version.revision).toBe(1);
+      const concurrent=await Promise.all([1,2].map(i=>owner.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:{...payload,expectedRevision:1,content:"Concurrent "+i}})));
       expect(concurrent.map(x=>x.status()).sort()).toEqual([201,409]);
       const history=await owner.request.get(base+query+"&revision=1");expect(history.ok()).toBeTruthy();expect((await history.json()).selected.content).toBe(payload.content);
-      expect((await owner.request.post(base+"/api/ai/artifacts",{headers,data:{...payload,organizationId:"foreign"}})).status()).toBe(400);
+      expect((await owner.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:{...payload,organizationId:"foreign"}})).status()).toBe(400);
       await page.goto(base+path);
       const open=page.locator("[data-assistant-artifact-open]");await expect(open).toHaveCount(1);await open.focus();await open.click();
       const studio=page.locator("[data-assistant-artifact-studio]");await expect(studio).toBeVisible();await expect(studio.locator("[data-artifact-title]")).toHaveValue(payload.title);

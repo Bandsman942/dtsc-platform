@@ -1,3 +1,5 @@
+> **#1245 — Evidence Engine (DRAFT)** : références documentaires persistées revalidées côté serveur, sans fausse preuve ni autorisation nouvelle. Studio consolidé sur route conversationnelle existante afin de respecter le budget ROUTES-01 inchangé. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
 > **#1245 — Mes collaborateurs (DRAFT)** : édition multiligne/aperçu fidèle avec repli texte source, images privées directement dans les bulles, URL signées à la demande, agrandissement et contrôle des messages supprimés. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
 
 > **#1245 — Studio de documents (DRAFT)** : versions immuables liées à un message source autorisé, séparation des deux assistants, sauvegarde optimiste, limites de taille et nombre de versions, export textuel sans exécution HTML. Deep Research et exports structurés restent ouverts. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.

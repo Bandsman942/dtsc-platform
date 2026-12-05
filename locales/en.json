@@ -1285,6 +1285,15 @@
     "large": "Content is too large for this studio (100,000 characters maximum).",
     "private": "The document stays in this conversation and is not shared.",
     "reload": "Refresh versions",
-    "format": "Content is kept as text; no code or HTML is executed."
+    "format": "Content is kept as text; no code or HTML is executed.",
+    "evidenceTitle": "Response sources and evidence",
+    "evidenceHelp": "Document references saved with the original response, checked against your current access. They do not verify every claim or changes to the document.",
+    "evidenceChecked": "References checked:",
+    "evidenceEmpty": "No accessible document references saved for this response.",
+    "evidencePage": "Page",
+    "evidenceCurrent": "Matching source version",
+    "evidenceChanged": "Source changed since the response: check the original version.",
+    "evidenceIndexed": "Last indexed:",
+    "evidenceUnavailable": "Unavailable or unauthorized references"
   }
 }

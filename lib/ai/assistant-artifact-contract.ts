@@ -17,8 +17,11 @@ export const artifactSaveSchema = z.strictObject({
 });
 
 export type ArtifactVersion = { id: string; revision: number; title: string; content: string; createdAt: string };
+export const ASSISTANT_ARTIFACT_ENDPOINT = "/api/chat/v2?operation=artifact";
+export type ArtifactEvidenceSource = { title: string; sourceVersion: number; pageNumber: number | null; section: string | null; indexedAt: string | null; status: "current" | "changed" };
+export type ArtifactEvidence = { status: "recorded" | "not_recorded"; checkedAt: string; unavailableCount: number; sources: ArtifactEvidenceSource[] };
 export type ArtifactSnapshot = {
-  original: string; canEdit: boolean; latestRevision: number;
+  original: string; canEdit: boolean; latestRevision: number; evidence: ArtifactEvidence;
   selected: ArtifactVersion | null; versions: Array<Omit<ArtifactVersion, "content">>;
 };
 

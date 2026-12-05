@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readAssistantArtifact, saveAssistantArtifact } from "@/lib/ai/assistant-artifact-service";
 import {
   buildAssistantResponsePreferencePrompt,
   getChatConversationPreference,
@@ -36,7 +37,13 @@ import { chatRequestSchema } from "@/lib/validators";
 
 export const maxDuration = 60;
 
+export async function GET(req: Request) {
+  if (new URL(req.url).searchParams.get("operation") !== "artifact") return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  return readAssistantArtifact(req);
+}
+
 export async function POST(req: Request) {
+  if (new URL(req.url).searchParams.get("operation") === "artifact") return saveAssistantArtifact(req);
   const streamFormat = negotiateAssistantStream(req.headers.get("accept"));
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) {

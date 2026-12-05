@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
-import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, artifactExport, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
+import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
 
 export function AssistantArtifactOpen({ locale, onOpen }: { locale: string; onOpen: () => void }) {
   const label = translate(locale, "assistantArtifact.open");
@@ -38,7 +38,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
     try {
       const query = new URLSearchParams({ scope, messageId });
       if (revision) query.set("revision", String(revision));
-      const response = await fetch("/api/ai/artifacts?" + query, { cache: "no-store", signal: controller.signal });
+      const response = await fetch(ASSISTANT_ARTIFACT_ENDPOINT + "&" + query, { cache: "no-store", signal: controller.signal });
       const body = await response.json();
       if (controller.signal.aborted) return;
       if (!response.ok) { setError(t(body?.error === "CONTENT_TOO_LARGE" ? "large" : "loadError")); return; }
@@ -60,7 +60,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
     if (!snapshot || !canSave || loading || busyRef.current) return;
     busyRef.current = true; setSaving(true); setError("");
     try {
-      const response = await fetch("/api/ai/artifacts", {
+      const response = await fetch(ASSISTANT_ARTIFACT_ENDPOINT, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ scope, messageId, expectedRevision: snapshot.latestRevision, title, content }),
       });
@@ -114,6 +114,13 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
           <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson"][index])}</Button>)}</div>
         </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
       </form> : null}
+      {snapshot ? <details data-artifact-evidence className="min-w-0 rounded-lg border border-dtsc-border p-3">
+        <summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{t("evidenceTitle")}</summary>
+        <p className="mt-2 text-xs text-dtsc-muted">{t("evidenceHelp")}</p>
+        <p className="mt-2 text-xs text-dtsc-muted">{t("evidenceChecked")} {new Date(snapshot.evidence.checkedAt).toLocaleString(locale === "en" ? "en" : "fr")}</p>
+        {!snapshot.evidence.sources.length ? <p className="mt-2 text-sm">{t("evidenceEmpty")}</p> : <ul className="mt-2 space-y-2">{snapshot.evidence.sources.map((item,index) => <li key={index} className="min-w-0 rounded-lg bg-dtsc-page p-2 text-sm [overflow-wrap:anywhere]"><p className="font-semibold">{item.title}</p><p className="text-xs text-dtsc-muted">{t("version")} {item.sourceVersion}{item.pageNumber !== null ? " · " + t("evidencePage") + " " + item.pageNumber : ""}{item.section ? " · " + item.section : ""}</p><p className="text-xs">{t(item.status === "current" ? "evidenceCurrent" : "evidenceChanged")}</p>{item.indexedAt ? <p className="text-xs text-dtsc-muted">{t("evidenceIndexed")} {new Date(item.indexedAt).toLocaleString(locale === "en" ? "en" : "fr")}</p> : null}</li>)}</ul>}
+        {snapshot.evidence.unavailableCount > 0 ? <p role="status" className="mt-2 text-xs text-dtsc-muted">{t("evidenceUnavailable")} ({snapshot.evidence.unavailableCount})</p> : null}
+      </details> : null}
     </div>
   </Dialog>;
 }

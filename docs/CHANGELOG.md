@@ -1,3 +1,8 @@
+## 2026-12-05 — v1.26.0 — Sources et preuves (candidat)
+
+### Ajouté
+- Consultez les références documentaires associées à une réponse de l’assistant Entreprise dans le Studio : versions concordantes ou modifiées, dates de vérification et sources indisponibles selon vos droits actuels.
+
 ## 2026-12-05 — v1.26.0 — Mes collaborateurs (candidat)
 
 ### Corrigé
