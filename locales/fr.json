@@ -1377,6 +1377,23 @@
     "shareNoGroups": "Aucun groupe privé admissible dans ce contexte.",
     "shareLoading": "Chargement…",
     "shareSending": "Partage…",
-    "shareVersion": "Version partagée"
+    "shareVersion": "Version partagée",
+    "memoryTitle": "Mémoire volontaire",
+    "memoryPersonal": "Note personnelle privée dans le contexte actif.",
+    "memoryEnterprise": "Note professionnelle individuelle, privée dans cette entreprise.",
+    "memoryHelp": "Enregistrez uniquement des préférences ou un contexte utile non sensible. Rien n’est mémorisé automatiquement. Rien n’est envoyé à l’IA sans insertion dans un brouillon et envoi explicite. Ne saisissez ni secrets ni données sensibles.",
+    "memoryContent": "Résumé mémorisé",
+    "memorySave": "Enregistrer la mémoire",
+    "memoryDelete": "Supprimer la mémoire",
+    "memoryDeleteConfirm": "Supprimer définitivement cette note enregistrée ? Les messages déjà envoyés ne seront pas supprimés.",
+    "memoryInsert": "Insérer dans le brouillon vide",
+    "memoryInsertHelp": "L’insertion ne transmet aucun message ; vous pouvez relire ou modifier le brouillon avant de l’envoyer.",
+    "memoryUnavailable": "Mémoire indisponible ou accès refusé.",
+    "memoryConflict": "La mémoire a changé ailleurs. Copiez votre texte puis actualisez avant de réessayer.",
+    "memorySaved": "Mémoire enregistrée.",
+    "memoryDeleted": "Mémoire supprimée.",
+    "memoryDirty": "Modifications non enregistrées",
+    "memoryDiscard": "Abandonner les modifications non enregistrées ?",
+    "memoryDraftBlocked": "L’insertion exige un brouillon vide et une conversation disponible."
   }
 }

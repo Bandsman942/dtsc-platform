@@ -269,6 +269,8 @@ model User {
   updatedPharmacyStockLocations         PharmacyStockLocation[]           @relation("PharmacyStockLocationUpdatedBy")
   pharmacyStockLocationResponsibilities PharmacyStockLocation[]           @relation("PharmacyStockLocationResponsible")
 
+  assistantMemoryNotes AssistantMemoryNote[]
+
   @@index([role])
   @@index([status])
   @@index([createdAt])
@@ -985,6 +987,8 @@ model Organization {
   pharmacyInventoryLines       PharmacyInventoryLine[]
   pharmacyStockAdjustments     PharmacyStockAdjustment[]
   pharmacyStockLocations       PharmacyStockLocation[]
+
+  assistantMemoryNotes AssistantMemoryNote[]
 
   @@index([status, organizationType])
   @@index([sectorId])

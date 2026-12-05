@@ -1,3 +1,8 @@
+## 2026-12-05 — v1.26.0 — Mémoire volontaire (candidat)
+
+### Ajouté
+- Note personnelle ou professionnelle privée, consultable, modifiable et supprimable, avec insertion explicite dans un brouillon vide.
+
 ## 2026-12-05 — v1.26.0 — Partage de versions (candidat)
 
 ### Ajouté

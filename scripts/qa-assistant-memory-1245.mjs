@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {memoryContext,memoryMutation,MEMORY_LIMIT} from "../lib/ai/assistant-memory-contract.ts";
+const base={scope:"personal",action:"save",expected:null,content:"Preferred response: concise"};
+assert.equal(memoryMutation.safeParse(base).success,true);
+assert.notEqual(memoryContext("personal",null),memoryContext("personal","org-a"));
+assert.notEqual(memoryContext("personal","org-a"),memoryContext("enterprise","org-a"));
+assert.notEqual(memoryContext("enterprise","org-a"),memoryContext("enterprise","org-b"));
+assert.equal(memoryContext("enterprise",null),null);
+for(const input of [{...base,organizationId:"other"},{...base,userId:"other"},{...base,content:" "},{...base,content:"x".repeat(MEMORY_LIMIT+1)},{...base,content:"bad\u0000"}])assert.equal(memoryMutation.safeParse(input).success,false);
+assert.equal(memoryMutation.safeParse({scope:"personal",action:"delete",expected:{id:"note",revision:1},confirmed:false}).success,false);
+assert.equal(memoryMutation.safeParse({scope:"personal",action:"delete",expected:{id:"note",revision:1},confirmed:true}).success,true);
+const service=readFileSync("lib/ai/assistant-memory-service.ts","utf8");
+for(const token of ["getSession()","requireActiveOrganizationMembership","getEnterpriseAiAccess","isSameOriginRequest(req)","await rateLimit","userId:session.userId","current.id!==input.expected.id","current.revision!==input.expected.revision","TransactionIsolationLevel.Serializable","deleteMany({where:exact})","private, no-store","writeAuditLog"])assert.ok(service.includes(token),token);
+assert.doesNotMatch(service,/executeAiTool|provider|fetch\(/);
+for(const file of ["components/chat/chat-workspace-v2.tsx","components/enterprise/enterprise-ai-workspace.tsx"])assert.match(readFileSync(file,"utf8"),/<AssistantMemoryDialog/);
+console.log("QA1245 voluntary memory scope, validation and wiring PASS (not browser proof)");

@@ -38,8 +38,21 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     const citationsJson=[{sourceId:currentSource.id,sourceVersion:2,indexVersion:"qa1245-index",pageNumber:5,section:"QA section"},{sourceId:changedSource.id,sourceVersion:1,indexVersion:"qa1245-index",pageNumber:7},{sourceId:archivedSource.id,sourceVersion:1,indexVersion:"legacy-openai-1536-v1",title:"QA1245 hidden archived source"},{sourceId:"qa1245-missing-source",sourceVersion:1,indexVersion:"qa1245-index",title:"QA1245 fake source"}];
     const e=await db.enterpriseAiMessage.create({data:{conversationId:enterprise.id,organizationId:org,role:"assistant",content:original,citationsJson}});
     const page=await owner.newPage();
+    await db.assistantMemoryNote.deleteMany({where:{userId:actor.id,organizationId:org}});
     for(const [scope,msg,path] of [["personal",p,"/chat?conversationId="+personal.id],["enterprise",e,"/enterprise-modules/AI_ASSISTANT?conversationId="+enterprise.id]]){
       const query="/api/chat/v2?operation=artifact&scope="+scope+"&messageId="+msg.id;
+      const memory=base+"/api/chat/v2?operation=memory", memoryUrl=memory+"&scope="+scope;
+      const initialMemory=await owner.request.get(memoryUrl);expect(initialMemory.ok()).toBeTruthy();expect((await initialMemory.json()).note).toBeNull();
+      const createMemory=await owner.request.post(memory,{headers,data:{scope,action:"save",expected:null,content:"QA1245 "+scope+" preference"}});expect(createMemory.status()).toBe(201);
+      const note=(await createMemory.json()).note;
+      const invalidMemory=await owner.request.post(memory,{headers,data:{scope,action:"save",expected:null,content:"Conflict"}});expect(invalidMemory.status()).toBe(409);
+      const otherMemory=await outsider.request.get(memoryUrl);if(otherMemory.ok())expect(JSON.stringify(await otherMemory.json())).not.toContain(note.content);else expect([403,404]).toContain(otherMemory.status());
+      const otherScope=await owner.request.get(memory+"&scope="+(scope==="personal"?"enterprise":"personal"));expect(otherScope.ok()).toBeTruthy();expect((await otherScope.json()).note).toBeNull();
+      const editMemory=await owner.request.post(memory,{headers,data:{scope,action:"save",expected:{id:note.id,revision:note.revision},content:"QA1245 edited "+scope}});expect(editMemory.status()).toBe(200);
+      const updatedMemory=(await editMemory.json()).note;
+      const staleDelete=await owner.request.post(memory,{headers,data:{scope,action:"delete",expected:{id:note.id,revision:note.revision},confirmed:true}});expect(staleDelete.status()).toBe(409);
+      const removed=await owner.request.post(memory,{headers,data:{scope,action:"delete",expected:{id:updatedMemory.id,revision:updatedMemory.revision},confirmed:true}});expect(removed.ok()).toBeTruthy();expect((await removed.json()).note).toBeNull();
+      expect(await db.assistantMemoryNote.count({where:{id:note.id}})).toBe(0);
       {
         const research="/api/chat/v2?operation=research";
         const payload={scope,messageId:msg.id,queries:["open source databases","database scalability"],publicOnly:true};
@@ -143,6 +156,7 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     expect((await db.enterpriseAiMessage.findUniqueOrThrow({where:{id:e.id}})).content).toBe(original);
   } finally {
     await owner.close();await outsider.close();
+    await db.assistantMemoryNote.deleteMany({where:{organizationId:org,user:{email:process.env.E2E_ADMIN_EMAIL}}});
     if(shareGroup)await db.collaborationGroup.deleteMany({where:{id:shareGroup.id}});
     if(personal)await db.conversation.deleteMany({where:{id:personal.id}});
     if(enterprise){await db.enterpriseAiConversationPreference.deleteMany({where:{organizationId:org,conversationId:enterprise.id}});await db.enterpriseAiConversation.deleteMany({where:{id:enterprise.id,organizationId:org}});}

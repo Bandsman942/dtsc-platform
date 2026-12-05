@@ -1377,6 +1377,23 @@
     "shareNoGroups": "No eligible private group in this context.",
     "shareLoading": "Loading…",
     "shareSending": "Sharing…",
-    "shareVersion": "Shared version"
+    "shareVersion": "Shared version",
+    "memoryTitle": "Voluntary memory",
+    "memoryPersonal": "Private personal note in the active context.",
+    "memoryEnterprise": "Individual professional note, private in this organization.",
+    "memoryHelp": "Save only useful non-sensitive preferences or context. Nothing is remembered automatically. Nothing is sent to AI unless inserted in a draft and explicitly sent. Do not enter secrets or sensitive data.",
+    "memoryContent": "Saved summary",
+    "memorySave": "Save memory",
+    "memoryDelete": "Delete memory",
+    "memoryDeleteConfirm": "Permanently delete this saved note? Previously sent messages will not be deleted.",
+    "memoryInsert": "Insert into empty draft",
+    "memoryInsertHelp": "Insertion sends nothing; you can review or edit the draft before sending.",
+    "memoryUnavailable": "Memory unavailable or access denied.",
+    "memoryConflict": "Memory changed elsewhere. Copy your text and refresh before retrying.",
+    "memorySaved": "Memory saved.",
+    "memoryDeleted": "Memory deleted.",
+    "memoryDirty": "Unsaved changes",
+    "memoryDiscard": "Discard unsaved changes?",
+    "memoryDraftBlocked": "Insertion requires an empty draft and an available conversation."
   }
 }
