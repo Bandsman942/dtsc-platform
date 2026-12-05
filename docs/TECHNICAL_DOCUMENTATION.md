@@ -1084,3 +1084,5 @@ Evidence Engine : revue déclarative locale par référence du rapport, observat
 `GET/POST /api/chat/v2?operation=shared-memory` : mémoire collective distincte, organisation issue de la session, lecture via accès Assistant Entreprise, mutation via settings/manage et rôle administratif actif. Version optimiste, confirmation et audit, FK cascade. Insertion manuelle uniquement. Migration additive `20261206000000_assistant_shared_memory`.
 
 Le Studio traite les blocs `dtsc-form` privés comme données validées : champs texte, choix unique et booléen, état incomplet explicite, brouillon et versions immuables. Pas de soumission externe ni d’action ERP ; export source textuel.
+
+Sondages : message `POLL` validé, endpoint `GET/POST /api/collaborators/messages/[id]/poll`, vote unique par membre, totaux agrégés et propre choix uniquement. Contexte signé, groupes privés, transactions sérialisables, suppression logique du message bloque l’accès au vote. Migration additive `20261206010000_collaboration_poll_vote`.

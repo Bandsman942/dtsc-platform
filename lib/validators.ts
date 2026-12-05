@@ -952,7 +952,7 @@ export const collaborationInvitationResponseSchema = z.object({
 
 export const collaborationMessageSchema = z.object({
   content: z.string().min(1).max(4000),
-  messageType: z.enum(["TEXT", "CHATBOT_SHARE", "ENTERPRISE_AI_SHARE", "SYSTEM", "FILE", "IMAGE", "AUDIO", "VIDEO", "LINK"]).default("TEXT"),
+  messageType: z.enum(["TEXT", "CHATBOT_SHARE", "ENTERPRISE_AI_SHARE", "SYSTEM", "FILE", "IMAGE", "AUDIO", "VIDEO", "LINK", "POLL"]).default("TEXT"),
   clientMessageId: z.string().min(8).max(120).optional().or(z.literal("")),
   replyToId: z.string().max(120).optional().or(z.literal("")),
   threadRootId: z.string().max(120).optional().or(z.literal("")),

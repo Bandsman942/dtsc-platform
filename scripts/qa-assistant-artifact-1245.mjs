@@ -120,3 +120,16 @@ assert.equal(writeArtifactForm(fence+"js\n",null,privateForm),null);
 assert.equal(artifactFormSchema.safeParse({...privateForm,fields:[{...privateForm.fields[0],answer:"maybe"}]}).success,false);
 assert.equal(artifactFormSchema.safeParse({...privateForm,fields:[{...privateForm.fields[0],kind:"choice",options:["A","A"],answer:"A"}]}).success,false);
 assert.equal(artifactFormSchema.safeParse({...privateForm,fields:[privateForm.fields[0],privateForm.fields[0]]}).success,false);
+
+const {parseCollaborationPoll,pollGroupAllowed,pollVoteSchema}=await import("../lib/collaboration-poll.ts");
+const pollFixture={question:"Choose a time",options:["Morning","Evening"]};
+assert.deepEqual(parseCollaborationPoll(JSON.stringify(pollFixture)),pollFixture);
+assert.equal(parseCollaborationPoll(JSON.stringify({...pollFixture,options:["Same","same"]})),null);
+assert.equal(parseCollaborationPoll(JSON.stringify({...pollFixture,organizationId:"foreign"})),null);
+assert.equal(pollVoteSchema.safeParse({option:0}).success,true);
+assert.equal(pollVoteSchema.safeParse({option:null}).success,true);
+assert.equal(pollVoteSchema.safeParse({option:8}).success,false);
+assert.equal(pollVoteSchema.safeParse({option:0,memberId:"other"}).success,false);
+assert.equal(pollGroupAllowed({visibility:"PRIVATE",groupType:"PROJECT",status:"ACTIVE"}),true);
+assert.equal(pollGroupAllowed({visibility:"PRIVATE",groupType:"DIRECT",status:"ACTIVE"}),false);
+assert.equal(pollGroupAllowed({visibility:"PUBLIC",groupType:"PROJECT",status:"ACTIVE"}),false);

@@ -6630,6 +6630,7 @@ model CollaborationGroupMember {
   user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   privateDraft CollaborationPrivateDraft?
+  pollVotes CollaborationPollVote[]
 
   @@unique([groupId, userId])
   @@index([userId, status, updatedAt])
@@ -6686,6 +6687,7 @@ model CollaborationGroupMessage {
   reactions                   CollaborationMessageReaction[]
   attachments                 CollaborationMessageAttachment[]
   reports                     CollaborationMessageReport[]
+  pollVotes                   CollaborationPollVote[]
 
   @@unique([groupId, authorId, clientMessageId])
   @@index([groupId, createdAt])

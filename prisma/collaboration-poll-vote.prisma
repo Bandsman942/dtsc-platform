@@ -1,0 +1,13 @@
+// One current vote per member and immutable poll message.
+model CollaborationPollVote {
+  id        String @id @default(cuid())
+  messageId String
+  memberId  String
+  option    Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  message CollaborationGroupMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  member CollaborationGroupMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  @@unique([messageId, memberId])
+  @@index([memberId])
+}

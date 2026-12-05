@@ -1253,6 +1253,14 @@
     "notGeneralLedger": "Il ne s’agit pas encore d’une comptabilité complète en partie double."
   },
   "assistantArtifact": {
+    "pollCreate": "Sondage",
+    "pollHelp": "Sondage à choix unique dans ce groupe privé. Les membres actifs peuvent modifier ou retirer leur vote. Seuls les totaux et votre propre choix sont affichés.",
+    "pollQuestion": "Question",
+    "pollPublish": "Publier le sondage",
+    "pollError": "Sondage indisponible ou modifié. Réessayez.",
+    "pollVotes": "Votes actifs",
+    "pollRefresh": "Résultats / actualiser",
+    "pollWithdraw": "Retirer mon vote",
     "formEditor": "Formulaires",
     "formHelp": "Créez et remplissez des formulaires privés dans le brouillon. Les réponses sont conservées dans la version enregistrée, jamais envoyées automatiquement ni liées à une opération ERP.",
     "formCreate": "Créer un formulaire",

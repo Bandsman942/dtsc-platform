@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { parseCollaborationPoll,pollGroupAllowed } from "@/lib/collaboration-poll";
 import { authorizeArtifactShare, checkArtifactShare } from "@/lib/ai/assistant-artifact-service";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
@@ -7,7 +8,7 @@ import { assertGroupMemberForSession, canManageGroup, containsCollaborationMenti
 import { meetingLinkCanJoin, syncCooMeetingLink } from "@/lib/collaboration-meeting-links";
 import { collaboratorsNotificationTarget } from "@/lib/notification-targets";
 import { notifyUser } from "@/lib/notifications";
-import { getActiveOrganizationId } from "@/lib/organizations";
+import { getActiveOrganizationId,requireActiveOrganizationMembership } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -207,6 +208,14 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Invalid message" }, { status: 400 });
   }
   const artifactShare=parsed.data.artifactShare;
+  const isPoll=parsed.data.messageType==="POLL";
+  const poll=isPoll?parseCollaborationPoll(parsed.data.content):null;
+  if(isPoll){
+    const organizationId=getActiveOrganizationId(session);
+    if(!poll||artifactShare||parsed.data.sharedChatbotConversationId||parsed.data.replyToId||parsed.data.threadRootId||parsed.data.mentionedUserIds.length||!parsed.data.clientMessageId)return NextResponse.json({error:"INVALID_POLL"},{status:400});
+    if(!pollGroupAllowed(member.group)||member.group.organizationId!==organizationId||(organizationId&&!await requireActiveOrganizationMembership(session,organizationId)))return NextResponse.json({error:"FORBIDDEN"},{status:403});
+    parsed.data.content=JSON.stringify(poll);
+  }
   if(artifactShare){
     if(parsed.data.messageType!=="TEXT"||parsed.data.sharedChatbotConversationId||parsed.data.replyToId||parsed.data.threadRootId||parsed.data.mentionedUserIds.length||!parsed.data.clientMessageId) return NextResponse.json({error:"INVALID_ARTIFACT_SHARE"},{status:400});
     const copy=await authorizeArtifactShare(session,id,artifactShare);
@@ -262,7 +271,7 @@ export async function POST(req: Request, { params }: Params) {
   const sharedSnapshotUrl = sharedSnapshotId ? new URL(`/collaborators/shared-conversations/${sharedSnapshotId}`, req.url).toString() : null;
   const messageContent = sharedSnapshotUrl ? `${parsed.data.content}\n\nSnapshot consultable: ${sharedSnapshotUrl}` : parsed.data.content;
   const memberUserIds = await groupMemberUserIds(id);
-  const mentionAll = !artifactShare && containsCollaborationMentionAll(parsed.data.content);
+  const mentionAll = !artifactShare && !isPoll && containsCollaborationMentionAll(parsed.data.content);
   if (mentionAll && !canManageGroup(member, session.role)) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt, metadata: { reason: "mention_all_requires_group_management" } });
     return NextResponse.json({ error: "Mention @tous réservée aux responsables du groupe" }, { status: 403 });
@@ -271,6 +280,10 @@ export async function POST(req: Request, { params }: Params) {
     ? memberUserIds.filter((userId) => userId !== session.userId)
     : await parseMentionedUserIds(parsed.data.mentionedUserIds, memberUserIds);
   const message = await prisma.$transaction(async (tx) => {
+    if(isPoll){
+      const current=await tx.collaborationGroupMember.findFirst({where:{id:member.id,groupId:id,userId:session.userId,status:"ACTIVE",user:{status:"ACTIVE"}},include:{group:true}});
+      if(!current||!pollGroupAllowed(current.group)||current.group.organizationId!==organizationId||(organizationId&&!await tx.organizationMember.findFirst({where:{organizationId,userId:session.userId,status:"ACTIVE",removedAt:null},select:{id:true}})))return null;
+    }
     const verifiedShare=artifactShare?await checkArtifactShare(tx,session,id,artifactShare):null;
     if(artifactShare&&(!verifiedShare||verifiedShare.content!==messageContent))return null;
     const savedMessage = await tx.collaborationGroupMessage.create({
@@ -313,11 +326,11 @@ export async function POST(req: Request, { params }: Params) {
       where: { id: savedMessage.id },
       include: messageInclude,
     });
-  },artifactShare?{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}:undefined).catch(error=>{
-    if(artifactShare&&error instanceof Prisma.PrismaClientKnownRequestError&&["P2034","P2002"].includes(error.code))return null;
+  },artifactShare||isPoll?{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}:undefined).catch(error=>{
+    if((artifactShare||isPoll)&&error instanceof Prisma.PrismaClientKnownRequestError&&["P2034","P2002"].includes(error.code))return null;
     throw error;
   });
-  if(!message)return NextResponse.json({error:"ARTIFACT_SHARE_CHANGED"},{status:409});
+  if(!message)return NextResponse.json({error:isPoll?"POLL_CHANGED":"ARTIFACT_SHARE_CHANGED"},{status:409});
   await markGroupMessagesRead({ groupId: id, userId: session.userId, messageIds: [message.id] });
 
   const candidates = mentionedUserIds.length
@@ -337,13 +350,13 @@ export async function POST(req: Request, { params }: Params) {
   await Promise.all(recipients.map((userId) => notifyUser({
     userId,
     title: mentionAll ? "Mention @tous dans une conversation DTSC" : mentionedUserIds.includes(userId) ? "Mention dans une conversation DTSC" : "Nouveau message professionnel",
-    body: artifactShare ? `${session.name} a partagé une version du Studio.` : `${session.name}: ${parsed.data.content.slice(0, 160)}`,
+    body: isPoll ? `${session.name} a publié un sondage.` : artifactShare ? `${session.name} a partagé une version du Studio.` : `${session.name}: ${parsed.data.content.slice(0, 160)}`,
     type: "COLLABORATION",
     targetUrl: collaboratorsNotificationTarget(id, message.id),
     organizationId: member.group.organizationId,
     idempotencyKey: `collaboration:message:${message.id}:${userId}`,
   })));
-  await writeGroupAudit({ groupId: id, actorId: session.userId, action: artifactShare ? "message.artifact.share" : "message.create", entityType: "CollaborationGroupMessage", entityId: message.id });
+  await writeGroupAudit({ groupId: id, actorId: session.userId, action: isPoll?"message.poll.create":artifactShare ? "message.artifact.share" : "message.create", entityType: "CollaborationGroupMessage", entityId: message.id });
   await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: sharedSnapshotId ? { sharedSnapshotId } : undefined });
   return NextResponse.json({ ok: true, message, snapshotUrl: sharedSnapshotUrl }, { status: 201 });
 }

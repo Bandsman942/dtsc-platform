@@ -1253,6 +1253,14 @@
     "notGeneralLedger": "This is not yet complete double-entry bookkeeping."
   },
   "assistantArtifact": {
+    "pollCreate": "Poll",
+    "pollHelp": "Single-choice poll in this private group. Active members can change or withdraw their vote. Only totals and your own choice are shown.",
+    "pollQuestion": "Question",
+    "pollPublish": "Publish poll",
+    "pollError": "Poll unavailable or changed. Try again.",
+    "pollVotes": "Active votes",
+    "pollRefresh": "Results / refresh",
+    "pollWithdraw": "Withdraw my vote",
     "formEditor": "Forms",
     "formHelp": "Create and fill private forms in the draft. Answers are kept in the saved version, never automatically sent or linked to an ERP action.",
     "formCreate": "Create form",
