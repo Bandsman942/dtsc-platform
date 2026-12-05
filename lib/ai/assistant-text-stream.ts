@@ -87,6 +87,7 @@ export async function readAssistantResponse(
   let pending = "";
   let terminal: TerminalStatus | null = null;
   function consume(line: string) {
+    signal.throwIfAborted();
     if (!line || line.length > MAX_FRAME_LENGTH || terminal !== null) throw new Error("ASSISTANT_PROTOCOL_INVALID");
     let frame: unknown;
     try { frame = JSON.parse(line); } catch { throw new Error("ASSISTANT_PROTOCOL_INVALID"); }
@@ -94,6 +95,7 @@ export async function readAssistantResponse(
     const event = frame as Record<string, unknown>;
     if (event.type === "delta" && Object.keys(event).length === 2 && typeof event.text === "string" && event.text.length > 0 && event.text.length <= MAX_DELTA_LENGTH) {
       onDelta(event.text);
+      signal.throwIfAborted();
     } else if (event.type === "terminal" && Object.keys(event).length === 2 && (event.status === "completed" || event.status === "interrupted" || event.status === "failed")) {
       terminal = event.status;
     } else {
@@ -113,6 +115,7 @@ export async function readAssistantResponse(
       start = newline + 1;
     }
   });
+  signal.throwIfAborted();
   if (pending || terminal !== "completed") throw new Error("STREAM_INTERRUPTED");
   return "completed";
 }

@@ -59,5 +59,7 @@ for (const invalid of [
   await assert.rejects(readAssistantResponse(framed(invalid), signal, () => {}));
 }
 const cancelledEvents = new AbortController();
-await assert.rejects(readAssistantResponse(framed(wire), cancelledEvents.signal, () => cancelledEvents.abort()), {name:"AbortError"});
+let deliveredAfterAbort = 0;
+await assert.rejects(readAssistantResponse(framed(wire), cancelledEvents.signal, () => { deliveredAfterAbort++; cancelledEvents.abort(); }), {name:"AbortError"});
+assert.equal(deliveredAfterAbort, 1);
 console.log("QA #1244 negotiated typed assistant protocol, strict completion and inert payload: PASS");

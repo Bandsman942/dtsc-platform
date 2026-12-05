@@ -166,7 +166,7 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, sector
       controller.signal.throwIfAborted();
       await Promise.all([loadConversations(conversationId || activeConversationId, controller), loadUsage()]);
     } catch (error) {
-      if (!controller.signal.aborted) toastError(error instanceof Error && !/^(ASSISTANT_|STREAM_INTERRUPTED|Unexpected |JSON)/.test(error.message) ? error.message : (en ? "Response interrupted. Reload history to check saved messages." : "Réponse interrompue. Rechargez l’historique pour vérifier les messages enregistrés."));
+      if (!controller.signal.aborted) toastError(error instanceof Error && !/^(ASSISTANT_|STREAM_INTERRUPTED)/.test(error.message) ? error.message : (en ? "Response interrupted. Reload history to check saved messages." : "Réponse interrompue. Rechargez l’historique pour vérifier les messages enregistrés."));
       else if (activeConversationIdRef.current === turnConversationId) toastInfo(en ? "Response stopped locally. Reload history to check saved messages." : "Réponse arrêtée localement. Rechargez l’historique pour vérifier les messages enregistrés.");
       setMessages(current => current.filter(item => item.id !== assistantDraftId || Boolean(item.content)));
     } finally { if (requestRef.current === controller) requestRef.current = null; setLoadingChat(false); }
