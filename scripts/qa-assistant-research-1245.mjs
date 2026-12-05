@@ -42,3 +42,13 @@ for(const invalid of [{...stepInput,index:4},{...stepInput,publicOnly:false},{..
 assert.equal(researchRunStateSchema.safeParse({queries:input.queries,results:[null,null]}).success,true);
 assert.equal(researchRunStateSchema.safeParse({queries:input.queries,results:[{...steps[0],query:"wrong"},null]}).success,false);
 for(const token of ["leaseUntil","revision:{increment:1}","TransactionIsolationLevel.Serializable","findAuthorizedArtifactSource","assistantResearchRun.deleteMany"])assert.ok(service.includes(token),token);
+
+const {researchReviewText}=await import("../lib/ai/assistant-research-contract.ts");
+const reviewReport=researchReport([steps[0],{...steps[1],status:"success",hits:[{...hits[0],url:"https://example.org/"}]}]);
+const review={sources:[{reference:1,status:"reviewed",note:"Read source one"},{reference:2,status:"reviewed",note:"Read source two"}],comparisons:[{first:1,second:2,status:"potential_conflict",note:"Dates differ"}]};
+assert.match(researchReviewText(reviewReport,review,"en"),/User-declared observations/);
+assert.match(researchReviewText(reviewReport,review,"en"),/\[S1\] \/ \[S2\] — Potential contradiction : Dates differ/);
+assert.equal(researchReviewText(reviewReport,{...review,comparisons:[{...review.comparisons[0],second:1}]},"en"),null);
+assert.equal(researchReviewText(reviewReport,{...review,sources:[review.sources[0]]},"en"),null);
+assert.equal(researchReviewText(reviewReport,{...review,comparisons:[...review.comparisons,{...review.comparisons[0],first:2,second:1}]},"en"),null);
+assert.equal(researchReviewText(reviewReport,{sources:[],comparisons:[]},"en"),"");

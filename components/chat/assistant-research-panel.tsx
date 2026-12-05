@@ -3,6 +3,7 @@ import { useEffect,useRef,useState,type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { translate } from "@/lib/i18n";
+import { AssistantResearchReview } from "@/components/chat/assistant-research-review";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastSuccess } from "@/lib/client-toast";
 import type { ArtifactScope } from "@/lib/ai/assistant-artifact-contract";
@@ -67,6 +68,7 @@ export function AssistantResearchPanel({scope,messageId,locale,disabled,onAppend
         {step.hits.map(hit=><div key={hit.url} className="min-w-0 border-t border-dtsc-border pt-2 text-sm"><a href={hit.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="font-semibold underline">{hit.title}</a><p className="text-xs text-dtsc-muted">{hit.url}</p><p>{hit.description}</p>{hit.age?<p className="text-xs text-dtsc-muted">{hit.age}</p>:null}</div>)}
       </div>)}
       {coverage.length?<div data-research-coverage className="min-w-0 rounded-lg border border-dtsc-border p-2"><p className="font-semibold">{t("researchCoverage")} · {coverage.length}</p><p className="text-xs text-dtsc-muted">{t("researchCoverageHelp")}</p><ul className="mt-2 space-y-2">{coverage.map(item=><li key={item.hit.url} className="min-w-0 [overflow-wrap:anywhere]"><p className="text-sm font-medium">[S{item.reference}] {item.hit.title}</p><p className="text-xs break-all">{item.hit.url}</p><p className="text-xs">{t("researchAngles")} {item.steps.join(", ")}{item.differentExcerpts?" · "+t("researchDifferent"):""}</p></li>)}</ul></div>:null}
+      {coverage.length&&checkpoint?<AssistantResearchReview key={checkpoint.id+":"+checkpoint.revision} report={report} locale={locale} disabled={disabled||busy} remaining={remaining} onAppend={onAppend}/>:null}
       {report.status!=="unavailable"?<><Button type="button" variant="outline" disabled={disabled||added||reportText.length>remaining} onClick={()=>{onAppend(reportText);setAdded(true);toastSuccess(t("researchAdded"));}}>{t(added?"researchAdded":"researchAppend")}</Button>{reportText.length>remaining&&!added?<p className="text-xs text-dtsc-muted">{t("researchLimit")}</p>:null}</>:null}
     </section>:null}
   </details>;

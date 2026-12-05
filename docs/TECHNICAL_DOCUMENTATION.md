@@ -1078,3 +1078,5 @@ La recherche publique du Studio valide deux à quatre angles distincts et réser
 `GET/POST /api/chat/v2?operation=research-run` : un checkpoint privé par source, plan et résultats JSON validés, contrôle de révision, lease de 120 s et FK cascade. Exécution explicite d’une étape par requête, budget fournisseur partagé, reprise à la demande, pas de worker de fond ni de garantie exactly-once. Suppression explicite, isolation via session et propriétaire de source. Migration additive `20261205230000_assistant_research_run`.
 
 Le Studio permet la création et l’édition des dix types `dtsc-widget` canoniques via validation de schéma, avec champs visuels bar/flow/KPI et édition JSON avancée. Aucun widget n’exécute de code ni d’action ERP. Le brouillon reste distinct des versions sauvegardées.
+
+Evidence Engine : revue déclarative locale par référence du rapport, observations et comparaison de paires de sources consultées. Validation des références, unicité des paires et notes obligatoires ; sauvegarde volontaire du rapport annoté dans une version. Aucun jugement factuel automatique ni lecture distante des pages.

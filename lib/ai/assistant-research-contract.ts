@@ -76,3 +76,29 @@ export function researchReportText(report:ResearchReport,locale:string){
   for(const item of coverage)lines.push("[S"+item.reference+"] "+item.hit.url+" · "+(fr?"étapes ":"steps ")+item.steps.join(", ")+(item.differentExcerpts?(fr?" · extraits différents à examiner":" · different excerpts to review"):""));
   return lines.join("\n");
 }
+
+export const researchReviewSchema=z.strictObject({
+  sources:z.array(z.strictObject({reference:z.number().int().min(1).max(40),status:z.enum(["reviewed","insufficient"]),note:z.string().trim().min(1).max(500)})).max(40),
+  comparisons:z.array(z.strictObject({first:z.number().int().min(1).max(40),second:z.number().int().min(1).max(40),status:z.enum(["potential_conflict","consistent","inconclusive"]),note:z.string().trim().min(1).max(500)})).max(10),
+});
+export type ResearchReview=z.infer<typeof researchReviewSchema>;
+/** Human observations, not model findings or a certification of the cited pages.
+ * Reference numbers are derived from the same immutable report. */
+export function researchReviewText(report:ResearchReport,review:ResearchReview,locale:string):string|null{
+  const parsed=researchReviewSchema.safeParse(review);
+  if(!parsed.success)return null;
+  const {sources,comparisons}=parsed.data,coverage=researchCoverage(report),refs=new Set(coverage.map(item=>item.reference));
+  if(!sources.length&&!comparisons.length)return "";
+  if(sources.some(item=>!refs.has(item.reference))||new Set(sources.map(item=>item.reference)).size!==sources.length)return null;
+  const reviewed=new Set(sources.filter(item=>item.status==="reviewed").map(item=>item.reference));
+  const pairs=new Set<string>();
+  for(const item of comparisons){
+    if(item.first===item.second||!reviewed.has(item.first)||!reviewed.has(item.second))return null;
+    const key=[item.first,item.second].sort((a,b)=>a-b).join(":");if(pairs.has(key))return null;pairs.add(key);
+  }
+  const fr=locale!=="en",line=(s:string)=>s.replace(/[\u0000-\u001f\u007f]/g," ").trim();
+  const lines=["",fr?"### Relecture humaine des sources":"### Human source review",fr?"Observations déclarées par l’utilisateur ; DTSC n’a pas vérifié les pages ni certifié ces conclusions.":"User-declared observations; DTSC has not verified the pages or certified these conclusions."];
+  for(const item of sources)lines.push("[S"+item.reference+"] "+(item.status==="reviewed"?(fr?"Page déclarée consultée":"Page reported reviewed"):(fr?"Preuve insuffisante":"Insufficient evidence"))+" — "+line(item.note));
+  for(const item of comparisons)lines.push("[S"+item.first+"] / [S"+item.second+"] — "+(item.status==="potential_conflict"?(fr?"Contradiction potentielle":"Potential contradiction"):item.status==="consistent"?(fr?"Concordance déclarée":"Reported consistency"):(fr?"Non concluant":"Inconclusive"))+" : "+line(item.note));
+  return lines.join("\n");
+}

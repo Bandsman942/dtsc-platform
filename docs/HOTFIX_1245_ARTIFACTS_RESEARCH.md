@@ -76,3 +76,6 @@ Evidence Engine à partir de citations et reçus outils canoniques ; Deep Resear
 
 ## Non-régression Administration entreprise #475
 - CI `878914e` : le scénario Studio #1245 passe, mais le test ERP #475 attendait un rail desktop à 390 px. Le code utilise un select `sm:hidden` et un rail `hidden sm:flex`. Recette alignée sur les deux modes : sélection mobile, contrôle des routes et mutations existantes (départements, sécurité, débordement), puis rail desktop et `aria-current` à 1440 px. Aucune assertion métier supprimée. Nouvelle CI nécessaire.
+
+## Relecture des preuves et contradictions potentielles
+- Panneau de relecture humaine par référence S1…Sn : lien original, état non relu / consulté (déclaratif) / insuffisant, observation obligatoire. Comparaisons de deux sources déclarées consultées, contradiction potentielle / concordance déclarée / non concluant, note obligatoire, refus de paires identiques ou dupliquées. Les statuts ne constituent ni vérification automatique ni conclusion de DTSC. Observations locales liées à la révision de recherche ; persistance via insertion volontaire du rapport annoté dans une version du document. Aucune collecte de page, aucune transmission au modèle. QA contrat ajoutée ; recette navigateur à compléter.
