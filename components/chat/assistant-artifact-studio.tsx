@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
-import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, artifactTableCsv, artifactDocxEntries, artifactPptxEntries, readArtifactDeck, assertArtifactXmlText, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
+import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, artifactGraphicSvg, type ArtifactGraphic, artifactTableCsv, artifactDocxEntries, artifactPptxEntries, readArtifactDeck, assertArtifactXmlText, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
 
 export function AssistantArtifactOpen({ locale, onOpen }: { locale: string; onOpen: () => void }) {
   const label = translate(locale, "assistantArtifact.open");
@@ -87,6 +87,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   async function mayDiscard() { return !dirty || (await confirmSensitiveAction({ title: t("unsaved"), description: t("closeWarning"), confirmLabel: t("close"), tone: "warning" })).confirmed; }
   async function close() { if (!saving && await mayDiscard()) onClose(); }
   const exportTables = useMemo(() => snapshot?.selected ? splitAssistantResponse(snapshot.selected.content).flatMap(part => part.kind === "widget" && part.widget.kind === "table" ? [part.widget] : []) : [], [snapshot?.selected]);
+  const exportGraphics=useMemo(()=>snapshot?.selected?splitAssistantResponse(snapshot.selected.content).flatMap(part=>part.kind==="widget"&&(part.widget.kind==="bar"||part.widget.kind==="flow")?[part.widget]:[]):[],[snapshot?.selected]);
   function formatSelection(before:string,after:string){
     const node=editorRef.current;
     if(!node||!snapshot?.canEdit||!latest||loading||saving)return;
@@ -143,6 +144,25 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
       const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/,"")+"-table-"+(index+1)+".csv";anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch{toastError(t("exportCsvError"));}
   }
+  async function exportGraphic(widget:ArtifactGraphic,index:number,format:"svg"|"png"){
+    const saved=snapshot?.selected;if(!saved)return;
+    let sourceUrl="";
+    try{
+      const graphic=artifactGraphicSvg(saved,widget);
+      const svg=new Blob([graphic.text],{type:"image/svg+xml;charset=utf-8"});
+      let blob:Blob=svg;
+      if(format==="png"){
+        sourceUrl=URL.createObjectURL(svg);
+        const image=new Image();image.src=sourceUrl;await image.decode();
+        const canvas=document.createElement("canvas");canvas.width=graphic.width;canvas.height=graphic.height;
+        const ctx=canvas.getContext("2d");if(!ctx)throw Error("CANVAS_UNAVAILABLE");
+        ctx.drawImage(image,0,0);
+        blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(Error("PNG_UNAVAILABLE")),"image/png"));
+      }
+      const url=URL.createObjectURL(blob);
+      const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/,"")+"-graphic-"+(index+1)+"."+format;anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{toastError(t("exportError"));}finally{if(sourceUrl)URL.revokeObjectURL(sourceUrl);}
+  }
   function exportSaved(format: "md" | "txt" | "json" | "html") {
     if (!snapshot?.selected) return;
     let file: ReturnType<typeof artifactExport>;
@@ -186,6 +206,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
           <p className="font-semibold">{t("export")} · {t("version")} {snapshot.selected.revision}</p>
           <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json", "html"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson", "exportHtml"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button>{readArtifactDeck(snapshot.selected.content)?<Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentation()}>{t("exportPptx")}</Button>:null}</div>
           <p className="text-xs text-dtsc-muted">{t("exportWordHelp")}</p>
+          {exportGraphics.length?<div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportGraphics")}</p>{exportGraphics.map((graphic,index)=><div key={index} className="flex min-w-0 flex-wrap gap-2">{(["svg","png"] as const).map(format=><Button key={format} type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportGraphic(graphic,index,format)}>{format.toUpperCase()} (.{format}) · {index+1}. {graphic.title}</Button>)}</div>)}</div>:null}
           {exportTables.length ? <div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportTables")}</p><p className="text-xs text-dtsc-muted">{t("exportCsvHelp")}</p>{exportTables.map((table,index)=><div key={index} className="flex min-w-0 flex-wrap gap-2"><Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportTable(index)}>{t("exportExcel")} · {index+1}. {table.title}</Button><Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>exportCsv(index)}>{t("exportCsv")} · {index+1}. {table.title}</Button></div>)}</div>:null}
         </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
       </form> : null}

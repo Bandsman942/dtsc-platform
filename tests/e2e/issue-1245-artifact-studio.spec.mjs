@@ -152,6 +152,14 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       expect(pptBytes.includes(Buffer.from("ppt/slides/slide1.xml"))).toBe(true);
       expect(pptBytes.includes(Buffer.from("QA1245 native slide"))).toBe(true);
       expect((await (await owner.request.get(base+query+"&revision=5")).json()).selected.content).toBe(persisted);
+      const chart={kind:"bar",title:"QA1245 chart",context:"Synthetic values",unit:"CDF",items:[{label:"Debit",value:"-12.3400"},{label:"Credit",value:"2.50"}]};
+      const chartSource="\x60\x60\x60dtsc-widget\n"+JSON.stringify(chart)+"\n\x60\x60\x60";
+      const v7=await owner.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:{...payload,expectedRevision:6,content:chartSource}});expect(v7.status()).toBe(201);
+      await page.reload();await page.locator("[data-assistant-artifact-open]").click();
+      const svgDownload=page.waitForEvent("download");await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/SVG \(\.svg\).*QA1245 chart/}).click();
+      const svgFile=await svgDownload;expect(svgFile.suggestedFilename()).toBe("QA1245-document-v7-graphic-1.svg");const svgBytes=await (await import("node:fs/promises")).readFile(await svgFile.path(),"utf8");expect(svgBytes).toContain("-12.3400 · CDF");
+      const pngDownload=page.waitForEvent("download");await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/PNG \(\.png\).*QA1245 chart/}).click();
+      const pngFile=await pngDownload;expect(pngFile.suggestedFilename()).toBe("QA1245-document-v7-graphic-1.png");const pngBytes=await (await import("node:fs/promises")).readFile(await pngFile.path());expect(pngBytes.subarray(0,8).toString("hex")).toBe("89504e470d0a1a0a");expect(pngBytes.readUInt32BE(16)).toBe(1200);
       await page.reload();
     }
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);

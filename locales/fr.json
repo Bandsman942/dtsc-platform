@@ -1320,6 +1320,7 @@
     "exportTables": "Tableaux structurés de cette version",
     "exportExcel": "Excel (.xlsx)",
     "exportHtml": "HTML (.html)",
+    "exportGraphics": "Graphiques et diagrammes de la version enregistrée",
     "exportCsv": "CSV (.csv)",
     "exportCsvHelp": "Le CSV contient les valeurs du tableau enregistré ; certains tableurs peuvent convertir automatiquement les nombres et références. Pour préserver les chaînes exactes, utilisez Excel (.xlsx).",
     "exportCsvError": "CSV indisponible : une cellule contient un caractère de contrôle ou une formule potentielle. Utilisez Excel (.xlsx) pour conserver le texte.",

@@ -1320,6 +1320,7 @@
     "exportTables": "Structured tables in this version",
     "exportExcel": "Excel (.xlsx)",
     "exportHtml": "HTML (.html)",
+    "exportGraphics": "Charts and diagrams in the saved version",
     "exportCsv": "CSV (.csv)",
     "exportCsvHelp": "CSV contains saved table values; some spreadsheet apps may automatically convert numbers and references. Use Excel (.xlsx) to preserve exact strings.",
     "exportCsvError": "CSV unavailable: a cell contains a control character or potential formula. Use Excel (.xlsx) to preserve text.",

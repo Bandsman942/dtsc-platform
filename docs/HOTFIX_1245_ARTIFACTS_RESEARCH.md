@@ -58,3 +58,6 @@ Evidence Engine à partir de citations et reçus outils canoniques ; Deep Resear
 
 ## Exports HTML et CSV
 - HTML autonome inerte de la version enregistrée : source échappée, CSP restrictive, style fixe DTSC, sans script, lien actif ou ressource distante. Markdown littéral. CSV UTF-8 des tableaux validés enregistrés : guillemets doublés, virgules, CRLF, refus des contrôles et débuts de formule (décimaux négatifs autorisés). Les tableurs peuvent inférer des types ; utiliser XLSX pour préserver les chaînes exactes. QA ciblée et téléchargement HTML navigateur ajoutés ; CSV testé par contrat, recette navigateur à compléter. Aucune certification avant CI.
+
+## Exports graphiques PNG et SVG
+- Export individuel des graphiques à barres et diagrammes linéaires validés de la version enregistrée. SVG à vocabulaire fixe et texte XML échappé, sans ressource distante ni code actif ; PNG rasterisé localement via Canvas, aucun transfert. Valeurs et unités originales visibles, géométrie approximative, prise en charge de valeurs négatives et zéro. Marque DTSC, dimensions bornées, aucune interprétation de SVG arbitraire. QA contrat et téléchargement Playwright ajoutés ; non certifiés avant CI. Les autres widgets et la mise en page graphique libre restent hors de cette tranche.

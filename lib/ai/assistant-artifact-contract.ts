@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseAssistantWidget, type AssistantWidget } from "./assistant-rich-response";
 
 export const ARTIFACT_CONTENT_LIMIT = 100_000;
 export const ARTIFACT_VERSION_LIMIT = 30;
@@ -60,6 +61,50 @@ export function artifactTableCsv(headers: readonly string[], rows: readonly (rea
     return '"'+value.replace(/"/g,'""')+'"';
   };
   return [headers,...rows].map(row=>row.map(field).join(",")).join("\r\n")+"\r\n";
+}
+
+export type ArtifactGraphic = Extract<AssistantWidget,{kind:"bar"|"flow"}>;
+/** Fixed SVG vocabulary only; no external resources, markup or executable input.
+ * Bar geometry is approximate; labels retain exact supplied decimals and units. */
+export function artifactGraphicSvg(version:ArtifactVersion,input:ArtifactGraphic) {
+  const widget=parseAssistantWidget(JSON.stringify(input));
+  if(!widget||(widget.kind!=="bar"&&widget.kind!=="flow"))throw Error("ARTIFACT_GRAPHIC_INVALID");
+  const width=1200,body:string[]=[];
+  let y=48;
+  const line=(value:string,x=48,size=22,color="#14243b")=>{
+    for(const part of value.split(/\r\n|\r|\n/)){
+      const chars=Array.from(part);
+      const limit=Math.floor((width-x-48)/size);
+      for(let offset=0;offset<Math.max(1,chars.length);offset+=limit){
+        const text=chars.slice(offset,offset+limit).join("");
+        body.push('<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+color+'" xml:space="preserve">'+artifactXml(text)+'</text>');y+=size+9;
+      }
+    }
+  };
+  line(widget.title,48,30);line(widget.context,48,20);y+=12;
+  if(widget.kind==="bar"){
+    line(widget.unit,48,20);
+    const values=widget.items.map(item=>Number(item.value));
+    const min=Math.min(0,...values),max=Math.max(0,...values),span=max-min||1;
+    const zero=48+(-min/span)*1104;
+    for(const [index,item] of widget.items.entries()){
+      line(item.label);line(item.value+" · "+widget.unit,48,18);
+      const end=48+((values[index]-min)/span)*1104;
+      body.push('<rect x="48" y="'+y+'" width="1104" height="22" rx="5" fill="#e8eef4"/>');
+      body.push('<rect x="'+Math.min(zero,end)+'" y="'+y+'" width="'+Math.abs(end-zero)+'" height="22" rx="3" fill="#1678a8"/>');
+      body.push('<line x1="'+zero+'" x2="'+zero+'" y1="'+(y-3)+'" y2="'+(y+25)+'" stroke="#14243b" stroke-width="2"/>');y+=56;
+    }
+  }else{
+    for(const [index,step] of widget.steps.entries()){
+      line((index+1)+". "+step.label,48,24);
+      if(step.detail)line(step.detail,76,20);
+      if(index<widget.steps.length-1){body.push('<path d="M60 '+y+' v20 l-7 -7 m7 7 l7 -7" stroke="#1678a8" stroke-width="3" fill="none"/>');y+=42;}
+    }
+  }
+  y+=18;line("DTSC Platform · v"+version.revision,48,18,"#46586b");
+  const height=y+24;
+  if(height>12000)throw Error("ARTIFACT_GRAPHIC_TOO_LARGE");
+  return {width,height,text:'<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" font-family="sans-serif"><title>'+artifactXml(widget.title)+'</title><rect width="100%" height="100%" fill="#ffffff"/>'+body.join("")+'</svg>'};
 }
 
 /** Minimal native Word document; literal editable source, no active fields,
