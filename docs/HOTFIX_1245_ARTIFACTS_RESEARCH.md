@@ -73,3 +73,6 @@ Evidence Engine à partir de citations et reçus outils canoniques ; Deep Resear
 
 ## Éditeur d’objets structurés
 - Création et modification des dix types de widgets canoniques (barres, flux linéaires, KPI, chronologies, alertes, calendriers, comparaisons, formules, aperçu texte, tableaux). Champs visuels pour bar/flow/KPI ; JSON validé pour tous les types. Aucune donnée métier inventée, aucun code exécuté ; contrôle du type, du brouillon obsolète, des limites et du contexte de clôture de bloc. Ajout avant une présentation terminale lorsque présente ; versions immuables et exports existants conservés. Pas de designer libre, de formulaire interactif exécutable ni de moteur workflow ERP. QA contrat et édition navigateur ajoutées, non certifiées avant CI.
+
+## Non-régression Administration entreprise #475
+- CI `878914e` : le scénario Studio #1245 passe, mais le test ERP #475 attendait un rail desktop à 390 px. Le code utilise un select `sm:hidden` et un rail `hidden sm:flex`. Recette alignée sur les deux modes : sélection mobile, contrôle des routes et mutations existantes (départements, sécurité, débordement), puis rail desktop et `aria-current` à 1440 px. Aucune assertion métier supprimée. Nouvelle CI nécessaire.

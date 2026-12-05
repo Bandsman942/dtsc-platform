@@ -90,7 +90,10 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     await admin.waitForLoadState("networkidle");
 
     const navigation = admin.getByRole("navigation", { name: /sections administration entreprise/i });
-    await expect(navigation).toBeVisible();
+    const mobileNavigation = admin.getByRole("combobox", { name: /choisir une section/i });
+    await expect(mobileNavigation).toBeVisible();
+    await expect(mobileNavigation).toHaveValue("overview");
+    await expect(navigation).toBeHidden();
     await expect(admin.getByText("Configuration globale de l’entreprise", { exact: true })).toBeVisible();
     await expect(admin.getByText("Modules sectoriels", { exact: true })).toHaveCount(0);
 
@@ -100,8 +103,9 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     }));
     expect(viewport.scrollWidth - viewport.clientWidth, `Débordement horizontal détecté à 390 px: ${JSON.stringify(viewport)}`).toBeLessThanOrEqual(2);
 
-    await navigation.getByRole("link", { name: "Départements", exact: true }).click();
+    await mobileNavigation.selectOption("departments");
     await expect(admin).toHaveURL(/\/enterprise-admin\?section=departments/);
+    await expect(mobileNavigation).toHaveValue("departments");
     await admin.getByRole("button", { name: /nouveau département/i }).click();
 
     const departmentName = `Recette Administration ${Date.now()}`;
@@ -146,8 +150,9 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     expect(deactivateResponse.ok(), `Désactivation département échouée avec ${deactivateResponse.status()}`).toBeTruthy();
     await expect(admin.getByText(/département désactivé/i).first()).toBeVisible();
 
-    await navigation.getByRole("link", { name: "Sécurité", exact: true }).click();
+    await mobileNavigation.selectOption("security");
     await expect(admin).toHaveURL(/\/enterprise-admin\?section=security/);
+    await expect(mobileNavigation).toHaveValue("security");
     await admin.getByRole("button", { name: /configurer la sécurité de l’organisation/i }).click();
     const securityDialog = admin.getByRole("dialog").last();
     await expect(securityDialog).toBeVisible();
@@ -168,6 +173,16 @@ test.describe("ERP professionnel et identité relationnelle", () => {
       scrollWidth: document.documentElement.scrollWidth,
     }));
     expect(finalViewport.scrollWidth - finalViewport.clientWidth, `Débordement horizontal après mutations: ${JSON.stringify(finalViewport)}`).toBeLessThanOrEqual(2);
+
+    // The same signed-in session must expose the desktop rail at desktop width.
+    await admin.setViewportSize({ width: 1440, height: 900 });
+    await expect(mobileNavigation).toBeHidden();
+    await expect(navigation).toBeVisible();
+    await expect(navigation.getByRole("link", { name: "Sécurité", exact: true })).toHaveAttribute("aria-current", "page");
+    await navigation.getByRole("link", { name: "Départements", exact: true }).click();
+    await expect(admin).toHaveURL(/\/enterprise-admin\?section=departments/);
+    await expect(navigation.getByRole("link", { name: "Départements", exact: true })).toHaveAttribute("aria-current", "page");
+    await admin.context().close();
   });
 
   test("entreprise → utilisateur : fiche, invitation, consentement et relation ACTIVE", async ({ browser }) => {
