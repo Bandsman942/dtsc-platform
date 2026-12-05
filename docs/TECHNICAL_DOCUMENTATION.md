@@ -1,3 +1,5 @@
+> **#1245 — Mes collaborateurs (DRAFT)** : édition multiligne/aperçu fidèle avec repli texte source, images privées directement dans les bulles, URL signées à la demande, agrandissement et contrôle des messages supprimés. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
 > **#1245 — Studio de documents (DRAFT)** : versions immuables liées à un message source autorisé, séparation des deux assistants, sauvegarde optimiste, limites de taille et nombre de versions, export textuel sans exécution HTML. Deep Research et exports structurés restent ouverts. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
 
 > **#1244 / PR #1249 (DRAFT)** : livraison essentielle recentrée à la demande OWNER ; réutilisation des questions comme brouillon explicite, compositeur borné, widgets inertes, confirmation via autorité canonique. Les approfondissements restent dans le programme #1240 ; CI et OWNER_E2E obligatoires.

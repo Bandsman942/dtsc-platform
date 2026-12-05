@@ -275,5 +275,19 @@
   "savedDraftRestore": "Restore and replace text",
   "savedDraftSave": "Save current text",
   "formatMath": "Math formula",
-  "formatMathHelp": "Simple formula: x^{2}, x_{i}, \\frac{1}{2}, \\sqrt{4}. Preview before sending."
+  "formatMathHelp": "Simple formula: x^{2}, x_{i}, \\frac{1}{2}, \\sqrt{4}. Preview before sending.",
+  "messageEditSource": "Source text",
+  "messageEditVisual": "Visual editor",
+  "messageEditPreview": "Message preview",
+  "messageEditHelp": "Edit the message without losing line breaks or formatting. Source text remains available.",
+  "messageEditSourceHelp": "Source text preserves formatting markers exactly. The preview uses the conversation renderer.",
+  "messageEditLossless": "This message contains structure the visual editor cannot reproduce exactly. Use source text and preview.",
+  "messageEditDiscard": "Discard unsaved changes?",
+  "messageEditSaving": "Saving…",
+  "messageImageOpen": "Enlarge image",
+  "messageImageLoading": "Loading image…",
+  "messageImageRetry": "Retry",
+  "messageImageUnavailable": "Image unavailable",
+  "messageImageTitle": "Shared image",
+  "messageImageOriginal": "Open original image"
 }

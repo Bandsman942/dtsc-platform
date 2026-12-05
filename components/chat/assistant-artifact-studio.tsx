@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
 import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, artifactExport, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
@@ -75,8 +76,8 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
     } catch { setError(t("saveError")); toastError(t("saveError")); }
     finally { busyRef.current = false; setSaving(false); }
   }
-  function mayDiscard() { return !dirty || window.confirm(t("closeWarning")); }
-  function close() { if (!saving && mayDiscard()) onClose(); }
+  async function mayDiscard() { return !dirty || (await confirmSensitiveAction({ title: t("unsaved"), description: t("closeWarning"), confirmLabel: t("close"), tone: "warning" })).confirmed; }
+  async function close() { if (!saving && await mayDiscard()) onClose(); }
   function exportSaved(format: "md" | "txt" | "json") {
     if (!snapshot?.selected) return;
     const file = artifactExport(snapshot.selected, format);
@@ -86,19 +87,19 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  return <Dialog open title={t("title")} description={t("description")} onClose={close} presentation="editor" className="max-w-4xl">
+  return <Dialog open title={t("title")} description={t("description")} onClose={() => void close()} presentation="editor" className="max-w-4xl">
     <div data-assistant-artifact-studio className="min-w-0 max-w-full space-y-3 text-sm">
       <p className="text-xs text-dtsc-muted">{t("private")} {t("format")}</p>
       {loading ? <p role="status">{t("loading")}</p> : null}
-      {error ? <div role="alert" className="rounded-lg border border-dtsc-border p-3 text-dtsc-ink">{error}<Button type="button" variant="outline" size="sm" className="mt-2 min-h-10" disabled={loading || saving} onClick={() => { if (mayDiscard()) void load(); }}>{t("retry")}</Button></div> : null}
+      {error ? <div role="alert" className="rounded-lg border border-dtsc-border p-3 text-dtsc-ink">{error}<Button type="button" variant="outline" size="sm" className="mt-2 min-h-10" disabled={loading || saving} onClick={() => { void mayDiscard().then(ok => { if (ok) void load(); }); }}>{t("retry")}</Button></div> : null}
       {snapshot ? <form onSubmit={save} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
         <div data-responsive-actions className="flex min-w-0 flex-wrap items-end gap-2">
           <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold">{t("versions")}
-            <select aria-label={t("versions")} value={snapshot.selected?.revision ?? 0} disabled={loading || saving} onChange={event => { if (mayDiscard()) void load(Number(event.target.value) || undefined); }} className="min-h-11 min-w-0 max-w-full rounded-lg border border-dtsc-border bg-dtsc-page px-2">
+            <select aria-label={t("versions")} value={snapshot.selected?.revision ?? 0} disabled={loading || saving} onChange={event => { const revision = Number(event.target.value) || undefined; void mayDiscard().then(ok => { if (ok) void load(revision); }); }} className="min-h-11 min-w-0 max-w-full rounded-lg border border-dtsc-border bg-dtsc-page px-2">
               {!snapshot.versions.length ? <option value={0}>{t("source")}</option> : snapshot.versions.map(v => <option key={v.id} value={v.revision}>{t("version")} {v.revision}{v.revision === snapshot.latestRevision ? " · " + t("latest") : ""}</option>)}
             </select>
           </label>
-          <Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => { if (mayDiscard()) void load(); }}>{t("reload")}</Button>
+          <Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => { void mayDiscard().then(ok => { if (ok) void load(); }); }}>{t("reload")}</Button>
         </div>
         {!latest ? <p className="text-xs text-dtsc-muted">{t("viewOlder")}</p> : !snapshot.canEdit ? <p className="text-xs text-dtsc-muted">{t("readOnly")}</p> : null}
         <label className="grid min-w-0 gap-1 font-semibold">{t("documentTitle")}<Input data-artifact-title value={title} onChange={event => setTitle(event.target.value)} required maxLength={160} readOnly={!snapshot.canEdit || !latest || saving || loading} /></label>

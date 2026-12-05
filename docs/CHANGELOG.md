@@ -1,3 +1,8 @@
+## 2026-12-05 — v1.26.0 — Mes collaborateurs (candidat)
+
+### Corrigé
+- Édition multiligne des messages avec aperçu et conservation des marqueurs, éditeur visuel lorsque la conversion est fidèle. Images jointes affichées directement dans le fil, agrandissement et réessai, sans exposer les médias à des utilisateurs non autorisés.
+
 ## 2026-12-05 — v1.26.0 — Hotfix 3 (candidat)
 
 ### Ajouté

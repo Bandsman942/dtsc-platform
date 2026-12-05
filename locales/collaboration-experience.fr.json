@@ -275,5 +275,19 @@
   "savedDraftRestore": "Restaurer et remplacer le texte",
   "savedDraftSave": "Enregistrer le texte actuel",
   "formatMath": "Formule mathématique",
-  "formatMathHelp": "Formule simple : x^{2}, x_{i}, \\frac{1}{2}, \\sqrt{4}. Aperçu avant envoi."
+  "formatMathHelp": "Formule simple : x^{2}, x_{i}, \\frac{1}{2}, \\sqrt{4}. Aperçu avant envoi.",
+  "messageEditSource": "Texte source",
+  "messageEditVisual": "Édition visuelle",
+  "messageEditPreview": "Aperçu du message",
+  "messageEditHelp": "Modifiez le message sans perdre ses retours à la ligne ni sa mise en forme. Le texte source reste disponible.",
+  "messageEditSourceHelp": "Le texte source préserve à l’identique les marqueurs de mise en forme. L’aperçu utilise le rendu du fil.",
+  "messageEditLossless": "Ce message contient une structure que l’éditeur visuel ne peut pas restituer à l’identique. Utilisez le texte source et l’aperçu.",
+  "messageEditDiscard": "Abandonner les modifications non enregistrées ?",
+  "messageEditSaving": "Enregistrement…",
+  "messageImageOpen": "Agrandir l’image",
+  "messageImageLoading": "Chargement de l’image…",
+  "messageImageRetry": "Réessayer",
+  "messageImageUnavailable": "Image indisponible",
+  "messageImageTitle": "Image partagée",
+  "messageImageOriginal": "Ouvrir l’image originale"
 }

@@ -34,7 +34,8 @@ export async function PATCH(req: Request, { params }: Params) {
   }
   const parsed = collaborationMessageUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid message" }, { status: 400 });
-  if (message.messageType === "VOICE" && parsed.data.content) return NextResponse.json({ error: "Voice messages cannot be edited" }, { status: 409 });
+  if (parsed.data.content && (message.authorId !== session.userId || message.messageType !== "TEXT" || message.deletedAt || message.status === "DELETED" || message.status === "ARCHIVED")) return NextResponse.json({ error: "Message cannot be edited" }, { status: 409 });
+  if (parsed.data.content && !parsed.data.content.trim()) return NextResponse.json({ error: "Invalid message" }, { status: 400 });
 
   const memberUserIds = await groupMemberUserIds(message.groupId);
   const mentionAll = containsCollaborationMentionAll(parsed.data.content || message.content);
