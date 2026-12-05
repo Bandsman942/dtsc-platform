@@ -163,9 +163,14 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     await mobileNavigation.selectOption("security");
     await expect(admin).toHaveURL(/\/enterprise-admin\?section=security/);
     await expect(mobileNavigation).toHaveValue("security");
-    await admin.getByRole("button", { name: /configurer la sécurité de l’organisation/i }).click();
-    const securityDialog = admin.getByRole("dialog").last();
+    const securityWorkspace = admin.locator("#enterprise-admin-security").getByRole("dialog").and(admin.locator('[data-workspace-section-open="true"]'));
+    await expect(securityWorkspace).toBeVisible();
+    await securityWorkspace.getByRole("button", { name: /configurer la sécurité de l’organisation/i }).click();
+    // The workspace and its nested form share an accessible name. Select
+    // only the nested form, never the full-screen workspace itself.
+    const securityDialog = securityWorkspace.getByRole("dialog", { name: "Sécurité de l’organisation", exact: true }).filter({ has: admin.locator("form") });
     await expect(securityDialog).toBeVisible();
+    await expect(admin.getByRole("dialog")).toHaveCount(2);
     await securityDialog.getByLabel(/durée de validité d’une invitation/i).selectOption("72");
     await securityDialog.getByLabel(/nombre maximal d’invitations en attente/i).selectOption("50");
 
@@ -184,9 +189,9 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     }));
     expect(finalViewport.scrollWidth - finalViewport.clientWidth, `Débordement horizontal après mutations: ${JSON.stringify(finalViewport)}`).toBeLessThanOrEqual(2);
 
-    const securityWorkspace = admin.locator("#enterprise-admin-security").getByRole("dialog").and(admin.locator('[data-workspace-section-open="true"]'));
+    await expect(securityDialog).toHaveCount(0);
     await expect(securityWorkspace).toBeVisible();
-    await expect(admin.getByRole("dialog", { name: "Sécurité de l’organisation", exact: true })).toHaveCount(0);
+    await expect(admin.getByRole("dialog")).toHaveCount(1);
     await securityWorkspace.getByRole("button", { name: /^retour au module$/i }).click();
     await expect(admin.getByRole("dialog")).toHaveCount(0);
 
