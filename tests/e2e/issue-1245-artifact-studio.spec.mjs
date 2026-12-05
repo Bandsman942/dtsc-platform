@@ -38,6 +38,13 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     const page=await owner.newPage();
     for(const [scope,msg,path] of [["personal",p,"/chat?conversationId="+personal.id],["enterprise",e,"/enterprise-modules/AI_ASSISTANT?conversationId="+enterprise.id]]){
       const query="/api/chat/v2?operation=artifact&scope="+scope+"&messageId="+msg.id;
+      if(scope==="personal"){
+        const research="/api/chat/v2?operation=research";
+        const payload={messageId:msg.id,queries:["open source databases","database scalability"],publicOnly:true};
+        expect([403,404]).toContain((await outsider.request.post(base+research,{headers,data:payload})).status());
+        expect((await owner.request.post(base+research,{headers,data:{...payload,queries:["my customer invoice","database scalability"]}})).status()).toBe(400);
+        expect((await owner.request.post(base+research,{headers,data:{...payload,publicOnly:false}})).status()).toBe(400);
+      }
       const read=await owner.request.get(base+query);expect(read.ok()).toBeTruthy();
       const initial=await read.json();expect(initial.latestRevision).toBe(0);
       if(scope==="enterprise"){

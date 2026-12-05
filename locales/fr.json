@@ -1294,6 +1294,26 @@
     "evidenceCurrent": "Version de source concordante",
     "evidenceChanged": "Source modifiée depuis la réponse : vérifier la version d’origine.",
     "evidenceIndexed": "Dernière indexation :",
-    "evidenceUnavailable": "Références indisponibles ou non autorisées"
+    "evidenceUnavailable": "Références indisponibles ou non autorisées",
+    "researchTitle": "Deep Research — recherche publique",
+    "researchHelp": "Saisissez deux angles publics distincts. Seuls ces termes seront envoyés à Brave Search, jamais le document ni l’historique. N’incluez aucune donnée personnelle ou confidentielle.",
+    "researchQuery1": "Question de recherche 1",
+    "researchQuery2": "Question de recherche 2",
+    "researchConsent": "Je confirme que ces deux recherches ne contiennent que des informations publiques.",
+    "researchRun": "Lancer la recherche",
+    "researchRunning": "Recherche en cours…",
+    "researchError": "Recherche indisponible ou non autorisée. Aucun résultat inventé.",
+    "researchRejected": "Termes refusés : utilisez deux requêtes publiques distinctes.",
+    "researchComplete": "Deux recherches exécutées",
+    "researchPartial": "Recherche partielle",
+    "researchUnavailable": "Recherche indisponible",
+    "researchEmpty": "Aucune source renvoyée",
+    "researchFound": "Sources trouvées",
+    "researchStepFailed": "Étape indisponible",
+    "researchChecked": "Consulté le",
+    "researchAppend": "Ajouter les résultats au brouillon",
+    "researchLimit": "Le rapport dépasse l’espace restant du document.",
+    "researchCaveat": "Extraits de résultats de recherche, non vérifiés sur les pages originales. Les divergences restent à analyser. Aucun jugement de fiabilité ni conclusion automatique.",
+    "researchAdded": "Rapport ajouté au brouillon, à enregistrer."
   }
 }

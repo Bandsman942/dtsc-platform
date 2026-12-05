@@ -1,5 +1,6 @@
 "use client";
 
+import { AssistantResearchPanel } from "@/components/chat/assistant-research-panel";
 import { FilePenLine } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -114,6 +115,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
           <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson"][index])}</Button>)}</div>
         </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
       </form> : null}
+      {snapshot && scope === "personal" && snapshot.canEdit && latest ? <AssistantResearchPanel messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /> : null}
       {snapshot ? <details data-artifact-evidence className="min-w-0 rounded-lg border border-dtsc-border p-3">
         <summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{t("evidenceTitle")}</summary>
         <p className="mt-2 text-xs text-dtsc-muted">{t("evidenceHelp")}</p>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { runAssistantPublicResearch } from "@/lib/ai/assistant-research-service";
 import { readAssistantArtifact, saveAssistantArtifact } from "@/lib/ai/assistant-artifact-service";
 import {
   buildAssistantResponsePreferencePrompt,
@@ -44,6 +45,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (new URL(req.url).searchParams.get("operation") === "artifact") return saveAssistantArtifact(req);
+  if (new URL(req.url).searchParams.get("operation") === "research") return runAssistantPublicResearch(req);
   const streamFormat = negotiateAssistantStream(req.headers.get("accept"));
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) {

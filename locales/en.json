@@ -1294,6 +1294,26 @@
     "evidenceCurrent": "Matching source version",
     "evidenceChanged": "Source changed since the response: check the original version.",
     "evidenceIndexed": "Last indexed:",
-    "evidenceUnavailable": "Unavailable or unauthorized references"
+    "evidenceUnavailable": "Unavailable or unauthorized references",
+    "researchTitle": "Deep Research — public search",
+    "researchHelp": "Enter two distinct public research angles. Only these terms will be sent to Brave Search, never the document or history. Do not include personal or confidential data.",
+    "researchQuery1": "Research question 1",
+    "researchQuery2": "Research question 2",
+    "researchConsent": "I confirm these two searches contain public information only.",
+    "researchRun": "Run research",
+    "researchRunning": "Research in progress…",
+    "researchError": "Research unavailable or unauthorized. No invented results.",
+    "researchRejected": "Queries rejected: use two distinct public searches.",
+    "researchComplete": "Two searches executed",
+    "researchPartial": "Partial research",
+    "researchUnavailable": "Research unavailable",
+    "researchEmpty": "No sources returned",
+    "researchFound": "Sources found",
+    "researchStepFailed": "Step unavailable",
+    "researchChecked": "Retrieved on",
+    "researchAppend": "Add results to draft",
+    "researchLimit": "Report exceeds remaining document space.",
+    "researchCaveat": "Search result excerpts, not verified on the original pages. Differences still need analysis. No automatic reliability judgment or conclusion.",
+    "researchAdded": "Report added to draft; save to persist it."
   }
 }

@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {researchInputSchema,parseResearchHits,researchReport,researchReportText} from "../lib/ai/assistant-research-contract.ts";
+import {detectPublicAgentSearchIntent} from "../lib/ai/mcp/public-knowledge-chat-intent.ts";
+const input={messageId:"qa-1",queries:["Open source databases","Scalability patterns"],publicOnly:true};
+assert.equal(researchInputSchema.safeParse(input).success,true);
+for(const invalid of [{...input,publicOnly:false},{...input,scope:"enterprise"},{...input,queries:["same","SAME"]},{...input,queries:["one"]},{...input,queries:["x".repeat(261),"another"]}])assert.equal(researchInputSchema.safeParse(invalid).success,false);
+assert.equal(detectPublicAgentSearchIntent("search web my customer invoice"),null);
+const hits=parseResearchHits({untrusted:true,content:JSON.stringify({results:[{title:"Test",url:"https://example.com/path#one",description:"Excerpt"},{url:"https://example.com/path#two"},{url:"javascript:alert(1)"},{url:"https://user:pass@example.com"}]})});
+assert.equal(hits.length,1);assert.equal(hits[0].url,"https://example.com/path");assert.equal(parseResearchHits({untrusted:false,content:"{}"}),null);
+const steps=[{query:"one",checkedAt:"2026-12-05T12:00:00Z",status:"success",auditId:"id",hits},{query:"two",checkedAt:"2026-12-05T12:00:01Z",status:"unavailable",auditId:null,hits:[]}];
+assert.equal(researchReport(steps).status,"partial");assert.match(researchReportText(researchReport(steps),"en"),/unverified excerpts/);
+const service=readFileSync("lib/ai/assistant-research-service.ts","utf8");
+for(const token of ["isSameOriginRequest(req)","await rateLimit","requireActiveOrganizationMembership","findAuthorizedArtifactSource","detectPublicAgentSearchIntent","executeAiTool","MCP_BRAVE_SEARCH_WEB","dataClassifications:[\"PUBLIC\"]","settings.chatbotEnabled"])assert.ok(service.includes(token),token);
+assert.doesNotMatch(service,/source\.content|fetch\(/);
+console.log("QA1245 public research contract and gateway wiring PASS (not live Brave proof)");

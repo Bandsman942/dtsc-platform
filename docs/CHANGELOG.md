@@ -1,3 +1,8 @@
+## 2026-12-05 — v1.26.0 — Recherche publique structurée (candidat)
+
+### Ajouté
+- Le Studio personnel propose deux recherches publiques confirmées, avec résultats réels du gateway Brave, états partiels et rapport éditable à enregistrer. Les extraits ne sont pas des faits vérifiés.
+
 ## 2026-12-05 — v1.26.0 — Sources et preuves (candidat)
 
 ### Ajouté

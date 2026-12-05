@@ -27,14 +27,14 @@ async function allowedScope(session: SessionPayload, scope: ArtifactScope, organ
   }
   return !organizationId || Boolean(await requireActiveOrganizationMembership(session, organizationId));
 }
-async function source(db: Prisma.TransactionClient, session: SessionPayload, scope: ArtifactScope, messageId: string, organizationId: string | null) {
+export async function findAuthorizedArtifactSource(db: Prisma.TransactionClient, session: SessionPayload, scope: ArtifactScope, messageId: string, organizationId: string | null) {
   if (scope === "enterprise") {
     if (!organizationId) return null;
     const row = await db.enterpriseAiMessage.findFirst({
       where: { id: messageId, role: "assistant", deletedAt: null, organizationId, conversation: { userId: session.userId, organizationId, deletedAt: null, status: { in: ["ACTIVE", "ARCHIVED"] } } },
-      select: { content: true, conversation: { select: { status: true } } },
+      select: { content: true, conversationId: true, conversation: { select: { status: true } } },
     });
-    return row ? { content: row.content, canEdit: row.conversation.status === "ACTIVE" } : null;
+    return row ? { content: row.content, canEdit: row.conversation.status === "ACTIVE", conversationId: row.conversationId } : null;
   }
   const row = await db.message.findFirst({
     where: { id: messageId, role: "assistant", organizationId, conversation: { userId: session.userId, organizationId } },
@@ -45,7 +45,7 @@ async function source(db: Prisma.TransactionClient, session: SessionPayload, sco
     where: { conversationId: row.conversationId, userId: session.userId, organizationId },
     select: { archivedAt: true },
   });
-  return { content: row.content, canEdit: !preference?.archivedAt };
+  return { content: row.content, canEdit: !preference?.archivedAt, conversationId: row.conversationId };
 }
 const versionSelect = { id: true, revision: true, title: true, content: true, createdAt: true } as const;
 const metaSelect = { id: true, revision: true, title: true, createdAt: true } as const;
@@ -64,7 +64,7 @@ export async function readAssistantArtifact(req: Request) {
   const evidenceAccess = scope === "enterprise" && organizationId ? await getEnterpriseAiAccess(session, organizationId, "read") : null;
   if (scope === "enterprise" ? !evidenceAccess : !await allowedScope(session, scope, organizationId, false)) return reply({ error: "FORBIDDEN" }, 403);
   const result = await prisma.$transaction(async tx => {
-    const original = await source(tx, session, scope, messageId, organizationId);
+    const original = await findAuthorizedArtifactSource(tx, session, scope, messageId, organizationId);
     if (!original) return { error: "NOT_FOUND", status: 404 } as const;
     if (original.content.length > ARTIFACT_CONTENT_LIMIT) return { error: "CONTENT_TOO_LARGE", status: 413 } as const;
     const where = sourceWhere(scope, messageId, organizationId);
@@ -102,7 +102,7 @@ export async function saveAssistantArtifact(req: Request) {
   if (!await allowedScope(session, scope, organizationId, true)) return reply({ error: "FORBIDDEN" }, 403);
   try {
     const result = await prisma.$transaction(async tx => {
-      const original = await source(tx, session, scope, messageId, organizationId);
+      const original = await findAuthorizedArtifactSource(tx, session, scope, messageId, organizationId);
       if (!original) return { error: "NOT_FOUND", status: 404 } as const;
       if (!original.canEdit) return { error: "READ_ONLY", status: 409 } as const;
       if (original.content.length > ARTIFACT_CONTENT_LIMIT) return { error: "CONTENT_TOO_LARGE", status: 413 } as const;
