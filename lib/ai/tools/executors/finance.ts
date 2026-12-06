@@ -10,6 +10,8 @@ import {
   getEnterpriseFinanceAccess,
 } from "@/lib/enterprise/finance/access";
 import { prisma } from "@/lib/prisma";
+import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
+import { requireOrganizationWideAiFinanceScope } from "@/lib/ai/tools/finance-site-scope";
 
 type FinanceReadArgs = { periodDays?: number; limit?: number };
 type FinanceToolResult = {
@@ -146,9 +148,11 @@ async function budgets(context: AiToolRuntimeContext, organizationId: string, to
   return output(toolName, items.length, items.length ? "Budgets autorisés lus avec engagements, dépenses approuvées et disponible calculé par budget et devise." : "Aucun budget visible pour cet utilisateur.", { items });
 }
 
-async function receivables(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
+async function receivables(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
   const { limit } = windowFor(args);
-  const where = { organizationId, status: "OPEN", outstandingAmount: { gt: 0 } } as const;
+  const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "VIEW_SALES");
+  // Without a verified checkout site, a receivable is not attributable to a scoped operator.
+  const where: Prisma.EnterpriseReceivableWhereInput = { organizationId, status: "OPEN", outstandingAmount: { gt: 0 }, ...(visibleSites !== null ? { salesInvoice: { retailCheckout: { is: { siteId: { in: visibleSites } } } } } : {}) };
   const [totals, items] = await Promise.all([
     prisma.enterpriseReceivable.groupBy({ by: ["currencyCode"], where, _sum: { outstandingAmount: true }, _count: { _all: true } }),
     prisma.enterpriseReceivable.findMany({
@@ -159,7 +163,7 @@ async function receivables(organizationId: string, toolName: FinanceAiToolCode, 
     }),
   ]);
   const total = totals.reduce((sum, row) => sum + row._count._all, 0);
-  return output(toolName, total, total ? `${total} créance(s) ouverte(s), regroupées par devise avec les prochaines échéances.` : "Aucune créance ouverte.", { totals, items });
+  return output(toolName, total, total ? `${total} créance(s) ouverte(s), regroupées par devise avec les prochaines échéances.` : "Aucune créance ouverte.", { scope: visibleSites === null ? "ORGANIZATION" : "AUTHORIZED_CHECKOUT_SITES_ONLY", totals, items });
 }
 
 async function payables(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
@@ -178,11 +182,13 @@ async function payables(organizationId: string, toolName: FinanceAiToolCode, arg
   return output(toolName, total, total ? `${total} dette(s) fournisseur ouverte(s), regroupées par devise avec les prochaines échéances.` : "Aucune dette fournisseur ouverte.", { totals, items });
 }
 
-async function payments(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
+async function payments(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
   const { limit, start, end } = windowFor(args);
-  const where = { organizationId, paymentDate: { gte: start, lte: end } };
+  const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "COLLECT_PAYMENT");
+  const accountIds = visibleSites === null ? null : (await prisma.enterpriseFinancialAccount.findMany({ where: { organizationId, siteId: { in: visibleSites } }, select: { id: true } })).map(account => account.id);
+  const where: Prisma.EnterprisePaymentWhereInput = { organizationId, paymentDate: { gte: start, lte: end }, ...(visibleSites !== null ? { financialAccountId: { in: accountIds ?? [] }, OR: [{ retailInvoiceProposals: { none: {} } }, { retailInvoiceProposals: { some: { checkout: { siteId: { in: visibleSites } } } } }] } : {}) };
   const [totals, items] = await Promise.all([
-    prisma.enterprisePayment.groupBy({ by: ["currencyCode", "direction"], where, _sum: { amount: true }, _count: { _all: true } }),
+    prisma.enterprisePayment.groupBy({ by: ["currencyCode", "direction"], where: { ...where, status: { in: ["CONFIRMED", "RECONCILED"] } }, _sum: { amount: true }, _count: { _all: true } }),
     prisma.enterprisePayment.findMany({
       where,
       orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }],
@@ -191,7 +197,7 @@ async function payments(organizationId: string, toolName: FinanceAiToolCode, arg
     }),
   ]);
   const total = totals.reduce((sum, row) => sum + row._count._all, 0);
-  return output(toolName, total, total ? `${total} paiement(s) trouvé(s) sur la période, regroupés par devise et sens.` : "Aucun paiement dans la période.", { periodStart: start, periodEnd: end, totals, items });
+  return output(toolName, total + items.length, `${total} paiement(s) confirmé(s) ou rapproché(s) sur la période ; détails récents tous statuts autorisés.`, { scope: visibleSites === null ? "ORGANIZATION" : "AUTHORIZED_ACCOUNTS", periodStart: start, periodEnd: end, totals, items });
 }
 
 async function financialAccounts(organizationId: string, accountTypes?: string[]) {
@@ -404,12 +410,15 @@ export async function runFinanceReadToolData(input: {
 }): Promise<FinanceToolResult> {
   const organizationId = requireOrganization(input.context);
   const args = input.args || {};
+  if (input.toolName !== "FINANCE_RECEIVABLES_READ" && input.toolName !== "FINANCE_PAYMENTS_READ") {
+    await requireOrganizationWideAiFinanceScope(organizationId, input.context.userId);
+  }
   switch (input.toolName) {
     case "FINANCE_OVERVIEW_READ": return overview(organizationId, input.toolName);
     case "FINANCE_BUDGETS_READ": return budgets(input.context, organizationId, input.toolName, args);
-    case "FINANCE_RECEIVABLES_READ": return receivables(organizationId, input.toolName, args);
+    case "FINANCE_RECEIVABLES_READ": return receivables(input.context, organizationId, input.toolName, args);
     case "FINANCE_PAYABLES_READ": return payables(organizationId, input.toolName, args);
-    case "FINANCE_PAYMENTS_READ": return payments(organizationId, input.toolName, args);
+    case "FINANCE_PAYMENTS_READ": return payments(input.context, organizationId, input.toolName, args);
     case "FINANCE_TREASURY_READ": return treasury(organizationId, input.toolName, args);
     case "FINANCE_CASH_READ": return cash(organizationId, input.toolName, args);
     case "FINANCE_BANK_READ": return bank(organizationId, input.toolName, args);

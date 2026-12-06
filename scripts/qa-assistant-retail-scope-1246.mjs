@@ -23,3 +23,28 @@ assert.match(close, /retailFinanceReadSiteScope\(organizationId, context.userId,
 assert.match(close, /visibleSites !== null \? \{ siteId: \{ in: visibleSites \} \}/);
 for (const s of [pos, mm, telco, close]) assert.match(s, /await commonAccess\(context, organizationId,/);
 console.log("QA #1246: static Retail AI site-scope wiring and currency/status guards PASS; database/browser tests separate.");
+
+const stock = section("inventory", "hr");
+const sites = section("sites", "crmPipeline");
+assert.match(stock, /retailInventoryVisibleSites\(organizationId, context.userId\)/);
+assert.match(stock, /balances: \{ some: balanceScope \}/);
+assert.match(stock, /balances: \{ where: balanceScope/);
+assert.match(stock, /where: \{ organizationId, occurredAt: \{ gte: start \}, \.\.\.warehouseScope \}/);
+assert.match(stock, /enterpriseInventoryBalance\.groupBy/);
+assert.match(stock, /Prisma\.Decimal\.clone\(\{ precision: 48 \}\)/);
+assert.match(stock, /quantityAvailable: onHand\.minus\(reserved\)\.toFixed\(\)/);
+assert.match(stock, /scope\.isolationEnabled \? null : normalized\.filter/);
+assert.match(sites, /retailInventoryVisibleSites\(organizationId, context.userId\)/);
+assert.match(sites, /id: \{ in: scope\.siteIds \}/);
+assert.match(sites, /siteId: \{ in: scope\.siteIds \}/);
+const finance = readFileSync("lib/ai/tools/executors/finance.ts", "utf8");
+const accounting = readFileSync("lib/ai/tools/executors/finance-accounting-query.ts", "utf8");
+const guard = readFileSync("lib/ai/tools/finance-site-scope.ts", "utf8");
+assert.match(finance, /salesInvoice: \{ retailCheckout: \{ is: \{ siteId: \{ in: visibleSites \}/);
+assert.match(finance, /financialAccountId: \{ in: accountIds \?\? \[\] \}/);
+assert.match(finance, /retailInvoiceProposals: \{ some: \{ checkout: \{ siteId: \{ in: visibleSites \}/);
+assert.match(finance, /status: \{ in: \["CONFIRMED", "RECONCILED"\] \}/);
+assert.match(finance, /await requireOrganizationWideAiFinanceScope\(organizationId, input.context.userId\)/);
+assert.match(accounting, /await requireOrganizationWideAiFinanceScope\(organizationId, context.userId\)/);
+assert.match(guard, /if \(visibleSites !== null\) throw new Error\("FINANCE_SITE_SCOPED_READ_NOT_AVAILABLE"\)/);
+console.log("QA #1246: static stock/site and finance isolation/precision wiring PASS; runtime proof separate.");

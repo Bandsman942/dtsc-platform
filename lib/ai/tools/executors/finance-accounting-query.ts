@@ -6,6 +6,7 @@ import {
 } from "@/lib/enterprise/accounting/accounting-query-service";
 import { serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
 import { prisma } from "@/lib/prisma";
+import { requireOrganizationWideAiFinanceScope } from "@/lib/ai/tools/finance-site-scope";
 
 type FinanceAccountingReadArgs = { periodDays?: number; limit?: number };
 
@@ -42,6 +43,7 @@ function objectData(value: unknown): Record<string, unknown> {
 export const FINANCE_ACCOUNTING_QUERY_AI_EXECUTORS: Record<string, AiToolExecutor> = {
   FINANCE_ACCOUNTING_READ: async ({ args, context }) => {
     const organizationId = requireOrganization(context);
+    await requireOrganizationWideAiFinanceScope(organizationId, context.userId);
     const window = period((args || {}) as FinanceAccountingReadArgs);
     const filters = {
       dateFrom: window.start,

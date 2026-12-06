@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import type { AiToolExecutor, AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import {
   ERP_AI_READ_SPECS,
@@ -16,7 +17,7 @@ import {
   getEnterpriseFinanceAccess,
 } from "@/lib/enterprise/finance/access";
 import { prisma } from "@/lib/prisma";
-import { retailSitesForCapability, retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
+import { retailSitesForCapability, retailFinanceReadSiteScope, retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access";
 import { mobileMoneyOperationReadScope } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
 
 type ErpReadArgs = { periodDays?: number; limit?: number };
@@ -261,8 +262,9 @@ async function catalog(context: AiToolRuntimeContext, organizationId: string, to
 async function sites(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "SITES_WAREHOUSES");
   const { limit } = windowFor(args);
+  const scope = await retailInventoryVisibleSites(organizationId, context.userId);
   const items = await prisma.enterpriseSite.findMany({
-    where: { organizationId, archivedAt: null },
+    where: { organizationId, archivedAt: null, ...(scope.isolationEnabled ? { id: { in: scope.siteIds } } : {}) },
     orderBy: { name: "asc" },
     take: limit,
     select: {
@@ -270,7 +272,7 @@ async function sites(context: AiToolRuntimeContext, organizationId: string, tool
       warehouses: { where: { archivedAt: null }, orderBy: { name: "asc" }, take: 10, select: { code: true, name: true, warehouseType: true, status: true } },
     },
   });
-  const warehouses = await prisma.enterpriseWarehouse.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } });
+  const warehouses = await prisma.enterpriseWarehouse.count({ where: { organizationId, archivedAt: null, status: "ACTIVE", ...(scope.isolationEnabled ? { siteId: { in: scope.siteIds } } : {}) } });
   return output(toolName, items.length, `${items.length} site(s) lu(s); ${warehouses} entrepôt(s) sont actifs.`, { warehouses, items });
 }
 
@@ -328,26 +330,52 @@ async function contracts(context: AiToolRuntimeContext, organizationId: string, 
 async function inventory(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "INVENTORY_LOGISTICS");
   const { limit, start } = windowFor(args);
-  const items = await prisma.enterpriseInventoryItem.findMany({
-    where: { organizationId, archivedAt: null, status: "ACTIVE" },
-    orderBy: { updatedAt: "desc" },
-    take: limit,
-    select: {
-      minimumQuantity: true, reorderQuantity: true, status: true, updatedAt: true,
-      catalogItem: { select: { code: true, sku: true, name: true, itemType: true, indicativeSalePrice: true, indicativeCost: true, currency: true, unitOfMeasure: { select: { code: true, symbol: true } } } },
-      balances: { select: { quantityOnHand: true, quantityReserved: true, warehouse: { select: { code: true, name: true } }, storageLocation: { select: { code: true, name: true } }, stockLot: { select: { lotNumber: true, expiryDate: true } } } },
-    },
+  const scope = await retailInventoryVisibleSites(organizationId, context.userId);
+  const warehouseScope = scope.isolationEnabled ? { warehouse: { siteId: { in: scope.siteIds } } } : {};
+  const balanceScope: Prisma.EnterpriseInventoryBalanceWhereInput = { organizationId, ...warehouseScope };
+  const Exact = Prisma.Decimal.clone({ precision: 48 });
+  const { items, movements, balanceTotals, totalItems } = await prisma.$transaction(async tx => {
+    const itemWhere: Prisma.EnterpriseInventoryItemWhereInput = {
+      organizationId, archivedAt: null, status: "ACTIVE",
+      ...(scope.isolationEnabled ? { balances: { some: balanceScope } } : {}),
+    };
+    const [items, movements, totalItems] = await Promise.all([
+      tx.enterpriseInventoryItem.findMany({
+        where: itemWhere, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: limit,
+        select: {
+          id: true, minimumQuantity: true, reorderQuantity: true, status: true, updatedAt: true,
+          catalogItem: { select: { code: true, sku: true, name: true, itemType: true, indicativeSalePrice: true, indicativeCost: true, currency: true, unitOfMeasure: { select: { code: true, symbol: true } } } },
+          balances: { where: balanceScope, orderBy: { id: "asc" }, take: 25, select: { quantityOnHand: true, quantityReserved: true, warehouse: { select: { code: true, name: true } }, storageLocation: { select: { code: true, name: true } }, stockLot: { select: { lotNumber: true, expiryDate: true } } } },
+          _count: { select: { balances: { where: balanceScope } } },
+        },
+      }),
+      tx.enterpriseStockMovement.findMany({
+        where: { organizationId, occurredAt: { gte: start }, ...warehouseScope }, orderBy: [{ occurredAt: "desc" }, { id: "asc" }], take: limit,
+        select: { movementType: true, direction: true, quantity: true, balanceAfter: true, occurredAt: true, reason: true, sourceEntityType: true, inventoryItem: { select: { catalogItem: { select: { code: true, name: true } } } }, warehouse: { select: { code: true, name: true } } },
+      }),
+      tx.enterpriseInventoryItem.count({ where: itemWhere }),
+    ]);
+    const balanceTotals = await tx.enterpriseInventoryBalance.groupBy({
+      by: ["inventoryItemId"], where: { ...balanceScope, inventoryItemId: { in: items.map(item => item.id) } },
+      _sum: { quantityOnHand: true, quantityReserved: true },
+    });
+    return { items, movements, balanceTotals, totalItems };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const totalsByItem = new Map(balanceTotals.map(row => [row.inventoryItemId, row._sum]));
+  const normalized = items.map(({ id, _count, ...item }) => {
+    const totals = totalsByItem.get(id);
+    const onHand = new Exact(totals?.quantityOnHand?.toFixed() ?? "0");
+    const reserved = new Exact(totals?.quantityReserved?.toFixed() ?? "0");
+    // The threshold is company-wide; it cannot diagnose a single shop's stock.
+    const isLowStock = scope.isolationEnabled || item.minimumQuantity === null ? null : onHand.lte(item.minimumQuantity.toFixed());
+    return { ...item, quantityOnHand: onHand.toFixed(), quantityReserved: reserved.toFixed(), quantityAvailable: onHand.minus(reserved).toFixed(), isLowStock, balanceCount: _count.balances, balancesTruncated: _count.balances > item.balances.length };
   });
-  const normalized = items.map((item) => {
-    const onHand = item.balances.reduce((sum, balance) => sum + Number(balance.quantityOnHand), 0);
-    const reserved = item.balances.reduce((sum, balance) => sum + Number(balance.quantityReserved), 0);
-    return { ...item, quantityOnHand: onHand, quantityReserved: reserved, quantityAvailable: onHand - reserved, isLowStock: item.minimumQuantity !== null && onHand <= Number(item.minimumQuantity) };
+  const summary = `${normalized.length} article(s) sur ${totalItems} autorisé(s), ${movements.length} mouvement(s) récent(s). Les quantités par article couvrent tous ses soldes autorisés ; les détails sont limités. Les seuils globaux ne sont pas évalués par boutique.`;
+  return output(toolName, normalized.length + movements.length, summary, {
+    scope: scope.isolationEnabled ? "AUTHORIZED_SITES" : "ORGANIZATION",
+    totalItems, returnedItems: normalized.length, lowStockCount: scope.isolationEnabled ? null : normalized.filter(item => item.isLowStock === true).length,
+    lowStockCountScope: scope.isolationEnabled ? "NOT_APPLICABLE" : "RETURNED_ITEMS_ONLY", items: normalized, movements,
   });
-  const movements = await prisma.enterpriseStockMovement.findMany({
-    where: { organizationId, occurredAt: { gte: start } }, orderBy: { occurredAt: "desc" }, take: limit,
-    select: { movementType: true, direction: true, quantity: true, balanceAfter: true, occurredAt: true, reason: true, sourceEntityType: true, inventoryItem: { select: { catalogItem: { select: { code: true, name: true } } } }, warehouse: { select: { code: true, name: true } } },
-  });
-  return output(toolName, normalized.length + movements.length, `${normalized.length} article(s) de stock et ${movements.length} mouvement(s) récent(s) lus.`, { lowStockCount: normalized.filter((item) => item.isLowStock).length, items: normalized, movements });
 }
 
 async function hr(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
