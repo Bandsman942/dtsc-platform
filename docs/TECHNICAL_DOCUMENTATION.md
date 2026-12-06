@@ -1,3 +1,5 @@
+> **#1246 — Enterprise Intelligence & AI Studio Premium (DRAFT)** : premières tranches de sécurité des lectures Retail/Stock/Finance ; périmètres par boutique, agrégats décimaux et garde fail-closed. Voir `docs/HOTFIX_1246_ENTERPRISE_INTELLIGENCE_STUDIO.md`. Périmètre complet et preuves en attente.
+
 > **#1245 — mémoire volontaire (DRAFT)** : note individuelle par utilisateur/assistant/contexte, révision optimiste, suppression physique, insertion explicite dans le brouillon. Pas de mémoire collective ni injection automatique. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
 
 > **#1245 — partage textuel (DRAFT)** : copie versionnée vérifiée côté serveur via le flux canonique des messages, destinataires contrôlés, limite 4 000 caractères. Pas d'accès partagé à l'original ni édition collaborative. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
