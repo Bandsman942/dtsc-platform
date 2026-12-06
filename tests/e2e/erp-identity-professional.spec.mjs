@@ -304,7 +304,8 @@ test.describe("ERP professionnel et identité relationnelle", () => {
 
     await admin.goto(`/enterprise-modules/CRM_CUSTOMERS?listSearch=${encodeURIComponent(invitedPartyName)}`);
     const customerWorkspace = await openSection(admin, "Référentiel 360°");
-    const customerRow = customerWorkspace.getByRole("listitem").filter({ has: customerWorkspace.getByRole("button", { name: `Ouvrir la fiche ${invitedPartyName}`, exact: true }) });
+    // The has locator is evaluated relative to each list item, not the workspace.
+    const customerRow = customerWorkspace.getByRole("listitem").filter({ has: admin.getByRole("button", { name: `Ouvrir la fiche ${invitedPartyName}`, exact: true }) });
     await expect(customerRow.getByText("Relation DTSC active", { exact: true })).toBeVisible();
     await customerRow.getByRole("button", { name: `Ouvrir la fiche ${invitedPartyName}`, exact: true }).click();
     const customerDetail = admin.getByRole("dialog", { name: invitedPartyName, exact: true });
