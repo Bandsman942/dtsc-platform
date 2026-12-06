@@ -1253,6 +1253,13 @@
     "notGeneralLedger": "Il ne s’agit pas encore d’une comptabilité complète en partie double."
   },
   "assistantArtifact": {
+    "studioTitle": "DTSC AI Studio",
+    "studioNavigation": "Espaces du Studio",
+    "studioDocument": "Document",
+    "studioPresentation": "Présentation",
+    "studioTables": "Tableaux",
+    "studioVisuals": "Objets et graphiques",
+    "studioForms": "Formulaires",
     "synthesisTitle": "Synthèse IA des preuves",
     "synthesisHelp": "Proposition générée à partir des extraits publics enregistrés. Citations textuelles contrôlées, interprétations et contradictions potentielles à relire. Aucun accès aux pages originales.",
     "synthesisGenerate": "Générer la synthèse IA",

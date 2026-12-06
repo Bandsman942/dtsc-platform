@@ -48,3 +48,15 @@ assert.match(finance, /await requireOrganizationWideAiFinanceScope\(organization
 assert.match(accounting, /await requireOrganizationWideAiFinanceScope\(organizationId, context.userId\)/);
 assert.match(guard, /if \(visibleSites !== null\) throw new Error\("FINANCE_SITE_SCOPED_READ_NOT_AVAILABLE"\)/);
 console.log("QA #1246: static stock/site and finance isolation/precision wiring PASS; runtime proof separate.");
+
+const studio1246 = readFileSync("components/chat/assistant-artifact-studio.tsx", "utf8");
+const dialog1246 = readFileSync("components/ui/dialog.tsx", "utf8");
+assert.match(studio1246, /presentation="editor" mobileFullscreen/);
+assert.match(studio1246, /data-horizontal-rail data-no-group-swipe/);
+assert.match(studio1246, /target\.scrollIntoView\(\{ block: "start", behavior: "auto" \}\)/);
+for (const id of ["document","versions","presentation","tables","widgets","forms","research","evidence","exports"]) assert.ok(studio1246.includes('data-studio-section="'+id+'"'),id);
+assert.match(dialog1246, /mobileFullscreen && isEditorPresentation/);
+for (const key of ["studioTitle","studioNavigation","studioDocument","studioPresentation","studioTables","studioVisuals","studioForms"]) {
+  for (const locale of ["fr","en"]) assert.ok(JSON.parse(readFileSync("locales/"+locale+".json","utf8")).assistantArtifact[key],locale+":"+key);
+}
+console.log("QA #1246: Studio navigation and responsive dialog static contract PASS; browser proof separate.");

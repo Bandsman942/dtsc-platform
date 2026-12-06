@@ -1253,6 +1253,13 @@
     "notGeneralLedger": "This is not yet complete double-entry bookkeeping."
   },
   "assistantArtifact": {
+    "studioTitle": "DTSC AI Studio",
+    "studioNavigation": "Studio sections",
+    "studioDocument": "Document",
+    "studioPresentation": "Presentation",
+    "studioTables": "Tables",
+    "studioVisuals": "Objects and charts",
+    "studioForms": "Forms",
     "synthesisTitle": "AI evidence synthesis",
     "synthesisHelp": "Proposal based on saved public excerpts. Exact quotations checked; interpretations and potential contradictions require review. No original-page access.",
     "synthesisGenerate": "Generate AI synthesis",
