@@ -16,6 +16,8 @@ import {
   getEnterpriseFinanceAccess,
 } from "@/lib/enterprise/finance/access";
 import { prisma } from "@/lib/prisma";
+import { retailSitesForCapability, retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
+import { mobileMoneyOperationReadScope } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
 
 type ErpReadArgs = { periodDays?: number; limit?: number };
 type ErpReadResult = {
@@ -431,41 +433,53 @@ async function assets(context: AiToolRuntimeContext, organizationId: string, too
 async function retailPos(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "RETAIL_POS");
   const { limit, start, end } = windowFor(args);
+  const scope = await retailSitesForCapability(organizationId, context.userId, "VIEW_SALES");
+  const where = { organizationId, soldAt: { gte: start, lte: end }, ...(scope.isolationEnabled ? { siteId: { in: scope.siteIds } } : {}) };
   const items = await prisma.enterpriseRetailSale.findMany({
-    where: { organizationId, soldAt: { gte: start, lte: end } }, orderBy: { soldAt: "desc" }, take: limit,
+    where, orderBy: { soldAt: "desc" }, take: limit,
     select: { number: true, status: true, currencyCode: true, subtotal: true, discountTotal: true, taxTotal: true, grandTotal: true, soldAt: true, reversalReason: true, reversedAt: true, lines: { take: 12, select: { description: true, quantity: true, unitPrice: true, discountAmount: true, taxAmount: true, lineTotal: true } }, tenders: { take: 8, select: { methodType: true, currencyCode: true, amount: true, reference: true, status: true, createdAt: true } } },
   });
-  const byCurrency = await prisma.enterpriseRetailSale.groupBy({ where: { organizationId, soldAt: { gte: start, lte: end }, status: "COMPLETED" }, by: ["currencyCode"], _sum: { grandTotal: true }, _count: { _all: true } });
+  const byCurrency = await prisma.enterpriseRetailSale.groupBy({ where: { ...where, status: "COMPLETED" }, by: ["currencyCode"], _sum: { grandTotal: true }, _count: { _all: true } });
   return output(toolName, items.length, `${items.length} vente(s) récente(s) lue(s), avec détail des montants et règlements autorisés.`, { totalsByCurrency: byCurrency, items });
 }
 
 async function mobileMoney(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "MOBILE_MONEY_AGENCY");
   const { limit, start, end } = windowFor(args);
+  const { where: authorizedScope } = await mobileMoneyOperationReadScope(prisma, organizationId, context.userId);
+  const where = { ...authorizedScope, occurredAt: { gte: start, lte: end } };
   const items = await prisma.enterpriseMobileMoneyTransaction.findMany({
-    where: { organizationId, occurredAt: { gte: start, lte: end } }, orderBy: { occurredAt: "desc" }, take: limit,
+    where, orderBy: { occurredAt: "desc" }, take: limit,
     select: { number: true, providerCode: true, transactionType: true, currencyCode: true, principalAmount: true, customerFeeAmount: true, providerCommissionAmount: true, feeCollectionMode: true, cashEffectAmount: true, floatEffectAmount: true, externalReference: true, status: true, occurredAt: true, reversalReason: true, reversedAt: true },
   });
-  const byCurrency = await prisma.enterpriseMobileMoneyTransaction.groupBy({ where: { organizationId, occurredAt: { gte: start, lte: end } }, by: ["currencyCode"], _sum: { principalAmount: true, customerFeeAmount: true, providerCommissionAmount: true, cashEffectAmount: true, floatEffectAmount: true }, _count: { _all: true } });
+  const byCurrency = await prisma.enterpriseMobileMoneyTransaction.groupBy({ where: { ...where, status: "CONFIRMED" }, by: ["currencyCode"], _sum: { principalAmount: true, customerFeeAmount: true, providerCommissionAmount: true, cashEffectAmount: true, floatEffectAmount: true }, _count: { _all: true } });
   return output(toolName, items.length, `${items.length} transaction(s) Mobile Money récente(s) lue(s), avec leurs montants, frais, commissions et effets caisse/float.`, { totalsByCurrency: byCurrency, items });
 }
 
 async function telco(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "TELCO_TOPUPS");
   const { limit, start, end } = windowFor(args);
+  // Use the same tender-account boundary as the canonical Telco history route.
+  const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "VIEW_SALES");
+  const permittedTenderAccountIds = visibleSites === null ? null : (await prisma.enterpriseFinancialAccount.findMany({
+    where: { organizationId, siteId: { in: visibleSites }, archivedAt: null },
+    select: { id: true },
+  })).map(account => account.id);
+  const where = { organizationId, occurredAt: { gte: start, lte: end }, ...(permittedTenderAccountIds !== null ? { tenderFinancialAccountId: { in: permittedTenderAccountIds } } : {}) };
   const items = await prisma.enterpriseTelcoTopup.findMany({
-    where: { organizationId, occurredAt: { gte: start, lte: end } }, orderBy: { occurredAt: "desc" }, take: limit,
+    where, orderBy: { occurredAt: "desc" }, take: limit,
     select: { number: true, providerCode: true, offerLabel: true, currencyCode: true, saleAmount: true, operatorCost: true, marginAmount: true, externalReference: true, status: true, occurredAt: true, failureReason: true, reversalReason: true, reversedAt: true },
   });
-  const byCurrency = await prisma.enterpriseTelcoTopup.groupBy({ where: { organizationId, occurredAt: { gte: start, lte: end } }, by: ["currencyCode"], _sum: { saleAmount: true, operatorCost: true, marginAmount: true }, _count: { _all: true } });
+  const byCurrency = await prisma.enterpriseTelcoTopup.groupBy({ where: { ...where, status: "SUCCESS" }, by: ["currencyCode"], _sum: { saleAmount: true, operatorCost: true, marginAmount: true }, _count: { _all: true } });
   return output(toolName, items.length, `${items.length} transaction(s) Télécom récente(s) lue(s), avec ventes, coûts et marges.`, { totalsByCurrency: byCurrency, items });
 }
 
 async function retailClose(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "RETAIL_DAILY_CLOSE");
   const { limit, start, end } = windowFor(args);
+  const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "CLOSE_CASH");
   const items = await prisma.enterpriseRetailDailyClose.findMany({
-    where: { organizationId, businessDate: { gte: start, lte: end } }, orderBy: { businessDate: "desc" }, take: limit,
+    where: { organizationId, businessDate: { gte: start, lte: end }, ...(visibleSites !== null ? { siteId: { in: visibleSites } } : {}) }, orderBy: { businessDate: "desc" }, take: limit,
     select: { number: true, businessDate: true, status: true, submittedAt: true, validatedAt: true, rejectedAt: true, rejectionReason: true, notes: true, lines: { select: { accountType: true, currencyCode: true, systemClosingBalance: true, declaredBalance: true, differenceAmount: true, varianceReason: true } } },
   });
   return output(toolName, items.length, `${items.length} clôture(s) magasin récente(s) lue(s), avec soldes système, déclarés et écarts.`, { items });
