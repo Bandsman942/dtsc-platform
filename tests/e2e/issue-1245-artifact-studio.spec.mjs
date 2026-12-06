@@ -136,7 +136,19 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       const studio=page.locator("[data-assistant-artifact-studio]");await expect(studio).toBeVisible();await expect(studio.locator("[data-artifact-title]")).toHaveValue(payload.title);
       await studio.locator("[data-artifact-evidence] summary").click();
       if(scope==="enterprise"){await expect(studio.getByText("QA1245 verified source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 changed source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 hidden archived source",{exact:true})).toHaveCount(0);}
+      await page.setViewportSize({width:320,height:844});
+      const panel=page.locator('[data-dtsc-dialog-panel][data-dtsc-dialog-presentation="editor"]');
+      await expect(panel).toBeVisible();
+      await expect.poll(async()=>Math.abs((await panel.boundingBox())?.width-320)).toBeLessThanOrEqual(2);
       await studio.locator("[data-artifact-content]").fill("Browser saved version");
+      for(const id of ["versions","presentation","widgets","forms","evidence","exports","document"]){
+        await studio.locator('[data-studio-nav="'+id+'"]').click();
+        await expect(studio.locator('[data-studio-section="'+id+'"]')).toBeFocused();
+      }
+      await expect(studio.locator("[data-artifact-content]")).toHaveValue("Browser saved version");
+      expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(2);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      await page.setViewportSize({width:1440,height:900});
       await studio.locator("[data-artifact-content]").evaluate(node=>node.setSelectionRange(0,7));
       await studio.getByRole("button",{name:/^(Gras|Bold)$/}).click();
       await expect(studio.locator("[data-artifact-content]")).toHaveValue("**Browser** saved version");
