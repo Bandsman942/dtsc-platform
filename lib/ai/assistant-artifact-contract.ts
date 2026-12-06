@@ -1,0 +1,209 @@
+import { z } from "zod";
+import { parseAssistantWidget, type AssistantWidget } from "./assistant-rich-response.ts";
+
+export const ARTIFACT_CONTENT_LIMIT = 100_000;
+export const ARTIFACT_VERSION_LIMIT = 30;
+export const artifactScope = z.enum(["personal", "enterprise"]);
+export type ArtifactScope = z.infer<typeof artifactScope>;
+const sourceId = z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/);
+export const artifactReadSchema = z.strictObject({
+  scope: artifactScope, messageId: sourceId,
+  revision: z.coerce.number().int().min(1).max(ARTIFACT_VERSION_LIMIT).optional(),
+});
+export const artifactSaveSchema = z.strictObject({
+  scope: artifactScope, messageId: sourceId,
+  expectedRevision: z.number().int().min(0).max(ARTIFACT_VERSION_LIMIT - 1),
+  title: z.string().trim().min(1).max(160),
+  content: z.string().min(1).max(ARTIFACT_CONTENT_LIMIT).refine(value => Boolean(value.trim())),
+});
+
+export type ArtifactVersion = { id: string; revision: number; title: string; content: string; createdAt: string };
+export const ASSISTANT_ARTIFACT_ENDPOINT = "/api/chat/v2?operation=artifact";
+export type ArtifactEvidenceSource = { title: string; sourceVersion: number; pageNumber: number | null; section: string | null; indexedAt: string | null; status: "current" | "changed" };
+export type ArtifactEvidence = { status: "recorded" | "not_recorded"; checkedAt: string; unavailableCount: number; sources: ArtifactEvidenceSource[] };
+export type ArtifactSnapshot = {
+  original: string; canEdit: boolean; latestRevision: number; evidence: ArtifactEvidence;
+  selected: ArtifactVersion | null; versions: Array<Omit<ArtifactVersion, "content">>;
+};
+
+/** Export only a saved snapshot. Never execute/render the content. */
+export function artifactExport(version: ArtifactVersion, format: "md" | "txt" | "json" | "html") {
+  const basename = version.title.normalize("NFKD").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "document";
+  return {
+    filename: basename + "-v" + version.revision + "." + format,
+    mime: format === "html" ? "text/html;charset=utf-8" : format === "json" ? "application/json;charset=utf-8" : format === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8",
+    text: format === "html" ? artifactHtml(version) : format === "json" ? JSON.stringify({ title: version.title, revision: version.revision, createdAt: version.createdAt, content: version.content }, null, 2) : version.content,
+  };
+}
+
+
+/** XML 1.0 text: reject unsupported controls rather than silently losing them. */
+export function assertArtifactXmlText(value:string) {
+  for(const char of value) {
+    const code=char.codePointAt(0)!;
+    if(code===9||code===10||code===13||(code>=32&&code<=0xd7ff)||(code>=0xe000&&code<=0xfffd)||(code>=0x10000&&code<=0x10ffff))continue;
+    throw Error("ARTIFACT_XML_INVALID_CHARACTER");
+  }
+}
+function artifactXml(value:string) {
+  assertArtifactXmlText(value);
+  return value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+}
+/** Standalone inert HTML, with escaped source and no active content. */
+function artifactHtml(version: ArtifactVersion) {
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+artifactXml(version.title)+'</title><style>body{font:16px system-ui,sans-serif;max-width:72ch;margin:2rem auto;padding:0 1rem;color:#14243b}header{border-bottom:2px solid #1678a8}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}small{color:#46586b}</style></head><body><header><h1>'+artifactXml(version.title)+'</h1><small>DTSC Platform · v'+version.revision+'</small></header><pre>'+artifactXml(version.content)+'</pre></body></html>';
+}
+/** Refuse potential spreadsheet formulas instead of silently changing values. */
+export function artifactTableCsv(headers: readonly string[], rows: readonly (readonly string[])[]) {
+  if(!headers.length||headers.length>10||!rows.length||rows.length>50||rows.some(row=>row.length!==headers.length))throw Error("ARTIFACT_CSV_INVALID_TABLE");
+  const field=(value:string)=>{
+    if(/[\u0000-\u001f\u007f]/u.test(value)||(/^[\s\uFEFF]*[=+\-@＝＋－＠]/u.test(value)&&!/^-\d+(?:\.\d+)?$/.test(value)))throw Error("ARTIFACT_CSV_UNSAFE_CELL");
+    return '"'+value.replace(/"/g,'""')+'"';
+  };
+  return [headers,...rows].map(row=>row.map(field).join(",")).join("\r\n")+"\r\n";
+}
+
+export type ArtifactGraphic = Extract<AssistantWidget,{kind:"bar"|"flow"}>;
+/** Fixed SVG vocabulary only; no external resources, markup or executable input.
+ * Bar geometry is approximate; labels retain exact supplied decimals and units. */
+export function artifactGraphicSvg(version:ArtifactVersion,input:ArtifactGraphic) {
+  const widget=parseAssistantWidget(JSON.stringify(input));
+  if(!widget||(widget.kind!=="bar"&&widget.kind!=="flow"))throw Error("ARTIFACT_GRAPHIC_INVALID");
+  const width=1200,body:string[]=[];
+  let y=48;
+  const line=(value:string,x=48,size=22,color="#14243b")=>{
+    for(const part of value.split(/\r\n|\r|\n/)){
+      const chars=Array.from(part);
+      const limit=Math.floor((width-x-48)/size);
+      for(let offset=0;offset<Math.max(1,chars.length);offset+=limit){
+        const text=chars.slice(offset,offset+limit).join("");
+        body.push('<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+color+'" xml:space="preserve">'+artifactXml(text)+'</text>');y+=size+9;
+      }
+    }
+  };
+  line(widget.title,48,30);line(widget.context,48,20);y+=12;
+  if(widget.kind==="bar"){
+    line(widget.unit,48,20);
+    const values=widget.items.map(item=>Number(item.value));
+    const min=Math.min(0,...values),max=Math.max(0,...values),span=max-min||1;
+    const zero=48+(-min/span)*1104;
+    for(const [index,item] of widget.items.entries()){
+      line(item.label);line(item.value+" · "+widget.unit,48,18);
+      const end=48+((values[index]-min)/span)*1104;
+      body.push('<rect x="48" y="'+y+'" width="1104" height="22" rx="5" fill="#e8eef4"/>');
+      body.push('<rect x="'+Math.min(zero,end)+'" y="'+y+'" width="'+Math.abs(end-zero)+'" height="22" rx="3" fill="#1678a8"/>');
+      body.push('<line x1="'+zero+'" x2="'+zero+'" y1="'+(y-3)+'" y2="'+(y+25)+'" stroke="#14243b" stroke-width="2"/>');y+=56;
+    }
+  }else{
+    for(const [index,step] of widget.steps.entries()){
+      line((index+1)+". "+step.label,48,24);
+      if(step.detail)line(step.detail,76,20);
+      if(index<widget.steps.length-1){body.push('<path d="M60 '+y+' v20 l-7 -7 m7 7 l7 -7" stroke="#1678a8" stroke-width="3" fill="none"/>');y+=42;}
+    }
+  }
+  y+=18;line("DTSC Platform · v"+version.revision,48,18,"#46586b");
+  const height=y+24;
+  if(height>12000)throw Error("ARTIFACT_GRAPHIC_TOO_LARGE");
+  return {width,height,text:'<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" font-family="sans-serif"><title>'+artifactXml(widget.title)+'</title><rect width="100%" height="100%" fill="#ffffff"/>'+body.join("")+'</svg>'};
+}
+
+/** Minimal native Word document; literal editable source, no active fields,
+ * embedded HTML, external relationships, macros or model-generated XML. */
+export function artifactDocxEntries(version:ArtifactVersion) {
+  assertArtifactXmlText(version.title);assertArtifactXmlText(version.content);
+  const paragraph=(value:string,bold=false)=>'<w:p><w:pPr><w:spacing w:after="80"/></w:pPr><w:r>'+(bold?'<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>':'')+value.split("\t").map((part,index)=>(index?'<w:tab/>':'')+'<w:t xml:space="preserve">'+artifactXml(part)+'</w:t>').join("")+'</w:r></w:p>';
+  const paragraphs=paragraph(version.title,true)+paragraph("DTSC Platform · v"+version.revision)+version.content.split(/\r\n|\r|\n/).map(line=>paragraph(line)).join("");
+  return [
+    {name:"[Content_Types].xml",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:"word/document.xml",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+paragraphs+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>'},
+  ];
+}
+
+
+/** Presentation data is a single terminal block of a private artifact draft.
+ * Only explicit editor actions create or replace it; no generated markup executes. */
+const deckSchema=z.strictObject({slides:z.array(z.strictObject({
+  title:z.string().min(1).max(80).refine(v=>!!v.trim()&&!/[\r\n\t]/.test(v)),
+  lines:z.array(z.string().min(1).max(100).refine(v=>!!v.trim()&&!/[\r\n\t]/.test(v))).min(1).max(5),
+})).min(1).max(20)});
+export type ArtifactDeck=z.infer<typeof deckSchema>;
+const deckStart="\n\n\x60\x60\x60dtsc-presentation\n",deckEnd="\n\x60\x60\x60";
+export function readArtifactDeck(content:string):{prefix:string;deck:ArtifactDeck}|null{
+  if(content.length>ARTIFACT_CONTENT_LIMIT||!content.endsWith(deckEnd))return null;
+  const start=content.lastIndexOf(deckStart);
+  if(start<0)return null;
+  try{
+    const parsed=deckSchema.safeParse(JSON.parse(content.slice(start+deckStart.length,-deckEnd.length)));
+    if(!parsed.success)return null;
+    for(const slide of parsed.data.slides){assertArtifactXmlText(slide.title);slide.lines.forEach(assertArtifactXmlText);}
+    return {prefix:content.slice(0,start),deck:parsed.data};
+  }catch{return null;}
+}
+export function writeArtifactDeck(content:string,deck:ArtifactDeck):string|null{
+  const parsed=deckSchema.safeParse(deck);
+  if(!parsed.success)return null;
+  try{for(const slide of parsed.data.slides){assertArtifactXmlText(slide.title);slide.lines.forEach(assertArtifactXmlText);}}
+  catch{return null;}
+  const previous=readArtifactDeck(content);
+  if(!previous&&content.includes(deckStart))return null;
+  const next=(previous?.prefix??content)+deckStart+JSON.stringify(parsed.data)+deckEnd;
+  return next.length<=ARTIFACT_CONTENT_LIMIT?next:null;
+}
+
+const pNs="http://schemas.openxmlformats.org/presentationml/2006/main";
+const aNs="http://schemas.openxmlformats.org/drawingml/2006/main";
+const rNs="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const xmlHeader='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const namespaces=' xmlns:p="'+pNs+'" xmlns:a="'+aNs+'" xmlns:r="'+rNs+'"';
+const rels=(items:Array<[string,string,string]>)=>xmlHeader+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+items.map(([id,type,target])=>'<Relationship Id="'+id+'" Type="'+rNs+'/'+type+'" Target="'+target+'"/>').join("")+'</Relationships>';
+const group='<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+const colorMap='<p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/>';
+const override='<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>';
+const solid=(hex:string)=>'<a:solidFill><a:srgbClr val="'+hex+'"/></a:solidFill>';
+function slideShape(id:number,name:string,x:number,y:number,w:number,h:number,lines:string[],size:number,color:string,bold=false){
+  const paragraphs=lines.map(line=>'<a:p><a:pPr marL="0" indent="0"/><a:r><a:rPr lang="fr-FR" sz="'+size+'" b="'+(bold?1:0)+'">'+solid(color)+'<a:latin typeface="Aptos"/></a:rPr><a:t>'+artifactXml(line)+'</a:t></a:r><a:endParaRPr lang="fr-FR" sz="'+size+'"/></a:p>').join("");
+  return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="'+name+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+paragraphs+'</p:txBody></p:sp>';
+}
+/** Native editable OOXML shapes. Fixed, readable 16:9 layout, no external
+ * relationships or active content; source text is escaped. */
+export function artifactPptxEntries(version:ArtifactVersion){
+  const parsed=readArtifactDeck(version.content);
+  if(!parsed)throw Error("ARTIFACT_DECK_INVALID");
+  const slides=parsed.deck.slides;
+  const entries:Array<{name:string;content:string}>=[];
+  const push=(name:string,content:string)=>entries.push({name,content});
+  const typePrefix="application/vnd.openxmlformats-officedocument.presentationml.";
+  const types=[["/ppt/presentation.xml",typePrefix+"presentation.main+xml"],["/ppt/slideMasters/slideMaster1.xml",typePrefix+"slideMaster+xml"],["/ppt/slideLayouts/slideLayout1.xml",typePrefix+"slideLayout+xml"],["/ppt/theme/theme1.xml","application/vnd.openxmlformats-officedocument.theme+xml"],...slides.map((_,i)=>["/ppt/slides/slide"+(i+1)+".xml",typePrefix+"slide+xml"])];
+  push("[Content_Types].xml",xmlHeader+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+types.map(([part,type])=>'<Override PartName="'+part+'" ContentType="'+type+'"/>').join("")+'</Types>');
+  push("_rels/.rels",rels([["rId1","officeDocument","ppt/presentation.xml"]]));
+  push("ppt/presentation.xml",xmlHeader+'<p:presentation'+namespaces+'><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>'+slides.map((_,i)=>'<p:sldId id="'+(256+i)+'" r:id="rId'+(i+2)+'"/>').join("")+'</p:sldIdLst><p:sldSz cx="12192000" cy="6858000" type="screen16x9"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle/></p:presentation>');
+  push("ppt/_rels/presentation.xml.rels",rels([["rId1","slideMaster","slideMasters/slideMaster1.xml"],...slides.map((_,i):[string,string,string]=>["rId"+(i+2),"slide","slides/slide"+(i+1)+".xml"])]));
+  push("ppt/slideMasters/slideMaster1.xml",xmlHeader+'<p:sldMaster'+namespaces+'><p:cSld><p:spTree>'+group+'</p:spTree></p:cSld>'+colorMap+'<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>');
+  push("ppt/slideMasters/_rels/slideMaster1.xml.rels",rels([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"],["rId2","theme","../theme/theme1.xml"]]));
+  push("ppt/slideLayouts/slideLayout1.xml",xmlHeader+'<p:sldLayout'+namespaces+' type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>'+group+'</p:spTree></p:cSld>'+override+'</p:sldLayout>');
+  push("ppt/slideLayouts/_rels/slideLayout1.xml.rels",rels([["rId1","slideMaster","../slideMasters/slideMaster1.xml"]]));
+  const palette=[["dk1","172B3A"],["lt1","FFFFFF"],["dk2","334155"],["lt2","F1F5F9"],["accent1","087EA4"],["accent2","147D64"],["accent3","B45309"],["accent4","7C3AED"],["accent5","2563EB"],["accent6","BE185D"],["hlink","2563EB"],["folHlink","7C3AED"]];
+  const fontSet=(name:string)=>'<a:'+name+'><a:latin typeface="Aptos"/><a:ea typeface=""/><a:cs typeface=""/></a:'+name+'>';
+  const themeFill='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
+  push("ppt/theme/theme1.xml",xmlHeader+'<a:theme xmlns:a="'+aNs+'" name="DTSC"><a:themeElements><a:clrScheme name="DTSC">'+palette.map(([key,value])=>'<a:'+key+'><a:srgbClr val="'+value+'"/></a:'+key+'>').join("")+'</a:clrScheme><a:fontScheme name="DTSC">'+fontSet("majorFont")+fontSet("minorFont")+'</a:fontScheme><a:fmtScheme name="DTSC"><a:fillStyleLst>'+themeFill.repeat(3)+'</a:fillStyleLst><a:lnStyleLst>'+[6350,12700,19050].map(w=>'<a:ln w="'+w+'">'+themeFill+'</a:ln>').join("")+'</a:lnStyleLst><a:effectStyleLst>'+('<a:effectStyle><a:effectLst/></a:effectStyle>').repeat(3)+'</a:effectStyleLst><a:bgFillStyleLst>'+themeFill.repeat(3)+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>');
+  slides.forEach((slide,i)=>{
+    const name="slide"+(i+1);
+    const shapes=slideShape(2,"Title",650000,450000,10892000,1200000,[slide.title],3000,"172B3A",true)+slideShape(3,"Body",650000,1850000,10892000,4000000,slide.lines,2200,"334155")+slideShape(4,"Footer",650000,6200000,10892000,350000,["DTSC Platform · v"+version.revision+" · "+(i+1)+"/"+slides.length],1100,"087EA4");
+    push("ppt/slides/"+name+".xml",xmlHeader+'<p:sld'+namespaces+'><p:cSld><p:bg><p:bgPr>'+solid("FFFFFF")+'<a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+shapes+'</p:spTree></p:cSld>'+override+'</p:sld>');
+    push("ppt/slides/_rels/"+name+".xml.rels",rels([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"]]));
+  });
+  return entries;
+}
+
+
+export const artifactShareSchema=z.strictObject({
+  scope:artifactScope,messageId:sourceId,revision:z.number().int().min(1).max(ARTIFACT_VERSION_LIMIT),
+  memberIds:z.array(sourceId).min(1).max(100).refine(ids=>new Set(ids).size===ids.length),
+  confirmed:z.literal(true),
+});
+export type ArtifactShare=z.infer<typeof artifactShareSchema>;
+export type ArtifactShareTarget={id:string;name:string;members:Array<{id:string;name:string}>};
+export function artifactShareText(version:Pick<ArtifactVersion,"title"|"revision"|"content">){
+  return version.title+" · v"+version.revision+"\n\n"+version.content;
+}

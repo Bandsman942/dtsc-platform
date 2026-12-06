@@ -200,6 +200,10 @@ function appendFooters(pages: PdfPage[], model: ProfessionalReportExportModel) {
 function pdfDocument(model: ProfessionalReportExportModel) {
   const pages = [summaryPage(model), ...tablePages(model)];
   appendFooters(pages, model);
+  return serializePages(pages);
+}
+
+function serializePages(pages: PdfPage[]) {
   const pageObjectIds = pages.map((_, index) => 3 + index * 2);
   const contentObjectIds = pages.map((_, index) => 4 + index * 2);
   const fontRegularId = 3 + pages.length * 2;
@@ -253,3 +257,39 @@ export function renderProfessionalPdfBytes(model: ProfessionalReportExportModel)
 }
 
 export const __professionalPdfV2Internals = { pdfDocument };
+
+
+/** Document export preserves all source lines, with no silent Unicode loss.
+ * Uses the existing PDF serializer and built-in WinAnsi fonts; unsupported
+ * characters require another export format rather than replacement. */
+export function renderArtifactPdfBytes(document: {title:string;revision:number;content:string}):Uint8Array {
+  for(const char of document.title+"\n"+document.content){
+    const code=char.codePointAt(0)!;
+    if(code===9||code===10||code===13||(code>=32&&code<=126)||(code>=160&&code<=255)||Object.prototype.hasOwnProperty.call(CP1252,char))continue;
+    throw Error("ARTIFACT_PDF_UNSUPPORTED_CHARACTER");
+  }
+  const pages:PdfPage[]=[];
+  let page:PdfPage;
+  let y=0;
+  function nextPage(){
+    page={width:595,height:842,commands:[]};pages.push(page);
+    rect(page,0,836,595,6,hexRgb("#087EA4") as [number,number,number]);
+    mutedText(page,36,808,9,"DTSC Platform · Studio · v"+document.revision,true);
+    line(page,36,793,559,793);
+    y=770;
+  }
+  function put(value:string,bold=false){
+    // 48 characters at 10pt fits even wide Helvetica glyphs.
+    // Keep indentation, empty paragraphs and long uninterrupted words.
+    const chars=Array.from(value.replace(/\t/g,"    "));
+    const chunks=chars.length?Array.from({length:Math.ceil(chars.length/48)},(_,i)=>chars.slice(i*48,(i+1)*48).join("")):[""];
+    for(const chunk of chunks){
+      if(y<52)nextPage();
+      text(page,36,y,10,chunk,bold);y-=14;
+    }
+  }
+  nextPage();put(document.title,true);y-=12;
+  for(const paragraph of document.content.split(/\r\n|\r|\n/))put(paragraph);
+  pages.forEach((p,i)=>{line(p,36,30,559,30);mutedText(p,36,17,7,"DTSC Platform · Studio");mutedText(p,490,17,7,"Page "+(i+1)+"/"+pages.length);});
+  return serializePages(pages);
+}

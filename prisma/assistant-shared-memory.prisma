@@ -1,0 +1,10 @@
+// One deliberately shared policy note, independent of personal memory.
+model AssistantSharedMemory {
+  id             String       @id @default(cuid())
+  organizationId String       @unique
+  content        String
+  revision       Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}

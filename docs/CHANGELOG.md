@@ -1,3 +1,53 @@
+## 2026-12-05 — v1.26.0 — Mémoire volontaire (candidat)
+
+### Ajouté
+- Note personnelle ou professionnelle privée, consultable, modifiable et supprimable, avec insertion explicite dans un brouillon vide.
+
+## 2026-12-05 — v1.26.0 — Partage de versions (candidat)
+
+### Ajouté
+- Partage explicite d’une copie textuelle enregistrée dans un groupe privé admissible, avec contrôle des destinataires et journalisation.
+
+## 2026-12-05 — v1.26.0 — Présentations (candidat)
+
+### Ajouté
+- Studio de diapositives textuelles versionnées et export PowerPoint natif éditable.
+
+## 2026-12-05 — v1.26.0 — Tableaux éditables (candidat)
+
+### Ajouté
+- Modifiez les cellules, en-têtes et lignes des tableaux structurés directement dans le Studio, puis enregistrez une version et exportez-la en Excel.
+
+## 2026-12-05 — v1.26.0 — PDF et édition assistée (candidat)
+
+### Ajouté
+- Export PDF textuel paginé, barre de mise en forme et aperçu, comparaison de couverture des recherches publiques.
+
+## 2026-12-05 — v1.26.0 — Recherche entreprise et exports (candidat)
+
+### Ajouté
+- Recherche publique contrôlée dans le Studio Entreprise, Word natif éditable et export Excel des tableaux structurés sauvegardés.
+
+## 2026-12-05 — v1.26.0 — Recherche publique structurée (candidat)
+
+### Ajouté
+- Le Studio personnel propose deux recherches publiques confirmées, avec résultats réels du gateway Brave, états partiels et rapport éditable à enregistrer. Les extraits ne sont pas des faits vérifiés.
+
+## 2026-12-05 — v1.26.0 — Sources et preuves (candidat)
+
+### Ajouté
+- Consultez les références documentaires associées à une réponse de l’assistant Entreprise dans le Studio : versions concordantes ou modifiées, dates de vérification et sources indisponibles selon vos droits actuels.
+
+## 2026-12-05 — v1.26.0 — Mes collaborateurs (candidat)
+
+### Corrigé
+- Édition multiligne des messages avec aperçu et conservation des marqueurs, éditeur visuel lorsque la conversion est fidèle. Images jointes affichées directement dans le fil, agrandissement et réessai, sans exposer les médias à des utilisateurs non autorisés.
+
+## 2026-12-05 — v1.26.0 — Hotfix 3 (candidat)
+
+### Ajouté
+- Studio de documents privé : depuis une réponse enregistrée de chaque assistant, créer une copie de travail textuelle, enregistrer des versions et relire/exporter une version en Markdown, texte ou JSON. L'historique source demeure intact.
+
 ## 2026-12-05 — #1244 Livraison essentielle (DRAFT)
 
 - Compositeur des assistants à hauteur adaptative et réutilisation d'une question enregistrée comme nouveau brouillon modifiable, sans écraser l'historique. Sélecteur calendrier déterministe et recette navigateur étendue.

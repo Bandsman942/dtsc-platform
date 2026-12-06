@@ -1,0 +1,228 @@
+"use client";
+
+import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
+import { AssistantArtifactSharePanel } from "@/components/chat/assistant-artifact-share-panel";
+import { AssistantArtifactPresentation } from "@/components/chat/assistant-artifact-presentation";
+import { AssistantArtifactForms } from "@/components/chat/assistant-artifact-forms";
+import { AssistantArtifactWidgets } from "@/components/chat/assistant-artifact-widgets";
+import { AssistantArtifactTables } from "@/components/chat/assistant-artifact-tables";
+import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
+import { AssistantResearchPanel } from "@/components/chat/assistant-research-panel";
+import { FilePenLine } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { confirmSensitiveAction } from "@/lib/client-confirmation";
+import { toastError, toastSuccess } from "@/lib/client-toast";
+import { translate } from "@/lib/i18n";
+import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, artifactGraphicSvg, type ArtifactGraphic, artifactTableCsv, artifactDocxEntries, artifactPptxEntries, readArtifactDeck, assertArtifactXmlText, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
+
+export function AssistantArtifactOpen({ locale, onOpen }: { locale: string; onOpen: () => void }) {
+  const label = translate(locale, "assistantArtifact.open");
+  return <button type="button" data-assistant-artifact-open aria-label={label} title={label} onClick={onOpen} className="inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-xs font-semibold text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2"><FilePenLine aria-hidden="true" className="h-4 w-4" /><span>{label}</span></button>;
+}
+
+export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: { scope: ArtifactScope; messageId: string; locale: string; onClose: () => void }) {
+  const t = useCallback((key: string) => translate(locale, "assistantArtifact." + key), [locale]);
+  const [snapshot, setSnapshot] = useState<ArtifactSnapshot | null>(null);
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [previewOpen,setPreviewOpen]=useState(false);
+  const editorRef=useRef<HTMLTextAreaElement>(null);
+  const busyRef = useRef(false);
+  const requestRef = useRef<AbortController | null>(null);
+  const dirty = snapshot !== null && (title !== (snapshot.selected?.title ?? t("defaultTitle")) || content !== (snapshot.selected?.content ?? snapshot.original));
+  const latest = !!snapshot && (snapshot.selected?.revision ?? 0) === snapshot.latestRevision;
+  const canSave = !!snapshot?.canEdit && latest && snapshot.latestRevision < ARTIFACT_VERSION_LIMIT && !!title.trim() && !!content.trim() && (dirty || !snapshot.selected);
+
+  const load = useCallback(async (revision?: number) => {
+    if (busyRef.current) return;
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setLoading(true); setError("");
+    try {
+      const query = new URLSearchParams({ scope, messageId });
+      if (revision) query.set("revision", String(revision));
+      const response = await fetch(ASSISTANT_ARTIFACT_ENDPOINT + "&" + query, { cache: "no-store", signal: controller.signal });
+      const body = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok) { setError(t(body?.error === "CONTENT_TOO_LARGE" ? "large" : "loadError")); return; }
+      const data = body as ArtifactSnapshot;
+      setSnapshot(data);
+      setTitle(data.selected?.title ?? t("defaultTitle"));
+      setContent(data.selected?.content ?? data.original);
+    } catch { if (!controller.signal.aborted) setError(t("loadError")); }
+    finally { if (!controller.signal.aborted) setLoading(false); }
+  }, [scope, messageId, t]);
+
+  useEffect(() => {
+    void load();
+    return () => requestRef.current?.abort();
+  }, [load]);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!snapshot || !canSave || loading || busyRef.current) return;
+    busyRef.current = true; setSaving(true); setError("");
+    try {
+      const response = await fetch(ASSISTANT_ARTIFACT_ENDPOINT, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope, messageId, expectedRevision: snapshot.latestRevision, title, content }),
+      });
+      const body = await response.json();
+      if (!response.ok || !body?.version) {
+        const detail = t(body?.error === "REVISION_CONFLICT" ? "conflict" : "saveError");
+        setError(detail); toastError(detail); return;
+      }
+      const version = body.version as NonNullable<ArtifactSnapshot["selected"]>;
+      const { id, revision, title: savedTitle, createdAt } = version;
+      setSnapshot({ ...snapshot, latestRevision: revision, selected: version, versions: [{ id, revision, title: savedTitle, createdAt }, ...snapshot.versions] });
+      setTitle(savedTitle); setContent(version.content); toastSuccess(t("saved"));
+    } catch { setError(t("saveError")); toastError(t("saveError")); }
+    finally { busyRef.current = false; setSaving(false); }
+  }
+  async function mayDiscard() { return !dirty || (await confirmSensitiveAction({ title: t("unsaved"), description: t("closeWarning"), confirmLabel: t("close"), tone: "warning" })).confirmed; }
+  async function close() { if (!saving && await mayDiscard()) onClose(); }
+  const exportTables = useMemo(() => snapshot?.selected ? splitAssistantResponse(snapshot.selected.content).flatMap(part => part.kind === "widget" && part.widget.kind === "table" ? [part.widget] : []) : [], [snapshot?.selected]);
+  const exportGraphics=useMemo(()=>snapshot?.selected?splitAssistantResponse(snapshot.selected.content).flatMap(part=>part.kind==="widget"&&(part.widget.kind==="bar"||part.widget.kind==="flow")?[part.widget]:[]):[],[snapshot?.selected]);
+  function formatSelection(before:string,after:string){
+    const node=editorRef.current;
+    if(!node||!snapshot?.canEdit||!latest||loading||saving)return;
+    const start=node.selectionStart,end=node.selectionEnd;
+    const next=content.slice(0,start)+before+content.slice(start,end)+after+content.slice(end);
+    if(next.length>ARTIFACT_CONTENT_LIMIT)return;
+    setContent(next);
+    requestAnimationFrame(()=>{node.focus();node.setSelectionRange(start+before.length,end+before.length);});
+  }
+  async function exportPdf(){
+    const saved=snapshot?.selected;if(!saved)return;
+    try{
+      const {renderArtifactPdfBytes}=await import("@/lib/reporting/professional-pdf-v2");
+      const bytes=renderArtifactPdfBytes(saved);
+      const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
+      const url=URL.createObjectURL(new Blob([buffer],{type:"application/pdf"}));
+      const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/,".pdf");anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{toastError(t("exportPdfError"));}
+  }
+  async function exportPresentation(){
+    const saved=snapshot?.selected;if(!saved)return;
+    try{
+      const {zipStore}=await import("@/lib/reporting/professional-export");
+      const bytes=zipStore(artifactPptxEntries(saved));
+      const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
+      const url=URL.createObjectURL(new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));
+      const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/,".pptx");anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{toastError(t("exportError"));}
+  }
+  async function exportWord() {
+    if (!snapshot?.selected) return;
+    try {
+      const { zipStore } = await import("@/lib/reporting/professional-export");
+      const saved = snapshot.selected;
+      const bytes = zipStore(artifactDocxEntries(saved));
+      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const url = URL.createObjectURL(new Blob([buffer], { type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+      const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/, ".docx");anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    } catch { toastError(t("exportError")); }
+  }
+  async function exportTable(index:number) {
+    const saved=snapshot?.selected,table=exportTables[index];if(!saved||!table)return;
+    try {
+      const { downloadProfessionalXlsx } = await import("@/lib/reporting/professional-export");
+      for(const value of [saved.title,table.title,table.context,...table.headers,...table.rows.flat()])assertArtifactXmlText(value);
+      downloadProfessionalXlsx({title:table.title,subtitle:table.context,filenameBase:artifactExport(saved,"txt").filename.replace(/\.txt$/, "")+"-table-"+(index+1),generatedLabel:saved.createdAt,kpis:[],chart:[],columns:table.headers.map((label,i)=>({key:"c"+i,label})),rows:table.rows.map(row=>Object.fromEntries(row.map((value,i)=>["c"+i,value]))),insights:[]});
+    } catch { toastError(t("exportError")); }
+  }
+  function exportCsv(index:number) {
+    const saved=snapshot?.selected,table=exportTables[index];if(!saved||!table)return;
+    try{
+      const csv=artifactTableCsv(table.headers,table.rows);
+      const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+      const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/,"")+"-table-"+(index+1)+".csv";anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{toastError(t("exportCsvError"));}
+  }
+  async function exportGraphic(widget:ArtifactGraphic,index:number,format:"svg"|"png"){
+    const saved=snapshot?.selected;if(!saved)return;
+    let sourceUrl="";
+    try{
+      const graphic=artifactGraphicSvg(saved,widget);
+      const svg=new Blob([graphic.text],{type:"image/svg+xml;charset=utf-8"});
+      let blob:Blob=svg;
+      if(format==="png"){
+        sourceUrl=URL.createObjectURL(svg);
+        const image=new Image();image.src=sourceUrl;await image.decode();
+        const canvas=document.createElement("canvas");canvas.width=graphic.width;canvas.height=graphic.height;
+        const ctx=canvas.getContext("2d");if(!ctx)throw Error("CANVAS_UNAVAILABLE");
+        ctx.drawImage(image,0,0);
+        blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(Error("PNG_UNAVAILABLE")),"image/png"));
+      }
+      const url=URL.createObjectURL(blob);
+      const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/,"")+"-graphic-"+(index+1)+"."+format;anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{toastError(t("exportError"));}finally{if(sourceUrl)URL.revokeObjectURL(sourceUrl);}
+  }
+  function exportSaved(format: "md" | "txt" | "json" | "html") {
+    if (!snapshot?.selected) return;
+    let file: ReturnType<typeof artifactExport>;
+    try{file=artifactExport(snapshot.selected,format);}catch{toastError(t("exportError"));return;}
+    const url = URL.createObjectURL(new Blob([file.text], { type: file.mime }));
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = file.filename; anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return <Dialog open title={t("title")} description={t("description")} onClose={() => void close()} presentation="editor" className="max-w-4xl">
+    <div data-assistant-artifact-studio className="min-w-0 max-w-full space-y-3 text-sm">
+      <p className="text-xs text-dtsc-muted">{t("private")} {t("format")}</p>
+      {loading ? <p role="status">{t("loading")}</p> : null}
+      {error ? <div role="alert" className="rounded-lg border border-dtsc-border p-3 text-dtsc-ink">{error}<Button type="button" variant="outline" size="sm" className="mt-2 min-h-10" disabled={loading || saving} onClick={() => { void mayDiscard().then(ok => { if (ok) void load(); }); }}>{t("retry")}</Button></div> : null}
+      {snapshot ? <form onSubmit={save} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+        <div data-responsive-actions className="flex min-w-0 flex-wrap items-end gap-2">
+          <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold">{t("versions")}
+            <select aria-label={t("versions")} value={snapshot.selected?.revision ?? 0} disabled={loading || saving} onChange={event => { const revision = Number(event.target.value) || undefined; void mayDiscard().then(ok => { if (ok) void load(revision); }); }} className="min-h-11 min-w-0 max-w-full rounded-lg border border-dtsc-border bg-dtsc-page px-2">
+              {!snapshot.versions.length ? <option value={0}>{t("source")}</option> : snapshot.versions.map(v => <option key={v.id} value={v.revision}>{t("version")} {v.revision}{v.revision === snapshot.latestRevision ? " · " + t("latest") : ""}</option>)}
+            </select>
+          </label>
+          <Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => { void mayDiscard().then(ok => { if (ok) void load(); }); }}>{t("reload")}</Button>
+        </div>
+        {!latest ? <p className="text-xs text-dtsc-muted">{t("viewOlder")}</p> : !snapshot.canEdit ? <p className="text-xs text-dtsc-muted">{t("readOnly")}</p> : null}
+        <label className="grid min-w-0 gap-1 font-semibold">{t("documentTitle")}<Input data-artifact-title value={title} onChange={event => setTitle(event.target.value)} required maxLength={160} readOnly={!snapshot.canEdit || !latest || saving || loading} /></label>
+        <div data-responsive-actions className="flex min-w-0 flex-wrap gap-1" role="group" aria-label={t("formatToolbar")}>
+          {([["formatBold","**","**"],["formatItalic","*","*"],["formatHeading","\n## ","\n"],["formatList","\n- ",""],["formatCode","\n\x60\x60\x60\n","\n\x60\x60\x60\n"]] as const).map(([key,before,after])=><Button key={key} type="button" size="sm" variant="outline" disabled={!snapshot.canEdit||!latest||saving||loading} onMouseDown={event=>event.preventDefault()} onClick={()=>formatSelection(before,after)}>{t(key)}</Button>)}
+          <Button type="button" size="sm" variant="outline" aria-pressed={previewOpen} onClick={()=>setPreviewOpen(value=>!value)}>{t("preview")}</Button>
+        </div>
+        <label className="grid min-w-0 gap-1 font-semibold">{t("content")}<textarea ref={editorRef} data-artifact-content value={content} onChange={event => setContent(event.target.value)} required maxLength={ARTIFACT_CONTENT_LIMIT} readOnly={!snapshot.canEdit || !latest || saving || loading} rows={14} className="min-h-52 w-full min-w-0 resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-normal text-dtsc-ink focus-visible:outline focus-visible:outline-2" /></label>
+        <AssistantArtifactPresentation content={content} title={title} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
+        <AssistantArtifactTables content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
+        <AssistantArtifactWidgets content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
+        <AssistantArtifactForms content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/>
+        {previewOpen?<section data-artifact-preview className="min-w-0 max-h-[36dvh] overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-3 [overflow-wrap:anywhere]"><h3 className="mb-2 font-semibold">{t("preview")}</h3><CollaborationFormattedText content={content}/></section>:null}
+        <div data-responsive-actions className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <span role="status" className="text-xs text-dtsc-muted">{content.length.toLocaleString(locale === "en" ? "en" : "fr")} / {ARTIFACT_CONTENT_LIMIT.toLocaleString(locale === "en" ? "en" : "fr")}{dirty ? " · " + t("unsaved") : ""}</span>
+          <Button type="submit" disabled={!canSave || loading || saving}>{t(saving ? "saving" : "save")}</Button>
+        </div>
+        {snapshot.latestRevision >= ARTIFACT_VERSION_LIMIT ? <p className="text-xs text-dtsc-muted">{t("versionLimit")}</p> : null}
+        {snapshot.selected ? <div className="space-y-2 border-t border-dtsc-border pt-3">
+          <p className="font-semibold">{t("export")} · {t("version")} {snapshot.selected.revision}</p>
+          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json", "html"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson", "exportHtml"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button>{readArtifactDeck(snapshot.selected.content)?<Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentation()}>{t("exportPptx")}</Button>:null}</div>
+          <p className="text-xs text-dtsc-muted">{t("exportWordHelp")}</p>
+          {exportGraphics.length?<div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportGraphics")}</p>{exportGraphics.map((graphic,index)=><div key={index} className="flex min-w-0 flex-wrap gap-2">{(["svg","png"] as const).map(format=><Button key={format} type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportGraphic(graphic,index,format)}>{format.toUpperCase()} (.{format}) · {index+1}. {graphic.title}</Button>)}</div>)}</div>:null}
+          {exportTables.length ? <div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportTables")}</p><p className="text-xs text-dtsc-muted">{t("exportCsvHelp")}</p>{exportTables.map((table,index)=><div key={index} className="flex min-w-0 flex-wrap gap-2"><Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportTable(index)}>{t("exportExcel")} · {index+1}. {table.title}</Button><Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>exportCsv(index)}>{t("exportCsv")} · {index+1}. {table.title}</Button></div>)}</div>:null}
+        </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
+      </form> : null}
+      {snapshot?.selected&&snapshot.canEdit?<AssistantArtifactSharePanel key={snapshot.selected.id} scope={scope} messageId={messageId} version={snapshot.selected} locale={locale} disabled={loading||saving}/>:null}
+      {snapshot && snapshot.canEdit && latest ? <AssistantResearchPanel scope={scope} messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /> : null}
+      {snapshot ? <details data-artifact-evidence className="min-w-0 rounded-lg border border-dtsc-border p-3">
+        <summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{t("evidenceTitle")}</summary>
+        <p className="mt-2 text-xs text-dtsc-muted">{t("evidenceHelp")}</p>
+        <p className="mt-2 text-xs text-dtsc-muted">{t("evidenceChecked")} {new Date(snapshot.evidence.checkedAt).toLocaleString(locale === "en" ? "en" : "fr")}</p>
+        {!snapshot.evidence.sources.length ? <p className="mt-2 text-sm">{t("evidenceEmpty")}</p> : <ul className="mt-2 space-y-2">{snapshot.evidence.sources.map((item,index) => <li key={index} className="min-w-0 rounded-lg bg-dtsc-page p-2 text-sm [overflow-wrap:anywhere]"><p className="font-semibold">{item.title}</p><p className="text-xs text-dtsc-muted">{t("version")} {item.sourceVersion}{item.pageNumber !== null ? " · " + t("evidencePage") + " " + item.pageNumber : ""}{item.section ? " · " + item.section : ""}</p><p className="text-xs">{t(item.status === "current" ? "evidenceCurrent" : "evidenceChanged")}</p>{item.indexedAt ? <p className="text-xs text-dtsc-muted">{t("evidenceIndexed")} {new Date(item.indexedAt).toLocaleString(locale === "en" ? "en" : "fr")}</p> : null}</li>)}</ul>}
+        {snapshot.evidence.unavailableCount > 0 ? <p role="status" className="mt-2 text-xs text-dtsc-muted">{t("evidenceUnavailable")} ({snapshot.evidence.unavailableCount})</p> : null}
+      </details> : null}
+    </div>
+  </Dialog>;
+}

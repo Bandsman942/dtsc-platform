@@ -269,6 +269,8 @@ model User {
   updatedPharmacyStockLocations         PharmacyStockLocation[]           @relation("PharmacyStockLocationUpdatedBy")
   pharmacyStockLocationResponsibilities PharmacyStockLocation[]           @relation("PharmacyStockLocationResponsible")
 
+  assistantMemoryNotes AssistantMemoryNote[]
+
   @@index([role])
   @@index([status])
   @@index([createdAt])
@@ -618,6 +620,9 @@ model Message {
   conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user              User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  artifactVersions  AssistantArtifactVersion[]
+  researchRun       AssistantResearchRun?
+
   @@index([conversationId, createdAt])
   @@index([userId, organizationId])
 }
@@ -726,6 +731,9 @@ model EnterpriseAiMessage {
   organization    Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   conversation    EnterpriseAiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user            User?                    @relation("EnterpriseAiMessageUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  artifactVersions AssistantArtifactVersion[]
+  researchRun      AssistantResearchRun?
 
   @@index([organizationId, conversationId, createdAt])
   @@index([organizationId, userId, createdAt])
@@ -981,6 +989,9 @@ model Organization {
   pharmacyInventoryLines       PharmacyInventoryLine[]
   pharmacyStockAdjustments     PharmacyStockAdjustment[]
   pharmacyStockLocations       PharmacyStockLocation[]
+
+  assistantMemoryNotes AssistantMemoryNote[]
+  assistantSharedMemory AssistantSharedMemory?
 
   @@index([status, organizationType])
   @@index([sectorId])
@@ -6619,6 +6630,7 @@ model CollaborationGroupMember {
   user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   privateDraft CollaborationPrivateDraft?
+  pollVotes CollaborationPollVote[]
 
   @@unique([groupId, userId])
   @@index([userId, status, updatedAt])
@@ -6675,6 +6687,7 @@ model CollaborationGroupMessage {
   reactions                   CollaborationMessageReaction[]
   attachments                 CollaborationMessageAttachment[]
   reports                     CollaborationMessageReport[]
+  pollVotes                   CollaborationPollVote[]
 
   @@unique([groupId, authorId, clientMessageId])
   @@index([groupId, createdAt])

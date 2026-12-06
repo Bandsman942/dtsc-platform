@@ -47,11 +47,11 @@ export function parseAssistantWidget(raw: string): AssistantWidget | null {
 
 /** Interpret only closed top-level dtsc-widget fences, never nested ordinary
  * code fences, and retain malformed or unsupported markup as Markdown. */
-export function splitAssistantResponse(content: string): AssistantResponsePart[] {
-  if (content.length > 200_000) return [{ kind: "markdown", content }];
-  const parts: AssistantResponsePart[] = [];
+type LocatedAssistantWidget = { widget: AssistantWidget; startLine: number; endLine: number };
+export function locateAssistantWidgets(content: string): LocatedAssistantWidget[] {
+  if (content.length > 200_000) return [];
+  const located: LocatedAssistantWidget[] = [];
   const lines = content.split("\n");
-  let cursor = 0;
   let open: { marker: string; info: string; index: number } | null = null;
   let widgets = 0;
   for (let index = 0; index < lines.length; index++) {
@@ -69,16 +69,28 @@ export function splitAssistantResponse(content: string): AssistantResponsePart[]
     if (open.info === "dtsc-widget" && widgets < 8) {
       const parsed = parseAssistantWidget(lines.slice(open.index + 1, index).join("\n"));
       if (parsed) {
-        if (open.index > cursor) parts.push({ kind: "markdown", content: lines.slice(cursor, open.index).join("\n") });
-        parts.push({ kind: "widget", widget: parsed });
-        cursor = index + 1;
+        located.push({ widget: parsed, startLine: open.index, endLine: index });
         widgets++;
       }
     }
     open = null;
   }
-  if (cursor < lines.length) parts.push({ kind: "markdown", content: lines.slice(cursor).join("\n") });
-  return parts.length ? parts : [{ kind: "markdown", content }];
+  return located;
+}
+
+export function splitAssistantResponse(content: string): AssistantResponsePart[] {
+  const located=locateAssistantWidgets(content);
+  if(!located.length)return [{kind:"markdown",content}];
+  const lines=content.split("\n");
+  const parts:AssistantResponsePart[]=[];
+  let cursor=0;
+  for(const item of located){
+    if(item.startLine>cursor)parts.push({kind:"markdown",content:lines.slice(cursor,item.startLine).join("\n")});
+    parts.push({kind:"widget",widget:item.widget});
+    cursor=item.endLine+1;
+  }
+  if(cursor<lines.length)parts.push({kind:"markdown",content:lines.slice(cursor).join("\n")});
+  return parts;
 }
 
 /** This is a presentation hint, not a capability, source or action grant. */
@@ -109,4 +121,44 @@ export function assistantCalendarDays(monthValue: string): Array<string | null> 
   for (let day = 1; day <= count; day++) days.push(monthValue + "-" + String(day).padStart(2, "0"));
   while (days.length % 7) days.push(null);
   return days;
+}
+
+export type ArtifactTable = Extract<AssistantWidget,{kind:"table"}>;
+type Located = ReturnType<typeof locateAssistantWidgets>[number];
+/** Change just the selected validated block, preserving other source bytes.
+ * Reject stale ranges, wrong shapes and overflowing drafts. */
+export function replaceArtifactTable(content:string,original:Located,next:ArtifactTable):string|null {
+  if(original.widget.kind!=="table"||next.kind!=="table")return null;
+  const current=locateAssistantWidgets(content).find(item=>item.startLine===original.startLine&&item.endLine===original.endLine);
+  if(!current||JSON.stringify(current.widget)!==JSON.stringify(original.widget))return null;
+  const raw=JSON.stringify(next),validated=parseAssistantWidget(raw);
+  if(!validated||validated.kind!=="table"||validated.title!==next.title||validated.context!==next.context||JSON.stringify(validated.headers)!==JSON.stringify(next.headers)||JSON.stringify(validated.rows)!==JSON.stringify(next.rows))return null;
+  const lines=content.split("\n"),fence="\x60\x60\x60";
+  // Preserve the original newline style at the boundary of the edited block.
+  const cr=lines[original.endLine].endsWith("\r")?"\r":"";
+  const replacement=[fence+"dtsc-widget"+cr,raw+cr,fence+cr];
+  const value=[...lines.slice(0,original.startLine),...replacement,...lines.slice(original.endLine+1)].join("\n");
+  return value.length<=100000?value:null;
+}
+
+// Structured editing never changes widget kind or interprets arbitrary code.
+export function editArtifactWidget(content:string,original:Located,raw:string):string|null{
+  const current=locateAssistantWidgets(content).find(item=>item.startLine===original.startLine&&item.endLine===original.endLine);
+  if(!current||JSON.stringify(current.widget)!==JSON.stringify(original.widget))return null;
+  const next=parseAssistantWidget(raw);
+  if(!next||next.kind!==current.widget.kind)return null;
+  const lines=content.split("\n"),fence="\x60\x60\x60";
+  const cr=lines[current.endLine].endsWith("\r")?"\r":"";
+  const value=[...lines.slice(0,current.startLine),fence+"dtsc-widget"+cr,JSON.stringify(next)+cr,fence+cr,...lines.slice(current.endLine+1)].join("\n");
+  return value.length<=100000?value:null;
+}
+export function appendArtifactWidget(content:string,raw:string):string|null{
+  const next=parseAssistantWidget(raw),before=locateAssistantWidgets(content);
+  if(!next||before.length>=8)return null;
+  const fence="\x60\x60\x60",value=content+"\n\n"+fence+"dtsc-widget\n"+JSON.stringify(next)+"\n"+fence;
+  if(value.length>100000)return null;
+  const after=locateAssistantWidgets(value);
+  // Refuse append into an unclosed code fence or one that changes earlier widgets.
+  if(after.length!==before.length+1||JSON.stringify(after.slice(0,-1))!==JSON.stringify(before)||JSON.stringify(after[after.length-1].widget)!==JSON.stringify(next))return null;
+  return value;
 }

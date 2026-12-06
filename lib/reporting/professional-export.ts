@@ -140,7 +140,7 @@ function concatBytes(chunks: Uint8Array[]) {
   return result;
 }
 
-function zipStore(entries: Array<{ name: string; content: string }>) {
+export function zipStore(entries: Array<{ name: string; content: string }>) {
   const localChunks: Uint8Array[] = [];
   const centralChunks: Uint8Array[] = [];
   let localOffset = 0;
@@ -151,15 +151,15 @@ function zipStore(entries: Array<{ name: string; content: string }>) {
     const crc = crc32(data);
     const local = new Uint8Array([
       ...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0),
-      ...name, ...data,
+      ...name,
     ]);
-    localChunks.push(local);
+    localChunks.push(local,data);
     const central = new Uint8Array([
       ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(localOffset),
       ...name,
     ]);
     centralChunks.push(central);
-    localOffset += local.length;
+    localOffset += local.length + data.length;
   }
 
   const localBytes = concatBytes(localChunks);

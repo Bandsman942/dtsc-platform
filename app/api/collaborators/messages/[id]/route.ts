@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readCollaborationPoll, mutateCollaborationPoll } from "@/lib/collaboration-poll-service";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { canAccessGroupInSessionWithSubscription, canManageGroup, containsCollaborationMentionAll, groupMemberUserIds, parseMentionedUserIds, writeGroupAudit } from "@/lib/collaboration";
@@ -11,6 +12,16 @@ import { isSameOriginRequest } from "@/lib/request-security";
 import { collaborationMessageUpdateSchema } from "@/lib/validators";
 
 type Params = { params: Promise<{ id: string }> };
+
+export async function GET(req: Request, params: Params) {
+  if (new URL(req.url).searchParams.get("operation") !== "poll") return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  return readCollaborationPoll(req, params);
+}
+
+export async function POST(req: Request, params: Params) {
+  if (new URL(req.url).searchParams.get("operation") !== "poll") return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  return mutateCollaborationPoll(req, params);
+}
 
 export async function PATCH(req: Request, { params }: Params) {
   const startedAt = Date.now();
@@ -34,7 +45,8 @@ export async function PATCH(req: Request, { params }: Params) {
   }
   const parsed = collaborationMessageUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid message" }, { status: 400 });
-  if (message.messageType === "VOICE" && parsed.data.content) return NextResponse.json({ error: "Voice messages cannot be edited" }, { status: 409 });
+  if (parsed.data.content && (message.authorId !== session.userId || message.messageType !== "TEXT" || message.deletedAt || message.status === "DELETED" || message.status === "ARCHIVED")) return NextResponse.json({ error: "Message cannot be edited" }, { status: 409 });
+  if (parsed.data.content && !parsed.data.content.trim()) return NextResponse.json({ error: "Invalid message" }, { status: 400 });
 
   const memberUserIds = await groupMemberUserIds(message.groupId);
   const mentionAll = containsCollaborationMentionAll(parsed.data.content || message.content);

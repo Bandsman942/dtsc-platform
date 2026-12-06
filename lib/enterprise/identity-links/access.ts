@@ -1,4 +1,5 @@
-import { isEnterpriseIdentityRelationType, type EnterpriseIdentityRelationType } from "@/lib/enterprise/identity-links/contracts";
+import type { Prisma } from "@prisma/client";
+import { ENTERPRISE_IDENTITY_RELATION_TYPES, isEnterpriseIdentityRelationType, type EnterpriseIdentityRelationType } from "@/lib/enterprise/identity-links/contracts";
 import { getOrganizationEntitlements } from "@/lib/billing/entitlements";
 import { normalizeEnterpriseModuleCode } from "@/lib/enterprise/module-registry";
 import { prisma } from "@/lib/prisma";
@@ -79,14 +80,33 @@ export async function resolveEnterpriseIdentityRelationshipAccess({
   });
   if (!organization) return denied(organizationId, "ORGANIZATION_INACTIVE", "Cette entreprise n’est pas disponible.");
 
-  const link = await prisma.enterpriseIdentityLink.findFirst({
-    where: {
-      organizationId,
-      ...(identityLinkId ? { id: identityLinkId } : {}),
-      userId,
-    },
-    orderBy: { activatedAt: "desc" },
-  });
+  const scope = { organizationId, userId };
+  const orderBy: Prisma.EnterpriseIdentityLinkOrderByWithRelationInput[] = [
+    { activatedAt: { sort: "desc", nulls: "last" } },
+    { createdAt: "desc" },
+    { id: "desc" },
+  ];
+  // A caller selecting an explicit relation must never receive a different
+  // relation's rights. Without a selection, prefer a fully consented active
+  // relation; a pending/refused/revoked record must not mask it.
+  const link = identityLinkId
+    ? await prisma.enterpriseIdentityLink.findFirst({
+        where: { ...scope, id: identityLinkId },
+      })
+    : (await prisma.enterpriseIdentityLink.findFirst({
+        where: {
+          ...scope,
+          status: "ACTIVE",
+          activatedAt: { not: null },
+          userDecisionAt: { not: null },
+          organizationDecisionAt: { not: null },
+          requestedRelationType: { in: [...ENTERPRISE_IDENTITY_RELATION_TYPES] },
+        },
+        orderBy,
+      })) ?? await prisma.enterpriseIdentityLink.findFirst({
+        where: scope,
+        orderBy,
+      });
   if (!link) return denied(organizationId, "RELATIONSHIP_NOT_FOUND", "Aucune relation consentie n’a été trouvée.");
   if (link.userId !== userId) return denied(organizationId, "USER_MISMATCH", "Cette relation appartient à un autre compte.", link.id, link.requestedRelationType);
   if (link.status !== "ACTIVE" || !link.activatedAt || !link.userDecisionAt || !link.organizationDecisionAt) {

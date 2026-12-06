@@ -451,6 +451,9 @@ export async function createEnterpriseIdentityInvitation({
         requestedRoleCode: input.roleCode,
         status: "INVITATION_PENDING",
         initiatedByUserId: actorUserId,
+        // The authorized enterprise initiator explicitly requests this relation.
+        // Record that decision now; the user must still consent independently.
+        organizationDecisionAt: new Date(),
         purpose: input.purpose,
         consentTextVersion: input.consentTextVersion,
         invitationEmailDigest,

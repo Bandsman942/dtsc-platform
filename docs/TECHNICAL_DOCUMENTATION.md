@@ -1,3 +1,23 @@
+> **#1245 — mémoire volontaire (DRAFT)** : note individuelle par utilisateur/assistant/contexte, révision optimiste, suppression physique, insertion explicite dans le brouillon. Pas de mémoire collective ni injection automatique. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
+> **#1245 — partage textuel (DRAFT)** : copie versionnée vérifiée côté serveur via le flux canonique des messages, destinataires contrôlés, limite 4 000 caractères. Pas d'accès partagé à l'original ni édition collaborative. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
+> **#1245 — présentations (DRAFT)** : bloc terminal de diapositives textuelles validées, PPTX natif 16:9 avec formes éditables, sans conversion automatique ni partage. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
+> **#1245 — tableaux éditables (DRAFT)** : plage source canonique, remplacement limité au bloc validé, cellules textuelles, application au brouillon et versionnement distinct. ZIP volumineux et largeur PDF durcis. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
+> **#1245 — PDF et édition assistée (DRAFT)** : PDF paginé de texte source, refus explicite des caractères non représentables ; aperçu local inerte et comparaison de couverture des sources, pas de détection factuelle des contradictions. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
+> **#1245 — exports initiaux et recherche entreprise (DRAFT)** : Word OpenXML textuel, Excel des widgets tableaux validés, gateway READ entreprise avec scope signé. Pas de PDF, PPTX, formatage Word complet ni preuve fournisseur. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
+> **#1245 — recherche publique (DRAFT)** : deux appels READ Brave via Tool Gateway, confirmation publique explicite, pas de contexte documentaire envoyé, état terminal réel, rapport textuel versionnable. Pas de certification de page ni de synthèse de contradictions. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
+> **#1245 — Evidence Engine (DRAFT)** : références documentaires persistées revalidées côté serveur, sans fausse preuve ni autorisation nouvelle. Studio consolidé sur route conversationnelle existante afin de respecter le budget ROUTES-01 inchangé. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
+> **#1245 — Mes collaborateurs (DRAFT)** : édition multiligne/aperçu fidèle avec repli texte source, images privées directement dans les bulles, URL signées à la demande, agrandissement et contrôle des messages supprimés. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
+> **#1245 — Studio de documents (DRAFT)** : versions immuables liées à un message source autorisé, séparation des deux assistants, sauvegarde optimiste, limites de taille et nombre de versions, export textuel sans exécution HTML. Deep Research et exports structurés restent ouverts. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
+
 > **#1244 / PR #1249 (DRAFT)** : livraison essentielle recentrée à la demande OWNER ; réutilisation des questions comme brouillon explicite, compositeur borné, widgets inertes, confirmation via autorité canonique. Les approfondissements restent dans le programme #1240 ; CI et OWNER_E2E obligatoires.
 
 > **#1244 / PR #1249 (DRAFT)** : réconciliation manuelle en lecture seule des historiques après interruption/échec de lecture. Aucun rejeu automatique, aucun accusé fournisseur inventé ; garde des changements de conversation. Voir `docs/HOTFIX_1244_INTERACTIVE_ASSISTANT_HARNESS.md`. CI et OWNER_E2E requis.
@@ -1050,3 +1070,21 @@ Le détail d’achat expose `receiptQuantities` pour chaque ligne accessible, av
 `GET /api/enterprise/:organizationId/treasury-history` expose `filteredTotals`, `generalTotals` et `pageTotals` pour le périmètre autorisé avec droit de consultation de la Trésorerie. Les montants exacts sont des chaînes décimales, regroupées par devise, statut et sens. Les filtres du résultat couvrent compte, type, sens, devise, période, statut et recherche. Les exports reprennent le filtré et le général. Un transfert interne présente ses deux mouvements, et un total de flux ne représente pas un solde de compte.
 
 `GET /api/enterprise/:organizationId/expenses` expose les mêmes trois périmètres d’agrégation, par devise et statut de la dépense. Le total porte sur le montant des fiches autorisées. Le statut de la fiche reste nécessaire pour distinguer brouillon, annulation et dépense approuvée.
+
+Le Studio exporte les versions enregistrées sous forme HTML inerte, CSV des tableaux validés (refus des formules potentielles), SVG et PNG des widgets bar/flow validés. Rendu graphique local borné, texte échappé, aucun réseau ni exécution de code, valeurs originales et unités conservées ; géométrie des barres approximative. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md` pour les limites et preuves.
+
+La recherche publique du Studio valide deux à quatre angles distincts et réservés avant appel (12 recherches par utilisateur/heure, contrôle fail-closed). Le rapport comporte des références stables par URL dans le run, leur couverture par étape et les traces techniques disponibles. L’enregistrement explicite du brouillon persiste le texte ; aucun orchestrateur durable ni validation sémantique des contradictions à ce stade.
+
+`GET/POST /api/chat/v2?operation=research-run` : un checkpoint privé par source, plan et résultats JSON validés, contrôle de révision, lease de 120 s et FK cascade. Exécution explicite d’une étape par requête, budget fournisseur partagé, reprise à la demande, pas de worker de fond ni de garantie exactly-once. Suppression explicite, isolation via session et propriétaire de source. Migration additive `20261205230000_assistant_research_run`.
+
+Le Studio permet la création et l’édition des dix types `dtsc-widget` canoniques via validation de schéma, avec champs visuels bar/flow/KPI et édition JSON avancée. Aucun widget n’exécute de code ni d’action ERP. Le brouillon reste distinct des versions sauvegardées.
+
+Evidence Engine : revue déclarative locale par référence du rapport, observations et comparaison de paires de sources consultées. Validation des références, unicité des paires et notes obligatoires ; sauvegarde volontaire du rapport annoté dans une version. Aucun jugement factuel automatique ni lecture distante des pages.
+
+`GET/POST /api/chat/v2?operation=shared-memory` : mémoire collective distincte, organisation issue de la session, lecture via accès Assistant Entreprise, mutation via settings/manage et rôle administratif actif. Version optimiste, confirmation et audit, FK cascade. Insertion manuelle uniquement. Migration additive `20261206000000_assistant_shared_memory`.
+
+Le Studio traite les blocs `dtsc-form` privés comme données validées : champs texte, choix unique et booléen, état incomplet explicite, brouillon et versions immuables. Pas de soumission externe ni d’action ERP ; export source textuel.
+
+Sondages : message `POLL` validé, endpoint `GET/POST /api/collaborators/messages/[id]?operation=poll`, vote unique par membre, totaux agrégés et propre choix uniquement. Contexte signé, groupes privés, transactions sérialisables, suppression logique du message bloque l’accès au vote. Migration additive `20261206010000_collaboration_poll_vote`.
+
+`POST /api/chat/v2?operation=research-synthesis` : autorisation source et révision, données publiques persistées seules, routeur IA canonique, quotas et audit, schéma JSON et citations exactes contrôlées avant affichage. Demande de synthèse personnelle enregistrée comme tour utilisateur pour le compteur ; pas de réponse auto-enregistrée. Les résultats restent des propositions non vérifiées sur pages originales.

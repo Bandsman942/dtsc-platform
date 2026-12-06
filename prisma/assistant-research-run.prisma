@@ -1,0 +1,15 @@
+// Private checkpoint; no background worker.
+model AssistantResearchRun {
+  id                  String               @id @default(cuid())
+  personalMessageId   String?              @unique
+  enterpriseMessageId String?              @unique
+  organizationId      String?
+  revision            Int                  @default(1)
+  plan                Json
+  results             Json
+  leaseUntil          DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  personalMessage     Message?             @relation(fields: [personalMessageId], references: [id], onDelete: Cascade)
+  enterpriseMessage   EnterpriseAiMessage? @relation(fields: [enterpriseMessageId], references: [id], onDelete: Cascade)
+}
