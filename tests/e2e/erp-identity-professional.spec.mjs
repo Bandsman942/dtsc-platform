@@ -4,6 +4,19 @@ const required = ["E2E_BASE_URL", "E2E_ORGANIZATION_ID", "E2E_ORGANIZATION_CODE"
 const configured = required.every((name) => Boolean(process.env[name]));
 const organizationId = process.env.E2E_ORGANIZATION_ID || "";
 let invitedPartyName = "";
+let invitedLinkId = "";
+let approvedLinkId = "";
+
+async function relationshipDecision(page, expectedStatus, linkId) {
+  const endpoint = `/api/account/enterprise-relationships/${organizationId}${linkId ? `?linkId=${encodeURIComponent(linkId)}` : ""}`;
+  const response = await page.request.get(endpoint);
+  const decision = await response.json();
+  expect(response.status(), `Unexpected relationship decision: ${decision.code}`).toBe(expectedStatus);
+  expect(decision.allowed).toBe(expectedStatus === 200);
+  expect(decision.code).toBe(expectedStatus === 200 ? "ACTIVE_RELATIONSHIP" : expectedStatus === 404 ? "RELATIONSHIP_NOT_FOUND" : "RELATIONSHIP_NOT_ACTIVE");
+  if (expectedStatus !== 200) expect(decision.capabilities).toEqual([]);
+  return decision;
+}
 const invitationPurpose = "Recette navigateur authentifiée du consentement ERP";
 const customerRequestPurpose = "Accéder aux services client autorisés";
 
@@ -248,6 +261,9 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     const user = await browser.newPage();
     await signIn(user, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD, "/notifications");
     await user.goto("/notifications");
+    // An outstanding invitation (including an already expired fixture) never
+    // grants capabilities before the user's explicit consent.
+    await relationshipDecision(user, 403);
     // Design 2.0 mounts the notification list only when its workspace is opened.
     const notificationSection = user.getByRole("region", { name: "Centre de notifications", exact: true });
     await expect(notificationSection).toBeVisible();
@@ -266,9 +282,25 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     await expect(user).toHaveURL(/\/enterprise-links\?view=active(?:&|$)/);
     await expect(invitationDetail).toHaveCount(0);
 
-    const access = await api(user, "GET", `/api/account/enterprise-relationships/${organizationId}`);
-    expect(access.decision.allowed).toBeTruthy();
-    expect(access.decision.code).toBe("ACTIVE_RELATIONSHIP");
+    const { links } = await api(user, "GET", "/api/account/identity-links");
+    const invitedLink = links.find(link => link.organizationId === organizationId && link.purpose === invitationPurpose);
+    expect(invitedLink?.status).toBe("ACTIVE");
+    expect(invitedLink.userDecisionAt).toBeTruthy();
+    expect(invitedLink.organizationDecisionAt).toBeTruthy();
+    invitedLinkId = invitedLink.id;
+    const inactiveFixture = links.find(link => link.organizationId === organizationId && link.purpose === "Vérifier automatiquement l’expiration périodique des invitations.");
+    expect(inactiveFixture).toBeTruthy();
+    expect(inactiveFixture.status).not.toBe("ACTIVE");
+    const access = await relationshipDecision(user, 200);
+    expect(access.identityLinkId).toBe(invitedLinkId);
+    expect(access.relationType).toBe("PROSPECT");
+    expect(access.capabilities).toContain("RELATIONSHIP_SUMMARY");
+    const exact = await relationshipDecision(user, 200, invitedLinkId);
+    expect(exact.identityLinkId).toBe(invitedLinkId);
+    const inactive = await relationshipDecision(user, 403, inactiveFixture.id);
+    expect(inactive.identityLinkId).toBe(inactiveFixture.id);
+    await relationshipDecision(user, 404, "e2e-nonexistent-relationship");
+    await relationshipDecision(admin, 404, invitedLinkId);
 
     await admin.goto(`/enterprise-modules/CRM_CUSTOMERS?listSearch=${encodeURIComponent(invitedPartyName)}`);
     const customerWorkspace = await openSection(admin, "Référentiel 360°");
@@ -287,6 +319,9 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     const user = await browser.newPage();
     await signIn(user, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD, "/enterprise-links");
     const request = await api(user, "POST", "/api/account/identity-link-requests", { organizationCode: process.env.E2E_ORGANIZATION_CODE, relationType: "CUSTOMER", purpose: customerRequestPurpose });
+    approvedLinkId = request.linkId;
+    await relationshipDecision(user, 403, approvedLinkId);
+    expect((await relationshipDecision(user, 200)).identityLinkId).toBe(invitedLinkId);
 
     const admin = await browser.newPage();
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-identity-admin");
@@ -311,6 +346,10 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     const activeWorkspace = await openSection(user, "Relations actives");
     const approvedRow = activeWorkspace.getByRole("listitem").filter({ hasText: customerRequestPurpose });
     await expect(approvedRow.getByText("Relation active", { exact: true })).toBeVisible();
+    const approved = await relationshipDecision(user, 200, approvedLinkId);
+    expect(approved.identityLinkId).toBe(approvedLinkId);
+    expect(approved.relationType).toBe("CUSTOMER");
+    expect((await relationshipDecision(user, 200)).identityLinkId).toBe(approvedLinkId);
     await admin.context().close();
     await user.context().close();
   });
@@ -339,6 +378,8 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     await user.goto("/enterprise-links?view=history");
     const historyWorkspace = await openSection(user, "Historique");
     await expect(historyWorkspace.getByRole("listitem").filter({ hasText: purpose }).getByText("Refusée", { exact: true })).toBeVisible();
+    await relationshipDecision(user, 403, request.linkId);
+    expect((await relationshipDecision(user, 200)).identityLinkId).toBe(approvedLinkId);
     await admin.context().close();
     await user.context().close();
   });
@@ -348,7 +389,7 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     await signIn(user, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD, "/enterprise-links");
     // The serial tests above created these two relationships; missing rows are
     // a failure, not a reason to skip. Never revoke unrelated relationships.
-    for (const purpose of [invitationPurpose, customerRequestPurpose]) {
+    for (const [purpose, linkId] of [[customerRequestPurpose, approvedLinkId], [invitationPurpose, invitedLinkId]]) {
       await user.goto("/enterprise-links?view=active");
       const activeWorkspace = await openSection(user, "Relations actives");
       const row = activeWorkspace.getByRole("listitem").filter({ hasText: purpose });
@@ -361,14 +402,19 @@ test.describe("ERP professionnel et identité relationnelle", () => {
       expect((await revocationResponse).ok(), "La révocation doit être enregistrée").toBeTruthy();
       await expect(user).toHaveURL(/\/enterprise-links\?view=history(?:&|$)/);
       await expect(detail).toHaveCount(0);
+      const revoked = await relationshipDecision(user, 403, linkId);
+      expect(revoked.identityLinkId).toBe(linkId);
+      // Revoking the newer relation must leave the older valid one usable.
+      if (linkId === approvedLinkId) {
+        expect((await relationshipDecision(user, 200)).identityLinkId).toBe(invitedLinkId);
+      }
     }
     await user.goto("/enterprise-links?view=history");
     const historyWorkspace = await openSection(user, "Historique");
     for (const purpose of [invitationPurpose, customerRequestPurpose]) {
       await expect(historyWorkspace.getByRole("listitem").filter({ hasText: purpose }).getByText("Révoquée", { exact: true })).toBeVisible();
     }
-    const decision = await api(user, "GET", `/api/account/enterprise-relationships/${organizationId}`);
-    expect(decision.decision.allowed).toBeFalsy();
+    await relationshipDecision(user, 403);
 
     const admin = await browser.newPage();
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-modules/CRM_CUSTOMERS");
