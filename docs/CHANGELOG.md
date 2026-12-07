@@ -1,5 +1,8 @@
 ## 2026-12-06 — v1.27.0 — Enterprise Intelligence & AI Studio Premium (candidat en développement)
 
+### BI commerciale (candidat)
+- Agrégats IA CRM, devis et commandes sur toutes les lignes filtrées, par devise et statut ; montants des devis et commandes séparés, sans assimilation au chiffre d’affaires. Compteurs globaux et filtrés distincts.
+
 ### Sécurité (premières tranches)
 - Lectures IA Retail, Stock, Sites, Créances et Paiements : périmètres autorisés appliqués aux données et aux agrégats.
 - Quantités de stock en décimal exact ; limites des détails et couverture des totaux explicites.

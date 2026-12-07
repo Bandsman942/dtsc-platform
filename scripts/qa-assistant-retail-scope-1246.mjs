@@ -103,3 +103,28 @@ assert.deepEqual(scopes.enterprisePayrollRunReadScope({
 }), { OR: [{ preparedByUserId: "member" }, { approverUserId: "member" }] });
 assert.deepEqual(scopes.enterprisePayrollRunReadScope({ canManage: true }), {});
 console.log("QA #1246: Cash projections and HR read predicates PASS; seeded PostgreSQL proof separate.");
+
+// L3: CRM and sales must aggregate the same tenant/date predicate as details.
+const crm = section("crmPipeline", "sales");
+const sales = section("sales", "contracts");
+for (const scope of [crm, sales]) {
+  assert.match(scope, /await commonAccess\(context, organizationId,/);
+  assert.match(scope, /organizationId, archivedAt: null/);
+  assert.match(scope, /gte: start, lte: end/);
+  assert.match(scope, /Prisma.TransactionIsolationLevel.RepeatableRead/);
+  assert.match(scope, /aggregateScope: "ALL_FILTERED_ROWS"/);
+}
+assert.match(crm, /enterpriseOpportunity.findMany\(\{\s*where,/);
+assert.match(crm, /enterpriseOpportunity.groupBy\(\{ where, by: \["currency", "status"\]/);
+assert.match(crm, /valuedOpportunityCount: group._count.estimatedValue/);
+assert.match(crm, /estimatedValue: group._sum.estimatedValue\?\.toFixed\(\) \?\? null/);
+assert.match(crm, /metricsScope: "ORGANIZATION_ALL_DATES"/);
+assert.match(sales, /enterpriseQuote.findMany\(\{\s*where: quoteWhere,/);
+assert.match(sales, /enterpriseSalesOrder.findMany\(\{\s*where: orderWhere,/);
+assert.match(sales, /enterpriseQuote.groupBy\(\{ where: quoteWhere, by: \["currency", "status"\]/);
+assert.match(sales, /enterpriseSalesOrder.groupBy\(\{ where: orderWhere, by: \["currency", "status"\]/);
+assert.match(sales, /quoteTotals: commercialAmountTotals\(result.quoteGroups\)/);
+assert.match(sales, /orderTotals: commercialAmountTotals\(result.orderGroups\)/);
+assert.match(sales, /combineDocumentTypes: false/);
+assert.match(sales, /pendingScope: "ORGANIZATION_ALL_DATES"/);
+console.log("QA #1246: CRM and sales filtered aggregation static contract PASS; runtime proof separate.");

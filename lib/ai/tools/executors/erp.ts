@@ -7,6 +7,7 @@ import {
 } from "@/lib/ai/tools/erp-contract";
 import { serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
+import { commercialAmountTotals, commercialStatusCount } from "@/lib/enterprise/common/analytics";
 import {
   enterpriseDocumentVisibilityWhere,
   enterprisePurchaseVisibilityWhere,
@@ -281,37 +282,79 @@ async function sites(context: AiToolRuntimeContext, organizationId: string, tool
 
 async function crmPipeline(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "CRM_PIPELINE");
-  const { limit, start } = windowFor(args);
-  const items = await prisma.enterpriseOpportunity.findMany({
-    where: { organizationId, archivedAt: null, updatedAt: { gte: start } },
-    orderBy: [{ expectedCloseDate: "asc" }, { updatedAt: "desc" }],
+  const { limit, start, end } = windowFor(args);
+  const base: Prisma.EnterpriseOpportunityWhereInput = { organizationId, archivedAt: null };
+  const where: Prisma.EnterpriseOpportunityWhereInput = { ...base, updatedAt: { gte: start, lte: end } };
+  const openStatuses = ["OPEN", "QUALIFIED", "PROPOSAL", "NEGOTIATION"];
+  const result = await prisma.$transaction(async tx => {
+    const [items, groups, open, won, lost] = await Promise.all([
+    tx.enterpriseOpportunity.findMany({
+    where,
+    orderBy: [{ expectedCloseDate: "asc" }, { updatedAt: "desc" }, { id: "asc" }],
     take: limit,
     select: { reference: true, name: true, description: true, status: true, estimatedValue: true, currency: true, probabilityPercent: true, expectedCloseDate: true, source: true, nextAction: true, nextActionAt: true, wonAt: true, lostAt: true, lostReason: true, updatedAt: true },
+    }),
+    tx.enterpriseOpportunity.groupBy({ where, by: ["currency", "status"], _sum: { estimatedValue: true }, _count: { _all: true, estimatedValue: true } }),
+    tx.enterpriseOpportunity.count({ where: { ...base, status: { in: openStatuses } } }),
+    tx.enterpriseOpportunity.count({ where: { ...base, status: "WON" } }),
+    tx.enterpriseOpportunity.count({ where: { ...base, status: "LOST" } }),
+    ]);
+    return { items, groups, open, won, lost };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const filteredCount = (statuses?: readonly string[]) => result.groups.reduce((sum, group) =>
+    sum + (!statuses || statuses.includes(group.status) ? group._count._all : 0), 0);
+  return output(toolName, result.items.length, `${result.items.length} opportunité(s) affichée(s) sur ${filteredCount()} mises à jour dans la période. ${result.open} ouvertes dans l’ensemble de l’entreprise.`, {
+    metrics: { open: result.open, won: result.won, lost: result.lost },
+    metricsScope: "ORGANIZATION_ALL_DATES",
+    filteredMetrics: { total: filteredCount(), open: filteredCount(openStatuses), won: filteredCount(["WON"]), lost: filteredCount(["LOST"]) },
+    filteredEstimatedValues: result.groups.map(group => ({
+      currencyCode: group.currency,
+      status: group.status,
+      opportunityCount: group._count._all,
+      valuedOpportunityCount: group._count.estimatedValue,
+      estimatedValue: group._sum.estimatedValue?.toFixed() ?? null,
+    })),
+    items: result.items,
+    provenance: { source: "EnterpriseOpportunity", dateField: "updatedAt", periodStart: start, periodEnd: end, aggregateScope: "ALL_FILTERED_ROWS", monetaryMeaning: "ESTIMATED_PIPELINE_NOT_REVENUE" },
   });
-  const [open, won, lost] = await Promise.all([
-    prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: { in: ["OPEN", "QUALIFIED", "PROPOSAL", "NEGOTIATION"] } } }),
-    prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: "WON" } }),
-    prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: "LOST" } }),
-  ]);
-  return output(toolName, items.length, `${items.length} opportunité(s) récente(s) lue(s); ${open} sont ouvertes.`, { metrics: { open, won, lost }, items });
 }
 
 async function sales(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "SALES_QUOTES_ORDERS");
-  const { limit, start } = windowFor(args);
+  const { limit, start, end } = windowFor(args);
   const perType = Math.max(1, Math.ceil(limit / 2));
-  const [quotes, orders] = await Promise.all([
-    prisma.enterpriseQuote.findMany({
-      where: { organizationId, archivedAt: null, createdAt: { gte: start } }, orderBy: { createdAt: "desc" }, take: perType,
+  const base = { organizationId, archivedAt: null };
+  const quoteWhere: Prisma.EnterpriseQuoteWhereInput = { ...base, createdAt: { gte: start, lte: end } };
+  const orderWhere: Prisma.EnterpriseSalesOrderWhereInput = { ...base, createdAt: { gte: start, lte: end } };
+  const pendingStatuses = ["DRAFT", "PENDING_APPROVAL", "CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"];
+  const result = await prisma.$transaction(async tx => {
+    const [quotes, orders, quoteGroups, orderGroups, pending] = await Promise.all([
+    tx.enterpriseQuote.findMany({
+      where: quoteWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: perType,
       select: { reference: true, title: true, status: true, currency: true, subtotalAmount: true, discountAmount: true, taxAmount: true, totalAmount: true, validUntil: true, sentAt: true, acceptedAt: true, rejectedAt: true, convertedAt: true, createdAt: true, items: { orderBy: { sortOrder: "asc" }, take: 10, select: { description: true, quantity: true, unitPrice: true, discountAmount: true, taxAmount: true, lineTotal: true } } },
     }),
-    prisma.enterpriseSalesOrder.findMany({
-      where: { organizationId, archivedAt: null, createdAt: { gte: start } }, orderBy: { createdAt: "desc" }, take: perType,
+    tx.enterpriseSalesOrder.findMany({
+      where: orderWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: perType,
       select: { reference: true, title: true, status: true, currency: true, subtotalAmount: true, discountAmount: true, taxAmount: true, totalAmount: true, expectedFulfillmentAt: true, confirmedAt: true, fulfilledAt: true, closedAt: true, createdAt: true, items: { orderBy: { sortOrder: "asc" }, take: 10, select: { description: true, quantityOrdered: true, quantityFulfilled: true, unitPrice: true, discountAmount: true, taxAmount: true, lineTotal: true } } },
     }),
-  ]);
-  const pending = await prisma.enterpriseSalesOrder.count({ where: { organizationId, archivedAt: null, status: { in: ["DRAFT", "PENDING_APPROVAL", "CONFIRMED", "PARTIALLY_FULFILLED"] } } });
-  return output(toolName, quotes.length + orders.length, `${quotes.length} devis et ${orders.length} commandes récents lus; ${pending} commande(s) restent ouvertes ou en traitement.`, { pending, quotes, orders });
+    tx.enterpriseQuote.groupBy({ where: quoteWhere, by: ["currency", "status"], _sum: { subtotalAmount: true, discountAmount: true, taxAmount: true, totalAmount: true }, _count: { _all: true } }),
+    tx.enterpriseSalesOrder.groupBy({ where: orderWhere, by: ["currency", "status"], _sum: { subtotalAmount: true, discountAmount: true, taxAmount: true, totalAmount: true }, _count: { _all: true } }),
+    tx.enterpriseSalesOrder.count({ where: { ...base, status: { in: pendingStatuses } } }),
+    ]);
+    return { quotes, orders, quoteGroups, orderGroups, pending };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const quoteCount = result.quoteGroups.reduce((sum, group) => sum + group._count._all, 0);
+  const orderCount = result.orderGroups.reduce((sum, group) => sum + group._count._all, 0);
+  return output(toolName, result.quotes.length + result.orders.length, `${result.quotes.length} devis sur ${quoteCount} et ${result.orders.length} commandes sur ${orderCount} affichés dans la période. ${result.pending} commande(s) ouvertes ou en traitement toutes dates confondues.`, {
+    pending: result.pending,
+    pendingScope: "ORGANIZATION_ALL_DATES",
+    quotes: result.quotes,
+    orders: result.orders,
+    filteredMetrics: { quoteCount, orderCount, pendingOrders: commercialStatusCount(result.orderGroups, pendingStatuses) },
+    quoteTotals: commercialAmountTotals(result.quoteGroups),
+    orderTotals: commercialAmountTotals(result.orderGroups),
+    provenance: { sources: ["EnterpriseQuote", "EnterpriseSalesOrder"], dateField: "createdAt", periodStart: start, periodEnd: end, aggregateScope: "ALL_FILTERED_ROWS", monetaryMeaning: "COMMERCIAL_DOCUMENT_VALUES_NOT_REVENUE", combineDocumentTypes: false },
+  });
 }
 
 async function contracts(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
