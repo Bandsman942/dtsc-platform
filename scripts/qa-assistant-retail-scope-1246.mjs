@@ -215,7 +215,7 @@ assert.match(radarRoute, /ENTERPRISE_RADAR_READ/);
 assert.match(radarRoute, /readEnterpriseRadar\(\{ context: \{ session, userId: session.userId, organizationId \}, args: analysis \}\)/);
 assert.equal((radarRoute.match(/!isSameOriginRequest\(req\)/g) || []).length, 2);
 assert.match(radarCandidate, /context.session.userId !== context.userId/);
-assert.match(radarCandidate, /if \(!access.allowed\) throw new Error\("RADAR_MODULE_ACCESS_DENIED"\)/);
+assert.match(radarCandidate, /if \(!access.allowed\) throw new EnterpriseDomainError\("RADAR_MODULE_ACCESS_DENIED", 403\)/);
 assert.match(radarCandidate, /retailFinanceReadSiteScope\(organizationId, context.userId, "CLOSE_CASH", tx\)/);
 assert.match(radarCandidate, /status: "PENDING_QUALIFICATION"/);
 assert.match(radarCandidate, /cashSession: \{ organizationId, status: "CLOSED"/);
@@ -242,13 +242,20 @@ for (const [name, next, helper] of [
 assert.match(radarCandidate, /enterpriseTaskVisibilityWhere\(/);
 assert.match(radarCandidate, /enterpriseBudgetVisibilityWhere\(/);
 assert.match(radarCandidate, /getBudgetRegisterPositions\(tx, organizationId,/);
-assert.match(radarCandidate, /if \(sites !== null\) throw new Error\("RADAR_BUDGET_SITE_SCOPE_UNAVAILABLE"\)/);
+assert.match(radarCandidate, /if \(sites !== null\) throw new EnterpriseDomainError\("RADAR_BUDGET_SITE_SCOPE_UNAVAILABLE", 403\)/);
 assert.match(radarCandidate, /position.available.isNegative\(\)/);
 
 // L4: the physical threshold cannot be applied to a shop or called sellable stock.
 assert.match(radarCandidate, /retailInventoryVisibleSites\(organizationId, context.userId, tx\)/);
-assert.match(radarCandidate, /if \(scope.isolationEnabled\) throw new Error\("RADAR_STOCK_SITE_THRESHOLD_UNAVAILABLE"\)/);
+assert.match(radarCandidate, /if \(scope.isolationEnabled\) throw new EnterpriseDomainError\("RADAR_STOCK_SITE_THRESHOLD_UNAVAILABLE", 403\)/);
 assert.match(radarCandidate, /SUM\(b\."quantityOnHand"\) AS on_hand/);
 assert.match(radarCandidate, /i\."minimumQuantity" IS NOT NULL AND COALESCE\(b.on_hand,0\)<=i\."minimumQuantity"/);
 assert.match(radarCandidate, /COUNT\(\*\) OVER \(\) AS total/);
 assert.match(radarCandidate, /CURRENT_PHYSICAL_REPLENISHMENT_THRESHOLD/);
+
+// Regression #667: expose only explicitly typed and allowlisted Radar failures.
+assert.match(radarRoute, /error instanceof EnterpriseDomainError\) return error.code/);
+assert.match(radarRoute, /error instanceof EnterpriseRetailError && error.code === "RETAIL_SITE_ACCESS_DENIED"/);
+assert.doesNotMatch(radarRoute, /error instanceof Error \? error\.message/);
+assert.doesNotMatch(radarRoute, /message\s*:\s*error\.message/);
+assert.match(radarSettings, /new EnterpriseDomainError\("RADAR_SETTINGS_INVALID", 409\)/);

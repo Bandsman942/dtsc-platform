@@ -4,6 +4,8 @@ import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
+import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
+import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
 import { getEnterpriseAiAccess } from "@/lib/enterprise-ai/access";
 import { radarEnabled, radarSettingsInput, radarSettingsWithOptIn } from "@/lib/enterprise-ai/radar-settings";
 import { enterpriseRadarRuleSchema, readEnterpriseRadar } from "@/lib/ai/enterprise-radar";
@@ -20,6 +22,12 @@ const denied = new Set([
   "RETAIL_SITE_ACCESS_DENIED",
 ]);
 const headers = { "Cache-Control": "private, no-store" };
+
+function radarErrorCode(error: unknown) {
+  if (error instanceof EnterpriseDomainError) return error.code;
+  if (error instanceof EnterpriseRetailError && error.code === "RETAIL_SITE_ACCESS_DENIED") return error.code;
+  return null;
+}
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
@@ -54,18 +62,18 @@ export async function PATCH(req: Request) {
   try {
     const result = await prisma.$transaction(async tx => {
       const member = await tx.organizationMember.findFirst({ where: { organizationId, userId: session.userId, status: "ACTIVE", removedAt: null, role: { in: ["OWNER", "ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"] } }, select: { id: true } });
-      if (!member) throw new Error("RADAR_OBJECT_ACCESS_DENIED");
+      if (!member) throw new EnterpriseDomainError("RADAR_OBJECT_ACCESS_DENIED", 403);
       const current = await tx.enterpriseAiSetting.findUnique({ where: { organizationId }, select: { id: true, enabled: true, allowReadTools: true, settingsJson: true } });
-      if (!current) throw new Error("RADAR_SETTINGS_INVALID");
-      if (enabled && (!current.enabled || !current.allowReadTools)) throw new Error("RADAR_AI_ACCESS_DENIED");
+      if (!current) throw new EnterpriseDomainError("RADAR_SETTINGS_INVALID", 409);
+      if (enabled && (!current.enabled || !current.allowReadTools)) throw new EnterpriseDomainError("RADAR_AI_ACCESS_DENIED", 403);
       return tx.enterpriseAiSetting.update({ where: { organizationId }, data: { settingsJson: radarSettingsWithOptIn(current.settingsJson, enabled), updatedById: session.userId }, select: { id: true } });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_RADAR_OPT_IN_UPDATED", entity: "EnterpriseAiSetting", entityId: result.id, request: req, metadata: { organizationId, enabled } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "enterprise-radar-settings", enabled } });
     return NextResponse.json({ ok: true, enabled }, { headers });
   } catch (error) {
-    const code = error instanceof Error ? error.message : "";
-    if (denied.has(code)) return NextResponse.json({ error: code }, { status: 403, headers });
+    const code = radarErrorCode(error);
+    if (code !== null && denied.has(code)) return NextResponse.json({ error: code }, { status: 403, headers });
     if (code === "RADAR_SETTINGS_INVALID" || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034")) return NextResponse.json({ error: "RADAR_SETTINGS_CONFLICT" }, { status: 409, headers });
     return NextResponse.json({ error: "RADAR_SETTINGS_FAILED" }, { status: 500, headers });
   }
@@ -87,8 +95,8 @@ export async function POST(req: Request) {
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "enterprise-radar", rule: analysis.rule } });
     return NextResponse.json(result, { headers });
   } catch (error) {
-    const code = error instanceof Error ? error.message : "";
-    const statusCode = denied.has(code) ? 403 : 500;
+    const code = radarErrorCode(error);
+    const statusCode = code !== null && denied.has(code) ? 403 : 500;
     await writeApiLog({ request: req, statusCode, userId: session.userId, startedAt, metadata: { organizationId, domain: "enterprise-radar", rule: analysis.rule } });
     return NextResponse.json({ error: statusCode === 403 ? code : "RADAR_READ_FAILED" }, { status: statusCode, headers });
   }

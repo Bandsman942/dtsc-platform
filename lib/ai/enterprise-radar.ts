@@ -9,6 +9,7 @@ import { enterpriseBudgetVisibilityWhere, getEnterpriseFinanceAccess } from "@/l
 import { getBudgetRegisterPositions } from "@/lib/enterprise/finance/commitments";
 import { getEnterpriseAiAccess } from "@/lib/enterprise-ai/access";
 import { radarEnabled } from "@/lib/enterprise-ai/radar-settings";
+import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 export const enterpriseRadarRuleSchema = z.object({
   rule: z.enum(["CASH_PENDING_QUALIFICATION", "OVERDUE_RECEIVABLES", "OVERDUE_TASKS", "BUDGET_NEGATIVE_AVAILABLE", "STOCK_PHYSICAL_LOW"]),
@@ -37,33 +38,33 @@ export async function readEnterpriseRadar(input: {
   if (!organizationId || context.session.activeContext !== "ORGANIZATION"
       || context.session.userId !== context.userId
       || (context.organizationId && context.organizationId !== organizationId)) {
-    throw new Error("ORGANIZATION_CONTEXT_REQUIRED");
+    throw new EnterpriseDomainError("ORGANIZATION_CONTEXT_REQUIRED", 403);
   }
-  if (context.dataClassifications?.includes("SECRET")) throw new Error("RADAR_SENSITIVE_DATA_DENIED");
+  if (context.dataClassifications?.includes("SECRET")) throw new EnterpriseDomainError("RADAR_SENSITIVE_DATA_DENIED", 403);
   const args = enterpriseRadarRuleSchema.parse(input.args);
   const aiAccess = await getEnterpriseAiAccess(context.session, organizationId, "read");
-  if (!aiAccess?.canUseReadTools) throw new Error("RADAR_AI_ACCESS_DENIED");
+  if (!aiAccess?.canUseReadTools) throw new EnterpriseDomainError("RADAR_AI_ACCESS_DENIED", 403);
   const access = await resolveEnterpriseModuleAccess({
     organizationId, userId: context.userId, moduleCode: moduleByRule[args.rule], action: "read",
   });
-  if (!access.allowed) throw new Error("RADAR_MODULE_ACCESS_DENIED");
+  if (!access.allowed) throw new EnterpriseDomainError("RADAR_MODULE_ACCESS_DENIED", 403);
   // These two modules have object-level visibility in addition to module access.
   const taskAccess = args.rule === "OVERDUE_TASKS"
     ? await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" }) : null;
   const budgetAccess = args.rule === "BUDGET_NEGATIVE_AVAILABLE"
     ? await getEnterpriseFinanceAccess({ session: context.session, organizationId, moduleCode: "FINANCE_BUDGETS", action: "read" }) : null;
   if ((args.rule === "OVERDUE_TASKS" && !taskAccess) || (args.rule === "BUDGET_NEGATIVE_AVAILABLE" && !budgetAccess)) {
-    throw new Error("RADAR_OBJECT_ACCESS_DENIED");
+    throw new EnterpriseDomainError("RADAR_OBJECT_ACCESS_DENIED", 403);
   }
   const asOf = new Date();
   return prisma.$transaction(async tx => {
     const settings = await tx.enterpriseAiSetting.findUnique({ where: { organizationId }, select: { enabled: true, allowReadTools: true, settingsJson: true } });
-    if (!settings?.enabled || !settings.allowReadTools || !radarEnabled(settings.settingsJson)) throw new Error("RADAR_OPT_IN_REQUIRED");
+    if (!settings?.enabled || !settings.allowReadTools || !radarEnabled(settings.settingsJson)) throw new EnterpriseDomainError("RADAR_OPT_IN_REQUIRED", 403);
     if (args.rule === "STOCK_PHYSICAL_LOW") {
       const scope = await retailInventoryVisibleSites(organizationId, context.userId, tx);
       // A company-wide replenishment threshold is not evidence of a stock
       // shortage at a particular shop. Do not widen a scoped user's access.
-      if (scope.isolationEnabled) throw new Error("RADAR_STOCK_SITE_THRESHOLD_UNAVAILABLE");
+      if (scope.isolationEnabled) throw new EnterpriseDomainError("RADAR_STOCK_SITE_THRESHOLD_UNAVAILABLE", 403);
       // Same physical on-hand basis as inventory/route.ts lowStock, not
       // sellable/FEFO availability. Include items with no balance rows.
       const rows = await tx.$queryRaw<Array<{
@@ -98,7 +99,7 @@ export async function readEnterpriseRadar(input: {
     }
     if (args.rule === "OVERDUE_TASKS") {
       const member = await tx.organizationMember.findFirst({ where: { organizationId, userId: context.userId, status: "ACTIVE", removedAt: null }, select: { id: true } });
-      if (!member || !taskAccess) throw new Error("RADAR_OBJECT_ACCESS_DENIED");
+      if (!member || !taskAccess) throw new EnterpriseDomainError("RADAR_OBJECT_ACCESS_DENIED", 403);
       const where: Prisma.EnterpriseTaskWhereInput = {
         AND: [enterpriseTaskVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: taskAccess.canSeeAll }),
           { dueAt: { lt: asOf }, status: { in: ["TODO", "IN_PROGRESS", "BLOCKED"] } }],
@@ -117,11 +118,11 @@ export async function readEnterpriseRadar(input: {
       };
     }
     if (args.rule === "BUDGET_NEGATIVE_AVAILABLE") {
-      if (!budgetAccess) throw new Error("RADAR_OBJECT_ACCESS_DENIED");
+      if (!budgetAccess) throw new EnterpriseDomainError("RADAR_OBJECT_ACCESS_DENIED", 403);
       // No certified shop-level budget projection exists: fail closed rather
       // than attribute enterprise commitments/expenses to the user's shop.
       const sites = await retailFinanceReadSiteScope(organizationId, context.userId, "VIEW_SALES", tx);
-      if (sites !== null) throw new Error("RADAR_BUDGET_SITE_SCOPE_UNAVAILABLE");
+      if (sites !== null) throw new EnterpriseDomainError("RADAR_BUDGET_SITE_SCOPE_UNAVAILABLE", 403);
       const visibility = enterpriseBudgetVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: budgetAccess.canSeeAll });
       const where: Prisma.EnterpriseBudgetWhereInput = {
         AND: [visibility, { status: "ACTIVE", periodStart: { lte: asOf }, periodEnd: { gte: asOf } }],

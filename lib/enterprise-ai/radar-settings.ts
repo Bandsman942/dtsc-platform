@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 export const radarSettingsInput = z.object({ organizationId: z.string().min(1).max(160), enabled: z.boolean() }).strict();
 
@@ -16,6 +17,6 @@ export function radarEnabled(value: Prisma.JsonValue | null | undefined): boolea
  * unexpected legacy shape. Called by the authenticated settings mutation. */
 export function radarSettingsWithOptIn(value: Prisma.JsonValue | null, enabled: boolean): Prisma.InputJsonObject {
   const current = settingsObject(value);
-  if (value !== null && !current) throw new Error("RADAR_SETTINGS_INVALID");
+  if (value !== null && !current) throw new EnterpriseDomainError("RADAR_SETTINGS_INVALID", 409);
   return { ...(current || {}), enterpriseRadarEnabled: enabled };
 }

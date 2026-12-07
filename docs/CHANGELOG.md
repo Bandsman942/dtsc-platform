@@ -3307,3 +3307,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 
 - Enterprise Radar (candidat interne non exposé) : cinq règles déterministes (caisse, créances, tâches, budgets, seuil physique de stock), sans mutation, avec périmètre canonique et fixture PostgreSQL étendue ; consentement administrateur persistant et API à la demande en candidat, interface et notifications non livrées.
 - Lectures IA Core V2 : visibilité canonique des tâches, demandes, validations et réunions.
+
+- Correction QA #667 : erreurs typées et réponses stables dans l’API Radar, sans exception brute.
