@@ -476,7 +476,11 @@ jobs:
 
   authenticated-browser-acceptance:
     name: Authenticated browser acceptance
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'area:collaboration'))
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+        (contains(github.event.pull_request.labels.*.name, 'area:collaboration') ||
+         contains(github.event.pull_request.labels.*.name, 'area:ai')))
     needs: [quality, migration]
     runs-on: ubuntu-latest
     timeout-minutes: 30

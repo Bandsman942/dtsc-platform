@@ -139,7 +139,13 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await page.setViewportSize({width:320,height:844});
       const panel=page.locator('[data-dtsc-dialog-panel][data-dtsc-dialog-presentation="editor"]');
       await expect(panel).toBeVisible();
-      await expect.poll(async()=>Math.abs((await panel.boundingBox())?.width-320)).toBeLessThanOrEqual(2);
+      await expect.poll(async () => Math.abs((await panel.boundingBox())?.width - 320)).toBeLessThanOrEqual(2);
+      await page.setViewportSize({ width: 320, height: 420 });
+      await expect.poll(async () => {
+        const bounds = await panel.boundingBox();
+        return bounds ? Math.abs(bounds.y + bounds.height - 420) : Infinity;
+      }).toBeLessThanOrEqual(2);
+      await page.setViewportSize({ width: 320, height: 844 });
       await studio.locator("[data-artifact-content]").fill("Browser saved version");
       for(const id of ["versions","presentation","widgets","forms","evidence","exports","document"]){
         await studio.locator('[data-studio-nav="'+id+'"]').click();

@@ -215,7 +215,10 @@ export function Dialog({
     return null;
   }
 
-  const panelHeight = "calc(var(--dtsc-dialog-visual-height, 100dvh) - var(--dtsc-dialog-gap, 1rem))";
+  const isMobileFullscreenEditor = mobileFullscreen && isEditorPresentation;
+  const panelHeight = isMobileFullscreenEditor
+    ? "calc(var(--dtsc-dialog-visual-height, 100dvh) - var(--dtsc-dialog-gap, 1rem))"
+    : "calc(var(--dtsc-dialog-visual-height, 100dvh) - 1rem)";
   const panelStyle: CSSProperties = {
     maxHeight: panelHeight,
     ...(isEditorPresentation ? { height: panelHeight } : {}),
@@ -228,7 +231,7 @@ export function Dialog({
       className={cn(
         "fixed inset-0 z-[1000] flex justify-center overflow-x-hidden bg-[#001736]/75 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:py-6 sm:backdrop-blur-sm",
         isTallDialog ? "items-start sm:items-center" : "items-end sm:items-center",
-        mobileFullscreen && isEditorPresentation && "px-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] [--dtsc-dialog-gap:calc(env(safe-area-inset-top)_+_env(safe-area-inset-bottom))] sm:[--dtsc-dialog-gap:1rem]",
+        isMobileFullscreenEditor && "px-0 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] [--dtsc-dialog-gap:calc(env(safe-area-inset-top)_+_env(safe-area-inset-bottom))] sm:[--dtsc-dialog-gap:1rem]",
       )}
       role="dialog"
       aria-modal="true"
@@ -248,7 +251,7 @@ export function Dialog({
           "flex max-h-full w-full min-w-0 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-[1.65rem] border border-dtsc-border bg-dtsc-surface shadow-[0_24px_80px_rgba(0,23,54,0.35)] sm:min-h-[min(34rem,calc(100dvh-2rem))] sm:max-w-2xl sm:rounded-2xl",
           className,
           isTallDialog && "max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-3rem)]",
-          mobileFullscreen && isEditorPresentation && "max-w-full rounded-none border-0 sm:rounded-2xl sm:border",
+          isMobileFullscreenEditor && "max-w-full rounded-none border-0 sm:rounded-2xl sm:border",
         )}
         style={panelStyle}
       >
