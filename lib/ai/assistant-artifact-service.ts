@@ -78,7 +78,7 @@ export async function readAssistantArtifact(req: Request) {
     const evidence = evidenceAccess && organizationId
       ? await readArtifactEvidence(tx, { organizationId, userId: session.userId, messageId, canReadSensitive: evidenceAccess.canManageSources })
       : { status: "not_recorded" as const, sources: [], checkedAt: new Date().toISOString(), unavailableCount: 0 };
-    return { data: { original: original.content, canEdit: original.canEdit, latestRevision, selected: version, versions, evidence }, status: 200 } as const;
+    return { data: { original: original.content, canEdit: original.canEdit && (evidenceAccess?.canChat ?? true), latestRevision, selected: version, versions, evidence }, status: 200 } as const;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   if ("error" in result) return reply({ error: result.error }, result.status);
   await writeApiLog({ request: req, startedAt, statusCode: 200, userId: session.userId, metadata: { action: "assistant_artifact_read", scope, organizationId, messageId } });

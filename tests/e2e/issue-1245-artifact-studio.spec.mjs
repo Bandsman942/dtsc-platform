@@ -272,6 +272,16 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await page.reload();await page.locator("[data-assistant-artifact-open]").click();
       const reopenedForm=page.locator("[data-artifact-form-editor]");await reopenedForm.locator("summary").click();await reopenedForm.getByRole("button",{name:/Ouvrir le formulaire|Open form/}).click();
       await expect(reopenedForm.locator("[data-artifact-form-answer=\"0\"]")).toHaveValue("QA1245 exact answer");
+      const revisions = page.getByRole("combobox", { name: /^(Saved versions|Versions enregistrées)$/i });
+      await revisions.selectOption("6");
+      await expect(page.locator("[data-artifact-content]")).toHaveValue(/QA1246 ordered slide/);
+      await page.getByRole("button", { name: /Rétablir dans le brouillon|Restore to draft/ }).click();
+      await expect(revisions).toHaveValue("9");
+      await expect(page.locator("[data-artifact-content]")).toHaveValue(/QA1246 ordered slide/);
+      expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(9);
+      await page.getByRole("button", { name: /Enregistrer une version|Save a version/ }).click();
+      await expect.poll(async () => (await (await owner.request.get(base+query)).json()).latestRevision).toBe(10);
+      expect((await (await owner.request.get(base+query+"&revision=9")).json()).selected.content).toContain("QA1245 exact answer");
       await page.reload();
     }
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);

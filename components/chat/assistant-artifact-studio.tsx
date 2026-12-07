@@ -41,7 +41,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   const latest = !!snapshot && (snapshot.selected?.revision ?? 0) === snapshot.latestRevision;
   const canSave = !!snapshot?.canEdit && latest && snapshot.latestRevision < ARTIFACT_VERSION_LIMIT && !!title.trim() && !!content.trim() && (dirty || !snapshot.selected);
 
-  const load = useCallback(async (revision?: number) => {
+  const load = useCallback(async (revision?: number, restoreFrom?: NonNullable<ArtifactSnapshot["selected"]>) => {
     if (busyRef.current) return;
     requestRef.current?.abort();
     const controller = new AbortController();
@@ -56,8 +56,15 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
       if (!response.ok) { setError(t(body?.error === "CONTENT_TOO_LARGE" ? "large" : "loadError")); return; }
       const data = body as ArtifactSnapshot;
       setSnapshot(data);
-      setTitle(data.selected?.title ?? t("defaultTitle"));
-      setContent(data.selected?.content ?? data.original);
+      if (restoreFrom && data.canEdit && data.latestRevision < ARTIFACT_VERSION_LIMIT) {
+        setTitle(restoreFrom.title);
+        setContent(restoreFrom.content);
+        toastSuccess(t("restoreDraftApplied"));
+      } else {
+        setTitle(data.selected?.title ?? t("defaultTitle"));
+        setContent(data.selected?.content ?? data.original);
+        if (restoreFrom) toastError(t("restoreDraftUnavailable"));
+      }
     } catch { if (!controller.signal.aborted) setError(t("loadError")); }
     finally { if (!controller.signal.aborted) setLoading(false); }
   }, [scope, messageId, t]);
@@ -220,6 +227,17 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
             </select>
           </label>
           <Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => { void mayDiscard().then(ok => { if (ok) void load(); }); }}>{t("reload")}</Button>
+          {!latest && snapshot.canEdit && snapshot.selected && snapshot.latestRevision < ARTIFACT_VERSION_LIMIT ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading || saving}
+              onClick={() => { if (snapshot.selected) void load(undefined, snapshot.selected); }}
+            >
+              {t("restoreDraft")}
+            </Button>
+          ) : null}
         </div>
         {!latest ? <p className="text-xs text-dtsc-muted">{t("viewOlder")}</p> : !snapshot.canEdit ? <p className="text-xs text-dtsc-muted">{t("readOnly")}</p> : null}
         <div data-studio-section="document" tabIndex={-1} className="grid min-w-0 scroll-mt-16 grid-cols-[minmax(0,1fr)] gap-2">

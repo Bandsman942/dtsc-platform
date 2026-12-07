@@ -51,3 +51,8 @@ Explicit site selector and canonical multi-store consolidated metrics, shared Te
 - POS detail and complete aggregates by currency and shop share the same database snapshot. The response identifies its source as classic POS sales and counts completed sales only in metrics. Totals carry their source and cover all filtered rows, independent of the detail limit.
 - Finance invoice checkout has a separate lifecycle and source. Cross-channel reconciliation and acceptance across other modules remain tracked in #1246.
 - The isolated PostgreSQL fixture exercises the actual Cash reader against two shops, a foreign tenant, an unassigned session, dates, a one-row page, CDF/USD balances and revoked access. Its CI result is recorded in the PR evidence matrix when available.
+
+## Ninth tranche — restore an immutable version to the draft
+
+- Studio can load a prior version into the editable draft after reloading the current version and checking editability. Restoring does not make a server write. Saving explicitly creates a new revision through the existing optimistic concurrency guard. Earlier revisions remain immutable.
+- Enterprise Studio read responses expose editability only when the current actor can chat in that enterprise. The existing save operation still enforces server-side authorization.
