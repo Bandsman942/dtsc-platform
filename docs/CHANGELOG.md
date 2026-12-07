@@ -1,5 +1,8 @@
 ## 2026-12-06 — v1.27.0 — Enterprise Intelligence & AI Studio Premium (candidat en développement)
 
+### Certification (candidat)
+- Correction de la fixture UX-06 : compte ERP autorisé, session réelle, refus explicite du non-membre, limites visuelles et WCAG inchangées.
+
 ### BI commerciale (candidat)
 - Mobile Money et Télécom : filtres boutique, devise et dates civiles, droits et agrégats sur un instantané unique ; types d’opérations Mobile Money séparés et principal distinct du revenu.
 - Filtres IA CRM et devis/commandes par devise et dates civiles dans le fuseau de l’entreprise ; aucune somme exploitable sans devise, identité d’exécution liée à la session.

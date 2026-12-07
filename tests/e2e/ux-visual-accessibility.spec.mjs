@@ -3,18 +3,28 @@ import { expect, test } from "@playwright/test";
 
 const baseUrl = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const organizationId = process.env.E2E_ORGANIZATION_ID || "e2e-erp-professional-org";
-const email = process.env.E2E_USER_EMAIL || "erp-user@example.test";
-const password = process.env.E2E_USER_PASSWORD;
+// The personal fixture is deliberately not an organization member. Do not
+// grant it membership simply to make an authenticated ERP audit pass.
+const email = process.env.E2E_ADMIN_EMAIL;
+const password = process.env.E2E_ADMIN_PASSWORD;
 const maximumNavigationMs = Number(process.env.UX_MAX_NAVIGATION_MS || 20_000);
 const widths = [320, 360, 375, 390, 414, 768, 1024, 1440];
 
 async function signIn(page) {
-  if (!password) throw new Error("UX-06 requires the isolated ERP E2E user and E2E_USER_PASSWORD, not a Production session.");
+  if (!email || !password) throw new Error("UX-06 requires the authorized isolated ERP fixture (E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD), not a Production session.");
   const response = await page.context().request.post(`${baseUrl}/api/auth/sign-in`, {
     data: { email, password, organizationId, next: "/enterprise-modules" },
     headers: { origin: baseUrl, referer: `${baseUrl}/auth/sign-in` },
   });
-  expect(response.ok(), "UX-06 synthetic ERP E2E account must authenticate").toBeTruthy();
+  expect(response.status(), "UX-06 authorized ERP fixture must authenticate").toBe(200);
+  const signedIn = await response.json();
+  expect(signedIn.ok).toBe(true);
+  expect(Boolean(signedIn.mfaRequired || signedIn.mfaEnrollmentRequired), "MFA challenge is not an authenticated session").toBe(false);
+  const sessionResponse = await page.request.get("/api/account/security/sessions");
+  expect(sessionResponse.status(), "UX-06 must have a registered authenticated session").toBe(200);
+  const session = await sessionResponse.json();
+  expect(session.currentSessionRegistered).toBe(true);
+  expect(session.sessions.some(item => item.current === true)).toBe(true);
 }
 
 async function auditPage(page, testInfo, screen) {
@@ -38,6 +48,42 @@ async function auditPage(page, testInfo, screen) {
 }
 
 test.describe("UX-06 visual and accessible ERP acceptance", () => {
+  test.beforeEach(async ({ request }) => {
+    const token = process.env.CI_REDIS_REST_TOKEN;
+    if (!token) return;
+    const base = new URL(process.env.E2E_BASE_URL);
+    const db = new URL(process.env.DATABASE_URL);
+    const redis = process.env.UPSTASH_REDIS_REST_URL;
+    if (process.env.CI !== "true" ||
+        !["localhost", "127.0.0.1"].includes(base.hostname) ||
+        !["localhost", "127.0.0.1"].includes(db.hostname) ||
+        db.pathname !== "/dtsc_browser_acceptance" ||
+        organizationId !== "e2e-erp-professional-org" ||
+        redis !== "http://127.0.0.1:8079" ||
+        token !== process.env.UPSTASH_REDIS_REST_TOKEN ||
+        !/^dtsc-ci-\d+-\d+$/.test(token)) {
+      throw new Error("Redis reset requires the canonical disposable CI fixture");
+    }
+    // Nine viewport/module audits share one runner IP. Each test gets a fresh
+    // disposable Redis budget; the real eight-attempt policy stays intact.
+    const response = await request.post(redis + "/", {
+      headers: { authorization: "Bearer " + token },
+      data: ["FLUSHDB"],
+      maxRedirects: 0,
+    });
+    expect(response.ok(), "Disposable Redis reset must succeed").toBeTruthy();
+    expect((await response.json()).result).toBe("OK");
+  });
+
+  test("personal fixture cannot authenticate into an organization without membership", async ({ request }) => {
+    if (!process.env.E2E_USER_EMAIL || !process.env.E2E_USER_PASSWORD) throw new Error("UX-06 requires the isolated nonmember fixture.");
+    const response = await request.post(`${baseUrl}/api/auth/sign-in`, {
+      data: { email: process.env.E2E_USER_EMAIL, password: process.env.E2E_USER_PASSWORD, organizationId, next: "/enterprise-modules" },
+      headers: { origin: baseUrl, referer: `${baseUrl}/auth/sign-in` },
+    });
+    expect(response.status(), "A nonmember must not receive an ERP session").toBe(403);
+  });
+
   for (const width of widths) {
     test(`authenticated ERP hub at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 850 });
