@@ -117,7 +117,7 @@ for (const scope of [crm, sales]) {
 assert.match(crm, /enterpriseOpportunity.findMany\(\{\s*where,/);
 assert.match(crm, /enterpriseOpportunity.groupBy\(\{ where, by: \["currency", "status"\]/);
 assert.match(crm, /valuedOpportunityCount: group._count.estimatedValue/);
-assert.match(crm, /estimatedValue: group._sum.estimatedValue\?\.toFixed\(\) \?\? null/);
+assert.match(crm, /estimatedValue: group.currency \? group._sum.estimatedValue\?\.toFixed\(\) \?\? null : null/);
 assert.match(crm, /metricsScope: "ORGANIZATION_ALL_DATES"/);
 assert.match(sales, /enterpriseQuote.findMany\(\{\s*where: quoteWhere,/);
 assert.match(sales, /enterpriseSalesOrder.findMany\(\{\s*where: orderWhere,/);
@@ -128,3 +128,10 @@ assert.match(sales, /orderTotals: commercialAmountTotals\(result.orderGroups\)/)
 assert.match(sales, /combineDocumentTypes: false/);
 assert.match(sales, /pendingScope: "ORGANIZATION_ALL_DATES"/);
 console.log("QA #1246: CRM and sales filtered aggregation static contract PASS; runtime proof separate.");
+
+for (const reader of [crm, sales]) {
+  assert.match(reader, /await commercialReadWindow\(tx, organizationId, args, rolling\)/);
+  assert.match(reader, /args.currencyCode \? \{ currency: args.currencyCode \}/);
+  assert.match(reader, /timezone: result.timezone, currencyCode: args.currencyCode \?\? null/);
+}
+assert.match(src, /context.session.userId !== context.userId/);

@@ -39,6 +39,17 @@ for (const invalid of [
   { currencyCode: "cdf" },
 ]) assert.equal(posSchema.safeParse(invalid).success, false);
 assert.equal(ERP_AI_TOOL_INPUT_SCHEMAS.ERP_MOBILE_MONEY_READ.safeParse({ siteId: "store-A" }).success, false);
+for (const tool of ["ERP_CRM_PIPELINE_READ", "ERP_SALES_READ"]) {
+  const schema = ERP_AI_TOOL_INPUT_SCHEMAS[tool];
+  assert.equal(schema.safeParse({ from: "2026-01-01", to: "2026-01-31", currencyCode: "CDF", limit: 1 }).success, true);
+  assert.equal(schema.safeParse({ periodDays: 30, currencyCode: "USD" }).success, true);
+  for (const invalid of [
+    { from: "2026-01-01" }, { from: "2026-02-30", to: "2026-03-01" },
+    { from: "2026-02-01", to: "2026-01-01" }, { from: "2026-01-01", to: "2027-01-02" },
+    { from: "2026-01-01", to: "2026-01-31", periodDays: 30 },
+    { currencyCode: "cdf" }, { siteId: "store-A" },
+  ]) assert.equal(schema.safeParse(invalid).success, false, tool);
+}
 
 try {
   await prisma.$transaction(async tx => {

@@ -39,7 +39,7 @@ const LABELS = Object.fromEntries(ERP_AI_READ_SPECS.map((spec) => [spec.code, sp
 
 function requireOrganization(context: AiToolRuntimeContext) {
   const organizationId = context.organizationId || context.session.activeOrganizationId || null;
-  if (!organizationId || context.session.activeContext !== "ORGANIZATION" || context.session.activeOrganizationId !== organizationId) {
+  if (!organizationId || context.session.activeContext !== "ORGANIZATION" || context.session.activeOrganizationId !== organizationId || context.session.userId !== context.userId) {
     throw new Error("ORGANIZATION_CONTEXT_REQUIRED");
   }
   return organizationId;
@@ -50,6 +50,17 @@ function windowFor(args: ErpReadArgs) {
   const limit = Math.min(MAX_QUERY_ROWS, Math.max(1, args.limit || 12));
   const end = new Date();
   return { periodDays, limit, end, start: new Date(end.getTime() - periodDays * 86_400_000) };
+}
+
+async function commercialReadWindow(tx: Prisma.TransactionClient, organizationId: string, args: ErpReadArgs, rolling: ReturnType<typeof windowFor>) {
+  if (!args.from || !args.to) return { start: rolling.start, end: rolling.end, timezone: null };
+  const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } });
+  if (!organization) throw new Error("ORGANIZATION_CONTEXT_REQUIRED");
+  return {
+    start: civilMidnightUtc(args.from, organization.timezone),
+    end: new Date(civilMidnightUtc(followingCivilDate(args.to), organization.timezone).getTime() - 1),
+    timezone: organization.timezone,
+  };
 }
 
 function dataRecord(value: unknown): Record<string, unknown> {
@@ -282,11 +293,13 @@ async function sites(context: AiToolRuntimeContext, organizationId: string, tool
 
 async function crmPipeline(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "CRM_PIPELINE");
-  const { limit, start, end } = windowFor(args);
+  const rolling = windowFor(args);
+  const { limit } = rolling;
   const base: Prisma.EnterpriseOpportunityWhereInput = { organizationId, archivedAt: null };
-  const where: Prisma.EnterpriseOpportunityWhereInput = { ...base, updatedAt: { gte: start, lte: end } };
   const openStatuses = ["OPEN", "QUALIFIED", "PROPOSAL", "NEGOTIATION"];
   const result = await prisma.$transaction(async tx => {
+    const { start, end, timezone } = await commercialReadWindow(tx, organizationId, args, rolling);
+    const where: Prisma.EnterpriseOpportunityWhereInput = { ...base, updatedAt: { gte: start, lte: end }, ...(args.currencyCode ? { currency: args.currencyCode } : {}) };
     const [items, groups, open, won, lost] = await Promise.all([
     tx.enterpriseOpportunity.findMany({
     where,
@@ -299,7 +312,7 @@ async function crmPipeline(context: AiToolRuntimeContext, organizationId: string
     tx.enterpriseOpportunity.count({ where: { ...base, status: "WON" } }),
     tx.enterpriseOpportunity.count({ where: { ...base, status: "LOST" } }),
     ]);
-    return { items, groups, open, won, lost };
+    return { items, groups, open, won, lost, start, end, timezone };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   const filteredCount = (statuses?: readonly string[]) => result.groups.reduce((sum, group) =>
     sum + (!statuses || statuses.includes(group.status) ? group._count._all : 0), 0);
@@ -312,22 +325,24 @@ async function crmPipeline(context: AiToolRuntimeContext, organizationId: string
       status: group.status,
       opportunityCount: group._count._all,
       valuedOpportunityCount: group._count.estimatedValue,
-      estimatedValue: group._sum.estimatedValue?.toFixed() ?? null,
+      estimatedValue: group.currency ? group._sum.estimatedValue?.toFixed() ?? null : null,
     })),
     items: result.items,
-    provenance: { source: "EnterpriseOpportunity", dateField: "updatedAt", periodStart: start, periodEnd: end, aggregateScope: "ALL_FILTERED_ROWS", monetaryMeaning: "ESTIMATED_PIPELINE_NOT_REVENUE" },
+    provenance: { source: "EnterpriseOpportunity", dateField: "updatedAt", periodStart: result.start, periodEnd: result.end, timezone: result.timezone, currencyCode: args.currencyCode ?? null, aggregateScope: "ALL_FILTERED_ROWS", monetaryMeaning: "ESTIMATED_PIPELINE_NOT_REVENUE" },
   });
 }
 
 async function sales(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "SALES_QUOTES_ORDERS");
-  const { limit, start, end } = windowFor(args);
-  const perType = Math.max(1, Math.ceil(limit / 2));
+  const rolling = windowFor(args);
+  const perType = Math.max(1, Math.ceil(rolling.limit / 2));
   const base = { organizationId, archivedAt: null };
-  const quoteWhere: Prisma.EnterpriseQuoteWhereInput = { ...base, createdAt: { gte: start, lte: end } };
-  const orderWhere: Prisma.EnterpriseSalesOrderWhereInput = { ...base, createdAt: { gte: start, lte: end } };
   const pendingStatuses = ["DRAFT", "PENDING_APPROVAL", "CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"];
   const result = await prisma.$transaction(async tx => {
+    const { start, end, timezone } = await commercialReadWindow(tx, organizationId, args, rolling);
+    const filter = { ...base, createdAt: { gte: start, lte: end }, ...(args.currencyCode ? { currency: args.currencyCode } : {}) };
+    const quoteWhere: Prisma.EnterpriseQuoteWhereInput = filter;
+    const orderWhere: Prisma.EnterpriseSalesOrderWhereInput = filter;
     const [quotes, orders, quoteGroups, orderGroups, pending] = await Promise.all([
     tx.enterpriseQuote.findMany({
       where: quoteWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: perType,
@@ -341,7 +356,7 @@ async function sales(context: AiToolRuntimeContext, organizationId: string, tool
     tx.enterpriseSalesOrder.groupBy({ where: orderWhere, by: ["currency", "status"], _sum: { subtotalAmount: true, discountAmount: true, taxAmount: true, totalAmount: true }, _count: { _all: true } }),
     tx.enterpriseSalesOrder.count({ where: { ...base, status: { in: pendingStatuses } } }),
     ]);
-    return { quotes, orders, quoteGroups, orderGroups, pending };
+    return { quotes, orders, quoteGroups, orderGroups, pending, start, end, timezone };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   const quoteCount = result.quoteGroups.reduce((sum, group) => sum + group._count._all, 0);
   const orderCount = result.orderGroups.reduce((sum, group) => sum + group._count._all, 0);
@@ -353,7 +368,7 @@ async function sales(context: AiToolRuntimeContext, organizationId: string, tool
     filteredMetrics: { quoteCount, orderCount, pendingOrders: commercialStatusCount(result.orderGroups, pendingStatuses) },
     quoteTotals: commercialAmountTotals(result.quoteGroups),
     orderTotals: commercialAmountTotals(result.orderGroups),
-    provenance: { sources: ["EnterpriseQuote", "EnterpriseSalesOrder"], dateField: "createdAt", periodStart: start, periodEnd: end, aggregateScope: "ALL_FILTERED_ROWS", monetaryMeaning: "COMMERCIAL_DOCUMENT_VALUES_NOT_REVENUE", combineDocumentTypes: false },
+    provenance: { sources: ["EnterpriseQuote", "EnterpriseSalesOrder"], dateField: "createdAt", periodStart: result.start, periodEnd: result.end, timezone: result.timezone, currencyCode: args.currencyCode ?? null, aggregateScope: "ALL_FILTERED_ROWS", monetaryMeaning: "COMMERCIAL_DOCUMENT_VALUES_NOT_REVENUE", combineDocumentTypes: false },
   });
 }
 
