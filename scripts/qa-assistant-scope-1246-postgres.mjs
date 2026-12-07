@@ -38,7 +38,7 @@ for (const invalid of [
   { from: "2026-01-01", to: "2026-01-02", periodDays: 7 },
   { currencyCode: "cdf" },
 ]) assert.equal(posSchema.safeParse(invalid).success, false);
-for (const tool of ["ERP_MOBILE_MONEY_READ", "ERP_TELCO_READ"]) {
+for (const tool of ["ERP_MOBILE_MONEY_READ", "ERP_TELCO_READ", "ERP_RETAIL_CLOSE_READ"]) {
   const schema = ERP_AI_TOOL_INPUT_SCHEMAS[tool];
   assert.equal(schema.safeParse({ siteId: "store-A", currencyCode: "CDF", from: "2026-01-01", to: "2026-01-31", limit: 1 }).success, true);
   for (const invalid of [{ siteId: "../store" }, { currencyCode: "cdf" }, { from: "2026-01-01" }, { from: "2026-02-30", to: "2026-03-01" }, { from: "2026-01-01", to: "2027-01-02" }, { from: "2026-01-01", to: "2026-01-31", periodDays: 30 }]) {

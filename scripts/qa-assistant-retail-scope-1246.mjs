@@ -27,7 +27,7 @@ assert.match(telco, /permittedTenderAccountIds !== null \? \{ tenderFinancialAcc
 assert.match(telco, /findMany\(\{\s*where,/);
 assert.match(telco, /groupBy\(\{ where: \{ \.\.\.where, status: "SUCCESS" \}, by: \["currencyCode"\]/);
 const close = section("retailClose", "runTool");
-assert.match(close, /retailFinanceReadSiteScope\(organizationId, context.userId, "CLOSE_CASH"\)/);
+assert.match(close, /retailFinanceReadSiteScope\(organizationId, context.userId, "CLOSE_CASH", tx\)/);
 assert.match(close, /visibleSites !== null \? \{ siteId: \{ in: visibleSites \} \}/);
 for (const s of [pos, mm, telco, close]) assert.match(s, /await commonAccess\(context, organizationId,/);
 console.log("QA #1246: static Retail AI site-scope wiring and currency/status guards PASS; database/browser tests separate.");
@@ -167,3 +167,18 @@ assert.match(mm, /AND: \[\{ cashAccountId: \{ in: requestedAccounts \} \}\]/);
 assert.match(telco, /AND: \[\{ tenderFinancialAccountId: \{ in: requestedAccounts \} \}\]/);
 assert.match(mm, /excludesFxTransfers: true/);
 assert.match(mm, /monetaryMeaning: "PRINCIPAL_NOT_REVENUE"/);
+
+// L3: store-close analytics aggregate only authorized approved variance lines.
+assert.match(close, /Prisma.TransactionIsolationLevel.RepeatableRead/);
+assert.match(close, /AND: \[\{ siteId: args.siteId \}\]/);
+assert.match(close, /lines: \{ some: lineFilter \}/);
+assert.match(close, /lines: \{ where: lineFilter/);
+assert.match(close, /dailyClose: \{ \.\.\.where, status: "APPROVED" \}/);
+assert.match(close, /enterpriseRetailDailyClose.groupBy\(\{ where, by: \["status"\]/);
+assert.match(close, /differenceAmount: \{ lt: 0 \}/);
+assert.match(close, /differenceAmount: \{ gt: 0 \}/);
+assert.match(close, /metric: "SHORTAGE", amount: row._sum.differenceAmount\?\.abs\(\).toFixed\(\)/);
+assert.match(close, /metric: "SURPLUS"/);
+assert.match(close, /dateConvention: "UTC_REGISTER"/);
+assert.match(close, /closingBalancesAreSnapshots: true/);
+assert.doesNotMatch(close, /_sum: \{ systemClosingBalance:/);

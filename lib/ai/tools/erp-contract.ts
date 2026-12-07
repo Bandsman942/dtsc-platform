@@ -28,7 +28,7 @@ export const ERP_AI_READ_SPECS = [
   { code: "ERP_RETAIL_POS_READ", moduleCode: "RETAIL_POS", label: "Point de vente", description: "Lire les ventes comptoir classiques et agrégats par boutique et devise. Filtres facultatifs siteId, currencyCode et from/to (dates civiles ensemble ou période glissante periodDays)." },
   { code: "ERP_MOBILE_MONEY_READ", moduleCode: "MOBILE_MONEY_AGENCY", label: "Agence Mobile Money", description: "Lire les transactions Mobile Money autorisées, montants, frais et commissions séparés par devise et type d’opération ; filtres siteId, currencyCode et from/to ou periodDays. Le principal n’est pas un chiffre d’affaires." },
   { code: "ERP_TELCO_READ", moduleCode: "TELCO_TOPUPS", label: "Télécom & forfaits", description: "Lire les transactions Télécom autorisées avec ventes, coûts et marges ; filtres siteId (boutique du compte de paiement), currencyCode et from/to ou periodDays." },
-  { code: "ERP_RETAIL_CLOSE_READ", moduleCode: "RETAIL_DAILY_CLOSE", label: "Clôture magasin", description: "Lire les clôtures magasin autorisées, écarts et montants utiles." },
+  { code: "ERP_RETAIL_CLOSE_READ", moduleCode: "RETAIL_DAILY_CLOSE", label: "Clôture magasin", description: "Lire les clôtures magasin autorisées, statuts et écarts validés (manquants et excédents séparés par devise/type de compte). Filtres siteId, currencyCode et from/to (dates du registre UTC) ou periodDays. Les soldes de clôture ne sont pas des flux." },
   { code: "ERP_GAMING_PERFORMANCE_READ", moduleCode: "GAMING_DASHBOARD", label: "Performance Gaming", description: "Lire une synthèse factuelle de la performance Gaming autorisée : occupation, sessions, réservations, tournois, maintenance et facturation séparée par devise quand les permissions associées l’autorisent." },
 ] as const;
 
@@ -58,7 +58,7 @@ const posReadInputSchema = analyticsInputSchema.extend({
 }).refine(validAnalyticsWindow, analyticsWindowError);
 
 function isRetailAnalytics(code: ErpAiReadToolCode) {
-  return code === "ERP_RETAIL_POS_READ" || code === "ERP_MOBILE_MONEY_READ" || code === "ERP_TELCO_READ";
+  return code === "ERP_RETAIL_POS_READ" || code === "ERP_MOBILE_MONEY_READ" || code === "ERP_TELCO_READ" || code === "ERP_RETAIL_CLOSE_READ";
 }
 
 function isCommercialAnalytics(code: ErpAiReadToolCode) {

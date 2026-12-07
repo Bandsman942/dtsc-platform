@@ -661,13 +661,48 @@ async function telco(context: AiToolRuntimeContext, organizationId: string, tool
 
 async function retailClose(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "RETAIL_DAILY_CLOSE");
-  const { limit, start, end } = windowFor(args);
-  const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "CLOSE_CASH");
-  const items = await prisma.enterpriseRetailDailyClose.findMany({
-    where: { organizationId, businessDate: { gte: start, lte: end }, ...(visibleSites !== null ? { siteId: { in: visibleSites } } : {}) }, orderBy: { businessDate: "desc" }, take: limit,
-    select: { number: true, businessDate: true, status: true, submittedAt: true, validatedAt: true, rejectedAt: true, rejectionReason: true, notes: true, lines: { select: { accountType: true, currencyCode: true, systemClosingBalance: true, declaredBalance: true, differenceAmount: true, varianceReason: true } } },
+  const rolling = windowFor(args);
+  // Match the canonical daily-close register's UTC business-date boundaries,
+  // not the timestamp window used for sales or cash movements.
+  const start = args.from ? new Date(args.from + "T00:00:00.000Z") : new Date(rolling.start);
+  const end = args.to ? new Date(args.to + "T23:59:59.999Z") : rolling.end;
+  const lineFilter: Prisma.EnterpriseRetailDailyCloseLineWhereInput = {
+    organizationId, ...(args.currencyCode ? { currencyCode: args.currencyCode } : {}),
+  };
+  const result = await prisma.$transaction(async tx => {
+    const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "CLOSE_CASH", tx);
+    const where: Prisma.EnterpriseRetailDailyCloseWhereInput = {
+      organizationId, businessDate: { gte: start, lte: end },
+      ...(visibleSites !== null ? { siteId: { in: visibleSites } } : {}),
+      ...(args.siteId ? { AND: [{ siteId: args.siteId }] } : {}),
+      ...(args.currencyCode ? { lines: { some: lineFilter } } : {}),
+    };
+    const approvedLines: Prisma.EnterpriseRetailDailyCloseLineWhereInput = {
+      ...lineFilter, dailyClose: { ...where, status: "APPROVED" },
+    };
+    const [items, statusCounts, shortages, surpluses] = await Promise.all([
+      tx.enterpriseRetailDailyClose.findMany({
+        where, orderBy: [{ businessDate: "desc" }, { id: "desc" }], take: rolling.limit,
+        select: { siteId: true, number: true, businessDate: true, status: true, submittedAt: true, validatedAt: true, rejectedAt: true, rejectionReason: true, notes: true,
+          lines: { where: lineFilter, orderBy: [{ currencyCode: "asc" }, { id: "asc" }], select: { accountType: true, currencyCode: true, systemClosingBalance: true, declaredBalance: true, differenceAmount: true, varianceReason: true } } },
+      }),
+      tx.enterpriseRetailDailyClose.groupBy({ where, by: ["status"], _count: { _all: true }, orderBy: { status: "asc" } }),
+      tx.enterpriseRetailDailyCloseLine.groupBy({ where: { ...approvedLines, differenceAmount: { lt: 0 } }, by: ["currencyCode", "accountType"], _sum: { differenceAmount: true }, _count: { _all: true }, orderBy: [{ currencyCode: "asc" }, { accountType: "asc" }] }),
+      tx.enterpriseRetailDailyCloseLine.groupBy({ where: { ...approvedLines, differenceAmount: { gt: 0 } }, by: ["currencyCode", "accountType"], _sum: { differenceAmount: true }, _count: { _all: true }, orderBy: [{ currencyCode: "asc" }, { accountType: "asc" }] }),
+    ]);
+    return { items, statusCounts, shortages, surpluses, scoped: visibleSites !== null };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const total = result.statusCounts.reduce((sum, row) => sum + row._count._all, 0);
+  const approvedDiscrepancies = [
+    ...result.shortages.map(row => ({ currencyCode: row.currencyCode, accountType: row.accountType, metric: "SHORTAGE", amount: row._sum.differenceAmount?.abs().toFixed() ?? null, lineCount: row._count._all })),
+    ...result.surpluses.map(row => ({ currencyCode: row.currencyCode, accountType: row.accountType, metric: "SURPLUS", amount: row._sum.differenceAmount?.toFixed() ?? null, lineCount: row._count._all })),
+  ];
+  return output(toolName, total, `${result.items.length} clôture(s) affichée(s) sur ${total} autorisée(s). Les écarts des lignes approuvées sont ventilés par devise et type de compte, sans compensation entre manquants et excédents.`, {
+    items: result.items, total, statusCounts: result.statusCounts, approvedDiscrepancies,
+    scope: result.scoped ? "AUTHORIZED_SITES" : "ORGANIZATION",
+    siteId: args.siteId ?? null, currencyCode: args.currencyCode ?? null, periodStart: start, periodEnd: end,
+    provenance: { sources: ["EnterpriseRetailDailyClose", "EnterpriseRetailDailyCloseLine"], dateField: "businessDate", dateConvention: "UTC_REGISTER", aggregateScope: "ALL_FILTERED_ROWS", discrepancyStatus: "APPROVED", monetaryMeaning: "CLOSE_LINE_VARIANCES_NOT_LEDGER_POSTINGS", closingBalancesAreSnapshots: true },
   });
-  return output(toolName, items.length, `${items.length} clôture(s) magasin récente(s) lue(s), avec soldes système, déclarés et écarts.`, { items });
 }
 
 async function runTool(toolName: ErpAiReadToolCode, context: AiToolRuntimeContext, args: ErpReadArgs) {
