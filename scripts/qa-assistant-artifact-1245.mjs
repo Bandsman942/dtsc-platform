@@ -205,3 +205,33 @@ assert.ok(slidePdf.includes("/MediaBox [0 0 960 540]"));
 assert.ok(slidePdf.includes("Exact 8.2500 \\(CDF\\)"));
 assert.ok(slidePdf.indexOf("Slide A") < slidePdf.indexOf("Slide B"));
 assert.throws(() => renderArtifactPresentationPdfBytes(contrast.slides, version.revision, contrastTheme), /ARTIFACT_PDF_UNSUPPORTED_CHARACTER/);
+
+const {readArtifactWorkbook,writeArtifactWorkbook,artifactXlsxEntries}=await import("../lib/ai/assistant-artifact-contract.ts");
+const n=value=>({kind:"number",value}), txt=value=>({kind:"text",value}), formula=expression=>({kind:"formula",expression});
+const workbook={version:1,sheets:[{name:"Données",rows:[[n("0.1"),n("0.2"),formula("A1+B1"),txt("=HYPERLINK(\"bad\")")],[formula("SUM(A1:C1)"),formula("AVERAGE(A1:B1)"),formula("MIN(A1:B1)"),formula("MAX(A1:B1)"),formula("IF(A1>0,B1,0)")]]},{name:"Notes",rows:[[txt("000123"),txt("<script>&")]]}]};
+const workbookContent=writeArtifactWorkbook("Source",workbook);
+assert.ok(workbookContent);
+assert.deepEqual(readArtifactWorkbook(workbookContent).workbook,workbook);
+assert.equal(writeArtifactWorkbook(workbookContent,workbook),workbookContent);
+assert.equal(writeArtifactWorkbook(workbookContent+"\nEnd",workbook),workbookContent+"\nEnd");
+const xlsx=artifactXlsxEntries({...version,content:workbookContent});
+assert.equal(xlsx.length,6);
+const sheet1=xlsx.find(x=>x.name==="xl/worksheets/sheet1.xml").content;
+const sheet2=xlsx.find(x=>x.name==="xl/worksheets/sheet2.xml").content;
+assert.ok(sheet1.includes('<f>A1+B1</f>')&&sheet1.includes('<f>SUM(A1:C1)</f>')&&sheet1.includes('<f>IF(A1&gt;0,B1,0)</f>'));
+assert.match(sheet1,/t="inlineStr"><is><t xml:space="preserve">=HYPERLINK/);
+assert.ok(sheet2.includes("000123")&&sheet2.includes("&lt;script&gt;&amp;"));
+assert.doesNotMatch(sheet1,/<f>HYPERLINK|<f>=/);
+for(const expression of ["WEBSERVICE(A1)","[file]A1+B1","Notes!A1+B1","C1+A1","Z1+A1","SUM(A1:C1)","SUM(B1:A1)","1+2","IF(A1>0,B1,C1)"]){
+  const bad={version:1,sheets:[{name:"Test",rows:[[n("1"),n("2"),formula(expression)]]}]};
+  assert.equal(writeArtifactWorkbook("",bad),null,expression);
+}
+for(const bad of [
+  {version:1,sheets:[{name:"Test",rows:[[n("1234567890123456")]]}]},
+  {version:1,sheets:[{name:"Test",rows:[[txt("\u0000")]]}]},
+  {version:1,sheets:[{name:"Test",rows:[[n("1")]]},{name:"test",rows:[[n("2")]]}]},
+  {version:1,sheets:[{name:"Bad/Name",rows:[[n("1")]]}]},
+  {version:1,sheets:[{name:"Test",rows:Array.from({length:100},()=>Array(26).fill(null))}]},
+])assert.equal(writeArtifactWorkbook("",bad),null);
+assert.throws(()=>artifactXlsxEntries({...version,content:"No workbook"}),/ARTIFACT_WORKBOOK_INVALID/);
+console.log("QA #1246 native workbook contract, local formulas and text isolation PASS");

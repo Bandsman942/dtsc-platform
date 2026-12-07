@@ -252,6 +252,117 @@ export function artifactPptxEntries(version:ArtifactVersion){
 }
 
 
+
+/** Private, bounded workbook stored in the existing versioned artifact.
+ * This is a native XLSX export contract, not a financial calculation engine.
+ * Formula cells are explicit, strictly local and acyclic; text never becomes a formula. */
+const workbookText=z.string().max(1000);
+const workbookNumber=z.string().regex(/^-?(?:0|[1-9]\d{0,14})(?:\.\d{1,14})?$/).refine(v=>v.replace(/[-.]/g,"").length<=15);
+const workbookCell=z.discriminatedUnion("kind",[
+  z.strictObject({kind:z.literal("text"),value:workbookText}),
+  z.strictObject({kind:z.literal("number"),value:workbookNumber}),
+  z.strictObject({kind:z.literal("formula"),expression:z.string().min(1).max(80)}),
+]);
+const workbookSheet=z.strictObject({
+  name:z.string().min(1).max(31).regex(/^[\p{L}\p{N}_ -]+$/u).refine(v=>v.trim()===v&&!!v),
+  rows:z.array(z.array(workbookCell.nullable()).min(1).max(26)).min(1).max(100),
+});
+export const artifactWorkbookSchema=z.strictObject({version:z.literal(1),sheets:z.array(workbookSheet).min(1).max(8)});
+export type ArtifactWorkbook=z.infer<typeof artifactWorkbookSchema>;
+
+// Narrow grammar: no external references, names, strings, ranges across sheets,
+// volatile functions, macros, dynamic formulas or forward/circular references.
+function workbookFormula(expression:string,rowIndex:number,columnIndex:number,rows:ArtifactWorkbook["sheets"][number]["rows"]) {
+  const reference="[A-Z](?:[1-9][0-9]?)|[A-Z]100";
+  const ref="(?:"+reference+")";
+  const number="-?(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,6})?";
+  const operand="(?:"+ref+"|"+number+")";
+  const valid=new RegExp("^(?:"+operand+"[+*/-]"+operand+"|(?:SUM|AVERAGE|MIN|MAX)\\("+ref+":"+ref+"\\)|IF\\("+ref+"(?:<=|>=|<>|=|<|>)"+number+","+operand+","+operand+"\\))$");
+  if(!valid.test(expression))return false;
+  const refs=expression.match(/[A-Z](?:100|[1-9][0-9]?)/g)??[];
+  if(!refs.length)return false;
+  const earlier=(row:number,col:number)=>row>=0&&row<rows.length&&col>=0&&col<rows[row].length&&(row<rowIndex||(row===rowIndex&&col<columnIndex));
+  const coordinates=refs.map(v=>({row:Number(v.slice(1))-1,col:v.charCodeAt(0)-65}));
+  if(coordinates.some(p=>!earlier(p.row,p.col)))return false;
+  if(expression.includes(":")){
+    const [first,last]=coordinates;
+    if(!first||!last||first.row>last.row||first.col>last.col)return false;
+    for(let row=first.row;row<=last.row;row++)for(let col=first.col;col<=last.col;col++)if(!earlier(row,col))return false;
+  }
+  return true;
+}
+function validatedWorkbook(input:unknown):ArtifactWorkbook|null{
+  const parsed=artifactWorkbookSchema.safeParse(input);
+  if(!parsed.success)return null;
+  const names=new Set<string>();
+  let cells=0;
+  try{
+    for(const sheet of parsed.data.sheets){
+      const key=sheet.name.toUpperCase();
+      if(names.has(key)||key==="HISTORY")return null;
+      names.add(key);
+      assertArtifactXmlText(sheet.name);
+      for(const [r,row] of sheet.rows.entries()){
+        cells+=row.length;if(cells>2000)return null;
+        for(const [c,cell] of row.entries()){
+          if(cell?.kind==="text")assertArtifactXmlText(cell.value);
+          if(cell?.kind==="formula"&&!workbookFormula(cell.expression,r,c,sheet.rows))return null;
+        }
+      }
+    }
+    return parsed.data;
+  }catch{return null;}
+}
+const workbookFence="\x60\x60\x60";
+export function readArtifactWorkbook(content:string):{prefix:string;suffix:string;workbook:ArtifactWorkbook}|null{
+  if(content.length>ARTIFACT_CONTENT_LIMIT)return null;
+  const fences=locateAssistantFences(content).filter(f=>f.info==="dtsc-workbook");
+  if(fences.length!==1)return null;
+  const [{startLine,endLine}]=fences;
+  const lines=content.split("\n");
+  try{
+    const workbook=validatedWorkbook(JSON.parse(lines.slice(startLine+1,endLine).join("\n")));
+    if(!workbook)return null;
+    return {prefix:lines.slice(0,startLine).join("\n"),suffix:endLine<lines.length-1?"\n"+lines.slice(endLine+1).join("\n"):"",workbook};
+  }catch{return null;}
+}
+export function writeArtifactWorkbook(content:string,input:ArtifactWorkbook):string|null{
+  if(content.length>ARTIFACT_CONTENT_LIMIT)return null;
+  const workbook=validatedWorkbook(input);
+  if(!workbook)return null;
+  const previous=readArtifactWorkbook(content);
+  if(!previous&&locateAssistantFences(content).some(f=>f.info==="dtsc-workbook"))return null;
+  const prefix=previous?previous.prefix+"\n":content?content+"\n\n":"";
+  const next=prefix+workbookFence+"dtsc-workbook\n"+JSON.stringify(workbook)+"\n"+workbookFence+(previous?.suffix??"");
+  return readArtifactWorkbook(next)?next:null;
+}
+
+/** No cached or invented formula values: Excel calculates on open. */
+export function artifactXlsxEntries(version:ArtifactVersion){
+  const parsed=readArtifactWorkbook(version.content);
+  if(!parsed)throw Error("ARTIFACT_WORKBOOK_INVALID");
+  const sheets=parsed.workbook.sheets;
+  const ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const type="application/vnd.openxmlformats-officedocument.spreadsheetml.";
+  const entries:Array<{name:string;content:string}>=[
+    {name:"[Content_Types].xml",content:xmlHeader+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+type+'sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+type+'worksheet+xml"/>').join("")+'</Types>'},
+    {name:"_rels/.rels",content:rels([["rId1","officeDocument","xl/workbook.xml"]])},
+    {name:"xl/workbook.xml",content:xmlHeader+'<workbook xmlns="'+ns+'" xmlns:r="'+rNs+'"><sheets>'+sheets.map((sheet,i)=>'<sheet name="'+artifactXml(sheet.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join("")+'</sheets><calcPr calcId="0" calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>'},
+    {name:"xl/_rels/workbook.xml.rels",content:rels(sheets.map((_,i):[string,string,string]=>["rId"+(i+1),"worksheet","worksheets/sheet"+(i+1)+".xml"]))},
+  ];
+  sheets.forEach((sheet,i)=>{
+    const rows=sheet.rows.map((row,r)=>'<row r="'+(r+1)+'">'+row.map((cell,c)=>{
+      if(!cell)return "";
+      const ref=String.fromCharCode(65+c)+(r+1);
+      if(cell.kind==="text")return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+artifactXml(cell.value)+'</t></is></c>';
+      if(cell.kind==="number")return '<c r="'+ref+'" t="n"><v>'+artifactXml(cell.value)+'</v></c>';
+      return '<c r="'+ref+'"><f>'+artifactXml(cell.expression)+'</f></c>';
+    }).join("")+'</row>').join("");
+    entries.push({name:"xl/worksheets/sheet"+(i+1)+".xml",content:xmlHeader+'<worksheet xmlns="'+ns+'"><sheetData>'+rows+'</sheetData></worksheet>'});
+  });
+  return entries;
+}
+
 export const artifactShareSchema=z.strictObject({
   scope:artifactScope,messageId:sourceId,revision:z.number().int().min(1).max(ARTIFACT_VERSION_LIMIT),
   memberIds:z.array(sourceId).min(1).max(100).refine(ids=>new Set(ids).size===ids.length),
