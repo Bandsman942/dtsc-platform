@@ -15,6 +15,7 @@ import { authorizeAiTool } from "@/lib/ai/tools/authorize";
 import { resolveAssistantProfile } from "@/lib/ai/assistant-registry";
 import { intelligenceProfileBudget, resolveConversationIntelligenceProfile } from "@/lib/ai/agent/intelligence-profiles";
 import { privateResearchInput, privateResearchEvidence } from "@/lib/ai/assistant-private-research-contract";
+import { privateResearchScopeStamp } from "@/lib/ai/assistant-private-research-scope";
 
 const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
@@ -69,23 +70,28 @@ export async function runAssistantPrivateResearch(req: Request) {
     const args = step.toolCode === "ERP_HR_AGGREGATES_READ" ? step.filters : { ...step.filters, limit: 1 };
     const validated = inputSchema.safeParse(args);
     if (!validated.success) return reply({ error: "INVALID_INPUT" }, 400);
-    plan.push({ toolCode: step.toolCode, args: validated.data });
+    if (!(await authorizeAiTool(step.toolCode, context)).allowed) return reply({ error: "FORBIDDEN" }, 403);
+    const siteId = "siteId" in step.filters ? step.filters.siteId : undefined;
+    const stamp = await privateResearchScopeStamp(context, step.toolCode, siteId);
+    if (stamp === null) return reply({ error: "FORBIDDEN" }, 403);
+    plan.push({ toolCode: step.toolCode, args: validated.data, siteId, stamp });
   }
   const steps = [];
   for (const step of plan) {
     const current = await resolveScope();
-    if (!current || !permits(current, step.toolCode)) return reply({ error: "FORBIDDEN" }, 403);
+    if (!current || !permits(current, step.toolCode) || await privateResearchScopeStamp(context, step.toolCode, step.siteId) !== step.stamp) return reply({ error: "FORBIDDEN" }, 403);
     if (!(await rateLimit("assistant-private-research-step:" + session.userId, 24, 3600000, { failureMode: "closed" })).ok) return reply({ error: "RATE_LIMITED" }, 429);
     try {
       const result = await executeAiTool({ toolCode: step.toolCode, args: step.args, context });
       const evidence = result.ok && result.auditId ? privateResearchEvidence(step.toolCode, result.result) : null;
       steps.push(evidence ? { status: "success" as const, auditId: result.auditId, evidence } : { status: "unavailable" as const, toolCode: step.toolCode });
     } catch { steps.push({ status: "unavailable" as const, toolCode: step.toolCode }); }
+    if (await privateResearchScopeStamp(context, step.toolCode, step.siteId) !== step.stamp) return reply({ error: "FORBIDDEN" }, 403);
   }
   const latest = await resolveScope();
   if (!latest || latest.source.conversationId !== initial.source.conversationId || latest.code !== initial.code) return reply({ error: "FORBIDDEN" }, 403);
   for (const step of plan) {
-    if (!permits(latest, step.toolCode) || !(await authorizeAiTool(step.toolCode, context)).allowed) return reply({ error: "FORBIDDEN" }, 403);
+    if (!permits(latest, step.toolCode) || !(await authorizeAiTool(step.toolCode, context)).allowed || await privateResearchScopeStamp(context, step.toolCode, step.siteId) !== step.stamp) return reply({ error: "FORBIDDEN" }, 403);
   }
   const successful = steps.filter(step => step.status === "success").length;
   return reply({ sourceType: "PRIVATE_ERP", checkedAt: new Date().toISOString(), status: successful === steps.length ? "completed" : successful ? "partial" : "unavailable", steps, limitations: ["INDEPENDENT_CURRENT_READS_NOT_ATOMIC_SNAPSHOT", "NO_CROSS_CURRENCY_OR_METRIC_SUM", "NO_EXTERNAL_VERIFICATION", "READER_STATUS_NOT_AGGREGATE_COUNT", "NULL_IS_NOT_ZERO"] });

@@ -319,3 +319,14 @@ assert.match(privateResearch, /resolveConversationIntelligenceProfile\(conversat
 assert.match(privateResearch, /authorizeAiTool\(step.toolCode, context\)/);
 assert.doesNotMatch(privateResearch, /routeAiStream|MCP_BRAVE|fetch\(/);
 assert.match(readFileSync("app/api/chat/v2/route.ts", "utf8"), /"research-private"\) return runAssistantPrivateResearch\(req\)/);
+
+const privateResearchScope = readFileSync("lib/ai/assistant-private-research-scope.ts", "utf8");
+assert.match(privateResearchScope, /retailSitesForCapability\(organizationId, context.userId, "VIEW_SALES", tx\)/);
+assert.match(privateResearchScope, /retailFinanceReadSiteScope\(organizationId, context.userId,/);
+assert.match(privateResearchScope, /action: "manage"/);
+assert.match(privateResearchScope, /TransactionIsolationLevel.RepeatableRead/);
+assert.match(privateResearch, /await privateResearchScopeStamp\(context, step.toolCode, step.siteId\) !== step.stamp/);
+const publicResearchService = readFileSync("lib/ai/assistant-research-service.ts", "utf8");
+assert.match(publicResearchService, /intelligenceProfileCode: null/);
+assert.match(publicResearchService, /if\(!intent\|\|!await permitsPublicResearch/);
+assert.match(publicResearchService, /&&await permitsPublicResearch\(tx,session,scope/);

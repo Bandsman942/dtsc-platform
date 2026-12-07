@@ -21,6 +21,13 @@ import { findAuthorizedArtifactSource } from "@/lib/ai/assistant-artifact-servic
 import { researchInputSchema, researchRunReadSchema, researchRunMutationSchema, researchRunStateSchema,researchSynthesisInput,synthesisEvidence,parseResearchSynthesis, parseResearchHits, researchReport, type ResearchStep, type ResearchRun } from "@/lib/ai/assistant-research-contract";
 
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
+
+// Public research must not widen a persisted specialist conversation.
+async function permitsPublicResearch(db: Prisma.TransactionClient, session: SessionPayload, scope: "personal" | "enterprise", organizationId: string | null, conversationId: string) {
+  if (scope === "personal") return true;
+  if (!organizationId) return false;
+  return Boolean(await db.enterpriseAiConversation.findFirst({ where: { id: conversationId, organizationId, userId: session.userId, status: "ACTIVE", deletedAt: null, intelligenceProfileCode: null }, select: { id: true } }));
+}
 export async function runAssistantPublicResearch(req:Request){
   if(!isSameOriginRequest(req))return reply({error:"FORBIDDEN"},403);
   const session=await getSession();if(!session)return reply({error:"UNAUTHORIZED"},401);
@@ -44,6 +51,7 @@ export async function runAssistantPublicResearch(req:Request){
   ]);
   if(!user||user.status!=="ACTIVE"||!source)return reply({error:"NOT_FOUND"},404);
   if(!source.canEdit||!settings.chatbotEnabled||settings.maintenanceMode)return reply({error:"UNAVAILABLE"},403);
+  if(!await permitsPublicResearch(prisma,session,scope,organizationId,source.conversationId))return reply({error:"FORBIDDEN"},403);
   // Reserve at most the original maximum of 12 external searches per user/hour.
   // The request-level limiter above also protects validation and authorization.
   for(let index=0;index<parsed.data.queries.length;index++){
@@ -60,7 +68,7 @@ export async function runAssistantPublicResearch(req:Request){
 }
 async function executeResearchStep(req:Request,session:SessionPayload,scope:"personal"|"enterprise",organizationId:string|null,conversationId:string,turnId:string,query:string,intent:ReturnType<typeof detectPublicAgentSearchIntent>):Promise<ResearchStep>{
     const failed=(auditId:string|null=null):ResearchStep=>({query,status:"unavailable",checkedAt:new Date().toISOString(),auditId,hits:[]});
-    if(!intent)return failed();
+    if(!intent||!await permitsPublicResearch(prisma,session,scope,organizationId,conversationId))return failed();
     try{
       const result=await executeAiTool({toolCode:"MCP_BRAVE_SEARCH_WEB",args:{...intent.args,count:5},context:{
         session:scope==="enterprise"?session:{...session,activeContext:"GLOBAL_CLIENT",activeOrganizationId:null,activeOrganizationName:null,activeOrganizationRole:null},
@@ -86,6 +94,7 @@ async function runContext(session:SessionPayload,scope:"personal"|"enterprise",m
   if(scope==="enterprise"&&(!access?.canChat||!access.canUseReadTools))return null;
   const [user,settings,source]=await Promise.all([prisma.user.findUnique({where:{id:session.userId},select:{status:true}}),getAppSettings(),findAuthorizedArtifactSource(prisma,session,scope,messageId,organizationId)]);
   if(user?.status!=="ACTIVE"||!source?.canEdit||!settings.chatbotEnabled||settings.maintenanceMode)return null;
+  if(!await permitsPublicResearch(prisma,session,scope,organizationId,source.conversationId))return null;
   return {organizationId,source,where:{organizationId,personalMessageId:scope==="personal"?messageId:null,enterpriseMessageId:scope==="enterprise"?messageId:null}};
 }
 export async function readAssistantResearchRun(req:Request){
@@ -107,7 +116,7 @@ export async function mutateAssistantResearchRun(req:Request){
   const parsed=researchRunMutationSchema.safeParse(body);if(!parsed.success)return reply({error:"INVALID_INPUT"},400);
   const input=parsed.data,ctx=await runContext(session,input.scope,input.messageId);if(!ctx)return reply({error:"FORBIDDEN"},403);
   const {scope,messageId}=input;
-  const sourceAllowed=async(tx:Prisma.TransactionClient)=>Boolean((await findAuthorizedArtifactSource(tx,session,scope,messageId,ctx.organizationId))?.canEdit);
+  const sourceAllowed=async(tx:Prisma.TransactionClient)=>Boolean((await findAuthorizedArtifactSource(tx,session,scope,messageId,ctx.organizationId))?.canEdit)&&await permitsPublicResearch(tx,session,scope,ctx.organizationId,ctx.source.conversationId);
   try{
     if(input.action==="create"){
       if(input.queries.some(query=>detectPublicAgentSearchIntent("search web "+query)?.toolCode!=="MCP_BRAVE_SEARCH_WEB"))return reply({error:"PUBLIC_QUERY_REQUIRED"},400);

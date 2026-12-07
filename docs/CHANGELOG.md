@@ -3321,3 +3321,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Profils IA : persistance du périmètre de conversation et correction de la QA MCP #1102 sans affaiblir la séparation public/privé.
 
 - Recherche ERP privée : candidat de projection agrégée via six lecteurs canoniques, preuves d’audit et séparation du web.
+
+- Recherche IA : contrôle de périmètre courant avant/après les lectures privées et blocage des recherches publiques rattachées à un profil spécialisé (candidat).

@@ -64,6 +64,7 @@ const { ERP_AI_TOOL_INPUT_SCHEMAS } = load("@/lib/ai/tools/erp-contract");
 const { readEnterpriseRadar, enterpriseRadarRuleSchema } = load("@/lib/ai/enterprise-radar");
 const { readHrAggregate } = load("@/lib/ai/tools/executors/hr-aggregates");
 const { privateResearchInput, privateResearchEvidence } = load("@/lib/ai/assistant-private-research-contract");
+const { privateResearchScopeStamp } = load("@/lib/ai/assistant-private-research-scope");
 const privatePlan = { scope: "enterprise", messageId: "qa", privateOnly: true, steps: [{ toolCode: "FINANCE_RECEIVABLES_READ", filters: {} }] };
 assert.equal(privateResearchInput.safeParse(privatePlan).success, true);
 for (const invalid of [{ ...privatePlan, scope: "personal" }, { ...privatePlan, privateOnly: false }, { ...privatePlan, organizationId: "other" }, { ...privatePlan, steps: [{ toolCode: "MCP_BRAVE_SEARCH_WEB", filters: {} }] }, { ...privatePlan, steps: [{ toolCode: "ERP_HR_AGGREGATES_READ", filters: { employeeId: "other" } }] }, { ...privatePlan, steps: [...privatePlan.steps, ...privatePlan.steps] }]) assert.equal(privateResearchInput.safeParse(invalid).success, false);
@@ -301,7 +302,11 @@ try {
       context: { organizationId: own.id, userId: user.id, session: { userId: "different-user", activeOrganizationId: own.id, activeContext: "ORGANIZATION" } },
       args: { periodDays: 2, limit: 1 },
     }), /ORGANIZATION_CONTEXT_REQUIRED/);
+    const privateStamp = await privateResearchScopeStamp(context, "FINANCE_RECEIVABLES_READ");
+    assert.ok(privateStamp);
     await tx.enterpriseRetailSiteAssignment.update({ where: { id: grant.id }, data: { isActive: false } });
+    const revokedPrivateStamp = await privateResearchScopeStamp(context, "FINANCE_RECEIVABLES_READ");
+    assert.notEqual(revokedPrivateStamp, privateStamp);
     const revokedRadar = await radar("CASH_PENDING_QUALIFICATION");
     assert.equal(revokedRadar.total, 0);
     assert.equal((await radar("OVERDUE_RECEIVABLES")).total, 0);
