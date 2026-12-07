@@ -3329,3 +3329,8 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 ### Hotfix 4 — chantier non livré (tranche 33)
 
 - QA PostgreSQL #1246 : corriger le rattachement obligatoire du dépôt étranger à un site synthétique étranger et aligner le compte/la session de caisse ; assertions d'isolation conservées. CI à rejouer. Aucun changement produit ni déploiement.
+
+## Tranche 34 — export Word et fixture de références
+
+- QA PostgreSQL #1246 : la CI de 4446306 a franchi la relation site, puis échoué sur l'unicité (organisation, fournisseur, référence externe). Chaque opération synthétique reçoit sa propre référence, le préfixe confidentiel reste testé. Aucune contrainte modifiée. Log : https://github.com/Bandsman942/dtsc-platform/actions/runs/47940154672/job/147051377028.
+- Studio : export DOCX natif des titres Markdown simples et emphases gras/italique simples du brouillon enregistré, via paragraphes/runs Word. Les blocs clôturés ou non, les lignes avec code inline ou échappements restent littéraux ; pas de HTML, de relations externes ni de champs actifs. Pas de WYSIWYG, listes natives, styles imbriqués ni tables dans cette tranche. Tests d'assertion XML ajoutés, certification Office/navigateur et CI encore requises.

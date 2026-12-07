@@ -107,12 +107,47 @@ export function artifactGraphicSvg(version:ArtifactVersion,input:ArtifactGraphic
   return {width,height,text:'<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" font-family="sans-serif"><title>'+artifactXml(widget.title)+'</title><rect width="100%" height="100%" fill="#ffffff"/>'+body.join("")+'</svg>'};
 }
 
-/** Minimal native Word document; literal editable source, no active fields,
- * embedded HTML, external relationships, macros or model-generated XML. */
+/** Native editable Word runs for the Studio's simple Markdown controls.
+ * Fenced content and unsupported syntax remain literal; no external relationships,
+ * fields, embedded HTML, macros or model-generated XML. */
 export function artifactDocxEntries(version:ArtifactVersion) {
   assertArtifactXmlText(version.title);assertArtifactXmlText(version.content);
-  const paragraph=(value:string,bold=false)=>'<w:p><w:pPr><w:spacing w:after="80"/></w:pPr><w:r>'+(bold?'<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>':'')+value.split("\t").map((part,index)=>(index?'<w:tab/>':'')+'<w:t xml:space="preserve">'+artifactXml(part)+'</w:t>').join("")+'</w:r></w:p>';
-  const paragraphs=paragraph(version.title,true)+paragraph("DTSC Platform · v"+version.revision)+version.content.split(/\r\n|\r|\n/).map(line=>paragraph(line)).join("");
+  const run=(value:string,props="")=>'<w:r>'+(props?'<w:rPr>'+props+'</w:rPr>':'')+value.split("\t").map((part,index)=>(index?'<w:tab/>':'')+'<w:t xml:space="preserve">'+artifactXml(part)+'</w:t>').join("")+'</w:r>';
+  const paragraph=(runs:string,props="")=>'<w:p><w:pPr><w:spacing w:after="80"/>'+props+'</w:pPr>'+runs+'</w:p>';
+  // Only simple, non-nested emphasis from the existing Studio controls.
+  // Preserve escaped markers, inline code, and complex/nested markup literally.
+  const inline=(line:string)=>{
+    if (/[\\\x60]/.test(line)) return run(line);
+    const tokens=/(?<!\*)\*\*([^*\r\n]{1,1024})\*\*(?!\*)|(?<![\w*])\*([^*\r\n]{1,1024})\*(?![\w*])/gu;
+    let cursor=0, result="";
+    for(const match of line.matchAll(tokens)){
+      const index=match.index ?? 0, body=match[1] ?? match[2];
+      if(body.trim()!==body||!body)continue;
+      if(index>cursor)result+=run(line.slice(cursor,index));
+      result+=run(body,match[1]!==undefined?'<w:b/>':'<w:i/>');
+      cursor=index+match[0].length;
+    }
+    return result+run(line.slice(cursor));
+  };
+  let fence:{marker:string;length:number}|null=null;
+  const body=version.content.split(/\r\n|\r|\n/).map(line=>{
+    const marker=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
+    if(fence){
+      if(marker&&marker[1][0]===fence.marker&&marker[1].length>=fence.length&&!marker[2].trim())fence=null;
+      return paragraph(run(line));
+    }
+    if(marker){
+      fence={marker:marker[1][0],length:marker[1].length};
+      return paragraph(run(line));
+    }
+    const heading=/^(#{1,6})[ \t]+(\S.*)$/.exec(line);
+    if(heading&&!/[#*\x60\\]/.test(heading[2])){
+      const level=heading[1].length;
+      return paragraph(run(heading[2],'<w:b/><w:sz w:val="'+Math.max(24,36-(level-1)*2)+'"/>'),'<w:outlineLvl w:val="'+(level-1)+'"/>');
+    }
+    return paragraph(inline(line));
+  }).join("");
+  const paragraphs=paragraph(run(version.title,'<w:b/><w:sz w:val="32"/>'))+paragraph(run("DTSC Platform · v"+version.revision))+body;
   return [
     {name:"[Content_Types].xml",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
     {name:"_rels/.rels",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},

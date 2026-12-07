@@ -271,7 +271,7 @@ try {
     ];
     for (const row of batch) {
       const common = { organizationId: row.org, number: row.number, currencyCode: row.currency, idempotencyKey: row.number };
-      const agent = { ...common, providerCode: "MPESA", occurredAt: past, agentUserId: user.id, externalReference: "PRIVATE-REFERENCE" };
+      const agent = { ...common, providerCode: "MPESA", occurredAt: past, agentUserId: user.id, externalReference: "PRIVATE-REFERENCE-" + row.number };
       await tx.enterpriseRetailSale.create({ data: { ...common, siteId: row.location.siteId, warehouseId: row.location.id, subtotal: row.amount, grandTotal: row.amount, status: row.active ? "COMPLETED" : "REVERSED", soldAt: past, cashierUserId: user.id } });
       await tx.enterpriseMobileMoneyTransaction.create({ data: { ...agent, transactionType: "DEPOSIT", customerPhone: "PRIVATE-PHONE", principalAmount: row.amount, customerFeeAmount: row.amount, providerCommissionAmount: row.amount, cashEffectAmount: row.amount, floatEffectAmount: new Prisma.Decimal(row.amount).negated(), cashAccountId: row.cash.id, floatAccountId: row.cash.id, status: row.active ? "CONFIRMED" : "REVERSED" } });
       await tx.enterpriseTelcoTopup.create({ data: { ...agent, destinationPhone: "PRIVATE-PHONE", offerLabel: "PRIVATE-OFFER", saleAmount: row.amount, operatorCost: 0, marginAmount: row.amount, tenderFinancialAccountId: row.cash.id, operatorFloatAccountId: row.cash.id, status: row.active ? "SUCCESS" : "REVERSED" } });

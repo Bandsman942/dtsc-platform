@@ -48,6 +48,14 @@ assert.doesNotMatch(documentXml,/<script>|<w:instrText|<w:altChunk/);
 assert.throws(()=>assertArtifactXmlText("\u0000"));
 assert.throws(()=>artifactDocxEntries({...version,content:"Bad\u000b"}));
 
+const formattedDocx=artifactDocxEntries({...version,content:"## Heading\nBefore **bold** and *italic* after\n\x60\x60\x60txt\n**literal**\n\x60\x60\x60\n**unfinished\n\\*escaped*"}).find(x=>x.name==="word/document.xml").content;
+assert.match(formattedDocx,/<w:outlineLvl w:val="1"\/>/);
+assert.match(formattedDocx,/<w:b\/><\/w:rPr><w:t xml:space="preserve">bold<\/w:t>/);
+assert.match(formattedDocx,/<w:i\/><\/w:rPr><w:t xml:space="preserve">italic<\/w:t>/);
+assert.ok(formattedDocx.includes("**literal**")&&formattedDocx.includes("**unfinished")&&formattedDocx.includes("\\*escaped*"));
+assert.doesNotMatch(formattedDocx,/<w:instrText|<w:altChunk|<script>/);
+
+
 const {renderArtifactPdfBytes}=await import("../lib/reporting/professional-pdf-v2.ts");
 const pdf=Buffer.from(renderArtifactPdfBytes({title:"QA PDF",revision:3,content:"Début\n\n"+Array.from({length:120},(_,i)=>"Line "+i).join("\n")+"\nEnd (safe)"})).toString("latin1");
 assert.ok(pdf.startsWith("%PDF-1.4")&&pdf.includes("Line 119")&&pdf.includes("End \\(safe\\)")&&pdf.includes("/Count 3"));

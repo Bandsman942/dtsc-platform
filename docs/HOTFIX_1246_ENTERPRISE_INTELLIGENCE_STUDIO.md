@@ -180,3 +180,8 @@ The new Radar route triggered QA #667 on dcc6c1c (raw exception-message branch).
 ## Thirty-third tranche — repair foreign-tenant fixture
 
 - CI on `dcf96cb` stopped in PostgreSQL QA #1246 at `enterpriseWarehouse.create`: missing mandatory site relation. Seed a foreign shop inside the foreign organization, attach the foreign cash account/session and warehouse to that shop, assert the shared site relationship before exercising the existing isolation and aggregate checks. No changes to production readers, permissions, schema or assertions of expected totals. CI proof: https://github.com/Bandsman942/dtsc-platform/actions/runs/47938991811/job/147047289052. New HEAD requires full CI; no local execution, no UI certification or release.
+
+## Tranche 34 — export Word et fixture de références
+
+- QA PostgreSQL #1246 : la CI de 4446306 a franchi la relation site, puis échoué sur l'unicité (organisation, fournisseur, référence externe). Chaque opération synthétique reçoit sa propre référence, le préfixe confidentiel reste testé. Aucune contrainte modifiée. Log : https://github.com/Bandsman942/dtsc-platform/actions/runs/47940154672/job/147051377028.
+- Studio : export DOCX natif des titres Markdown simples et emphases gras/italique simples du brouillon enregistré, via paragraphes/runs Word. Les blocs clôturés ou non, les lignes avec code inline ou échappements restent littéraux ; pas de HTML, de relations externes ni de champs actifs. Pas de WYSIWYG, listes natives, styles imbriqués ni tables dans cette tranche. Tests d'assertion XML ajoutés, certification Office/navigateur et CI encore requises.

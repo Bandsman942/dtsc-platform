@@ -1108,3 +1108,8 @@ Recette candidate des six projections privées sur PostgreSQL jetable : devises 
 ### Hotfix #1246 — foreign-tenant PostgreSQL fixture
 
 The foreign warehouse now belongs to a synthetic foreign shop; the corresponding cash session/account shares that site. The runtime fixture asserts the foreign relation before testing private ERP aggregation and isolation. This addresses the required `site` relation failure on dcf96cb; no production permission or model change. New CI proof pending.
+
+## Tranche 34 — export Word et fixture de références
+
+- QA PostgreSQL #1246 : la CI de 4446306 a franchi la relation site, puis échoué sur l'unicité (organisation, fournisseur, référence externe). Chaque opération synthétique reçoit sa propre référence, le préfixe confidentiel reste testé. Aucune contrainte modifiée. Log : https://github.com/Bandsman942/dtsc-platform/actions/runs/47940154672/job/147051377028.
+- Studio : export DOCX natif des titres Markdown simples et emphases gras/italique simples du brouillon enregistré, via paragraphes/runs Word. Les blocs clôturés ou non, les lignes avec code inline ou échappements restent littéraux ; pas de HTML, de relations externes ni de champs actifs. Pas de WYSIWYG, listes natives, styles imbriqués ni tables dans cette tranche. Tests d'assertion XML ajoutés, certification Office/navigateur et CI encore requises.
