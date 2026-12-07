@@ -3309,3 +3309,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Lectures IA Core V2 : visibilité canonique des tâches, demandes, validations et réunions.
 
 - Correction QA #667 : erreurs typées et réponses stables dans l’API Radar, sans exception brute.
+
+- Action Engine : deux adaptateurs internes non enregistrés, aperçu exact et preuve candidate du cycle de confirmation canonique et rejeu idempotent ; tests à exécuter.

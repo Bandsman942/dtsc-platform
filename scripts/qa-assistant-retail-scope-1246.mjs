@@ -259,3 +259,18 @@ assert.match(radarRoute, /error instanceof EnterpriseRetailError && error.code =
 assert.doesNotMatch(radarRoute, /error instanceof Error \? error\.message/);
 assert.doesNotMatch(radarRoute, /message\s*:\s*error\.message/);
 assert.match(radarSettings, /new EnterpriseDomainError\("RADAR_SETTINGS_INVALID", 409\)/);
+
+// L4: keep mutation candidates unreachable until the exact confirmation preview is supported.
+const actionContract = readFileSync("lib/ai/tools/enterprise-action-contract.ts", "utf8");
+const actionAdapter = readFileSync("lib/ai/tools/executors/enterprise-actions.ts", "utf8");
+assert.match(actionContract, /mode: "MUTATE", requiresConfirmation: true, idempotent: true/);
+assert.match(actionContract, /arguments: input/);
+assert.match(actionAdapter, /!aiAccess\?\.canUseActionDrafts/);
+assert.match(actionAdapter, /!access\?\.canCreate/);
+assert.match(actionAdapter, /createEnterpriseTaskInTransaction\(tx, organizationId, context.userId,/);
+assert.match(actionAdapter, /assignedToUserId: context.userId/);
+assert.match(actionAdapter, /createEnterpriseRequestInTransaction\(tx, organizationId, context.userId,/);
+assert.match(actionAdapter, /initialStatus: "DRAFT"/);
+for (const path of ["lib/ai/tool-registry.ts", "lib/ai/tools/executors/index.ts", "lib/ai/tools/schemas.ts", "lib/ai/agent/tools.ts"]) {
+  assert.doesNotMatch(readFileSync(path, "utf8"), /@\/lib\/ai\/tools\/(?:executors\/enterprise-actions|enterprise-action-contract)/);
+}

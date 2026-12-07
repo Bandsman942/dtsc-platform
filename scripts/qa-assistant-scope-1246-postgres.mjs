@@ -13,9 +13,12 @@ const rollback = new Error("ROLL_BACK_FIXTURE");
 let reader = null;
 let radarModuleAllowed = true;
 let radarAiAllowed = true;
+let actionAiAllowed = true;
 const load = workflowTestLoader({
   "@/lib/prisma": {
     prisma: {
+      $queryRaw: (...args) => reader.$queryRaw(...args),
+      $executeRaw: (...args) => reader.$executeRaw(...args),
       $transaction: async (callback, options) => {
         assert.equal(options.isolationLevel, Prisma.TransactionIsolationLevel.RepeatableRead);
         assert.ok(reader);
@@ -23,22 +26,35 @@ const load = workflowTestLoader({
       },
     },
   },
+  // Fixture-only registration; real gateway, confirmation and persistence.
+  "@/lib/ai/tool-registry": { getAiToolDefinition: code => enterpriseActionDefinitions.find(def => def.code === code) },
+  "@/lib/ai/tools/schemas": {
+    getAiToolInputSchema: code => enterpriseActionInputs[code],
+    getAiToolOutputSchema: code => enterpriseActionInputs[code] ? enterpriseActionOutput : undefined,
+  },
+  "@/lib/ai/tools/executors": {
+    getAiToolExecutor: code => enterpriseActionInputs[code] ? ({ args, context }) => executeEnterpriseActionCandidate(code, args, context) : undefined,
+  },
   "@/lib/enterprise/accounting/finance-readiness-service": {},
-  "@/lib/enterprise-ai/access": { getEnterpriseAiAccess: async () => ({ canUseReadTools: radarAiAllowed }) },
+  "@/lib/enterprise-ai/access": { getEnterpriseAiAccess: async () => ({ canUseReadTools: radarAiAllowed, canUseActionDrafts: actionAiAllowed, planCode: "BUSINESS" }) },
   "@/lib/enterprise/accounting/inventory-historical-valuation": {},
   "@/lib/enterprise-sector-templates": {
     requireEnterpriseMembership: async (session, organizationId) => reader.organizationMember.findFirst({ where: { organizationId, userId: session.userId, status: "ACTIVE", removedAt: null } }),
   },
   "@/lib/enterprise/module-access": {
-    resolveEnterpriseModuleAccess: async ({ moduleCode, action }) => {
-      assert.ok(["FINANCE_CASH", "FINANCE_RECEIVABLES", "TASKS_OPERATIONS", "FINANCE_BUDGETS", "INVENTORY_LOGISTICS"].includes(moduleCode));
-      assert.equal(action, "read");
+    resolveEnterpriseModuleAccess: async ({ moduleCode, action, organizationId, userId }) => {
+      assert.ok(["FINANCE_CASH", "FINANCE_RECEIVABLES", "TASKS_OPERATIONS", "FINANCE_BUDGETS", "INVENTORY_LOGISTICS", "INTERNAL_REQUESTS"].includes(moduleCode));
+      assert.ok(["read", "write"].includes(action));
+      if (action === "write") {
+        const member = await reader.organizationMember.findFirst({ where: { organizationId, userId, status: "ACTIVE", removedAt: null } });
+        return { allowed: Boolean(member?.role === "OWNER" && actionAiAllowed), message: "QA module write decision" };
+      }
       return { allowed: radarModuleAllowed };
     },
     resolveEnterpriseModuleCapabilities: async ({ organizationId, userId }) => {
       const member = await reader.organizationMember.findFirst({ where: { organizationId, userId, status: "ACTIVE", removedAt: null } });
       const admin = member?.role === "OWNER";
-      return { canRead: radarModuleAllowed && Boolean(member), canApprove: admin, canManage: admin, canSubmit: false, canWrite: false, canCreate: false };
+      return { canRead: radarModuleAllowed && Boolean(member), canApprove: admin, canManage: admin, canSubmit: admin, canWrite: false, canCreate: admin };
     },
   },
   "@/lib/enterprise/workflows/domain-events": {},
@@ -47,6 +63,18 @@ const { runFinanceReadToolData } = load("@/lib/ai/tools/executors/finance");
 const { ERP_AI_TOOL_INPUT_SCHEMAS } = load("@/lib/ai/tools/erp-contract");
 const { readEnterpriseRadar, enterpriseRadarRuleSchema } = load("@/lib/ai/enterprise-radar");
 const { radarEnabled, radarSettingsInput, radarSettingsWithOptIn } = load("@/lib/enterprise-ai/radar-settings");
+const { enterpriseActionInputs, enterpriseActionDefinitions, enterpriseActionPreview, enterpriseActionOutput } = load("@/lib/ai/tools/enterprise-action-contract");
+const { prepareEnterpriseAction, executeEnterpriseActionCandidate } = load("@/lib/ai/tools/executors/enterprise-actions");
+const { executeAiTool } = load("@/lib/ai/tools/execute");
+const { confirmAiToolConfirmation, getPendingAiToolConfirmation } = load("@/lib/ai/tools/confirmation");
+const actionArgs = { title: "Review Radar alert", description: "Review the source evidence before taking a decision.", priority: "HIGH", dueAt: "2026-12-31T12:00:00+01:00" };
+assert.equal(enterpriseActionInputs.ERP_TASK_CREATE.safeParse(actionArgs).success, true);
+for (const extra of [{ organizationId: "other" }, { assignedToUserId: "other" }, { sourceEntityId: "other" }, { dueAt: "tomorrow" }, { priority: "UNKNOWN" }]) {
+  assert.equal(enterpriseActionInputs.ERP_TASK_CREATE.safeParse({ ...actionArgs, ...extra }).success, false);
+}
+assert.equal(enterpriseActionInputs.ERP_INTERNAL_REQUEST_DRAFT_CREATE.safeParse({ ...actionArgs, requestType: "PURCHASE_REQUEST" }).success, false);
+assert.ok(enterpriseActionDefinitions.every(def => def.mode === "MUTATE" && def.requiresConfirmation && def.idempotent));
+assert.deepEqual(enterpriseActionPreview("ERP_TASK_CREATE", actionArgs).arguments, actionArgs);
 assert.equal(radarEnabled(null), false);
 assert.equal(radarEnabled({ enterpriseRadarEnabled: "true" }), false);
 assert.equal(radarSettingsInput.safeParse({ organizationId: "org", enabled: "false" }).success, false);
@@ -178,6 +206,7 @@ try {
     radarModuleAllowed = false;
     await assert.rejects(radar("CASH_PENDING_QUALIFICATION"), /RADAR_MODULE_ACCESS_DENIED/);
     radarModuleAllowed = true;
+    await assert.rejects(prepareEnterpriseAction("ERP_TASK_CREATE", actionArgs, context), /ENTERPRISE_ACTION_CREATE_DENIED/);
     const cashRadar = await radar("CASH_PENDING_QUALIFICATION");
     assert.equal(cashRadar.total, 2);
     assert.equal(cashRadar.truncated, true);
@@ -293,6 +322,81 @@ try {
     assert.ok(owner.data.accounts.total > 0);
     assert.ok(owner.data.accounts.items.length > 0);
     assert.ok(owner.data.accounts.items.every(account => account.maskedReference === "•••• 6789"));
+    const tasksBeforeAction = await tx.enterpriseTask.count({ where: { organizationId: own.id } });
+    const requestsBeforeAction = await tx.enterpriseRequest.count({ where: { organizationId: own.id } });
+    const preview = await prepareEnterpriseAction("ERP_TASK_CREATE", actionArgs, context);
+    assert.equal(preview.assignment, "SELF");
+    assert.equal(preview.businessRecordsChanged, false);
+    assert.equal(await tx.enterpriseTask.count({ where: { organizationId: own.id } }), tasksBeforeAction);
+    actionAiAllowed = false;
+    await assert.rejects(prepareEnterpriseAction("ERP_TASK_CREATE", actionArgs, context), /ENTERPRISE_ACTION_AI_ACCESS_DENIED/);
+    actionAiAllowed = true;
+    await assert.rejects(prepareEnterpriseAction("ERP_TASK_CREATE", actionArgs, { ...context, organizationId: foreign.id }), /ORGANIZATION_CONTEXT_REQUIRED/);
+    // Real gateway, isolated registry. No production registration or browser proof.
+    const taskContext = { ...context, turnId: "qa-action-task" };
+    const requestContext = { ...context, turnId: "qa-action-request" };
+    const invoke = (toolCode, args, actionContext, confirmationId) => executeAiTool({ toolCode, args, context: actionContext, confirmationId });
+    const proposal = await invoke("ERP_TASK_CREATE", actionArgs, taskContext);
+    assert.equal(proposal.status, "CONFIRMATION_REQUIRED");
+    const confirmationId = proposal.result.confirmationId;
+    assert.equal(await tx.enterpriseTask.count({ where: { organizationId: own.id } }), tasksBeforeAction);
+    const pending = await getPendingAiToolConfirmation({ confirmationId, context: taskContext });
+    assert.deepEqual(pending.argumentsJson, actionArgs);
+    assert.equal(await getPendingAiToolConfirmation({ confirmationId, context: { ...taskContext, userId: peer.id } }), null);
+    assert.equal(await getPendingAiToolConfirmation({ confirmationId, context: { ...taskContext, organizationId: foreign.id } }), null);
+    const confirmTask = (args, actionContext = taskContext) => confirmAiToolConfirmation({ confirmationId, toolCode: "ERP_TASK_CREATE", args, context: actionContext });
+    assert.equal(await confirmTask({ ...actionArgs, title: "Different action" }), null);
+    assert.equal(await confirmTask(actionArgs, { ...taskContext, turnId: "wrong-turn" }), null);
+    assert.equal((await invoke("ERP_TASK_CREATE", actionArgs, taskContext, confirmationId)).reasonCode, "CONFIRMATION_INVALID_OR_EXPIRED");
+    assert.equal(await tx.enterpriseTask.count({ where: { organizationId: own.id } }), tasksBeforeAction);
+    assert.ok(await confirmTask(actionArgs));
+    actionAiAllowed = false;
+    assert.equal((await invoke("ERP_TASK_CREATE", actionArgs, taskContext, confirmationId)).status, "DENIED");
+    actionAiAllowed = true;
+    const execution = await invoke("ERP_TASK_CREATE", actionArgs, taskContext, confirmationId);
+    assert.equal(execution.status, "SUCCESS");
+    const createdTask = execution.result;
+    const receipt = await tx.aiToolExecution.findUniqueOrThrow({ where: { id: execution.auditId } });
+    assert.equal(receipt.status, "SUCCESS");
+    assert.equal(receipt.confirmationId, confirmationId);
+    assert.deepEqual(receipt.resultJson, createdTask);
+    const consumed = await tx.aiToolConfirmation.findUniqueOrThrow({ where: { id: confirmationId } });
+    assert.equal(consumed.status, "CONSUMED");
+    assert.equal(consumed.argumentsJson, null);
+    const replay = await invoke("ERP_TASK_CREATE", actionArgs, taskContext, confirmationId);
+    assert.equal(replay.auditId, execution.auditId);
+    assert.deepEqual(replay.result, createdTask);
+    assert.equal(createdTask.status, "TODO");
+    const storedTask = await tx.enterpriseTask.findFirstOrThrow({ where: { organizationId: own.id, id: createdTask.entityId } });
+    assert.equal(storedTask.assignedToUserId, user.id);
+    assert.equal(storedTask.description, actionArgs.description);
+    assert.equal(storedTask.dueAt.toISOString(), "2026-12-31T11:00:00.000Z");
+    const requestArgs = { ...actionArgs, requestType: "FOLLOW_UP" };
+    const requestPreview = await prepareEnterpriseAction("ERP_INTERNAL_REQUEST_DRAFT_CREATE", requestArgs, context);
+    assert.equal(requestPreview.intendedStatus, "DRAFT");
+    assert.equal(await tx.enterpriseRequest.count({ where: { organizationId: own.id } }), requestsBeforeAction);
+    const requestPending = await invoke("ERP_INTERNAL_REQUEST_DRAFT_CREATE", requestArgs, requestContext);
+    assert.equal(requestPending.status, "CONFIRMATION_REQUIRED");
+    assert.equal(await tx.enterpriseRequest.count({ where: { organizationId: own.id } }), requestsBeforeAction);
+    assert.ok(await confirmAiToolConfirmation({ confirmationId: requestPending.result.confirmationId, toolCode: "ERP_INTERNAL_REQUEST_DRAFT_CREATE", args: requestArgs, context: requestContext }));
+    const requestExecution = await invoke("ERP_INTERNAL_REQUEST_DRAFT_CREATE", requestArgs, requestContext, requestPending.result.confirmationId);
+    assert.equal(requestExecution.status, "SUCCESS");
+    const createdRequest = requestExecution.result;
+    for (const state of ["CANCELLED", "EXPIRED"]) {
+      const terminalContext = { ...context, turnId: "qa-terminal-" + state };
+      const terminal = await invoke("ERP_TASK_CREATE", actionArgs, terminalContext);
+      assert.equal(terminal.status, "CONFIRMATION_REQUIRED");
+      const id = terminal.result.confirmationId;
+      await tx.aiToolConfirmation.update({ where: { id }, data: state === "CANCELLED" ? { status: "CANCELLED", cancelledAt: new Date(), argumentsJson: Prisma.DbNull } : { expiresAt: new Date(Date.now() - 60_000) } });
+      assert.equal(await confirmAiToolConfirmation({ confirmationId: id, toolCode: "ERP_TASK_CREATE", args: actionArgs, context: terminalContext }), null);
+      assert.equal((await invoke("ERP_TASK_CREATE", actionArgs, terminalContext, id)).reasonCode, "CONFIRMATION_INVALID_OR_EXPIRED");
+    }
+    assert.equal(createdRequest.status, "DRAFT");
+    const storedRequest = await tx.enterpriseRequest.findFirstOrThrow({ where: { organizationId: own.id, id: createdRequest.entityId } });
+    assert.equal(storedRequest.requestedByUserId, user.id);
+    assert.equal(storedRequest.assignedToUserId, null);
+    assert.equal(await tx.enterpriseTask.count({ where: { organizationId: own.id } }), tasksBeforeAction + 1);
+    assert.equal(await tx.enterpriseRequest.count({ where: { organizationId: own.id } }), requestsBeforeAction + 1);
     await tx.enterpriseAiSetting.update({ where: { organizationId: own.id }, data: { settingsJson: radarSettingsWithOptIn({ unrelated: true }, false) } });
     await assert.rejects(radar("OVERDUE_RECEIVABLES"), /RADAR_OPT_IN_REQUIRED/);
     await tx.enterpriseAiSetting.update({ where: { organizationId: own.id }, data: { settingsJson: radarSettingsWithOptIn({ unrelated: true }, true) } });
