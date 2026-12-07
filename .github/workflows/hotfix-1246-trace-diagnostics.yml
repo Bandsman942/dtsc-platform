@@ -1,0 +1,60 @@
+name: Hotfix 1246 trace diagnosis
+
+on:
+  pull_request:
+    branches: [main]
+    types: [synchronize]
+
+permissions:
+  actions: read
+
+jobs:
+  diagnose:
+    if: github.repository == 'Bandsman942/dtsc-platform' && github.event.pull_request.number == 1251
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download the isolated browser diagnostics
+        uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47855145094
+          name: erp-professional-browser-diagnostics
+          path: diagnostics
+      - name: Report the last Studio actions from the synthetic trace
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from collections import deque
+          from pathlib import Path
+          import json
+          import zipfile
+
+          matches = list(Path("diagnostics").glob("**/issue-1245-artifact-studio-*/trace.zip"))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one Studio trace, found {len(matches)}")
+          with zipfile.ZipFile(matches[0]) as trace:
+              for member in trace.namelist():
+                  if not (member == "test.trace" or member.endswith("-trace.trace")):
+                      continue
+                  recent = deque(maxlen=14)
+                  pending = {}
+                  with trace.open(member) as stream:
+                      for line in stream:
+                          event = json.loads(line)
+                          kind = event.get("type")
+                          call = event.get("callId")
+                          if kind == "before":
+                              location = event.get("stack") or [event.get("location", {})]
+                              frame = next((item for item in location if "issue-1245-artifact-studio" in item.get("file", "")), {})
+                              data = {
+                                  "name": event.get("apiName", event.get("method", event.get("title", ""))),
+                                  "selector": (event.get("params") or {}).get("selector", "")[:150],
+                                  "line": frame.get("line"),
+                              }
+                              pending[call] = data
+                              recent.append(data)
+                          if kind == "after":
+                              pending.pop(call, None)
+                  print(member, json.dumps({"recent": list(recent), "pending": list(pending.values())[-8:]}, ensure_ascii=False))
+          PY
