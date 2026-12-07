@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
-import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, artifactGraphicSvg, type ArtifactGraphic, artifactTableCsv, artifactDocxEntries, artifactPptxEntries, readArtifactDeck, assertArtifactXmlText, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
+import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_PRESENTATION_THEMES, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, artifactGraphicSvg, type ArtifactGraphic, artifactTableCsv, artifactDocxEntries, artifactPptxEntries, readArtifactDeck, assertArtifactXmlText, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
 
 export function AssistantArtifactOpen({ locale, onOpen }: { locale: string; onOpen: () => void }) {
   const label = translate(locale, "assistantArtifact.open");
@@ -124,7 +124,8 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
     if (!saved || !presentation) return;
     try {
       const { renderArtifactPresentationPdfBytes } = await import("@/lib/reporting/professional-pdf-v2");
-      const bytes = renderArtifactPresentationPdfBytes(presentation.deck, saved.revision);
+      const theme = ARTIFACT_PRESENTATION_THEMES[presentation.deck.theme ?? "classic"];
+      const bytes = renderArtifactPresentationPdfBytes(presentation.deck.slides, saved.revision, theme);
       const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
       const url = URL.createObjectURL(new Blob([buffer], { type: "application/pdf" }));
       const anchor = document.createElement("a");

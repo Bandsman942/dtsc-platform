@@ -1,4 +1,3 @@
-import { ARTIFACT_PRESENTATION_THEMES, type ArtifactDeck } from "../ai/assistant-artifact-contract.ts";
 import type { ProfessionalReportExportModel } from "@/lib/reporting/professional-export";
 
 const CP1252: Record<string, number> = { "€": 128, "‚": 130, "ƒ": 131, "„": 132, "…": 133, "†": 134, "‡": 135, "ˆ": 136, "‰": 137, "Š": 138, "‹": 139, "Œ": 140, "Ž": 142, "‘": 145, "’": 146, "“": 147, "”": 148, "•": 149, "–": 150, "—": 151, "˜": 152, "™": 153, "š": 154, "›": 155, "œ": 156, "ž": 158, "Ÿ": 159 };
@@ -300,10 +299,13 @@ export function renderArtifactPdfBytes(document: {title:string;revision:number;c
 }
 
 /** A self-contained landscape PDF with one page for each saved slide. */
-export function renderArtifactPresentationPdfBytes(deck: ArtifactDeck, revision: number): Uint8Array {
-  const theme = ARTIFACT_PRESENTATION_THEMES[deck.theme ?? "classic"];
+export function renderArtifactPresentationPdfBytes(
+  slides: ReadonlyArray<{ title: string; lines: readonly string[] }>,
+  revision: number,
+  theme: { background: string; title: string; body: string; accent: string },
+): Uint8Array {
   const color = (hex: string) => hexRgb("#" + hex).map(channel => channel.toFixed(3)).join(" ");
-  const pages = deck.slides.map((slide, index): PdfPage => {
+  const pages = slides.map((slide, index): PdfPage => {
     assertArtifactPdfText([slide.title, ...slide.lines].join("\n"));
     const page: PdfPage = { width: 960, height: 540, commands: [] };
     rect(page, 0, 0, page.width, page.height, hexRgb("#" + theme.background) as [number, number, number]);
@@ -326,7 +328,7 @@ export function renderArtifactPresentationPdfBytes(deck: ArtifactDeck, revision:
         y -= 21;
       }
     }
-    put(`DTSC Platform · v${revision} · ${index + 1}/${deck.slides.length}`, 32, 11, theme.accent);
+    put(`DTSC Platform · v${revision} · ${index + 1}/${slides.length}`, 32, 11, theme.accent);
     return page;
   });
   return serializePages(pages);

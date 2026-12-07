@@ -185,11 +185,13 @@ assert.equal(readArtifactDeck(answeredContent).deck.theme, "contrast");
 console.log("Studio #1246: private form inputs, saved responses and coexistence with presentations PASS.");
 
 const { renderArtifactPresentationPdfBytes } = await import("../lib/reporting/professional-pdf-v2.ts");
+const { ARTIFACT_PRESENTATION_THEMES } = await import("../lib/ai/assistant-artifact-contract.ts");
+const contrastTheme = ARTIFACT_PRESENTATION_THEMES.contrast;
 const printableDeck = { theme: "contrast", slides: [{ title: "Slide A", lines: ["Exact 8.2500 (CDF)"] }, { title: "Slide B", lines: ["Résumé"] }] };
-const slidePdf = Buffer.from(renderArtifactPresentationPdfBytes(printableDeck, version.revision)).toString("latin1");
+const slidePdf = Buffer.from(renderArtifactPresentationPdfBytes(printableDeck.slides, version.revision, contrastTheme)).toString("latin1");
 assert.ok(slidePdf.startsWith("%PDF-1.4"));
 assert.ok(slidePdf.includes("/Count 2"));
 assert.ok(slidePdf.includes("/MediaBox [0 0 960 540]"));
 assert.ok(slidePdf.includes("Exact 8.2500 \\(CDF\\)"));
 assert.ok(slidePdf.indexOf("Slide A") < slidePdf.indexOf("Slide B"));
-assert.throws(() => renderArtifactPresentationPdfBytes(contrast, version.revision), /ARTIFACT_PDF_UNSUPPORTED_CHARACTER/);
+assert.throws(() => renderArtifactPresentationPdfBytes(contrast.slides, version.revision, contrastTheme), /ARTIFACT_PDF_UNSUPPORTED_CHARACTER/);
