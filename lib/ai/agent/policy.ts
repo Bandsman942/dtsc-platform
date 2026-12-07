@@ -58,11 +58,13 @@ export function resolveAiAgentBudget(input: { planCode: SaasPlanCode; requested?
   };
 
   const sensitive = containsSensitiveAgentDomain(input.dataClassifications);
-  const serverModes = sensitive ? base.allowedToolModes.filter((mode) => mode === "READ" || mode === "PREPARE") : base.allowedToolModes;
-  const requestedCodesSupplied = input.requested?.allowedToolCodes !== undefined;
-  const allowedToolCodes = requestedCodesSupplied
-    ? Array.from(new Set((input.requested?.allowedToolCodes || []).filter((code) => /^[A-Z0-9_]{3,120}$/.test(code)))).slice(0, 50)
-    : null;
+  const ceilingModes = intersectModes(override?.allowedToolModes, base.allowedToolModes);
+  const serverModes = sensitive ? ceilingModes.filter((mode) => mode === "READ" || mode === "PREPARE") : ceilingModes;
+  const normalizeCodes = (codes: string[]) => Array.from(new Set(codes.filter((code) => /^[A-Z0-9_]{3,120}$/.test(code)))).slice(0, 50);
+  const ceilingCodes = override?.allowedToolCodes === undefined ? null : normalizeCodes(override.allowedToolCodes);
+  const requestedCodes = input.requested?.allowedToolCodes === undefined ? null : normalizeCodes(input.requested.allowedToolCodes);
+  const allowedToolCodes = ceilingCodes === null ? requestedCodes
+    : requestedCodes === null ? ceilingCodes : requestedCodes.filter(code => ceilingCodes.includes(code));
 
   return {
     maxSteps: clampInteger(input.requested?.maxSteps, base.maxSteps),

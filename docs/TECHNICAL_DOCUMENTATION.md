@@ -1092,3 +1092,5 @@ Sondages : message `POLL` validé, endpoint `GET/POST /api/collaborators/message
 `POST /api/chat/v2?operation=research-synthesis` : autorisation source et révision, données publiques persistées seules, routeur IA canonique, quotas et audit, schéma JSON et citations exactes contrôlées avant affichage. Demande de synthèse personnelle enregistrée comme tour utilisateur pour le compteur ; pas de réponse auto-enregistrée. Les résultats restent des propositions non vérifiées sur pages originales.
 
 Radar utilise la route existante `/api/enterprise/ai/settings?feature=radar` (GET statut, PATCH activation, POST analyse). Les paramètres IA historiques restent accessibles sans le paramètre feature. Cette consolidation préserve le budget ROUTES-01.
+
+Profils métier IA (candidat) : sélection explicite de périmètres de lecture sur le moteur Agent existant, intersection des outils avec modules, secteur, rôle et droits effectifs. RH non disponible avant certification agrégée ; santé non clinique. Plafonds serveur appliqués aux modes et codes d’outils. Aucune exposition UI certifiée.

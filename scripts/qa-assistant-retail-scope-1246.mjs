@@ -281,3 +281,14 @@ assert.match(actionAdapter, /initialStatus: "DRAFT"/);
 for (const path of ["lib/ai/tool-registry.ts", "lib/ai/tools/executors/index.ts", "lib/ai/tools/schemas.ts", "lib/ai/agent/tools.ts"]) {
   assert.doesNotMatch(readFileSync(path, "utf8"), /@\/lib\/ai\/tools\/(?:executors\/enterprise-actions|enterprise-action-contract)/);
 }
+
+// L6: specialist presets narrow the existing agent registry; no additional routes.
+const profileSrc = readFileSync("lib/ai/agent/intelligence-profiles.ts", "utf8");
+const specialistAgent = readFileSync("app/api/enterprise/ai/agent/route.ts", "utf8");
+assert.match(profileSrc, /tool.mode === "READ"/);
+assert.match(profileSrc, /tool.requiredModuleCodes.every\(module => modules.has\(module\)\)/);
+assert.match(profileSrc, /HR: \{[^\n]*toolCodes: \[\]/);
+assert.match(specialistAgent, /registry: AI_TOOL_REGISTRY/);
+assert.match(specialistAgent, /!specialist && \(preference\?\.useKnowledge/);
+assert.match(specialistAgent, /specialist \? undefined : data.content/);
+assert.match(specialistAgent, /allowedToolModes: \["READ"\], allowedToolCodes: specialist.allowedToolCodes/);

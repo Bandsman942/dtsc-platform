@@ -411,3 +411,28 @@ try {
   await prisma.$disconnect();
 }
 console.log("QA #1246 cash in PostgreSQL: revocation, tenant, shop, pagination, dates and exact CDF/USD totals PASS.");
+
+// Pure governance proof; no model/provider invocation, no live tenant access.
+const { intelligenceProfileBudget, intelligenceProfileCodes } = load("@/lib/ai/agent/intelligence-profiles");
+const { resolveAiAgentBudget } = load("@/lib/ai/agent/policy");
+assert.equal(intelligenceProfileCodes.length, 8);
+const tool = (code, module, mode = "READ", contexts = ["ORGANIZATION"]) => ({ code, mode, contexts, requiredModuleCodes: [module] });
+const profileRegistry = [
+  tool("ERP_RETAIL_POS_READ", "RETAIL_POS"), tool("ERP_RETAIL_CLOSE_READ", "RETAIL_DAILY_CLOSE"),
+  tool("ERP_HR_READ", "HUMAN_RESOURCES"), tool("ERP_PAYROLL_READ", "PAYROLL_OPERATIONS"),
+  tool("ERP_CATALOG_READ", "CATALOG"), tool("ERP_INVENTORY_READ", "INVENTORY_LOGISTICS", "MUTATE"),
+  tool("ERP_SITES_READ", "SITES_WAREHOUSES", "READ", ["GLOBAL_CLIENT"]),
+  tool("FINANCE_OVERVIEW_READ", "FINANCE_OVERVIEW"), tool("MCP_BRAVE_SEARCH_WEB", "PUBLIC"),
+];
+const profileInput = { role: "MEMBER", sectorCode: "COMMERCE_RETAIL", accessibleModuleCodes: ["RETAIL_POS", "CATALOG", "INVENTORY_LOGISTICS", "SITES_WAREHOUSES", "HUMAN_RESOURCES", "PAYROLL_OPERATIONS", "FINANCE_OVERVIEW", "PUBLIC"], canUseReadTools: true, registry: profileRegistry };
+assert.deepEqual(intelligenceProfileBudget({ ...profileInput, code: "RETAIL" }).allowedToolCodes, ["ERP_CATALOG_READ", "ERP_RETAIL_POS_READ"]);
+assert.equal(intelligenceProfileBudget({ ...profileInput, code: "RETAIL", sectorCode: "HEALTH_CARE" }), null);
+assert.equal(intelligenceProfileBudget({ ...profileInput, code: "HR", role: "OWNER" }), null);
+assert.equal(intelligenceProfileBudget({ ...profileInput, code: "EXECUTIVE" }), null);
+assert.deepEqual(intelligenceProfileBudget({ ...profileInput, code: "HEALTH", sectorCode: "HEALTH_CARE" }).allowedToolCodes, ["ERP_CATALOG_READ"]);
+assert.equal(intelligenceProfileBudget({ ...profileInput, code: "FINANCE", canUseReadTools: false }), null);
+const ceilingProof = resolveAiAgentBudget({ planCode: "ENTERPRISE", dataClassifications: [], requested: { allowedToolModes: ["READ", "MUTATE"], allowedToolCodes: ["ERP_RETAIL_POS_READ", "ERP_HR_READ"] }, runtimeCeilings: { allowedToolModes: ["READ"], allowedToolCodes: ["ERP_RETAIL_POS_READ"] } });
+assert.deepEqual(ceilingProof.allowedToolModes, ["READ"]);
+assert.deepEqual(ceilingProof.allowedToolCodes, ["ERP_RETAIL_POS_READ"]);
+assert.deepEqual(resolveAiAgentBudget({ planCode: "BUSINESS", dataClassifications: [], runtimeCeilings: { allowedToolCodes: [] } }).allowedToolCodes, []);
+console.log("QA #1246 profile intersection and server ceilings PASS");

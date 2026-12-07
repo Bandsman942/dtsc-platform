@@ -13,7 +13,8 @@ import { getAiPlatformPolicy, isPlatformAllowedAiModel } from "@/lib/ai/platform
 import { normalizePlanRequirement } from "@/lib/billing/plans";
 import { toAiReasonCode } from "@/lib/ai/errors";
 import { buildLanguageInstruction } from "@/lib/ai/prompts";
-import type { AiToolMode } from "@/lib/ai/tool-registry";
+import { AI_TOOL_REGISTRY, type AiToolMode } from "@/lib/ai/tool-registry";
+import { intelligenceProfileBudget, intelligenceProfileSchema, intelligenceProfiles } from "@/lib/ai/agent/intelligence-profiles";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseAiAccess } from "@/lib/enterprise-ai/access";
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
   const limited = await rateLimit(getRateLimitKey(req, `enterprise-ai-agent:${session.userId}`), 40, 60 * 60 * 1000);
   if (!limited.ok) return safeAgentStartResponse(req, "RATE_LIMITED", 429);
 
-  const parsed = enterpriseAiChatSchema.safeParse(await req.json().catch(() => null));
+  const parsed = enterpriseAiChatSchema.extend({ intelligenceProfile: intelligenceProfileSchema.optional() }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return safeAgentStartResponse(req, "INVALID_REQUEST", 400);
   const data = parsed.data;
   if (data.model && !getAiModelDefinition(data.model)) {
@@ -79,6 +80,17 @@ export async function POST(req: Request) {
   ]);
   const locale = user?.locale === "en" ? "en" : "fr";
   if (!access) return safeAgentStartResponse(req, "FORBIDDEN", 403, locale);
+
+  // Explicit specialist runs start in a new conversation. Avoid injecting
+  // previous turns or broad tenant knowledge outside the profile boundary.
+  const specialist = data.intelligenceProfile ? intelligenceProfileBudget({
+    code: data.intelligenceProfile, role: access.role, sectorCode: access.sectorCode,
+    accessibleModuleCodes: access.accessibleModuleCodes, canUseReadTools: access.canUseReadTools,
+    registry: AI_TOOL_REGISTRY,
+  }) : null;
+  if (data.intelligenceProfile && (!specialist || data.conversationId || !data.useTools)) {
+    return safeAgentStartResponse(req, "FORBIDDEN", 403, locale);
+  }
 
   const quota = await assertEnterpriseAiMessageQuota(data.organizationId, session.userId, access);
   if (!quota.ok) {
@@ -119,7 +131,7 @@ export async function POST(req: Request) {
           organizationId: data.organizationId,
           userId: session.userId,
           modelOverride: data.model || null,
-          useKnowledge: data.useKnowledge,
+          useKnowledge: specialist ? false : data.useKnowledge,
           useTools: data.useTools,
           reasoningEffort: data.reasoningEffort,
         },
@@ -148,7 +160,7 @@ export async function POST(req: Request) {
     if (reasoningEffort !== "AUTO" && requestedDefinition && !requestedDefinition.capabilities.reasoning) {
       return safeAgentStartResponse(req, "REASONING_UNAVAILABLE", 400, locale);
     }
-    const useKnowledge = preference?.useKnowledge ?? data.useKnowledge;
+    const useKnowledge = !specialist && (preference?.useKnowledge ?? data.useKnowledge);
     const useTools = preference?.useTools ?? data.useTools;
     const commercialToolModes: AiToolMode[] = access.planCode === "ENTERPRISE"
       ? ["READ", "PREPARE", "MUTATE"]
@@ -199,7 +211,10 @@ export async function POST(req: Request) {
       customInstructions: preference?.customInstructions,
     });
     const governance = await getAiPlatformPolicy();
-    const instructions = `${baseInstructions}\n\n${buildLanguageInstruction(locale)}\n\nPréférences de cette conversation:\n${preferenceInstructions}\n\n${governance.assistantSettings.enterpriseGuidance ? `Orientation éditoriale DTSC (sans changement de permissions ou outils) : ${governance.assistantSettings.enterpriseGuidance}` : ""}\n\nMode agent DTSC: utilise uniquement les outils certifiés exposés par le runtime. N'invente jamais un résultat d'outil et n'essaie jamais de t'auto-confirmer. Quand l'utilisateur demande quelles applications sont connectées ou disponibles, utilise CONNECTED_APPS_STATUS_READ si l'outil est autorisé. Son résultat décrit uniquement l'état OAuth/catalogue, jamais la réussite d'une action distante; oriente vers /ai/apps pour connecter ou renouveler l'autorisation.`;
+    const specialistInstructions = data.intelligenceProfile && specialist
+      ? `\n\nProfil métier lecture seule : ${intelligenceProfiles[data.intelligenceProfile].labelFr}. ${intelligenceProfiles[data.intelligenceProfile].limitationFr} N'utilise que les outils exposés. N'interprète jamais les sources manquantes comme des zéros.`
+      : "";
+    const instructions = `${baseInstructions}${specialistInstructions}\n\n${buildLanguageInstruction(locale)}\n\nPréférences de cette conversation:\n${preferenceInstructions}\n\n${governance.assistantSettings.enterpriseGuidance ? `Orientation éditoriale DTSC (sans changement de permissions ou outils) : ${governance.assistantSettings.enterpriseGuidance}` : ""}\n\nMode agent DTSC: utilise uniquement les outils certifiés exposés par le runtime. N'invente jamais un résultat d'outil et n'essaie jamais de t'auto-confirmer. Quand l'utilisateur demande quelles applications sont connectées ou disponibles, utilise CONNECTED_APPS_STATUS_READ si l'outil est autorisé. Son résultat décrit uniquement l'état OAuth/catalogue, jamais la réussite d'une action distante; oriente vers /ai/apps pour connecter ou renouveler l'autorisation.`;
     const prompt = buildEnterpriseAiPrompt({ question: data.content, knowledgeContext: knowledge.context, citations: knowledge.citations, toolResults: [] });
     const messages = [
       ...previousMessages.reverse().map((historyMessage) => ({
@@ -230,15 +245,16 @@ export async function POST(req: Request) {
       dataClassifications: routeDataClassifications,
       // Only the literal user question may seed a PUBLIC Brave search; never
       // use CAG, RAG, ERP records or model-generated query arguments.
-      explicitPublicUserRequest: data.content,
+      explicitPublicUserRequest: specialist ? undefined : data.content,
       budgetRequest: useTools
-        ? { allowedToolModes: commercialToolModes }
+        ? specialist ? { allowedToolModes: ["READ"], allowedToolCodes: specialist.allowedToolCodes } : { allowedToolModes: commercialToolModes }
         : { maxToolCalls: 0, allowedToolModes: [], allowedToolCodes: [] },
       request: req,
       signal: req.signal,
       tags: [
         "feature:enterprise-assistant",
         "execution:agent-v1",
+        ...(data.intelligenceProfile ? [`intelligence-profile:${data.intelligenceProfile}`] : []),
         `assistant:${preparedTurn.executionContext.profile.code}`,
         `organization:${data.organizationId}`,
         `locale:${locale}`,
@@ -272,7 +288,8 @@ export async function POST(req: Request) {
               dataClassifications: routeDataClassifications,
               useKnowledge,
               useTools,
-              commercialToolModes,
+              commercialToolModes: specialist ? ["READ"] : commercialToolModes,
+              intelligenceProfile: data.intelligenceProfile || null,
               taskType,
               reasonCode: result.reasonCode || null,
               ...preparedTurn.auditMetadata,
@@ -343,6 +360,7 @@ export async function POST(req: Request) {
         "X-AI-Execution": "AGENT_V1",
         "X-AI-Agent-Run-Id": agent.runId,
         "X-AI-Assistant": preparedTurn.executionContext.profile.code,
+        ...(data.intelligenceProfile ? { "X-AI-Intelligence-Profile": data.intelligenceProfile } : {}),
       },
     });
   } catch (error) {
