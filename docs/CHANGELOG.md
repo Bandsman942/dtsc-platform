@@ -3319,3 +3319,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Gouvernance IA : lecteur RH agrégé avec protection des petites cellules, registre canonique de 27 outils ERP READ ; intégration des profils et contrôle des plafonds serveur à certifier.
 
 - Profils IA : persistance du périmètre de conversation et correction de la QA MCP #1102 sans affaiblir la séparation public/privé.
+
+- Recherche ERP privée : candidat de projection agrégée via six lecteurs canoniques, preuves d’audit et séparation du web.

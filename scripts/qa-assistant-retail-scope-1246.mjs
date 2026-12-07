@@ -306,3 +306,16 @@ assert.match(specialistAgent, /resolveConversationIntelligenceProfile\(conversat
 assert.match(specialistAgent, /const previousMessages = specialist \? \[\] :/);
 assert.match(readFileSync("app/api/enterprise/ai/chat/route.ts", "utf8"), /conversation.intelligenceProfileCode !== null/);
 assert.match(readFileSync("lib/ai/agent/resume.ts", "utf8"), /conversation.intelligenceProfileCode !== null/);
+
+// L5: private evidence never crosses the public search or model boundary.
+const privateResearch = readFileSync("lib/ai/assistant-private-research-service.ts", "utf8");
+assert.match(privateResearch, /isSameOriginRequest\(req\)/);
+assert.match(privateResearch, /session.activeContext !== "ORGANIZATION"/);
+assert.match(privateResearch, /findAuthorizedArtifactSource\(prisma, session, "enterprise"/);
+assert.match(privateResearch, /definition.mode !== "READ"/);
+assert.match(privateResearch, /getAiToolInputSchema\(step.toolCode\)/);
+assert.match(privateResearch, /executeAiTool\(\{ toolCode: step.toolCode/);
+assert.match(privateResearch, /resolveConversationIntelligenceProfile\(conversation.intelligenceProfileCode\)/);
+assert.match(privateResearch, /authorizeAiTool\(step.toolCode, context\)/);
+assert.doesNotMatch(privateResearch, /routeAiStream|MCP_BRAVE|fetch\(/);
+assert.match(readFileSync("app/api/chat/v2/route.ts", "utf8"), /"research-private"\) return runAssistantPrivateResearch\(req\)/);

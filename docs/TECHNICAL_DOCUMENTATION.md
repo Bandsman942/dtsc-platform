@@ -1098,3 +1098,5 @@ Profils métier IA (candidat) : sélection explicite de périmètres de lecture 
 Le profil RH utilise ERP_HR_AGGREGATES_READ : effectifs actifs et couverture contractuelle, sans filtre individuel, accès administrateur et gestion RH vérifiés, petites cellules et compléments masqués. Les valeurs nulles représentent des données masquées, non des zéros. Aucun dossier nominatif ni salaire. Certification candidate à exécuter.
 
 Profil métier persisté au niveau de la conversation : nouvelle colonne nullable additive, sélection immuable et droits recalculés à chaque tour ; aucun basculement implicite vers le chat général, recherche publique désactivée, historique non réinjecté pour éviter les résultats périmés. Tests à certifier.
+
+Recherche privée ERP (candidat) : operation research-private réutilise la passerelle READ avec contexte signé et filtre de profil persistant. Projection agrégée stricte, preuves audit/asOf, aucune transmission externe. Rapport transitoire ; sauvegarde, interface et recette à compléter.

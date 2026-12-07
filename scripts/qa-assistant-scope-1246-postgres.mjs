@@ -63,6 +63,11 @@ const { runFinanceReadToolData } = load("@/lib/ai/tools/executors/finance");
 const { ERP_AI_TOOL_INPUT_SCHEMAS } = load("@/lib/ai/tools/erp-contract");
 const { readEnterpriseRadar, enterpriseRadarRuleSchema } = load("@/lib/ai/enterprise-radar");
 const { readHrAggregate } = load("@/lib/ai/tools/executors/hr-aggregates");
+const { privateResearchInput, privateResearchEvidence } = load("@/lib/ai/assistant-private-research-contract");
+const privatePlan = { scope: "enterprise", messageId: "qa", privateOnly: true, steps: [{ toolCode: "FINANCE_RECEIVABLES_READ", filters: {} }] };
+assert.equal(privateResearchInput.safeParse(privatePlan).success, true);
+for (const invalid of [{ ...privatePlan, scope: "personal" }, { ...privatePlan, privateOnly: false }, { ...privatePlan, organizationId: "other" }, { ...privatePlan, steps: [{ toolCode: "MCP_BRAVE_SEARCH_WEB", filters: {} }] }, { ...privatePlan, steps: [{ toolCode: "ERP_HR_AGGREGATES_READ", filters: { employeeId: "other" } }] }, { ...privatePlan, steps: [...privatePlan.steps, ...privatePlan.steps] }]) assert.equal(privateResearchInput.safeParse(invalid).success, false);
+assert.equal(privateResearchEvidence("FINANCE_RECEIVABLES_READ", { toolName: "ERP_HR_AGGREGATES_READ", status: "AVAILABLE", asOf: new Date().toISOString(), data: {} }), null);
 assert.equal(ERP_AI_TOOL_INPUT_SCHEMAS.ERP_HR_AGGREGATES_READ.safeParse({}).success, true);
 for (const args of [{ employeeId: "other" }, { departmentId: "A" }, { periodDays: 30 }, { limit: 1 }]) {
   assert.equal(ERP_AI_TOOL_INPUT_SCHEMAS.ERP_HR_AGGREGATES_READ.safeParse(args).success, false);
@@ -328,6 +333,9 @@ try {
       await tx.enterpriseEmploymentContract.create({ data: { organizationId: own.id, employeeId: employee.id, reference: "HR-QA-" + employee.employeeNumber, contractType: "CDI", status: "ACTIVE", startDate: past, baseCompensation: "98765", compensationCurrency: "CDF", createdByUserId: user.id } });
     }
     const hrFull = await readHrAggregate(context);
+    const hrProof = privateResearchEvidence("ERP_HR_AGGREGATES_READ", { ...hrFull, data: { ...hrFull.data, hidden: "secret fixture", provenance: { ...hrFull.data.provenance, hidden: "secret fixture" } } });
+    assert.equal(hrProof.data.active, 10);
+    assert.doesNotMatch(JSON.stringify(hrProof), /secret fixture/);
     assert.equal(hrFull.data.active, 10);
     assert.equal(hrFull.data.withActiveContract, 5);
     assert.equal(hrFull.data.withoutActiveContract, 5);
@@ -335,6 +343,9 @@ try {
     assert.doesNotMatch(JSON.stringify(hrFull), /Sensitive Fixture|98765|HR-QA-/);
     await tx.enterpriseEmploymentContract.updateMany({ where: { organizationId: own.id, employeeId: employees[0].id }, data: { archivedAt: past } });
     const hrComplement = await readHrAggregate(context);
+    const hrSuppressedProof = privateResearchEvidence("ERP_HR_AGGREGATES_READ", hrComplement);
+    assert.equal(hrSuppressedProof.data.withActiveContract, null);
+    assert.equal(hrSuppressedProof.data.withoutActiveContract, null);
     assert.equal(hrComplement.data.active, 10);
     assert.equal(hrComplement.data.withActiveContract, null);
     assert.equal(hrComplement.data.withoutActiveContract, null);
