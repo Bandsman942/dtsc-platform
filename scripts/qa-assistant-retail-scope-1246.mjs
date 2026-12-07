@@ -231,3 +231,11 @@ assert.match(radarCandidate, /enterpriseBudgetVisibilityWhere\(/);
 assert.match(radarCandidate, /getBudgetRegisterPositions\(tx, organizationId,/);
 assert.match(radarCandidate, /if \(sites !== null\) throw new Error\("RADAR_BUDGET_SITE_SCOPE_UNAVAILABLE"\)/);
 assert.match(radarCandidate, /position.available.isNegative\(\)/);
+
+// L4: the physical threshold cannot be applied to a shop or called sellable stock.
+assert.match(radarCandidate, /retailInventoryVisibleSites\(organizationId, context.userId, tx\)/);
+assert.match(radarCandidate, /if \(scope.isolationEnabled\) throw new Error\("RADAR_STOCK_SITE_THRESHOLD_UNAVAILABLE"\)/);
+assert.match(radarCandidate, /SUM\(b\."quantityOnHand"\) AS on_hand/);
+assert.match(radarCandidate, /i\."minimumQuantity" IS NOT NULL AND COALESCE\(b.on_hand,0\)<=i\."minimumQuantity"/);
+assert.match(radarCandidate, /COUNT\(\*\) OVER \(\) AS total/);
+assert.match(radarCandidate, /CURRENT_PHYSICAL_REPLENISHMENT_THRESHOLD/);

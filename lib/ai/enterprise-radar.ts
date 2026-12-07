@@ -2,14 +2,14 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import type { AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
-import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
+import { retailFinanceReadSiteScope, retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access";
 import { prisma } from "@/lib/prisma";
 import { enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { enterpriseBudgetVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { getBudgetRegisterPositions } from "@/lib/enterprise/finance/commitments";
 
 export const enterpriseRadarRuleSchema = z.object({
-  rule: z.enum(["CASH_PENDING_QUALIFICATION", "OVERDUE_RECEIVABLES", "OVERDUE_TASKS", "BUDGET_NEGATIVE_AVAILABLE"]),
+  rule: z.enum(["CASH_PENDING_QUALIFICATION", "OVERDUE_RECEIVABLES", "OVERDUE_TASKS", "BUDGET_NEGATIVE_AVAILABLE", "STOCK_PHYSICAL_LOW"]),
   limit: z.number().int().min(1).max(25).default(12),
 }).strict();
 
@@ -18,6 +18,7 @@ const moduleByRule = {
   OVERDUE_RECEIVABLES: "FINANCE_RECEIVABLES",
   OVERDUE_TASKS: "TASKS_OPERATIONS",
   BUDGET_NEGATIVE_AVAILABLE: "FINANCE_BUDGETS",
+  STOCK_PHYSICAL_LOW: "INVENTORY_LOGISTICS",
 } as const;
 
 /**
@@ -55,6 +56,43 @@ export async function readEnterpriseRadar(input: {
   }
   const asOf = new Date();
   return prisma.$transaction(async tx => {
+    if (args.rule === "STOCK_PHYSICAL_LOW") {
+      const scope = await retailInventoryVisibleSites(organizationId, context.userId, tx);
+      // A company-wide replenishment threshold is not evidence of a stock
+      // shortage at a particular shop. Do not widen a scoped user's access.
+      if (scope.isolationEnabled) throw new Error("RADAR_STOCK_SITE_THRESHOLD_UNAVAILABLE");
+      // Same physical on-hand basis as inventory/route.ts lowStock, not
+      // sellable/FEFO availability. Include items with no balance rows.
+      const rows = await tx.$queryRaw<Array<{
+        id: string; code: string; name: string; unitCode: string; onHand: Prisma.Decimal; minimum: Prisma.Decimal; total: bigint;
+      }>>(Prisma.sql`
+        WITH balances AS (
+          SELECT b."inventoryItemId", SUM(b."quantityOnHand") AS on_hand
+          FROM "EnterpriseInventoryBalance" b
+          JOIN "EnterpriseWarehouse" w ON w.id=b."warehouseId" AND w."organizationId"=b."organizationId"
+          WHERE b."organizationId"=${organizationId}
+          GROUP BY b."inventoryItemId"
+        )
+        SELECT i.id, c.code, c.name, u.code AS "unitCode", COALESCE(b.on_hand,0) AS "onHand",
+          i."minimumQuantity" AS minimum, COUNT(*) OVER () AS total
+        FROM "EnterpriseInventoryItem" i
+        JOIN "EnterpriseCatalogItem" c ON c.id=i."catalogItemId" AND c."organizationId"=i."organizationId"
+        JOIN "EnterpriseUnitOfMeasure" u ON u.id=c."unitOfMeasureId" AND u."organizationId"=c."organizationId"
+        LEFT JOIN balances b ON b."inventoryItemId"=i.id
+        WHERE i."organizationId"=${organizationId} AND i."archivedAt" IS NULL AND i.status='ACTIVE'
+          AND i."minimumQuantity" IS NOT NULL AND COALESCE(b.on_hand,0)<=i."minimumQuantity"
+        ORDER BY c.name ASC,i.id ASC LIMIT ${args.limit}
+      `);
+      const total = Number(rows[0]?.total ?? 0);
+      return {
+        rule: args.rule, asOf: asOf.toISOString(), total, truncated: total > rows.length,
+        scope: "ORGANIZATION", source: "EnterpriseInventoryItem/EnterpriseInventoryBalance",
+        timeBasis: "CURRENT_PHYSICAL_REPLENISHMENT_THRESHOLD",
+        items: rows.map(row => ({ reference: row.id, catalogCode: row.code, title: row.name, unitCode: row.unitCode,
+          quantityOnHand: row.onHand.toFixed(), minimumQuantity: row.minimum.toFixed() })),
+        businessRecordsChanged: false as const,
+      };
+    }
     if (args.rule === "OVERDUE_TASKS") {
       const member = await tx.organizationMember.findFirst({ where: { organizationId, userId: context.userId, status: "ACTIVE", removedAt: null }, select: { id: true } });
       if (!member || !taskAccess) throw new Error("RADAR_OBJECT_ACCESS_DENIED");

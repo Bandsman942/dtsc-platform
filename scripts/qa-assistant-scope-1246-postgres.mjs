@@ -29,7 +29,7 @@ const load = workflowTestLoader({
   },
   "@/lib/enterprise/module-access": {
     resolveEnterpriseModuleAccess: async ({ moduleCode, action }) => {
-      assert.ok(["FINANCE_CASH", "FINANCE_RECEIVABLES", "TASKS_OPERATIONS", "FINANCE_BUDGETS"].includes(moduleCode));
+      assert.ok(["FINANCE_CASH", "FINANCE_RECEIVABLES", "TASKS_OPERATIONS", "FINANCE_BUDGETS", "INVENTORY_LOGISTICS"].includes(moduleCode));
       assert.equal(action, "read");
       return { allowed: radarModuleAllowed };
     },
@@ -209,6 +209,23 @@ try {
     assert.equal(taskRadar.total, 2);
     assert.deepEqual(taskRadar.items.map(item => item.title).sort(), ["ASSIGNED OVERDUE", "OWN OVERDUE"]);
     await assert.rejects(radar("BUDGET_NEGATIVE_AVAILABLE"), /RADAR_BUDGET_SITE_SCOPE_UNAVAILABLE/);
+    await assert.rejects(radar("STOCK_PHYSICAL_LOW"), /RETAIL_SITE_ACCESS_DENIED/);
+    await tx.enterpriseRetailSiteAssignment.update({ where: { id: grant.id }, data: { roleCode: "MANAGER" } });
+    await assert.rejects(radar("STOCK_PHYSICAL_LOW"), /RADAR_STOCK_SITE_THRESHOLD_UNAVAILABLE/);
+    await tx.enterpriseRetailSiteAssignment.update({ where: { id: grant.id }, data: { roleCode: "CASHIER" } });
+
+    const unit = await tx.enterpriseUnitOfMeasure.create({ data: { organizationId: own.id, code: "PCS", name: "Pieces" } });
+    async function seedStock(code, minimumQuantity, balances, archivedAt = null) {
+      const catalog = await tx.enterpriseCatalogItem.create({ data: { organizationId: own.id, code, name: code, normalizedName: code.toLowerCase(), itemType: "PRODUCT", unitOfMeasureId: unit.id, trackInventory: true, createdByUserId: user.id } });
+      const item = await tx.enterpriseInventoryItem.create({ data: { organizationId: own.id, catalogItemId: catalog.id, minimumQuantity, archivedAt, createdByUserId: user.id } });
+      for (const [location, quantityOnHand, quantityReserved] of balances) await tx.enterpriseInventoryBalance.create({ data: { organizationId: own.id, inventoryItemId: item.id, warehouseId: location.id, quantityOnHand, quantityReserved } });
+    }
+    await seedStock("STOCK-LOW", "1", [[warehouse, "0.1", "0"], [otherWarehouse, "0.2", "0"]]);
+    await seedStock("STOCK-EMPTY", "1", []);
+    await seedStock("STOCK-EQUAL", "1", [[warehouse, "1", "0"]]);
+    await seedStock("STOCK-RESERVED", "1", [[warehouse, "2", "2"]]); // physical, not sellable
+    await seedStock("STOCK-UNKNOWN", null, []);
+    await seedStock("STOCK-ARCHIVED", "1", [], past);
     async function seedBudget({ organizationId = own.id, reference, planned, actual, committed = "0", realized = "0", released = "0", status = "ACTIVE", currency = "CDF", periodStart = past, periodEnd = future }) {
       const budget = await tx.enterpriseBudget.create({ data: { organizationId, reference, title: reference, status, currency, periodStart, periodEnd, createdByUserId: user.id } });
       const line = await tx.enterpriseBudgetLine.create({ data: { organizationId, budgetId: budget.id, name: reference, plannedAmount: planned } });
@@ -238,6 +255,13 @@ try {
     assert.deepEqual(revoked.data.sessionAnalytics.totals, []);
 
     await tx.organizationMember.update({ where: { id: membership.id }, data: { role: "OWNER" } });
+    const stockRadar = await radar("STOCK_PHYSICAL_LOW", { args: { rule: "STOCK_PHYSICAL_LOW", limit: 25 } });
+    assert.equal(stockRadar.total, 3);
+    assert.deepEqual(stockRadar.items.map(item => [item.catalogCode, item.quantityOnHand, item.minimumQuantity, item.unitCode]), [["STOCK-EMPTY", "0", "1", "PCS"], ["STOCK-EQUAL", "1", "1", "PCS"], ["STOCK-LOW", "0.3", "1", "PCS"]]);
+    const boundedStockRadar = await radar("STOCK_PHYSICAL_LOW");
+    assert.equal(boundedStockRadar.total, 3);
+    assert.equal(boundedStockRadar.truncated, true);
+    assert.equal(boundedStockRadar.items.length, 1);
     const budgetRadar = await radar("BUDGET_NEGATIVE_AVAILABLE", { args: { rule: "BUDGET_NEGATIVE_AVAILABLE", limit: 25 } });
     assert.equal(budgetRadar.total, 2);
     assert.equal(budgetRadar.scanned, 3);
