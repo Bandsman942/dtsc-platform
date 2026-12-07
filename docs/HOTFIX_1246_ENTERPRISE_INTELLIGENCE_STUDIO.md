@@ -32,3 +32,9 @@ Explicit site selector and canonical multi-store consolidated metrics, shared Te
 - `FINANCE_CASH_READ` resolves `CLOSE_CASH` inside the read transaction. Session details and canonical cash analytics share the tenant, shop set and opening-date interval. Shortages, surpluses and flows are grouped by currency across the complete filtered set. Account balances and ledger flows require unrestricted scope because shared accounts may carry activity outside the selected shops.
 - HR and contract compensation requires HR administration in the AI reader. Attendance is limited to the linked employee or a time administrator. Timesheets and leave use the linked employee, designated approver or time administrator. Payroll details and counts share an identical scope for the administrator, designated approver and assigned preparer. The attendance, timesheets and payroll routes reuse the same predicates.
 - No Prisma change. Targeted QA covers missing grants and combinations of actor roles. Seeded database confirmation of two shops, revoked access, mixed currencies and foreign tenant records remains required for certification.
+
+## Sixth tranche — Studio presentations
+
+- Existing deck fences now remain editable and exportable when other Studio objects or notes follow them. The top-level Markdown fence parser ignores deck-like snippets inside ordinary code blocks and preserves source before and after the deck. New forms and widgets append directly without moving the presentation.
+- Slides can be duplicated and reordered. The private slideshow supports previous/next and Escape in the accessible Dialog. The selected Classic, Briefing or High contrast template is saved with the deck and applied to native PowerPoint slides. Earlier decks use the original Classic template.
+- This tranche uses the existing artifact and revision storage. The Playwright scenario checks ordering and slideshow navigation. Presentation PDF and image/table/chart slides remain in #1246.

@@ -5,7 +5,6 @@ import {Input} from "@/components/ui/input";
 import {translate} from "@/lib/i18n";
 import {toastSuccess} from "@/lib/client-toast";
 import {artifactFormSchema,artifactFormComplete,locateArtifactForms,writeArtifactForm,type ArtifactForm,type ArtifactFormField} from "@/lib/ai/assistant-artifact-form";
-import {readArtifactDeck,writeArtifactDeck} from "@/lib/ai/assistant-artifact-contract";
 type Located=ReturnType<typeof locateArtifactForms>[number];
 type Edit={source:string;original:Located|null;form:ArtifactForm};
 const emptyField=(id:string):ArtifactFormField=>({id,label:"",kind:"text",required:false,options:[],answer:""});
@@ -20,9 +19,7 @@ export function AssistantArtifactForms({content,locale,readOnly,onChange}:{conte
   function apply(){
     if(!editing||!form||readOnly||!valid)return;
     if(editing.source!==content){setError(t("tableChanged"));return;}
-    let result:string|null;
-    if(editing.original)result=writeArtifactForm(content,editing.original,form);
-    else{const deck=readArtifactDeck(content);if(deck){const prefix=writeArtifactForm(deck.prefix,null,form);result=prefix===null?null:writeArtifactDeck(prefix,deck.deck);}else result=writeArtifactForm(content,null,form);}
+    const result = writeArtifactForm(content, editing.original, form);
     if(result===null){setError(t("formInvalid"));return;}
     onChange(result);setEditing(null);setError("");toastSuccess(t("tableApplied"));
   }

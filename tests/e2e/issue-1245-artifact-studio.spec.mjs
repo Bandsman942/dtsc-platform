@@ -210,7 +210,18 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await presentation.getByRole("button",{name:/Créer une présentation|Create presentation/}).click();
       await presentation.locator("[data-artifact-slide-title]").fill("QA1245 native slide");
       await presentation.locator("[data-artifact-slide-line]").fill("12.3400");
+      await presentation.getByRole("combobox", { name: /Modèle|Template/ }).selectOption("contrast");
+      await presentation.getByRole("button", { name: /Dupliquer la diapositive|Duplicate slide/ }).click();
+      await presentation.locator("[data-artifact-slide-title]").nth(1).fill("QA1246 ordered slide");
+      await presentation.getByRole("button", { name: /Monter la diapositive|Move slide up/ }).nth(1).click();
       await presentation.getByRole("button",{name:/Appliquer la présentation au brouillon|Apply presentation to draft/}).click();
+      await presentation.getByRole("button", { name: /Lancer le diaporama|Start slideshow/ }).click();
+      const slideshow = page.locator("[data-artifact-slideshow]");
+      await expect(slideshow.getByRole("heading")).toHaveText("QA1246 ordered slide");
+      await page.getByRole("button", { name: /Diapositive suivante|Next slide/ }).click();
+      await expect(slideshow.getByRole("heading")).toHaveText("QA1245 native slide");
+      await page.keyboard.press("Escape");
+      await expect(slideshow).toHaveCount(0);
       await expect(page.locator("[data-artifact-content]")).toHaveValue(/QA1245 native slide/);
       await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(6);

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseAssistantWidget, type AssistantWidget } from "./assistant-rich-response.ts";
+import { locateAssistantFences, parseAssistantWidget, type AssistantWidget } from "./assistant-rich-response.ts";
 
 export const ARTIFACT_CONTENT_LIMIT = 100_000;
 export const ARTIFACT_VERSION_LIMIT = 30;
@@ -123,32 +123,48 @@ export function artifactDocxEntries(version:ArtifactVersion) {
 
 /** Presentation data is a single terminal block of a private artifact draft.
  * Only explicit editor actions create or replace it; no generated markup executes. */
-const deckSchema=z.strictObject({slides:z.array(z.strictObject({
+export const ARTIFACT_PRESENTATION_THEMES = {
+  classic: { background: "FFFFFF", title: "172B3A", body: "334155", accent: "087EA4" },
+  briefing: { background: "E9F8F4", title: "102E29", body: "23433E", accent: "08715C" },
+  contrast: { background: "132541", title: "FFFFFF", body: "E2EBFA", accent: "99DFFF" },
+} as const;
+
+const deckSchema=z.strictObject({
+  theme: z.enum(["classic", "briefing", "contrast"]).optional(),
+  slides:z.array(z.strictObject({
   title:z.string().min(1).max(80).refine(v=>!!v.trim()&&!/[\r\n\t]/.test(v)),
   lines:z.array(z.string().min(1).max(100).refine(v=>!!v.trim()&&!/[\r\n\t]/.test(v))).min(1).max(5),
 })).min(1).max(20)});
 export type ArtifactDeck=z.infer<typeof deckSchema>;
 const deckStart="\n\n\x60\x60\x60dtsc-presentation\n",deckEnd="\n\x60\x60\x60";
-export function readArtifactDeck(content:string):{prefix:string;deck:ArtifactDeck}|null{
-  if(content.length>ARTIFACT_CONTENT_LIMIT||!content.endsWith(deckEnd))return null;
-  const start=content.lastIndexOf(deckStart);
-  if(start<0)return null;
-  try{
-    const parsed=deckSchema.safeParse(JSON.parse(content.slice(start+deckStart.length,-deckEnd.length)));
-    if(!parsed.success)return null;
-    for(const slide of parsed.data.slides){assertArtifactXmlText(slide.title);slide.lines.forEach(assertArtifactXmlText);}
-    return {prefix:content.slice(0,start),deck:parsed.data};
-  }catch{return null;}
+export function readArtifactDeck(content: string): { prefix: string; suffix: string; deck: ArtifactDeck } | null {
+  if (content.length > ARTIFACT_CONTENT_LIMIT) return null;
+  const decks = locateAssistantFences(content).filter(fence => fence.info === "dtsc-presentation");
+  if (decks.length !== 1) return null;
+  const [{ startLine, endLine }] = decks;
+  const lines = content.split("\n");
+  try {
+    const parsed = deckSchema.safeParse(JSON.parse(lines.slice(startLine + 1, endLine).join("\n")));
+    if (!parsed.success) return null;
+    for (const slide of parsed.data.slides) {
+      assertArtifactXmlText(slide.title);
+      slide.lines.forEach(assertArtifactXmlText);
+    }
+    const before = lines.slice(0, startLine).join("\n");
+    const prefix = before.endsWith("\n") ? before.slice(0, -1) : before;
+    const suffix = endLine < lines.length - 1 ? "\n" + lines.slice(endLine + 1).join("\n") : "";
+    return { prefix, suffix, deck: parsed.data };
+  } catch {
+    return null;
+  }
 }
-export function writeArtifactDeck(content:string,deck:ArtifactDeck):string|null{
-  const parsed=deckSchema.safeParse(deck);
-  if(!parsed.success)return null;
-  try{for(const slide of parsed.data.slides){assertArtifactXmlText(slide.title);slide.lines.forEach(assertArtifactXmlText);}}
-  catch{return null;}
-  const previous=readArtifactDeck(content);
-  if(!previous&&content.includes(deckStart))return null;
-  const next=(previous?.prefix??content)+deckStart+JSON.stringify(parsed.data)+deckEnd;
-  return next.length<=ARTIFACT_CONTENT_LIMIT?next:null;
+
+export function writeArtifactDeck(content: string, deck: ArtifactDeck): string | null {
+  const parsed = deckSchema.safeParse(deck);
+  if (!parsed.success || content.length > ARTIFACT_CONTENT_LIMIT) return null;
+  const previous = readArtifactDeck(content);
+  const next = (previous?.prefix ?? content) + deckStart + JSON.stringify(parsed.data) + deckEnd + (previous?.suffix ?? "");
+  return readArtifactDeck(next) ? next : null;
 }
 
 const pNs="http://schemas.openxmlformats.org/presentationml/2006/main";
@@ -171,6 +187,7 @@ export function artifactPptxEntries(version:ArtifactVersion){
   const parsed=readArtifactDeck(version.content);
   if(!parsed)throw Error("ARTIFACT_DECK_INVALID");
   const slides=parsed.deck.slides;
+  const theme = ARTIFACT_PRESENTATION_THEMES[parsed.deck.theme ?? "classic"];
   const entries:Array<{name:string;content:string}>=[];
   const push=(name:string,content:string)=>entries.push({name,content});
   const typePrefix="application/vnd.openxmlformats-officedocument.presentationml.";
@@ -189,8 +206,8 @@ export function artifactPptxEntries(version:ArtifactVersion){
   push("ppt/theme/theme1.xml",xmlHeader+'<a:theme xmlns:a="'+aNs+'" name="DTSC"><a:themeElements><a:clrScheme name="DTSC">'+palette.map(([key,value])=>'<a:'+key+'><a:srgbClr val="'+value+'"/></a:'+key+'>').join("")+'</a:clrScheme><a:fontScheme name="DTSC">'+fontSet("majorFont")+fontSet("minorFont")+'</a:fontScheme><a:fmtScheme name="DTSC"><a:fillStyleLst>'+themeFill.repeat(3)+'</a:fillStyleLst><a:lnStyleLst>'+[6350,12700,19050].map(w=>'<a:ln w="'+w+'">'+themeFill+'</a:ln>').join("")+'</a:lnStyleLst><a:effectStyleLst>'+('<a:effectStyle><a:effectLst/></a:effectStyle>').repeat(3)+'</a:effectStyleLst><a:bgFillStyleLst>'+themeFill.repeat(3)+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>');
   slides.forEach((slide,i)=>{
     const name="slide"+(i+1);
-    const shapes=slideShape(2,"Title",650000,450000,10892000,1200000,[slide.title],3000,"172B3A",true)+slideShape(3,"Body",650000,1850000,10892000,4000000,slide.lines,2200,"334155")+slideShape(4,"Footer",650000,6200000,10892000,350000,["DTSC Platform · v"+version.revision+" · "+(i+1)+"/"+slides.length],1100,"087EA4");
-    push("ppt/slides/"+name+".xml",xmlHeader+'<p:sld'+namespaces+'><p:cSld><p:bg><p:bgPr>'+solid("FFFFFF")+'<a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+shapes+'</p:spTree></p:cSld>'+override+'</p:sld>');
+    const shapes=slideShape(2,"Title",650000,450000,10892000,1200000,[slide.title],3000,theme.title,true)+slideShape(3,"Body",650000,1850000,10892000,4000000,slide.lines,2200,theme.body)+slideShape(4,"Footer",650000,6200000,10892000,350000,["DTSC Platform · v"+version.revision+" · "+(i+1)+"/"+slides.length],1100,theme.accent);
+    push("ppt/slides/"+name+".xml",xmlHeader+'<p:sld'+namespaces+'><p:cSld><p:bg><p:bgPr>'+solid(theme.background)+'<a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+shapes+'</p:spTree></p:cSld>'+override+'</p:sld>');
     push("ppt/slides/_rels/"+name+".xml.rels",rels([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"]]));
   });
   return entries;
