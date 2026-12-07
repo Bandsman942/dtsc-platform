@@ -4,6 +4,7 @@
 - Correction de la fixture UX-06 : compte ERP autorisé, session réelle, refus explicite du non-membre, limites visuelles et WCAG inchangées.
 
 ### BI commerciale (candidat)
+- Traçabilité financière IA Retail : six métriques canoniques indépendantes, droits exécutifs et modules source, snapshot transactionnel ; aucun total combiné artificiel.
 - Clôtures magasins IA : filtres boutique/devise/dates du registre, compteurs par statut et écarts approuvés séparés par signe, devise et type de compte.
 - Mobile Money et Télécom : filtres boutique, devise et dates civiles, droits et agrégats sur un instantané unique ; types d’opérations Mobile Money séparés et principal distinct du revenu.
 - Filtres IA CRM et devis/commandes par devise et dates civiles dans le fuseau de l’entreprise ; aucune somme exploitable sans devise, identité d’exécution liée à la session.

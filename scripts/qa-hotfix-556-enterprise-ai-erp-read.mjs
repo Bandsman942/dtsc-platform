@@ -44,12 +44,13 @@ const expectedTools = [
   ["ERP_DELIVERABLES_READ", "TIME_DELIVERABLES"],
   ["ERP_ASSETS_READ", "ASSETS_MAINTENANCE"],
   ["ERP_RETAIL_POS_READ", "RETAIL_POS"],
+  ["ERP_RETAIL_FINANCIAL_TRACE_READ", "RETAIL_POS"],
   ["ERP_MOBILE_MONEY_READ", "MOBILE_MONEY_AGENCY"],
   ["ERP_TELCO_READ", "TELCO_TOPUPS"],
   ["ERP_RETAIL_CLOSE_READ", "RETAIL_DAILY_CLOSE"],
 ];
 
-check(expectedTools.length === 25, "Expected ERP READ inventory must contain 25 tools");
+check(expectedTools.length === 26, "Expected ERP READ inventory must contain 26 tools");
 for (const [toolCode, moduleCode] of expectedTools) {
   check(contract.includes(`code: \"${toolCode}\"`) && contract.includes(`moduleCode: \"${moduleCode}\"`), `${toolCode}: canonical module mapping missing`);
   check(executor.includes(`case \"${toolCode}\"`), `${toolCode}: executor dispatch missing`);

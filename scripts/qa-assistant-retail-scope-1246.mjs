@@ -182,3 +182,18 @@ assert.match(close, /metric: "SURPLUS"/);
 assert.match(close, /dateConvention: "UTC_REGISTER"/);
 assert.match(close, /closingBalancesAreSnapshots: true/);
 assert.doesNotMatch(close, /_sum: \{ systemClosingBalance:/);
+
+// L3: canonical, non-additive financial source traces with an explicit executive boundary.
+const retailTrace = section("retailFinancialTrace", "runTool");
+const canonicalTrace = readFileSync("lib/enterprise/retail/financial-drilldown.ts", "utf8");
+assert.match(retailTrace, /await commonAccess\(context, organizationId, "RETAIL_POS"\)/);
+assert.match(retailTrace, /resolveEnterpriseModuleAccess\(\{ userId: context.userId, organizationId, moduleCode, action: "read" \}\)/);
+assert.match(retailTrace, /if \(requiredAccess.some\(decision => !decision.allowed\)\) throw/);
+assert.match(retailTrace, /userId: context.userId, status: "ACTIVE", removedAt: null, role: \{ in: \["OWNER", "ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"\]/);
+assert.match(retailTrace, /if \(!membership\) throw new Error\("RETAIL_TRACE_ACCESS_DENIED"\)/);
+assert.match(retailTrace, /where: \{ organizationId, id: args.siteId \}/);
+assert.match(retailTrace, /readRetailFinancialTrace\(\{ organizationId, metric, from: start, to: end, siteId: args.siteId, currency: args.currencyCode, page: 1, pageSize: rolling.limit \}, tx\)/);
+assert.match(retailTrace, /Prisma.TransactionIsolationLevel.RepeatableRead/);
+assert.match(retailTrace, /combineMetrics: false/);
+assert.match(canonicalTrace, /db: Pick<Prisma.TransactionClient, "\$queryRaw"> = prisma/);
+assert.equal((canonicalTrace.match(/db\.\$queryRaw/g) || []).length, 3);

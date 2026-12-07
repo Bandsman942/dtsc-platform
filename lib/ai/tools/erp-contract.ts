@@ -3,6 +3,10 @@ import type { AiToolDefinition } from "@/lib/ai/tool-registry";
 import { assistantCodesForErpModule } from "@/lib/ai/tools/erp-assistant-policy";
 import { isCivilDate } from "@/lib/enterprise/retail/civil-date";
 
+// Each trace is an independent monetary meaning, never an additive sales channel.
+export const RETAIL_AI_TRACE_METRICS = ["posSales", "invoices", "financeCollections", "postedSalesRevenue", "mobileMoneyCommission", "telcoMargin"] as const;
+export type RetailAiTraceMetric = typeof RETAIL_AI_TRACE_METRICS[number];
+
 export const ERP_AI_READ_SPECS = [
   { code: "ERP_TASKS_READ", moduleCode: "TASKS_OPERATIONS", label: "Tâches & opérations", description: "Lire les tâches et opérations récentes autorisées de l’entreprise." },
   { code: "ERP_REQUESTS_READ", moduleCode: "INTERNAL_REQUESTS", label: "Demandes internes", description: "Lire les demandes internes récentes et leurs statuts." },
@@ -26,6 +30,7 @@ export const ERP_AI_READ_SPECS = [
   { code: "ERP_DELIVERABLES_READ", moduleCode: "TIME_DELIVERABLES", label: "Temps & livrables", description: "Lire les livrables projet et feuilles de temps liées autorisés." },
   { code: "ERP_ASSETS_READ", moduleCode: "ASSETS_MAINTENANCE", label: "Actifs & maintenance", description: "Lire les actifs, valeurs indicatives, maintenance et incidents autorisés." },
   { code: "ERP_RETAIL_POS_READ", moduleCode: "RETAIL_POS", label: "Point de vente", description: "Lire les ventes comptoir classiques et agrégats par boutique et devise. Filtres facultatifs siteId, currencyCode et from/to (dates civiles ensemble ou période glissante periodDays)." },
+  { code: "ERP_RETAIL_FINANCIAL_TRACE_READ", moduleCode: "RETAIL_POS", label: "Traçabilité financière Retail", description: "Lire un indicateur financier canonique à la fois : posSales (ventes classiques), invoices (factures Retail émises nettes des avoirs), financeCollections (encaissements affectés), postedSalesRevenue (ventes comptabilisées), mobileMoneyCommission ou telcoMargin. Réservé aux administrateurs entreprise disposant des droits du module source. Filtres siteId, currencyCode et from/to ou periodDays. Ne jamais additionner ces métriques ni les présenter comme un chiffre d’affaires consolidé." },
   { code: "ERP_MOBILE_MONEY_READ", moduleCode: "MOBILE_MONEY_AGENCY", label: "Agence Mobile Money", description: "Lire les transactions Mobile Money autorisées, montants, frais et commissions séparés par devise et type d’opération ; filtres siteId, currencyCode et from/to ou periodDays. Le principal n’est pas un chiffre d’affaires." },
   { code: "ERP_TELCO_READ", moduleCode: "TELCO_TOPUPS", label: "Télécom & forfaits", description: "Lire les transactions Télécom autorisées avec ventes, coûts et marges ; filtres siteId (boutique du compte de paiement), currencyCode et from/to ou periodDays." },
   { code: "ERP_RETAIL_CLOSE_READ", moduleCode: "RETAIL_DAILY_CLOSE", label: "Clôture magasin", description: "Lire les clôtures magasin autorisées, statuts et écarts validés (manquants et excédents séparés par devise/type de compte). Filtres siteId, currencyCode et from/to (dates du registre UTC) ou periodDays. Les soldes de clôture ne sont pas des flux." },
@@ -53,8 +58,12 @@ function validAnalyticsWindow({ from, to, periodDays }: { from?: string; to?: st
 
 const analyticsWindowError = "Specify both civil dates, with a maximum of 366 days, or use periodDays.";
 const commercialReadInputSchema = analyticsInputSchema.refine(validAnalyticsWindow, analyticsWindowError);
-const posReadInputSchema = analyticsInputSchema.extend({
+const retailAnalyticsInputSchema = analyticsInputSchema.extend({
   siteId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional(),
+});
+const posReadInputSchema = retailAnalyticsInputSchema.refine(validAnalyticsWindow, analyticsWindowError);
+const retailTraceReadInputSchema = retailAnalyticsInputSchema.extend({
+  metric: z.enum(RETAIL_AI_TRACE_METRICS),
 }).refine(validAnalyticsWindow, analyticsWindowError);
 
 function isRetailAnalytics(code: ErpAiReadToolCode) {
@@ -101,11 +110,17 @@ const POS_INPUT_JSON_SCHEMA = {
   },
 } as const;
 
+const RETAIL_TRACE_INPUT_JSON_SCHEMA = {
+  ...POS_INPUT_JSON_SCHEMA,
+  properties: { ...POS_INPUT_JSON_SCHEMA.properties, metric: { type: "string", enum: [...RETAIL_AI_TRACE_METRICS] } },
+  required: ["metric"],
+} as const;
+
 const OUTPUT_JSON_SCHEMA = { type: "object" } as const;
 
 export const ERP_AI_TOOL_INPUT_SCHEMAS = Object.fromEntries(
-  ERP_AI_READ_SPECS.map((spec) => [spec.code, isRetailAnalytics(spec.code) ? posReadInputSchema : isCommercialAnalytics(spec.code) ? commercialReadInputSchema : inputSchema]),
-) as Record<ErpAiReadToolCode, typeof inputSchema | typeof posReadInputSchema | typeof commercialReadInputSchema>;
+  ERP_AI_READ_SPECS.map((spec) => [spec.code, spec.code === "ERP_RETAIL_FINANCIAL_TRACE_READ" ? retailTraceReadInputSchema : isRetailAnalytics(spec.code) ? posReadInputSchema : isCommercialAnalytics(spec.code) ? commercialReadInputSchema : inputSchema]),
+) as Record<ErpAiReadToolCode, typeof inputSchema | typeof posReadInputSchema | typeof commercialReadInputSchema | typeof retailTraceReadInputSchema>;
 
 export const ERP_AI_TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
   ERP_AI_READ_SPECS.map((spec) => [spec.code, outputSchema]),
@@ -119,7 +134,7 @@ export const ERP_AI_TOOL_DEFINITIONS: AiToolDefinition[] = ERP_AI_READ_SPECS.map
   code: spec.code,
   labelKey: `ai.tools.erp.${spec.moduleCode.toLowerCase()}.label`,
   descriptionKey: spec.description,
-  inputSchema: isRetailAnalytics(spec.code) ? POS_INPUT_JSON_SCHEMA : isCommercialAnalytics(spec.code) ? ANALYTICS_INPUT_JSON_SCHEMA : INPUT_JSON_SCHEMA,
+  inputSchema: spec.code === "ERP_RETAIL_FINANCIAL_TRACE_READ" ? RETAIL_TRACE_INPUT_JSON_SCHEMA : isRetailAnalytics(spec.code) ? POS_INPUT_JSON_SCHEMA : isCommercialAnalytics(spec.code) ? ANALYTICS_INPUT_JSON_SCHEMA : INPUT_JSON_SCHEMA,
   outputSchema: OUTPUT_JSON_SCHEMA,
   contexts: ["ORGANIZATION"],
   requiredModuleCodes: [spec.moduleCode],

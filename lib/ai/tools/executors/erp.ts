@@ -4,6 +4,7 @@ import {
   ERP_AI_READ_SPECS,
   ERP_AI_TOOL_INPUT_SCHEMAS,
   type ErpAiReadToolCode,
+  type RetailAiTraceMetric,
 } from "@/lib/ai/tools/erp-contract";
 import { serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
@@ -24,7 +25,10 @@ import { retailSitesForCapability, retailFinanceReadSiteScope, retailInventoryVi
 import { mobileMoneyOperationReadScope } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
 import { civilMidnightUtc, followingCivilDate } from "@/lib/enterprise/retail/civil-date";
 
-type ErpReadArgs = { periodDays?: number; limit?: number; siteId?: string; currencyCode?: string; from?: string; to?: string };
+import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
+import { readRetailFinancialTrace } from "@/lib/enterprise/retail/financial-drilldown";
+
+type ErpReadArgs = { periodDays?: number; limit?: number; siteId?: string; currencyCode?: string; from?: string; to?: string; metric?: RetailAiTraceMetric };
 type ErpReadResult = {
   toolName: ErpAiReadToolCode;
   label: string;
@@ -705,6 +709,46 @@ async function retailClose(context: AiToolRuntimeContext, organizationId: string
   });
 }
 
+const RETAIL_TRACE_REQUIRED_MODULES: Record<RetailAiTraceMetric, readonly string[]> = {
+  posSales: [],
+  invoices: ["FINANCE_RECEIVABLES"],
+  financeCollections: ["FINANCE_RECEIVABLES", "FINANCE_PAYMENTS"],
+  postedSalesRevenue: ["FINANCE_ACCOUNTING"],
+  mobileMoneyCommission: ["MOBILE_MONEY_AGENCY"],
+  telcoMargin: ["TELCO_TOPUPS"],
+};
+
+async function retailFinancialTrace(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
+  await commonAccess(context, organizationId, "RETAIL_POS");
+  const metric = args.metric;
+  if (!metric || !Object.prototype.hasOwnProperty.call(RETAIL_TRACE_REQUIRED_MODULES, metric)) throw new Error("RETAIL_TRACE_METRIC_REQUIRED");
+  // Match the existing executive financial trace route; never grant a module
+  // merely because its data is referenced from another module or by the model.
+  const requiredAccess = await Promise.all(RETAIL_TRACE_REQUIRED_MODULES[metric].map(moduleCode =>
+    resolveEnterpriseModuleAccess({ userId: context.userId, organizationId, moduleCode, action: "read" })));
+  if (requiredAccess.some(decision => !decision.allowed)) throw new Error("RETAIL_TRACE_MODULE_ACCESS_DENIED");
+  const rolling = windowFor(args);
+  const result = await prisma.$transaction(async tx => {
+    const membership = await tx.organizationMember.findFirst({
+      where: { organizationId, userId: context.userId, status: "ACTIVE", removedAt: null, role: { in: ["OWNER", "ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"] } },
+      select: { id: true },
+    });
+    if (!membership) throw new Error("RETAIL_TRACE_ACCESS_DENIED");
+    if (args.siteId && !await tx.enterpriseSite.findFirst({ where: { organizationId, id: args.siteId }, select: { id: true } })) {
+      throw new Error("RETAIL_SITE_NOT_FOUND");
+    }
+    const { start, end, timezone } = await commercialReadWindow(tx, organizationId, args, rolling);
+    const trace = await readRetailFinancialTrace({ organizationId, metric, from: start, to: end, siteId: args.siteId, currency: args.currencyCode, page: 1, pageSize: rolling.limit }, tx);
+    return { trace, start, end, timezone };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  return output(toolName, result.trace.totalLines, `${result.trace.totalLines} ligne(s) source pour l’indicateur ${metric}. Les autres métriques financières ne doivent pas être additionnées à celle-ci.`, {
+    ...result.trace,
+    periodStart: result.start, periodEnd: result.end, timezone: result.timezone,
+    currencyCode: args.currencyCode ?? null, siteId: args.siteId ?? null,
+    provenance: { source: "CANONICAL_RETAIL_FINANCIAL_TRACE", aggregateScope: "ALL_FILTERED_ROWS", certification: "PROVISIONAL_SOURCE_TRACE", combineMetrics: false, postedSalesScope: metric === "postedSalesRevenue" ? "ORGANIZATION_LEDGER_FILTERED_BY_SITE_IF_REQUESTED" : null },
+  });
+}
+
 async function runTool(toolName: ErpAiReadToolCode, context: AiToolRuntimeContext, args: ErpReadArgs) {
   const organizationId = requireOrganization(context);
   switch (toolName) {
@@ -730,6 +774,7 @@ async function runTool(toolName: ErpAiReadToolCode, context: AiToolRuntimeContex
     case "ERP_DELIVERABLES_READ": return deliverables(context, organizationId, toolName, args);
     case "ERP_ASSETS_READ": return assets(context, organizationId, toolName, args);
     case "ERP_RETAIL_POS_READ": return retailPos(context, organizationId, toolName, args);
+    case "ERP_RETAIL_FINANCIAL_TRACE_READ": return retailFinancialTrace(context, organizationId, toolName, args);
     case "ERP_MOBILE_MONEY_READ": return mobileMoney(context, organizationId, toolName, args);
     case "ERP_TELCO_READ": return telco(context, organizationId, toolName, args);
     case "ERP_RETAIL_CLOSE_READ": return retailClose(context, organizationId, toolName, args);

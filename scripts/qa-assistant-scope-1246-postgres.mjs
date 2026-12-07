@@ -29,6 +29,13 @@ const load = workflowTestLoader({
 const { runFinanceReadToolData } = load("@/lib/ai/tools/executors/finance");
 const { ERP_AI_TOOL_INPUT_SCHEMAS } = load("@/lib/ai/tools/erp-contract");
 
+const traceSchema = ERP_AI_TOOL_INPUT_SCHEMAS.ERP_RETAIL_FINANCIAL_TRACE_READ;
+for (const metric of ["posSales", "invoices", "financeCollections", "postedSalesRevenue", "mobileMoneyCommission", "telcoMargin"]) {
+  assert.equal(traceSchema.safeParse({ metric, siteId: "store-A", currencyCode: "USD", from: "2026-01-01", to: "2026-01-31", limit: 1 }).success, true);
+}
+for (const invalid of [{}, { metric: "totalRevenue" }, { metric: ["posSales", "invoices"] }, { metric: "posSales", from: "2026-01-01" }, { metric: "posSales", currencyCode: "usd" }, { metric: "posSales", siteId: "../foreign" }]) {
+  assert.equal(traceSchema.safeParse(invalid).success, false);
+}
 const posSchema = ERP_AI_TOOL_INPUT_SCHEMAS.ERP_RETAIL_POS_READ;
 assert.equal(posSchema.safeParse({ siteId: "store-A", from: "2026-01-01", to: "2026-01-31", currencyCode: "CDF" }).success, true);
 for (const invalid of [
