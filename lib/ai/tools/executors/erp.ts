@@ -21,8 +21,9 @@ import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/sel
 import { prisma } from "@/lib/prisma";
 import { retailSitesForCapability, retailFinanceReadSiteScope, retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access";
 import { mobileMoneyOperationReadScope } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
+import { civilMidnightUtc, followingCivilDate } from "@/lib/enterprise/retail/civil-date";
 
-type ErpReadArgs = { periodDays?: number; limit?: number };
+type ErpReadArgs = { periodDays?: number; limit?: number; siteId?: string; currencyCode?: string; from?: string; to?: string };
 type ErpReadResult = {
   toolName: ErpAiReadToolCode;
   label: string;
@@ -485,14 +486,44 @@ async function assets(context: AiToolRuntimeContext, organizationId: string, too
 async function retailPos(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "RETAIL_POS");
   const { limit, start, end } = windowFor(args);
-  const scope = await retailSitesForCapability(organizationId, context.userId, "VIEW_SALES");
-  const where = { organizationId, soldAt: { gte: start, lte: end }, ...(scope.isolationEnabled ? { siteId: { in: scope.siteIds } } : {}) };
-  const items = await prisma.enterpriseRetailSale.findMany({
-    where, orderBy: { soldAt: "desc" }, take: limit,
-    select: { number: true, status: true, currencyCode: true, subtotal: true, discountTotal: true, taxTotal: true, grandTotal: true, soldAt: true, reversalReason: true, reversedAt: true, lines: { take: 12, select: { description: true, quantity: true, unitPrice: true, discountAmount: true, taxAmount: true, lineTotal: true } }, tenders: { take: 8, select: { methodType: true, currencyCode: true, amount: true, reference: true, status: true, createdAt: true } } },
-  });
-  const byCurrency = await prisma.enterpriseRetailSale.groupBy({ where: { ...where, status: "COMPLETED" }, by: ["currencyCode"], _sum: { grandTotal: true }, _count: { _all: true } });
-  return output(toolName, items.length, `${items.length} vente(s) récente(s) lue(s), avec détail des montants et règlements autorisés.`, { totalsByCurrency: byCurrency, items });
+  const result = await prisma.$transaction(async tx => {
+    const scope = await retailSitesForCapability(organizationId, context.userId, "VIEW_SALES", tx);
+    const scopedStores = scope.isolationEnabled ? { siteId: { in: scope.siteIds } } : {};
+    const organization = args.from && args.to
+      ? await tx.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } })
+      : null;
+    const timezone = organization?.timezone || "UTC";
+    const periodStart = args.from ? civilMidnightUtc(args.from, timezone) : start;
+    const periodEnd = args.to ? new Date(civilMidnightUtc(followingCivilDate(args.to), timezone).getTime() - 1) : end;
+    const where: Prisma.EnterpriseRetailSaleWhereInput = {
+      organizationId,
+      soldAt: { gte: periodStart, lte: periodEnd },
+      ...scopedStores,
+      ...(args.siteId ? { AND: [{ siteId: args.siteId }] } : {}),
+      ...(args.currencyCode ? { currencyCode: args.currencyCode } : {}),
+    };
+    const completed = { ...where, status: "COMPLETED" };
+    const [items, totalsByCurrency, totalsBySiteAndCurrency] = await Promise.all([
+      tx.enterpriseRetailSale.findMany({
+        where, orderBy: [{ soldAt: "desc" }, { id: "desc" }], take: limit,
+        select: { siteId: true, number: true, status: true, currencyCode: true, subtotal: true, discountTotal: true, taxTotal: true, grandTotal: true, soldAt: true, reversalReason: true, reversedAt: true, lines: { take: 12, select: { description: true, quantity: true, unitPrice: true, discountAmount: true, taxAmount: true, lineTotal: true } }, tenders: { take: 8, select: { methodType: true, currencyCode: true, amount: true, reference: true, status: true, createdAt: true } } },
+      }),
+      tx.enterpriseRetailSale.groupBy({ where: completed, by: ["currencyCode"], _sum: { grandTotal: true }, _count: { _all: true } }),
+      tx.enterpriseRetailSale.groupBy({ where: completed, by: ["siteId", "currencyCode"], _sum: { grandTotal: true }, _count: { _all: true } }),
+    ]);
+    return { periodStart, periodEnd, timezone: args.from ? timezone : null, items, totalsByCurrency, totalsBySiteAndCurrency };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  return output(
+    toolName,
+    result.items.length,
+    `${result.items.length} vente(s) comptoir classique(s) affichée(s). Les totaux par boutique et devise couvrent toutes les ventes terminées dans le périmètre filtré.`,
+    {
+      ...result,
+      siteId: args.siteId ?? null,
+      currencyCode: args.currencyCode ?? null,
+      provenance: { source: "RETAIL_POS_CLASSIC_SALES", status: "COMPLETED", aggregateScope: "ALL_FILTERED_ROWS" },
+    },
+  );
 }
 
 async function mobileMoney(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {

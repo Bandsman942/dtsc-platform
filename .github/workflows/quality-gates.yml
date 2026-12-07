@@ -101,6 +101,8 @@ jobs:
         run: pnpm qa:data-intelligence-1228:postgres
         env:
           QA_1228_DATABASE_FIXTURE: "true"
+      - name: Hotfix 1246 AI Cash shop scope PostgreSQL integration
+        run: node scripts/qa-assistant-scope-1246-postgres.mjs
       - name: Workflow ERP contracts PostgreSQL integration
         run: node scripts/qa-workflow-814-postgres.mjs
       - name: Workflow crash recovery on PostgreSQL

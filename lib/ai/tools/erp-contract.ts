@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AiToolDefinition } from "@/lib/ai/tool-registry";
 import { assistantCodesForErpModule } from "@/lib/ai/tools/erp-assistant-policy";
+import { isCivilDate } from "@/lib/enterprise/retail/civil-date";
 
 export const ERP_AI_READ_SPECS = [
   { code: "ERP_TASKS_READ", moduleCode: "TASKS_OPERATIONS", label: "Tâches & opérations", description: "Lire les tâches et opérations récentes autorisées de l’entreprise." },
@@ -24,7 +25,7 @@ export const ERP_AI_READ_SPECS = [
   { code: "ERP_PROJECTS_READ", moduleCode: "PROJECTS_SERVICES", label: "Projets & services", description: "Lire les projets autorisés, progression, budgets indicatifs et risques." },
   { code: "ERP_DELIVERABLES_READ", moduleCode: "TIME_DELIVERABLES", label: "Temps & livrables", description: "Lire les livrables projet et feuilles de temps liées autorisés." },
   { code: "ERP_ASSETS_READ", moduleCode: "ASSETS_MAINTENANCE", label: "Actifs & maintenance", description: "Lire les actifs, valeurs indicatives, maintenance et incidents autorisés." },
-  { code: "ERP_RETAIL_POS_READ", moduleCode: "RETAIL_POS", label: "Point de vente", description: "Lire les ventes comptoir et indicateurs Retail autorisés." },
+  { code: "ERP_RETAIL_POS_READ", moduleCode: "RETAIL_POS", label: "Point de vente", description: "Lire les ventes comptoir classiques et agrégats par boutique et devise. Filtres facultatifs siteId, currencyCode et from/to (dates civiles ensemble ou période glissante periodDays)." },
   { code: "ERP_MOBILE_MONEY_READ", moduleCode: "MOBILE_MONEY_AGENCY", label: "Agence Mobile Money", description: "Lire les transactions Mobile Money autorisées avec montants, devises, frais, commissions et statuts." },
   { code: "ERP_TELCO_READ", moduleCode: "TELCO_TOPUPS", label: "Télécom & forfaits", description: "Lire les transactions Télécom autorisées avec montants, coûts, marges et statuts." },
   { code: "ERP_RETAIL_CLOSE_READ", moduleCode: "RETAIL_DAILY_CLOSE", label: "Clôture magasin", description: "Lire les clôtures magasin autorisées, écarts et montants utiles." },
@@ -37,6 +38,17 @@ const inputSchema = z.object({
   periodDays: z.number().int().min(1).max(366).optional(),
   limit: z.number().int().min(1).max(25).optional(),
 }).strict();
+
+const posReadInputSchema = inputSchema.extend({
+  siteId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional(),
+  currencyCode: z.string().regex(/^[A-Z]{3}$/).optional(),
+  from: z.string().refine(isCivilDate).optional(),
+  to: z.string().refine(isCivilDate).optional(),
+}).refine(({ from, to, periodDays }) => {
+  if (!from && !to) return true;
+  if (!from || !to || periodDays !== undefined || from > to || to === "9999-12-31") return false;
+  return Date.parse(to) - Date.parse(from) <= 365 * 86_400_000;
+}, "Specify both civil dates, with a maximum of 366 days, or use periodDays.");
 
 const outputSchema = z.object({
   toolName: z.string().min(1),
@@ -56,11 +68,22 @@ const INPUT_JSON_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+const POS_INPUT_JSON_SCHEMA = {
+  ...INPUT_JSON_SCHEMA,
+  properties: {
+    ...INPUT_JSON_SCHEMA.properties,
+    siteId: { type: "string", minLength: 1, maxLength: 128 },
+    currencyCode: { type: "string", pattern: "^[A-Z]{3}$" },
+    from: { type: "string", description: "First business day in YYYY-MM-DD format. Supply to as well." },
+    to: { type: "string", description: "Last business day in YYYY-MM-DD format. Supply from as well." },
+  },
+} as const;
+
 const OUTPUT_JSON_SCHEMA = { type: "object" } as const;
 
 export const ERP_AI_TOOL_INPUT_SCHEMAS = Object.fromEntries(
-  ERP_AI_READ_SPECS.map((spec) => [spec.code, inputSchema]),
-) as Record<ErpAiReadToolCode, typeof inputSchema>;
+  ERP_AI_READ_SPECS.map((spec) => [spec.code, spec.code === "ERP_RETAIL_POS_READ" ? posReadInputSchema : inputSchema]),
+) as Record<ErpAiReadToolCode, typeof inputSchema | typeof posReadInputSchema>;
 
 export const ERP_AI_TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
   ERP_AI_READ_SPECS.map((spec) => [spec.code, outputSchema]),
@@ -74,7 +97,7 @@ export const ERP_AI_TOOL_DEFINITIONS: AiToolDefinition[] = ERP_AI_READ_SPECS.map
   code: spec.code,
   labelKey: `ai.tools.erp.${spec.moduleCode.toLowerCase()}.label`,
   descriptionKey: spec.description,
-  inputSchema: INPUT_JSON_SCHEMA,
+  inputSchema: spec.code === "ERP_RETAIL_POS_READ" ? POS_INPUT_JSON_SCHEMA : INPUT_JSON_SCHEMA,
   outputSchema: OUTPUT_JSON_SCHEMA,
   contexts: ["ORGANIZATION"],
   requiredModuleCodes: [spec.moduleCode],

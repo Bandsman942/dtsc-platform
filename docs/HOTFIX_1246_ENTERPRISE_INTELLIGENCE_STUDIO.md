@@ -44,3 +44,10 @@ Explicit site selector and canonical multi-store consolidated metrics, shared Te
 - Private artifact forms accept exact decimal input, civil calendar dates and ratings from one to five. Required fields and the existing text, choice and yes/no fields retain their behavior.
 - The Studio exports answers from the selected saved revision as JSON. Decimals remain strings, dates remain civil dates, and missing answers are null. The export runs locally in the authorized Studio and uses the existing immutable revision.
 - Targeted tests cover leap days, numeric precision, invalid values, empty optional answers and forms that coexist with a presentation. No migration.
+
+## Eighth tranche — Retail POS conversational analytics
+
+- The existing POS AI reader accepts a shop reference, currency and paired business dates. Explicit dates use the organization timezone, and both date and currency predicates apply before details or aggregates. The site choice intersects the current actor's canonical shop grants.
+- POS detail and complete aggregates by currency and shop share the same database snapshot. The response identifies its source as classic POS sales and counts completed sales only in metrics. Totals carry their source and cover all filtered rows, independent of the detail limit.
+- Finance invoice checkout has a separate lifecycle and source. Cross-channel reconciliation and acceptance across other modules remain tracked in #1246.
+- The isolated PostgreSQL fixture exercises the actual Cash reader against two shops, a foreign tenant, an unassigned session, dates, a one-row page, CDF/USD balances and revoked access. Its CI result is recorded in the PR evidence matrix when available.
