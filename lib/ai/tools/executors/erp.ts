@@ -21,6 +21,7 @@ import {
 } from "@/lib/enterprise/finance/access";
 import { enterpriseAttendanceReadScope, enterpriseEmployeeApprovalReadScope, enterprisePayrollRunReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
 import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
+import { readHrAggregate } from "@/lib/ai/tools/executors/hr-aggregates";
 import { prisma } from "@/lib/prisma";
 import { retailSitesForCapability, retailFinanceReadSiteScope, retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access";
 import { mobileMoneyOperationReadScope } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
@@ -775,6 +776,7 @@ async function runTool(toolName: ErpAiReadToolCode, context: AiToolRuntimeContex
     case "ERP_CONTRACTS_READ": return contracts(context, organizationId, toolName, args);
     case "ERP_INVENTORY_READ": return inventory(context, organizationId, toolName, args);
     case "ERP_HR_READ": return hr(context, organizationId, toolName, args);
+    case "ERP_HR_AGGREGATES_READ": return readHrAggregate(context);
     case "ERP_TIME_ATTENDANCE_READ": return timeAttendance(context, organizationId, toolName, args);
     case "ERP_PAYROLL_READ": return payroll(context, organizationId, toolName, args);
     case "ERP_PROJECTS_READ": return projects(context, organizationId, toolName, args);

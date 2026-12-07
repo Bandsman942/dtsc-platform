@@ -43,9 +43,9 @@ const load = workflowTestLoader({
   },
   "@/lib/enterprise/module-access": {
     resolveEnterpriseModuleAccess: async ({ moduleCode, action, organizationId, userId }) => {
-      assert.ok(["FINANCE_CASH", "FINANCE_RECEIVABLES", "TASKS_OPERATIONS", "FINANCE_BUDGETS", "INVENTORY_LOGISTICS", "INTERNAL_REQUESTS"].includes(moduleCode));
-      assert.ok(["read", "write"].includes(action));
-      if (action === "write") {
+      assert.ok(["FINANCE_CASH", "FINANCE_RECEIVABLES", "TASKS_OPERATIONS", "FINANCE_BUDGETS", "INVENTORY_LOGISTICS", "INTERNAL_REQUESTS", "HUMAN_RESOURCES"].includes(moduleCode));
+      assert.ok(["read", "write", "manage"].includes(action));
+      if (action === "write" || action === "manage") {
         const member = await reader.organizationMember.findFirst({ where: { organizationId, userId, status: "ACTIVE", removedAt: null } });
         return { allowed: Boolean(member?.role === "OWNER" && actionAiAllowed), message: "QA module write decision" };
       }
@@ -62,6 +62,11 @@ const load = workflowTestLoader({
 const { runFinanceReadToolData } = load("@/lib/ai/tools/executors/finance");
 const { ERP_AI_TOOL_INPUT_SCHEMAS } = load("@/lib/ai/tools/erp-contract");
 const { readEnterpriseRadar, enterpriseRadarRuleSchema } = load("@/lib/ai/enterprise-radar");
+const { readHrAggregate } = load("@/lib/ai/tools/executors/hr-aggregates");
+assert.equal(ERP_AI_TOOL_INPUT_SCHEMAS.ERP_HR_AGGREGATES_READ.safeParse({}).success, true);
+for (const args of [{ employeeId: "other" }, { departmentId: "A" }, { periodDays: 30 }, { limit: 1 }]) {
+  assert.equal(ERP_AI_TOOL_INPUT_SCHEMAS.ERP_HR_AGGREGATES_READ.safeParse(args).success, false);
+}
 const { radarEnabled, radarSettingsInput, radarSettingsWithOptIn } = load("@/lib/enterprise-ai/radar-settings");
 const { enterpriseActionInputs, enterpriseActionDefinitions, enterpriseActionPreview, enterpriseActionOutput } = load("@/lib/ai/tools/enterprise-action-contract");
 const { prepareEnterpriseAction, executeEnterpriseActionCandidate } = load("@/lib/ai/tools/executors/enterprise-actions");
@@ -300,7 +305,40 @@ try {
     assert.deepEqual(revoked.data.sessions, []);
     assert.deepEqual(revoked.data.sessionAnalytics.totals, []);
 
+    await assert.rejects(readHrAggregate(context), /HR_AGGREGATE_ACCESS_DENIED/);
     await tx.organizationMember.update({ where: { id: membership.id }, data: { role: "OWNER" } });
+    const hrEmpty = await readHrAggregate(context);
+    assert.equal(hrEmpty.status, "EMPTY");
+    assert.equal(hrEmpty.data.active, 0);
+    async function seedHrEmployee(orgId, index, options = {}) {
+      const employee = await tx.enterpriseEmployee.create({ data: { organizationId: orgId, employeeNumber: "HR-QA-" + index, firstName: "Sensitive", lastName: "Fixture", displayName: "Sensitive Fixture " + index, hireDate: past, createdByUserId: user.id, baseCompensation: "98765", compensationCurrency: "CDF", ...options } });
+      return employee;
+    }
+    const employees = [];
+    for (let index = 0; index < 4; index++) employees.push(await seedHrEmployee(own.id, index));
+    const hrSmall = await readHrAggregate(context);
+    assert.equal(hrSmall.status, "AVAILABLE");
+    assert.equal(hrSmall.data.active, null);
+    assert.equal(hrSmall.data.withoutActiveContract, null);
+    for (let index = 4; index < 10; index++) employees.push(await seedHrEmployee(own.id, index));
+    await seedHrEmployee(own.id, 10, { archivedAt: past });
+    await seedHrEmployee(own.id, 11, { employmentStatus: "TERMINATED" });
+    await seedHrEmployee(foreign.id, 0);
+    for (const employee of employees.slice(0, 5)) {
+      await tx.enterpriseEmploymentContract.create({ data: { organizationId: own.id, employeeId: employee.id, reference: "HR-QA-" + employee.employeeNumber, contractType: "CDI", status: "ACTIVE", startDate: past, baseCompensation: "98765", compensationCurrency: "CDF", createdByUserId: user.id } });
+    }
+    const hrFull = await readHrAggregate(context);
+    assert.equal(hrFull.data.active, 10);
+    assert.equal(hrFull.data.withActiveContract, 5);
+    assert.equal(hrFull.data.withoutActiveContract, 5);
+    assert.equal(hrFull.data.suppressed, false);
+    assert.doesNotMatch(JSON.stringify(hrFull), /Sensitive Fixture|98765|HR-QA-/);
+    await tx.enterpriseEmploymentContract.updateMany({ where: { organizationId: own.id, employeeId: employees[0].id }, data: { archivedAt: past } });
+    const hrComplement = await readHrAggregate(context);
+    assert.equal(hrComplement.data.active, 10);
+    assert.equal(hrComplement.data.withActiveContract, null);
+    assert.equal(hrComplement.data.withoutActiveContract, null);
+    await assert.rejects(readHrAggregate({ ...context, organizationId: foreign.id }), /ORGANIZATION_CONTEXT_REQUIRED/);
     const stockRadar = await radar("STOCK_PHYSICAL_LOW", { args: { rule: "STOCK_PHYSICAL_LOW", limit: 25 } });
     assert.equal(stockRadar.total, 3);
     assert.deepEqual(stockRadar.items.map(item => [item.catalogCode, item.quantityOnHand, item.minimumQuantity, item.unitCode]), [["STOCK-EMPTY", "0", "1", "PCS"], ["STOCK-EQUAL", "1", "1", "PCS"], ["STOCK-LOW", "0.3", "1", "PCS"]]);
@@ -419,7 +457,7 @@ assert.equal(intelligenceProfileCodes.length, 8);
 const tool = (code, module, mode = "READ", contexts = ["ORGANIZATION"]) => ({ code, mode, contexts, requiredModuleCodes: [module] });
 const profileRegistry = [
   tool("ERP_RETAIL_POS_READ", "RETAIL_POS"), tool("ERP_RETAIL_CLOSE_READ", "RETAIL_DAILY_CLOSE"),
-  tool("ERP_HR_READ", "HUMAN_RESOURCES"), tool("ERP_PAYROLL_READ", "PAYROLL_OPERATIONS"),
+  tool("ERP_HR_READ", "HUMAN_RESOURCES"), tool("ERP_PAYROLL_READ", "PAYROLL_OPERATIONS"), tool("ERP_HR_AGGREGATES_READ", "HUMAN_RESOURCES"),
   tool("ERP_CATALOG_READ", "CATALOG"), tool("ERP_INVENTORY_READ", "INVENTORY_LOGISTICS", "MUTATE"),
   tool("ERP_SITES_READ", "SITES_WAREHOUSES", "READ", ["GLOBAL_CLIENT"]),
   tool("FINANCE_OVERVIEW_READ", "FINANCE_OVERVIEW"), tool("MCP_BRAVE_SEARCH_WEB", "PUBLIC"),
@@ -427,7 +465,8 @@ const profileRegistry = [
 const profileInput = { role: "MEMBER", sectorCode: "COMMERCE_RETAIL", accessibleModuleCodes: ["RETAIL_POS", "CATALOG", "INVENTORY_LOGISTICS", "SITES_WAREHOUSES", "HUMAN_RESOURCES", "PAYROLL_OPERATIONS", "FINANCE_OVERVIEW", "PUBLIC"], canUseReadTools: true, registry: profileRegistry };
 assert.deepEqual(intelligenceProfileBudget({ ...profileInput, code: "RETAIL" }).allowedToolCodes, ["ERP_CATALOG_READ", "ERP_RETAIL_POS_READ"]);
 assert.equal(intelligenceProfileBudget({ ...profileInput, code: "RETAIL", sectorCode: "HEALTH_CARE" }), null);
-assert.equal(intelligenceProfileBudget({ ...profileInput, code: "HR", role: "OWNER" }), null);
+assert.equal(intelligenceProfileBudget({ ...profileInput, code: "HR" }), null);
+assert.deepEqual(intelligenceProfileBudget({ ...profileInput, code: "HR", role: "OWNER" }).allowedToolCodes, ["ERP_HR_AGGREGATES_READ"]);
 assert.equal(intelligenceProfileBudget({ ...profileInput, code: "EXECUTIVE" }), null);
 assert.deepEqual(intelligenceProfileBudget({ ...profileInput, code: "HEALTH", sectorCode: "HEALTH_CARE" }).allowedToolCodes, ["ERP_CATALOG_READ"]);
 assert.equal(intelligenceProfileBudget({ ...profileInput, code: "FINANCE", canUseReadTools: false }), null);

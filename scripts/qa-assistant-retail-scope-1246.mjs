@@ -287,8 +287,16 @@ const profileSrc = readFileSync("lib/ai/agent/intelligence-profiles.ts", "utf8")
 const specialistAgent = readFileSync("app/api/enterprise/ai/agent/route.ts", "utf8");
 assert.match(profileSrc, /tool.mode === "READ"/);
 assert.match(profileSrc, /tool.requiredModuleCodes.every\(module => modules.has\(module\)\)/);
-assert.match(profileSrc, /HR: \{[^\n]*toolCodes: \[\]/);
+assert.match(profileSrc, /HR: \{[^\n]*toolCodes: \["ERP_HR_AGGREGATES_READ"\]/);
 assert.match(specialistAgent, /registry: AI_TOOL_REGISTRY/);
 assert.match(specialistAgent, /!specialist && \(preference\?\.useKnowledge/);
 assert.match(specialistAgent, /specialist \? undefined : data.content/);
 assert.match(specialistAgent, /allowedToolModes: \["READ"\], allowedToolCodes: specialist.allowedToolCodes/);
+
+const hrAggregate = readFileSync("lib/ai/tools/executors/hr-aggregates.ts", "utf8");
+assert.match(hrAggregate, /action: "manage"/);
+assert.match(hrAggregate, /!ai\?\.canUseReadTools \|\| !access\?\.canAdminister/);
+assert.match(hrAggregate, /role: \{ in: adminRoles \}/);
+assert.match(hrAggregate, /MIN_COHORT = 5/);
+assert.match(hrAggregate, /tx.enterpriseEmployee.count/);
+assert.doesNotMatch(hrAggregate, /enterpriseEmployee.findMany|baseCompensation|displayName|employeeNumber/);

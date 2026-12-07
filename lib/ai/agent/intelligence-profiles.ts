@@ -16,12 +16,12 @@ type ProfileDefinition = {
 };
 
 // A profile is an intersection with the canonical registry, never a grant.
-// The HR profile stays unavailable until a separately certified aggregate-only
-// reader exists. No profile offers clinical records or individual payroll.
+// HR uses only the dedicated aggregate reader. No profile offers clinical
+// records or individual payroll.
 export const intelligenceProfiles: Record<IntelligenceProfileCode, ProfileDefinition> = {
   FINANCE: { labelFr: "Finance", labelEn: "Finance", toolCodes: ["FINANCE_OVERVIEW_READ", "FINANCE_BUDGETS_READ", "FINANCE_RECEIVABLES_READ", "FINANCE_PAYABLES_READ", "FINANCE_PAYMENTS_READ", "FINANCE_TREASURY_READ", "FINANCE_CASH_READ", "FINANCE_BANK_READ", "FINANCE_RECONCILIATION_READ"], limitationFr: "Lecture des positions et flux autorisés, sans paiement.", limitationEn: "Authorized positions and flows only; no payments." },
   ACCOUNTING: { labelFr: "Comptabilité", labelEn: "Accounting", toolCodes: ["FINANCE_ACCOUNTING_READ", "FINANCE_TAX_READ", "FINANCE_CLOSE_READ", "FINANCE_STATEMENTS_READ", "FINANCE_ASSETS_READ", "FINANCE_INVENTORY_READ"], limitationFr: "Écritures et états autorisés, aucune écriture automatique.", limitationEn: "Authorized ledger and reports; no automatic posting." },
-  HR: { labelFr: "Ressources humaines", labelEn: "Human resources", toolCodes: [], adminOnly: true, limitationFr: "Indicateurs RH agrégés à certifier ; aucun dossier individuel ni paie nominative.", limitationEn: "Aggregate HR metrics pending certification; no individual records or named payroll." },
+  HR: { labelFr: "Ressources humaines", labelEn: "Human resources", toolCodes: ["ERP_HR_AGGREGATES_READ"], adminOnly: true, limitationFr: "Effectifs et couverture contractuelle agrégés ; petites cellules masquées, aucun dossier individuel ni paie nominative.", limitationEn: "Aggregate headcount and contract coverage; small cells suppressed, no individual records or named payroll." },
   RETAIL: { labelFr: "Retail", labelEn: "Retail", sectors: ["COMMERCE_RETAIL"], toolCodes: ["ERP_RETAIL_POS_READ", "ERP_RETAIL_FINANCIAL_TRACE_READ", "ERP_MOBILE_MONEY_READ", "ERP_TELCO_READ", "ERP_RETAIL_CLOSE_READ", "ERP_INVENTORY_READ", "ERP_CATALOG_READ"], limitationFr: "Périmètre boutique et modules sources conservés.", limitationEn: "Shop scope and source module permissions preserved." },
   SUPPLY_CHAIN: { labelFr: "Supply Chain", labelEn: "Supply chain", toolCodes: ["ERP_PROCUREMENT_READ", "ERP_CATALOG_READ", "ERP_SITES_READ", "ERP_INVENTORY_READ", "FINANCE_INVENTORY_READ"], limitationFr: "Stocks et achats autorisés ; pas de commande automatique.", limitationEn: "Authorized inventory and purchases; no automatic orders." },
   PROJECTS: { labelFr: "Projets", labelEn: "Projects", toolCodes: ["ERP_PROJECTS_READ", "ERP_TASKS_READ"], limitationFr: "Projets et tâches autorisés ; pas de feuilles de temps nominatives.", limitationEn: "Authorized projects and tasks; no named timesheets." },

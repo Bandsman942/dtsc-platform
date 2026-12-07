@@ -3315,3 +3315,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Consolidation de l’API Radar dans la route des paramètres IA existante ; correction du budget ROUTES-01 sans modifier les seuils.
 
 - Gouvernance IA : huit préréglages métier en lecture seule et intersection stricte des plafonds serveur (candidat non certifié).
+
+- Gouvernance IA : lecteur RH agrégé avec protection des petites cellules, registre canonique de 27 outils ERP READ ; intégration des profils et contrôle des plafonds serveur à certifier.

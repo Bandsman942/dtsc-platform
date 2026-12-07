@@ -24,6 +24,7 @@ export const ERP_AI_READ_SPECS = [
   { code: "ERP_CONTRACTS_READ", moduleCode: "CONTRACTS", label: "Contrats", description: "Lire les contrats autorisés, échéances, montants indicatifs et statuts." },
   { code: "ERP_INVENTORY_READ", moduleCode: "INVENTORY_LOGISTICS", label: "Stock & logistique", description: "Lire les niveaux de stock, disponibilités, seuils et mouvements autorisés." },
   { code: "ERP_HR_READ", moduleCode: "HUMAN_RESOURCES", label: "Ressources humaines", description: "Lire les informations professionnelles RH autorisées et les indicateurs d’effectif." },
+  { code: "ERP_HR_AGGREGATES_READ", moduleCode: "HUMAN_RESOURCES", label: "Indicateurs RH agrégés", description: "Lire uniquement les effectifs actifs et la couverture contractuelle agrégée actuelle. Administrateurs RH entreprise seulement, aucune personne ni salaire, aucun filtre, petites cellules masquées (null, jamais zéro)." },
   { code: "ERP_TIME_ATTENDANCE_READ", moduleCode: "TIME_ATTENDANCE", label: "Temps, présences & congés", description: "Lire les présences, feuilles de temps et congés autorisés." },
   { code: "ERP_PAYROLL_READ", moduleCode: "PAYROLL_OPERATIONS", label: "Paie opérationnelle", description: "Lire les runs de paie autorisés, effectifs, montants et statuts." },
   { code: "ERP_PROJECTS_READ", moduleCode: "PROJECTS_SERVICES", label: "Projets & services", description: "Lire les projets autorisés, progression, budgets indicatifs et risques." },
@@ -44,6 +45,7 @@ const inputSchema = z.object({
   limit: z.number().int().min(1).max(25).optional(),
 }).strict();
 
+const hrAggregateInputSchema = z.object({}).strict();
 const analyticsInputSchema = inputSchema.extend({
   currencyCode: z.string().regex(/^[A-Z]{3}$/).optional(),
   from: z.string().refine(isCivilDate).optional(),
@@ -119,8 +121,8 @@ const RETAIL_TRACE_INPUT_JSON_SCHEMA = {
 const OUTPUT_JSON_SCHEMA = { type: "object" } as const;
 
 export const ERP_AI_TOOL_INPUT_SCHEMAS = Object.fromEntries(
-  ERP_AI_READ_SPECS.map((spec) => [spec.code, spec.code === "ERP_RETAIL_FINANCIAL_TRACE_READ" ? retailTraceReadInputSchema : isRetailAnalytics(spec.code) ? posReadInputSchema : isCommercialAnalytics(spec.code) ? commercialReadInputSchema : inputSchema]),
-) as Record<ErpAiReadToolCode, typeof inputSchema | typeof posReadInputSchema | typeof commercialReadInputSchema | typeof retailTraceReadInputSchema>;
+  ERP_AI_READ_SPECS.map((spec) => [spec.code, spec.code === "ERP_HR_AGGREGATES_READ" ? hrAggregateInputSchema : spec.code === "ERP_RETAIL_FINANCIAL_TRACE_READ" ? retailTraceReadInputSchema : isRetailAnalytics(spec.code) ? posReadInputSchema : isCommercialAnalytics(spec.code) ? commercialReadInputSchema : inputSchema]),
+) as Record<ErpAiReadToolCode, typeof inputSchema | typeof posReadInputSchema | typeof commercialReadInputSchema | typeof retailTraceReadInputSchema | typeof hrAggregateInputSchema>;
 
 export const ERP_AI_TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
   ERP_AI_READ_SPECS.map((spec) => [spec.code, outputSchema]),
@@ -134,7 +136,7 @@ export const ERP_AI_TOOL_DEFINITIONS: AiToolDefinition[] = ERP_AI_READ_SPECS.map
   code: spec.code,
   labelKey: `ai.tools.erp.${spec.moduleCode.toLowerCase()}.label`,
   descriptionKey: spec.description,
-  inputSchema: spec.code === "ERP_RETAIL_FINANCIAL_TRACE_READ" ? RETAIL_TRACE_INPUT_JSON_SCHEMA : isRetailAnalytics(spec.code) ? POS_INPUT_JSON_SCHEMA : isCommercialAnalytics(spec.code) ? ANALYTICS_INPUT_JSON_SCHEMA : INPUT_JSON_SCHEMA,
+  inputSchema: spec.code === "ERP_HR_AGGREGATES_READ" ? { type: "object", properties: {}, additionalProperties: false } : spec.code === "ERP_RETAIL_FINANCIAL_TRACE_READ" ? RETAIL_TRACE_INPUT_JSON_SCHEMA : isRetailAnalytics(spec.code) ? POS_INPUT_JSON_SCHEMA : isCommercialAnalytics(spec.code) ? ANALYTICS_INPUT_JSON_SCHEMA : INPUT_JSON_SCHEMA,
   outputSchema: OUTPUT_JSON_SCHEMA,
   contexts: ["ORGANIZATION"],
   requiredModuleCodes: [spec.moduleCode],
