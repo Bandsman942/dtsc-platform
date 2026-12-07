@@ -4,15 +4,20 @@ import type { AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 import { prisma } from "@/lib/prisma";
+import { enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
+import { enterpriseBudgetVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
+import { getBudgetRegisterPositions } from "@/lib/enterprise/finance/commitments";
 
 export const enterpriseRadarRuleSchema = z.object({
-  rule: z.enum(["CASH_PENDING_QUALIFICATION", "OVERDUE_RECEIVABLES"]),
+  rule: z.enum(["CASH_PENDING_QUALIFICATION", "OVERDUE_RECEIVABLES", "OVERDUE_TASKS", "BUDGET_NEGATIVE_AVAILABLE"]),
   limit: z.number().int().min(1).max(25).default(12),
 }).strict();
 
 const moduleByRule = {
   CASH_PENDING_QUALIFICATION: "FINANCE_CASH",
   OVERDUE_RECEIVABLES: "FINANCE_RECEIVABLES",
+  OVERDUE_TASKS: "TASKS_OPERATIONS",
+  BUDGET_NEGATIVE_AVAILABLE: "FINANCE_BUDGETS",
 } as const;
 
 /**
@@ -40,8 +45,80 @@ export async function readEnterpriseRadar(input: {
     organizationId, userId: context.userId, moduleCode: moduleByRule[args.rule], action: "read",
   });
   if (!access.allowed) throw new Error("RADAR_MODULE_ACCESS_DENIED");
+  // These two modules have object-level visibility in addition to module access.
+  const taskAccess = args.rule === "OVERDUE_TASKS"
+    ? await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" }) : null;
+  const budgetAccess = args.rule === "BUDGET_NEGATIVE_AVAILABLE"
+    ? await getEnterpriseFinanceAccess({ session: context.session, organizationId, moduleCode: "FINANCE_BUDGETS", action: "read" }) : null;
+  if ((args.rule === "OVERDUE_TASKS" && !taskAccess) || (args.rule === "BUDGET_NEGATIVE_AVAILABLE" && !budgetAccess)) {
+    throw new Error("RADAR_OBJECT_ACCESS_DENIED");
+  }
   const asOf = new Date();
   return prisma.$transaction(async tx => {
+    if (args.rule === "OVERDUE_TASKS") {
+      const member = await tx.organizationMember.findFirst({ where: { organizationId, userId: context.userId, status: "ACTIVE", removedAt: null }, select: { id: true } });
+      if (!member || !taskAccess) throw new Error("RADAR_OBJECT_ACCESS_DENIED");
+      const where: Prisma.EnterpriseTaskWhereInput = {
+        AND: [enterpriseTaskVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: taskAccess.canSeeAll }),
+          { dueAt: { lt: asOf }, status: { in: ["TODO", "IN_PROGRESS", "BLOCKED"] } }],
+      };
+      const [total, rows] = await Promise.all([
+        tx.enterpriseTask.count({ where }),
+        tx.enterpriseTask.findMany({ where, orderBy: [{ dueAt: "asc" }, { id: "asc" }], take: args.limit,
+          select: { id: true, title: true, priority: true, status: true, dueAt: true } }),
+      ]);
+      return {
+        rule: args.rule, asOf: asOf.toISOString(), total, truncated: total > rows.length,
+        scope: taskAccess.canSeeAll ? "ORGANIZATION" : "OWN_OR_ASSIGNED",
+        source: "EnterpriseTask", timeBasis: "CURRENT_OVERDUE_OPEN_TASKS",
+        items: rows.map(row => ({ reference: row.id, title: row.title, priority: row.priority, status: row.status, dueAt: row.dueAt?.toISOString() ?? null })),
+        businessRecordsChanged: false as const,
+      };
+    }
+    if (args.rule === "BUDGET_NEGATIVE_AVAILABLE") {
+      if (!budgetAccess) throw new Error("RADAR_OBJECT_ACCESS_DENIED");
+      // No certified shop-level budget projection exists: fail closed rather
+      // than attribute enterprise commitments/expenses to the user's shop.
+      const sites = await retailFinanceReadSiteScope(organizationId, context.userId, "VIEW_SALES", tx);
+      if (sites !== null) throw new Error("RADAR_BUDGET_SITE_SCOPE_UNAVAILABLE");
+      const visibility = enterpriseBudgetVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: budgetAccess.canSeeAll });
+      const where: Prisma.EnterpriseBudgetWhereInput = {
+        AND: [visibility, { status: "ACTIVE", periodStart: { lte: asOf }, periodEnd: { gte: asOf } }],
+      };
+      const items: Array<{ reference: string; currencyCode: string; scenarioCode: string; versionNumber: number; planned: string; committedRemaining: string; actual: string; available: string }> = [];
+      let total = 0;
+      let scanned = 0;
+      let after: string | undefined;
+      // Scan all eligible budgets in bounded batches, using the exact same
+      // per-line positions as the canonical budget register; never sum versions.
+      while (true) {
+        const budgets: Array<{ id: string; reference: string; currency: string; scenarioCode: string; versionNumber: number }> = await tx.enterpriseBudget.findMany({
+          where: { AND: [where, ...(after ? [{ id: { gt: after } }] : [])] },
+          orderBy: { id: "asc" }, take: 50,
+          select: { id: true, reference: true, currency: true, scenarioCode: true, versionNumber: true },
+        });
+        if (!budgets.length) break;
+        scanned += budgets.length;
+        const positions = await getBudgetRegisterPositions(tx, organizationId, budgets.map(budget => budget.id));
+        for (const budget of budgets) {
+          const position = positions.get(budget.id);
+          if (!position || !position.available.isNegative()) continue;
+          total++;
+          if (items.length < args.limit) items.push({
+            reference: budget.reference, currencyCode: budget.currency, scenarioCode: budget.scenarioCode, versionNumber: budget.versionNumber,
+            planned: position.planned.toFixed(), committedRemaining: position.committedRemaining.toFixed(), actual: position.actual.toFixed(), available: position.available.toFixed(),
+          });
+        }
+        if (budgets.length < 50) break;
+        after = budgets[budgets.length - 1].id;
+      }
+      return {
+        rule: args.rule, asOf: asOf.toISOString(), total, scanned, truncated: total > items.length,
+        scope: budgetAccess.canSeeAll ? "ORGANIZATION" : "OWN_BUDGETS",
+        source: "CANONICAL_BUDGET_REGISTER_POSITIONS", timeBasis: "CURRENT_ACTIVE_BUDGET_PERIOD",
+        items, businessRecordsChanged: false as const,
+      };
+    }
     if (args.rule === "CASH_PENDING_QUALIFICATION") {
       const sites = await retailFinanceReadSiteScope(organizationId, context.userId, "CLOSE_CASH", tx);
       const where: Prisma.EnterpriseCashDiscrepancyWhereInput = {
@@ -92,5 +169,5 @@ export async function readEnterpriseRadar(input: {
       items: rows.map(row => ({ reference: row.salesInvoice.number, amount: row.outstandingAmount.toFixed(), currencyCode: row.currencyCode, dueDate: row.dueDate?.toISOString() ?? null })),
       businessRecordsChanged: false as const,
     };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 15_000 });
 }

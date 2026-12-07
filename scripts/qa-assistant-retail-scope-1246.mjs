@@ -213,3 +213,21 @@ assert.doesNotMatch(radarCandidate, /\.(create|update|delete|upsert)\(/);
 for (const path of ["lib/ai/tool-registry.ts", "lib/ai/tools/executors/index.ts", "lib/ai/agent/tools.ts"]) {
   assert.doesNotMatch(readFileSync(path, "utf8"), /@\/lib\/ai\/enterprise-radar/);
 }
+
+// L1: match the canonical Core V2 row-level visibility for each reader.
+for (const [name, next, helper] of [
+  ["tasks", "requests", "enterpriseTaskVisibilityWhere"],
+  ["requests", "approvals", "enterpriseRequestVisibilityWhere"],
+  ["approvals", "meetings", "enterpriseApprovalVisibilityWhere"],
+  ["meetings", "workflows", "enterpriseMeetingVisibilityWhere"],
+]) {
+  const reader = section(name, next);
+  assert.match(reader, /getEnterpriseCoreV2Access\(/);
+  assert.ok(reader.includes(helper + "({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll })"));
+  assert.doesNotMatch(reader, /where: \{ organizationId, archivedAt: null/);
+}
+assert.match(radarCandidate, /enterpriseTaskVisibilityWhere\(/);
+assert.match(radarCandidate, /enterpriseBudgetVisibilityWhere\(/);
+assert.match(radarCandidate, /getBudgetRegisterPositions\(tx, organizationId,/);
+assert.match(radarCandidate, /if \(sites !== null\) throw new Error\("RADAR_BUDGET_SITE_SCOPE_UNAVAILABLE"\)/);
+assert.match(radarCandidate, /position.available.isNegative\(\)/);

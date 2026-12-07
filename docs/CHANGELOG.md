@@ -3305,4 +3305,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Documentation et QA : voir `docs/HOTFIX_1221_KIN_FOREX_RETAIL_TICKET2.md` et `docs/OWNER_E2E_1221_KIN_FOREX_TICKET2.md`.
 - **Non fusionné : attendre CI et E2E final propriétaire.**
 
-- Enterprise Radar (candidat interne non exposé) : deux règles déterministes sans mutation, avec périmètre canonique et fixture PostgreSQL étendue ; consentement persistant encore requis.
+- Enterprise Radar (candidat interne non exposé) : quatre règles déterministes (caisse, créances, tâches, budgets), sans mutation, avec périmètre canonique et fixture PostgreSQL étendue ; consentement persistant encore requis.
+- Lectures IA Core V2 : visibilité canonique des tâches, demandes, validations et réunions.

@@ -24,12 +24,19 @@ const load = workflowTestLoader({
   },
   "@/lib/enterprise/accounting/finance-readiness-service": {},
   "@/lib/enterprise/accounting/inventory-historical-valuation": {},
-  "@/lib/enterprise/finance/access": {},
+  "@/lib/enterprise-sector-templates": {
+    requireEnterpriseMembership: async (session, organizationId) => reader.organizationMember.findFirst({ where: { organizationId, userId: session.userId, status: "ACTIVE", removedAt: null } }),
+  },
   "@/lib/enterprise/module-access": {
     resolveEnterpriseModuleAccess: async ({ moduleCode, action }) => {
-      assert.ok(["FINANCE_CASH", "FINANCE_RECEIVABLES"].includes(moduleCode));
+      assert.ok(["FINANCE_CASH", "FINANCE_RECEIVABLES", "TASKS_OPERATIONS", "FINANCE_BUDGETS"].includes(moduleCode));
       assert.equal(action, "read");
       return { allowed: radarModuleAllowed };
+    },
+    resolveEnterpriseModuleCapabilities: async ({ organizationId, userId }) => {
+      const member = await reader.organizationMember.findFirst({ where: { organizationId, userId, status: "ACTIVE", removedAt: null } });
+      const admin = member?.role === "OWNER";
+      return { canRead: radarModuleAllowed && Boolean(member), canApprove: admin, canManage: admin, canSubmit: false, canWrite: false, canCreate: false };
     },
   },
   "@/lib/enterprise/workflows/domain-events": {},
@@ -186,6 +193,35 @@ try {
     assert.equal(overdue.truncated, true);
     assert.deepEqual(overdue.totalsByCurrency.map(row => [row.currencyCode, row.amount, row.count]), [["CDF", "0.3", 2], ["USD", "2", 1]]);
 
+    const peer = await tx.user.create({ data: { name: "QA radar peer", email: `qa-radar-peer-${tag}@example.test`, passwordHash: "disabled-test-fixture" } });
+    await tx.organizationMember.create({ data: { organizationId: own.id, userId: peer.id, role: "MEMBER", status: "ACTIVE" } });
+    await tx.enterpriseTask.createMany({ data: [
+      { organizationId: own.id, title: "OWN OVERDUE", createdByUserId: user.id, dueAt: past },
+      { organizationId: own.id, title: "ASSIGNED OVERDUE", createdByUserId: peer.id, assignedToUserId: user.id, dueAt: past, status: "BLOCKED" },
+      { organizationId: own.id, title: "PEER PRIVATE", createdByUserId: peer.id, dueAt: past },
+      { organizationId: own.id, title: "DONE", createdByUserId: user.id, dueAt: past, status: "DONE" },
+      { organizationId: own.id, title: "FUTURE", createdByUserId: user.id, dueAt: future },
+      { organizationId: own.id, title: "ARCHIVED", createdByUserId: user.id, dueAt: past, archivedAt: past },
+      { organizationId: foreign.id, title: "FOREIGN", createdByUserId: user.id, dueAt: past },
+    ] });
+    const taskRadar = await radar("OVERDUE_TASKS", { args: { rule: "OVERDUE_TASKS", limit: 25 } });
+    assert.equal(taskRadar.scope, "OWN_OR_ASSIGNED");
+    assert.equal(taskRadar.total, 2);
+    assert.deepEqual(taskRadar.items.map(item => item.title).sort(), ["ASSIGNED OVERDUE", "OWN OVERDUE"]);
+    await assert.rejects(radar("BUDGET_NEGATIVE_AVAILABLE"), /RADAR_BUDGET_SITE_SCOPE_UNAVAILABLE/);
+    async function seedBudget({ organizationId = own.id, reference, planned, actual, committed = "0", realized = "0", released = "0", status = "ACTIVE", currency = "CDF", periodStart = past, periodEnd = future }) {
+      const budget = await tx.enterpriseBudget.create({ data: { organizationId, reference, title: reference, status, currency, periodStart, periodEnd, createdByUserId: user.id } });
+      const line = await tx.enterpriseBudgetLine.create({ data: { organizationId, budgetId: budget.id, name: reference, plannedAmount: planned } });
+      await tx.enterpriseBudgetCommitment.create({ data: { organizationId, budgetLineId: line.id, sourceEntityType: "QA", sourceEntityId: reference, committedAmount: committed, realizedAmount: realized, releasedAmount: released } });
+      await tx.enterpriseExpense.create({ data: { organizationId, reference, title: reference, status: "APPROVED", expenseDate: past, currency, amount: actual, budgetLineId: line.id, requestedByUserId: user.id, createdByUserId: user.id } });
+    }
+    await seedBudget({ reference: "RADAR-NEGATIVE-CDF", planned: "10", actual: "8", committed: "5", realized: "1", released: "1" });
+    await seedBudget({ reference: "RADAR-NEGATIVE-USD", currency: "USD", planned: "10", actual: "11" });
+    await seedBudget({ reference: "RADAR-ZERO", planned: "10", actual: "10" });
+    await seedBudget({ reference: "RADAR-DRAFT", planned: "1", actual: "10", status: "DRAFT" });
+    await seedBudget({ reference: "RADAR-EXPIRED", planned: "1", actual: "10", periodStart: new Date(past.getTime() - 86_400_000), periodEnd: past });
+    await seedBudget({ organizationId: foreign.id, reference: "RADAR-FOREIGN", planned: "1", actual: "999" });
+
     await assert.rejects(run(foreign.id), /RETAIL_SITE_ACCESS_DENIED/);
     await assert.rejects(runFinanceReadToolData({
       toolName: "FINANCE_CASH_READ",
@@ -202,6 +238,11 @@ try {
     assert.deepEqual(revoked.data.sessionAnalytics.totals, []);
 
     await tx.organizationMember.update({ where: { id: membership.id }, data: { role: "OWNER" } });
+    const budgetRadar = await radar("BUDGET_NEGATIVE_AVAILABLE", { args: { rule: "BUDGET_NEGATIVE_AVAILABLE", limit: 25 } });
+    assert.equal(budgetRadar.total, 2);
+    assert.equal(budgetRadar.scanned, 3);
+    assert.deepEqual(budgetRadar.items.map(item => [item.reference, item.currencyCode, item.available]).sort(), [["RADAR-NEGATIVE-CDF", "CDF", "-1"], ["RADAR-NEGATIVE-USD", "USD", "-1"]]);
+    assert.equal((await radar("OVERDUE_TASKS")).total, 3);
     const ownerRadar = await radar("OVERDUE_RECEIVABLES");
     assert.equal(ownerRadar.total, 5);
     assert.deepEqual(ownerRadar.totalsByCurrency.map(row => [row.currencyCode, row.amount, row.count]), [["CDF", "143.3", 4], ["USD", "2", 1]]);

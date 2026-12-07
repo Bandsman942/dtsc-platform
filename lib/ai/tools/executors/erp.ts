@@ -8,6 +8,7 @@ import {
 } from "@/lib/ai/tools/erp-contract";
 import { serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
+import { enterpriseTaskVisibilityWhere, enterpriseRequestVisibilityWhere, enterpriseApprovalVisibilityWhere, enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { commercialAmountTotals, commercialStatusCount } from "@/lib/enterprise/common/analytics";
 import {
   enterpriseDocumentVisibilityWhere,
@@ -92,36 +93,40 @@ async function commonAccess(context: AiToolRuntimeContext, organizationId: strin
 }
 
 async function tasks(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "TASKS_OPERATIONS");
+  const access = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
+  if (!access) throw new Error("TASKS_OPERATIONS_ACCESS_DENIED");
+  const visibility = enterpriseTaskVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start } = windowFor(args);
   const items = await prisma.enterpriseTask.findMany({
-    where: { organizationId, archivedAt: null, createdAt: { gte: start } },
+    where: { ...visibility, createdAt: { gte: start } },
     orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
     take: limit,
     select: { taskType: true, title: true, description: true, status: true, priority: true, startAt: true, dueAt: true, completedAt: true, sourceModule: true, createdAt: true },
   });
-  const open = await prisma.enterpriseTask.count({ where: { organizationId, archivedAt: null, status: { in: ["TODO", "IN_PROGRESS", "BLOCKED"] } } });
+  const open = await prisma.enterpriseTask.count({ where: { ...visibility, status: { in: ["TODO", "IN_PROGRESS", "BLOCKED"] } } });
   return output(toolName, items.length, `${items.length} tâche(s) récente(s) lue(s); ${open} tâche(s) restent ouvertes.`, { open, items });
 }
 
 async function requests(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "INTERNAL_REQUESTS");
+  const access = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "INTERNAL_REQUESTS", action: "read" });
+  if (!access) throw new Error("INTERNAL_REQUESTS_ACCESS_DENIED");
+  const visibility = enterpriseRequestVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start } = windowFor(args);
   const items = await prisma.enterpriseRequest.findMany({
-    where: { organizationId, archivedAt: null, createdAt: { gte: start } },
+    where: { ...visibility, createdAt: { gte: start } },
     orderBy: { createdAt: "desc" },
     take: limit,
     select: { requestType: true, title: true, description: true, priority: true, status: true, dueAt: true, sourceModule: true, createdAt: true, closedAt: true },
   });
-  const open = await prisma.enterpriseRequest.count({ where: { organizationId, archivedAt: null, status: { in: ["SUBMITTED", "IN_REVIEW", "IN_PROGRESS", "PENDING", "BLOCKED"] } } });
+  const open = await prisma.enterpriseRequest.count({ where: { ...visibility, status: { in: ["SUBMITTED", "IN_REVIEW", "IN_PROGRESS", "PENDING", "BLOCKED"] } } });
   return output(toolName, items.length, `${items.length} demande(s) récente(s) lue(s); ${open} restent ouvertes.`, { open, items });
 }
 
 async function approvals(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  const access = await commonAccess(context, organizationId, "VALIDATIONS");
+  const access = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "VALIDATIONS", action: "read" });
+  if (!access) throw new Error("VALIDATIONS_ACCESS_DENIED");
   const { limit, start } = windowFor(args);
-  const viewerScope = access.canManage ? {} : { OR: [{ approverUserId: context.userId }, { requestedByUserId: context.userId }] };
-  const where = { organizationId, archivedAt: null, requestedAt: { gte: start }, ...viewerScope };
+  const where = { ...enterpriseApprovalVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll }), requestedAt: { gte: start } };
   const items = await prisma.enterpriseApproval.findMany({
     where,
     orderBy: { requestedAt: "desc" },
@@ -133,10 +138,12 @@ async function approvals(context: AiToolRuntimeContext, organizationId: string, 
 }
 
 async function meetings(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "MEETINGS");
+  const access = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "MEETINGS", action: "read" });
+  if (!access) throw new Error("MEETINGS_ACCESS_DENIED");
+  const visibility = enterpriseMeetingVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start, end } = windowFor(args);
   const items = await prisma.enterpriseMeeting.findMany({
-    where: { organizationId, archivedAt: null, startAt: { gte: start, lte: end } },
+    where: { ...visibility, startAt: { gte: start, lte: end } },
     orderBy: { startAt: "desc" },
     take: limit,
     select: {
@@ -151,7 +158,7 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
       decisions: { orderBy: { decidedAt: "desc" }, take: 8, select: { title: true, description: true, decidedAt: true } },
     },
   });
-  const upcoming = await prisma.enterpriseMeeting.count({ where: { organizationId, archivedAt: null, status: "SCHEDULED", startAt: { gte: new Date() } } });
+  const upcoming = await prisma.enterpriseMeeting.count({ where: { ...visibility, status: "SCHEDULED", startAt: { gte: new Date() } } });
   return output(toolName, items.length, `${items.length} réunion(s) dans la période; ${upcoming} réunion(s) sont planifiées à venir.`, { upcoming, items });
 }
 
