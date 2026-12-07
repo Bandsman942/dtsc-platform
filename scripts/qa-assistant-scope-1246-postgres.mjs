@@ -451,7 +451,13 @@ try {
 console.log("QA #1246 cash in PostgreSQL: revocation, tenant, shop, pagination, dates and exact CDF/USD totals PASS.");
 
 // Pure governance proof; no model/provider invocation, no live tenant access.
-const { intelligenceProfileBudget, intelligenceProfileCodes } = load("@/lib/ai/agent/intelligence-profiles");
+const { intelligenceProfileBudget, intelligenceProfileCodes, resolveConversationIntelligenceProfile } = load("@/lib/ai/agent/intelligence-profiles");
+assert.deepEqual(resolveConversationIntelligenceProfile(null), { ok: true, code: null });
+assert.deepEqual(resolveConversationIntelligenceProfile(null, "HR"), { ok: false });
+assert.deepEqual(resolveConversationIntelligenceProfile("HR"), { ok: true, code: "HR" });
+assert.deepEqual(resolveConversationIntelligenceProfile("HR", "HR"), { ok: true, code: "HR" });
+assert.deepEqual(resolveConversationIntelligenceProfile("HR", "FINANCE"), { ok: false });
+assert.deepEqual(resolveConversationIntelligenceProfile("UNKNOWN"), { ok: false });
 const { resolveAiAgentBudget } = load("@/lib/ai/agent/policy");
 assert.equal(intelligenceProfileCodes.length, 8);
 const tool = (code, module, mode = "READ", contexts = ["ORGANIZATION"]) => ({ code, mode, contexts, requiredModuleCodes: [module] });

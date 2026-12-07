@@ -1096,3 +1096,5 @@ Radar utilise la route existante `/api/enterprise/ai/settings?feature=radar` (GE
 Profils métier IA (candidat) : sélection explicite de périmètres de lecture sur le moteur Agent existant, intersection des outils avec modules, secteur, rôle et droits effectifs. RH non disponible avant certification agrégée ; santé non clinique. Plafonds serveur appliqués aux modes et codes d’outils. Aucune exposition UI certifiée.
 
 Le profil RH utilise ERP_HR_AGGREGATES_READ : effectifs actifs et couverture contractuelle, sans filtre individuel, accès administrateur et gestion RH vérifiés, petites cellules et compléments masqués. Les valeurs nulles représentent des données masquées, non des zéros. Aucun dossier nominatif ni salaire. Certification candidate à exécuter.
+
+Profil métier persisté au niveau de la conversation : nouvelle colonne nullable additive, sélection immuable et droits recalculés à chaque tour ; aucun basculement implicite vers le chat général, recherche publique désactivée, historique non réinjecté pour éviter les résultats périmés. Tests à certifier.

@@ -673,6 +673,7 @@ model EnterpriseAiConversation {
   id             String                 @id @default(cuid())
   organizationId String
   assistantId    String
+  intelligenceProfileCode String?
   userId         String
   title          String                 @default("Nouvelle conversation")
   projectName    String?

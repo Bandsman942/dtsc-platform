@@ -50,3 +50,12 @@ export function intelligenceProfileBudget(input: {
   if (!codes.length) return null;
   return { allowedToolModes: ["READ"] as const, allowedToolCodes: Array.from(new Set(codes)).sort() };
 }
+
+/** A persisted specialist conversation may never widen its scope by omitting
+ * or changing the requested preset. Unknown stored values fail closed. */
+export function resolveConversationIntelligenceProfile(stored: string | null, requested?: IntelligenceProfileCode): { ok: true; code: IntelligenceProfileCode | null } | { ok: false } {
+  if (stored === null) return requested ? { ok: false } : { ok: true, code: null };
+  const parsed = intelligenceProfileSchema.safeParse(stored);
+  if (!parsed.success || (requested !== undefined && requested !== parsed.data)) return { ok: false };
+  return { ok: true, code: parsed.data };
+}

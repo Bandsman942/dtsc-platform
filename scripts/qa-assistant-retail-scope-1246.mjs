@@ -300,3 +300,9 @@ assert.match(hrAggregate, /role: \{ in: adminRoles \}/);
 assert.match(hrAggregate, /MIN_COHORT = 5/);
 assert.match(hrAggregate, /tx.enterpriseEmployee.count/);
 assert.doesNotMatch(hrAggregate, /enterpriseEmployee.findMany|baseCompensation|displayName|employeeNumber/);
+
+assert.match(specialistAgent, /intelligenceProfileCode: data.intelligenceProfile \|\| null/);
+assert.match(specialistAgent, /resolveConversationIntelligenceProfile\(conversation.intelligenceProfileCode, data.intelligenceProfile\)/);
+assert.match(specialistAgent, /const previousMessages = specialist \? \[\] :/);
+assert.match(readFileSync("app/api/enterprise/ai/chat/route.ts", "utf8"), /conversation.intelligenceProfileCode !== null/);
+assert.match(readFileSync("lib/ai/agent/resume.ts", "utf8"), /conversation.intelligenceProfileCode !== null/);
