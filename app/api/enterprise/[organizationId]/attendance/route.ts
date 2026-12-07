@@ -8,6 +8,7 @@ import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
 import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
 import { createEnterpriseAttendance } from "@/lib/enterprise/hr-payroll/time-attendance";
 import { attendanceCreateSchema } from "@/lib/enterprise/hr-payroll/time-schemas";
+import { enterpriseAttendanceReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -36,7 +37,7 @@ export async function GET(req: Request, { params }: Params) {
     getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_ATTENDANCE", action: "manage" }),
     getActiveEnterpriseSelfEmployee(session, organizationId),
   ]);
-  const actorScope: Prisma.EnterpriseAttendanceWhereInput = manageAccess ? {} : { employeeId: selfEmployee?.id || "__none__" };
+  const actorScope = enterpriseAttendanceReadScope(Boolean(manageAccess), selfEmployee?.id);
   const where: Prisma.EnterpriseAttendanceWhereInput = { organizationId, ...businessDateFilter, ...(employeeId ? { employeeId } : {}), ...(status ? { status } : {}), ...actorScope };
   const [items, total, present, absent] = await Promise.all([
     prisma.enterpriseAttendance.findMany({ where, orderBy: [{ attendanceDate: "desc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize, include: { employee: { select: { id: true, employeeNumber: true, displayName: true, siteId: true } } } }),

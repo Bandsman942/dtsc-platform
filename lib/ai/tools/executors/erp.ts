@@ -16,6 +16,8 @@ import {
   enterpriseReportVisibilityWhere,
   getEnterpriseFinanceAccess,
 } from "@/lib/enterprise/finance/access";
+import { enterpriseAttendanceReadScope, enterpriseEmployeeApprovalReadScope, enterprisePayrollRunReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
+import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
 import { prisma } from "@/lib/prisma";
 import { retailSitesForCapability, retailFinanceReadSiteScope, retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access";
 import { mobileMoneyOperationReadScope } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
@@ -379,11 +381,12 @@ async function inventory(context: AiToolRuntimeContext, organizationId: string, 
 }
 
 async function hr(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "HUMAN_RESOURCES");
+  const access = await commonAccess(context, organizationId, "HUMAN_RESOURCES");
+  const compensation = { baseCompensation: access.canAdminister, compensationCurrency: access.canAdminister };
   const { limit } = windowFor(args);
   const items = await prisma.enterpriseEmployee.findMany({
     where: { organizationId, archivedAt: null }, orderBy: [{ employmentStatus: "asc" }, { displayName: "asc" }], take: limit,
-    select: { employeeNumber: true, displayName: true, positionCode: true, departmentId: true, siteId: true, hireDate: true, terminationDate: true, employmentStatus: true, employmentType: true, baseCompensation: true, compensationCurrency: true, contracts: { where: { archivedAt: null, status: "ACTIVE" }, orderBy: { versionNumber: "desc" }, take: 1, select: { reference: true, contractType: true, status: true, startDate: true, endDate: true, jobTitle: true, baseCompensation: true, compensationCurrency: true, payFrequency: true, standardHoursPerWeek: true } } },
+    select: { employeeNumber: true, displayName: true, positionCode: true, departmentId: true, siteId: true, hireDate: true, terminationDate: true, employmentStatus: true, employmentType: true, ...compensation, contracts: { where: { archivedAt: null, status: "ACTIVE" }, orderBy: { versionNumber: "desc" }, take: 1, select: { reference: true, contractType: true, status: true, startDate: true, endDate: true, jobTitle: true, ...compensation, payFrequency: access.canAdminister, standardHoursPerWeek: true } } },
   });
   const [active, withoutContract] = await Promise.all([
     prisma.enterpriseEmployee.count({ where: { organizationId, archivedAt: null, employmentStatus: "ACTIVE" } }),
@@ -393,21 +396,42 @@ async function hr(context: AiToolRuntimeContext, organizationId: string, toolNam
 }
 
 async function timeAttendance(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "TIME_ATTENDANCE");
+  const access = await commonAccess(context, organizationId, "TIME_ATTENDANCE");
+  const { session } = context;
+  const [approvalAccess, selfEmployee] = await Promise.all([
+    getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_ATTENDANCE", action: "approve", includeMutationCapabilities: false }),
+    getActiveEnterpriseSelfEmployee(session, organizationId),
+  ]);
+  const attendanceScope = enterpriseAttendanceReadScope(access.canAdminister, selfEmployee?.id);
+  const employeeApprovalScope = enterpriseEmployeeApprovalReadScope({
+    canManage: access.canAdminister,
+    selfEmployeeId: selfEmployee?.id,
+    approverUserId: approvalAccess ? session.userId : undefined,
+  });
   const { limit, start, end } = windowFor(args);
   const [attendance, leaves, timesheets] = await Promise.all([
-    prisma.enterpriseAttendance.findMany({ where: { organizationId, attendanceDate: { gte: start, lte: end } }, orderBy: { attendanceDate: "desc" }, take: limit, select: { attendanceDate: true, observedStartAt: true, observedEndAt: true, status: true, source: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
-    prisma.enterpriseLeaveRequest.findMany({ where: { organizationId, archivedAt: null, startDate: { lte: end }, endDate: { gte: start } }, orderBy: { startDate: "desc" }, take: limit, select: { reference: true, leaveType: true, startDate: true, endDate: true, partialDay: true, status: true, submittedAt: true, decidedAt: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
-    prisma.enterpriseTimesheet.findMany({ where: { organizationId, archivedAt: null, periodEnd: { gte: start }, periodStart: { lte: end } }, orderBy: { periodEnd: "desc" }, take: limit, select: { reference: true, periodStart: true, periodEnd: true, status: true, totalDeclaredMinutes: true, totalApprovedMinutes: true, submittedAt: true, approvedAt: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
+    prisma.enterpriseAttendance.findMany({ where: { organizationId, ...attendanceScope, attendanceDate: { gte: start, lte: end } }, orderBy: { attendanceDate: "desc" }, take: limit, select: { attendanceDate: true, observedStartAt: true, observedEndAt: true, status: true, source: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
+    prisma.enterpriseLeaveRequest.findMany({ where: { organizationId, ...employeeApprovalScope, archivedAt: null, startDate: { lte: end }, endDate: { gte: start } }, orderBy: { startDate: "desc" }, take: limit, select: { reference: true, leaveType: true, startDate: true, endDate: true, partialDay: true, status: true, submittedAt: true, decidedAt: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
+    prisma.enterpriseTimesheet.findMany({ where: { organizationId, ...employeeApprovalScope, archivedAt: null, periodEnd: { gte: start }, periodStart: { lte: end } }, orderBy: { periodEnd: "desc" }, take: limit, select: { reference: true, periodStart: true, periodEnd: true, status: true, totalDeclaredMinutes: true, totalApprovedMinutes: true, submittedAt: true, approvedAt: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
   ]);
   return output(toolName, attendance.length + leaves.length + timesheets.length, `${attendance.length} présence(s), ${leaves.length} congé(s) et ${timesheets.length} feuille(s) de temps lus.`, { attendance, leaves, timesheets });
 }
 
 async function payroll(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "PAYROLL_OPERATIONS");
+  const access = await commonAccess(context, organizationId, "PAYROLL_OPERATIONS");
+  const { session } = context;
+  const approvalAccess = await getEnterpriseCommonDomainAccess({
+    session, organizationId, moduleCode: "PAYROLL_OPERATIONS", action: "approve", includeMutationCapabilities: false,
+  });
+  const actorScope = enterprisePayrollRunReadScope({
+    canManage: access.canAdminister,
+    approverUserId: approvalAccess ? session.userId : undefined,
+    preparerUserId: access.canWrite ? session.userId : undefined,
+  });
+  const authorized = { organizationId, archivedAt: null, ...actorScope };
   const { limit, start } = windowFor(args);
   const runs = await prisma.enterprisePayrollRun.findMany({
-    where: { organizationId, archivedAt: null, createdAt: { gte: start } }, orderBy: { createdAt: "desc" }, take: limit,
+    where: { ...authorized, createdAt: { gte: start } }, orderBy: { createdAt: "desc" }, take: limit,
     select: {
       reference: true, status: true, currency: true, employeeCount: true, grossAmount: true, bonusAmount: true, deductionAmount: true, netAmount: true,
       preparedAt: true, submittedAt: true, approvedAt: true, rejectedAt: true, rejectionReason: true, createdAt: true,
@@ -415,7 +439,7 @@ async function payroll(context: AiToolRuntimeContext, organizationId: string, to
       items: { take: 12, orderBy: { netAmount: "desc" }, select: { baseGrossAmount: true, approvedTimeMinutes: true, bonusAmount: true, deductionAmount: true, grossAmount: true, netAmount: true, status: true, employee: { select: { employeeNumber: true, displayName: true } } } },
     },
   });
-  const pendingApproval = await prisma.enterprisePayrollRun.count({ where: { organizationId, archivedAt: null, status: "PENDING_APPROVAL" } });
+  const pendingApproval = await prisma.enterprisePayrollRun.count({ where: { ...authorized, status: "PENDING_APPROVAL" } });
   return output(toolName, runs.length, `${runs.length} run(s) de paie récent(s) lu(s); ${pendingApproval} restent en attente d’approbation.`, { pendingApproval, runs });
 }
 

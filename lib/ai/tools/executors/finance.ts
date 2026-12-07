@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { AiToolExecutor, AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import { FINANCE_AI_TOOL_CODES, type FinanceAiToolCode } from "@/lib/ai/tools/finance-contract";
 import { resolveEnterpriseFinanceReadiness } from "@/lib/enterprise/accounting/finance-readiness-service";
+import { cashSessionSummaries } from "@/lib/enterprise/accounting/cash-session-analytics";
 import { serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
 import { inventoryValuationAtSqlTx } from "@/lib/enterprise/accounting/inventory-historical-valuation";
 import {
@@ -200,11 +201,11 @@ async function payments(context: AiToolRuntimeContext, organizationId: string, t
   return output(toolName, total + items.length, `${total} paiement(s) confirmé(s) ou rapproché(s) sur la période ; détails récents tous statuts autorisés.`, { scope: visibleSites === null ? "ORGANIZATION" : "AUTHORIZED_ACCOUNTS", periodStart: start, periodEnd: end, totals, items });
 }
 
-async function financialAccounts(organizationId: string, accountTypes?: string[]) {
+async function financialAccounts(organizationId: string, accountTypes?: string[], db: Prisma.TransactionClient = prisma) {
   const where = { organizationId, status: "ACTIVE", archivedAt: null, ...(accountTypes?.length ? { accountType: { in: accountTypes } } : {}) };
   const [total, items] = await Promise.all([
-    prisma.enterpriseFinancialAccount.count({ where }),
-    prisma.enterpriseFinancialAccount.findMany({
+    db.enterpriseFinancialAccount.count({ where }),
+    db.enterpriseFinancialAccount.findMany({
       where,
       orderBy: [{ accountType: "asc" }, { code: "asc" }],
       take: MAX_QUERY_ROWS,
@@ -214,13 +215,13 @@ async function financialAccounts(organizationId: string, accountTypes?: string[]
   return { total, items };
 }
 
-async function treasuryFlow(organizationId: string, args: FinanceReadArgs, accountTypes?: string[]) {
+async function treasuryFlow(organizationId: string, args: FinanceReadArgs, accountTypes?: string[], db: Prisma.TransactionClient = prisma) {
   const { limit, start, end } = windowFor(args);
   const accountFilter = accountTypes?.length ? { financialAccount: { accountType: { in: accountTypes } } } : {};
   const where = { organizationId, status: "CONFIRMED", transactionDate: { gte: start, lte: end }, ...accountFilter };
   const [totals, items] = await Promise.all([
-    prisma.enterpriseTreasuryTransaction.groupBy({ by: ["currencyCode", "direction"], where, _sum: { amount: true }, _count: { _all: true } }),
-    prisma.enterpriseTreasuryTransaction.findMany({
+    db.enterpriseTreasuryTransaction.groupBy({ by: ["currencyCode", "direction"], where, _sum: { amount: true }, _count: { _all: true } }),
+    db.enterpriseTreasuryTransaction.findMany({
       where,
       orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }],
       take: limit,
@@ -236,20 +237,48 @@ async function treasury(organizationId: string, toolName: FinanceAiToolCode, arg
   return output(toolName, accounts.total + flowCount, accounts.total || flowCount ? "Positions de trésorerie actuelles et flux confirmés récents lus par devise." : "Aucun compte financier actif ni mouvement confirmé.", { accounts, flow });
 }
 
-async function cash(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit } = windowFor(args);
-  const [accounts, flow, sessions, discrepancyTotals] = await Promise.all([
-    financialAccounts(organizationId, ["CASH", "MOBILE_MONEY"]),
-    treasuryFlow(organizationId, args, ["CASH", "MOBILE_MONEY"]),
-    prisma.enterpriseCashSession.findMany({
-      where: { organizationId },
-      orderBy: [{ openedAt: "desc" }, { createdAt: "desc" }],
-      take: limit,
-      select: { number: true, status: true, openedAt: true, openingAmount: true, expectedClosingAmount: true, countedClosingAmount: true, discrepancyAmount: true, submittedAt: true, validatedAt: true, financialAccount: { select: { code: true, name: true, currencyCode: true } } },
-    }),
-    prisma.enterpriseCashDiscrepancy.groupBy({ by: ["status"], where: { organizationId }, _sum: { amount: true }, _count: { _all: true } }),
-  ]);
-  return output(toolName, accounts.total + sessions.length, accounts.total || sessions.length ? "Positions de caisse/Mobile Money, sessions récentes et écarts ont été lus." : "Aucune donnée de caisse active.", { accounts, sessions, discrepancyTotals, flow });
+async function cash(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
+  const { limit, start, end } = windowFor(args);
+  const result = await prisma.$transaction(async (tx) => {
+    const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "CLOSE_CASH", tx);
+    const where: Prisma.EnterpriseCashSessionWhereInput = {
+      organizationId,
+      openedAt: { gte: start, lte: end },
+      ...(visibleSites !== null ? { siteId: { in: visibleSites } } : {}),
+    };
+    const [sessions, sessionAnalytics] = await Promise.all([
+      tx.enterpriseCashSession.findMany({
+        where,
+        orderBy: [{ openedAt: "desc" }, { id: "desc" }],
+        take: limit,
+        select: {
+          number: true, status: true, siteId: true, openedAt: true, openingAmount: true,
+          expectedClosingAmount: true, countedClosingAmount: true, discrepancyAmount: true,
+          submittedAt: true, validatedAt: true,
+          financialAccount: { select: { code: true, name: true, currencyCode: true } },
+        },
+      }),
+      cashSessionSummaries(tx, organizationId, where),
+    ]);
+
+    // Shared accounts may include legacy movements from outside these sessions.
+    if (visibleSites !== null) {
+      return { scope: "AUTHORIZED_SITES", sessions, sessionAnalytics, accounts: null, flow: null };
+    }
+
+    const cashAccountTypes = ["CASH", "MOBILE_MONEY"];
+    const [accounts, flow] = await Promise.all([
+      financialAccounts(organizationId, cashAccountTypes, tx),
+      treasuryFlow(organizationId, args, cashAccountTypes, tx),
+    ]);
+    return { scope: "ORGANIZATION", sessions, sessionAnalytics, accounts, flow };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+
+  const count = result.sessionAnalytics.metrics.total + (result.accounts?.total ?? 0);
+  const summary = result.scope === "AUTHORIZED_SITES"
+    ? `${result.sessionAnalytics.metrics.total} session(s) sur les boutiques autorisées. Les soldes de comptes partagés ne sont pas disponibles à ce périmètre.`
+    : count ? "Positions de caisse et Mobile Money, sessions et écarts regroupés par devise." : "Aucune donnée de caisse active.";
+  return output(toolName, count, summary, { ...result, periodStart: start, periodEnd: end });
 }
 
 async function bank(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
@@ -410,7 +439,7 @@ export async function runFinanceReadToolData(input: {
 }): Promise<FinanceToolResult> {
   const organizationId = requireOrganization(input.context);
   const args = input.args || {};
-  if (input.toolName !== "FINANCE_RECEIVABLES_READ" && input.toolName !== "FINANCE_PAYMENTS_READ") {
+  if (input.toolName !== "FINANCE_RECEIVABLES_READ" && input.toolName !== "FINANCE_PAYMENTS_READ" && input.toolName !== "FINANCE_CASH_READ") {
     await requireOrganizationWideAiFinanceScope(organizationId, input.context.userId);
   }
   switch (input.toolName) {
@@ -420,7 +449,7 @@ export async function runFinanceReadToolData(input: {
     case "FINANCE_PAYABLES_READ": return payables(organizationId, input.toolName, args);
     case "FINANCE_PAYMENTS_READ": return payments(input.context, organizationId, input.toolName, args);
     case "FINANCE_TREASURY_READ": return treasury(organizationId, input.toolName, args);
-    case "FINANCE_CASH_READ": return cash(organizationId, input.toolName, args);
+    case "FINANCE_CASH_READ": return cash(input.context, organizationId, input.toolName, args);
     case "FINANCE_BANK_READ": return bank(organizationId, input.toolName, args);
     case "FINANCE_RECONCILIATION_READ": return reconciliation(organizationId, input.toolName, args);
     case "FINANCE_ACCOUNTING_READ": return accounting(organizationId, input.toolName, args);

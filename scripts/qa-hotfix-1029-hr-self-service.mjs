@@ -49,8 +49,9 @@ expect("app/enterprise-modules/my-hr/page.tsx", [
   "hasEnterpriseSelfHrModule", "getEnterpriseNavigationModules", "<EnterpriseMyHrSelfService",
 ]);
 expect("app/api/enterprise/[organizationId]/payroll-runs/route.ts", [
-  "actorScope", "manageAccess", "approverUserId: session.userId",
-  "preparedByUserId: session.userId", "payroll-runs-self-only",
+  "actorScope", "manageAccess", "enterprisePayrollRunReadScope",
+  "approverUserId: approvalAccess ? session.userId : undefined",
+  "preparerUserId: writeAccess ? session.userId : undefined", "payroll-runs-self-only",
 ]);
 expect("app/api/enterprise/[organizationId]/timesheets/route.ts", [
   "getActiveEnterpriseSelfEmployee", "EMPLOYEE_TIMESHEET_NOT_OWNED", "metricScope",

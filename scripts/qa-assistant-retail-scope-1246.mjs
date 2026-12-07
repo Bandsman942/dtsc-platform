@@ -60,3 +60,40 @@ for (const key of ["studioTitle","studioNavigation","studioDocument","studioPres
   for (const locale of ["fr","en"]) assert.ok(JSON.parse(readFileSync("locales/"+locale+".json","utf8")).assistantArtifact[key],locale+":"+key);
 }
 console.log("QA #1246: Studio navigation and responsive dialog static contract PASS; browser proof separate.");
+
+const cash = finance.slice(finance.indexOf("async function cash("), finance.indexOf("async function bank("));
+assert.match(cash, /retailFinanceReadSiteScope\(organizationId, context.userId, "CLOSE_CASH", tx\)/);
+assert.match(cash, /siteId: \{ in: visibleSites \}/);
+assert.match(cash, /findMany\(\{\s*where,/);
+assert.match(cash, /cashSessionSummaries\(tx, organizationId, where\)/);
+assert.match(cash, /scope: "AUTHORIZED_SITES", sessions, sessionAnalytics, accounts: null, flow: null/);
+assert.match(cash, /RepeatableRead/);
+assert.doesNotMatch(cash, /enterpriseCashDiscrepancy\.groupBy/);
+
+const hr = section("hr", "timeAttendance");
+assert.match(hr, /baseCompensation: access\.canAdminister, compensationCurrency: access\.canAdminister/);
+assert.match(hr, /contracts: .*\.\.\.compensation/);
+const time = section("timeAttendance", "payroll");
+assert.match(time, /enterpriseAttendance\.findMany\(\{ where: \{ organizationId, \.\.\.attendanceScope/);
+assert.match(time, /enterpriseLeaveRequest\.findMany\(\{ where: \{ organizationId, \.\.\.employeeApprovalScope/);
+assert.match(time, /enterpriseTimesheet\.findMany\(\{ where: \{ organizationId, \.\.\.employeeApprovalScope/);
+const payroll = section("payroll", "projects");
+assert.match(payroll, /enterprisePayrollRunReadScope/);
+assert.match(payroll, /findMany\(\{\s*where: \{ \.\.\.authorized/);
+assert.match(payroll, /count\(\{ where: \{ \.\.\.authorized/);
+
+const scopes = await import("../lib/enterprise/hr-payroll/read-scope.ts");
+assert.deepEqual(scopes.enterpriseAttendanceReadScope(false), { employeeId: { in: [] } });
+assert.deepEqual(scopes.enterpriseAttendanceReadScope(false, "self"), { employeeId: { in: ["self"] } });
+assert.deepEqual(scopes.enterpriseAttendanceReadScope(true, "self"), {});
+assert.deepEqual(scopes.enterpriseEmployeeApprovalReadScope({ canManage: false }), { OR: [] });
+assert.deepEqual(scopes.enterpriseEmployeeApprovalReadScope({
+  canManage: false, selfEmployeeId: "self", approverUserId: "member",
+}), { OR: [{ employeeId: "self" }, { approverUserId: "member" }] });
+assert.deepEqual(scopes.enterpriseEmployeeApprovalReadScope({ canManage: true }), {});
+assert.deepEqual(scopes.enterprisePayrollRunReadScope({ canManage: false }), { OR: [] });
+assert.deepEqual(scopes.enterprisePayrollRunReadScope({
+  canManage: false, preparerUserId: "member", approverUserId: "member",
+}), { OR: [{ preparedByUserId: "member" }, { approverUserId: "member" }] });
+assert.deepEqual(scopes.enterprisePayrollRunReadScope({ canManage: true }), {});
+console.log("QA #1246: Cash projections and HR read predicates PASS; seeded PostgreSQL proof separate.");
