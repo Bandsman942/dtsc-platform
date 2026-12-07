@@ -1,6 +1,7 @@
 import type { AiProviderToolDefinition } from "@/lib/ai/types";
 import { AI_TOOL_REGISTRY, type AiToolDefinition } from "@/lib/ai/tool-registry";
 import { authorizeAiTool } from "@/lib/ai/tools/authorize";
+import { DECISION_SIMULATION_TOOL, decisionSimulationDefinition } from "@/lib/ai/tools/decision-simulation-contract";
 import { ERP_AI_TOOL_DESCRIPTIONS } from "@/lib/ai/tools/erp-contract";
 import { FINANCE_AI_TOOL_DESCRIPTIONS } from "@/lib/ai/tools/finance-contract";
 import { MANUFACTURING_AI_TOOL_DESCRIPTIONS } from "@/lib/ai/tools/manufacturing-contract";
@@ -27,6 +28,7 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
   MCP_BRAVE_SEARCH_NEWS: "brave.search_news — actualités récentes vérifiables avec leurs sources.",
   ...FINANCE_AI_TOOL_DESCRIPTIONS,
   ...ERP_AI_TOOL_DESCRIPTIONS,
+  [DECISION_SIMULATION_TOOL]: decisionSimulationDefinition.descriptionKey,
   ...MANUFACTURING_AI_TOOL_DESCRIPTIONS,
   ...MANUFACTURING_AI_ACTION_DESCRIPTIONS,
   ...TAILORING_AI_TOOL_DESCRIPTIONS,

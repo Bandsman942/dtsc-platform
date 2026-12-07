@@ -56,3 +56,9 @@ Explicit site selector and canonical multi-store consolidated metrics, shared Te
 
 - Studio can load a prior version into the editable draft after reloading the current version and checking editability. Restoring does not make a server write. Saving explicitly creates a new revision through the existing optimistic concurrency guard. Earlier revisions remain immutable.
 - Enterprise Studio read responses expose editability only when the current actor can chat in that enterprise. The existing save operation still enforces server-side authorization.
+
+## Tenth tranche — deterministic enterprise simulations
+
+- Enterprise agent tool `ERP_DECISION_SIMULATE` calculates cashflow, profitability, budget, sales, expenses and stock using explicit assumptions and one currency or stock unit at a time.
+- The normal tool gateway requires the enterprise AI entitlement and read-tool grants. The executor additionally resolves permission for the chosen ERP module. It returns the input values, formula, precise decimal result and stated provenance. The simulator has no business mutations, external calls or implied ERP baseline.
+- A targeted automated test exercises all scenarios, decimal precision, malformed inputs, mismatched tenants and module denial. Radar, confirmed actions and end-to-end demonstration remain tracked separately in #1246.

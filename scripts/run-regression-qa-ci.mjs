@@ -10,6 +10,7 @@ if (!regression || typeof regression !== "string") {
 }
 
 const commands = regression.split(/\s+&&\s+/).map((item) => item.trim()).filter(Boolean);
+commands.unshift("node scripts/qa-assistant-decision-simulation-1246.mjs");
 commands.unshift("node scripts/qa-assistant-retail-scope-1246.mjs");
 commands.unshift("node scripts/qa-collaboration-edit-images-1245.mjs");
 commands.unshift("node --experimental-strip-types scripts/qa-assistant-research-1245.mjs");

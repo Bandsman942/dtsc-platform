@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DECISION_SIMULATION_TOOL, decisionSimulationInput, decisionSimulationOutput } from "@/lib/ai/tools/decision-simulation-contract";
 import { CERTIFIED_FORM_IMPORT_CODES } from "@/lib/ai/forms/import-registry";
 import { getMcpBindingInputSchema, getMcpBindingOutputSchema } from "@/lib/ai/mcp/bindings";
 import { PUBLIC_KNOWLEDGE_INPUT_SCHEMAS, PUBLIC_KNOWLEDGE_OUTPUT_SCHEMA } from "@/lib/ai/mcp/public-knowledge-executor";
@@ -53,6 +54,7 @@ export const AI_TOOL_INPUT_SCHEMAS = {
   PHARMACY_DOCUMENTS_SUMMARY_READ: emptyInput,
   ...FINANCE_AI_TOOL_INPUT_SCHEMAS,
   ...ERP_AI_TOOL_INPUT_SCHEMAS,
+  [DECISION_SIMULATION_TOOL]: decisionSimulationInput,
   ...REPORT_ANALYSIS_AI_TOOL_INPUT_SCHEMAS,
   ...MANUFACTURING_AI_TOOL_INPUT_SCHEMAS,
   ...MANUFACTURING_AI_ACTION_INPUT_SCHEMAS,
@@ -81,6 +83,7 @@ export const AI_TOOL_OUTPUT_SCHEMAS = {
   PHARMACY_DOCUMENTS_SUMMARY_READ: pharmacyResult,
   ...FINANCE_AI_TOOL_OUTPUT_SCHEMAS,
   ...ERP_AI_TOOL_OUTPUT_SCHEMAS,
+  [DECISION_SIMULATION_TOOL]: decisionSimulationOutput,
   ...REPORT_ANALYSIS_AI_TOOL_OUTPUT_SCHEMAS,
   ...MANUFACTURING_AI_TOOL_OUTPUT_SCHEMAS,
   ...MANUFACTURING_AI_ACTION_OUTPUT_SCHEMAS,

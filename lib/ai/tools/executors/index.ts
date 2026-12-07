@@ -1,6 +1,8 @@
 import { listEnabledMcpToolBindings } from "@/lib/ai/mcp/bindings";
 import { getMcpToolExecutor } from "@/lib/ai/mcp/tool-adapter";
 import { PUBLIC_KNOWLEDGE_EXECUTORS } from "@/lib/ai/mcp/public-knowledge-executor";
+import { DECISION_SIMULATION_TOOL } from "@/lib/ai/tools/decision-simulation-contract";
+import { executeDecisionSimulation } from "@/lib/ai/tools/executors/decision-simulation";
 import { ERP_AI_TOOL_EXECUTORS } from "@/lib/ai/tools/executors/erp";
 import { FINANCE_AI_TOOL_EXECUTORS } from "@/lib/ai/tools/executors/finance";
 import { FINANCE_ACCOUNTING_QUERY_AI_EXECUTORS } from "@/lib/ai/tools/executors/finance-accounting-query";
@@ -23,6 +25,7 @@ const AI_TOOL_EXECUTORS: Record<string, AiToolExecutor> = {
   ...FINANCE_AI_TOOL_EXECUTORS,
   ...FINANCE_ACCOUNTING_QUERY_AI_EXECUTORS,
   ...ERP_AI_TOOL_EXECUTORS,
+  [DECISION_SIMULATION_TOOL]: executeDecisionSimulation,
   ...GAMING_AI_TOOL_EXECUTORS,
   ...REPORT_ANALYSIS_AI_TOOL_EXECUTORS,
   ...MANUFACTURING_AI_TOOL_EXECUTORS,

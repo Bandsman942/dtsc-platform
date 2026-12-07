@@ -23,6 +23,7 @@ export type AiToolDefinition = {
   auditLevel: "STANDARD" | "SENSITIVE";
 };
 
+import { decisionSimulationDefinition } from "@/lib/ai/tools/decision-simulation-contract";
 import { ERP_AI_TOOL_DEFINITIONS } from "@/lib/ai/tools/erp-contract";
 import { FINANCE_AI_TOOL_DEFINITIONS } from "@/lib/ai/tools/finance-contract";
 import { REPORT_ANALYSIS_AI_TOOL_DEFINITIONS } from "@/lib/ai/tools/report-analysis-contract";
@@ -67,6 +68,7 @@ const STATIC_AI_TOOL_REGISTRY: AiToolDefinition[] = [
   pharmacyReadTool({ code: "PHARMACY_DOCUMENTS_SUMMARY_READ", label: "ai.tools.pharmacyDocuments.label", description: "ai.tools.pharmacyDocuments.description", modules: ["DOCUMENTS"] }),
   ...FINANCE_AI_TOOL_DEFINITIONS,
   ...ERP_AI_TOOL_DEFINITIONS,
+  decisionSimulationDefinition,
   ...REPORT_ANALYSIS_AI_TOOL_DEFINITIONS,
   ...MANUFACTURING_AI_TOOL_DEFINITIONS,
   ...MANUFACTURING_AI_ACTION_DEFINITIONS,
