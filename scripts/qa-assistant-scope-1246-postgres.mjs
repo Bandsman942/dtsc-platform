@@ -515,6 +515,9 @@ try {
     await assert.rejects(radar("OVERDUE_RECEIVABLES"), /RADAR_OPT_IN_REQUIRED/);
     await tx.enterpriseAiSetting.update({ where: { organizationId: own.id }, data: { settingsJson: radarSettingsWithOptIn({ unrelated: true }, true) } });
     await tx.organizationMember.update({ where: { id: membership.id }, data: { removedAt: new Date() } });
+    await assert.rejects(prepareEnterpriseAction("ERP_TASK_CREATE", actionArgs, context), /ENTERPRISE_ACTION_CREATE_DENIED/);
+    await assert.rejects(executeEnterpriseActionCandidate("ERP_TASK_CREATE", actionArgs, context), /ENTERPRISE_ACTION_CREATE_DENIED/);
+    assert.equal(await tx.enterpriseTask.count({ where: { organizationId: own.id } }), tasksBeforeAction + 1);
     await assert.rejects(run(), /RETAIL_SITE_ACCESS_DENIED/);
     await assert.rejects(radar("OVERDUE_RECEIVABLES"), /RETAIL_SITE_ACCESS_DENIED/);
     throw rollback;

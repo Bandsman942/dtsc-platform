@@ -213,6 +213,8 @@ const workbookContent=writeArtifactWorkbook("Source",workbook);
 assert.ok(workbookContent);
 assert.deepEqual(readArtifactWorkbook(workbookContent).workbook,workbook);
 assert.equal(writeArtifactWorkbook(workbookContent,workbook),workbookContent);
+const standaloneWorkbook=writeArtifactWorkbook("",workbook);
+assert.equal(writeArtifactWorkbook(standaloneWorkbook,workbook),standaloneWorkbook);
 assert.equal(writeArtifactWorkbook(workbookContent+"\nEnd",workbook),workbookContent+"\nEnd");
 const xlsx=artifactXlsxEntries({...version,content:workbookContent});
 assert.equal(xlsx.length,6);
@@ -235,3 +237,15 @@ for(const bad of [
 ])assert.equal(writeArtifactWorkbook("",bad),null);
 assert.throws(()=>artifactXlsxEntries({...version,content:"No workbook"}),/ARTIFACT_WORKBOOK_INVALID/);
 console.log("QA #1246 native workbook contract, local formulas and text isolation PASS");
+
+const bulletDocx=artifactDocxEntries({...version,content:"- **First**\n- Second\n\x60\x60\x60txt\n- literal\n\x60\x60\x60"});
+const bulletDocument=bulletDocx.find(x=>x.name==="word/document.xml").content;
+assert.equal((bulletDocument.match(/<w:numPr>/g)??[]).length,2);
+assert.ok(bulletDocument.includes("- literal"));
+assert.ok(bulletDocx.find(x=>x.name==="word/numbering.xml").content.includes('w:val="bullet"'));
+assert.ok(bulletDocx.find(x=>x.name==="word/_rels/document.xml.rels").content.includes('Target="numbering.xml"'));
+const bulletDeck=writeArtifactDeck("",{slides:[{title:"- Title",lines:["- First","Plain"]}]});
+assert.ok(bulletDeck);
+const bulletSlide=artifactPptxEntries({...version,content:bulletDeck}).find(x=>x.name==="ppt/slides/slide1.xml").content;
+assert.equal((bulletSlide.match(/<a:buChar/g)??[]).length,1);
+assert.ok(bulletSlide.includes("<a:t>- Title</a:t>")&&bulletSlide.includes("<a:t>First</a:t>")&&bulletSlide.includes("<a:t>Plain</a:t>"));

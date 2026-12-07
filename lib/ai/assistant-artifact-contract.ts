@@ -133,6 +133,7 @@ export function artifactDocxEntries(version:ArtifactVersion) {
     return tail.includes("*")?run(line):result+run(tail);
   };
   let fence:{marker:string;length:number}|null=null;
+  let hasBullets=false;
   const body=version.content.split(/\r\n|\r|\n/).map(line=>{
     const marker=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
     if(fence){
@@ -148,14 +149,21 @@ export function artifactDocxEntries(version:ArtifactVersion) {
       const level=heading[1].length;
       return paragraph(run(heading[2],'<w:b/><w:sz w:val="'+Math.max(24,36-(level-1)*2)+'"/>'),'<w:outlineLvl w:val="'+(level-1)+'"/>');
     }
+    const bullet=/^- (\S.*)$/.exec(line);
+    if(bullet){hasBullets=true;return paragraph(inline(bullet[1]),'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>');}
     return paragraph(inline(line));
   }).join("");
   const paragraphs=paragraph(run(version.title,'<w:b/><w:sz w:val="32"/>'))+paragraph(run("DTSC Platform · v"+version.revision))+body;
-  return [
-    {name:"[Content_Types].xml",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+  const entries=[
+    {name:"[Content_Types].xml",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'+(hasBullets?'<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>':'')+'</Types>'},
     {name:"_rels/.rels",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+paragraphs+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>'},
   ];
+  if(hasBullets){
+    entries.push({name:"word/_rels/document.xml.rels",content:rels([["rId1","numbering","numbering.xml"]])});
+    entries.push({name:"word/numbering.xml",content:xmlHeader+'<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" w:pos="720"/></w:tabs><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>'});
+  }
+  return entries;
 }
 
 
@@ -216,7 +224,11 @@ const colorMap='<p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" 
 const override='<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>';
 const solid=(hex:string)=>'<a:solidFill><a:srgbClr val="'+hex+'"/></a:solidFill>';
 function slideShape(id:number,name:string,x:number,y:number,w:number,h:number,lines:string[],size:number,color:string,bold=false){
-  const paragraphs=lines.map(line=>'<a:p><a:pPr marL="0" indent="0"/><a:r><a:rPr lang="fr-FR" sz="'+size+'" b="'+(bold?1:0)+'">'+solid(color)+'<a:latin typeface="Aptos"/></a:rPr><a:t>'+artifactXml(line)+'</a:t></a:r><a:endParaRPr lang="fr-FR" sz="'+size+'"/></a:p>').join("");
+  const paragraphs=lines.map(line=>{
+    const bullet=name==="Body"&&/^- \S/.test(line);
+    const props=bullet?'<a:pPr marL="342900" indent="-228600"><a:buChar char="•"/></a:pPr>':'<a:pPr marL="0" indent="0"><a:buNone/></a:pPr>';
+    return '<a:p>'+props+'<a:r><a:rPr lang="fr-FR" sz="'+size+'" b="'+(bold?1:0)+'">'+solid(color)+'<a:latin typeface="Aptos"/></a:rPr><a:t>'+artifactXml(bullet?line.slice(2):line)+'</a:t></a:r><a:endParaRPr lang="fr-FR" sz="'+size+'"/></a:p>';
+  }).join("");
   return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="'+name+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+paragraphs+'</p:txBody></p:sp>';
 }
 /** Native editable OOXML shapes. Fixed, readable 16:9 layout, no external
@@ -323,7 +335,7 @@ export function readArtifactWorkbook(content:string):{prefix:string;suffix:strin
   try{
     const workbook=validatedWorkbook(JSON.parse(lines.slice(startLine+1,endLine).join("\n")));
     if(!workbook)return null;
-    return {prefix:lines.slice(0,startLine).join("\n"),suffix:endLine<lines.length-1?"\n"+lines.slice(endLine+1).join("\n"):"",workbook};
+    return {prefix:startLine===0?"":lines.slice(0,startLine).join("\n")+"\n",suffix:endLine<lines.length-1?"\n"+lines.slice(endLine+1).join("\n"):"",workbook};
   }catch{return null;}
 }
 export function writeArtifactWorkbook(content:string,input:ArtifactWorkbook):string|null{
@@ -332,7 +344,7 @@ export function writeArtifactWorkbook(content:string,input:ArtifactWorkbook):str
   if(!workbook)return null;
   const previous=readArtifactWorkbook(content);
   if(!previous&&locateAssistantFences(content).some(f=>f.info==="dtsc-workbook"))return null;
-  const prefix=previous?previous.prefix+"\n":content?content+"\n\n":"";
+  const prefix=previous?previous.prefix:content?content+"\n\n":"";
   const next=prefix+workbookFence+"dtsc-workbook\n"+JSON.stringify(workbook)+"\n"+workbookFence+(previous?.suffix??"");
   return readArtifactWorkbook(next)?next:null;
 }

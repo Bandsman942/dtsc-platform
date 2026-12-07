@@ -34,6 +34,8 @@ export async function prepareEnterpriseAction(code: EnterpriseActionCode, args: 
 export async function executeEnterpriseActionCandidate(code: EnterpriseActionCode, args: unknown, context: AiToolRuntimeContext) {
   const organizationId = await actionOrganization(code, context);
   return prisma.$transaction(async tx => {
+    const member = await tx.organizationMember.findFirst({ where: { organizationId, userId: context.userId, status: "ACTIVE", removedAt: null, user: { status: "ACTIVE" }, organization: { status: "ACTIVE", deletedAt: null, organizationType: "CLIENT" } }, select: { id: true } });
+    if (!member) throw new Error("ENTERPRISE_ACTION_CREATE_DENIED");
     const settings = await tx.enterpriseAiSetting.findUnique({ where: { organizationId }, select: { enabled: true, allowActionDrafts: true } });
     if (!settings?.enabled || !settings.allowActionDrafts) throw new Error("ENTERPRISE_ACTION_AI_ACCESS_DENIED");
     if (code === "ERP_TASK_CREATE") {
