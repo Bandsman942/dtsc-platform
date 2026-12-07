@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { enterpriseBudgetVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { getBudgetRegisterPositions } from "@/lib/enterprise/finance/commitments";
+import { getEnterpriseAiAccess } from "@/lib/enterprise-ai/access";
+import { radarEnabled } from "@/lib/enterprise-ai/radar-settings";
 
 export const enterpriseRadarRuleSchema = z.object({
   rule: z.enum(["CASH_PENDING_QUALIFICATION", "OVERDUE_RECEIVABLES", "OVERDUE_TASKS", "BUDGET_NEGATIVE_AVAILABLE", "STOCK_PHYSICAL_LOW"]),
@@ -22,17 +24,14 @@ const moduleByRule = {
 } as const;
 
 /**
- * Internal candidate only. No tool registration, scheduler, notification or
- * mutation. A future authenticated server caller must independently obtain
- * the user's stored Radar opt-in; never derive this flag from model arguments.
- * Until that caller is implemented this reader is deliberately not exposed.
+ * On-demand only. Consent is read from the existing tenant settings, never
+ * accepted from tool arguments. No agent registration, scheduling or writes
+ * to business records.
  */
 export async function readEnterpriseRadar(input: {
   context: AiToolRuntimeContext;
-  serverVerifiedOptIn: boolean;
   args: unknown;
 }) {
-  if (input.serverVerifiedOptIn !== true) throw new Error("RADAR_OPT_IN_REQUIRED");
   const { context } = input;
   const organizationId = context.session.activeOrganizationId;
   if (!organizationId || context.session.activeContext !== "ORGANIZATION"
@@ -42,6 +41,8 @@ export async function readEnterpriseRadar(input: {
   }
   if (context.dataClassifications?.includes("SECRET")) throw new Error("RADAR_SENSITIVE_DATA_DENIED");
   const args = enterpriseRadarRuleSchema.parse(input.args);
+  const aiAccess = await getEnterpriseAiAccess(context.session, organizationId, "read");
+  if (!aiAccess?.canUseReadTools) throw new Error("RADAR_AI_ACCESS_DENIED");
   const access = await resolveEnterpriseModuleAccess({
     organizationId, userId: context.userId, moduleCode: moduleByRule[args.rule], action: "read",
   });
@@ -56,6 +57,8 @@ export async function readEnterpriseRadar(input: {
   }
   const asOf = new Date();
   return prisma.$transaction(async tx => {
+    const settings = await tx.enterpriseAiSetting.findUnique({ where: { organizationId }, select: { enabled: true, allowReadTools: true, settingsJson: true } });
+    if (!settings?.enabled || !settings.allowReadTools || !radarEnabled(settings.settingsJson)) throw new Error("RADAR_OPT_IN_REQUIRED");
     if (args.rule === "STOCK_PHYSICAL_LOW") {
       const scope = await retailInventoryVisibleSites(organizationId, context.userId, tx);
       // A company-wide replenishment threshold is not evidence of a stock

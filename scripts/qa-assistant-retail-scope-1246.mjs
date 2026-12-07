@@ -198,9 +198,22 @@ assert.match(retailTrace, /combineMetrics: false/);
 assert.match(canonicalTrace, /db: Pick<Prisma.TransactionClient, "\$queryRaw"> = prisma/);
 assert.equal((canonicalTrace.match(/db\.\$queryRaw/g) || []).length, 3);
 
-// L4 internal Radar must remain unregistered until persisted consent is wired.
+// L4 Radar is on-demand through the authenticated route, not agent-registered.
 const radarCandidate = readFileSync("lib/ai/enterprise-radar.ts", "utf8");
-assert.match(radarCandidate, /input.serverVerifiedOptIn !== true/);
+assert.match(radarCandidate, /getEnterpriseAiAccess\(context.session, organizationId, "read"\)/);
+assert.match(radarCandidate, /!aiAccess\?\.canUseReadTools/);
+assert.match(radarCandidate, /!settings\?\.enabled \|\| !settings.allowReadTools \|\| !radarEnabled\(settings.settingsJson\)/);
+assert.doesNotMatch(radarCandidate, /serverVerifiedOptIn/);
+const radarRoute = readFileSync("app/api/enterprise/ai/radar/route.ts", "utf8");
+const radarSettings = readFileSync("lib/enterprise-ai/radar-settings.ts", "utf8");
+assert.match(radarSettings, /enabled: z.boolean\(\)/);
+assert.match(radarSettings, /enterpriseRadarEnabled === true/);
+assert.match(radarRoute, /access\?\.canManageSettings/);
+assert.match(radarRoute, /Prisma.TransactionIsolationLevel.Serializable/);
+assert.match(radarRoute, /ENTERPRISE_RADAR_OPT_IN_UPDATED/);
+assert.match(radarRoute, /ENTERPRISE_RADAR_READ/);
+assert.match(radarRoute, /readEnterpriseRadar\(\{ context: \{ session, userId: session.userId, organizationId \}, args: analysis \}\)/);
+assert.equal((radarRoute.match(/!isSameOriginRequest\(req\)/g) || []).length, 2);
 assert.match(radarCandidate, /context.session.userId !== context.userId/);
 assert.match(radarCandidate, /if \(!access.allowed\) throw new Error\("RADAR_MODULE_ACCESS_DENIED"\)/);
 assert.match(radarCandidate, /retailFinanceReadSiteScope\(organizationId, context.userId, "CLOSE_CASH", tx\)/);

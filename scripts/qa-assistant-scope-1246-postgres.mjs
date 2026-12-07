@@ -12,6 +12,7 @@ const prisma = new PrismaClient();
 const rollback = new Error("ROLL_BACK_FIXTURE");
 let reader = null;
 let radarModuleAllowed = true;
+let radarAiAllowed = true;
 const load = workflowTestLoader({
   "@/lib/prisma": {
     prisma: {
@@ -23,6 +24,7 @@ const load = workflowTestLoader({
     },
   },
   "@/lib/enterprise/accounting/finance-readiness-service": {},
+  "@/lib/enterprise-ai/access": { getEnterpriseAiAccess: async () => ({ canUseReadTools: radarAiAllowed }) },
   "@/lib/enterprise/accounting/inventory-historical-valuation": {},
   "@/lib/enterprise-sector-templates": {
     requireEnterpriseMembership: async (session, organizationId) => reader.organizationMember.findFirst({ where: { organizationId, userId: session.userId, status: "ACTIVE", removedAt: null } }),
@@ -44,6 +46,13 @@ const load = workflowTestLoader({
 const { runFinanceReadToolData } = load("@/lib/ai/tools/executors/finance");
 const { ERP_AI_TOOL_INPUT_SCHEMAS } = load("@/lib/ai/tools/erp-contract");
 const { readEnterpriseRadar, enterpriseRadarRuleSchema } = load("@/lib/ai/enterprise-radar");
+const { radarEnabled, radarSettingsInput, radarSettingsWithOptIn } = load("@/lib/enterprise-ai/radar-settings");
+assert.equal(radarEnabled(null), false);
+assert.equal(radarEnabled({ enterpriseRadarEnabled: "true" }), false);
+assert.equal(radarSettingsInput.safeParse({ organizationId: "org", enabled: "false" }).success, false);
+assert.equal(radarSettingsInput.safeParse({ organizationId: "org", enabled: true, userId: "other" }).success, false);
+assert.deepEqual(radarSettingsWithOptIn({ unrelated: { preserve: true } }, true), { unrelated: { preserve: true }, enterpriseRadarEnabled: true });
+assert.throws(() => radarSettingsWithOptIn([], true), /RADAR_SETTINGS_INVALID/);
 assert.equal(enterpriseRadarRuleSchema.safeParse({ rule: "CASH_PENDING_QUALIFICATION", limit: 1 }).success, true);
 assert.equal(enterpriseRadarRuleSchema.safeParse({ rule: "OVERDUE_RECEIVABLES", limit: 26 }).success, false);
 assert.equal(enterpriseRadarRuleSchema.safeParse({ rule: "OVERDUE_RECEIVABLES", optIn: true }).success, false);
@@ -155,8 +164,16 @@ try {
     // Exercise the internal Radar against actual PostgreSQL, with only the
     // module entitlement decision substituted. Scope and data remain real.
     const context = { organizationId: own.id, userId: user.id, session: { userId: user.id, activeOrganizationId: own.id, activeContext: "ORGANIZATION" } };
-    const radar = (rule, options = {}) => readEnterpriseRadar({ context, serverVerifiedOptIn: true, args: { rule, limit: 1 }, ...options });
-    await assert.rejects(radar("CASH_PENDING_QUALIFICATION", { serverVerifiedOptIn: false }), /RADAR_OPT_IN_REQUIRED/);
+    const radar = (rule, options = {}) => readEnterpriseRadar({ context, args: { rule, limit: 1 }, ...options });
+    await tx.enterpriseAiSetting.create({ data: { organizationId: own.id, settingsJson: { unrelated: true } } });
+    await assert.rejects(radar("CASH_PENDING_QUALIFICATION"), /RADAR_OPT_IN_REQUIRED/);
+    await tx.enterpriseAiSetting.update({ where: { organizationId: own.id }, data: { settingsJson: radarSettingsWithOptIn({ unrelated: true }, true) } });
+    radarAiAllowed = false;
+    await assert.rejects(radar("CASH_PENDING_QUALIFICATION"), /RADAR_AI_ACCESS_DENIED/);
+    radarAiAllowed = true;
+    await tx.enterpriseAiSetting.update({ where: { organizationId: own.id }, data: { allowReadTools: false } });
+    await assert.rejects(radar("CASH_PENDING_QUALIFICATION"), /RADAR_OPT_IN_REQUIRED/);
+    await tx.enterpriseAiSetting.update({ where: { organizationId: own.id }, data: { allowReadTools: true } });
     await assert.rejects(radar("CASH_PENDING_QUALIFICATION", { context: { ...context, userId: "wrong-actor" } }), /ORGANIZATION_CONTEXT_REQUIRED/);
     radarModuleAllowed = false;
     await assert.rejects(radar("CASH_PENDING_QUALIFICATION"), /RADAR_MODULE_ACCESS_DENIED/);
@@ -276,6 +293,9 @@ try {
     assert.ok(owner.data.accounts.total > 0);
     assert.ok(owner.data.accounts.items.length > 0);
     assert.ok(owner.data.accounts.items.every(account => account.maskedReference === "•••• 6789"));
+    await tx.enterpriseAiSetting.update({ where: { organizationId: own.id }, data: { settingsJson: radarSettingsWithOptIn({ unrelated: true }, false) } });
+    await assert.rejects(radar("OVERDUE_RECEIVABLES"), /RADAR_OPT_IN_REQUIRED/);
+    await tx.enterpriseAiSetting.update({ where: { organizationId: own.id }, data: { settingsJson: radarSettingsWithOptIn({ unrelated: true }, true) } });
     await tx.organizationMember.update({ where: { id: membership.id }, data: { removedAt: new Date() } });
     await assert.rejects(run(), /RETAIL_SITE_ACCESS_DENIED/);
     await assert.rejects(radar("OVERDUE_RECEIVABLES"), /RETAIL_SITE_ACCESS_DENIED/);
