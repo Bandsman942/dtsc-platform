@@ -224,12 +224,13 @@ assert.ok(sheet1.includes('<f>A1+B1</f>')&&sheet1.includes('<f>SUM(A1:C1)</f>')&
 assert.match(sheet1,/t="inlineStr"><is><t xml:space="preserve">=HYPERLINK/);
 assert.ok(sheet2.includes("000123")&&sheet2.includes("&lt;script&gt;&amp;"));
 assert.doesNotMatch(sheet1,/<f>HYPERLINK|<f>=/);
-for(const expression of ["WEBSERVICE(A1)","[file]A1+B1","Notes!A1+B1","C1+A1","Z1+A1","SUM(A1:C1)","SUM(B1:A1)","1+2","IF(A1>0,B1,C1)"]){
+for(const expression of ["WEBSERVICE(A1)","[file]A1+B1","Notes!A1+B1","C1+A1","Z1+A1","SUM(A1:C1)","SUM(B1:A1)","1+2","A1+B1\n","IF(A1>0,B1,C1)"]){
   const bad={version:1,sheets:[{name:"Test",rows:[[n("1"),n("2"),formula(expression)]]}]};
   assert.equal(writeArtifactWorkbook("",bad),null,expression);
 }
 for(const bad of [
   {version:1,sheets:[{name:"Test",rows:[[n("1234567890123456")]]}]},
+  {version:1,sheets:[{name:"Test",rows:[[n("1\n")]]}]},
   {version:1,sheets:[{name:"Test",rows:[[txt("\u0000")]]}]},
   {version:1,sheets:[{name:"Test",rows:[[n("1")]]},{name:"test",rows:[[n("2")]]}]},
   {version:1,sheets:[{name:"Bad/Name",rows:[[n("1")]]}]},
@@ -241,6 +242,7 @@ console.log("QA #1246 native workbook contract, local formulas and text isolatio
 const bulletDocx=artifactDocxEntries({...version,content:"- **First**\n- Second\n\x60\x60\x60txt\n- literal\n\x60\x60\x60"});
 const bulletDocument=bulletDocx.find(x=>x.name==="word/document.xml").content;
 assert.equal((bulletDocument.match(/<w:numPr>/g)??[]).length,2);
+assert.match(bulletDocument,/<w:pPr><w:numPr>.*?<\/w:numPr><w:spacing/);
 assert.ok(bulletDocument.includes("- literal"));
 assert.ok(bulletDocx.find(x=>x.name==="word/numbering.xml").content.includes('w:val="bullet"'));
 assert.ok(bulletDocx.find(x=>x.name==="word/_rels/document.xml.rels").content.includes('Target="numbering.xml"'));

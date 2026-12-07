@@ -113,7 +113,7 @@ export function artifactGraphicSvg(version:ArtifactVersion,input:ArtifactGraphic
 export function artifactDocxEntries(version:ArtifactVersion) {
   assertArtifactXmlText(version.title);assertArtifactXmlText(version.content);
   const run=(value:string,props="")=>'<w:r>'+(props?'<w:rPr>'+props+'</w:rPr>':'')+value.split("\t").map((part,index)=>(index?'<w:tab/>':'')+'<w:t xml:space="preserve">'+artifactXml(part)+'</w:t>').join("")+'</w:r>';
-  const paragraph=(runs:string,props="")=>'<w:p><w:pPr><w:spacing w:after="80"/>'+props+'</w:pPr>'+runs+'</w:p>';
+  const paragraph=(runs:string,props="",numbering="")=>'<w:p><w:pPr>'+numbering+'<w:spacing w:after="80"/>'+props+'</w:pPr>'+runs+'</w:p>';
   // Only simple, non-nested emphasis from the existing Studio controls.
   // Preserve escaped markers, inline code, and complex/nested markup literally.
   const inline=(line:string)=>{
@@ -150,7 +150,7 @@ export function artifactDocxEntries(version:ArtifactVersion) {
       return paragraph(run(heading[2],'<w:b/><w:sz w:val="'+Math.max(24,36-(level-1)*2)+'"/>'),'<w:outlineLvl w:val="'+(level-1)+'"/>');
     }
     const bullet=/^- (\S.*)$/.exec(line);
-    if(bullet){hasBullets=true;return paragraph(inline(bullet[1]),'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>');}
+    if(bullet){hasBullets=true;return paragraph(inline(bullet[1]),"",'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>');}
     return paragraph(inline(line));
   }).join("");
   const paragraphs=paragraph(run(version.title,'<w:b/><w:sz w:val="32"/>'))+paragraph(run("DTSC Platform · v"+version.revision))+body;
@@ -269,7 +269,7 @@ export function artifactPptxEntries(version:ArtifactVersion){
  * This is a native XLSX export contract, not a financial calculation engine.
  * Formula cells are explicit, strictly local and acyclic; text never becomes a formula. */
 const workbookText=z.string().max(1000);
-const workbookNumber=z.string().regex(/^-?(?:0|[1-9]\d{0,14})(?:\.\d{1,14})?$/).refine(v=>v.replace(/[-.]/g,"").length<=15);
+const workbookNumber=z.string().regex(/^-?(?:0|[1-9]\d{0,14})(?:\.\d{1,14})?$/).refine(v=>v.trim()===v&&v.replace(/[-.]/g,"").length<=15);
 const workbookCell=z.discriminatedUnion("kind",[
   z.strictObject({kind:z.literal("text"),value:workbookText}),
   z.strictObject({kind:z.literal("number"),value:workbookNumber}),
@@ -290,7 +290,7 @@ function workbookFormula(expression:string,rowIndex:number,columnIndex:number,ro
   const number="-?(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,6})?";
   const operand="(?:"+ref+"|"+number+")";
   const valid=new RegExp("^(?:"+operand+"[+*/-]"+operand+"|(?:SUM|AVERAGE|MIN|MAX)\\("+ref+":"+ref+"\\)|IF\\("+ref+"(?:<=|>=|<>|=|<|>)"+number+","+operand+","+operand+"\\))$");
-  if(!valid.test(expression))return false;
+  if(expression.trim()!==expression||!valid.test(expression))return false;
   const refs=expression.match(/[A-Z](?:100|[1-9][0-9]?)/g)??[];
   if(!refs.length)return false;
   const earlier=(row:number,col:number)=>row>=0&&row<rows.length&&col>=0&&col<rows[row].length&&(row<rowIndex||(row===rowIndex&&col<columnIndex));
