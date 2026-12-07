@@ -81,7 +81,7 @@ try {
         data: { organizationId, chartId: chart.id, code: number, nameFr: number, nameEn: number, accountType: "ASSET" },
       });
       const account = await tx.enterpriseFinancialAccount.create({
-        data: { organizationId, ledgerAccountId: ledger.id, code: number, name: number, currencyCode, accountType: "CASH", operationalBalance: amount },
+        data: { organizationId, ledgerAccountId: ledger.id, code: number, name: number, currencyCode, accountType: "CASH", operationalBalance: amount, maskedReference: "QA-123456789" },
       });
       const session = await tx.enterpriseCashSession.create({
         data: { organizationId, financialAccountId: account.id, siteId, number, cashierUserId: user.id, openingAmount: 0, openedAt, status: "CLOSED", discrepancyAmount },
@@ -118,6 +118,11 @@ try {
     assert.equal(totals.get("USD:cashClosingSurplus"), "0.000004");
 
     await assert.rejects(run(foreign.id), /RETAIL_SITE_ACCESS_DENIED/);
+    await assert.rejects(runFinanceReadToolData({
+      toolName: "FINANCE_CASH_READ",
+      context: { organizationId: own.id, userId: user.id, session: { userId: "different-user", activeOrganizationId: own.id, activeContext: "ORGANIZATION" } },
+      args: { periodDays: 2, limit: 1 },
+    }), /ORGANIZATION_CONTEXT_REQUIRED/);
     await tx.enterpriseRetailSiteAssignment.update({ where: { id: grant.id }, data: { isActive: false } });
     const revoked = await run();
     assert.equal(revoked.status, "EMPTY");
@@ -129,6 +134,8 @@ try {
     assert.equal(owner.data.scope, "ORGANIZATION");
     assert.equal(owner.data.sessionAnalytics.metrics.total, 4);
     assert.ok(owner.data.accounts.total > 0);
+    assert.ok(owner.data.accounts.items.length > 0);
+    assert.ok(owner.data.accounts.items.every(account => account.maskedReference === "•••• 6789"));
     await tx.organizationMember.update({ where: { id: membership.id }, data: { removedAt: new Date() } });
     await assert.rejects(run(), /RETAIL_SITE_ACCESS_DENIED/);
     throw rollback;

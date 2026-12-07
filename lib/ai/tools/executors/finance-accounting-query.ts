@@ -14,7 +14,7 @@ const MAX_QUERY_ROWS = 25;
 
 function requireOrganization(context: AiToolRuntimeContext) {
   const organizationId = context.organizationId || context.session.activeOrganizationId || null;
-  if (!organizationId || context.session.activeContext !== "ORGANIZATION" || context.session.activeOrganizationId !== organizationId) {
+  if (!organizationId || context.session.activeContext !== "ORGANIZATION" || context.session.activeOrganizationId !== organizationId || context.session.userId !== context.userId) {
     throw new Error("ORGANIZATION_CONTEXT_REQUIRED");
   }
   return organizationId;

@@ -4,6 +4,7 @@ import { FINANCE_AI_TOOL_CODES, type FinanceAiToolCode } from "@/lib/ai/tools/fi
 import { resolveEnterpriseFinanceReadiness } from "@/lib/enterprise/accounting/finance-readiness-service";
 import { cashSessionSummaries } from "@/lib/enterprise/accounting/cash-session-analytics";
 import { serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
+import { maskFinancialReference } from "@/lib/enterprise/accounting/masked-financial-reference";
 import { inventoryValuationAtSqlTx } from "@/lib/enterprise/accounting/inventory-historical-valuation";
 import {
   enterpriseBudgetVisibilityWhere,
@@ -45,7 +46,7 @@ const LABELS: Record<FinanceAiToolCode, string> = {
 
 function requireOrganization(context: AiToolRuntimeContext) {
   const organizationId = context.organizationId || context.session.activeOrganizationId || null;
-  if (!organizationId || context.session.activeContext !== "ORGANIZATION" || context.session.activeOrganizationId !== organizationId) {
+  if (!organizationId || context.session.activeContext !== "ORGANIZATION" || context.session.activeOrganizationId !== organizationId || context.session.userId !== context.userId) {
     throw new Error("ORGANIZATION_CONTEXT_REQUIRED");
   }
   return organizationId;
@@ -151,20 +152,24 @@ async function budgets(context: AiToolRuntimeContext, organizationId: string, to
 
 async function receivables(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
   const { limit } = windowFor(args);
-  const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "VIEW_SALES");
+  const result = await prisma.$transaction(async tx => {
+    const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "VIEW_SALES", tx);
   // Without a verified checkout site, a receivable is not attributable to a scoped operator.
   const where: Prisma.EnterpriseReceivableWhereInput = { organizationId, status: "OPEN", outstandingAmount: { gt: 0 }, ...(visibleSites !== null ? { salesInvoice: { retailCheckout: { is: { siteId: { in: visibleSites } } } } } : {}) };
   const [totals, items] = await Promise.all([
-    prisma.enterpriseReceivable.groupBy({ by: ["currencyCode"], where, _sum: { outstandingAmount: true }, _count: { _all: true } }),
-    prisma.enterpriseReceivable.findMany({
+    tx.enterpriseReceivable.groupBy({ by: ["currencyCode"], where, _sum: { outstandingAmount: true }, _count: { _all: true } }),
+    tx.enterpriseReceivable.findMany({
       where,
-      orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       take: limit,
       select: { currencyCode: true, outstandingAmount: true, dueDate: true, status: true, salesInvoice: { select: { number: true, invoiceDate: true } } },
     }),
   ]);
-  const total = totals.reduce((sum, row) => sum + row._count._all, 0);
-  return output(toolName, total, total ? `${total} créance(s) ouverte(s), regroupées par devise avec les prochaines échéances.` : "Aucune créance ouverte.", { scope: visibleSites === null ? "ORGANIZATION" : "AUTHORIZED_CHECKOUT_SITES_ONLY", totals, items });
+    return { visibleSites, totals, items };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const total = result.totals.reduce((sum, row) => sum + row._count._all, 0);
+  const scope = result.visibleSites === null ? "ORGANIZATION" : "AUTHORIZED_CHECKOUT_SITES_ONLY";
+  return output(toolName, total, total ? `${total} créance(s) ouverte(s) dans le périmètre autorisé, regroupées par devise avec les prochaines échéances.` : "Aucune créance ouverte dans le périmètre autorisé.", { scope, totals: result.totals, items: result.items, provenance: { source: "EnterpriseReceivable", aggregateScope: "ALL_FILTERED_ROWS", status: "OPEN", positiveOutstandingOnly: true } });
 }
 
 async function payables(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
@@ -185,20 +190,23 @@ async function payables(organizationId: string, toolName: FinanceAiToolCode, arg
 
 async function payments(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
   const { limit, start, end } = windowFor(args);
-  const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "COLLECT_PAYMENT");
-  const accountIds = visibleSites === null ? null : (await prisma.enterpriseFinancialAccount.findMany({ where: { organizationId, siteId: { in: visibleSites } }, select: { id: true } })).map(account => account.id);
+  const result = await prisma.$transaction(async tx => {
+    const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "COLLECT_PAYMENT", tx);
+  const accountIds = visibleSites === null ? null : (await tx.enterpriseFinancialAccount.findMany({ where: { organizationId, siteId: { in: visibleSites } }, select: { id: true } })).map(account => account.id);
   const where: Prisma.EnterprisePaymentWhereInput = { organizationId, paymentDate: { gte: start, lte: end }, ...(visibleSites !== null ? { financialAccountId: { in: accountIds ?? [] }, OR: [{ retailInvoiceProposals: { none: {} } }, { retailInvoiceProposals: { some: { checkout: { siteId: { in: visibleSites } } } } }] } : {}) };
   const [totals, items] = await Promise.all([
-    prisma.enterprisePayment.groupBy({ by: ["currencyCode", "direction"], where: { ...where, status: { in: ["CONFIRMED", "RECONCILED"] } }, _sum: { amount: true }, _count: { _all: true } }),
-    prisma.enterprisePayment.findMany({
+    tx.enterprisePayment.groupBy({ by: ["currencyCode", "direction"], where: { ...where, status: { in: ["CONFIRMED", "RECONCILED"] } }, _sum: { amount: true }, _count: { _all: true } }),
+    tx.enterprisePayment.findMany({
       where,
-      orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
       take: limit,
       select: { number: true, direction: true, paymentType: true, methodType: true, currencyCode: true, amount: true, unallocatedAmount: true, paymentDate: true, status: true, reference: true, confirmedAt: true, reconciledAt: true },
     }),
   ]);
-  const total = totals.reduce((sum, row) => sum + row._count._all, 0);
-  return output(toolName, total + items.length, `${total} paiement(s) confirmé(s) ou rapproché(s) sur la période ; détails récents tous statuts autorisés.`, { scope: visibleSites === null ? "ORGANIZATION" : "AUTHORIZED_ACCOUNTS", periodStart: start, periodEnd: end, totals, items });
+    return { visibleSites, totals, items };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const total = result.totals.reduce((sum, row) => sum + row._count._all, 0);
+  return output(toolName, Math.max(total, result.items.length), `${total} paiement(s) confirmé(s) ou rapproché(s) dans le périmètre autorisé sur la période ; détails récents tous statuts autorisés.`, { scope: result.visibleSites === null ? "ORGANIZATION" : "AUTHORIZED_ACCOUNTS", periodStart: start, periodEnd: end, totals: result.totals, items: result.items, provenance: { source: "EnterprisePayment", aggregateScope: "ALL_FILTERED_ROWS", aggregateStatuses: ["CONFIRMED", "RECONCILED"], dateField: "paymentDate" } });
 }
 
 async function financialAccounts(organizationId: string, accountTypes?: string[], db: Prisma.TransactionClient = prisma) {
@@ -212,7 +220,7 @@ async function financialAccounts(organizationId: string, accountTypes?: string[]
       select: { code: true, name: true, accountType: true, currencyCode: true, maskedReference: true, openingBalance: true, operationalBalance: true, reconciledBalance: true, availableBalance: true, updatedAt: true },
     }),
   ]);
-  return { total, items };
+  return { total, items: items.map(item => ({ ...item, maskedReference: maskFinancialReference(item.maskedReference) })) };
 }
 
 async function treasuryFlow(organizationId: string, args: FinanceReadArgs, accountTypes?: string[], db: Prisma.TransactionClient = prisma) {

@@ -5,6 +5,7 @@
 - Agrégats IA CRM, devis et commandes sur toutes les lignes filtrées, par devise et statut ; montants des devis et commandes séparés, sans assimilation au chiffre d’affaires. Compteurs globaux et filtrés distincts.
 
 ### Sécurité (premières tranches)
+- Instantané transactionnel commun des droits, détails et agrégats des créances/paiements IA ; masquage des références de comptes historiques et vérification de l’identité Finance/Comptabilité.
 - Lectures IA Retail, Stock, Sites, Créances et Paiements : périmètres autorisés appliqués aux données et aux agrégats.
 - Quantités de stock en décimal exact ; limites des détails et couverture des totaux explicites.
 - Lectures financières globales indisponibles pour les opérateurs à périmètre boutique tant que leurs projections spécifiques ne sont pas certifiées. Aucun montant fictif ni zéro de substitution.

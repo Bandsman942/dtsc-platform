@@ -135,3 +135,22 @@ for (const reader of [crm, sales]) {
   assert.match(reader, /timezone: result.timezone, currencyCode: args.currencyCode \?\? null/);
 }
 assert.match(src, /context.session.userId !== context.userId/);
+
+// L1: scoped finance reads and account-reference privacy.
+const financeSection = (name, next) => finance.slice(finance.indexOf("async function " + name + "("), finance.indexOf("async function " + next + "("));
+const receivableReader = financeSection("receivables", "payables");
+const paymentReader = financeSection("payments", "financialAccounts");
+for (const reader of [receivableReader, paymentReader]) {
+  assert.match(reader, /await prisma.\$transaction\(async tx =>/);
+  assert.match(reader, /Prisma.TransactionIsolationLevel.RepeatableRead/);
+  assert.match(reader, /aggregateScope: "ALL_FILTERED_ROWS"/);
+}
+assert.match(receivableReader, /retailFinanceReadSiteScope\(organizationId, context.userId, "VIEW_SALES", tx\)/);
+assert.match(receivableReader, /tx.enterpriseReceivable.groupBy\(\{ by: \["currencyCode"\], where,/);
+assert.match(receivableReader, /tx.enterpriseReceivable.findMany\(\{\s*where,/);
+assert.match(paymentReader, /retailFinanceReadSiteScope\(organizationId, context.userId, "COLLECT_PAYMENT", tx\)/);
+assert.match(paymentReader, /tx.enterpriseFinancialAccount.findMany/);
+assert.match(paymentReader, /tx.enterprisePayment.groupBy/);
+assert.match(paymentReader, /tx.enterprisePayment.findMany/);
+assert.match(finance, /maskedReference: maskFinancialReference\(item.maskedReference\)/);
+for (const reader of [finance, accounting]) assert.match(reader, /context.session.userId !== context.userId/);
