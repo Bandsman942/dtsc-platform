@@ -29,7 +29,7 @@ function radarErrorCode(error: unknown) {
   return null;
 }
 
-export async function GET(req: Request) {
+export async function getRadarSettings(req: Request) {
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
@@ -46,7 +46,7 @@ export async function GET(req: Request) {
   }, { headers });
 }
 
-export async function PATCH(req: Request) {
+export async function patchRadarSettings(req: Request) {
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403, headers });
   const session = await getSession();
@@ -79,7 +79,7 @@ export async function PATCH(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+export async function runRadarAnalysis(req: Request) {
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403, headers });
   const session = await getSession();

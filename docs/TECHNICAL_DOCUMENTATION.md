@@ -1090,3 +1090,5 @@ Le Studio traite les blocs `dtsc-form` privés comme données validées : champs
 Sondages : message `POLL` validé, endpoint `GET/POST /api/collaborators/messages/[id]?operation=poll`, vote unique par membre, totaux agrégés et propre choix uniquement. Contexte signé, groupes privés, transactions sérialisables, suppression logique du message bloque l’accès au vote. Migration additive `20261206010000_collaboration_poll_vote`.
 
 `POST /api/chat/v2?operation=research-synthesis` : autorisation source et révision, données publiques persistées seules, routeur IA canonique, quotas et audit, schéma JSON et citations exactes contrôlées avant affichage. Demande de synthèse personnelle enregistrée comme tour utilisateur pour le compteur ; pas de réponse auto-enregistrée. Les résultats restent des propositions non vérifiées sur pages originales.
+
+Radar utilise la route existante `/api/enterprise/ai/settings?feature=radar` (GET statut, PATCH activation, POST analyse). Les paramètres IA historiques restent accessibles sans le paramètre feature. Cette consolidation préserve le budget ROUTES-01.

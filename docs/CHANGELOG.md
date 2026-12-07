@@ -3311,3 +3311,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Correction QA #667 : erreurs typées et réponses stables dans l’API Radar, sans exception brute.
 
 - Action Engine : deux adaptateurs internes non enregistrés, aperçu exact et preuve candidate du cycle de confirmation canonique et rejeu idempotent ; tests à exécuter.
+
+- Consolidation de l’API Radar dans la route des paramètres IA existante ; correction du budget ROUTES-01 sans modifier les seuils.

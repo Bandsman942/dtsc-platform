@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 const src = readFileSync("lib/ai/tools/executors/erp.ts", "utf8");
 const section = (name, next) => src.slice(src.indexOf("async function " + name + "("), src.indexOf("async function " + next + "("));
 const pos = section("retailPos", "mobileMoney");
@@ -204,7 +204,14 @@ assert.match(radarCandidate, /getEnterpriseAiAccess\(context.session, organizati
 assert.match(radarCandidate, /!aiAccess\?\.canUseReadTools/);
 assert.match(radarCandidate, /!settings\?\.enabled \|\| !settings.allowReadTools \|\| !radarEnabled\(settings.settingsJson\)/);
 assert.doesNotMatch(radarCandidate, /serverVerifiedOptIn/);
-const radarRoute = readFileSync("app/api/enterprise/ai/radar/route.ts", "utf8");
+const radarRoute = readFileSync("lib/enterprise-ai/radar-http.ts", "utf8");
+const radarDispatch = readFileSync("app/api/enterprise/ai/settings/route.ts", "utf8");
+assert.match(radarDispatch, /searchParams.get\("feature"\) === "radar"/);
+assert.match(radarDispatch, /if \(isRadarRequest\(req\)\) return getRadarSettings\(req\)/);
+assert.match(radarDispatch, /if \(isRadarRequest\(req\)\) return patchRadarSettings\(req\)/);
+assert.match(radarDispatch, /if \(isRadarRequest\(req\)\) return runRadarAnalysis\(req\)/);
+assert.match(radarDispatch, /status: 405/);
+assert.equal(existsSync("app/api/enterprise/ai/radar/route.ts"), false);
 const radarSettings = readFileSync("lib/enterprise-ai/radar-settings.ts", "utf8");
 assert.match(radarSettings, /enabled: z.boolean\(\)/);
 assert.match(radarSettings, /enterpriseRadarEnabled === true/);
