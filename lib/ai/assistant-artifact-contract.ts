@@ -123,11 +123,14 @@ export function artifactDocxEntries(version:ArtifactVersion) {
     for(const match of line.matchAll(tokens)){
       const index=match.index ?? 0, body=match[1] ?? match[2];
       if(body.trim()!==body||!body)continue;
-      if(index>cursor)result+=run(line.slice(cursor,index));
+      const prefix=line.slice(cursor,index);
+      if(prefix.includes("*"))return run(line);
+      if(prefix)result+=run(prefix);
       result+=run(body,match[1]!==undefined?'<w:b/>':'<w:i/>');
       cursor=index+match[0].length;
     }
-    return result+run(line.slice(cursor));
+    const tail=line.slice(cursor);
+    return tail.includes("*")?run(line):result+run(tail);
   };
   let fence:{marker:string;length:number}|null=null;
   const body=version.content.split(/\r\n|\r|\n/).map(line=>{

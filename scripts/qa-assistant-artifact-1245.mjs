@@ -54,6 +54,8 @@ assert.match(formattedDocx,/<w:b\/><\/w:rPr><w:t xml:space="preserve">bold<\/w:t
 assert.match(formattedDocx,/<w:i\/><\/w:rPr><w:t xml:space="preserve">italic<\/w:t>/);
 assert.ok(formattedDocx.includes("**literal**")&&formattedDocx.includes("**unfinished")&&formattedDocx.includes("\\*escaped*"));
 assert.doesNotMatch(formattedDocx,/<w:instrText|<w:altChunk|<script>/);
+const nestedDocx=artifactDocxEntries({...version,content:"**outer *inner* text**\n**simple** then ***nested***"}).find(x=>x.name==="word/document.xml").content;
+assert.ok(nestedDocx.includes("**outer *inner* text**")&&nestedDocx.includes("**simple** then ***nested***"));
 
 
 const {renderArtifactPdfBytes}=await import("../lib/reporting/professional-pdf-v2.ts");
