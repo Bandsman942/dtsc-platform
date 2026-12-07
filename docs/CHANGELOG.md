@@ -3325,3 +3325,7 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Recherche IA : contrôle de périmètre courant avant/après les lectures privées et blocage des recherches publiques rattachées à un profil spécialisé (candidat).
 
 - Recherche privée : extension de la recette PostgreSQL aux six projections ERP agrégées (candidat).
+
+### Hotfix 4 — chantier non livré (tranche 33)
+
+- QA PostgreSQL #1246 : corriger le rattachement obligatoire du dépôt étranger à un site synthétique étranger et aligner le compte/la session de caisse ; assertions d'isolation conservées. CI à rejouer. Aucun changement produit ni déploiement.

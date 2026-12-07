@@ -1104,3 +1104,7 @@ Recherche privée ERP (candidat) : operation research-private réutilise la pass
 La recherche privée compare les périmètres métier actuels avant/après lecture et avant livraison, sans exposer les identifiants du contrôle. La recherche publique refuse les conversations spécialisées. Le rapport reste non atomique et transitoire ; preuve candidate à certifier.
 
 Recette candidate des six projections privées sur PostgreSQL jetable : devises exactes, périmètre boutique, annulations, tenant étranger et révocation ; ne certifie pas les services d'écriture ni les API HTTP.
+
+### Hotfix #1246 — foreign-tenant PostgreSQL fixture
+
+The foreign warehouse now belongs to a synthetic foreign shop; the corresponding cash session/account shares that site. The runtime fixture asserts the foreign relation before testing private ERP aggregation and isolation. This addresses the required `site` relation failure on dcf96cb; no production permission or model change. New CI proof pending.

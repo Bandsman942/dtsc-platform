@@ -152,6 +152,9 @@ try {
     const otherShop = await tx.enterpriseSite.create({
       data: { organizationId: own.id, code: "B", name: "Shop B", siteType: "SHOP", createdByUserId: user.id },
     });
+    const foreignShop = await tx.enterpriseSite.create({
+      data: { organizationId: foreign.id, code: "F", name: "Foreign shop", siteType: "SHOP", createdByUserId: user.id },
+    });
     const grant = await tx.enterpriseRetailSiteAssignment.create({
       data: { organizationId: own.id, userId: user.id, siteId: shop.id, roleCode: "CASHIER", createdByUserId: user.id },
     });
@@ -182,7 +185,7 @@ try {
     await seedSession({ organizationId: own.id, siteId: shop.id, number: "A-USD", currencyCode: "USD", amount: "12.345678", openedAt, discrepancyAmount: "0.000004" });
     await seedSession({ organizationId: own.id, siteId: otherShop.id, number: "B-CDF", currencyCode: "CDF", amount: "99", openedAt });
     await seedSession({ organizationId: own.id, siteId: null, number: "UNASSIGNED", currencyCode: "CDF", amount: "555", openedAt });
-    await seedSession({ organizationId: foreign.id, siteId: null, number: "FOREIGN", currencyCode: "CDF", amount: "999", openedAt });
+    await seedSession({ organizationId: foreign.id, siteId: foreignShop.id, number: "FOREIGN", currencyCode: "CDF", amount: "999", openedAt });
     await seedSession({ organizationId: own.id, siteId: shop.id, number: "OUTSIDE-PERIOD", currencyCode: "CDF", amount: "777", openedAt: new Date(Date.now() - 10 * 86_400_000) });
 
     const run = (organizationId = own.id) => runFinanceReadToolData({
@@ -255,7 +258,9 @@ try {
     assert.doesNotMatch(JSON.stringify(receivableProof), /RADAR-A|RADAR-B|RADAR-FOREIGN/);
     const account = (organizationId, code) => tx.enterpriseFinancialAccount.findFirstOrThrow({ where: { organizationId, code } });
     const [aCdf, aUsd, bCdf, foreignCash] = await Promise.all([account(own.id, "A-CDF"), account(own.id, "A-USD"), account(own.id, "B-CDF"), account(foreign.id, "FOREIGN")]);
-    const foreignWarehouse = await tx.enterpriseWarehouse.create({ data: { organizationId: foreign.id, code: "PRIVATE-F", name: "Private F", createdByUserId: user.id } });
+    const foreignWarehouse = await tx.enterpriseWarehouse.create({ data: { organizationId: foreign.id, siteId: foreignShop.id, code: "PRIVATE-F", name: "Private F", createdByUserId: user.id } });
+    assert.equal(foreignWarehouse.siteId, foreignShop.id);
+    assert.equal(foreignCash.siteId, foreignShop.id);
     const batch = [
       { org: own.id, location: warehouse, cash: aCdf, number: "PRIVATE-A1", currency: "CDF", amount: "0.1", active: true },
       { org: own.id, location: warehouse, cash: aCdf, number: "PRIVATE-A2", currency: "CDF", amount: "0.2", active: true },
