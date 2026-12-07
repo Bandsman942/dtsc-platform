@@ -38,6 +38,7 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     const citationsJson=[{sourceId:currentSource.id,sourceVersion:2,indexVersion:"qa1245-index",pageNumber:5,section:"QA section"},{sourceId:changedSource.id,sourceVersion:1,indexVersion:"qa1245-index",pageNumber:7},{sourceId:archivedSource.id,sourceVersion:1,indexVersion:"legacy-openai-1536-v1",title:"QA1245 hidden archived source"},{sourceId:"qa1245-missing-source",sourceVersion:1,indexVersion:"qa1245-index",title:"QA1245 fake source"}];
     const e=await db.enterpriseAiMessage.create({data:{conversationId:enterprise.id,organizationId:org,role:"assistant",content:original,citationsJson}});
     const page=await owner.newPage();
+    page.setDefaultTimeout(15_000);
     await db.assistantMemoryNote.deleteMany({where:{userId:actor.id,organizationId:org}});
     const pollMessages=base+"/api/collaborators/groups/"+shareGroup.id+"/messages";
     const pollInput={messageType:"POLL",content:JSON.stringify({question:"QA1245 poll",options:["First","Second"]}),clientMessageId:"qa1245-poll-"+crypto.randomUUID()};
@@ -215,7 +216,9 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await presentation.locator("[data-artifact-slide-title]").nth(1).fill("QA1246 ordered slide");
       await presentation.getByRole("button", { name: /Monter la diapositive|Move slide up/ }).nth(1).click();
       await presentation.getByRole("button",{name:/Appliquer la présentation au brouillon|Apply presentation to draft/}).click();
-      await presentation.getByRole("button", { name: /Lancer le diaporama|Start slideshow/ }).click();
+      const startSlideshow = presentation.getByRole("button", { name: /Lancer le diaporama|Start slideshow/ });
+      await expect(startSlideshow).toBeVisible();
+      await startSlideshow.click();
       const slideshow = page.locator("[data-artifact-slideshow]");
       await expect(slideshow.getByRole("heading")).toHaveText("QA1246 ordered slide");
       await page.getByRole("button", { name: /Diapositive suivante|Next slide/ }).click();
@@ -232,6 +235,13 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       expect(pptBytes.readUInt32LE(0)).toBe(0x04034b50);
       expect(pptBytes.includes(Buffer.from("ppt/slides/slide1.xml"))).toBe(true);
       expect(pptBytes.includes(Buffer.from("QA1245 native slide"))).toBe(true);
+      const slidesPdfDownload = page.waitForEvent("download");
+      await page.getByRole("button", { name: /Diapositives \(\.pdf\)|Slides \(\.pdf\)/ }).click();
+      const slidesPdf = await slidesPdfDownload;
+      expect(slidesPdf.suggestedFilename()).toBe("QA1245-document-v6-slides.pdf");
+      const slidePdfBytes = await (await import("node:fs/promises")).readFile(await slidesPdf.path(), "latin1");
+      expect(slidePdfBytes).toContain("/Count 2");
+      expect(slidePdfBytes).toContain("QA1246 ordered slide");
       expect((await (await owner.request.get(base+query+"&revision=5")).json()).selected.content).toBe(persisted);
       const chart={kind:"bar",title:"QA1245 chart",context:"Synthetic values",unit:"CDF",items:[{label:"Debit",value:"-12.3400"},{label:"Credit",value:"2.50"}]};
       const chartSource="\x60\x60\x60dtsc-widget\n"+JSON.stringify(chart)+"\n\x60\x60\x60";
@@ -287,7 +297,7 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);
     expect((await db.enterpriseAiMessage.findUniqueOrThrow({where:{id:e.id}})).content).toBe(original);
   } finally {
-    await owner.close();await outsider.close();
+    await Promise.allSettled([owner.close(), outsider.close()]);
     await db.assistantMemoryNote.deleteMany({where:{organizationId:org,user:{email:process.env.E2E_ADMIN_EMAIL}}});
     await db.assistantSharedMemory.deleteMany({where:{organizationId:org}});
     if(shareGroup)await db.collaborationGroup.deleteMany({where:{id:shareGroup.id}});

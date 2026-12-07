@@ -118,6 +118,25 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
       const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/,".pdf");anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch{toastError(t("exportPdfError"));}
   }
+  async function exportPresentationPdf() {
+    const saved = snapshot?.selected;
+    const presentation = saved ? readArtifactDeck(saved.content) : null;
+    if (!saved || !presentation) return;
+    try {
+      const { renderArtifactPresentationPdfBytes } = await import("@/lib/reporting/professional-pdf-v2");
+      const bytes = renderArtifactPresentationPdfBytes(presentation.deck, saved.revision);
+      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const url = URL.createObjectURL(new Blob([buffer], { type: "application/pdf" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = artifactExport(saved, "txt").filename.replace(/\.txt$/, "-slides.pdf");
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toastError(t("exportPdfError"));
+    }
+  }
+
   async function exportPresentation(){
     const saved=snapshot?.selected;if(!saved)return;
     try{
@@ -260,7 +279,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         {snapshot.latestRevision >= ARTIFACT_VERSION_LIMIT ? <p className="text-xs text-dtsc-muted">{t("versionLimit")}</p> : null}
         {snapshot.selected ? <div data-studio-section="exports" tabIndex={-1} className="min-w-0 scroll-mt-16 space-y-2 border-t border-dtsc-border pt-3">
           <p className="font-semibold">{t("export")} · {t("version")} {snapshot.selected.revision}</p>
-          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json", "html"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson", "exportHtml"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button>{readArtifactDeck(snapshot.selected.content)?<Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentation()}>{t("exportPptx")}</Button>:null}</div>
+          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json", "html"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson", "exportHtml"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button>{readArtifactDeck(snapshot.selected.content)?<><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentation()}>{t("exportPptx")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentationPdf()}>{t("exportSlidesPdf")}</Button></>:null}</div>
           {hasSavedForms ? <Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved("forms")}>{t("exportFormAnswers")}</Button> : null}
           <p className="text-xs text-dtsc-muted">{t("exportWordHelp")}</p>
           {exportGraphics.length?<div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportGraphics")}</p>{exportGraphics.map((graphic,index)=><div key={index} className="flex min-w-0 flex-wrap gap-2">{(["svg","png"] as const).map(format=><Button key={format} type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportGraphic(graphic,index,format)}>{format.toUpperCase()} (.{format}) · {index+1}. {graphic.title}</Button>)}</div>)}</div>:null}

@@ -1492,6 +1492,7 @@
     "presentationInvalid": "Complétez les titres et lignes dans les limites indiquées ; la présentation ne peut pas être enregistrée.",
     "presentationChanged": "Le brouillon a changé. Annulez puis ouvrez à nouveau l’éditeur.",
     "presentationApplied": "Présentation ajoutée au brouillon.",
+    "exportSlidesPdf": "Diapositives (.pdf)",
     "exportPptx": "PowerPoint (.pptx)",
     "shareTitle": "Partager une copie enregistrée",
     "shareHelp": "Partagez uniquement cette version dans un groupe privé du même contexte. Les membres pourront lire, copier et conserver ce message ; la suppression de la source ne révoque pas la copie et les futurs membres peuvent voir l’historique selon les règles du groupe. Aucun historique IA ni brouillon n’est transmis.",

@@ -1,4 +1,4 @@
-> **#1246 — Enterprise Intelligence & AI Studio Premium (DRAFT)** : premières tranches de sécurité des lectures Retail/Stock/Finance ; périmètres par boutique, agrégats décimaux et garde fail-closed. Voir `docs/HOTFIX_1246_ENTERPRISE_INTELLIGENCE_STUDIO.md`. Périmètre complet et preuves en attente.
+> **#1246 — Enterprise Intelligence & AI Studio Premium (DRAFT)**. L’IA applique aux lectures Retail, caisse, RH et paie les permissions et filtres d’objet du module. Les métriques de caisse et POS restent séparées par devise. Le Studio conserve ses versions immuables et propose des présentations, des formulaires privés et leurs exports. Les simulations utilisent des hypothèses explicites via le registre d’outils IA commun. Le [suivi du hotfix](HOTFIX_1246_ENTERPRISE_INTELLIGENCE_STUDIO.md) consigne les preuves et les critères qui restent ouverts.
 
 > **#1245 — mémoire volontaire (DRAFT)** : note individuelle par utilisateur/assistant/contexte, révision optimiste, suppression physique, insertion explicite dans le brouillon. Pas de mémoire collective ni injection automatique. Voir `docs/HOTFIX_1245_ARTIFACTS_RESEARCH.md`.
 

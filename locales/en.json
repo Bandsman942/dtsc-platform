@@ -1492,6 +1492,7 @@
     "presentationInvalid": "Complete titles and lines within the stated limits; the presentation cannot be saved.",
     "presentationChanged": "The draft changed. Cancel and reopen the editor.",
     "presentationApplied": "Presentation applied to draft.",
+    "exportSlidesPdf": "Slides (.pdf)",
     "exportPptx": "PowerPoint (.pptx)",
     "shareTitle": "Share a saved copy",
     "shareHelp": "Share only this version in a private group in the same context. Members may read, copy and retain this message; deleting the source does not revoke the copy, and future members may see history under group rules. No AI conversation history or unsaved draft is sent.",

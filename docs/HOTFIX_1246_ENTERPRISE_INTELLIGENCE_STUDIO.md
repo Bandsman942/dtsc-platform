@@ -62,3 +62,9 @@ Explicit site selector and canonical multi-store consolidated metrics, shared Te
 - Enterprise agent tool `ERP_DECISION_SIMULATE` calculates cashflow, profitability, budget, sales, expenses and stock using explicit assumptions and one currency or stock unit at a time.
 - The normal tool gateway requires the enterprise AI entitlement and read-tool grants. The executor additionally resolves permission for the chosen ERP module. It returns the input values, formula, precise decimal result and stated provenance. The simulator has no business mutations, external calls or implied ERP baseline.
 - A targeted automated test exercises all scenarios, decimal precision, malformed inputs, mismatched tenants and module denial. Radar, confirmed actions and end-to-end demonstration remain tracked separately in #1246.
+
+## Eleventh tranche — presentation PDF
+
+- Saved presentations export as landscape PDFs with one page per slide in the saved order, using the selected template. The document PDF stays available for the source document.
+- The existing PDF writer refuses text outside its supported font encoding. PowerPoint continues to preserve such text. Tests check page count, geometry, order and explicit failure on unsupported characters.
+- The authenticated run on `39a54fe` passed setup, build and the Rich Messenger browser suite. The Studio test timed out opening its slideshow. The trace identifies the hidden slideshow button directly after Apply. The presentation editor keeps its native disclosure state when the draft is applied, and Playwright asserts that the slideshow action stays visible. The temporary trace-reading workflow was removed.
