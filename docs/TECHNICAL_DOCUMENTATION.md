@@ -1102,3 +1102,5 @@ Profil métier persisté au niveau de la conversation : nouvelle colonne nullabl
 Recherche privée ERP (candidat) : operation research-private réutilise la passerelle READ avec contexte signé et filtre de profil persistant. Projection agrégée stricte, preuves audit/asOf, aucune transmission externe. Rapport transitoire ; sauvegarde, interface et recette à compléter.
 
 La recherche privée compare les périmètres métier actuels avant/après lecture et avant livraison, sans exposer les identifiants du contrôle. La recherche publique refuse les conversations spécialisées. Le rapport reste non atomique et transitoire ; preuve candidate à certifier.
+
+Recette candidate des six projections privées sur PostgreSQL jetable : devises exactes, périmètre boutique, annulations, tenant étranger et révocation ; ne certifie pas les services d'écriture ni les API HTTP.

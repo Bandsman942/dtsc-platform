@@ -3323,3 +3323,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Recherche ERP privée : candidat de projection agrégée via six lecteurs canoniques, preuves d’audit et séparation du web.
 
 - Recherche IA : contrôle de périmètre courant avant/après les lectures privées et blocage des recherches publiques rattachées à un profil spécialisé (candidat).
+
+- Recherche privée : extension de la recette PostgreSQL aux six projections ERP agrégées (candidat).

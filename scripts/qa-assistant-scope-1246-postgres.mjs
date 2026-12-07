@@ -43,7 +43,7 @@ const load = workflowTestLoader({
   },
   "@/lib/enterprise/module-access": {
     resolveEnterpriseModuleAccess: async ({ moduleCode, action, organizationId, userId }) => {
-      assert.ok(["FINANCE_CASH", "FINANCE_RECEIVABLES", "TASKS_OPERATIONS", "FINANCE_BUDGETS", "INVENTORY_LOGISTICS", "INTERNAL_REQUESTS", "HUMAN_RESOURCES"].includes(moduleCode));
+      assert.ok(["FINANCE_CASH", "FINANCE_RECEIVABLES", "TASKS_OPERATIONS", "FINANCE_BUDGETS", "INVENTORY_LOGISTICS", "INTERNAL_REQUESTS", "HUMAN_RESOURCES", "RETAIL_POS", "MOBILE_MONEY_AGENCY", "TELCO_TOPUPS", "RETAIL_DAILY_CLOSE"].includes(moduleCode));
       assert.ok(["read", "write", "manage"].includes(action));
       if (action === "write" || action === "manage") {
         const member = await reader.organizationMember.findFirst({ where: { organizationId, userId, status: "ACTIVE", removedAt: null } });
@@ -58,8 +58,11 @@ const load = workflowTestLoader({
     },
   },
   "@/lib/enterprise/workflows/domain-events": {},
+  // Not invoked by these five Retail/Finance readers.
+  "@/lib/enterprise/hr-payroll/self-service": {},
 });
 const { runFinanceReadToolData } = load("@/lib/ai/tools/executors/finance");
+const { ERP_AI_TOOL_EXECUTORS } = load("@/lib/ai/tools/executors/erp");
 const { ERP_AI_TOOL_INPUT_SCHEMAS } = load("@/lib/ai/tools/erp-contract");
 const { readEnterpriseRadar, enterpriseRadarRuleSchema } = load("@/lib/ai/enterprise-radar");
 const { readHrAggregate } = load("@/lib/ai/tools/executors/hr-aggregates");
@@ -161,7 +164,7 @@ try {
         data: { organizationId, chartId: chart.id, code: number, nameFr: number, nameEn: number, accountType: "ASSET" },
       });
       const account = await tx.enterpriseFinancialAccount.create({
-        data: { organizationId, ledgerAccountId: ledger.id, code: number, name: number, currencyCode, accountType: "CASH", operationalBalance: amount, maskedReference: "QA-123456789" },
+        data: { organizationId, ledgerAccountId: ledger.id, siteId, code: number, name: number, currencyCode, accountType: "CASH", operationalBalance: amount, maskedReference: "QA-123456789" },
       });
       const session = await tx.enterpriseCashSession.create({
         data: { organizationId, financialAccountId: account.id, siteId, number, cashierUserId: user.id, openingAmount: 0, openedAt, status: "CLOSED", discrepancyAmount },
@@ -244,6 +247,53 @@ try {
     await seedReceivable({ number: "RADAR-FUTURE", amount: "7", dueDate: future, location: warehouse });
     await seedReceivable({ number: "RADAR-NO-DUE", amount: "8", dueDate: null, location: warehouse });
     await seedReceivable({ number: "RADAR-ZERO", amount: "0", location: warehouse });
+    // Actual source readers and the private evidence projection; no provider/model.
+    const receivableProof = privateResearchEvidence("FINANCE_RECEIVABLES_READ", await runFinanceReadToolData({ toolName: "FINANCE_RECEIVABLES_READ", context, args: { limit: 1 } }));
+    assert.ok(receivableProof);
+    assert.deepEqual(receivableProof.data.totals.map(row => [row.currencyCode, row._sum.outstandingAmount, row._count._all]).sort(), [["CDF", "15.3", 4], ["USD", "2", 1]]);
+    assert.equal(receivableProof.data.scope, "AUTHORIZED_CHECKOUT_SITES_ONLY");
+    assert.doesNotMatch(JSON.stringify(receivableProof), /RADAR-A|RADAR-B|RADAR-FOREIGN/);
+    const account = (organizationId, code) => tx.enterpriseFinancialAccount.findFirstOrThrow({ where: { organizationId, code } });
+    const [aCdf, aUsd, bCdf, foreignCash] = await Promise.all([account(own.id, "A-CDF"), account(own.id, "A-USD"), account(own.id, "B-CDF"), account(foreign.id, "FOREIGN")]);
+    const foreignWarehouse = await tx.enterpriseWarehouse.create({ data: { organizationId: foreign.id, code: "PRIVATE-F", name: "Private F", createdByUserId: user.id } });
+    const batch = [
+      { org: own.id, location: warehouse, cash: aCdf, number: "PRIVATE-A1", currency: "CDF", amount: "0.1", active: true },
+      { org: own.id, location: warehouse, cash: aCdf, number: "PRIVATE-A2", currency: "CDF", amount: "0.2", active: true },
+      { org: own.id, location: warehouse, cash: aUsd, number: "PRIVATE-A3", currency: "USD", amount: "2", active: true },
+      { org: own.id, location: warehouse, cash: aCdf, number: "PRIVATE-REVERSED", currency: "CDF", amount: "88", active: false },
+      { org: own.id, location: otherWarehouse, cash: bCdf, number: "PRIVATE-B", currency: "CDF", amount: "99", active: true },
+      { org: foreign.id, location: foreignWarehouse, cash: foreignCash, number: "PRIVATE-FOREIGN", currency: "CDF", amount: "999", active: true },
+    ];
+    for (const row of batch) {
+      const common = { organizationId: row.org, number: row.number, currencyCode: row.currency, idempotencyKey: row.number };
+      const agent = { ...common, providerCode: "MPESA", occurredAt: past, agentUserId: user.id, externalReference: "PRIVATE-REFERENCE" };
+      await tx.enterpriseRetailSale.create({ data: { ...common, siteId: row.location.siteId, warehouseId: row.location.id, subtotal: row.amount, grandTotal: row.amount, status: row.active ? "COMPLETED" : "REVERSED", soldAt: past, cashierUserId: user.id } });
+      await tx.enterpriseMobileMoneyTransaction.create({ data: { ...agent, transactionType: "DEPOSIT", customerPhone: "PRIVATE-PHONE", principalAmount: row.amount, customerFeeAmount: row.amount, providerCommissionAmount: row.amount, cashEffectAmount: row.amount, floatEffectAmount: new Prisma.Decimal(row.amount).negated(), cashAccountId: row.cash.id, floatAccountId: row.cash.id, status: row.active ? "CONFIRMED" : "REVERSED" } });
+      await tx.enterpriseTelcoTopup.create({ data: { ...agent, destinationPhone: "PRIVATE-PHONE", offerLabel: "PRIVATE-OFFER", saleAmount: row.amount, operatorCost: 0, marginAmount: row.amount, tenderFinancialAccountId: row.cash.id, operatorFloatAccountId: row.cash.id, status: row.active ? "SUCCESS" : "REVERSED" } });
+      const close = await tx.enterpriseRetailDailyClose.create({ data: { organizationId: row.org, number: row.number, siteId: row.location.siteId, businessDate: past, submittedByUserId: user.id, status: row.active ? "APPROVED" : "REJECTED", idempotencyKey: row.number } });
+      await tx.enterpriseRetailDailyCloseLine.create({ data: { organizationId: row.org, dailyCloseId: close.id, financialAccountId: row.cash.id, accountType: "CASH", currencyCode: row.currency, systemClosingBalance: row.amount, declaredBalance: 0, differenceAmount: new Prisma.Decimal(row.amount).negated() } });
+    }
+    async function retailProof(toolCode, filters = {}) {
+      const result = await ERP_AI_TOOL_EXECUTORS[toolCode]({ args: { periodDays: 3, limit: 1, ...filters }, context });
+      const proof = privateResearchEvidence(toolCode, result);
+      assert.ok(proof, toolCode + " projection failed");
+      assert.doesNotMatch(JSON.stringify(proof), /PRIVATE-REFERENCE|PRIVATE-PHONE|PRIVATE-OFFER|PRIVATE-A1|PRIVATE-B|PRIVATE-FOREIGN/);
+      return proof;
+    }
+    for (const [toolCode, metric] of [["ERP_RETAIL_POS_READ", "grandTotal"], ["ERP_MOBILE_MONEY_READ", "principalAmount"], ["ERP_TELCO_READ", "saleAmount"]]) {
+      const proof = await retailProof(toolCode);
+      assert.deepEqual(proof.data.totalsByCurrency.map(row => [row.currencyCode, row._sum[metric], row._count._all]).sort(), [["CDF", "0.3", 2], ["USD", "2", 1]]);
+      const narrowed = await retailProof(toolCode, { siteId: shop.id, currencyCode: "CDF" });
+      assert.deepEqual(narrowed.data.totalsByCurrency.map(row => [row.currencyCode, row._sum[metric]]), [["CDF", "0.3"]]);
+      const other = await retailProof(toolCode, { siteId: otherShop.id });
+      assert.deepEqual(other.data.totalsByCurrency, []);
+    }
+    const closeProof = await retailProof("ERP_RETAIL_CLOSE_READ");
+    assert.equal(closeProof.data.total, 4);
+    assert.deepEqual(closeProof.data.approvedDiscrepancies.map(row => [row.currencyCode, row.metric, row.amount, row.lineCount]).sort(), [["CDF", "SHORTAGE", "0.3", 2], ["USD", "SHORTAGE", "2", 1]]);
+    const otherClose = await retailProof("ERP_RETAIL_CLOSE_READ", { siteId: otherShop.id });
+    assert.equal(otherClose.data.total, 0);
+    console.log("QA #1246 private ERP evidence: five actual readers, exact currencies, selected shop, status and isolation PASS.");
     const overdue = await radar("OVERDUE_RECEIVABLES");
     assert.equal(overdue.total, 3);
     assert.equal(overdue.items.length, 1);
@@ -307,6 +357,11 @@ try {
     await tx.enterpriseRetailSiteAssignment.update({ where: { id: grant.id }, data: { isActive: false } });
     const revokedPrivateStamp = await privateResearchScopeStamp(context, "FINANCE_RECEIVABLES_READ");
     assert.notEqual(revokedPrivateStamp, privateStamp);
+    await assert.rejects(ERP_AI_TOOL_EXECUTORS.ERP_RETAIL_POS_READ({ args: { periodDays: 3, limit: 1 }, context }), /RETAIL_SITE_ACCESS_DENIED/);
+    for (const code of ["ERP_MOBILE_MONEY_READ", "ERP_TELCO_READ"]) {
+      assert.deepEqual((await retailProof(code)).data.totalsByCurrency, []);
+    }
+    assert.equal((await retailProof("ERP_RETAIL_CLOSE_READ")).data.total, 0);
     const revokedRadar = await radar("CASH_PENDING_QUALIFICATION");
     assert.equal(revokedRadar.total, 0);
     assert.equal((await radar("OVERDUE_RECEIVABLES")).total, 0);
