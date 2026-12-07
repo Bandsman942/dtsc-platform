@@ -162,3 +162,24 @@ const composerStart=pollWorkspace.indexOf("<VoiceConversationComposer");
 const composerEnd=pollWorkspace.indexOf('className="relative" />',composerStart);
 assert.ok(composerStart>=0&&composerEnd>composerStart);
 assert.ok(!pollWorkspace.slice(composerStart,composerEnd).includes("CollaborationPollComposer"));
+
+const { exportArtifactFormAnswers } = await import("../lib/ai/assistant-artifact-form.ts");
+const inputForm = {
+  ...privateForm,
+  fields: [
+    { id: "f1", label: "Exact", kind: "number", required: true, options: [], answer: "9007199254740992.000001" },
+    { id: "f2", label: "Day", kind: "date", required: true, options: [], answer: "2028-02-29" },
+    { id: "f3", label: "Rating", kind: "rating", required: false, options: [], answer: "" },
+  ],
+};
+assert.equal(artifactFormComplete(inputForm), true);
+for (const [index, answer] of [[0, "1e3"], [0, "1.0000001"], [1, "2026-02-29"], [2, "6"]]) {
+  const invalid = { ...inputForm, fields: inputForm.fields.map((field, i) => i === index ? { ...field, answer } : field) };
+  assert.equal(artifactFormSchema.safeParse(invalid).success, false, answer);
+}
+const answeredContent = writeArtifactForm(editedDeck, null, inputForm);
+const answers = JSON.parse(exportArtifactFormAnswers({ ...version, content: answeredContent }));
+assert.equal(answers.revision, version.revision);
+assert.deepEqual(answers.forms[0].fields.map(field => field.answer), ["9007199254740992.000001", "2028-02-29", null]);
+assert.equal(readArtifactDeck(answeredContent).deck.theme, "contrast");
+console.log("Studio #1246: private form inputs, saved responses and coexistence with presentations PASS.");

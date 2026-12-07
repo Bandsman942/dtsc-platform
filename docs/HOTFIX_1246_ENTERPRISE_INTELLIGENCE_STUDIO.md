@@ -38,3 +38,9 @@ Explicit site selector and canonical multi-store consolidated metrics, shared Te
 - Existing deck fences now remain editable and exportable when other Studio objects or notes follow them. The top-level Markdown fence parser ignores deck-like snippets inside ordinary code blocks and preserves source before and after the deck. New forms and widgets append directly without moving the presentation.
 - Slides can be duplicated and reordered. The private slideshow supports previous/next and Escape in the accessible Dialog. The selected Classic, Briefing or High contrast template is saved with the deck and applied to native PowerPoint slides. Earlier decks use the original Classic template.
 - This tranche uses the existing artifact and revision storage. The Playwright scenario checks ordering and slideshow navigation. Presentation PDF and image/table/chart slides remain in #1246.
+
+## Seventh tranche — private form inputs and answer export
+
+- Private artifact forms accept exact decimal input, civil calendar dates and ratings from one to five. Required fields and the existing text, choice and yes/no fields retain their behavior.
+- The Studio exports answers from the selected saved revision as JSON. Decimals remain strings, dates remain civil dates, and missing answers are null. The export runs locally in the authorized Studio and uses the existing immutable revision.
+- Targeted tests cover leap days, numeric precision, invalid values, empty optional answers and forms that coexist with a presentation. No migration.

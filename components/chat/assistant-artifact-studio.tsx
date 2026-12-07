@@ -4,6 +4,7 @@ import { CollaborationFormattedText } from "@/components/chat/collaboration-form
 import { AssistantArtifactSharePanel } from "@/components/chat/assistant-artifact-share-panel";
 import { AssistantArtifactPresentation } from "@/components/chat/assistant-artifact-presentation";
 import { AssistantArtifactForms } from "@/components/chat/assistant-artifact-forms";
+import { exportArtifactFormAnswers, locateArtifactForms } from "@/lib/ai/assistant-artifact-form";
 import { AssistantArtifactWidgets } from "@/components/chat/assistant-artifact-widgets";
 import { AssistantArtifactTables } from "@/components/chat/assistant-artifact-tables";
 import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
@@ -166,16 +167,24 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
       const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/,"")+"-graphic-"+(index+1)+"."+format;anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch{toastError(t("exportError"));}finally{if(sourceUrl)URL.revokeObjectURL(sourceUrl);}
   }
-  function exportSaved(format: "md" | "txt" | "json" | "html") {
+  function exportSaved(format: "md" | "txt" | "json" | "html" | "forms") {
     if (!snapshot?.selected) return;
     let file: ReturnType<typeof artifactExport>;
-    try{file=artifactExport(snapshot.selected,format);}catch{toastError(t("exportError"));return;}
+    try {
+      if (format === "forms") {
+        const json = artifactExport(snapshot.selected, "json");
+        file = { ...json, filename: json.filename.replace(/\.json$/, "-forms.json"), text: exportArtifactFormAnswers(snapshot.selected) };
+      } else {
+        file = artifactExport(snapshot.selected, format);
+      }
+    } catch { toastError(t("exportError")); return; }
     const url = URL.createObjectURL(new Blob([file.text], { type: file.mime }));
     const anchor = document.createElement("a");
     anchor.href = url; anchor.download = file.filename; anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const hasSavedForms = useMemo(() => Boolean(snapshot?.selected && locateArtifactForms(snapshot.selected.content).length), [snapshot?.selected]);
   const hasTables = useMemo(() => splitAssistantResponse(content).some(part => part.kind === "widget" && part.widget.kind === "table"), [content]);
   const sections = [
     { id: "document", label: "studioDocument", Icon: FilePenLine, visible: true },
@@ -234,6 +243,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         {snapshot.selected ? <div data-studio-section="exports" tabIndex={-1} className="min-w-0 scroll-mt-16 space-y-2 border-t border-dtsc-border pt-3">
           <p className="font-semibold">{t("export")} · {t("version")} {snapshot.selected.revision}</p>
           <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json", "html"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson", "exportHtml"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button>{readArtifactDeck(snapshot.selected.content)?<Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentation()}>{t("exportPptx")}</Button>:null}</div>
+          {hasSavedForms ? <Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved("forms")}>{t("exportFormAnswers")}</Button> : null}
           <p className="text-xs text-dtsc-muted">{t("exportWordHelp")}</p>
           {exportGraphics.length?<div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportGraphics")}</p>{exportGraphics.map((graphic,index)=><div key={index} className="flex min-w-0 flex-wrap gap-2">{(["svg","png"] as const).map(format=><Button key={format} type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportGraphic(graphic,index,format)}>{format.toUpperCase()} (.{format}) · {index+1}. {graphic.title}</Button>)}</div>)}</div>:null}
           {exportTables.length ? <div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportTables")}</p><p className="text-xs text-dtsc-muted">{t("exportCsvHelp")}</p>{exportTables.map((table,index)=><div key={index} className="flex min-w-0 flex-wrap gap-2"><Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportTable(index)}>{t("exportExcel")} · {index+1}. {table.title}</Button><Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>exportCsv(index)}>{t("exportCsv")} · {index+1}. {table.title}</Button></div>)}</div>:null}
