@@ -14,12 +14,14 @@ assert.match(pos, /groupBy\(\{ where: completed, by: \["currencyCode"\]/);
 assert.match(pos, /groupBy\(\{ where: completed, by: \["siteId", "currencyCode"\]/);
 assert.match(pos, /aggregateScope: "ALL_FILTERED_ROWS"/);
 const mm = section("mobileMoney", "telco");
-assert.match(mm, /mobileMoneyOperationReadScope\(prisma, organizationId, context.userId\)/);
-assert.match(mm, /const where = \{ \.\.\.authorizedScope, occurredAt:/);
+assert.match(mm, /mobileMoneyOperationReadScope\(tx, organizationId, context.userId\)/);
+assert.match(mm, /const where: Prisma.EnterpriseMobileMoneyTransactionWhereInput = \{\s*\.\.\.authorizedScope, occurredAt:/);
 assert.match(mm, /findMany\(\{\s*where,/);
-assert.match(mm, /groupBy\(\{ where: \{ \.\.\.where, status: "CONFIRMED" \}, by: \["currencyCode"\]/);
+assert.match(mm, /const confirmed = \{ \.\.\.where, status: "CONFIRMED" \}/);
+assert.match(mm, /groupBy\(\{ where: confirmed, by: \["currencyCode"\]/);
+assert.match(mm, /groupBy\(\{ where: confirmed, by: \["currencyCode", "transactionType"\]/);
 const telco = section("telco", "retailClose");
-assert.match(telco, /retailFinanceReadSiteScope\(organizationId, context.userId, "VIEW_SALES"\)/);
+assert.match(telco, /retailFinanceReadSiteScope\(organizationId, context.userId, "VIEW_SALES", tx\)/);
 assert.match(telco, /organizationId, siteId: \{ in: visibleSites \}, archivedAt: null/);
 assert.match(telco, /permittedTenderAccountIds !== null \? \{ tenderFinancialAccountId: \{ in: permittedTenderAccountIds \} \}/);
 assert.match(telco, /findMany\(\{\s*where,/);
@@ -154,3 +156,14 @@ assert.match(paymentReader, /tx.enterprisePayment.groupBy/);
 assert.match(paymentReader, /tx.enterprisePayment.findMany/);
 assert.match(finance, /maskedReference: maskFinancialReference\(item.maskedReference\)/);
 for (const reader of [finance, accounting]) assert.match(reader, /context.session.userId !== context.userId/);
+
+for (const retailReader of [mm, telco]) {
+  assert.match(retailReader, /Prisma.TransactionIsolationLevel.RepeatableRead/);
+  assert.match(retailReader, /await commercialReadWindow\(tx, organizationId, args, rolling\)/);
+  assert.match(retailReader, /args.currencyCode \? \{ currencyCode: args.currencyCode \}/);
+  assert.match(retailReader, /aggregateScope: "ALL_FILTERED_ROWS"/);
+}
+assert.match(mm, /AND: \[\{ cashAccountId: \{ in: requestedAccounts \} \}\]/);
+assert.match(telco, /AND: \[\{ tenderFinancialAccountId: \{ in: requestedAccounts \} \}\]/);
+assert.match(mm, /excludesFxTransfers: true/);
+assert.match(mm, /monetaryMeaning: "PRINCIPAL_NOT_REVENUE"/);

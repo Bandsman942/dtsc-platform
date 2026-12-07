@@ -26,8 +26,8 @@ export const ERP_AI_READ_SPECS = [
   { code: "ERP_DELIVERABLES_READ", moduleCode: "TIME_DELIVERABLES", label: "Temps & livrables", description: "Lire les livrables projet et feuilles de temps liées autorisés." },
   { code: "ERP_ASSETS_READ", moduleCode: "ASSETS_MAINTENANCE", label: "Actifs & maintenance", description: "Lire les actifs, valeurs indicatives, maintenance et incidents autorisés." },
   { code: "ERP_RETAIL_POS_READ", moduleCode: "RETAIL_POS", label: "Point de vente", description: "Lire les ventes comptoir classiques et agrégats par boutique et devise. Filtres facultatifs siteId, currencyCode et from/to (dates civiles ensemble ou période glissante periodDays)." },
-  { code: "ERP_MOBILE_MONEY_READ", moduleCode: "MOBILE_MONEY_AGENCY", label: "Agence Mobile Money", description: "Lire les transactions Mobile Money autorisées avec montants, devises, frais, commissions et statuts." },
-  { code: "ERP_TELCO_READ", moduleCode: "TELCO_TOPUPS", label: "Télécom & forfaits", description: "Lire les transactions Télécom autorisées avec montants, coûts, marges et statuts." },
+  { code: "ERP_MOBILE_MONEY_READ", moduleCode: "MOBILE_MONEY_AGENCY", label: "Agence Mobile Money", description: "Lire les transactions Mobile Money autorisées, montants, frais et commissions séparés par devise et type d’opération ; filtres siteId, currencyCode et from/to ou periodDays. Le principal n’est pas un chiffre d’affaires." },
+  { code: "ERP_TELCO_READ", moduleCode: "TELCO_TOPUPS", label: "Télécom & forfaits", description: "Lire les transactions Télécom autorisées avec ventes, coûts et marges ; filtres siteId (boutique du compte de paiement), currencyCode et from/to ou periodDays." },
   { code: "ERP_RETAIL_CLOSE_READ", moduleCode: "RETAIL_DAILY_CLOSE", label: "Clôture magasin", description: "Lire les clôtures magasin autorisées, écarts et montants utiles." },
   { code: "ERP_GAMING_PERFORMANCE_READ", moduleCode: "GAMING_DASHBOARD", label: "Performance Gaming", description: "Lire une synthèse factuelle de la performance Gaming autorisée : occupation, sessions, réservations, tournois, maintenance et facturation séparée par devise quand les permissions associées l’autorisent." },
 ] as const;
@@ -56,6 +56,10 @@ const commercialReadInputSchema = analyticsInputSchema.refine(validAnalyticsWind
 const posReadInputSchema = analyticsInputSchema.extend({
   siteId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional(),
 }).refine(validAnalyticsWindow, analyticsWindowError);
+
+function isRetailAnalytics(code: ErpAiReadToolCode) {
+  return code === "ERP_RETAIL_POS_READ" || code === "ERP_MOBILE_MONEY_READ" || code === "ERP_TELCO_READ";
+}
 
 function isCommercialAnalytics(code: ErpAiReadToolCode) {
   return code === "ERP_CRM_PIPELINE_READ" || code === "ERP_SALES_READ";
@@ -100,7 +104,7 @@ const POS_INPUT_JSON_SCHEMA = {
 const OUTPUT_JSON_SCHEMA = { type: "object" } as const;
 
 export const ERP_AI_TOOL_INPUT_SCHEMAS = Object.fromEntries(
-  ERP_AI_READ_SPECS.map((spec) => [spec.code, spec.code === "ERP_RETAIL_POS_READ" ? posReadInputSchema : isCommercialAnalytics(spec.code) ? commercialReadInputSchema : inputSchema]),
+  ERP_AI_READ_SPECS.map((spec) => [spec.code, isRetailAnalytics(spec.code) ? posReadInputSchema : isCommercialAnalytics(spec.code) ? commercialReadInputSchema : inputSchema]),
 ) as Record<ErpAiReadToolCode, typeof inputSchema | typeof posReadInputSchema | typeof commercialReadInputSchema>;
 
 export const ERP_AI_TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
@@ -115,7 +119,7 @@ export const ERP_AI_TOOL_DEFINITIONS: AiToolDefinition[] = ERP_AI_READ_SPECS.map
   code: spec.code,
   labelKey: `ai.tools.erp.${spec.moduleCode.toLowerCase()}.label`,
   descriptionKey: spec.description,
-  inputSchema: spec.code === "ERP_RETAIL_POS_READ" ? POS_INPUT_JSON_SCHEMA : isCommercialAnalytics(spec.code) ? ANALYTICS_INPUT_JSON_SCHEMA : INPUT_JSON_SCHEMA,
+  inputSchema: isRetailAnalytics(spec.code) ? POS_INPUT_JSON_SCHEMA : isCommercialAnalytics(spec.code) ? ANALYTICS_INPUT_JSON_SCHEMA : INPUT_JSON_SCHEMA,
   outputSchema: OUTPUT_JSON_SCHEMA,
   contexts: ["ORGANIZATION"],
   requiredModuleCodes: [spec.moduleCode],
