@@ -197,3 +197,19 @@ assert.match(retailTrace, /Prisma.TransactionIsolationLevel.RepeatableRead/);
 assert.match(retailTrace, /combineMetrics: false/);
 assert.match(canonicalTrace, /db: Pick<Prisma.TransactionClient, "\$queryRaw"> = prisma/);
 assert.equal((canonicalTrace.match(/db\.\$queryRaw/g) || []).length, 3);
+
+// L4 internal Radar must remain unregistered until persisted consent is wired.
+const radarCandidate = readFileSync("lib/ai/enterprise-radar.ts", "utf8");
+assert.match(radarCandidate, /input.serverVerifiedOptIn !== true/);
+assert.match(radarCandidate, /context.session.userId !== context.userId/);
+assert.match(radarCandidate, /if \(!access.allowed\) throw new Error\("RADAR_MODULE_ACCESS_DENIED"\)/);
+assert.match(radarCandidate, /retailFinanceReadSiteScope\(organizationId, context.userId, "CLOSE_CASH", tx\)/);
+assert.match(radarCandidate, /status: "PENDING_QUALIFICATION"/);
+assert.match(radarCandidate, /cashSession: \{ organizationId, status: "CLOSED"/);
+assert.match(radarCandidate, /retailFinanceReadSiteScope\(organizationId, context.userId, "VIEW_SALES", tx\)/);
+assert.match(radarCandidate, /status: "OPEN", outstandingAmount: \{ gt: 0 \}, dueDate: \{ lt: asOf \}/);
+assert.match(radarCandidate, /Prisma.TransactionIsolationLevel.RepeatableRead/);
+assert.doesNotMatch(radarCandidate, /\.(create|update|delete|upsert)\(/);
+for (const path of ["lib/ai/tool-registry.ts", "lib/ai/tools/executors/index.ts", "lib/ai/agent/tools.ts"]) {
+  assert.doesNotMatch(readFileSync(path, "utf8"), /@\/lib\/ai\/enterprise-radar/);
+}

@@ -3304,3 +3304,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Clôture magasin Design 2.0 : rapport quotidien des mouvements de stock par boutique, exports CSV/XLSX, aperçu imprimable PDF navigateur.
 - Documentation et QA : voir `docs/HOTFIX_1221_KIN_FOREX_RETAIL_TICKET2.md` et `docs/OWNER_E2E_1221_KIN_FOREX_TICKET2.md`.
 - **Non fusionné : attendre CI et E2E final propriétaire.**
+
+- Enterprise Radar (candidat interne non exposé) : deux règles déterministes sans mutation, avec périmètre canonique et fixture PostgreSQL étendue ; consentement persistant encore requis.
