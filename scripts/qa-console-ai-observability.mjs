@@ -73,4 +73,5 @@ assert(agentPolicy.includes("Math.min(hardLimit.maxSteps") && agentPolicy.includ
 assert(policyUi.includes("canManage") && policyUi.includes('fetch("/api/admin/ai/policy"') && policyUi.includes("stageRollback"), "Policy UI must guard edit affordances and support audited previous versions");
 assert(consolePage.includes("ConsoleAiPolicyManager") && consolePage.includes("canManage={canManage}"), "AI_MANAGE must be distinct from AI_READ even inside the Console");
 
+assert(config.includes("intelligenceProfileInventory(AI_TOOL_REGISTRY)"), "Profile inventory must derive from the canonical registry, not a second catalog");
 console.log("PASS AI-CONSOLE-01 — canonical scope, cost semantics, RBAC, MCP uncertainty, FR/EN and responsive signals");

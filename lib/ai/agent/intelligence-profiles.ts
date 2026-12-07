@@ -28,6 +28,26 @@ export const intelligenceProfiles: Record<IntelligenceProfileCode, ProfileDefini
   HEALTH: { labelFr: "Santé — opérations", labelEn: "Health — operations", sectors: ["HEALTH_CARE", "PHARMACY"], toolCodes: ["ERP_CATALOG_READ", "ERP_INVENTORY_READ", "ERP_SITES_READ", "PHARMACY_LOW_STOCK_READ", "PHARMACY_EXPIRY_READ"], limitationFr: "Logistique non clinique uniquement, aucun dossier patient.", limitationEn: "Non-clinical logistics only, no patient records." },
   EXECUTIVE: { labelFr: "Direction", labelEn: "Executive", adminOnly: true, toolCodes: ["FINANCE_OVERVIEW_READ", "FINANCE_BUDGETS_READ", "FINANCE_STATEMENTS_READ", "FINANCE_TREASURY_READ", "ERP_RETAIL_FINANCIAL_TRACE_READ", "ERP_PROJECTS_READ", "ERP_INVENTORY_READ"], limitationFr: "Sources métier autorisées, sans données RH individuelles ni dossier patient.", limitationEn: "Authorized business sources, no individual HR or patient records." },
 };
+
+/** Operational catalog metadata only. Registry presence is not runtime
+ * availability, subscription eligibility, tenant permission or usage telemetry. */
+export function intelligenceProfileInventory(registry: readonly AiToolDefinition[]) {
+  return intelligenceProfileCodes.map(code => {
+    const profile = intelligenceProfiles[code];
+    const registered = new Set(registry.filter(tool => tool.mode === "READ" && tool.contexts.includes("ORGANIZATION")
+      && tool.requiredModuleCodes.length > 0 && !tool.requiresConfirmation && profile.toolCodes.includes(tool.code)).map(tool => tool.code));
+    return {
+      code, labelFr: profile.labelFr, labelEn: profile.labelEn,
+      limitationFr: profile.limitationFr, limitationEn: profile.limitationEn,
+      adminOnly: profile.adminOnly === true, sectorCodes: [...(profile.sectors ?? [])],
+      registeredReadToolCodes: [...registered].sort(),
+      unavailableToolCodes: profile.toolCodes.filter(tool => !registered.has(tool)).sort(),
+      tenantAuthorization: "REQUIRED" as const,
+      costKind: "UNKNOWN" as const,
+    };
+  });
+}
+
 const adminRoles = new Set(["OWNER", "ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"]);
 export function intelligenceProfileBudget(input: {
   code: IntelligenceProfileCode;

@@ -2,6 +2,8 @@ import "server-only";
 import { getAiModelCatalog, getAiProviderCatalog } from "@/lib/ai/catalog";
 import { getAiPlatformPolicy, type AiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { SERVER_LIMITS } from "@/lib/ai/agent/policy";
+import { intelligenceProfileInventory } from "@/lib/ai/agent/intelligence-profiles";
+import { AI_TOOL_REGISTRY } from "@/lib/ai/tool-registry";
 import { SAAS_PLAN_CODES, getSaasPlanLabel } from "@/lib/billing/plans";
 import { prisma } from "@/lib/prisma";
 
@@ -9,6 +11,7 @@ export type ConsoleAiConfiguration = {
   providers: Array<{ code: string; status: string; protocol: string; credentialConfigured: boolean; modelCount: number }>;
   models: Array<{ code: string; providerCode: string; profileCodes: string[]; status: string; contexts: string[]; minimumPlan: string | null; costKnown: boolean; credentialConfigured: boolean }>;
   agentBudgets: Array<{ planCode: string; labelFr: string; labelEn: string; maxSteps: number; maxToolCalls: number; maxTokens: number; maxEstimatedCost: number; maxDurationMs: number; allowedToolModes: string[] }>;
+  intelligenceProfiles: ReturnType<typeof intelligenceProfileInventory>;
   commercialOffers: Array<{ name: string; audience: string; dailyMessageLimit: number; dailyTokenLimit: number; maxDocuments: number }> | null;
   policy: AiPlatformPolicy;
   source: { models: "AI_MODEL_CATALOG"; agent: "SERVER_LIMITS"; offers: "BillingPlan" };
@@ -61,6 +64,7 @@ export async function getConsoleAiConfiguration(): Promise<ConsoleAiConfiguratio
       maxDurationMs: SERVER_LIMITS[code].maxDurationMs,
       allowedToolModes: SERVER_LIMITS[code].allowedToolModes,
     })),
+    intelligenceProfiles: intelligenceProfileInventory(AI_TOOL_REGISTRY),
     commercialOffers: plans,
     source: { models: "AI_MODEL_CATALOG", agent: "SERVER_LIMITS", offers: "BillingPlan" },
   };

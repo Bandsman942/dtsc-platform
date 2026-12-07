@@ -530,7 +530,7 @@ try {
 console.log("QA #1246 cash in PostgreSQL: revocation, tenant, shop, pagination, dates and exact CDF/USD totals PASS.");
 
 // Pure governance proof; no model/provider invocation, no live tenant access.
-const { intelligenceProfileBudget, intelligenceProfileCodes, resolveConversationIntelligenceProfile } = load("@/lib/ai/agent/intelligence-profiles");
+const { intelligenceProfileBudget, intelligenceProfileCodes, intelligenceProfileInventory, resolveConversationIntelligenceProfile } = load("@/lib/ai/agent/intelligence-profiles");
 assert.deepEqual(resolveConversationIntelligenceProfile(null), { ok: true, code: null });
 assert.deepEqual(resolveConversationIntelligenceProfile(null, "HR"), { ok: false });
 assert.deepEqual(resolveConversationIntelligenceProfile("HR"), { ok: true, code: "HR" });
@@ -549,6 +549,14 @@ const profileRegistry = [
 ];
 const profileInput = { role: "MEMBER", sectorCode: "COMMERCE_RETAIL", accessibleModuleCodes: ["RETAIL_POS", "CATALOG", "INVENTORY_LOGISTICS", "SITES_WAREHOUSES", "HUMAN_RESOURCES", "PAYROLL_OPERATIONS", "FINANCE_OVERVIEW", "PUBLIC"], canUseReadTools: true, registry: profileRegistry };
 assert.deepEqual(intelligenceProfileBudget({ ...profileInput, code: "RETAIL" }).allowedToolCodes, ["ERP_CATALOG_READ", "ERP_RETAIL_POS_READ"]);
+const inventory = intelligenceProfileInventory(profileRegistry);
+assert.equal(inventory.length, 8);
+const retailInventory=inventory.find(profile=>profile.code==="RETAIL");
+assert.deepEqual(retailInventory.registeredReadToolCodes,["ERP_CATALOG_READ","ERP_RETAIL_CLOSE_READ","ERP_RETAIL_POS_READ"]);
+assert.ok(retailInventory.unavailableToolCodes.includes("ERP_INVENTORY_READ"));
+assert.ok(inventory.every(profile=>profile.tenantAuthorization==="REQUIRED"&&profile.costKind==="UNKNOWN"));
+assert.deepEqual(inventory.find(profile=>profile.code==="HR").registeredReadToolCodes,["ERP_HR_AGGREGATES_READ"]);
+
 assert.equal(intelligenceProfileBudget({ ...profileInput, code: "RETAIL", sectorCode: "HEALTH_CARE" }), null);
 assert.equal(intelligenceProfileBudget({ ...profileInput, code: "HR" }), null);
 assert.deepEqual(intelligenceProfileBudget({ ...profileInput, code: "HR", role: "OWNER" }).allowedToolCodes, ["ERP_HR_AGGREGATES_READ"]);
