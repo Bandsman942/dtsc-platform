@@ -10,3 +10,5 @@ Baseline main 288e9af4e73cffe8c12419818a70b696cc9c3920. Périmètre approuvé : 
 Rollback : revert via PR. Production seulement depuis main après CI et OWNER_E2E. D2-01/02/07 concernés, D2-03..06 sans impact métier. Preuves CI à reporter dans la PR ; ne pas assimiler maquettes à une recette.
 
 Correction recette CI : à 320 px le header ERP interceptait le bouton de retour. Le viewport immersif entreprise réserve les hauteurs mesurées du chrome supérieur/inférieur, avec mesures mises en cache lors des changements de taille (ResizeObserver) et nettoyage au démontage, sans mesure sur le scroll VisualViewport, sans changer le chatbot personnel. Le sélecteur de dimensionnement cible directement le workspace entreprise, pas le dock agent. Le scénario conserve le clic réel et vérifie les limites du viewport.
+
+La recette de régression CI #295 impose la conservation explicite de la géométrie VisualViewport historique hors espace entreprise : le mode personnel/collaborateurs conserve ses affectations initiales ; seul le mode entreprise réserve le chrome ERP. Aucun test assoupli. Le runner CI complet run-regression-qa-ci.mjs est requis en plus de pnpm qa:regression.

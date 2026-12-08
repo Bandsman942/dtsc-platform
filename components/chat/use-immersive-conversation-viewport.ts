@@ -88,10 +88,15 @@ export function useImmersiveConversationViewport(reserveMobileChrome = false) {
         privateMainElement.style.position = "fixed";
         privateMainElement.style.left = `${viewportLeft}px`;
         privateMainElement.style.right = "auto";
-        privateMainElement.style.top = `${mainTop}px`;
         privateMainElement.style.bottom = "auto";
         privateMainElement.style.width = `${viewportWidth}px`;
-        privateMainElement.style.height = `${mainHeight}px`;
+        if (reserveMobileChrome) {
+          privateMainElement.style.top = `${mainTop}px`;
+          privateMainElement.style.height = `${mainHeight}px`;
+        } else {
+          privateMainElement.style.top = `${viewportTop}px`;
+          privateMainElement.style.height = `${viewportHeight}px`;
+        }
         privateMainElement.style.minHeight = "0";
         privateMainElement.style.overflow = "hidden";
         privateMainElement.style.padding = "0";
