@@ -95,7 +95,7 @@ async function assertHealthyMobilePage(page, pageErrors) {
 
 async function openFinanceSection(page, name) {
   const closedSection = page.locator('[data-workspace-section-open="false"]');
-  const sectionButton = closedSection.getByRole("button", { name });
+  const sectionButton = closedSection.and(page.getByRole("region", { name })).getByRole("button");
   await expect(sectionButton).toBeVisible();
   await sectionButton.click();
   const dialog = page.locator('[data-workspace-section-open="true"]').and(page.getByRole("dialog", { name }));
@@ -170,7 +170,7 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       expect((await budgetsPromise).ok()).toBeTruthy();
       expect((await expensesPromise).ok()).toBeTruthy();
 
-      const budgetsSection = await openFinanceSection(page, /^Budgets\b/i);
+      const budgetsSection = await openFinanceSection(page, /^Budgets$/i);
       await budgetsSection.getByRole("button", { name: /Nouveau budget|New budget/i }).click();
       const budgetDialog = page.getByRole("dialog", { name: /Nouveau budget|New budget/i });
       await expect(budgetDialog).toBeVisible();
@@ -194,7 +194,7 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       await budgetsSection.locator("[data-workspace-section-back]").click();
       await expect(budgetsSection).toHaveCount(0);
 
-      const expensesSection = await openFinanceSection(page, /^(Dépenses|Expenses)\b/i);
+      const expensesSection = await openFinanceSection(page, /^(Dépenses|Expenses)$/i);
       await expensesSection.getByRole("button", { name: /Nouvelle dépense|New expense/i }).click();
       const expenseDialog = page.getByRole("dialog", { name: /Nouvelle dépense|New expense/i });
       await expect(expenseDialog).toBeVisible();
@@ -229,7 +229,7 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       expect((await reportsPromise).ok()).toBeTruthy();
       expect((await catalogPromise).ok()).toBeTruthy();
 
-      const reportsSection = await openFinanceSection(page, /^(Rapports|Reports)\b/i);
+      const reportsSection = await openFinanceSection(page, /^(Rapports|Reports)$/i);
       await reportsSection.getByRole("button", { name: /Générer un rapport|Generate report/i }).click();
       const reportDialog = page.getByRole("dialog", { name: /Générer un rapport|Generate report/i });
       await expect(reportDialog).toBeVisible();

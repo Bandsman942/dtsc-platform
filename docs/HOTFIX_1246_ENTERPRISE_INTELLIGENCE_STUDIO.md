@@ -220,3 +220,7 @@ Sur `cd45fb7`, UX-06 réussit les dix scénarios, dont les huit largeurs. La sui
 ## Budget Finance sans méthode de prévision
 
 La [recette sur `1978b5d`](https://github.com/Bandsman942/dtsc-platform/actions/runs/47962746389/job/147132767028) atteint la soumission de budget, puis reçoit une erreur parce que le formulaire envoie une chaîne vide pour la méthode de prévision facultative. La validation de création assimile cette valeur exacte à une omission. Les codes de méthodes restent contrôlés et la recette vérifie la création réelle en laissant le contrôle vide.
+
+## Recette du registre des rapports Finance
+
+Sur `e48ee6b`, la création du budget sans méthode de prévision et celle de la dépense fonctionnent et sont vérifiées sur PostgreSQL. La recette du snapshot cible désormais la section dont le nom accessible est exactement Rapports ou Reports. L’action de génération ainsi que les assertions sur le worker et le snapshot restent couvertes. [Exécution précédente](https://github.com/Bandsman942/dtsc-platform/actions/runs/47965026346/job/147139640620).
