@@ -62,3 +62,70 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* #1255: the immersive surface owns its viewport. A single bounded history
+   scroller includes the upper controls so short keyboard viewports remain usable. */
+[data-enterprise-ai-sidebar] { height: 100%; }
+[data-enterprise-ai-sidebar-scroll],
+[data-enterprise-ai-message-scroll],
+[data-enterprise-ai-tab-scroll] {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.enterprise-ai-sidebar-dialog [data-dtsc-dialog-scroll] {
+  overflow: hidden;
+  scroll-padding-bottom: 0;
+}
+[data-enterprise-ai-sidebar-footer] {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+}
+@media (max-width: 1023px) {
+  [data-enterprise-ai-page] [data-mobile-top-nav],
+  [data-enterprise-ai-page] [data-mobile-bottom-nav] {
+    display: none !important;
+  }
+  [data-enterprise-ai-page] [data-enterprise-ai-module-header][data-chat-active="true"] {
+    display: none;
+  }
+  [data-enterprise-ai-page] [data-enterprise-ai-module-header],
+  [data-enterprise-ai-page] [data-enterprise-ai-thread-header] {
+    padding-right: 3.5rem;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  [data-enterprise-ai-sidebar-footer] {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: .125rem;
+  }
+  [data-enterprise-ai-sidebar-footer] button {
+    flex-direction: column;
+    justify-content: center;
+    gap: .125rem;
+    padding: .25rem .125rem;
+    font-size: .68rem;
+    text-align: center;
+  }
+  html:has([data-enterprise-ai-page]) [data-floating-action-hub] {
+    top: max(.125rem, env(safe-area-inset-top, 0px));
+    bottom: auto !important;
+    right: .25rem;
+    flex-direction: column-reverse;
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  html:has([data-enterprise-ai-page]) [data-floating-action-hub] > button {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: .75rem;
+  }
+  html:has([data-enterprise-ai-page]) [data-ai-agent-run-dock] {
+    bottom: max(.5rem, env(safe-area-inset-bottom, 0px));
+  }
+  html[data-dtsc-mobile-input="active"]:has([data-enterprise-ai-page]) [data-floating-action-hub] {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}

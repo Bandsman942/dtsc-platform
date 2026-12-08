@@ -5,6 +5,7 @@ import { cloneElement, isValidElement, useEffect, useRef, useState, type FormEve
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/components/chat/assistant-markdown";
 import { Button } from "@/components/ui/button";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { translate } from "@/lib/i18n";
@@ -119,6 +120,7 @@ export function AssistantComposer({
   helper,
   onStop,
   locale = "fr",
+  compact = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -132,6 +134,7 @@ export function AssistantComposer({
   helper?: string;
   onStop?: () => void;
   locale?: string | null;
+  compact?: boolean;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -150,7 +153,7 @@ export function AssistantComposer({
     return () => observer.disconnect();
   }, [value]);
   return (
-    <div className="shrink-0 bg-gradient-to-t from-dtsc-surface via-dtsc-surface to-transparent px-2 pb-[calc(0.55rem+env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-4">
+    <div data-assistant-composer-root data-compact={compact ? "true" : undefined} className={cn("shrink-0 bg-gradient-to-t from-dtsc-surface via-dtsc-surface to-transparent px-2 pb-[calc(0.55rem+env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-4", compact && "border-t border-dtsc-border bg-dtsc-surface pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:pb-2")}>
       <form onSubmit={onSubmit} className="mx-auto w-full max-w-3xl rounded-[1.65rem] border border-dtsc-border bg-dtsc-surface p-2 shadow-[0_12px_42px_rgba(0,23,54,0.12)]">
         <textarea
           ref={textareaRef}
@@ -167,10 +170,11 @@ export function AssistantComposer({
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
-          className="block max-h-40 min-h-12 w-full resize-none bg-transparent px-3 py-2 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted/75"
+          className={cn("block max-h-40 min-h-12 w-full resize-none bg-transparent px-3 py-2 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted/75", compact && "min-h-10 py-1.5")}
         />
         <div className="flex min-w-0 items-center gap-1.5 px-1 pb-1">
-          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {compact ? <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:hidden"><ActionMenu label={translate(locale === "en" ? "en" : "fr", "enterpriseAiShell.composerTools")} align="left" items={(contextChips || []).map(chip => ({ key: chip.key, label: chip.label + (chip.active ? " ✓" : ""), icon: chip.active ? Check : FileSearch, disabled: chip.disabled, onSelect: chip.onClick }))} /><span className="min-w-0 flex-1 truncate text-xs text-dtsc-muted">{modelLabel}</span></div> : null}
+          <div data-horizontal-rail className={cn("flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", compact && "hidden lg:flex")}>
             {contextChips?.map((chip) => (
               <button key={chip.key} type="button" disabled={chip.disabled} onClick={chip.onClick} className={cn("inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[0.7rem] font-black transition", chip.active ? "border-cyan-400/60 bg-cyan-500/10 text-cyan-700 dark:text-cyan-200" : "border-dtsc-border bg-dtsc-page text-dtsc-muted", chip.disabled && "cursor-not-allowed opacity-45")}>
                 {chip.active ? <Check className="h-3 w-3" /> : <FileSearch className="h-3 w-3" />}{chip.label}
@@ -192,7 +196,7 @@ export function AssistantComposer({
         </div>
       </form>
       {sending ? <p role="status" className="mx-auto mt-1 max-w-3xl text-center text-xs text-dtsc-muted">{locale === "en" ? "Receiving response…" : "Réponse en cours…"}</p> : null}
-      {helper ? <p className="mx-auto mt-1.5 max-w-3xl px-3 text-center text-[0.65rem] font-semibold text-dtsc-muted">{helper}</p> : null}
+      {helper ? <p className={cn("mx-auto mt-1.5 max-w-3xl px-3 text-center text-[0.65rem] font-semibold text-dtsc-muted", compact && "mt-0.5 leading-tight break-words")}>{helper}</p> : null}
     </div>
   );
 }

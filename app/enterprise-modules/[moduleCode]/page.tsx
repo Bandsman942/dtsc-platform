@@ -106,7 +106,7 @@ export default async function EnterpriseModulePage({ params }: Params) {
     ]);
     const models = filterPlatformAllowedAiModels(listCatalogAiModelsForUi({ context: "ORGANIZATION", locale: user.locale, planCode }), platformPolicy);
     return (
-      <AppShell user={user} hideContextualBack desktopWorkspaceMode="conversation">
+      <AppShell user={user} hideContextualBack desktopWorkspaceMode="conversation" enterpriseAiImmersive>
         <AssistantImmersiveWorkspaceShell variant="enterprise">
           <EnterpriseAiWorkspace
             organizationId={organizationId}

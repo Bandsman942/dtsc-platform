@@ -391,9 +391,9 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
           await page.setViewportSize({ width: 320, height: 800 });
           await expect.poll(() => page.evaluate(() => {
             const main = document.querySelector(".dtsc-private-main")?.getBoundingClientRect();
-            const top = document.querySelector("[data-mobile-top-nav]")?.getBoundingClientRect();
-            const bottom = document.querySelector("[data-mobile-bottom-nav]")?.getBoundingClientRect();
-            return Boolean(main && top && bottom && main.height > 0 && main.top >= top.bottom - 1 && main.bottom <= bottom.top + 1);
+            const top = document.querySelector("[data-mobile-top-nav]");
+            const bottom = document.querySelector("[data-mobile-bottom-nav]");
+            return Boolean(main && top && bottom && getComputedStyle(top).display === "none" && getComputedStyle(bottom).display === "none" && main.height > 0 && main.top >= -1 && main.bottom <= innerHeight + 1);
           })).toBe(true);
           await page.getByRole("button", { name: /Retour aux conversations|Back to conversations/ }).click();
           const menu = page.getByRole("dialog", { name: /IA Assistant Entreprise|Enterprise AI assistant/ });
@@ -448,6 +448,93 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     if(radarTask)await db.enterpriseTask.delete({where:{id:radarTask.id}});
     if(radarModule)await db.enterpriseModule.delete({where:{id:radarModule.id}});
     if(module)await db.enterpriseModule.delete({where:{id:module.id}});
+    await db.$disconnect();
+  }
+});
+
+test("QA1255 real enterprise assistant scroll, geometry and compact composer", async ({ browser }) => {
+  assertIsolated();
+  test.setTimeout(180_000);
+  const db = new PrismaClient();
+  const context = await browser.newContext({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true });
+  const headers = { origin: base, referer: base + "/dashboard" };
+  const ids = [];
+  let module;
+  try {
+    const existing = await db.enterpriseModule.findUnique({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"AI_ASSISTANT"}}});
+    if (!existing) module = await db.enterpriseModule.create({data:{organizationId:org,moduleCode:"AI_ASSISTANT",labelFr:"Assistant QA",labelEn:"QA assistant",moduleCategory:"INTELLIGENCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
+    else expect(existing.isEnabled).toBe(true);
+    await login(context,process.env.E2E_ADMIN_EMAIL,process.env.E2E_ADMIN_PASSWORD,org);
+    const response = await context.request.post(base+"/api/enterprise/ai/conversations",{headers,data:{organizationId:org,title:"QA1255 active conversation"}});
+    expect(response.status()).toBe(201);
+    const conversation = (await response.json()).conversation;
+    ids.push(conversation.id);
+    const rows = Array.from({length:28},(_,i)=>({id:"qa1255-"+crypto.randomUUID(),organizationId:org,assistantId:conversation.assistantId,userId:conversation.userId,title:"QA1255 long title "+i+" — production layout history and scroll"}));
+    // Resolve canonical foreign keys from the actual isolated conversation.
+    const seed = await db.enterpriseAiConversation.findUniqueOrThrow({where:{id:conversation.id}});
+    for (const row of rows) { row.assistantId=seed.assistantId; row.userId=seed.userId; ids.push(row.id); }
+    await db.enterpriseAiConversation.createMany({data:rows});
+    await db.enterpriseAiMessage.create({data:{conversationId:conversation.id,organizationId:org,role:"assistant",content:Array.from({length:45},(_,i)=>"QA1255 paragraph "+i+" — Lorem ipsum dolor sit amet, consectetur adipiscing elit.").join("\n\n")}});
+    const page = await context.newPage();
+    await page.goto(base+"/enterprise-modules/AI_ASSISTANT?conversationId="+conversation.id);
+    const shell=page.locator("[data-enterprise-ai-shell]");
+    const message=page.locator("[data-enterprise-ai-message-scroll]");
+    const composer=page.locator("[data-assistant-composer-root]");
+    await expect(message.getByText(/QA1255 paragraph 44/)).toBeAttached();
+    for (const width of [320,360,375,390,414,768,1024,1440]) {
+      await page.setViewportSize({width,height:width<1024?740:900});
+      await expect.poll(()=>page.evaluate(()=>{
+        const s=document.querySelector("[data-enterprise-ai-shell]").getBoundingClientRect();
+        const m=document.querySelector("[data-enterprise-ai-message-scroll]").getBoundingClientRect();
+        const c=document.querySelector("[data-assistant-composer-root]").getBoundingClientRect();
+        const h=document.querySelector("[data-enterprise-ai-thread-header]").getBoundingClientRect();
+        return s.height>0 && m.height>0 && m.top>=h.bottom-2 && m.bottom<=c.top+2 && Math.abs(c.bottom-s.bottom)<=3 && document.documentElement.scrollWidth<=innerWidth+2;
+      })).toBe(true);
+      if(width<1024){
+        await page.getByRole("button",{name:/Retour aux conversations|Back to conversations/}).click();
+        const dialog=page.getByRole("dialog",{name:/IA Assistant Entreprise|Enterprise AI assistant/});
+        const scroll=dialog.locator("[data-enterprise-ai-sidebar-scroll]");
+        await expect(dialog.getByRole("link",{name:/Retour aux modules ERP|Back to ERP modules/})).toBeVisible();
+        await expect.poll(()=>scroll.evaluate(el=>el.scrollHeight>el.clientHeight+20)).toBe(true);
+        await scroll.evaluate(el=>{el.scrollTop=0;});
+        await scroll.hover();
+        await page.mouse.wheel(0,900);
+        await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+        await expect.poll(()=>dialog.evaluate(el=>{
+          const body=el.querySelector("[data-enterprise-ai-sidebar-scroll]").getBoundingClientRect();
+          const footer=el.querySelector("[data-enterprise-ai-sidebar-footer]").getBoundingClientRect();
+          return body.bottom<=footer.top+1 && footer.bottom<=el.getBoundingClientRect().bottom+1 && footer.height>0;
+        })).toBe(true);
+        await dialog.getByRole("button",{name:/^(Fermer|Close)$/}).click();
+        await expect(dialog).not.toBeVisible();
+      }
+    }
+    await page.setViewportSize({width:320,height:740});
+    await message.evaluate(el=>{el.scrollTop=0;});
+    await message.hover(); await page.mouse.wheel(0,600);
+    await expect.poll(()=>message.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+    await message.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+    await expect.poll(()=>message.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThan(3);
+    const input=composer.locator("[data-assistant-composer-input]");
+    await input.fill("QA1255 draft only");
+    await page.setViewportSize({width:320,height:400});
+    await expect(composer.getByRole("button",{name:/^(Envoyer|Send)$/})).toBeInViewport();
+    await expect(input).toHaveValue("QA1255 draft only");
+    await page.setViewportSize({width:390,height:740});
+    await expect(composer.getByRole("button",{name:/Mémoire, sources et outils|Memory, sources and tools/})).toBeInViewport();
+    await composer.getByRole("button",{name:/Mémoire, sources et outils|Memory, sources and tools/}).click();
+    await expect(page.getByRole("menuitem",{name:/Sources internes|Internal sources/})).toBeVisible();
+    await page.keyboard.press("Escape");
+    // Theme is changed through browser emulation only; real keyboard/device proof remains owner E2E.
+    await page.emulateMedia({colorScheme:"dark"});
+    await expect(composer.getByRole("button",{name:/^(Envoyer|Send)$/})).toBeInViewport();
+  } finally {
+    await context.close();
+    if(ids.length) {
+      await db.enterpriseAiConversationPreference.deleteMany({where:{organizationId:org,conversationId:{in:ids}}});
+      await db.enterpriseAiConversation.deleteMany({where:{organizationId:org,id:{in:ids}}});
+    }
+    if(module) await db.enterpriseModule.delete({where:{id:module.id}});
     await db.$disconnect();
   }
 });

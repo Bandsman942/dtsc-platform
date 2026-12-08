@@ -1140,3 +1140,6 @@ The foreign warehouse now belongs to a synthetic foreign shop; the corresponding
 ### Hotfix #1253 — Harnais IA Assistant Entreprise (v1.27.1 candidat)
 
 Refonte de présentation uniquement : sidebar rétractable, navigation mobile, accueil conversationnel et paramètres catégorisés. Primitives existantes, API et permissions serveur inchangées. [Périmètre et recette propriétaire](HOTFIX_1253_ENTERPRISE_AI_SHELL.md).
+
+### Hotfix #1255 — IA Entreprise
+Mode immersif explicite de la route AI_SERVICE, chrome mobile masqué, retour ERP conservé, footer général exclu. Rail borné, panneaux scrollables, compositeur compact opt-in et actions rapides en haut. Voir HOTFIX_1255_ENTERPRISE_AI_MOBILE.md.
