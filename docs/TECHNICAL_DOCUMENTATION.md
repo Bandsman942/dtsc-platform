@@ -1136,3 +1136,7 @@ The foreign warehouse now belongs to a synthetic foreign shop; the corresponding
 - Les toasts globaux et de premier plan conservent leurs annonces et la fermeture clavier. La surface de lecture laisse passer le clic et le bouton de fermeture reste interactif.
 
 - Le shell mobile place le hub d’actions flottantes au-dessus du dock privé lorsque celui-ci est présent, avec un espacement qui tient compte de la zone sûre. Le test UX-06 mesure l’absence de recouvrement avant l’audit WCAG.
+
+### Hotfix #1253 — Harnais IA Assistant Entreprise (v1.27.1 candidat)
+
+Refonte de présentation uniquement : sidebar rétractable, navigation mobile, accueil conversationnel et paramètres catégorisés. Primitives existantes, API et permissions serveur inchangées. [Périmètre et recette propriétaire](HOTFIX_1253_ENTERPRISE_AI_SHELL.md).

@@ -17,7 +17,7 @@ export function AssistantImmersiveWorkspaceShell({
   variant: AssistantWorkspaceVariant;
   className?: string;
 }) {
-  useImmersiveConversationViewport();
+  useImmersiveConversationViewport(variant === "enterprise");
 
   return (
     <div
@@ -30,32 +30,33 @@ export function AssistantImmersiveWorkspaceShell({
       )}
     >
       <style>{`
-        [data-assistant-immersive-root] > :last-child {
+        [data-assistant-immersive-root]:not([data-assistant-immersive-variant="enterprise"]) > :last-child,
+        [data-assistant-immersive-root] > [data-enterprise-ai-shell] {
           height: 100% !important;
           min-height: 0 !important;
           max-height: 100% !important;
         }
 
-        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > :last-child {
+        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > [data-enterprise-ai-shell] {
           display: flex !important;
           min-width: 0;
           flex-direction: column;
           overflow: hidden !important;
         }
 
-        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > :last-child > div:first-child,
-        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > :last-child > nav {
+        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > [data-enterprise-ai-shell] > div:first-child,
+        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > [data-enterprise-ai-shell] > nav {
           flex: 0 0 auto;
         }
 
-        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > :last-child > section.relative.grid {
+        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > [data-enterprise-ai-shell] > section.relative.grid {
           height: auto !important;
           min-height: 0 !important;
           flex: 1 1 0%;
         }
 
-        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > :last-child > section:not(.relative),
-        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > :last-child > form {
+        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > [data-enterprise-ai-shell] > section:not(.relative),
+        [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > [data-enterprise-ai-shell] > form {
           min-height: 0;
           flex: 1 1 0%;
           overflow-y: auto;
@@ -64,12 +65,13 @@ export function AssistantImmersiveWorkspaceShell({
         }
 
         @media (max-width: 1023px) {
-          [data-assistant-immersive-root] > :last-child {
+          [data-assistant-immersive-root]:not([data-assistant-immersive-variant="enterprise"]) > :last-child,
+        [data-assistant-immersive-root] > [data-enterprise-ai-shell] {
             width: 100% !important;
           }
 
-          [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > :last-child > section:not(.relative),
-          [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > :last-child > form {
+          [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > [data-enterprise-ai-shell] > section:not(.relative),
+          [data-assistant-immersive-root][data-assistant-immersive-variant="enterprise"] > [data-enterprise-ai-shell] > form {
             padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
           }
         }

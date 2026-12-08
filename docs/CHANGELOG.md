@@ -1,3 +1,10 @@
+## 2026-12-08 — v1.27.1 — Hotfix #1253 : harnais IA Assistant Entreprise (candidat)
+
+- Sidebar de conversation rétractable sur desktop, menu mobile via Dialog partagé, navigation persistante entre Chat, Sources, Historique, Usage et Paramètres.
+- Accueil conversationnel avec composer canonique centré et suggestions existantes ; aucune nouvelle capacité IA.
+- Paramètres par catégories, politique lisible, état lecture seule, contrôles accessibles, annulation et sauvegarde ; Radar séparé, consentement et lecteurs existants conservés.
+- Aucun changement de route, Prisma, entitlement, RBAC ou moteur. Recette navigateur et validation propriétaire requises.
+
 ## 2026-12-06 — v1.27.0 — Enterprise Intelligence & AI Studio Premium (candidat en développement)
 
 ### Certification (candidat)
