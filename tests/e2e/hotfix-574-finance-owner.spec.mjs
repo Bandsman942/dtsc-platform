@@ -45,7 +45,26 @@ async function setNamedControl(container, name, value) {
   else await control.fill(value);
 }
 
-async function waitForDurableReport(request, statusUrl, timeoutMs = 90_000) {
+async function runIsolatedReportWorker(request) {
+  const app = new URL(baseUrl);
+  const db = new URL(process.env.DATABASE_URL || "postgresql://invalid.invalid/invalid");
+  const localHost = (hostname) => hostname === "127.0.0.1" || hostname === "localhost";
+  const cronSecret = process.env.E2E_CRON_SECRET;
+  if (!cronSecret || cronSecret !== process.env.CRON_SECRET || app.protocol !== "http:" ||
+    !localHost(app.hostname) || !localHost(db.hostname) ||
+    db.pathname !== "/dtsc_browser_acceptance" || organizationId !== "e2e-erp-professional-org") {
+    throw new Error("Report worker acceptance requires the disposable browser fixture and its cron credential.");
+  }
+
+  const response = await request.post(new URL("/api/internal/enterprise-bulk/process?batch=2", app).href, {
+    headers: { authorization: `Bearer ${cronSecret}` },
+    maxRedirects: 0,
+    timeout: 15_000,
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+}
+
+async function waitForDurableReport(request, statusUrl, timeoutMs = 45_000) {
   const deadline = Date.now() + timeoutMs;
   let latest = null;
   while (Date.now() < deadline) {
@@ -54,6 +73,8 @@ async function waitForDurableReport(request, statusUrl, timeoutMs = 90_000) {
     latest = await response.json();
     if (latest?.job?.status === "COMPLETED") return latest.job;
     if (latest?.job?.status === "DEAD") throw new Error(latest?.job?.message || "Durable report generation failed.");
+    // next start does not schedule the Vercel cron on the isolated runner.
+    if (latest?.job?.status === "QUEUED") await runIsolatedReportWorker(request);
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   throw new Error(`Durable report generation did not complete in ${timeoutMs}ms: ${JSON.stringify(latest)}`);
@@ -72,9 +93,20 @@ async function assertHealthyMobilePage(page, pageErrors) {
   ).toBeLessThanOrEqual(2);
 }
 
+async function openFinanceSection(page, name) {
+  const closedSection = page.locator('[data-workspace-section-open="false"]');
+  const sectionButton = closedSection.getByRole("button", { name });
+  await expect(sectionButton).toBeVisible();
+  await sectionButton.click();
+  const dialog = page.locator('[data-workspace-section-open="true"]').and(page.getByRole("dialog", { name }));
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 async function openAuthenticatedMobilePage(browser, path) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await signIn(page, path);
@@ -138,8 +170,9 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       expect((await budgetsPromise).ok()).toBeTruthy();
       expect((await expensesPromise).ok()).toBeTruthy();
 
-      await page.getByRole("button", { name: /Nouveau budget|New budget/i }).click();
-      const budgetDialog = page.getByRole("dialog").last();
+      const budgetsSection = await openFinanceSection(page, /^Budgets\b/i);
+      await budgetsSection.getByRole("button", { name: /Nouveau budget|New budget/i }).click();
+      const budgetDialog = page.getByRole("dialog", { name: /Nouveau budget|New budget/i });
       await expect(budgetDialog).toBeVisible();
       await setNamedControl(budgetDialog, "title", budgetTitle);
       await setNamedControl(budgetDialog, "periodStart", "2026-01-01");
@@ -156,14 +189,17 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       await budgetDialog.getByRole("button", { name: /Créer le brouillon|Create draft/i }).click();
       const createBudgetResponse = await createBudgetPromise;
       expect(createBudgetResponse.ok(), await createBudgetResponse.text()).toBeTruthy();
-      await expect(page.getByText(budgetTitle, { exact: false }).first()).toBeVisible();
+      await expect(budgetsSection.getByText(budgetTitle, { exact: false }).first()).toBeVisible();
+      await budgetsSection.locator("[data-workspace-section-back]").click();
+      await expect(budgetsSection).toHaveCount(0);
 
-      await page.getByRole("button", { name: /Nouvelle dépense|New expense/i }).click();
-      const expenseDialog = page.getByRole("dialog").last();
+      const expensesSection = await openFinanceSection(page, /^(Dépenses|Expenses)\b/i);
+      await expensesSection.getByRole("button", { name: /Nouvelle dépense|New expense/i }).click();
+      const expenseDialog = page.getByRole("dialog", { name: /Nouvelle dépense|New expense/i });
       await expect(expenseDialog).toBeVisible();
       await setNamedControl(expenseDialog, "title", expenseTitle);
       await setNamedControl(expenseDialog, "expenseDate", "2026-09-04");
-      await setNamedControl(expenseDialog, "category", "Recette propriétaire");
+      await setNamedControl(expenseDialog, "category", "OPERATING");
       await setNamedControl(expenseDialog, "amount", "125.50");
       await setNamedControl(expenseDialog, "currency", "USD");
 
@@ -173,7 +209,7 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       await expenseDialog.getByRole("button", { name: /Créer le brouillon|Create draft/i }).click();
       const createExpenseResponse = await createExpensePromise;
       expect(createExpenseResponse.ok(), await createExpenseResponse.text()).toBeTruthy();
-      await expect(page.getByText(expenseTitle, { exact: false }).first()).toBeVisible();
+      await expect(expensesSection.getByText(expenseTitle, { exact: false }).first()).toBeVisible();
 
       expect(await prisma.enterpriseBudget.count({ where: { organizationId, title: budgetTitle, status: "DRAFT" } })).toBe(1);
       expect(await prisma.enterpriseExpense.count({ where: { organizationId, title: expenseTitle, status: "DRAFT", currency: "USD" } })).toBe(1);
@@ -192,8 +228,9 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       expect((await reportsPromise).ok()).toBeTruthy();
       expect((await catalogPromise).ok()).toBeTruthy();
 
-      await page.getByRole("button", { name: /Générer un rapport|Generate report/i }).click();
-      const reportDialog = page.getByRole("dialog").last();
+      const reportsSection = await openFinanceSection(page, /^(Rapports|Reports)\b/i);
+      await reportsSection.getByRole("button", { name: /Générer un rapport|Generate report/i }).click();
+      const reportDialog = page.getByRole("dialog", { name: /Générer un rapport|Generate report/i });
       await expect(reportDialog).toBeVisible();
       await setNamedControl(reportDialog, "title", reportTitle);
       await setNamedControl(reportDialog, "reportType", "BUDGET_VS_ACTUAL");
@@ -215,7 +252,7 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       expect(completed.status).toBe("COMPLETED");
       expect(completed.report?.id).toBeTruthy();
       await expect(page.getByText(/Le rapport est prêt|The report is ready/i).first()).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByText(reportTitle, { exact: false }).first()).toBeVisible({ timeout: 10_000 });
+      await expect(reportsSection.getByText(reportTitle, { exact: false }).first()).toBeVisible({ timeout: 10_000 });
 
       const stored = await prisma.enterpriseReport.findFirst({ where: { organizationId, title: reportTitle } });
       expect(stored).toBeTruthy();
