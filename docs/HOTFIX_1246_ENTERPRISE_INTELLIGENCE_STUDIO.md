@@ -224,3 +224,7 @@ La [recette sur `1978b5d`](https://github.com/Bandsman942/dtsc-platform/actions/
 ## Recette du registre des rapports Finance
 
 Sur `e48ee6b`, la création du budget sans méthode de prévision et celle de la dépense fonctionnent et sont vérifiées sur PostgreSQL. La recette du snapshot cible désormais la section dont le nom accessible est exactement Rapports ou Reports. L’action de génération ainsi que les assertions sur le worker et le snapshot restent couvertes. [Exécution précédente](https://github.com/Bandsman942/dtsc-platform/actions/runs/47965026346/job/147139640620).
+
+## Recette des créances, dettes et paiements Finance
+
+Sur `c120fb2`, la gouvernance, les migrations et Quality réussissent. Le navigateur authentifié valide le Studio, l’ERP, UX-06 et Finance #574, y compris le rapport et son snapshot PostgreSQL. Finance #576 confirme le filtre serveur des créances échues, puis s’arrête sur l’ancien titre de l’écran. La recette utilise désormais les intitulés accessibles FR/EN des modules et ouvre les registres plein écran pour contrôler les lignes et les dossiers liés. Les assertions sur les réponses réelles, la file assignée, les montants en USD et les références restent en place. Nouvelle exécution requise sur la branche. [Exécution sur c120fb2](https://github.com/Bandsman942/dtsc-platform/actions/runs/48083370531/job/147542156017).
