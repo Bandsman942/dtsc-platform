@@ -3349,3 +3349,9 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 
 - Console AI : projection des huit profils spécialisés dans le dataset de configuration déjà protégé, dérivée du registre canonique et des définitions profils. Distingue lecteurs enregistrés et codes non disponibles dans le registre, secteurs/admin, limites, coût inconnu et autorisation tenant obligatoire. Aucune télémétrie inventée, aucun accès client nouveau ; affichage Console à raccorder. QA de projection ajoutée.
 - Bornes strictes des expressions et nombres workbook, ordre OOXML des propriétés de numérotation Word corrigé ; cas de test supplémentaires. Pas de changement UI/migration. Nouvelle CI et certification Office à exécuter.
+
+## Candidat 1.27.0 — classeur, profils IA et accessibilité ERP
+
+- Le Studio permet de créer et modifier un classeur privé, puis d’exporter une version enregistrée en XLSX.
+- La Console IA affiche les profils métier et les outils de lecture recensés dans le registre.
+- Le hub ERP améliore les contrastes, le ciblage tactile et le nom accessible du bouton de thème. Les toasts laissent utiliser la navigation pendant leur affichage.

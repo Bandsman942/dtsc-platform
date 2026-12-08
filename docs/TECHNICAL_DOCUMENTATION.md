@@ -1128,3 +1128,9 @@ The foreign warehouse now belongs to a synthetic foreign shop; the corresponding
 
 - Console AI : projection des huit profils spécialisés dans le dataset de configuration déjà protégé, dérivée du registre canonique et des définitions profils. Distingue lecteurs enregistrés et codes non disponibles dans le registre, secteurs/admin, limites, coût inconnu et autorisation tenant obligatoire. Aucune télémétrie inventée, aucun accès client nouveau ; affichage Console à raccorder. QA de projection ajoutée.
 - Bornes strictes des expressions et nombres workbook, ordre OOXML des propriétés de numérotation Word corrigé ; cas de test supplémentaires. Pas de changement UI/migration. Nouvelle CI et certification Office à exécuter.
+
+## Hotfix #1246 — intégration du classeur et accessibilité
+
+- Le classeur Studio est édité dans le brouillon d’artefact. `writeArtifactWorkbook` valide chaque modification, conserve les blocs voisins et applique les limites du format. Le serveur conserve son contrôle d’autorisation et de révision sur la sauvegarde. L’export XLSX utilise l’instantané enregistré et délègue le recalcul des formules à Excel.
+- La projection `intelligenceProfiles` est rendue dans la section Modèles de la Console IA protégée. Le registre décrit les outils répertoriés. Le moteur décide de leur autorisation dans le contexte du tenant et du profil.
+- Les toasts globaux et de premier plan conservent leurs annonces et la fermeture clavier. La surface de lecture laisse passer le clic et le bouton de fermeture reste interactif.

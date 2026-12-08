@@ -292,6 +292,42 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await page.getByRole("button", { name: /Enregistrer une version|Save a version/ }).click();
       await expect.poll(async () => (await (await owner.request.get(base+query)).json()).latestRevision).toBe(10);
       expect((await (await owner.request.get(base+query+"&revision=9")).json()).selected.content).toContain("QA1245 exact answer");
+      if (scope === "personal") {
+        await page.setViewportSize({ width: 320, height: 844 });
+        await studio.locator('[data-studio-nav="workbook"]').click();
+        const workbookEditor = studio.locator('[data-studio-section="workbook"]');
+        await workbookEditor.getByRole("button", { name: /Ajouter une feuille|Add sheet/ }).click();
+        await workbookEditor.getByRole("button", { name: /Ajouter une colonne|Add column/ }).click();
+        const kind = workbookEditor.getByLabel(/Type de cellule|Cell type/);
+        const value = workbookEditor.getByLabel(/Valeur de la cellule|Cell value/);
+        const apply = workbookEditor.getByRole("button", { name: /Appliquer à la cellule|Apply to cell/ });
+        await kind.selectOption("number");
+        await value.fill("12.34");
+        await apply.click();
+        await workbookEditor.getByRole("button", { name: /^(Cellule|Cell) B1$/ }).click();
+        await kind.selectOption("formula");
+        await value.fill("A1+2");
+        await apply.click();
+        await workbookEditor.getByRole("button", { name: /Ajouter une feuille|Add sheet/ }).click();
+        await value.fill("=1+1");
+        await apply.click();
+        expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(10);
+        await expect(studio.getByRole("button", { name: /Classeur \(\.xlsx\)|Workbook \(\.xlsx\)/ })).toHaveCount(0);
+        await studio.getByRole("button", { name: /Enregistrer une version|Save a version/ }).click();
+        await expect.poll(async () => (await (await owner.request.get(base+query)).json()).latestRevision).toBe(11);
+        const nativeDownload = page.waitForEvent("download");
+        await studio.getByRole("button", { name: /Classeur \(\.xlsx\)|Workbook \(\.xlsx\)/ }).click();
+        const nativeFile = await nativeDownload;
+        expect(nativeFile.suggestedFilename()).toBe("QA1245-document-v11.xlsx");
+        const nativeWorkbook = new ExcelJS.Workbook();
+        await nativeWorkbook.xlsx.readFile(await nativeFile.path());
+        expect(nativeWorkbook.worksheets).toHaveLength(2);
+        expect(nativeWorkbook.worksheets[0].getCell("A1").value).toBe(12.34);
+        expect(nativeWorkbook.worksheets[0].getCell("B1").formula).toBe("A1+2");
+        expect(nativeWorkbook.worksheets[1].getCell("A1").value).toBe("=1+1");
+        await expect(studio.locator("[data-artifact-content]")).toHaveValue(/QA1246 ordered slide/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+      }
       await page.reload();
     }
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);

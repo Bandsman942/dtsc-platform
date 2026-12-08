@@ -88,7 +88,7 @@ export function MobilePwaHeader({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block whitespace-nowrap text-base font-black tracking-tight text-dtsc-ink">DTSC</span>
-            <span className="hidden max-w-[9rem] truncate text-[0.62rem] font-black uppercase leading-4 tracking-[0.14em] text-cyan-600 min-[380px]:block">{productBranding}</span>
+            <span className="hidden max-w-[9rem] truncate text-[0.62rem] font-black uppercase leading-4 tracking-[0.14em] text-cyan-800 min-[380px]:block dark:text-cyan-200">{productBranding}</span>
           </span>
         </Link>
 
@@ -195,8 +195,8 @@ export function MobileBottomNavigation({
               href={getModuleNavigationGroupHref(group.code)}
               title={title}
               className={cn(
-                "relative flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[0.61rem] font-black transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 active:scale-[0.97]",
-                active ? "bg-cyan-400/14 text-cyan-500" : "text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-blue",
+                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[0.61rem] font-black transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 active:scale-[0.97]",
+                active ? "bg-cyan-400/14 text-cyan-800 dark:text-cyan-200" : "text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-blue",
               )}
               aria-current={active ? "page" : undefined}
             >

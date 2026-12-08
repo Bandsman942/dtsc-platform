@@ -227,7 +227,7 @@ export async function AppShell({
           <Link href={getDashboardUrl()} aria-label={user.locale === "en" ? "DTSC home" : "Accueil DTSC"} title={user.locale === "en" ? "DTSC home" : "Accueil DTSC"} className="dtsc-sidebar-collapsed-only mb-3 min-h-11 items-center justify-center rounded-xl text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
             <Image src="/dtsc-logo.png" alt="" width={40} height={40} className="h-10 w-10 rounded-xl object-cover" />
           </Link>
-          <div className="dtsc-sidebar-expanded-only mt-3 inline-flex w-fit items-center rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-cyan-600 dark:text-cyan-200">
+          <div className="dtsc-sidebar-expanded-only mt-3 inline-flex w-fit items-center rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-cyan-800 dark:text-cyan-200">
             {productBranding}
           </div>
           {organizationContext && activeOrganization ? (

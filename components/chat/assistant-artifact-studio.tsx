@@ -7,6 +7,7 @@ import { AssistantArtifactForms } from "@/components/chat/assistant-artifact-for
 import { exportArtifactFormAnswers, locateArtifactForms } from "@/lib/ai/assistant-artifact-form";
 import { AssistantArtifactWidgets } from "@/components/chat/assistant-artifact-widgets";
 import { AssistantArtifactTables } from "@/components/chat/assistant-artifact-tables";
+import { AssistantArtifactWorkbook } from "@/components/chat/assistant-artifact-workbook";
 import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
 import { AssistantResearchPanel } from "@/components/chat/assistant-research-panel";
 import { FilePenLine, Bold, Italic, Heading2, List, Code2, Eye, Presentation, Table2, ChartNoAxesCombined, ClipboardList, Search, Download, History, ShieldCheck } from "lucide-react";
@@ -17,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
-import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_PRESENTATION_THEMES, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, artifactGraphicSvg, type ArtifactGraphic, artifactTableCsv, artifactDocxEntries, artifactPptxEntries, readArtifactDeck, assertArtifactXmlText, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
+import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_PRESENTATION_THEMES, ARTIFACT_VERSION_LIMIT, ASSISTANT_ARTIFACT_ENDPOINT, artifactExport, artifactGraphicSvg, type ArtifactGraphic, artifactTableCsv, artifactDocxEntries, artifactPptxEntries, artifactXlsxEntries, readArtifactDeck, readArtifactWorkbook, assertArtifactXmlText, type ArtifactScope, type ArtifactSnapshot } from "@/lib/ai/assistant-artifact-contract";
 
 export function AssistantArtifactOpen({ locale, onOpen }: { locale: string; onOpen: () => void }) {
   const label = translate(locale, "assistantArtifact.open");
@@ -159,6 +160,23 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
       const anchor=document.createElement("a");anchor.href=url;anchor.download=artifactExport(saved,"txt").filename.replace(/\.txt$/, ".docx");anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
     } catch { toastError(t("exportError")); }
   }
+  async function exportWorkbook() {
+    const saved = snapshot?.selected;
+    if (!saved) return;
+    try {
+      const { zipStore } = await import("@/lib/reporting/professional-export");
+      const bytes = zipStore(artifactXlsxEntries(saved));
+      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = artifactExport(saved, "txt").filename.replace(/\.txt$/, ".xlsx");
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toastError(t("exportError"));
+    }
+  }
   async function exportTable(index:number) {
     const saved=snapshot?.selected,table=exportTables[index];if(!saved||!table)return;
     try {
@@ -213,11 +231,14 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
 
   const hasSavedForms = useMemo(() => Boolean(snapshot?.selected && locateArtifactForms(snapshot.selected.content).length), [snapshot?.selected]);
   const hasTables = useMemo(() => splitAssistantResponse(content).some(part => part.kind === "widget" && part.widget.kind === "table"), [content]);
+  const showWorkbook = useMemo(() => Boolean(snapshot?.canEdit && latest || readArtifactWorkbook(content)), [content, latest, snapshot?.canEdit]);
+  const hasSavedWorkbook = useMemo(() => Boolean(snapshot?.selected && readArtifactWorkbook(snapshot.selected.content)), [snapshot?.selected]);
   const sections = [
     { id: "document", label: "studioDocument", Icon: FilePenLine, visible: true },
     { id: "versions", label: "versions", Icon: History, visible: true },
     { id: "presentation", label: "studioPresentation", Icon: Presentation, visible: true },
     { id: "tables", label: "studioTables", Icon: Table2, visible: hasTables },
+    { id: "workbook", label: "studioWorkbook", Icon: Table2, visible: showWorkbook },
     { id: "widgets", label: "studioVisuals", Icon: ChartNoAxesCombined, visible: true },
     { id: "forms", label: "studioForms", Icon: ClipboardList, visible: true },
     { id: "research", label: "researchTitle", Icon: Search, visible: Boolean(snapshot?.canEdit && latest) },
@@ -270,6 +291,17 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         </div>
         <div data-studio-section="presentation" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantArtifactPresentation content={content} title={title} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/></div>
         <div data-studio-section="tables" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantArtifactTables content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/></div>
+        {showWorkbook ? (
+          <div data-studio-section="workbook" tabIndex={-1} className="min-w-0 scroll-mt-16">
+            <AssistantArtifactWorkbook
+              key={snapshot.selected?.id ?? messageId}
+              content={content}
+              locale={locale}
+              readOnly={!snapshot.canEdit || !latest || loading || saving}
+              onChange={setContent}
+            />
+          </div>
+        ) : null}
         <div data-studio-section="widgets" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantArtifactWidgets content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/></div>
         <div data-studio-section="forms" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantArtifactForms content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/></div>
         {previewOpen?<section data-artifact-preview className="min-w-0 max-h-[36dvh] overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-3 [overflow-wrap:anywhere]"><h3 className="mb-2 font-semibold">{t("preview")}</h3><CollaborationFormattedText content={content}/></section>:null}
@@ -282,6 +314,9 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
           <p className="font-semibold">{t("export")} · {t("version")} {snapshot.selected.revision}</p>
           <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json", "html"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson", "exportHtml"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button>{readArtifactDeck(snapshot.selected.content)?<><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentation()}>{t("exportPptx")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentationPdf()}>{t("exportSlidesPdf")}</Button></>:null}</div>
           {hasSavedForms ? <Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved("forms")}>{t("exportFormAnswers")}</Button> : null}
+          {hasSavedWorkbook ? (
+            <Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => void exportWorkbook()}>{t("exportWorkbook")}</Button>
+          ) : null}
           <p className="text-xs text-dtsc-muted">{t("exportWordHelp")}</p>
           {exportGraphics.length?<div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportGraphics")}</p>{exportGraphics.map((graphic,index)=><div key={index} className="flex min-w-0 flex-wrap gap-2">{(["svg","png"] as const).map(format=><Button key={format} type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportGraphic(graphic,index,format)}>{format.toUpperCase()} (.{format}) · {index+1}. {graphic.title}</Button>)}</div>)}</div>:null}
           {exportTables.length ? <div className="grid min-w-0 gap-2"><p className="text-xs font-semibold">{t("exportTables")}</p><p className="text-xs text-dtsc-muted">{t("exportCsvHelp")}</p>{exportTables.map((table,index)=><div key={index} className="flex min-w-0 flex-wrap gap-2"><Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>void exportTable(index)}>{t("exportExcel")} · {index+1}. {table.title}</Button><Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal break-words" disabled={loading||saving} onClick={()=>exportCsv(index)}>{t("exportCsv")} · {index+1}. {table.title}</Button></div>)}</div>:null}

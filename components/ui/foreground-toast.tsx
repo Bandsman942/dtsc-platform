@@ -42,7 +42,7 @@ export function ForegroundToast({
       <div
         role={tone === "error" ? "alert" : "status"}
         className={cn(
-          "pointer-events-auto flex w-full min-w-0 max-w-lg items-start gap-3 rounded-2xl border bg-dtsc-surface p-4 text-dtsc-ink shadow-[0_22px_70px_rgba(0,23,54,0.28)]",
+          "flex w-full min-w-0 max-w-lg items-start gap-3 rounded-2xl border bg-dtsc-surface p-4 text-dtsc-ink shadow-[0_22px_70px_rgba(0,23,54,0.28)]",
           tone === "error" ? "border-red-500/40" : "border-emerald-500/40",
         )}
       >
@@ -51,7 +51,7 @@ export function ForegroundToast({
           <p className="font-black">{title}</p>
           <p className="mt-1 break-words text-sm leading-6 text-dtsc-muted">{message}</p>
         </div>
-        <Button type="button" variant="ghost" size="icon" className="shrink-0 rounded-xl" onClick={onClose} aria-label={closeLabel} title={closeLabel}>
+        <Button type="button" variant="ghost" size="icon" className="pointer-events-auto shrink-0 rounded-xl" onClick={onClose} aria-label={closeLabel} title={closeLabel}>
           <X className="h-4 w-4" />
         </Button>
       </div>

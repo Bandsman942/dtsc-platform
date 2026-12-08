@@ -95,7 +95,7 @@ export function NavLinks({
               "relative flex min-w-0 items-center gap-3 rounded-xl font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400",
               mobile ? "shrink-0 px-3 py-2 text-xs" : "px-3 py-2.5 text-sm",
               active
-                ? "bg-cyan-400/15 text-cyan-500 shadow-[inset_3px_0_0_rgb(34,211,238)]"
+                ? "bg-cyan-400/15 text-cyan-800 shadow-[inset_3px_0_0_rgb(34,211,238)] dark:text-cyan-200"
                 : "text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink",
             )}
           >
