@@ -1598,6 +1598,8 @@
     "memoryDraftBlocked": "Insertion requires an empty draft and an available conversation."
   },
   "enterpriseAiShell": {
+    "backErp": "Back to ERP modules",
+    "composerTools": "Memory, sources and tools",
     "title": "Enterprise AI assistant",
     "chat": "Chat",
     "sources": "Internal sources",

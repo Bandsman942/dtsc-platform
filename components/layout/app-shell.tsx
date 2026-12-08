@@ -57,11 +57,13 @@ export async function AppShell({
   verifiedSession,
   hideContextualBack = false,
   desktopWorkspaceMode = "default",
+  enterpriseAiImmersive = false,
 }: {
   children: React.ReactNode;
   /** Fullscreen modules render their own in-context back navigation. */
   hideContextualBack?: boolean;
   desktopWorkspaceMode?: "default" | "conversation";
+  enterpriseAiImmersive?: boolean;
   user: {
     id: string;
     name: string;
@@ -192,7 +194,7 @@ export async function AppShell({
 
   return (
     <LocaleProvider locale={user.locale}>
-      <div lang={user.locale === "en" ? "en" : "fr"} style={enterpriseBrandStyle} className="min-h-screen bg-dtsc-page text-dtsc-ink dtsc-mobile-mesh">
+      <div data-enterprise-ai-page={enterpriseAiImmersive ? "true" : undefined} lang={user.locale === "en" ? "en" : "fr"} style={enterpriseBrandStyle} className="min-h-screen bg-dtsc-page text-dtsc-ink dtsc-mobile-mesh">
         <NavigationProgress locale={user.locale} />
         <SessionTimeoutGuard />
         <AppResumeSync pushEnabled={Boolean(user.pushNotificationsEnabled)} initialUnreadCount={unreadNotifications} />
@@ -309,7 +311,7 @@ export async function AppShell({
           />
           <PWAInstallPrompt />
           <PwaNotificationBridge enabled={Boolean(user.pushNotificationsEnabled)} />
-          <DtscFooter locale={user.locale} />
+          {!enterpriseAiImmersive ? <DtscFooter locale={user.locale} /> : null}
         </div>
         </DesktopSidebarFrame>
       </div>

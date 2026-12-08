@@ -1,3 +1,9 @@
+## 2026-12-08 — v1.27.2 — Hotfix #1255 (candidat)
+- Stabilisation du rail de conversations, scroll indépendant, pied de menu séparé et retour ERP.
+- Mode immersif mobile, compositeur compact en bas et actions rapides repositionnées.
+- QA1255 : données volumineuses, huit largeurs, scroll et géométrie.
+- Aucun changement métier ou migration. OWNER_E2E obligatoire.
+
 ## 2026-12-08 — v1.27.1 — Hotfix #1253 : harnais IA Assistant Entreprise (candidat)
 
 - Sidebar de conversation rétractable sur desktop, menu mobile via Dialog partagé, navigation persistante entre Chat, Sources, Historique, Usage et Paramètres.
