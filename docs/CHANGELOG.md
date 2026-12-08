@@ -3357,3 +3357,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Le hub ERP améliore les contrastes, le ciblage tactile et le nom accessible du bouton de thème. Les toasts laissent utiliser la navigation pendant leur affichage.
 
 - À 320 px, le bouton d’actions flottantes se place au-dessus de la navigation privée pour dégager l’accès à Compte & assistance.
+
+- Finance. Un brouillon de budget peut être créé lorsque la méthode de prévision facultative est laissée vide.

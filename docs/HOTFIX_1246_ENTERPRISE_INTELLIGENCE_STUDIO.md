@@ -216,3 +216,7 @@ Sur `263cebf`, [le job navigateur](https://github.com/Bandsman942/dtsc-platform/
 ## Recette Finance #574 sur les sections mobiles
 
 Sur `cd45fb7`, UX-06 réussit les dix scénarios, dont les huit largeurs. La suite #574 bloque ensuite dans le parcours mobile de création budget/dépense. Dans le workspace courant, les actions se trouvent dans des sections plein écran fermées par défaut et la nature de la dépense utilise une valeur de référentiel. Le scénario ouvre et ferme les sections Budgets, Dépenses et Rapports, sélectionne `OPERATING` et conserve les mutations réelles, les assertions PostgreSQL et la génération durable du rapport. Un délai d’action borné signale directement les contrôles ou requêtes manquants. Sans ordonnanceur Vercel sur le runner, la recette déclenche le worker canonique uniquement sur le serveur et la base de test isolés, avec leur identifiant et leur secret de cron. Elle attend ensuite le snapshot réel. Preuve du parent [dans les logs du job navigateur](https://github.com/Bandsman942/dtsc-platform/actions/runs/47959535557/job/147123052314).
+
+## Budget Finance sans méthode de prévision
+
+La [recette sur `1978b5d`](https://github.com/Bandsman942/dtsc-platform/actions/runs/47962746389/job/147132767028) atteint la soumission de budget, puis reçoit une erreur parce que le formulaire envoie une chaîne vide pour la méthode de prévision facultative. La validation de création assimile cette valeur exacte à une omission. Les codes de méthodes restent contrôlés et la recette vérifie la création réelle en laissant le contrôle vide.
