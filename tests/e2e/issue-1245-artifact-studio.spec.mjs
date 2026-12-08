@@ -315,6 +315,17 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
           name: "synthetic.csv", mimeType: "text/csv", buffer: Buffer.from("Code;Valeur\r\n00123;=1+1\r\n"),
         });
         await expect(workbookEditor.getByRole("button", { name: /^(Cellule|Cell) A2$/ })).toHaveText("00123");
+        const importedWorkbook = new ExcelJS.Workbook();
+        const importedSheet = importedWorkbook.addWorksheet("XLSX source");
+        importedSheet.getCell("A1").value = 7.5;
+        importedSheet.getCell("B1").value = { formula: "A1+2" };
+        importedWorkbook.addWorksheet("XLSX text").getCell("A1").value = "0080";
+        await workbookEditor.getByLabel(/Importer les feuilles d’un fichier XLSX|Import sheets from an XLSX file/).setInputFiles({
+          name: "synthetic.xlsx",
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          buffer: Buffer.from(await importedWorkbook.xlsx.writeBuffer()),
+        });
+        await expect(workbookEditor.getByRole("button", { name: /^(Cellule|Cell) A1$/ })).toHaveText("7.5");
         expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(10);
         await expect(studio.getByRole("button", { name: /Classeur \(\.xlsx\)|Workbook \(\.xlsx\)/ })).toHaveCount(0);
         await studio.getByRole("button", { name: /Enregistrer une version|Save a version/ }).click();
@@ -325,12 +336,15 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
         expect(nativeFile.suggestedFilename()).toBe("QA1245-document-v11.xlsx");
         const nativeWorkbook = new ExcelJS.Workbook();
         await nativeWorkbook.xlsx.readFile(await nativeFile.path());
-        expect(nativeWorkbook.worksheets).toHaveLength(3);
+        expect(nativeWorkbook.worksheets).toHaveLength(5);
         expect(nativeWorkbook.worksheets[0].getCell("A1").value).toBe(12.34);
         expect(nativeWorkbook.worksheets[0].getCell("B1").formula).toBe("A1+2");
         expect(nativeWorkbook.worksheets[1].getCell("A1").value).toBe("=1+1");
         expect(nativeWorkbook.worksheets[2].getCell("A2").value).toBe("00123");
         expect(nativeWorkbook.worksheets[2].getCell("B2").value).toBe("=1+1");
+        expect(nativeWorkbook.getWorksheet("XLSX source").getCell("A1").value).toBe(7.5);
+        expect(nativeWorkbook.getWorksheet("XLSX source").getCell("B1").formula).toBe("A1+2");
+        expect(nativeWorkbook.getWorksheet("XLSX text").getCell("A1").value).toBe("0080");
         const csvDownload = page.waitForEvent("download");
         await studio.getByRole("button", { name: /CSV \(\.csv\) · (Feuille|Sheet) 3$/ }).click();
         const csvFile = await csvDownload;

@@ -231,6 +231,20 @@ Sur `c120fb2`, la gouvernance, les migrations et Quality réussissent. Le naviga
 
 ## Studio CSV et Radar sur demande
 
-- Dans le Studio, importer un CSV UTF-8 ajoute une feuille au brouillon. Le classeur conserve ses autres feuilles, le document, les diapositives et les formulaires. Le lecteur accepte virgules ou points-virgules, champs entre guillemets et retours à la ligne. Les cellules importées restent du texte, y compris les zéros initiaux et les chaînes ressemblant à des formules. Les limites du classeur restent applicables. L’export CSV se fait par feuille à partir d’une version enregistrée. Les cellules contenant une formule ou un texte assimilable à une formule sont protégées lors de l’export. XLSX conserve les types natifs déjà pris en charge. L’import XLSX, le tri et les graphiques restent à livrer.
+- Dans le Studio, importer un CSV UTF-8 ajoute une feuille au brouillon. Le classeur conserve ses autres feuilles, le document, les diapositives et les formulaires. Le lecteur accepte virgules ou points-virgules, champs entre guillemets et retours à la ligne. Les cellules importées restent du texte, y compris les zéros initiaux et les chaînes ressemblant à des formules. Les limites du classeur restent applicables. L’export CSV se fait par feuille à partir d’une version enregistrée. Les cellules contenant une formule ou un texte assimilable à une formule sont protégées lors de l’export. XLSX conserve les types natifs déjà pris en charge. L’import XLSX ajoute les feuilles au brouillon et vérifie la taille réellement décompressée avant lecture. Les cellules prises en charge conservent leur type, les liens deviennent du texte et les formules passent par la validation du classeur. Le tri et les graphiques restent à livrer.
 - Dans IA Assistant Entreprise, ouvrir Paramètres puis Radar Entreprise. Un administrateur peut confirmer l’activation ou la désactivation. Les lecteurs autorisés déclenchent manuellement une des cinq vérifications. Les résultats affichent l’heure de lecture, le périmètre, le nombre de résultats et les montants par devise lorsqu’ils sont disponibles. Le service réévalue les droits et le consentement à chaque vérification.
-- La recette Studio authentifiée vérifie l’import CSV, l’export CSV et XLSX de la version enregistrée à 320 px, puis le refus hors entreprise, l’annulation, l’activation, la lecture autorisée et la révocation du Radar. Les preuves du candidat doivent être établies en CI. La recette propriétaire reste requise.
+- La recette Studio authentifiée vérifie les imports et exports CSV et XLSX de la version enregistrée à 320 px, puis le refus hors entreprise, l’annulation, l’activation, la lecture autorisée et la révocation du Radar. Les preuves du candidat doivent être établies en CI. La recette propriétaire reste requise.
+
+### Parcours de recette Studio et Radar
+
+| Parcours sur données de recette | Résultat attendu |
+| --- | --- |
+| Studio à 320 px | Importer un CSV puis un XLSX multifeuille, contrôler les valeurs, la formule locale et le texte à zéros initiaux. Fermer et rouvrir après enregistrement, puis télécharger le CSV de la feuille et le XLSX de la version. Les autres objets du document restent disponibles. |
+| Radar Entreprise | Dans Paramètres, contrôler l’état initial. Annuler l’activation, puis l’activer et vérifier une tâche en retard autorisée. Désactiver et vérifier le refus d’une nouvelle lecture. |
+| Périmètre | Vérifier le refus des requêtes depuis une session hors entreprise et conserver un contrôle de non-régression sur la recette ERP authentifiée. |
+
+Ces scénarios couvrent les changements de cette tranche. La recette finale porte sur les sept lots de #1246 et la validation du propriétaire.
+
+### Reçu d’exécution IA
+
+Après la persistance du reçu canonique, une erreur de projection dans l’historique de conversation est journalisée avec l’identifiant d’exécution. Le rejeu réutilise la preuve déjà enregistrée. La fixture PostgreSQL exerce une écriture confirmée, une projection indisponible et le rejeu sans nouvelle tâche. La certification de la transaction entre l’effet métier et le reçu ainsi que l’activation des adaptateurs ERP restent à terminer.

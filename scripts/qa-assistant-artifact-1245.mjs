@@ -1,3 +1,5 @@
+import ExcelJS from "exceljs";
+import { importArtifactWorkbookXlsx } from "../lib/ai/assistant-artifact-workbook-xlsx.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { artifactReadSchema, artifactSaveSchema, artifactExport, artifactTableCsv, artifactDocxEntries, assertArtifactXmlText, ARTIFACT_CONTENT_LIMIT } from "../lib/ai/assistant-artifact-contract.ts";
@@ -266,3 +268,19 @@ assert.ok(bulletDeck);
 const bulletSlide=artifactPptxEntries({...version,content:bulletDeck}).find(x=>x.name==="ppt/slides/slide1.xml").content;
 assert.equal((bulletSlide.match(/<a:buChar/g)??[]).length,1);
 assert.ok(bulletSlide.includes("<a:t>- Title</a:t>")&&bulletSlide.includes("<a:t>First</a:t>")&&bulletSlide.includes("<a:t>Plain</a:t>"));
+
+const sourceWorkbook = new ExcelJS.Workbook();
+const sourceSheet = sourceWorkbook.addWorksheet("Office source");
+sourceSheet.getCell("A1").value = 0.0000001;
+sourceSheet.getCell("B1").value = { formula: "A1+2" };
+sourceWorkbook.addWorksheet("Codes").getCell("A1").value = { text: "0012", hyperlink: "https://example.test" };
+const sourceBytes = Uint8Array.from(await sourceWorkbook.xlsx.writeBuffer()).buffer;
+const importedSheets = await importArtifactWorkbookXlsx(sourceBytes);
+assert.deepEqual(importedSheets.map(sheet => sheet.name), ["Office source", "Codes"]);
+assert.deepEqual(importedSheets[0].rows[0], [
+  { kind: "number", value: "0.0000001" },
+  { kind: "formula", expression: "A1+2" },
+]);
+assert.deepEqual(importedSheets[1].rows[0][0], { kind: "text", value: "0012" });
+await assert.rejects(importArtifactWorkbookXlsx(sourceBytes.slice(0, sourceBytes.byteLength - 17)));
+console.log("QA #1246 XLSX import preserves bounded native values, isolates links and rejects truncated archives.");

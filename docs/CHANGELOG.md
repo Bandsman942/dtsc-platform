@@ -17,7 +17,7 @@
 - Lectures financières globales indisponibles pour les opérateurs à périmètre boutique tant que leurs projections spécifiques ne sont pas certifiées. Aucun montant fictif ni zéro de substitution.
 
 ### Studio et décision (candidat)
-- Import CSV dans une nouvelle feuille du brouillon privé, export CSV par feuille depuis une version enregistrée et export XLSX natif du classeur.
+- Imports CSV et XLSX dans le brouillon privé, export CSV par feuille depuis une version enregistrée et export XLSX natif du classeur.
 - Radar d’entreprise à la demande avec consentement administrateur, cinq lectures ERP et périmètre de résultat visible.
 
 Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix #1246](HOTFIX_1246_ENTERPRISE_INTELLIGENCE_STUDIO.md).

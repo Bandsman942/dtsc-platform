@@ -14,11 +14,18 @@ let reader = null;
 let radarModuleAllowed = true;
 let radarAiAllowed = true;
 let actionAiAllowed = true;
+let unavailableAuditProjections = 0;
 const load = workflowTestLoader({
   "@/lib/prisma": {
     prisma: {
       $queryRaw: (...args) => reader.$queryRaw(...args),
       $executeRaw: (...args) => reader.$executeRaw(...args),
+      enterpriseAiToolCall: {
+        create: async () => {
+          unavailableAuditProjections++;
+          throw new Error("QA_AUDIT_PROJECTION_UNAVAILABLE");
+        },
+      },
       $transaction: async (callback, options) => {
         assert.equal(options.isolationLevel, Prisma.TransactionIsolationLevel.RepeatableRead);
         assert.ok(reader);
@@ -447,7 +454,7 @@ try {
     actionAiAllowed = true;
     await assert.rejects(prepareEnterpriseAction("ERP_TASK_CREATE", actionArgs, { ...context, organizationId: foreign.id }), /ORGANIZATION_CONTEXT_REQUIRED/);
     // Real gateway, isolated registry. No production registration or browser proof.
-    const taskContext = { ...context, turnId: "qa-action-task" };
+    const taskContext = { ...context, conversationId: "qa-audit-projection", turnId: "qa-action-task" };
     const requestContext = { ...context, turnId: "qa-action-request" };
     const invoke = (toolCode, args, actionContext, confirmationId) => executeAiTool({ toolCode, args, context: actionContext, confirmationId });
     const proposal = await invoke("ERP_TASK_CREATE", actionArgs, taskContext);
@@ -480,6 +487,7 @@ try {
     const replay = await invoke("ERP_TASK_CREATE", actionArgs, taskContext, confirmationId);
     assert.equal(replay.auditId, execution.auditId);
     assert.deepEqual(replay.result, createdTask);
+    assert.equal(unavailableAuditProjections, 1);
     assert.equal(createdTask.status, "TODO");
     const storedTask = await tx.enterpriseTask.findFirstOrThrow({ where: { organizationId: own.id, id: createdTask.entityId } });
     assert.equal(storedTask.assignedToUserId, user.id);

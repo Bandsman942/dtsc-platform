@@ -7,7 +7,8 @@ import { ARTIFACT_CONTENT_LIMIT, readArtifactWorkbook, writeArtifactWorkbook, ty
 import { importArtifactWorkbookCsv } from "@/lib/ai/assistant-artifact-workbook-csv";
 import { translate } from "@/lib/i18n";
 
-type WorkbookCell = ArtifactWorkbook["sheets"][number]["rows"][number][number];
+type WorkbookSheet = ArtifactWorkbook["sheets"][number];
+type WorkbookCell = WorkbookSheet["rows"][number][number];
 
 function coordinate(row: number, column: number) {
   return String.fromCharCode(65 + column) + String(row + 1);
@@ -61,27 +62,46 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
       : row));
   }
 
-  function addSheet(rows: ArtifactWorkbook["sheets"][number]["rows"] = [[null]]) {
+  function appendSheets(incoming: WorkbookSheet[]) {
     const sheets = workbook?.sheets ?? [];
     const names = new Set(sheets.map(item => item.name.toUpperCase()));
-    let suffix = sheets.length + 1;
-    while (names.has(`${t("workbookSheet")} ${suffix}`.toUpperCase())) suffix++;
-    if (update({ version: 1, sheets: [...sheets, { name: `${t("workbookSheet")} ${suffix}`, rows }] })) {
+    const additions = incoming.map(sheet => {
+      let name = sheet.name;
+      let number = 2;
+      while (names.has(name.toUpperCase())) {
+        const suffix = " " + number++;
+        name = sheet.name.slice(0, 31 - suffix.length).trimEnd() + suffix;
+      }
+      names.add(name.toUpperCase());
+      return { ...sheet, name };
+    });
+    if (update({ version: 1, sheets: [...sheets, ...additions] })) {
       setSheetIndex(sheets.length);
       setSelection({ row: 0, column: 0 });
     }
   }
 
-  async function importCsv(file: File) {
+  function numberedSheet(rows: WorkbookSheet["rows"] = [[null]]): WorkbookSheet {
+    return { name: t("workbookSheet") + " " + ((workbook?.sheets.length ?? 0) + 1), rows };
+  }
+
+  async function importFile(file: File, format: "csv" | "xlsx") {
     const request = ++importRequest.current;
     setImportError(false);
     setImporting(true);
     try {
-      if (file.size > ARTIFACT_CONTENT_LIMIT) throw new Error("WORKBOOK_CSV_LIMIT");
-      const buffer = await file.arrayBuffer();
+      let incoming: WorkbookSheet[];
+      if (format === "csv") {
+        if (file.size > ARTIFACT_CONTENT_LIMIT) throw new Error("WORKBOOK_CSV_LIMIT");
+        incoming = [numberedSheet(importArtifactWorkbookCsv(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer())))];
+      } else {
+        const { importArtifactWorkbookXlsx, WORKBOOK_XLSX_MAX_BYTES } = await import("@/lib/ai/assistant-artifact-workbook-xlsx");
+        if (file.size > WORKBOOK_XLSX_MAX_BYTES) throw new Error("WORKBOOK_XLSX_LIMIT");
+        incoming = await importArtifactWorkbookXlsx(await file.arrayBuffer());
+      }
       if (importRequest.current !== request) return;
       if (draftRef.current.readOnly || draftRef.current.content !== content) throw new Error("WORKBOOK_DRAFT_CHANGED");
-      addSheet(importArtifactWorkbookCsv(new TextDecoder("utf-8", { fatal: true }).decode(buffer)));
+      appendSheets(incoming);
     } catch {
       if (importRequest.current === request) setImportError(true);
     } finally {
@@ -112,21 +132,23 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
         ) : null}
         {!readOnly ? (
           <>
-            <Button type="button" variant="outline" disabled={(workbook?.sheets.length ?? 0) >= 8} onClick={() => addSheet()}>{t("workbookAddSheet")}</Button>
-            <label className="grid min-w-0 max-w-full gap-1 text-sm font-semibold">
-              {t("workbookImportCsv")}
-              <Input
-                type="file"
-                accept=".csv,text/csv"
-                className="h-auto min-h-11 min-w-0 max-w-full"
-                disabled={importing || (workbook?.sheets.length ?? 0) >= 8}
-                onChange={event => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
-                  if (file) void importCsv(file);
-                }}
-              />
-            </label>
+            <Button type="button" variant="outline" disabled={(workbook?.sheets.length ?? 0) >= 8} onClick={() => appendSheets([numberedSheet()])}>{t("workbookAddSheet")}</Button>
+            {(["csv", "xlsx"] as const).map(format => (
+              <label key={format} className="grid min-w-0 max-w-full gap-1 text-sm font-semibold">
+                {t(format === "csv" ? "workbookImportCsv" : "workbookImportXlsx")}
+                <Input
+                  type="file"
+                  accept={format === "csv" ? ".csv,text/csv" : ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+                  className="h-auto min-h-11 min-w-0 max-w-full"
+                  disabled={importing || (workbook?.sheets.length ?? 0) >= 8}
+                  onChange={event => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) void importFile(file, format);
+                  }}
+                />
+              </label>
+            ))}
             {sheet ? (
               <>
                 <Button type="button" variant="outline" disabled={sheet.rows.length >= 100} onClick={() => changeRows([...sheet.rows, Array<WorkbookCell>(columnCount).fill(null)])}>{t("workbookAddRow")}</Button>
