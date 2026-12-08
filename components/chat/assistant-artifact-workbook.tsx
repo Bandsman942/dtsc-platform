@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { readArtifactWorkbook, writeArtifactWorkbook, type ArtifactWorkbook } from "@/lib/ai/assistant-artifact-contract";
+import { ARTIFACT_CONTENT_LIMIT, readArtifactWorkbook, writeArtifactWorkbook, type ArtifactWorkbook } from "@/lib/ai/assistant-artifact-contract";
+import { importArtifactWorkbookCsv } from "@/lib/ai/assistant-artifact-workbook-csv";
 import { translate } from "@/lib/i18n";
 
 type WorkbookCell = ArtifactWorkbook["sheets"][number]["rows"][number][number];
@@ -23,6 +24,14 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
   const [sheetIndex, setSheetIndex] = useState(0);
   const [selection, setSelection] = useState({ row: 0, column: 0 });
   const [error, setError] = useState(false);
+  const [importError, setImportError] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const draftRef = useRef({ content, readOnly });
+  const importRequest = useRef(0);
+  draftRef.current = { content, readOnly };
+  useEffect(() => {
+    return () => { importRequest.current++; };
+  }, []);
   const index = sheetIndex < (workbook?.sheets.length ?? 0) ? sheetIndex : 0;
   const sheet = workbook?.sheets[index];
   const columnCount = sheet ? Math.max(...sheet.rows.map(row => row.length)) : 1;
@@ -52,14 +61,31 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
       : row));
   }
 
-  function addSheet() {
+  function addSheet(rows: ArtifactWorkbook["sheets"][number]["rows"] = [[null]]) {
     const sheets = workbook?.sheets ?? [];
     const names = new Set(sheets.map(item => item.name.toUpperCase()));
     let suffix = sheets.length + 1;
     while (names.has(`${t("workbookSheet")} ${suffix}`.toUpperCase())) suffix++;
-    if (update({ version: 1, sheets: [...sheets, { name: `${t("workbookSheet")} ${suffix}`, rows: [[null]] }] })) {
+    if (update({ version: 1, sheets: [...sheets, { name: `${t("workbookSheet")} ${suffix}`, rows }] })) {
       setSheetIndex(sheets.length);
       setSelection({ row: 0, column: 0 });
+    }
+  }
+
+  async function importCsv(file: File) {
+    const request = ++importRequest.current;
+    setImportError(false);
+    setImporting(true);
+    try {
+      if (file.size > ARTIFACT_CONTENT_LIMIT) throw new Error("WORKBOOK_CSV_LIMIT");
+      const buffer = await file.arrayBuffer();
+      if (importRequest.current !== request) return;
+      if (draftRef.current.readOnly || draftRef.current.content !== content) throw new Error("WORKBOOK_DRAFT_CHANGED");
+      addSheet(importArtifactWorkbookCsv(new TextDecoder("utf-8", { fatal: true }).decode(buffer)));
+    } catch {
+      if (importRequest.current === request) setImportError(true);
+    } finally {
+      if (importRequest.current === request) setImporting(false);
     }
   }
 
@@ -86,7 +112,21 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
         ) : null}
         {!readOnly ? (
           <>
-            <Button type="button" variant="outline" disabled={(workbook?.sheets.length ?? 0) >= 8} onClick={addSheet}>{t("workbookAddSheet")}</Button>
+            <Button type="button" variant="outline" disabled={(workbook?.sheets.length ?? 0) >= 8} onClick={() => addSheet()}>{t("workbookAddSheet")}</Button>
+            <label className="grid min-w-0 max-w-full gap-1 text-sm font-semibold">
+              {t("workbookImportCsv")}
+              <Input
+                type="file"
+                accept=".csv,text/csv"
+                className="h-auto min-h-11 min-w-0 max-w-full"
+                disabled={importing || (workbook?.sheets.length ?? 0) >= 8}
+                onChange={event => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void importCsv(file);
+                }}
+              />
+            </label>
             {sheet ? (
               <>
                 <Button type="button" variant="outline" disabled={sheet.rows.length >= 100} onClick={() => changeRows([...sheet.rows, Array<WorkbookCell>(columnCount).fill(null)])}>{t("workbookAddRow")}</Button>
@@ -96,6 +136,8 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
           </>
         ) : null}
       </div>
+      {importing ? <p role="status" className="text-sm text-dtsc-muted">{t("workbookImporting")}</p> : null}
+      {importError ? <p role="alert" className="break-words text-sm text-red-700 dark:text-red-300">{t("workbookImportError")}</p> : null}
       {error ? <p role="alert" className="break-words text-sm text-red-700 dark:text-red-300">{t("workbookInvalid")}</p> : null}
       {sheet ? (
         <>

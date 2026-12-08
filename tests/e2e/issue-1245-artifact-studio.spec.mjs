@@ -14,7 +14,7 @@ async function login(context,email,password,organizationId){
 test("QA1245 real version save, conflict, source preservation and owner isolation",async({browser})=>{
   assertIsolated();test.setTimeout(120_000);
   const db=new PrismaClient(), owner=await browser.newContext(), outsider=await browser.newContext();
-  let personal, enterprise, module, shareGroup;
+  let personal, enterprise, module, shareGroup, radarModule, radarTask;
   const sourceIds=[];
   const headers={origin:base,referer:base+"/dashboard"};
   try{
@@ -311,6 +311,10 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
         await workbookEditor.getByRole("button", { name: /Ajouter une feuille|Add sheet/ }).click();
         await value.fill("=1+1");
         await apply.click();
+        await workbookEditor.getByLabel(/Importer un CSV dans une nouvelle feuille|Import CSV as a new sheet/).setInputFiles({
+          name: "synthetic.csv", mimeType: "text/csv", buffer: Buffer.from("Code;Valeur\r\n00123;=1+1\r\n"),
+        });
+        await expect(workbookEditor.getByRole("button", { name: /^(Cellule|Cell) A2$/ })).toHaveText("00123");
         expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(10);
         await expect(studio.getByRole("button", { name: /Classeur \(\.xlsx\)|Workbook \(\.xlsx\)/ })).toHaveCount(0);
         await studio.getByRole("button", { name: /Enregistrer une version|Save a version/ }).click();
@@ -321,14 +325,72 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
         expect(nativeFile.suggestedFilename()).toBe("QA1245-document-v11.xlsx");
         const nativeWorkbook = new ExcelJS.Workbook();
         await nativeWorkbook.xlsx.readFile(await nativeFile.path());
-        expect(nativeWorkbook.worksheets).toHaveLength(2);
+        expect(nativeWorkbook.worksheets).toHaveLength(3);
         expect(nativeWorkbook.worksheets[0].getCell("A1").value).toBe(12.34);
         expect(nativeWorkbook.worksheets[0].getCell("B1").formula).toBe("A1+2");
         expect(nativeWorkbook.worksheets[1].getCell("A1").value).toBe("=1+1");
+        expect(nativeWorkbook.worksheets[2].getCell("A2").value).toBe("00123");
+        expect(nativeWorkbook.worksheets[2].getCell("B2").value).toBe("=1+1");
+        const csvDownload = page.waitForEvent("download");
+        await studio.getByRole("button", { name: /CSV \(\.csv\) · (Feuille|Sheet) 3$/ }).click();
+        const csvFile = await csvDownload;
+        expect(csvFile.suggestedFilename()).toBe("QA1245-document-v11-sheet-3.csv");
+        const csv = await (await import("node:fs/promises")).readFile(await csvFile.path(), "utf8");
+        expect(csv.replace(/^\uFEFF/, "")).toBe('"Code","Valeur"\r\n"00123","\'=1+1"\r\n');
         await expect(studio.locator("[data-artifact-content]")).toHaveValue(/QA1246 ordered slide/);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
       }
       await page.reload();
+      if (scope === "enterprise") {
+        await test.step("Radar persists confirmed consent and only reads authorized tasks", async () => {
+          const moduleCode = "TASKS_OPERATIONS";
+          const existingTasksModule = await db.enterpriseModule.findUnique({
+            where: { organizationId_moduleCode: { organizationId: org, moduleCode } },
+          });
+          if (!existingTasksModule) {
+            radarModule = await db.enterpriseModule.create({ data: {
+              organizationId: org, moduleCode, labelFr: "Tâches QA", labelEn: "QA Tasks",
+              moduleCategory: "OPERATIONS", isEnabled: true, isCore: true, requiresPlanLevel: "BUSINESS",
+            } });
+          } else expect(existingTasksModule.isEnabled).toBe(true);
+          radarTask = await db.enterpriseTask.create({ data: {
+            organizationId: org, createdByUserId: actor.id, title: "QA1246 overdue task",
+            dueAt: new Date(Date.now() - 86_400_000),
+          } });
+          const endpoint = base + "/api/enterprise/ai/settings?feature=radar";
+          const settingsUrl = endpoint + "&organizationId=" + org;
+          const analysis = { organizationId: org, analysis: { rule: "OVERDUE_TASKS" } };
+          const readSettings = async () => {
+            const response = await owner.request.get(settingsUrl, { headers });
+            expect(response.status()).toBe(200);
+            return response.json();
+          };
+          expect(await readSettings()).toMatchObject({ enabled: false, available: false, canManageSettings: true });
+          expect((await outsider.request.get(settingsUrl, { headers })).status()).toBe(403);
+          await page.getByRole("button", { name: /^(Paramètres|Settings)$/ }).click();
+          const radar = page.getByRole("region", { name: /^(Radar Entreprise|Enterprise Radar)$/ });
+          await radar.getByRole("button", { name: /Afficher l’état du Radar|Show Radar status/ }).click();
+          const enable = /^(Activer le Radar|Enable Radar)$/;
+          const disable = /^(Désactiver le Radar|Disable Radar)$/;
+          await radar.getByRole("button", { name: enable }).click();
+          await page.getByRole("dialog", { name: enable }).getByRole("button", { name: /^(Annuler|Cancel)$/ }).click();
+          expect((await readSettings()).enabled).toBe(false);
+          await radar.getByRole("button", { name: enable }).click();
+          await page.getByRole("dialog", { name: enable }).getByRole("button", { name: enable }).click();
+          await expect(radar.getByRole("button", { name: disable })).toBeEnabled();
+          expect(await readSettings()).toMatchObject({ enabled: true, available: true });
+          await radar.getByRole("combobox").selectOption("OVERDUE_TASKS");
+          await radar.getByRole("button", { name: /^(Lancer la vérification|Run check)$/ }).click();
+          await expect(radar.getByText(radarTask.title, { exact: true })).toBeVisible();
+          expect((await outsider.request.post(endpoint, { headers, data: analysis })).status()).toBe(403);
+          await radar.getByRole("button", { name: disable }).click();
+          await page.getByRole("dialog", { name: disable }).getByRole("button", { name: disable }).click();
+          await expect(radar.getByRole("button", { name: enable })).toBeEnabled();
+          expect((await readSettings()).enabled).toBe(false);
+          expect((await owner.request.post(endpoint, { headers, data: analysis })).status()).toBe(403);
+          expect((await db.enterpriseTask.findUniqueOrThrow({ where: { id: radarTask.id } })).revision).toBe(1);
+        });
+      }
     }
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);
     expect((await db.enterpriseAiMessage.findUniqueOrThrow({where:{id:e.id}})).content).toBe(original);
@@ -340,6 +402,8 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     if(personal)await db.conversation.deleteMany({where:{id:personal.id}});
     if(enterprise){await db.enterpriseAiConversationPreference.deleteMany({where:{organizationId:org,conversationId:enterprise.id}});await db.enterpriseAiConversation.deleteMany({where:{id:enterprise.id,organizationId:org}});}
     if(sourceIds.length)await db.enterpriseAiKnowledgeSource.deleteMany({where:{organizationId:org,id:{in:sourceIds}}});
+    if(radarTask)await db.enterpriseTask.delete({where:{id:radarTask.id}});
+    if(radarModule)await db.enterpriseModule.delete({where:{id:radarModule.id}});
     if(module)await db.enterpriseModule.delete({where:{id:module.id}});
     await db.$disconnect();
   }

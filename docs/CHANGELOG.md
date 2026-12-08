@@ -16,7 +16,11 @@
 - Quantités de stock en décimal exact ; limites des détails et couverture des totaux explicites.
 - Lectures financières globales indisponibles pour les opérateurs à périmètre boutique tant que leurs projections spécifiques ne sont pas certifiées. Aucun montant fictif ni zéro de substitution.
 
-Le Studio Premium et les autres lots #1246 restent à implémenter. Aucune livraison Production ni preuve CI à ce stade.
+### Studio et décision (candidat)
+- Import CSV dans une nouvelle feuille du brouillon privé, export CSV par feuille depuis une version enregistrée et export XLSX natif du classeur.
+- Radar d’entreprise à la demande avec consentement administrateur, cinq lectures ERP et périmètre de résultat visible.
+
+Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix #1246](HOTFIX_1246_ENTERPRISE_INTELLIGENCE_STUDIO.md).
 
 ## 2026-12-05 — v1.26.0 — Mémoire volontaire (candidat)
 

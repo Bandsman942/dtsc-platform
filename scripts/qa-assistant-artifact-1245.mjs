@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { artifactReadSchema, artifactSaveSchema, artifactExport, artifactTableCsv, artifactDocxEntries, assertArtifactXmlText, ARTIFACT_CONTENT_LIMIT } from "../lib/ai/assistant-artifact-contract.ts";
+import { importArtifactWorkbookCsv, exportArtifactWorkbookCsv } from "../lib/ai/assistant-artifact-workbook-csv.ts";
 const base = { scope:"personal", messageId:"msg-1", expectedRevision:0, title:" Rapport ", content:"\u00e9\n<script>not executed</script>\n" };
 assert.equal(artifactSaveSchema.parse(base).title,"Rapport");
 assert.equal(artifactSaveSchema.parse(base).content,base.content);
@@ -17,6 +18,20 @@ assert.doesNotMatch(html.text,/<script>|<iframe|<img/);
 assert.equal(artifactTableCsv(["Reference","Amount"],[["000123","12.3400"],['A,"B"',"-0.50"]]),'"Reference","Amount"\r\n"000123","12.3400"\r\n"A,""B""","-0.50"\r\n');
 for(const cell of ["=1+1","+SUM(A1)","-cmd"," @SUM(A1)","\t=1","＝1","\u0000"])assert.throws(()=>artifactTableCsv(["Cell"],[[cell]]),/ARTIFACT_CSV_UNSAFE_CELL/);
 assert.throws(()=>artifactTableCsv(["A","B"],[["1"]]),/ARTIFACT_CSV_INVALID_TABLE/);
+const importedSheet = importArtifactWorkbookCsv('\uFEFFCode;Valeur\r\n00123;"A;B\r\nC ""D"""\r\n10;=1+1\r\n');
+assert.deepEqual(importedSheet, [
+  [{ kind: "text", value: "Code" }, { kind: "text", value: "Valeur" }],
+  [{ kind: "text", value: "00123" }, { kind: "text", value: 'A;B\r\nC "D"' }],
+  [{ kind: "text", value: "10" }, { kind: "text", value: "=1+1" }],
+]);
+assert.deepEqual(importArtifactWorkbookCsv("a,b,\n"), [[{ kind: "text", value: "a" }, { kind: "text", value: "b" }, null]]);
+for (const invalid of ['"unclosed', '"closed"followed', "x".repeat(1001), "a,".repeat(26), "a\n".repeat(101)]) {
+  assert.throws(() => importArtifactWorkbookCsv(invalid), /WORKBOOK_CSV_/);
+}
+assert.equal(exportArtifactWorkbookCsv({ name: "A", rows: [
+  [{ kind: "number", value: "-1" }, { kind: "formula", expression: "A1+2" }],
+  [{ kind: "text", value: " @SUM(A1)" }],
+] }), '\uFEFF"-1","\'=A1+2"\r\n"\' @SUM(A1)",""\r\n');
 const {artifactGraphicSvg}=await import("../lib/ai/assistant-artifact-contract.ts");
 const graph=artifactGraphicSvg(version,{kind:"bar",title:"<script> & total",context:"Synthetic",unit:"CDF",items:[{label:"A",value:"-12.3400"},{label:"B",value:"0"},{label:"C",value:"2.50"}]});
 assert.match(graph.text,/&lt;script&gt; &amp; total/);assert.ok(graph.text.includes("-12.3400 · CDF")&&graph.text.includes("2.50 · CDF"));assert.doesNotMatch(graph.text,/<script|<foreignObject|<image|href=|onload=/);
