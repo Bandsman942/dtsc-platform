@@ -1,9 +1,11 @@
 import type { ConsoleAiConfiguration } from "@/lib/console/console-ai-configuration";
+import { translate } from "@/lib/i18n";
 
 export function ConsoleAiConfigurationPanel({ data, locale }: { data: ConsoleAiConfiguration; locale: "fr" | "en" }) {
   const en = locale === "en";
   const t = (fr: string, english: string) => en ? english : fr;
   const number = (value: number) => new Intl.NumberFormat(en ? "en-US" : "fr-FR").format(value);
+  const profileCopy = (key: string) => translate(locale, "consoleAiProfiles." + key);
   return (
     <section className="min-w-0 space-y-4" aria-label={t("Modèles et politiques IA", "AI models and policies")}>
       <div>
@@ -32,6 +34,37 @@ export function ConsoleAiConfigurationPanel({ data, locale }: { data: ConsoleAiC
           </table>
         </div>
         <p className="mt-3 text-xs text-dtsc-muted">{t("Source", "Source")}: getAiModelCatalog() · {t("métadonnées uniquement", "metadata only")}</p>
+      </div>
+
+      <div className="dtsc-card min-w-0 p-4">
+        <h4 className="text-base font-bold text-dtsc-ink">{profileCopy("title")}</h4>
+        <p className="mt-1 text-xs text-dtsc-muted">{profileCopy("description")}</p>
+        <ul className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+          {data.intelligenceProfiles.map(profile => (
+            <li key={profile.code} className="min-w-0 rounded-xl border border-dtsc-border">
+              <details className="min-w-0">
+                <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-2 font-semibold text-dtsc-ink [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+                  {en ? profile.labelEn : profile.labelFr}
+                </summary>
+                <div className="min-w-0 space-y-2 px-3 pb-3 text-sm [overflow-wrap:anywhere]">
+                  <p className="text-dtsc-muted">{en ? profile.limitationEn : profile.limitationFr}</p>
+                  <p>{profileCopy("authorization")}{profile.adminOnly ? " · " + profileCopy("adminOnly") : ""}</p>
+                  <p>{profileCopy("costUnknown")}</p>
+                  <dl className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <dt className="font-semibold">{profileCopy("registered")}</dt>
+                      <dd className="text-xs text-dtsc-muted">{profile.registeredReadToolCodes.join(", ") || profileCopy("none")}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">{profileCopy("unavailable")}</dt>
+                      <dd className="text-xs text-dtsc-muted">{profile.unavailableToolCodes.join(", ") || profileCopy("none")}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
       </div>
 
       <div className="dtsc-card min-w-0 overflow-hidden p-4">

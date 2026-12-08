@@ -1,3 +1,27 @@
+## 2026-12-06 — v1.27.0 — Enterprise Intelligence & AI Studio Premium (candidat en développement)
+
+### Certification (candidat)
+- Correction de la fixture UX-06 : compte ERP autorisé, session réelle, refus explicite du non-membre, limites visuelles et WCAG inchangées.
+
+### BI commerciale (candidat)
+- Traçabilité financière IA Retail : six métriques canoniques indépendantes, droits exécutifs et modules source, snapshot transactionnel ; aucun total combiné artificiel.
+- Clôtures magasins IA : filtres boutique/devise/dates du registre, compteurs par statut et écarts approuvés séparés par signe, devise et type de compte.
+- Mobile Money et Télécom : filtres boutique, devise et dates civiles, droits et agrégats sur un instantané unique ; types d’opérations Mobile Money séparés et principal distinct du revenu.
+- Filtres IA CRM et devis/commandes par devise et dates civiles dans le fuseau de l’entreprise ; aucune somme exploitable sans devise, identité d’exécution liée à la session.
+- Agrégats IA CRM, devis et commandes sur toutes les lignes filtrées, par devise et statut ; montants des devis et commandes séparés, sans assimilation au chiffre d’affaires. Compteurs globaux et filtrés distincts.
+
+### Sécurité (premières tranches)
+- Instantané transactionnel commun des droits, détails et agrégats des créances/paiements IA ; masquage des références de comptes historiques et vérification de l’identité Finance/Comptabilité.
+- Lectures IA Retail, Stock, Sites, Créances et Paiements : périmètres autorisés appliqués aux données et aux agrégats.
+- Quantités de stock en décimal exact ; limites des détails et couverture des totaux explicites.
+- Lectures financières globales indisponibles pour les opérateurs à périmètre boutique tant que leurs projections spécifiques ne sont pas certifiées. Aucun montant fictif ni zéro de substitution.
+
+### Studio et décision (candidat)
+- Imports CSV et XLSX dans le brouillon privé, export CSV par feuille depuis une version enregistrée et export XLSX natif du classeur.
+- Radar d’entreprise à la demande avec consentement administrateur, cinq lectures ERP et périmètre de résultat visible.
+
+Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix #1246](HOTFIX_1246_ENTERPRISE_INTELLIGENCE_STUDIO.md).
+
 ## 2026-12-05 — v1.26.0 — Mémoire volontaire (candidat)
 
 ### Ajouté
@@ -3284,3 +3308,58 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Clôture magasin Design 2.0 : rapport quotidien des mouvements de stock par boutique, exports CSV/XLSX, aperçu imprimable PDF navigateur.
 - Documentation et QA : voir `docs/HOTFIX_1221_KIN_FOREX_RETAIL_TICKET2.md` et `docs/OWNER_E2E_1221_KIN_FOREX_TICKET2.md`.
 - **Non fusionné : attendre CI et E2E final propriétaire.**
+
+- Enterprise Radar (candidat interne non exposé) : cinq règles déterministes (caisse, créances, tâches, budgets, seuil physique de stock), sans mutation, avec périmètre canonique et fixture PostgreSQL étendue ; consentement administrateur persistant et API à la demande en candidat, interface et notifications non livrées.
+- Lectures IA Core V2 : visibilité canonique des tâches, demandes, validations et réunions.
+
+- Correction QA #667 : erreurs typées et réponses stables dans l’API Radar, sans exception brute.
+
+- Action Engine : deux adaptateurs internes non enregistrés, aperçu exact et preuve candidate du cycle de confirmation canonique et rejeu idempotent ; tests à exécuter.
+
+- Consolidation de l’API Radar dans la route des paramètres IA existante ; correction du budget ROUTES-01 sans modifier les seuils.
+
+- Gouvernance IA : huit préréglages métier en lecture seule et intersection stricte des plafonds serveur (candidat non certifié).
+
+- Gouvernance IA : lecteur RH agrégé avec protection des petites cellules, registre canonique de 27 outils ERP READ ; intégration des profils et contrôle des plafonds serveur à certifier.
+
+- Profils IA : persistance du périmètre de conversation et correction de la QA MCP #1102 sans affaiblir la séparation public/privé.
+
+- Recherche ERP privée : candidat de projection agrégée via six lecteurs canoniques, preuves d’audit et séparation du web.
+
+- Recherche IA : contrôle de périmètre courant avant/après les lectures privées et blocage des recherches publiques rattachées à un profil spécialisé (candidat).
+
+- Recherche privée : extension de la recette PostgreSQL aux six projections ERP agrégées (candidat).
+
+### Hotfix 4 — chantier non livré (tranche 33)
+
+- QA PostgreSQL #1246 : corriger le rattachement obligatoire du dépôt étranger à un site synthétique étranger et aligner le compte/la session de caisse ; assertions d'isolation conservées. CI à rejouer. Aucun changement produit ni déploiement.
+
+## Tranche 34 — export Word et fixture de références
+
+- QA PostgreSQL #1246 : la CI de 4446306 a franchi la relation site, puis échoué sur l'unicité (organisation, fournisseur, référence externe). Chaque opération synthétique reçoit sa propre référence, le préfixe confidentiel reste testé. Aucune contrainte modifiée. Log : https://github.com/Bandsman942/dtsc-platform/actions/runs/47940154672/job/147051377028.
+- Studio : export DOCX natif des titres Markdown simples et emphases gras/italique simples du brouillon enregistré, via paragraphes/runs Word. Les blocs clôturés ou non, les lignes avec code inline ou échappements restent littéraux ; pas de HTML, de relations externes ni de champs actifs. Pas de WYSIWYG, listes natives, styles imbriqués ni tables dans cette tranche. Tests d'assertion XML ajoutés, certification Office/navigateur et CI encore requises.
+
+## Tranche 36 — socle tableur privé et export XLSX (candidat)
+
+- CI ecd08dd : Quality, Migration et Delivery Governance PASS, 15/16 workflows réussis. Browser UX-06 reste en échec sur neuf tests (huit largeurs et navigation). https://github.com/Bandsman942/dtsc-platform/actions/runs/47941755632.
+- Contrat workbook version 1 intégré à l'artefact versionné existant : 1–8 feuilles, 100 lignes et 26 colonnes maximum par feuille, 2 000 cellules maximum, texte/nombre/formule explicites, conservation des autres blocs. XLSX natif multifeuille, cellules texte inertes, références locales antérieures seulement, arithmétique simple et SUM/AVERAGE/MIN/MAX/IF bornés. Recalcul Office à l'ouverture, aucun résultat calculé côté DTSC ni garantie de précision financière Excel ; pas de lien externe, formule volatile ou cycle. Tests du contrat et de l'XML ajoutés. Aucun nouvel endpoint, aucun changement UI ni migration. Ce socle n'est pas encore raccordé au Studio : import, grille, édition, calcul interactif, chart, export via l'interface et certification Office restent à faire. CI nouvelle à certifier.
+
+## Tranche 37 — exports Office et garde Action Engine
+
+- DOCX : listes simples `- ` exportées en numérotation native Word (puces), relations internes uniquement, préservation littérale des blocs de code. PPTX : lignes de corps préfixées `- ` deviennent des puces natives, titres inchangés. Correction round-trip du workbook autonome. Assertions XML ajoutées ; aucune UI, pas de certification Office.
+- Action Engine candidat : revérifier membre actif/utilisateur/organisation cliente active dans la transaction de création, en plus des autorisations module/IA existantes. Tests de révocation ajoutés, pas de garantie atomique des ACL globales ni enregistrement de l'adaptateur. Toujours sans route mutante ni confirmation UI activée. Pas de migration, pas de nouvelle capacité publique. CI à certifier.
+
+## Tranche 38–39 — inventaire Console et consolidation des exports
+
+- Console AI : projection des huit profils spécialisés dans le dataset de configuration déjà protégé, dérivée du registre canonique et des définitions profils. Distingue lecteurs enregistrés et codes non disponibles dans le registre, secteurs/admin, limites, coût inconnu et autorisation tenant obligatoire. Aucune télémétrie inventée, aucun accès client nouveau ; affichage Console à raccorder. QA de projection ajoutée.
+- Bornes strictes des expressions et nombres workbook, ordre OOXML des propriétés de numérotation Word corrigé ; cas de test supplémentaires. Pas de changement UI/migration. Nouvelle CI et certification Office à exécuter.
+
+## Candidat 1.27.0 — classeur, profils IA et accessibilité ERP
+
+- Le Studio permet de créer et modifier un classeur privé, puis d’exporter une version enregistrée en XLSX.
+- La Console IA affiche les profils métier et les outils de lecture recensés dans le registre.
+- Le hub ERP améliore les contrastes, le ciblage tactile et le nom accessible du bouton de thème. Les toasts laissent utiliser la navigation pendant leur affichage.
+
+- À 320 px, le bouton d’actions flottantes se place au-dessus de la navigation privée pour dégager l’accès à Compte & assistance.
+
+- Finance. Un brouillon de budget peut être créé lorsque la méthode de prévision facultative est laissée vide.

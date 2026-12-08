@@ -38,18 +38,20 @@ const expectedTools = [
   ["ERP_CONTRACTS_READ", "CONTRACTS"],
   ["ERP_INVENTORY_READ", "INVENTORY_LOGISTICS"],
   ["ERP_HR_READ", "HUMAN_RESOURCES"],
+  ["ERP_HR_AGGREGATES_READ", "HUMAN_RESOURCES"],
   ["ERP_TIME_ATTENDANCE_READ", "TIME_ATTENDANCE"],
   ["ERP_PAYROLL_READ", "PAYROLL_OPERATIONS"],
   ["ERP_PROJECTS_READ", "PROJECTS_SERVICES"],
   ["ERP_DELIVERABLES_READ", "TIME_DELIVERABLES"],
   ["ERP_ASSETS_READ", "ASSETS_MAINTENANCE"],
   ["ERP_RETAIL_POS_READ", "RETAIL_POS"],
+  ["ERP_RETAIL_FINANCIAL_TRACE_READ", "RETAIL_POS"],
   ["ERP_MOBILE_MONEY_READ", "MOBILE_MONEY_AGENCY"],
   ["ERP_TELCO_READ", "TELCO_TOPUPS"],
   ["ERP_RETAIL_CLOSE_READ", "RETAIL_DAILY_CLOSE"],
 ];
 
-check(expectedTools.length === 25, "Expected ERP READ inventory must contain 25 tools");
+check(expectedTools.length === 27, "Expected ERP READ inventory must contain 27 tools");
 for (const [toolCode, moduleCode] of expectedTools) {
   check(contract.includes(`code: \"${toolCode}\"`) && contract.includes(`moduleCode: \"${moduleCode}\"`), `${toolCode}: canonical module mapping missing`);
   check(executor.includes(`case \"${toolCode}\"`), `${toolCode}: executor dispatch missing`);

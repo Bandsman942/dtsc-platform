@@ -1,6 +1,9 @@
+import ExcelJS from "exceljs";
+import { importArtifactWorkbookXlsx } from "../lib/ai/assistant-artifact-workbook-xlsx.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { artifactReadSchema, artifactSaveSchema, artifactExport, artifactTableCsv, artifactDocxEntries, assertArtifactXmlText, ARTIFACT_CONTENT_LIMIT } from "../lib/ai/assistant-artifact-contract.ts";
+import { importArtifactWorkbookCsv, exportArtifactWorkbookCsv } from "../lib/ai/assistant-artifact-workbook-csv.ts";
 const base = { scope:"personal", messageId:"msg-1", expectedRevision:0, title:" Rapport ", content:"\u00e9\n<script>not executed</script>\n" };
 assert.equal(artifactSaveSchema.parse(base).title,"Rapport");
 assert.equal(artifactSaveSchema.parse(base).content,base.content);
@@ -17,6 +20,20 @@ assert.doesNotMatch(html.text,/<script>|<iframe|<img/);
 assert.equal(artifactTableCsv(["Reference","Amount"],[["000123","12.3400"],['A,"B"',"-0.50"]]),'"Reference","Amount"\r\n"000123","12.3400"\r\n"A,""B""","-0.50"\r\n');
 for(const cell of ["=1+1","+SUM(A1)","-cmd"," @SUM(A1)","\t=1","＝1","\u0000"])assert.throws(()=>artifactTableCsv(["Cell"],[[cell]]),/ARTIFACT_CSV_UNSAFE_CELL/);
 assert.throws(()=>artifactTableCsv(["A","B"],[["1"]]),/ARTIFACT_CSV_INVALID_TABLE/);
+const importedSheet = importArtifactWorkbookCsv('\uFEFFCode;Valeur\r\n00123;"A;B\r\nC ""D"""\r\n10;=1+1\r\n');
+assert.deepEqual(importedSheet, [
+  [{ kind: "text", value: "Code" }, { kind: "text", value: "Valeur" }],
+  [{ kind: "text", value: "00123" }, { kind: "text", value: 'A;B\r\nC "D"' }],
+  [{ kind: "text", value: "10" }, { kind: "text", value: "=1+1" }],
+]);
+assert.deepEqual(importArtifactWorkbookCsv("a,b,\n"), [[{ kind: "text", value: "a" }, { kind: "text", value: "b" }, null]]);
+for (const invalid of ['"unclosed', '"closed"followed', "x".repeat(1001), "a,".repeat(26), "a\n".repeat(101)]) {
+  assert.throws(() => importArtifactWorkbookCsv(invalid), /WORKBOOK_CSV_/);
+}
+assert.equal(exportArtifactWorkbookCsv({ name: "A", rows: [
+  [{ kind: "number", value: "-1" }, { kind: "formula", expression: "A1+2" }],
+  [{ kind: "text", value: " @SUM(A1)" }],
+] }), '\uFEFF"-1","\'=A1+2"\r\n"\' @SUM(A1)",""\r\n');
 const {artifactGraphicSvg}=await import("../lib/ai/assistant-artifact-contract.ts");
 const graph=artifactGraphicSvg(version,{kind:"bar",title:"<script> & total",context:"Synthetic",unit:"CDF",items:[{label:"A",value:"-12.3400"},{label:"B",value:"0"},{label:"C",value:"2.50"}]});
 assert.match(graph.text,/&lt;script&gt; &amp; total/);assert.ok(graph.text.includes("-12.3400 · CDF")&&graph.text.includes("2.50 · CDF"));assert.doesNotMatch(graph.text,/<script|<foreignObject|<image|href=|onload=/);
@@ -47,6 +64,16 @@ assert.ok(documentXml.includes("One &amp; two")&&documentXml.includes("&lt;scrip
 assert.doesNotMatch(documentXml,/<script>|<w:instrText|<w:altChunk/);
 assert.throws(()=>assertArtifactXmlText("\u0000"));
 assert.throws(()=>artifactDocxEntries({...version,content:"Bad\u000b"}));
+
+const formattedDocx=artifactDocxEntries({...version,content:"## Heading\nBefore **bold** and *italic* after\n\x60\x60\x60txt\n**literal**\n\x60\x60\x60\n**unfinished\n\\*escaped*"}).find(x=>x.name==="word/document.xml").content;
+assert.match(formattedDocx,/<w:outlineLvl w:val="1"\/>/);
+assert.match(formattedDocx,/<w:b\/><\/w:rPr><w:t xml:space="preserve">bold<\/w:t>/);
+assert.match(formattedDocx,/<w:i\/><\/w:rPr><w:t xml:space="preserve">italic<\/w:t>/);
+assert.ok(formattedDocx.includes("**literal**")&&formattedDocx.includes("**unfinished")&&formattedDocx.includes("\\*escaped*"));
+assert.doesNotMatch(formattedDocx,/<w:instrText|<w:altChunk|<script>/);
+const nestedDocx=artifactDocxEntries({...version,content:"**outer *inner* text**\n**simple** then ***nested***"}).find(x=>x.name==="word/document.xml").content;
+assert.ok(nestedDocx.includes("**outer *inner* text**")&&nestedDocx.includes("**simple** then ***nested***"));
+
 
 const {renderArtifactPdfBytes}=await import("../lib/reporting/professional-pdf-v2.ts");
 const pdf=Buffer.from(renderArtifactPdfBytes({title:"QA PDF",revision:3,content:"Début\n\n"+Array.from({length:120},(_,i)=>"Line "+i).join("\n")+"\nEnd (safe)"})).toString("latin1");
@@ -93,6 +120,20 @@ assert.ok(byName.get("ppt/slides/slide2.xml").includes("日本語"));
 assert.ok(ppt.every(item=>!item.content.includes('TargetMode="External"')));
 assert.equal(Buffer.from(zipStore(ppt)).readUInt32LE(0),0x04034b50);
 assert.throws(()=>artifactPptxEntries({...version,content:source}));
+const suffix = "\n\nAccompanying notes\n" + fence + "dtsc-form\n{}\n" + fence;
+const combined = deckContent + suffix;
+assert.equal(readArtifactDeck(combined).suffix, suffix);
+const contrast = { ...deck, theme: "contrast", slides: [...deck.slides].reverse() };
+const editedDeck = writeArtifactDeck(combined, contrast);
+assert.equal(readArtifactDeck(editedDeck).prefix, source);
+assert.equal(readArtifactDeck(editedDeck).suffix, suffix);
+assert.deepEqual(readArtifactDeck(editedDeck).deck, contrast);
+assert.equal(writeArtifactDeck(source, { ...deck, theme: "#ABC" }), null);
+assert.equal(readArtifactDeck(fence + fence + "md\n" + deckContent + "\n" + fence + fence), null);
+assert.equal(writeArtifactDeck(source + "\n" + fence + "md", deck), null);
+const contrastSlide = artifactPptxEntries({ ...version, content: editedDeck }).find(item => item.name === "ppt/slides/slide1.xml").content;
+assert.ok(contrastSlide.includes('<a:srgbClr val="132541"'));
+assert.ok(contrastSlide.includes(deck.slides[1].lines[0]));
 
 const {artifactShareSchema,artifactShareText}=await import("../lib/ai/assistant-artifact-contract.ts");
 const share={scope:"enterprise",messageId:"msg-1",revision:2,memberIds:["user-1","user-2"],confirmed:true};
@@ -148,3 +189,98 @@ const composerStart=pollWorkspace.indexOf("<VoiceConversationComposer");
 const composerEnd=pollWorkspace.indexOf('className="relative" />',composerStart);
 assert.ok(composerStart>=0&&composerEnd>composerStart);
 assert.ok(!pollWorkspace.slice(composerStart,composerEnd).includes("CollaborationPollComposer"));
+
+const { exportArtifactFormAnswers } = await import("../lib/ai/assistant-artifact-form.ts");
+const inputForm = {
+  ...privateForm,
+  fields: [
+    { id: "f1", label: "Exact", kind: "number", required: true, options: [], answer: "9007199254740992.000001" },
+    { id: "f2", label: "Day", kind: "date", required: true, options: [], answer: "2028-02-29" },
+    { id: "f3", label: "Rating", kind: "rating", required: false, options: [], answer: "" },
+  ],
+};
+assert.equal(artifactFormComplete(inputForm), true);
+for (const [index, answer] of [[0, "1e3"], [0, "1.0000001"], [1, "2026-02-29"], [2, "6"]]) {
+  const invalid = { ...inputForm, fields: inputForm.fields.map((field, i) => i === index ? { ...field, answer } : field) };
+  assert.equal(artifactFormSchema.safeParse(invalid).success, false, answer);
+}
+const answeredContent = writeArtifactForm(editedDeck, null, inputForm);
+const answers = JSON.parse(exportArtifactFormAnswers({ ...version, content: answeredContent }));
+assert.equal(answers.revision, version.revision);
+assert.deepEqual(answers.forms[0].fields.map(field => field.answer), ["9007199254740992.000001", "2028-02-29", null]);
+assert.equal(readArtifactDeck(answeredContent).deck.theme, "contrast");
+console.log("Studio #1246: private form inputs, saved responses and coexistence with presentations PASS.");
+
+const { renderArtifactPresentationPdfBytes } = await import("../lib/reporting/professional-pdf-v2.ts");
+const { ARTIFACT_PRESENTATION_THEMES } = await import("../lib/ai/assistant-artifact-contract.ts");
+const contrastTheme = ARTIFACT_PRESENTATION_THEMES.contrast;
+const printableDeck = { theme: "contrast", slides: [{ title: "Slide A", lines: ["Exact 8.2500 (CDF)"] }, { title: "Slide B", lines: ["Résumé"] }] };
+const slidePdf = Buffer.from(renderArtifactPresentationPdfBytes(printableDeck.slides, version.revision, contrastTheme)).toString("latin1");
+assert.ok(slidePdf.startsWith("%PDF-1.4"));
+assert.ok(slidePdf.includes("/Count 2"));
+assert.ok(slidePdf.includes("/MediaBox [0 0 960 540]"));
+assert.ok(slidePdf.includes("Exact 8.2500 \\(CDF\\)"));
+assert.ok(slidePdf.indexOf("Slide A") < slidePdf.indexOf("Slide B"));
+assert.throws(() => renderArtifactPresentationPdfBytes(contrast.slides, version.revision, contrastTheme), /ARTIFACT_PDF_UNSUPPORTED_CHARACTER/);
+
+const {readArtifactWorkbook,writeArtifactWorkbook,artifactXlsxEntries}=await import("../lib/ai/assistant-artifact-contract.ts");
+const n=value=>({kind:"number",value}), txt=value=>({kind:"text",value}), formula=expression=>({kind:"formula",expression});
+const workbook={version:1,sheets:[{name:"Données",rows:[[n("0.1"),n("0.2"),formula("A1+B1"),txt("=HYPERLINK(\"bad\")")],[formula("SUM(A1:C1)"),formula("AVERAGE(A1:B1)"),formula("MIN(A1:B1)"),formula("MAX(A1:B1)"),formula("IF(A1>0,B1,0)")]]},{name:"Notes",rows:[[txt("000123"),txt("<script>&")]]}]};
+const workbookContent=writeArtifactWorkbook("Source",workbook);
+assert.ok(workbookContent);
+assert.deepEqual(readArtifactWorkbook(workbookContent).workbook,workbook);
+assert.equal(writeArtifactWorkbook(workbookContent,workbook),workbookContent);
+const standaloneWorkbook=writeArtifactWorkbook("",workbook);
+assert.equal(writeArtifactWorkbook(standaloneWorkbook,workbook),standaloneWorkbook);
+assert.equal(writeArtifactWorkbook(workbookContent+"\nEnd",workbook),workbookContent+"\nEnd");
+const xlsx=artifactXlsxEntries({...version,content:workbookContent});
+assert.equal(xlsx.length,6);
+const sheet1=xlsx.find(x=>x.name==="xl/worksheets/sheet1.xml").content;
+const sheet2=xlsx.find(x=>x.name==="xl/worksheets/sheet2.xml").content;
+assert.ok(sheet1.includes('<f>A1+B1</f>')&&sheet1.includes('<f>SUM(A1:C1)</f>')&&sheet1.includes('<f>IF(A1&gt;0,B1,0)</f>'));
+assert.match(sheet1,/t="inlineStr"><is><t xml:space="preserve">=HYPERLINK/);
+assert.ok(sheet2.includes("000123")&&sheet2.includes("&lt;script&gt;&amp;"));
+assert.doesNotMatch(sheet1,/<f>HYPERLINK|<f>=/);
+for(const expression of ["WEBSERVICE(A1)","[file]A1+B1","Notes!A1+B1","C1+A1","Z1+A1","SUM(A1:C1)","SUM(B1:A1)","1+2","A1+B1\n","IF(A1>0,B1,C1)"]){
+  const bad={version:1,sheets:[{name:"Test",rows:[[n("1"),n("2"),formula(expression)]]}]};
+  assert.equal(writeArtifactWorkbook("",bad),null,expression);
+}
+for(const bad of [
+  {version:1,sheets:[{name:"Test",rows:[[n("1234567890123456")]]}]},
+  {version:1,sheets:[{name:"Test",rows:[[n("1\n")]]}]},
+  {version:1,sheets:[{name:"Test",rows:[[txt("\u0000")]]}]},
+  {version:1,sheets:[{name:"Test",rows:[[n("1")]]},{name:"test",rows:[[n("2")]]}]},
+  {version:1,sheets:[{name:"Bad/Name",rows:[[n("1")]]}]},
+  {version:1,sheets:[{name:"Test",rows:Array.from({length:100},()=>Array(26).fill(null))}]},
+])assert.equal(writeArtifactWorkbook("",bad),null);
+assert.throws(()=>artifactXlsxEntries({...version,content:"No workbook"}),/ARTIFACT_WORKBOOK_INVALID/);
+console.log("QA #1246 native workbook contract, local formulas and text isolation PASS");
+
+const bulletDocx=artifactDocxEntries({...version,content:"- **First**\n- Second\n\x60\x60\x60txt\n- literal\n\x60\x60\x60"});
+const bulletDocument=bulletDocx.find(x=>x.name==="word/document.xml").content;
+assert.equal((bulletDocument.match(/<w:numPr>/g)??[]).length,2);
+assert.match(bulletDocument,/<w:pPr><w:numPr>.*?<\/w:numPr><w:spacing/);
+assert.ok(bulletDocument.includes("- literal"));
+assert.ok(bulletDocx.find(x=>x.name==="word/numbering.xml").content.includes('w:val="bullet"'));
+assert.ok(bulletDocx.find(x=>x.name==="word/_rels/document.xml.rels").content.includes('Target="numbering.xml"'));
+const bulletDeck=writeArtifactDeck("",{slides:[{title:"- Title",lines:["- First","Plain"]}]});
+assert.ok(bulletDeck);
+const bulletSlide=artifactPptxEntries({...version,content:bulletDeck}).find(x=>x.name==="ppt/slides/slide1.xml").content;
+assert.equal((bulletSlide.match(/<a:buChar/g)??[]).length,1);
+assert.ok(bulletSlide.includes("<a:t>- Title</a:t>")&&bulletSlide.includes("<a:t>First</a:t>")&&bulletSlide.includes("<a:t>Plain</a:t>"));
+
+const sourceWorkbook = new ExcelJS.Workbook();
+const sourceSheet = sourceWorkbook.addWorksheet("Office source");
+sourceSheet.getCell("A1").value = 0.0000001;
+sourceSheet.getCell("B1").value = { formula: "A1+2" };
+sourceWorkbook.addWorksheet("Codes").getCell("A1").value = { text: "0012", hyperlink: "https://example.test" };
+const sourceBytes = Uint8Array.from(await sourceWorkbook.xlsx.writeBuffer()).buffer;
+const importedSheets = await importArtifactWorkbookXlsx(sourceBytes);
+assert.deepEqual(importedSheets.map(sheet => sheet.name), ["Office source", "Codes"]);
+assert.deepEqual(importedSheets[0].rows[0], [
+  { kind: "number", value: "0.0000001" },
+  { kind: "formula", expression: "A1+2" },
+]);
+assert.deepEqual(importedSheets[1].rows[0][0], { kind: "text", value: "0012" });
+await assert.rejects(importArtifactWorkbookXlsx(sourceBytes.slice(0, sourceBytes.byteLength - 17)));
+console.log("QA #1246 XLSX import preserves bounded native values, isolates links and rejects truncated archives.");

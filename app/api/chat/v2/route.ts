@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { runAssistantPublicResearch,readAssistantResearchRun,mutateAssistantResearchRun,synthesizeAssistantResearch } from "@/lib/ai/assistant-research-service";
+import { runAssistantPrivateResearch } from "@/lib/ai/assistant-private-research-service";
 import { readAssistantMemory, mutateAssistantMemory,readAssistantSharedMemory,mutateAssistantSharedMemory } from "@/lib/ai/assistant-memory-service";
 import { listArtifactShareTargets, readAssistantArtifact, saveAssistantArtifact } from "@/lib/ai/assistant-artifact-service";
 import {
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
   if (new URL(req.url).searchParams.get("operation") === "artifact") return saveAssistantArtifact(req);
   if (new URL(req.url).searchParams.get("operation") === "research-synthesis") return synthesizeAssistantResearch(req);
   if (new URL(req.url).searchParams.get("operation") === "research-run") return mutateAssistantResearchRun(req);
+  if (new URL(req.url).searchParams.get("operation") === "research-private") return runAssistantPrivateResearch(req);
   if (new URL(req.url).searchParams.get("operation") === "research") return runAssistantPublicResearch(req);
   const streamFormat = negotiateAssistantStream(req.headers.get("accept"));
   const startedAt = Date.now();

@@ -216,10 +216,10 @@ export async function resumeAiAgentRun(input: {
     const [access, user, conversation, preference] = await Promise.all([
       getEnterpriseAiAccess(input.session, input.organizationId, "chat"),
       prisma.user.findUnique({ where: { id: input.session.userId }, select: { locale: true } }),
-      prisma.enterpriseAiConversation.findFirst({ where: { id: run.enterpriseConversationId, organizationId: input.organizationId, userId: input.session.userId, status: "ACTIVE", deletedAt: null }, select: { id: true, title: true } }),
+      prisma.enterpriseAiConversation.findFirst({ where: { id: run.enterpriseConversationId, organizationId: input.organizationId, userId: input.session.userId, status: "ACTIVE", deletedAt: null }, select: { id: true, title: true, intelligenceProfileCode: true } }),
       getEnterpriseAiConversationPreference({ conversationId: run.enterpriseConversationId, organizationId: input.organizationId, userId: input.session.userId }),
     ]);
-    if (!access || !conversation || !user) throw new AiAgentResumeError("AGENT_ENTERPRISE_CONTEXT_UNAVAILABLE", 403);
+    if (!access || !conversation || !user || conversation.intelligenceProfileCode !== null) throw new AiAgentResumeError("AGENT_ENTERPRISE_CONTEXT_UNAVAILABLE", 403);
     const quota = await assertEnterpriseAiMessageQuota(input.organizationId, input.session.userId, access);
     if (!quota.ok) throw new AiAgentResumeError("MONTHLY_LIMIT_REACHED", 429);
     const locale = user.locale === "en" ? "en" : "fr";

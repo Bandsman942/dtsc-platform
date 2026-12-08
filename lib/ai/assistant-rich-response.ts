@@ -45,15 +45,14 @@ export function parseAssistantWidget(raw: string): AssistantWidget | null {
   return parsed;
 }
 
-/** Interpret only closed top-level dtsc-widget fences, never nested ordinary
- * code fences, and retain malformed or unsupported markup as Markdown. */
-type LocatedAssistantWidget = { widget: AssistantWidget; startLine: number; endLine: number };
-export function locateAssistantWidgets(content: string): LocatedAssistantWidget[] {
+type LocatedAssistantFence = { info: string; startLine: number; endLine: number };
+
+/** Return only closed top-level Markdown fences. */
+export function locateAssistantFences(content: string): LocatedAssistantFence[] {
   if (content.length > 200_000) return [];
-  const located: LocatedAssistantWidget[] = [];
+  const located: LocatedAssistantFence[] = [];
   const lines = content.split("\n");
   let open: { marker: string; info: string; index: number } | null = null;
-  let widgets = 0;
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index].replace(/\r$/, "");
     const match = /^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
@@ -66,14 +65,22 @@ export function locateAssistantWidgets(content: string): LocatedAssistantWidget[
       continue;
     }
     if (marker[0] !== open.marker[0] || marker.length < open.marker.length || info) continue;
-    if (open.info === "dtsc-widget" && widgets < 8) {
-      const parsed = parseAssistantWidget(lines.slice(open.index + 1, index).join("\n"));
-      if (parsed) {
-        located.push({ widget: parsed, startLine: open.index, endLine: index });
-        widgets++;
-      }
-    }
+    located.push({ info: open.info, startLine: open.index, endLine: index });
     open = null;
+  }
+  return located;
+}
+
+/** Interpret valid widget fences and retain unrecognized markup as Markdown. */
+type LocatedAssistantWidget = { widget: AssistantWidget; startLine: number; endLine: number };
+export function locateAssistantWidgets(content: string): LocatedAssistantWidget[] {
+  const located: LocatedAssistantWidget[] = [];
+  const lines = content.split("\n");
+  for (const { info, startLine, endLine } of locateAssistantFences(content)) {
+    if (info !== "dtsc-widget") continue;
+    const widget = parseAssistantWidget(lines.slice(startLine + 1, endLine).join("\n"));
+    if (widget) located.push({ widget, startLine, endLine });
+    if (located.length === 8) break;
   }
   return located;
 }

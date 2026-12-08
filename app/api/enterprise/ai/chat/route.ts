@@ -68,6 +68,7 @@ export async function POST(req: Request) {
   if (data.useTools) {
     return enterpriseAgentPost(agentRequest);
   }
+  if (data.intelligenceProfile) return NextResponse.json({ error: "FORBIDDEN", reasonCode: "FORBIDDEN" }, { status: 403 });
 
   const session = await getSession();
   if (!session) {
@@ -112,7 +113,7 @@ export async function POST(req: Request) {
             status: "ACTIVE",
             deletedAt: null,
           },
-          select: { id: true, title: true },
+          select: { id: true, title: true, intelligenceProfileCode: true },
         })
       : await prisma.enterpriseAiConversation.create({
           data: {
@@ -122,7 +123,7 @@ export async function POST(req: Request) {
             title: data.content.slice(0, 90),
             lastMessageAt: new Date(),
           },
-          select: { id: true, title: true },
+          select: { id: true, title: true, intelligenceProfileCode: true },
         });
     if (!conversation) {
       return NextResponse.json(
@@ -130,6 +131,9 @@ export async function POST(req: Request) {
         { status: 404 }
       );
     }
+
+    // A specialist conversation cannot silently fall back to unrestricted chat.
+    if (conversation.intelligenceProfileCode !== null) return NextResponse.json({ error: "FORBIDDEN", reasonCode: "FORBIDDEN" }, { status: 403 });
 
     if (!existingConversationId) {
       await prisma.enterpriseAiConversationPreference.upsert({

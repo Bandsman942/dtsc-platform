@@ -7,8 +7,14 @@ import { enterpriseAiUsageQuerySchema, enterpriseAiSettingsUpdateSchema } from "
 import { prisma } from "@/lib/prisma";
 import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
+import { getRadarSettings, patchRadarSettings, runRadarAnalysis } from "@/lib/enterprise-ai/radar-http";
+
+function isRadarRequest(req: Request) {
+  return new URL(req.url).searchParams.get("feature") === "radar";
+}
 
 export async function GET(req: Request) {
+  if (isRadarRequest(req)) return getRadarSettings(req);
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) {
@@ -45,6 +51,7 @@ export async function GET(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  if (isRadarRequest(req)) return patchRadarSettings(req);
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) {
     await writeApiLog({ request: req, statusCode: 403, startedAt, metadata: { action: "enterprise_ai_settings_origin_denied" } });
@@ -86,4 +93,10 @@ export async function PATCH(req: Request) {
   await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_AI_SETTINGS_UPDATED", entity: "EnterpriseAiSetting", entityId: settings.id, request: req, metadata: { organizationId: parsed.data.organizationId } });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId: parsed.data.organizationId } });
   return NextResponse.json({ ok: true, settings });
+}
+
+// Preserve the existing settings endpoint and avoid a new source route.
+export async function POST(req: Request) {
+  if (isRadarRequest(req)) return runRadarAnalysis(req);
+  return NextResponse.json({ error: "METHOD_NOT_ALLOWED" }, { status: 405, headers: { Allow: "GET, PATCH", "Cache-Control": "private, no-store" } });
 }

@@ -34,7 +34,7 @@ export async function readRetailFinancialTrace(input: {
   organizationId: string; metric: RetailFinancialTrace; from: Date; to: Date;
   siteId?: string; currency?: string; search?: string; page: number; pageSize: number;
   now?: Date;
-}): Promise<RetailTraceResult> {
+}, db: Pick<Prisma.TransactionClient, "$queryRaw"> = prisma): Promise<RetailTraceResult> {
   const { organizationId, metric, from, to, siteId, currency, search, page, pageSize } = input;
   const now = input.now || new Date();
   const ledger = metric.startsWith("posted");
@@ -179,14 +179,14 @@ export async function readRetailFinancialTrace(input: {
   type RawBucket = { siteId: string | null; siteName: string | null; currencyCode: string; amount: Prisma.Decimal; count: bigint; missing: bigint };
   type RawLine = Omit<RetailTraceRow, "eventDate" | "amount"> & { eventDate: Date | null; amount: Prisma.Decimal | null };
   const [buckets, totals, lines] = await Promise.all([
-    prisma.$queryRaw<RawBucket[]>(Prisma.sql`${filtered}
+    db.$queryRaw<RawBucket[]>(Prisma.sql`${filtered}
       SELECT "siteId", "siteName", "currencyCode", COALESCE(SUM(amount),0) AS amount,
         COUNT(*)::bigint AS count, COUNT(*) FILTER (WHERE amount IS NULL)::bigint AS missing
       FROM filtered GROUP BY "siteId", "siteName", "currencyCode"
       ORDER BY "currencyCode", "siteName" NULLS LAST
     `),
-    prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`${filtered} SELECT COUNT(*)::bigint AS count FROM filtered`),
-    prisma.$queryRaw<RawLine[]>(Prisma.sql`${filtered}
+    db.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`${filtered} SELECT COUNT(*)::bigint AS count FROM filtered`),
+    db.$queryRaw<RawLine[]>(Prisma.sql`${filtered}
       SELECT * FROM filtered ORDER BY "eventDate" DESC NULLS LAST, id DESC
       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
     `),

@@ -49,7 +49,7 @@ const budgetBase = z.object({
   departmentId: optionalId,
   ownerUserId: optionalId,
   forecastAmount: amount.optional(),
-  forecastMethod: z.enum(ENTERPRISE_FORECAST_METHODS).optional(),
+  forecastMethod: z.enum(ENTERPRISE_FORECAST_METHODS).optional().or(z.literal("").transform(() => undefined)),
   forecastConfidence: z.coerce.number().min(0).max(100).optional(),
   assumptions: z.record(z.string(), z.unknown()).optional(),
   lines: z.array(enterpriseBudgetLineSchema).min(1).max(300),

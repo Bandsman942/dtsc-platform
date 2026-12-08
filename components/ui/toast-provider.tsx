@@ -134,7 +134,7 @@ export function ToastProvider() {
             key={toast.id}
             role={toast.tone === "error" ? "alert" : "status"}
             className={cn(
-              "pointer-events-auto w-full max-w-[min(100%,24rem)] animate-dtsc-toast-in rounded-2xl border px-4 py-3 shadow-[0_22px_70px_rgba(0,23,54,0.28)] backdrop-blur-2xl",
+              "w-full max-w-[min(100%,24rem)] animate-dtsc-toast-in rounded-2xl border px-4 py-3 shadow-[0_22px_70px_rgba(0,23,54,0.28)] backdrop-blur-2xl",
               config.className,
             )}
           >
@@ -149,7 +149,7 @@ export function ToastProvider() {
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                className="rounded-xl p-1 text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-ink focus:outline-none focus:ring-2 focus:ring-cyan-300"
+                className="pointer-events-auto grid size-8 shrink-0 place-items-center rounded-xl text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 active:bg-dtsc-soft"
                 aria-label={copy.close}
                 title={copy.close}
               >

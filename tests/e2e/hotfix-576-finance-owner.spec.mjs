@@ -90,6 +90,14 @@ function apiResponse(page, pathname, predicate = () => true) {
   });
 }
 
+async function openFinanceSection(page, name) {
+  const closed = page.locator('[data-workspace-section-open="false"]').and(page.getByRole("region", { name }));
+  await closed.getByRole("button").click();
+  const dialog = page.locator('[data-workspace-section-open="true"]').and(page.getByRole("dialog", { name }));
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 async function seedOwnerFinanceFixtures() {
   const admin = await prisma.user.findUnique({ where: { email: adminEmail } });
   const regular = await prisma.user.findUnique({ where: { email: userEmail } });
@@ -316,7 +324,11 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       expect(overdue.items.some((item) => item.id === ids.receivable), JSON.stringify(overdue)).toBeTruthy();
       const usdMetric = overdue.metrics?.overdueByCurrency?.find((item) => item.currencyCode === "USD");
       expect(Number(usdMetric?._count?._all || 0)).toBeGreaterThanOrEqual(1);
-      await expect(page.getByText(/Ventes & créances|Sales & receivables/i).first()).toBeVisible();
+      await expect(page.getByRole("heading", {
+        name: /^(Créances et factures clients|Receivables and customer invoices)$/,
+        level: 1,
+      })).toBeVisible();
+      await openFinanceSection(page, /^(En retard|Overdue)$/);
       await assertHealthyMobilePage(page, pageErrors);
 
       const deepLinkPromise = apiResponse(
@@ -329,7 +341,7 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       expect(deepLinkResponse.ok(), await deepLinkResponse.text()).toBeTruthy();
       const deepLink = await deepLinkResponse.json();
       expect(deepLink.items?.[0]?.id).toBe(ids.salesInvoice);
-      await expect(page.getByText(labels.salesInvoice, { exact: false }).first()).toBeVisible();
+      await expect(page.getByRole("dialog", { name: labels.salesInvoice, exact: true })).toBeVisible();
       await assertHealthyMobilePage(page, pageErrors);
     } finally {
       await context.close();
@@ -353,7 +365,8 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       expect(pending, JSON.stringify(queue)).toBeTruthy();
       expect(pending.status).toBe("PENDING_REVIEW");
       expect(pending.capabilities?.canReview).toBeTruthy();
-      await expect(page.getByText(labels.pendingSupplierInvoice, { exact: false }).first()).toBeVisible();
+      const decisionQueue = await openFinanceSection(page, /^(À valider|To approve)$/);
+      await expect(decisionQueue.getByText(labels.pendingSupplierInvoice, { exact: true })).toBeVisible();
       await assertHealthyMobilePage(page, pageErrors);
 
       const overduePromise = apiResponse(
@@ -368,6 +381,7 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       expect(overdue.items.some((item) => item.id === ids.payable), JSON.stringify(overdue)).toBeTruthy();
       const usdMetric = overdue.metrics?.overdueByCurrency?.find((item) => item.currencyCode === "USD");
       expect(Number(usdMetric?._count?._all || 0)).toBeGreaterThanOrEqual(1);
+      await openFinanceSection(page, /^(En retard|Overdue)$/);
       await assertHealthyMobilePage(page, pageErrors);
     } finally {
       await context.close();
@@ -392,7 +406,12 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       expect(Number(payment.unallocatedAmount)).toBe(45);
       const usdMetric = list.metrics?.unallocatedByCurrency?.find((item) => item.currencyCode === "USD");
       expect(Number(usdMetric?._sum?.unallocatedAmount || 0)).toBeGreaterThanOrEqual(45);
-      await expect(page.getByText(/Paiements|Payments/i).first()).toBeVisible();
+      await expect(page.getByRole("heading", {
+        name: /^(Paiements professionnels|Professional payments)$/,
+        level: 1,
+      })).toBeVisible();
+      const unallocatedPayments = await openFinanceSection(page, /^(Non affectés|Unallocated)$/);
+      await expect(unallocatedPayments.getByText(labels.payment, { exact: true })).toBeVisible();
       await assertHealthyMobilePage(page, pageErrors);
 
       const deepLinkPromise = apiResponse(
@@ -405,7 +424,7 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       expect(deepLinkResponse.ok(), await deepLinkResponse.text()).toBeTruthy();
       const deepLink = await deepLinkResponse.json();
       expect(deepLink.items?.[0]?.id).toBe(ids.payment);
-      await expect(page.getByText(labels.payment, { exact: false }).first()).toBeVisible();
+      await expect(page.getByRole("dialog", { name: labels.payment, exact: true })).toBeVisible();
 
       const supplierLookup = await context.request.get(
         `${baseUrl}/api/enterprise/${organizationId}/finance/reference-options?module=FINANCE_PAYABLES&kind=supplier&search=${encodeURIComponent(labels.supplier)}`,

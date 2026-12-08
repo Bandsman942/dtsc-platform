@@ -145,6 +145,10 @@ export async function executeAiTool(input: {
           inputJson: jsonValue({ argumentsHash, turnId: input.context.turnId || null }),
           outputJson: jsonValue(parsedOutput.data),
         },
+      }).catch(() => {
+        console.warn("[ai/tool-execution] Conversation audit projection unavailable", {
+          executionId, toolCode: input.toolCode,
+        });
       });
     }
 

@@ -359,6 +359,12 @@
     will-change: opacity !important;
   }
 
+  /* Keep the global quick-action trigger above the private navigation dock.
+   * The clearance includes the navigation dock, its edge margin and the safe area. */
+  html:has([data-mobile-bottom-nav]) [data-floating-action-hub] {
+    bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  }
+
   html[data-private-mobile-nav="hidden"] [data-mobile-bottom-nav],
   html[data-dtsc-mobile-input="active"] [data-mobile-bottom-nav] {
     opacity: 0 !important;

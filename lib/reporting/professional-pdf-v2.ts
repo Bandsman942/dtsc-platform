@@ -262,12 +262,16 @@ export const __professionalPdfV2Internals = { pdfDocument };
 /** Document export preserves all source lines, with no silent Unicode loss.
  * Uses the existing PDF serializer and built-in WinAnsi fonts; unsupported
  * characters require another export format rather than replacement. */
-export function renderArtifactPdfBytes(document: {title:string;revision:number;content:string}):Uint8Array {
-  for(const char of document.title+"\n"+document.content){
+function assertArtifactPdfText(value: string) {
+  for(const char of value){
     const code=char.codePointAt(0)!;
     if(code===9||code===10||code===13||(code>=32&&code<=126)||(code>=160&&code<=255)||Object.prototype.hasOwnProperty.call(CP1252,char))continue;
     throw Error("ARTIFACT_PDF_UNSUPPORTED_CHARACTER");
   }
+}
+
+export function renderArtifactPdfBytes(document: {title:string;revision:number;content:string}):Uint8Array {
+  assertArtifactPdfText(document.title + "\n" + document.content);
   const pages:PdfPage[]=[];
   let page:PdfPage;
   let y=0;
@@ -291,5 +295,41 @@ export function renderArtifactPdfBytes(document: {title:string;revision:number;c
   nextPage();put(document.title,true);y-=12;
   for(const paragraph of document.content.split(/\r\n|\r|\n/))put(paragraph);
   pages.forEach((p,i)=>{line(p,36,30,559,30);mutedText(p,36,17,7,"DTSC Platform · Studio");mutedText(p,490,17,7,"Page "+(i+1)+"/"+pages.length);});
+  return serializePages(pages);
+}
+
+/** A self-contained landscape PDF with one page for each saved slide. */
+export function renderArtifactPresentationPdfBytes(
+  slides: ReadonlyArray<{ title: string; lines: readonly string[] }>,
+  revision: number,
+  theme: { background: string; title: string; body: string; accent: string },
+): Uint8Array {
+  const color = (hex: string) => hexRgb("#" + hex).map(channel => channel.toFixed(3)).join(" ");
+  const pages = slides.map((slide, index): PdfPage => {
+    assertArtifactPdfText([slide.title, ...slide.lines].join("\n"));
+    const page: PdfPage = { width: 960, height: 540, commands: [] };
+    rect(page, 0, 0, page.width, page.height, hexRgb("#" + theme.background) as [number, number, number]);
+    rect(page, 0, 532, page.width, 8, hexRgb("#" + theme.accent) as [number, number, number]);
+
+    function put(value: string, y: number, size: number, hex: string, bold = false) {
+      page.commands.push(`${color(hex)} rg BT /F${bold ? 2 : 1} ${size} Tf 48 ${y} Td (${pdfEscape(value)}) Tj ET`);
+    }
+
+    function chunks(value: string, length: number) {
+      const chars = Array.from(value);
+      return Array.from({ length: Math.ceil(chars.length / length) }, (_, i) => chars.slice(i * length, (i + 1) * length).join(""));
+    }
+
+    chunks(slide.title, 27).forEach((line, row) => put(line, 470 - row * 38, 30, theme.title, true));
+    let y = 326;
+    for (const value of slide.lines) {
+      for (const line of chunks(value, 56)) {
+        put(line, y, 15, theme.body);
+        y -= 21;
+      }
+    }
+    put(`DTSC Platform · v${revision} · ${index + 1}/${slides.length}`, 32, 11, theme.accent);
+    return page;
+  });
   return serializePages(pages);
 }

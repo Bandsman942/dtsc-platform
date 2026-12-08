@@ -199,10 +199,23 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     expect(deactivateResponse.ok(), `Désactivation département échouée avec ${deactivateResponse.status()}`).toBeTruthy();
     await expect(admin.getByText(/département désactivé/i).first()).toBeVisible();
 
+    await admin.evaluate(() => window.dispatchEvent(new CustomEvent("dtsc:toast", {
+      detail: { description: "QA1246 non-blocking feedback", tone: "success", durationMs: 30_000 },
+    })));
+    const feedback = admin.locator('div[role="status"]').filter({ hasText: "QA1246 non-blocking feedback" });
+    await expect(feedback).toBeVisible();
+    await expect(feedback).toHaveCSS("pointer-events", "none");
+
     // Return from the modal section before interacting with navigation behind it.
     await departmentsWorkspace.getByRole("button", { name: /^retour au module$/i }).click();
     await expect(departmentsWorkspace).toHaveCount(0);
     await expect(admin.getByRole("dialog")).toHaveCount(0);
+    await expect(feedback).toBeVisible();
+    const dismissFeedback = feedback.getByRole("button", { name: /^fermer la notification$/i });
+    await expect(dismissFeedback).toHaveCSS("pointer-events", "auto");
+    await dismissFeedback.focus();
+    await dismissFeedback.press("Enter");
+    await expect(feedback).toHaveCount(0);
     await mobileNavigation.selectOption("security");
     await expect(admin).toHaveURL(/\/enterprise-admin\?section=security/);
     await expect(mobileNavigation).toHaveValue("security");

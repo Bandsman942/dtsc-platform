@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { intelligenceProfileSchema } from "@/lib/ai/agent/intelligence-profiles";
 import { ASSISTANT_REASONING_EFFORTS, ASSISTANT_RESPONSE_LENGTHS, ASSISTANT_RESPONSE_STYLES } from "@/lib/assistant-conversation-preferences";
 
 export const enterpriseAiChatSchema = z.object({
+  intelligenceProfile: intelligenceProfileSchema.optional(),
   organizationId: z.string().min(1).max(160),
   conversationId: z.string().max(160).optional().or(z.literal("")),
   content: z.string().trim().min(1).max(8_000),

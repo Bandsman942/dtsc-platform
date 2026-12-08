@@ -5,7 +5,6 @@ import {Input} from "@/components/ui/input";
 import {translate} from "@/lib/i18n";
 import {toastSuccess} from "@/lib/client-toast";
 import {locateAssistantWidgets,parseAssistantWidget,editArtifactWidget,appendArtifactWidget,type AssistantWidget} from "@/lib/ai/assistant-rich-response";
-import {readArtifactDeck,writeArtifactDeck} from "@/lib/ai/assistant-artifact-contract";
 type Located=ReturnType<typeof locateAssistantWidgets>[number];
 type EditableKind="bar"|"flow"|"kpi"|"timeline"|"alert"|"calendar"|"comparison"|"formula"|"preview"|"table";
 const kinds:EditableKind[]=["bar","flow","kpi","timeline","alert","calendar","comparison","formula","preview","table"];
@@ -51,13 +50,9 @@ export function AssistantArtifactWidgets({content,locale,readOnly,onChange}:{con
   function apply(){
     if(readOnly||!editing||!parsed||parsed.kind!==editing.kind)return;
     if(content!==editing.source){setError(t("tableChanged"));return;}
-    let result:string|null;
-    if(editing.original)result=editArtifactWidget(content,editing.original,editing.raw);
-    else{
-      const deck=readArtifactDeck(content);
-      if(deck){const prefix=appendArtifactWidget(deck.prefix,editing.raw);result=prefix===null?null:writeArtifactDeck(prefix,deck.deck);}
-      else result=appendArtifactWidget(content,editing.raw);
-    }
+    const result = editing.original
+      ? editArtifactWidget(content, editing.original, editing.raw)
+      : appendArtifactWidget(content, editing.raw);
     if(result===null){setError(t("widgetInvalid"));return;}
     onChange(result);setEditing(null);setError("");toastSuccess(t("tableApplied"));
   }

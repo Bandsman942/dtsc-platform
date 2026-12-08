@@ -1,11 +1,15 @@
+import { Prisma } from "@prisma/client";
 import type { AiToolExecutor, AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import {
   ERP_AI_READ_SPECS,
   ERP_AI_TOOL_INPUT_SCHEMAS,
   type ErpAiReadToolCode,
+  type RetailAiTraceMetric,
 } from "@/lib/ai/tools/erp-contract";
 import { serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
+import { enterpriseTaskVisibilityWhere, enterpriseRequestVisibilityWhere, enterpriseApprovalVisibilityWhere, enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
+import { commercialAmountTotals, commercialStatusCount } from "@/lib/enterprise/common/analytics";
 import {
   enterpriseDocumentVisibilityWhere,
   enterprisePurchaseVisibilityWhere,
@@ -15,9 +19,18 @@ import {
   enterpriseReportVisibilityWhere,
   getEnterpriseFinanceAccess,
 } from "@/lib/enterprise/finance/access";
+import { enterpriseAttendanceReadScope, enterpriseEmployeeApprovalReadScope, enterprisePayrollRunReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
+import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
+import { readHrAggregate } from "@/lib/ai/tools/executors/hr-aggregates";
 import { prisma } from "@/lib/prisma";
+import { retailSitesForCapability, retailFinanceReadSiteScope, retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access";
+import { mobileMoneyOperationReadScope } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
+import { civilMidnightUtc, followingCivilDate } from "@/lib/enterprise/retail/civil-date";
 
-type ErpReadArgs = { periodDays?: number; limit?: number };
+import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
+import { readRetailFinancialTrace } from "@/lib/enterprise/retail/financial-drilldown";
+
+type ErpReadArgs = { periodDays?: number; limit?: number; siteId?: string; currencyCode?: string; from?: string; to?: string; metric?: RetailAiTraceMetric };
 type ErpReadResult = {
   toolName: ErpAiReadToolCode;
   label: string;
@@ -32,7 +45,7 @@ const LABELS = Object.fromEntries(ERP_AI_READ_SPECS.map((spec) => [spec.code, sp
 
 function requireOrganization(context: AiToolRuntimeContext) {
   const organizationId = context.organizationId || context.session.activeOrganizationId || null;
-  if (!organizationId || context.session.activeContext !== "ORGANIZATION" || context.session.activeOrganizationId !== organizationId) {
+  if (!organizationId || context.session.activeContext !== "ORGANIZATION" || context.session.activeOrganizationId !== organizationId || context.session.userId !== context.userId) {
     throw new Error("ORGANIZATION_CONTEXT_REQUIRED");
   }
   return organizationId;
@@ -43,6 +56,17 @@ function windowFor(args: ErpReadArgs) {
   const limit = Math.min(MAX_QUERY_ROWS, Math.max(1, args.limit || 12));
   const end = new Date();
   return { periodDays, limit, end, start: new Date(end.getTime() - periodDays * 86_400_000) };
+}
+
+async function commercialReadWindow(tx: Prisma.TransactionClient, organizationId: string, args: ErpReadArgs, rolling: ReturnType<typeof windowFor>) {
+  if (!args.from || !args.to) return { start: rolling.start, end: rolling.end, timezone: null };
+  const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } });
+  if (!organization) throw new Error("ORGANIZATION_CONTEXT_REQUIRED");
+  return {
+    start: civilMidnightUtc(args.from, organization.timezone),
+    end: new Date(civilMidnightUtc(followingCivilDate(args.to), organization.timezone).getTime() - 1),
+    timezone: organization.timezone,
+  };
 }
 
 function dataRecord(value: unknown): Record<string, unknown> {
@@ -70,36 +94,40 @@ async function commonAccess(context: AiToolRuntimeContext, organizationId: strin
 }
 
 async function tasks(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "TASKS_OPERATIONS");
+  const access = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
+  if (!access) throw new Error("TASKS_OPERATIONS_ACCESS_DENIED");
+  const visibility = enterpriseTaskVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start } = windowFor(args);
   const items = await prisma.enterpriseTask.findMany({
-    where: { organizationId, archivedAt: null, createdAt: { gte: start } },
+    where: { ...visibility, createdAt: { gte: start } },
     orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
     take: limit,
     select: { taskType: true, title: true, description: true, status: true, priority: true, startAt: true, dueAt: true, completedAt: true, sourceModule: true, createdAt: true },
   });
-  const open = await prisma.enterpriseTask.count({ where: { organizationId, archivedAt: null, status: { in: ["TODO", "IN_PROGRESS", "BLOCKED"] } } });
+  const open = await prisma.enterpriseTask.count({ where: { ...visibility, status: { in: ["TODO", "IN_PROGRESS", "BLOCKED"] } } });
   return output(toolName, items.length, `${items.length} tâche(s) récente(s) lue(s); ${open} tâche(s) restent ouvertes.`, { open, items });
 }
 
 async function requests(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "INTERNAL_REQUESTS");
+  const access = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "INTERNAL_REQUESTS", action: "read" });
+  if (!access) throw new Error("INTERNAL_REQUESTS_ACCESS_DENIED");
+  const visibility = enterpriseRequestVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start } = windowFor(args);
   const items = await prisma.enterpriseRequest.findMany({
-    where: { organizationId, archivedAt: null, createdAt: { gte: start } },
+    where: { ...visibility, createdAt: { gte: start } },
     orderBy: { createdAt: "desc" },
     take: limit,
     select: { requestType: true, title: true, description: true, priority: true, status: true, dueAt: true, sourceModule: true, createdAt: true, closedAt: true },
   });
-  const open = await prisma.enterpriseRequest.count({ where: { organizationId, archivedAt: null, status: { in: ["SUBMITTED", "IN_REVIEW", "IN_PROGRESS", "PENDING", "BLOCKED"] } } });
+  const open = await prisma.enterpriseRequest.count({ where: { ...visibility, status: { in: ["SUBMITTED", "IN_REVIEW", "IN_PROGRESS", "PENDING", "BLOCKED"] } } });
   return output(toolName, items.length, `${items.length} demande(s) récente(s) lue(s); ${open} restent ouvertes.`, { open, items });
 }
 
 async function approvals(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  const access = await commonAccess(context, organizationId, "VALIDATIONS");
+  const access = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "VALIDATIONS", action: "read" });
+  if (!access) throw new Error("VALIDATIONS_ACCESS_DENIED");
   const { limit, start } = windowFor(args);
-  const viewerScope = access.canManage ? {} : { OR: [{ approverUserId: context.userId }, { requestedByUserId: context.userId }] };
-  const where = { organizationId, archivedAt: null, requestedAt: { gte: start }, ...viewerScope };
+  const where = { ...enterpriseApprovalVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll }), requestedAt: { gte: start } };
   const items = await prisma.enterpriseApproval.findMany({
     where,
     orderBy: { requestedAt: "desc" },
@@ -111,10 +139,12 @@ async function approvals(context: AiToolRuntimeContext, organizationId: string, 
 }
 
 async function meetings(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "MEETINGS");
+  const access = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "MEETINGS", action: "read" });
+  if (!access) throw new Error("MEETINGS_ACCESS_DENIED");
+  const visibility = enterpriseMeetingVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start, end } = windowFor(args);
   const items = await prisma.enterpriseMeeting.findMany({
-    where: { organizationId, archivedAt: null, startAt: { gte: start, lte: end } },
+    where: { ...visibility, startAt: { gte: start, lte: end } },
     orderBy: { startAt: "desc" },
     take: limit,
     select: {
@@ -129,7 +159,7 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
       decisions: { orderBy: { decidedAt: "desc" }, take: 8, select: { title: true, description: true, decidedAt: true } },
     },
   });
-  const upcoming = await prisma.enterpriseMeeting.count({ where: { organizationId, archivedAt: null, status: "SCHEDULED", startAt: { gte: new Date() } } });
+  const upcoming = await prisma.enterpriseMeeting.count({ where: { ...visibility, status: "SCHEDULED", startAt: { gte: new Date() } } });
   return output(toolName, items.length, `${items.length} réunion(s) dans la période; ${upcoming} réunion(s) sont planifiées à venir.`, { upcoming, items });
 }
 
@@ -259,8 +289,9 @@ async function catalog(context: AiToolRuntimeContext, organizationId: string, to
 async function sites(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "SITES_WAREHOUSES");
   const { limit } = windowFor(args);
+  const scope = await retailInventoryVisibleSites(organizationId, context.userId);
   const items = await prisma.enterpriseSite.findMany({
-    where: { organizationId, archivedAt: null },
+    where: { organizationId, archivedAt: null, ...(scope.isolationEnabled ? { id: { in: scope.siteIds } } : {}) },
     orderBy: { name: "asc" },
     take: limit,
     select: {
@@ -268,43 +299,89 @@ async function sites(context: AiToolRuntimeContext, organizationId: string, tool
       warehouses: { where: { archivedAt: null }, orderBy: { name: "asc" }, take: 10, select: { code: true, name: true, warehouseType: true, status: true } },
     },
   });
-  const warehouses = await prisma.enterpriseWarehouse.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } });
+  const warehouses = await prisma.enterpriseWarehouse.count({ where: { organizationId, archivedAt: null, status: "ACTIVE", ...(scope.isolationEnabled ? { siteId: { in: scope.siteIds } } : {}) } });
   return output(toolName, items.length, `${items.length} site(s) lu(s); ${warehouses} entrepôt(s) sont actifs.`, { warehouses, items });
 }
 
 async function crmPipeline(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "CRM_PIPELINE");
-  const { limit, start } = windowFor(args);
-  const items = await prisma.enterpriseOpportunity.findMany({
-    where: { organizationId, archivedAt: null, updatedAt: { gte: start } },
-    orderBy: [{ expectedCloseDate: "asc" }, { updatedAt: "desc" }],
+  const rolling = windowFor(args);
+  const { limit } = rolling;
+  const base: Prisma.EnterpriseOpportunityWhereInput = { organizationId, archivedAt: null };
+  const openStatuses = ["OPEN", "QUALIFIED", "PROPOSAL", "NEGOTIATION"];
+  const result = await prisma.$transaction(async tx => {
+    const { start, end, timezone } = await commercialReadWindow(tx, organizationId, args, rolling);
+    const where: Prisma.EnterpriseOpportunityWhereInput = { ...base, updatedAt: { gte: start, lte: end }, ...(args.currencyCode ? { currency: args.currencyCode } : {}) };
+    const [items, groups, open, won, lost] = await Promise.all([
+    tx.enterpriseOpportunity.findMany({
+    where,
+    orderBy: [{ expectedCloseDate: "asc" }, { updatedAt: "desc" }, { id: "asc" }],
     take: limit,
     select: { reference: true, name: true, description: true, status: true, estimatedValue: true, currency: true, probabilityPercent: true, expectedCloseDate: true, source: true, nextAction: true, nextActionAt: true, wonAt: true, lostAt: true, lostReason: true, updatedAt: true },
+    }),
+    tx.enterpriseOpportunity.groupBy({ where, by: ["currency", "status"], _sum: { estimatedValue: true }, _count: { _all: true, estimatedValue: true } }),
+    tx.enterpriseOpportunity.count({ where: { ...base, status: { in: openStatuses } } }),
+    tx.enterpriseOpportunity.count({ where: { ...base, status: "WON" } }),
+    tx.enterpriseOpportunity.count({ where: { ...base, status: "LOST" } }),
+    ]);
+    return { items, groups, open, won, lost, start, end, timezone };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const filteredCount = (statuses?: readonly string[]) => result.groups.reduce((sum, group) =>
+    sum + (!statuses || statuses.includes(group.status) ? group._count._all : 0), 0);
+  return output(toolName, result.items.length, `${result.items.length} opportunité(s) affichée(s) sur ${filteredCount()} mises à jour dans la période. ${result.open} ouvertes dans l’ensemble de l’entreprise.`, {
+    metrics: { open: result.open, won: result.won, lost: result.lost },
+    metricsScope: "ORGANIZATION_ALL_DATES",
+    filteredMetrics: { total: filteredCount(), open: filteredCount(openStatuses), won: filteredCount(["WON"]), lost: filteredCount(["LOST"]) },
+    filteredEstimatedValues: result.groups.map(group => ({
+      currencyCode: group.currency,
+      status: group.status,
+      opportunityCount: group._count._all,
+      valuedOpportunityCount: group._count.estimatedValue,
+      estimatedValue: group.currency ? group._sum.estimatedValue?.toFixed() ?? null : null,
+    })),
+    items: result.items,
+    provenance: { source: "EnterpriseOpportunity", dateField: "updatedAt", periodStart: result.start, periodEnd: result.end, timezone: result.timezone, currencyCode: args.currencyCode ?? null, aggregateScope: "ALL_FILTERED_ROWS", monetaryMeaning: "ESTIMATED_PIPELINE_NOT_REVENUE" },
   });
-  const [open, won, lost] = await Promise.all([
-    prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: { in: ["OPEN", "QUALIFIED", "PROPOSAL", "NEGOTIATION"] } } }),
-    prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: "WON" } }),
-    prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: "LOST" } }),
-  ]);
-  return output(toolName, items.length, `${items.length} opportunité(s) récente(s) lue(s); ${open} sont ouvertes.`, { metrics: { open, won, lost }, items });
 }
 
 async function sales(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "SALES_QUOTES_ORDERS");
-  const { limit, start } = windowFor(args);
-  const perType = Math.max(1, Math.ceil(limit / 2));
-  const [quotes, orders] = await Promise.all([
-    prisma.enterpriseQuote.findMany({
-      where: { organizationId, archivedAt: null, createdAt: { gte: start } }, orderBy: { createdAt: "desc" }, take: perType,
+  const rolling = windowFor(args);
+  const perType = Math.max(1, Math.ceil(rolling.limit / 2));
+  const base = { organizationId, archivedAt: null };
+  const pendingStatuses = ["DRAFT", "PENDING_APPROVAL", "CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"];
+  const result = await prisma.$transaction(async tx => {
+    const { start, end, timezone } = await commercialReadWindow(tx, organizationId, args, rolling);
+    const filter = { ...base, createdAt: { gte: start, lte: end }, ...(args.currencyCode ? { currency: args.currencyCode } : {}) };
+    const quoteWhere: Prisma.EnterpriseQuoteWhereInput = filter;
+    const orderWhere: Prisma.EnterpriseSalesOrderWhereInput = filter;
+    const [quotes, orders, quoteGroups, orderGroups, pending] = await Promise.all([
+    tx.enterpriseQuote.findMany({
+      where: quoteWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: perType,
       select: { reference: true, title: true, status: true, currency: true, subtotalAmount: true, discountAmount: true, taxAmount: true, totalAmount: true, validUntil: true, sentAt: true, acceptedAt: true, rejectedAt: true, convertedAt: true, createdAt: true, items: { orderBy: { sortOrder: "asc" }, take: 10, select: { description: true, quantity: true, unitPrice: true, discountAmount: true, taxAmount: true, lineTotal: true } } },
     }),
-    prisma.enterpriseSalesOrder.findMany({
-      where: { organizationId, archivedAt: null, createdAt: { gte: start } }, orderBy: { createdAt: "desc" }, take: perType,
+    tx.enterpriseSalesOrder.findMany({
+      where: orderWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: perType,
       select: { reference: true, title: true, status: true, currency: true, subtotalAmount: true, discountAmount: true, taxAmount: true, totalAmount: true, expectedFulfillmentAt: true, confirmedAt: true, fulfilledAt: true, closedAt: true, createdAt: true, items: { orderBy: { sortOrder: "asc" }, take: 10, select: { description: true, quantityOrdered: true, quantityFulfilled: true, unitPrice: true, discountAmount: true, taxAmount: true, lineTotal: true } } },
     }),
-  ]);
-  const pending = await prisma.enterpriseSalesOrder.count({ where: { organizationId, archivedAt: null, status: { in: ["DRAFT", "PENDING_APPROVAL", "CONFIRMED", "PARTIALLY_FULFILLED"] } } });
-  return output(toolName, quotes.length + orders.length, `${quotes.length} devis et ${orders.length} commandes récents lus; ${pending} commande(s) restent ouvertes ou en traitement.`, { pending, quotes, orders });
+    tx.enterpriseQuote.groupBy({ where: quoteWhere, by: ["currency", "status"], _sum: { subtotalAmount: true, discountAmount: true, taxAmount: true, totalAmount: true }, _count: { _all: true } }),
+    tx.enterpriseSalesOrder.groupBy({ where: orderWhere, by: ["currency", "status"], _sum: { subtotalAmount: true, discountAmount: true, taxAmount: true, totalAmount: true }, _count: { _all: true } }),
+    tx.enterpriseSalesOrder.count({ where: { ...base, status: { in: pendingStatuses } } }),
+    ]);
+    return { quotes, orders, quoteGroups, orderGroups, pending, start, end, timezone };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const quoteCount = result.quoteGroups.reduce((sum, group) => sum + group._count._all, 0);
+  const orderCount = result.orderGroups.reduce((sum, group) => sum + group._count._all, 0);
+  return output(toolName, result.quotes.length + result.orders.length, `${result.quotes.length} devis sur ${quoteCount} et ${result.orders.length} commandes sur ${orderCount} affichés dans la période. ${result.pending} commande(s) ouvertes ou en traitement toutes dates confondues.`, {
+    pending: result.pending,
+    pendingScope: "ORGANIZATION_ALL_DATES",
+    quotes: result.quotes,
+    orders: result.orders,
+    filteredMetrics: { quoteCount, orderCount, pendingOrders: commercialStatusCount(result.orderGroups, pendingStatuses) },
+    quoteTotals: commercialAmountTotals(result.quoteGroups),
+    orderTotals: commercialAmountTotals(result.orderGroups),
+    provenance: { sources: ["EnterpriseQuote", "EnterpriseSalesOrder"], dateField: "createdAt", periodStart: result.start, periodEnd: result.end, timezone: result.timezone, currencyCode: args.currencyCode ?? null, aggregateScope: "ALL_FILTERED_ROWS", monetaryMeaning: "COMMERCIAL_DOCUMENT_VALUES_NOT_REVENUE", combineDocumentTypes: false },
+  });
 }
 
 async function contracts(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
@@ -326,34 +403,61 @@ async function contracts(context: AiToolRuntimeContext, organizationId: string, 
 async function inventory(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "INVENTORY_LOGISTICS");
   const { limit, start } = windowFor(args);
-  const items = await prisma.enterpriseInventoryItem.findMany({
-    where: { organizationId, archivedAt: null, status: "ACTIVE" },
-    orderBy: { updatedAt: "desc" },
-    take: limit,
-    select: {
-      minimumQuantity: true, reorderQuantity: true, status: true, updatedAt: true,
-      catalogItem: { select: { code: true, sku: true, name: true, itemType: true, indicativeSalePrice: true, indicativeCost: true, currency: true, unitOfMeasure: { select: { code: true, symbol: true } } } },
-      balances: { select: { quantityOnHand: true, quantityReserved: true, warehouse: { select: { code: true, name: true } }, storageLocation: { select: { code: true, name: true } }, stockLot: { select: { lotNumber: true, expiryDate: true } } } },
-    },
+  const scope = await retailInventoryVisibleSites(organizationId, context.userId);
+  const warehouseScope = scope.isolationEnabled ? { warehouse: { siteId: { in: scope.siteIds } } } : {};
+  const balanceScope: Prisma.EnterpriseInventoryBalanceWhereInput = { organizationId, ...warehouseScope };
+  const Exact = Prisma.Decimal.clone({ precision: 48 });
+  const { items, movements, balanceTotals, totalItems } = await prisma.$transaction(async tx => {
+    const itemWhere: Prisma.EnterpriseInventoryItemWhereInput = {
+      organizationId, archivedAt: null, status: "ACTIVE",
+      ...(scope.isolationEnabled ? { balances: { some: balanceScope } } : {}),
+    };
+    const [items, movements, totalItems] = await Promise.all([
+      tx.enterpriseInventoryItem.findMany({
+        where: itemWhere, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: limit,
+        select: {
+          id: true, minimumQuantity: true, reorderQuantity: true, status: true, updatedAt: true,
+          catalogItem: { select: { code: true, sku: true, name: true, itemType: true, indicativeSalePrice: true, indicativeCost: true, currency: true, unitOfMeasure: { select: { code: true, symbol: true } } } },
+          balances: { where: balanceScope, orderBy: { id: "asc" }, take: 25, select: { quantityOnHand: true, quantityReserved: true, warehouse: { select: { code: true, name: true } }, storageLocation: { select: { code: true, name: true } }, stockLot: { select: { lotNumber: true, expiryDate: true } } } },
+          _count: { select: { balances: { where: balanceScope } } },
+        },
+      }),
+      tx.enterpriseStockMovement.findMany({
+        where: { organizationId, occurredAt: { gte: start }, ...warehouseScope }, orderBy: [{ occurredAt: "desc" }, { id: "asc" }], take: limit,
+        select: { movementType: true, direction: true, quantity: true, balanceAfter: true, occurredAt: true, reason: true, sourceEntityType: true, inventoryItem: { select: { catalogItem: { select: { code: true, name: true } } } }, warehouse: { select: { code: true, name: true } } },
+      }),
+      tx.enterpriseInventoryItem.count({ where: itemWhere }),
+    ]);
+    const balanceTotals = await tx.enterpriseInventoryBalance.groupBy({
+      by: ["inventoryItemId"], where: { ...balanceScope, inventoryItemId: { in: items.map(item => item.id) } },
+      _sum: { quantityOnHand: true, quantityReserved: true },
+    });
+    return { items, movements, balanceTotals, totalItems };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const totalsByItem = new Map(balanceTotals.map(row => [row.inventoryItemId, row._sum]));
+  const normalized = items.map(({ id, _count, ...item }) => {
+    const totals = totalsByItem.get(id);
+    const onHand = new Exact(totals?.quantityOnHand?.toFixed() ?? "0");
+    const reserved = new Exact(totals?.quantityReserved?.toFixed() ?? "0");
+    // The threshold is company-wide; it cannot diagnose a single shop's stock.
+    const isLowStock = scope.isolationEnabled || item.minimumQuantity === null ? null : onHand.lte(item.minimumQuantity.toFixed());
+    return { ...item, quantityOnHand: onHand.toFixed(), quantityReserved: reserved.toFixed(), quantityAvailable: onHand.minus(reserved).toFixed(), isLowStock, balanceCount: _count.balances, balancesTruncated: _count.balances > item.balances.length };
   });
-  const normalized = items.map((item) => {
-    const onHand = item.balances.reduce((sum, balance) => sum + Number(balance.quantityOnHand), 0);
-    const reserved = item.balances.reduce((sum, balance) => sum + Number(balance.quantityReserved), 0);
-    return { ...item, quantityOnHand: onHand, quantityReserved: reserved, quantityAvailable: onHand - reserved, isLowStock: item.minimumQuantity !== null && onHand <= Number(item.minimumQuantity) };
+  const summary = `${normalized.length} article(s) sur ${totalItems} autorisé(s), ${movements.length} mouvement(s) récent(s). Les quantités par article couvrent tous ses soldes autorisés ; les détails sont limités. Les seuils globaux ne sont pas évalués par boutique.`;
+  return output(toolName, normalized.length + movements.length, summary, {
+    scope: scope.isolationEnabled ? "AUTHORIZED_SITES" : "ORGANIZATION",
+    totalItems, returnedItems: normalized.length, lowStockCount: scope.isolationEnabled ? null : normalized.filter(item => item.isLowStock === true).length,
+    lowStockCountScope: scope.isolationEnabled ? "NOT_APPLICABLE" : "RETURNED_ITEMS_ONLY", items: normalized, movements,
   });
-  const movements = await prisma.enterpriseStockMovement.findMany({
-    where: { organizationId, occurredAt: { gte: start } }, orderBy: { occurredAt: "desc" }, take: limit,
-    select: { movementType: true, direction: true, quantity: true, balanceAfter: true, occurredAt: true, reason: true, sourceEntityType: true, inventoryItem: { select: { catalogItem: { select: { code: true, name: true } } } }, warehouse: { select: { code: true, name: true } } },
-  });
-  return output(toolName, normalized.length + movements.length, `${normalized.length} article(s) de stock et ${movements.length} mouvement(s) récent(s) lus.`, { lowStockCount: normalized.filter((item) => item.isLowStock).length, items: normalized, movements });
 }
 
 async function hr(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "HUMAN_RESOURCES");
+  const access = await commonAccess(context, organizationId, "HUMAN_RESOURCES");
+  const compensation = { baseCompensation: access.canAdminister, compensationCurrency: access.canAdminister };
   const { limit } = windowFor(args);
   const items = await prisma.enterpriseEmployee.findMany({
     where: { organizationId, archivedAt: null }, orderBy: [{ employmentStatus: "asc" }, { displayName: "asc" }], take: limit,
-    select: { employeeNumber: true, displayName: true, positionCode: true, departmentId: true, siteId: true, hireDate: true, terminationDate: true, employmentStatus: true, employmentType: true, baseCompensation: true, compensationCurrency: true, contracts: { where: { archivedAt: null, status: "ACTIVE" }, orderBy: { versionNumber: "desc" }, take: 1, select: { reference: true, contractType: true, status: true, startDate: true, endDate: true, jobTitle: true, baseCompensation: true, compensationCurrency: true, payFrequency: true, standardHoursPerWeek: true } } },
+    select: { employeeNumber: true, displayName: true, positionCode: true, departmentId: true, siteId: true, hireDate: true, terminationDate: true, employmentStatus: true, employmentType: true, ...compensation, contracts: { where: { archivedAt: null, status: "ACTIVE" }, orderBy: { versionNumber: "desc" }, take: 1, select: { reference: true, contractType: true, status: true, startDate: true, endDate: true, jobTitle: true, ...compensation, payFrequency: access.canAdminister, standardHoursPerWeek: true } } },
   });
   const [active, withoutContract] = await Promise.all([
     prisma.enterpriseEmployee.count({ where: { organizationId, archivedAt: null, employmentStatus: "ACTIVE" } }),
@@ -363,21 +467,42 @@ async function hr(context: AiToolRuntimeContext, organizationId: string, toolNam
 }
 
 async function timeAttendance(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "TIME_ATTENDANCE");
+  const access = await commonAccess(context, organizationId, "TIME_ATTENDANCE");
+  const { session } = context;
+  const [approvalAccess, selfEmployee] = await Promise.all([
+    getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_ATTENDANCE", action: "approve", includeMutationCapabilities: false }),
+    getActiveEnterpriseSelfEmployee(session, organizationId),
+  ]);
+  const attendanceScope = enterpriseAttendanceReadScope(access.canAdminister, selfEmployee?.id);
+  const employeeApprovalScope = enterpriseEmployeeApprovalReadScope({
+    canManage: access.canAdminister,
+    selfEmployeeId: selfEmployee?.id,
+    approverUserId: approvalAccess ? session.userId : undefined,
+  });
   const { limit, start, end } = windowFor(args);
   const [attendance, leaves, timesheets] = await Promise.all([
-    prisma.enterpriseAttendance.findMany({ where: { organizationId, attendanceDate: { gte: start, lte: end } }, orderBy: { attendanceDate: "desc" }, take: limit, select: { attendanceDate: true, observedStartAt: true, observedEndAt: true, status: true, source: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
-    prisma.enterpriseLeaveRequest.findMany({ where: { organizationId, archivedAt: null, startDate: { lte: end }, endDate: { gte: start } }, orderBy: { startDate: "desc" }, take: limit, select: { reference: true, leaveType: true, startDate: true, endDate: true, partialDay: true, status: true, submittedAt: true, decidedAt: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
-    prisma.enterpriseTimesheet.findMany({ where: { organizationId, archivedAt: null, periodEnd: { gte: start }, periodStart: { lte: end } }, orderBy: { periodEnd: "desc" }, take: limit, select: { reference: true, periodStart: true, periodEnd: true, status: true, totalDeclaredMinutes: true, totalApprovedMinutes: true, submittedAt: true, approvedAt: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
+    prisma.enterpriseAttendance.findMany({ where: { organizationId, ...attendanceScope, attendanceDate: { gte: start, lte: end } }, orderBy: { attendanceDate: "desc" }, take: limit, select: { attendanceDate: true, observedStartAt: true, observedEndAt: true, status: true, source: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
+    prisma.enterpriseLeaveRequest.findMany({ where: { organizationId, ...employeeApprovalScope, archivedAt: null, startDate: { lte: end }, endDate: { gte: start } }, orderBy: { startDate: "desc" }, take: limit, select: { reference: true, leaveType: true, startDate: true, endDate: true, partialDay: true, status: true, submittedAt: true, decidedAt: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
+    prisma.enterpriseTimesheet.findMany({ where: { organizationId, ...employeeApprovalScope, archivedAt: null, periodEnd: { gte: start }, periodStart: { lte: end } }, orderBy: { periodEnd: "desc" }, take: limit, select: { reference: true, periodStart: true, periodEnd: true, status: true, totalDeclaredMinutes: true, totalApprovedMinutes: true, submittedAt: true, approvedAt: true, employee: { select: { employeeNumber: true, displayName: true } } } }),
   ]);
   return output(toolName, attendance.length + leaves.length + timesheets.length, `${attendance.length} présence(s), ${leaves.length} congé(s) et ${timesheets.length} feuille(s) de temps lus.`, { attendance, leaves, timesheets });
 }
 
 async function payroll(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
-  await commonAccess(context, organizationId, "PAYROLL_OPERATIONS");
+  const access = await commonAccess(context, organizationId, "PAYROLL_OPERATIONS");
+  const { session } = context;
+  const approvalAccess = await getEnterpriseCommonDomainAccess({
+    session, organizationId, moduleCode: "PAYROLL_OPERATIONS", action: "approve", includeMutationCapabilities: false,
+  });
+  const actorScope = enterprisePayrollRunReadScope({
+    canManage: access.canAdminister,
+    approverUserId: approvalAccess ? session.userId : undefined,
+    preparerUserId: access.canWrite ? session.userId : undefined,
+  });
+  const authorized = { organizationId, archivedAt: null, ...actorScope };
   const { limit, start } = windowFor(args);
   const runs = await prisma.enterprisePayrollRun.findMany({
-    where: { organizationId, archivedAt: null, createdAt: { gte: start } }, orderBy: { createdAt: "desc" }, take: limit,
+    where: { ...authorized, createdAt: { gte: start } }, orderBy: { createdAt: "desc" }, take: limit,
     select: {
       reference: true, status: true, currency: true, employeeCount: true, grossAmount: true, bonusAmount: true, deductionAmount: true, netAmount: true,
       preparedAt: true, submittedAt: true, approvedAt: true, rejectedAt: true, rejectionReason: true, createdAt: true,
@@ -385,7 +510,7 @@ async function payroll(context: AiToolRuntimeContext, organizationId: string, to
       items: { take: 12, orderBy: { netAmount: "desc" }, select: { baseGrossAmount: true, approvedTimeMinutes: true, bonusAmount: true, deductionAmount: true, grossAmount: true, netAmount: true, status: true, employee: { select: { employeeNumber: true, displayName: true } } } },
     },
   });
-  const pendingApproval = await prisma.enterprisePayrollRun.count({ where: { organizationId, archivedAt: null, status: "PENDING_APPROVAL" } });
+  const pendingApproval = await prisma.enterprisePayrollRun.count({ where: { ...authorized, status: "PENDING_APPROVAL" } });
   return output(toolName, runs.length, `${runs.length} run(s) de paie récent(s) lu(s); ${pendingApproval} restent en attente d’approbation.`, { pendingApproval, runs });
 }
 
@@ -431,44 +556,205 @@ async function assets(context: AiToolRuntimeContext, organizationId: string, too
 async function retailPos(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "RETAIL_POS");
   const { limit, start, end } = windowFor(args);
-  const items = await prisma.enterpriseRetailSale.findMany({
-    where: { organizationId, soldAt: { gte: start, lte: end } }, orderBy: { soldAt: "desc" }, take: limit,
-    select: { number: true, status: true, currencyCode: true, subtotal: true, discountTotal: true, taxTotal: true, grandTotal: true, soldAt: true, reversalReason: true, reversedAt: true, lines: { take: 12, select: { description: true, quantity: true, unitPrice: true, discountAmount: true, taxAmount: true, lineTotal: true } }, tenders: { take: 8, select: { methodType: true, currencyCode: true, amount: true, reference: true, status: true, createdAt: true } } },
-  });
-  const byCurrency = await prisma.enterpriseRetailSale.groupBy({ where: { organizationId, soldAt: { gte: start, lte: end }, status: "COMPLETED" }, by: ["currencyCode"], _sum: { grandTotal: true }, _count: { _all: true } });
-  return output(toolName, items.length, `${items.length} vente(s) récente(s) lue(s), avec détail des montants et règlements autorisés.`, { totalsByCurrency: byCurrency, items });
+  const result = await prisma.$transaction(async tx => {
+    const scope = await retailSitesForCapability(organizationId, context.userId, "VIEW_SALES", tx);
+    const scopedStores = scope.isolationEnabled ? { siteId: { in: scope.siteIds } } : {};
+    const organization = args.from && args.to
+      ? await tx.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } })
+      : null;
+    const timezone = organization?.timezone || "UTC";
+    const periodStart = args.from ? civilMidnightUtc(args.from, timezone) : start;
+    const periodEnd = args.to ? new Date(civilMidnightUtc(followingCivilDate(args.to), timezone).getTime() - 1) : end;
+    const where: Prisma.EnterpriseRetailSaleWhereInput = {
+      organizationId,
+      soldAt: { gte: periodStart, lte: periodEnd },
+      ...scopedStores,
+      ...(args.siteId ? { AND: [{ siteId: args.siteId }] } : {}),
+      ...(args.currencyCode ? { currencyCode: args.currencyCode } : {}),
+    };
+    const completed = { ...where, status: "COMPLETED" };
+    const [items, totalsByCurrency, totalsBySiteAndCurrency] = await Promise.all([
+      tx.enterpriseRetailSale.findMany({
+        where, orderBy: [{ soldAt: "desc" }, { id: "desc" }], take: limit,
+        select: { siteId: true, number: true, status: true, currencyCode: true, subtotal: true, discountTotal: true, taxTotal: true, grandTotal: true, soldAt: true, reversalReason: true, reversedAt: true, lines: { take: 12, select: { description: true, quantity: true, unitPrice: true, discountAmount: true, taxAmount: true, lineTotal: true } }, tenders: { take: 8, select: { methodType: true, currencyCode: true, amount: true, reference: true, status: true, createdAt: true } } },
+      }),
+      tx.enterpriseRetailSale.groupBy({ where: completed, by: ["currencyCode"], _sum: { grandTotal: true }, _count: { _all: true } }),
+      tx.enterpriseRetailSale.groupBy({ where: completed, by: ["siteId", "currencyCode"], _sum: { grandTotal: true }, _count: { _all: true } }),
+    ]);
+    return { periodStart, periodEnd, timezone: args.from ? timezone : null, items, totalsByCurrency, totalsBySiteAndCurrency };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  return output(
+    toolName,
+    result.items.length,
+    `${result.items.length} vente(s) comptoir classique(s) affichée(s). Les totaux par boutique et devise couvrent toutes les ventes terminées dans le périmètre filtré.`,
+    {
+      ...result,
+      siteId: args.siteId ?? null,
+      currencyCode: args.currencyCode ?? null,
+      provenance: { source: "RETAIL_POS_CLASSIC_SALES", status: "COMPLETED", aggregateScope: "ALL_FILTERED_ROWS" },
+    },
+  );
 }
 
 async function mobileMoney(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "MOBILE_MONEY_AGENCY");
-  const { limit, start, end } = windowFor(args);
-  const items = await prisma.enterpriseMobileMoneyTransaction.findMany({
-    where: { organizationId, occurredAt: { gte: start, lte: end } }, orderBy: { occurredAt: "desc" }, take: limit,
-    select: { number: true, providerCode: true, transactionType: true, currencyCode: true, principalAmount: true, customerFeeAmount: true, providerCommissionAmount: true, feeCollectionMode: true, cashEffectAmount: true, floatEffectAmount: true, externalReference: true, status: true, occurredAt: true, reversalReason: true, reversedAt: true },
+  const rolling = windowFor(args);
+  const result = await prisma.$transaction(async tx => {
+    const { where: authorizedScope, visibleSites } = await mobileMoneyOperationReadScope(tx, organizationId, context.userId);
+    const { start, end, timezone } = await commercialReadWindow(tx, organizationId, args, rolling);
+    // A selected shop only narrows the canonical cash-account authority.
+    const requestedAccounts = args.siteId ? (await tx.enterpriseFinancialAccount.findMany({
+      where: { organizationId, siteId: args.siteId, accountType: "CASH" }, select: { id: true },
+    })).map(account => account.id) : null;
+    const where: Prisma.EnterpriseMobileMoneyTransactionWhereInput = {
+      ...authorizedScope, occurredAt: { gte: start, lte: end },
+      ...(requestedAccounts !== null ? { AND: [{ cashAccountId: { in: requestedAccounts } }] } : {}),
+      ...(args.currencyCode ? { currencyCode: args.currencyCode } : {}),
+    };
+    const confirmed = { ...where, status: "CONFIRMED" };
+    const amounts = { principalAmount: true, customerFeeAmount: true, providerCommissionAmount: true, cashEffectAmount: true, floatEffectAmount: true } as const;
+    const [items, byCurrency, byOperation] = await Promise.all([
+      tx.enterpriseMobileMoneyTransaction.findMany({
+        where, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: rolling.limit,
+        select: { number: true, providerCode: true, transactionType: true, currencyCode: true, principalAmount: true, customerFeeAmount: true, providerCommissionAmount: true, feeCollectionMode: true, cashEffectAmount: true, floatEffectAmount: true, externalReference: true, status: true, occurredAt: true, reversalReason: true, reversedAt: true },
+      }),
+      tx.enterpriseMobileMoneyTransaction.groupBy({ where: confirmed, by: ["currencyCode"], _sum: amounts, _count: { _all: true }, orderBy: { currencyCode: "asc" } }),
+      tx.enterpriseMobileMoneyTransaction.groupBy({ where: confirmed, by: ["currencyCode", "transactionType"], _sum: amounts, _count: { _all: true }, orderBy: [{ currencyCode: "asc" }, { transactionType: "asc" }] }),
+    ]);
+    return { items, byCurrency, byOperation, start, end, timezone, scoped: visibleSites !== null };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const confirmedCount = result.byCurrency.reduce((sum, row) => sum + row._count._all, 0);
+  return output(toolName, Math.max(result.items.length, confirmedCount), `${result.items.length} transaction(s) Mobile Money affichée(s) ; ${confirmedCount} confirmée(s) sur le périmètre filtré. Le principal transféré n’est pas le chiffre d’affaires.`, {
+    totalsByCurrency: result.byCurrency, totalsByOperationAndCurrency: result.byOperation, items: result.items,
+    siteId: args.siteId ?? null, currencyCode: args.currencyCode ?? null, periodStart: result.start, periodEnd: result.end, timezone: result.timezone,
+    scope: result.scoped ? "AUTHORIZED_CASH_ACCOUNTS" : "ORGANIZATION",
+    provenance: { source: "EnterpriseMobileMoneyTransaction", dateField: "occurredAt", status: "CONFIRMED", aggregateScope: "ALL_FILTERED_ROWS", monetaryMeaning: "PRINCIPAL_NOT_REVENUE", excludesFxTransfers: true },
   });
-  const byCurrency = await prisma.enterpriseMobileMoneyTransaction.groupBy({ where: { organizationId, occurredAt: { gte: start, lte: end } }, by: ["currencyCode"], _sum: { principalAmount: true, customerFeeAmount: true, providerCommissionAmount: true, cashEffectAmount: true, floatEffectAmount: true }, _count: { _all: true } });
-  return output(toolName, items.length, `${items.length} transaction(s) Mobile Money récente(s) lue(s), avec leurs montants, frais, commissions et effets caisse/float.`, { totalsByCurrency: byCurrency, items });
 }
 
 async function telco(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "TELCO_TOPUPS");
-  const { limit, start, end } = windowFor(args);
-  const items = await prisma.enterpriseTelcoTopup.findMany({
-    where: { organizationId, occurredAt: { gte: start, lte: end } }, orderBy: { occurredAt: "desc" }, take: limit,
-    select: { number: true, providerCode: true, offerLabel: true, currencyCode: true, saleAmount: true, operatorCost: true, marginAmount: true, externalReference: true, status: true, occurredAt: true, failureReason: true, reversalReason: true, reversedAt: true },
+  const rolling = windowFor(args);
+  const result = await prisma.$transaction(async tx => {
+    // Keep the canonical history route's tender-account boundary, including its archived-account restriction.
+    const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "VIEW_SALES", tx);
+    const permittedTenderAccountIds = visibleSites === null ? null : (await tx.enterpriseFinancialAccount.findMany({
+      where: { organizationId, siteId: { in: visibleSites }, archivedAt: null },
+      select: { id: true },
+    })).map(account => account.id);
+    const requestedAccounts = args.siteId ? (await tx.enterpriseFinancialAccount.findMany({
+      where: { organizationId, siteId: args.siteId, ...(visibleSites !== null ? { archivedAt: null } : {}) },
+      select: { id: true },
+    })).map(account => account.id) : null;
+    const { start, end, timezone } = await commercialReadWindow(tx, organizationId, args, rolling);
+    const where: Prisma.EnterpriseTelcoTopupWhereInput = {
+      organizationId, occurredAt: { gte: start, lte: end },
+      ...(permittedTenderAccountIds !== null ? { tenderFinancialAccountId: { in: permittedTenderAccountIds } } : {}),
+      ...(requestedAccounts !== null ? { AND: [{ tenderFinancialAccountId: { in: requestedAccounts } }] } : {}),
+      ...(args.currencyCode ? { currencyCode: args.currencyCode } : {}),
+    };
+    const [items, byCurrency] = await Promise.all([
+      tx.enterpriseTelcoTopup.findMany({
+        where, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: rolling.limit,
+        select: { number: true, providerCode: true, offerLabel: true, currencyCode: true, saleAmount: true, operatorCost: true, marginAmount: true, externalReference: true, status: true, occurredAt: true, failureReason: true, reversalReason: true, reversedAt: true },
+      }),
+      tx.enterpriseTelcoTopup.groupBy({ where: { ...where, status: "SUCCESS" }, by: ["currencyCode"], _sum: { saleAmount: true, operatorCost: true, marginAmount: true }, _count: { _all: true }, orderBy: { currencyCode: "asc" } }),
+    ]);
+    return { items, byCurrency, start, end, timezone, scoped: visibleSites !== null };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const successCount = result.byCurrency.reduce((sum, row) => sum + row._count._all, 0);
+  return output(toolName, Math.max(result.items.length, successCount), `${result.items.length} transaction(s) Télécom affichée(s) ; ${successCount} réussie(s) sur le périmètre filtré.`, {
+    totalsByCurrency: result.byCurrency, items: result.items, siteId: args.siteId ?? null, currencyCode: args.currencyCode ?? null,
+    periodStart: result.start, periodEnd: result.end, timezone: result.timezone,
+    scope: result.scoped ? "AUTHORIZED_TENDER_ACCOUNTS" : "ORGANIZATION",
+    provenance: { source: "EnterpriseTelcoTopup", dateField: "occurredAt", status: "SUCCESS", aggregateScope: "ALL_FILTERED_ROWS", monetaryMeaning: "TELCO_OPERATION_VALUES_NOT_POSTED_REVENUE" },
   });
-  const byCurrency = await prisma.enterpriseTelcoTopup.groupBy({ where: { organizationId, occurredAt: { gte: start, lte: end } }, by: ["currencyCode"], _sum: { saleAmount: true, operatorCost: true, marginAmount: true }, _count: { _all: true } });
-  return output(toolName, items.length, `${items.length} transaction(s) Télécom récente(s) lue(s), avec ventes, coûts et marges.`, { totalsByCurrency: byCurrency, items });
 }
 
 async function retailClose(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
   await commonAccess(context, organizationId, "RETAIL_DAILY_CLOSE");
-  const { limit, start, end } = windowFor(args);
-  const items = await prisma.enterpriseRetailDailyClose.findMany({
-    where: { organizationId, businessDate: { gte: start, lte: end } }, orderBy: { businessDate: "desc" }, take: limit,
-    select: { number: true, businessDate: true, status: true, submittedAt: true, validatedAt: true, rejectedAt: true, rejectionReason: true, notes: true, lines: { select: { accountType: true, currencyCode: true, systemClosingBalance: true, declaredBalance: true, differenceAmount: true, varianceReason: true } } },
+  const rolling = windowFor(args);
+  // Match the canonical daily-close register's UTC business-date boundaries,
+  // not the timestamp window used for sales or cash movements.
+  const start = args.from ? new Date(args.from + "T00:00:00.000Z") : new Date(rolling.start);
+  const end = args.to ? new Date(args.to + "T23:59:59.999Z") : rolling.end;
+  const lineFilter: Prisma.EnterpriseRetailDailyCloseLineWhereInput = {
+    organizationId, ...(args.currencyCode ? { currencyCode: args.currencyCode } : {}),
+  };
+  const result = await prisma.$transaction(async tx => {
+    const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "CLOSE_CASH", tx);
+    const where: Prisma.EnterpriseRetailDailyCloseWhereInput = {
+      organizationId, businessDate: { gte: start, lte: end },
+      ...(visibleSites !== null ? { siteId: { in: visibleSites } } : {}),
+      ...(args.siteId ? { AND: [{ siteId: args.siteId }] } : {}),
+      ...(args.currencyCode ? { lines: { some: lineFilter } } : {}),
+    };
+    const approvedLines: Prisma.EnterpriseRetailDailyCloseLineWhereInput = {
+      ...lineFilter, dailyClose: { ...where, status: "APPROVED" },
+    };
+    const [items, statusCounts, shortages, surpluses] = await Promise.all([
+      tx.enterpriseRetailDailyClose.findMany({
+        where, orderBy: [{ businessDate: "desc" }, { id: "desc" }], take: rolling.limit,
+        select: { siteId: true, number: true, businessDate: true, status: true, submittedAt: true, validatedAt: true, rejectedAt: true, rejectionReason: true, notes: true,
+          lines: { where: lineFilter, orderBy: [{ currencyCode: "asc" }, { id: "asc" }], select: { accountType: true, currencyCode: true, systemClosingBalance: true, declaredBalance: true, differenceAmount: true, varianceReason: true } } },
+      }),
+      tx.enterpriseRetailDailyClose.groupBy({ where, by: ["status"], _count: { _all: true }, orderBy: { status: "asc" } }),
+      tx.enterpriseRetailDailyCloseLine.groupBy({ where: { ...approvedLines, differenceAmount: { lt: 0 } }, by: ["currencyCode", "accountType"], _sum: { differenceAmount: true }, _count: { _all: true }, orderBy: [{ currencyCode: "asc" }, { accountType: "asc" }] }),
+      tx.enterpriseRetailDailyCloseLine.groupBy({ where: { ...approvedLines, differenceAmount: { gt: 0 } }, by: ["currencyCode", "accountType"], _sum: { differenceAmount: true }, _count: { _all: true }, orderBy: [{ currencyCode: "asc" }, { accountType: "asc" }] }),
+    ]);
+    return { items, statusCounts, shortages, surpluses, scoped: visibleSites !== null };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const total = result.statusCounts.reduce((sum, row) => sum + row._count._all, 0);
+  const approvedDiscrepancies = [
+    ...result.shortages.map(row => ({ currencyCode: row.currencyCode, accountType: row.accountType, metric: "SHORTAGE", amount: row._sum.differenceAmount?.abs().toFixed() ?? null, lineCount: row._count._all })),
+    ...result.surpluses.map(row => ({ currencyCode: row.currencyCode, accountType: row.accountType, metric: "SURPLUS", amount: row._sum.differenceAmount?.toFixed() ?? null, lineCount: row._count._all })),
+  ];
+  return output(toolName, total, `${result.items.length} clôture(s) affichée(s) sur ${total} autorisée(s). Les écarts des lignes approuvées sont ventilés par devise et type de compte, sans compensation entre manquants et excédents.`, {
+    items: result.items, total, statusCounts: result.statusCounts, approvedDiscrepancies,
+    scope: result.scoped ? "AUTHORIZED_SITES" : "ORGANIZATION",
+    siteId: args.siteId ?? null, currencyCode: args.currencyCode ?? null, periodStart: start, periodEnd: end,
+    provenance: { sources: ["EnterpriseRetailDailyClose", "EnterpriseRetailDailyCloseLine"], dateField: "businessDate", dateConvention: "UTC_REGISTER", aggregateScope: "ALL_FILTERED_ROWS", discrepancyStatus: "APPROVED", monetaryMeaning: "CLOSE_LINE_VARIANCES_NOT_LEDGER_POSTINGS", closingBalancesAreSnapshots: true },
   });
-  return output(toolName, items.length, `${items.length} clôture(s) magasin récente(s) lue(s), avec soldes système, déclarés et écarts.`, { items });
+}
+
+const RETAIL_TRACE_REQUIRED_MODULES: Record<RetailAiTraceMetric, readonly string[]> = {
+  posSales: [],
+  invoices: ["FINANCE_RECEIVABLES"],
+  financeCollections: ["FINANCE_RECEIVABLES", "FINANCE_PAYMENTS"],
+  postedSalesRevenue: ["FINANCE_ACCOUNTING"],
+  mobileMoneyCommission: ["MOBILE_MONEY_AGENCY"],
+  telcoMargin: ["TELCO_TOPUPS"],
+};
+
+async function retailFinancialTrace(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
+  await commonAccess(context, organizationId, "RETAIL_POS");
+  const metric = args.metric;
+  if (!metric || !Object.prototype.hasOwnProperty.call(RETAIL_TRACE_REQUIRED_MODULES, metric)) throw new Error("RETAIL_TRACE_METRIC_REQUIRED");
+  // Match the existing executive financial trace route; never grant a module
+  // merely because its data is referenced from another module or by the model.
+  const requiredAccess = await Promise.all(RETAIL_TRACE_REQUIRED_MODULES[metric].map(moduleCode =>
+    resolveEnterpriseModuleAccess({ userId: context.userId, organizationId, moduleCode, action: "read" })));
+  if (requiredAccess.some(decision => !decision.allowed)) throw new Error("RETAIL_TRACE_MODULE_ACCESS_DENIED");
+  const rolling = windowFor(args);
+  const result = await prisma.$transaction(async tx => {
+    const membership = await tx.organizationMember.findFirst({
+      where: { organizationId, userId: context.userId, status: "ACTIVE", removedAt: null, role: { in: ["OWNER", "ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"] } },
+      select: { id: true },
+    });
+    if (!membership) throw new Error("RETAIL_TRACE_ACCESS_DENIED");
+    if (args.siteId && !await tx.enterpriseSite.findFirst({ where: { organizationId, id: args.siteId }, select: { id: true } })) {
+      throw new Error("RETAIL_SITE_NOT_FOUND");
+    }
+    const { start, end, timezone } = await commercialReadWindow(tx, organizationId, args, rolling);
+    const trace = await readRetailFinancialTrace({ organizationId, metric, from: start, to: end, siteId: args.siteId, currency: args.currencyCode, page: 1, pageSize: rolling.limit }, tx);
+    return { trace, start, end, timezone };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  return output(toolName, result.trace.totalLines, `${result.trace.totalLines} ligne(s) source pour l’indicateur ${metric}. Les autres métriques financières ne doivent pas être additionnées à celle-ci.`, {
+    ...result.trace,
+    periodStart: result.start, periodEnd: result.end, timezone: result.timezone,
+    currencyCode: args.currencyCode ?? null, siteId: args.siteId ?? null,
+    provenance: { source: "CANONICAL_RETAIL_FINANCIAL_TRACE", aggregateScope: "ALL_FILTERED_ROWS", certification: "PROVISIONAL_SOURCE_TRACE", combineMetrics: false, postedSalesScope: metric === "postedSalesRevenue" ? "ORGANIZATION_LEDGER_FILTERED_BY_SITE_IF_REQUESTED" : null },
+  });
 }
 
 async function runTool(toolName: ErpAiReadToolCode, context: AiToolRuntimeContext, args: ErpReadArgs) {
@@ -490,12 +776,14 @@ async function runTool(toolName: ErpAiReadToolCode, context: AiToolRuntimeContex
     case "ERP_CONTRACTS_READ": return contracts(context, organizationId, toolName, args);
     case "ERP_INVENTORY_READ": return inventory(context, organizationId, toolName, args);
     case "ERP_HR_READ": return hr(context, organizationId, toolName, args);
+    case "ERP_HR_AGGREGATES_READ": return readHrAggregate(context);
     case "ERP_TIME_ATTENDANCE_READ": return timeAttendance(context, organizationId, toolName, args);
     case "ERP_PAYROLL_READ": return payroll(context, organizationId, toolName, args);
     case "ERP_PROJECTS_READ": return projects(context, organizationId, toolName, args);
     case "ERP_DELIVERABLES_READ": return deliverables(context, organizationId, toolName, args);
     case "ERP_ASSETS_READ": return assets(context, organizationId, toolName, args);
     case "ERP_RETAIL_POS_READ": return retailPos(context, organizationId, toolName, args);
+    case "ERP_RETAIL_FINANCIAL_TRACE_READ": return retailFinancialTrace(context, organizationId, toolName, args);
     case "ERP_MOBILE_MONEY_READ": return mobileMoney(context, organizationId, toolName, args);
     case "ERP_TELCO_READ": return telco(context, organizationId, toolName, args);
     case "ERP_RETAIL_CLOSE_READ": return retailClose(context, organizationId, toolName, args);

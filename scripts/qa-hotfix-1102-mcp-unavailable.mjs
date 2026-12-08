@@ -74,7 +74,8 @@ assert.ok(executor.includes('["CONFIDENTIAL", "RESTRICTED", "HEALTH_SENSITIVE"')
 assert.ok(agent.includes('"MCP_TIME_GET_CURRENT_TIME"') && agent.includes('"MCP_BRAVE_SEARCH_NEWS"'), "Agent mode remains tool-enabled.");
 assert.ok(agent.includes("detectPublicAgentSearchIntent(input.explicitPublicUserRequest") && agent.includes("isolatedPublicBrave") && agent.includes("explicitPublicSearch.args"), "Confidential agents must override model-proposed Brave arguments with original user-only public request.");
 assert.ok(agent.includes('dataClassifications: ["PUBLIC" as const]'), "The execution classification may be narrowed only for a fully sanitized public query.");
-assert.ok(enterpriseAgent.includes("explicitPublicUserRequest: data.content") && personalAgent.includes("explicitPublicUserRequest: data.content"), "Only authenticated user raw text may authorize public Brave search.");
+assert.ok(enterpriseAgent.includes("explicitPublicUserRequest: specialist ? undefined : data.content") && personalAgent.includes("explicitPublicUserRequest: data.content"), "Only authenticated user raw text may authorize public Brave search; specialist runs must disable it.");
+assert.ok(enterpriseAgent.includes('allowedToolModes: ["READ"], allowedToolCodes: specialist.allowedToolCodes'), "Specialist runs must restrict the canonical tool budget; never authorize public tools.");
 assert.ok(standardChat.includes("getStandardChatPublicMcpAnswer") && standardChat.includes('action: "chat_v2_public_mcp"'), "Standard chat must actually call the audited gateway.");
 assert.ok(standardChat.includes('X-AI-Execution": "CANONICAL_TOOL"'), "Maintain canonical chat client streaming contract.");
 assert.ok(standardTool.includes("executeAiTool(") && standardTool.includes('organizationId: null') && standardTool.includes('assistantCode: "DTSC_GENERAL"'), "No company data in public chat tools.");

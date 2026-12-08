@@ -94,7 +94,14 @@ ok(!richEditor.includes("min-h-[18rem]"), "The editable note surface must be all
 includesAll("components/ui/dialog.tsx", [
   'presentation?: "default" | "editor"',
   "data-dtsc-dialog-presentation={presentation}",
-  'height: "calc(var(--dtsc-dialog-visual-height, 100dvh) - 1rem)"',
+  "const isMobileFullscreenEditor = mobileFullscreen && isEditorPresentation;",
+  'const panelHeight = isMobileFullscreenEditor',
+  '    ? "calc(var(--dtsc-dialog-visual-height, 100dvh) - var(--dtsc-dialog-gap, 1rem))"',
+  '    : "calc(var(--dtsc-dialog-visual-height, 100dvh) - 1rem)";',
+  "maxHeight: panelHeight",
+  "isEditorPresentation ? { height: panelHeight } : {}",
+  "[--dtsc-dialog-gap:calc(env(safe-area-inset-top)_+_env(safe-area-inset-bottom))]",
+  "sm:[--dtsc-dialog-gap:1rem]",
   'isEditorPresentation && "hidden sm:block"',
   "grid grid-cols-2 gap-2",
 ]);

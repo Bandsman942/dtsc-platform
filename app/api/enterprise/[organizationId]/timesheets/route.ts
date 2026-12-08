@@ -9,6 +9,7 @@ import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
 import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
 import { timesheetCreateSchema } from "@/lib/enterprise/hr-payroll/schemas";
 import { createEnterpriseTimesheet } from "@/lib/enterprise/hr-payroll/timesheets";
+import { enterpriseEmployeeApprovalReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -36,18 +37,17 @@ export async function GET(req: Request, { params }: Params) {
   const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") || 25) || 25));
   const employeeId = url.searchParams.get("employeeId")?.trim() || "";
   const status = url.searchParams.get("status")?.trim() || "";
-  const actorScope: Prisma.EnterpriseTimesheetWhereInput = manageAccess ? {} : {
-    OR: [
-      ...(selfEmployee ? [{ employeeId: selfEmployee.id }] : []),
-      ...(approvalAccess ? [{ approverUserId: session.userId }] : []),
-    ],
-  };
+  const actorScope = enterpriseEmployeeApprovalReadScope({
+    canManage: Boolean(manageAccess),
+    selfEmployeeId: selfEmployee?.id,
+    approverUserId: approvalAccess ? session.userId : undefined,
+  });
   const where: Prisma.EnterpriseTimesheetWhereInput = {
     organizationId, ...businessDateFilter, archivedAt: null,
-    ...(selfEmployee || approvalAccess || manageAccess ? actorScope : { id: "__none__" }),
+    ...actorScope,
     ...(employeeId ? { employeeId } : {}), ...(status ? { status } : {}),
   };
-  const metricScope: Prisma.EnterpriseTimesheetWhereInput = selfEmployee || approvalAccess || manageAccess ? actorScope : { id: "__none__" };
+  const metricScope = actorScope;
   const [rawItems, total, pending, approvedMinutes] = await Promise.all([
     prisma.enterpriseTimesheet.findMany({
       where,

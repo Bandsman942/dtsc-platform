@@ -14,7 +14,7 @@ async function login(context,email,password,organizationId){
 test("QA1245 real version save, conflict, source preservation and owner isolation",async({browser})=>{
   assertIsolated();test.setTimeout(120_000);
   const db=new PrismaClient(), owner=await browser.newContext(), outsider=await browser.newContext();
-  let personal, enterprise, module, shareGroup;
+  let personal, enterprise, module, shareGroup, radarModule, radarTask;
   const sourceIds=[];
   const headers={origin:base,referer:base+"/dashboard"};
   try{
@@ -38,6 +38,7 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
     const citationsJson=[{sourceId:currentSource.id,sourceVersion:2,indexVersion:"qa1245-index",pageNumber:5,section:"QA section"},{sourceId:changedSource.id,sourceVersion:1,indexVersion:"qa1245-index",pageNumber:7},{sourceId:archivedSource.id,sourceVersion:1,indexVersion:"legacy-openai-1536-v1",title:"QA1245 hidden archived source"},{sourceId:"qa1245-missing-source",sourceVersion:1,indexVersion:"qa1245-index",title:"QA1245 fake source"}];
     const e=await db.enterpriseAiMessage.create({data:{conversationId:enterprise.id,organizationId:org,role:"assistant",content:original,citationsJson}});
     const page=await owner.newPage();
+    page.setDefaultTimeout(15_000);
     await db.assistantMemoryNote.deleteMany({where:{userId:actor.id,organizationId:org}});
     const pollMessages=base+"/api/collaborators/groups/"+shareGroup.id+"/messages";
     const pollInput={messageType:"POLL",content:JSON.stringify({question:"QA1245 poll",options:["First","Second"]}),clientMessageId:"qa1245-poll-"+crypto.randomUUID()};
@@ -136,7 +137,25 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       const studio=page.locator("[data-assistant-artifact-studio]");await expect(studio).toBeVisible();await expect(studio.locator("[data-artifact-title]")).toHaveValue(payload.title);
       await studio.locator("[data-artifact-evidence] summary").click();
       if(scope==="enterprise"){await expect(studio.getByText("QA1245 verified source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 changed source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 hidden archived source",{exact:true})).toHaveCount(0);}
+      await page.setViewportSize({width:320,height:844});
+      const panel=page.locator('[data-dtsc-dialog-panel][data-dtsc-dialog-presentation="editor"]');
+      await expect(panel).toBeVisible();
+      await expect.poll(async () => Math.abs((await panel.boundingBox())?.width - 320)).toBeLessThanOrEqual(2);
+      await page.setViewportSize({ width: 320, height: 420 });
+      await expect.poll(async () => {
+        const bounds = await panel.boundingBox();
+        return bounds ? Math.abs(bounds.y + bounds.height - 420) : Infinity;
+      }).toBeLessThanOrEqual(2);
+      await page.setViewportSize({ width: 320, height: 844 });
       await studio.locator("[data-artifact-content]").fill("Browser saved version");
+      for(const id of ["versions","presentation","widgets","forms","evidence","exports","document"]){
+        await studio.locator('[data-studio-nav="'+id+'"]').click();
+        await expect(studio.locator('[data-studio-section="'+id+'"]')).toBeFocused();
+      }
+      await expect(studio.locator("[data-artifact-content]")).toHaveValue("Browser saved version");
+      expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(2);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      await page.setViewportSize({width:1440,height:900});
       await studio.locator("[data-artifact-content]").evaluate(node=>node.setSelectionRange(0,7));
       await studio.getByRole("button",{name:/^(Gras|Bold)$/}).click();
       await expect(studio.locator("[data-artifact-content]")).toHaveValue("**Browser** saved version");
@@ -192,7 +211,20 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await presentation.getByRole("button",{name:/Créer une présentation|Create presentation/}).click();
       await presentation.locator("[data-artifact-slide-title]").fill("QA1245 native slide");
       await presentation.locator("[data-artifact-slide-line]").fill("12.3400");
+      await presentation.getByRole("combobox", { name: /Modèle|Template/ }).selectOption("contrast");
+      await presentation.getByRole("button", { name: /Dupliquer la diapositive|Duplicate slide/ }).click();
+      await presentation.locator("[data-artifact-slide-title]").nth(1).fill("QA1246 ordered slide");
+      await presentation.getByRole("button", { name: /Monter la diapositive|Move slide up/ }).nth(1).click();
       await presentation.getByRole("button",{name:/Appliquer la présentation au brouillon|Apply presentation to draft/}).click();
+      const startSlideshow = presentation.getByRole("button", { name: /Lancer le diaporama|Start slideshow/ });
+      await expect(startSlideshow).toBeVisible();
+      await startSlideshow.click();
+      const slideshow = page.locator("[data-artifact-slideshow]");
+      await expect(slideshow.getByRole("heading")).toHaveText("QA1246 ordered slide");
+      await page.getByRole("button", { name: /Diapositive suivante|Next slide/ }).click();
+      await expect(slideshow.getByRole("heading")).toHaveText("QA1245 native slide");
+      await page.keyboard.press("Escape");
+      await expect(slideshow).toHaveCount(0);
       await expect(page.locator("[data-artifact-content]")).toHaveValue(/QA1245 native slide/);
       await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(6);
@@ -203,6 +235,13 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       expect(pptBytes.readUInt32LE(0)).toBe(0x04034b50);
       expect(pptBytes.includes(Buffer.from("ppt/slides/slide1.xml"))).toBe(true);
       expect(pptBytes.includes(Buffer.from("QA1245 native slide"))).toBe(true);
+      const slidesPdfDownload = page.waitForEvent("download");
+      await page.getByRole("button", { name: /Diapositives \(\.pdf\)|Slides \(\.pdf\)/ }).click();
+      const slidesPdf = await slidesPdfDownload;
+      expect(slidesPdf.suggestedFilename()).toBe("QA1245-document-v6-slides.pdf");
+      const slidePdfBytes = await (await import("node:fs/promises")).readFile(await slidesPdf.path(), "latin1");
+      expect(slidePdfBytes).toContain("/Count 2");
+      expect(slidePdfBytes).toContain("QA1246 ordered slide");
       expect((await (await owner.request.get(base+query+"&revision=5")).json()).selected.content).toBe(persisted);
       const chart={kind:"bar",title:"QA1245 chart",context:"Synthetic values",unit:"CDF",items:[{label:"Debit",value:"-12.3400"},{label:"Credit",value:"2.50"}]};
       const chartSource="\x60\x60\x60dtsc-widget\n"+JSON.stringify(chart)+"\n\x60\x60\x60";
@@ -225,27 +264,160 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await formEditor.locator("[data-artifact-form-title]").fill("QA1245 private form");
       await formEditor.getByLabel(/^(Contexte|Context)$/).fill("Synthetic form");
       await formEditor.locator("[data-artifact-form-label=\"0\"]").fill("QA answer");
+      await formEditor.getByRole("button", { name: /Ajouter un champ|Add field/ }).click();
+      await formEditor.locator('[data-artifact-form-label="1"]').fill("QA decimal");
+      await formEditor.getByRole("combobox").nth(1).selectOption("number");
       await formEditor.getByRole("button",{name:/^(Remplissage|Fill)$/}).click();
       await formEditor.locator("[data-artifact-form-answer=\"0\"]").fill("QA1245 exact answer");
+      await formEditor.locator('[data-artifact-form-answer="1"]').fill("9007199254740992,000001");
       await formEditor.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
       await expect(page.locator("[data-artifact-content]")).toHaveValue(/QA1245 exact answer/);
       await page.locator("[data-assistant-artifact-studio]").getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(9);
+      const formDownload = page.waitForEvent("download");
+      await page.getByRole("button", { name: /Exporter les réponses|Export answers/ }).click();
+      const savedResponses = JSON.parse(await (await import("node:fs/promises")).readFile(await (await formDownload).path(), "utf8"));
+      expect(savedResponses.revision).toBe(9);
+      expect(savedResponses.forms[0].fields[1].answer).toBe("9007199254740992.000001");
       await page.reload();await page.locator("[data-assistant-artifact-open]").click();
       const reopenedForm=page.locator("[data-artifact-form-editor]");await reopenedForm.locator("summary").click();await reopenedForm.getByRole("button",{name:/Ouvrir le formulaire|Open form/}).click();
       await expect(reopenedForm.locator("[data-artifact-form-answer=\"0\"]")).toHaveValue("QA1245 exact answer");
+      const revisions = page.getByRole("combobox", { name: /^(Saved versions|Versions enregistrées)$/i });
+      await revisions.selectOption("6");
+      await expect(page.locator("[data-artifact-content]")).toHaveValue(/QA1246 ordered slide/);
+      await page.getByRole("button", { name: /Rétablir dans le brouillon|Restore to draft/ }).click();
+      await expect(revisions).toHaveValue("9");
+      await expect(page.locator("[data-artifact-content]")).toHaveValue(/QA1246 ordered slide/);
+      expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(9);
+      await page.getByRole("button", { name: /Enregistrer une version|Save a version/ }).click();
+      await expect.poll(async () => (await (await owner.request.get(base+query)).json()).latestRevision).toBe(10);
+      expect((await (await owner.request.get(base+query+"&revision=9")).json()).selected.content).toContain("QA1245 exact answer");
+      if (scope === "personal") {
+        await page.setViewportSize({ width: 320, height: 844 });
+        await studio.locator('[data-studio-nav="workbook"]').click();
+        const workbookEditor = studio.locator('[data-studio-section="workbook"]');
+        await workbookEditor.getByRole("button", { name: /Ajouter une feuille|Add sheet/ }).click();
+        await workbookEditor.getByRole("button", { name: /Ajouter une colonne|Add column/ }).click();
+        const kind = workbookEditor.getByLabel(/Type de cellule|Cell type/);
+        const value = workbookEditor.getByLabel(/Valeur de la cellule|Cell value/);
+        const apply = workbookEditor.getByRole("button", { name: /Appliquer à la cellule|Apply to cell/ });
+        await kind.selectOption("number");
+        await value.fill("12.34");
+        await apply.click();
+        await workbookEditor.getByRole("button", { name: /^(Cellule|Cell) B1$/ }).click();
+        await kind.selectOption("formula");
+        await value.fill("A1+2");
+        await apply.click();
+        await workbookEditor.getByRole("button", { name: /Ajouter une feuille|Add sheet/ }).click();
+        await value.fill("=1+1");
+        await apply.click();
+        await workbookEditor.getByLabel(/Importer un CSV dans une nouvelle feuille|Import CSV as a new sheet/).setInputFiles({
+          name: "synthetic.csv", mimeType: "text/csv", buffer: Buffer.from("Code;Valeur\r\n00123;=1+1\r\n"),
+        });
+        await expect(workbookEditor.getByRole("button", { name: /^(Cellule|Cell) A2$/ })).toHaveText("00123");
+        const importedWorkbook = new ExcelJS.Workbook();
+        const importedSheet = importedWorkbook.addWorksheet("XLSX source");
+        importedSheet.getCell("A1").value = 7.5;
+        importedSheet.getCell("B1").value = { formula: "A1+2" };
+        importedWorkbook.addWorksheet("XLSX text").getCell("A1").value = "0080";
+        await workbookEditor.getByLabel(/Importer les feuilles d’un fichier XLSX|Import sheets from an XLSX file/).setInputFiles({
+          name: "synthetic.xlsx",
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          buffer: Buffer.from(await importedWorkbook.xlsx.writeBuffer()),
+        });
+        await expect(workbookEditor.getByRole("button", { name: /^(Cellule|Cell) A1$/ })).toHaveText("7.5");
+        expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(10);
+        await expect(studio.getByRole("button", { name: /Classeur \(\.xlsx\)|Workbook \(\.xlsx\)/ })).toHaveCount(0);
+        await studio.getByRole("button", { name: /Enregistrer une version|Save a version/ }).click();
+        await expect.poll(async () => (await (await owner.request.get(base+query)).json()).latestRevision).toBe(11);
+        const nativeDownload = page.waitForEvent("download");
+        await studio.getByRole("button", { name: /Classeur \(\.xlsx\)|Workbook \(\.xlsx\)/ }).click();
+        const nativeFile = await nativeDownload;
+        expect(nativeFile.suggestedFilename()).toBe("QA1245-document-v11.xlsx");
+        const nativeWorkbook = new ExcelJS.Workbook();
+        await nativeWorkbook.xlsx.readFile(await nativeFile.path());
+        expect(nativeWorkbook.worksheets).toHaveLength(5);
+        expect(nativeWorkbook.worksheets[0].getCell("A1").value).toBe(12.34);
+        expect(nativeWorkbook.worksheets[0].getCell("B1").formula).toBe("A1+2");
+        expect(nativeWorkbook.worksheets[1].getCell("A1").value).toBe("=1+1");
+        expect(nativeWorkbook.worksheets[2].getCell("A2").value).toBe("00123");
+        expect(nativeWorkbook.worksheets[2].getCell("B2").value).toBe("=1+1");
+        expect(nativeWorkbook.getWorksheet("XLSX source").getCell("A1").value).toBe(7.5);
+        expect(nativeWorkbook.getWorksheet("XLSX source").getCell("B1").formula).toBe("A1+2");
+        expect(nativeWorkbook.getWorksheet("XLSX text").getCell("A1").value).toBe("0080");
+        const csvDownload = page.waitForEvent("download");
+        await studio.getByRole("button", { name: /CSV \(\.csv\) · (Feuille|Sheet) 3$/ }).click();
+        const csvFile = await csvDownload;
+        expect(csvFile.suggestedFilename()).toBe("QA1245-document-v11-sheet-3.csv");
+        const csv = await (await import("node:fs/promises")).readFile(await csvFile.path(), "utf8");
+        expect(csv.replace(/^\uFEFF/, "")).toBe('"Code","Valeur"\r\n"00123","\'=1+1"\r\n');
+        await expect(studio.locator("[data-artifact-content]")).toHaveValue(/QA1246 ordered slide/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+      }
       await page.reload();
+      if (scope === "enterprise") {
+        await test.step("Radar persists confirmed consent and only reads authorized tasks", async () => {
+          const moduleCode = "TASKS_OPERATIONS";
+          const existingTasksModule = await db.enterpriseModule.findUnique({
+            where: { organizationId_moduleCode: { organizationId: org, moduleCode } },
+          });
+          if (!existingTasksModule) {
+            radarModule = await db.enterpriseModule.create({ data: {
+              organizationId: org, moduleCode, labelFr: "Tâches QA", labelEn: "QA Tasks",
+              moduleCategory: "OPERATIONS", isEnabled: true, isCore: true, requiresPlanLevel: "BUSINESS",
+            } });
+          } else expect(existingTasksModule.isEnabled).toBe(true);
+          radarTask = await db.enterpriseTask.create({ data: {
+            organizationId: org, createdByUserId: actor.id, title: "QA1246 overdue task",
+            dueAt: new Date(Date.now() - 86_400_000),
+          } });
+          const endpoint = base + "/api/enterprise/ai/settings?feature=radar";
+          const settingsUrl = endpoint + "&organizationId=" + org;
+          const analysis = { organizationId: org, analysis: { rule: "OVERDUE_TASKS" } };
+          const readSettings = async () => {
+            const response = await owner.request.get(settingsUrl, { headers });
+            expect(response.status()).toBe(200);
+            return response.json();
+          };
+          expect(await readSettings()).toMatchObject({ enabled: false, available: false, canManageSettings: true });
+          expect((await outsider.request.get(settingsUrl, { headers })).status()).toBe(403);
+          await page.getByRole("button", { name: /^(Paramètres|Settings)$/ }).click();
+          const radar = page.getByRole("region", { name: /^(Radar Entreprise|Enterprise Radar)$/ });
+          await radar.getByRole("button", { name: /Afficher l’état du Radar|Show Radar status/ }).click();
+          const enable = /^(Activer le Radar|Enable Radar)$/;
+          const disable = /^(Désactiver le Radar|Disable Radar)$/;
+          await radar.getByRole("button", { name: enable }).click();
+          await page.getByRole("dialog", { name: enable }).getByRole("button", { name: /^(Annuler|Cancel)$/ }).click();
+          expect((await readSettings()).enabled).toBe(false);
+          await radar.getByRole("button", { name: enable }).click();
+          await page.getByRole("dialog", { name: enable }).getByRole("button", { name: enable }).click();
+          await expect(radar.getByRole("button", { name: disable })).toBeEnabled();
+          expect(await readSettings()).toMatchObject({ enabled: true, available: true });
+          await radar.getByRole("combobox").selectOption("OVERDUE_TASKS");
+          await radar.getByRole("button", { name: /^(Lancer la vérification|Run check)$/ }).click();
+          await expect(radar.getByText(radarTask.title, { exact: true })).toBeVisible();
+          expect((await outsider.request.post(endpoint, { headers, data: analysis })).status()).toBe(403);
+          await radar.getByRole("button", { name: disable }).click();
+          await page.getByRole("dialog", { name: disable }).getByRole("button", { name: disable }).click();
+          await expect(radar.getByRole("button", { name: enable })).toBeEnabled();
+          expect((await readSettings()).enabled).toBe(false);
+          expect((await owner.request.post(endpoint, { headers, data: analysis })).status()).toBe(403);
+          expect((await db.enterpriseTask.findUniqueOrThrow({ where: { id: radarTask.id } })).revision).toBe(1);
+        });
+      }
     }
     expect((await db.message.findUniqueOrThrow({where:{id:p.id}})).content).toBe(original);
     expect((await db.enterpriseAiMessage.findUniqueOrThrow({where:{id:e.id}})).content).toBe(original);
   } finally {
-    await owner.close();await outsider.close();
+    await Promise.allSettled([owner.close(), outsider.close()]);
     await db.assistantMemoryNote.deleteMany({where:{organizationId:org,user:{email:process.env.E2E_ADMIN_EMAIL}}});
     await db.assistantSharedMemory.deleteMany({where:{organizationId:org}});
     if(shareGroup)await db.collaborationGroup.deleteMany({where:{id:shareGroup.id}});
     if(personal)await db.conversation.deleteMany({where:{id:personal.id}});
     if(enterprise){await db.enterpriseAiConversationPreference.deleteMany({where:{organizationId:org,conversationId:enterprise.id}});await db.enterpriseAiConversation.deleteMany({where:{id:enterprise.id,organizationId:org}});}
     if(sourceIds.length)await db.enterpriseAiKnowledgeSource.deleteMany({where:{organizationId:org,id:{in:sourceIds}}});
+    if(radarTask)await db.enterpriseTask.delete({where:{id:radarTask.id}});
+    if(radarModule)await db.enterpriseModule.delete({where:{id:radarModule.id}});
     if(module)await db.enterpriseModule.delete({where:{id:module.id}});
     await db.$disconnect();
   }

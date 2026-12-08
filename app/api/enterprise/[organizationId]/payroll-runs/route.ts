@@ -8,6 +8,7 @@ import { payrollAmountTotals, payrollPageTotals } from "@/lib/enterprise/common/
 import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
 import { prepareEnterprisePayrollRun } from "@/lib/enterprise/hr-payroll/payroll";
 import { payrollRunPrepareSchema } from "@/lib/enterprise/hr-payroll/schemas";
+import { enterprisePayrollRunReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -36,12 +37,11 @@ export async function GET(req: Request, { params }: Params) {
   const payrollPeriodId = url.searchParams.get("payrollPeriodId")?.trim() || "";
   // Read permission alone never grants an enterprise-wide compensation register.
   // Only payroll managers have full scope; designated approvers/preparers see their runs.
-  const actorScope: Prisma.EnterprisePayrollRunWhereInput = manageAccess ? {} : {
-    OR: [
-      ...(approvalAccess ? [{ approverUserId: session.userId }] : []),
-      ...(writeAccess ? [{ preparedByUserId: session.userId }] : []),
-    ],
-  };
+  const actorScope = enterprisePayrollRunReadScope({
+    canManage: Boolean(manageAccess),
+    approverUserId: approvalAccess ? session.userId : undefined,
+    preparerUserId: writeAccess ? session.userId : undefined,
+  });
   const authorized = { organizationId, archivedAt: null, ...actorScope };
   const where: Prisma.EnterprisePayrollRunWhereInput = {
     ...authorized, ...businessDateFilter,
