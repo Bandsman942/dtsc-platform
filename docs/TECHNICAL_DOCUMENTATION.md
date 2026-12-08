@@ -1134,3 +1134,5 @@ The foreign warehouse now belongs to a synthetic foreign shop; the corresponding
 - Le classeur Studio est édité dans le brouillon d’artefact. `writeArtifactWorkbook` valide chaque modification, conserve les blocs voisins et applique les limites du format. Le serveur conserve son contrôle d’autorisation et de révision sur la sauvegarde. L’export XLSX utilise l’instantané enregistré et délègue le recalcul des formules à Excel.
 - La projection `intelligenceProfiles` est rendue dans la section Modèles de la Console IA protégée. Le registre décrit les outils répertoriés. Le moteur décide de leur autorisation dans le contexte du tenant et du profil.
 - Les toasts globaux et de premier plan conservent leurs annonces et la fermeture clavier. La surface de lecture laisse passer le clic et le bouton de fermeture reste interactif.
+
+- Le shell mobile place le hub d’actions flottantes au-dessus du dock privé lorsque celui-ci est présent, avec un espacement qui tient compte de la zone sûre. Le test UX-06 mesure l’absence de recouvrement avant l’audit WCAG.

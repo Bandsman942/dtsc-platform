@@ -3355,3 +3355,5 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Le Studio permet de créer et modifier un classeur privé, puis d’exporter une version enregistrée en XLSX.
 - La Console IA affiche les profils métier et les outils de lecture recensés dans le registre.
 - Le hub ERP améliore les contrastes, le ciblage tactile et le nom accessible du bouton de thème. Les toasts laissent utiliser la navigation pendant leur affichage.
+
+- À 320 px, le bouton d’actions flottantes se place au-dessus de la navigation privée pour dégager l’accès à Compte & assistance.

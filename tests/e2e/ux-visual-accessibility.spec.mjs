@@ -37,6 +37,17 @@ async function auditPage(page, testInfo, screen) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, `${screen}: root overflow must stay below 2px`).toBeLessThanOrEqual(2);
 
+  if (page.viewportSize().width < 1024) {
+    const dock = page.locator("[data-mobile-bottom-nav]");
+    const hub = page.locator("[data-floating-action-hub]");
+    await expect(dock).toBeVisible();
+    await expect(hub).toBeVisible();
+    await expect.poll(async () => {
+      const [dockBounds, hubBounds] = await Promise.all([dock.boundingBox(), hub.boundingBox()]);
+      return dockBounds && hubBounds ? dockBounds.y - (hubBounds.y + hubBounds.height) : -1;
+    }, { message: `${screen}: floating actions must leave the mobile navigation fully clickable` }).toBeGreaterThanOrEqual(4);
+  }
+
   const accessibility = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
