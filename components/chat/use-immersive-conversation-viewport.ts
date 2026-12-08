@@ -10,13 +10,15 @@ function isEditableTarget(target: EventTarget | null) {
   return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable);
 }
 
-export function useImmersiveConversationViewport() {
+export function useImmersiveConversationViewport(reserveMobileChrome = false) {
   useEffect(() => {
     const root = document.documentElement;
     const body = document.body;
     const privateMain = document.querySelector<HTMLElement>(".dtsc-private-main");
     if (!privateMain) return;
     const privateMainElement = privateMain;
+    const topNav = reserveMobileChrome ? document.querySelector<HTMLElement>("[data-mobile-top-nav]") : null;
+    const bottomNav = reserveMobileChrome ? document.querySelector<HTMLElement>("[data-mobile-bottom-nav]") : null;
 
     const media = window.matchMedia(MOBILE_QUERY);
     const previousRootOverflow = root.style.overflow;
@@ -24,6 +26,8 @@ export function useImmersiveConversationViewport() {
     const previousBodyOverscroll = body.style.overscrollBehavior;
     const previousMainStyle = privateMainElement.getAttribute("style");
     const previousImmersive = root.dataset.dtscConversationImmersive;
+    let topNavHeight = 0;
+    let bottomNavInset = 0;
     let viewportFrameId = 0;
     let lastViewportSignature = "";
     const settleTimeoutIds = new Set<number>();
@@ -72,23 +76,42 @@ export function useImmersiveConversationViewport() {
         const viewportLeft = Math.round((keyboardOpen ? viewport?.offsetLeft || 0 : 0) * 100) / 100;
         const viewportWidth = Math.round((keyboardOpen ? visualWidth : layoutWidth) * 100) / 100;
         const viewportHeight = Math.round((keyboardOpen ? visualHeight : layoutHeight) * 100) / 100;
-        const signature = `${viewportTop}:${viewportLeft}:${viewportWidth}:${viewportHeight}:${keyboardOpen ? "keyboard" : "layout"}`;
+        // Enterprise keeps the ERP navigation available. Reserve its measured
+        // space instead of covering it or letting it intercept chat controls.
+        const mainTop = topNav ? Math.max(viewportTop, topNavHeight) : viewportTop;
+        const mainBottom = bottomNav ? Math.min(viewportTop + viewportHeight, layoutHeight - bottomNavInset) : viewportTop + viewportHeight;
+        const mainHeight = Math.max(0, mainBottom - mainTop);
+        const signature = `${mainTop}:${viewportLeft}:${viewportWidth}:${mainHeight}:${keyboardOpen ? "keyboard" : "layout"}`;
         if (signature === lastViewportSignature) return;
         lastViewportSignature = signature;
 
         privateMainElement.style.position = "fixed";
         privateMainElement.style.left = `${viewportLeft}px`;
         privateMainElement.style.right = "auto";
-        privateMainElement.style.top = `${viewportTop}px`;
         privateMainElement.style.bottom = "auto";
         privateMainElement.style.width = `${viewportWidth}px`;
-        privateMainElement.style.height = `${viewportHeight}px`;
+        if (reserveMobileChrome) {
+          privateMainElement.style.top = `${mainTop}px`;
+          privateMainElement.style.height = `${mainHeight}px`;
+        } else {
+          privateMainElement.style.top = `${viewportTop}px`;
+          privateMainElement.style.height = `${viewportHeight}px`;
+        }
         privateMainElement.style.minHeight = "0";
         privateMainElement.style.overflow = "hidden";
         privateMainElement.style.padding = "0";
         privateMainElement.style.zIndex = "20";
         privateMainElement.style.transition = "none";
       });
+    }
+
+    // Measure only on chrome/layout changes, not on VisualViewport scroll.
+    function refreshMobileChrome() {
+      topNavHeight = topNav?.offsetHeight ?? 0;
+      bottomNavInset = bottomNav?.offsetHeight
+        ? Math.max(bottomNav.offsetHeight, Math.max(window.innerHeight, root.clientHeight) - bottomNav.offsetTop)
+        : 0;
+      syncViewport();
     }
 
     function scheduleSettledSync() {
@@ -109,29 +132,34 @@ export function useImmersiveConversationViewport() {
       scheduleSettledSync();
     }
 
-    window.addEventListener("resize", syncViewport);
+    window.addEventListener("resize", refreshMobileChrome);
     window.addEventListener("orientationchange", scheduleSettledSync);
     window.addEventListener("pageshow", handlePageShow);
     document.addEventListener("focusin", handleFocusChange);
     document.addEventListener("focusout", handleFocusChange);
     window.visualViewport?.addEventListener("resize", syncViewport);
     window.visualViewport?.addEventListener("scroll", syncViewport);
-    media.addEventListener("change", syncViewport);
+    media.addEventListener("change", refreshMobileChrome);
+    const chromeObserver = reserveMobileChrome && typeof ResizeObserver !== "undefined" ? new ResizeObserver(refreshMobileChrome) : null;
+    if (topNav) chromeObserver?.observe(topNav);
+    if (bottomNav) chromeObserver?.observe(bottomNav);
+    refreshMobileChrome();
     scheduleSettledSync();
 
     return () => {
+      chromeObserver?.disconnect();
       window.cancelAnimationFrame(viewportFrameId);
       settleTimeoutIds.forEach((timeoutId) => window.clearTimeout(timeoutId));
       settleTimeoutIds.clear();
-      window.removeEventListener("resize", syncViewport);
+      window.removeEventListener("resize", refreshMobileChrome);
       window.removeEventListener("orientationchange", scheduleSettledSync);
       window.removeEventListener("pageshow", handlePageShow);
       document.removeEventListener("focusin", handleFocusChange);
       document.removeEventListener("focusout", handleFocusChange);
       window.visualViewport?.removeEventListener("resize", syncViewport);
       window.visualViewport?.removeEventListener("scroll", syncViewport);
-      media.removeEventListener("change", syncViewport);
+      media.removeEventListener("change", refreshMobileChrome);
       restoreViewportStyles();
     };
-  }, []);
+  }, [reserveMobileChrome]);
 }

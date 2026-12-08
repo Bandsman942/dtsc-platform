@@ -1247,7 +1247,12 @@ check(
 check(
   "Enterprise AI: workspace complet sans alert/confirm/prompt",
   containsAll(enterpriseModulePage, ["EnterpriseAiWorkspace", "enterpriseModule.moduleCode === \"AI_ASSISTANT\""])
-    && containsAll(enterpriseAiWorkspace, ["Chat", "Sources", "Historique", "Usage", "Paramètres", "ActionMenu", "Dialog", "/api/enterprise/ai/chat", "/api/enterprise/ai/knowledge-sources", "/api/enterprise/ai/settings"])
+    && containsAll(enterpriseAiWorkspace, ['t("chat")', 't("sources")', 't("history")', 't("usage")', 't("settings")', "ActionMenu", "Dialog", "/api/enterprise/ai/chat", "/api/enterprise/ai/knowledge-sources", "/api/enterprise/ai/settings"])
+    && ["fr", "en"].every(locale => {
+      const labels = JSON.parse(read("locales/" + locale + ".json")).enterpriseAiShell;
+      return ["chat", "sources", "history", "usage", "settings", "general", "tools", "privacy", "radar"].every(key => typeof labels?.[key] === "string" && labels[key].trim());
+    })
+    && containsAll(enterpriseAiWorkspace, ["data-enterprise-ai-shell", "data-enterprise-ai-settings", "data-assistant-history-pane", 'role="switch"', 'aria-checked={value}', "EnterpriseAiRadar", "AssistantComposer"])
     && !enterpriseAiWorkspace.includes("window.alert")
     && !enterpriseAiWorkspace.includes("window.confirm")
     && !enterpriseAiWorkspace.includes("window.prompt")
