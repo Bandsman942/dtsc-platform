@@ -302,9 +302,9 @@ export async function resolveEnterpriseModuleAccess({ userId, organizationId, mo
   return resolveFromSnapshot(snapshot, moduleCode, action);
 }
 
-export async function resolveEnterpriseModuleCapabilities({ userId, organizationId, moduleCode }: { userId: string; organizationId: string; moduleCode: string }): Promise<EnterpriseModuleCapabilities> {
+export async function resolveEnterpriseModuleCapabilities({ userId, organizationId, moduleCode, db = prisma }: { userId: string; organizationId: string; moduleCode: string; db?: Prisma.TransactionClient }): Promise<EnterpriseModuleCapabilities> {
   const definition = getEnterpriseModuleDefinition(moduleCode);
-  const snapshot = definition ? await getEnterpriseAccessSnapshot(userId, organizationId) : null;
+  const snapshot = definition ? await getEnterpriseAccessSnapshot(userId, organizationId, db) : null;
   if (!definition || !snapshot) {
     return { canonicalCode: definition?.code || null, definition: definition || null, canRead: false, canCreate: false, canSubmit: false, canWrite: false, canApprove: false, canManage: false };
   }

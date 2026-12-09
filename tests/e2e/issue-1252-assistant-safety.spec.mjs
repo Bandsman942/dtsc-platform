@@ -8,6 +8,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
  test.setTimeout(90000);
  const db=new PrismaClient(),owner=await browser.newContext(),outsider=await browser.newContext();
  let conversation,message,qaSite,qaCashChart,qaCashLedger,qaCashAccount,qaCashSession,priorCashModule,priorBudgetModule;
+ const priorReportModules=new Map();
  const headers={origin:base,referer:base+"/dashboard"};
  try{
   await db.enterpriseModule.upsert({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"AI_ASSISTANT"}},update:{isEnabled:true},create:{organizationId:org,moduleCode:"AI_ASSISTANT",labelFr:"Assistant QA",labelEn:"QA assistant",moduleCategory:"INTELLIGENCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
@@ -156,6 +157,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   const budgetModuleKey={organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_BUDGETS"}};
   priorBudgetModule=await db.enterpriseModule.findUnique({where:budgetModuleKey});
   await db.enterpriseModule.upsert({where:budgetModuleKey,update:{isEnabled:true},create:{organizationId:org,moduleCode:"FINANCE_BUDGETS",labelFr:"Budgets QA",labelEn:"QA budgets",moduleCategory:"FINANCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
+  for(const moduleCode of ["REPORTS","SUPPLIERS_PURCHASES"]){const where={organizationId_moduleCode:{organizationId:org,moduleCode}};priorReportModules.set(moduleCode,await db.enterpriseModule.findUnique({where}));await db.enterpriseModule.upsert({where,update:{isEnabled:true},create:{organizationId:org,moduleCode,labelFr:moduleCode,labelEn:moduleCode,moduleCategory:"OPERATIONS",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});}
   const page=await owner.newPage();
   try{
     await page.setViewportSize({width:390,height:844});
@@ -228,6 +230,23 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
     expect(await db.enterpriseBudgetCommitment.count({where:{organizationId:org,budgetLineId:newBudget.lines[0].id}})).toBe(0);
     expect(await db.enterpriseDomainEvent.count({where:{organizationId:org,entityId:newBudget.id,eventType:"ENTERPRISE_BUDGET_CREATED"}})).toBe(1);
     console.log("QA1258 CRM and budget browser approval PASS: canonical party and NEW lead, DRAFT budget, exact amount, no commitment, one outbox");
+    const reportTitle="QA1258 report "+message.id;
+    await db.enterprisePurchase.create({data:{organizationId:org,reference:"QA1258-"+message.id,title:reportTitle,currency:"CDF",totalAmount:"23.45",subtotalAmount:"23.45",status:"DRAFT",requestedByUserId:ownerUser.id,createdByUserId:ownerUser.id,createdAt:new Date("2031-12-31T23:59:59.999Z")}});
+    await chooseAction.selectOption("ERP_PROCUREMENT_REPORT_GENERATE");
+    await panel.getByLabel(/Titre|Title/).fill(reportTitle);
+    await panel.getByLabel(/Description/).fill("QA authorized ERP procurement summary");
+    await panel.getByLabel(/Début de période|Period start/).fill("2031-12-31");
+    await panel.getByLabel(/Fin de période|Period end/).fill("2031-12-31");
+    await panel.getByLabel(/Devise ISO|ISO currency/).fill("CDF");
+    await verify();
+    expect(await db.enterpriseReport.count({where:{organizationId:org,title:reportTitle}})).toBe(0);
+    await confirmUi();
+    const newReport=await db.enterpriseReport.findFirstOrThrow({where:{organizationId:org,title:reportTitle}});
+    expect(newReport.status).toBe("GENERATED");
+    expect(newReport.generatedByUserId).toBe(ownerUser.id);
+    expect(newReport.snapshotJson.data.byStatus).toEqual([{currency:"CDF",status:"DRAFT",amount:"23.45",count:1}]);
+    expect(await db.enterpriseDomainEvent.count({where:{organizationId:org,entityId:newReport.id,eventType:"ENTERPRISE_REPORT_GENERATED"}})).toBe(1);
+    console.log("QA1258 report browser approval PASS: canonical purchase data, single UTC day, one currency, not published, one outbox");
 
   }finally{await page.close();}
   await db.enterpriseAiConversation.update({where:{id:conversation.id},data:{intelligenceProfileCode:"FINANCE"}});
@@ -241,15 +260,19 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
     const prospects=await db.enterpriseLead.findMany({where:{organizationId:org,legalName:"QA1258 prospect "+message.id},select:{id:true,businessPartyId:true}});
     const parties=prospects.map(row=>row.businessPartyId).filter(Boolean);
     const budgets=await db.enterpriseBudget.findMany({where:{organizationId:org,title:"QA1258 budget "+message.id},select:{id:true}});
-    const entityIds=[...prospects.map(row=>row.id),...parties,...budgets.map(row=>row.id)];
+    const reports=await db.enterpriseReport.findMany({where:{organizationId:org,title:"QA1258 report "+message.id},select:{id:true}});
+    const entityIds=[...prospects.map(row=>row.id),...parties,...budgets.map(row=>row.id),...reports.map(row=>row.id)];
     await db.enterpriseDomainEvent.deleteMany({where:{organizationId:org,entityId:{in:entityIds}}});
     await db.enterpriseOperationalEvent.deleteMany({where:{organizationId:org,entityId:{in:entityIds}}});
+    await db.enterpriseReport.deleteMany({where:{organizationId:org,id:{in:reports.map(row=>row.id)}}});
+    await db.enterprisePurchase.deleteMany({where:{organizationId:org,reference:"QA1258-"+message.id}});
     await db.enterpriseLead.deleteMany({where:{organizationId:org,id:{in:prospects.map(row=>row.id)}}});
     await db.enterpriseBusinessPartyRole.deleteMany({where:{organizationId:org,businessPartyId:{in:parties}}});
     await db.enterpriseBusinessParty.deleteMany({where:{organizationId:org,id:{in:parties}}});
     await db.enterpriseBudgetLine.deleteMany({where:{organizationId:org,budgetId:{in:budgets.map(row=>row.id)}}});
     await db.enterpriseBudget.deleteMany({where:{organizationId:org,id:{in:budgets.map(row=>row.id)}}});
   }
+  for(const [moduleCode,prior] of priorReportModules){const where={organizationId_moduleCode:{organizationId:org,moduleCode}};if(prior)await db.enterpriseModule.update({where,data:{isEnabled:prior.isEnabled}});else await db.enterpriseModule.deleteMany({where:{organizationId:org,moduleCode}});}
   if(priorBudgetModule!==undefined){const where={organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_BUDGETS"}};if(priorBudgetModule)await db.enterpriseModule.update({where,data:{isEnabled:priorBudgetModule.isEnabled}});else await db.enterpriseModule.deleteMany({where:{organizationId:org,moduleCode:"FINANCE_BUDGETS"}});}
   if(qaCashSession){await db.enterpriseCashMovement.deleteMany({where:{organizationId:org,cashSessionId:qaCashSession.id}});await db.enterpriseCashSession.deleteMany({where:{organizationId:org,id:qaCashSession.id}});}
   if(qaCashAccount)await db.enterpriseFinancialAccount.deleteMany({where:{organizationId:org,id:qaCashAccount.id}});

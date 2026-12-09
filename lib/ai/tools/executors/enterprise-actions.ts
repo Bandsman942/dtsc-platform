@@ -1,6 +1,6 @@
 import { buildAiToolIdempotencyScopeKey, hashAiToolArguments } from "@/lib/ai/tools/security";
 import {getOrganizationEntitlements} from "@/lib/billing/entitlements";
-import {resolveEnterpriseActionTransactionAccess} from "@/lib/enterprise/module-access";
+import {resolveEnterpriseModuleCapabilities,resolveEnterpriseActionTransactionAccess} from "@/lib/enterprise/module-access";
 import { Prisma } from "@prisma/client";
 import type { AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import { enterpriseActionModules, enterpriseActionAccessAction, enterpriseActionOrganizationWide, enterpriseActionPreview, enterpriseActionInputs, enterpriseActionOutput, type EnterpriseActionCode } from "@/lib/ai/tools/enterprise-action-contract";
@@ -13,7 +13,9 @@ import {retailFinanceReadSiteScope} from "@/lib/enterprise/retail/site-access";
 import {createCanonicalLeadOnboardingInTransaction} from "@/lib/enterprise/crm-sales/canonical-lead-onboarding";
 import {leadCanonicalOnboardingSchema} from "@/lib/enterprise/crm-sales/schemas";
 import {createEnterpriseBudgetInTransaction} from "@/lib/enterprise/finance/budget-service";
-import {enterpriseBudgetCreateSchema} from "@/lib/enterprise/finance/validators";
+import {enterpriseBudgetCreateSchema,enterpriseReportGenerateSchema} from "@/lib/enterprise/finance/validators";
+import {generateEnterpriseReportInTransaction} from "@/lib/enterprise/finance/report-service";
+import {getEnterpriseFinanceAccess} from "@/lib/enterprise/finance/access";
 
 async function actionOrganization(code: EnterpriseActionCode, context: AiToolRuntimeContext) {
   const organizationId = context.session.activeOrganizationId;
@@ -24,6 +26,12 @@ async function actionOrganization(code: EnterpriseActionCode, context: AiToolRun
   if (!aiAccess?.canUseActionDrafts) throw new Error("ENTERPRISE_ACTION_AI_ACCESS_DENIED");
   if(enterpriseActionOrganizationWide(code)){
     if(!["OWNER","ADMIN_ENTREPRISE","ADMIN_ENTERPRISE"].includes(aiAccess.role)||await retailFinanceReadSiteScope(organizationId,context.userId,"VIEW_SALES")!==null)throw Error("ENTERPRISE_ACTION_CREATE_DENIED");
+  }
+  if(code==="ERP_PROCUREMENT_REPORT_GENERATE"){
+    const access=await getEnterpriseFinanceAccess({session:context.session,organizationId,moduleCode:"REPORTS",action:"submit"});
+    const source=await resolveEnterpriseModuleCapabilities({userId:context.userId,organizationId,moduleCode:"SUPPLIERS_PURCHASES"});
+    if(!access?.canCreate||!source.canRead)throw Error("ENTERPRISE_ACTION_CREATE_DENIED");
+    return organizationId;
   }
   if(code==="ERP_CRM_PROSPECT_CREATE"){
     const access=await getEnterpriseCommonDomainAccess({session:context.session,organizationId,moduleCode:"CRM_PIPELINE",action:"write"});
@@ -78,6 +86,12 @@ async function applyEnterpriseActionInTransaction(tx: Prisma.TransactionClient, 
       const {party,lead}=await createCanonicalLeadOnboardingInTransaction(tx,organizationId,context.userId,normalized);
       return enterpriseActionOutput.parse({entityType:"EnterpriseLead",entityId:lead.id,status:lead.status,revision:lead.revision,relatedPartyId:party.id});
     }
+    if(code==="ERP_PROCUREMENT_REPORT_GENERATE"){
+      const input=enterpriseActionInputs.ERP_PROCUREMENT_REPORT_GENERATE.parse(args);
+      const normalized=enterpriseReportGenerateSchema.parse({...input,reportType:"PROCUREMENT_SUMMARY",periodStart:input.periodStart+"T00:00:00.000Z",periodEnd:input.periodEnd+"T23:59:59.999Z"});
+      const report=await generateEnterpriseReportInTransaction(tx,organizationId,context.userId,normalized);
+      return enterpriseActionOutput.parse({entityType:"EnterpriseReport",entityId:report.id,status:report.status,revision:report.revision});
+    }
     if(code==="ERP_BUDGET_DRAFT_CREATE"){
       const input=enterpriseActionInputs.ERP_BUDGET_DRAFT_CREATE.parse(args);
       const normalized=enterpriseBudgetCreateSchema.parse({title:input.title,description:input.description,periodStart:input.periodStart,periodEnd:input.periodEnd,currency:input.currency,scenarioCode:"BASE",ownerUserId:context.userId,lines:[{name:input.lineName,plannedAmount:input.plannedAmount}]});
@@ -119,6 +133,7 @@ async function executeEnterpriseActionTransaction(code: EnterpriseActionCode, ar
     const entitlements=await getOrganizationEntitlements(organizationId,tx);
     if(!entitlements?.limits.enterpriseAiActionDraftsEnabled||!await resolveEnterpriseActionTransactionAccess(tx,context.userId,organizationId,enterpriseActionModules[code],enterpriseActionAccessAction(code)))throw new Error("ENTERPRISE_ACTION_ACCESS_REVOKED");
     if(enterpriseActionOrganizationWide(code)&&(!["OWNER","ADMIN_ENTREPRISE","ADMIN_ENTERPRISE"].includes(member.role)||await retailFinanceReadSiteScope(organizationId,context.userId,"VIEW_SALES",tx)!==null))throw Error("ENTERPRISE_ACTION_ACCESS_REVOKED");
+    if(code==="ERP_PROCUREMENT_REPORT_GENERATE"&&!(await resolveEnterpriseModuleCapabilities({userId:context.userId,organizationId,moduleCode:"SUPPLIERS_PURCHASES",db:tx})).canRead)throw Error("ENTERPRISE_ACTION_ACCESS_REVOKED");
     const conversation=await tx.enterpriseAiConversation.findFirst({where:{id:context.conversationId!,organizationId,userId:context.userId,status:"ACTIVE",deletedAt:null,intelligenceProfileCode:null},select:{id:true}});
     const appSettings=await tx.appSetting.findUnique({where:{id:"global"},select:{chatbotEnabled:true,maintenanceMode:true}});
     if(!conversation||appSettings?.chatbotEnabled===false||appSettings?.maintenanceMode===true)throw new Error("ENTERPRISE_ACTION_ACCESS_REVOKED");

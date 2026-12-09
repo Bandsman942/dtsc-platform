@@ -7,7 +7,7 @@ if(process.env.CI!=="true"||!["localhost","127.0.0.1"].includes(db.hostname)||db
 const prisma=new PrismaClient();
 let allowed=true,failReceipt=false;
 const load=workflowTestLoader({
- "@/lib/prisma":{prisma:{
+ "@/lib/prisma":{prisma:new Proxy({
   $transaction:async(fn,options)=>prisma.$transaction(async tx=>{
    assert.equal(options.isolationLevel,Prisma.TransactionIsolationLevel.Serializable);
    // Inject failure at the receipt boundary, using the real business transaction.
@@ -17,11 +17,11 @@ const load=workflowTestLoader({
   organizationMember:prisma.organizationMember,
   enterpriseRetailSiteAssignment:prisma.enterpriseRetailSiteAssignment,
   enterpriseRetailConfiguration:prisma.enterpriseRetailConfiguration,
- }},
+ },{get(target,key){return key in target?Reflect.get(target,key):Reflect.get(prisma,key);}})},
  "@/lib/enterprise-ai/access":{getEnterpriseAiAccess:async()=>({canUseActionDrafts:allowed,role:"OWNER"})},
  "@/lib/enterprise/core-v2/access":{getEnterpriseCoreV2Access:async()=>({canCreate:allowed})},
  "@/lib/enterprise/common/access":{getEnterpriseCommonDomainAccess:async()=>({canWrite:allowed})},
- "@/lib/enterprise-sector-templates":{},
+ "@/lib/enterprise-sector-templates":{requireEnterpriseMembership:async(session,organizationId)=>prisma.organizationMember.findFirst({where:{organizationId,userId:session.userId,status:"ACTIVE",removedAt:null}})},
 });
 const {executeConfirmedEnterpriseActionAtomically:execute,executePreparedEnterpriseActionAtomically:executePrepared,prepareEnterpriseAction:preview,executeEnterpriseActionCandidate:unconfirmed}=load("@/lib/ai/tools/executors/enterprise-actions");
 const {hashAiToolArguments}=load("@/lib/ai/tools/security");
@@ -35,7 +35,7 @@ try{
  await prisma.enterpriseAiSetting.create({data:{organizationId:org.id,enabled:true,allowActionDrafts:true}});
  plan=await prisma.billingPlan.findUniqueOrThrow({where:{slug:"org-premium"}});
  await prisma.organizationSubscription.create({data:{organizationId:org.id,planId:plan.id,status:"ACTIVE",startedAt:new Date(Date.now()-60000),expiresAt:new Date(Date.now()+86400000)}});
- for(const moduleCode of ["AI_ASSISTANT","TASKS_OPERATIONS","INTERNAL_REQUESTS","MEETINGS","CRM_PIPELINE","CRM_CUSTOMERS","FINANCE_BUDGETS"])await prisma.enterpriseModule.create({data:{organizationId:org.id,moduleCode,labelFr:moduleCode,labelEn:moduleCode,moduleCategory:"QA",isEnabled:true,requiresPlanLevel:"BUSINESS"}});
+ for(const moduleCode of ["AI_ASSISTANT","TASKS_OPERATIONS","INTERNAL_REQUESTS","MEETINGS","CRM_PIPELINE","CRM_CUSTOMERS","FINANCE_BUDGETS","REPORTS","SUPPLIERS_PURCHASES"])await prisma.enterpriseModule.create({data:{organizationId:org.id,moduleCode,labelFr:moduleCode,labelEn:moduleCode,moduleCategory:"QA",isEnabled:true,requiresPlanLevel:"BUSINESS"}});
  assistant=await prisma.enterpriseAiAssistant.create({data:{organizationId:org.id}});
  conversation=await prisma.enterpriseAiConversation.create({data:{organizationId:org.id,assistantId:assistant.id,userId:user.id}});
  const ctx={userId:user.id,organizationId:org.id,conversationId:conversation.id,turnId:randomUUID(),session:{activeContext:"ORGANIZATION",activeOrganizationId:org.id,userId:user.id}};
@@ -150,6 +150,26 @@ try{
  await assert.rejects(executeStudio(budgetCode,budgetArgs,budgetConfirmation),/ENTERPRISE_ACTION_ACCESS_REVOKED|ENTERPRISE_ACTION_CREATE_DENIED/);
  await prisma.organizationMember.update({where:{id:member.id},data:{role:"OWNER"}});
  console.log("QA #1258 CRM and budget Studio: strict preview, source-confirmation binding, atomic effect/event/outbox/receipt rollback, duplicate protection, role/module revocation and replay PASS");
+ const reportCode="ERP_PROCUREMENT_REPORT_GENERATE";
+ const reportArgs={title:"QA purchases "+tag,description:"Authorized purchase summary",periodStart:"2026-12-01",periodEnd:"2026-12-31",currency:"CDF"};
+ const reportCount=()=>prisma.enterpriseReport.count({where:{organizationId:org.id}});
+ assert.equal(enterpriseActionInputs[reportCode].safeParse({...reportArgs,organizationId:"foreign"}).success,false);
+ assert.equal(enterpriseActionInputs[reportCode].safeParse({...reportArgs,periodEnd:"2028-01-01"}).success,false);
+ const reportPreview=await preview(reportCode,reportArgs,studioCtx);assert.equal(reportPreview.intendedStatus,"GENERATED");assert.equal(reportPreview.reportPublished,false);assert.equal(reportPreview.reportDateBasis,"UTC");
+ const rc=await confirm(reportCode,reportArgs,studioCtx,"PENDING");assert.equal(await reportCount(),0);
+ await assert.rejects(executeStudio(reportCode,reportArgs,rc),/Aucune donnée exploitable/);assert.equal(await reportCount(),0);
+ for(const [reference,currency,total,createdAt,status] of [["A","CDF","12.34","2026-12-31T23:59:59.999Z","DRAFT"],["B","CDF","20.01","2026-12-01T00:00:00.000Z","DRAFT"],["C","USD","99.00","2026-12-15T00:00:00.000Z","DRAFT"],["D","CDF","88.00","2027-01-01T00:00:00.000Z","DRAFT"]])await prisma.enterprisePurchase.create({data:{organizationId:org.id,reference:"QA-"+reference,title:"QA "+reference,currency,totalAmount:total,subtotalAmount:total,status,requestedByUserId:user.id,createdByUserId:user.id,createdAt:new Date(createdAt)}});
+ const beforeReportEvents=await eventCount(),beforeReportOutbox=await outboxCount();
+ failReceipt=true;await assert.rejects(executeStudio(reportCode,reportArgs,rc),/QA_RECEIPT_FAILURE/);failReceipt=false;
+ assert.equal(await reportCount(),0);assert.equal(await eventCount(),beforeReportEvents);assert.equal(await outboxCount(),beforeReportOutbox);
+ await prisma.enterpriseModule.update({where:{organizationId_moduleCode:{organizationId:org.id,moduleCode:"SUPPLIERS_PURCHASES"}},data:{isEnabled:false}});
+ await assert.rejects(executeStudio(reportCode,reportArgs,rc),/ENTERPRISE_ACTION_CREATE_DENIED|ENTERPRISE_ACTION_ACCESS_REVOKED/);
+ await prisma.enterpriseModule.update({where:{organizationId_moduleCode:{organizationId:org.id,moduleCode:"SUPPLIERS_PURCHASES"}},data:{isEnabled:true}});
+ const reportReceipt=await executeStudio(reportCode,reportArgs,rc);const report=await prisma.enterpriseReport.findUniqueOrThrow({where:{id:reportReceipt.result.entityId}});
+ assert.equal(report.status,"GENERATED");assert.equal(report.reportType,"PROCUREMENT_SUMMARY");assert.equal(report.generatedByUserId,user.id);assert.deepEqual(report.snapshotJson.data.byStatus,[{currency:"CDF",status:"DRAFT",amount:"32.35",count:2}]);
+ assert.equal(await eventCount(),beforeReportEvents+1);assert.equal(await outboxCount(),beforeReportOutbox+1);
+ assert.equal(report.periodEnd.toISOString(),"2026-12-31T23:59:59.999Z");assert.equal((await executeStudio(reportCode,reportArgs,rc)).replayed,true);assert.equal(await reportCount(),1);assert.equal(await prisma.enterprisePurchase.count({where:{organizationId:org.id}}),4);
+ console.log("QA #1258 procurement report: canonical data, inclusive UTC boundaries, single currency, no data refusal, source revocation, atomic rollback, replay PASS");
  allowed=false;await assert.rejects(execute("ERP_TASK_CREATE",args,ctx,c.id),/ENTERPRISE_ACTION_AI_ACCESS_DENIED/);allowed=true;
  await prisma.enterpriseModule.update({where:{organizationId_moduleCode:{organizationId:org.id,moduleCode:"TASKS_OPERATIONS"}},data:{isEnabled:false}});
  await assert.rejects(execute("ERP_TASK_CREATE",args,ctx,c.id),/ENTERPRISE_ACTION_ACCESS_REVOKED/);
@@ -171,7 +191,7 @@ try{
  assert.equal(await count(),2);
  console.log("QA #1252 actual PostgreSQL serializable action: task/request, rollback of effect + receipt + confirmation, replay, cancellation, expiry, revocation PASS (outer authorization stub; actual transactional module, plan, role, restriction and conversation checks)");
 }finally{
- if(org){await prisma.enterpriseDomainEvent.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseOperationalEvent.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseLead.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBusinessPartyRole.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBusinessParty.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBudgetLine.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBudget.deleteMany({where:{organizationId:org.id}});await prisma.aiToolExecution.deleteMany({where:{organizationId:org.id}});await prisma.aiToolConfirmation.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseCoreEvent.deleteMany({where:{organizationId:org.id}}).catch(()=>{});await prisma.enterpriseTask.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseRequest.deleteMany({where:{organizationId:org.id}});await prisma.organization.delete({where:{id:org.id}});}
+ if(org){await prisma.enterpriseDomainEvent.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseOperationalEvent.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseReport.deleteMany({where:{organizationId:org.id}});await prisma.enterprisePurchase.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseLead.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBusinessPartyRole.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBusinessParty.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBudgetLine.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBudget.deleteMany({where:{organizationId:org.id}});await prisma.aiToolExecution.deleteMany({where:{organizationId:org.id}});await prisma.aiToolConfirmation.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseCoreEvent.deleteMany({where:{organizationId:org.id}}).catch(()=>{});await prisma.enterpriseTask.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseRequest.deleteMany({where:{organizationId:org.id}});await prisma.organization.delete({where:{id:org.id}});}
  if(user)await prisma.user.delete({where:{id:user.id}});
  await prisma.$disconnect();
 }
