@@ -460,8 +460,8 @@ export async function listEnterpriseModuleConfigurationIssues(organizationId: st
 }
 // Read the exact canonical permission snapshot inside the business transaction.
 // No provisioning, caching or separate connection is used.
-export async function resolveEnterpriseActionTransactionAccess(db:Prisma.TransactionClient,userId:string,organizationId:string,moduleCode:string){
+export async function resolveEnterpriseActionTransactionAccess(db:Prisma.TransactionClient,userId:string,organizationId:string,moduleCode:string,action:"submit"|"write"="submit"){
   const snapshot=await getEnterpriseAccessSnapshot(userId,organizationId,db);
   if(!snapshot)return false;
-  return resolveFromSnapshot(snapshot,"AI_ASSISTANT","read").allowed&&resolveFromSnapshot(snapshot,moduleCode,"submit").allowed;
+  return resolveFromSnapshot(snapshot,"AI_ASSISTANT","read").allowed&&resolveFromSnapshot(snapshot,moduleCode,action).allowed;
 }

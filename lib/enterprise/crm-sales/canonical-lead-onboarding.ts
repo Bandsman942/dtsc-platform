@@ -209,14 +209,17 @@ export async function createCanonicalLeadOnboarding(
   actorUserId: string,
   input: CanonicalLeadOnboardingInput,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(tx => createCanonicalLeadOnboardingInTransaction(tx, organizationId, actorUserId, input));
+}
+
+/** Shared canonical onboarding; the caller owns the transaction and authorization. */
+export async function createCanonicalLeadOnboardingInTransaction(tx:Tx,organizationId:string,actorUserId:string,input:CanonicalLeadOnboardingInput){
     await assertActiveClientOrganization(tx, organizationId);
     const party = input.mode === "EXISTING"
       ? await commercialParty(tx, organizationId, input.businessPartyId)
       : await createProspectPartyTx(tx, organizationId, actorUserId, input);
     const lead = await createLeadForPartyTx(tx, organizationId, actorUserId, party, input.lead);
     return { party, lead };
-  });
 }
 
 export async function createCanonicalLeadFromLegacyInput(

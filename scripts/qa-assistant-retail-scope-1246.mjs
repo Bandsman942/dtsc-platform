@@ -76,7 +76,11 @@ console.log("QA #1246: Studio navigation and responsive dialog static contract P
 
 const cash = finance.slice(finance.indexOf("async function cash("), finance.indexOf("async function bank("));
 assert.match(cash, /retailFinanceReadSiteScope\(organizationId, context.userId, "CLOSE_CASH", tx\)/);
-assert.match(cash, /siteId: \{ in: visibleSites \}/);
+assert.match(cash, /visibleSites!==null&&!visibleSites\.includes\(args\.siteId\)/);
+assert.match(cash, /organizationId,status:"ACTIVE",archivedAt:null/);
+assert.match(cash, /const selectedSites=args\.siteId\?\[args\.siteId\]:visibleSites/);
+assert.match(cash, /siteId: \{ in: selectedSites \}/);
+assert.match(cash, /if \(selectedSites !== null\)/);
 assert.match(cash, /findMany\(\{\s*where,/);
 assert.match(cash, /cashSessionSummaries\(tx, organizationId, where\)/);
 assert.match(cash, /scope: "AUTHORIZED_SITES", sessions, sessionAnalytics, accounts: null, flow: null/);

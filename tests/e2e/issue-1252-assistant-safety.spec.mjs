@@ -7,7 +7,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
  if(!["localhost","127.0.0.1"].includes(dbUrl.hostname)||dbUrl.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org")throw Error("Isolated synthetic acceptance required");
  test.setTimeout(90000);
  const db=new PrismaClient(),owner=await browser.newContext(),outsider=await browser.newContext();
- let conversation,message,qaSite,qaCashChart,qaCashLedger,qaCashAccount,qaCashSession,priorCashModule;
+ let conversation,message,qaSite,qaCashChart,qaCashLedger,qaCashAccount,qaCashSession,priorCashModule,priorBudgetModule;
  const headers={origin:base,referer:base+"/dashboard"};
  try{
   await db.enterpriseModule.upsert({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"AI_ASSISTANT"}},update:{isEnabled:true},create:{organizationId:org,moduleCode:"AI_ASSISTANT",labelFr:"Assistant QA",labelEn:"QA assistant",moduleCategory:"INTELLIGENCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
@@ -153,6 +153,9 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   await db.enterpriseModule.update({where:cashModuleKey,data:{isEnabled:false}});
   expect((await owner.request.post(researchUrl,{headers,data:cashPlan})).status()).toBe(403);
   await db.enterpriseModule.update({where:cashModuleKey,data:{isEnabled:true}});
+  const budgetModuleKey={organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_BUDGETS"}};
+  priorBudgetModule=await db.enterpriseModule.findUnique({where:budgetModuleKey});
+  await db.enterpriseModule.upsert({where:budgetModuleKey,update:{isEnabled:true},create:{organizationId:org,moduleCode:"FINANCE_BUDGETS",labelFr:"Budgets QA",labelEn:"QA budgets",moduleCategory:"FINANCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
   const page=await owner.newPage();
   try{
     await page.setViewportSize({width:390,height:844});
@@ -192,6 +195,40 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
     await dialog.getByRole("button",{name:confirm}).click();
     await expect(panel.locator("[data-action-receipt]")).toBeVisible();
     expect(await db.enterpriseTask.count({where:{organizationId:org,title:uiTitle}})).toBe(1);
+
+    const budgetTitle="QA1258 budget "+message.id,prospectName="QA1258 prospect "+message.id;
+    const chooseAction=panel.getByLabel(/Type d.action|Action type/);
+    const verify=async()=>{await panel.getByRole("button",{name:/Vérifier et prévisualiser|Check and preview/}).click();await expect(panel.getByRole("heading",{name:/Aperçu exact|Exact action preview/})).toBeVisible();};
+    const confirmUi=async()=>{await panel.getByRole("button",{name:/Préparer la validation|Prepare approval/}).click();await panel.getByRole("button",{name:confirm}).click();await expect(dialog).toContainText(/workflows configurés|configured workflows/);await dialog.getByRole("button",{name:confirm}).click();await expect(panel.locator("[data-action-receipt]")).toBeVisible();};
+    await chooseAction.selectOption("ERP_CRM_PROSPECT_CREATE");
+    await panel.getByLabel(/Nom légal|Legal name/).fill(prospectName);
+    await panel.getByLabel(/Notes de prospection|Prospecting notes/).fill("QA prospect without contacts");
+    await panel.getByLabel(/Type de tiers|Party type/).selectOption("ORGANIZATION");
+    await verify();
+    expect(await db.enterpriseLead.count({where:{organizationId:org,legalName:prospectName}})).toBe(0);
+    await confirmUi();
+    const prospect=await db.enterpriseLead.findFirstOrThrow({where:{organizationId:org,legalName:prospectName}});
+    expect(prospect.status).toBe("NEW");expect(prospect.ownerUserId).toBe(ownerUser.id);
+    const prospectParty=await db.enterpriseBusinessParty.findUniqueOrThrow({where:{id:prospect.businessPartyId},include:{roles:true}});
+    expect(prospectParty.roles.map(r=>r.roleCode)).toEqual(["PROSPECT"]);
+    await chooseAction.selectOption("ERP_BUDGET_DRAFT_CREATE");
+    await panel.getByLabel(/Titre|Title/).fill(budgetTitle);
+    await panel.getByLabel(/Description/).fill("QA draft without commitment");
+    await panel.getByLabel(/Début de période|Period start/).fill("2026-12-01");
+    await panel.getByLabel(/Fin de période|Period end/).fill("2026-12-31");
+    await panel.getByLabel(/Libellé de la ligne|Budget line name/).fill("QA budget line");
+    await panel.getByLabel(/Devise ISO|ISO currency/).fill("CDF");
+    await panel.getByLabel(/Montant prévisionnel|Planned amount/).fill("123,45");
+    await verify();
+    expect(await db.enterpriseBudget.count({where:{organizationId:org,title:budgetTitle}})).toBe(0);
+    await confirmUi();
+    const newBudget=await db.enterpriseBudget.findFirstOrThrow({where:{organizationId:org,title:budgetTitle},include:{lines:true}});
+    expect(newBudget.status).toBe("DRAFT");expect(newBudget.ownerUserId).toBe(ownerUser.id);expect(newBudget.lines).toHaveLength(1);
+    expect(newBudget.lines[0].plannedAmount.toFixed(2)).toBe("123.45");
+    expect(await db.enterpriseBudgetCommitment.count({where:{organizationId:org,budgetLineId:newBudget.lines[0].id}})).toBe(0);
+    expect(await db.enterpriseDomainEvent.count({where:{organizationId:org,entityId:newBudget.id,eventType:"ENTERPRISE_BUDGET_CREATED"}})).toBe(1);
+    console.log("QA1258 CRM and budget browser approval PASS: canonical party and NEW lead, DRAFT budget, exact amount, no commitment, one outbox");
+
   }finally{await page.close();}
   await db.enterpriseAiConversation.update({where:{id:conversation.id},data:{intelligenceProfileCode:"FINANCE"}});
   const preview=await owner.request.post(base+"/api/chat/v2?operation=enterprise-action-preview",{headers,data:{messageId:message.id,toolCode:"ERP_TASK_CREATE",arguments:{title:"QA task",description:"Synthetic QA",priority:"NORMAL"}}});
@@ -199,6 +236,21 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   expect((await submit("prepare")).status()).toBe(403);
   expect(await db.enterpriseTask.count({where:{organizationId:org,title:"QA task"}})).toBe(0);
  }finally{
+
+  if(message){
+    const prospects=await db.enterpriseLead.findMany({where:{organizationId:org,legalName:"QA1258 prospect "+message.id},select:{id:true,businessPartyId:true}});
+    const parties=prospects.map(row=>row.businessPartyId).filter(Boolean);
+    const budgets=await db.enterpriseBudget.findMany({where:{organizationId:org,title:"QA1258 budget "+message.id},select:{id:true}});
+    const entityIds=[...prospects.map(row=>row.id),...parties,...budgets.map(row=>row.id)];
+    await db.enterpriseDomainEvent.deleteMany({where:{organizationId:org,entityId:{in:entityIds}}});
+    await db.enterpriseOperationalEvent.deleteMany({where:{organizationId:org,entityId:{in:entityIds}}});
+    await db.enterpriseLead.deleteMany({where:{organizationId:org,id:{in:prospects.map(row=>row.id)}}});
+    await db.enterpriseBusinessPartyRole.deleteMany({where:{organizationId:org,businessPartyId:{in:parties}}});
+    await db.enterpriseBusinessParty.deleteMany({where:{organizationId:org,id:{in:parties}}});
+    await db.enterpriseBudgetLine.deleteMany({where:{organizationId:org,budgetId:{in:budgets.map(row=>row.id)}}});
+    await db.enterpriseBudget.deleteMany({where:{organizationId:org,id:{in:budgets.map(row=>row.id)}}});
+  }
+  if(priorBudgetModule!==undefined){const where={organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_BUDGETS"}};if(priorBudgetModule)await db.enterpriseModule.update({where,data:{isEnabled:priorBudgetModule.isEnabled}});else await db.enterpriseModule.deleteMany({where:{organizationId:org,moduleCode:"FINANCE_BUDGETS"}});}
   if(qaCashSession){await db.enterpriseCashMovement.deleteMany({where:{organizationId:org,cashSessionId:qaCashSession.id}});await db.enterpriseCashSession.deleteMany({where:{organizationId:org,id:qaCashSession.id}});}
   if(qaCashAccount)await db.enterpriseFinancialAccount.deleteMany({where:{organizationId:org,id:qaCashAccount.id}});
   if(qaCashLedger)await db.enterpriseLedgerAccount.deleteMany({where:{organizationId:org,id:qaCashLedger.id}});

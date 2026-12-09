@@ -119,7 +119,11 @@ async function validateBudgetLines(tx: Tx, organizationId: string, currency: str
 }
 
 export async function createEnterpriseBudget(organizationId: string, actorUserId: string, input: EnterpriseBudgetCreateInput) {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(tx=>createEnterpriseBudgetInTransaction(tx,organizationId,actorUserId,input));
+}
+
+/** Shared canonical draft creation; the caller owns authorization and transaction. */
+export async function createEnterpriseBudgetInTransaction(tx:Tx,organizationId:string,actorUserId:string,input:EnterpriseBudgetCreateInput){
     await requireActiveEnterpriseMember(tx, organizationId, actorUserId);
     const departmentId = await requireEnterpriseDepartment(tx, organizationId, input.departmentId);
     const ownerUserId = await requireOptionalMember(tx, organizationId, input.ownerUserId || actorUserId);
@@ -153,13 +157,13 @@ export async function createEnterpriseBudget(organizationId: string, actorUserId
       entityType: "EnterpriseBudget",
       entityId: budget.id,
       eventType: "ENTERPRISE_BUDGET_CREATED",
+      preferOperationalOutbox: true,
       summary: "Budget créé en brouillon.",
       actorUserId,
       toStatus: "DRAFT",
       metadata: { currency: budget.currency, lineCount: lines.length, scenarioCode: budget.scenarioCode, versionNumber: budget.versionNumber },
     });
     return getBudgetPosition(tx, organizationId, budget.id);
-  });
 }
 
 export async function updateEnterpriseBudget(organizationId: string, budgetId: string, actorUserId: string, input: EnterpriseBudgetUpdateInput) {
