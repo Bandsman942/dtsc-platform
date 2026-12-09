@@ -1,3 +1,8 @@
+## 2026-12-09 — v1.27.5 — Studio privé #1258 (candidat)
+
+- Incrément 1 : édition par blocs (déplacement/duplication), signature textuelle des présentations dans le PPTX natif, formulaires privés e-mail/heure/choix multiples, aide et progression.
+- Voir docs/changelog/2026-12-09-studio-1258-candidate.md. Périmètre #1258 non clôturé, aucun déploiement.
+
 ## 2026-12-09 — v1.27.4 — Vérité des releases IA #1259 (candidat)
 
 - Distingue build candidat, release Production confirmée et notes historiques ; la confirmation repose sur version et SHA complets, pas le seul numéro de package.

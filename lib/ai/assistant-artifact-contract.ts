@@ -177,6 +177,7 @@ export const ARTIFACT_PRESENTATION_THEMES = {
 
 const deckSchema=z.strictObject({
   theme: z.enum(["classic", "briefing", "contrast"]).optional(),
+  branding: z.string().trim().min(1).max(80).refine(v=>!/[\u0000-\u001f\u007f]/.test(v)).optional(),
   slides:z.array(z.strictObject({
   title:z.string().min(1).max(80).refine(v=>!!v.trim()&&!/[\r\n\t]/.test(v)),
   lines:z.array(z.string().min(1).max(100).refine(v=>!!v.trim()&&!/[\r\n\t]/.test(v))).min(1).max(5),
@@ -192,6 +193,7 @@ export function readArtifactDeck(content: string): { prefix: string; suffix: str
   try {
     const parsed = deckSchema.safeParse(JSON.parse(lines.slice(startLine + 1, endLine).join("\n")));
     if (!parsed.success) return null;
+    if(parsed.data.branding)assertArtifactXmlText(parsed.data.branding);
     for (const slide of parsed.data.slides) {
       assertArtifactXmlText(slide.title);
       slide.lines.forEach(assertArtifactXmlText);
@@ -256,7 +258,7 @@ export function artifactPptxEntries(version:ArtifactVersion){
   push("ppt/theme/theme1.xml",xmlHeader+'<a:theme xmlns:a="'+aNs+'" name="DTSC"><a:themeElements><a:clrScheme name="DTSC">'+palette.map(([key,value])=>'<a:'+key+'><a:srgbClr val="'+value+'"/></a:'+key+'>').join("")+'</a:clrScheme><a:fontScheme name="DTSC">'+fontSet("majorFont")+fontSet("minorFont")+'</a:fontScheme><a:fmtScheme name="DTSC"><a:fillStyleLst>'+themeFill.repeat(3)+'</a:fillStyleLst><a:lnStyleLst>'+[6350,12700,19050].map(w=>'<a:ln w="'+w+'">'+themeFill+'</a:ln>').join("")+'</a:lnStyleLst><a:effectStyleLst>'+('<a:effectStyle><a:effectLst/></a:effectStyle>').repeat(3)+'</a:effectStyleLst><a:bgFillStyleLst>'+themeFill.repeat(3)+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>');
   slides.forEach((slide,i)=>{
     const name="slide"+(i+1);
-    const shapes=slideShape(2,"Title",650000,450000,10892000,1200000,[slide.title],3000,theme.title,true)+slideShape(3,"Body",650000,1850000,10892000,4000000,slide.lines,2200,theme.body)+slideShape(4,"Footer",650000,6200000,10892000,350000,["DTSC Platform · v"+version.revision+" · "+(i+1)+"/"+slides.length],1100,theme.accent);
+    const shapes=slideShape(2,"Title",650000,450000,10892000,1200000,[slide.title],3000,theme.title,true)+slideShape(3,"Body",650000,1850000,10892000,4000000,slide.lines,2200,theme.body)+slideShape(4,"Footer",650000,6200000,10892000,350000,[(parsed.deck.branding??"DTSC Platform")+" · v"+version.revision+" · "+(i+1)+"/"+slides.length],1100,theme.accent);
     push("ppt/slides/"+name+".xml",xmlHeader+'<p:sld'+namespaces+'><p:cSld><p:bg><p:bgPr>'+solid(theme.background)+'<a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+shapes+'</p:spTree></p:cSld>'+override+'</p:sld>');
     push("ppt/slides/_rels/"+name+".xml.rels",rels([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"]]));
   });

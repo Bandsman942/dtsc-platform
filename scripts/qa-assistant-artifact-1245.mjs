@@ -303,3 +303,5 @@ assert.equal(artifactFormSchema.safeParse(boundedForm("date","2027-02-28",{minim
 assert.equal(artifactFormSchema.safeParse(boundedForm("text","abc",{maxLength:2})).success,false);
 assert.equal(artifactFormSchema.safeParse(boundedForm("boolean","yes",{maximum:"1"})).success,false);
 console.log("QA #1252 exact private form constraints: 8 assertions PASS");
+
+await import("./qa-assistant-studio-1258.mjs");
