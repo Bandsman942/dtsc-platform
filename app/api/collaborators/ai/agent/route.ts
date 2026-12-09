@@ -95,7 +95,7 @@ export async function POST(req: Request) {
     "Ne lis aucune autre conversation et n’invente aucun message absent du contexte fourni.",
     "N’envoie jamais de message à la place de l’utilisateur. Toute mutation éventuelle doit rester soumise aux contrôles et confirmations du Tool Gateway.",
     "N’essaie jamais de t’auto-confirmer et ne crée jamais de boucle agent-agent.",
-    buildLanguageInstruction(locale),
+    await buildLanguageInstruction(locale),
   ].join("\n");
 
   try {

@@ -255,7 +255,7 @@ export async function POST(req: Request) {
       role: "user" as const,
       content: [
         "Politique commune de langue, présentation et actualité produit DTSC.",
-        buildLanguageInstruction(user.locale || "fr"),
+        await buildLanguageInstruction(user.locale || "fr"),
         "",
         "Capacités réellement accessibles dans le contexte actif de l'utilisateur.",
         permissionContext,

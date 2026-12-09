@@ -1,3 +1,8 @@
+## 2026-12-09 — v1.27.4 — Vérité des releases IA #1259 (candidat)
+
+- Distingue build candidat, release Production confirmée et notes historiques ; la confirmation repose sur version et SHA complets, pas le seul numéro de package.
+- Réconciliation de 196 notes historiques et 72 releases officielles. Les limites métier restent visibles et aucun accès opérationnel n'est déduit des notes.
+
 ## 2026-12-09 — v1.27.3 — Hotfix #1252 (candidat)
 
 - Studio compact, reprise privée des brouillons, formatage multi-paragraphes et tableur interactif.
@@ -9,12 +14,14 @@
 - Candidat non certifié intégralement : autres adaptateurs et fonctions avancées selon le périmètre #1252, CI distante et OWNER_E2E obligatoires.
 
 ## 2026-12-08 — v1.27.2 — Hotfix #1255 (candidat)
+> Statut historique — note incluse dans la release Production v1.27.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.27.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 - Stabilisation du rail de conversations, scroll indépendant, pied de menu séparé et retour ERP.
 - Mode immersif mobile, compositeur compact en bas et actions rapides repositionnées.
 - QA1255 : données volumineuses, huit largeurs, scroll et géométrie.
 - Aucun changement métier ou migration. OWNER_E2E obligatoire.
 
 ## 2026-12-08 — v1.27.1 — Hotfix #1253 : harnais IA Assistant Entreprise (candidat)
+> Statut historique — note incluse dans la release Production v1.27.1 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.27.1 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Sidebar de conversation rétractable sur desktop, menu mobile via Dialog partagé, navigation persistante entre Chat, Sources, Historique, Usage et Paramètres.
 - Accueil conversationnel avec composer canonique centré et suggestions existantes ; aucune nouvelle capacité IA.
@@ -22,6 +29,7 @@
 - Aucun changement de route, Prisma, entitlement, RBAC ou moteur. Recette navigateur et validation propriétaire requises.
 
 ## 2026-12-06 — v1.27.0 — Enterprise Intelligence & AI Studio Premium (candidat en développement)
+> Statut historique — note incluse dans la release Production v1.27.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.27.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Certification (candidat)
 - Correction de la fixture UX-06 : compte ERP autorisé, session réelle, refus explicite du non-membre, limites visuelles et WCAG inchangées.
@@ -46,233 +54,286 @@
 Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix #1246](HOTFIX_1246_ENTERPRISE_INTELLIGENCE_STUDIO.md).
 
 ## 2026-12-05 — v1.26.0 — Mémoire volontaire (candidat)
+> Statut historique — note incluse dans la release Production v1.26.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Ajouté
 - Note personnelle ou professionnelle privée, consultable, modifiable et supprimable, avec insertion explicite dans un brouillon vide.
 
 ## 2026-12-05 — v1.26.0 — Partage de versions (candidat)
+> Statut historique — note incluse dans la release Production v1.26.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Ajouté
 - Partage explicite d’une copie textuelle enregistrée dans un groupe privé admissible, avec contrôle des destinataires et journalisation.
 
 ## 2026-12-05 — v1.26.0 — Présentations (candidat)
+> Statut historique — note incluse dans la release Production v1.26.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Ajouté
 - Studio de diapositives textuelles versionnées et export PowerPoint natif éditable.
 
 ## 2026-12-05 — v1.26.0 — Tableaux éditables (candidat)
+> Statut historique — note incluse dans la release Production v1.26.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Ajouté
 - Modifiez les cellules, en-têtes et lignes des tableaux structurés directement dans le Studio, puis enregistrez une version et exportez-la en Excel.
 
 ## 2026-12-05 — v1.26.0 — PDF et édition assistée (candidat)
+> Statut historique — note incluse dans la release Production v1.26.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Ajouté
 - Export PDF textuel paginé, barre de mise en forme et aperçu, comparaison de couverture des recherches publiques.
 
 ## 2026-12-05 — v1.26.0 — Recherche entreprise et exports (candidat)
+> Statut historique — note incluse dans la release Production v1.26.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Ajouté
 - Recherche publique contrôlée dans le Studio Entreprise, Word natif éditable et export Excel des tableaux structurés sauvegardés.
 
 ## 2026-12-05 — v1.26.0 — Recherche publique structurée (candidat)
+> Statut historique — note incluse dans la release Production v1.26.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Ajouté
 - Le Studio personnel propose deux recherches publiques confirmées, avec résultats réels du gateway Brave, états partiels et rapport éditable à enregistrer. Les extraits ne sont pas des faits vérifiés.
 
 ## 2026-12-05 — v1.26.0 — Sources et preuves (candidat)
+> Statut historique — note incluse dans la release Production v1.26.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Ajouté
 - Consultez les références documentaires associées à une réponse de l’assistant Entreprise dans le Studio : versions concordantes ou modifiées, dates de vérification et sources indisponibles selon vos droits actuels.
 
 ## 2026-12-05 — v1.26.0 — Mes collaborateurs (candidat)
+> Statut historique — note incluse dans la release Production v1.26.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Corrigé
 - Édition multiligne des messages avec aperçu et conservation des marqueurs, éditeur visuel lorsque la conversion est fidèle. Images jointes affichées directement dans le fil, agrandissement et réessai, sans exposer les médias à des utilisateurs non autorisés.
 
 ## 2026-12-05 — v1.26.0 — Hotfix 3 (candidat)
+> Statut historique — note incluse dans la release Production v1.26.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Ajouté
 - Studio de documents privé : depuis une réponse enregistrée de chaque assistant, créer une copie de travail textuelle, enregistrer des versions et relire/exporter une version en Markdown, texte ou JSON. L'historique source demeure intact.
 
 ## 2026-12-05 — #1244 Livraison essentielle (DRAFT)
+> Statut historique — note incluse dans la release Production v1.25.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.25.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Compositeur des assistants à hauteur adaptative et réutilisation d'une question enregistrée comme nouveau brouillon modifiable, sans écraser l'historique. Sélecteur calendrier déterministe et recette navigateur étendue.
 
 ## 2026-12-05 — #1244 Réconciliation manuelle de l’historique (DRAFT)
+> Statut historique — note incluse dans la release Production v1.25.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.25.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Les deux assistants distinguent arrêt local, fin confirmée et état inconnu ; une relecture explicite de l'historique évite un renvoi automatique. Garde des réponses tardives, libellés FR/EN. Pas de garantie de reprise fournisseur durable.
 
 ## 2026-12-05 — #1244 Stabilisation calendrier et recette navigateur (DRAFT)
+> Statut historique — note incluse dans la release Production v1.25.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.25.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Validation des dates civiles sans conversion naïve UTC ; tests limites grégoriennes. Ajout d'une recette navigateur authentifiée des dix widgets dans les deux assistants avec données synthétiques isolées. Certification réelle encore requise.
 
 ## 2026-12-05 — #1244 Rich Response Engine v2 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.25.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.25.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Calendrier mensuel avec sélection de date locale, diagrammes linéaires, comparateurs multicritères, formules MathML bornées et aperçus de texte repliables. Dix types de présentation en lecture seule au total, sans mutation ni promesse d'action.
 - Tests de calendrier et de schémas étendus, langues FR/EN. CI et OWNER_E2E requis.
 
 ## 2026-12-05 — #1244 Rich Response Engine v1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.25.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.25.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Rendu partagé des blocs de présentation IA bornés : KPI, graphiques en barres signés, tableaux défilants, chronologies et alertes. Données en lecture seule, vérification à la source explicite, Markdown historique conservé ; aucune action ou agrégation automatique.
 - QA de validation et sécurité ajoutée ; CI et recette navigateur des deux assistants requises. Les autres types de widgets et fonctionnalités du Hotfix 2 restent ouverts.
 
 ## 2026-12-05 — #1244 Protocole de réponse assistant v1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.25.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.25.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Négociation NDJSON versionnée pour les deux harnais, delta textuel inerte et terminal serveur après persistance/audit, compatibilité text/plain. Flux incomplet, événement invalide, interruption et échec ne sont plus traités comme une fin normale par le lecteur v1.
 - QA protocole renforcée. CI et recette authentifiée requises ; reprise durable, variantes, multimodal et widgets restent en développement.
 
 ## 2026-12-05 — #1244 Mes collaborateurs : composer et tableaux (DRAFT)
+> Statut historique — note incluse dans la release Production v1.25.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.25.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Actions dans le flux normal sans superposition, formatage repliable, saisie d'une ligne puis croissance à 144px maximum et scroll interne. Tableaux à largeur intrinsèque défilant dans la bulle.
 - QA #295 et Rich Messenger renforcées. CI et OWNER_E2E requis. Version candidate 1.25.0 (SemVer de la PR feat), sans livraison Production.
 
 ## 2026-12-05 — #1244 harnais interactifs IA (DRAFT)
+> Statut historique — note incluse dans la release Production v1.25.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.25.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Ouverture du Hotfix 2 : lecteur UTF-8 commun aux deux assistants, arrêt local explicite du flux via AbortController, conservation des réponses partielles et brouillons mémoire par conversation. L'arrêt client ne constitue pas un accusé de cancellation serveur ; une relecture de l'historique peut être nécessaire. Aucun stockage navigateur durable des prompts.
 - Première tranche en cours de certification ; protocole d'événements typés, moteur de widgets interactifs, multimodal, variantes, reprise et certification complète restent dans #1244.
 
 ## 2026-12-05 — #1243 reçu de session navigateur (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - La connexion UI réelle réussit sur `05bb2878`, mais Chromium libère sa réponse lors de la navigation. La recette exige maintenant une session enregistrée courante via le GET serveur protégé après navigation, sans simuler la connexion ni changer la sécurité.
 - Isolation du budget Redis jetable entre les tests ERP (onze connexions au total, huit autorisées par IP/fenêtre), avec gardes CI/loopback/base/organisation/jeton strictes ; aucun changement de la limite du produit ni des données métier.
 - Alignement de la recette département sur les noms accessibles avec aides et vérification de l'ouverture automatique du détail après création, avant de conserver le parcours liste → détail → désactivation.
 
 ## 2026-12-05 — #1243 alignement de la recette ERP sur la connexion sécurisée (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Après réussite de Rich Messenger, Time et des lectures ERP sur `935f3077` (run 47532631080), correction du helper historique : identifiants complets, découverte explicite des espaces, choix de l'espace et vérification du reçu de connexion. Aucun comportement produit ni contrôle de sécurité modifié ; nouvelle CI requise.
 
 ## 2026-12-04 — #1243 recette native IA (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Ajout de tests d'intégration réels Time MCP et lectures ERP natives, reçus PostgreSQL, isolation, outils désactivés et séparation des devises ; preuve de synthèse fournisseur et Brave live distincte.
 
 ## 2026-12-04 — #1243 correction du build de recette (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Alignement du build navigateur authentifié sur le contrat CI Quality déjà obligatoire (8 GiB, non-duplication TypeScript/ESLint), après OOM du checker à 6 GiB. Aucun test fonctionnel retiré.
 
 ## 2026-12-04 — #1243 formules bornées (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Formules MathML à grammaire fermée, bouton d'insertion et recette enrichie. Aucun moteur LaTeX complet.
 
 ## 2026-12-04 — #1243 brouillons privés (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Sauvegarde/restauration/suppression explicites du texte par membership, migration additive, conflit de version et contrôle d'accès, test navigateur étendu.
 
 ## 2026-12-04 — #1243 durcissement de la recette (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Contrat transversal de non-rejeu étendu aux sites d'exécution autorisés, lecture de risque Télécom incluse et réduction des lectures répétées. Validation CI requise.
 
 ## 2026-12-04 — #1243 édition visuelle (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Mode visuel restreint dans la primitive RichTextEditor existante, conversion textuelle bornée et confirmation explicite, sans persistance HTML. Recette navigateur étendue.
 
 ## 2026-12-04 — #1243 recette navigateur (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Ajout de la recette Rich Messenger authentifiée sur tenant synthétique et branchement au job CI existant pour les PR collaboration. Aucun résultat E2E affirmé.
 
 ## 2026-12-04 — #1243 tranche 6 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Palette textuelle limitée et collage enrichi conservateur via template inerte, fallback texte. Aucun changement de seuil de performance stock.
 
 ## 2026-12-04 — #1243 tranche 5 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Soulignage, surlignage, checklist, annuler/rétablir ; durcissement des recherches Brave et de la détection horaire. Recette et certification encore nécessaires.
 
 ## 2026-12-04 — #1243 tranche 4 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Aperçu partagé avec le rendu des messages, éditeur visuel borné de tableaux et validation de taille, numérotation conservée. Le moteur d'édition riche complet et la certification restent à terminer.
 
 ## 2026-12-04 — #1243 tranche 3 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Reçus structurés des lectures planifiées, QA de non-rejeu renforcée ; brouillons par discussion, rejet des résultats obsolètes et commandes titres/listes/citations/code. Certification en attente.
 
 ## 2026-12-04 — #1243 tranche 2 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Plan initial de lectures métier autorisées pour les diagnostics de risque, commandes de mise en forme et collage TSV borné, corrections de récupération réseau entreprise et collaboration. Recette complète toujours requise.
 
 ## 2026-12-04 — #1243 Conversational Experience, fondations (DRAFT, candidat v1.24.9)
+> Statut historique — note incluse dans la release Production v1.24.9 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Première tranche : reconnaissance d'une question d'actualité publique, récupération de l'état du chat après une interruption réseau, rendu conservateur de tableaux et emphases dans les messages existants. Pas de migration, pas de nouveaux droits, pas de certification live. Hotfix 1 incomplet ; voir le contrat conversationnel.
 
 ## 2026-12-04 — HEALTH-01 #1237 (v1.24.8 candidate)
+> Statut historique — note incluse dans la release Production v1.24.8 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.8 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Garde de révision atomique des demandes et actions de laboratoire, relations patient-consultation-dossier cohérentes avant prélèvement, conflits 409 et recette PostgreSQL isolée. Historique de corrections et formulaires obsolètes restent #1236.
 
 ## 2026-12-04 — HEALTH-01 #1234 (v1.24.7 candidate)
+> Statut historique — note incluse dans la release Production v1.24.7 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.7 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Ferme les projections imbriquées trop larges du laboratoire, masque les réponses de mutation et exclut les affectations suspendues des permissions médicales. Aucune migration ni activation externe ; CI et recette propriétaire requises.
 
 ## 2026-12-04 — #1212 lot 2D.4b.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Factorise et renforce la preuve des acquisitions historiques indépendantes pour préparer la relecture après expédition ; aucune nouvelle activation.
 
 ## 2026-12-04 — #1212 lot 2D.4a (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Étend le premier parcours FX aux dettes de charges indépendantes, sous preuve immuable et contrôle de concurrence.
 
 ## 2026-12-04 — #1212 lot 7 / 2D.3u (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Valorisation historique FX visible dans le préflight, la version soumise et l'historique autorisé.
 
 ## 2026-12-04 — #1212 lot 2D.3t (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Correction du champ obligatoire `createdByUserId` dans la fixture du fournisseur indépendant ; aucune assertion modifiée.
 
 - Projection du taux historique et recette de réservation, isolation et reprise des opérations financières après rapprochement FX.
 
 ## 2026-12-04 — #1212 lot 2D.3s (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Recette FX isolée et validation immuable des conditions historiques par l'approbateur.
 
 ## 2026-12-04 — #1212 lot 2D.3r (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Correction de chronologie du retour FX le jour de réception et ajout du scénario réel de rapprochement historique.
 
 ## 2026-12-03 — #1212 lot 2D.3q (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Retour fournisseur FX : préflight, décision et dispatch avec autorité historique dans la transaction canonique (premier cas isolé).
 
 ## 2026-12-03 — #1212 lot 2D.3p (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Préservation des périodes ouvertes et de la configuration comptable historique pendant rapprochement FX.
 
 ## 2026-12-03 — #1212 lot 2D.3o (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Garde des écritures intercalaires intersectant les comptes et dimensions historiques d'un retour fournisseur FX expédié.
 
 ## 2026-12-03 — #1212 lot 2D.3n (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Protection de la réévaluation de clôture pendant le rapprochement FX d'un retour expédié.
 
 ## 2026-12-03 — #1212 lot 2D.3m (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Garde des engagements de stock et message contextualisé en attente de rapprochement historique FX.
 
 ## 2026-12-03 — #1212 lot 2D.3l (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Garde canonique des mouvements physiques d'un article en attente d'avoir FX historique, sans modifier les soldes ni le rejeu.
 
 ## 2026-12-03 — #1042 concurrence de préparation facture (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Retry transactionnel borné à cinq tentatives, délai progressif ; refus métier inchangés. Nouvelle CI requise.
 
 ## 2026-12-03 — #1212 lot 2D.3k (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Préparation du préflight historique FX pour la décision indépendante ; lecture seule, refus des intentions divergentes ou concurrentes.
 
 ## 2026-12-03 — #1212 lot 2D.3j (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Protection de la dette contre une allocation intercalaire pendant la réconciliation FX ; projection et mutation partagent la capacité canonique. Aucune activation.
 
 ## 2026-12-03 — #1212 lot 2D.3i (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Préflight FX : rejet anticipé des journaux inversés ou ambigus et dimensions analytiques non prises en charge par la preuve durable ; QA étendue, aucune activation.
 
 ## 2026-12-03 — #1212 lot 2D.3h (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Raccordement de l'avoir FX au moteur comptable canonique et contrôle final de l'allocation, du journal et des projections avant réconciliation. Préflight et certification restent nécessaires.
 
 ## 2026-12-03 — #1212 lot 2D.3g (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Bridge de préparation de l'avoir fournisseur FX à partir de preuve durable, paire fournisseur/GRNI et snapshot historique immuable. Pas d'activation.
 
@@ -281,190 +342,237 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Typage Prisma explicite du snapshot historique post-dispatch ; contrôles inchangés.
 
 ## 2026-12-03 — #1212 lot 2D.3f (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Preuve physique et décision immuable post-dispatch FX ; harmonisation du périmètre isolé au gel de la preuve, sans activation utilisateur.
 
 ## 2026-12-03 — #1212 lot 2D.3e (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Lecture durable de la preuve multidevise de l'avoir après expédition : snapshots, facture, mouvement et trois journaux, périmètre comptable isolé. Aucune activation.
 
 ## 2026-12-03 — #1212 lot 2D.3d (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Raccordement interne du taux historique d'expédition au writer canonique avec preuve transactionnelle et snapshot d'événement ; refus générique FX et période ouverte. Correction du fixture de remapping.
 
 ## 2026-12-03 — #1212 lot 2D.3c (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Adaptateur interne de préparation du posting de retour fournisseur multidevise, à partir du taux historique gelé et des preuves de source. Aucune activation de mutation.
 
 ## 2026-12-03 — #1212 lot 4B.2 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Validation civile canonique de la date de correction et test d'intégration du calcul de solde daté, sans changement de la gate #670.
 
 ## 2026-12-03 — #1212 reprise QA #324 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Espacement canonique de la déclaration d'action dans l'interface historique ; aucune assertion retirée.
 
 ## 2026-12-03 — #1212 lot 4B.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Rapprochement borné des corrections de remboursements erronés de même date comptable, avec preuve canonique et garde maintenue pour les inverses hors périmètre.
 
 ## 2026-12-03 — #1212 reprise QA i18n (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Catalogue central FR/EN des corrections bancaires et gate #324 étendue aux capacités et aux traductions des deux workspaces.
 
 ## 2026-12-03 — #1212 lot 3A.6 / 4 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Protection croisée des rapprochements et des preuves de contrepassation fournisseur : paiement, mouvement et deux journaux ; pas de mutation des historiques.
 
 ## 2026-12-03 — #1212 lot 3A.5 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Interface de correction bancaire FR/EN dans les deux workspaces, capacité indicative serveur et politique step-up centrale ; test statique conservé et renforcé.
 
 ## 2026-12-03 — #1212 lot 3A.4 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Action dédiée de correction d'un remboursement fournisseur bancaire via la transition sécurisée des paiements, avec step-up et recette HTTP/PostgreSQL étendue.
 
 ## 2026-12-03 — #1212 lot 3A.3b (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Transaction interne d'inverse bancaire, preuve historique avant restauration de capacité, protection des journaux, replay exact. Pas d'API activée ; certification requise.
 
 ## 2026-12-03 — #1212 lot 3A.3a (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Préparation interne de l'inverse bancaire : verrous, approbation, site, période, capacité et projection exacte ; aucune mutation activée.
 
 ## 2026-12-03 — #1212 reprise CI (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Sessions authentifiées par tenant réutilisées dans les scénarios isolés ; conserve le rate limiter réel et toutes les assertions.
 
 ## 2026-12-02 — #1212 reprise CI (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Corrige les fixtures #1228 et sectorielles de rappel, conserve les contraintes et ajoute une régression de rappel par couple article/lot.
 
 ## 2026-12-02 — #1212 lot 3A.2 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Preuve historique de contrepassation bancaire : journal opposé, trésorerie, événement de paiement et séparation des acteurs. QA ajoutée ; aucune mutation ni libération de capacité activée.
 
 ## 2026-12-02 — #1212 correctif CI qualité (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Résolution de l'alias quantity-display dans le VM de QA rappel ; assertions conservées. CI requise.
 
 ## 2026-12-02 — #1212 lot 3A.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Preuve source partagée du remboursement bancaire et prérequis interne de contrepassation, lecture seule et QA négative. Aucune mutation activée ni migration.
 
 ## 2026-12-02 — #1212 lots 6H / 7 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Registre des lots : cohérence des rappels, filtres et métriques, quantités historiques exactes et unité, export enrichi, garde des modifications et recettes HTTP. Aucune migration.
 
 ## 2026-12-02 — #1212 lot 6G / 5 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Exclusion des familles de lots rappelés de la disponibilité, des totaux et des nouvelles allocations, QA et recettes sectorielles ajoutées. Aucune migration.
 
 ## 2026-12-02 — #1212 lot 2D.3b.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Liaison du gel FX à la version de soumission et à la décision d'approbation exactes, contrôles de concordance et QA négative. Aucune migration ni activation.
 
 ## 2026-12-02 — #1212 lot 2D.3b (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Prérequis interne de gel du taux historique à partir des sources authentifiées et de la demande approuvée, sans nouvelle migration ni activation de posting. QA ajoutée.
 
 ## 2026-12-02 — #1212 lot 2D.3a (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Contrôles GL indépendants des acquisitions secondaires et aperçu des journaux FX historiques équilibrés, avec contrôle des comptes aux dates des opérations et refus des écarts non prouvés. QA ajoutée, aucune mutation activée ni migration.
 
 ## 2026-12-02 — #1212 lot 2D.2b.2b (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Attribution de factures d'achats distinctes sur les comptes collectifs avec preuves de réception et de journal, QA ajoutée. Pas de mutation ni migration.
 
 ## 2026-12-02 — #1212 lot 2D.2b.2a (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Attribution de dettes distinctes sur compte collectif pour le lecteur FX, avec vérification des sources, snapshots et soldes, QA ajoutée. Lecture seule, aucune migration.
 
 ## 2026-12-01 — #1212 correctif QA 2D.2b.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Fixture FX autonome pour éliminer le ReferenceError de la CI, sans modification du moteur métier ni suppression de tests.
 
 ## 2026-12-01 — #1212 lot 2D.2b.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Garde de preuve GL isolé pour une acquisition FX intacte, contrôle des dimensions historiques et des lignes supplémentaires sur toutes dates/devises. QA ajoutée, aucune mutation ni migration. CI requise.
 
 ## 2026-12-01 — #1212 lot 2D.2a (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Preuve transactionnelle initiale des sources FX, garde des écarts GRNI non rapprochés, précision du taux conforme au schéma. QA ajoutée, lecture seule, aucune migration. CI requise.
 
 ## 2026-12-01 — #1212 lot 2D.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Plan pur FX de retour fournisseur à coût historique, conservation des bases fonctionnelles et résidus cumulés, QA ajoutée. Pas de posting ni migration, CI à certifier.
 
 ## 2026-12-01 — #1212 lot 2C.4b.2b (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Activation des retours successifs après historique achat/perte/retours prouvé ; refus des expéditions non réconciliées et des dépassements physiques/comptables. Recette HTTP ajoutée, aucune migration. CI à certifier.
 
 ## 2026-12-01 — #1212 lot 2C.4b.2a (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Preuve transactionnelle des retours historiques réconciliés dans le replay achat/perte, avec rapprochement des avoirs et comptes historiques. QA de délégates ajoutée ; pas de mutation nouvelle ni migration. CI à certifier.
 
 ## 2026-12-01 — #1212 lot 2C.4b.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Replay chronologique des pertes CUMP et retours successifs sur couche d'acquisition identifiée ; tests ajoutés, aucune mutation activée ni migration. CI requise.
 
 ## 2026-12-01 — #1212 lot 2C.4a (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Préflight du premier retour fournisseur après perte CUMP prouvée, conservation de la valeur et double borne physique/comptable ; recette HTTP ajoutée, aucun schéma. CI à certifier.
 
 ## 2026-12-01 — #1212 lot 2C.3b (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Adaptateur transactionnel de preuve achat/perte CUMP, contrôle des pièces, journaux et approbations avant replay ; QA de délégates ajoutée, aucun posting ni migration. CI à certifier.
 
 ## 2026-12-01 — #1212 lot 2C.3a (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Relecture chronologique pure des achats et pertes CUMP, rapprochement indépendant des soldes physiques et des couches comptables ; QA ajoutée. Aucune mutation activée ni migration. CI à certifier.
 
 ## 2026-12-01 — #1212 lot 2C.2 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Factorisation du calcul de sortie CUMP et preuve arithmétique d'une allocation historique exacte ; QA ajoutée. Aucun changement de formule de posting voulu, aucun retour après consommation activé ni migration. CI à certifier.
 
 ## 2026-12-01 — #1212 lot 2C.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Préflight retour : les couches épuisées de coût différent ne contournent plus la preuve de pool hétérogène ; QA de détection ajoutée, aucun posting ni migration. CI à certifier.
 
 ## 2026-12-01 — #1212 lot 2B.4 / 4 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Vérification des comptes et montants historiques de l'avoir avant réouverture du pool hétérogène ; QA positive et négative ajoutée, sans nouvelle migration. CI à certifier.
 
 ## 2026-12-01 — #1212 lots 2B.3 / 4 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - QA : preuve historique après le second retour, intégrité du journal et des couches ; contrôle syntaxique anticipé des specs Shop 2. Aucun changement métier ou migration. CI à certifier.
 
 ## 2026-12-01 — #1212 lot 2B.3 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Réconciliation résiduelle par couche après retours d'acquisition antérieurs prouvés ; ventes, pertes et transferts restent exclus. QA et HTTP/DB à certifier.
 
 ## 2026-12-01 — #1212 lot 2B.2 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Premier retour d'acquisition identifié dans un pool hétérogène intact, preuve physique et comptable de toutes les couches. Aucun coût moyen de consommation appliqué au retour d'achat ; pools consommés toujours refusés. CI à certifier.
 
 ## 2026-12-01 — #1212 lot 2B.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Preuve historique de conversion d'un journal à partir du snapshot canonique, sans taux courant ; corrections de la recette précédente. Aucun retour multidevise activé. CI non certifiée.
 
 ## 2026-12-01 — #1212 lot 2A (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Preuve des bases historiques de valorisation : contrôle des journaux et des montants transactionnels/fonctionnels à taux unitaire, non-contrepassation, QA négative. Aucun FX activé ; CI non certifiée.
 
 ## 2026-12-01 — #1212 lot 1H.3 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Créances successives sur lots frères d’une même ligne de réception prouvée ; contrôle des journaux de valorisation et des coordonnées physiques distinctes. Recette HTTP/DB étendue et QA négative. CI non certifiée.
 
 ## 2026-12-01 — #1212 lot 1H.2 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Créances successives sur une même réception : preuve cumulée des montants reconnus, même après règlement, et distinction entre avoir TTC et réduction de dette. Recette HTTP/DB et QA renforcées ; CI à certifier.
 
 ## 2026-12-01 — #1212 lot 1H.1 (DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Refus des retours sur dette réservée par compensation et contrôle du compte d’avance pour chaque allocation historique. Message FR/EN, QA de non-mutation, contrôle des montants invalides et preuve de deux allocations historiques d'un même paiement. Aucun schéma modifié ; CI globale non certifiée.
 
 ## 2026-12-01 — #1212 reprise Inventory & Lot Traceability 2.0 (candidat v1.24.6, DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Réconciliation ciblée de la PR #1215 (140 commits historiques, 101 commits de retard) sur main f7213bbc ; conservation des quantités commerciales et conversions exactes, des totaux filtrés Finance, du registre canonique de posting et des qualifications d'écart caisse.
 - Réintégration des preuves fournisseur, créances, remboursements, compensations/inverses et alertes/gardes globales de rappel de lot ; six migrations additives reprises sans modification des migrations historiques.
@@ -472,6 +580,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Restent les réserves métier des huit lots (multi-origines, FX, valorisation, fiscalité, contrepassations hors compensation, rapprochement, secteurs, UX/exports et recette globale). Aucun OWNER_E2E final ni déploiement. Voir docs/HOTFIX_1212_INVENTORY_FINAL_COMPLETION.md.
 
 ## 2026-11-25 — HOTFIX #1228 — Data Intelligence & Consistency 2.0 (v1.24.5 candidate DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.5 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.5 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Transferts valorisés. Une couche au coût total conserve la valeur exacte du stock au départ, pendant le transit et à la réception. Les écritures utilisent cette valeur enregistrée.
 - Ventes. Un devis peut utiliser un conditionnement catalogue versionné. La commande et ses livraisons gardent l’unité commerciale et les réservations sortent la quantité correspondante en stock.
@@ -521,6 +630,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Contrat Design 2.0 normatif, préflight obligatoire, cadrage exhaustif ; précision catalogue sur les trois premières surfaces, agrégat de valorisation par devise et export journalier numérique dans les limites Excel ; libellés de nouveaux postings de stock à partir du catalogue. Enrichissement non destructif des libellés historiques stock dans le grand livre et le détail. Tranches candidates, non certifiées ; autres agrégations, sources de libellés et recette à terminer. Voir `docs/HOTFIX_1228_DATA_INTELLIGENCE_CONSISTENCY.md`.
 
 ## 2026-11-25 — HOTFIX #1226 — liaison canonique candidate
+> Statut historique — note incluse dans la release Production v1.24.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Liaison indépendante d’un écart à une source Financement/Transfert/Paiement confirmée et comptabilisée ; contrôle exact compte/devise/sens/montant/date et de la clé de posting canonique, sans second mouvement ni écriture. Unicité en base, audit, retrait indépendant conditionnel et blocage de la contrepassation d’une source liée. Sources historiques/ambiguës exclues ; certification du nouveau SHA requise.
 - Sélecteur et explications FR/EN, capacités de revue par acteur et lien profond vers la source ; compatibilité du lien canonique de transfert. Matrice de captures navigateur ajoutée pour les huit largeurs et les deux thèmes/langues ; une capture rendue reste à inspecter.
@@ -528,43 +638,53 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Le libellé accessible et l’infobulle de fermeture du dialogue partagé suivent la locale canonique. La recette utilise cinq acteurs et un amorçage par session à zéro. Les scénarios réutilisent leurs authentifications réelles pour respecter la limite de connexion, sans désactiver ni réinitialiser cette protection.
 
 ## 2026-11-24 — HOTFIX #1226 — tranches H/I candidates
+> Statut historique — note incluse dans la release Production v1.24.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Répartition contrôlée des fonds d’ouverture, solde individuel POS et Mobile Money, révision de clôture, passation contradictoire et mouvements de garde équilibrés. Non livré.
 
 ## 2026-11-24 — HOTFIX #1226 — tranches F/G candidates
+> Statut historique — note incluse dans la release Production v1.24.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Réservations avant approbation, annulation motivée, contrepassation métier avec mouvement inverse et audit borné en lecture seule. Non livré.
 
 ## 2026-11-24 — HOTFIX #1226 — tranche D2 candidate
+> Statut historique — note incluse dans la release Production v1.24.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Modèle Excel natif et aperçu protégé, contrôles de continuité et de doublons du relevé, prévisualisation paginée CSV/XLSX. Non certifié; pas de production.
 
 ## 2026-11-24 — HOTFIX #1226 — tranche D1 candidate
+> Statut historique — note incluse dans la release Production v1.24.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Allocations partielles et groupées bornées, contrôle des totaux de couverture, proposition exacte avec fuseau métier et affichage du reste. Non certifié ; pas de production.
 
 ## 2026-11-24 — HOTFIX #1226 — tranche C2 candidate
+> Statut historique — note incluse dans la release Production v1.24.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Qualification indépendante et sécurisée d’un écart, correction de comptage, contrepassation historique sous preuve et ajustement atomique d’un écart réel. Historique préservé et lien source exact. Non certifié et non livré.
 
 ## 2026-11-24 — HOTFIX #1226 — tranche C1 candidate
+> Statut historique — note incluse dans la release Production v1.24.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Rétablissement du contrat d'erreur #580, propositions exactes et non ambiguës de rapprochement, confirmation explicite, QA spécifique intégrée aux régressions. Non livré.
 
 ## 2026-11-24 — HOTFIX #1226 — tranche B2 candidate
+> Statut historique — note incluse dans la release Production v1.24.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Garde conservatoire du rapprochement, état jamais rapproché, masquage des références. Rapprochements partiels/groupés, physique et historique à terminer. Pas de livraison.
 
 ## 2026-11-24 — HOTFIX #1226 — tranche B1 candidate
+> Statut historique — note incluse dans la release Production v1.24.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Séparation de la validation du comptage et de la comptabilisation des écarts ; statut à qualifier sans posting automatique. Non livré, workflow de régularisation encore à terminer.
 
 ## 2026-11-24 — HOTFIX #1226 — Intégrité financière (v1.24.4 candidate DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Tranche A : détail comptable et capacités d’action, lien profond, comptage par session et garde de fraîcheur, attribution analytique des écarts.
 - Non certifié, travaux de qualification/régularisation/rapprochement et Design 2.0 restant à implémenter. Aucune mutation de données historiques. Voir `docs/HOTFIX_1226_FINANCIAL_INTEGRITY.md`.
 
 ## 2026-11-23 — RETAIL #1224 — Reprise guidée des retours historiques et filtrage des factures (candidat DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Registre POS : filtre des 11 statuts Finance, requête validée au serveur avant pagination, compatible boutique/recherche/dates, FR/EN.
 - Indication simultanée du statut de facture et du statut de retour : une facture ISSUED avec retour APPROVED n'est pas considérée comme annulée/comptabilisée.
@@ -574,6 +694,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Non certifié :** E2E et validation propriétaire en attente. Aucune fusion ni production sur cette branche.
 
 ## 2026-11-23 — RETAIL #1222 — Politique simplifiée et provenance des avoirs (v1.24.2 candidate, DRAFT)
+> Statut historique — note incluse dans la release Production v1.24.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Nouveau contrat de politique tenant-scoped et interface Administration entreprise FR/EN, modification à rôle propriétaire/admin + step-up et AuditLog ; mode STANDARD conservé par défaut.
 - Snapshot par demande et inspection SELF_ATTESTED limitée au demandeur owner/admin/gérant habilité ; validateur désigné et contrôles serveur requis ; migration additive, sans backfill.
@@ -582,6 +703,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - QA de politique et zéro-encaissement ajoutée, résultat CI requis.
 
 ## 2026-11-17 / 18 — Hotfix stock/lots #1212 — v1.23.4 candidate (DRAFT)
+> Statut historique — note incluse dans la release Production v1.23.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.23.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Recette sectorielle #1212 : quatre tenants isolés, sélecteur et lot sans quantité, disponibilité hors périmés/quarantaine, refus références étrangères et absence d'écriture des autorités sectorielles; certification CI à exécuter.
 - Logistique #1212 : contraintes responsives du formulaire natif et pagination, recette Playwright du premier lot sans solde, FR/EN clair/sombre, recherche indépendante et absence de quantité/valorisation. CI requise.
@@ -614,6 +736,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - [Périmètre et recette](HOTFIX_1212_INVENTORY_LOT_TRACEABILITY.md). Les six chantiers ne sont pas clos; aucun E2E final, aucune migration de production.
 
 ## 2026-11-17 — Hotfix POS RETAIL #1210 — v1.23.3 candidate (OWNER_E2E requis)
+> Statut historique — note incluse dans la release Production v1.23.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.23.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Registre des factures : raccourcis vers validation assignée ou émission autorisée, ciblage strict boutique + identifiant + numéro par les files métier serveur.
 - Validation : après décision réussie, ouverture de la file d'émission de cette facture uniquement si le serveur confirme le droit d'émettre ; conservation de la séparation des tâches, révision et auto-approbation explicitement accordée.
@@ -621,6 +744,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Aucun changement des routes immuables ROUTES-05A, Prisma, secrets ou permissions enregistrées ; QA ciblée, [contrat et recette](HOTFIX_1210_RETAIL_INVOICE_WORKFLOW_LINKS.md) et contrôle propriétaire avant fusion.
 
 ## 2026-11-16 — Hotfix POS factures → Encaissements et Finance/Reports 2.0 #1208 — v1.23.2 candidate (OWNER_E2E requis)
+> Statut historique — note incluse dans la release Production v1.23.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.23.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - RETAIL POS : un lien sur chaque facture émise non soldée renvoie à l'encaissement de cette facture seulement si l'utilisateur dispose de `COLLECT_PAYMENT` sur sa boutique ; la liste RETAIL reste figée par ROUTES-05A ; recherche par numéro sur boutiques autorisées puis correspondance stricte ID + numéro en caisse, suivie des contrôles serveur de paiement (entreprise, boutique, statut, solde et affectations).
 - Finance 2.0 : rails de statuts tactiles et formulaires guidés Clôture financière, États financiers, Immobilisations ; contexte de valorisation au coût moyen pondéré sans modifier le stock réel ; liens conditionnés par les permissions entre les cinq modules financiers et Rapports.
@@ -628,6 +752,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Aucun nouveau moteur comptable, modèle Prisma, secret ou déploiement de branche ; QA contractuelle intégrée à la suite et dossier [runbook + OWNER_E2E](HOTFIX_20261116_RETAIL_INVOICE_FINANCE_DESIGN2.md). Fusion seulement après Quality Gates et `E2E final #PR BON`.
 
 ## 2026-11-16 — Hotfix RETAIL P0 #1205 « Clôture magasin » — v1.23.1 candidate (E2E propriétaire requis)
+> Statut historique — note incluse dans la release Production v1.23.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.23.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - **Soumission par coupures** : le décompte d'espèces par quantités prédéfinies CDF/USD et coupure personnalisée remplace la chaîne libre ; total compté et écart calculés immédiatement, justification requise en cas de différence. Les comptes Mobile Money/Clearing conservent leur rapprochement séparé.
 - **Design 2.0** : navigation compacte, indicateurs de clôture, formulaires et en-têtes harmonisés, filtres de boutique/date/statut, recherche, pagination côté serveur, export CSV de la page affichée, messages contextuels et responsive FR/EN.
@@ -636,6 +761,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Recette** : QA contractuelle `qa:retail-daily-close-design2-1205`, documentation `docs/HOTFIX_1205_RETAIL_DAILY_CLOSE_DESIGN2.md` et matrice `docs/OWNER_E2E_1205_RETAIL_DAILY_CLOSE_DESIGN2.md`. PR #1206 candidate, pas de fusion ni de production avant contrôles CI et `E2E final #1206 BON` du propriétaire.
 
 ## 2026-11-16 — Design DTSC 2.0 transversal #1203 — v1.23.0 candidate (E2E propriétaire requis)
+> Statut historique — note incluse dans la release Production v1.23.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.23.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - **Opérations** : 5 workspaces Tâches/opérations, Demandes internes, Validations, Réunions et Workflows harmonisés en Design 2.0 ; densité compacte, KPI colorés, rails de statuts, dates exactes/intervalles, exports CSV/XLSX/PDF appliquant les filtres côté API.
 - **Ressources humaines** : 3 modules et leurs sous-registres (collaborateurs/contrats/organisation, horaires/présences/congés/timesheets, paie/périodes) avec status rails et calendriers ; export de métadonnées autorisées, sans bulletin individuel, clauses salariales ou motifs médicaux.
@@ -644,6 +770,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Livraison** : PR candidate sur branche dédiée, aucune fusion ni déploiement Vercel avant Quality Gates vertes et `E2E final #PR BON` du propriétaire.
 
 ## 2026-11-16 — ERP communs #1200 — v1.22.0 candidate (attente E2E propriétaire)
+> Statut historique — note incluse dans la release Production v1.22.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.22.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - **Achats et ressources** : refonte DTSC 2.0 des modules Fournisseurs et achats, Sites et entrepôts, Documents, Stocks et logistique. Registres toujours visibles, onglets compacts, KPI à couleurs sémantiques, rails de statuts, dates civiles et exports de registres CSV/Excel/PDF des résultats autorisés.
 - **Projets et actifs** : refonte des modules Projets et services, Temps et livrables, Actifs et maintenance. Filtres côté serveur, pagination, exports métier avec statuts, dates, budgets indicatifs, minutes approuvées et actifs sans inventer de sources de vérité parallèles.
@@ -652,6 +779,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Livraison** : nouvelle QA contractuelle `qa:erp-seven-design2-1200`, guides métier et `docs/OWNER_E2E_1200_SEVEN_ERP_DESIGN2.md`. **Pas de fusion ni déploiement avant validation E2E finale.** Limite historique de stock faible paginé et issue #1196 hors scope.
 
 ## 2026-11-16 — ERP P1 #1198 — v1.21.0 candidate, attente E2E propriétaire
+> Statut historique — note incluse dans la release Production v1.21.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.21.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - **Hotfix devis** : corrige la `PrismaClientValidationError` `Unknown argument organizationId` dans les nested writes `EnterpriseQuoteItem` et `EnterpriseSalesOrderItem` lors de la création/conversion. La clé tenant est héritée de la relation parente et les contrôles client/catalogue restent obligatoires. QA PostgreSQL réel avec 2 lignes et total 629 100 CDF, transaction volontairement annulée.
 - **Tiers, prospects et clients** : KPI colorés, statut actif/inactif, filtres dates, exports professionnels et liens CRM/contrats/devis ; gestion des consentements préservée.
@@ -662,6 +790,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Sécurité et livraison** : filtrage tenant/RBAC et 1000 lignes max par export ; composant de filtre partagé Design 2.0 ; aucune migration, nouvelle variable ou double comptabilité. Documentation `docs/ERP_COMMERCIAL_DESIGN2_1198.md`, scénario `docs/OWNER_E2E_1198_COMMERCIAL_DESIGN2.md`. **Issue #1196 stock non Retail maintenue hors scope.** Pas de merge ni production avant E2E final BON et Quality Gates vertes.
 
 ## 2026-11-16 — ERP Ventes #1195 — v1.20.0 candidate (E2E propriétaire requis)
+> Statut historique — note incluse dans la release Production v1.20.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.20.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - **Design DTSC 2.0** : registre « Devis, commandes et livraisons » compact, états colorés, barres de statuts tactiles, métriques adaptatives, recherche de clients dans le référentiel commun, dates exactes et intervalles, pagination accessible.
 - **Copies commerciales premium** : aperçu A4 authentifié et imprimable pour chaque statut des devis et commandes ; identité entreprise, logo, client, devis d’origine ou commande liée, lignes, quantités livrées, remises, taxes, totaux persistés et mentions provisoire/invalide. Impression ou enregistrement PDF via navigateur, jamais assimilé à une facture fiscale.
@@ -671,12 +800,14 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Validation** : QA ciblée `pnpm qa:sales-design2-1195` et Quality Gates ; scénario humain `docs/OWNER_E2E_SALES_DESIGN2_1195.md`. Aucun merge ni déploiement avant E2E final BON explicite.
 
 ## 2026-11-16 — RETAIL — Délégation des exceptions d’auto-validation par l’administrateur entreprise (candidat E2E)
+> Statut historique — note incluse dans la release Production v1.19.1 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.19.1 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - POS > Personnel et accès par boutique : les administrateurs actifs d’entreprise (OWNER, ADMIN_ENTREPRISE, ADMIN_ENTERPRISE) disposant du droit de gestion RETAIL_POS peuvent désormais accorder, modifier et révoquer les trois exceptions d’auto-validation ; la correspondance avec le propriétaire juridique `ownerUserId` n’est plus exigée.
 - Libellés FR/EN et refus utilisateur alignés ; périmètre boutique, dépendances métier, audit avant/après et séparation des validations Finance maintenus ; aucun nouveau droit automatique.
 - Contrats QA #1184/#1187 adaptés ; documentation et recette E2E dans `docs/HOTFIX_RETAIL_ADMIN_SELF_APPROVAL_20261116.md`. Déploiement uniquement après validation finale et fusion `main`.
 
 ## 2026-11-15 — #1187 RETAIL avoirs partiels/services/mixte — v1.19.0 candidate (E2E requis)
+> Statut historique — note incluse dans la release Production v1.19.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.19.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Séparation stricte entre **avoir comptable** et **remboursement de caisse** ; remboursement plafonné au trop-perçu déjà encaissé, absent si simple diminution de créance.
 - Service sans stock, produit jamais livré (réservation libérée), produit livré (inspection puis retour physique) : conditions et libellés distincts.
@@ -685,6 +816,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Documentation `docs/HOTFIX_1187_PARTIAL_CREDIT_RETURNS.md` ; aucun merge ni déploiement avant E2E final propriétaire BON.
 
 ## 2026-11-15 — #1187 Retail FX, propriétaire et commandes fournisseurs — v1.18.3 candidate (E2E requis)
+> Statut historique — note incluse dans la release Production v1.19.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.19.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Correctif d'identification du propriétaire réel dans POS > Accès du personnel, pour délégations par boutique.
 - Cotation de factures Retail avec catalogues en devises mixtes et taux de Finance datés, snapshot de conversion par ligne et pro forma enrichie. Aucun taux deviné.
@@ -693,6 +825,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Documentation `docs/HOTFIX_1187_RETAIL_FX_PROCUREMENT.md` ; aucune fusion ni mise en production avant validation.
 
 ## 2026-11-15 — HOTFIX RETAIL #1184 — v1.18.2 candidate (E2E propriétaire requis)
+> Statut historique — note incluse dans la release Production v1.18.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.18.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - POS > Accès des collaborateurs : trois habilitations explicitement réservées au propriétaire et OFF par défaut, limitées à l'affectation par boutique : auto-approbation de facture, d'encaissement, et décision du gérant sur son annulation payée.
 - Même service Finance canonique pour soumettre/approuver/émettre et créer/approuver/confirmer un paiement, avec contrôle serveur lors de la décision, de la confirmation et après révocation. Les écritures et affectations de créance restent atomiques et uniques.
@@ -710,6 +843,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Schéma : migration additive `20261115141000_support_ticket_media_ringtone`. Aucune fusion ou mise en production sans CI et validation E2E finale.
 
 ## 2026-11-15 — UX #1178 — installation DTSC Platform depuis l'accueil public (candidat v1.18.0, NON FUSIONNÉ)
+> Statut historique — note incluse dans la release Production v1.18.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.18.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Complément UI/UX : connexion Account rénovée en Design 2.0 avec photographie illustrative d'un environnement de pilotage ERP, panneau d'identification clair, repères de progression, champs/espaces compactés et mise en page mobile ; flux MFA, mots de passe, cookies et redirection inchangés.
 - Rétablissement du bouton d'installation dans le hero public, d'une carte mobile/desktop et d'un lien dans la navigation publique.
@@ -719,6 +853,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Voir `docs/PUBLIC_APP_INSTALL_ONBOARDING_20261115.md`. Fusion exclusivement après CI, E2E propriétaire et autorisation distincte.
 
 ## 2026-11-14 — P0 PAY-4 #1170 — audit privé des règlements MaishaPay (candidat v1.17.7, NON FUSIONNÉ)
+> Statut historique — note incluse dans la release Production v1.17.7 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.7 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Outil **en lecture seule** pour détecter paiements d'abonnement organisation PAID sans écriture Finance, écritures multiples, comptes de réception synthétiques, discordances de montant/devise et preuves locales manquantes.
 - Périmètre entreprise explicite, pagination bornée, agrégats sans référence sensible et tests PostgreSQL à deux tenants fictifs. Aucun callback, compte, solde ou abonnement réel n'est modifié.
@@ -746,17 +881,20 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - QA ajoutée à `qa:health-01` et runbook `docs/HOTFIX_HEALTH_01_LEGACY_REDACTION_20261114.md` ; ne vaut ni anonymisation des données de Production ni fermeture de #1146 ; E2E final de l'outillage #1163 BON.
 
 ## 2026-11-13 — HEALTH-01→06 — candidat d'intégration des six tranches, NON FUSIONNÉ
+> Statut historique — note incluse dans la release Production v1.17.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Sécurité clinique, laboratoire par examen, navigation Santé 2.0, garde des rendez-vous, pharmacie FEFO sérialisée, paiements médicaux et incidents/documents protégés.
 - Version candidate 1.17.3, aucune affirmation de conformité SIH ou E2E final : matrice dans `docs/HOTFIX_HEALTH_INTEGRATED_E2E_MATRIX_20261113.md`.
 - Lots #1146–#1151 ouverts, travaux supplémentaires documentés dans les dossiers individuels.
 
 ## 2026-11-13 — HEALTH-01 / #1146 — candidat v1.17.3 (NON FUSIONNÉ)
+> Statut historique — note incluse dans la release Production v1.17.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Contrôles P0 : résultats laboratoire par examen, autorisation clinique distincte du rôle administratif, protections de mise à jour patient, KPI canoniques indépendants des 300 enregistrements legacy, minimisation des nouvelles projections Santé.
 - QA et protocole de recette dans `docs/HOTFIX_HEALTH_01_SECURITY_20261113.md`. Régression et E2E propriétaire obligatoires avant toute fusion.
 
 ## 2026-11-13 — ROUTES-05A Retail (#1145) — v1.17.2 candidat (NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.17.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - 24 API Retail de facturation, retours/paiements, omnicanal et tarification regroupées en trois dispatchers à URL stable ; gestionnaires d’origine inchangés et collection invoices racine conservée.
 - Gain source de 21 fichiers routables : 871 → 850, Retail 92 → 71 ; marge source effective sous les deux garde-fous CI : 4 → 25.
@@ -782,6 +920,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Référence : `docs/ROUTING_SCALABILITY_ROUTES_01_04.md` et Issue #1135.
 
 ## 2026-11-13 — Hotfix diffusion globale DTSC / Web Push — candidat v1.16.2 (NON FUSIONNÉ)
+> Statut historique — note incluse dans la release Production v1.16.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.16.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Cause racine : Prisma P2003, `EnterpriseDomainEvent_organizationId_fkey`, sentinelle `__DTSC_PLATFORM__` inexistante, transaction de diffusion annulée.
 - Migration additive : CHECK garantissant la propriété DTSC des jobs e-mail globaux, sans modifier `organizationId NOT NULL`, la FK ni la clé composite Prisma.
@@ -791,12 +930,14 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Runbook : `docs/HOTFIX_GLOBAL_OUTBOX_SCOPE_20261113.md`.
 
 ## 2026-11-12 — Issue #1127 — Connecteurs assurances santé / HIRMS (candidat v1.16.0, NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.16.1 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.16.1 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Socle générique des connecteurs d'assurance, premier adaptateur HIRMS/MSO limité à UAT ; credentials HSL chiffrés, OAuth Authentik et vérification réelle des adhérents par `VerifyMembers`.
 - Interface Design 2.0 Administration entreprise, Santé et Pharmacie, isolation `organizationId`, RBAC, rate limit, historique minimal expurgé et migration additive.
 - **Ni facture HSL, ni OCR, ni production, ni garantie de remboursement activés.** Précondition : OpenAPI complet, compte HSL autorisé, Quality Gates, QA et E2E propriétaire. Runbook : `docs/HEALTH_INSURANCE_CONNECTORS_HIRMS_01.md` ; PR #1128 en brouillon.
 
 ## 2026-11-12 — Issue #1124 — Fiscalité sectorielle avancée (candidat v1.15.0, NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.15.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.15.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Moteur fiscal multi-taxes explicite, assiettes de même base ou séquentielles selon règle approuvée indépendamment, codes et taux tenant-scoped, justificatifs obligatoires pour traitements spéciaux ; retenues hors périmètre automatisé tant que le flux de paiement et les comptes dédiés ne sont pas qualifiés.
 - Factures fournisseurs : TVA récupérable demandée, compte fiscal vérifié, preuves et revue indépendante ; taxe non récupérable imputée au coût. Comptabilisation de la taxe uniquement à la comptabilisation du document, non au brouillon.
@@ -807,6 +948,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Contrat QA `pnpm qa:fiscal-sector` et Playwright `sector-tax-compliance.spec.mjs`. Branche `feat/1124-sector-tax-compliance`, PR #1125 en brouillon ; CI et E2E propriétaire obligatoires avant toute fusion `main`. Aucune migration en production à ce stade.
 
 ## 2026-11-12 — Candidat fiscalité multi-juridictions (NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.14.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.14.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Correctifs du module Taxes : catégories traduites FR/EN, filtres actifs/inactifs cohérents, fiche de détail avec taux/comptes/règles, sélecteur juridiction ISO et titre de formulaire explicite.
 - Catalogue fiscal DTSC de modèles réglementaires versionnés et adoption volontaire par chaque entreprise ; première fiche de TVA normale RDC à 16 % avec source DGI et contrôle de pays.
@@ -814,6 +956,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Instantanés fiscaux sur les lignes de factures, deux migrations Prisma non destructives, nouvelle QA statique intégrée à `qa:regression`, scénarios E2E et documentation. **PR en validation, pas de production, pas de certification fiscale déclarée**. Voir `docs/TAX_JURISDICTIONS_ENGINE.md`.
 
 ## 2026-11-12 — Feature #1117 — Traçabilité des 12 KPI financiers RETAIL (candidat v1.13.0)
+> Statut historique — note incluse dans la release Production v1.13.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.13.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Après fusion et validation propriétaire E2E BON du POS #1118 (v1.12.0), reprise du lot Finance #1119 sur ce nouveau `main` : aucun correctif POS ni aucune QA perdue.
 - Registre de lecture des 22 KPI, drill-down en lecture seule de 12 sources, contrôles multi-tenant, permissions par domaine, montants par devise native et distinction solde/flux de période.
@@ -828,6 +971,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Fonctionnalités futures et limites documentées en #1116 et `docs/RETAIL_POS_E2E_1116.md` ; aucune prétention de certification matérielle non testée.
 
 ## 2026-11-11 — Feature #1109 — Coût des ventes RETAIL traçable (candidat v1.11.0, NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.11.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.11.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - **Correctif CI #1111** : E2E métier propriétaire confirmé BON ; quatre acceptations navigateur bloquées avant exécution sur Ubuntu 26.04 par une panne DNS APT. Runners épinglés à Ubuntu 24.04 LTS, Chromium Playwright installé sans `--with-deps` pour ne plus dépendre d'APT ; tests navigateur maintenus sans contournement, nouvelle CI complète exigée avant fusion.
 - Accès au détail du KPI COGS depuis le pilotage entreprise et chaque boutique, rapprochement par devise entre écritures postées reliées au stock, sans lien ou ambiguës ; contrepassations signées et vues non attribuées conservées.
@@ -836,6 +980,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Contrat QA `pnpm qa:retail-cogs-1109`. Aucun nouveau secret ni migration ; **owner E2E, CI, fusion main et Production encore en attente**. Détail : `docs/FEATURE_1109_RETAIL_COGS_TRACEABILITY.md`.
 
 ## 2026-11-11 — Feature #1107 — Administration entreprise Design 2.0 (candidat v1.10.0, NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.10.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.10.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - **Lot 1 — Fiabilité et sécurité** : annuaire collaborateur tenant-scoped paginé et filtré, restauration accessible des suspendus, KPIs exacts au-delà des vues de 80 lignes, gestion des erreurs sans fermeture de formulaire, navigation `pending` et validation d’export d’audit par demandes/approbations ERP canoniques.
 - **Lot 2 — UI/UX Design 2.0** : navigation compacte mobile/desktop, checklist repliable, quotas contextualisés, filtres intelligents et rails colorés, recherche, pagination, détails et états lisibles.
@@ -844,6 +989,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Aucun changement Prisma, aucune migration ni variable d’environnement. Documentation, matrice E2E propriétaire et QA : [`FEATURE_1107_ENTERPRISE_ADMIN_DESIGN_2.md`](FEATURE_1107_ENTERPRISE_ADMIN_DESIGN_2.md) et `node scripts/qa-enterprise-admin-design2-1107.mjs`. **E2E final et CI encore requis, pas de merge ni production avant validation explicite.**
 
 ## 2026-11-10 — RETAIL #1105 — Pilotage exécutif multi-boutiques et gouvernance du stock (candidat v1.9.0, NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.9.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.9.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - **Lot A — Données financières** : sources tenant-scoped pour factures Finance nettes d'avoirs, encaissements réellement confirmés et affectés, créances ouvertes/échues, dépenses approuvées, écritures de résultat postées, opérations Mobile Money (principal distinct des commissions/frais), marges Télécom, trésorerie, ventes historiques POS et alertes de stock. Aucune double comptabilisation ni conversion improvisée de devises ; les lignes comptables non affectées/anciennes boutiques restent dans le consolidé et sont isolées des vues par magasin.
 - **Lot B — Tableau de bord 2.0** : cartes KPI métier contextualisées, signalements couleurs, courbes de période et comparaisons interactives par boutique, filtres dates civiles/fuseau, devise et site ; aide FR/EN explicitant la différence entre flux de période et soldes actuels. Les indicateurs de marge sont **provisoires, non certifiés**.
@@ -853,6 +999,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - QA contractuelle `node scripts/qa-retail-executive-1105.mjs`, régressions #1042/#1083/#1101, type-check, lint et CI. **E2E propriétaire requis avant fusion** ; Production uniquement depuis `main`. Contrat et recette : [`FEATURE_1105_RETAIL_EXECUTIVE_AND_INVENTORY.md`](FEATURE_1105_RETAIL_EXECUTIVE_AND_INVENTORY.md). Aucune nouvelle variable d'environnement.
 
 ## 2026-11-10 — Hotfix #1102 — MCP Time/Brave Console indisponibles et conversation standard (candidat v1.8.2, NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.8.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.8.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Time/Brave utilisent maintenant **un même handler MCP authentifié** depuis leurs routes Vercel et depuis les fonctions Node de DTSC. Les appels internes ne rebouclent plus par le firewall public Vercel et conservent le protocole `mcp-handler`/JSON-RPC réel, la validation d'endpoint et les secrets Bearer.
 - La Console IA reste **fail-closed** : découverte réelle des outils Time/Brave via `tools/list`, pas de statut certifié sur la seule base d'une variable Vercel. Cette découverte reflète les appels internes ; l'accès HTTP externe reste sujet à la politique WAF.
@@ -861,6 +1008,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - QA `pnpm qa:hotfix-1102` intégrée à la régression et aux Quality gates. **CI, E2E propriétaire, merge et Production non encore validés**. Procédure détaillée : `docs/HOTFIX_1102_MCP_TIME_BRAVE_CONSOLE_CHAT.md`.
 
 ## 2026-11-10 — Hotfix #1101 — RETAIL SHOP POS consolidé (candidate v1.8.1)
+> Statut historique — note incluse dans la release Production v1.8.1 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.8.1 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Lot 1 : isolation des commandes et retours multicanaux, garde-fous boutique hors connexion et permissions d'administration des périphériques.
 - Lot 2 : vente directe historique bloquée lorsque la facture Finance est activée ; facture refusée annulable/resoumise, réservation de stock libérée à l'annulation ; caisse et comptabilité canoniques sans duplication.
@@ -869,6 +1017,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Aucune migration ou variable Production. QA : `node scripts/qa-hotfix-1101-retail-pos.mjs` et régressions Retail. **Branche candidate non fusionnée : E2E propriétaire, revue et CI requis.** Contrat : `docs/HOTFIX_1101_SHOP_POS_FOUR_LOTS.md`.
 
 ## 2026-11-10 — Programme documentation publique #1099 (candidat v1.8.0, NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.8.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.8.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Création d'une sixième surface DTSC : `docs.dtsc-platform.com`, hébergée dans le même projet Next.js/Vercel, routage par host, URL canonique, indexation et navigation dédiée. Aucun déploiement hors `main`.
 - **Intégration au site public** : accès à `/documentation` sur `dtsc-platform.com` par navigation desktop, mobile, pied de page, page d'accueil et Ressources. Les recherches et les guides conservent le domaine courant ; le sous-domaine Docs reste disponible en parallèle.
@@ -878,6 +1027,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - QA candidate : `pnpm qa:docs-1099`, contrôles responsive/qualité/type-check/lint/build, puis E2E final propriétaire avant fusion. **CI, E2E manuel et déploiement Production non encore validés dans cette branche.**
 
 ## 2026-11-09 — Hotfix #1097 — MCP hybride Time/Brave Vercel, Fetch Fly.io (candidat v1.7.5, NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.7.5 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.5 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Time et Brave Search sont réécrits comme serveurs MCP HTTP sans état avec `mcp-handler` 2 dans Next.js Node 22 ; Time exploite `Intl` et signale les ambiguïtés DST, Brave utilise exclusivement les API officielles web/news et sa clé dans les Secrets Vercel.
 - Le pont stdio externe ne lance plus que `mcp-server-fetch` : image et configuration **un seul conteneur Fly.io**, authentification HTTPS, pare-feu egress nftables obligatoire et refus des réseaux privés/métadonnées.
@@ -886,6 +1036,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Statut :** candidat de branche, OWNER_E2E, CI et appels live restent à prouver ; ni fusion, ni déploiement Production, ni serveur Fly ne sont déclarés réussis.
 
 ## 2026-11-09 — Hotfix #1094 — Libellés comptables bilingues et MCP global (candidate v1.7.4)
+> Statut historique — note incluse dans la release Production v1.7.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Comptabilité : les libellés automatiques identifiables issus des journaux ERP (ventes, achats, sortie/entrée de stock, règlement, avance client, dépense, paie, immobilisations, écarts de change, clôture, RETAIL POS, télécom, Mobile Money, remboursements et transferts) sont rendus en **français comptable clair** ou en **anglais clair** dans les écritures, le grand livre, le détail et les exports. La base et les textes libres saisis par l'utilisateur restent intacts.
 - MCP : trois serveurs stdio `time`, `fetch`, `brave` définis globalement, cinq outils publics READ préfixés, exposition via le Tool Gateway unique aux assistants de l'application avec exclusions des assistants du site public. Limite 10 appels/turn, deadline 15 s, maximum 2 tentatives, fetch ≤100 000 caractères, garde SSRF réseau privé et métadonnées cloud, audit borné et prompt-injection traitée comme donnée non fiable.
@@ -893,6 +1044,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Documentation : `docs/HOTFIX_1094_ACCOUNTING_MCP_RUNBOOK.md`. QA : `pnpm qa:hotfix-1094`. OWNER_E2E non exécuté, pas de fusion automatique.
 
 ## 2026-11-09 — Hotfix #1091 — Prévalidation financière et impression des factures dans tous les flux (candidat v1.7.3)
+> Statut historique — note incluse dans la release Production v1.7.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Les paiements professionnels ne montrent plus « Confirmation disponible » avant un précontrôle serveur détaillé : caisse, tiers, site, compte, créance, valorisation des stocks, journal, mappings et période. Aucune mutation n'est lancée lors du diagnostic.
 - Les refus de confirmation conservent un reasonCode actionnable (valorisation du stock et article concerné notamment) ; les erreurs HTTP 409 ne sont plus systématiquement présentées comme un conflit de mise à jour. Les échecs sont auditables sans secrets.
@@ -902,6 +1054,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Aucune couche de coût historique n'est inventée et aucun stock n'est dupliqué : les coûts réels doivent être régularisés selon le circuit officiel. QA : `pnpm qa:hotfix-1091`. E2E propriétaire non exécuté. Voir `docs/HOTFIX_1091_FINANCE_CONFIRMATION_INVOICE_PRINT.md`.
 
 ## 2026-11-09 — Hotfix #1088 — budgets, dépenses, comptabilisation et règlements (candidat v1.7.2)
+> Statut historique — note incluse dans la release Production v1.7.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Les lignes de budget peuvent préciser un compte du plan comptable et un compte financier de financement **prévisionnel** : l'approbation du budget ne débite aucun fonds.
 - Le formulaire transversal de dépenses distingue nature (opérations, RH, achats, stock, immobilisations, fiscalité, frais financiers), site, bénéficiaire, modalités de règlement, échéance et compte financier envisagé. Les étapes du circuit sont expliquées en français et anglais.
@@ -910,6 +1063,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Migration additive tenant-scoped, guides d'utilisation contextualisés et QA dédiée `node scripts/qa-hotfix-1088-finance-expense-settlement.mjs`. **E2E propriétaire nécessaire avant fusion et production depuis `main`.** Contrat : `docs/HOTFIX_1088_FINANCE_BUDGET_EXPENSE_PAYMENT.md`.
 
 ## 2026-11-09 — Hotfix #1086 — validation et émission des factures RETAIL, aperçu universel A4 (candidat v1.7.1)
+> Statut historique — note incluse dans la release Production v1.7.1 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.1 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Le POS propose une file « À valider par moi » réservée au validateur affecté, puis une file distincte « Validées · à émettre » ; actions avec raison tracée, recherche, dates exactes/plages, boutique et pagination côté serveur.
 - Un gérant `MANAGER` peut émettre nativement les factures **préalablement approuvées de ses boutiques affectées** ; un utilisateur ayant le droit de comptabilisation Finance peut également émettre dans le périmètre autorisé. Le droit d'émettre n'accorde jamais le droit d'approuver sa propre facture.
@@ -919,6 +1073,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Contrat, matrice d'accès, guide utilisateur et recette : `docs/HOTFIX_RETAIL_INVOICE_APPROVAL_1086_20261109.md`.
 
 ## 2026-11-09 — Hotfix #1084 — factures, encaissements, péremptions et KPI RETAIL (candidat v1.7.0)
+> Statut historique — note incluse dans la release Production v1.7.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Validation Finance : responsable nommé à côté de « À valider », notification ciblée, recherche intelligente et dates civiles propres au fuseau de chaque boutique, pagination sur les deux registres Facturier/Caissier.
 - Paiement d'une facture émise : confirmation et affectation Finance atomiques avec trésorerie, caisse, créance et comptabilisation, sans second registre ni action d'affectation oubliée.
@@ -928,6 +1083,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Contrôles locaux TypeScript et tests RETAIL ciblés exécutés ; CI PostgreSQL et `OWNER_E2E` encore requis. Voir `docs/HOTFIX_RETAIL_INVOICE_PAYMENTS_STOCK_EXPIRY_20261109.md`. Aucune fusion ni déploiement avant validation.
 
 ## 2026-11-09 — Hotfix #1080 — POS multi-boutiques et séparation facturier/caissier (candidat v1.6.6)
+> Statut historique — note incluse dans la release Production v1.6.6 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.6 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Menu POS filtré par droits de boutique : écrans de gestion du réseau réservés aux propriétaires/administrateurs, URL `siteId` et API sensibles vérifiées côté serveur, aucune réouverture d'accès après révocation de boutique.
 - Poste officiel unique synchronisé avec Administration entreprise ; profil d'accès « Gestionnaire/Facturier/Caissier » propre à chaque boutique, sans créer un second emploi RH.
@@ -936,6 +1092,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Activation du circuit conservée sous les prérequis administrés RETAIL/Finance ; compatibilité du circuit historique si non activé. Tests dédiés et scénario E2E : `docs/HOTFIX_1080_RETAIL_POS_ACCESS_AND_CASHIER.md`. Candidat **non livré** avant CI + E2E propriétaire + fusion `main`.
 
 ## 2026-11-08 — Hotfix Finance/RETAIL Design 2.0 — PR #1077, Issue #1078 (candidat v1.6.5)
+> Statut historique — note incluse dans la release Production v1.6.5 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.5 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - RETAIL multi-boutiques : synchronisation de l'activation « Facturation et encaissement » avec les vérifications POSTING Finance réellement en vigueur et messages de blocage contextualisés.
 - Refonte Design 2.0 transversale des 15 modules : Comptabilité & conformité, Trésorerie & encaissements, Pilotage financier et Opérations clients & fournisseurs ; actions, filtres, recherche, dates par calendrier, tableaux compacts, pagination, statuts et formulaires harmonisés.
@@ -944,6 +1101,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Déploiement **interdit tant que CI, gouvernance de branche et E2E propriétaire ne sont pas validés**. Production uniquement depuis `main` et aucune Preview Vercel. Runbook : `docs/HOTFIX_FINANCE_DESIGN2_FOUR_GROUPS_2026.md`.
 
 ## 2026-11-08 — Hotfix #1075 — Formulaires Console, import catalogue et toasts (candidat v1.6.4)
+> Statut historique — note incluse dans la release Production v1.6.4 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.4 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Administration DTSC : succès/erreurs contextualisés après création d’une entreprise cliente ; fermeture du formulaire seulement après confirmation serveur et distinction entre invitation enregistrée et notification réellement créée.
 - ERP Sites/Entrepôts : choix IANA de fuseau horaire par combobox cherchable, contrôlé côté serveur, FR/EN et mobile.
@@ -952,12 +1110,14 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Tests automatisés `scripts/qa-hotfix-1075-forms-catalog-import-toasts.mjs` dans le parcours de régression et protocole E2E `docs/HOTFIX_1075_FORMS_CATALOG_IMPORT_TOASTS.md`. Fusion et publication seulement après CI et validation E2E propriétaire, sans Preview Vercel.
 
 ## 2026-11-08 — Candidat d’intégration A+B+C — validation E2E conjointe en attente (v1.6.3)
+> Statut historique — note incluse dans la release Production v1.6.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Regroupe trois hotfixes indépendants : #1067 vérité/contextualisation des IA, #1068 conversations IA DS 2.0, #1069 navigation Console DS 2.0.
 - CI et E2E de branche intégrée obligatoires avant feu vert propriétaire. Aucune Preview Vercel, aucune fusion ni publication automatique depuis cette branche.
 - Les sources et comportements sont contrôlés en commun ; ne considérer aucune release candidate comme livrée tant que la fusion sur main et la publication Vercel ne sont pas confirmées.
 
 ## 2026-11-08 — Hotfix #1069 — Console DS 2.0 en cartes et workspaces (candidat v1.6.3 ; révision séquentielle lors de la fusion)
+> Statut historique — note incluse dans la release Production v1.6.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Navigation Administration DTSC par domaines puis sections visibles selon permissions, entrée via cartes responsive avec icônes, compteur et descriptions, sans créer de nouvelle route métier non autorisée.
 - Sous-sections ouvrables par URL ?focus=id, fil d'Ariane avec retour logique et hauteur de travail optimisée, état navigateur réversible.
@@ -965,6 +1125,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - QA, documentation et E2E ciblé : docs/HOTFIX_1069_CONSOLE_WORKSPACE_NAVIGATION2.md. Aucun déploiement avant E2E final propriétaire A+B+C.
 
 ## 2026-11-08 — Hotfix #1068 — Conversations IA Design System 2.0 (candidat v1.6.3 ; ajustement séquentiel lors de la fusion)
+> Statut historique — note incluse dans la release Production v1.6.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Chatbot général et Assistant entreprise partagent un espace conversationnel 3 zones desktop (rail global DTSC, historique permanent, conversation et composer flexible), en conservant les modèles de permissions distincts.
 - Navigation de retour mobile dédiée à l'historique, liens profonds et précédent/suivant navigateur synchronisés dans l'URL sans rechargement, recherches/filtres/favoris/projets/archives maintenus.
@@ -972,6 +1133,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Documentation : `docs/HOTFIX_1068_AI_CONVERSATION_DESIGN2.md`.
 
 ## 2026-11-08 — Hotfix #1067 — Contexte IA à jour et actions vérifiables (candidat v1.6.3)
+> Statut historique — note incluse dans la release Production v1.6.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Contexte des assistants général et entreprise fondé sur la version réellement construite, le changelog le plus récent et la révision déployée ; reconnaissance des notes hotfix sans sous-rubriques.
 - Aucune annonce d'envoi de courriel ou de création de ticket sans confirmation explicite et résultat vérifié par la base. Zoho envoi direct au support, erreurs d'envoi non converties en succès.
@@ -979,6 +1141,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Pas de Production avant OWNER_E2E final des trois hotfixes A+B+C.
 
 ## 2026-11-08 — Hotfix #1064 — RETAIL Core sans Shop, packs administrés (candidat v1.6.2)
+> Statut historique — note incluse dans la release Production v1.6.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Commerce de détail générique désormais indépendant de SHOP : POS et clôture accessibles selon l'abonnement, et TELCO/Mobile Money OFF par défaut pour les nouveaux tenants génériques.
 - Administration DTSC : gestion sécurisée et auditée des extensions RETAIL par entreprise, ainsi que reclassification volontaire des anciens SHOP ; rétrocompatibilité sans suppression de données.
@@ -987,12 +1150,14 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - QA dédiée, documentation et protocole OWNER E2E dans `docs/HOTFIX_1064_RETAIL_CORE_SECTOR_PACKS.md`. Pas de fusion ni production avant validation E2E finale.
 
 ## 2026-11-08 — Hotfix #1061 — Menu desktop rétractable et collaboration immersive (candidat v1.6.1)
+> Statut historique — note incluse dans la release Production v1.6.1 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.1 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Navigation principale desktop rétractable, inspirée du comportement de Neon : 288 px ouverte / 76 px réduite, icônes et badges actifs, infobulles, bouton accessible d'ouverture/fermeture, préférence locale par utilisateur et produit, sans modification RBAC.
 - Dans « Mes collaborateurs », disposition conversationnelle à trois zones sur ordinateur : rail DTSC étroit, discussions toujours visibles, fil de messages et composer occupant toute la surface restante ; les comportements mobiles/iOS et appels restent inchangés.
 - QA dédiée et E2E Playwright ; documentation [HOTFIX_1061_DESKTOP_NAVIGATION_COLLABORATORS.md](HOTFIX_1061_DESKTOP_NAVIGATION_COLLABORATORS.md). Pas de déploiement tant que CI et validation E2E du propriétaire ne sont pas confirmés.
 
 ## 2026-11-08 — Retail #1044 — Activation administrée des fonctionnalités multi-boutiques et facturation (candidat v1.4.0)
+> Statut historique — note incluse dans la release Production v1.4.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.4.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Le propriétaire / administrateur entreprise dispose d'un panneau dans **Shop → Mise en service & équipements** pour piloter séparément l'isolation des boutiques puis le circuit facturation/encaissement RETAIL ; les deux options restent désactivées tant qu'une entreprise n'a pas choisi de les activer.
 - Précontrôles tenant-scoped : boutiques et dépôts actifs, comptes financiers par boutique, affectations et capacités réelles des collaborateurs, comptabilité prête ; la facturation exige le cloisonnement préalablement activé. Les écarts sont affichés en FR/EN avec liens de configuration.
@@ -1001,6 +1166,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - QA ciblée `pnpm qa:hotfix-1044-retail-activation` (sécurité, prérequis, collisions, réversibilité, tenant, historique, i18n). Livraison **candidate** : revue CI et `OWNER_E2E` de #1044 requis avant toute fusion dans `main`, sans Preview Vercel.
 
 ## 2026-11-08 — Retail #1042, tranche 48 — Remboursements par compte d'origine (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Migration **additive** `EnterpriseRetailInvoiceReturnRefundLeg` : un retour peut avoir plusieurs paiements de remboursement Finance canoniques (un par compte d'encaissement), chacun tenant-scoped, approuvé indépendamment et relié structurellement au retour ; l'avoir Finance et les mouvements de stock ne sont pas dupliqués. Les anciens retours à un seul paiement restent utilisables.
 - Préparation atomique : regroupement exact des allocations d'origine par compte, contrôle client/devise/boutique/méthode, montants arrondis au centime, clés d'idempotence distinctes, un paiement `PENDING_APPROVAL` par compte et un avoir unique. Une méthode incompatible sur le même compte est refusée, sans inventer une réallocation.
@@ -1010,6 +1176,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Réparation de la fixture QA des retours après second retour CI : la projection simulée inclut maintenant les relations `refundLegs`, `refundPayment` et `salesCreditNote` réellement sélectionnées par Prisma ; assertions supplémentaires pour l'ancien paiement unique, l'attente d'une seconde approbation et la liquidation seulement après les deux approbations. L'API n'accepte aucune liquidation partielle.
 
 ## 2026-11-07 — Retail #1042, tranche 47 — Exports Excel et PDF explicites non certifiés (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - La vue de supervision multi-boutiques propose les exports **Excel (.xlsx) et PDF** en réutilisant les générateurs de rapports professionnels existants. Les boutons et documents précisent « provisoire / non certifié » en FR/EN ; les écritures sans boutique sont exportées sur des lignes séparées, pas redistribuées.
 - Modèle d'export commun avec colonnes boutique, devise fonctionnelle, produits, coût des ventes, marge brute, autres charges/produits, résultat d'exploitation, nombre de lignes et état d'affectation ; aucun total consolidé inter-devises ni zéro fictif pour une boutique sans écritures. Test de contrat branché à Quality Gates.
@@ -1017,6 +1184,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - La CI PostgreSQL de la tranche 46 a exposé un écart de classement COGS (le compte `SHOP2-COGS` existe mais sans `accountSubtype`). Le tableau provisoire accepte désormais soit le sous-type `COST_OF_SALES`, soit le **mapping canonique** `EnterpriseAccountMapping.mappingKey=COST_OF_SALES` de ce compte. Requête groupée par compte pour éviter la confusion avec d'autres charges de sous-type identique ; QA de l'ancien format ajoutée. À confirmer sur le prochain SHA.
 
 ## 2026-11-07 — Retail #1042, tranche 46 — Résultat provisoire par boutique depuis les journaux postés (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Nouvelle source groupée `retailPostedSiteLedger` : prend exclusivement les lignes de résultat liées aux écritures `POSTED` ou `REVERSED`, par entreprise, boutique, devise fonctionnelle et période. Produits, coût des ventes, autres charges/produits, marge brute et résultat d'exploitation sont calculés en décimales exactes, sans addition de devises.
 - La vue propriétaire multi-boutiques affiche ces résultats avec mention **PROVISOIRE / NON CERTIFIÉ** et signale séparément les écritures sans boutique au lieu de leur attribuer arbitrairement un site. Les totaux POS et les soldes de facture Finance restent distincts.
@@ -1024,6 +1192,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Correctif de préparation du remboursement détecté à l'E2E de la tranche 45 : la création imbriquée des lignes de l'avoir ne fournit plus le `organizationId` de relation composite dans un objet Prisma enfant, conformément au chemin Finance existant. Garde régressif ajouté au test unitaire ; validation PostgreSQL du scénario retour toujours requise sur ce commit avant acceptation.
 
 ## 2026-11-07 — Retail #1042, tranche 45 — Vérification renforcée des remboursements (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - La liquidation Retail d'un retour confirmé est une mutation financière sensible : la route `/retail/invoices/*/returns/*/settle` exige désormais le même **step-up récent (mot de passe + MFA si activé)** que la confirmation d'un paiement Finance ; refus audité `428 STEP_UP_REQUIRED` avant toute écriture lorsque cette preuve manque.
 - Le dialogue Retour/Avoir affiche les champs de revérification FR/EN, transmet le mot de passe et l'éventuel TOTP à l'API d'authentification avant la liquidation, et expose le message précis d'échec sans exécuter le remboursement.
@@ -1031,17 +1200,20 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - La tranche 43 a montré un **403 attendu** car l'affectation de test du caissier omettait `REQUEST_INVOICE_RETURN` ; la tranche 44 l'a corrigé avec des contrôles comptables supplémentaires. Cette tranche 45 est **candidate** avant CI. `OWNER_E2E` non exécuté, flags OFF en Production, aucune fusion ni déploiement.
 
 ## 2026-11-07 — Retail #1042, tranche 44 — Dimensions de boutique dans le grand livre (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Propagation du `siteId` métier dans les lignes comptables canoniques des factures Retail, avoirs, coûts d'inventaire, retours de marchandise et dépenses directement postées. La source est vérifiée dans le tenant : checkout associé à la facture, dépôt du mouvement de stock, ou site de la dépense ; une facture Finance non Retail n'invente pas de boutique.
 - Contre-épreuve navigateur sur le cycle de règlement final : toutes les lignes de vente et de coût `POSTED` doivent porter la boutique d'origine. Ce travail prépare le rapprochement par magasin, mais ne certifie pas encore les écritures historiques sans dimension, ni les rapports PDF/XLSX, ni le résultat net consolidé.
 
 ## 2026-11-07 — Retail #1042, tranche 43 — Retour client et remboursement à cinq acteurs (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Étend la recette authentifiée PostgreSQL de la tranche 41 : le **demandeur**, l'**inspecteur physique**, l'**approbateur**, le **préparateur Finance** et le **liquidateur** sont cinq utilisateurs réellement distincts. Retour d'une unité déjà payée, réception/inspection, double approbation du remboursement et de l'avoir, puis liquidation.
 - Contrôle que le stock ne rentre **pas** à l'inspection ni à l'approbation, puis que le remboursement et une seule entrée `RETURN_IN` réintègrent l'unité ; événement comptable de valorisation **POSTED**, statut facture `CREDIT_NOTE`, et rejeu idempotent de la liquidation.
 - La tranche 41 précédente a réussi **24/24 scénarios navigateur et 17/17 workflows GitHub** sur `3defd357`. Tranches 42 (balance comptable) et 43 (retour/remboursement) devront être certifiées sur leur propre SHA. Ne certifie pas les remboursements multi-comptes, le CASH multi-caissiers, les imprimantes ou `OWNER_E2E`. Flags OFF en Production, aucune fusion ni déploiement.
 
 ## 2026-11-07 — Retail #1042, tranche 42 — Balance comptable : exclure les journaux non postés (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Correction de la source des états financiers : la balance, puis le compte de résultat, agrègent exclusivement les lignes reliées à des journaux **POSTED/REVERSED** dans la période demandée. Auparavant, une condition portée par une seconde jointure externe pouvait laisser entrer les lignes `DRAFT` dans les sommes.
 - Requête groupée par compte/tenant et contrôle statique anti-régression des écritures non postées ; aucune ligne historique modifiée ni migration. **Ce correctif ne suffit pas à certifier le résultat net par boutique** : dimensions de site et rapprochement des sources Retail, exports PDF/XLSX et OWNER_E2E restent ouverts.
@@ -1053,11 +1225,13 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Candidat technique, à confirmer par les Actions GitHub**. Ne couvre pas encore la totalité des retours/remboursements multi-acteurs, des caisses, impressions physiques, exports ou restaurations. `OWNER_E2E` humain non exécuté, PR en brouillon, aucune fusion/déploiement, flags OFF en Production.
 
 ## 2026-11-07 — Retail #1042, tranche 40 — Inventaires et ajustements cloisonnés par dépôt (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Fermeture des API ERP historiques de création d'inventaire et d'ajustement, ainsi que des décisions de validation/rejet, par contrôle du `warehouseId` et de la capacité `MANAGE_STOCK` du collaborateur sur la boutique propriétaire ; l'appartenance ERP générale reste requise. Absence de dépôt, affectation révoquée ou boutique étrangère refusées sous flag actif.
 - Contre-épreuve PostgreSQL ajoutée pour un manager B doté de permissions ERP générales, tentant de créer ou d'approuver des inventaires/ajustements de A. Les deux drapeaux Retail restent OFF en production ; aucune signature `OWNER_E2E` sans rapports certifiés, caisse, restauration et matériel réel.
 
 ## 2026-11-07 — Retail #1042, tranche 39 — Frontières des anciennes API ERP (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Extension du cloisonnement `siteStaffIsolationEnabled` aux API communes de sites, dépôts, emplacements et mouvements de stock, y compris leurs mutations ; un collaborateur affecté à B ne peut plus exploiter un droit ERP général pour créer ou modifier un objet de A. La création/modification du référentiel des sites reste réservée aux propriétaires/administrateurs lorsque l'isolation est active.
 - Transferts inter-boutiques : la demande exige une gestion autorisée du site source, la décision le droit explicite `AUTHORIZE_TRANSFER` du site source, et la réception le droit `MANAGE_STOCK` du site destinataire. Les droits et validations ERP communs restent nécessaires.
@@ -1065,21 +1239,25 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Pré-release uniquement** : garder les deux flags OFF en Production, ne pas fusionner tant que la CI de cette tranche et l'OWNER_E2E complet ne sont pas validés. Rapports de résultat net, exports, matériel réel et restauration restent à certifier.
 
 ## 2026-11-07 — Retail #1042, tranche 38 — Concurrence du dernier article (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Recette navigateur PostgreSQL à deux requêtes concurrentes de préparation de facture sur **l'unique unité disponible** d'un SKU dédié : une réservation acceptée, une refusée, zéro sortie physique avant règlement, annulation du brouillon libérant la promesse puis même demande précédemment rejetée acceptée. Le test est limité au tenant synthétique CI et restaure ses options ; aucune preuve de paiement final ni E2E propriétaire n'est déduite avant une CI verte.
 
 ## 2026-11-07 — Retail #1042, tranche 37 — Contre-épreuves inter-boutiques et CI anti-bruteforce (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Après **22/22 scénarios navigateur réussis** sur le commit `19818f1c`, tests supplémentaires avec deux identités authentifiées : filtres A/B, accès directs aux paiements et retours de la boutique opposée refusés, facture FR/A4 et EN/80 mm pour la bonne boutique, et rejeu de clé d'idempotence refusé après révocation. Impression sur imprimante physique et `OWNER_E2E` toujours non exécutés.
 - Garde de non-régression pour les onze spécifications navigateur Retail : trois groupes isolés, deux réinitialisations du Redis **éphémère de CI** entre groupes, aucune modification du rate-limit applicatif de production (8 tentatives / 15 minutes).
 
 ## 2026-11-07 — Retail #1042, tranche 36 — Deux boutiques authentifiées (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Ajout de la contre-épreuve navigateur CI sur **deux sites distincts et deux utilisateurs authentifiés** : facture A créée par propriétaire, liste du facturier B isolée, impression et mutation A refusées, facture B créée, propriétaire A+B et révocation immédiate de B. Drapeaux temporaires activés uniquement sur la base éphémère `dtsc_shop2_behavioral` puis restaurés ; ce test ne vaut **ni** E2E global **ni** validation du propriétaire.
 - Correction détectée par PostgreSQL : création des lignes de checkout Retail en écriture explicite avec `createMany` dans la même transaction SERIALIZABLE que la facture Finance et le lien Retail ; circuit brouillon, idempotence et annulation désormais **21/21 scénarios navigateur passés** sur le commit correctif `3e4148b9` (autres workflows à confirmer).
 - Instrumentation provisoire d'erreur côté serveur retirée ; flags de production toujours OFF et PR en brouillon.
 
 ## 2026-11-07 — Retail #1042, tranche 35 — Protocole final et erreurs métier (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Protocole d'acceptation [RETAIL_1042_OWNER_E2E_SCRIPT.md](RETAIL_1042_OWNER_E2E_SCRIPT.md) : tenant isolé, deux boutiques, dix acteurs indépendants, dix-neuf contre-épreuves, 12 critères de signature, justificatifs et blocages clairement identifiés. **Document préparatoire, aucun E2E signé**.
 - Messages d'erreur contextualisés pour une sortie originale non valorisée, les couches de coût/devises incompatibles et l'impossibilité d'utiliser une session de caisse pour le remboursement en espèces ; tests de présence de ces messages.
@@ -1087,6 +1265,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Toujours NON LIVRÉ** : E2E authentifié PostgreSQL multi-boutiques, fermeture de caisse, rapports financiers certifiés et exports, impression physique et restauration exigent une vérification. Flags OFF, PR brouillon.
 
 ## 2026-11-07 — Retail #1042, tranche 34 — Préparation Finance et retour atomique (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Une demande Retail inspectée et validée peut préparer en une transaction le paiement sortant REFUND et l'avoir Finance exact, chacun soumis à une approbation indépendante ; statut intermédiaire `FINANCE_PENDING` et liens uniques tenant-aware.
 - Après approbation des deux pièces, une liquidation distincte réconcilie allocations et journaux, avoir, trésorerie, inventaire réintégré et valorisation d'origine dans une transaction SERIALIZABLE unique. Refus des mauvais sites, sources, comptes ou acteurs ; pas de remboursement sans preuve préalable.
@@ -1096,42 +1275,49 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **NON LIVRÉ** : migration PostgreSQL GitHub, tests métier multi-boutiques authentifiés, restauration, complétude des rapports et E2E final du propriétaire restent à valider ; flags OFF, PR brouillon, aucun déploiement.
 
 ## 2026-11-07 — Retail #1042, tranche 33 — Finance transactionnelle composable pour retours (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Les primitives Finance communes d'inversion partielle d'allocations et de confirmation de remboursements deviennent utilisables dans la transaction SERIALIZABLE de l'appelant, sans transactions imbriquées.
 - Les enveloppes Finance publiques existantes, leurs autorisations de compte/boutique et les journaux restent inchangés. QA d'idempotence, permissions et composition par `TransactionClient`.
 - L'orchestrateur de règlement complet, l'avoir et la validation E2E de deux boutiques restent à implémenter.
 
 ## 2026-11-07 — Retail #1042, tranche 32 — Traçabilité des paiements de remboursement et stock inter-dépôts (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Le préflight borne les allocations confirmées à inverser par ordre stable, client/devise/site/compte, et refuse les historiques non représentables en centimes. Aucun débit ni avoir n'est encore effectué.
 - Les sorties supplémentaires dans un dépôt ou lot non conforme empêchent le retour, même lorsque le dépôt attendu semble équilibré. Message métier français pour la précision d'inventaire ; scénarios négatifs QA.
 - Les preuves d'atomicité du règlement et l'E2E propriétaire restent obligatoires avant fusion.
 
 ## 2026-11-07 — Retail #1042, tranche 31 — Provenance et précision des mouvements de retour (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Refus des quantités à plus de trois décimales pour les retours physiques, cohérent avec le stockage canonique Inventory ; saisie FR/EN adaptée, sans affecter les articles non stockés.
 - Précontrôle transactionnel renforcé : sortie originale de stock strictement égale à la quantité facturée, puis ventilation déterministe des portions encore retournables par mouvement, emplacement et lot ; rejette un double débit physique.
 - Contrats de non-écriture et de traçabilité des dispositions (`RESTOCK`, `QUARANTINE`, `DISPOSE`). Le règlement atomique Finance/stock et l'E2E global ne sont pas encore réalisés.
 
 ## 2026-11-07 — Retail #1042, tranche 30 — Montants strictement positifs Finance/Retail (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Les contrôles `Prisma.Decimal.isPositive()` acceptaient le zéro : correction dans Finance commun (paiements, affectations, factures, remboursements, écritures d'ouverture, valorisation, trésorerie) et Retail/Inventaire (sorties, réservations, retours, store credit, fidélité).
 - Les écritures d'ouverture valides à un seul côté positif sont préservées ; les paiements, journaux, stocks et remboursements zéro sont refusés. Nouvelle QA de contrat et vérification comportementale du zéro branchée à la CI.
 - Aucun état de règlement Retail activé : le moteur complet d'avoir/remboursement/stock et les E2E métier restent à livrer.
 
 ## 2026-11-07 — Retail #1042, tranche 29 — Vérification des prérequis de liquidation (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Service interne en lecture vérifiant les preuves indépendantes d'inspection et validation, les montants exacts, la disponibilité des paiements Finance confirmés et l'origine des sorties de stock article/lot/dépôt ; quantités déjà retournées déduites.
 - QA dédiée ajoutée aux Quality Gates, sans action UI, écriture, migration ni déploiement ; cette vérification est un prérequis, pas encore un avoir ou un remboursement.
 - Le règlement atomique Finance/Inventory et les tests E2E authentifiés restent bloquants avant toute activation.
 
 ## 2026-11-07 — Retail #1042, tranche 28 — Retours à montants exacts et quantités strictes (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Correction du cas zéro en Prisma Decimal : quantité et montant de retour strictement positifs dans le formulaire serveur et la transaction, sans réservation financière factice.
 - Le calcul des retours fractionnaires s'aligne sur les deux décimales Finance ; la dernière fraction récupère le reliquat de centimes, sans écart silencieux lors du futur remboursement.
 - Rejet explicite des anciennes lignes monétaires non représentables et des fractions trop petites pour Finance, avec tests et messages métier. Aucun avoir, stock, décaissement ni activation de flag ; E2E final encore ouvert.
 
 ## 2026-11-07 — Retail #1042, tranche 27 — Demandes de retour dans l'interface (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Dialogue mobile et bilingue depuis les factures Retail livrées : choix des articles/quantités, traitement physique et validateur Finance indépendant ; registre paginé et contextualisé.
 - Interface distincte pour le demandeur, le contrôleur physique et le validateur ; séparation visible des étapes avec refus motivé et protection des révisions concurrentes.
@@ -1139,12 +1325,14 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Toujours NON LIVRÉ** : `APPROVED` n'est pas un remboursement, les retours ne réconcilient pas encore Finance et Inventory, aucun E2E client confirmé ni activation des flags, ni fusion/déploiement.
 
 ## 2026-11-07 — Retail #1042, tranche 26 — Réception et inspection indépendante (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Nouvelle étape `INSPECTED` obligatoire avant approbation d'un retour de facture Retail payée, contrôlée par un gestionnaire des stocks distinct du demandeur et du validateur Finance, avec date et notes conservées.
 - Route POST d'inspection tenant/site-scoped, permission `MANAGE_STOCK`, révision optimiste, audit, erreurs métier et migration additive ; les demandes inspectées continuent de réserver les quantités retournables.
 - QA dédiée étendue aux tentatives d'approbation sans inspection, auto-inspection et décisions concurrentes. Cette tranche est **sans impact immédiat** sur Finance et Stock : ni avoir, ni remboursement, ni correction de stock. Flags OFF ; E2E technique et propriétaire non exécutés ; PR brouillon et aucune Production.
 
 ## 2026-11-07 — Retail #1042, tranche 25 — Demandes de retour sur facture payée (candidat, PR #1043)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Ajout non destructif de `EnterpriseRetailInvoiceReturnRequest` et de ses lignes reliées à la facture Finance canonique par son checkout, avec clés composites interdisant toute référence à la ligne d'une autre facture ou entreprise.
 - Nouveau cycle `SUBMITTED → APPROVED/REJECTED` indépendant, quantités et montants proportionnels contrôlés, motifs, dispositions de retour `RESTOCK/QUARANTINE/DISPOSE`, refus des quantités déjà réservées par une autre demande, idempotence et protections de concurrence.
@@ -1283,23 +1471,27 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - QA unitaire/contrat `npm run qa:hotfix-1042-retail-invoice-finance`. Détails : [HOTFIX_1042_RETAIL_CONFIGURABLE_MULTISTORE.md](HOTFIX_1042_RETAIL_CONFIGURABLE_MULTISTORE.md).
 
 ## 2026-11-06 — v1.2.3 candidate — Feedback Finance FR/EN (#988)
+> Statut historique — note incluse dans la release Production v1.2.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.2.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Caisse, Paiements et Factures : retours HTTP et réseau structurés, sûrs et traduits suivant la langue utilisateur ; les refus ne sont jamais présentés comme des succès.
 - Conserve les contrôles QA précédents des PR #1025 et #1024 et leurs fonctionnalités ; aucune mutation métier, permission, devise ou migration de données modifiée.
 - OWNER_E2E #988 déclaré BON le 06/11/2026 ; CI du SHA réconcilié exigée avant fusion, Production uniquement depuis main.
 
 ## 2026-11-06 — v1.2.2 candidate — Pagination serveur des registres internes (#1024)
+> Statut historique — note incluse dans la release Production v1.2.2 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.2.2 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Liste complète des 35 registres avec recherche, statut, période, totaux exacts et pagination sécurisée côté serveur ; conservation des traductions FR/EN de #1025 lors de la réconciliation.
 - Les résumés déjà chargés restent identifiés comme aperçus et ne sont pas présentés comme des chiffres financiers certifiés.
 - OWNER_E2E #1024 déclaré BON le 06/11/2026 ; nouvelle CI obligatoire sur le SHA réconcilié, Production depuis main uniquement.
 
 ## 2026-11-06 — v1.2.1 candidate — Localisation Console (#1025, E2E propriétaire BON)
+> Statut historique — note incluse dans la release Production v1.2.1 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.2.1 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Traduction FR/EN des contrôles, statuts, registres et synthèses des directions internes DTSC, sans changement des valeurs métier ni des permissions.
 - `OWNER_E2E #1025` déclaré BON par le propriétaire le 06/11/2026 ; CI sur SHA réconcilié requise avant fusion. Version livrée uniquement après Vercel Production READY et Release correspondante.
 
 ## 2026-11-06 — Version candidate 1.1.0 : adoption SemVer (#1037, pré-release)
+> Statut historique — note incluse dans la release Production v1.1.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.1.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - `package.json` devient l'unique source de version pour les cinq surfaces DTSC ; règles MAJOR/MINOR/PATCH et incrément de version par PR associés à Conventional Commits.
 - La GitHub Release passe aux tags `vX.Y.Z` uniquement après preuve Vercel Production réussie sur SHA `main`, avec collision interdite, idempotence et conservation intégrale des anciens tags `prod-*`.
@@ -1358,6 +1550,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - **Non livré** : CI complète et OWNER_E2E propriétaire non encore prouvés, PR non fusionnée, aucune variable Production ni déploiement Vercel modifiés. Voir `docs/HOTFIX_963_OPENROUTER_AI_RECOVERY.md`.
 
 ## 2026-10-28 — Hotfix P0 #916 : référentiel complet 23 relations (PR non fusionnée)
+> Statut historique — note incluse dans la release Production v1.1.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.1.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - `ENTERPRISE_IDENTITY_RELATION_TYPES` est l'unique source des **23** types, dont `SUPPLIER`; la QA #786 ne conserve plus une liste incomplète de 22 entrées.
 - Le resolver ne convertit plus un code de relation inconnu en `OTHER` : refus sûr, sans accès `ENTERPRISE_BENEFITS` implicite. Couverture TypeScript exhaustive de la table des capacités.
@@ -1610,6 +1803,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Ne crée aucune table, aucun Cron, aucun déclencheur et aucune automation client active. OWNER_E2E et Quality/Migration Gates exigés avant fusion.
 
 ## 2026-10-16 — WF-05 : studio visuel interactif en PR DRAFT (#818)
+> Statut historique — note incluse dans la release Production v1.1.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.1.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Ajout d'une projection pure graphe canonique ↔ coordonnées visuelles versionnées, sans moteur parallèle, migration ou effets métier.
 - QA sur 10 nœuds et métadonnées conservant conditions, branches, ordre et configs ; ADR sur le choix futur de canvas et l'accessibilité.
@@ -1835,6 +2029,7 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Le 500-ramp Production doit être rejoué après merge + READY ; aucun 500-soak n’est autorisé avant PASS.
 
 ## 2026-10-01 — SCALE-7A #751 : métrique d’isolation correcte et candidat Prisma 9
+> Statut historique — note incluse dans la release Production v1.1.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.1.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 ### Corrigé
 
@@ -3266,6 +3461,7 @@ Ce document suit en français professionnel les améliorations apportées à DTS
 
 Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille potentiellement sept autres queues. Ajout de verrous par route avec opt-in explicite `*_CRON_ENABLED` après auth, sans changement des secrets dédiés ; aucune file ancienne relancée automatiquement.
 ## 2026-11-06 — v1.3.0 candidate — Retail paramétrable, première tranche #1042 (NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Paramètres propres à l'entreprise pour les lots et la péremption : autoriser/surveiller/bloquer, FEFO, horizon d'alerte, prise en compte de la date métier locale ; formulaire Design 2.0 FR/EN.
 - Alertes de lots datés par dépôt, filtrables côté API, paginées et respectueuses des données d'organisation.
@@ -3276,6 +3472,7 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - CI, QA globale, OWNER_E2E et Production : **NOT_EXECUTED** ; aucun merge/deploy sans E2E global du propriétaire. Migration en attente de déploiement via `prisma migrate deploy` sur `main` uniquement.
 
 ## 2026-11-06 — v1.3.0 candidate — Retail #1042 : accès personnel par boutique (NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Modèle additif `EnterpriseRetailSiteAssignment` : rôles gérant/facturier/caissier attribués par site et membre actif de l'entreprise, permissions par défaut ou surchargées, désactivation logique et révision concurrente.
 - API propriétaire GET/PUT `retail/site-assignments`, tenant-aware, same-origin, Zod, limitation, audit, et panneau Design 2.0 FR/EN pour les affectations sans UUID visible.
@@ -3283,12 +3480,14 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - QA ciblée `qa:hotfix-1042-site-staff` ; migration nouvelle additive. Les P0 facturier→caissier, stock après solde total, RBAC sur toutes les routes et E2E restent **NOT_EXECUTED / INCOMPLETE**.
 
 ## 2026-11-07 — v1.3.0 candidate — Retail #1042 tranche 20, garde des remboursements (NON LIVRÉ)
+> Statut historique — note incluse dans la release Production v1.3.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Les remboursements Finance associés à une facture Retail multi-boutiques ne peuvent plus débiter un compte financier d'une autre boutique, même en appelant directement les services Finance ou en rejouant une inversion d'allocation.
 - Vérification du client, de la devise et du compte de sortie avant l'inversion et à la confirmation de trésorerie. Les factures Finance hors Retail restent inchangées.
 - Tests ciblés branchés aux Quality Gates. Le workflow complet de retour, avoir, approbation et restock, la concurrence PostgreSQL, l'E2E propriétaire et la Production restent à valider. Flags d'activation OFF.
 
 ## 2026-11-08 — Hotfix UI #1046 — POS et Collaborateurs 2.0 (candidat)
+> Statut historique — note incluse dans la release Production v1.16.1 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.16.1 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - POS : quatorze cartes d'accès distinctes remplacent l'empilement des formulaires ; treize vues dédiées `?section=...` et la route commerciale existante, avec retour explicite. Accès administratifs conservés côté serveur.
 - Client au comptoir : charte DTSC, champs et actions mobiles adaptatifs, conservation intégrale des interactions client et fidélité.
@@ -3363,6 +3562,7 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Studio : export DOCX natif des titres Markdown simples et emphases gras/italique simples du brouillon enregistré, via paragraphes/runs Word. Les blocs clôturés ou non, les lignes avec code inline ou échappements restent littéraux ; pas de HTML, de relations externes ni de champs actifs. Pas de WYSIWYG, listes natives, styles imbriqués ni tables dans cette tranche. Tests d'assertion XML ajoutés, certification Office/navigateur et CI encore requises.
 
 ## Tranche 36 — socle tableur privé et export XLSX (candidat)
+> Statut historique — note incluse dans la release Production v1.27.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.27.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - CI ecd08dd : Quality, Migration et Delivery Governance PASS, 15/16 workflows réussis. Browser UX-06 reste en échec sur neuf tests (huit largeurs et navigation). https://github.com/Bandsman942/dtsc-platform/actions/runs/47941755632.
 - Contrat workbook version 1 intégré à l'artefact versionné existant : 1–8 feuilles, 100 lignes et 26 colonnes maximum par feuille, 2 000 cellules maximum, texte/nombre/formule explicites, conservation des autres blocs. XLSX natif multifeuille, cellules texte inertes, références locales antérieures seulement, arithmétique simple et SUM/AVERAGE/MIN/MAX/IF bornés. Recalcul Office à l'ouverture, aucun résultat calculé côté DTSC ni garantie de précision financière Excel ; pas de lien externe, formule volatile ou cycle. Tests du contrat et de l'XML ajoutés. Aucun nouvel endpoint, aucun changement UI ni migration. Ce socle n'est pas encore raccordé au Studio : import, grille, édition, calcul interactif, chart, export via l'interface et certification Office restent à faire. CI nouvelle à certifier.
@@ -3378,6 +3578,7 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Bornes strictes des expressions et nombres workbook, ordre OOXML des propriétés de numérotation Word corrigé ; cas de test supplémentaires. Pas de changement UI/migration. Nouvelle CI et certification Office à exécuter.
 
 ## Candidat 1.27.0 — classeur, profils IA et accessibilité ERP
+> Statut historique — note incluse dans la release Production v1.27.0 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.27.0 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Le Studio permet de créer et modifier un classeur privé, puis d’exporter une version enregistrée en XLSX.
 - La Console IA affiche les profils métier et les outils de lecture recensés dans le registre.

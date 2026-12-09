@@ -1,0 +1,2654 @@
+{
+  "schemaVersion": 1,
+  "auditDate": "2026-12-09",
+  "referenceMain": "94a886bf1abd958d9ea241e4f7d3da0c328a2e6c",
+  "releases": [
+    {
+      "version": "1.1.0",
+      "sha": "c3a7c4ad0b4cd658200f94813e7df919d2f1d1b4",
+      "publishedAt": "2026-11-06T00:40:52Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.1.0",
+      "githubDeployment": 7589112279,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1039,
+        1037
+      ],
+      "issues": [
+        1037
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "sha": "17150dbbdc28176e8b3795e5acb911c23c65551b",
+      "publishedAt": "2026-11-06T10:41:14Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.2.0",
+      "githubDeployment": 7598043503,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1035,
+        1034
+      ],
+      "issues": [
+        1034
+      ]
+    },
+    {
+      "version": "1.2.1",
+      "sha": "d459b9833fc5e5d24d86e4e5f1112d4dc646cc68",
+      "publishedAt": "2026-11-06T10:52:44Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.2.1",
+      "githubDeployment": 7598254524,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1025,
+        998
+      ],
+      "issues": [
+        998
+      ]
+    },
+    {
+      "version": "1.2.2",
+      "sha": "4eab2c6da4eb7f3f96de960029c1b148ac89a101",
+      "publishedAt": "2026-11-06T11:06:07Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.2.2",
+      "githubDeployment": 7598498653,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1024,
+        1000
+      ],
+      "issues": [
+        1000
+      ]
+    },
+    {
+      "version": "1.2.3",
+      "sha": "d77a53f8cf710b3b66a05d09534826349c6c2f43",
+      "publishedAt": "2026-11-06T15:21:33Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.2.3",
+      "githubDeployment": 7603551738,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        988,
+        986
+      ],
+      "issues": [
+        986
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b",
+      "publishedAt": "2026-11-08T00:34:43Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.3.0",
+      "githubDeployment": 7629164392,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1043,
+        1042
+      ],
+      "issues": [
+        1042
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "sha": "f7c7802ac46ab68a1c28a2aeeabe840a0d8b8156",
+      "publishedAt": "2026-11-08T01:48:12Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.4.0",
+      "githubDeployment": 7629868574,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1045,
+        1044
+      ],
+      "issues": [
+        1044
+      ]
+    },
+    {
+      "version": "1.4.1",
+      "sha": "3f701a7cdcc4cefeb06c785d7a0568335daf9466",
+      "publishedAt": "2026-11-08T03:12:31Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.4.1",
+      "githubDeployment": 7630639424,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1048,
+        1046
+      ],
+      "issues": [
+        1046
+      ]
+    },
+    {
+      "version": "1.4.2",
+      "sha": "0a67f071f2819cc735c9158241d30d606a6ac635",
+      "publishedAt": "2026-11-08T11:03:13Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.4.2",
+      "githubDeployment": 7634906605,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1053
+      ],
+      "issues": [
+        1050
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "sha": "5007b7cb27661cd297c2d5576493cee6d3b30d4d",
+      "publishedAt": "2026-11-08T11:16:22Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.5.0",
+      "githubDeployment": 7635045161,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1054
+      ],
+      "issues": [
+        1049
+      ]
+    },
+    {
+      "version": "1.5.1",
+      "sha": "3f33e8db33824502f10eb7feacfcd5b0ebe8ae61",
+      "publishedAt": "2026-11-08T12:10:52Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.5.1",
+      "githubDeployment": 7635604077,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1057,
+        1055
+      ],
+      "issues": [
+        1055
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "sha": "4cd0b350379582706418a1893e8059fd7c143e69",
+      "publishedAt": "2026-11-08T13:14:04Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.0",
+      "githubDeployment": 7636290934,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1060,
+        1058
+      ],
+      "issues": [
+        1058
+      ]
+    },
+    {
+      "version": "1.6.1",
+      "sha": "0431bbeefa9d91b14f4bfea5edbfef2f8bae43a1",
+      "publishedAt": "2026-11-08T13:35:14Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.1",
+      "githubDeployment": 7636536920,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1063,
+        1061
+      ],
+      "issues": [
+        1061
+      ]
+    },
+    {
+      "version": "1.6.2",
+      "sha": "b2948aa580ab1acb44271f5e555b6612d7aff8eb",
+      "publishedAt": "2026-11-08T15:42:25Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.2",
+      "githubDeployment": 7637993985,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1065,
+        1064
+      ],
+      "issues": [
+        1064,
+        42493190134
+      ]
+    },
+    {
+      "version": "1.6.3",
+      "sha": "bde27331edd2516fc7392db9bb21631bcc51a962",
+      "publishedAt": "2026-11-08T18:21:24Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.3",
+      "githubDeployment": 7639860352,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1074,
+        1067
+      ],
+      "issues": [
+        1067,
+        1068,
+        1069
+      ]
+    },
+    {
+      "version": "1.6.4",
+      "sha": "d657b269911341d6b77e1fc563cfc8512d9a9ca5",
+      "publishedAt": "2026-11-08T19:59:12Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.4",
+      "githubDeployment": 7640987725,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1076,
+        1075
+      ],
+      "issues": [
+        1075
+      ]
+    },
+    {
+      "version": "1.6.5",
+      "sha": "fac6d4a546560067357c2407e05baa32481e9f76",
+      "publishedAt": "2026-11-08T22:13:34Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.5",
+      "githubDeployment": 7642574921,
+      "proof": "ARCHIVED_GITHUB_PRODUCTION_RELEASE",
+      "vercelDeployments": [],
+      "prs": [
+        1079
+      ],
+      "issues": [
+        1078
+      ]
+    },
+    {
+      "version": "1.6.6",
+      "sha": "b96570345f9f22fa881d267a560b066f30e273c6",
+      "publishedAt": "2026-11-09T00:43:38Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.6.6",
+      "githubDeployment": 7644265690,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_72oHDcbh7PGuJqajo8n2VFhCibFe",
+          "createdAt": "2026-11-09T00:33:57.798Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/72oHDcbh7PGuJqajo8n2VFhCibFe"
+        }
+      ],
+      "prs": [
+        1082,
+        1080
+      ],
+      "issues": [
+        1080
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "sha": "012d3ab91d1bf5a270b85852fa91a2ec1d2b890a",
+      "publishedAt": "2026-11-09T03:55:49Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.0",
+      "githubDeployment": 7646575636,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_FEzjohvV9BVKenYPZQakt6JitzWx",
+          "createdAt": "2026-11-09T03:45:48.726Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/FEzjohvV9BVKenYPZQakt6JitzWx"
+        }
+      ],
+      "prs": [
+        1085
+      ],
+      "issues": [
+        1084
+      ]
+    },
+    {
+      "version": "1.7.1",
+      "sha": "6da34b4729a7188607a57589a9df36230d052081",
+      "publishedAt": "2026-11-09T05:40:07Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.1",
+      "githubDeployment": 7647816792,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_8XQKyZ8jFToaMtqf6CGpivrMs3EJ",
+          "createdAt": "2026-11-09T05:28:28.758Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/8XQKyZ8jFToaMtqf6CGpivrMs3EJ"
+        }
+      ],
+      "prs": [
+        1087,
+        1086
+      ],
+      "issues": [
+        1086
+      ]
+    },
+    {
+      "version": "1.7.2",
+      "sha": "82ed3bcced8ec0d9512c844be9e8689eabf52e80",
+      "publishedAt": "2026-11-09T10:46:06Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.2",
+      "githubDeployment": 7652516649,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_AErmcEAiwndQD9FhweYFBAmojUng",
+          "createdAt": "2026-11-09T10:35:16.158Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/AErmcEAiwndQD9FhweYFBAmojUng"
+        }
+      ],
+      "prs": [
+        1090,
+        1088
+      ],
+      "issues": [
+        1088,
+        1086
+      ]
+    },
+    {
+      "version": "1.7.3",
+      "sha": "2bc6a02e9338c8e47c81e255b30301a6a549c303",
+      "publishedAt": "2026-11-09T17:52:10Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.3",
+      "githubDeployment": 7661990628,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_25iyftrhNjXbnWqtuZTqHHf9hLYw",
+          "createdAt": "2026-11-09T17:39:45.428Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/25iyftrhNjXbnWqtuZTqHHf9hLYw"
+        }
+      ],
+      "prs": [
+        1093,
+        1091
+      ],
+      "issues": [
+        1091
+      ]
+    },
+    {
+      "version": "1.7.4",
+      "sha": "a767bd3a4bf4b93812c125f728c0fc27c038eb84",
+      "publishedAt": "2026-11-09T21:06:04Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.4",
+      "githubDeployment": 7665992288,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_CqLUiCkzRJtnZYjiyoWG5Nz57ZKq",
+          "createdAt": "2026-11-09T20:56:01.841Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/CqLUiCkzRJtnZYjiyoWG5Nz57ZKq"
+        }
+      ],
+      "prs": [
+        1095,
+        1094
+      ],
+      "issues": [
+        1094
+      ]
+    },
+    {
+      "version": "1.7.5",
+      "sha": "2d3e3c7c977e1afc4d92fe2f5c92c004247b63a3",
+      "publishedAt": "2026-11-09T23:49:01Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.7.5",
+      "githubDeployment": 7669226647,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_G8LHk1H2TXvrNS9a6GwdiemSbi2p",
+          "createdAt": "2026-11-09T23:36:50.135Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/G8LHk1H2TXvrNS9a6GwdiemSbi2p"
+        }
+      ],
+      "prs": [
+        1098,
+        1097
+      ],
+      "issues": [
+        1097
+      ]
+    },
+    {
+      "version": "1.8.0",
+      "sha": "38e97d365ddd3dd5e2e844e06eb4923d19faea29",
+      "publishedAt": "2026-11-10T17:21:48Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.8.0",
+      "githubDeployment": 7688980344,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_5VbdqgrgKgmAVXDE483oNW2UikVv",
+          "createdAt": "2026-11-10T17:10:37.123Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/5VbdqgrgKgmAVXDE483oNW2UikVv"
+        }
+      ],
+      "prs": [],
+      "issues": []
+    },
+    {
+      "version": "1.8.1",
+      "sha": "58ef3053976472c3fc9735756771421ebc1b1181",
+      "publishedAt": "2026-11-10T18:53:46Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.8.1",
+      "githubDeployment": 7691151172,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_9QTbNCavFZazQJHn8oJtpcWM62R3",
+          "createdAt": "2026-11-10T18:42:45.943Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/9QTbNCavFZazQJHn8oJtpcWM62R3"
+        }
+      ],
+      "prs": [
+        1103,
+        1101
+      ],
+      "issues": [
+        1101
+      ]
+    },
+    {
+      "version": "1.8.2",
+      "sha": "319aaf8833afb09da6cbfae9dedca01445798430",
+      "publishedAt": "2026-11-10T19:57:00Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.8.2",
+      "githubDeployment": 7692602562,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_544UVDxDx8ACe2KnX7xdcxUYiwQv",
+          "createdAt": "2026-11-10T19:46:38.290Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/544UVDxDx8ACe2KnX7xdcxUYiwQv"
+        }
+      ],
+      "prs": [
+        1104,
+        1102
+      ],
+      "issues": [
+        1102
+      ]
+    },
+    {
+      "version": "1.9.0",
+      "sha": "c32c04a2f568646653148403e6ebbb5b7d9b3175",
+      "publishedAt": "2026-11-10T21:13:07Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.9.0",
+      "githubDeployment": 7694311558,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_c2JF71xYCecskRVWB86hpWq3UtJF",
+          "createdAt": "2026-11-10T21:02:41.857Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/c2JF71xYCecskRVWB86hpWq3UtJF"
+        }
+      ],
+      "prs": [
+        1106,
+        1105
+      ],
+      "issues": [
+        1105
+      ]
+    },
+    {
+      "version": "1.10.0",
+      "sha": "320f55f586c5c3d1e2524106ea4fb54b3f68362d",
+      "publishedAt": "2026-11-11T07:50:05Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.10.0",
+      "githubDeployment": 7704633091,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_H6KAbyTxWDPLmynzeVs68U46wevT",
+          "createdAt": "2026-11-11T07:39:11.465Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/H6KAbyTxWDPLmynzeVs68U46wevT"
+        }
+      ],
+      "prs": [
+        1108,
+        1107
+      ],
+      "issues": [
+        1107
+      ]
+    },
+    {
+      "version": "1.11.0",
+      "sha": "c85b8f845a148bc3c9df64cdb5fc9d07b8e446c9",
+      "publishedAt": "2026-11-11T16:22:30Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.11.0",
+      "githubDeployment": 7715263770,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_4s7Tu8cber8MbsV6dgEn1F95bNLV",
+          "createdAt": "2026-11-11T16:08:28.342Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/4s7Tu8cber8MbsV6dgEn1F95bNLV"
+        }
+      ],
+      "prs": [
+        1111
+      ],
+      "issues": [
+        1109
+      ]
+    },
+    {
+      "version": "1.12.0",
+      "sha": "066abe732faa8ef3f047b96a1872fe3f0b12683f",
+      "publishedAt": "2026-11-12T11:25:28Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.12.0",
+      "githubDeployment": 7735756402,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_C2tcBBZjECxs3NjCwctcCfcsDXdg",
+          "createdAt": "2026-11-12T11:14:49.409Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/C2tcBBZjECxs3NjCwctcCfcsDXdg"
+        }
+      ],
+      "prs": [
+        1118
+      ],
+      "issues": [
+        1116
+      ]
+    },
+    {
+      "version": "1.13.0",
+      "sha": "18c76b0018f6dd2fdc09b27a280c4e981af7b6d8",
+      "publishedAt": "2026-11-12T11:42:24Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.13.0",
+      "githubDeployment": 7736111779,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_5LLsjWoivbtgAFoPRoTKva6YywfH",
+          "createdAt": "2026-11-12T11:31:41.649Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/5LLsjWoivbtgAFoPRoTKva6YywfH"
+        }
+      ],
+      "prs": [
+        1119,
+        1117
+      ],
+      "issues": [
+        1117
+      ]
+    },
+    {
+      "version": "1.14.0",
+      "sha": "5f814859600206868e33bbe6cddcb08d328c0bdc",
+      "publishedAt": "2026-11-12T16:58:56Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.14.0",
+      "githubDeployment": 7743746473,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_Hvhr3ZnjXYywoBqnGNRenwLtQfWQ",
+          "createdAt": "2026-11-12T16:45:30.407Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/Hvhr3ZnjXYywoBqnGNRenwLtQfWQ"
+        }
+      ],
+      "prs": [
+        1123
+      ],
+      "issues": [
+        1122
+      ]
+    },
+    {
+      "version": "1.15.0",
+      "sha": "46ef952d0a6f3f6bd3ab363b1164b3ed71d90add",
+      "publishedAt": "2026-11-12T20:51:54Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.15.0",
+      "githubDeployment": 7749246063,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_8HbXfJAPUMvyMjRjLaDU6vAiKiuC",
+          "createdAt": "2026-11-12T20:39:50.976Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/8HbXfJAPUMvyMjRjLaDU6vAiKiuC"
+        }
+      ],
+      "prs": [
+        1125,
+        1124
+      ],
+      "issues": [
+        1124
+      ]
+    },
+    {
+      "version": "1.16.1",
+      "sha": "09d6a1e53c8134e2e3ae4b5310fe180411e2a187",
+      "publishedAt": "2026-11-13T05:54:35Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.16.1",
+      "githubDeployment": 7758280371,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_4ZDFFtdXs2Q17qVoiUbFRQBrbrUY",
+          "createdAt": "2026-11-13T05:42:41.761Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/4ZDFFtdXs2Q17qVoiUbFRQBrbrUY"
+        }
+      ],
+      "prs": [
+        1134,
+        1132
+      ],
+      "issues": [
+        1132
+      ]
+    },
+    {
+      "version": "1.16.2",
+      "sha": "e7119ce97de003e87d3e7a817d524a69037a1184",
+      "publishedAt": "2026-11-13T09:48:23Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.16.2",
+      "githubDeployment": 7762154229,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_6MTLXgFMhMXWNmU8fPwTHVgUS4N1",
+          "createdAt": "2026-11-13T09:35:50.517Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/6MTLXgFMhMXWNmU8fPwTHVgUS4N1"
+        }
+      ],
+      "prs": [
+        1139
+      ],
+      "issues": [
+        1138
+      ]
+    },
+    {
+      "version": "1.17.0",
+      "sha": "6fe0f09e7e406e46c51370ab22d8c88163208d3e",
+      "publishedAt": "2026-11-13T17:04:20Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.0",
+      "githubDeployment": 7771236790,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_AYyGad3bTmGjmSioUF6XvM7UDCUX",
+          "createdAt": "2026-11-13T16:53:38.840Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/AYyGad3bTmGjmSioUF6XvM7UDCUX"
+        }
+      ],
+      "prs": [
+        1136,
+        1135
+      ],
+      "issues": [
+        1135
+      ]
+    },
+    {
+      "version": "1.17.1",
+      "sha": "101e903abe2c8ce5f6c4428c1ee6315f2202cfe6",
+      "publishedAt": "2026-11-13T17:34:01Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.1",
+      "githubDeployment": 7771885266,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_8pNrCAn2zxEKzPCX8PRYpoFaZjnZ",
+          "createdAt": "2026-11-13T17:21:59.156Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/8pNrCAn2zxEKzPCX8PRYpoFaZjnZ"
+        }
+      ],
+      "prs": [
+        1144,
+        1143
+      ],
+      "issues": [
+        1143
+      ]
+    },
+    {
+      "version": "1.17.2",
+      "sha": "1284ef79b239b72d2dc310aa83a16d2d8ed93b38",
+      "publishedAt": "2026-11-13T20:01:09Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.2",
+      "githubDeployment": 7775042160,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_5LxEGpwHCmfi2aRJsFqQLMUV2ARq",
+          "createdAt": "2026-11-13T19:51:06.026Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/5LxEGpwHCmfi2aRJsFqQLMUV2ARq"
+        }
+      ],
+      "prs": [
+        1154
+      ],
+      "issues": [
+        1145
+      ]
+    },
+    {
+      "version": "1.17.3",
+      "sha": "1c9ad02b3402eb4300bc6420f2d0f70b08e1286d",
+      "publishedAt": "2026-11-13T22:20:14Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.3",
+      "githubDeployment": 7777754893,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_FTYvBQvb8ewfihoNvYQ8nQbbASSJ",
+          "createdAt": "2026-11-13T22:09:41.649Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/FTYvBQvb8ewfihoNvYQ8nQbbASSJ"
+        }
+      ],
+      "prs": [
+        1160,
+        1146
+      ],
+      "issues": [
+        1161
+      ]
+    },
+    {
+      "version": "1.17.4",
+      "sha": "a910a97bf3f623fc16432eb2871859e56615626a",
+      "publishedAt": "2026-11-14T10:08:50Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.4",
+      "githubDeployment": 7785988996,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_4ZNcE3BE1aqZWUsXYFuwS7sUjaA8",
+          "createdAt": "2026-11-14T09:59:29.051Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/4ZNcE3BE1aqZWUsXYFuwS7sUjaA8"
+        }
+      ],
+      "prs": [
+        1163,
+        1162
+      ],
+      "issues": [
+        1162
+      ]
+    },
+    {
+      "version": "1.17.5",
+      "sha": "f7d5e9651c2af80888320079c630a24288a50147",
+      "publishedAt": "2026-11-14T10:42:39Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.5",
+      "githubDeployment": 7786352393,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_EWX4X3tJAEwKMZcydmV359UFF2un",
+          "createdAt": "2026-11-14T10:30:58.192Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/EWX4X3tJAEwKMZcydmV359UFF2un"
+        }
+      ],
+      "prs": [
+        1166,
+        1041
+      ],
+      "issues": [
+        1041
+      ]
+    },
+    {
+      "version": "1.17.6",
+      "sha": "c2cf94d4e0acab3f35772439ba63cf90c0756b33",
+      "publishedAt": "2026-11-14T11:11:21Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.6",
+      "githubDeployment": 7786655505,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_Cgzr6wsZZyzmeTFSuJWtNxjNnaY1",
+          "createdAt": "2026-11-14T11:01:52.009Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/Cgzr6wsZZyzmeTFSuJWtNxjNnaY1"
+        }
+      ],
+      "prs": [
+        1169,
+        1167
+      ],
+      "issues": [
+        1167
+      ]
+    },
+    {
+      "version": "1.17.7",
+      "sha": "1bd71898299105b48abf737d8ce72e62c3e0ab47",
+      "publishedAt": "2026-11-14T15:44:24Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.17.7",
+      "githubDeployment": 7789830199,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_HVC3yaeN8BzP6VGz25pi8JQAhE8p",
+          "createdAt": "2026-11-14T15:37:53.570Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/HVC3yaeN8BzP6VGz25pi8JQAhE8p"
+        }
+      ],
+      "prs": [
+        1173,
+        1172
+      ],
+      "issues": [
+        1172
+      ]
+    },
+    {
+      "version": "1.18.0",
+      "sha": "8b0b33a8b78ac45aaba276cf5845dbf3ce4fb624",
+      "publishedAt": "2026-11-15T00:49:41Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.18.0",
+      "githubDeployment": 7796297547,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_BcVyGcPCmu9TEKjXSpWrpq5XqsRY",
+          "createdAt": "2026-11-15T00:40:03.237Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/BcVyGcPCmu9TEKjXSpWrpq5XqsRY"
+        }
+      ],
+      "prs": [
+        1179,
+        1178
+      ],
+      "issues": [
+        1178
+      ]
+    },
+    {
+      "version": "1.18.1",
+      "sha": "fea3c0ad751fc339e69c7f3fcdf640976b725d10",
+      "publishedAt": "2026-11-15T14:40:09Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.18.1",
+      "githubDeployment": 7804927040,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_4EJ2TkjsUDidj98uEWssEq2eY2bD",
+          "createdAt": "2026-11-15T14:29:49.624Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/4EJ2TkjsUDidj98uEWssEq2eY2bD"
+        }
+      ],
+      "prs": [
+        1183,
+        1182
+      ],
+      "issues": [
+        1182
+      ]
+    },
+    {
+      "version": "1.18.2",
+      "sha": "f59377e6777326aac37564a06c98ffcd35ee7d20",
+      "publishedAt": "2026-11-15T16:21:12Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.18.2",
+      "githubDeployment": 7806212854,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_7rT6rbTTANfaoqN8oF5cZs5SZtsh",
+          "createdAt": "2026-11-15T16:11:23.309Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/7rT6rbTTANfaoqN8oF5cZs5SZtsh"
+        }
+      ],
+      "prs": [
+        1185,
+        1184
+      ],
+      "issues": [
+        1184
+      ]
+    },
+    {
+      "version": "1.19.0",
+      "sha": "f638b5eb39bd54c3765baf14f580a3b04b23d1e0",
+      "publishedAt": "2026-11-16T07:33:39Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.19.0",
+      "githubDeployment": 7818136278,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_8nWG8hzpfsfTjpYjaBeUgXGxrvNL",
+          "createdAt": "2026-11-16T07:27:04.175Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/8nWG8hzpfsfTjpYjaBeUgXGxrvNL"
+        }
+      ],
+      "prs": [
+        1191,
+        1187
+      ],
+      "issues": [
+        1187
+      ]
+    },
+    {
+      "version": "1.18.3",
+      "sha": "da199ee816f6cb8fa7670fe724349a7d97d24bdb",
+      "publishedAt": "2026-11-16T07:36:51Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.18.3",
+      "githubDeployment": 7818132575,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_AYJ6C7RC53RE8zTeYXmGkEFo2ZXJ",
+          "createdAt": "2026-11-16T07:26:16.342Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/AYJ6C7RC53RE8zTeYXmGkEFo2ZXJ"
+        }
+      ],
+      "prs": [
+        1190,
+        1189
+      ],
+      "issues": [
+        1189
+      ]
+    },
+    {
+      "version": "1.19.1",
+      "sha": "2cae32ad4c313ad975cec224f2fb36f90ebeb765",
+      "publishedAt": "2026-11-16T08:28:54Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.19.1",
+      "githubDeployment": 7818942984,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_EgBxDXWuHsfPzVewy5bmfaqj1dDM",
+          "createdAt": "2026-11-16T08:17:12.449Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/EgBxDXWuHsfPzVewy5bmfaqj1dDM"
+        }
+      ],
+      "prs": [
+        1194
+      ],
+      "issues": [
+        1193
+      ]
+    },
+    {
+      "version": "1.20.0",
+      "sha": "049946965bc5f24a42100aa8b6cf27239d2091c6",
+      "publishedAt": "2026-11-16T10:38:45Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.20.0",
+      "githubDeployment": 7821547848,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_6CXDJ94YoTuGiRCgjRpBVoxRRStq",
+          "createdAt": "2026-11-16T10:27:57.065Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/6CXDJ94YoTuGiRCgjRpBVoxRRStq"
+        }
+      ],
+      "prs": [
+        1197
+      ],
+      "issues": [
+        1195
+      ]
+    },
+    {
+      "version": "1.21.0",
+      "sha": "de302f69b239205e51c8301790cae2a70ecaa054",
+      "publishedAt": "2026-11-16T12:06:23Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.21.0",
+      "githubDeployment": 7823396631,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_4958DPXqwqyum9FQH8Z7QENZgZ2A",
+          "createdAt": "2026-11-16T11:55:14.712Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/4958DPXqwqyum9FQH8Z7QENZgZ2A"
+        }
+      ],
+      "prs": [
+        1199
+      ],
+      "issues": [
+        1198
+      ]
+    },
+    {
+      "version": "1.22.0",
+      "sha": "a7c1e547a8430d6d395fcd2a8c57772dde79826f",
+      "publishedAt": "2026-11-16T14:13:31Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.22.0",
+      "githubDeployment": 7826217070,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_BfJbrLspZcHSq8QfHra5nXsvuEKj",
+          "createdAt": "2026-11-16T14:00:47.100Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/BfJbrLspZcHSq8QfHra5nXsvuEKj"
+        }
+      ],
+      "prs": [
+        1201,
+        1200
+      ],
+      "issues": [
+        1200
+      ]
+    },
+    {
+      "version": "1.23.0",
+      "sha": "9a8c3d1d76c6ca11c7a67c7b3de3882764759e7c",
+      "publishedAt": "2026-11-16T16:50:23Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.23.0",
+      "githubDeployment": 7830310344,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_AmxxWj7bp9JstEjnQkunt6c7hw1W",
+          "createdAt": "2026-11-16T16:38:09.462Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/AmxxWj7bp9JstEjnQkunt6c7hw1W"
+        }
+      ],
+      "prs": [
+        1204,
+        1203
+      ],
+      "issues": [
+        1203,
+        659
+      ]
+    },
+    {
+      "version": "1.23.2",
+      "sha": "79a134027781d304bd93dc9c06f1d34bb5de0ac8",
+      "publishedAt": "2026-11-16T23:56:41Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.23.2",
+      "githubDeployment": 7839765944,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_7J3ZT5uUYAr2Kxo5pg1j6Kf1YkNY",
+          "createdAt": "2026-11-16T23:46:37.389Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/7J3ZT5uUYAr2Kxo5pg1j6Kf1YkNY"
+        }
+      ],
+      "prs": [
+        1209
+      ],
+      "issues": [
+        1208
+      ]
+    },
+    {
+      "version": "1.23.3",
+      "sha": "3ad3e83d763c43ad4adc98e3ae5d192226a4ffd5",
+      "publishedAt": "2026-11-17T09:35:20Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.23.3",
+      "githubDeployment": 7849291848,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_9SnTJrnvnuqPXsrzWgdtMAvgDrAp",
+          "createdAt": "2026-11-17T09:20:54.207Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/9SnTJrnvnuqPXsrzWgdtMAvgDrAp"
+        }
+      ],
+      "prs": [
+        1211
+      ],
+      "issues": [
+        1210
+      ]
+    },
+    {
+      "version": "1.23.4",
+      "sha": "f44b40102b1a366be491f06ed8154bc283326a47",
+      "publishedAt": "2026-11-19T19:43:01Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.23.4",
+      "githubDeployment": 7923792685,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_Av7vvQsLuG6CSE5V3R4gngv4UYrQ",
+          "createdAt": "2026-11-20T00:18:45.281Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/Av7vvQsLuG6CSE5V3R4gngv4UYrQ"
+        },
+        {
+          "id": "dpl_ENS8V7dQyZErShf4vobtb2L369vN",
+          "createdAt": "2026-11-19T19:31:56.596Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/ENS8V7dQyZErShf4vobtb2L369vN"
+        }
+      ],
+      "prs": [
+        1214,
+        1212
+      ],
+      "issues": []
+    },
+    {
+      "version": "1.24.0",
+      "sha": "45e611689e0702b219ba389178103ad289cb8231",
+      "publishedAt": "2026-11-22T12:32:16Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.0",
+      "githubDeployment": 7978690724,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_H5wUWSm3vcJm2mNJehYpY5chNk5u",
+          "createdAt": "2026-11-22T12:22:16.690Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/H5wUWSm3vcJm2mNJehYpY5chNk5u"
+        }
+      ],
+      "prs": [
+        1217,
+        1216
+      ],
+      "issues": [
+        1216
+      ]
+    },
+    {
+      "version": "1.24.1",
+      "sha": "377538554360d2cc5735bd6e18de77a00460355a",
+      "publishedAt": "2026-11-22T20:27:07Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.1",
+      "githubDeployment": 7984506300,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_GiAdswnvPPyD6GLX8VjyBvmNg7n4",
+          "createdAt": "2026-11-22T20:17:12.755Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/GiAdswnvPPyD6GLX8VjyBvmNg7n4"
+        }
+      ],
+      "prs": [
+        1221
+      ],
+      "issues": [
+        1219
+      ]
+    },
+    {
+      "version": "1.24.2",
+      "sha": "1780205cc7d4f639862fac222a1a736a8fe99b90",
+      "publishedAt": "2026-11-23T18:24:46Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.2",
+      "githubDeployment": 8007256503,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_5QLrdDhRSKfMR4RKs5FeWGwxWiju",
+          "createdAt": "2026-11-23T18:14:04.633Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/5QLrdDhRSKfMR4RKs5FeWGwxWiju"
+        }
+      ],
+      "prs": [
+        1223,
+        1222
+      ],
+      "issues": [
+        1222
+      ]
+    },
+    {
+      "version": "1.24.3",
+      "sha": "38c778226dd4e31dce438e6d95b4468ba48f6290",
+      "publishedAt": "2026-11-23T20:29:11Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.3",
+      "githubDeployment": 8010041617,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_3voN6gFXzyoCJfcW7HHV9YKJXwP8",
+          "createdAt": "2026-11-23T20:16:33.475Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/3voN6gFXzyoCJfcW7HHV9YKJXwP8"
+        }
+      ],
+      "prs": [
+        1225,
+        1224
+      ],
+      "issues": [
+        1224
+      ]
+    },
+    {
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32",
+      "publishedAt": "2026-11-25T12:31:02Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.4",
+      "githubDeployment": 8057397432,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_CQSovezPN9XzQF5WWBfopQs1GqmE",
+          "createdAt": "2026-11-25T12:17:34.435Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/CQSovezPN9XzQF5WWBfopQs1GqmE"
+        }
+      ],
+      "prs": [
+        1227,
+        1226
+      ],
+      "issues": [
+        1226
+      ]
+    },
+    {
+      "version": "1.24.5",
+      "sha": "f7213bbcc201176eec2a4766b3de43cd69792bfd",
+      "publishedAt": "2026-11-29T14:39:08Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.5",
+      "githubDeployment": 8146551922,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_34amSccmVAigPXsSCySr4QcWYyn6",
+          "createdAt": "2026-11-29T14:29:00.759Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/34amSccmVAigPXsSCySr4QcWYyn6"
+        }
+      ],
+      "prs": [
+        1229,
+        1228
+      ],
+      "issues": []
+    },
+    {
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b",
+      "publishedAt": "2026-12-04T17:22:15Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.6",
+      "githubDeployment": 8292367246,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_s9EmY5VLPnwsJvzkDsNL91XQKc9y",
+          "createdAt": "2026-12-04T17:10:51.558Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/s9EmY5VLPnwsJvzkDsNL91XQKc9y"
+        }
+      ],
+      "prs": [
+        1233,
+        1212
+      ],
+      "issues": [
+        1212,
+        669
+      ]
+    },
+    {
+      "version": "1.24.7",
+      "sha": "709c106692bf31853a9d579306f452bc34f2afb1",
+      "publishedAt": "2026-12-04T18:27:50Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.7",
+      "githubDeployment": 8293887345,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_AG3LanNZT1dVubeDzbU6RdbRa6kE",
+          "createdAt": "2026-12-04T18:16:25.840Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/AG3LanNZT1dVubeDzbU6RdbRa6kE"
+        }
+      ],
+      "prs": [
+        1235,
+        1234
+      ],
+      "issues": [
+        1234
+      ]
+    },
+    {
+      "version": "1.24.8",
+      "sha": "c85eb97935cbc3ecf89ca1afd6bb1a68630c9c28",
+      "publishedAt": "2026-12-04T19:06:15Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.8",
+      "githubDeployment": 8294735609,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_2pNZStCEjTQASQ3X2wz3MsnGKjwK",
+          "createdAt": "2026-12-04T18:54:54.070Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/2pNZStCEjTQASQ3X2wz3MsnGKjwK"
+        }
+      ],
+      "prs": [
+        1238,
+        1237
+      ],
+      "issues": [
+        1237
+      ]
+    },
+    {
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305",
+      "publishedAt": "2026-12-05T16:18:51Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.24.9",
+      "githubDeployment": 8312017712,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_H4XZxZyCcrrQtG51VZYKEx3vMjuf",
+          "createdAt": "2026-12-05T16:07:57.206Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/H4XZxZyCcrrQtG51VZYKEx3vMjuf"
+        }
+      ],
+      "prs": [
+        1248,
+        1243
+      ],
+      "issues": [
+        1243
+      ]
+    },
+    {
+      "version": "1.25.0",
+      "sha": "1ef5715ebd39e7dae2190ae70b13a0b076d631e4",
+      "publishedAt": "2026-12-05T18:16:04Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.25.0",
+      "githubDeployment": 8313496575,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_A2UCDM5Tgc2uyYgnA2o5U19W8ypj",
+          "createdAt": "2026-12-05T18:04:17.744Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/A2UCDM5Tgc2uyYgnA2o5U19W8ypj"
+        }
+      ],
+      "prs": [
+        1249,
+        1244
+      ],
+      "issues": [
+        1244
+      ]
+    },
+    {
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299",
+      "publishedAt": "2026-12-06T01:32:09Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.26.0",
+      "githubDeployment": 8318833643,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_B6kCFiRSBbrryLVJzpNKi5i8gSjY",
+          "createdAt": "2026-12-06T01:19:14.051Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/B6kCFiRSBbrryLVJzpNKi5i8gSjY"
+        }
+      ],
+      "prs": [
+        1250,
+        1245
+      ],
+      "issues": [
+        1245
+      ]
+    },
+    {
+      "version": "1.27.0",
+      "sha": "288e9af4e73cffe8c12419818a70b696cc9c3920",
+      "publishedAt": "2026-12-08T17:00:25Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.27.0",
+      "githubDeployment": 8385152114,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_52EZQF22RXoqbCstfmHiwb32PmZN",
+          "createdAt": "2026-12-08T16:48:35.150Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/52EZQF22RXoqbCstfmHiwb32PmZN"
+        }
+      ],
+      "prs": [
+        1251,
+        1246
+      ],
+      "issues": [
+        1246
+      ]
+    },
+    {
+      "version": "1.27.1",
+      "sha": "9921e27e1e587e215205fe1a6a51f657e9b0ac2f",
+      "publishedAt": "2026-12-08T19:33:01Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.27.1",
+      "githubDeployment": 8389009416,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_4EoQnTb3adH6jTCui1grmoDyE4hN",
+          "createdAt": "2026-12-08T19:19:11.565Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/4EoQnTb3adH6jTCui1grmoDyE4hN"
+        }
+      ],
+      "prs": [
+        1254,
+        1253
+      ],
+      "issues": [
+        1253
+      ]
+    },
+    {
+      "version": "1.27.2",
+      "sha": "94a886bf1abd958d9ea241e4f7d3da0c328a2e6c",
+      "publishedAt": "2026-12-08T20:28:20Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.27.2",
+      "githubDeployment": 8390352628,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_D1F9YVsCKveiLqhcpZvwgpi4So2n",
+          "createdAt": "2026-12-08T20:14:07.399Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/D1F9YVsCKveiLqhcpZvwgpi4So2n"
+        }
+      ],
+      "prs": [
+        1256,
+        1255
+      ],
+      "issues": [
+        1255
+      ]
+    }
+  ],
+  "historicalNotes": [
+    {
+      "heading": "## 2026-12-08 — v1.27.2 — Hotfix #1255 (candidat)",
+      "fingerprint": "aa2f26df43a77a74b8e7980b53c06aa53cc43ac6c1ee0bba097bbd264a3cc183",
+      "version": "1.27.2",
+      "sha": "94a886bf1abd958d9ea241e4f7d3da0c328a2e6c"
+    },
+    {
+      "heading": "## 2026-12-08 — v1.27.1 — Hotfix #1253 : harnais IA Assistant Entreprise (candidat)",
+      "fingerprint": "87e891ee79c7738babc4cba5a558d194a98c2b4d221a068c1a3c1fb93633b6a9",
+      "version": "1.27.1",
+      "sha": "9921e27e1e587e215205fe1a6a51f657e9b0ac2f"
+    },
+    {
+      "heading": "## 2026-12-06 — v1.27.0 — Enterprise Intelligence & AI Studio Premium (candidat en développement)",
+      "fingerprint": "d0961d1bc43b4f80e2b8fe07aed07bf04db4141d30637a8a86ad1e823beb3f21",
+      "version": "1.27.0",
+      "sha": "288e9af4e73cffe8c12419818a70b696cc9c3920"
+    },
+    {
+      "heading": "## 2026-12-05 — v1.26.0 — Mémoire volontaire (candidat)",
+      "fingerprint": "8b58f7ecae15c9814de6ca81709577cb2d772f86f60fff40de801a815be10cec",
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299"
+    },
+    {
+      "heading": "## 2026-12-05 — v1.26.0 — Partage de versions (candidat)",
+      "fingerprint": "fc6eb6b22b72e0f70a682e4471f0178b990655b9620cbc7fd55542dfd2533a1e",
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299"
+    },
+    {
+      "heading": "## 2026-12-05 — v1.26.0 — Présentations (candidat)",
+      "fingerprint": "36631396244de443e8b4a9b1d3ea7a491fb198d3b979a40f11a79eecb3128566",
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299"
+    },
+    {
+      "heading": "## 2026-12-05 — v1.26.0 — Tableaux éditables (candidat)",
+      "fingerprint": "23041ffd48e3f503dcecfba7e21bc1613ece5c7da84aff7bb0d89702cc6e85a1",
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299"
+    },
+    {
+      "heading": "## 2026-12-05 — v1.26.0 — PDF et édition assistée (candidat)",
+      "fingerprint": "9edda7046353ad3e9dd68a8bb563fb3dfb53c97f9aff40ae620d4ecb3164acb0",
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299"
+    },
+    {
+      "heading": "## 2026-12-05 — v1.26.0 — Recherche entreprise et exports (candidat)",
+      "fingerprint": "a88cba82353e0c8ab77d524eee50bcce0d10aedae11ad9f9dbb2e0db594e913b",
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299"
+    },
+    {
+      "heading": "## 2026-12-05 — v1.26.0 — Recherche publique structurée (candidat)",
+      "fingerprint": "b6bffabc993df862fbb21d56accb5adc8c90125763ba6569c438dda1104e09eb",
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299"
+    },
+    {
+      "heading": "## 2026-12-05 — v1.26.0 — Sources et preuves (candidat)",
+      "fingerprint": "44ba8ec4a7eefc2dbed08f857bdd6b4a7af5e91c4ef7d841d01cfba2f42c7710",
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299"
+    },
+    {
+      "heading": "## 2026-12-05 — v1.26.0 — Mes collaborateurs (candidat)",
+      "fingerprint": "db6a8359941442891e9d0b1a19b9077a3f1367ef5190d4215d1da770b54cd2bc",
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299"
+    },
+    {
+      "heading": "## 2026-12-05 — v1.26.0 — Hotfix 3 (candidat)",
+      "fingerprint": "4b775eebc8bcba3614511c9d453864f0fa1852becdbf35772e98d86138a17c12",
+      "version": "1.26.0",
+      "sha": "8db3b61b3f0394aee5f343d1696fd5eb89425299"
+    },
+    {
+      "heading": "## 2026-12-05 — #1244 Livraison essentielle (DRAFT)",
+      "fingerprint": "98bf7e5c20562ca79a9454d7a1a44eaed67538cdaa91ea062d6682cc5a00e99f",
+      "version": "1.25.0",
+      "sha": "1ef5715ebd39e7dae2190ae70b13a0b076d631e4"
+    },
+    {
+      "heading": "## 2026-12-05 — #1244 Réconciliation manuelle de l’historique (DRAFT)",
+      "fingerprint": "5b3d0eab5a81c8660e87e7eebce5a96383c96ad4aa31176787b95bd442579980",
+      "version": "1.25.0",
+      "sha": "1ef5715ebd39e7dae2190ae70b13a0b076d631e4"
+    },
+    {
+      "heading": "## 2026-12-05 — #1244 Stabilisation calendrier et recette navigateur (DRAFT)",
+      "fingerprint": "0baff916af9c7873f6cc004309c5263eb601c3a23588feb8e40dccbc8aeb456e",
+      "version": "1.25.0",
+      "sha": "1ef5715ebd39e7dae2190ae70b13a0b076d631e4"
+    },
+    {
+      "heading": "## 2026-12-05 — #1244 Rich Response Engine v2 (DRAFT)",
+      "fingerprint": "4b91ff8e8fa1fd16cf1d3efa480ba6a35113685bdcdc3d52c45ad734b9d54aa1",
+      "version": "1.25.0",
+      "sha": "1ef5715ebd39e7dae2190ae70b13a0b076d631e4"
+    },
+    {
+      "heading": "## 2026-12-05 — #1244 Rich Response Engine v1 (DRAFT)",
+      "fingerprint": "f5e94ffd6cc2f1f2fa66185ea88164879b2b80db9744472789cf9d65e541a5b4",
+      "version": "1.25.0",
+      "sha": "1ef5715ebd39e7dae2190ae70b13a0b076d631e4"
+    },
+    {
+      "heading": "## 2026-12-05 — #1244 Protocole de réponse assistant v1 (DRAFT)",
+      "fingerprint": "5b7df7403bb17573a18de698417841e6b3ec9cae42a246b259e0160a3108b7df",
+      "version": "1.25.0",
+      "sha": "1ef5715ebd39e7dae2190ae70b13a0b076d631e4"
+    },
+    {
+      "heading": "## 2026-12-05 — #1244 Mes collaborateurs : composer et tableaux (DRAFT)",
+      "fingerprint": "ae02d2afcb82b8c4bee2dc9baac233a2b913e7eaea6ffdabe237632f3d6a5f80",
+      "version": "1.25.0",
+      "sha": "1ef5715ebd39e7dae2190ae70b13a0b076d631e4"
+    },
+    {
+      "heading": "## 2026-12-05 — #1244 harnais interactifs IA (DRAFT)",
+      "fingerprint": "179601222d862a9a879ff466eb73cfff01cd39825d65cd188e03e9f0c505a97e",
+      "version": "1.25.0",
+      "sha": "1ef5715ebd39e7dae2190ae70b13a0b076d631e4"
+    },
+    {
+      "heading": "## 2026-12-05 — #1243 reçu de session navigateur (DRAFT)",
+      "fingerprint": "3aa43bc52ceb73225759334ebc2a3e61ff0fdf7a1b6cfe2098f0338f5a796791",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-05 — #1243 alignement de la recette ERP sur la connexion sécurisée (DRAFT)",
+      "fingerprint": "ce1ebdf78044d926f298925160a9dd81e7488590651c6124a7681852679d5caf",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 recette native IA (DRAFT)",
+      "fingerprint": "ba81d800ee03d1fcbb9af08170ca4875883c9750ef2b7592178c571eec20478d",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 correction du build de recette (DRAFT)",
+      "fingerprint": "8f96f6a0a4c0637ecb255d3b2e13d66661709a347eb92ec67d483ce7b849c7e8",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 formules bornées (DRAFT)",
+      "fingerprint": "966dd8d4b7b3f6a22260600993e7f37019c54189fc110d486bf2bbf73ca90e3d",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 brouillons privés (DRAFT)",
+      "fingerprint": "90b61b1f493a3a9dfa6d2fd83419e0f5931e7ffb13f5ed29e8102f38d6abc54e",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 durcissement de la recette (DRAFT)",
+      "fingerprint": "68d50007f4b152038385d28f93afcfa93f7ffadc9a43c3c4999cf155a74aa634",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 édition visuelle (DRAFT)",
+      "fingerprint": "9ffd2d6758434dd5f3850e27440248a42b70180be26a62334e67148ddf23bdbb",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 recette navigateur (DRAFT)",
+      "fingerprint": "d7655476828b66ceef90bd61d4735c827f572e57fd26fa819537b612edd083fa",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 tranche 6 (DRAFT)",
+      "fingerprint": "a102b1154fd174cc2bf07158705cfe3b046492ab5ece7b75efef03dadd327128",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 tranche 5 (DRAFT)",
+      "fingerprint": "47e5b3f9a658d2ce694632d824da527a85a5bb2f47ccc414588001c502241430",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 tranche 4 (DRAFT)",
+      "fingerprint": "1413f7d2514084e18d1bd105d30ae8712216b167277d6392a8de8ceed437ca6e",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 tranche 3 (DRAFT)",
+      "fingerprint": "3e5abe1edf490bd9a052a77f5aec74ec038158d0446219f48b2e8251873ba296",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 tranche 2 (DRAFT)",
+      "fingerprint": "00581334f5282cc58813908ca584791f7628f14356bbe1492de1291ef9b44295",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — #1243 Conversational Experience, fondations (DRAFT, candidat v1.24.9)",
+      "fingerprint": "8d7620646fd76d5364010d04b8d4e503a0dea68f7f57cf26346bede712b7cd41",
+      "version": "1.24.9",
+      "sha": "3f4474b828fe3e9862d8d925fba8c3b967848305"
+    },
+    {
+      "heading": "## 2026-12-04 — HEALTH-01 #1237 (v1.24.8 candidate)",
+      "fingerprint": "63923017252146c870ae90137870ccdc5972a06b54e89ee593b2a5c5de83ea5b",
+      "version": "1.24.8",
+      "sha": "c85eb97935cbc3ecf89ca1afd6bb1a68630c9c28"
+    },
+    {
+      "heading": "## 2026-12-04 — HEALTH-01 #1234 (v1.24.7 candidate)",
+      "fingerprint": "0880b216095f000ab833ecb739457f1a7c4917fcdaff7a41f78a6af5d5ae1caf",
+      "version": "1.24.7",
+      "sha": "709c106692bf31853a9d579306f452bc34f2afb1"
+    },
+    {
+      "heading": "## 2026-12-04 — #1212 lot 2D.4b.1 (DRAFT)",
+      "fingerprint": "e66257c623b7d835556fbaa598bbc553d4150287c58cc452886cf455a02df5a6",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-04 — #1212 lot 2D.4a (DRAFT)",
+      "fingerprint": "d11d436019a86ac9e88a79376d332995383b5818c01f191476dc18a5aecd91b3",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-04 — #1212 lot 7 / 2D.3u (DRAFT)",
+      "fingerprint": "ca13b60e721fb07cf7ecd4f7758b5037a933ee64662bdbd821f10e7792eb8d30",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-04 — #1212 lot 2D.3t (DRAFT)",
+      "fingerprint": "9da907436f051fb7280ddc81293cd2ef15e010e5828755835538b41892e9a1b3",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-04 — #1212 lot 2D.3s (DRAFT)",
+      "fingerprint": "71aa8047aeb1b179a396205e85497f0e305d148374bde3d22e4704d1e0417037",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-04 — #1212 lot 2D.3r (DRAFT)",
+      "fingerprint": "100e1dd33a610177a3cfe46d5114bb50c2b32aea672a7074321cc65d7d8dcc84",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3q (DRAFT)",
+      "fingerprint": "d3f666879e1f054b5f9b43711fa60ab278963c10381f75627e3925a13bc28e28",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3p (DRAFT)",
+      "fingerprint": "556f529d371ca56ebf4350477e005448f83a0005687aeae0ba9dfd79f9a9ad94",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3o (DRAFT)",
+      "fingerprint": "a3e6d39dc251e1c3c1e3074e3897d5af9df282992bda71440f07f68155d85ff3",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3n (DRAFT)",
+      "fingerprint": "9f4f2c88a01a5268c50ab1a6a541031c37ec25d3bd7710e11e4796778c201ed5",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3m (DRAFT)",
+      "fingerprint": "7aff62689c13e8465cf6dcfe109b0a72adbb2eff4ca5516a1f394536e30ed444",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3l (DRAFT)",
+      "fingerprint": "be2710aef63415d24bfe8591c82d3c66ca98bd0fed0e1897a35e131ce5876d98",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1042 concurrence de préparation facture (DRAFT)",
+      "fingerprint": "84d0a8c593f56b5f36c9877849afc77d20706be1a01ae8cee6d4aade83700750",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3k (DRAFT)",
+      "fingerprint": "28acead8bb81a0477601d7f813f8d7275f87405fab2ed51a326707543108f1a5",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3j (DRAFT)",
+      "fingerprint": "acc81ab546e503321df30b739e19aa167ca62a63a84715f5e9f13bc445cd7fe7",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3i (DRAFT)",
+      "fingerprint": "e1ac595b214a4c66792f45de56236ced3ba409cea5f9b6ba435faaa498559cb1",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3h (DRAFT)",
+      "fingerprint": "3798eda0c92b3dee2a6271f0c3ba08819e9f3c878dfdb94a96309e8b37f7df26",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3g (DRAFT)",
+      "fingerprint": "626f22376d4eed125334e030ac62b0bc5ed0e51ca56257905b19bac1581bc7ca",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3f (DRAFT)",
+      "fingerprint": "c983ab1c767b4934d1934c6f8331b2b4e25fe633bb3a3b761608ae483ac1bda5",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3e (DRAFT)",
+      "fingerprint": "7defb78e58bd332c87644f7dab479088922bc6042583adb0c685e3225d112cf9",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3d (DRAFT)",
+      "fingerprint": "7a17157c42b1dd28101c671de7609ebe9a04e1f32461759ed689c895c82913f4",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 2D.3c (DRAFT)",
+      "fingerprint": "2dea71fe0c44d808cc99998011d2ff2772aa011a07f6f6e6cc703a6fec86d064",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 4B.2 (DRAFT)",
+      "fingerprint": "6b0f1937a4f268e49aefdaa04f3cd74e9db3c24c085ceea3e63110cd8d743cdb",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 reprise QA #324 (DRAFT)",
+      "fingerprint": "07828e4ce68c5c11864f9543361170841d7aedc8270bbbf19600bf0d392f4ffa",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 4B.1 (DRAFT)",
+      "fingerprint": "99863aad90e02f226137374fb01d8cfd04b4ad5549ce565fdc4c69da4ed8adf8",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 reprise QA i18n (DRAFT)",
+      "fingerprint": "7d25bd66b626abf1c79faf361e51a5597bd73eb32b6d4d3a912b622dc21eb2f5",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 3A.6 / 4 (DRAFT)",
+      "fingerprint": "a32075edc27bc0ff7ba3756bb9004784d13448debdf6f17cbdb1c5acd413e526",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 3A.5 (DRAFT)",
+      "fingerprint": "3ae56f7403e08b392c0f4fdfad342ab15f156ba994a1c65ccefeb376c9bc1303",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 3A.4 (DRAFT)",
+      "fingerprint": "48faa499d15b421039e6b7501136bff79507dc897163df1b545d8c01600b4e5c",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 3A.3b (DRAFT)",
+      "fingerprint": "cbd667a85d75e59bf89d2a1bcb4873fc7d9144172b06955a8fee49ba4b5c2746",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 lot 3A.3a (DRAFT)",
+      "fingerprint": "a44f33c872f15737b3bcdbbda52b4e23bda0f83c7b567545e3847c9f36865c8a",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-03 — #1212 reprise CI (DRAFT)",
+      "fingerprint": "e8dc4f399acd0933b2eb02a85f116854fdb56247659ebd0e15d9a90fc8f3e4e4",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 reprise CI (DRAFT)",
+      "fingerprint": "e46b37b622ae5f90a2888b8f532fd7910e1e4b163ef4cc2f3f5a24f3ff40faaf",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 lot 3A.2 (DRAFT)",
+      "fingerprint": "fdd92cff5fec3b9a44fe8a31ddfbf25507691b14295f4d30b7e2d7a52d472924",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 correctif CI qualité (DRAFT)",
+      "fingerprint": "b07a63f0d7c692eec56898c4cbc07333d46e38f6743469ffb2aedeae842916ab",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 lot 3A.1 (DRAFT)",
+      "fingerprint": "ee33f66bfcf15afe0ee264bf2073739c0b20776de63cd1f518fc408425881a19",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 lots 6H / 7 (DRAFT)",
+      "fingerprint": "4ccbb5b4a435d6d25cbb510f6023d30f813fa2b1561e4f5393d9d3171a893eb9",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 lot 6G / 5 (DRAFT)",
+      "fingerprint": "9ca6780297025897e677ca374baaf05a429d1e93256d37eda29428b0ae702178",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 lot 2D.3b.1 (DRAFT)",
+      "fingerprint": "77faec5009ffa3b4a220cad326fac76eca542b7dc4f6e89b298322b82d9a5f91",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 lot 2D.3b (DRAFT)",
+      "fingerprint": "dcdfccda1da60bee55c2ac6b0ec38c5994c49e1be85749f157ca90984a6aa8d8",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 lot 2D.3a (DRAFT)",
+      "fingerprint": "6ba8946d3b0a04c3b2c9c70b2a5892fe9f6647fc9f972c7ba439bc9289073e18",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 lot 2D.2b.2b (DRAFT)",
+      "fingerprint": "e041a24cc06918e5284fb6e505a463758772a0e2a34cec5c0247d1a74eafb359",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-02 — #1212 lot 2D.2b.2a (DRAFT)",
+      "fingerprint": "0cc278b2ae693cdfa2b02ab379cf3ef1adb164c913c6f04ed2865245bf17ef2d",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 correctif QA 2D.2b.1 (DRAFT)",
+      "fingerprint": "6bd27a8213d4cea35c2b12544fb1facf8b6ae8ea0b7bd832b58b0f1257c108aa",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2D.2b.1 (DRAFT)",
+      "fingerprint": "46396d076388cfd7fb01e6da2a9b4aeeee80b9f4afd1d16f17f039c94e1e34d8",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2D.2a (DRAFT)",
+      "fingerprint": "2f173bd0d679b99e6bf9dc585730eb38e52a3660804eb8dc9f77629203087f05",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2D.1 (DRAFT)",
+      "fingerprint": "ce71f2e9f4f03e28cf7932631ccec257195e17275886a06f1aaace256497b3cc",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2C.4b.2b (DRAFT)",
+      "fingerprint": "4b96ec4671ddb61b6f70bf34d8fe3c39da81af327437130060e10006b41f7457",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2C.4b.2a (DRAFT)",
+      "fingerprint": "dbc2b0067ec5c141f20e55412f2d56f2752dbf6cb35282a6d4fe3230bcfb950f",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2C.4b.1 (DRAFT)",
+      "fingerprint": "806a53a07b648b0d538667510d184128090f86d4a3c1fa9c69c2921a0a91ed64",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2C.4a (DRAFT)",
+      "fingerprint": "f5171e51bcf58b0a0a7b39a22bc2a1a82ec9beb7041490956af1d4f03ed5893f",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2C.3b (DRAFT)",
+      "fingerprint": "3902219d5806134a4ef52a3027f98b4acdd46909ffbf02bfc9c7192580080437",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2C.3a (DRAFT)",
+      "fingerprint": "76c92e77a0fd6918e497a7bf87814f1d24430fd3606bc3cb13cd132a00b262e5",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2C.2 (DRAFT)",
+      "fingerprint": "a13759ce40aa2cda19c7d9d32735c874126ebe7dfb5257d35d1b8f2f43772762",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2C.1 (DRAFT)",
+      "fingerprint": "6887f22bf70879363d61e9c56f152b161082e6faf1544fd630f75cfe7840949c",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2B.4 / 4 (DRAFT)",
+      "fingerprint": "63ddafdf1a6f96a3bef7d49c7aad9f7d7e66aa64d23e5ac76160fb71bf24b6c3",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lots 2B.3 / 4 (DRAFT)",
+      "fingerprint": "0f8bd02a022c655800298e6606ef2e70967b12ae965af0b1aa4cdb77cb5eedd4",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2B.3 (DRAFT)",
+      "fingerprint": "7724a0897e6e5079a043da5661f252801d5ef13eaf5e95b7e1ba5b7fde828939",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2B.2 (DRAFT)",
+      "fingerprint": "2acb711e65b03356b4d7803dbeec2b7ab7d698b4f4448f57f177992f4a526e1f",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2B.1 (DRAFT)",
+      "fingerprint": "f9229be24d65044a1385f389327c44fa858ec270f38baeb9af4d6e3b6395dd77",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 2A (DRAFT)",
+      "fingerprint": "2b0932e8ebabe81aae4cd953d3bf63b951e7fff20936b385bcabb23520b8711e",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 1H.3 (DRAFT)",
+      "fingerprint": "2e3e122f7b636cb63f3daa7f864e0ebf1303d53ab04ee44c3ce529181ee585ec",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 1H.2 (DRAFT)",
+      "fingerprint": "9b9ead5de0ee29a7762eb8faf034c74290d7777af785cf66b435059c481f0519",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 lot 1H.1 (DRAFT)",
+      "fingerprint": "04e626bf60459efd7f079306c19cb09bfe9ce61ac5c61d8a685026bde7ac89dc",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-12-01 — #1212 reprise Inventory & Lot Traceability 2.0 (candidat v1.24.6, DRAFT)",
+      "fingerprint": "fb2a982eb118b93edb271cc979a747345dd8acebfab405f0c9dc59bd577b9f3f",
+      "version": "1.24.6",
+      "sha": "f0d4d19b7aafbaa1270e41d28d0aa7c3af214b9b"
+    },
+    {
+      "heading": "## 2026-11-25 — HOTFIX #1228 — Data Intelligence & Consistency 2.0 (v1.24.5 candidate DRAFT)",
+      "fingerprint": "d07da167c52c3e93ccea984078fae868284395c9fa217135f33ea2bdb6d1c52c",
+      "version": "1.24.5",
+      "sha": "f7213bbcc201176eec2a4766b3de43cd69792bfd"
+    },
+    {
+      "heading": "## 2026-11-25 — HOTFIX #1226 — liaison canonique candidate",
+      "fingerprint": "c4b46ad44f24f40ae0630a8eeb1a24eb64655356ed84beefd812006a826e1451",
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32"
+    },
+    {
+      "heading": "## 2026-11-24 — HOTFIX #1226 — tranches H/I candidates",
+      "fingerprint": "8813e2d30d598bc20ce668d54ea0eb022b386ff3094a5da039d3d0130eed6866",
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32"
+    },
+    {
+      "heading": "## 2026-11-24 — HOTFIX #1226 — tranches F/G candidates",
+      "fingerprint": "bb96af3e7fadf6d723b4bf1f4ace9d35bd19fc479bc792f09625a08689787e68",
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32"
+    },
+    {
+      "heading": "## 2026-11-24 — HOTFIX #1226 — tranche D2 candidate",
+      "fingerprint": "055b38e11e5db7c416a4aa034ddfea2072d1e2ae9f6cc1f328518527e54b8c7c",
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32"
+    },
+    {
+      "heading": "## 2026-11-24 — HOTFIX #1226 — tranche D1 candidate",
+      "fingerprint": "77dbeda9b32541e5b99ceddc5cd84625d8088b1c237df2d113a224119bf4f863",
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32"
+    },
+    {
+      "heading": "## 2026-11-24 — HOTFIX #1226 — tranche C2 candidate",
+      "fingerprint": "3c073c830542d95ae7b19c7d16efb0610b72cc6929c62f45fc4c96f3a3a75a9d",
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32"
+    },
+    {
+      "heading": "## 2026-11-24 — HOTFIX #1226 — tranche C1 candidate",
+      "fingerprint": "81784448d379c4d12ab8f136d892c7e918e618bb069fc9a2e806624d9e9aec93",
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32"
+    },
+    {
+      "heading": "## 2026-11-24 — HOTFIX #1226 — tranche B2 candidate",
+      "fingerprint": "96c248572c6160e4505d89578e5193cc46ec86b5360957a5a565e4ceb87796e8",
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32"
+    },
+    {
+      "heading": "## 2026-11-24 — HOTFIX #1226 — tranche B1 candidate",
+      "fingerprint": "688d6483b9b9208eb2da15d98b6e7b053632505532e182645c95e91105fdfad6",
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32"
+    },
+    {
+      "heading": "## 2026-11-24 — HOTFIX #1226 — Intégrité financière (v1.24.4 candidate DRAFT)",
+      "fingerprint": "60ee4f1ac92331b2a09cbe2f144d8d07212234c6a8b0860b301d775d718e7a45",
+      "version": "1.24.4",
+      "sha": "6aa0e7b4ead0f6dac1212fc6a78caa38a5effc32"
+    },
+    {
+      "heading": "## 2026-11-23 — RETAIL #1224 — Reprise guidée des retours historiques et filtrage des factures (candidat DRAFT)",
+      "fingerprint": "786cc98871ddcb1e486cd67fc304f2b1ef87ea1c71a209b39fffd71493b11cfd",
+      "version": "1.24.3",
+      "sha": "38c778226dd4e31dce438e6d95b4468ba48f6290"
+    },
+    {
+      "heading": "## 2026-11-23 — RETAIL #1222 — Politique simplifiée et provenance des avoirs (v1.24.2 candidate, DRAFT)",
+      "fingerprint": "fff33ccf9ba10439d193fe7563386996ac59fdc2bddc22495bf398f01351355a",
+      "version": "1.24.2",
+      "sha": "1780205cc7d4f639862fac222a1a736a8fe99b90"
+    },
+    {
+      "heading": "## 2026-11-17 / 18 — Hotfix stock/lots #1212 — v1.23.4 candidate (DRAFT)",
+      "fingerprint": "7a1dbbfda517f70aed13f28c454a482c6f1246914291d99f9e6616be624fc661",
+      "version": "1.23.4",
+      "sha": "f44b40102b1a366be491f06ed8154bc283326a47"
+    },
+    {
+      "heading": "## 2026-11-17 — Hotfix POS RETAIL #1210 — v1.23.3 candidate (OWNER_E2E requis)",
+      "fingerprint": "706726a349646a613d4625154ba40de1556c1ef1969422d677d9bbd9a3b856a3",
+      "version": "1.23.3",
+      "sha": "3ad3e83d763c43ad4adc98e3ae5d192226a4ffd5"
+    },
+    {
+      "heading": "## 2026-11-16 — Hotfix POS factures → Encaissements et Finance/Reports 2.0 #1208 — v1.23.2 candidate (OWNER_E2E requis)",
+      "fingerprint": "813a5c46e1f2573fe2c4bbf55aba8fd3303665a25cac47e01e462c429c133e75",
+      "version": "1.23.2",
+      "sha": "79a134027781d304bd93dc9c06f1d34bb5de0ac8"
+    },
+    {
+      "heading": "## 2026-11-16 — Hotfix RETAIL P0 #1205 « Clôture magasin » — v1.23.1 candidate (E2E propriétaire requis)",
+      "fingerprint": "ba891bbd4978483ebfdd085ec0c980d25aba5b4a9e205339593f041b6c045a4b",
+      "version": "1.23.2",
+      "sha": "79a134027781d304bd93dc9c06f1d34bb5de0ac8"
+    },
+    {
+      "heading": "## 2026-11-16 — Design DTSC 2.0 transversal #1203 — v1.23.0 candidate (E2E propriétaire requis)",
+      "fingerprint": "a32c1262fe5d866bf7075cb840d34c844a0d7d9b6cdef9957cacb2769e7eb91f",
+      "version": "1.23.0",
+      "sha": "9a8c3d1d76c6ca11c7a67c7b3de3882764759e7c"
+    },
+    {
+      "heading": "## 2026-11-16 — ERP communs #1200 — v1.22.0 candidate (attente E2E propriétaire)",
+      "fingerprint": "e8cdf7a831be2d641dcb79e2cb45a97163f3f3f9d1163cc23f32db28d101b987",
+      "version": "1.22.0",
+      "sha": "a7c1e547a8430d6d395fcd2a8c57772dde79826f"
+    },
+    {
+      "heading": "## 2026-11-16 — ERP P1 #1198 — v1.21.0 candidate, attente E2E propriétaire",
+      "fingerprint": "921847d72f4fed168b44ebc261e9d89c2c3c7f5a07a6eecafae38b1d30df8e3e",
+      "version": "1.21.0",
+      "sha": "de302f69b239205e51c8301790cae2a70ecaa054"
+    },
+    {
+      "heading": "## 2026-11-16 — ERP Ventes #1195 — v1.20.0 candidate (E2E propriétaire requis)",
+      "fingerprint": "a2ae945b272216920fc71f14b2ec066cd18841d143000d48622d7dbfe6a1743c",
+      "version": "1.20.0",
+      "sha": "049946965bc5f24a42100aa8b6cf27239d2091c6"
+    },
+    {
+      "heading": "## 2026-11-16 — RETAIL — Délégation des exceptions d’auto-validation par l’administrateur entreprise (candidat E2E)",
+      "fingerprint": "b36eac930559007c48235f84d2dfb6067d8226788410f9a241f5564c00f71cf1",
+      "version": "1.19.1",
+      "sha": "2cae32ad4c313ad975cec224f2fb36f90ebeb765"
+    },
+    {
+      "heading": "## 2026-11-15 — #1187 RETAIL avoirs partiels/services/mixte — v1.19.0 candidate (E2E requis)",
+      "fingerprint": "6dbe17ff763e5350de458f9d5e084ef7affc4d0d5a1ee597fab3e30d21f700d9",
+      "version": "1.19.0",
+      "sha": "f638b5eb39bd54c3765baf14f580a3b04b23d1e0"
+    },
+    {
+      "heading": "## 2026-11-15 — #1187 Retail FX, propriétaire et commandes fournisseurs — v1.18.3 candidate (E2E requis)",
+      "fingerprint": "dc5e91ebdad1e3a25c81a31e836100d33dd45ff2a80b48c12dcf38a0c112d1b7",
+      "version": "1.19.0",
+      "sha": "f638b5eb39bd54c3765baf14f580a3b04b23d1e0"
+    },
+    {
+      "heading": "## 2026-11-15 — HOTFIX RETAIL #1184 — v1.18.2 candidate (E2E propriétaire requis)",
+      "fingerprint": "ef8df4616656dbb52b204616119ae51460e18fc311f9d3acff508f86ae59b64f",
+      "version": "1.18.2",
+      "sha": "f59377e6777326aac37564a06c98ffcd35ee7d20"
+    },
+    {
+      "heading": "## 2026-11-15 — UX #1178 — installation DTSC Platform depuis l'accueil public (candidat v1.18.0, NON FUSIONNÉ)",
+      "fingerprint": "2d6782908c0451907d9f7969785a6c89154c805d20c6d3484b35e8ba5a63d2a9",
+      "version": "1.18.0",
+      "sha": "8b0b33a8b78ac45aaba276cf5845dbf3ce4fb624"
+    },
+    {
+      "heading": "## 2026-11-14 — P0 PAY-4 #1170 — audit privé des règlements MaishaPay (candidat v1.17.7, NON FUSIONNÉ)",
+      "fingerprint": "9ab42a09b714c1110a035a9e551f8764b5e90b161c194e9e6f4e0333e15acf75",
+      "version": "1.17.7",
+      "sha": "1bd71898299105b48abf737d8ce72e62c3e0ab47"
+    },
+    {
+      "heading": "## 2026-11-13 — HEALTH-01→06 — candidat d'intégration des six tranches, NON FUSIONNÉ",
+      "fingerprint": "5af76bbb0abafc6a0ff5f6bf2366f11b5f127bfb38a488bf90e4d672fb209412",
+      "version": "1.17.3",
+      "sha": "1c9ad02b3402eb4300bc6420f2d0f70b08e1286d"
+    },
+    {
+      "heading": "## 2026-11-13 — HEALTH-01 / #1146 — candidat v1.17.3 (NON FUSIONNÉ)",
+      "fingerprint": "7173ad761245045f6437b8655a57b3589ff9b1bd91c0180ce533ec0519ad3418",
+      "version": "1.17.3",
+      "sha": "1c9ad02b3402eb4300bc6420f2d0f70b08e1286d"
+    },
+    {
+      "heading": "## 2026-11-13 — ROUTES-05A Retail (#1145) — v1.17.2 candidat (NON LIVRÉ)",
+      "fingerprint": "128c94c89553a1f75b9a6e9acbee778388f0cfcd2d4909b6930f49d1bc64cfad",
+      "version": "1.17.2",
+      "sha": "1284ef79b239b72d2dc310aa83a16d2d8ed93b38"
+    },
+    {
+      "heading": "## 2026-11-13 — Hotfix diffusion globale DTSC / Web Push — candidat v1.16.2 (NON FUSIONNÉ)",
+      "fingerprint": "b5ac4b852fe8b83b38392e64bbf26b85a9e7edd1e0b205c17eb494c26b289897",
+      "version": "1.16.2",
+      "sha": "e7119ce97de003e87d3e7a817d524a69037a1184"
+    },
+    {
+      "heading": "## 2026-11-12 — Issue #1127 — Connecteurs assurances santé / HIRMS (candidat v1.16.0, NON LIVRÉ)",
+      "fingerprint": "aafa5507d234e1d81574db59373b00be998c5ae540ac22784ad3954c326122d6",
+      "version": "1.16.1",
+      "sha": "09d6a1e53c8134e2e3ae4b5310fe180411e2a187"
+    },
+    {
+      "heading": "## 2026-11-12 — Issue #1124 — Fiscalité sectorielle avancée (candidat v1.15.0, NON LIVRÉ)",
+      "fingerprint": "5bc94ceb46d60aa2508a29af8fc4e56cf86b1e314cbb57502e24efec4893b4c1",
+      "version": "1.15.0",
+      "sha": "46ef952d0a6f3f6bd3ab363b1164b3ed71d90add"
+    },
+    {
+      "heading": "## 2026-11-12 — Candidat fiscalité multi-juridictions (NON LIVRÉ)",
+      "fingerprint": "aee8894e503dc0887f32d48493dd0c95e31ccb6dd46faf983203615ed6dbb6c5",
+      "version": "1.14.0",
+      "sha": "5f814859600206868e33bbe6cddcb08d328c0bdc"
+    },
+    {
+      "heading": "## 2026-11-12 — Feature #1117 — Traçabilité des 12 KPI financiers RETAIL (candidat v1.13.0)",
+      "fingerprint": "ded351737c7229ac0ef59b0a6a5bb26cb45476944e30c677cc6be63d3401b89d",
+      "version": "1.13.0",
+      "sha": "18c76b0018f6dd2fdc09b27a280c4e981af7b6d8"
+    },
+    {
+      "heading": "## 2026-11-11 — Feature #1109 — Coût des ventes RETAIL traçable (candidat v1.11.0, NON LIVRÉ)",
+      "fingerprint": "03f348a91fbfdb337fa94df1d5aa757f0d694c0470fb5d5d830ae38aff88a028",
+      "version": "1.11.0",
+      "sha": "c85b8f845a148bc3c9df64cdb5fc9d07b8e446c9"
+    },
+    {
+      "heading": "## 2026-11-11 — Feature #1107 — Administration entreprise Design 2.0 (candidat v1.10.0, NON LIVRÉ)",
+      "fingerprint": "ea8c2178c82488d69a86200cd7bd83ba70c401128e3a2786317a0d7aec404835",
+      "version": "1.10.0",
+      "sha": "320f55f586c5c3d1e2524106ea4fb54b3f68362d"
+    },
+    {
+      "heading": "## 2026-11-10 — RETAIL #1105 — Pilotage exécutif multi-boutiques et gouvernance du stock (candidat v1.9.0, NON LIVRÉ)",
+      "fingerprint": "d98ff4189550f0b262966e3746aec3c9bef0c9624a9e81ef06ad89e8607bceef",
+      "version": "1.9.0",
+      "sha": "c32c04a2f568646653148403e6ebbb5b7d9b3175"
+    },
+    {
+      "heading": "## 2026-11-10 — Hotfix #1102 — MCP Time/Brave Console indisponibles et conversation standard (candidat v1.8.2, NON LIVRÉ)",
+      "fingerprint": "38e12fa499a4feedcca33f5722d014f5141ff6d402842f09162588d2bc11da59",
+      "version": "1.8.2",
+      "sha": "319aaf8833afb09da6cbfae9dedca01445798430"
+    },
+    {
+      "heading": "## 2026-11-10 — Hotfix #1101 — RETAIL SHOP POS consolidé (candidate v1.8.1)",
+      "fingerprint": "2d64378708b5ad9400bcbf85346829b16b835a55efe92349e4166b0bc275ff93",
+      "version": "1.8.1",
+      "sha": "58ef3053976472c3fc9735756771421ebc1b1181"
+    },
+    {
+      "heading": "## 2026-11-10 — Programme documentation publique #1099 (candidat v1.8.0, NON LIVRÉ)",
+      "fingerprint": "e5d0d66260d9587a5a827398a8f5c920f9efb7279285a88069ef80e916c60e46",
+      "version": "1.8.0",
+      "sha": "38e97d365ddd3dd5e2e844e06eb4923d19faea29"
+    },
+    {
+      "heading": "## 2026-11-09 — Hotfix #1097 — MCP hybride Time/Brave Vercel, Fetch Fly.io (candidat v1.7.5, NON LIVRÉ)",
+      "fingerprint": "fd8f96b2087158e998c8ec955ca0c11c4ca80d36ff7f7e1eecbf7fe2b47ff6bd",
+      "version": "1.7.5",
+      "sha": "2d3e3c7c977e1afc4d92fe2f5c92c004247b63a3"
+    },
+    {
+      "heading": "## 2026-11-09 — Hotfix #1094 — Libellés comptables bilingues et MCP global (candidate v1.7.4)",
+      "fingerprint": "5b6e70b0ed2b548a511ed0602b2cb523bcb9497af3605450e1236306bde92a0c",
+      "version": "1.7.4",
+      "sha": "a767bd3a4bf4b93812c125f728c0fc27c038eb84"
+    },
+    {
+      "heading": "## 2026-11-09 — Hotfix #1091 — Prévalidation financière et impression des factures dans tous les flux (candidat v1.7.3)",
+      "fingerprint": "cc899f8a7237de0f041748e5429c96ab85cc1c410266466eb11517b3585e95b5",
+      "version": "1.7.3",
+      "sha": "2bc6a02e9338c8e47c81e255b30301a6a549c303"
+    },
+    {
+      "heading": "## 2026-11-09 — Hotfix #1088 — budgets, dépenses, comptabilisation et règlements (candidat v1.7.2)",
+      "fingerprint": "e23d0012e1fc8ee303cf92ae8a1bf23068e095a91761a7521adf728178169213",
+      "version": "1.7.2",
+      "sha": "82ed3bcced8ec0d9512c844be9e8689eabf52e80"
+    },
+    {
+      "heading": "## 2026-11-09 — Hotfix #1086 — validation et émission des factures RETAIL, aperçu universel A4 (candidat v1.7.1)",
+      "fingerprint": "f97320cf4a219a641c7863c03fdead216ba43c1e7a5b304992af9d6c1fba6059",
+      "version": "1.7.1",
+      "sha": "6da34b4729a7188607a57589a9df36230d052081"
+    },
+    {
+      "heading": "## 2026-11-09 — Hotfix #1084 — factures, encaissements, péremptions et KPI RETAIL (candidat v1.7.0)",
+      "fingerprint": "66c704ec51d50cd5cc1addacf0d3333e9d653a53ea97011f6b9f400cb32e2fd9",
+      "version": "1.7.0",
+      "sha": "012d3ab91d1bf5a270b85852fa91a2ec1d2b890a"
+    },
+    {
+      "heading": "## 2026-11-09 — Hotfix #1080 — POS multi-boutiques et séparation facturier/caissier (candidat v1.6.6)",
+      "fingerprint": "bc2dba4375e414a7f27d3eaa8d5b88ec8a1310bd8e76aecef4032cdc3c932884",
+      "version": "1.6.6",
+      "sha": "b96570345f9f22fa881d267a560b066f30e273c6"
+    },
+    {
+      "heading": "## 2026-11-08 — Hotfix Finance/RETAIL Design 2.0 — PR #1077, Issue #1078 (candidat v1.6.5)",
+      "fingerprint": "1ea39889d39cf5a3a345661d57b04b2c65231780d59654fb535cabb1cdf53843",
+      "version": "1.6.5",
+      "sha": "fac6d4a546560067357c2407e05baa32481e9f76"
+    },
+    {
+      "heading": "## 2026-11-08 — Hotfix #1075 — Formulaires Console, import catalogue et toasts (candidat v1.6.4)",
+      "fingerprint": "a58b7a38824b1208163f0987784eb39e1b4139d2f667820a7135dc2b8d3d6e69",
+      "version": "1.6.4",
+      "sha": "d657b269911341d6b77e1fc563cfc8512d9a9ca5"
+    },
+    {
+      "heading": "## 2026-11-08 — Candidat d’intégration A+B+C — validation E2E conjointe en attente (v1.6.3)",
+      "fingerprint": "712bf06fe536b9775fceca2d9d76640af6f5e9d2d0ff0edb919140e5d7f52dec",
+      "version": "1.6.3",
+      "sha": "bde27331edd2516fc7392db9bb21631bcc51a962"
+    },
+    {
+      "heading": "## 2026-11-08 — Hotfix #1069 — Console DS 2.0 en cartes et workspaces (candidat v1.6.3 ; révision séquentielle lors de la fusion)",
+      "fingerprint": "f2cc9a462812a5da84a023dbb412f343f5aa3b7bb78fe4a74f62595c8271d445",
+      "version": "1.6.3",
+      "sha": "bde27331edd2516fc7392db9bb21631bcc51a962"
+    },
+    {
+      "heading": "## 2026-11-08 — Hotfix #1068 — Conversations IA Design System 2.0 (candidat v1.6.3 ; ajustement séquentiel lors de la fusion)",
+      "fingerprint": "1fba07bfad4d0c66eab6adf53be3111ea4027bb64ec65e60c0888244c0d5576f",
+      "version": "1.6.3",
+      "sha": "bde27331edd2516fc7392db9bb21631bcc51a962"
+    },
+    {
+      "heading": "## 2026-11-08 — Hotfix #1067 — Contexte IA à jour et actions vérifiables (candidat v1.6.3)",
+      "fingerprint": "55ef2e3f37bc649f2441b2176efd5b512b23f1ed383bb2692f2a8a0a0a8a8066",
+      "version": "1.6.3",
+      "sha": "bde27331edd2516fc7392db9bb21631bcc51a962"
+    },
+    {
+      "heading": "## 2026-11-08 — Hotfix #1064 — RETAIL Core sans Shop, packs administrés (candidat v1.6.2)",
+      "fingerprint": "05455b7079a1e5c06d99579947a45e2b80c102ac74f1bbebe304981d4b0b09e3",
+      "version": "1.6.2",
+      "sha": "b2948aa580ab1acb44271f5e555b6612d7aff8eb"
+    },
+    {
+      "heading": "## 2026-11-08 — Hotfix #1061 — Menu desktop rétractable et collaboration immersive (candidat v1.6.1)",
+      "fingerprint": "d2466008e4db32351a6009c0c36c2495f5ef7b33e3881b14de278bee83d1f56f",
+      "version": "1.6.1",
+      "sha": "0431bbeefa9d91b14f4bfea5edbfef2f8bae43a1"
+    },
+    {
+      "heading": "## 2026-11-08 — Retail #1044 — Activation administrée des fonctionnalités multi-boutiques et facturation (candidat v1.4.0)",
+      "fingerprint": "b5cd81eec037b986656ff7e1149b3819d5fe756ff14ed398710b8deca1663d9d",
+      "version": "1.4.0",
+      "sha": "f7c7802ac46ab68a1c28a2aeeabe840a0d8b8156"
+    },
+    {
+      "heading": "## 2026-11-08 — Retail #1042, tranche 48 — Remboursements par compte d'origine (candidat, PR #1043)",
+      "fingerprint": "7108f1da6c807ec6332a8e9b13e99e22ecd7ad6cd3ac5f76ef8990b99d27be3b",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 47 — Exports Excel et PDF explicites non certifiés (candidat, PR #1043)",
+      "fingerprint": "bbfc215dc88f4526a0d3ad5e0652da0522716a0328dea6b6c0498c41853a6212",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 46 — Résultat provisoire par boutique depuis les journaux postés (candidat, PR #1043)",
+      "fingerprint": "e04fb37d23b434713f94dc3b5ff166844885a71326cc6af971a5c63f880b5b4f",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 45 — Vérification renforcée des remboursements (candidat, PR #1043)",
+      "fingerprint": "d6fd49cd6b62c5c7c72f209b8891be19e70ce7342a9a07a5fea8cbc39e17cc32",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 44 — Dimensions de boutique dans le grand livre (candidat, PR #1043)",
+      "fingerprint": "f2c19ecd155beadd5e4f249769d06b9d12bce8b3a05a6c866bb73f835a58e174",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 43 — Retour client et remboursement à cinq acteurs (candidat, PR #1043)",
+      "fingerprint": "e0aeca9cdf143a6388d555f1957915bb05aefb2a5632e0b22b40a87c9ec43d56",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 42 — Balance comptable : exclure les journaux non postés (candidat, PR #1043)",
+      "fingerprint": "fa9b3f254e3a58a6025f49671ee716c805aededbdf2c3a212c2fbab3923ea936",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 40 — Inventaires et ajustements cloisonnés par dépôt (candidat, PR #1043)",
+      "fingerprint": "3d08187fb023658ebabbd051d59cc46533f451e5e4ed2d7e314963e2b31ea462",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 39 — Frontières des anciennes API ERP (candidat, PR #1043)",
+      "fingerprint": "fe7784e6f300169640383b86afcfa9c462e731131a8ddb090c69b8b38eba3ac6",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 38 — Concurrence du dernier article (candidat, PR #1043)",
+      "fingerprint": "a5b1c2d3df6ed53341d37f53109dee0718dfce28c5817b61af9c70fffd412f3f",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 37 — Contre-épreuves inter-boutiques et CI anti-bruteforce (candidat, PR #1043)",
+      "fingerprint": "c9b306b301f992f7a5c3b012e18b8ffc4a5114a6f68ddbb68fb46b0cddd6c0f5",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 36 — Deux boutiques authentifiées (candidat, PR #1043)",
+      "fingerprint": "1f2e18f689509be9c706e7d46ad7a54b059a5decb52829b935bfe0b344243e73",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 35 — Protocole final et erreurs métier (candidat, PR #1043)",
+      "fingerprint": "31cd889971c3d972a7561a097162d964f7681dae336423489775c74785ff4ff4",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 34 — Préparation Finance et retour atomique (candidat, PR #1043)",
+      "fingerprint": "78840fce40d0ffda54a5e42398c9bf349a19daa41e6685f2adf6eb9e60040b4d",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 33 — Finance transactionnelle composable pour retours (candidat, PR #1043)",
+      "fingerprint": "a39e37a59941b6d161eac4a445d439f504ad62f9207c5922e5fd4f391f10880e",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 32 — Traçabilité des paiements de remboursement et stock inter-dépôts (candidat, PR #1043)",
+      "fingerprint": "40eeebefa768ec053a17b4cd9140f50161ec5f025f2d0e92d022a077dd967b1d",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 31 — Provenance et précision des mouvements de retour (candidat, PR #1043)",
+      "fingerprint": "7a8249f30905c64d3f470658199e4a07f3318f522dfdc2377012954719272494",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 30 — Montants strictement positifs Finance/Retail (candidat, PR #1043)",
+      "fingerprint": "bd3ee43850a56e550f78c68010f1332f3f75453cd92a31fbaba2b4ac9ad68fd9",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 29 — Vérification des prérequis de liquidation (candidat, PR #1043)",
+      "fingerprint": "0655c843a3a608a887ce0156d36bbc47804597a39bad58bdc4fe31e6d2f4bb86",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 28 — Retours à montants exacts et quantités strictes (candidat, PR #1043)",
+      "fingerprint": "45173680a905bb1200ade483f3be5e00d31de03be8732d15273359f426c96ef5",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 27 — Demandes de retour dans l'interface (candidat, PR #1043)",
+      "fingerprint": "459cb0279a6e568ba6a092d29211e78f8de2aba2804005a82d7b6e6b66e1d2df",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 26 — Réception et inspection indépendante (candidat, PR #1043)",
+      "fingerprint": "79b353d1d01395fbbd84f987f4c5e93df2b48f9b67e4bd9ce63368487bccc3a1",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — Retail #1042, tranche 25 — Demandes de retour sur facture payée (candidat, PR #1043)",
+      "fingerprint": "b5b7ed9e312914187b6bbb21755c89527223f98670c3e19d27a2deb10588dd06",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-06 — v1.2.3 candidate — Feedback Finance FR/EN (#988)",
+      "fingerprint": "ca720df2543a3edcc65b59105a291b9157db44d860f4dd5d4004fff8d3d0b03e",
+      "version": "1.2.3",
+      "sha": "d77a53f8cf710b3b66a05d09534826349c6c2f43"
+    },
+    {
+      "heading": "## 2026-11-06 — v1.2.2 candidate — Pagination serveur des registres internes (#1024)",
+      "fingerprint": "1f73b1d1eadbd3d1663f317ca8e85c11ef1be2a5d559390a18975d3bc714d27c",
+      "version": "1.2.2",
+      "sha": "4eab2c6da4eb7f3f96de960029c1b148ac89a101"
+    },
+    {
+      "heading": "## 2026-11-06 — v1.2.1 candidate — Localisation Console (#1025, E2E propriétaire BON)",
+      "fingerprint": "a6c2c38884f8afa98c09ed0cc692a2f3a0ee582949f6b4502da90a443ec3d165",
+      "version": "1.2.1",
+      "sha": "d459b9833fc5e5d24d86e4e5f1112d4dc646cc68"
+    },
+    {
+      "heading": "## 2026-11-06 — Version candidate 1.1.0 : adoption SemVer (#1037, pré-release)",
+      "fingerprint": "c8ab301712f4f68fab5c0938b87101adf3a79630d0c82aaf50796aaeb9d9a202",
+      "version": "1.1.0",
+      "sha": "c3a7c4ad0b4cd658200f94813e7df919d2f1d1b4"
+    },
+    {
+      "heading": "## 2026-10-28 — Hotfix P0 #916 : référentiel complet 23 relations (PR non fusionnée)",
+      "fingerprint": "4338898aa9160502cf866b5e2aa387007a77823906776c0f131da42bad0616f5",
+      "version": "1.1.0",
+      "sha": "c3a7c4ad0b4cd658200f94813e7df919d2f1d1b4"
+    },
+    {
+      "heading": "## 2026-10-16 — WF-05 : studio visuel interactif en PR DRAFT (#818)",
+      "fingerprint": "0b8b8c9336d50e34fe402d6c408990010ec30335a3089fbf0ada1755c3811619",
+      "version": "1.1.0",
+      "sha": "c3a7c4ad0b4cd658200f94813e7df919d2f1d1b4"
+    },
+    {
+      "heading": "## 2026-10-01 — SCALE-7A #751 : métrique d’isolation correcte et candidat Prisma 9",
+      "fingerprint": "d0ee97c565619a57106a69fd67c9220da0e74ce5dd9417b9c861494a07d59e63",
+      "version": "1.1.0",
+      "sha": "c3a7c4ad0b4cd658200f94813e7df919d2f1d1b4"
+    },
+    {
+      "heading": "## 2026-11-06 — v1.3.0 candidate — Retail paramétrable, première tranche #1042 (NON LIVRÉ)",
+      "fingerprint": "f4651b2803a93c79e019ff84a53ea6e74d7d57cd4e8d8f5f5d6445bb02386124",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-06 — v1.3.0 candidate — Retail #1042 : accès personnel par boutique (NON LIVRÉ)",
+      "fingerprint": "6b7f4ce2055092a613ebe3ac80a9ab2639aeb44c41fd2a91c75423fc4700dae8",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-07 — v1.3.0 candidate — Retail #1042 tranche 20, garde des remboursements (NON LIVRÉ)",
+      "fingerprint": "ab5130fa83e1d02d8fe0bd15896517980584ce536a1673cfb0b11db4639258bf",
+      "version": "1.3.0",
+      "sha": "88a857b417b6fbf67fdf476de696feef7a4d8d7b"
+    },
+    {
+      "heading": "## 2026-11-08 — Hotfix UI #1046 — POS et Collaborateurs 2.0 (candidat)",
+      "fingerprint": "da92264eda5122ac2e6b8362182d9416675306c773f88e341867c3aa9f5fbe95",
+      "version": "1.16.1",
+      "sha": "09d6a1e53c8134e2e3ae4b5310fe180411e2a187"
+    },
+    {
+      "heading": "## Tranche 36 — socle tableur privé et export XLSX (candidat)",
+      "fingerprint": "08066bdbf1f9ac7e48d140e069c4b37dca773c4f08540f81c8475ab1a511fcd9",
+      "version": "1.27.0",
+      "sha": "288e9af4e73cffe8c12419818a70b696cc9c3920"
+    },
+    {
+      "heading": "## Candidat 1.27.0 — classeur, profils IA et accessibilité ERP",
+      "fingerprint": "9aa77dcade2fcf6d6a171cd07b10f77a4b5eccbabda6cae6f69d89f31d82703c",
+      "version": "1.27.0",
+      "sha": "288e9af4e73cffe8c12419818a70b696cc9c3920"
+    }
+  ]
+}
