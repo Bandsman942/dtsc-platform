@@ -1,4 +1,4 @@
-# 2026-12-09 — v1.27.5 — #1258, incrément 1 (candidat)
+# 2026-12-09 — v1.28.0 — #1258, incrément 1 (candidat)
 
 Base main v1.27.4, SHA 4d794b6fe4f9e31f6f011964b28937035abaddb7, release officielle publiée. Ne pas assimiler ce candidat à une version livrée.
 
@@ -33,3 +33,6 @@ Base main v1.27.4, SHA 4d794b6fe4f9e31f6f011964b28937035abaddb7, release officie
 - Preuves incrément 2 : TypeScript, lint, régression globale, Prisma/SemVer, build 218 pages, routage/traces et QA PostgreSQL portée #1246 / atomicité #1252 : exit 0. Playwright QA1252 et QA1258 Retail : 2/2 PASS après correction du sélecteur de provenance imbriqué et des références uniques de fixture. Aucun test affaibli. Données uniquement synthétiques.
 - CI distante du nouveau SHA et OWNER_E2E intégral : non encore certifiés.
 - Régression navigateur sur ce même build : QA1244, QA1245, QA1255 3/3 PASS. Total recettes authentifiées incrément 2 : 5/5 scénarios réussis. La nouvelle recette Retail a été ajoutée au fichier déjà exécuté en CI ; aucune étape de test supprimée.
+
+## Alignement SemVer
+La PR feat exige un incrément mineur depuis v1.27.4 : candidat v1.28.0. Le code métier et les cinq recettes locales précédemment prouvées sur 0e871d04df81f13c34561c77f08887ede52b76c6 sont inchangés ; la CI du nouveau SHA doit revalider la version et le build. Aucune publication ni tag candidat.
