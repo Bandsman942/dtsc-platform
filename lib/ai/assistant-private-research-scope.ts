@@ -30,15 +30,25 @@ export async function privateResearchScopeStamp(context: AiToolRuntimeContext, s
         const scope = await retailSitesForCapability(organizationId, context.userId, "VIEW_SALES", tx);
         sites = scope.isolationEnabled ? scope.siteIds : null;
       } else {
-        sites = await retailFinanceReadSiteScope(organizationId, context.userId, step === "ERP_RETAIL_CLOSE_READ" ? "CLOSE_CASH" : "VIEW_SALES", tx);
+        sites = await retailFinanceReadSiteScope(organizationId, context.userId, step === "ERP_RETAIL_CLOSE_READ" ? "CLOSE_CASH" : step==="FINANCE_PAYMENTS_READ"?"COLLECT_PAYMENT":"VIEW_SALES", tx);
       }
-      const narrowed = siteId ? (sites === null ? [siteId] : sites.filter(id => id === siteId)) : sites;
-      const accountBound = step === "ERP_MOBILE_MONEY_READ" || step === "ERP_TELCO_READ";
+      const treasury=step==="FINANCE_TREASURY_READ";
+      if(treasury&&sites!==null){const collection=await retailFinanceReadSiteScope(organizationId,context.userId,"COLLECT_PAYMENT",tx);sites=sites.filter(id=>collection?.includes(id));}
+      const inventory=step==="FINANCE_INVENTORY_READ";
+      if(inventory&&sites!==null){const stock=await retailFinanceReadSiteScope(organizationId,context.userId,"VIEW_STOCK",tx);sites=sites.filter(id=>stock?.includes(id));}
+      if(siteId){
+        if(sites!==null&&!sites.includes(siteId))return null;
+        const activeSite=await tx.enterpriseSite.findFirst({where:{id:siteId,organizationId,archivedAt:null,status:"ACTIVE"},select:{id:true}});
+        if(!activeSite)return null;
+      }
+      const narrowed = siteId ? [siteId] : sites;
+      const accountBound = step === "ERP_MOBILE_MONEY_READ" || step === "ERP_TELCO_READ" || treasury || step==="FINANCE_PAYMENTS_READ";
       const accounts = accountBound && narrowed !== null ? (await tx.enterpriseFinancialAccount.findMany({
-        where: { organizationId, siteId: { in: narrowed }, ...(step === "ERP_MOBILE_MONEY_READ" ? { accountType: "CASH" } : sites !== null ? { archivedAt: null } : {}) },
+        where: { organizationId, siteId: { in: narrowed }, ...(step === "ERP_MOBILE_MONEY_READ" ? { accountType: "CASH" } : sites !== null && step!=="FINANCE_PAYMENTS_READ" ? { archivedAt: null } : {}) },
         select: { id: true },
       })).map(account => account.id) : null;
-      return JSON.stringify({ role: member.role, sites: stable(sites), narrowed: stable(narrowed), accounts: stable(accounts) });
+      const warehouses=inventory&&narrowed!==null?(await tx.enterpriseWarehouse.findMany({where:{organizationId,siteId:{in:narrowed},archivedAt:null,status:"ACTIVE"},select:{id:true}})).map(w=>w.id):null;
+      return JSON.stringify({ role: member.role, sites: stable(sites), narrowed: stable(narrowed), accounts: stable(accounts),...(inventory?{warehouses:stable(warehouses)}:{}) });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   } catch { return null; }
 }

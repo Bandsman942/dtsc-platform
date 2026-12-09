@@ -3,14 +3,26 @@ import { z } from "zod";
 export const privateResearchEndpoint = "/api/chat/v2?operation=research-private";
 const retailFilter = z.strictObject({
   periodDays: z.number().int().min(1).max(366).optional(),
-  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
   currencyCode: z.string().regex(/^[A-Z]{3}$/).optional(),
   siteId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional(),
+}).superRefine((value,ctx)=>{
+  if((value.from===undefined)!==(value.to===undefined))ctx.addIssue({code:"custom",path:["from"],message:"Both dates are required."});
+  if(value.from&&value.to){
+    if(value.periodDays!==undefined)ctx.addIssue({code:"custom",path:["periodDays"],message:"Choose dates or relative period."});
+    if(value.from>value.to||Date.parse(value.to)-Date.parse(value.from)>365*86400000)ctx.addIssue({code:"custom",path:["to"],message:"Invalid date range."});
+  }
 });
 const noFilters = z.strictObject({});
+const financePeriod=z.strictObject({periodDays:z.number().int().min(1).max(366).optional()});
+export const privateResearchFreshOnly=(code:string)=>["FINANCE_TREASURY_READ","FINANCE_ASSETS_READ","FINANCE_PAYMENTS_READ","FINANCE_INVENTORY_READ"].includes(code);
 export const privateResearchStepSchema = z.discriminatedUnion("toolCode", [
   z.strictObject({ toolCode: z.literal("FINANCE_RECEIVABLES_READ"), filters: noFilters }),
+  z.strictObject({toolCode:z.literal("FINANCE_TREASURY_READ"),filters:financePeriod}),
+  z.strictObject({toolCode:z.literal("FINANCE_ASSETS_READ"),filters:noFilters}),
+  z.strictObject({toolCode:z.literal("FINANCE_PAYMENTS_READ"),filters:financePeriod}),
+  z.strictObject({toolCode:z.literal("FINANCE_INVENTORY_READ"),filters:noFilters}),
   z.strictObject({ toolCode: z.literal("ERP_RETAIL_POS_READ"), filters: retailFilter }),
   z.strictObject({ toolCode: z.literal("ERP_MOBILE_MONEY_READ"), filters: retailFilter }),
   z.strictObject({ toolCode: z.literal("ERP_TELCO_READ"), filters: retailFilter }),
@@ -21,8 +33,9 @@ export const privateResearchInput = z.strictObject({
   scope: z.literal("enterprise"),
   messageId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
   privateOnly: z.literal(true),
+  persist: z.boolean().optional(),
   steps: z.array(privateResearchStepSchema).min(1).max(3).refine(steps => new Set(steps.map(step => step.toolCode)).size === steps.length),
-});
+}).refine(value=>!value.persist||!value.steps.some(step=>privateResearchFreshOnly(step.toolCode)),{path:["persist"],message:"Fresh-only sources cannot be checkpointed."});
 export type PrivateResearchStep = z.infer<typeof privateResearchStepSchema>;
 const money = z.string().regex(/^-?\d+(?:\.\d+)?$/).max(80).nullable();
 const count = z.number().int().nonnegative();
@@ -31,6 +44,10 @@ const time = z.iso.datetime();
 const group = <T extends z.ZodRawShape>(amounts: T) => z.object({ currencyCode: currency, _sum: z.object(amounts), _count: z.object({ _all: count }) });
 const range = { periodStart: time, periodEnd: time, siteId: z.string().nullable(), currencyCode: currency.nullable() };
 const schemas = {
+  FINANCE_PAYMENTS_READ:z.object({scope:z.enum(["ORGANIZATION","AUTHORIZED_ACCOUNTS"]),periodStart:time,periodEnd:time,totals:z.array(group({amount:money}).extend({direction:z.enum(["INBOUND","OUTBOUND"])})).max(200),provenance:z.object({source:z.literal("EnterprisePayment"),aggregateScope:z.literal("ALL_FILTERED_ROWS"),aggregateStatuses:z.tuple([z.literal("CONFIRMED"),z.literal("RECONCILED")]),dateField:z.literal("paymentDate")})}),
+  FINANCE_INVENTORY_READ:z.discriminatedUnion("scope",[z.object({scope:z.literal("AUTHORIZED_CURRENT_WAREHOUSE_COST_LAYERS"),totals:z.array(z.object({currencyCode:currency,value:money,layerCount:count})).max(100),provenance:z.object({source:z.literal("EnterpriseInventoryCostLayer"),aggregateScope:z.literal("ALL_FILTERED_ROWS"),valuationBasis:z.literal("CURRENT_LAYER_PROJECTION"),excluded:z.tuple([z.literal("UNASSIGNED_WAREHOUSES"),z.literal("IN_TRANSIT"),z.literal("HISTORICAL_VALUATION")])})}),z.object({scope:z.literal("ORGANIZATION_ACCOUNTING_VALUATION"),asOf:time,totals:z.array(z.object({currencyCode:currency,value:money,valuationBasis:z.enum(["VERIFIED_HISTORY","CURRENT_LAYER_PROJECTION"])})).max(100),provenance:z.object({source:z.literal("EnterpriseInventoryCostLayer/AccountingHistory"),aggregateScope:z.literal("ALL_FILTERED_ROWS"),valuationBasis:z.literal("MIXED_OR_VERIFIED_PER_CURRENCY")})})]),
+  FINANCE_TREASURY_READ:z.object({scope:z.enum(["ORGANIZATION","AUTHORIZED_PAYMENT_LINKED_TREASURY_ONLY"]),flow:z.object({periodStart:time,periodEnd:time,totals:z.array(group({amount:money}).extend({direction:z.enum(["INBOUND","OUTBOUND"])})).max(200)}),provenance:z.object({source:z.enum(["EnterpriseTreasuryTransaction","EnterpriseTreasuryTransaction/EnterprisePayment"]),aggregateScope:z.literal("ALL_FILTERED_ROWS"),excluded:z.array(z.enum(["ACCOUNT_BALANCES","TRANSFERS","FUNDING","UNLINKED_TRANSACTIONS"])).optional()})}),
+  FINANCE_ASSETS_READ:z.object({scope:z.enum(["ORGANIZATION_ACCOUNTING_REGISTER","AUTHORIZED_CURRENT_ASSET_SITES"]),totals:z.array(group({originalCost:money,residualValue:money})).max(100),provenance:z.object({source:z.enum(["EnterpriseAssetAccountingProfile","EnterpriseAssetAccountingProfile/EnterpriseAsset"]),aggregateScope:z.literal("ALL_FILTERED_ROWS"),siteBasis:z.literal("CURRENT_ASSIGNMENT_NOT_HISTORICAL").optional(),archivedAssetsExcluded:z.boolean().optional()})}),
   FINANCE_RECEIVABLES_READ: z.object({ scope: z.enum(["ORGANIZATION", "AUTHORIZED_CHECKOUT_SITES_ONLY"]), totals: z.array(group({ outstandingAmount: money })).max(100), provenance: z.object({ source: z.literal("EnterpriseReceivable"), aggregateScope: z.literal("ALL_FILTERED_ROWS"), status: z.literal("OPEN"), positiveOutstandingOnly: z.literal(true) }) }),
   ERP_RETAIL_POS_READ: z.object({ ...range, timezone: z.string().nullable(), totalsByCurrency: z.array(group({ grandTotal: money })).max(100), provenance: z.object({ source: z.literal("RETAIL_POS_CLASSIC_SALES"), status: z.literal("COMPLETED"), aggregateScope: z.literal("ALL_FILTERED_ROWS") }) }),
   ERP_MOBILE_MONEY_READ: z.object({ ...range, timezone: z.string().nullable(), scope: z.enum(["AUTHORIZED_CASH_ACCOUNTS", "ORGANIZATION"]), totalsByCurrency: z.array(group({ principalAmount: money, customerFeeAmount: money, providerCommissionAmount: money, cashEffectAmount: money, floatEffectAmount: money })).max(100), provenance: z.object({ source: z.literal("EnterpriseMobileMoneyTransaction"), dateField: z.literal("occurredAt"), status: z.literal("CONFIRMED"), aggregateScope: z.literal("ALL_FILTERED_ROWS"), monetaryMeaning: z.literal("PRINCIPAL_NOT_REVENUE"), excludesFxTransfers: z.literal(true) }) }),

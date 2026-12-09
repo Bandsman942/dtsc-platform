@@ -1,4 +1,5 @@
 import "server-only";
+import { summarizeAgentRuns, summarizeToolReceipts } from "@/lib/console/console-ai-run-summary";
 import { prisma } from "@/lib/prisma";
 
 type AiAggregateRow = {
@@ -33,7 +34,8 @@ export type ConsoleAiDataset = {
     fallbacks: number;
   } | null;
   providers: Array<{ provider: string; calls: number; successful: number; failed: number; tokens: number }> | null;
-  agent: { runs: number; completed: number; budgetExhausted: number; failures: number } | null;
+  agent: ReturnType<typeof summarizeAgentRuns> | null;
+  tools: ReturnType<typeof summarizeToolReceipts> | null;
   mcp: { certifiedServers: number; enabledBindings: number; reachability: "NOT_MEASURED" } | null;
 };
 
@@ -47,7 +49,7 @@ export type ConsoleAiDataset = {
 export async function getConsoleAiDataset(input: { from: Date; to: Date }): Promise<ConsoleAiDataset> {
   const refreshedAt = new Date().toISOString();
   const where = { gte: input.from, lt: input.to };
-  const [aggregateResult, providerResult, agentResult, mcpResult] = await Promise.allSettled([
+  const [aggregateResult, providerResult, agentResult, mcpResult, toolsResult] = await Promise.allSettled([
     prisma.$queryRaw<AiAggregateRow[]>`
       SELECT COUNT(*)::int AS "calls",
         COUNT(*) FILTER (WHERE "status" = 'SUCCESS')::int AS "successful",
@@ -75,7 +77,7 @@ export async function getConsoleAiDataset(input: { from: Date; to: Date }): Prom
       GROUP BY "providerCode" ORDER BY "calls" DESC LIMIT 8
     `,
     prisma.aiAgentRun.groupBy({
-      by: ["status"],
+      by: ["status","executionClass"],
       where: { startedAt: where },
       _count: { _all: true },
     }),
@@ -87,6 +89,7 @@ export async function getConsoleAiDataset(input: { from: Date; to: Date }): Prom
       enabledBindings: bindings.listEnabledMcpToolBindings().length,
       reachability: "NOT_MEASURED" as const,
     })),
+    prisma.aiToolExecution.groupBy({by:["status","toolMode"],where:{startedAt:where},_count:{_all:true}}),
   ]);
 
   const row = aggregateResult.status === "fulfilled" ? aggregateResult.value[0] : null;
@@ -116,20 +119,15 @@ export async function getConsoleAiDataset(input: { from: Date; to: Date }): Prom
         tokens: Number(item.tokens),
       }))
     : null;
-  const agent = agentResult.status === "fulfilled"
-    ? {
-        runs: agentResult.value.reduce((sum, item) => sum + item._count._all, 0),
-        completed: agentResult.value.filter((item) => ["COMPLETED", "SUCCESS"].includes(item.status)).reduce((sum, item) => sum + item._count._all, 0),
-        budgetExhausted: agentResult.value.filter((item) => item.status === "BUDGET_EXHAUSTED").reduce((sum, item) => sum + item._count._all, 0),
-        failures: agentResult.value.filter((item) => ["FAILED", "ERROR"].includes(item.status)).reduce((sum, item) => sum + item._count._all, 0),
-      }
-    : null;
+  const agent=agentResult.status==="fulfilled"?summarizeAgentRuns(agentResult.value):null;
+  const tools=toolsResult.status==="fulfilled"?summarizeToolReceipts(toolsResult.value):null;
 
   return {
     period: { from: input.from.toISOString(), to: input.to.toISOString(), refreshedAt },
     metrics,
     providers,
     agent,
+    tools,
     mcp: mcpResult.status === "fulfilled" ? mcpResult.value : null,
   };
 }

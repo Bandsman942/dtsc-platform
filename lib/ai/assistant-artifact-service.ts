@@ -1,3 +1,4 @@
+import { artifactFingerprint } from "@/lib/ai/assistant-artifact-fingerprint";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { assertGroupMemberForSession } from "@/lib/collaboration";
@@ -11,17 +12,18 @@ import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { ARTIFACT_CONTENT_LIMIT, ARTIFACT_VERSION_LIMIT, artifactReadSchema, artifactSaveSchema, artifactShareSchema, artifactShareText, type ArtifactShare, type ArtifactScope } from "@/lib/ai/assistant-artifact-contract";
+import { readArtifactBody } from "@/lib/ai/assistant-artifact-body";
 import type { SessionPayload } from "@/lib/session";
 
 function reply(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
-function sourceWhere(scope: ArtifactScope, messageId: string, organizationId: string | null): Prisma.AssistantArtifactVersionWhereInput {
+export function sourceWhere(scope: ArtifactScope, messageId: string, organizationId: string | null): Prisma.AssistantArtifactVersionWhereInput {
   return scope === "personal"
     ? { personalMessageId: messageId, enterpriseMessageId: null, organizationId }
     : { enterpriseMessageId: messageId, personalMessageId: null, organizationId };
 }
-async function allowedScope(session: SessionPayload, scope: ArtifactScope, organizationId: string | null, write: boolean) {
+export async function allowedScope(session: SessionPayload, scope: ArtifactScope, organizationId: string | null, write: boolean) {
   if (scope === "enterprise") {
     if (!organizationId) return false;
     const access = await getEnterpriseAiAccess(session, organizationId, write ? "chat" : "read");
@@ -78,7 +80,7 @@ export async function readAssistantArtifact(req: Request) {
     const evidence = evidenceAccess && organizationId
       ? await readArtifactEvidence(tx, { organizationId, userId: session.userId, messageId, canReadSensitive: evidenceAccess.canManageSources })
       : { status: "not_recorded" as const, sources: [], checkedAt: new Date().toISOString(), unavailableCount: 0 };
-    return { data: { original: original.content, canEdit: original.canEdit && (evidenceAccess?.canChat ?? true), latestRevision, selected: version, versions, evidence }, status: 200 } as const;
+    return { data: { original: original.content, canEdit: original.canEdit && (evidenceAccess?.canChat ?? true), latestRevision, baseFingerprint: artifactFingerprint(version?.title??null,version?.content??original.content), selected: version, versions, evidence }, status: 200 } as const;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   if ("error" in result) return reply({ error: result.error }, result.status);
   await writeApiLog({ request: req, startedAt, statusCode: 200, userId: session.userId, metadata: { action: "assistant_artifact_read", scope, organizationId, messageId } });
@@ -92,12 +94,9 @@ export async function saveAssistantArtifact(req: Request) {
   if (!session) return reply({ error: "UNAUTHORIZED" }, 401);
   const limited = await rateLimit(getRateLimitKey(req, "assistant-artifact-save:" + session.userId), 60, 60 * 60 * 1000);
   if (!limited.ok) return reply({ error: "RATE_LIMITED" }, 429);
-  if (Number(req.headers.get("content-length") || "0") > 650_000) return reply({ error: "CONTENT_TOO_LARGE" }, 413);
-  const raw = await req.text();
-  if (raw.length > 650_000) return reply({ error: "CONTENT_TOO_LARGE" }, 413);
-  let input: unknown;
-  try { input = JSON.parse(raw); } catch { return reply({ error: "INVALID_INPUT" }, 400); }
-  const parsed = artifactSaveSchema.safeParse(input);
+  const body = await readArtifactBody(req);
+  if (!body.ok) return reply({ error: body.status === 413 ? "CONTENT_TOO_LARGE" : "INVALID_INPUT" }, body.status);
+  const parsed = artifactSaveSchema.safeParse(body.value);
   if (!parsed.success) return reply({ error: "INVALID_INPUT" }, 400);
   const { scope, messageId, expectedRevision, title, content } = parsed.data;
   const organizationId = getActiveOrganizationId(session);
@@ -119,7 +118,7 @@ export async function saveAssistantArtifact(req: Request) {
     if ("error" in result) return reply({ error: result.error }, result.status);
     await writeAuditLog({ request: req, userId: session.userId, organizationId, action: "ASSISTANT_ARTIFACT_VERSION_CREATED", entity: "AssistantArtifactVersion", entityId: result.data.id, metadata: { scope, messageId, revision: result.data.revision } });
     await writeApiLog({ request: req, userId: session.userId, startedAt, statusCode: 201, metadata: { action: "assistant_artifact_save", scope, messageId, organizationId, revision: result.data.revision } });
-    return reply({ version: result.data }, 201);
+    return reply({ version: result.data, baseFingerprint: artifactFingerprint(result.data.title,result.data.content) }, 201);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034", "P2003"].includes(error.code)) return reply({ error: "REVISION_CONFLICT" }, 409);
     throw error;

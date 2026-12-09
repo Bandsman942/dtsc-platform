@@ -1,0 +1,10 @@
+// A private reference to canonical execution receipts, not copied ERP records.
+model AssistantPrivateResearchCheckpoint {
+  enterpriseMessageId String @id
+  organizationId String
+  userId String
+  checkpoint Json
+  updatedAt DateTime @updatedAt
+  enterpriseMessage EnterpriseAiMessage @relation(fields: [enterpriseMessageId], references: [id], onDelete: Cascade)
+  @@index([organizationId, userId], map: "AssistantPrivateResearchCheckpoint_owner_idx")
+}

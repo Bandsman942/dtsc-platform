@@ -22,6 +22,7 @@ import { useAppLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { getAiAgentClientFailureMessage, type AiAgentClientFailureCategory } from "@/lib/ai/agent/failures";
 import { toastError, toastSuccess } from "@/lib/client-toast";
+import type { AvailableIntelligenceProfile, IntelligenceProfileCode } from "@/lib/ai/agent/intelligence-profiles";
 import { cn } from "@/lib/utils";
 
 type AgentVariant = "chatbot" | "enterprise";
@@ -173,6 +174,10 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
   const [answer, setAnswer] = useState("");
   const [runId, setRunId] = useState("");
   const [conversationId, setConversationId] = useState("");
+  const [profiles,setProfiles]=useState<AvailableIntelligenceProfile[]>([]);
+  const [profile,setProfile]=useState<IntelligenceProfileCode|"">("");
+  const [contextLoaded,setContextLoaded]=useState(false);
+  const [recoveryLoaded,setRecoveryLoaded]=useState(false);
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<AgentSnapshot | null>(null);
   const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
@@ -185,9 +190,9 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
     void fetch("/api/ai/agent/context", { cache: "no-store" })
       .then((response) => response.json().then((body) => ({ response, body })))
       .then(({ response, body }) => {
-        if (response.ok && typeof body?.organizationId === "string") setOrganizationId(body.organizationId);
+        if (response.ok && typeof body?.organizationId === "string") {setOrganizationId(body.organizationId);setProfiles(Array.isArray(body.profiles)?body.profiles:[]);}
       })
-      .catch(() => null);
+      .catch(() => null).finally(()=>setContextLoaded(true));
   }, [variant]);
 
   useEffect(() => {
@@ -202,7 +207,7 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
           setConversationId((current) => current || body.conversationId);
         }
       })
-      .catch(() => null);
+      .catch(() => null).finally(()=>setRecoveryLoaded(true));
   }, [variant]);
 
   const refreshConfirmation = useCallback(async (pendingId?: string | null) => {
@@ -241,7 +246,8 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
   }, [refreshRun, runId, snapshotStatus]);
 
   const endpoint = variant === "enterprise" ? "/api/enterprise/ai/agent" : "/api/chat/agent";
-  const canStart = variant === "chatbot" || Boolean(organizationId);
+  const canStart = variant === "chatbot" || Boolean(organizationId && contextLoaded && recoveryLoaded);
+  const chosenProfile=profiles.find(item=>item.code===profile);
   const isActive = busy || Boolean(snapshot && !TERMINAL_STATUSES.has(snapshot.status));
   const latestSteps = useMemo(() => [...(snapshot?.steps || [])].sort((a, b) => a.stepIndex - b.stepIndex).slice(-6), [snapshot?.steps]);
   const canApprovePreview = Boolean(
@@ -273,7 +279,7 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
     setConfirmation(null);
     try {
       const payload = variant === "enterprise"
-        ? { organizationId, conversationId: conversationId || undefined, content, useKnowledge: true, useTools: true }
+        ? { organizationId, conversationId: conversationId || undefined, content, useKnowledge: !profile, useTools: true, ...(profile?{intelligenceProfile:profile}:{}) }
         : { conversationId: conversationId || undefined, content };
       const response = await fetch(endpoint, {
         method: "POST",
@@ -289,6 +295,8 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
       const nextConversationId = response.headers.get("X-Conversation-Id") || conversationId;
       if (nextRunId) setRunId(nextRunId);
       if (nextConversationId) setConversationId(nextConversationId);
+      const returnedProfile=response.headers.get("X-AI-Intelligence-Profile");
+      if(variant==="enterprise"&&returnedProfile&&profiles.some(item=>item.code===returnedProfile))setProfile(returnedProfile as IntelligenceProfileCode);
       setPrompt("");
       await readTextStream(response, (chunk) => setAnswer((current) => current + chunk));
       if (nextRunId) await refreshRun(nextRunId);
@@ -482,6 +490,16 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
         </div>
 
         <div className="shrink-0 border-t border-dtsc-border/70 bg-dtsc-surface p-3">
+          {variant==="enterprise"?<div className="mb-2 min-w-0 space-y-1">
+            <label className="grid gap-1 text-xs font-semibold">{en?"Business specialist (read only)":"Assistant métier spécialisé (lecture seule)"}
+              <select data-agent-intelligence-profile value={profile} disabled={!canStart||isActive||Boolean(conversationId)} onChange={event=>setProfile(event.target.value as IntelligenceProfileCode|"")} className="min-h-11 min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-2">
+                <option value="">{conversationId&&!profile?(en?"Existing conversation scope":"Périmètre de la conversation existante"):(en?"General assistant":"Assistant général")}</option>
+                {profiles.map(item=><option key={item.code} value={item.code}>{en?item.labelEn:item.labelFr} ({item.toolCount})</option>)}
+              </select>
+            </label>
+            {chosenProfile?<details className="max-h-40 overflow-auto rounded-lg border border-dtsc-border p-2 text-xs"><summary className="cursor-pointer font-semibold">{en?"Eligible tools and limits":"Outils éligibles et limites"} · {chosenProfile.toolCount}</summary><p className="mt-1 text-dtsc-muted">{en?chosenProfile.limitationEn:chosenProfile.limitationFr} · {en?"Current module eligibility, not a guarantee of data availability.":"Éligibilité actuelle des modules, sans garantie de disponibilité des données."}</p><p className="mt-1 text-dtsc-muted">{en?"Excluded capabilities":"Capacités exclues"} : {chosenProfile.excludedCount}</p><ul className="mt-2 space-y-1">{chosenProfile.tools?.map(tool=><li key={tool.code} className="break-words rounded bg-dtsc-soft p-1"><span className="font-semibold">{tool.code}</span><span className="block text-dtsc-muted">{tool.requiredModules.join(" · ")}</span></li>)}</ul></details>:null}
+            {conversationId?<div className="flex flex-wrap items-center gap-2"><span className="text-xs text-dtsc-muted">{en?"Scope locked to this conversation.":"Périmètre verrouillé pour cette conversation."}</span><Button type="button" size="sm" variant="outline" disabled={isActive||!snapshot||!TERMINAL_STATUSES.has(snapshot.status)} onClick={()=>{setConversationId("");setRunId("");setSnapshot(null);setAnswer("");setConfirmation(null);setPrompt("");setProfile("");}}>{en?"New conversation":"Nouvelle conversation"}</Button></div>:null}
+          </div>:null}
           {!isActive && snapshot?.status !== "READY_TO_RESUME" ? (
              <div className="mb-2 flex flex-wrap gap-2" aria-label={en ? "Suggested agent goals" : "Objectifs suggérés pour l’agent"}>
                <button type="button" onClick={() => setPrompt(en ? "Check which applications are connected in my current account and which I can configure. Use verified status only; do not claim remote actions were executed." : "Vérifie quelles applications sont connectées dans mon espace actif et lesquelles je peux configurer. Utilise uniquement leurs états vérifiés, sans prétendre avoir exécuté d’action distante.")} className="min-h-10 rounded-xl border border-dtsc-border px-3 py-2 text-left text-xs font-semibold text-dtsc-ink hover:border-cyan-500 focus-visible:outline-2 focus-visible:outline-cyan-500">{en ? "Check my connected apps" : "Vérifier mes applications"}</button>

@@ -103,6 +103,10 @@ jobs:
           QA_1228_DATABASE_FIXTURE: "true"
       - name: Hotfix 1246 AI Cash shop scope PostgreSQL integration
         run: node scripts/qa-assistant-scope-1246-postgres.mjs
+      - name: Hotfix 1252 atomic action PostgreSQL integration
+        run: node scripts/qa-assistant-atomic-postgres-1252.mjs
+      - name: Hotfix 1252 draft recovery PostgreSQL integration
+        run: node --experimental-strip-types scripts/qa-assistant-artifact-draft-postgres-1252.mjs
       - name: Workflow ERP contracts PostgreSQL integration
         run: node scripts/qa-workflow-814-postgres.mjs
       - name: Workflow crash recovery on PostgreSQL
@@ -590,6 +594,16 @@ jobs:
         run: pnpm exec playwright test tests/e2e/issue-1243-rich-messenger.spec.mjs tests/e2e/issue-1243-ai-runtime.spec.mjs
       - name: Hotfix 1245 artifact studio acceptance
         run: pnpm exec playwright test tests/e2e/issue-1245-artifact-studio.spec.mjs
+      - name: Reset isolated Redis before Hotfix 1252 authenticated assistant safety acceptance
+        run: |
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
+      - name: Hotfix 1252 authenticated assistant safety acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1252-assistant-safety.spec.mjs
       - name: Hotfix 1244 persisted rich response browser acceptance
         run: pnpm exec playwright test tests/e2e/issue-1244-rich-response.spec.mjs
       - name: Reset isolated Redis before Authenticated ERP browser acceptance

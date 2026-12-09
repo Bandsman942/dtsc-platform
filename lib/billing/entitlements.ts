@@ -10,6 +10,7 @@ import {
   normalizeEnterpriseModuleCode,
 } from "@/lib/enterprise/module-registry";
 import { DTSC_INTERNAL_ORGANIZATION_ID } from "@/lib/organizations";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export type EntitlementDecision = {
@@ -246,11 +247,11 @@ export async function getOrganizationWorkspaceCommercialSummary(
   };
 }
 
-export async function getOrganizationEntitlements(organizationId: string | null | undefined): Promise<OrganizationEntitlements | null> {
+export async function getOrganizationEntitlements(organizationId: string | null | undefined,db:Prisma.TransactionClient=prisma): Promise<OrganizationEntitlements | null> {
   if (!organizationId) return null;
 
   if (organizationId === DTSC_INTERNAL_ORGANIZATION_ID) {
-    const commercialContext = await resolveOrganizationCommercialContext(organizationId);
+    const commercialContext = await resolveOrganizationCommercialContext(organizationId,db);
     if (!commercialContext || !commercialContext.organizationId || !commercialContext.organizationStatus || !commercialContext.organizationType) return null;
     return {
       organizationId: commercialContext.organizationId,
@@ -281,8 +282,8 @@ export async function getOrganizationEntitlements(organizationId: string | null 
   }
 
   const [commercialContext, organization, subtypeSelection] = await Promise.all([
-    resolveOrganizationCommercialContext(organizationId),
-    prisma.organization.findFirst({
+    resolveOrganizationCommercialContext(organizationId,db),
+    db.organization.findFirst({
       where: { id: organizationId, deletedAt: null, organizationType: "CLIENT" },
       select: {
         id: true,
@@ -294,7 +295,7 @@ export async function getOrganizationEntitlements(organizationId: string | null 
         },
       },
     }),
-    prisma.enterpriseBusinessSubtypeSelection.findUnique({
+    db.enterpriseBusinessSubtypeSelection.findUnique({
       where: { organizationId },
       select: { sectorCode: true, businessSubtypeCode: true },
     }),

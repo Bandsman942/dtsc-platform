@@ -7,6 +7,7 @@ import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/compon
 import { cn } from "@/lib/utils";
 import { translate } from "@/lib/i18n";
 import { assistantCalendarDays, splitAssistantResponse, type AssistantWidget } from "@/lib/ai/assistant-rich-response";
+import { assistantChartGeometry } from "@/lib/ai/assistant-rich-chart";
 import { parseCollaborationMath } from "@/lib/collaboration-math";
 import { formulaElement } from "@/components/chat/collaboration-formatted-text";
 
@@ -55,7 +56,7 @@ function RichResponseWidget({ widget, locale }: { widget: AssistantWidget; local
         {item.detail ? <div className="mt-1 text-xs text-dtsc-muted">{item.detail}</div> : null}
       </div>)}
     </div> : null}
-    {widget.kind === "bar" ? <RichBarChart widget={widget} locale={locale} /> : null}
+    {widget.kind === "bar" ? <RichChartView widget={widget} locale={locale} /> : null}
     {widget.kind === "table" ? <RichDataTable headers={widget.headers} rows={widget.rows} label={widget.title} /> : null}
     {widget.kind === "timeline" ? <div className="mt-3 space-y-3 border-l border-dtsc-border pl-3">
       {widget.items.map((item, index) => <div key={index} className="min-w-0">
@@ -96,6 +97,25 @@ function RichDataTable({ headers, rows, label }: { headers: string[]; rows: stri
       <thead><tr>{headers.map((header, index) => <th key={index} scope="col" className="min-w-[6rem] max-w-[20rem]">{header}</th>)}</tr></thead>
       <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column} className="min-w-[6rem] max-w-[20rem] [overflow-wrap:break-word]">{cell}</td>)}</tr>)}</tbody>
     </table>
+  </div>;
+}
+
+function RichChartView({ widget, locale }: { widget: Extract<AssistantWidget, {kind: "bar"}>; locale: string }) {
+  const [mode,setMode] = useState<"bar"|"line"|"pie"|"donut">("bar");
+  const geometry = assistantChartGeometry(widget.items.map(item=>item.value));
+  const composition = Boolean(geometry?.slices);
+  const current = !composition && (mode==="pie"||mode==="donut") ? "bar" : mode;
+  const labels = locale==="en" ? {bar:"Bars",line:"Line",pie:"Pie",donut:"Donut",warning:"Composition requires nonnegative values and a positive total."} : {bar:"Barres",line:"Courbe",pie:"Secteurs",donut:"Anneau",warning:"Une composition exige des valeurs positives ou nulles et un total positif."};
+  const colors = ["#0891b2","#2563eb","#059669","#d97706","#9333ea","#e11d48","#64748b","#0f766e"];
+  return <div className="min-w-0">
+    <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label={widget.title}>
+      {(["bar","line","pie","donut"] as const).map(kind=><button key={kind} type="button" disabled={(kind==="pie"||kind==="donut")&&!composition} aria-pressed={current===kind} onClick={()=>setMode(kind)} className="min-h-11 rounded-lg border border-dtsc-border px-2 text-xs font-semibold text-dtsc-ink aria-pressed:bg-dtsc-soft disabled:opacity-50 focus-visible:outline focus-visible:outline-2">{labels[kind]}</button>)}
+    </div>
+    {!composition?<p className="mt-1 text-xs text-dtsc-muted">{labels.warning}</p>:null}
+    {current==="bar"||!geometry?<RichBarChart widget={widget} locale={locale}/>:<>
+      {current==="line"?<svg viewBox="0 0 320 160" className="mt-2 w-full max-h-64 text-dtsc-ink" role="img" aria-label={widget.title}><line x1="20" x2="300" y1={geometry.zero} y2={geometry.zero} stroke="currentColor" strokeDasharray="4 3" opacity=".5"/><polyline points={geometry.points.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke="#0891b2" strokeWidth="2"/>{geometry.points.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="4" fill="#0891b2"><title>{widget.items[i].label}: {widget.items[i].value} {widget.unit}</title></circle>)}</svg>:<svg viewBox="0 0 120 120" className="mx-auto mt-2 w-44 max-w-full" role="img" aria-label={widget.title}>{geometry.slices?.map((slice,i)=>slice.portion>0?<circle key={i} cx="60" cy="60" r={current==="pie"?30:44} fill="none" stroke={colors[i%colors.length]} strokeWidth={current==="pie"?60:22} pathLength="100" strokeDasharray={slice.portion+" "+(100-slice.portion)} strokeDashoffset={-slice.offset} transform="rotate(-90 60 60)"><title>{widget.items[i].label}: {widget.items[i].value} {widget.unit}</title></circle>:null)}</svg>}
+      <ul className="mt-2 space-y-1 text-xs text-dtsc-ink">{widget.items.map((item,i)=><li key={i} className="flex flex-wrap items-center justify-between gap-1"><span className="flex items-center gap-1"><span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm" style={{backgroundColor:current==="line"?"#0891b2":colors[i%colors.length]}}/>{item.label}</span><span className="tabular-nums">{item.value} {widget.unit}</span></li>)}</ul>
+    </>}
   </div>;
 }
 

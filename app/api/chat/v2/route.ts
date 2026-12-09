@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { runAssistantPublicResearch,readAssistantResearchRun,mutateAssistantResearchRun,synthesizeAssistantResearch } from "@/lib/ai/assistant-research-service";
+import {handleEnterpriseActionApproval} from "@/lib/ai/assistant-action-approval-service";
+import { handleEnterpriseActionPreview } from "@/lib/ai/assistant-action-preview-service";
+import { handleArtifactDraft } from "@/lib/ai/assistant-artifact-draft-service";
 import { runAssistantPrivateResearch } from "@/lib/ai/assistant-private-research-service";
 import { readAssistantMemory, mutateAssistantMemory,readAssistantSharedMemory,mutateAssistantSharedMemory } from "@/lib/ai/assistant-memory-service";
 import { listArtifactShareTargets, readAssistantArtifact, saveAssistantArtifact } from "@/lib/ai/assistant-artifact-service";
@@ -40,7 +43,15 @@ import { chatRequestSchema } from "@/lib/validators";
 
 export const maxDuration = 60;
 
+export async function DELETE(req: Request) {
+  if (new URL(req.url).searchParams.get("operation") === "artifact-draft") return handleArtifactDraft(req);
+  if (new URL(req.url).searchParams.get("operation") === "research-private") return runAssistantPrivateResearch(req);
+  return NextResponse.json({error:"NOT_FOUND"},{status:404});
+}
+
 export async function GET(req: Request) {
+  if (new URL(req.url).searchParams.get("operation") === "artifact-draft") return handleArtifactDraft(req);
+  if (new URL(req.url).searchParams.get("operation") === "research-private") return runAssistantPrivateResearch(req);
   if (new URL(req.url).searchParams.get("operation") === "shared-memory") return readAssistantSharedMemory(req);
   if (new URL(req.url).searchParams.get("operation") === "research-run") return readAssistantResearchRun(req);
   if (new URL(req.url).searchParams.get("operation") === "memory") return readAssistantMemory(req);
@@ -50,6 +61,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  if(new URL(req.url).searchParams.get("operation")==="enterprise-action-approval")return handleEnterpriseActionApproval(req);
+  if (new URL(req.url).searchParams.get("operation") === "enterprise-action-preview") return handleEnterpriseActionPreview(req);
+  if (new URL(req.url).searchParams.get("operation") === "artifact-draft") return handleArtifactDraft(req);
   if (new URL(req.url).searchParams.get("operation") === "shared-memory") return mutateAssistantSharedMemory(req);
   if (new URL(req.url).searchParams.get("operation") === "memory") return mutateAssistantMemory(req);
   if (new URL(req.url).searchParams.get("operation") === "artifact") return saveAssistantArtifact(req);

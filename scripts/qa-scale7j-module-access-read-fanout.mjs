@@ -52,7 +52,9 @@ expect(ent.includes("businessSubtypeCode: string | null;") &&
   ent.includes("modules,"),
   "entitlements carry precisely the same subtype and module snapshot");
 expect(access.includes("const [membership, entitlements] = await Promise.all([") &&
-  access.includes("getOrganizationEntitlements(organizationId)") &&
+  access.includes("getOrganizationEntitlements(organizationId,db)") &&
+  access.includes("db:Prisma.TransactionClient=prisma") &&
+  ent.includes("resolveOrganizationCommercialContext(organizationId,db)") &&
   access.includes("entitlements.modules, null") &&
   access.includes("buildCanonicalTenantModuleIndex(tenantModules)"),
   "authorization uses authoritative entitlement modules rather than re-reading tables");
@@ -62,8 +64,8 @@ expect(access.includes("if (!membership || membership.organization.deletedAt") &
   access.includes('where: { userId, organizationId, status: "ACTIVE", removedAt: null }'),
   "active same-tenant membership and organization status are still required");
 expect(access.includes("const [tenantModules, subtypeSelection] = entitlements") &&
-  access.includes("prisma.enterpriseModule.findMany({") &&
-  access.includes("prisma.enterpriseBusinessSubtypeSelection.findUnique({") &&
+  access.includes("db.enterpriseModule.findMany({") &&
+  access.includes("db.enterpriseBusinessSubtypeSelection.findUnique({") &&
   access.includes("entitlements.businessSubtypeCode"),
   "legacy denied outcomes retained via conditional fail-closed fallback");
 for (const marker of [

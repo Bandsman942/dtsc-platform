@@ -322,7 +322,7 @@ export const retailStockTransferVisibleSites = retailInventoryVisibleSites;
 export async function retailFinanceReadSiteScope(
   organizationId: string,
   userId: string,
-  capability: "VIEW_SALES" | "COLLECT_PAYMENT" | "OPEN_CASH" | "CLOSE_CASH",
+  capability: "VIEW_SALES" | "VIEW_STOCK" | "COLLECT_PAYMENT" | "OPEN_CASH" | "CLOSE_CASH",
   database: RetailSiteAccessReader = prisma,
 ): Promise<string[] | null> {
   const membership = await database.organizationMember.findFirst({

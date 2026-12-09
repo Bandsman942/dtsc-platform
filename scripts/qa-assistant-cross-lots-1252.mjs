@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { assistantChartGeometry } from "../lib/ai/assistant-rich-chart.ts";
+import { readArtifactBody } from "../lib/ai/assistant-artifact-body.ts";
+assert.equal(assistantChartGeometry([]),null);
+assert.equal(assistantChartGeometry(["NaN"]),null);
+assert.equal(assistantChartGeometry(["1e2"]),null);
+assert.equal(assistantChartGeometry(["-1","2"]).slices,null);
+assert.equal(assistantChartGeometry(["0","0"]).slices,null);
+assert.deepEqual(assistantChartGeometry(["1","3"]).slices,[{portion:25,offset:0},{portion:75,offset:25}]);
+assert.equal(assistantChartGeometry(["1"]).points[0].x,160);
+assert.equal(assistantChartGeometry(["-2","2"]).zero,80);
+assert.deepEqual(await readArtifactBody(new Request("https://example.test",{method:"POST",body:'{"a":"é"}'}),20),{ok:true,value:{a:"é"}});
+assert.deepEqual(await readArtifactBody(new Request("https://example.test",{method:"POST",body:'{"a":"é"}'}),9),{ok:false,status:413});
+assert.deepEqual(await readArtifactBody(new Request("https://example.test",{method:"POST",body:new Uint8Array([255])}),20),{ok:false,status:400});
+console.log("QA #1252 charts and private research bounded body: 11 cases PASS");
+const { intelligenceProfileBudget, intelligenceProfileCodes, intelligenceProfiles } = await import("../lib/ai/agent/intelligence-profiles.ts");
+for (const code of intelligenceProfileCodes) {
+  const profile=intelligenceProfiles[code], sectorCode=profile.sectors?.[0]??null;
+  const tool={code:profile.toolCodes[0],mode:"READ",contexts:["ORGANIZATION"],requiredModuleCodes:["TEST"],requiresConfirmation:false};
+  const input={code,role:"OWNER",sectorCode,accessibleModuleCodes:["TEST"],canUseReadTools:true,registry:[tool]};
+  assert.deepEqual(intelligenceProfileBudget(input)?.allowedToolCodes,[tool.code]);
+  assert.equal(intelligenceProfileBudget({...input,registry:[{...tool,requiresConfirmation:true}]}),null);
+  assert.equal(intelligenceProfileBudget({...input,registry:[{...tool,mode:"MUTATE"}]}),null);
+  assert.equal(intelligenceProfileBudget({...input,accessibleModuleCodes:[]}),null);
+}
+console.log("QA #1252 profiles: 32 permission and mode checks across 8 profiles PASS");
+const {availableIntelligenceProfiles}=await import("../lib/ai/agent/intelligence-profiles.ts");
+const registry=[{code:"FINANCE_RECEIVABLES_READ",mode:"READ",contexts:["ORGANIZATION"],requiredModuleCodes:["FINANCE_RECEIVABLES"],requiresConfirmation:false},{code:"ERP_HR_AGGREGATES_READ",mode:"READ",contexts:["ORGANIZATION"],requiredModuleCodes:["HUMAN_RESOURCES"],requiresConfirmation:false}];
+const profileInput={role:"MEMBER",sectorCode:"RETAIL",accessibleModuleCodes:["FINANCE_RECEIVABLES","HUMAN_RESOURCES"],canUseReadTools:true,registry};
+assert.deepEqual(availableIntelligenceProfiles(profileInput).map(p=>p.code),["FINANCE"]);
+assert.deepEqual(availableIntelligenceProfiles({...profileInput,role:"OWNER"}).map(p=>p.code),["FINANCE","HR"]);
+assert.deepEqual(availableIntelligenceProfiles({...profileInput,canUseReadTools:false}),[]);
+assert.deepEqual(availableIntelligenceProfiles({...profileInput,accessibleModuleCodes:[]}),[]);
+assert.equal(availableIntelligenceProfiles(profileInput)[0].toolCount,1);
+console.log("QA #1252 current specialist eligibility: 5 assertions PASS");
+
+const financeEligibility=availableIntelligenceProfiles(profileInput)[0];
+assert.deepEqual(financeEligibility.tools,[{code:"FINANCE_RECEIVABLES_READ",requiredModules:["FINANCE_RECEIVABLES"]}]);
+assert.ok(financeEligibility.excludedCount>0);
+console.log("QA #1252 specialist capability inventory: 2 assertions PASS");

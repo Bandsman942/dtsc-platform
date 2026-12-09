@@ -1,3 +1,13 @@
+## 2026-12-09 — v1.27.3 — Hotfix #1252 (candidat)
+
+- Studio compact, reprise privée des brouillons, formatage multi-paragraphes et tableur interactif.
+- Recherche ERP privée à dix sources, projections financières autorisées et Radar à la demande.
+- Profils métier en lecture seule et confirmation explicite : tâche personnelle, brouillon de demande et réunion physique sans invités.
+- Dictionnaires FR/EN partagés pour la confirmation, le Radar et la recherche ERP ; toasts métier, filtre d’affichage par devise/effectif et export CSV correspondant.
+- Formulaires : bornes numériques exactes, dates minimales/maximales et longueur maximale facultative, rétrocompatibles.
+- Vérification transactionnelle des droits, de l’expiration, de l’idempotence et du reçu ; aucun paiement, notification ou soumission automatique.
+- Candidat non certifié intégralement : autres adaptateurs et fonctions avancées selon le périmètre #1252, CI distante et OWNER_E2E obligatoires.
+
 ## 2026-12-08 — v1.27.2 — Hotfix #1255 (candidat)
 - Stabilisation du rail de conversations, scroll indépendant, pied de menu séparé et retour ERP.
 - Mode immersif mobile, compositeur compact en bas et actions rapides repositionnées.
