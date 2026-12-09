@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ARTIFACT_CONTENT_LIMIT, readArtifactWorkbook, writeArtifactWorkbook, type ArtifactWorkbook } from "@/lib/ai/assistant-artifact-contract";
 import { importArtifactWorkbookCsv } from "@/lib/ai/assistant-artifact-workbook-csv";
+import { previewWorkbookRows, workbookPreviewText, workbookVisibleRows, workbookChart, type WorkbookView } from "@/lib/ai/assistant-artifact-workbook-preview";
 import { translate } from "@/lib/i18n";
 
 type WorkbookSheet = ArtifactWorkbook["sheets"][number];
 type WorkbookCell = WorkbookSheet["rows"][number][number];
+const initialView: WorkbookView = { query: "", column: 0, direction: "source", keepHeader: false };
 
 function coordinate(row: number, column: number) {
   return String.fromCharCode(65 + column) + String(row + 1);
@@ -21,8 +23,11 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
   onChange: (content: string) => void;
 }) {
   const t = (key: string) => translate(locale, "assistantArtifact." + key);
+  const descriptionId = useId();
   const workbook = useMemo(() => readArtifactWorkbook(content)?.workbook, [content]);
   const [sheetIndex, setSheetIndex] = useState(0);
+  const [view, setView] = useState<WorkbookView>(initialView);
+  const [chartColumns, setChartColumns] = useState({ labelColumn: 0, valueColumn: 1 });
   const [selection, setSelection] = useState({ row: 0, column: 0 });
   const [error, setError] = useState(false);
   const [importError, setImportError] = useState(false);
@@ -35,7 +40,11 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
   }, []);
   const index = sheetIndex < (workbook?.sheets.length ?? 0) ? sheetIndex : 0;
   const sheet = workbook?.sheets[index];
+  const preview = useMemo(() => sheet ? previewWorkbookRows(sheet.rows) : [], [sheet]);
   const columnCount = sheet ? Math.max(...sheet.rows.map(row => row.length)) : 1;
+  const sortColumn = Math.min(view.column, columnCount - 1);
+  const visibleRows = useMemo(() => sheet ? workbookVisibleRows(sheet.rows, preview, { ...view, column: sortColumn }, locale) : [], [sheet, preview, view, sortColumn, locale]);
+  const chart = useMemo(() => workbookChart(sheet?.rows ?? [], preview, visibleRows, { labelColumn: Math.min(chartColumns.labelColumn, columnCount - 1), valueColumn: Math.min(chartColumns.valueColumn, columnCount - 1), keepHeader: view.keepHeader }, locale), [sheet, preview, visibleRows, chartColumns, columnCount, view.keepHeader, locale]);
   const rowIndex = selection.row < (sheet?.rows.length ?? 0) ? selection.row : 0;
   const columnIndex = selection.column < columnCount ? selection.column : 0;
   const cell = sheet?.rows[rowIndex]?.[columnIndex] ?? null;
@@ -77,6 +86,8 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
     });
     if (update({ version: 1, sheets: [...sheets, ...additions] })) {
       setSheetIndex(sheets.length);
+      setView(initialView);
+      setChartColumns({ labelColumn: 0, valueColumn: 1 });
       setSelection({ row: 0, column: 0 });
     }
   }
@@ -122,6 +133,8 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
               value={index}
               onChange={event => {
                 setSheetIndex(Number(event.target.value));
+                setView(initialView);
+                setChartColumns({ labelColumn: 0, valueColumn: 1 });
                 setSelection({ row: 0, column: 0 });
                 setError(false);
               }}
@@ -163,30 +176,83 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
       {error ? <p role="alert" className="break-words text-sm text-red-700 dark:text-red-300">{t("workbookInvalid")}</p> : null}
       {sheet ? (
         <>
+          <p className="text-xs text-dtsc-muted">{t("workbookPreviewHelp")}</p>
+          <details className="min-w-0 rounded-lg border border-dtsc-border p-2">
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">{t("workbookView")} · <span className="tabular-nums">{visibleRows.length} / {sheet.rows.length}</span></summary>
+            <p className="mb-2 text-xs text-dtsc-muted">{t("workbookViewHelp")}</p>
+            <div className="flex min-w-0 flex-wrap items-end gap-2">
+              <label className="grid min-w-0 flex-1 basis-40 gap-1 text-sm">{t("workbookSearch")}
+                <Input value={view.query} maxLength={160} className="min-h-11 min-w-0" onChange={event => setView({ ...view, query: event.target.value })} />
+              </label>
+              <label className="grid gap-1 text-sm">{t("workbookSortColumn")}
+                <select value={sortColumn} onChange={event => setView({ ...view, column: Number(event.target.value) })} className="min-h-11 rounded-lg border border-dtsc-border bg-dtsc-page px-2">
+                  {Array.from({ length: columnCount }, (_, c) => <option key={c} value={c}>{String.fromCharCode(65 + c)}</option>)}
+                </select>
+              </label>
+              <label className="grid min-w-0 gap-1 text-sm">{t("workbookSortOrder")}
+                <select value={view.direction} onChange={event => setView({ ...view, direction: event.target.value as WorkbookView["direction"] })} className="min-h-11 max-w-full rounded-lg border border-dtsc-border bg-dtsc-page px-2">
+                  <option value="source">{t("workbookOriginalOrder")}</option>
+                  <option value="asc">{t("workbookAscending")}</option>
+                  <option value="desc">{t("workbookDescending")}</option>
+                </select>
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={view.keepHeader} onChange={event => setView({ ...view, keepHeader: event.target.checked })} />{t("workbookKeepHeader")}</label>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => setView(initialView)}>{t("workbookResetView")}</Button>
+            </div>
+            <p role="status" className="mt-2 text-xs text-dtsc-muted"><span className="tabular-nums">{visibleRows.length} / {sheet.rows.length}</span> {t("workbookVisibleRows")}</p>
+            {!visibleRows.length ? <p className="text-sm text-dtsc-muted">{t("workbookNoMatch")}</p> : null}
+          </details>
+          <details data-workbook-chart className="min-w-0 rounded-lg border border-dtsc-border p-2">
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-dtsc-ink">{t("workbookChart")}</summary>
+            <p className="mb-2 text-xs text-dtsc-muted">{t("workbookChartHelp")}</p>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              {(["labelColumn", "valueColumn"] as const).map(key => <label key={key} className="grid min-w-0 flex-1 gap-1 text-sm">{t(key === "labelColumn" ? "workbookChartLabel" : "workbookChartValue")}
+                <select value={Math.min(chartColumns[key], columnCount - 1)} onChange={event => setChartColumns(current => ({ ...current, [key]: Number(event.target.value) }))} className="min-h-11 min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-2">
+                  {Array.from({ length: columnCount }, (_, c) => <option key={c} value={c}>{String.fromCharCode(65 + c)}</option>)}
+                </select>
+              </label>)}
+            </div>
+            <p role="status" className="my-2 text-xs text-dtsc-muted">{t("workbookChartShown")} {chart.points.length}/{chart.eligible} · {t("workbookChartSkipped")} {chart.skipped} · {t("workbookChartOmitted")} {chart.omitted}</p>
+            {chart.points.length ? <figure aria-label={t("workbookChart")} className="min-w-0 space-y-2">
+              {chart.points.map(point => <div key={point.row} data-workbook-chart-row={point.row + 1} className="min-w-0 rounded-lg border border-dtsc-border p-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-1 text-xs"><span className="min-w-0 break-all font-medium">{point.label} <span className="text-dtsc-muted">({coordinate(point.row, Math.min(chartColumns.valueColumn, columnCount - 1))})</span></span><span data-workbook-chart-value className="tabular-nums">{point.text}</span></div>
+                <div aria-hidden="true" className="relative mt-1 h-3 overflow-hidden rounded bg-dtsc-soft">
+                  <span className="absolute inset-y-0 rounded-sm bg-dtsc-blue" style={{ left: `${point.start}%`, width: `${point.width}%` }} />
+                  <span className="absolute inset-y-0 w-px bg-dtsc-ink" style={{ left: `${Math.min(99.8, chart.zero)}%` }} />
+                </div>
+              </div>)}
+            </figure> : <p className="text-sm text-dtsc-muted">{t("workbookChartEmpty")}</p>}
+          </details>
           <div data-horizontal-rail data-no-group-swipe tabIndex={0} role="region" aria-label={sheet.name} className="max-h-[45dvh] min-w-0 max-w-full overflow-auto rounded-lg border border-dtsc-border">
             <table className="w-full border-collapse text-sm" aria-label={sheet.name}>
               <thead className="sticky top-0 bg-dtsc-surface">
                 <tr><td />{Array.from({ length: columnCount }, (_, column) => <th key={column} scope="col" className="px-2 py-1">{String.fromCharCode(65 + column)}</th>)}</tr>
               </thead>
               <tbody>
-                {sheet.rows.map((row, r) => (
+                {visibleRows.map(r => (
                   <tr key={r} className="border-t border-dtsc-border">
                     <th scope="row" className="px-2">{r + 1}</th>
                     {Array.from({ length: columnCount }, (_, c) => {
-                      const item = row[c];
-                      const text = item?.kind === "formula" ? "=" + item.expression : item?.value ?? "";
+                      const item = sheet.rows[r][c];
+                      const source = item?.kind === "formula" ? "=" + item.expression : item?.value ?? "";
+                      const result = item?.kind === "formula" ? preview[r]?.[c] : undefined;
+                      const calculated = workbookPreviewText(result, locale);
+                      const text = calculated ?? source;
+                      const display = calculated === null ? text : <span className={result?.kind === "error" ? "text-red-700 dark:text-red-300" : "text-dtsc-blue"} data-workbook-preview>{text}</span>;
                       return (
                         <td key={c} className="border-l border-dtsc-border">
-                          {readOnly ? <span className="block min-w-24 break-all px-2 py-1">{text}</span> : (
+                          {readOnly ? <span className="block min-w-24 break-all px-2 py-1" title={source || undefined}>{display}{calculated !== null ? <span className="block text-xs text-dtsc-muted">{source}</span> : null}</span> : (
                             <button
                               type="button"
                               aria-label={`${t("workbookCell")} ${coordinate(r, c)}`}
                               aria-pressed={r === rowIndex && c === columnIndex}
-                              title={text || undefined}
+                              title={calculated !== null ? `${source} · ${calculated}` : source || undefined}
+                              aria-describedby={calculated !== null ? descriptionId + "-" + r + "-" + c : undefined}
                               className="h-11 w-full min-w-24 truncate px-2 text-left hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue active:bg-dtsc-soft aria-pressed:bg-dtsc-soft"
                               onClick={() => { setSelection({ row: r, column: c }); setError(false); }}
-                            >{text}</button>
+                            >{display}</button>
                           )}
+                          {!readOnly && calculated !== null ? <span id={descriptionId + "-" + r + "-" + c} className="sr-only">{source} · {calculated}</span> : null}
                         </td>
                       );
                     })}
@@ -195,7 +261,8 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
               </tbody>
             </table>
           </div>
-          {!readOnly ? <WorkbookCellEditor key={JSON.stringify([index, address, cell])} cell={cell} address={address} locale={locale} onApply={changeCell} /> : null}
+          {!readOnly ? <div hidden={!visibleRows.includes(rowIndex)}><WorkbookCellEditor key={JSON.stringify([index, address, cell])} cell={cell} address={address} locale={locale} onApply={changeCell} /></div> : null}
+          {!readOnly && !visibleRows.includes(rowIndex) ? <p className="text-xs text-dtsc-muted">{t("workbookSelectionHidden")}</p> : null}
         </>
       ) : null}
     </section>

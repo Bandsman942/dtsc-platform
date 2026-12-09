@@ -1,6 +1,10 @@
 "use client";
 
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
+import { AssistantEnterpriseRadar } from "@/components/chat/assistant-enterprise-radar";
+import { AssistantActionPreview } from "@/components/chat/assistant-action-preview";
+import { AssistantVisualDocument } from "@/components/chat/assistant-visual-document";
+import { AssistantArtifactRecovery } from "@/components/chat/assistant-artifact-recovery";
 import { AssistantArtifactSharePanel } from "@/components/chat/assistant-artifact-share-panel";
 import { AssistantArtifactPresentation } from "@/components/chat/assistant-artifact-presentation";
 import { AssistantArtifactForms } from "@/components/chat/assistant-artifact-forms";
@@ -10,8 +14,13 @@ import { AssistantArtifactTables } from "@/components/chat/assistant-artifact-ta
 import { AssistantArtifactWorkbook } from "@/components/chat/assistant-artifact-workbook";
 import { exportArtifactWorkbookCsv } from "@/lib/ai/assistant-artifact-workbook-csv";
 import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
+import { AssistantPrivateResearchPanel } from "@/components/chat/assistant-private-research-panel";
 import { AssistantResearchPanel } from "@/components/chat/assistant-research-panel";
+import { formatArtifactSelection } from "@/lib/ai/assistant-artifact-format";
 import { FilePenLine, Bold, Italic, Heading2, List, Code2, Eye, Presentation, Table2, ChartNoAxesCombined, ClipboardList, Search, Download, History, ShieldCheck } from "lucide-react";
+import { Undo2, Redo2 } from "lucide-react";
+import { flushSync } from "react-dom";
+import { resetDraftHistory, changeDraftHistory, moveDraftHistory } from "@/lib/ai/assistant-draft-history";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -30,10 +39,13 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   const t = useCallback((key: string) => translate(locale, "assistantArtifact." + key), [locale]);
   const [snapshot, setSnapshot] = useState<ArtifactSnapshot | null>(null);
   const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
+  const [draft, setDraft] = useState(()=>resetDraftHistory(""));
+  const content = draft.present;
+  const setContent = useCallback((change: string | ((current:string)=>string))=>setDraft(current=>changeDraftHistory(current,change)),[]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [visualMode,setVisualMode]=useState(false);
   const [previewOpen,setPreviewOpen]=useState(false);
   const editorRef=useRef<HTMLTextAreaElement>(null);
   const studioRef = useRef<HTMLDivElement>(null);
@@ -60,11 +72,11 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
       setSnapshot(data);
       if (restoreFrom && data.canEdit && data.latestRevision < ARTIFACT_VERSION_LIMIT) {
         setTitle(restoreFrom.title);
-        setContent(restoreFrom.content);
+        setDraft(resetDraftHistory(restoreFrom.content));
         toastSuccess(t("restoreDraftApplied"));
       } else {
         setTitle(data.selected?.title ?? t("defaultTitle"));
-        setContent(data.selected?.content ?? data.original);
+        setDraft(resetDraftHistory(data.selected?.content ?? data.original));
         if (restoreFrom) toastError(t("restoreDraftUnavailable"));
       }
     } catch { if (!controller.signal.aborted) setError(t("loadError")); }
@@ -92,8 +104,8 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
       }
       const version = body.version as NonNullable<ArtifactSnapshot["selected"]>;
       const { id, revision, title: savedTitle, createdAt } = version;
-      setSnapshot({ ...snapshot, latestRevision: revision, selected: version, versions: [{ id, revision, title: savedTitle, createdAt }, ...snapshot.versions] });
-      setTitle(savedTitle); setContent(version.content); toastSuccess(t("saved"));
+      setSnapshot({ ...snapshot, latestRevision: revision, baseFingerprint:body.baseFingerprint, selected: version, versions: [{ id, revision, title: savedTitle, createdAt }, ...snapshot.versions] });
+      setTitle(savedTitle); setDraft(resetDraftHistory(version.content)); toastSuccess(t("saved"));
     } catch { setError(t("saveError")); toastError(t("saveError")); }
     finally { busyRef.current = false; setSaving(false); }
   }
@@ -104,11 +116,11 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   function formatSelection(before:string,after:string){
     const node=editorRef.current;
     if(!node||!snapshot?.canEdit||!latest||loading||saving)return;
-    const start=node.selectionStart,end=node.selectionEnd;
-    const next=content.slice(0,start)+before+content.slice(start,end)+after+content.slice(end);
-    if(next.length>ARTIFACT_CONTENT_LIMIT)return;
-    setContent(next);
-    requestAnimationFrame(()=>{node.focus();node.setSelectionRange(start+before.length,end+before.length);});
+    const next = formatArtifactSelection(content, node.selectionStart, node.selectionEnd, before, after, ARTIFACT_CONTENT_LIMIT);
+    if (!next) return;
+    // Commit before restoring the caret. A deferred animation frame can overwrite a newer selection or edit.
+    flushSync(()=>setContent(next.content));
+    if(editorRef.current===node&&node.isConnected){node.focus();node.setSelectionRange(next.selectionStart,next.selectionEnd);}
   }
   async function exportPdf(){
     const saved=snapshot?.selected;if(!saved)return;
@@ -296,11 +308,16 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         {!latest ? <p className="text-xs text-dtsc-muted">{t("viewOlder")}</p> : !snapshot.canEdit ? <p className="text-xs text-dtsc-muted">{t("readOnly")}</p> : null}
         <div data-studio-section="document" tabIndex={-1} className="grid min-w-0 scroll-mt-16 grid-cols-[minmax(0,1fr)] gap-2">
         <label className="grid min-w-0 gap-1 font-semibold">{t("documentTitle")}<Input data-artifact-title value={title} onChange={event => setTitle(event.target.value)} required maxLength={160} readOnly={!snapshot.canEdit || !latest || saving || loading} /></label>
-        <div data-responsive-actions className="flex min-w-0 flex-wrap gap-1" role="group" aria-label={t("formatToolbar")}>
-          {([["formatBold","**","**",Bold],["formatItalic","*","*",Italic],["formatHeading","\n## ","\n",Heading2],["formatList","\n- ","",List],["formatCode","\n\x60\x60\x60\n","\n\x60\x60\x60\n",Code2]] as const).map(([key,before,after,Icon])=><Button key={key} type="button" size="icon" variant="ghost" className="min-h-10 min-w-10" aria-label={t(key)} title={t(key)} disabled={!snapshot.canEdit||!latest||saving||loading} onMouseDown={event=>event.preventDefault()} onClick={()=>formatSelection(before,after)}><Icon className="h-4 w-4" aria-hidden="true"/></Button>)}
-          <Button type="button" size="sm" variant="outline" className="min-h-10 gap-1.5" aria-pressed={previewOpen} onClick={()=>setPreviewOpen(value=>!value)}><Eye className="h-4 w-4" aria-hidden="true"/>{t("preview")}</Button>
+        <AssistantArtifactRecovery key={scope+":"+messageId+":"+snapshot.latestRevision+":"+String(latest)} scope={scope} messageId={messageId} baseRevision={snapshot.latestRevision} baseFingerprint={snapshot.baseFingerprint} title={title} content={content} dirty={dirty} disabled={!snapshot.canEdit||!latest||saving||loading} locale={locale} onRestore={value=>{setTitle(value.title);setDraft(resetDraftHistory(value.content));}}/>
+        <div data-artifact-format-toolbar data-no-group-swipe className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-dtsc-border bg-dtsc-surface p-1" role="group" aria-label={t("formatToolbar")}>
+          {(["undo","redo"] as const).map(direction=>{const Icon=direction==="undo"?Undo2:Redo2;const label=locale==="en"?(direction==="undo"?"Undo":"Redo"):(direction==="undo"?"Annuler":"Rétablir");return <Button key={direction} type="button" size="icon" variant="ghost" className="h-11 w-11 shrink-0" aria-label={label} title={label} disabled={!snapshot.canEdit||!latest||saving||loading||!(direction==="undo"?draft.past.length:draft.future.length)} onClick={()=>setDraft(current=>moveDraftHistory(current,direction))}><Icon className="h-4 w-4" aria-hidden="true"/></Button>;})}
+          {([["formatBold","**","**",Bold],["formatItalic","*","*",Italic],["formatHeading","\n## ","\n",Heading2],["formatList","\n- ","",List],["formatCode","\n\x60\x60\x60\n","\n\x60\x60\x60\n",Code2]] as const).map(([key,before,after,Icon])=><Button key={key} type="button" size="icon" variant="ghost" className="h-11 w-11 min-h-11 min-w-11 shrink-0" aria-label={t(key)} title={t(key)} disabled={visualMode||!snapshot.canEdit||!latest||saving||loading} onMouseDown={event=>event.preventDefault()} onClick={()=>formatSelection(before,after)}><Icon className={key === "formatCode" ? "h-4 w-4 text-dtsc-muted" : "h-4 w-4 text-dtsc-blue"} aria-hidden="true"/></Button>)}
+          <Button type="button" size="sm" variant="outline" className="min-h-11 max-w-full gap-1.5" aria-pressed={previewOpen} onClick={()=>setPreviewOpen(value=>!value)}><Eye className="h-4 w-4 text-dtsc-blue" aria-hidden="true"/>{t("preview")}</Button>
         </div>
-        <label className="grid min-w-0 gap-1 font-semibold">{t("content")}<textarea ref={editorRef} data-artifact-content value={content} onChange={event => setContent(event.target.value)} required maxLength={ARTIFACT_CONTENT_LIMIT} readOnly={!snapshot.canEdit || !latest || saving || loading} rows={14} className="min-h-52 w-full min-w-0 resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-normal text-dtsc-ink focus-visible:outline focus-visible:outline-2" /></label>
+        <div className="flex flex-wrap gap-1" role="group" aria-label={locale==="en"?"Editor mode":"Mode éditeur"}>{[false,true].map(visual=><Button key={String(visual)} type="button" variant={visualMode===visual?"default":"outline"} size="sm" aria-pressed={visualMode===visual} onClick={()=>setVisualMode(visual)}>{visual?(locale==="en"?"Visual blocks":"Blocs visuels"):(locale==="en"?"Source":"Source")}</Button>)}</div>
+        {visualMode?<AssistantVisualDocument content={content} onChange={setContent} readOnly={!snapshot.canEdit||!latest||saving||loading} locale={locale}/>:null}
+        <label className={visualMode?"hidden":"grid min-w-0 gap-1 font-semibold"}>{t("content")}<textarea ref={editorRef} data-artifact-content value={content} disabled={visualMode} onChange={event => setContent(event.target.value)} required maxLength={ARTIFACT_CONTENT_LIMIT} readOnly={!snapshot.canEdit || !latest || saving || loading} rows={14} className="min-h-52 w-full min-w-0 resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-normal text-dtsc-ink focus-visible:outline focus-visible:outline-2" /></label>
+        {previewOpen?<section data-artifact-preview className="min-w-0 max-h-[36dvh] overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-3 [overflow-wrap:anywhere]"><h3 className="mb-2 font-semibold">{t("preview")}</h3><CollaborationFormattedText content={content}/></section>:null}
         </div>
         <div data-studio-section="presentation" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantArtifactPresentation content={content} title={title} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/></div>
         <div data-studio-section="tables" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantArtifactTables content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/></div>
@@ -317,7 +334,6 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         ) : null}
         <div data-studio-section="widgets" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantArtifactWidgets content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/></div>
         <div data-studio-section="forms" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantArtifactForms content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/></div>
-        {previewOpen?<section data-artifact-preview className="min-w-0 max-h-[36dvh] overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-3 [overflow-wrap:anywhere]"><h3 className="mb-2 font-semibold">{t("preview")}</h3><CollaborationFormattedText content={content}/></section>:null}
         <div data-responsive-actions className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <span role="status" className="text-xs text-dtsc-muted">{content.length.toLocaleString(locale === "en" ? "en" : "fr")} / {ARTIFACT_CONTENT_LIMIT.toLocaleString(locale === "en" ? "en" : "fr")}{dirty ? " · " + t("unsaved") : ""}</span>
           <Button type="submit" disabled={!canSave || loading || saving}>{t(saving ? "saving" : "save")}</Button>
@@ -341,7 +357,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
       </form> : null}
       {snapshot?.selected&&snapshot.canEdit?<AssistantArtifactSharePanel key={snapshot.selected.id} scope={scope} messageId={messageId} version={snapshot.selected} locale={locale} disabled={loading||saving}/>:null}
-      {snapshot && snapshot.canEdit && latest ? <div data-studio-section="research" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantResearchPanel scope={scope} messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /></div> : null}
+      {snapshot && snapshot.canEdit && latest ? <div data-studio-section="research" tabIndex={-1} className="min-w-0 scroll-mt-16">{scope==="enterprise"?<><AssistantPrivateResearchPanel key={messageId} messageId={messageId} locale={locale} disabled={loading||saving}/><AssistantActionPreview key={"action:"+messageId} messageId={messageId} locale={locale} disabled={loading||saving}/><AssistantEnterpriseRadar key={"radar:"+messageId} locale={locale} disabled={loading||saving}/></>:null}<AssistantResearchPanel scope={scope} messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /></div> : null}
       {snapshot ? <details data-studio-section="evidence" tabIndex={-1} data-artifact-evidence className="min-w-0 scroll-mt-16 rounded-lg border border-dtsc-border p-3">
         <summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{t("evidenceTitle")}</summary>
         <p className="mt-2 text-xs text-dtsc-muted">{t("evidenceHelp")}</p>

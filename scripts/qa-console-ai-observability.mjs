@@ -1,3 +1,4 @@
+import "./qa-console-ai-run-summary-1252.mjs";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 

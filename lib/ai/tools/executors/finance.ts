@@ -5,6 +5,7 @@ import { resolveEnterpriseFinanceReadiness } from "@/lib/enterprise/accounting/f
 import { cashSessionSummaries } from "@/lib/enterprise/accounting/cash-session-analytics";
 import { serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
 import { maskFinancialReference } from "@/lib/enterprise/accounting/masked-financial-reference";
+import { inventoryCostLayerValueSql } from "@/lib/enterprise/accounting/inventory-cost-basis";
 import { inventoryValuationAtSqlTx } from "@/lib/enterprise/accounting/inventory-historical-valuation";
 import {
   enterpriseBudgetVisibilityWhere,
@@ -188,12 +189,33 @@ async function payables(organizationId: string, toolName: FinanceAiToolCode, arg
   return output(toolName, total, total ? `${total} dette(s) fournisseur ouverte(s), regroupées par devise avec les prochaines échéances.` : "Aucune dette fournisseur ouverte.", { totals, items });
 }
 
+function paymentSitePredicate(organizationId:string,visibleSites:string[]|null,accountIds:string[]|null):Prisma.EnterprisePaymentWhereInput {
+  // A local account is necessary, but cannot authorize a foreign checkout,
+  // refund, cash session or allocation. Unknown supplier/expense/payroll
+  // attribution remains unavailable to shop-scoped collection operators.
+  return {
+    organizationId,
+    ...(visibleSites !== null ? {
+      financialAccountId: { in: accountIds ?? [] },
+      expenseId: null, employeeId: null, payrollRunId: null, supplierReturnClaimId: null,
+      AND: [
+        { OR: [{ cashSessionId: null }, { cashSession: { is: { organizationId, siteId: { in: visibleSites } } } }] },
+        { OR: [{ retailInvoiceProposals: { none: {} } }, { retailInvoiceProposals: { some: { checkout: { siteId: { in: visibleSites } } } } }] },
+        { retailInvoiceProposals: { every: { organizationId, checkout: { organizationId, siteId: { in: visibleSites } } } } },
+        { retailInvoiceReturnRequests: { every: { organizationId, checkout: { organizationId, siteId: { in: visibleSites } } } } },
+        { retailInvoiceReturnRefundLegs: { every: { organizationId, financialAccountId: { in: accountIds ?? [] }, request: { organizationId, checkout: { organizationId, siteId: { in: visibleSites } } } } } },
+        { allocations: { every: { organizationId, payableId: null, receivable: { is: { organizationId, salesInvoice: { retailCheckout: { is: { organizationId, siteId: { in: visibleSites } } } } } } } } },
+      ],
+    } : {}),
+  };
+}
+
 async function payments(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
   const { limit, start, end } = windowFor(args);
   const result = await prisma.$transaction(async tx => {
     const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "COLLECT_PAYMENT", tx);
   const accountIds = visibleSites === null ? null : (await tx.enterpriseFinancialAccount.findMany({ where: { organizationId, siteId: { in: visibleSites } }, select: { id: true } })).map(account => account.id);
-  const where: Prisma.EnterprisePaymentWhereInput = { organizationId, paymentDate: { gte: start, lte: end }, ...(visibleSites !== null ? { financialAccountId: { in: accountIds ?? [] }, OR: [{ retailInvoiceProposals: { none: {} } }, { retailInvoiceProposals: { some: { checkout: { siteId: { in: visibleSites } } } } }] } : {}) };
+  const where: Prisma.EnterprisePaymentWhereInput = {...paymentSitePredicate(organizationId,visibleSites,accountIds),paymentDate:{gte:start,lte:end}};
   const [totals, items] = await Promise.all([
     tx.enterprisePayment.groupBy({ by: ["currencyCode", "direction"], where: { ...where, status: { in: ["CONFIRMED", "RECONCILED"] } }, _sum: { amount: true }, _count: { _all: true } }),
     tx.enterprisePayment.findMany({
@@ -239,10 +261,32 @@ async function treasuryFlow(organizationId: string, args: FinanceReadArgs, accou
   return { periodStart: start, periodEnd: end, totals, items };
 }
 
-async function treasury(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const [accounts, flow] = await Promise.all([financialAccounts(organizationId), treasuryFlow(organizationId, args)]);
-  const flowCount = flow.totals.reduce((sum, row) => sum + row._count._all, 0);
-  return output(toolName, accounts.total + flowCount, accounts.total || flowCount ? "Positions de trésorerie actuelles et flux confirmés récents lus par devise." : "Aucun compte financier actif ni mouvement confirmé.", { accounts, flow });
+async function treasury(context:AiToolRuntimeContext,organizationId:string,toolName:FinanceAiToolCode,args:FinanceReadArgs){
+ const {limit,start,end}=windowFor(args);
+ const result=await prisma.$transaction(async tx=>{
+   const sales=await retailFinanceReadSiteScope(organizationId,context.userId,"VIEW_SALES",tx);
+   if(sales===null){
+     const [accounts,flow]=await Promise.all([financialAccounts(organizationId,undefined,tx),treasuryFlow(organizationId,args,undefined,tx)]);
+     return {scope:"ORGANIZATION",accounts,flow,provenance:{source:"EnterpriseTreasuryTransaction",aggregateScope:"ALL_FILTERED_ROWS"}};
+   }
+   const collections=await retailFinanceReadSiteScope(organizationId,context.userId,"COLLECT_PAYMENT",tx);
+   const sites=sales.filter(site=>collections?.includes(site));
+   const accounts=await tx.enterpriseFinancialAccount.findMany({where:{organizationId,siteId:{in:sites},archivedAt:null},select:{id:true,currencyCode:true}});
+   const ids=accounts.map(a=>a.id);
+   const where:Prisma.EnterpriseTreasuryTransactionWhereInput={
+      organizationId,status:"CONFIRMED",reversedAt:null,transactionDate:{gte:start,lte:end},transferId:null,fundingOperationId:null,
+      payment:{is:{...paymentSitePredicate(organizationId,sites,ids),status:{in:["CONFIRMED","RECONCILED"]}}},
+      // Match the exact payment account and currency; no unattributed flow or shared balances.
+      OR:accounts.map(account=>({financialAccountId:account.id,currencyCode:account.currencyCode,payment:{is:{financialAccountId:account.id,currencyCode:account.currencyCode}}})),
+   };
+   const [totals,items]=await Promise.all([
+     tx.enterpriseTreasuryTransaction.groupBy({where,by:["currencyCode","direction"],_sum:{amount:true},_count:{_all:true},orderBy:[{currencyCode:"asc"},{direction:"asc"}]}),
+     tx.enterpriseTreasuryTransaction.findMany({where,orderBy:[{transactionDate:"desc"},{id:"desc"}],take:limit,select:{transactionType:true,direction:true,currencyCode:true,amount:true,transactionDate:true}})
+   ]);
+   return {scope:"AUTHORIZED_PAYMENT_LINKED_TREASURY_ONLY",accounts:null,flow:{periodStart:start,periodEnd:end,totals,items},provenance:{source:"EnterpriseTreasuryTransaction/EnterprisePayment",aggregateScope:"ALL_FILTERED_ROWS",excluded:["ACCOUNT_BALANCES","TRANSFERS","FUNDING","UNLINKED_TRANSACTIONS"]}};
+ },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+ const count=result.flow.totals.reduce((sum,row)=>sum+row._count._all,0)+(result.accounts?.total??0);
+ return output(toolName,count,result.scope==="ORGANIZATION"?"Positions actuelles et flux confirmés par devise.":"Projection partielle des mouvements confirmés liés aux paiements des sites autorisés. Aucun solde, transfert ou financement déduit.",result);
 }
 
 async function cash(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
@@ -382,8 +426,27 @@ async function statements(organizationId: string, toolName: FinanceAiToolCode, a
   return output(toolName, snapshots.length, snapshots.length ? "États financiers disponibles lus sous forme de métadonnées bornées; aucun snapshot complet n’a été injecté dans le modèle." : "Aucun état financier généré ou publié.", { statements: snapshots });
 }
 
-async function assets(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
+async function assets(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
   const { limit } = windowFor(args);
+  // Asset accounting profiles have no site relation. Join through the canonical
+  // asset register, with organization and current authorized site predicates.
+  const scoped = await prisma.$transaction(async tx => {
+    const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "VIEW_SALES", tx);
+    if (visibleSites === null) return null;
+    const predicate = visibleSites.length ? Prisma.sql`p."organizationId" = ${organizationId} AND a."organizationId" = p."organizationId" AND a."archivedAt" IS NULL AND a."siteId" IN (${Prisma.join(visibleSites)})` : Prisma.sql`FALSE`;
+    const totals = await tx.$queryRaw<Array<{currencyCode:string; originalCost:Prisma.Decimal; residualValue:Prisma.Decimal; count:bigint}>>(Prisma.sql`
+      SELECT p."currencyCode", SUM(p."originalCost") AS "originalCost", SUM(p."residualValue") AS "residualValue", COUNT(*) AS count
+      FROM "EnterpriseAssetAccountingProfile" p JOIN "EnterpriseAsset" a ON a.id=p."assetId" AND a."organizationId"=p."organizationId"
+      WHERE ${predicate} GROUP BY p."currencyCode" ORDER BY p."currencyCode"`);
+    const items = await tx.$queryRaw<Array<{currencyCode:string; originalCost:Prisma.Decimal; residualValue:Prisma.Decimal; usefulLifeMonths:number; inServiceDate:Date; depreciationMethod:string; status:string; assetCode:string; assetName:string}>>(Prisma.sql`
+      SELECT p."currencyCode",p."originalCost",p."residualValue",p."usefulLifeMonths",p."inServiceDate",p."depreciationMethod",p.status,a.code AS "assetCode",a.name AS "assetName"
+      FROM "EnterpriseAssetAccountingProfile" p JOIN "EnterpriseAsset" a ON a.id=p."assetId" AND a."organizationId"=p."organizationId"
+      WHERE ${predicate} ORDER BY p."inServiceDate" DESC,p.id LIMIT ${limit}`);
+    return {scope:"AUTHORIZED_CURRENT_ASSET_SITES",totals:totals.map(row=>({currencyCode:row.currencyCode,_sum:{originalCost:row.originalCost,residualValue:row.residualValue},_count:{_all:Number(row.count)}})),items,provenance:{source:"EnterpriseAssetAccountingProfile/EnterpriseAsset",aggregateScope:"ALL_FILTERED_ROWS",siteBasis:"CURRENT_ASSIGNMENT_NOT_HISTORICAL",archivedAssetsExcluded:true}};
+  }, {isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+  if (scoped) return output(toolName,scoped.totals.reduce((n,row)=>n+row._count._all,0),"Immobilisations des sites actuellement autorisés ; aucune attribution historique ni valeur nette comptable déduite.",scoped);
+  // Global access must still be resolved immediately before global queries.
+  await requireOrganizationWideAiFinanceScope(organizationId, context.userId);
   const [totals, profiles] = await Promise.all([
     prisma.enterpriseAssetAccountingProfile.groupBy({ by: ["currencyCode"], where: { organizationId }, _sum: { originalCost: true, residualValue: true }, _count: { _all: true } }),
     prisma.enterpriseAssetAccountingProfile.findMany({
@@ -406,12 +469,32 @@ async function assets(organizationId: string, toolName: FinanceAiToolCode, args:
       : null,
   }));
   const total = totals.reduce((sum, row) => sum + row._count._all, 0);
-  return output(toolName, total, total ? `${total} immobilisation(s) dans le registre comptable, agrégées par devise avec détail borné.` : "Aucune immobilisation dans le registre comptable.", { totals, items });
+  return output(toolName, total, total ? `${total} immobilisation(s) dans le registre comptable, agrégées par devise avec détail borné.` : "Aucune immobilisation dans le registre comptable.", { scope:"ORGANIZATION_ACCOUNTING_REGISTER",totals,items,provenance:{source:"EnterpriseAssetAccountingProfile",aggregateScope:"ALL_FILTERED_ROWS",archivedAssetsExcluded:false} });
 }
 
-async function inventory(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
+async function inventory(context:AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
+  const scoped = await prisma.$transaction(async tx=>{
+    const sales=await retailFinanceReadSiteScope(organizationId,context.userId,"VIEW_SALES",tx);
+    if(sales===null)return null;
+    const stock=await retailFinanceReadSiteScope(organizationId,context.userId,"VIEW_STOCK",tx);
+    const sites=sales.filter(id=>stock?.includes(id));
+    const warehouses=await tx.enterpriseWarehouse.findMany({where:{organizationId,siteId:{in:sites},archivedAt:null,status:"ACTIVE"},select:{id:true}});
+    const ids=warehouses.map(row=>row.id);
+    if(!ids.length)return {totals:[],positions:[]};
+    const predicate=Prisma.sql`l."organizationId"=${organizationId} AND l."warehouseId" IN (${Prisma.join(ids)}) AND l."remainingQuantity">0 AND l."effectiveAt"<=CURRENT_TIMESTAMP AND EXISTS(SELECT 1 FROM "EnterpriseInventoryItem" i WHERE i."organizationId"=l."organizationId" AND i.id=l."inventoryItemId")`;
+    const invalid=await tx.$queryRaw<Array<{invalid:boolean}>>(Prisma.sql`SELECT EXISTS(SELECT 1 FROM "EnterpriseInventoryCostLayer" l WHERE ${predicate} AND (l.quantity<=0 OR l."remainingQuantity">l.quantity OR l."unitCost"<0 OR l."totalCost"<0)) AS invalid`);
+    if(invalid[0]?.invalid)throw Error("INVENTORY_COST_LAYER_PRECISION_INVALID");
+    const value=inventoryCostLayerValueSql(Prisma.sql`l.`);
+    const totals=await tx.$queryRaw<Array<{currencyCode:string;value:Prisma.Decimal;layerCount:number}>>(Prisma.sql`SELECT l."currencyCode",SUM(${value}) AS value,COUNT(*)::int AS "layerCount" FROM "EnterpriseInventoryCostLayer" l WHERE ${predicate} GROUP BY l."currencyCode" ORDER BY l."currencyCode"`);
+    const positions=await tx.$queryRaw<Array<{inventoryItemId:string;warehouseId:string;currencyCode:string;quantity:Prisma.Decimal;value:Prisma.Decimal}>>(Prisma.sql`SELECT l."inventoryItemId",l."warehouseId",l."currencyCode",SUM(l."remainingQuantity") AS quantity,SUM(${value}) AS value FROM "EnterpriseInventoryCostLayer" l WHERE ${predicate} GROUP BY l."inventoryItemId",l."warehouseId",l."currencyCode" ORDER BY value DESC,l."inventoryItemId",l."warehouseId",l."currencyCode" LIMIT ${windowFor(args).limit}`);
+    return {totals,positions};
+  },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+  if(scoped!==null)return output(toolName,scoped.totals.length,"Projection actuelle des couches de coût des entrepôts autorisés. Ni valorisation historique certifiée, ni stock en transit, ni total des quantités entre articles.",{scope:"AUTHORIZED_CURRENT_WAREHOUSE_COST_LAYERS",...scoped,provenance:{source:"EnterpriseInventoryCostLayer",aggregateScope:"ALL_FILTERED_ROWS",valuationBasis:"CURRENT_LAYER_PROJECTION",excluded:["UNASSIGNED_WAREHOUSES","IN_TRANSIT","HISTORICAL_VALUATION"]}});
+  // Preserve the existing organization-wide historical valuation path.
+  await requireOrganizationWideAiFinanceScope(organizationId,context.userId);
   const { limit, end } = windowFor(args);
   const [totals, positions] = await prisma.$transaction(async tx => {
+    if(await retailFinanceReadSiteScope(organizationId,context.userId,"VIEW_SALES",tx)!==null)throw Error("FINANCE_SITE_SCOPED_READ_NOT_AVAILABLE");
     const valuation = await inventoryValuationAtSqlTx(tx, organizationId, end);
     return Promise.all([
     tx.$queryRaw<Array<{ currencyCode: string; quantity: Prisma.Decimal; value: Prisma.Decimal }>>(Prisma.sql`
@@ -437,7 +520,7 @@ async function inventory(organizationId: string, toolName: FinanceAiToolCode, ar
     `),
     ]);
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-  return output(toolName, totals.length, totals.length ? "Valorisation par devise et position. VERIFIED_HISTORY : mouvements comptabilisés concordants à la date demandée. CURRENT_LAYER_PROJECTION : reliquat actuel de couches de coût, non certifié historiquement ; ne pas présenter ces montants comme la valeur exacte à cette date." : "Aucune couche de coût de stock valorisable.", { asOf: end, totals, positions });
+  return output(toolName, totals.length, totals.length ? "Valorisation par devise et position. VERIFIED_HISTORY : mouvements comptabilisés concordants à la date demandée. CURRENT_LAYER_PROJECTION : reliquat actuel de couches de coût, non certifié historiquement ; ne pas présenter ces montants comme la valeur exacte à cette date." : "Aucune couche de coût de stock valorisable.", { scope:"ORGANIZATION_ACCOUNTING_VALUATION",asOf: end, totals, positions,provenance:{source:"EnterpriseInventoryCostLayer/AccountingHistory",aggregateScope:"ALL_FILTERED_ROWS",valuationBasis:"MIXED_OR_VERIFIED_PER_CURRENCY"} });
 }
 
 export async function runFinanceReadToolData(input: {
@@ -447,7 +530,7 @@ export async function runFinanceReadToolData(input: {
 }): Promise<FinanceToolResult> {
   const organizationId = requireOrganization(input.context);
   const args = input.args || {};
-  if (input.toolName !== "FINANCE_RECEIVABLES_READ" && input.toolName !== "FINANCE_PAYMENTS_READ" && input.toolName !== "FINANCE_CASH_READ") {
+  if (input.toolName !== "FINANCE_RECEIVABLES_READ" && input.toolName !== "FINANCE_PAYMENTS_READ" && input.toolName !== "FINANCE_CASH_READ" && input.toolName !== "FINANCE_ASSETS_READ" && input.toolName !== "FINANCE_TREASURY_READ" && input.toolName !== "FINANCE_INVENTORY_READ") {
     await requireOrganizationWideAiFinanceScope(organizationId, input.context.userId);
   }
   switch (input.toolName) {
@@ -456,7 +539,7 @@ export async function runFinanceReadToolData(input: {
     case "FINANCE_RECEIVABLES_READ": return receivables(input.context, organizationId, input.toolName, args);
     case "FINANCE_PAYABLES_READ": return payables(organizationId, input.toolName, args);
     case "FINANCE_PAYMENTS_READ": return payments(input.context, organizationId, input.toolName, args);
-    case "FINANCE_TREASURY_READ": return treasury(organizationId, input.toolName, args);
+    case "FINANCE_TREASURY_READ": return treasury(input.context, organizationId, input.toolName, args);
     case "FINANCE_CASH_READ": return cash(input.context, organizationId, input.toolName, args);
     case "FINANCE_BANK_READ": return bank(organizationId, input.toolName, args);
     case "FINANCE_RECONCILIATION_READ": return reconciliation(organizationId, input.toolName, args);
@@ -464,8 +547,8 @@ export async function runFinanceReadToolData(input: {
     case "FINANCE_TAX_READ": return tax(organizationId, input.toolName, args);
     case "FINANCE_CLOSE_READ": return close(organizationId, input.toolName, args);
     case "FINANCE_STATEMENTS_READ": return statements(organizationId, input.toolName, args);
-    case "FINANCE_ASSETS_READ": return assets(organizationId, input.toolName, args);
-    case "FINANCE_INVENTORY_READ": return inventory(organizationId, input.toolName, args);
+    case "FINANCE_ASSETS_READ": return assets(input.context, organizationId, input.toolName, args);
+    case "FINANCE_INVENTORY_READ": return inventory(input.context, organizationId, input.toolName, args);
   }
   const exhaustive: never = input.toolName;
   throw new Error(`FINANCE_TOOL_NOT_SUPPORTED:${exhaustive}`);

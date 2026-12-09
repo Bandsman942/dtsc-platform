@@ -1,5 +1,6 @@
 import { getSaasPlanLabel, resolveSaasPlanCode, type SaasPlanCode } from "@/lib/billing/plans";
 import { DTSC_INTERNAL_ORGANIZATION_ID } from "@/lib/organizations";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export type CommercialAudience = "PERSONAL" | "ORGANIZATION" | "BOTH";
@@ -101,6 +102,7 @@ function legacyOrganizationTarget(plan: { id: string; slug: string } | null | un
 
 export async function resolveOrganizationCommercialContext(
   organizationId: string | null | undefined,
+  db:Prisma.TransactionClient=prisma,
 ): Promise<EffectiveCommercialContext | null> {
   if (!organizationId) return null;
 
@@ -128,7 +130,7 @@ export async function resolveOrganizationCommercialContext(
     };
   }
 
-  const organization = await prisma.organization.findFirst({
+  const organization = await db.organization.findFirst({
     where: { id: organizationId, deletedAt: null, organizationType: "CLIENT" },
     select: {
       id: true,
@@ -154,7 +156,7 @@ export async function resolveOrganizationCommercialContext(
   if (!offer && subscription?.plan?.isActive) {
     const target = legacyOrganizationTarget(subscription.plan);
     if (target) {
-      const mappedPlan = await prisma.billingPlan.findFirst({
+      const mappedPlan = await db.billingPlan.findFirst({
         where: {
           isActive: true,
           audience: { in: ["ORGANIZATION", "BOTH"] },

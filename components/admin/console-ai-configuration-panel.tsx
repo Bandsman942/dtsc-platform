@@ -1,3 +1,6 @@
+"use client";
+import { useState } from "react";
+import { filterAiCatalog, type CatalogFilters } from "@/lib/console/console-ai-catalog-filter";
 import type { ConsoleAiConfiguration } from "@/lib/console/console-ai-configuration";
 import { translate } from "@/lib/i18n";
 
@@ -5,6 +8,8 @@ export function ConsoleAiConfigurationPanel({ data, locale }: { data: ConsoleAiC
   const en = locale === "en";
   const t = (fr: string, english: string) => en ? english : fr;
   const number = (value: number) => new Intl.NumberFormat(en ? "en-US" : "fr-FR").format(value);
+  const [filters,setFilters]=useState<CatalogFilters>({query:"",provider:"",cost:"all"});
+  const visibleModels=filterAiCatalog(data.models,filters);
   const profileCopy = (key: string) => translate(locale, "consoleAiProfiles." + key);
   return (
     <section className="min-w-0 space-y-4" aria-label={t("Modèles et politiques IA", "AI models and policies")}>
@@ -27,10 +32,16 @@ export function ConsoleAiConfigurationPanel({ data, locale }: { data: ConsoleAiC
       <div className="dtsc-card min-w-0 overflow-hidden p-4">
         <h4 className="text-base font-bold text-dtsc-ink">{t("Modèles certifiés et répertoriés", "Cataloged and certified models")}</h4>
         <p className="mt-1 text-xs text-dtsc-muted">{t("Être au catalogue ne garantit pas l'accès : permissions, abonnement, capacités et disponibilité sont revérifiés à l'exécution.", "Being cataloged does not grant access: permissions, plan, capabilities and availability are checked at runtime.")}</p>
+        <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-3">
+          <label className="grid gap-1 text-xs font-semibold">{t("Rechercher","Search")}<input value={filters.query} maxLength={120} onChange={e=>setFilters(f=>({...f,query:e.target.value}))} className="min-h-11 min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-2"/></label>
+          <label className="grid gap-1 text-xs font-semibold">{t("Fournisseur","Provider")}<select value={filters.provider} onChange={e=>setFilters(f=>({...f,provider:e.target.value}))} className="min-h-11 min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-2"><option value="">{t("Tous","All")}</option>{data.providers.map(provider=><option key={provider.code} value={provider.code}>{provider.code}</option>)}</select></label>
+          <label className="grid gap-1 text-xs font-semibold">{t("Tarification","Pricing")}<select value={filters.cost} onChange={e=>setFilters(f=>({...f,cost:e.target.value as CatalogFilters["cost"]}))} className="min-h-11 rounded-lg border border-dtsc-border bg-dtsc-page px-2"><option value="all">{t("Toutes","All")}</option><option value="known">{t("Connue","Known")}</option><option value="unknown">{t("Inconnue","Unknown")}</option></select></label>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-dtsc-muted"><span role="status">{visibleModels.length}/{data.models.length} {t("modèles","models")}</span><button type="button" className="min-h-11 underline" onClick={()=>setFilters({query:"",provider:"",cost:"all"})}>{t("Réinitialiser","Reset")}</button></div>
         <div className="mt-3 max-h-[30rem] overflow-auto">
           <table className="w-full min-w-[35rem] text-left text-xs sm:text-sm">
             <thead className="sticky top-0 bg-dtsc-surface text-dtsc-muted"><tr className="border-b border-dtsc-border"><th className="py-2">{t("Modèle", "Model")}</th><th>{t("Fournisseur", "Provider")}</th><th>{t("Profils", "Profiles")}</th><th>{t("Statut", "Status")}</th><th>{t("Tarifs connus", "Priced")}</th></tr></thead>
-            <tbody>{data.models.map((m) => <tr key={m.code} className="border-b border-dtsc-border/60"><th scope="row" className="max-w-[17rem] break-words py-3 font-semibold text-dtsc-ink">{m.code}</th><td>{m.providerCode}</td><td>{m.profileCodes.join(", ") || "—"}</td><td>{m.status}</td><td>{m.costKnown ? t("Oui", "Yes") : t("Inconnu", "Unknown")}</td></tr>)}</tbody>
+            <tbody>{visibleModels.map((m) => <tr key={m.code} className="border-b border-dtsc-border/60"><th scope="row" className="max-w-[17rem] break-words py-3 font-semibold text-dtsc-ink">{m.code}</th><td>{m.providerCode}</td><td>{m.profileCodes.join(", ") || "—"}</td><td>{m.status}</td><td>{m.costKnown ? t("Oui", "Yes") : t("Inconnu", "Unknown")}</td></tr>)}</tbody>
           </table>
         </div>
         <p className="mt-3 text-xs text-dtsc-muted">{t("Source", "Source")}: getAiModelCatalog() · {t("métadonnées uniquement", "metadata only")}</p>
@@ -44,7 +55,7 @@ export function ConsoleAiConfigurationPanel({ data, locale }: { data: ConsoleAiC
             <li key={profile.code} className="min-w-0 rounded-xl border border-dtsc-border">
               <details className="min-w-0">
                 <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-2 font-semibold text-dtsc-ink [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">
-                  {en ? profile.labelEn : profile.labelFr}
+                  {en ? profile.labelEn : profile.labelFr} · {profile.registeredReadToolCodes.length}/{profile.registeredReadToolCodes.length+profile.unavailableToolCodes.length}
                 </summary>
                 <div className="min-w-0 space-y-2 px-3 pb-3 text-sm [overflow-wrap:anywhere]">
                   <p className="text-dtsc-muted">{en ? profile.limitationEn : profile.limitationFr}</p>

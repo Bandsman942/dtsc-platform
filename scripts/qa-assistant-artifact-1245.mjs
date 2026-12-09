@@ -1,6 +1,14 @@
+import "./qa-assistant-action-preview-1252.mjs";
+import "./qa-assistant-visual-document-1252.mjs";
+import "./qa-assistant-private-bi-1252.mjs";
+import "./qa-assistant-draft-history-1252.mjs";
+import "./qa-assistant-cross-lots-1252.mjs";
 import ExcelJS from "exceljs";
 import { importArtifactWorkbookXlsx } from "../lib/ai/assistant-artifact-workbook-xlsx.ts";
 import assert from "node:assert/strict";
+import "./qa-assistant-workbook-preview-1252.mjs";
+import "./qa-assistant-workbook-view-1252.mjs";
+import "./qa-assistant-workbook-chart-1252.mjs";
 import { readFileSync } from "node:fs";
 import { artifactReadSchema, artifactSaveSchema, artifactExport, artifactTableCsv, artifactDocxEntries, assertArtifactXmlText, ARTIFACT_CONTENT_LIMIT } from "../lib/ai/assistant-artifact-contract.ts";
 import { importArtifactWorkbookCsv, exportArtifactWorkbookCsv } from "../lib/ai/assistant-artifact-workbook-csv.ts";

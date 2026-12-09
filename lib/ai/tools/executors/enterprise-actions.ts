@@ -1,3 +1,6 @@
+import { buildAiToolIdempotencyScopeKey, hashAiToolArguments } from "@/lib/ai/tools/security";
+import {getOrganizationEntitlements} from "@/lib/billing/entitlements";
+import {resolveEnterpriseActionTransactionAccess} from "@/lib/enterprise/module-access";
 import { Prisma } from "@prisma/client";
 import type { AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import { enterpriseActionModules, enterpriseActionPreview, enterpriseActionInputs, enterpriseActionOutput, type EnterpriseActionCode } from "@/lib/ai/tools/enterprise-action-contract";
@@ -33,7 +36,10 @@ export async function prepareEnterpriseAction(code: EnterpriseActionCode, args: 
  */
 export async function executeEnterpriseActionCandidate(code: EnterpriseActionCode, args: unknown, context: AiToolRuntimeContext) {
   const organizationId = await actionOrganization(code, context);
-  return prisma.$transaction(async tx => {
+  return prisma.$transaction(tx => applyEnterpriseActionInTransaction(tx, organizationId, code, args, context), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+}
+
+async function applyEnterpriseActionInTransaction(tx: Prisma.TransactionClient, organizationId: string, code: EnterpriseActionCode, args: unknown, context: AiToolRuntimeContext) {
     const member = await tx.organizationMember.findFirst({ where: { organizationId, userId: context.userId, status: "ACTIVE", removedAt: null, user: { status: "ACTIVE" }, organization: { status: "ACTIVE", deletedAt: null, organizationType: "CLIENT" } }, select: { id: true } });
     if (!member) throw new Error("ENTERPRISE_ACTION_CREATE_DENIED");
     const settings = await tx.enterpriseAiSetting.findUnique({ where: { organizationId }, select: { enabled: true, allowActionDrafts: true } });
@@ -52,5 +58,46 @@ export async function executeEnterpriseActionCandidate(code: EnterpriseActionCod
       dueAt: input.dueAt ? new Date(input.dueAt) : null, initialStatus: "DRAFT",
     });
     return enterpriseActionOutput.parse({ entityType: "EnterpriseRequest", entityId: row.id, status: row.status, revision: row.revision });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+}
+
+/** Unregistered candidate for the future confirmation gateway. The receipt,
+ * confirmation consumption and business write commit together. Do not route
+ * until database failure/replay and module-revocation certification is complete. */
+export async function executeConfirmedEnterpriseActionAtomically(code: EnterpriseActionCode, args: unknown, context: AiToolRuntimeContext, confirmationId: string) {
+ return executeEnterpriseActionTransaction(code,args,context,confirmationId);
+}
+
+/** Explicit user approval in the Studio. The same transaction confirms, consumes and writes the receipt. */
+export async function executePreparedEnterpriseActionAtomically(code:EnterpriseActionCode,args:unknown,context:AiToolRuntimeContext,confirmationId:string,sourceMessageId:string){
+ if(context.turnId!=="artifact-action:"+sourceMessageId)throw Error("ACTION_CONFIRMATION_CONTEXT_REQUIRED");
+ return executeEnterpriseActionTransaction(code,args,context,confirmationId,sourceMessageId);
+}
+async function executeEnterpriseActionTransaction(code: EnterpriseActionCode, args: unknown, context: AiToolRuntimeContext, confirmationId: string, sourceMessageId?:string) {
+  const organizationId = await actionOrganization(code, context);
+  if (!context.conversationId || !context.turnId || !confirmationId) throw new Error("ACTION_CONFIRMATION_CONTEXT_REQUIRED");
+  const normalized = enterpriseActionInputs[code].parse(args);
+  const argumentsHash = hashAiToolArguments(normalized);
+  const scope = buildAiToolIdempotencyScopeKey({userId:context.userId,organizationId,conversationId:context.conversationId,turnId:context.turnId,toolCode:code,argumentsHash});
+  const binding = {userId:context.userId,organizationId,conversationId:context.conversationId,turnId:context.turnId,toolCode:code,argumentsHash};
+  return prisma.$transaction(async tx=>{
+    const member=await tx.organizationMember.findFirst({where:{organizationId,userId:context.userId,status:"ACTIVE",removedAt:null,user:{status:"ACTIVE"},organization:{status:"ACTIVE",deletedAt:null,organizationType:"CLIENT"}},select:{id:true,role:true}});
+    const settings=await tx.enterpriseAiSetting.findUnique({where:{organizationId},select:{enabled:true,allowActionDrafts:true}});
+    if(!member||!settings?.enabled||!settings.allowActionDrafts||!["OWNER","ADMIN_ENTREPRISE","ADMIN_ENTERPRISE","MANAGER"].includes(member.role))throw new Error("ENTERPRISE_ACTION_ACCESS_REVOKED");
+    const entitlements=await getOrganizationEntitlements(organizationId,tx);
+    if(!entitlements?.limits.enterpriseAiActionDraftsEnabled||!await resolveEnterpriseActionTransactionAccess(tx,context.userId,organizationId,enterpriseActionModules[code]))throw new Error("ENTERPRISE_ACTION_ACCESS_REVOKED");
+    const conversation=await tx.enterpriseAiConversation.findFirst({where:{id:context.conversationId!,organizationId,userId:context.userId,status:"ACTIVE",deletedAt:null,intelligenceProfileCode:null},select:{id:true}});
+    const appSettings=await tx.appSetting.findUnique({where:{id:"global"},select:{chatbotEnabled:true,maintenanceMode:true}});
+    if(!conversation||appSettings?.chatbotEnabled===false||appSettings?.maintenanceMode===true)throw new Error("ENTERPRISE_ACTION_ACCESS_REVOKED");
+    if(sourceMessageId&&!await tx.enterpriseAiMessage.findFirst({where:{id:sourceMessageId,organizationId,conversationId:context.conversationId!,role:"assistant",deletedAt:null},select:{id:true}}))throw Error("ENTERPRISE_ACTION_ACCESS_REVOKED");
+    const existing=await tx.aiToolExecution.findUnique({where:{idempotencyScopeKey:scope}});
+    if(existing){
+      if(existing.status!=="SUCCESS"||existing.confirmationId!==confirmationId||existing.userId!==binding.userId||existing.organizationId!==organizationId||existing.conversationId!==binding.conversationId||existing.turnId!==binding.turnId||existing.toolCode!==code||existing.argumentsHash!==argumentsHash)throw new Error("ACTION_EXECUTION_ALREADY_RECORDED");
+      return {auditId:existing.id,result:enterpriseActionOutput.parse(existing.resultJson),replayed:true};
+    }
+    const consumed=await tx.aiToolConfirmation.updateMany({where:{id:confirmationId,...binding,status:sourceMessageId?"PENDING":"CONFIRMED",expiresAt:{gt:new Date()}},data:{status:"CONSUMED",...(sourceMessageId?{confirmedAt:new Date()}:{}),consumedAt:new Date(),argumentsJson:Prisma.DbNull}});
+    if(consumed.count!==1)throw new Error("CONFIRMATION_INVALID_OR_EXPIRED");
+    const result=enterpriseActionOutput.parse(await applyEnterpriseActionInTransaction(tx,organizationId,code,normalized,context));
+    const receipt=await tx.aiToolExecution.create({data:{...binding,toolMode:"MUTATE",confirmationId,idempotencyScopeKey:scope,status:"SUCCESS",auditLevel:"SENSITIVE",resultJson:result,completedAt:new Date()},select:{id:true}});
+    return {auditId:receipt.id,result,replayed:false};
+  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
 }

@@ -63,7 +63,7 @@ export function intelligenceProfileBudget(input: {
   const modules = new Set(input.accessibleModuleCodes);
   const permitted = new Set(profile.toolCodes);
   const codes = input.registry.filter(tool => permitted.has(tool.code)
-    && tool.mode === "READ" && tool.contexts.includes("ORGANIZATION")
+    && tool.mode === "READ" && !tool.requiresConfirmation && tool.contexts.includes("ORGANIZATION")
     && tool.requiredModuleCodes.length > 0 && tool.requiredModuleCodes.every(module => modules.has(module))
     && (!tool.allowedSectorCodes?.length || (input.sectorCode && tool.allowedSectorCodes.includes(input.sectorCode))))
     .map(tool => tool.code);
@@ -79,3 +79,14 @@ export function resolveConversationIntelligenceProfile(stored: string | null, re
   if (!parsed.success || (requested !== undefined && requested !== parsed.data)) return { ok: false };
   return { ok: true, code: parsed.data };
 }
+
+// This is a current entitlement view, not a new grant or a runtime guarantee.
+export function availableIntelligenceProfiles(input:Omit<Parameters<typeof intelligenceProfileBudget>[0],"code">){
+  return intelligenceProfileCodes.flatMap(code=>{
+    const budget=intelligenceProfileBudget({...input,code});
+    if(!budget)return [];
+    const profile=intelligenceProfiles[code];
+    return [{code,labelFr:profile.labelFr,labelEn:profile.labelEn,limitationFr:profile.limitationFr,limitationEn:profile.limitationEn,toolCount:budget.allowedToolCodes.length,tools:budget.allowedToolCodes.map(code=>({code,requiredModules:[...new Set(input.registry.find(tool=>tool.code===code)?.requiredModuleCodes??[])].sort()})),excludedCount:profile.toolCodes.filter(code=>!budget.allowedToolCodes.includes(code)).length}];
+  });
+}
+export type AvailableIntelligenceProfile=ReturnType<typeof availableIntelligenceProfiles>[number];

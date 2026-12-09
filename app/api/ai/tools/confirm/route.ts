@@ -36,6 +36,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "CONFIRMATION_NOT_FOUND_OR_EXPIRED" }, { status: 404 });
   }
 
+  // Studio approvals are consumed only in the atomic, source-bound gateway.
+  if(pending.turnId?.startsWith("artifact-action:"))return NextResponse.json({error:"STUDIO_APPROVAL_REQUIRED"},{status:409});
   const context = {
     ...baseContext,
     conversationId: pending.conversationId,

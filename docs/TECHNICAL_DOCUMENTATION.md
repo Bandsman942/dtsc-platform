@@ -1143,3 +1143,7 @@ Refonte de présentation uniquement : sidebar rétractable, navigation mobile, a
 
 ### Hotfix #1255 — IA Entreprise
 Mode immersif explicite de la route AI_SERVICE, chrome mobile masqué, retour ERP conservé, footer général exclu. Rail borné, panneaux scrollables, compositeur compact opt-in et actions rapides en haut. Voir HOTFIX_1255_ENTERPRISE_AI_MOBILE.md.
+
+### Hotfix #1252 — Studio et intelligence d’entreprise (candidat v1.27.3)
+
+Voir [preuves cumulées et limites](changelog/2026-12-09-assistant-1252-candidate.md) et [guide et recette](ASSISTANT_1252_ACCEPTANCE.md). La passerelle de validation est liée au message, à la conversation, au tenant, au bénéficiaire et aux arguments normalisés. Elle consomme la confirmation et enregistre le reçu avec l’effet métier dans une transaction sérialisable. Les recherches privées ne déclenchent pas de modèle ni de partage externe ; les projections actuelles ne sont pas des états comptables certifiés.

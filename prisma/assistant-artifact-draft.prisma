@@ -1,0 +1,16 @@
+model AssistantArtifactDraft {
+  id String @id
+  personalMessageId String? @unique
+  enterpriseMessageId String? @unique
+  organizationId String?
+  userId String
+  baseRevision Int
+  baseHash String
+  revision Int @default(1)
+  title String
+  content String
+  updatedAt DateTime @updatedAt
+  personalMessage Message? @relation(fields:[personalMessageId],references:[id],onDelete:Cascade)
+  enterpriseMessage EnterpriseAiMessage? @relation(fields:[enterpriseMessageId],references:[id],onDelete:Cascade)
+  @@index([userId,organizationId],map:"AssistantArtifactDraft_owner_idx")
+}

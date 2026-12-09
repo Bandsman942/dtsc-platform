@@ -79,12 +79,21 @@ export function ConsoleAiOverview({ data, locale, days }: { data: ConsoleAiDatas
               [t("Terminés", "Completed"), data.agent?.completed],
               [t("Budget épuisé", "Budget exhausted"), data.agent?.budgetExhausted],
               [t("Échoués", "Failed"), data.agent?.failures],
+              [t("En cours","Running"),data.agent?.running],
+              [t("Attente de validation","Waiting approval"),data.agent?.waiting],
+              [t("Prêts à reprendre","Ready to resume"),data.agent?.ready],
+              [t("Annulés","Cancelled"),data.agent?.cancelled],
+              [t("Interactifs","Interactive"),data.agent?.interactive],
+              [t("Durables","Durable"),data.agent?.durable],
+              [t("Statut non reconnu","Unknown status"),data.agent?.unknownStatus],
+              [t("Classe non reconnue","Unknown class"),data.agent?.unknownClass],
             ].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-dtsc-page p-3"><dt className="text-xs text-dtsc-muted">{label}</dt><dd className="mt-1 text-xl font-black text-dtsc-ink">{displayNumber(value as number | null | undefined, locale)}</dd></div>)}
           </dl>
           <p className="mt-3 text-xs text-dtsc-muted">{t("Source", "Source")}: AiAgentRun.status · {periodLabel}</p>
         </article>
       </div>
 
+      <article className="dtsc-card min-w-0 p-4"><h3 className="text-base font-black text-dtsc-ink">{t("Reçus d’exécution des outils","Tool execution receipts")}</h3><p className="mt-1 text-xs text-dtsc-muted">{t("Métadonnées agrégées uniquement. Les reçus ne sont ni des appels modèle ni une preuve de livraison externe.","Aggregate metadata only. Receipts are not model calls or proof of external delivery.")}</p><dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{[[t("Total","Total"),data.tools?.total],[t("Réussis","Success"),data.tools?.success],[t("Échecs","Failed"),data.tools?.failed],[t("Démarrés non terminés","Started not finished"),data.tools?.started],[t("Statut inconnu","Unknown status"),data.tools?.unknownStatus],[t("Lectures","Reads"),data.tools?.reads],[t("Préparations","Prepares"),data.tools?.prepares],[t("Mutations","Mutations"),data.tools?.mutations]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-dtsc-page p-3"><dt className="text-xs text-dtsc-muted">{label}</dt><dd className="mt-1 text-xl font-black text-dtsc-ink">{displayNumber(value as number|null|undefined,locale)}</dd></div>)}</dl><p className="mt-3 text-xs text-dtsc-muted">AiToolExecution · {periodLabel}</p></article>
       <article className="dtsc-card min-w-0 p-4">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 text-base font-black text-dtsc-ink"><PlugZap className="h-4 w-4" />{t("Intégrations MCP", "MCP integrations")}</h3>

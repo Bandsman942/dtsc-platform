@@ -231,7 +231,9 @@ try {
     await assert.rejects(radar("CASH_PENDING_QUALIFICATION"), /RADAR_MODULE_ACCESS_DENIED/);
     radarModuleAllowed = true;
     await assert.rejects(prepareEnterpriseAction("ERP_TASK_CREATE", actionArgs, context), /ENTERPRISE_ACTION_CREATE_DENIED/);
+    const {radarView}=load("@/lib/ai/assistant-radar-view");
     const cashRadar = await radar("CASH_PENDING_QUALIFICATION");
+    assert.ok(radarView("CASH_PENDING_QUALIFICATION",cashRadar));
     assert.equal(cashRadar.total, 2);
     assert.equal(cashRadar.truncated, true);
     assert.equal(cashRadar.items.length, 1);
@@ -265,6 +267,60 @@ try {
     assert.doesNotMatch(JSON.stringify(receivableProof), /RADAR-A|RADAR-B|RADAR-FOREIGN/);
     const account = (organizationId, code) => tx.enterpriseFinancialAccount.findFirstOrThrow({ where: { organizationId, code } });
     const [aCdf, aUsd, bCdf, foreignCash] = await Promise.all([account(own.id, "A-CDF"), account(own.id, "A-USD"), account(own.id, "B-CDF"), account(foreign.id, "FOREIGN")]);
+    // A local financial account must never authorize a cross-shop source.
+    const readPayments = () => runFinanceReadToolData({ toolName: "FINANCE_PAYMENTS_READ", context, args: { limit: 25, periodDays: 3 } });
+    async function seedScopedPayment(number, cash, amount, options = {}) {
+      return tx.enterprisePayment.create({ data: { organizationId: own.id, number, direction: "INBOUND", paymentType: "CUSTOMER_RECEIPT", methodType: "CASH", financialAccountId: cash.id, currencyCode: cash.currencyCode, amount, unallocatedAmount: amount, paymentDate: past, status: "CONFIRMED", initiatedByUserId: user.id, ...options } });
+    }
+    const invoiceCheckout = (number) => tx.enterpriseRetailInvoiceCheckout.findFirstOrThrow({ where: { organizationId: own.id, invoice: { number } } });
+    const receivableFor = (number) => tx.enterpriseReceivable.findFirstOrThrow({ where: { organizationId: own.id, salesInvoice: { number } } });
+    const [checkoutA, checkoutB, recvA, recvB, recvUnknown] = await Promise.all([invoiceCheckout("RADAR-A1"), invoiceCheckout("RADAR-B1"), receivableFor("RADAR-A1"), receivableFor("RADAR-B1"), receivableFor("RADAR-UNASSIGNED")]);
+    const allocate = (payment, receivable) => tx.enterprisePaymentAllocation.create({ data: { organizationId: own.id, paymentId: payment.id, receivableId: receivable.id, amount: "0.1", allocatedByUserId: user.id } });
+    const aPayment = await seedScopedPayment("QA-PAY-A", aCdf, "0.1");
+    await allocate(aPayment, recvA);
+    await tx.enterpriseRetailInvoicePaymentProposal.create({ data: { organizationId: own.id, checkoutId: checkoutA.id, paymentId: aPayment.id, idempotencyKey: "qa-pay-a", requestFingerprint: "qa-pay-a", recordedByUserId: user.id } });
+    await seedScopedPayment("QA-PAY-USD", aUsd, "2");
+    await seedScopedPayment("QA-PAY-B", bCdf, "99");
+    const mixed = await seedScopedPayment("QA-PAY-MIXED", aCdf, "88");
+    await allocate(mixed, recvA);
+    await allocate(mixed, recvB);
+    const unknown = await seedScopedPayment("QA-PAY-UNKNOWN", aCdf, "77");
+    await allocate(unknown, recvUnknown);
+    const wrongCheckout = await seedScopedPayment("QA-PAY-CHECKOUT-B", aCdf, "66");
+    await tx.enterpriseRetailInvoicePaymentProposal.create({ data: { organizationId: own.id, checkoutId: checkoutB.id, paymentId: wrongCheckout.id, idempotencyKey: "qa-pay-b", requestFingerprint: "qa-pay-b", recordedByUserId: user.id } });
+    const wrongSession = await tx.enterpriseCashSession.findFirstOrThrow({ where: { organizationId: own.id, siteId: otherShop.id } });
+    await seedScopedPayment("QA-PAY-SESSION-B", aCdf, "55", { cashSessionId: wrongSession.id });
+    const refund = await seedScopedPayment("QA-PAY-REFUND-B", aCdf, "44", { direction: "OUTBOUND" });
+    await tx.enterpriseRetailInvoiceReturnRequest.create({ data: { organizationId: own.id, checkoutId: checkoutB.id, number: "QA-PAY-RETURN-B", reason: "Synthetic QA only", refundAmount: "44", idempotencyKey: "qa-return-b", requestFingerprint: "qa-return-b", requestedByUserId: user.id, approverUserId: user.id, refundPaymentId: refund.id } });
+    const legPayment = await seedScopedPayment("QA-PAY-LEG-B", aCdf, "33", { direction: "OUTBOUND" });
+    const returnB = await tx.enterpriseRetailInvoiceReturnRequest.findFirstOrThrow({ where: { organizationId: own.id, number: "QA-PAY-RETURN-B" } });
+    await tx.enterpriseRetailInvoiceReturnRefundLeg.create({ data: { organizationId: own.id, returnRequestId: returnB.id, refundPaymentId: legPayment.id, financialAccountId: aCdf.id, amount: "33" } });
+    const paymentsProof = await readPayments();
+    assert.deepEqual(paymentsProof.data.items.map(row => row.number).sort(), ["QA-PAY-A", "QA-PAY-USD"]);
+    assert.deepEqual(paymentsProof.data.totals.map(row => [row.currencyCode, row._sum.amount, row._count._all]).sort(), [["CDF", "0.1", 1], ["USD", "2", 1]]);
+    const seedFlow=(payment,cash,amount,extra={})=>tx.enterpriseTreasuryTransaction.create({data:{organizationId:own.id,financialAccountId:cash.id,paymentId:payment?.id??null,transactionType:"PAYMENT",direction:"INBOUND",currencyCode:cash.currencyCode,amount,transactionDate:past,createdByUserId:user.id,...extra}});
+    const usdPayment=await tx.enterprisePayment.findFirstOrThrow({where:{organizationId:own.id,number:"QA-PAY-USD"}});
+    await seedFlow(aPayment,aCdf,"0.1");
+    await seedFlow(usdPayment,aUsd,"2");
+    await seedFlow(mixed,aCdf,"88");
+    await seedFlow(wrongCheckout,aCdf,"66");
+    await seedFlow(null,aCdf,"999");
+    await seedFlow(aPayment,bCdf,"999");
+    await seedFlow(aPayment,aCdf,"999",{transferId:"QA-TRANSFER"});
+    await seedFlow(aPayment,aCdf,"999",{reversedAt:past});
+    const readTreasury=()=>runFinanceReadToolData({toolName:"FINANCE_TREASURY_READ",context,args:{limit:1,periodDays:3}});
+    const treasuryProof=await readTreasury();
+    assert.equal(treasuryProof.data.scope,"AUTHORIZED_PAYMENT_LINKED_TREASURY_ONLY");
+    assert.equal(treasuryProof.data.accounts,null);
+    assert.equal(treasuryProof.data.flow.items.length,1);
+    assert.deepEqual(treasuryProof.data.flow.totals.map(r=>[r.currencyCode,r._sum.amount,r._count._all]),[["CDF","0.1",1],["USD","2",1]]);
+    const treasuryEvidence=privateResearchEvidence("FINANCE_TREASURY_READ",treasuryProof);
+    assert.ok(treasuryEvidence);
+    assert.equal("items" in treasuryEvidence.data.flow,false);
+    assert.equal("accounts" in treasuryEvidence.data,false);
+    assert.deepEqual(treasuryEvidence.data.flow.totals.map(r=>[r.currencyCode,r.direction,r._sum.amount]),[["CDF","INBOUND","0.1"],["USD","INBOUND","2"]]);
+    assert.equal(privateResearchInput.safeParse({...privatePlan,persist:true,steps:[{toolCode:"FINANCE_TREASURY_READ",filters:{periodDays:30}}]}).success,false);
+    console.log("QA #1252 treasury linked-payment projection: exact totals, mixed site, shared balance exclusion PASS");
     const foreignWarehouse = await tx.enterpriseWarehouse.create({ data: { organizationId: foreign.id, siteId: foreignShop.id, code: "PRIVATE-F", name: "Private F", createdByUserId: user.id } });
     assert.equal(foreignWarehouse.siteId, foreignShop.id);
     assert.equal(foreignCash.siteId, foreignShop.id);
@@ -307,6 +363,7 @@ try {
     assert.equal(otherClose.data.total, 0);
     console.log("QA #1246 private ERP evidence: five actual readers, exact currencies, selected shop, status and isolation PASS.");
     const overdue = await radar("OVERDUE_RECEIVABLES");
+    assert.ok(radarView("OVERDUE_RECEIVABLES",overdue));
     assert.equal(overdue.total, 3);
     assert.equal(overdue.items.length, 1);
     assert.equal(overdue.truncated, true);
@@ -324,6 +381,7 @@ try {
       { organizationId: foreign.id, title: "FOREIGN", createdByUserId: user.id, dueAt: past },
     ] });
     const taskRadar = await radar("OVERDUE_TASKS", { args: { rule: "OVERDUE_TASKS", limit: 25 } });
+    assert.ok(radarView("OVERDUE_TASKS",taskRadar));
     assert.equal(taskRadar.scope, "OWN_OR_ASSIGNED");
     assert.equal(taskRadar.total, 2);
     assert.deepEqual(taskRadar.items.map(item => item.title).sort(), ["ASSIGNED OVERDUE", "OWN OVERDUE"]);
@@ -345,6 +403,34 @@ try {
     await seedStock("STOCK-RESERVED", "1", [[warehouse, "2", "2"]]); // physical, not sellable
     await seedStock("STOCK-UNKNOWN", null, []);
     await seedStock("STOCK-ARCHIVED", "1", [], past);
+    const item=await tx.enterpriseInventoryItem.findFirstOrThrow({where:{organizationId:own.id,catalogItem:{code:"STOCK-LOW"}}});
+    const cost=(location,code,currencyCode,quantity,remainingQuantity,unitCost,totalCost,exactTotalCostBasis=false,organizationId=own.id)=>tx.enterpriseInventoryCostLayer.create({data:{organizationId,warehouseId:location?.id??null,inventoryItemId:item.id,sourceMovementId:code,valuationMethod:"FIFO",quantity,remainingQuantity,unitCost,totalCost,exactTotalCostBasis,currencyCode,effectiveAt:past}});
+    await cost(warehouse,"COST-A1","CDF","3","1","0.333333","1",true);
+    await cost(warehouse,"COST-A2","CDF","1","1","0.000001","0.000001");
+    await cost(warehouse,"COST-A3","USD","1","1","2","2");
+    await cost(otherWarehouse,"COST-B","CDF","1","1","999","999");
+    await cost(null,"COST-UNASSIGNED","CDF","1","1","999","999");
+    await cost(warehouse,"COST-FOREIGN","CDF","1","1","999","999",false,foreign.id);
+    const readInventory=()=>runFinanceReadToolData({toolName:"FINANCE_INVENTORY_READ",context,args:{limit:1}});
+    assert.deepEqual((await readInventory()).data.totals,[]);
+    await tx.enterpriseRetailSiteAssignment.update({where:{id:grant.id},data:{roleCode:"MANAGER"}});
+    const inv=await readInventory();
+    assert.equal(inv.data.scope,"AUTHORIZED_CURRENT_WAREHOUSE_COST_LAYERS");
+    assert.deepEqual(inv.data.totals,[{currencyCode:"CDF",value:"0.333334",layerCount:2},{currencyCode:"USD",value:"2",layerCount:1}]);
+    assert.equal(inv.data.positions.length,1);
+    assert.equal(inv.data.positions[0].warehouseId,warehouse.id);
+    const invEvidence=privateResearchEvidence("FINANCE_INVENTORY_READ",inv);
+    assert.ok(invEvidence);assert.equal("positions" in invEvidence.data,false);
+    assert.equal(privateResearchInput.safeParse({...privatePlan,persist:true,steps:[{toolCode:"FINANCE_INVENTORY_READ",filters:{}}]}).success,false);
+    const inventoryStamp=await privateResearchScopeStamp(context,"FINANCE_INVENTORY_READ");
+    await tx.enterpriseRetailSiteAssignment.update({where:{id:grant.id},data:{roleCode:"CASHIER"}});
+    assert.notEqual(await privateResearchScopeStamp(context,"FINANCE_INVENTORY_READ"),inventoryStamp);
+    assert.deepEqual((await readInventory()).data.totals,[]);
+    const paymentEvidence=privateResearchEvidence("FINANCE_PAYMENTS_READ",await readPayments());
+    assert.ok(paymentEvidence);assert.equal("items" in paymentEvidence.data,false);
+    assert.equal(privateResearchInput.safeParse({...privatePlan,persist:true,steps:[{toolCode:"FINANCE_PAYMENTS_READ",filters:{periodDays:30}}]}).success,false);
+    console.log("QA #1252 inventory and payment BI: exact cost, currency, permission intersection, foreign/shared exclusion, pagination, fresh-only PASS");
+
     async function seedBudget({ organizationId = own.id, reference, planned, actual, committed = "0", realized = "0", released = "0", status = "ACTIVE", currency = "CDF", periodStart = past, periodEnd = future }) {
       const budget = await tx.enterpriseBudget.create({ data: { organizationId, reference, title: reference, status, currency, periodStart, periodEnd, createdByUserId: user.id } });
       const line = await tx.enterpriseBudgetLine.create({ data: { organizationId, budgetId: budget.id, name: reference, plannedAmount: planned } });
@@ -364,11 +450,103 @@ try {
       context: { organizationId: own.id, userId: user.id, session: { userId: "different-user", activeOrganizationId: own.id, activeContext: "ORGANIZATION" } },
       args: { periodDays: 2, limit: 1 },
     }), /ORGANIZATION_CONTEXT_REQUIRED/);
+    // Actual PostgreSQL projection: current assigned site, precise amounts,
+    // no archived, unassigned, foreign or other-shop assets.
+    async function seedAsset(orgId, siteId, code, currencyCode, originalCost, archivedAt=null){
+      const asset=await tx.enterpriseAsset.create({data:{organizationId:orgId,siteId,code,name:code,createdByUserId:user.id,archivedAt}});
+      await tx.enterpriseAssetAccountingProfile.create({data:{organizationId:orgId,assetId:asset.id,capitalizationSourceType:"MANUAL",originalCost,residualValue:"0.000001",usefulLifeMonths:36,inServiceDate:past,assetAccountId:"qa-asset",accumulatedDepreciationAccountId:"qa-depreciation",depreciationExpenseAccountId:"qa-expense",currencyCode}});
+    }
+    await seedAsset(own.id,shop.id,"ASSET-A1","CDF","12.345678");
+    await seedAsset(own.id,shop.id,"ASSET-A2","CDF","0.000001");
+    await seedAsset(own.id,shop.id,"ASSET-A3","USD","2");
+    await seedAsset(own.id,otherShop.id,"ASSET-B","CDF","999");
+    await seedAsset(own.id,null,"ASSET-UNASSIGNED","CDF","999");
+    await seedAsset(own.id,shop.id,"ASSET-ARCHIVED","CDF","999",past);
+    await seedAsset(foreign.id,foreignShop.id,"ASSET-FOREIGN","CDF","999");
+    const readAssets=()=>runFinanceReadToolData({toolName:"FINANCE_ASSETS_READ",context,args:{limit:1}});
+    const assetProof=await readAssets();
+    assert.equal(assetProof.data.scope,"AUTHORIZED_CURRENT_ASSET_SITES");
+    assert.equal(assetProof.data.items.length,1);
+    assert.deepEqual(assetProof.data.totals.map(r=>[r.currencyCode,String(r._sum.originalCost),r._count._all]),[["CDF","12.345679",2],["USD","2",1]]);
+    assert.doesNotMatch(JSON.stringify(assetProof),/ASSET-B|ASSET-UNASSIGNED|ASSET-ARCHIVED|ASSET-FOREIGN/);
+    const assetsEvidence=privateResearchEvidence("FINANCE_ASSETS_READ",assetProof);
+    assert.ok(assetsEvidence);
+    assert.equal("items" in assetsEvidence.data,false);
+    assert.equal(privateResearchInput.safeParse({...privatePlan,persist:true,steps:[{toolCode:"FINANCE_ASSETS_READ",filters:{}}]}).success,false);
+    console.log("QA #1252 assets in PostgreSQL: scope, archive, currency, full aggregate PASS");
+    // Invoke actual private research HTTP handler with real database,
+    // canonical finance reader, scope stamp and receipt binding. Session,
+    // rate limiter, gateway dispatch and policy decision are fixture boundaries.
+    const aiAssistant=await tx.enterpriseAiAssistant.create({data:{organizationId:own.id}});
+    const aiConversation=await tx.enterpriseAiConversation.create({data:{organizationId:own.id,assistantId:aiAssistant.id,userId:user.id}});
+    const aiMessage=await tx.enterpriseAiMessage.create({data:{organizationId:own.id,conversationId:aiConversation.id,role:"assistant",content:"QA private report"}});
+    let researchSession=context.session,dispatchCount=0,permitResearch=true;
+    const hash=load("@/lib/ai/tools/security").hashAiToolArguments;
+    const researchLoad=workflowTestLoader({
+      "server-only":{},
+      "next/server":{NextResponse:{json:(body,init)=>Response.json(body,init)}},
+      "@/lib/prisma":{prisma:tx},
+      "@/lib/auth":{getSession:async()=>researchSession},
+      "@/lib/enterprise-ai/access":{getEnterpriseAiAccess:async()=>({canChat:true,canUseReadTools:true,role:"MEMBER",sectorCode:"RETAIL",accessibleModuleCodes:["FINANCE_RECEIVABLES"]})},
+      "@/lib/settings":{getAppSettings:async()=>({chatbotEnabled:true,maintenanceMode:false})},
+      "@/lib/rate-limit":{rateLimit:async()=>({ok:true}),getRateLimitKey:()=> "qa"},
+      "@/lib/request-security":{isSameOriginRequest:req=>req.headers.get("origin")==="https://qa.example.test"},
+      "@/lib/ai/assistant-artifact-service":{findAuthorizedArtifactSource:async(db,session,scope,id,org)=>{
+        const row=await db.enterpriseAiMessage.findFirst({where:{id,organizationId:org,role:"assistant",deletedAt:null,conversation:{userId:session.userId,organizationId:org,status:"ACTIVE",deletedAt:null}}});
+        return row?{conversationId:row.conversationId,canEdit:true}:null;
+      }},
+      "@/lib/ai/tool-registry":{AI_TOOL_REGISTRY:[],getAiToolDefinition:()=>({mode:"READ",requiresConfirmation:false})},
+      "@/lib/ai/tools/schemas":{getAiToolInputSchema:()=>({safeParse:args=>({success:true,data:args})})},
+      "@/lib/ai/tools/authorize":{authorizeAiTool:async()=>({allowed:permitResearch})},
+      "@/lib/ai/assistant-registry":{resolveAssistantProfile:()=>({code:"ENTERPRISE_GENERAL"})},
+      "@/lib/ai/agent/intelligence-profiles":{resolveConversationIntelligenceProfile:()=>({ok:true,code:null})},
+      "@/lib/ai/assistant-private-research-scope":{privateResearchScopeStamp},
+      "./assistant-private-research-contract.ts":{privateResearchInput},
+      "@/lib/ai/tools/execute":{executeAiTool:async({toolCode,args,context:ctx})=>{
+        dispatchCount++;
+        const result=await runFinanceReadToolData({toolName:toolCode,context:ctx,args});
+        const auditId=randomUUID();
+        await tx.aiToolExecution.create({data:{id:auditId,userId:ctx.userId,organizationId:ctx.organizationId,conversationId:ctx.conversationId,turnId:ctx.turnId,toolCode,toolMode:"READ",argumentsHash:hash(args),idempotencyScopeKey:"qa-"+auditId,status:"SUCCESS",resultJson:JSON.parse(JSON.stringify(result))}});
+        return {ok:true,auditId,result};
+      }}
+    });
+    const {runAssistantPrivateResearch:research}=researchLoad("@/lib/ai/assistant-private-research-service");
+    const checkpointUrl="https://qa.example.test/api/chat/v2?operation=research-private&messageId="+aiMessage.id;
+    const researchRequest=(method,body,origin="https://qa.example.test")=>research(new Request(checkpointUrl,{method,headers:{origin,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})}));
+    const savedPlan={...privatePlan,messageId:aiMessage.id,persist:true};
+    assert.equal((await researchRequest("GET")).status,404);
+    assert.equal((await researchRequest("POST",savedPlan,"https://foreign.example.test")).status,403);
+    const savedResult=await researchRequest("POST",savedPlan);
+    assert.equal(savedResult.status,200);
+    const firstReport=await savedResult.json();
+    assert.equal(firstReport.persisted,true);
+    assert.equal(firstReport.historical,false);
+    assert.equal(dispatchCount,1);
+    const checkpoint=await tx.assistantPrivateResearchCheckpoint.findUniqueOrThrow({where:{enterpriseMessageId:aiMessage.id}});
+    assert.doesNotMatch(JSON.stringify(checkpoint.checkpoint),/outstandingAmount|resultJson|RADAR-A/);
+    const reopened=await researchRequest("GET");
+    assert.equal(reopened.status,200);
+    const historical=await reopened.json();
+    assert.equal(historical.historical,true);
+    assert.equal(historical.checkedAt,firstReport.checkedAt);
+    assert.deepEqual(historical.steps,firstReport.steps);
+    assert.equal(dispatchCount,1);
+    researchSession={...context.session,userId:peer.id};
+    assert.equal((await researchRequest("GET")).status,403);
+    researchSession=context.session;
+    permitResearch=false;assert.equal((await researchRequest("GET")).status,403);permitResearch=true;
     const privateStamp = await privateResearchScopeStamp(context, "FINANCE_RECEIVABLES_READ");
     assert.ok(privateStamp);
     await tx.enterpriseRetailSiteAssignment.update({ where: { id: grant.id }, data: { isActive: false } });
     const revokedPrivateStamp = await privateResearchScopeStamp(context, "FINANCE_RECEIVABLES_READ");
     assert.notEqual(revokedPrivateStamp, privateStamp);
+    assert.equal((await researchRequest("GET")).status,403);
+    assert.equal(dispatchCount,1);
+    assert.equal((await researchRequest("DELETE")).status,200);
+    assert.equal(await tx.assistantPrivateResearchCheckpoint.count({where:{enterpriseMessageId:aiMessage.id}}),0);
+    assert.equal(await tx.aiToolExecution.count({where:{id:firstReport.steps[0].auditId}}),1);
+    console.log("QA #1252 private checkpoint: real PostgreSQL save/reopen, no redispatch, scope revocation, cross-user denial, delete and retained audit PASS");
+
     await assert.rejects(ERP_AI_TOOL_EXECUTORS.ERP_RETAIL_POS_READ({ args: { periodDays: 3, limit: 1 }, context }), /RETAIL_SITE_ACCESS_DENIED/);
     for (const code of ["ERP_MOBILE_MONEY_READ", "ERP_TELCO_READ"]) {
       assert.deepEqual((await retailProof(code)).data.totalsByCurrency, []);
@@ -381,6 +559,15 @@ try {
     assert.equal(revoked.status, "EMPTY");
     assert.deepEqual(revoked.data.sessions, []);
     assert.deepEqual(revoked.data.sessionAnalytics.totals, []);
+    assert.deepEqual((await readTreasury()).data.flow.totals,[]);
+    assert.deepEqual((await readInventory()).data.totals,[]);
+    const revokedAssets=await readAssets();
+    assert.deepEqual(revokedAssets.data.totals,[]);
+    assert.deepEqual(revokedAssets.data.items,[]);
+    const revokedPayments = await readPayments();
+    assert.equal(revokedPayments.status, "EMPTY");
+    assert.deepEqual(revokedPayments.data.items, []);
+    assert.deepEqual(revokedPayments.data.totals, []);
 
     await assert.rejects(readHrAggregate(context), /HR_AGGREGATE_ACCESS_DENIED/);
     await tx.organizationMember.update({ where: { id: membership.id }, data: { role: "OWNER" } });
@@ -423,6 +610,7 @@ try {
     assert.equal(hrComplement.data.withoutActiveContract, null);
     await assert.rejects(readHrAggregate({ ...context, organizationId: foreign.id }), /ORGANIZATION_CONTEXT_REQUIRED/);
     const stockRadar = await radar("STOCK_PHYSICAL_LOW", { args: { rule: "STOCK_PHYSICAL_LOW", limit: 25 } });
+    assert.ok(radarView("STOCK_PHYSICAL_LOW",stockRadar));
     assert.equal(stockRadar.total, 3);
     assert.deepEqual(stockRadar.items.map(item => [item.catalogCode, item.quantityOnHand, item.minimumQuantity, item.unitCode]), [["STOCK-EMPTY", "0", "1", "PCS"], ["STOCK-EQUAL", "1", "1", "PCS"], ["STOCK-LOW", "0.3", "1", "PCS"]]);
     const boundedStockRadar = await radar("STOCK_PHYSICAL_LOW");
@@ -430,6 +618,8 @@ try {
     assert.equal(boundedStockRadar.truncated, true);
     assert.equal(boundedStockRadar.items.length, 1);
     const budgetRadar = await radar("BUDGET_NEGATIVE_AVAILABLE", { args: { rule: "BUDGET_NEGATIVE_AVAILABLE", limit: 25 } });
+    assert.ok(radarView("BUDGET_NEGATIVE_AVAILABLE",budgetRadar));
+    console.log("QA #1252 five Radar views match actual PostgreSQL readers PASS");
     assert.equal(budgetRadar.total, 2);
     assert.equal(budgetRadar.scanned, 3);
     assert.deepEqual(budgetRadar.items.map(item => [item.reference, item.currencyCode, item.available]).sort(), [["RADAR-NEGATIVE-CDF", "CDF", "-1"], ["RADAR-NEGATIVE-USD", "USD", "-1"]]);

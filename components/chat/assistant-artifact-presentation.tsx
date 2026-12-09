@@ -42,6 +42,7 @@ export function AssistantArtifactPresentation({content,title,locale,readOnly,onC
   const slides=editing?.deck.slides??[];
   const activeSlide = slideshow?.deck.slides[slideshow.index];
   const slideTheme = ARTIFACT_PRESENTATION_THEMES[slideshow?.deck.theme ?? "classic"];
+  const editingTheme = ARTIFACT_PRESENTATION_THEMES[editing?.deck.theme ?? "classic"];
   return <><details data-artifact-presentation className="min-w-0 rounded-xl border border-dtsc-border p-3">
     <summary className="cursor-pointer font-semibold">{t("presentation")}</summary>
     <p className="my-2 text-xs text-dtsc-muted">{t("presentationHelp")}</p>
@@ -65,7 +66,7 @@ export function AssistantArtifactPresentation({content,title,locale,readOnly,onC
       {slides.map((slide,i)=><section key={i} className="grid min-w-0 gap-2 rounded-lg border border-dtsc-border p-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h4 className="font-semibold">{t("presentationSlide")} {i+1}</h4>
-        <div data-responsive-actions className="flex flex-wrap gap-1">
+        <div className="flex min-w-0 flex-wrap gap-1">
           <Button type="button" variant="ghost" size="icon" aria-label={t("presentationMoveUp")} title={t("presentationMoveUp")} disabled={readOnly || i === 0} onClick={() => moveSlide(i, i - 1)}><ArrowUp aria-hidden="true" className="h-4 w-4" /></Button>
           <Button type="button" variant="ghost" size="icon" aria-label={t("presentationMoveDown")} title={t("presentationMoveDown")} disabled={readOnly || i === slides.length - 1} onClick={() => moveSlide(i, i + 1)}><ArrowDown aria-hidden="true" className="h-4 w-4" /></Button>
           <Button type="button" variant="ghost" size="icon" aria-label={t("presentationDuplicate")} title={t("presentationDuplicate")} disabled={readOnly || slides.length >= 20} onClick={() => update([...slides.slice(0, i + 1), { ...slide, lines: [...slide.lines] }, ...slides.slice(i + 1)])}><Copy aria-hidden="true" className="h-4 w-4" /></Button>
@@ -75,7 +76,7 @@ export function AssistantArtifactPresentation({content,title,locale,readOnly,onC
       <label className="grid gap-1 text-xs">{t("presentationTitle")} (80)<Input data-artifact-slide-title value={slide.title} maxLength={80} disabled={readOnly} onChange={e=>update(slides.map((s,j)=>i===j?{...s,title:e.target.value}:s))}/></label>
       {slide.lines.map((line,k)=><div key={k} className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 text-xs">{t("presentationLine")} {k+1} (100)<Input data-artifact-slide-line value={line} maxLength={100} disabled={readOnly} onChange={e=>update(slides.map((s,j)=>i===j?{...s,lines:s.lines.map((v,l)=>l===k?e.target.value:v)}:s))}/></label><Button type="button" variant="outline" size="sm" disabled={readOnly||slide.lines.length<=1} onClick={()=>update(slides.map((s,j)=>i===j?{...s,lines:s.lines.filter((_,l)=>l!==k)}:s))}>{t("presentationRemoveLine")}</Button></div>)}
       <Button type="button" variant="outline" size="sm" disabled={readOnly||slide.lines.length>=5} onClick={()=>update(slides.map((s,j)=>i===j?{...s,lines:[...s.lines,""]}:s))}>{t("presentationAddLine")}</Button>
-      <div className="min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page p-3 [overflow-wrap:anywhere]"><p className="font-semibold">{slide.title}</p>{slide.lines.map((line,k)=><p key={k} className="text-xs">{line}</p>)}</div>
+      <div data-slide-live-preview className="min-w-0 rounded-lg border border-dtsc-border p-4 [overflow-wrap:anywhere]" style={{backgroundColor:"#"+editingTheme.background,color:"#"+editingTheme.body}}><p className="text-xs font-semibold" style={{color:"#"+editingTheme.accent}}>{t("presentationSlide")} {i+1}</p><p className="mt-1 font-semibold" style={{color:"#"+editingTheme.title}}>{slide.title}</p>{slide.lines.map((line,k)=><p key={k} className="mt-1 text-xs">{line}</p>)}</div>
     </section>)}
     {error?<p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p>:null}
     <div data-responsive-actions className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={readOnly||slides.length>=20} onClick={()=>update([...slides,{title:"",lines:[""]}])}>{t("presentationAddSlide")}</Button><Button type="button" variant="outline" size="sm" onClick={()=>{setEditing(null);setError("");}}>{t("presentationCancel")}</Button><Button type="button" size="sm" disabled={readOnly} onClick={apply}>{t("presentationApply")}</Button></div>

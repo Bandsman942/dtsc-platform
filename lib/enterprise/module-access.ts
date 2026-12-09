@@ -147,11 +147,11 @@ export function buildCanonicalTenantModuleIndex(modules: ReadonlyArray<Pick<Orga
   return { tenantModuleByCanonicalCode, enabledCanonicalCodes };
 }
 
-async function getEnterpriseAccessSnapshot(userId: string, organizationId: string): Promise<EnterpriseAccessSnapshot | null> {
+async function getEnterpriseAccessSnapshot(userId: string, organizationId: string,db:Prisma.TransactionClient=prisma): Promise<EnterpriseAccessSnapshot | null> {
   // Entitlements already load the full tenant module list and its business subtype.
   // Re-reading those same tables on every authorization adds DB fan-out at scale.
   const [membership, entitlements] = await Promise.all([
-    prisma.organizationMember.findFirst({
+    db.organizationMember.findFirst({
       where: { userId, organizationId, status: "ACTIVE", removedAt: null },
       select: {
         id: true,
@@ -165,7 +165,7 @@ async function getEnterpriseAccessSnapshot(userId: string, organizationId: strin
         organization: { select: { id: true, status: true, deletedAt: true, organizationType: true, sectorCode: true, settingsJson: true } },
       },
     }),
-    getOrganizationEntitlements(organizationId),
+    getOrganizationEntitlements(organizationId,db),
   ]);
 
   if (!membership || membership.organization.deletedAt || membership.organization.status !== "ACTIVE" || membership.organization.organizationType !== "CLIENT") {
@@ -177,18 +177,18 @@ async function getEnterpriseAccessSnapshot(userId: string, organizationId: strin
   const [tenantModules, subtypeSelection] = entitlements
     ? ([entitlements.modules, null] as const)
     : await Promise.all([
-        prisma.enterpriseModule.findMany({
+        db.enterpriseModule.findMany({
           where: { organizationId },
           select: { id: true, moduleCode: true, isEnabled: true },
         }),
-        prisma.enterpriseBusinessSubtypeSelection.findUnique({
+        db.enterpriseBusinessSubtypeSelection.findUnique({
           where: { organizationId },
           select: { sectorCode: true, businessSubtypeCode: true },
         }),
       ]);
 
   const position = membership.positionId || membership.positionCode
-    ? await prisma.enterprisePosition.findFirst({
+    ? await db.enterprisePosition.findFirst({
         where: {
           organizationId,
           isActive: true,
@@ -457,4 +457,11 @@ export async function listEnterpriseModuleConfigurationIssues(organizationId: st
   }
 
   return issues.sort((left, right) => (left.moduleLabel || left.moduleCode || "").localeCompare(right.moduleLabel || right.moduleCode || "", "fr"));
+}
+// Read the exact canonical permission snapshot inside the business transaction.
+// No provisioning, caching or separate connection is used.
+export async function resolveEnterpriseActionTransactionAccess(db:Prisma.TransactionClient,userId:string,organizationId:string,moduleCode:string){
+  const snapshot=await getEnterpriseAccessSnapshot(userId,organizationId,db);
+  if(!snapshot)return false;
+  return resolveFromSnapshot(snapshot,"AI_ASSISTANT","read").allowed&&resolveFromSnapshot(snapshot,moduleCode,"submit").allowed;
 }

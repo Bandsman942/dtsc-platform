@@ -126,6 +126,11 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       expect([403,404]).toContain((await outsider.request.get(base+query)).status());
       const payload={scope,messageId:msg.id,expectedRevision:0,title:"QA1245 document",content:"Edited version one\né"};
       expect([403,404]).toContain((await outsider.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:payload})).status());
+      const tooLarge = await owner.request.post(base+"/api/chat/v2?operation=artifact", {headers:{...headers,"content-type":"application/json"},data:JSON.stringify({...payload,content:"é".repeat(325_001)})});
+      expect(tooLarge.status()).toBe(413);
+      const invalidJson = await owner.request.post(base+"/api/chat/v2?operation=artifact", {headers:{...headers,"content-type":"application/json"},data:"{"});
+      expect(invalidJson.status()).toBe(400);
+      expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(0);
       const created=await owner.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:payload});expect(created.status()).toBe(201);expect((await created.json()).version.revision).toBe(1);
       const concurrent=await Promise.all([1,2].map(i=>owner.request.post(base+"/api/chat/v2?operation=artifact",{headers,data:{...payload,expectedRevision:1,content:"Concurrent "+i}})));
       expect(concurrent.map(x=>x.status()).sort()).toEqual([201,409]);
@@ -152,10 +157,50 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
         await studio.locator('[data-studio-nav="'+id+'"]').click();
         await expect(studio.locator('[data-studio-section="'+id+'"]')).toBeFocused();
       }
+      if(scope==="enterprise"){
+        const radar=studio.locator("[data-enterprise-radar]");
+        await expect(radar).toHaveCount(1);
+        await radar.locator("summary").click();
+        await radar.getByRole("button",{name:/Actualiser le statut|Refresh status/}).click();
+        await expect(radar.getByRole("status")).toHaveText(/^(Disponible|Désactivé|Activé mais indisponible|Available|Disabled|Enabled but unavailable)$/);
+        await radar.locator("summary").click();
+      }
       await expect(studio.locator("[data-artifact-content]")).toHaveValue("Browser saved version");
       expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(2);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      const toolbar=studio.locator("[data-artifact-format-toolbar]");
+      await expect(toolbar.locator("button")).toHaveCount(8);
+      for (const width of [320,360,375,390,414,768,1024,1440]) {
+        await page.setViewportSize({width,height:844});
+        await expect.poll(async()=>toolbar.locator("button").evaluateAll(buttons=>buttons.slice(0,7).every(button=>{
+          const {width,height}=button.getBoundingClientRect();return width>=43&&width<=46&&height>=43&&height<=46;
+        }))).toBe(true);
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      }
       await page.setViewportSize({width:1440,height:900});
+      const documentEditor=studio.locator("[data-artifact-content]");
+      await studio.getByRole("button",{name:/^(Blocs visuels|Visual blocks)$/}).click();
+      const visual=studio.locator("[data-artifact-visual-document]");
+      await expect(visual).toBeVisible();
+      await visual.getByRole("combobox",{name:/Style du bloc 1|Block style 1/}).selectOption("heading2");
+      await visual.getByRole("textbox",{name:/Texte du bloc 1|Block text 1/}).fill("Titre QA");
+      await studio.getByRole("button",{name:"Source",exact:true}).click();
+      await expect(documentEditor).toHaveValue("## Titre QA");
+      await documentEditor.fill("Premier\n\nSecond");
+      const recovery=studio.locator("[data-artifact-recovery]");
+      await recovery.locator("summary").click();
+      await recovery.getByRole("button",{name:/Enregistrer le brouillon|Save recovery copy/}).click();
+      await expect(recovery.getByRole("status")).toHaveText(/Copie de récupération enregistrée|Recovery copy saved/);
+      const draftUrl=base+"/api/chat/v2?operation=artifact-draft&scope="+scope+"&messageId="+msg.id;
+      const draftReply=await owner.request.get(draftUrl);expect(draftReply.ok()).toBeTruthy();
+      expect((await draftReply.json()).draft.content).toBe("Premier\n\nSecond");
+      expect([403,404]).toContain((await outsider.request.get(draftUrl)).status());
+      expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(2);
+      await recovery.locator("summary").click();
+      await documentEditor.evaluate(node=>node.setSelectionRange(0,node.value.length));
+      await studio.getByRole("button",{name:/^(Gras|Bold)$/}).click();
+      await expect(documentEditor).toHaveValue("**Premier**\n\n**Second**");
+      await documentEditor.fill("Browser saved version");
       await studio.locator("[data-artifact-content]").evaluate(node=>node.setSelectionRange(0,7));
       await studio.getByRole("button",{name:/^(Gras|Bold)$/}).click();
       await expect(studio.locator("[data-artifact-content]")).toHaveValue("**Browser** saved version");
@@ -308,6 +353,27 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
         await kind.selectOption("formula");
         await value.fill("A1+2");
         await apply.click();
+        const calculatedB1 = workbookEditor.getByRole("button", { name: /^(Cellule|Cell) B1$/ });
+        await expect(calculatedB1.locator("[data-workbook-preview]")).toHaveText(/≈ 14[.,]34/);
+        await workbookEditor.getByRole("button", { name: /^(Cellule|Cell) A1$/ }).click();
+        await value.fill("20");
+        await apply.click();
+        await expect(calculatedB1.locator("[data-workbook-preview]")).toHaveText("≈ 22");
+        await workbookEditor.getByText(/Recherche et tri de la vue|View search and sort/).click();
+        const sheetSearch = workbookEditor.getByLabel(/Rechercher dans la feuille|Search sheet/);
+        await workbookEditor.locator("[data-workbook-chart] summary").click();
+        const chart = workbookEditor.locator("[data-workbook-chart]");
+        await expect(chart.locator("[data-workbook-chart-row='1'] [data-workbook-chart-value]")).toHaveText("≈ 22");
+        await sheetSearch.fill("no-match-1252");
+        await expect(chart.locator("[data-workbook-chart-row]")).toHaveCount(0);
+        await expect(calculatedB1).toHaveCount(0);
+        await expect(workbookEditor.getByText(/Aucune ligne correspondante|No matching rows/)).toBeVisible();
+        await expect(apply).toBeHidden();
+        await workbookEditor.getByRole("button", { name: /Réinitialiser la vue|Reset view/ }).click();
+        await expect(calculatedB1.locator("[data-workbook-preview]")).toHaveText("≈ 22");
+        await value.fill("12.34");
+        await apply.click();
+        await expect(calculatedB1.locator("[data-workbook-preview]")).toHaveText(/≈ 14[.,]34/);
         await workbookEditor.getByRole("button", { name: /Ajouter une feuille|Add sheet/ }).click();
         await value.fill("=1+1");
         await apply.click();

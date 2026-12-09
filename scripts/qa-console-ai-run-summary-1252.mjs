@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {summarizeAgentRuns,summarizeToolReceipts} from "../lib/console/console-ai-run-summary.ts";
+const row=(status,executionClass,n)=>({status,executionClass,_count:{_all:n}});
+const agents=summarizeAgentRuns([row("COMPLETED","INTERACTIVE",3),row("WAITING_CONFIRMATION","DURABLE",2),row("READY_TO_RESUME","DURABLE",1),row("RUNNING","INTERACTIVE",1),row("FAILED","INTERACTIVE",2),row("CANCELLED","INTERACTIVE",1),row("BUDGET_EXHAUSTED","DURABLE",1),row("UNKNOWN","OTHER",1)]);
+assert.deepEqual(agents,{runs:12,completed:3,budgetExhausted:1,failures:2,running:1,waiting:2,ready:1,cancelled:1,unknownStatus:1,interactive:7,durable:4,unknownClass:1});
+assert.equal(summarizeAgentRuns([]).runs,0);
+const tool=(status,toolMode,n)=>({status,toolMode,_count:{_all:n}});
+assert.deepEqual(summarizeToolReceipts([tool("SUCCESS","READ",4),tool("FAILED","MUTATE",1),tool("STARTED","PREPARE",2),tool("OTHER","OTHER",1)]),{total:8,success:4,failed:1,started:2,unknownStatus:1,mutations:1,reads:4,prepares:2});
+assert.equal(summarizeToolReceipts([]).total,0);
+console.log("QA #1252 Console runs and receipts: 4 assertions PASS");
