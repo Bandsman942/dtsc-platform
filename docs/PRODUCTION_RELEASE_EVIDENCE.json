@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "auditDate": "2026-12-09",
-  "referenceMain": "94a886bf1abd958d9ea241e4f7d3da0c328a2e6c",
+  "referenceMain": "7c367aaadb9a36958df7aa4f852bd2e6a93ce5c3",
   "releases": [
     {
       "version": "1.1.0",
@@ -1471,9 +1471,37 @@
       "issues": [
         1255
       ]
+    },
+    {
+      "version": "1.27.3",
+      "sha": "7c367aaadb9a36958df7aa4f852bd2e6a93ce5c3",
+      "publishedAt": "2026-12-09T02:38:35Z",
+      "releaseUrl": "https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.27.3",
+      "githubDeployment": 8397826932,
+      "proof": "VERCEL_READY_AND_GITHUB_RELEASE",
+      "vercelDeployments": [
+        {
+          "id": "dpl_7BFAY1M6iXgPsTh2tXko5zH2EFuX",
+          "createdAt": "2026-12-09T02:27:13.314Z",
+          "url": "https://vercel.com/bandsmans-projects/dtsc-platform/7BFAY1M6iXgPsTh2tXko5zH2EFuX"
+        }
+      ],
+      "prs": [
+        1257,
+        1252
+      ],
+      "issues": [
+        1252
+      ]
     }
   ],
   "historicalNotes": [
+    {
+      "heading": "## 2026-12-09 — v1.27.3 — Hotfix #1252 (candidat)",
+      "fingerprint": "ad1dbc5634d21704dbc05a64d92addf300e97834db7fe02dccdfec6e6d2fc5c4",
+      "version": "1.27.3",
+      "sha": "7c367aaadb9a36958df7aa4f852bd2e6a93ce5c3"
+    },
     {
       "heading": "## 2026-12-08 — v1.27.2 — Hotfix #1255 (candidat)",
       "fingerprint": "aa2f26df43a77a74b8e7980b53c06aa53cc43ac6c1ee0bba097bbd264a3cc183",

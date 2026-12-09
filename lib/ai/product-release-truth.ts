@@ -20,6 +20,9 @@ export function validReleaseProof(value:unknown):value is ProductionReleaseProof
 export function parseOfficialRelease(value:unknown):ProductionReleaseProof|null{
   if(!value||typeof value!=="object")return null;
   const r=value as Record<string,unknown>;
+  // Native Production releases are published by the repository workflow, never by a candidate author.
+  const author=r.author;
+  if(!author||typeof author!=="object"||!("login" in author)||author.login!=="github-actions[bot]")return null;
   if(r.draft!==false||r.prerelease!==false||typeof r.tag_name!=="string"||!r.tag_name.startsWith("v")||typeof r.body!=="string")return null;
   const version=r.tag_name.slice(1),sha=r.target_commitish;
   if(!stableVersion.test(version)||typeof sha!=="string"||!fullSha.test(sha))return null;

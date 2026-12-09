@@ -92,3 +92,14 @@ export function findSemanticTagForSha(refs, sha) {
   );
   return ref?.ref?.replace('refs/tags/', '') || null;
 }
+
+// Git matching-refs returns the entire matching list; it has no page contract.
+// Never turn a read failure into an empty list: tag collisions must fail closed.
+export async function readProductionTagRefs(gh, owner, name, prefix) {
+  if (prefix !== "prod-" && prefix !== "v") throw new Error("Invalid Production tag prefix.");
+  const refs = await gh("GET", `/repos/${owner}/${name}/git/matching-refs/tags/${prefix}`);
+  if (!Array.isArray(refs) || refs.some(ref => typeof ref?.ref !== "string" || !ref.ref.startsWith("refs/tags/" + prefix) || !/^[0-9a-f]{40}$/i.test(ref.object?.sha || ""))) {
+    throw new Error("Invalid Git matching-refs response.");
+  }
+  return refs;
+}

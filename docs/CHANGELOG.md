@@ -1,9 +1,11 @@
 ## 2026-12-09 — v1.27.4 — Vérité des releases IA #1259 (candidat)
 
 - Distingue build candidat, release Production confirmée et notes historiques ; la confirmation repose sur version et SHA complets, pas le seul numéro de package.
-- Réconciliation de 196 notes historiques et 72 releases officielles. Les limites métier restent visibles et aucun accès opérationnel n'est déduit des notes.
+- Réconciliation de 197 notes historiques et 73 releases officielles. Les limites métier restent visibles et aucun accès opérationnel n'est déduit des notes.
+- Publication native : lecture unique des références Git par préfixe, délai maximum des requêtes et refus explicite si la lecture des tags échoue.
 
 ## 2026-12-09 — v1.27.3 — Hotfix #1252 (candidat)
+> Statut historique — note incluse dans la release Production v1.27.3 : https://github.com/Bandsman942/dtsc-platform/releases/tag/v1.27.3 ; preuve de présence de la note, pas de disponibilité individuelle des fonctionnalités.
 
 - Studio compact, reprise privée des brouillons, formatage multi-paragraphes et tableur interactif.
 - Recherche ERP privée à dix sources, projections financières autorisées et Radar à la demande.
