@@ -169,6 +169,9 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       expect((await (await owner.request.get(base+query)).json()).latestRevision).toBe(2);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
       const toolbar=studio.locator("[data-artifact-format-toolbar]");
+      const accents=studio.locator("[data-studio-nav] [data-studio-accent]");
+      await expect(accents).toHaveCount(await studio.locator("[data-studio-nav]").count());
+      expect(await accents.evaluateAll(nodes=>new Set(nodes.map(node=>getComputedStyle(node).color)).size)).toBeGreaterThanOrEqual(5);
       await expect(toolbar.locator("button")).toHaveCount(8);
       for (const width of [320,360,375,390,414,768,1024,1440]) {
         await page.setViewportSize({width,height:844});
@@ -176,8 +179,17 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
           const {width,height}=button.getBoundingClientRect();return width>=43&&width<=46&&height>=43&&height<=46;
         }))).toBe(true);
         expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+        expect(await accents.evaluateAll(nodes=>nodes.every(node=>{const box=node.getBoundingClientRect();return box.width<=32&&box.height<=32&&box.width>=20&&box.height>=20;}))).toBe(true);
       }
+      await page.setViewportSize({width:390,height:844});
+      await studio.locator('[data-studio-nav="document"]').click();
+      await page.screenshot({path:test.info().outputPath("studio-"+scope+"-390.png"),animations:"disabled"});
+      await page.emulateMedia({colorScheme:"dark"});
+      expect(await accents.evaluateAll(nodes=>new Set(nodes.map(node=>getComputedStyle(node).color)).size)).toBeGreaterThanOrEqual(5);
+      await page.screenshot({path:test.info().outputPath("studio-"+scope+"-390-dark-preference.png"),animations:"disabled"});
+      await page.emulateMedia({colorScheme:"light"});
       await page.setViewportSize({width:1440,height:900});
+      await page.screenshot({path:test.info().outputPath("studio-"+scope+"-1440.png"),animations:"disabled"});
       const documentEditor=studio.locator("[data-artifact-content]");
       await studio.getByRole("button",{name:/^(Blocs visuels|Visual blocks)$/}).click();
       const visual=studio.locator("[data-artifact-visual-document]");

@@ -1,4 +1,5 @@
 "use client";
+import {StudioSectionLabel} from "@/components/chat/assistant-studio-section-label";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Play } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
@@ -44,7 +45,7 @@ export function AssistantArtifactPresentation({content,title,locale,readOnly,onC
   const slideTheme = ARTIFACT_PRESENTATION_THEMES[slideshow?.deck.theme ?? "classic"];
   const editingTheme = ARTIFACT_PRESENTATION_THEMES[editing?.deck.theme ?? "classic"];
   return <><details data-artifact-presentation className="min-w-0 rounded-xl border border-dtsc-border p-3">
-    <summary className="cursor-pointer font-semibold">{t("presentation")}</summary>
+    <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold focus-visible:outline focus-visible:outline-2"><StudioSectionLabel kind="presentation">{t("presentation")}</StudioSectionLabel></summary>
     <p className="my-2 text-xs text-dtsc-muted">{t("presentationHelp")}</p>
     {!editing?<><Button type="button" variant="outline" size="sm" disabled={readOnly} onClick={start}>{t(saved?"presentationEdit":"presentationCreate")}</Button>{saved ? <Button type="button" variant="ghost" size="sm" className="ml-2 min-h-10 gap-1.5" onClick={() => setSlideshow({ deck: saved.deck, index: 0 })}><Play className="h-4 w-4" aria-hidden="true" />{t("presentationPlay")}</Button> : null}{saved?<div className="mt-2 grid gap-2 sm:grid-cols-2">{saved.deck.slides.map((slide,i)=><div key={i} className="min-w-0 rounded-lg border border-dtsc-border p-3 [overflow-wrap:anywhere]"><p className="text-xs text-dtsc-muted">{t("presentationSlide")} {i+1}</p><p className="font-semibold">{slide.title}</p>{slide.lines.map((line,j)=><p className="text-xs" key={j}>{line}</p>)}</div>)}</div>:null}</>:null}
     {editing?<div className="grid min-w-0 gap-3">

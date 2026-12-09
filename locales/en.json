@@ -1811,6 +1811,16 @@
     "readOnlyNoBusinessRecordChanged": "Read only; no business record changed."
   },
   "assistantPrivateResearch": {
+    "specificSite": "Selected site (reference in evidence)",
+    "retailSiteFilter": "Retail store / site",
+    "retailSiteHelp": "A selected site filters only POS sales, Mobile Money, top-ups and closings. Other sources keep their own authorized scope. Access is rechecked on the server.",
+    "siteSearch": "Find a site by name or code",
+    "siteLoad": "Load sites",
+    "siteLoading": "Loading sites…",
+    "siteListUnavailable": "Site list unavailable or access denied. No additional permission is granted.",
+    "allAuthorizedSites": "All authorized sites",
+    "sitePrevious": "Previous",
+    "siteNext": "Next",
     "source_FINANCE_RECEIVABLES_READ": "Receivables",
     "source_FINANCE_TREASURY_READ": "Treasury flows (fresh read)",
     "source_FINANCE_ASSETS_READ": "Assets (fresh read)",

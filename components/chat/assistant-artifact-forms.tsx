@@ -1,4 +1,5 @@
 "use client";
+import {StudioSectionLabel} from "@/components/chat/assistant-studio-section-label";
 import {useMemo,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -28,7 +29,7 @@ export function AssistantArtifactForms({content,locale,readOnly,onChange}:{conte
   function addField(){if(!form||form.fields.length>=12)return;let id=1;while(form.fields.some(f=>f.id==="f"+id))id++;update({...form,fields:[...form.fields,emptyField("f"+id)]});}
   const selectClass="min-h-10 w-full rounded-lg border border-dtsc-border bg-dtsc-page px-2 text-sm";
   return <details data-artifact-form-editor className="min-w-0 space-y-2 rounded-xl border border-dtsc-border p-3">
-    <summary className="cursor-pointer font-semibold">{t("formEditor")}</summary>
+    <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold focus-visible:outline focus-visible:outline-2"><StudioSectionLabel kind="forms">{t("formEditor")}</StudioSectionLabel></summary>
     <p className="text-xs text-dtsc-muted">{t("formHelp")}</p>
     {!editing?<div className="space-y-2"><Button type="button" size="sm" variant="outline" disabled={readOnly||forms.length>=4} onClick={()=>start(null)}>{t("formCreate")}</Button>{forms.map(item=><div key={item.startLine} className="flex min-w-0 flex-wrap items-center gap-2"><div className="min-w-0 flex-1 break-words"><p>{item.form.title}</p><p className="text-xs text-dtsc-muted">{t(artifactFormComplete(item.form)?"formComplete":"formIncomplete")}</p></div><Button type="button" size="sm" variant="outline" disabled={readOnly} onClick={()=>start(item)}>{t("formOpen")}</Button></div>)}</div>:null}
     {form?<div className="space-y-2">

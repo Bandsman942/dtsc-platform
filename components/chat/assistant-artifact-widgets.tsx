@@ -1,4 +1,5 @@
 "use client";
+import {StudioSectionLabel} from "@/components/chat/assistant-studio-section-label";
 import {useMemo,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -57,7 +58,7 @@ export function AssistantArtifactWidgets({content,locale,readOnly,onChange}:{con
     onChange(result);setEditing(null);setError("");toastSuccess(t("tableApplied"));
   }
   return <details data-artifact-widget-editor className="min-w-0 space-y-2 rounded-xl border border-dtsc-border p-3">
-    <summary className="cursor-pointer font-semibold">{t("widgetEditor")}</summary>
+    <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold focus-visible:outline focus-visible:outline-2"><StudioSectionLabel kind="widgets">{t("widgetEditor")}</StudioSectionLabel></summary>
     <p className="text-xs text-dtsc-muted">{t("widgetHelp")}</p>
     {!editing?<><div className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold">{t("widgetType")}<select value={kind} disabled={readOnly} onChange={e=>setKind(e.target.value as EditableKind)} className="min-h-10 rounded-lg border border-dtsc-border bg-dtsc-page px-2">{kinds.map(value=><option key={value} value={value}>{t("widgetKind_"+value)}</option>)}</select></label><Button type="button" variant="outline" size="sm" disabled={readOnly||items.length>=8} onClick={()=>start(null)}>{t("widgetCreate")}</Button></div>{items.map(item=><div key={item.startLine} className="flex min-w-0 flex-wrap items-center gap-2"><p className="min-w-0 flex-1 break-words">{item.widget.title} · {t("widgetKind_"+item.widget.kind)}</p><Button type="button" variant="outline" size="sm" disabled={readOnly} onClick={()=>start(item)}>{t("widgetEdit")}</Button></div>)}</>:null}
     {editing?<div className="space-y-2">

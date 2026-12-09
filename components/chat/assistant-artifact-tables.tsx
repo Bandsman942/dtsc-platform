@@ -1,4 +1,5 @@
 "use client";
+import {StudioSectionLabel} from "@/components/chat/assistant-studio-section-label";
 import { useMemo,useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ export function AssistantArtifactTables({content,locale,readOnly,onChange}:{cont
   if(!tables.length&&!editing)return null;
   const draft=editing?.draft;
   return <section data-artifact-table-editor className="min-w-0 space-y-2 rounded-xl border border-dtsc-border p-3">
-    <h3 className="font-semibold">{t("tableEditor")}</h3><p className="text-xs text-dtsc-muted">{t("tableEditorHelp")}</p>
+    <h3 className="font-semibold"><StudioSectionLabel kind="tables">{t("tableEditor")}</StudioSectionLabel></h3><p className="text-xs text-dtsc-muted">{t("tableEditorHelp")}</p>
     {!editing?tables.map((item,index)=><div key={item.startLine} className="flex min-w-0 flex-wrap items-center gap-2"><p className="min-w-0 flex-1 break-words text-sm">{index+1}. {item.widget.title}</p><Button type="button" variant="outline" size="sm" disabled={readOnly} onClick={()=>start(item)}>{t("tableEdit")}</Button></div>):null}
     {draft&&editing?<><p className="font-medium break-words">{draft.title}</p>
       <div tabIndex={0} role="region" aria-label={draft.title} className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-dtsc-border focus-visible:outline focus-visible:outline-2">

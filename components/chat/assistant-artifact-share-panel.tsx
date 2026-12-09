@@ -1,4 +1,5 @@
 "use client";
+import {StudioSectionLabel} from "@/components/chat/assistant-studio-section-label";
 import {useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {translate} from "@/lib/i18n";
@@ -32,7 +33,7 @@ export function AssistantArtifactSharePanel({scope,messageId,version,locale,disa
     }catch{setStatus("error");setConfirmed(false);}finally{lock.current=false;setBusy(false);}
   }
   return <details data-artifact-share className="min-w-0 rounded-xl border border-dtsc-border p-3">
-    <summary className="cursor-pointer font-semibold">{t("shareTitle")}</summary>
+    <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold focus-visible:outline focus-visible:outline-2"><StudioSectionLabel kind="share">{t("shareTitle")}</StudioSectionLabel></summary>
     <p className="my-2 text-xs text-dtsc-muted">{t("shareHelp")}</p>
     <p className="text-sm font-medium">{t("shareVersion")} · {version.revision}</p>
     {preview.length>4000?<p className="text-xs">{t("shareLarge")}</p>:<>

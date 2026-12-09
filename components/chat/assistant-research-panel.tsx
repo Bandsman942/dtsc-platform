@@ -1,4 +1,5 @@
 "use client";
+import {StudioSectionLabel} from "@/components/chat/assistant-studio-section-label";
 import { useEffect,useRef,useState,type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,7 +43,7 @@ export function AssistantResearchPanel({scope,messageId,locale,disabled,onAppend
   const reportText=report?researchReportText(report,locale):"";
   const coverage=report?researchCoverage(report):[];
   return <details data-assistant-research className="min-w-0 rounded-lg border border-dtsc-border p-3">
-    <summary className="cursor-pointer font-semibold text-dtsc-ink">{t("researchTitle")}</summary>
+    <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold focus-visible:outline focus-visible:outline-2"><StudioSectionLabel kind="publicResearch">{t("researchTitle")}</StudioSectionLabel></summary>
     <p className="mt-2 text-xs text-dtsc-muted">{t("researchHelp")}</p>
     <div className="mt-2 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={busy||disabled} onClick={()=>void exchange()}>{t(loaded?"researchReload":"researchLoad")}</Button></div>
     {loaded&&!checkpoint?<form onSubmit={run} className="mt-3 grid min-w-0 gap-2">

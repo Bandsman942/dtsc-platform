@@ -1,5 +1,6 @@
 "use client";
 
+import {StudioSectionLabel,type StudioSectionKind} from "@/components/chat/assistant-studio-section-label";
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 import { AssistantEnterpriseRadar } from "@/components/chat/assistant-enterprise-radar";
 import { AssistantActionPreview } from "@/components/chat/assistant-action-preview";
@@ -17,7 +18,7 @@ import { splitAssistantResponse } from "@/lib/ai/assistant-rich-response";
 import { AssistantPrivateResearchPanel } from "@/components/chat/assistant-private-research-panel";
 import { AssistantResearchPanel } from "@/components/chat/assistant-research-panel";
 import { formatArtifactSelection } from "@/lib/ai/assistant-artifact-format";
-import { FilePenLine, Bold, Italic, Heading2, List, Code2, Eye, Presentation, Table2, ChartNoAxesCombined, ClipboardList, Search, Download, History, ShieldCheck } from "lucide-react";
+import { FilePenLine, Bold, Italic, Heading2, List, Code2, Eye } from "lucide-react";
 import { Undo2, Redo2 } from "lucide-react";
 import { flushSync } from "react-dom";
 import { resetDraftHistory, changeDraftHistory, moveDraftHistory } from "@/lib/ai/assistant-draft-history";
@@ -258,17 +259,17 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   const hasTables = useMemo(() => splitAssistantResponse(content).some(part => part.kind === "widget" && part.widget.kind === "table"), [content]);
   const showWorkbook = useMemo(() => Boolean(snapshot?.canEdit && latest || readArtifactWorkbook(content)), [content, latest, snapshot?.canEdit]);
   const savedWorkbook = useMemo(() => snapshot?.selected ? readArtifactWorkbook(snapshot.selected.content)?.workbook : undefined, [snapshot?.selected]);
-  const sections = [
-    { id: "document", label: "studioDocument", Icon: FilePenLine, visible: true },
-    { id: "versions", label: "versions", Icon: History, visible: true },
-    { id: "presentation", label: "studioPresentation", Icon: Presentation, visible: true },
-    { id: "tables", label: "studioTables", Icon: Table2, visible: hasTables },
-    { id: "workbook", label: "studioWorkbook", Icon: Table2, visible: showWorkbook },
-    { id: "widgets", label: "studioVisuals", Icon: ChartNoAxesCombined, visible: true },
-    { id: "forms", label: "studioForms", Icon: ClipboardList, visible: true },
-    { id: "research", label: "researchTitle", Icon: Search, visible: Boolean(snapshot?.canEdit && latest) },
-    { id: "evidence", label: "evidenceTitle", Icon: ShieldCheck, visible: true },
-    { id: "exports", label: "export", Icon: Download, visible: Boolean(snapshot?.selected) },
+  const sections: {id:StudioSectionKind;label:string;visible:boolean}[] = [
+    { id: "document", label: "studioDocument", visible: true },
+    { id: "versions", label: "versions", visible: true },
+    { id: "presentation", label: "studioPresentation", visible: true },
+    { id: "tables", label: "studioTables", visible: hasTables },
+    { id: "workbook", label: "studioWorkbook", visible: showWorkbook },
+    { id: "widgets", label: "studioVisuals", visible: true },
+    { id: "forms", label: "studioForms", visible: true },
+    { id: "research", label: "researchTitle", visible: Boolean(snapshot?.canEdit && latest) },
+    { id: "evidence", label: "evidenceTitle", visible: true },
+    { id: "exports", label: "export", visible: Boolean(snapshot?.selected) },
   ];
   function goToSection(id: string) {
     const target = studioRef.current?.querySelector<HTMLElement>(`[data-studio-section="${id}"]`);
@@ -280,9 +281,9 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   return <Dialog open title={t("studioTitle")} description={t("description")} onClose={() => void close()} presentation="editor" mobileFullscreen className="max-w-5xl">
     <div ref={studioRef} data-assistant-artifact-studio className="min-w-0 max-w-full space-y-3 px-3 pb-4 text-sm sm:px-5">
       {snapshot ? <nav aria-label={t("studioNavigation")} data-horizontal-rail data-no-group-swipe className="sticky top-0 z-20 -mx-3 flex max-w-[calc(100%+1.5rem)] gap-1 overflow-x-auto border-b border-dtsc-border bg-dtsc-surface px-3 py-2 sm:-mx-5 sm:max-w-[calc(100%+2.5rem)] sm:px-5">
-        {sections.filter(section => section.visible).map(({ id, label, Icon }) => <Button key={id} type="button" variant="ghost" size="sm" data-studio-nav={id} className="min-h-10 shrink-0 gap-1.5 whitespace-nowrap" onClick={() => goToSection(id)}><Icon aria-hidden="true" className="h-4 w-4 shrink-0" />{t(label)}</Button>)}
+        {sections.filter(section => section.visible).map(({ id, label }) => <Button key={id} type="button" variant="ghost" size="sm" data-studio-nav={id} className="min-h-10 shrink-0 gap-1.5 whitespace-nowrap" onClick={() => goToSection(id)}><StudioSectionLabel kind={id} compact>{t(label)}</StudioSectionLabel></Button>)}
       </nav> : null}
-      <p className="text-xs text-dtsc-muted">{t("private")} {t("format")}</p>
+      <p className="min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-2 py-1.5 text-xs text-dtsc-muted"><StudioSectionLabel kind="evidence" compact>{t("private")} {t("format")}</StudioSectionLabel></p>
       {loading ? <p role="status">{t("loading")}</p> : null}
       {error ? <div role="alert" className="rounded-lg border border-dtsc-border p-3 text-dtsc-ink">{error}<Button type="button" variant="outline" size="sm" className="mt-2 min-h-10" disabled={loading || saving} onClick={() => { void mayDiscard().then(ok => { if (ok) void load(); }); }}>{t("retry")}</Button></div> : null}
       {snapshot ? <form onSubmit={save} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
@@ -311,7 +312,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         <AssistantArtifactRecovery key={scope+":"+messageId+":"+snapshot.latestRevision+":"+String(latest)} scope={scope} messageId={messageId} baseRevision={snapshot.latestRevision} baseFingerprint={snapshot.baseFingerprint} title={title} content={content} dirty={dirty} disabled={!snapshot.canEdit||!latest||saving||loading} locale={locale} onRestore={value=>{setTitle(value.title);setDraft(resetDraftHistory(value.content));}}/>
         <div data-artifact-format-toolbar data-no-group-swipe className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-dtsc-border bg-dtsc-surface p-1" role="group" aria-label={t("formatToolbar")}>
           {(["undo","redo"] as const).map(direction=>{const Icon=direction==="undo"?Undo2:Redo2;const label=locale==="en"?(direction==="undo"?"Undo":"Redo"):(direction==="undo"?"Annuler":"Rétablir");return <Button key={direction} type="button" size="icon" variant="ghost" className="h-11 w-11 shrink-0" aria-label={label} title={label} disabled={!snapshot.canEdit||!latest||saving||loading||!(direction==="undo"?draft.past.length:draft.future.length)} onClick={()=>setDraft(current=>moveDraftHistory(current,direction))}><Icon className="h-4 w-4" aria-hidden="true"/></Button>;})}
-          {([["formatBold","**","**",Bold],["formatItalic","*","*",Italic],["formatHeading","\n## ","\n",Heading2],["formatList","\n- ","",List],["formatCode","\n\x60\x60\x60\n","\n\x60\x60\x60\n",Code2]] as const).map(([key,before,after,Icon])=><Button key={key} type="button" size="icon" variant="ghost" className="h-11 w-11 min-h-11 min-w-11 shrink-0" aria-label={t(key)} title={t(key)} disabled={visualMode||!snapshot.canEdit||!latest||saving||loading} onMouseDown={event=>event.preventDefault()} onClick={()=>formatSelection(before,after)}><Icon className={key === "formatCode" ? "h-4 w-4 text-dtsc-muted" : "h-4 w-4 text-dtsc-blue"} aria-hidden="true"/></Button>)}
+          {([["formatBold","**","**",Bold],["formatItalic","*","*",Italic],["formatHeading","\n## ","\n",Heading2],["formatList","\n- ","",List],["formatCode","\n\x60\x60\x60\n","\n\x60\x60\x60\n",Code2]] as const).map(([key,before,after,Icon])=><Button key={key} type="button" size="icon" variant="ghost" className="h-11 w-11 min-h-11 min-w-11 shrink-0" aria-label={t(key)} title={t(key)} disabled={visualMode||!snapshot.canEdit||!latest||saving||loading} onMouseDown={event=>event.preventDefault()} onClick={()=>formatSelection(before,after)}><Icon className={"h-4 w-4 "+({formatCode:"text-dtsc-muted",formatBold:"text-blue-700 dark:text-blue-300",formatItalic:"text-violet-700 dark:text-violet-300",formatHeading:"text-orange-700 dark:text-orange-300",formatList:"text-teal-700 dark:text-teal-300"}[key])} aria-hidden="true"/></Button>)}
           <Button type="button" size="sm" variant="outline" className="min-h-11 max-w-full gap-1.5" aria-pressed={previewOpen} onClick={()=>setPreviewOpen(value=>!value)}><Eye className="h-4 w-4 text-dtsc-blue" aria-hidden="true"/>{t("preview")}</Button>
         </div>
         <div className="flex flex-wrap gap-1" role="group" aria-label={locale==="en"?"Editor mode":"Mode éditeur"}>{[false,true].map(visual=><Button key={String(visual)} type="button" variant={visualMode===visual?"default":"outline"} size="sm" aria-pressed={visualMode===visual} onClick={()=>setVisualMode(visual)}>{visual?(locale==="en"?"Visual blocks":"Blocs visuels"):(locale==="en"?"Source":"Source")}</Button>)}</div>
@@ -340,8 +341,8 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         </div>
         {snapshot.latestRevision >= ARTIFACT_VERSION_LIMIT ? <p className="text-xs text-dtsc-muted">{t("versionLimit")}</p> : null}
         {snapshot.selected ? <div data-studio-section="exports" tabIndex={-1} className="min-w-0 scroll-mt-16 space-y-2 border-t border-dtsc-border pt-3">
-          <p className="font-semibold">{t("export")} · {t("version")} {snapshot.selected.revision}</p>
-          <div data-responsive-actions className="flex flex-wrap gap-2">{(["md", "txt", "json", "html"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson", "exportHtml"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button>{readArtifactDeck(snapshot.selected.content)?<><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentation()}>{t("exportPptx")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentationPdf()}>{t("exportSlidesPdf")}</Button></>:null}</div>
+          <p className="font-semibold"><StudioSectionLabel kind="exports">{t("export")} · {t("version")} {snapshot.selected.revision}</StudioSectionLabel></p>
+          <div data-no-group-swipe className="flex min-w-0 flex-wrap gap-1.5">{(["md", "txt", "json", "html"] as const).map((format, index) => <Button key={format} type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved(format)}>{t(["exportMarkdown", "exportText", "exportJson", "exportHtml"][index])}</Button>)}<Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={()=>void exportWord()}>{t("exportWord")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPdf()}>{t("exportPdf")}</Button>{readArtifactDeck(snapshot.selected.content)?<><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentation()}>{t("exportPptx")}</Button><Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void exportPresentationPdf()}>{t("exportSlidesPdf")}</Button></>:null}</div>
           {hasSavedForms ? <Button type="button" variant="outline" size="sm" disabled={loading || saving} onClick={() => exportSaved("forms")}>{t("exportFormAnswers")}</Button> : null}
           {savedWorkbook ? (
             <div data-responsive-actions className="flex min-w-0 flex-wrap gap-2">
@@ -357,9 +358,9 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
       </form> : null}
       {snapshot?.selected&&snapshot.canEdit?<AssistantArtifactSharePanel key={snapshot.selected.id} scope={scope} messageId={messageId} version={snapshot.selected} locale={locale} disabled={loading||saving}/>:null}
-      {snapshot && snapshot.canEdit && latest ? <div data-studio-section="research" tabIndex={-1} className="min-w-0 scroll-mt-16">{scope==="enterprise"?<><AssistantPrivateResearchPanel key={messageId} messageId={messageId} locale={locale} disabled={loading||saving}/><AssistantActionPreview key={"action:"+messageId} messageId={messageId} locale={locale} disabled={loading||saving}/><AssistantEnterpriseRadar key={"radar:"+messageId} locale={locale} disabled={loading||saving}/></>:null}<AssistantResearchPanel scope={scope} messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /></div> : null}
+      {snapshot && snapshot.canEdit && latest ? <div data-studio-section="research" tabIndex={-1} className="min-w-0 scroll-mt-16 space-y-2">{scope==="enterprise"?<><AssistantPrivateResearchPanel key={messageId} messageId={messageId} locale={locale} disabled={loading||saving}/><AssistantActionPreview key={"action:"+messageId} messageId={messageId} locale={locale} disabled={loading||saving}/><AssistantEnterpriseRadar key={"radar:"+messageId} locale={locale} disabled={loading||saving}/></>:null}<AssistantResearchPanel scope={scope} messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /></div> : null}
       {snapshot ? <details data-studio-section="evidence" tabIndex={-1} data-artifact-evidence className="min-w-0 scroll-mt-16 rounded-lg border border-dtsc-border p-3">
-        <summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{t("evidenceTitle")}</summary>
+        <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold"><StudioSectionLabel kind="evidence">{t("evidenceTitle")}</StudioSectionLabel></summary>
         <p className="mt-2 text-xs text-dtsc-muted">{t("evidenceHelp")}</p>
         <p className="mt-2 text-xs text-dtsc-muted">{t("evidenceChecked")} {new Date(snapshot.evidence.checkedAt).toLocaleString(locale === "en" ? "en" : "fr")}</p>
         {!snapshot.evidence.sources.length ? <p className="mt-2 text-sm">{t("evidenceEmpty")}</p> : <ul className="mt-2 space-y-2">{snapshot.evidence.sources.map((item,index) => <li key={index} className="min-w-0 rounded-lg bg-dtsc-page p-2 text-sm [overflow-wrap:anywhere]"><p className="font-semibold">{item.title}</p><p className="text-xs text-dtsc-muted">{t("version")} {item.sourceVersion}{item.pageNumber !== null ? " · " + t("evidencePage") + " " + item.pageNumber : ""}{item.section ? " · " + item.section : ""}</p><p className="text-xs">{t(item.status === "current" ? "evidenceCurrent" : "evidenceChanged")}</p>{item.indexedAt ? <p className="text-xs text-dtsc-muted">{t("evidenceIndexed")} {new Date(item.indexedAt).toLocaleString(locale === "en" ? "en" : "fr")}</p> : null}</li>)}</ul>}

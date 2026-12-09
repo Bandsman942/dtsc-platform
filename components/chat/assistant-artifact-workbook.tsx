@@ -1,4 +1,5 @@
 "use client";
+import {StudioSectionLabel} from "@/components/chat/assistant-studio-section-label";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -122,7 +123,7 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
 
   return (
     <section className="min-w-0 max-w-full space-y-3 rounded-xl border border-dtsc-border p-3">
-      <h3 className="font-semibold text-dtsc-ink">{t("studioWorkbook")}</h3>
+      <h3 className="font-semibold"><StudioSectionLabel kind="workbook">{t("studioWorkbook")}</StudioSectionLabel></h3>
       <p className="text-xs text-dtsc-muted">{t("workbookHelp")}</p>
       <div data-responsive-actions className="flex min-w-0 flex-wrap items-end gap-2">
         {sheet && workbook ? (
@@ -178,7 +179,7 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
         <>
           <p className="text-xs text-dtsc-muted">{t("workbookPreviewHelp")}</p>
           <details className="min-w-0 rounded-lg border border-dtsc-border p-2">
-            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">{t("workbookView")} · <span className="tabular-nums">{visibleRows.length} / {sheet.rows.length}</span></summary>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold"><StudioSectionLabel kind="filter" compact>{t("workbookView")} · <span className="tabular-nums">{visibleRows.length} / {sheet.rows.length}</span></StudioSectionLabel></summary>
             <p className="mb-2 text-xs text-dtsc-muted">{t("workbookViewHelp")}</p>
             <div className="flex min-w-0 flex-wrap items-end gap-2">
               <label className="grid min-w-0 flex-1 basis-40 gap-1 text-sm">{t("workbookSearch")}
@@ -203,7 +204,7 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
             {!visibleRows.length ? <p className="text-sm text-dtsc-muted">{t("workbookNoMatch")}</p> : null}
           </details>
           <details data-workbook-chart className="min-w-0 rounded-lg border border-dtsc-border p-2">
-            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-dtsc-ink">{t("workbookChart")}</summary>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-dtsc-ink"><StudioSectionLabel kind="chart" compact>{t("workbookChart")}</StudioSectionLabel></summary>
             <p className="mb-2 text-xs text-dtsc-muted">{t("workbookChartHelp")}</p>
             <div className="flex min-w-0 flex-wrap gap-2">
               {(["labelColumn", "valueColumn"] as const).map(key => <label key={key} className="grid min-w-0 flex-1 gap-1 text-sm">{t(key === "labelColumn" ? "workbookChartLabel" : "workbookChartValue")}

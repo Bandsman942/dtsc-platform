@@ -1,4 +1,5 @@
 "use client";
+import {StudioSectionLabel} from "@/components/chat/assistant-studio-section-label";
 import {translate} from "@/lib/i18n";
 import {useEffect,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
@@ -52,7 +53,7 @@ export function AssistantEnterpriseRadar({locale,disabled}:{locale:string;disabl
    finally{if(active.current===controller){active.current=null;if(!controller.signal.aborted)setBusy(false);}}
  }
  return <details className="min-w-0 rounded-xl border border-dtsc-border p-3" data-enterprise-radar>
-  <summary className="min-h-10 cursor-pointer font-semibold">{t("enterpriseRadar")}</summary>
+  <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold focus-visible:outline focus-visible:outline-2"><StudioSectionLabel kind="radar">{t("enterpriseRadar")}</StudioSectionLabel></summary>
   <p className="my-2 text-xs text-dtsc-muted">{t("fiveOnDemandChecksForTheActiveOrganizationNoAutomaticMonitoringNoNotificationOrAccountingEntryResultsDependOnYourCurrentPermissions")}</p>
   <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" disabled={disabled||busy} onClick={()=>void request("refresh")}>{t("refreshStatus")}</Button>{settings?.canManageSettings?<Button type="button" size="sm" variant="outline" disabled={disabled||busy} onClick={()=>void request(settings.enabled?"disable":"enable")}>{settings.enabled?(t("disable")):(t("enable"))}</Button>:null}</div>
   <p role="status" className="mt-2 text-xs text-dtsc-muted">{busy?(t("checking")):settings?(settings.available?(t("available")):settings.enabled?(t("enabledButUnavailable")):(t("disabled"))):(t("statusNotChecked"))}</p>

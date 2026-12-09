@@ -535,9 +535,14 @@ try {
     assert.equal((await researchRequest("GET")).status,403);
     researchSession=context.session;
     permitResearch=false;assert.equal((await researchRequest("GET")).status,403);permitResearch=true;
+    assert.ok(await privateResearchScopeStamp(context,"ERP_RETAIL_POS_READ",shop.id));
+    assert.equal(await privateResearchScopeStamp(context,"ERP_RETAIL_POS_READ",otherShop.id),null);
+    assert.equal(await privateResearchScopeStamp(context,"ERP_RETAIL_POS_READ",foreignShop.id),null);
+    assert.equal(await privateResearchScopeStamp(context,"ERP_RETAIL_POS_READ","unknown-site"),null);
     const privateStamp = await privateResearchScopeStamp(context, "FINANCE_RECEIVABLES_READ");
     assert.ok(privateStamp);
     await tx.enterpriseRetailSiteAssignment.update({ where: { id: grant.id }, data: { isActive: false } });
+    assert.equal(await privateResearchScopeStamp(context,"ERP_RETAIL_POS_READ",shop.id),null);
     const revokedPrivateStamp = await privateResearchScopeStamp(context, "FINANCE_RECEIVABLES_READ");
     assert.notEqual(revokedPrivateStamp, privateStamp);
     assert.equal((await researchRequest("GET")).status,403);

@@ -1811,6 +1811,16 @@
     "readOnlyNoBusinessRecordChanged": "Lecture seule ; aucune donnée métier modifiée."
   },
   "assistantPrivateResearch": {
+    "specificSite": "Site filtré (référence dans les preuves)",
+    "retailSiteFilter": "Boutique / site Retail",
+    "retailSiteHelp": "Le choix d’un site s’applique uniquement aux ventes POS, Mobile Money, recharges et clôtures. Les autres sources conservent leur propre périmètre autorisé. L’accès est revérifié au serveur.",
+    "siteSearch": "Rechercher un site par nom ou code",
+    "siteLoad": "Charger les sites",
+    "siteLoading": "Chargement des sites…",
+    "siteListUnavailable": "Liste des sites indisponible ou accès refusé. Aucun droit supplémentaire n’est accordé.",
+    "allAuthorizedSites": "Tous les sites autorisés",
+    "sitePrevious": "Précédent",
+    "siteNext": "Suivant",
     "source_FINANCE_RECEIVABLES_READ": "Créances",
     "source_FINANCE_TREASURY_READ": "Flux de trésorerie (lecture actuelle)",
     "source_FINANCE_ASSETS_READ": "Immobilisations (lecture actuelle)",

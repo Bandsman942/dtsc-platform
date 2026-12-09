@@ -7,7 +7,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
  if(!["localhost","127.0.0.1"].includes(dbUrl.hostname)||dbUrl.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org")throw Error("Isolated synthetic acceptance required");
  test.setTimeout(90000);
  const db=new PrismaClient(),owner=await browser.newContext(),outsider=await browser.newContext();
- let conversation,message;
+ let conversation,message,qaSite;
  const headers={origin:base,referer:base+"/dashboard"};
  try{
   await db.enterpriseModule.upsert({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"AI_ASSISTANT"}},update:{isEnabled:true},create:{organizationId:org,moduleCode:"AI_ASSISTANT",labelFr:"Assistant QA",labelEn:"QA assistant",moduleCategory:"INTELLIGENCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
@@ -128,11 +128,24 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   const savedMeeting=await db.enterpriseMeeting.findUniqueOrThrow({where:{id:createdMeeting.entityId},include:{participants:true}});
   expect(savedMeeting.participants).toEqual([]);expect(savedMeeting.physicalLocation).toBe("QA room");
   expect((await (await owner.request.post(approvalUrl,{headers,data:{...meetingAction,command:"execute",confirmationId:meetingId}})).json()).replayed).toBe(true);
+  const ownerUser=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
+  qaSite=await db.enterpriseSite.create({data:{organizationId:org,code:"QA1252-"+message.id,name:"QA1252 Site",siteType:"SHOP",createdByUserId:ownerUser.id}});
   const page=await owner.newPage();
   try{
     await page.setViewportSize({width:390,height:844});
     await page.goto(base+"/enterprise-modules/AI_ASSISTANT?conversationId="+conversation.id);
     await page.locator("[data-assistant-artifact-open]").click();
+    const research=page.locator("[data-private-erp-research]");
+    await research.locator("summary").click();
+    await research.getByRole("checkbox",{name:/Ventes POS|POS sales/}).check();
+    const siteFilter=research.locator("[data-private-site-filter]");
+    await expect(siteFilter).toBeVisible();
+    await siteFilter.getByLabel(/Rechercher un site|Find a site/).fill(qaSite.code);
+    await siteFilter.getByRole("button",{name:/Charger les sites|Load sites/}).click();
+    await expect(siteFilter.locator("option").filter({hasText:qaSite.code})).toHaveCount(1);
+    await siteFilter.locator("[data-private-site-select]").selectOption(qaSite.id);
+    await expect(siteFilter.locator("[data-private-site-select]")).toHaveValue(qaSite.id);
+    await research.locator("summary").click();
     const panel=page.locator("[data-enterprise-action-preview]");
     await panel.locator("summary").click();
     const uiTitle="QA1252 UI "+message.id;
@@ -157,6 +170,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   expect((await submit("prepare")).status()).toBe(403);
   expect(await db.enterpriseTask.count({where:{organizationId:org,title:"QA task"}})).toBe(0);
  }finally{
+  if(qaSite)await db.enterpriseSite.deleteMany({where:{id:qaSite.id,organizationId:org}});
   if(message){await db.enterpriseMeeting.deleteMany({where:{organizationId:org,title:"QA1252 meeting "+message.id}});await db.enterpriseTask.deleteMany({where:{organizationId:org,title:{in:["QA1252 approved "+message.id,"QA1252 UI "+message.id]}}});await db.enterpriseRequest.deleteMany({where:{organizationId:org,title:"QA1252 request "+message.id}});await db.aiToolExecution.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.aiToolConfirmation.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.enterpriseAiMessage.deleteMany({where:{id:message.id}});}
   if(conversation)await db.enterpriseAiConversation.deleteMany({where:{id:conversation.id}});
   await owner.close();await outsider.close();await db.$disconnect();

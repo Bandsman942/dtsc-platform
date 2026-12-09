@@ -1,4 +1,5 @@
 "use client";
+import {StudioSectionLabel} from "@/components/chat/assistant-studio-section-label";
 import {useEffect,useRef,useState,useCallback} from "react";
 import {Button} from "@/components/ui/button";
 import {confirmSensitiveAction} from "@/lib/client-confirmation";
@@ -47,7 +48,7 @@ export function AssistantArtifactRecovery({scope,messageId,baseRevision,baseFing
    if((await confirmSensitiveAction({title:en?"Delete recovery copy?":"Supprimer la copie de récupération ?",description:en?"This does not delete published versions or current edits.":"Les versions officielles et modifications courantes sont conservées.",confirmLabel:en?"Delete":"Supprimer",tone:"warning"})).confirmed)void request("DELETE");
  }
  return <details className="min-w-0 rounded-lg border border-dtsc-border p-2" data-artifact-recovery>
-   <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold">{en?"Draft recovery":"Récupération du brouillon"}</summary>
+   <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold focus-visible:outline focus-visible:outline-2"><StudioSectionLabel kind="versions">{en?"Draft recovery":"Récupération du brouillon"}</StudioSectionLabel></summary>
    <p className="text-xs text-dtsc-muted">{en?"Optional private server copy. Official versions are created only when you save them.":"Copie privée facultative sur le serveur. Les versions officielles sont créées uniquement à votre demande."}</p>
    <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={automatic} disabled={disabled||busy||Boolean(loaded)} onChange={e=>setAutomatic(e.target.checked)}/>{en?"Autosave after 15 seconds of inactivity":"Sauvegarde automatique après 15 secondes d’inactivité"}</label>
    <div className="flex flex-wrap gap-1"><Button type="button" variant="outline" disabled={disabled||busy} onClick={()=>void request("GET")}>{en?"Check saved draft":"Consulter le brouillon"}</Button><Button type="button" variant="outline" disabled={disabled||busy||!dirty||Boolean(loaded)} onClick={()=>void request("POST")}>{en?"Save recovery copy":"Enregistrer le brouillon"}</Button><Button type="button" variant="outline" disabled={disabled||busy||!revision} onClick={()=>void remove()}>{en?"Delete recovery":"Supprimer la copie"}</Button></div>

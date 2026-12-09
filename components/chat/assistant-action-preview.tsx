@@ -1,4 +1,5 @@
 "use client";
+import {StudioSectionLabel} from "@/components/chat/assistant-studio-section-label";
 import {useEffect,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {translate} from "@/lib/i18n";
@@ -66,7 +67,7 @@ export function AssistantActionPreview({messageId,locale,disabled}:{messageId:st
  }
  const field="min-h-11 min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-2 py-1";
  return <details data-enterprise-action-preview className="min-w-0 rounded-xl border border-dtsc-border p-3">
-  <summary className="cursor-pointer font-semibold">{t("actionPreparation")}</summary>
+  <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold focus-visible:outline focus-visible:outline-2"><StudioSectionLabel kind="action">{t("actionPreparation")}</StudioSectionLabel></summary>
   <p className="my-2 text-xs text-dtsc-muted">{t("reviewFirstOnlyExplicitApprovalCreatesAPersonalTaskInternalRequestDraftOrPhysicalMeetingWithoutInvitees")}</p>
   <fieldset disabled={disabled||busy||Boolean(pending)} className="grid gap-2 text-sm">
     <label className="grid gap-1">{t("actionType")}<select value={code} className={field} onChange={e=>change(setCode,e.target.value as EnterpriseActionCode)}><option value="ERP_TASK_CREATE">{t("taskForMyself")}</option><option value="ERP_MEETING_CREATE">{t("physicalMeetingWithoutInvitees")}</option><option value="ERP_INTERNAL_REQUEST_DRAFT_CREATE">{t("internalRequestDraft")}</option></select></label>
