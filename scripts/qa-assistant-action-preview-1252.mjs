@@ -31,3 +31,10 @@ revokeDuringPreview=true;assert.equal((await call()).status,403);revokeDuringPre
 const req=await (await call({...payload,toolCode:"ERP_INTERNAL_REQUEST_DRAFT_CREATE",arguments:{...args,requestType:"FOLLOW_UP"}})).json();
 assert.equal(req.preview.intendedStatus,"DRAFT");assert.equal(req.preview.submitsForApproval,false);
 console.log("QA #1252 action preview handler: 16 assertions PASS (fixture authorization boundaries; no execution)");
+
+const meeting={title:"QA meeting",description:"Agenda",startAt:"2027-01-05T09:00:00+01:00",endAt:"2027-01-05T10:00:00+01:00",physicalLocation:"QA room"};
+const meetingPreview=await call({...payload,toolCode:"ERP_MEETING_CREATE",arguments:meeting});
+assert.equal(meetingPreview.status,200);assert.equal((await meetingPreview.json()).preview.intendedStatus,"SCHEDULED");
+assert.equal((await call({...payload,toolCode:"ERP_MEETING_CREATE",arguments:{...meeting,endAt:meeting.startAt}})).status,400);
+assert.equal((await call({...payload,toolCode:"ERP_MEETING_CREATE",arguments:{...meeting,participants:["other"]}})).status,400);
+console.log("QA #1252 meeting preview strict input PASS");

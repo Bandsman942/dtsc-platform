@@ -114,6 +114,20 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   expect(requestPending.status()).toBe(201);
   const requestReceipt=await owner.request.post(approvalUrl,{headers,data:{...requestAction,command:"execute",confirmationId:(await requestPending.json()).confirmationId}});
   expect(requestReceipt.status()).toBe(200);expect((await requestReceipt.json()).result.status).toBe("DRAFT");
+  await db.enterpriseModule.upsert({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"MEETINGS"}},update:{isEnabled:true},create:{organizationId:org,moduleCode:"MEETINGS",labelFr:"Réunions QA",labelEn:"QA meetings",moduleCategory:"OPERATIONS",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
+  const meetingAction={messageId:message.id,toolCode:"ERP_MEETING_CREATE",arguments:{title:"QA1252 meeting "+message.id,description:"Synthetic QA physical meeting",startAt:"2027-01-05T09:00:00+01:00",endAt:"2027-01-05T10:00:00+01:00",physicalLocation:"QA room"}};
+  expect((await owner.request.post(approvalUrl,{headers,data:{...meetingAction,command:"prepare",arguments:{...meetingAction.arguments,participants:["outsider"]}}})).status()).toBe(400);
+  const meetingPending=await owner.request.post(approvalUrl,{headers,data:{...meetingAction,command:"prepare"}});
+  expect(meetingPending.status(),await meetingPending.text()).toBe(201);
+  expect(await db.enterpriseMeeting.count({where:{organizationId:org,title:meetingAction.arguments.title}})).toBe(0);
+  const meetingId=(await meetingPending.json()).confirmationId;
+  const meetingResult=await owner.request.post(approvalUrl,{headers,data:{...meetingAction,command:"execute",confirmationId:meetingId}});
+  expect(meetingResult.status(),await meetingResult.text()).toBe(200);
+  const createdMeeting=(await meetingResult.json()).result;
+  expect(createdMeeting.status).toBe("SCHEDULED");
+  const savedMeeting=await db.enterpriseMeeting.findUniqueOrThrow({where:{id:createdMeeting.entityId},include:{participants:true}});
+  expect(savedMeeting.participants).toEqual([]);expect(savedMeeting.physicalLocation).toBe("QA room");
+  expect((await (await owner.request.post(approvalUrl,{headers,data:{...meetingAction,command:"execute",confirmationId:meetingId}})).json()).replayed).toBe(true);
   const page=await owner.newPage();
   try{
     await page.setViewportSize({width:390,height:844});
@@ -143,7 +157,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   expect((await submit("prepare")).status()).toBe(403);
   expect(await db.enterpriseTask.count({where:{organizationId:org,title:"QA task"}})).toBe(0);
  }finally{
-  if(message){await db.enterpriseTask.deleteMany({where:{organizationId:org,title:{in:["QA1252 approved "+message.id,"QA1252 UI "+message.id]}}});await db.enterpriseRequest.deleteMany({where:{organizationId:org,title:"QA1252 request "+message.id}});await db.aiToolExecution.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.aiToolConfirmation.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.enterpriseAiMessage.deleteMany({where:{id:message.id}});}
+  if(message){await db.enterpriseMeeting.deleteMany({where:{organizationId:org,title:"QA1252 meeting "+message.id}});await db.enterpriseTask.deleteMany({where:{organizationId:org,title:{in:["QA1252 approved "+message.id,"QA1252 UI "+message.id]}}});await db.enterpriseRequest.deleteMany({where:{organizationId:org,title:"QA1252 request "+message.id}});await db.aiToolExecution.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.aiToolConfirmation.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.enterpriseAiMessage.deleteMany({where:{id:message.id}});}
   if(conversation)await db.enterpriseAiConversation.deleteMany({where:{id:conversation.id}});
   await owner.close();await outsider.close();await db.$disconnect();
  }

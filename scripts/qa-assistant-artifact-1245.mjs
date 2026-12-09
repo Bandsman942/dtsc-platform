@@ -292,3 +292,14 @@ assert.deepEqual(importedSheets[0].rows[0], [
 assert.deepEqual(importedSheets[1].rows[0][0], { kind: "text", value: "0012" });
 await assert.rejects(importArtifactWorkbookXlsx(sourceBytes.slice(0, sourceBytes.byteLength - 17)));
 console.log("QA #1246 XLSX import preserves bounded native values, isolates links and rejects truncated archives.");
+
+const boundedForm=(kind,answer,constraints)=>({title:"Bounds",description:"QA",fields:[{id:"f1",label:"Value",kind,required:true,options:[],answer,constraints}]});
+assert.equal(artifactFormSchema.safeParse(boundedForm("number","9007199254740992.000001",{minimum:"9007199254740992.000001",maximum:"9007199254740992.000002"})).success,true);
+assert.equal(artifactFormSchema.safeParse(boundedForm("number","9007199254740992.000000",{minimum:"9007199254740992.000001"})).success,false);
+assert.equal(artifactFormSchema.safeParse(boundedForm("number","-2",{minimum:"-1",maximum:"0"})).success,false);
+assert.equal(artifactFormSchema.safeParse(boundedForm("number","",{minimum:"2",maximum:"1"})).success,false);
+assert.equal(artifactFormSchema.safeParse(boundedForm("date","2028-02-29",{minimum:"2028-02-01",maximum:"2028-03-01"})).success,true);
+assert.equal(artifactFormSchema.safeParse(boundedForm("date","2027-02-28",{minimum:"2027-02-29"})).success,false);
+assert.equal(artifactFormSchema.safeParse(boundedForm("text","abc",{maxLength:2})).success,false);
+assert.equal(artifactFormSchema.safeParse(boundedForm("boolean","yes",{maximum:"1"})).success,false);
+console.log("QA #1252 exact private form constraints: 8 assertions PASS");

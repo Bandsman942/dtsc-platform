@@ -49,7 +49,9 @@ export function privateEvidenceCountChart(evidence:Evidence){
 /** CSV contains only the validated aggregate view, never arbitrary raw ERP fields.
  * Exact decimal strings are written verbatim; import the value column as text
  * in Excel if more than 15 significant digits are required. */
-export function privateEvidenceCsv(steps: readonly unknown[], historical: boolean) {
+export function filterPrivateEvidenceRows(rows:MetricRow[],unit:string){return unit?rows.filter(row=>row.unit===unit):rows;}
+export function privateEvidenceUnits(steps:readonly unknown[]){return [...new Set(steps.flatMap(step=>{const parsed=parsePrivateReportEvidence(step);return parsed?privateEvidenceRows(parsed.evidence).map(row=>row.unit):[];}))].sort();}
+export function privateEvidenceCsv(steps: readonly unknown[], historical: boolean,unit="") {
  const quote=(value:string)=>'"'+value.replace(/"/g,'""')+'"';
  const text=(value:string)=>quote(/^[\s\uFEFF]*[=+\-@\t\r\n]/.test(value)?"'"+value:value);
  const rows=[["source","audit_id","as_of","reader_status","historical","metric","unit","decimal_value","value_status","provenance"].map(quote).join(",")];
@@ -57,7 +59,8 @@ export function privateEvidenceCsv(steps: readonly unknown[], historical: boolea
   const parsed=parsePrivateReportEvidence(step);
   if(!parsed){rows.push(["","","","UNAVAILABLE",String(historical),"","","","UNAVAILABLE",""].map(text).join(","));continue;}
   const {auditId,evidence}=parsed;
-  const metrics=privateEvidenceRows(evidence);
+  const metrics=filterPrivateEvidenceRows(privateEvidenceRows(evidence),unit);
+  if(unit&&!metrics.length)continue;
   for(const row of metrics.length?metrics:[{metric:"",unit:"",value:null}]){
    const value=row.value!==null&&/^-?\d+(?:\.\d+)?$/.test(row.value)?row.value:null;
    rows.push([text(evidence.toolCode),text(auditId),text(evidence.asOf),text(evidence.readerStatus),quote(String(historical)),text(row.metric),text(row.unit),quote(value??""),quote(value===null?"UNAVAILABLE":"REPORTED"),text(JSON.stringify(evidence.data.provenance))].join(","));

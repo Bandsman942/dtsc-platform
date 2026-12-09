@@ -6,6 +6,10 @@ import { isValidEnterpriseActivityCivilDate } from "../enterprise/enterprise-act
 const line = (max: number) => z.string().min(1).max(max).refine(value => Boolean(value.trim()) && !/[\u0000-\u001f\u007f]/.test(value));
 export const ARTIFACT_FORM_KINDS = ["text", "paragraph", "choice", "boolean", "number", "date", "rating"] as const;
 
+const decimalPattern=/^-?(?:0|[1-9]\d{0,15})(?:\.\d{1,6})?$/;
+// Exact scaled integer; never compare business decimals through Number.
+function decimalOrder(value:string){const [whole,fraction=""]=value.replace(/^-/,"").split(".");const scaled=BigInt(whole)*BigInt(1000000)+BigInt(fraction.padEnd(6,"0"));return value.startsWith("-")?-scaled:scaled;}
+const constraints=z.strictObject({minimum:z.string().max(24).optional(),maximum:z.string().max(24).optional(),maxLength:z.number().int().min(1).max(1000).optional()});
 const field = z.strictObject({
   id: z.string().regex(/^f[1-9]\d{0,3}$/),
   label: line(120),
@@ -13,7 +17,20 @@ const field = z.strictObject({
   required: z.boolean(),
   options: z.array(line(100)).max(8),
   answer: z.string().max(1000).refine(value => !value.includes("\u0000")),
-}).refine(({ kind, options, answer }) => {
+  constraints: constraints.optional(),
+}).refine(({ kind, options, answer, constraints }) => {
+  if(constraints){
+    const {minimum,maximum,maxLength}=constraints;
+    if(maxLength!==undefined){if(!["text","paragraph"].includes(kind)||maxLength>(kind==="text"?250:1000)||answer.length>maxLength)return false;}
+    if(minimum!==undefined||maximum!==undefined){
+      if(kind!=="number"&&kind!=="date")return false;
+      const valid=(v:string)=>kind==="number"?decimalPattern.test(v):isValidEnterpriseActivityCivilDate(v);
+      if([minimum,maximum,...(answer?[answer]:[])].some(v=>v!==undefined&&!valid(v)))return false;
+      const compare=(a:string,b:string)=>kind==="number"?decimalOrder(a)<decimalOrder(b):a<b;
+      if(minimum!==undefined&&maximum!==undefined&&compare(maximum,minimum))return false;
+      if(answer&&((minimum!==undefined&&compare(answer,minimum))||(maximum!==undefined&&compare(maximum,answer))))return false;
+    }
+  }
   if (kind === "choice") {
     return options.length >= 2 && new Set(options).size === options.length && (!answer || options.includes(answer));
   }
@@ -58,8 +75,8 @@ export function exportArtifactFormAnswers(version: ArtifactVersion) {
     forms: locateArtifactForms(version.content).map(({ form }) => ({
       title: form.title,
       complete: artifactFormComplete(form),
-      fields: form.fields.map(({ id, label, kind, required, answer }) => ({
-        id, label, kind, required,
+      fields: form.fields.map(({ id, label, kind, required, answer, constraints }) => ({
+        id, label, kind, required, ...(constraints?{constraints}:{}),
         answer: answer.trim() ? answer : null,
       })),
     })),

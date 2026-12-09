@@ -6,7 +6,7 @@ import type { AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import { enterpriseActionModules, enterpriseActionPreview, enterpriseActionInputs, enterpriseActionOutput, type EnterpriseActionCode } from "@/lib/ai/tools/enterprise-action-contract";
 import { getEnterpriseAiAccess } from "@/lib/enterprise-ai/access";
 import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
-import { createEnterpriseTaskInTransaction, createEnterpriseRequestInTransaction } from "@/lib/enterprise/core-v2/service";
+import { createEnterpriseMeetingInTransaction, createEnterpriseTaskInTransaction, createEnterpriseRequestInTransaction } from "@/lib/enterprise/core-v2/service";
 import { prisma } from "@/lib/prisma";
 
 async function actionOrganization(code: EnterpriseActionCode, context: AiToolRuntimeContext) {
@@ -51,6 +51,11 @@ async function applyEnterpriseActionInTransaction(tx: Prisma.TransactionClient, 
         assignedToUserId: context.userId, dueAt: input.dueAt ? new Date(input.dueAt) : null,
       });
       return enterpriseActionOutput.parse({ entityType: "EnterpriseTask", entityId: row.id, status: row.status, revision: row.revision });
+    }
+    if(code==="ERP_MEETING_CREATE"){
+      const input=enterpriseActionInputs.ERP_MEETING_CREATE.parse(args);
+      const row=await createEnterpriseMeetingInTransaction(tx,organizationId,context.userId,{title:input.title,agenda:input.description,startAt:new Date(input.startAt),endAt:new Date(input.endAt),locationMode:"PHYSICAL",physicalLocation:input.physicalLocation,participants:[]});
+      return enterpriseActionOutput.parse({entityType:"EnterpriseMeeting",entityId:row.id,status:row.status,revision:row.revision});
     }
     const input = enterpriseActionInputs.ERP_INTERNAL_REQUEST_DRAFT_CREATE.parse(args);
     const row = await createEnterpriseRequestInTransaction(tx, organizationId, context.userId, {

@@ -32,7 +32,7 @@ try{
  await prisma.enterpriseAiSetting.create({data:{organizationId:org.id,enabled:true,allowActionDrafts:true}});
  plan=await prisma.billingPlan.findUniqueOrThrow({where:{slug:"org-premium"}});
  await prisma.organizationSubscription.create({data:{organizationId:org.id,planId:plan.id,status:"ACTIVE",startedAt:new Date(Date.now()-60000),expiresAt:new Date(Date.now()+86400000)}});
- for(const moduleCode of ["AI_ASSISTANT","TASKS_OPERATIONS","INTERNAL_REQUESTS"])await prisma.enterpriseModule.create({data:{organizationId:org.id,moduleCode,labelFr:moduleCode,labelEn:moduleCode,moduleCategory:"QA",isEnabled:true,requiresPlanLevel:"BUSINESS"}});
+ for(const moduleCode of ["AI_ASSISTANT","TASKS_OPERATIONS","INTERNAL_REQUESTS","MEETINGS"])await prisma.enterpriseModule.create({data:{organizationId:org.id,moduleCode,labelFr:moduleCode,labelEn:moduleCode,moduleCategory:"QA",isEnabled:true,requiresPlanLevel:"BUSINESS"}});
  assistant=await prisma.enterpriseAiAssistant.create({data:{organizationId:org.id}});
  conversation=await prisma.enterpriseAiConversation.create({data:{organizationId:org.id,assistantId:assistant.id,userId:user.id}});
  const ctx={userId:user.id,organizationId:org.id,conversationId:conversation.id,turnId:randomUUID(),session:{activeContext:"ORGANIZATION",activeOrganizationId:org.id,userId:user.id}};
@@ -68,6 +68,23 @@ try{
  assert.equal(replay.replayed,true);
  assert.equal(await count(),2);
  assert.equal(await receipts(),3);
+ const meetingCtx={...ctx,turnId:randomUUID()},meetingArgs={title:"QA physical meeting",description:"Synthetic physical meeting without invitees",startAt:"2027-01-05T09:00:00+01:00",endAt:"2027-01-05T10:00:00+01:00",physicalLocation:"QA room"};
+ assert.equal(enterpriseActionInputs.ERP_MEETING_CREATE.safeParse({...meetingArgs,endAt:meetingArgs.startAt}).success,false);
+ assert.equal(enterpriseActionInputs.ERP_MEETING_CREATE.safeParse({...meetingArgs,participants:[{userId:"other"}]}).success,false);
+ const m=await confirm("ERP_MEETING_CREATE",meetingArgs,meetingCtx);
+ const meetingCount=()=>prisma.enterpriseMeeting.count({where:{organizationId:org.id}});
+ failReceipt=true;await assert.rejects(execute("ERP_MEETING_CREATE",meetingArgs,meetingCtx,m.id),/QA_RECEIPT_FAILURE/);failReceipt=false;
+ assert.equal(await meetingCount(),0);
+ assert.equal((await prisma.aiToolConfirmation.findUniqueOrThrow({where:{id:m.id}})).status,"CONFIRMED");
+ const meeting=await execute("ERP_MEETING_CREATE",meetingArgs,meetingCtx,m.id);
+ assert.equal(meeting.result.status,"SCHEDULED");
+ const row=await prisma.enterpriseMeeting.findUniqueOrThrow({where:{id:meeting.result.entityId},include:{participants:true}});
+ assert.equal(row.organizerUserId,user.id);assert.equal(row.locationMode,"PHYSICAL");assert.equal(row.physicalLocation,meetingArgs.physicalLocation);assert.deepEqual(row.participants,[]);
+ assert.equal((await execute("ERP_MEETING_CREATE",meetingArgs,meetingCtx,m.id)).replayed,true);assert.equal(await meetingCount(),1);
+ await prisma.enterpriseModule.update({where:{organizationId_moduleCode:{organizationId:org.id,moduleCode:"MEETINGS"}},data:{isEnabled:false}});
+ await assert.rejects(execute("ERP_MEETING_CREATE",meetingArgs,meetingCtx,m.id),/ENTERPRISE_ACTION_ACCESS_REVOKED/);
+ console.log("QA #1252 meeting: canonical validation, no invitees, rollback, single effect, replay and revoked module PASS");
+
  allowed=false;await assert.rejects(execute("ERP_TASK_CREATE",args,ctx,c.id),/ENTERPRISE_ACTION_AI_ACCESS_DENIED/);allowed=true;
  await prisma.enterpriseModule.update({where:{organizationId_moduleCode:{organizationId:org.id,moduleCode:"TASKS_OPERATIONS"}},data:{isEnabled:false}});
  await assert.rejects(execute("ERP_TASK_CREATE",args,ctx,c.id),/ENTERPRISE_ACTION_ACCESS_REVOKED/);

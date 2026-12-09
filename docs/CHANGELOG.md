@@ -2,7 +2,9 @@
 
 - Studio compact, reprise privée des brouillons, formatage multi-paragraphes et tableur interactif.
 - Recherche ERP privée à dix sources, projections financières autorisées et Radar à la demande.
-- Profils métier en lecture seule et préparation/confirmation explicite des deux actions ERP limitées à tâche personnelle et brouillon de demande.
+- Profils métier en lecture seule et confirmation explicite : tâche personnelle, brouillon de demande et réunion physique sans invités.
+- Dictionnaires FR/EN partagés pour la confirmation, le Radar et la recherche ERP ; toasts métier, filtre d’affichage par devise/effectif et export CSV correspondant.
+- Formulaires : bornes numériques exactes, dates minimales/maximales et longueur maximale facultative, rétrocompatibles.
 - Vérification transactionnelle des droits, de l’expiration, de l’idempotence et du reçu ; aucun paiement, notification ou soumission automatique.
 - Candidat non certifié intégralement : autres adaptateurs et fonctions avancées selon le périmètre #1252, CI distante et OWNER_E2E obligatoires.
 

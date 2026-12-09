@@ -39,3 +39,10 @@ assert.match(csv,/"true"/);
 assert.doesNotMatch(csv,/secret|not an evidence field/);
 assert.ok(csv.startsWith("\uFEFF"));
 console.log("QA #1252 aggregate CSV: 6 assertions PASS");
+
+const {privateEvidenceUnits,filterPrivateEvidenceRows}=await import("../lib/ai/assistant-private-research-view.ts");
+assert.deepEqual(privateEvidenceUnits([step,{status:"unavailable"}]),["CDF","USD"]);
+assert.deepEqual(filterPrivateEvidenceRows(privateEvidenceRows(parsed.evidence),"USD"),[{metric:"outstandingAmount",unit:"USD",value:null}]);
+const filtered=privateEvidenceCsv([step],false,"CDF");assert.ok(filtered.includes("9007199254740992.01"));assert.ok(!filtered.includes("\"USD\""));
+assert.ok(!privateEvidenceCsv([step],false,"EUR").includes("outstandingAmount"));
+console.log("QA #1252 BI display unit filter and matching CSV PASS");

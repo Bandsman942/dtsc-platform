@@ -312,8 +312,12 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await formEditor.getByRole("button", { name: /Ajouter un champ|Add field/ }).click();
       await formEditor.locator('[data-artifact-form-label="1"]').fill("QA decimal");
       await formEditor.getByRole("combobox").nth(1).selectOption("number");
+      await formEditor.getByLabel(/Minimum/).fill("9007199254740992.000001");
+      await formEditor.getByLabel("Maximum (optional)",{exact:true}).or(formEditor.getByLabel("Maximum (facultatif)",{exact:true})).fill("9007199254740992.000002");
       await formEditor.getByRole("button",{name:/^(Remplissage|Fill)$/}).click();
       await formEditor.locator("[data-artifact-form-answer=\"0\"]").fill("QA1245 exact answer");
+      await formEditor.locator('[data-artifact-form-answer="1"]').fill("9007199254740992,000000");
+      await expect(formEditor.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/})).toBeDisabled();
       await formEditor.locator('[data-artifact-form-answer="1"]').fill("9007199254740992,000001");
       await formEditor.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
       await expect(page.locator("[data-artifact-content]")).toHaveValue(/QA1245 exact answer/);
@@ -324,6 +328,7 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       const savedResponses = JSON.parse(await (await import("node:fs/promises")).readFile(await (await formDownload).path(), "utf8"));
       expect(savedResponses.revision).toBe(9);
       expect(savedResponses.forms[0].fields[1].answer).toBe("9007199254740992.000001");
+      expect(savedResponses.forms[0].fields[1].constraints).toEqual({minimum:"9007199254740992.000001",maximum:"9007199254740992.000002"});
       await page.reload();await page.locator("[data-assistant-artifact-open]").click();
       const reopenedForm=page.locator("[data-artifact-form-editor]");await reopenedForm.locator("summary").click();await reopenedForm.getByRole("button",{name:/Ouvrir le formulaire|Open form/}).click();
       await expect(reopenedForm.locator("[data-artifact-form-answer=\"0\"]")).toHaveValue("QA1245 exact answer");

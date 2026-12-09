@@ -21,3 +21,10 @@
 - PASS: Prisma generate, type-check, lint, regression, clean build 218/218, source routing and Next traces.
 - PASS: QA1252 authenticated safety + mobile action approval, QA1244 rich responses, QA1245 Studio, QA1255 mobile geometry. Four scenarios, isolated synthetic accounts only.
 - NOT_EXECUTED: full remote CI, live provider, production measurements and OWNER_E2E. The full checklist above remains open where only partial coverage exists.
+
+### Extension v18 — recette complémentaire
+- Action « Réunion physique sans invités » : saisir titre, description, dates/heures locales et lieu ; contrôler l'aperçu, annuler ou confirmer. La réunion est planifiée par le service ERP Core v2, avec l'organisateur courant et aucun invité. Aucun groupe/appel/lien externe ni invitation automatique ; ces fonctions restent hors de cet adaptateur limité. Vérifier dans Réunions, puis contrôler le reçu et le rejeu.
+- BI : sélectionner une devise ou les effectifs dans le résultat. Le filtre ne change pas la requête ni les agrégats serveur ; le CSV reprend les lignes affichées, le JSON complet conserve les preuves validées. Les sources indisponibles restent signalées, les montants absents ne deviennent pas zéro.
+- Formulaires : configurer les minimum/maximum pour nombre ou date, ou longueur maximale pour texte/paragraphe ; vérifier les réponses hors limites puis sauvegarder la version. Bornes numériques exactes jusqu'à 16 chiffres entiers et 6 décimales, dates civiles valides. Les contraintes sont privées et exportées avec les réponses.
+- EN: choose a physical meeting with no invitees; inspect, cancel or explicitly confirm the exact time/place. Filter visible BI result rows by currency/count (CSV matches; full JSON is separate). Set optional numeric/date bounds or maximum text length in form design, then validate and save the version.
+- v18 local evidence: Prisma generation, final type-check, lint and regression (see correction boundary in changelog), clean build result 218/218, routing checks, QA1252/1244/1245/1255 pass. Neither this targeted acceptance nor the v17 remote CI substitutes for all original issue criteria.
