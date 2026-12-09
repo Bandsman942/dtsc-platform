@@ -14,7 +14,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   for(const [ctx,email,password,organizationId] of [[owner,process.env.E2E_ADMIN_EMAIL,process.env.E2E_ADMIN_PASSWORD,org],[outsider,process.env.E2E_USER_EMAIL,process.env.E2E_USER_PASSWORD,""]]){
    if(!email?.endsWith("@example.test"))throw Error("Synthetic test user required");
    const login=await ctx.request.post(base+"/api/auth/sign-in",{headers,data:{email,password,organizationId,next:"/dashboard"}});
-   expect(login.ok()).toBeTruthy();expect((await login.json()).ok).toBe(true);
+   expect(login.ok(),`Synthetic sign-in HTTP ${login.status()}`).toBeTruthy();expect((await login.json()).ok).toBe(true);
   }
   const profileResponse=await owner.request.get(base+"/api/ai/agent/context");
   expect(profileResponse.ok()).toBeTruthy();
