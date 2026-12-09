@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 import { requireOrganizationWideAiFinanceScope } from "@/lib/ai/tools/finance-site-scope";
 
-type FinanceReadArgs = { periodDays?: number; limit?: number };
+type FinanceReadArgs = { periodDays?: number; limit?: number; siteId?:string };
 type FinanceToolResult = {
   toolName: FinanceAiToolCode;
   label: string;
@@ -293,10 +293,16 @@ async function cash(context: AiToolRuntimeContext, organizationId: string, toolN
   const { limit, start, end } = windowFor(args);
   const result = await prisma.$transaction(async (tx) => {
     const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "CLOSE_CASH", tx);
+    if(args.siteId!==undefined){
+      if(!/^[a-zA-Z0-9_-]{1,128}$/.test(args.siteId)||visibleSites!==null&&!visibleSites.includes(args.siteId))throw Error("RETAIL_SITE_ACCESS_DENIED");
+      const site=await tx.enterpriseSite.findFirst({where:{id:args.siteId,organizationId,status:"ACTIVE",archivedAt:null},select:{id:true}});
+      if(!site)throw Error("RETAIL_SITE_ACCESS_DENIED");
+    }
+    const selectedSites=args.siteId?[args.siteId]:visibleSites;
     const where: Prisma.EnterpriseCashSessionWhereInput = {
       organizationId,
       openedAt: { gte: start, lte: end },
-      ...(visibleSites !== null ? { siteId: { in: visibleSites } } : {}),
+      ...(selectedSites !== null ? { siteId: { in: selectedSites } } : {}),
     };
     const [sessions, sessionAnalytics] = await Promise.all([
       tx.enterpriseCashSession.findMany({
@@ -314,7 +320,7 @@ async function cash(context: AiToolRuntimeContext, organizationId: string, toolN
     ]);
 
     // Shared accounts may include legacy movements from outside these sessions.
-    if (visibleSites !== null) {
+    if (selectedSites !== null) {
       return { scope: "AUTHORIZED_SITES", sessions, sessionAnalytics, accounts: null, flow: null };
     }
 
@@ -330,7 +336,7 @@ async function cash(context: AiToolRuntimeContext, organizationId: string, toolN
   const summary = result.scope === "AUTHORIZED_SITES"
     ? `${result.sessionAnalytics.metrics.total} session(s) sur les boutiques autorisées. Les soldes de comptes partagés ne sont pas disponibles à ce périmètre.`
     : count ? "Positions de caisse et Mobile Money, sessions et écarts regroupés par devise." : "Aucune donnée de caisse active.";
-  return output(toolName, count, summary, { ...result, periodStart: start, periodEnd: end });
+  return output(toolName, count, summary, { ...result, siteId:args.siteId??null, periodStart: start, periodEnd: end, provenance:{sources:["EnterpriseCashSession","EnterpriseCashMovement"],dateField:"openedAt",aggregateScope:"ALL_FILTERED_ROWS",movementMeaning:"ALL_MOVEMENTS_OF_SELECTED_SESSIONS",varianceStatus:"CLOSED",closingBalancesAreSnapshots:true} });
 }
 
 async function bank(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
@@ -530,6 +536,7 @@ export async function runFinanceReadToolData(input: {
 }): Promise<FinanceToolResult> {
   const organizationId = requireOrganization(input.context);
   const args = input.args || {};
+  if(args.siteId!==undefined&&input.toolName!=="FINANCE_CASH_READ")throw Error("INVALID_SITE_FILTER");
   if (input.toolName !== "FINANCE_RECEIVABLES_READ" && input.toolName !== "FINANCE_PAYMENTS_READ" && input.toolName !== "FINANCE_CASH_READ" && input.toolName !== "FINANCE_ASSETS_READ" && input.toolName !== "FINANCE_TREASURY_READ" && input.toolName !== "FINANCE_INVENTORY_READ") {
     await requireOrganizationWideAiFinanceScope(organizationId, input.context.userId);
   }

@@ -201,6 +201,16 @@ try {
       args: { periodDays: 2, limit: 1 },
     });
     const cash = await run();
+    const bySite=(siteId)=>runFinanceReadToolData({toolName:"FINANCE_CASH_READ",context:{organizationId:own.id,userId:user.id,session:{userId:user.id,activeOrganizationId:own.id,activeContext:"ORGANIZATION"}},args:{periodDays:2,limit:1,siteId}});
+    const localCash=await bySite(shop.id);
+    assert.equal(localCash.data.siteId,shop.id);
+    assert.deepEqual(localCash.data.sessionAnalytics,cash.data.sessionAnalytics);
+    assert.equal(localCash.data.accounts,null);
+    const cashEvidence=privateResearchEvidence("FINANCE_CASH_READ",localCash);
+    assert.ok(cashEvidence);assert.equal("sessions" in cashEvidence.data,false);assert.equal("accounts" in cashEvidence.data,false);assert.equal("flow" in cashEvidence.data,false);
+    await assert.rejects(bySite(otherShop.id),/RETAIL_SITE_ACCESS_DENIED/);
+    await assert.rejects(bySite(foreignShop.id),/RETAIL_SITE_ACCESS_DENIED/);
+    await assert.rejects(bySite("unknown"),/RETAIL_SITE_ACCESS_DENIED/);
     assert.equal(cash.data.scope, "AUTHORIZED_SITES");
     assert.equal(cash.data.accounts, null);
     assert.equal(cash.data.flow, null);
@@ -539,10 +549,15 @@ try {
     assert.equal(await privateResearchScopeStamp(context,"ERP_RETAIL_POS_READ",otherShop.id),null);
     assert.equal(await privateResearchScopeStamp(context,"ERP_RETAIL_POS_READ",foreignShop.id),null);
     assert.equal(await privateResearchScopeStamp(context,"ERP_RETAIL_POS_READ","unknown-site"),null);
+    assert.ok(await privateResearchScopeStamp(context,"FINANCE_CASH_READ",shop.id));
+    assert.equal(await privateResearchScopeStamp(context,"FINANCE_CASH_READ",otherShop.id),null);
     const privateStamp = await privateResearchScopeStamp(context, "FINANCE_RECEIVABLES_READ");
     assert.ok(privateStamp);
     await tx.enterpriseRetailSiteAssignment.update({ where: { id: grant.id }, data: { isActive: false } });
     assert.equal(await privateResearchScopeStamp(context,"ERP_RETAIL_POS_READ",shop.id),null);
+    assert.equal(await privateResearchScopeStamp(context,"FINANCE_CASH_READ",shop.id),null);
+    await assert.rejects(bySite(shop.id),/RETAIL_SITE_ACCESS_DENIED/);
+    console.log("QA #1258 cash BI selected site, exact full aggregate, privacy, foreign denial and revocation PASS");
     const revokedPrivateStamp = await privateResearchScopeStamp(context, "FINANCE_RECEIVABLES_READ");
     assert.notEqual(revokedPrivateStamp, privateStamp);
     assert.equal((await researchRequest("GET")).status,403);

@@ -51,6 +51,10 @@ const financeReadInputSchema = z.object({
   limit: z.number().int().min(1).max(25).optional(),
 }).strict();
 
+const cashSiteIdSchema=z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/);
+const cashReadInputSchema=financeReadInputSchema.extend({siteId:cashSiteIdSchema.optional()});
+const cashReadInputJsonSchema={...FINANCE_READ_INPUT_JSON_SCHEMA,properties:{...FINANCE_READ_INPUT_JSON_SCHEMA.properties,siteId:{type:"string",minLength:1,maxLength:128,pattern:"^[a-zA-Z0-9_-]+$"}}} as const;
+
 const financeReadOutputSchema = z.object({
   toolName: z.string().min(1),
   label: z.string().min(1),
@@ -64,7 +68,7 @@ export const FINANCE_AI_TOOL_DEFINITIONS: AiToolDefinition[] = FINANCE_AI_TOOL_S
   code: spec.code,
   labelKey: `ai.tools.finance.${spec.code}.label`,
   descriptionKey: spec.description,
-  inputSchema: FINANCE_READ_INPUT_JSON_SCHEMA,
+  inputSchema: spec.code==="FINANCE_CASH_READ"?cashReadInputJsonSchema:FINANCE_READ_INPUT_JSON_SCHEMA,
   outputSchema: FINANCE_READ_OUTPUT_JSON_SCHEMA,
   contexts: ["ORGANIZATION"],
   requiredModuleCodes: [spec.moduleCode],
@@ -76,8 +80,8 @@ export const FINANCE_AI_TOOL_DEFINITIONS: AiToolDefinition[] = FINANCE_AI_TOOL_S
 }));
 
 export const FINANCE_AI_TOOL_INPUT_SCHEMAS = Object.fromEntries(
-  FINANCE_AI_TOOL_CODES.map((code) => [code, financeReadInputSchema]),
-) as Record<FinanceAiToolCode, typeof financeReadInputSchema>;
+  FINANCE_AI_TOOL_CODES.map((code) => [code, code==="FINANCE_CASH_READ"?cashReadInputSchema:financeReadInputSchema]),
+) as Record<FinanceAiToolCode, typeof financeReadInputSchema | typeof cashReadInputSchema>;
 
 export const FINANCE_AI_TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
   FINANCE_AI_TOOL_CODES.map((code) => [code, financeReadOutputSchema]),

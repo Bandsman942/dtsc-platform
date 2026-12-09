@@ -1,6 +1,7 @@
 ## 2026-12-09 — v1.27.5 — Studio privé #1258 (candidat)
 
 - Incrément 1 : édition par blocs (déplacement/duplication), signature textuelle des présentations dans le PPTX natif, formulaires privés e-mail/heure/choix multiples, aide et progression.
+- Incrément 2 : BI privée des sessions de caisse avec filtre boutique vérifié, agrégats canoniques, provenance et export enrichi ; tests PostgreSQL et HTTP.
 - Voir docs/changelog/2026-12-09-studio-1258-candidate.md. Périmètre #1258 non clôturé, aucun déploiement.
 
 ## 2026-12-09 — v1.27.4 — Vérité des releases IA #1259 (candidat)
