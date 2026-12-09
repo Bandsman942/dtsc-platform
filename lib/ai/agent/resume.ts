@@ -181,7 +181,7 @@ export async function resumeAiAgentRun(input: {
     ];
     const requestedModel = preference?.modelOverride || user.preferredModel || undefined;
     const governance = await getAiPlatformPolicy();
-    const instructions = `${DTSC_SYSTEM_PROMPT}\n\n${buildLanguageInstruction(locale)}\n\nChatbot Agent PERSONNEL: aucune lecture de données ERP. ${governance.assistantSettings.generalKnowledgeEnabled ? "Tu peux répondre aux questions de culture générale." : "Concentre-toi sur DTSC."} ${governance.assistantSettings.generalGuidance}\n\nReprise d'un run agent DTSC après confirmation structurelle. Le résultat d'outil fourni est canonique et déjà exécuté; ne redemande jamais la même mutation sans nouveau besoin explicite.`;
+    const instructions = `${DTSC_SYSTEM_PROMPT}\n\n${await buildLanguageInstruction(locale)}\n\nChatbot Agent PERSONNEL: aucune lecture de données ERP. ${governance.assistantSettings.generalKnowledgeEnabled ? "Tu peux répondre aux questions de culture générale." : "Concentre-toi sur DTSC."} ${governance.assistantSettings.generalGuidance}\n\nReprise d'un run agent DTSC après confirmation structurelle. Le résultat d'outil fourni est canonique et déjà exécuté; ne redemande jamais la même mutation sans nouveau besoin explicite.`;
     const conversationId = run.conversationId;
     prepared = {
       locale,
@@ -239,7 +239,7 @@ export async function resumeAiAgentRun(input: {
       ...resumedToolMessages,
     ];
     const requestedModel = preference?.modelOverride || undefined;
-    const instructions = `${baseInstructions}\n\n${buildLanguageInstruction(locale)}\n\nPréférences de cette conversation:\n${preferenceInstructions}\n\nReprise d'un run agent DTSC après confirmation structurelle. Le résultat d'outil est canonique et déjà exécuté.`;
+    const instructions = `${baseInstructions}\n\n${await buildLanguageInstruction(locale)}\n\nPréférences de cette conversation:\n${preferenceInstructions}\n\nReprise d'un run agent DTSC après confirmation structurelle. Le résultat d'outil est canonique et déjà exécuté.`;
     const enterpriseConversationId = conversation.id;
     prepared = {
       locale,

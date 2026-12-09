@@ -250,7 +250,7 @@ export async function POST(req: Request) {
       customInstructions: preference?.customInstructions,
     });
     const governance = await getAiPlatformPolicy();
-    const instructions = `${baseInstructions}\n\n${buildLanguageInstruction(locale)}\n\n${governance.assistantSettings.enterpriseGuidance ? `Orientation éditoriale DTSC (ne modifie aucune permission métier) : ${governance.assistantSettings.enterpriseGuidance}` : ""}\n\nPréférences de cette conversation:\n${preferenceInstructions}`;
+    const instructions = `${baseInstructions}\n\n${await buildLanguageInstruction(locale)}\n\n${governance.assistantSettings.enterpriseGuidance ? `Orientation éditoriale DTSC (ne modifie aucune permission métier) : ${governance.assistantSettings.enterpriseGuidance}` : ""}\n\nPréférences de cette conversation:\n${preferenceInstructions}`;
     const prompt = buildEnterpriseAiPrompt({
       question: data.content,
       knowledgeContext: knowledge.context,

@@ -4,6 +4,7 @@ import {
   compareProductionVersions,
   findSemanticTagForSha,
   parseProductionVersion,
+  readProductionTagRefs,
   findProductionTagForSha,
   hasReleaseForTag,
   isFinalDeploymentState,
@@ -58,6 +59,7 @@ async function gh(method, endpoint, body) {
   const response = await fetch(`https://api.github.com${endpoint}`, {
     method,
     headers,
+    signal: AbortSignal.timeout(30000),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data =
@@ -152,8 +154,8 @@ if (shouldOpenProductionBlocker(state)) {
 
 const [releases, productionRefs, semanticRefs] = await Promise.all([
   ghAll(`/repos/${owner}/${name}/releases`),
-  ghAll(`/repos/${owner}/${name}/git/matching-refs/tags/prod-`).catch(() => []),
-  ghAll(`/repos/${owner}/${name}/git/matching-refs/tags/v`).catch(() => []),
+  readProductionTagRefs(gh, owner, name, "prod-"),
+  readProductionTagRefs(gh, owner, name, "v"),
 ]);
 
 const existingTagForSha =

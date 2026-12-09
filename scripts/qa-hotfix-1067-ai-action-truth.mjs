@@ -49,3 +49,6 @@ assert.match(dock, /EMAIL_NOT_CONFIRMED/);
 assert.match(liveChat, /AiToolConfirmationDock conversationId=\{activeConversationId \|\| null\}/);
 assert.match(chatPage, /<ChatWorkspaceV2/);
 console.log("PASS #1067: deployed release awareness and verified AI side effect receipts");
+
+// Keep the original action truth checks and certify release reconciliation as well.
+await import("./qa-production-release-truth-1259.mjs");

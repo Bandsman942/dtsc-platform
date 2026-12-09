@@ -174,7 +174,7 @@ export async function POST(req: Request) {
     "N’invente ni décision, ni engagement, ni participant. Préserve les noms et faits tels qu’ils apparaissent.",
     "Retourne uniquement le texte final prêt à être relu par l’utilisateur, sans préambule technique.",
     "Ne prétends jamais avoir envoyé le message. L’envoi reste une action distincte de l’utilisateur.",
-    buildLanguageInstruction(locale),
+    await buildLanguageInstruction(locale),
   ].join("\n");
 
   const contextParts = [
