@@ -1,3 +1,7 @@
+## 2026-12-10 — v1.29.0 candidate (#1262)
+
+- Créances ouvertes par boutique sélectionnée, attribution canonique et contrôle transactionnel, devises séparées, preuve/CSV et aide FR/EN ; filtre explicite sans checkpoint historique. Candidat non livré, QA navigateur et OWNER_E2E requis.
+
 ## 2026-12-09 — v1.28.0 — Studio privé #1258 (candidat)
 
 - Incrément 1 : édition par blocs (déplacement/duplication), signature textuelle des présentations dans le PPTX natif, formulaires privés e-mail/heure/choix multiples, aide et progression.

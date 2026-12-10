@@ -155,8 +155,14 @@ async function receivables(context: AiToolRuntimeContext, organizationId: string
   const { limit } = windowFor(args);
   const result = await prisma.$transaction(async tx => {
     const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "VIEW_SALES", tx);
-  // Without a verified checkout site, a receivable is not attributable to a scoped operator.
-  const where: Prisma.EnterpriseReceivableWhereInput = { organizationId, status: "OPEN", outstandingAmount: { gt: 0 }, ...(visibleSites !== null ? { salesInvoice: { retailCheckout: { is: { siteId: { in: visibleSites } } } } } : {}) };
+    if (args.siteId !== undefined) {
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(args.siteId) || (visibleSites !== null && !visibleSites.includes(args.siteId))) throw Error("RETAIL_SITE_ACCESS_DENIED");
+      const site = await tx.enterpriseSite.findFirst({ where: { id: args.siteId, organizationId, status: "ACTIVE", archivedAt: null }, select: { id: true } });
+      if (!site) throw Error("RETAIL_SITE_ACCESS_DENIED");
+    }
+    const selectedSites = args.siteId ? [args.siteId] : visibleSites;
+    // An open receivable is attributable only through its canonical, same-tenant checkout.
+    const where: Prisma.EnterpriseReceivableWhereInput = { organizationId, status: "OPEN", outstandingAmount: { gt: 0 }, ...(selectedSites !== null ? { salesInvoice: { organizationId, retailCheckout: { is: { organizationId, siteId: { in: selectedSites } } } } } : {}) };
   const [totals, items] = await Promise.all([
     tx.enterpriseReceivable.groupBy({ by: ["currencyCode"], where, _sum: { outstandingAmount: true }, _count: { _all: true } }),
     tx.enterpriseReceivable.findMany({
@@ -166,11 +172,11 @@ async function receivables(context: AiToolRuntimeContext, organizationId: string
       select: { currencyCode: true, outstandingAmount: true, dueDate: true, status: true, salesInvoice: { select: { number: true, invoiceDate: true } } },
     }),
   ]);
-    return { visibleSites, totals, items };
+    return { selectedSites, totals, items };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   const total = result.totals.reduce((sum, row) => sum + row._count._all, 0);
-  const scope = result.visibleSites === null ? "ORGANIZATION" : "AUTHORIZED_CHECKOUT_SITES_ONLY";
-  return output(toolName, total, total ? `${total} créance(s) ouverte(s) dans le périmètre autorisé, regroupées par devise avec les prochaines échéances.` : "Aucune créance ouverte dans le périmètre autorisé.", { scope, totals: result.totals, items: result.items, provenance: { source: "EnterpriseReceivable", aggregateScope: "ALL_FILTERED_ROWS", status: "OPEN", positiveOutstandingOnly: true } });
+  const scope = result.selectedSites === null ? "ORGANIZATION" : "AUTHORIZED_CHECKOUT_SITES_ONLY";
+  return output(toolName, total, total ? `${total} créance(s) ouverte(s) dans le périmètre autorisé, regroupées par devise avec les prochaines échéances.` : "Aucune créance ouverte dans le périmètre autorisé.", { scope, ...(args.siteId !== undefined ? { siteId: args.siteId } : {}), totals: result.totals, items: result.items, provenance: { source: "EnterpriseReceivable", aggregateScope: "ALL_FILTERED_ROWS", status: "OPEN", positiveOutstandingOnly: true } });
 }
 
 async function payables(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
@@ -536,7 +542,7 @@ export async function runFinanceReadToolData(input: {
 }): Promise<FinanceToolResult> {
   const organizationId = requireOrganization(input.context);
   const args = input.args || {};
-  if(args.siteId!==undefined&&input.toolName!=="FINANCE_CASH_READ")throw Error("INVALID_SITE_FILTER");
+  if(args.siteId!==undefined&&input.toolName!=="FINANCE_CASH_READ"&&input.toolName!=="FINANCE_RECEIVABLES_READ")throw Error("INVALID_SITE_FILTER");
   if (input.toolName !== "FINANCE_RECEIVABLES_READ" && input.toolName !== "FINANCE_PAYMENTS_READ" && input.toolName !== "FINANCE_CASH_READ" && input.toolName !== "FINANCE_ASSETS_READ" && input.toolName !== "FINANCE_TREASURY_READ" && input.toolName !== "FINANCE_INVENTORY_READ") {
     await requireOrganizationWideAiFinanceScope(organizationId, input.context.userId);
   }
