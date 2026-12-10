@@ -275,6 +275,17 @@ try {
     assert.deepEqual(receivableProof.data.totals.map(row => [row.currencyCode, row._sum.outstandingAmount, row._count._all]).sort(), [["CDF", "15.3", 4], ["USD", "2", 1]]);
     assert.equal(receivableProof.data.scope, "AUTHORIZED_CHECKOUT_SITES_ONLY");
     assert.doesNotMatch(JSON.stringify(receivableProof), /RADAR-A|RADAR-B|RADAR-FOREIGN/);
+    const receivablesAt=siteId=>runFinanceReadToolData({toolName:"FINANCE_RECEIVABLES_READ",context,args:{limit:1,siteId}});
+    const receivablesSiteProof=privateResearchEvidence("FINANCE_RECEIVABLES_READ",await receivablesAt(shop.id));
+    assert.ok(receivablesSiteProof);
+    assert.equal(receivablesSiteProof.data.siteId,shop.id);
+    assert.equal(receivablesSiteProof.data.scope,"AUTHORIZED_CHECKOUT_SITES_ONLY");
+    assert.deepEqual(receivablesSiteProof.data.totals,receivableProof.data.totals);
+    assert.doesNotMatch(JSON.stringify(receivablesSiteProof), /RADAR-A|RADAR-B|RADAR-FOREIGN/);
+    for(const denied of [otherShop.id,foreignShop.id,"qa-unknown-site","../bad"])await assert.rejects(receivablesAt(denied),/RETAIL_SITE_ACCESS_DENIED/);
+    assert.ok(await privateResearchScopeStamp(context,"FINANCE_RECEIVABLES_READ",shop.id));
+    assert.equal(await privateResearchScopeStamp(context,"FINANCE_RECEIVABLES_READ",otherShop.id),null);
+    console.log("QA #1262 explicit receivables site: exact totals, tenant and shop rejection, no private detail PASS");
     const account = (organizationId, code) => tx.enterpriseFinancialAccount.findFirstOrThrow({ where: { organizationId, code } });
     const [aCdf, aUsd, bCdf, foreignCash] = await Promise.all([account(own.id, "A-CDF"), account(own.id, "A-USD"), account(own.id, "B-CDF"), account(foreign.id, "FOREIGN")]);
     // A local financial account must never authorize a cross-shop source.
@@ -557,6 +568,8 @@ try {
     assert.equal(await privateResearchScopeStamp(context,"ERP_RETAIL_POS_READ",shop.id),null);
     assert.equal(await privateResearchScopeStamp(context,"FINANCE_CASH_READ",shop.id),null);
     await assert.rejects(bySite(shop.id),/RETAIL_SITE_ACCESS_DENIED/);
+    await assert.rejects(receivablesAt(shop.id),/RETAIL_SITE_ACCESS_DENIED/);
+    assert.equal(await privateResearchScopeStamp(context,"FINANCE_RECEIVABLES_READ",shop.id),null);
     console.log("QA #1258 cash BI selected site, exact full aggregate, privacy, foreign denial and revocation PASS");
     const revokedPrivateStamp = await privateResearchScopeStamp(context, "FINANCE_RECEIVABLES_READ");
     assert.notEqual(revokedPrivateStamp, privateStamp);
@@ -591,6 +604,15 @@ try {
 
     await assert.rejects(readHrAggregate(context), /HR_AGGREGATE_ACCESS_DENIED/);
     await tx.organizationMember.update({ where: { id: membership.id }, data: { role: "OWNER" } });
+    const ownerReceivablesA=privateResearchEvidence("FINANCE_RECEIVABLES_READ",await receivablesAt(shop.id));
+    const ownerReceivablesB=privateResearchEvidence("FINANCE_RECEIVABLES_READ",await receivablesAt(otherShop.id));
+    assert.deepEqual(ownerReceivablesA.data.totals,receivableProof.data.totals);
+    assert.deepEqual(ownerReceivablesB.data.totals.map(row=>[row.currencyCode,row._sum.outstandingAmount,row._count._all]),[["CDF","99",1]]);
+    await assert.rejects(receivablesAt(foreignShop.id),/RETAIL_SITE_ACCESS_DENIED/);
+    await tx.enterpriseSite.update({where:{id:otherShop.id},data:{archivedAt:new Date()}});
+    await assert.rejects(receivablesAt(otherShop.id),/RETAIL_SITE_ACCESS_DENIED/);
+    await tx.enterpriseSite.update({where:{id:otherShop.id},data:{archivedAt:null}});
+    console.log("QA #1262 owner selection excludes unattributed debt; archived/foreign denial, revocation PASS");
     const hrEmpty = await readHrAggregate(context);
     assert.equal(hrEmpty.status, "EMPTY");
     assert.equal(hrEmpty.data.active, 0);

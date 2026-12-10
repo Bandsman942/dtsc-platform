@@ -19,9 +19,9 @@ export function AssistantPrivateResearchPanel({messageId,locale,disabled}:{messa
   const [selected,setSelected]=useState<Code[]>([]);
   const [period,setPeriod]=useState("30");
   const [financePeriod,setFinancePeriod]=useState("30");
-  const freshOnly=selected.some(privateResearchFreshOnly);
   const [currency,setCurrency]=useState("");
   const [siteId,setSiteId]=useState("");
+  const freshOnly=selected.some(code=>privateResearchFreshOnly(code,siteId||undefined));
   const [siteQuery,setSiteQuery]=useState("");
   const [sites,setSites]=useState<z.infer<typeof siteList>|null>(null);
   const [siteBusy,setSiteBusy]=useState(false);
@@ -31,7 +31,8 @@ export function AssistantPrivateResearchPanel({messageId,locale,disabled}:{messa
   const siteRequest=useRef<AbortController|null>(null);
   const retailSelected=selected.some(code=>retailCodes.has(code));
   const cashSelected=selected.includes("FINANCE_CASH_READ");
-  const siteSelected=retailSelected||cashSelected;
+  const receivablesSelected=selected.includes("FINANCE_RECEIVABLES_READ");
+  const siteSelected=retailSelected||cashSelected||receivablesSelected;
   const rollingSelected=selected.some(code=>code==="FINANCE_TREASURY_READ"||code==="FINANCE_PAYMENTS_READ"||code==="FINANCE_CASH_READ");
   const [from,setFrom]=useState("");
   const [to,setTo]=useState("");
@@ -66,7 +67,7 @@ export function AssistantPrivateResearchPanel({messageId,locale,disabled}:{messa
   }
   async function run(){
     if(disabled||busy||request.current)return;
-    const steps=selected.map(toolCode=>({toolCode,filters:toolCode==="FINANCE_CASH_READ"?{periodDays:Number(financePeriod),...(siteId?{siteId}:{})}:(toolCode==="FINANCE_TREASURY_READ"||toolCode==="FINANCE_PAYMENTS_READ")?{periodDays:Number(financePeriod)}:toolCode==="FINANCE_RECEIVABLES_READ"||toolCode==="FINANCE_ASSETS_READ"||toolCode==="FINANCE_INVENTORY_READ"||toolCode==="ERP_HR_AGGREGATES_READ"?{}:{...(period==="custom"?{from,to}:{periodDays:Number(period)}),...(currency?{currencyCode:currency}:{}),...(siteId?{siteId}:{})}}));
+    const steps=selected.map(toolCode=>({toolCode,filters:toolCode==="FINANCE_CASH_READ"?{periodDays:Number(financePeriod),...(siteId?{siteId}:{})}:(toolCode==="FINANCE_TREASURY_READ"||toolCode==="FINANCE_PAYMENTS_READ")?{periodDays:Number(financePeriod)}:toolCode==="FINANCE_RECEIVABLES_READ"?{...(siteId?{siteId}:{})}:toolCode==="FINANCE_ASSETS_READ"||toolCode==="FINANCE_INVENTORY_READ"||toolCode==="ERP_HR_AGGREGATES_READ"?{}:{...(period==="custom"?{from,to}:{periodDays:Number(period)}),...(currency?{currencyCode:currency}:{}),...(siteId?{siteId}:{})}}));
     const parsed=privateResearchInput.safeParse({scope:"enterprise",messageId,privateOnly:true,steps,persist:persist&&!freshOnly});
     if(!parsed.success){setError(t("invalidFilters"));return;}
     const controller=new AbortController();request.current=controller;setBusy(true);setError("");setReport(null);
@@ -108,6 +109,7 @@ export function AssistantPrivateResearchPanel({messageId,locale,disabled}:{messa
       {choices.map(code=><label key={code} className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={selected.includes(code)} disabled={selected.length>=3&&!selected.includes(code)} onChange={()=>change(code)}/>{t("source_"+code)}</label>)}
       {siteSelected?<section data-private-site-filter className="min-w-0 space-y-2 rounded-lg border border-dtsc-border bg-dtsc-page p-2"><h5 className="font-semibold"><StudioSectionLabel kind="filter" compact>{t("retailSiteFilter")}</StudioSectionLabel></h5><p className="text-xs text-dtsc-muted">{t("retailSiteHelp")}</p><div className="flex min-w-0 flex-wrap gap-2"><label className="grid min-w-0 flex-1 gap-1 text-xs">{t("siteSearch")}<input className="min-h-11 min-w-0 rounded border border-dtsc-border bg-dtsc-surface px-2" value={siteQuery} maxLength={120} disabled={siteBusy} onChange={e=>setSiteQuery(e.target.value)}/></label><Button type="button" variant="outline" className="self-end" disabled={siteBusy} onClick={()=>void loadSites()}>{t("siteLoad")}</Button></div>{siteBusy?<p role="status" className="text-xs">{t("siteLoading")}</p>:null}{siteError?<p role="alert" className="text-xs text-rose-600 dark:text-rose-300">{siteError}</p>:null}<label className="grid min-w-0 gap-1 text-sm">{t("retailSiteFilter")}<select data-private-site-select className="min-h-11 min-w-0 rounded border border-dtsc-border bg-dtsc-surface px-2" value={siteId} disabled={siteBusy} onChange={e=>{const value=e.target.value;setSiteId(value);setSelectedSite(sites?.items.find(item=>item.id===value)??null);setReport(null);}}><option value="">{t("allAuthorizedSites")}</option>{selectedSite&&!sites?.items.some(item=>item.id===selectedSite.id)?<option value={selectedSite.id}>{selectedSite.name} · {selectedSite.code}</option>:null}{sites?.items.map(item=><option key={item.id} value={item.id}>{item.name} · {item.code}</option>)}</select></label>{sites?<div className="flex flex-wrap items-center gap-2 text-xs"><Button type="button" variant="outline" size="sm" disabled={siteBusy||sites.pagination.page<=1} onClick={()=>void loadSites(sites.pagination.page-1)}>{t("sitePrevious")}</Button><span>{sites.pagination.page} / {sites.pagination.pageCount}</span><Button type="button" variant="outline" size="sm" disabled={siteBusy||sites.pagination.page>=sites.pagination.pageCount} onClick={()=>void loadSites(sites.pagination.page+1)}>{t("siteNext")}</Button></div>:null}</section>:null}
       {cashSelected?<p className="rounded-lg border border-dtsc-border p-2 text-xs text-dtsc-muted">{t("cashSessionHelp")}</p>:null}
+      {receivablesSelected?<p className="rounded-lg border border-dtsc-border p-2 text-xs text-dtsc-muted">{t("receivablesSiteHelp")}</p>:null}
       {retailSelected?<><label className="grid gap-1 text-sm">{t("retailPeriodDays")}<select className="min-h-11 rounded border border-dtsc-border bg-dtsc-page px-2" value={period} onChange={e=>{setPeriod(e.target.value);setReport(null);}}>{["7","30","90","365"].map(v=><option key={v}>{v}</option>)}<option value="custom">{t("customDates")}</option></select></label>
       {period==="custom"?<div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-sm">{t("from")}<input type="date" value={from} className="min-h-11 rounded border border-dtsc-border bg-dtsc-page px-2" onChange={e=>{setFrom(e.target.value);setReport(null);}}/></label><label className="grid gap-1 text-sm">{t("to")}<input type="date" value={to} className="min-h-11 rounded border border-dtsc-border bg-dtsc-page px-2" onChange={e=>{setTo(e.target.value);setReport(null);}}/></label></div>:null}
       <label className="grid gap-1 text-sm">{t("retailCurrencyOptionalIsoCode")}<input value={currency} maxLength={3} className="min-h-11 rounded border border-dtsc-border bg-dtsc-page px-2" onChange={e=>{setCurrency(e.target.value.toUpperCase());setReport(null);}}/></label>

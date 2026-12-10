@@ -1151,3 +1151,7 @@ Voir [preuves cumulées et limites](changelog/2026-12-09-assistant-1252-candidat
 ### Agent responsive — v1.28.0 candidate (#1258)
 
 Le dock utilise le composant Dialog partagé en présentation editor, mobileFullscreen, avec un corps défilable et un pied compact. Le contexte et les permissions restent résolus par le serveur. Les libellés d’outils proviennent des clés i18n du registre canonique, sans modifier le périmètre de lecture ou de mutation. Aucun changement de route, migration ni secret.
+
+### BI privée : créances par boutique — candidat #1262
+
+FINANCE_RECEIVABLES_READ accepte un site actif explicite revalidé par VIEW_SALES dans la transaction RepeatableRead. L'attribution repose sur la facture et son checkout tenant-scoped, jamais sur un compte financier global ou un rapprochement de texte. Agrégats exhaustifs des créances OPEN positives séparés par devise. Le contrat privé transmet seulement agrégats et provenance ; la sélection explicite interdit un checkpoint historique, sans rendre illisibles les anciens rapports non filtrés. Aucun nouveau droit, API ou migration.
