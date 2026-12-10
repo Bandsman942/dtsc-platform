@@ -3597,3 +3597,7 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - À 320 px, le bouton d’actions flottantes se place au-dessus de la navigation privée pour dégager l’accès à Compte & assistance.
 
 - Finance. Un brouillon de budget peut être créé lorsque la méthode de prévision facultative est laissée vide.
+
+## 2026-12-10 — v1.28.0 candidate, mode Agent mobile (#1258)
+
+- Dialogue canonique plein écran mobile, configuration défilable et composition persistante ; libellés métier traduits des outils, reprise et confirmations préservées. Candidat, non livré ; validation propriétaire et certification complète restant requises.

@@ -1147,3 +1147,7 @@ Mode immersif explicite de la route AI_SERVICE, chrome mobile masqué, retour ER
 ### Hotfix #1252 — Studio et intelligence d’entreprise (candidat v1.27.3)
 
 Voir [preuves cumulées et limites](changelog/2026-12-09-assistant-1252-candidate.md) et [guide et recette](ASSISTANT_1252_ACCEPTANCE.md). La passerelle de validation est liée au message, à la conversation, au tenant, au bénéficiaire et aux arguments normalisés. Elle consomme la confirmation et enregistre le reçu avec l’effet métier dans une transaction sérialisable. Les recherches privées ne déclenchent pas de modèle ni de partage externe ; les projections actuelles ne sont pas des états comptables certifiés.
+
+### Agent responsive — v1.28.0 candidate (#1258)
+
+Le dock utilise le composant Dialog partagé en présentation editor, mobileFullscreen, avec un corps défilable et un pied compact. Le contexte et les permissions restent résolus par le serveur. Les libellés d’outils proviennent des clés i18n du registre canonique, sans modifier le périmètre de lecture ou de mutation. Aucun changement de route, migration ni secret.

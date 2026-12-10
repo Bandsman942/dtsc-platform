@@ -30,7 +30,14 @@ check(dock.includes("/api/ai/tools/confirm") && dock.includes("/api/ai/tools/can
 check(dock.includes("snapshot.steps") || dock.includes("snapshot?.steps"), "Agent UI must show useful persisted steps rather than private reasoning");
 check(dock.includes("toolCallCount") && dock.includes("estimatedCost") && dock.includes("totalTokens"), "Agent UI must surface bounded tool usage, tokens and cost");
 check(dock.includes("La chaîne de pensée privée n’est jamais affichée") && dock.includes("Private chain-of-thought is never displayed"), "Agent UI must explicitly avoid private chain-of-thought disclosure");
-check(dock.includes("safe-area-inset-bottom") && dock.includes("max-h-[min(74vh,680px)]"), "Agent UI must remain usable on mobile viewports and safe areas");
+const sharedDialog = read("components/ui/dialog.tsx");
+const profileSource = read("lib/ai/agent/intelligence-profiles.ts").split("// A profile")[1].split("/** Operational")[0];
+const profileTools = [...new Set((profileSource.match(/"[A-Z_]+_READ"/g) || []).map(value => JSON.parse(value)))];
+for (const lang of ["fr", "en"]) { const dict = JSON.parse(read("locales/" + lang + ".json")); for (const code of profileTools) check(typeof dict.assistantPrivateResearch["source_" + code] === "string" && dict.assistantPrivateResearch["source_" + code] !== code, "Missing localized specialist tool label: " + lang + " " + code); }
+check(dock.includes('presentation="editor"') && dock.includes("mobileFullscreen") && dock.includes("data-agent-footer") && dock.includes("data-agent-start") && sharedDialog.includes("visualViewport") && sharedDialog.includes("safe-area-inset-bottom") && sharedDialog.includes("data-dtsc-dialog-scroll"), "Agent must use the viewport-aware fullscreen shared dialog and compact persistent composer");
+check(dock.includes("data-agent-tool-details") && !dock.includes("tool.requiredModules.join") && !dock.includes(">{tool.code}<") && dock.includes("tool.labelKey") && dock.includes("tool.descriptionKey"), "Agent profiles must present canonical human labels and no raw tool or module codes");
+check(dock.indexOf("data-agent-tool-details") > dock.indexOf("data-ai-agent-run-dock") && !dock.includes("max-h-40 overflow-auto"), "Profile tools must scroll in the body, never consume persistent footer height");
+check(dock.includes("recoveryLoaded &&") && dock.includes("if (!content || isActive) return"), "Do not start a new mission while pending recovery or an active run is unresolved");
 check(dock.includes('locale === "en"') && dock.includes("Mode agent") && dock.includes("Agent mode"), "Agent UI must provide FR/EN labels");
 check(contextRoute.includes("getSession") && contextRoute.includes("getActiveOrganizationId"), "Enterprise agent UI context must be resolved server-side from the authenticated session");
 check(toolCancelRoute.includes("aiAgentRun.updateMany") && toolCancelRoute.includes('status: "CANCELLED"') && toolCancelRoute.includes('reasonCode: "CONFIRMATION_CANCELLED"'), "Rejecting a pending mutation must close the linked waiting agent run");

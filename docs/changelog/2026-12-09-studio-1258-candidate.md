@@ -56,3 +56,8 @@ La PR feat exige un incrément mineur depuis v1.27.4 : candidat v1.28.0. Le code
 - QA PostgreSQL isolée : période inclusive et filtre devise exacts, absence de données refusée, révocation source, rollback rapport/événements/reçu, rejeu, aucun achat supplémentaire, événement unique. Régression CI exacte 243/243, lint, Prisma/SemVer réussis. La frontière d'autorisation IA externe est simulée dans ce test ; les droits de module et les écritures PostgreSQL sont réels.
 - Reste : réapprovisionnement, demandes budgétaires distinctes et rapports des autres domaines, réunions liées aux groupes, certification exhaustive L1–L7. Aucun déploiement ni fusion.
 - Preuves finales de l’incrément 4 : TypeScript, lint global, Prisma/SemVer, régression exacte 243/243, build 218/218, routage/traces : exit 0. Chromium authentifié sur build et PostgreSQL/Redis synthétiques : QA1252 + rapport + QA1258 Retail 2/2 PASS, QA1244/1245/1255 3/3 PASS (5/5 scénarios). Pas de test IA fournisseur live, de CI distante du nouveau SHA ni d’OWNER_E2E intégral à ce stade.
+
+### Incrément 5 — Mode Agent mobile (L6/L7)
+- Dialogue canonique plein écran mobile, visualViewport, safe areas et focus ; configuration et outils dans la zone défilable, composition et action dans le pied permanent. Panneau aligné à droite sur desktop.
+- Les profils exposent les clés de traduction des outils canoniques ; aucun nouveau droit. Pas de nouvelle exécution pendant la récupération initiale ou un run actif connu non résolu.
+- Préserve les confirmations, le refus, la reprise et le moteur canonique. QA dédiée à exécuter ; aucun OWNER_E2E revendiqué.

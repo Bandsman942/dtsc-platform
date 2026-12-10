@@ -73,3 +73,6 @@ Avant toute décision importante, vérifiez les citations, les résultats métie
 - **Affichage non actualisé** : actualisez le statut du run ou rouvrez le panneau ; la source de vérité reste l’état serveur.
 
 Si une anomalie persiste, conservez l’identifiant du run et le code de raison affiché puis contactez le support DTSC sans partager de données sensibles, de secrets ou de contenu privé inutile.
+### Présentation mobile (candidat #1258)
+
+Ouvrez le mode Agent depuis les actions rapides. Choisissez un profil autorisé et consultez les outils dans la section repliable. La saisie et le bouton Lancer l’agent restent en bas ; faites défiler le contenu pour consulter les étapes et validations. Fermer le panneau ne signifie pas annuler l’exécution.

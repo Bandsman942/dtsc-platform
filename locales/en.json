@@ -770,6 +770,16 @@
     "submissionReadyHelp": "All visible prerequisites are satisfied. Server-side validation will run again when payroll is submitted."
   },
   "ai": {
+    "agentUi": {
+      "title": "DTSC Agent",
+      "subtitle": "Controlled multi-step execution",
+      "goal": "Goal for the agent",
+      "start": "Start agent",
+      "authorizedTool": "Authorized business tool",
+      "scopeNotice": "Scope defined by your permissions.",
+      "loading": "Checking context and run status…",
+      "unavailable": "Context unavailable. Check your session and permissions."
+    },
     "chat": {
       "title": "DTSC Assistant",
       "newConversation": "New conversation",
@@ -1862,6 +1872,24 @@
     "readOnlyNoBusinessRecordChanged": "Read only; no business record changed."
   },
   "assistantPrivateResearch": {
+    "source_FINANCE_OVERVIEW_READ": "Financial overview",
+    "source_FINANCE_BUDGETS_READ": "Budgets",
+    "source_FINANCE_PAYABLES_READ": "Payables",
+    "source_FINANCE_BANK_READ": "Bank accounts",
+    "source_FINANCE_RECONCILIATION_READ": "Bank reconciliation",
+    "source_FINANCE_ACCOUNTING_READ": "Journals and entries",
+    "source_FINANCE_TAX_READ": "Tax",
+    "source_FINANCE_CLOSE_READ": "Accounting close",
+    "source_FINANCE_STATEMENTS_READ": "Financial statements",
+    "source_ERP_RETAIL_FINANCIAL_TRACE_READ": "Retail financial traceability",
+    "source_ERP_INVENTORY_READ": "Authorized inventory",
+    "source_ERP_CATALOG_READ": "Product and service catalog",
+    "source_ERP_PROCUREMENT_READ": "Purchases and suppliers",
+    "source_ERP_SITES_READ": "Sites and warehouses",
+    "source_ERP_PROJECTS_READ": "Authorized projects",
+    "source_ERP_TASKS_READ": "Authorized tasks",
+    "source_PHARMACY_LOW_STOCK_READ": "Pharmacy low-stock alerts",
+    "source_PHARMACY_EXPIRY_READ": "Pharmacy expiry alerts",
     "specificSite": "Selected site (reference in evidence)",
     "retailSiteFilter": "Retail store / site",
     "retailSiteHelp": "A selected site filters POS sales, Mobile Money, top-ups, closings and cash sessions. Other sources keep their own authorized scope. Access is rechecked on the server.",

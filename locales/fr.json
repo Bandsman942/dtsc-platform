@@ -770,6 +770,16 @@
     "submissionReadyHelp": "Tous les contrôles préalables visibles sont satisfaits. La vérification serveur sera répétée au moment de la soumission."
   },
   "ai": {
+    "agentUi": {
+      "title": "Agent DTSC",
+      "subtitle": "Exécution multi-étapes contrôlée",
+      "goal": "Objectif à confier à l’agent",
+      "start": "Lancer l’agent",
+      "authorizedTool": "Outil métier autorisé",
+      "scopeNotice": "Périmètre défini par vos autorisations.",
+      "loading": "Vérification du contexte et de l’exécution…",
+      "unavailable": "Contexte indisponible. Vérifiez votre session et vos autorisations."
+    },
     "chat": {
       "title": "Assistant DTSC",
       "newConversation": "Nouvelle conversation",
@@ -1862,6 +1872,24 @@
     "readOnlyNoBusinessRecordChanged": "Lecture seule ; aucune donnée métier modifiée."
   },
   "assistantPrivateResearch": {
+    "source_FINANCE_OVERVIEW_READ": "Vue financière consolidée",
+    "source_FINANCE_BUDGETS_READ": "Budgets",
+    "source_FINANCE_PAYABLES_READ": "Dettes fournisseurs",
+    "source_FINANCE_BANK_READ": "Comptes bancaires",
+    "source_FINANCE_RECONCILIATION_READ": "Rapprochements bancaires",
+    "source_FINANCE_ACCOUNTING_READ": "Journaux et écritures",
+    "source_FINANCE_TAX_READ": "Fiscalité",
+    "source_FINANCE_CLOSE_READ": "Clôtures comptables",
+    "source_FINANCE_STATEMENTS_READ": "États financiers",
+    "source_ERP_RETAIL_FINANCIAL_TRACE_READ": "Traçabilité financière des boutiques",
+    "source_ERP_INVENTORY_READ": "Stocks autorisés",
+    "source_ERP_CATALOG_READ": "Catalogue produits et services",
+    "source_ERP_PROCUREMENT_READ": "Achats et fournisseurs",
+    "source_ERP_SITES_READ": "Sites et entrepôts",
+    "source_ERP_PROJECTS_READ": "Projets autorisés",
+    "source_ERP_TASKS_READ": "Tâches autorisées",
+    "source_PHARMACY_LOW_STOCK_READ": "Alertes de stock pharmacie",
+    "source_PHARMACY_EXPIRY_READ": "Péremptions en pharmacie",
     "specificSite": "Site filtré (référence dans les preuves)",
     "retailSiteFilter": "Boutique / site Retail",
     "retailSiteHelp": "Le choix d’un site s’applique aux ventes POS, Mobile Money, recharges, clôtures et sessions de caisse. Les autres sources conservent leur propre périmètre autorisé. L’accès est revérifié au serveur.",

@@ -27,6 +27,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   const financeProfile=profileContext.profiles.find(p=>p.code==="FINANCE");
   expect(financeProfile.tools.length).toBe(financeProfile.toolCount);
   expect(financeProfile.tools.every(tool=>tool.requiredModules.length>0)).toBe(true);
+  expect(financeProfile.tools.every(tool=>typeof tool.labelKey==="string"&&tool.labelKey.length>0&&typeof tool.descriptionKey==="string"&&tool.descriptionKey.length>0)).toBe(true);
   expect(financeProfile.excludedCount).toBeGreaterThanOrEqual(0);
   await db.enterpriseModule.upsert({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_RECEIVABLES"}},update:{isEnabled:true},create:{organizationId:org,moduleCode:"FINANCE_RECEIVABLES",labelFr:"Créances QA",labelEn:"Receivables QA",moduleCategory:"FINANCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
   const radarUrl=base+"/api/enterprise/ai/settings?feature=radar";
@@ -384,4 +385,51 @@ test("QA1258 authenticated four Retail readers with explicit shop filters",async
   if(previousSector!==undefined)await db.organization.update({where:{id:org},data:{sectorCode:previousSector}});
   await owner.close();await db.$disconnect();
  }
+});
+
+test("QA1258 Agent dock keeps the composer reachable with expanded eligible tools", async ({browser})=>{
+ const dbUrl=new URL(process.env.DATABASE_URL||"postgresql://invalid/invalid");
+ if(!["localhost","127.0.0.1"].includes(dbUrl.hostname)||dbUrl.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org"||!process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test"))throw Error("Isolated synthetic acceptance required");
+ test.setTimeout(120000);
+ const context=await browser.newContext({viewport:{width:320,height:640}});
+ const headers={origin:base,referer:base+"/dashboard"};
+ try{
+  const login=await context.request.post(base+"/api/auth/sign-in",{headers,data:{email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/dashboard"}});
+  expect(login.ok()).toBeTruthy();
+  const page=await context.newPage();
+  await page.goto(base+"/enterprise-modules/AI_ASSISTANT");
+  const hub=page.getByRole("button",{name:/Ouvrir les actions rapides|Open quick actions/});
+  await hub.click();
+  await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
+  const dialog=page.getByRole("dialog",{name:/Agent DTSC|DTSC Agent/});
+  await expect(dialog).toBeVisible();
+  const profile=dialog.locator("[data-agent-intelligence-profile]");
+  await expect(profile.locator('option[value="FINANCE"]')).toHaveCount(1);
+  await expect(profile).toBeEnabled();
+  await profile.selectOption("FINANCE");
+  const details=dialog.locator("[data-agent-tool-details]");
+  await details.locator("summary").click();
+  await expect(details.locator("li").first()).toBeVisible();
+  await expect(details).not.toContainText(/FINANCE_[A-Z_]+_READ/);
+  const goal=dialog.locator("[data-agent-goal]"),cta=dialog.locator("[data-agent-start]");
+  await goal.fill("QA1258 mobile draft, no execution");
+  await expect(cta).toBeEnabled();
+  for(const width of [320,360,375,390,414,768,1024,1440]){
+   await page.setViewportSize({width,height:width<768?640:900});
+   await expect.poll(async()=>dialog.evaluate(el=>{
+    const panel=el.querySelector("[data-dtsc-dialog-panel]"),scroll=el.querySelector("[data-dtsc-dialog-scroll]"),footer=el.querySelector("[data-agent-footer]"),button=el.querySelector("[data-agent-start]");
+    if(!panel||!scroll||!footer||!button)return false;
+    const r=button.getBoundingClientRect(),v=window.visualViewport;
+    return r.top>=0&&r.bottom<=(v?.height||innerHeight)+1&&r.left>=0&&r.right<=innerWidth+1&&scroll.clientHeight>0&&scroll.contains(el.querySelector("[data-agent-tool-details]"))&&!footer.contains(el.querySelector("[data-agent-tool-details]"))&&panel.scrollWidth<=panel.clientWidth+1;
+   })).toBe(true);
+   await expect(cta).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await hub.click();
+  await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
+  await expect(dialog.locator("[data-agent-goal]")).toHaveValue("QA1258 mobile draft, no execution");
+  await page.keyboard.press("Escape");
+  console.log("QA1258 Agent layout: 8 viewport widths, expanded tools, persistent composer and keyboard close/reopen");
+ }finally{await context.close();}
 });

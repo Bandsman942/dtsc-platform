@@ -86,7 +86,7 @@ export function availableIntelligenceProfiles(input:Omit<Parameters<typeof intel
     const budget=intelligenceProfileBudget({...input,code});
     if(!budget)return [];
     const profile=intelligenceProfiles[code];
-    return [{code,labelFr:profile.labelFr,labelEn:profile.labelEn,limitationFr:profile.limitationFr,limitationEn:profile.limitationEn,toolCount:budget.allowedToolCodes.length,tools:budget.allowedToolCodes.map(code=>({code,requiredModules:[...new Set(input.registry.find(tool=>tool.code===code)?.requiredModuleCodes??[])].sort()})),excludedCount:profile.toolCodes.filter(code=>!budget.allowedToolCodes.includes(code)).length}];
+    return [{code,labelFr:profile.labelFr,labelEn:profile.labelEn,limitationFr:profile.limitationFr,limitationEn:profile.limitationEn,toolCount:budget.allowedToolCodes.length,tools:budget.allowedToolCodes.map(code=>{const tool=input.registry.find(item=>item.code===code);return {code,labelKey:tool?.labelKey??"",descriptionKey:tool?.descriptionKey??"",requiredModules:[...new Set(tool?.requiredModuleCodes??[])].sort()};}),excludedCount:profile.toolCodes.filter(code=>!budget.allowedToolCodes.includes(code)).length}];
   });
 }
 export type AvailableIntelligenceProfile=ReturnType<typeof availableIntelligenceProfiles>[number];

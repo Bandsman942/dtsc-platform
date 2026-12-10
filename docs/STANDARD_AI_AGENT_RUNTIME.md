@@ -217,3 +217,7 @@ Le runtime, l’UX et des Quality Gates vertes ne suffisent pas à `COMMERCIAL_R
 - preuves propriétaire persistées.
 
 Aucune preuve externe ne doit être inventée quand un provider ou connecteur réel n’est pas configuré.
+
+### Ergonomie Agent — candidat #1258
+
+Le panneau partage le dialogue DTSC editor plein écran mobile et son contrat visualViewport/focus. Les profils et connexions restent dans le corps ; le pied contient seulement la composition et les actions de run. Les profils exposent les clés de libellé/description du registre, sans accorder de permission. Un run récupéré mais non résolu bloque le démarrage d’un nouveau run. Le moteur et ses confirmations restent inchangés.

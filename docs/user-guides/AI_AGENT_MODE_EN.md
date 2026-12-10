@@ -73,3 +73,6 @@ Before an important decision, review citations, business results and the relevan
 - **Status appears stale**: refresh the run or reopen the panel; server-side run state remains authoritative.
 
 If an issue persists, keep the run identifier and displayed reason code for support, but do not share secrets, unnecessary sensitive data or private model content.
+### Mobile layout (candidate #1258)
+
+Open Agent mode from Quick actions. Select an eligible profile and review its tools in the expandable section. The goal and Start agent remain at the bottom; scroll the body to inspect steps and approvals. Closing the panel is not cancellation.
