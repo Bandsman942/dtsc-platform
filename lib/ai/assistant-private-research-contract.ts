@@ -16,12 +16,14 @@ const retailFilter = z.strictObject({
 });
 const noFilters = z.strictObject({});
 const financePeriod=z.strictObject({periodDays:z.number().int().min(1).max(366).optional()});
-export const privateResearchFreshOnly=(code:string)=>["FINANCE_TREASURY_READ","FINANCE_ASSETS_READ","FINANCE_PAYMENTS_READ","FINANCE_INVENTORY_READ"].includes(code);
+const cashFilter=financePeriod.extend({siteId:z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional()});
+export const privateResearchFreshOnly=(code:string)=>["FINANCE_CASH_READ","FINANCE_TREASURY_READ","FINANCE_ASSETS_READ","FINANCE_PAYMENTS_READ","FINANCE_INVENTORY_READ"].includes(code);
 export const privateResearchStepSchema = z.discriminatedUnion("toolCode", [
   z.strictObject({ toolCode: z.literal("FINANCE_RECEIVABLES_READ"), filters: noFilters }),
   z.strictObject({toolCode:z.literal("FINANCE_TREASURY_READ"),filters:financePeriod}),
   z.strictObject({toolCode:z.literal("FINANCE_ASSETS_READ"),filters:noFilters}),
   z.strictObject({toolCode:z.literal("FINANCE_PAYMENTS_READ"),filters:financePeriod}),
+  z.strictObject({toolCode:z.literal("FINANCE_CASH_READ"),filters:cashFilter}),
   z.strictObject({toolCode:z.literal("FINANCE_INVENTORY_READ"),filters:noFilters}),
   z.strictObject({ toolCode: z.literal("ERP_RETAIL_POS_READ"), filters: retailFilter }),
   z.strictObject({ toolCode: z.literal("ERP_MOBILE_MONEY_READ"), filters: retailFilter }),
@@ -43,7 +45,9 @@ const currency = z.string().regex(/^[A-Z]{3}$/);
 const time = z.iso.datetime();
 const group = <T extends z.ZodRawShape>(amounts: T) => z.object({ currencyCode: currency, _sum: z.object(amounts), _count: z.object({ _all: count }) });
 const range = { periodStart: time, periodEnd: time, siteId: z.string().nullable(), currencyCode: currency.nullable() };
+const cashSessionAnalytics=z.object({metrics:z.object({total:count,open:count,pending:count}).refine(v=>v.open+v.pending<=v.total),totals:z.array(z.object({currencyCode:currency,metric:z.enum(["inbound","outbound","cashClosingShortage","cashClosingSurplus"]),amount:money})).max(400).refine(v=>new Set(v.map(r=>r.currencyCode+":"+r.metric)).size===v.length)});
 const schemas = {
+  FINANCE_CASH_READ:z.object({scope:z.enum(["ORGANIZATION","AUTHORIZED_SITES"]),siteId:z.string().nullable(),periodStart:time,periodEnd:time,sessionAnalytics:cashSessionAnalytics,provenance:z.object({sources:z.tuple([z.literal("EnterpriseCashSession"),z.literal("EnterpriseCashMovement")]),dateField:z.literal("openedAt"),aggregateScope:z.literal("ALL_FILTERED_ROWS"),movementMeaning:z.literal("ALL_MOVEMENTS_OF_SELECTED_SESSIONS"),varianceStatus:z.literal("CLOSED"),closingBalancesAreSnapshots:z.literal(true)})}).refine(v=>v.periodStart<=v.periodEnd&&(!v.siteId||v.scope==="AUTHORIZED_SITES")),
   FINANCE_PAYMENTS_READ:z.object({scope:z.enum(["ORGANIZATION","AUTHORIZED_ACCOUNTS"]),periodStart:time,periodEnd:time,totals:z.array(group({amount:money}).extend({direction:z.enum(["INBOUND","OUTBOUND"])})).max(200),provenance:z.object({source:z.literal("EnterprisePayment"),aggregateScope:z.literal("ALL_FILTERED_ROWS"),aggregateStatuses:z.tuple([z.literal("CONFIRMED"),z.literal("RECONCILED")]),dateField:z.literal("paymentDate")})}),
   FINANCE_INVENTORY_READ:z.discriminatedUnion("scope",[z.object({scope:z.literal("AUTHORIZED_CURRENT_WAREHOUSE_COST_LAYERS"),totals:z.array(z.object({currencyCode:currency,value:money,layerCount:count})).max(100),provenance:z.object({source:z.literal("EnterpriseInventoryCostLayer"),aggregateScope:z.literal("ALL_FILTERED_ROWS"),valuationBasis:z.literal("CURRENT_LAYER_PROJECTION"),excluded:z.tuple([z.literal("UNASSIGNED_WAREHOUSES"),z.literal("IN_TRANSIT"),z.literal("HISTORICAL_VALUATION")])})}),z.object({scope:z.literal("ORGANIZATION_ACCOUNTING_VALUATION"),asOf:time,totals:z.array(z.object({currencyCode:currency,value:money,valuationBasis:z.enum(["VERIFIED_HISTORY","CURRENT_LAYER_PROJECTION"])})).max(100),provenance:z.object({source:z.literal("EnterpriseInventoryCostLayer/AccountingHistory"),aggregateScope:z.literal("ALL_FILTERED_ROWS"),valuationBasis:z.literal("MIXED_OR_VERIFIED_PER_CURRENCY")})})]),
   FINANCE_TREASURY_READ:z.object({scope:z.enum(["ORGANIZATION","AUTHORIZED_PAYMENT_LINKED_TREASURY_ONLY"]),flow:z.object({periodStart:time,periodEnd:time,totals:z.array(group({amount:money}).extend({direction:z.enum(["INBOUND","OUTBOUND"])})).max(200)}),provenance:z.object({source:z.enum(["EnterpriseTreasuryTransaction","EnterpriseTreasuryTransaction/EnterprisePayment"]),aggregateScope:z.literal("ALL_FILTERED_ROWS"),excluded:z.array(z.enum(["ACCOUNT_BALANCES","TRANSFERS","FUNDING","UNLINKED_TRANSACTIONS"])).optional()})}),

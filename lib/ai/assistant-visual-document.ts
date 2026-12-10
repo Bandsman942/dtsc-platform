@@ -29,3 +29,12 @@ export function serializeVisualDocument(blocks:readonly VisualBlock[]):string|nu
  const source=lines.join("\n");
  return source.length<=100000?source:null;
 }
+
+/** Reorder or copy only a losslessly parsed visual document; preserve its source semantics. */
+export function editVisualBlock(blocks:readonly VisualBlock[],index:number,operation:"up"|"down"|"duplicate"):VisualBlock[]|null{
+ if(!Number.isInteger(index)||index<0||index>=blocks.length)return null;
+ const next=blocks.map(block=>({...block}));
+ if(operation==="duplicate"){if(next.length>=200)return null;next.splice(index+1,0,{...next[index]});}
+ else{const target=index+(operation==="up"?-1:1);if(target<0||target>=next.length)return null;const [block]=next.splice(index,1);next.splice(target,0,block);}
+ return serializeVisualDocument(next)===null?null:next;
+}

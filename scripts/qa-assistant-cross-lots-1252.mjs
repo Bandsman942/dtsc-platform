@@ -25,7 +25,7 @@ for (const code of intelligenceProfileCodes) {
 }
 console.log("QA #1252 profiles: 32 permission and mode checks across 8 profiles PASS");
 const {availableIntelligenceProfiles}=await import("../lib/ai/agent/intelligence-profiles.ts");
-const registry=[{code:"FINANCE_RECEIVABLES_READ",mode:"READ",contexts:["ORGANIZATION"],requiredModuleCodes:["FINANCE_RECEIVABLES"],requiresConfirmation:false},{code:"ERP_HR_AGGREGATES_READ",mode:"READ",contexts:["ORGANIZATION"],requiredModuleCodes:["HUMAN_RESOURCES"],requiresConfirmation:false}];
+const registry=[{code:"FINANCE_RECEIVABLES_READ",labelKey:"ai.tools.finance.FINANCE_RECEIVABLES_READ.label",descriptionKey:"Read authorized receivables",mode:"READ",contexts:["ORGANIZATION"],requiredModuleCodes:["FINANCE_RECEIVABLES"],requiresConfirmation:false},{code:"ERP_HR_AGGREGATES_READ",mode:"READ",contexts:["ORGANIZATION"],requiredModuleCodes:["HUMAN_RESOURCES"],requiresConfirmation:false}];
 const profileInput={role:"MEMBER",sectorCode:"RETAIL",accessibleModuleCodes:["FINANCE_RECEIVABLES","HUMAN_RESOURCES"],canUseReadTools:true,registry};
 assert.deepEqual(availableIntelligenceProfiles(profileInput).map(p=>p.code),["FINANCE"]);
 assert.deepEqual(availableIntelligenceProfiles({...profileInput,role:"OWNER"}).map(p=>p.code),["FINANCE","HR"]);
@@ -35,6 +35,6 @@ assert.equal(availableIntelligenceProfiles(profileInput)[0].toolCount,1);
 console.log("QA #1252 current specialist eligibility: 5 assertions PASS");
 
 const financeEligibility=availableIntelligenceProfiles(profileInput)[0];
-assert.deepEqual(financeEligibility.tools,[{code:"FINANCE_RECEIVABLES_READ",requiredModules:["FINANCE_RECEIVABLES"]}]);
+assert.deepEqual(financeEligibility.tools,[{code:"FINANCE_RECEIVABLES_READ",labelKey:"ai.tools.finance.FINANCE_RECEIVABLES_READ.label",descriptionKey:"Read authorized receivables",requiredModules:["FINANCE_RECEIVABLES"]}]);
 assert.ok(financeEligibility.excludedCount>0);
 console.log("QA #1252 specialist capability inventory: 2 assertions PASS");

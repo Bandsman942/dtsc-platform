@@ -302,9 +302,9 @@ export async function resolveEnterpriseModuleAccess({ userId, organizationId, mo
   return resolveFromSnapshot(snapshot, moduleCode, action);
 }
 
-export async function resolveEnterpriseModuleCapabilities({ userId, organizationId, moduleCode }: { userId: string; organizationId: string; moduleCode: string }): Promise<EnterpriseModuleCapabilities> {
+export async function resolveEnterpriseModuleCapabilities({ userId, organizationId, moduleCode, db = prisma }: { userId: string; organizationId: string; moduleCode: string; db?: Prisma.TransactionClient }): Promise<EnterpriseModuleCapabilities> {
   const definition = getEnterpriseModuleDefinition(moduleCode);
-  const snapshot = definition ? await getEnterpriseAccessSnapshot(userId, organizationId) : null;
+  const snapshot = definition ? await getEnterpriseAccessSnapshot(userId, organizationId, db) : null;
   if (!definition || !snapshot) {
     return { canonicalCode: definition?.code || null, definition: definition || null, canRead: false, canCreate: false, canSubmit: false, canWrite: false, canApprove: false, canManage: false };
   }
@@ -460,8 +460,8 @@ export async function listEnterpriseModuleConfigurationIssues(organizationId: st
 }
 // Read the exact canonical permission snapshot inside the business transaction.
 // No provisioning, caching or separate connection is used.
-export async function resolveEnterpriseActionTransactionAccess(db:Prisma.TransactionClient,userId:string,organizationId:string,moduleCode:string){
+export async function resolveEnterpriseActionTransactionAccess(db:Prisma.TransactionClient,userId:string,organizationId:string,moduleCode:string,action:"submit"|"write"="submit"){
   const snapshot=await getEnterpriseAccessSnapshot(userId,organizationId,db);
   if(!snapshot)return false;
-  return resolveFromSnapshot(snapshot,"AI_ASSISTANT","read").allowed&&resolveFromSnapshot(snapshot,moduleCode,"submit").allowed;
+  return resolveFromSnapshot(snapshot,"AI_ASSISTANT","read").allowed&&resolveFromSnapshot(snapshot,moduleCode,action).allowed;
 }

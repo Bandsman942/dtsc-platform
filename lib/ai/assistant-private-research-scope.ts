@@ -30,7 +30,7 @@ export async function privateResearchScopeStamp(context: AiToolRuntimeContext, s
         const scope = await retailSitesForCapability(organizationId, context.userId, "VIEW_SALES", tx);
         sites = scope.isolationEnabled ? scope.siteIds : null;
       } else {
-        sites = await retailFinanceReadSiteScope(organizationId, context.userId, step === "ERP_RETAIL_CLOSE_READ" ? "CLOSE_CASH" : step==="FINANCE_PAYMENTS_READ"?"COLLECT_PAYMENT":"VIEW_SALES", tx);
+        sites = await retailFinanceReadSiteScope(organizationId, context.userId, step === "ERP_RETAIL_CLOSE_READ" || step==="FINANCE_CASH_READ" ? "CLOSE_CASH" : step==="FINANCE_PAYMENTS_READ"?"COLLECT_PAYMENT":"VIEW_SALES", tx);
       }
       const treasury=step==="FINANCE_TREASURY_READ";
       if(treasury&&sites!==null){const collection=await retailFinanceReadSiteScope(organizationId,context.userId,"COLLECT_PAYMENT",tx);sites=sites.filter(id=>collection?.includes(id));}

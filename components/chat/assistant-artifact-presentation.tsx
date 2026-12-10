@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { translate } from "@/lib/i18n";
-import { toastSuccess } from "@/lib/client-toast";
+import { toastError, toastSuccess } from "@/lib/client-toast";
 import { ARTIFACT_PRESENTATION_THEMES, readArtifactDeck,writeArtifactDeck,type ArtifactDeck } from "@/lib/ai/assistant-artifact-contract";
 export function AssistantArtifactPresentation({content,title,locale,readOnly,onChange}:{content:string;title:string;locale:string;readOnly:boolean;onChange:(value:string)=>void}){
   const t=(key:string)=>translate(locale,"assistantArtifact."+key);
@@ -35,9 +35,9 @@ export function AssistantArtifactPresentation({content,title,locale,readOnly,onC
   }
   function apply(){
     if(!editing||readOnly)return;
-    if(editing.source!==content){setError(t("presentationChanged"));return;}
+    if(editing.source!==content){setError(t("presentationChanged"));toastError(t("presentationChanged"));return;}
     const next=writeArtifactDeck(content,editing.deck);
-    if(next===null){setError(t("presentationInvalid"));return;}
+    if(next===null){setError(t("presentationInvalid"));toastError(t("presentationInvalid"));return;}
     onChange(next);setEditing(null);setError("");toastSuccess(t("presentationApplied"));
   }
   const slides=editing?.deck.slides??[];
@@ -64,6 +64,7 @@ export function AssistantArtifactPresentation({content,title,locale,readOnly,onC
           <option value="contrast">{t("presentationThemeContrast")}</option>
         </select>
       </label>
+      <label className="grid min-w-0 gap-1 text-xs font-semibold">{t("presentationBranding")}<Input data-presentation-branding maxLength={80} value={editing.deck.branding??""} disabled={readOnly} onChange={e=>{setEditing(current=>current?{...current,deck:{...current.deck,branding:e.target.value||undefined}}:null);setError("");}}/><span className="font-normal text-dtsc-muted">{t("presentationBrandingHelp")}</span></label>
       {slides.map((slide,i)=><section key={i} className="grid min-w-0 gap-2 rounded-lg border border-dtsc-border p-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h4 className="font-semibold">{t("presentationSlide")} {i+1}</h4>
@@ -77,7 +78,7 @@ export function AssistantArtifactPresentation({content,title,locale,readOnly,onC
       <label className="grid gap-1 text-xs">{t("presentationTitle")} (80)<Input data-artifact-slide-title value={slide.title} maxLength={80} disabled={readOnly} onChange={e=>update(slides.map((s,j)=>i===j?{...s,title:e.target.value}:s))}/></label>
       {slide.lines.map((line,k)=><div key={k} className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 text-xs">{t("presentationLine")} {k+1} (100)<Input data-artifact-slide-line value={line} maxLength={100} disabled={readOnly} onChange={e=>update(slides.map((s,j)=>i===j?{...s,lines:s.lines.map((v,l)=>l===k?e.target.value:v)}:s))}/></label><Button type="button" variant="outline" size="sm" disabled={readOnly||slide.lines.length<=1} onClick={()=>update(slides.map((s,j)=>i===j?{...s,lines:s.lines.filter((_,l)=>l!==k)}:s))}>{t("presentationRemoveLine")}</Button></div>)}
       <Button type="button" variant="outline" size="sm" disabled={readOnly||slide.lines.length>=5} onClick={()=>update(slides.map((s,j)=>i===j?{...s,lines:[...s.lines,""]}:s))}>{t("presentationAddLine")}</Button>
-      <div data-slide-live-preview className="min-w-0 rounded-lg border border-dtsc-border p-4 [overflow-wrap:anywhere]" style={{backgroundColor:"#"+editingTheme.background,color:"#"+editingTheme.body}}><p className="text-xs font-semibold" style={{color:"#"+editingTheme.accent}}>{t("presentationSlide")} {i+1}</p><p className="mt-1 font-semibold" style={{color:"#"+editingTheme.title}}>{slide.title}</p>{slide.lines.map((line,k)=><p key={k} className="mt-1 text-xs">{line}</p>)}</div>
+      <div data-slide-live-preview className="min-w-0 rounded-lg border border-dtsc-border p-4 [overflow-wrap:anywhere]" style={{backgroundColor:"#"+editingTheme.background,color:"#"+editingTheme.body}}><p className="text-xs font-semibold" style={{color:"#"+editingTheme.accent}}>{t("presentationSlide")} {i+1}</p><p className="mt-1 font-semibold" style={{color:"#"+editingTheme.title}}>{slide.title}</p>{slide.lines.map((line,k)=><p key={k} className="mt-1 text-xs">{line}</p>)}<p data-slide-branding-preview className="mt-3 border-t pt-2 text-xs font-semibold" style={{color:"#"+editingTheme.accent,borderColor:"#"+editingTheme.accent}}>{editing.deck.branding??"DTSC Platform"} · {i+1}/{slides.length}</p></div>
     </section>)}
     {error?<p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p>:null}
     <div data-responsive-actions className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={readOnly||slides.length>=20} onClick={()=>update([...slides,{title:"",lines:[""]}])}>{t("presentationAddSlide")}</Button><Button type="button" variant="outline" size="sm" onClick={()=>{setEditing(null);setError("");}}>{t("presentationCancel")}</Button><Button type="button" size="sm" disabled={readOnly} onClick={apply}>{t("presentationApply")}</Button></div>
@@ -104,6 +105,7 @@ export function AssistantArtifactPresentation({content,title,locale,readOnly,onC
         <p className="text-sm font-semibold" style={{ color: "#" + slideTheme.accent }}>{t("presentationSlide")} {slideshow.index + 1} / {slideshow.deck.slides.length}</p>
         <h3 className="mt-2 text-2xl font-bold sm:text-4xl" style={{ color: "#" + slideTheme.title }}>{activeSlide.title}</h3>
         <div className="mt-4 space-y-2 text-base sm:text-xl">{activeSlide.lines.map((line, index) => <p key={index}>{line}</p>)}</div>
+        <p data-slideshow-branding className="mt-6 border-t pt-2 text-sm font-semibold" style={{color:"#"+slideTheme.accent,borderColor:"#"+slideTheme.accent}}>{slideshow.deck.branding??"DTSC Platform"}</p>
       </section>
     </Dialog> : null}
   </>;

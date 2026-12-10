@@ -54,12 +54,12 @@ function reportHasUsableData(reportType: ReportGenerateInput["reportType"], snap
   return false;
 }
 
-async function resolveReportSourceScope(organizationId: string, actorUserId: string, reportType: ReportGenerateInput["reportType"]): Promise<ReportSourceScope> {
+async function resolveReportSourceScope(organizationId: string, actorUserId: string, reportType: ReportGenerateInput["reportType"], db: Tx = prisma): Promise<ReportSourceScope> {
   const needsFinance = ["BUDGET_VS_ACTUAL", "EXPENSE_SUMMARY", "FINANCE_OVERVIEW"].includes(reportType);
   const needsProcurement = ["PROCUREMENT_SUMMARY", "FINANCE_OVERVIEW"].includes(reportType);
   const [financeCapabilities, procurementCapabilities] = await Promise.all([
-    resolveEnterpriseModuleCapabilities({ userId: actorUserId, organizationId, moduleCode: "FINANCE_BUDGETS" }),
-    resolveEnterpriseModuleCapabilities({ userId: actorUserId, organizationId, moduleCode: "SUPPLIERS_PURCHASES" }),
+    resolveEnterpriseModuleCapabilities({ userId: actorUserId, organizationId, moduleCode: "FINANCE_BUDGETS", db }),
+    resolveEnterpriseModuleCapabilities({ userId: actorUserId, organizationId, moduleCode: "SUPPLIERS_PURCHASES", db }),
   ]);
   if (needsFinance && !financeCapabilities.canRead) throw new EnterpriseCoreV2Error("Vous n’avez pas accès aux données financières nécessaires à ce rapport.", 403, "REPORT_FINANCE_SOURCE_FORBIDDEN");
   if (needsProcurement && !procurementCapabilities.canRead) throw new EnterpriseCoreV2Error("Vous n’avez pas accès aux données d’achats nécessaires à ce rapport.", 403, "REPORT_PROCUREMENT_SOURCE_FORBIDDEN");
@@ -219,9 +219,17 @@ async function buildSnapshot(tx: Tx, organizationId: string, input: ReportGenera
 }
 
 export async function generateEnterpriseReport(organizationId: string, actorUserId: string, input: ReportGenerateInput, options: ReportGenerationOptions = {}) {
+  return prisma.$transaction(tx => generateEnterpriseReportInTransaction(tx, organizationId, actorUserId, input, options), {
+    maxWait: ENTERPRISE_BULK_LIMITS.financeReportTransactionMaxWaitMs,
+    timeout: ENTERPRISE_BULK_LIMITS.financeReportTransactionTimeoutMs,
+    isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+  });
+}
+
+/** Reuses the canonical report transaction, including source authorization. */
+export async function generateEnterpriseReportInTransaction(tx: Tx, organizationId: string, actorUserId: string, input: ReportGenerateInput, options: ReportGenerationOptions = {}) {
   if (!ENTERPRISE_REPORT_TYPES.includes(input.reportType)) throw new EnterpriseCoreV2Error("Type de rapport non pris en charge.", 400, "INVALID_REPORT_TYPE");
-  const scope = await resolveReportSourceScope(organizationId, actorUserId, input.reportType);
-  return prisma.$transaction(async (tx) => {
+  const scope = await resolveReportSourceScope(organizationId, actorUserId, input.reportType, tx);
     const source = await requireEnterpriseSourceReference(tx, organizationId, input);
     await validateReportReferences(tx, organizationId, input, scope);
     const rawSnapshot = await buildSnapshot(tx, organizationId, input, scope);
@@ -257,13 +265,8 @@ export async function generateEnterpriseReport(organizationId: string, actorUser
     const report = await tx.enterpriseReport.create({ data: { organizationId, reference: reportReference(await resolveEnterpriseBusinessDate(tx, organizationId)), title: input.title, description: nullable(input.description), reportType: input.reportType, status: "GENERATED", periodStart: dateOrUndefined(input.periodStart) || null, periodEnd: dateOrUndefined(input.periodEnd) || null, currency: nullable(input.currency), unitCode: input.currency ? `CURRENCY:${input.currency}` : null, roundingPolicyCode: "HALF_UP_2", sourcePolicyCode: catalog?.sourcePolicyCode || "CANONICAL_ENTERPRISE_DATA", metricDefinitionCodesJson: metricCodes as Prisma.InputJsonValue, freshnessAt: generatedAt, generatedByUserId: actorUserId, generatedAt, sourceModule: source?.sourceModule || null, sourceEntityType: source?.sourceEntityType || null, sourceEntityId: source?.sourceEntityId || null, schemaVersion: 1, generationKey: nullable(options.generationKey), calculationVersion, filtersJson: filters as Prisma.InputJsonValue, snapshotJson: snapshot as unknown as Prisma.InputJsonValue } });
     if (input.budgetId) await createEnterpriseLink(tx, { organizationId, sourceModule: "FINANCE_BUDGETS", sourceEntityType: "EnterpriseBudget", sourceEntityId: input.budgetId, targetModule: "REPORTS", targetEntityType: "EnterpriseReport", targetEntityId: report.id, linkType: "REPORT_SOURCE", createdById: actorUserId });
     if (source) await createEnterpriseLink(tx, { organizationId, sourceModule: source.sourceModule, sourceEntityType: source.sourceEntityType, sourceEntityId: source.sourceEntityId, targetModule: "REPORTS", targetEntityType: "EnterpriseReport", targetEntityId: report.id, linkType: "REPORT_SOURCE", createdById: actorUserId });
-    await addEnterpriseOperationalEvent(tx, { organizationId, entityType: "EnterpriseReport", entityId: report.id, eventType: "ENTERPRISE_REPORT_GENERATED", summary: "Rapport généré depuis les données ERP réelles.", actorUserId, toStatus: "GENERATED", metadata: { reportType: report.reportType, schemaVersion: report.schemaVersion, calculationVersion, freshnessAt: generatedAt.toISOString(), metricCodes } });
+    await addEnterpriseOperationalEvent(tx, { organizationId, entityType: "EnterpriseReport", entityId: report.id, eventType: "ENTERPRISE_REPORT_GENERATED", preferOperationalOutbox: true, summary: "Rapport généré depuis les données ERP réelles.", actorUserId, toStatus: "GENERATED", metadata: { reportType: report.reportType, schemaVersion: report.schemaVersion, calculationVersion, freshnessAt: generatedAt.toISOString(), metricCodes } });
     return report;
-  }, {
-    maxWait: ENTERPRISE_BULK_LIMITS.financeReportTransactionMaxWaitMs,
-    timeout: ENTERPRISE_BULK_LIMITS.financeReportTransactionTimeoutMs,
-    isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-  });
 }
 
 export async function transitionEnterpriseReport(organizationId: string, reportId: string, actorUserId: string, input: ReportActionInput) {

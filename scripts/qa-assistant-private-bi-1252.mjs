@@ -46,3 +46,5 @@ assert.deepEqual(filterPrivateEvidenceRows(privateEvidenceRows(parsed.evidence),
 const filtered=privateEvidenceCsv([step],false,"CDF");assert.ok(filtered.includes("9007199254740992.01"));assert.ok(!filtered.includes("\"USD\""));
 assert.ok(!privateEvidenceCsv([step],false,"EUR").includes("outstandingAmount"));
 console.log("QA #1252 BI display unit filter and matching CSV PASS");
+
+await import("./qa-assistant-cash-bi-1258.mjs");

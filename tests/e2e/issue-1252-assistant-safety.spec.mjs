@@ -7,7 +7,8 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
  if(!["localhost","127.0.0.1"].includes(dbUrl.hostname)||dbUrl.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org")throw Error("Isolated synthetic acceptance required");
  test.setTimeout(90000);
  const db=new PrismaClient(),owner=await browser.newContext(),outsider=await browser.newContext();
- let conversation,message,qaSite;
+ let conversation,message,qaSite,qaCashChart,qaCashLedger,qaCashAccount,qaCashSession,priorCashModule,priorBudgetModule;
+ const priorReportModules=new Map();
  const headers={origin:base,referer:base+"/dashboard"};
  try{
   await db.enterpriseModule.upsert({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"AI_ASSISTANT"}},update:{isEnabled:true},create:{organizationId:org,moduleCode:"AI_ASSISTANT",labelFr:"Assistant QA",labelEn:"QA assistant",moduleCategory:"INTELLIGENCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
@@ -26,6 +27,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   const financeProfile=profileContext.profiles.find(p=>p.code==="FINANCE");
   expect(financeProfile.tools.length).toBe(financeProfile.toolCount);
   expect(financeProfile.tools.every(tool=>tool.requiredModules.length>0)).toBe(true);
+  expect(financeProfile.tools.every(tool=>typeof tool.labelKey==="string"&&tool.labelKey.length>0&&typeof tool.descriptionKey==="string"&&tool.descriptionKey.length>0)).toBe(true);
   expect(financeProfile.excludedCount).toBeGreaterThanOrEqual(0);
   await db.enterpriseModule.upsert({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_RECEIVABLES"}},update:{isEnabled:true},create:{organizationId:org,moduleCode:"FINANCE_RECEIVABLES",labelFr:"Créances QA",labelEn:"Receivables QA",moduleCategory:"FINANCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
   const radarUrl=base+"/api/enterprise/ai/settings?feature=radar";
@@ -130,13 +132,40 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   expect((await (await owner.request.post(approvalUrl,{headers,data:{...meetingAction,command:"execute",confirmationId:meetingId}})).json()).replayed).toBe(true);
   const ownerUser=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
   qaSite=await db.enterpriseSite.create({data:{organizationId:org,code:"QA1252-"+message.id,name:"QA1252 Site",siteType:"SHOP",createdByUserId:ownerUser.id}});
+  const cashModuleKey={organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_CASH"}};
+  priorCashModule=await db.enterpriseModule.findUnique({where:cashModuleKey});
+  await db.enterpriseModule.upsert({where:cashModuleKey,update:{isEnabled:true},create:{organizationId:org,moduleCode:"FINANCE_CASH",labelFr:"Caisse QA",labelEn:"QA cash",moduleCategory:"FINANCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
+  qaCashChart=await db.enterpriseChartOfAccounts.create({data:{organizationId:org,code:"QA1258-"+message.id,nameFr:"QA cash",nameEn:"QA cash",createdByUserId:ownerUser.id}});
+  qaCashLedger=await db.enterpriseLedgerAccount.create({data:{organizationId:org,chartId:qaCashChart.id,code:"QA1258-"+message.id,nameFr:"QA cash",nameEn:"QA cash",accountType:"ASSET"}});
+  qaCashAccount=await db.enterpriseFinancialAccount.create({data:{organizationId:org,ledgerAccountId:qaCashLedger.id,siteId:qaSite.id,code:"QA1258-"+message.id,name:"Private account",currencyCode:"CDF",accountType:"CASH",operationalBalance:"999.00"}});
+  qaCashSession=await db.enterpriseCashSession.create({data:{organizationId:org,financialAccountId:qaCashAccount.id,siteId:qaSite.id,number:"QA1258-"+message.id,cashierUserId:ownerUser.id,openingAmount:0,status:"CLOSED",discrepancyAmount:"-0.000001"}});
+  await db.enterpriseCashMovement.create({data:{organizationId:org,cashSessionId:qaCashSession.id,movementType:"PAYMENT",direction:"INBOUND",currencyCode:"CDF",amount:"12.345678",createdByUserId:ownerUser.id}});
+  const cashPlan={scope:"enterprise",messageId:message.id,privateOnly:true,steps:[{toolCode:"FINANCE_CASH_READ",filters:{siteId:qaSite.id,periodDays:7}}]};
+  const cashResponse=await owner.request.post(researchUrl,{headers,data:cashPlan});
+  expect(cashResponse.status(),await cashResponse.text()).toBe(200);
+  const cashReport=await cashResponse.json();expect(cashReport.status).toBe("completed");
+  const cashData=cashReport.steps[0].evidence.data;
+  expect(cashData.siteId).toBe(qaSite.id);expect(cashData.scope).toBe("AUTHORIZED_SITES");
+  expect(cashData.sessionAnalytics.metrics).toEqual({total:1,open:0,pending:0});
+  expect(cashData.sessionAnalytics.totals).toEqual(expect.arrayContaining([{currencyCode:"CDF",metric:"inbound",amount:"12.345678"},{currencyCode:"CDF",metric:"cashClosingShortage",amount:"0.000001"}]));
+  expect(cashData).not.toHaveProperty("sessions");expect(cashData).not.toHaveProperty("accounts");expect(cashData).not.toHaveProperty("flow");
+  expect((await owner.request.post(researchUrl,{headers,data:{...cashPlan,persist:true}})).status()).toBe(400);
+  expect((await owner.request.post(researchUrl,{headers,data:{...cashPlan,steps:[{toolCode:"FINANCE_CASH_READ",filters:{siteId:"nonexistent-qa1258"}}]}})).status()).toBe(403);
+  expect([403,404]).toContain((await outsider.request.post(researchUrl,{headers,data:cashPlan})).status());
+  await db.enterpriseModule.update({where:cashModuleKey,data:{isEnabled:false}});
+  expect((await owner.request.post(researchUrl,{headers,data:cashPlan})).status()).toBe(403);
+  await db.enterpriseModule.update({where:cashModuleKey,data:{isEnabled:true}});
+  const budgetModuleKey={organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_BUDGETS"}};
+  priorBudgetModule=await db.enterpriseModule.findUnique({where:budgetModuleKey});
+  await db.enterpriseModule.upsert({where:budgetModuleKey,update:{isEnabled:true},create:{organizationId:org,moduleCode:"FINANCE_BUDGETS",labelFr:"Budgets QA",labelEn:"QA budgets",moduleCategory:"FINANCE",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
+  for(const moduleCode of ["REPORTS","SUPPLIERS_PURCHASES"]){const where={organizationId_moduleCode:{organizationId:org,moduleCode}};priorReportModules.set(moduleCode,await db.enterpriseModule.findUnique({where}));await db.enterpriseModule.upsert({where,update:{isEnabled:true},create:{organizationId:org,moduleCode,labelFr:moduleCode,labelEn:moduleCode,moduleCategory:"OPERATIONS",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});}
   const page=await owner.newPage();
   try{
     await page.setViewportSize({width:390,height:844});
     await page.goto(base+"/enterprise-modules/AI_ASSISTANT?conversationId="+conversation.id);
     await page.locator("[data-assistant-artifact-open]").click();
     const research=page.locator("[data-private-erp-research]");
-    await research.locator("summary").click();
+    await research.locator(":scope > summary").click();
     await research.getByRole("checkbox",{name:/Ventes POS|POS sales/}).check();
     const siteFilter=research.locator("[data-private-site-filter]");
     await expect(siteFilter).toBeVisible();
@@ -145,7 +174,13 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
     await expect(siteFilter.locator("option").filter({hasText:qaSite.code})).toHaveCount(1);
     await siteFilter.locator("[data-private-site-select]").selectOption(qaSite.id);
     await expect(siteFilter.locator("[data-private-site-select]")).toHaveValue(qaSite.id);
-    await research.locator("summary").click();
+    await research.getByRole("checkbox",{name:/Ventes POS|POS sales/}).uncheck();
+    await research.getByRole("checkbox",{name:/Sessions de caisse|Cash sessions/}).check();
+    await expect(siteFilter.locator("[data-private-site-select]")).toHaveValue(qaSite.id);
+    await research.getByRole("button",{name:/Exécuter la recherche privée|Run private research/}).click();
+    await expect(research.getByText("12.345678",{exact:true})).toBeVisible();
+    await expect(research.getByText("0.000001",{exact:true})).toBeVisible();
+    await research.locator(":scope > summary").click();
     const panel=page.locator("[data-enterprise-action-preview]");
     await panel.locator("summary").click();
     const uiTitle="QA1252 UI "+message.id;
@@ -163,6 +198,57 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
     await dialog.getByRole("button",{name:confirm}).click();
     await expect(panel.locator("[data-action-receipt]")).toBeVisible();
     expect(await db.enterpriseTask.count({where:{organizationId:org,title:uiTitle}})).toBe(1);
+
+    const budgetTitle="QA1258 budget "+message.id,prospectName="QA1258 prospect "+message.id;
+    const chooseAction=panel.getByLabel(/Type d.action|Action type/);
+    const verify=async()=>{await panel.getByRole("button",{name:/Vérifier et prévisualiser|Check and preview/}).click();await expect(panel.getByRole("heading",{name:/Aperçu exact|Exact action preview/})).toBeVisible();};
+    const confirmUi=async()=>{await panel.getByRole("button",{name:/Préparer la validation|Prepare approval/}).click();await panel.getByRole("button",{name:confirm}).click();await expect(dialog).toContainText(/workflows configurés|configured workflows/);await dialog.getByRole("button",{name:confirm}).click();await expect(panel.locator("[data-action-receipt]")).toBeVisible();};
+    await chooseAction.selectOption("ERP_CRM_PROSPECT_CREATE");
+    await panel.getByLabel(/Nom légal|Legal name/).fill(prospectName);
+    await panel.getByLabel(/Notes de prospection|Prospecting notes/).fill("QA prospect without contacts");
+    await panel.getByLabel(/Type de tiers|Party type/).selectOption("ORGANIZATION");
+    await verify();
+    expect(await db.enterpriseLead.count({where:{organizationId:org,legalName:prospectName}})).toBe(0);
+    await confirmUi();
+    const prospect=await db.enterpriseLead.findFirstOrThrow({where:{organizationId:org,legalName:prospectName}});
+    expect(prospect.status).toBe("NEW");expect(prospect.ownerUserId).toBe(ownerUser.id);
+    const prospectParty=await db.enterpriseBusinessParty.findUniqueOrThrow({where:{id:prospect.businessPartyId},include:{roles:true}});
+    expect(prospectParty.roles.map(r=>r.roleCode)).toEqual(["PROSPECT"]);
+    await chooseAction.selectOption("ERP_BUDGET_DRAFT_CREATE");
+    await panel.getByLabel(/Titre|Title/).fill(budgetTitle);
+    await panel.getByLabel(/Description/).fill("QA draft without commitment");
+    await panel.getByLabel(/Début de période|Period start/).fill("2026-12-01");
+    await panel.getByLabel(/Fin de période|Period end/).fill("2026-12-31");
+    await panel.getByLabel(/Libellé de la ligne|Budget line name/).fill("QA budget line");
+    await panel.getByLabel(/Devise ISO|ISO currency/).fill("CDF");
+    await panel.getByLabel(/Montant prévisionnel|Planned amount/).fill("123,45");
+    await verify();
+    expect(await db.enterpriseBudget.count({where:{organizationId:org,title:budgetTitle}})).toBe(0);
+    await confirmUi();
+    const newBudget=await db.enterpriseBudget.findFirstOrThrow({where:{organizationId:org,title:budgetTitle},include:{lines:true}});
+    expect(newBudget.status).toBe("DRAFT");expect(newBudget.ownerUserId).toBe(ownerUser.id);expect(newBudget.lines).toHaveLength(1);
+    expect(newBudget.lines[0].plannedAmount.toFixed(2)).toBe("123.45");
+    expect(await db.enterpriseBudgetCommitment.count({where:{organizationId:org,budgetLineId:newBudget.lines[0].id}})).toBe(0);
+    expect(await db.enterpriseDomainEvent.count({where:{organizationId:org,entityId:newBudget.id,eventType:"ENTERPRISE_BUDGET_CREATED"}})).toBe(1);
+    console.log("QA1258 CRM and budget browser approval PASS: canonical party and NEW lead, DRAFT budget, exact amount, no commitment, one outbox");
+    const reportTitle="QA1258 report "+message.id;
+    await db.enterprisePurchase.create({data:{organizationId:org,reference:"QA1258-"+message.id,title:reportTitle,currency:"CDF",totalAmount:"23.45",subtotalAmount:"23.45",status:"DRAFT",requestedByUserId:ownerUser.id,createdByUserId:ownerUser.id,createdAt:new Date("2031-12-31T23:59:59.999Z")}});
+    await chooseAction.selectOption("ERP_PROCUREMENT_REPORT_GENERATE");
+    await panel.getByLabel(/Titre|Title/).fill(reportTitle);
+    await panel.getByLabel(/Description/).fill("QA authorized ERP procurement summary");
+    await panel.getByLabel(/Début de période|Period start/).fill("2031-12-31");
+    await panel.getByLabel(/Fin de période|Period end/).fill("2031-12-31");
+    await panel.getByLabel(/Devise ISO|ISO currency/).fill("CDF");
+    await verify();
+    expect(await db.enterpriseReport.count({where:{organizationId:org,title:reportTitle}})).toBe(0);
+    await confirmUi();
+    const newReport=await db.enterpriseReport.findFirstOrThrow({where:{organizationId:org,title:reportTitle}});
+    expect(newReport.status).toBe("GENERATED");
+    expect(newReport.generatedByUserId).toBe(ownerUser.id);
+    expect(newReport.snapshotJson.data.byStatus).toEqual([{currency:"CDF",status:"DRAFT",amount:"23.45",count:1}]);
+    expect(await db.enterpriseDomainEvent.count({where:{organizationId:org,entityId:newReport.id,eventType:"ENTERPRISE_REPORT_GENERATED"}})).toBe(1);
+    console.log("QA1258 report browser approval PASS: canonical purchase data, single UTC day, one currency, not published, one outbox");
+
   }finally{await page.close();}
   await db.enterpriseAiConversation.update({where:{id:conversation.id},data:{intelligenceProfileCode:"FINANCE"}});
   const preview=await owner.request.post(base+"/api/chat/v2?operation=enterprise-action-preview",{headers,data:{messageId:message.id,toolCode:"ERP_TASK_CREATE",arguments:{title:"QA task",description:"Synthetic QA",priority:"NORMAL"}}});
@@ -170,9 +256,248 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   expect((await submit("prepare")).status()).toBe(403);
   expect(await db.enterpriseTask.count({where:{organizationId:org,title:"QA task"}})).toBe(0);
  }finally{
+
+  if(message){
+    const prospects=await db.enterpriseLead.findMany({where:{organizationId:org,legalName:"QA1258 prospect "+message.id},select:{id:true,businessPartyId:true}});
+    const parties=prospects.map(row=>row.businessPartyId).filter(Boolean);
+    const budgets=await db.enterpriseBudget.findMany({where:{organizationId:org,title:"QA1258 budget "+message.id},select:{id:true}});
+    const reports=await db.enterpriseReport.findMany({where:{organizationId:org,title:"QA1258 report "+message.id},select:{id:true}});
+    const entityIds=[...prospects.map(row=>row.id),...parties,...budgets.map(row=>row.id),...reports.map(row=>row.id)];
+    await db.enterpriseDomainEvent.deleteMany({where:{organizationId:org,entityId:{in:entityIds}}});
+    await db.enterpriseOperationalEvent.deleteMany({where:{organizationId:org,entityId:{in:entityIds}}});
+    await db.enterpriseReport.deleteMany({where:{organizationId:org,id:{in:reports.map(row=>row.id)}}});
+    await db.enterprisePurchase.deleteMany({where:{organizationId:org,reference:"QA1258-"+message.id}});
+    await db.enterpriseLead.deleteMany({where:{organizationId:org,id:{in:prospects.map(row=>row.id)}}});
+    await db.enterpriseBusinessPartyRole.deleteMany({where:{organizationId:org,businessPartyId:{in:parties}}});
+    await db.enterpriseBusinessParty.deleteMany({where:{organizationId:org,id:{in:parties}}});
+    await db.enterpriseBudgetLine.deleteMany({where:{organizationId:org,budgetId:{in:budgets.map(row=>row.id)}}});
+    await db.enterpriseBudget.deleteMany({where:{organizationId:org,id:{in:budgets.map(row=>row.id)}}});
+  }
+  for(const [moduleCode,prior] of priorReportModules){const where={organizationId_moduleCode:{organizationId:org,moduleCode}};if(prior)await db.enterpriseModule.update({where,data:{isEnabled:prior.isEnabled}});else await db.enterpriseModule.deleteMany({where:{organizationId:org,moduleCode}});}
+  if(priorBudgetModule!==undefined){const where={organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_BUDGETS"}};if(priorBudgetModule)await db.enterpriseModule.update({where,data:{isEnabled:priorBudgetModule.isEnabled}});else await db.enterpriseModule.deleteMany({where:{organizationId:org,moduleCode:"FINANCE_BUDGETS"}});}
+  if(qaCashSession){await db.enterpriseCashMovement.deleteMany({where:{organizationId:org,cashSessionId:qaCashSession.id}});await db.enterpriseCashSession.deleteMany({where:{organizationId:org,id:qaCashSession.id}});}
+  if(qaCashAccount)await db.enterpriseFinancialAccount.deleteMany({where:{organizationId:org,id:qaCashAccount.id}});
+  if(qaCashLedger)await db.enterpriseLedgerAccount.deleteMany({where:{organizationId:org,id:qaCashLedger.id}});
+  if(qaCashChart)await db.enterpriseChartOfAccounts.deleteMany({where:{organizationId:org,id:qaCashChart.id}});
+  if(qaSite){const where={organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_CASH"}};if(priorCashModule)await db.enterpriseModule.update({where,data:{isEnabled:priorCashModule.isEnabled}});else if(priorCashModule===null)await db.enterpriseModule.deleteMany({where:{organizationId:org,moduleCode:"FINANCE_CASH"}});}
   if(qaSite)await db.enterpriseSite.deleteMany({where:{id:qaSite.id,organizationId:org}});
   if(message){await db.enterpriseMeeting.deleteMany({where:{organizationId:org,title:"QA1252 meeting "+message.id}});await db.enterpriseTask.deleteMany({where:{organizationId:org,title:{in:["QA1252 approved "+message.id,"QA1252 UI "+message.id]}}});await db.enterpriseRequest.deleteMany({where:{organizationId:org,title:"QA1252 request "+message.id}});await db.aiToolExecution.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.aiToolConfirmation.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.enterpriseAiMessage.deleteMany({where:{id:message.id}});}
   if(conversation)await db.enterpriseAiConversation.deleteMany({where:{id:conversation.id}});
   await owner.close();await outsider.close();await db.$disconnect();
  }
+});
+
+
+test("QA1258 authenticated four Retail readers with explicit shop filters",async({browser})=>{
+ const dbUrl=new URL(process.env.DATABASE_URL||"postgresql://invalid/invalid");
+ if(!["localhost","127.0.0.1"].includes(dbUrl.hostname)||dbUrl.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org"||!process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test"))throw Error("Isolated synthetic acceptance required");
+ test.setTimeout(180000);
+ const db=new PrismaClient(),owner=await browser.newContext(),operator=await browser.newContext();
+ const headers={origin:base,referer:base+"/dashboard"};
+ const prefix="QA1258-RETAIL-"+Date.now();
+ const modules=["INVENTORY_LOGISTICS","RETAIL_POS","MOBILE_MONEY_AGENCY","TELCO_TOPUPS","RETAIL_DAILY_CLOSE"];
+ const previousModules=new Map(),sites=[],warehouses=[],accounts=[],ledgers=[],closes=[];
+ let previousSector,chart,conversation,message,operatorUser,operatorPosition,operatorConversation,operatorMessage,assignment;
+ try{
+  const organization=await db.organization.findUniqueOrThrow({where:{id:org},select:{sectorCode:true}});
+  previousSector=organization.sectorCode;
+  await db.organization.update({where:{id:org},data:{sectorCode:"COMMERCE_RETAIL"}});
+  for(const moduleCode of modules){
+   const where={organizationId_moduleCode:{organizationId:org,moduleCode}};
+   previousModules.set(moduleCode,await db.enterpriseModule.findUnique({where}));
+   await db.enterpriseModule.upsert({where,update:{isEnabled:true},create:{organizationId:org,moduleCode,labelFr:moduleCode,labelEn:moduleCode,moduleCategory:"OPERATIONS",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
+  }
+  const login=await owner.request.post(base+"/api/auth/sign-in",{headers,data:{email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/dashboard"}});
+  expect(login.ok(),"Synthetic Retail login HTTP "+login.status()).toBeTruthy();
+  const created=await owner.request.post(base+"/api/enterprise/ai/conversations",{headers,data:{organizationId:org,title:prefix}});
+  expect(created.status(),await created.text()).toBe(201);
+  conversation=(await created.json()).conversation;
+  message=await db.enterpriseAiMessage.create({data:{organizationId:org,conversationId:conversation.id,role:"assistant",content:"QA private Retail report"}});
+  const actor=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
+  chart=await db.enterpriseChartOfAccounts.create({data:{organizationId:org,code:prefix,nameFr:prefix,nameEn:prefix,createdByUserId:actor.id}});
+  const fixture=[];
+  for(const suffix of ["A","B"]){
+   const code=prefix+"-"+suffix;
+   const site=await db.enterpriseSite.create({data:{organizationId:org,code,name:code,siteType:"SHOP",createdByUserId:actor.id}});sites.push(site);
+   const warehouse=await db.enterpriseWarehouse.create({data:{organizationId:org,siteId:site.id,code,name:code,createdByUserId:actor.id}});warehouses.push(warehouse);
+   for(const currencyCode of ["CDF","USD"]){
+    const accountCode=code+"-"+currencyCode;
+    const ledger=await db.enterpriseLedgerAccount.create({data:{organizationId:org,chartId:chart.id,code:accountCode,nameFr:accountCode,nameEn:accountCode,accountType:"ASSET"}});ledgers.push(ledger);
+    const account=await db.enterpriseFinancialAccount.create({data:{organizationId:org,ledgerAccountId:ledger.id,siteId:site.id,code:accountCode,name:accountCode,currencyCode,accountType:"CASH",operationalBalance:0}});accounts.push(account);
+    fixture.push({suffix,site,warehouse,account,currencyCode});
+   }
+  }
+  const at=new Date(Date.now()-3600000);
+  for(const row of fixture){
+   const amounts=row.suffix==="A"&&row.currencyCode==="CDF"?[["0.100001",true],["0.200002",true],["88",false]]:row.suffix==="A"?[["2.000003",true]]:[["99",true]];
+   for(const [index,[amount,active]] of amounts.entries()){
+    const number=prefix+"-"+row.suffix+"-"+row.currencyCode+"-"+index;
+    const common={organizationId:org,number,currencyCode:row.currencyCode,idempotencyKey:number};
+    const agent={...common,providerCode:"MPESA",occurredAt:at,agentUserId:actor.id,externalReference:"PRIVATE-REFERENCE-"+number};
+    await db.enterpriseRetailSale.create({data:{...common,siteId:row.site.id,warehouseId:row.warehouse.id,subtotal:amount,grandTotal:amount,status:active?"COMPLETED":"REVERSED",soldAt:at,cashierUserId:actor.id}});
+    await db.enterpriseMobileMoneyTransaction.create({data:{...agent,transactionType:"DEPOSIT",customerPhone:"QA-PRIVATE-PHONE",principalAmount:amount,customerFeeAmount:amount,providerCommissionAmount:amount,cashEffectAmount:amount,floatEffectAmount:"-"+amount,cashAccountId:row.account.id,floatAccountId:row.account.id,status:active?"CONFIRMED":"REVERSED"}});
+    await db.enterpriseTelcoTopup.create({data:{...agent,destinationPhone:"QA-PRIVATE-PHONE",offerLabel:"QA-PRIVATE-OFFER",saleAmount:amount,operatorCost:0,marginAmount:amount,tenderFinancialAccountId:row.account.id,operatorFloatAccountId:row.account.id,status:active?"SUCCESS":"REVERSED"}});
+    const close=await db.enterpriseRetailDailyClose.create({data:{organizationId:org,number,siteId:row.site.id,businessDate:at,submittedByUserId:actor.id,status:active?"APPROVED":"REJECTED",idempotencyKey:number}});closes.push(close);
+    await db.enterpriseRetailDailyCloseLine.create({data:{organizationId:org,dailyCloseId:close.id,financialAccountId:row.account.id,accountType:"CASH",currencyCode:row.currencyCode,systemClosingBalance:amount,declaredBalance:0,differenceAmount:"-"+amount}});
+   }
+  }
+  const codes=["ERP_RETAIL_POS_READ","ERP_MOBILE_MONEY_READ","ERP_TELCO_READ"];
+  const read=async(siteId,toolCodes,currencyCode="CDF")=>{
+   const reply=await owner.request.post(base+"/api/chat/v2?operation=research-private",{headers,data:{scope:"enterprise",messageId:message.id,privateOnly:true,steps:toolCodes.map(toolCode=>({toolCode,filters:{siteId,periodDays:7,currencyCode}}))}});
+   expect(reply.status(),await reply.text()).toBe(200);
+   const result=await reply.json();expect(result.status).toBe("completed");expect(result.steps.length).toBe(toolCodes.length);
+   for(const step of result.steps){expect(step.status).toBe("success");expect(step.auditId).toBeTruthy();expect(step.evidence.data.siteId).toBe(siteId);expect(step.evidence.data.currencyCode).toBe(currencyCode);expect(step.evidence.data).not.toHaveProperty("items");}
+   expect(JSON.stringify(result)).not.toMatch(/QA-PRIVATE-PHONE|QA-PRIVATE-OFFER|PRIVATE-REFERENCE/);
+   return result.steps.map(step=>step.evidence.data);
+  };
+  const result=await read(sites[0].id,codes);
+  expect(result[0].totalsByCurrency).toEqual([{currencyCode:"CDF",_sum:{grandTotal:"0.300003"},_count:{_all:2}}]);
+  expect(result[1].totalsByCurrency[0]._sum.principalAmount).toBe("0.300003");
+  expect(result[1].totalsByCurrency[0]._count._all).toBe(2);
+  expect(result[2].totalsByCurrency[0]._sum.saleAmount).toBe("0.300003");
+  expect(result[2].totalsByCurrency[0]._count._all).toBe(2);
+  const [closeA]=await read(sites[0].id,["ERP_RETAIL_CLOSE_READ"]);
+  expect(closeA.total).toBe(3);
+  expect(closeA.approvedDiscrepancies).toEqual([{currencyCode:"CDF",accountType:"CASH",metric:"SHORTAGE",amount:"0.300003",lineCount:2}]);
+  const resultB=await read(sites[1].id,codes);
+  expect(resultB[0].totalsByCurrency[0]._sum.grandTotal).toBe("99");
+  expect(resultB[1].totalsByCurrency[0]._sum.principalAmount).toBe("99");
+  expect(resultB[2].totalsByCurrency[0]._sum.saleAmount).toBe("99");
+  const [closeB]=await read(sites[1].id,["ERP_RETAIL_CLOSE_READ"]);
+  expect(closeB.approvedDiscrepancies[0].amount).toBe("99");
+  const usd=await read(sites[0].id,codes,"USD");expect(usd[0].totalsByCurrency[0]._sum.grandTotal).toBe("2.000003");expect(usd[1].totalsByCurrency[0]._sum.principalAmount).toBe("2.000003");expect(usd[2].totalsByCurrency[0]._sum.saleAmount).toBe("2.000003");
+  console.log("QA1258 RETAIL HTTP PASS: four canonical readers, selected A/B, CDF/USD, exact totals, reversed exclusions, private aggregates");
+  const {pbkdf2Sync,randomBytes}=await import("node:crypto");
+  const password=randomBytes(24).toString("base64url"),salt=randomBytes(16).toString("base64url");
+  const passwordHash=["pbkdf2","210000",salt,pbkdf2Sync(password,salt,210000,32,"sha256").toString("base64url")].join(":");
+  operatorUser=await db.user.create({data:{email:prefix.toLowerCase()+"@example.test",name:"QA restricted shop operator",passwordHash,role:"CLIENT",status:"ACTIVE",locale:"fr"}});
+  const permissions=["enterprise.ai.chat","enterprise.retail.pos.view","enterprise.retail.mobile_money.view","enterprise.retail.telco.view","enterprise.retail.close.view"];
+  operatorPosition=await db.enterprisePosition.create({data:{organizationId:org,positionCode:prefix,labelFr:"QA boutique limitée",labelEn:"QA restricted shop",permissionsJson:permissions,isActive:true}});
+  await db.organizationMember.create({data:{organizationId:org,userId:operatorUser.id,role:"MEMBER",status:"ACTIVE",positionId:operatorPosition.id,positionCode:operatorPosition.positionCode,joinedAt:new Date()}});
+  assignment=await db.enterpriseRetailSiteAssignment.create({data:{organizationId:org,userId:operatorUser.id,siteId:sites[0].id,roleCode:"MANAGER",permissionsJson:["VIEW_SALES","CLOSE_CASH"],isActive:true,createdByUserId:actor.id}});
+  const opLogin=await operator.request.post(base+"/api/auth/sign-in",{headers,data:{email:operatorUser.email,password,organizationId:org,next:"/dashboard"}});
+  expect(opLogin.ok(),await opLogin.text()).toBeTruthy();
+  const opCreated=await operator.request.post(base+"/api/enterprise/ai/conversations",{headers,data:{organizationId:org,title:prefix+" restricted"}});
+  expect(opCreated.status(),await opCreated.text()).toBe(201);operatorConversation=(await opCreated.json()).conversation;
+  operatorMessage=await db.enterpriseAiMessage.create({data:{organizationId:org,conversationId:operatorConversation.id,role:"assistant",content:"QA restricted shop research"}});
+  const opRead=async(siteId,toolCodes)=>operator.request.post(base+"/api/chat/v2?operation=research-private",{headers,data:{scope:"enterprise",messageId:operatorMessage.id,privateOnly:true,steps:toolCodes.map(toolCode=>({toolCode,filters:{siteId,periodDays:7,currencyCode:"CDF"}}))}});
+  const positive=await opRead(sites[0].id,codes);expect(positive.status(),await positive.text()).toBe(200);
+  const opResult=await positive.json();expect(opResult.status).toBe("completed");
+  expect(opResult.steps.map(step=>step.status)).toEqual(["success","success","success"]);
+  for(const step of opResult.steps){expect(step.auditId).toBeTruthy();expect(step.evidence.data.siteId).toBe(sites[0].id);expect(step.evidence.data.currencyCode).toBe("CDF");}
+  expect(opResult.steps[0].evidence.data.totalsByCurrency).toEqual(result[0].totalsByCurrency);
+  expect(opResult.steps[1].evidence.data.totalsByCurrency).toEqual(result[1].totalsByCurrency);
+  expect(opResult.steps[2].evidence.data.totalsByCurrency).toEqual(result[2].totalsByCurrency);
+  expect(JSON.stringify(opResult)).not.toMatch(/QA-PRIVATE-PHONE|QA-PRIVATE-OFFER|PRIVATE-REFERENCE/);
+  const positiveClose=await opRead(sites[0].id,["ERP_RETAIL_CLOSE_READ"]);expect(positiveClose.status(),await positiveClose.text()).toBe(200);
+  const opClose=await positiveClose.json();expect(opClose.status).toBe("completed");expect(opClose.steps[0].evidence.data.approvedDiscrepancies).toEqual(closeA.approvedDiscrepancies);
+  const deny=async(siteId,toolCodes)=>{const response=await opRead(siteId,toolCodes);expect(response.status(),await response.text()).toBe(403);expect(await response.json()).toEqual({error:"FORBIDDEN"});};
+  const allCodes=[...codes,"ERP_RETAIL_CLOSE_READ"];
+  for(const code of allCodes)await deny(sites[1].id,[code]);
+  await deny(prefix+"-UNKNOWN",["ERP_RETAIL_POS_READ"]);
+  await db.enterpriseRetailSiteAssignment.update({where:{id:assignment.id},data:{isActive:false}});
+  for(const code of allCodes)await deny(sites[0].id,[code]);
+  await db.enterpriseRetailSiteAssignment.update({where:{id:assignment.id},data:{isActive:true}});
+  await db.enterprisePosition.update({where:{id:operatorPosition.id},data:{permissionsJson:permissions.filter(permission=>permission!=="enterprise.retail.pos.view")}});
+  await deny(sites[0].id,["ERP_RETAIL_POS_READ"]);
+  console.log("QA1258 RETAIL restricted HTTP: A success, B denied per reader, unknown site denied, revoked assignment denied per reader, module grant revoked, no private fields.");
+ }finally{
+  await db.enterpriseRetailDailyCloseLine.deleteMany({where:{organizationId:org,dailyCloseId:{in:closes.map(row=>row.id)}}});
+  await db.enterpriseRetailDailyClose.deleteMany({where:{organizationId:org,id:{in:closes.map(row=>row.id)}}});
+  for(const model of [db.enterpriseRetailSale,db.enterpriseMobileMoneyTransaction,db.enterpriseTelcoTopup])await model.deleteMany({where:{organizationId:org,number:{startsWith:prefix+"-"}}});
+  if(message)await db.enterpriseAiMessage.deleteMany({where:{id:message.id,organizationId:org}});
+  if(conversation){await db.aiToolExecution.deleteMany({where:{conversationId:conversation.id,organizationId:org}});await db.enterpriseAiConversation.deleteMany({where:{id:conversation.id,organizationId:org}});}
+  if(operatorConversation){await db.aiToolExecution.deleteMany({where:{conversationId:operatorConversation.id,organizationId:org}});await db.enterpriseAiConversation.deleteMany({where:{id:operatorConversation.id,organizationId:org}});}
+  if(assignment)await db.enterpriseRetailSiteAssignment.deleteMany({where:{id:assignment.id,organizationId:org}});
+  if(operatorUser)await db.organizationMember.deleteMany({where:{organizationId:org,userId:operatorUser.id}});
+  if(operatorPosition)await db.enterprisePosition.deleteMany({where:{id:operatorPosition.id,organizationId:org}});
+  // A unique synthetic login may have audit/session references; do not delete unrelated audit rows.
+  if(operatorUser)await db.user.update({where:{id:operatorUser.id},data:{status:"SUSPENDED"}});
+  await db.enterpriseFinancialAccount.deleteMany({where:{organizationId:org,id:{in:accounts.map(row=>row.id)}}});
+  await db.enterpriseLedgerAccount.deleteMany({where:{organizationId:org,id:{in:ledgers.map(row=>row.id)}}});
+  if(chart)await db.enterpriseChartOfAccounts.deleteMany({where:{organizationId:org,id:chart.id}});
+  await db.enterpriseWarehouse.deleteMany({where:{organizationId:org,id:{in:warehouses.map(row=>row.id)}}});
+  await db.enterpriseSite.deleteMany({where:{organizationId:org,id:{in:sites.map(row=>row.id)}}});
+  for(const [moduleCode,prior] of previousModules){
+   const where={organizationId_moduleCode:{organizationId:org,moduleCode}};
+   if(prior)await db.enterpriseModule.update({where,data:{isEnabled:prior.isEnabled}});else await db.enterpriseModule.deleteMany({where:{organizationId:org,moduleCode}});
+  }
+  if(previousSector!==undefined)await db.organization.update({where:{id:org},data:{sectorCode:previousSector}});
+  await operator.close();await owner.close();await db.$disconnect();
+ }
+});
+
+test("QA1258 Agent dock keeps the composer reachable with expanded eligible tools", async ({browser})=>{
+ const dbUrl=new URL(process.env.DATABASE_URL||"postgresql://invalid/invalid");
+ if(!["localhost","127.0.0.1"].includes(dbUrl.hostname)||dbUrl.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org"||!process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test"))throw Error("Isolated synthetic acceptance required");
+ test.setTimeout(180000);
+ const context=await browser.newContext({viewport:{width:320,height:640}});
+ const headers={origin:base,referer:base+"/dashboard"};
+ try{
+  const login=await context.request.post(base+"/api/auth/sign-in",{headers,data:{email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/dashboard"}});
+  expect(login.ok()).toBeTruthy();
+  const page=await context.newPage();
+  page.setDefaultTimeout(15000);
+  await page.goto(base+"/enterprise-modules/AI_ASSISTANT");
+  const hub=page.getByRole("button",{name:/Ouvrir les actions rapides|Open quick actions/});
+  await hub.click();
+  await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
+  const dialog=page.getByRole("dialog",{name:/Agent DTSC|DTSC Agent/});
+  await expect(dialog).toBeVisible();
+  const profile=dialog.locator("[data-agent-intelligence-profile]");
+  await expect(profile.locator('option[value="FINANCE"]')).toHaveCount(1);
+  await expect(profile).toBeEnabled();
+  await profile.selectOption("FINANCE");
+  const details=dialog.locator("[data-agent-tool-details]");
+  await details.locator("summary").click();
+  await expect(details.locator("li").first()).toBeVisible();
+  await expect(details).not.toContainText(/FINANCE_[A-Z_]+_READ/);
+  const goal=dialog.locator("[data-agent-goal]"),cta=dialog.locator("[data-agent-start]");
+  await goal.fill("QA1258 mobile draft, no execution");
+  await expect(cta).toBeEnabled();
+  for(const width of [320,360,375,390,414,768,1024,1440]){
+   await page.setViewportSize({width,height:width<768?640:900});
+   await expect.poll(async()=>dialog.evaluate(el=>{
+    const panel=el.querySelector("[data-dtsc-dialog-panel]"),scroll=el.querySelector("[data-dtsc-dialog-scroll]"),footer=el.querySelector("[data-agent-footer]"),button=el.querySelector("[data-agent-start]");
+    if(!panel||!scroll||!footer||!button)return false;
+    const r=button.getBoundingClientRect(),v=window.visualViewport;
+    return r.top>=0&&r.bottom<=(v?.height||innerHeight)+1&&r.left>=0&&r.right<=innerWidth+1&&scroll.clientHeight>0&&scroll.contains(el.querySelector("[data-agent-tool-details]"))&&!footer.contains(el.querySelector("[data-agent-tool-details]"))&&panel.scrollWidth<=panel.clientWidth+1;
+   })).toBe(true);
+   await expect(cta).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator("[data-floating-action-hub]")).toHaveAttribute("data-floating-action-hub-visible","true");
+  await hub.click();
+  await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
+  await expect(dialog.locator("[data-agent-goal]")).toHaveValue("QA1258 mobile draft, no execution");
+  await page.keyboard.press("Escape");
+  console.log("QA1258 Agent layout: 8 viewport widths, expanded tools, persistent composer and keyboard close/reopen");
+  // Use the actual next-themes storage key and verify the applied root class.
+  for(const theme of ["dark","light"]){
+   await page.evaluate(theme=>localStorage.setItem("theme",theme),theme);
+   await page.setViewportSize({width:360,height:640});
+   await page.goto(base+"/enterprise-modules/AI_ASSISTANT");
+   await expect(page.locator("html")).toHaveClass(new RegExp("(^| )"+theme+"( |$)"));
+   await hub.click();await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
+   await expect(dialog).toBeVisible();
+   await expect(dialog.locator("[data-agent-intelligence-profile]")).toBeEnabled();
+   await dialog.locator("[data-agent-intelligence-profile]").selectOption("FINANCE");
+   await dialog.locator("[data-agent-tool-details] summary").click();
+   await dialog.locator("[data-agent-goal]").fill("QA theme and reduced viewport");
+   await page.setViewportSize({width:360,height:380});
+   await expect.poll(async()=>dialog.locator("[data-agent-start]").evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=(window.visualViewport?.height||innerHeight)+1&&r.right<=innerWidth+1;})).toBe(true);
+   await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);
+   await page.setViewportSize({width:360,height:640});
+   await page.goto(base+"/chat");
+   await expect(page.locator("html")).toHaveClass(new RegExp("(^| )"+theme+"( |$)"));
+   await hub.click();await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
+   await expect(dialog).toBeVisible();await expect(dialog.locator("[data-agent-intelligence-profile]")).toHaveCount(0);
+   await dialog.locator("[data-agent-goal]").fill("QA personal agent, no execution");
+   await expect(dialog.locator("[data-agent-start]")).toBeEnabled();
+   await expect.poll(async()=>dialog.locator("[data-agent-start]").evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=(window.visualViewport?.height||innerHeight)+1;})).toBe(true);
+   await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);
+  }
+  console.log("QA1258 Agent actual light/dark root classes, reduced-height viewport, both assistants; no external execution.");
+ }finally{await context.close();}
 });

@@ -1,3 +1,11 @@
+## 2026-12-09 — v1.28.0 — Studio privé #1258 (candidat)
+
+- Incrément 1 : édition par blocs (déplacement/duplication), signature textuelle des présentations dans le PPTX natif, formulaires privés e-mail/heure/choix multiples, aide et progression.
+- Incrément 2 : BI privée des sessions de caisse avec filtre boutique vérifié, agrégats canoniques, provenance et export enrichi ; tests PostgreSQL et HTTP.
+- Incrément 3 : adaptateurs Studio CRM prospect et budget DRAFT confirmés, services canoniques transactionnels, reçu et correction de la double publication du budget ; preuves QA PostgreSQL.
+- Incrément 4 : rapport des achats canonique via Studio avec période UTC inclusive, devise, contrôle des sources dans la transaction, confirmation et reçu ; événement de génération unique.
+- Voir docs/changelog/2026-12-09-studio-1258-candidate.md. Périmètre #1258 non clôturé, aucun déploiement.
+
 ## 2026-12-09 — v1.27.4 — Vérité des releases IA #1259 (candidat)
 
 - Distingue build candidat, release Production confirmée et notes historiques ; la confirmation repose sur version et SHA complets, pas le seul numéro de package.
@@ -3589,3 +3597,7 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - À 320 px, le bouton d’actions flottantes se place au-dessus de la navigation privée pour dégager l’accès à Compte & assistance.
 
 - Finance. Un brouillon de budget peut être créé lorsque la méthode de prévision facultative est laissée vide.
+
+## 2026-12-10 — v1.28.0 candidate, mode Agent mobile (#1258)
+
+- Dialogue canonique plein écran mobile, configuration défilable et composition persistante ; libellés métier traduits des outils, reprise et confirmations préservées. Candidat, non livré ; validation propriétaire et certification complète restant requises.

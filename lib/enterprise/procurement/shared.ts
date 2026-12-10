@@ -108,6 +108,8 @@ export async function addEnterpriseOperationalEvent(
     fromStatus?: string | null;
     toStatus?: string | null;
     metadata?: Prisma.InputJsonValue;
+    /** Prefer the canonical transaction trigger for a tested event type. */
+    preferOperationalOutbox?: boolean;
   }
 ) {
   const event = await tx.enterpriseOperationalEvent.create({ data: {
@@ -121,6 +123,17 @@ export async function addEnterpriseOperationalEvent(
     toStatus: nullable(data.toStatus),
     metadataJson: data.metadata,
   } });
+  // The operational-event trigger already enqueues a redacted event in the
+  // same transaction. Do not also enqueue an independent workflow event.
+  // Only opted-in, certified event types use this path; older paths retain
+  // their existing behavior until their downstream consumers are audited.
+  if(data.preferOperationalOutbox){
+    const queued=await tx.enterpriseDomainEvent.findUnique({where:{idempotencyKey:"operational-event:"+event.id},select:{organizationId:true,entityType:true,entityId:true,eventType:true}});
+    if(queued){
+      if(queued.organizationId!==data.organizationId||queued.entityType!==data.entityType||queued.entityId!==data.entityId||queued.eventType!==data.eventType)throw Error("WORKFLOW_OUTBOX_BINDING_MISMATCH");
+      return event;
+    }
+  }
   await enqueueWorkflowDomainEvent(tx, {
     organizationId: data.organizationId,
     eventType: data.eventType,
