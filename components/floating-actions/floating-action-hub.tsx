@@ -95,6 +95,9 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
       if (position === null) return;
       const previous = scrollPositionsRef.current.get(target) ?? position;
       scrollPositionsRef.current.set(target, position);
+      // A viewport or focus change in a modal can scroll the background workspace.
+      // Keep the baseline current, but never hide the shared launcher behind a modal.
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const delta = position - previous;
       if (Math.abs(delta) < SCROLL_DIRECTION_THRESHOLD) return;
 

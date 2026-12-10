@@ -291,13 +291,13 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
 test("QA1258 authenticated four Retail readers with explicit shop filters",async({browser})=>{
  const dbUrl=new URL(process.env.DATABASE_URL||"postgresql://invalid/invalid");
  if(!["localhost","127.0.0.1"].includes(dbUrl.hostname)||dbUrl.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org"||!process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test"))throw Error("Isolated synthetic acceptance required");
- test.setTimeout(90000);
- const db=new PrismaClient(),owner=await browser.newContext();
+ test.setTimeout(180000);
+ const db=new PrismaClient(),owner=await browser.newContext(),operator=await browser.newContext();
  const headers={origin:base,referer:base+"/dashboard"};
  const prefix="QA1258-RETAIL-"+Date.now();
  const modules=["INVENTORY_LOGISTICS","RETAIL_POS","MOBILE_MONEY_AGENCY","TELCO_TOPUPS","RETAIL_DAILY_CLOSE"];
  const previousModules=new Map(),sites=[],warehouses=[],accounts=[],ledgers=[],closes=[];
- let previousSector,chart,conversation,message;
+ let previousSector,chart,conversation,message,operatorUser,operatorPosition,operatorConversation,operatorMessage,assignment;
  try{
   const organization=await db.organization.findUniqueOrThrow({where:{id:org},select:{sectorCode:true}});
   previousSector=organization.sectorCode;
@@ -367,12 +367,52 @@ test("QA1258 authenticated four Retail readers with explicit shop filters",async
   expect(closeB.approvedDiscrepancies[0].amount).toBe("99");
   const usd=await read(sites[0].id,codes,"USD");expect(usd[0].totalsByCurrency[0]._sum.grandTotal).toBe("2.000003");expect(usd[1].totalsByCurrency[0]._sum.principalAmount).toBe("2.000003");expect(usd[2].totalsByCurrency[0]._sum.saleAmount).toBe("2.000003");
   console.log("QA1258 RETAIL HTTP PASS: four canonical readers, selected A/B, CDF/USD, exact totals, reversed exclusions, private aggregates");
+  const {pbkdf2Sync,randomBytes}=await import("node:crypto");
+  const password=randomBytes(24).toString("base64url"),salt=randomBytes(16).toString("base64url");
+  const passwordHash=["pbkdf2","210000",salt,pbkdf2Sync(password,salt,210000,32,"sha256").toString("base64url")].join(":");
+  operatorUser=await db.user.create({data:{email:prefix.toLowerCase()+"@example.test",name:"QA restricted shop operator",passwordHash,role:"CLIENT",status:"ACTIVE",locale:"fr"}});
+  const permissions=["enterprise.ai.chat","enterprise.retail.pos.view","enterprise.retail.mobile_money.view","enterprise.retail.telco.view","enterprise.retail.close.view"];
+  operatorPosition=await db.enterprisePosition.create({data:{organizationId:org,positionCode:prefix,labelFr:"QA boutique limitée",labelEn:"QA restricted shop",permissionsJson:permissions,isActive:true}});
+  await db.organizationMember.create({data:{organizationId:org,userId:operatorUser.id,role:"MEMBER",status:"ACTIVE",positionId:operatorPosition.id,positionCode:operatorPosition.positionCode,joinedAt:new Date()}});
+  assignment=await db.enterpriseRetailSiteAssignment.create({data:{organizationId:org,userId:operatorUser.id,siteId:sites[0].id,roleCode:"MANAGER",permissionsJson:["VIEW_SALES","CLOSE_CASH"],isActive:true,createdByUserId:actor.id}});
+  const opLogin=await operator.request.post(base+"/api/auth/sign-in",{headers,data:{email:operatorUser.email,password,organizationId:org,next:"/dashboard"}});
+  expect(opLogin.ok(),await opLogin.text()).toBeTruthy();
+  const opCreated=await operator.request.post(base+"/api/enterprise/ai/conversations",{headers,data:{organizationId:org,title:prefix+" restricted"}});
+  expect(opCreated.status(),await opCreated.text()).toBe(201);operatorConversation=(await opCreated.json()).conversation;
+  operatorMessage=await db.enterpriseAiMessage.create({data:{organizationId:org,conversationId:operatorConversation.id,role:"assistant",content:"QA restricted shop research"}});
+  const opRead=async(siteId,toolCodes)=>operator.request.post(base+"/api/chat/v2?operation=research-private",{headers,data:{scope:"enterprise",messageId:operatorMessage.id,privateOnly:true,steps:toolCodes.map(toolCode=>({toolCode,filters:{siteId,periodDays:7,currencyCode:"CDF"}}))}});
+  const positive=await opRead(sites[0].id,codes);expect(positive.status(),await positive.text()).toBe(200);
+  const opResult=await positive.json();expect(opResult.status).toBe("completed");
+  expect(opResult.steps.map(step=>step.status)).toEqual(["success","success","success"]);
+  for(const step of opResult.steps){expect(step.auditId).toBeTruthy();expect(step.evidence.data.siteId).toBe(sites[0].id);expect(step.evidence.data.currencyCode).toBe("CDF");}
+  expect(opResult.steps[0].evidence.data.totalsByCurrency).toEqual(result[0].totalsByCurrency);
+  expect(opResult.steps[1].evidence.data.totalsByCurrency).toEqual(result[1].totalsByCurrency);
+  expect(opResult.steps[2].evidence.data.totalsByCurrency).toEqual(result[2].totalsByCurrency);
+  expect(JSON.stringify(opResult)).not.toMatch(/QA-PRIVATE-PHONE|QA-PRIVATE-OFFER|PRIVATE-REFERENCE/);
+  const positiveClose=await opRead(sites[0].id,["ERP_RETAIL_CLOSE_READ"]);expect(positiveClose.status(),await positiveClose.text()).toBe(200);
+  const opClose=await positiveClose.json();expect(opClose.status).toBe("completed");expect(opClose.steps[0].evidence.data.approvedDiscrepancies).toEqual(closeA.approvedDiscrepancies);
+  const deny=async(siteId,toolCodes)=>{const response=await opRead(siteId,toolCodes);expect(response.status(),await response.text()).toBe(403);expect(await response.json()).toEqual({error:"FORBIDDEN"});};
+  const allCodes=[...codes,"ERP_RETAIL_CLOSE_READ"];
+  for(const code of allCodes)await deny(sites[1].id,[code]);
+  await deny(prefix+"-UNKNOWN",["ERP_RETAIL_POS_READ"]);
+  await db.enterpriseRetailSiteAssignment.update({where:{id:assignment.id},data:{isActive:false}});
+  for(const code of allCodes)await deny(sites[0].id,[code]);
+  await db.enterpriseRetailSiteAssignment.update({where:{id:assignment.id},data:{isActive:true}});
+  await db.enterprisePosition.update({where:{id:operatorPosition.id},data:{permissionsJson:permissions.filter(permission=>permission!=="enterprise.retail.pos.view")}});
+  await deny(sites[0].id,["ERP_RETAIL_POS_READ"]);
+  console.log("QA1258 RETAIL restricted HTTP: A success, B denied per reader, unknown site denied, revoked assignment denied per reader, module grant revoked, no private fields.");
  }finally{
   await db.enterpriseRetailDailyCloseLine.deleteMany({where:{organizationId:org,dailyCloseId:{in:closes.map(row=>row.id)}}});
   await db.enterpriseRetailDailyClose.deleteMany({where:{organizationId:org,id:{in:closes.map(row=>row.id)}}});
   for(const model of [db.enterpriseRetailSale,db.enterpriseMobileMoneyTransaction,db.enterpriseTelcoTopup])await model.deleteMany({where:{organizationId:org,number:{startsWith:prefix+"-"}}});
   if(message)await db.enterpriseAiMessage.deleteMany({where:{id:message.id,organizationId:org}});
   if(conversation){await db.aiToolExecution.deleteMany({where:{conversationId:conversation.id,organizationId:org}});await db.enterpriseAiConversation.deleteMany({where:{id:conversation.id,organizationId:org}});}
+  if(operatorConversation){await db.aiToolExecution.deleteMany({where:{conversationId:operatorConversation.id,organizationId:org}});await db.enterpriseAiConversation.deleteMany({where:{id:operatorConversation.id,organizationId:org}});}
+  if(assignment)await db.enterpriseRetailSiteAssignment.deleteMany({where:{id:assignment.id,organizationId:org}});
+  if(operatorUser)await db.organizationMember.deleteMany({where:{organizationId:org,userId:operatorUser.id}});
+  if(operatorPosition)await db.enterprisePosition.deleteMany({where:{id:operatorPosition.id,organizationId:org}});
+  // A unique synthetic login may have audit/session references; do not delete unrelated audit rows.
+  if(operatorUser)await db.user.update({where:{id:operatorUser.id},data:{status:"SUSPENDED"}});
   await db.enterpriseFinancialAccount.deleteMany({where:{organizationId:org,id:{in:accounts.map(row=>row.id)}}});
   await db.enterpriseLedgerAccount.deleteMany({where:{organizationId:org,id:{in:ledgers.map(row=>row.id)}}});
   if(chart)await db.enterpriseChartOfAccounts.deleteMany({where:{organizationId:org,id:chart.id}});
@@ -383,20 +423,21 @@ test("QA1258 authenticated four Retail readers with explicit shop filters",async
    if(prior)await db.enterpriseModule.update({where,data:{isEnabled:prior.isEnabled}});else await db.enterpriseModule.deleteMany({where:{organizationId:org,moduleCode}});
   }
   if(previousSector!==undefined)await db.organization.update({where:{id:org},data:{sectorCode:previousSector}});
-  await owner.close();await db.$disconnect();
+  await operator.close();await owner.close();await db.$disconnect();
  }
 });
 
 test("QA1258 Agent dock keeps the composer reachable with expanded eligible tools", async ({browser})=>{
  const dbUrl=new URL(process.env.DATABASE_URL||"postgresql://invalid/invalid");
  if(!["localhost","127.0.0.1"].includes(dbUrl.hostname)||dbUrl.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org"||!process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test"))throw Error("Isolated synthetic acceptance required");
- test.setTimeout(120000);
+ test.setTimeout(180000);
  const context=await browser.newContext({viewport:{width:320,height:640}});
  const headers={origin:base,referer:base+"/dashboard"};
  try{
   const login=await context.request.post(base+"/api/auth/sign-in",{headers,data:{email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/dashboard"}});
   expect(login.ok()).toBeTruthy();
   const page=await context.newPage();
+  page.setDefaultTimeout(15000);
   await page.goto(base+"/enterprise-modules/AI_ASSISTANT");
   const hub=page.getByRole("button",{name:/Ouvrir les actions rapides|Open quick actions/});
   await hub.click();
@@ -426,10 +467,37 @@ test("QA1258 Agent dock keeps the composer reachable with expanded eligible tool
   }
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  await expect(page.locator("[data-floating-action-hub]")).toHaveAttribute("data-floating-action-hub-visible","true");
   await hub.click();
   await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
   await expect(dialog.locator("[data-agent-goal]")).toHaveValue("QA1258 mobile draft, no execution");
   await page.keyboard.press("Escape");
   console.log("QA1258 Agent layout: 8 viewport widths, expanded tools, persistent composer and keyboard close/reopen");
+  // Use the actual next-themes storage key and verify the applied root class.
+  for(const theme of ["dark","light"]){
+   await page.evaluate(theme=>localStorage.setItem("theme",theme),theme);
+   await page.setViewportSize({width:360,height:640});
+   await page.goto(base+"/enterprise-modules/AI_ASSISTANT");
+   await expect(page.locator("html")).toHaveClass(new RegExp("(^| )"+theme+"( |$)"));
+   await hub.click();await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
+   await expect(dialog).toBeVisible();
+   await expect(dialog.locator("[data-agent-intelligence-profile]")).toBeEnabled();
+   await dialog.locator("[data-agent-intelligence-profile]").selectOption("FINANCE");
+   await dialog.locator("[data-agent-tool-details] summary").click();
+   await dialog.locator("[data-agent-goal]").fill("QA theme and reduced viewport");
+   await page.setViewportSize({width:360,height:380});
+   await expect.poll(async()=>dialog.locator("[data-agent-start]").evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=(window.visualViewport?.height||innerHeight)+1&&r.right<=innerWidth+1;})).toBe(true);
+   await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);
+   await page.setViewportSize({width:360,height:640});
+   await page.goto(base+"/chat");
+   await expect(page.locator("html")).toHaveClass(new RegExp("(^| )"+theme+"( |$)"));
+   await hub.click();await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
+   await expect(dialog).toBeVisible();await expect(dialog.locator("[data-agent-intelligence-profile]")).toHaveCount(0);
+   await dialog.locator("[data-agent-goal]").fill("QA personal agent, no execution");
+   await expect(dialog.locator("[data-agent-start]")).toBeEnabled();
+   await expect.poll(async()=>dialog.locator("[data-agent-start]").evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=(window.visualViewport?.height||innerHeight)+1;})).toBe(true);
+   await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);
+  }
+  console.log("QA1258 Agent actual light/dark root classes, reduced-height viewport, both assistants; no external execution.");
  }finally{await context.close();}
 });

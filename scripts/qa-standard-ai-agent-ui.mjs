@@ -31,6 +31,7 @@ check(dock.includes("snapshot.steps") || dock.includes("snapshot?.steps"), "Agen
 check(dock.includes("toolCallCount") && dock.includes("estimatedCost") && dock.includes("totalTokens"), "Agent UI must surface bounded tool usage, tokens and cost");
 check(dock.includes("La chaîne de pensée privée n’est jamais affichée") && dock.includes("Private chain-of-thought is never displayed"), "Agent UI must explicitly avoid private chain-of-thought disclosure");
 const sharedDialog = read("components/ui/dialog.tsx");
+check(floatingHub.includes('[role="dialog"][aria-modal="true"]') && floatingHub.indexOf("scrollPositionsRef.current.set(target, position)") < floatingHub.indexOf('[role="dialog"][aria-modal="true"]') && floatingHub.indexOf('[role="dialog"][aria-modal="true"]') < floatingHub.indexOf("const delta = position - previous"), "Modal background scroll must not hide the shared agent launcher");
 const profileSource = read("lib/ai/agent/intelligence-profiles.ts").split("// A profile")[1].split("/** Operational")[0];
 const profileTools = [...new Set((profileSource.match(/"[A-Z_]+_READ"/g) || []).map(value => JSON.parse(value)))];
 for (const lang of ["fr", "en"]) { const dict = JSON.parse(read("locales/" + lang + ".json")); for (const code of profileTools) check(typeof dict.assistantPrivateResearch["source_" + code] === "string" && dict.assistantPrivateResearch["source_" + code] !== code, "Missing localized specialist tool label: " + lang + " " + code); }
