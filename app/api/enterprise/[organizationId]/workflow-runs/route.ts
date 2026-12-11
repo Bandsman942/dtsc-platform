@@ -1,3 +1,4 @@
+import { visibleMeetingSourceIds } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { publicWorkflowRun } from "@/lib/enterprise/workflows/public-run";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -20,6 +21,10 @@ export async function GET(req: Request, { params }: Params) {
   const dateRange = financeBusinessDateRange(req);
   if (!dateRange.ok) return dateRange.response;
   const where: Prisma.EnterpriseWorkflowRunWhereInput = { organizationId, ...(dateRange.from || dateRange.to ? { startedAt: { gte: dateRange.from || undefined, lte: dateRange.to || undefined } } : {}), sourceEntityType: { in: permittedEntityTypes }, ...(access.canViewAllRuns ? {} : { OR: [{ startedByUserId: session.userId }, { stepRuns: { some: { assignedUserId: session.userId } } }] }), ...(status ? { status } : {}), ...(definitionId ? { workflowDefinitionId: definitionId } : {}), ...(entityType ? { AND: [{ sourceEntityType: entityType }] } : {}), ...(startedBy ? { startedByUserId: startedBy } : {}), ...(blocked ? { status: "BLOCKED" } : {}), ...(failed ? { status: "FAILED" } : {}) };
+  const meetingIds=await visibleMeetingSourceIds(organizationId,session.userId).catch(()=>null);
+  if(meetingIds===null)return NextResponse.json({error:"MEETING_SOURCE_SCOPE_UNAVAILABLE"},{status:409});
+  const baseAnd=where.AND;
+  where.AND=[...(Array.isArray(baseAnd)?baseAnd:baseAnd?[baseAnd]:[]),{OR:[{sourceEntityType:{not:"EnterpriseMeeting"}},{sourceEntityType:"EnterpriseMeeting",sourceEntityId:{in:meetingIds}}]}];
   const sampledAt = new Date();
   const sampleLimit = 500;
   const windowDays = 30;

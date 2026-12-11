@@ -1,3 +1,4 @@
+import { assertLinkedMeetingSourceAccess } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { Prisma } from "@prisma/client";
 import { assertEnterpriseApprovalCandidate, assertEnterpriseApprovalDecision } from "@/lib/enterprise/approval-assignment";
 import { enterpriseApprovalModuleForTarget } from "@/lib/enterprise/approval-targets";
@@ -103,6 +104,7 @@ export async function createAssignedEnterpriseApproval({
   if (!candidate.selfApprovalOverride) return createEnterpriseApproval({ organizationId, actorUserId, targetEntityType, targetEntityId, approverUserId });
 
   return prisma.$transaction(async (tx) => {
+    if(targetEntityType==="EnterpriseMeeting")await assertLinkedMeetingSourceAccess(tx,{organizationId,userId:actorUserId,meetingId:targetEntityId});
     const target = await requireSelfApprovalTarget(tx, organizationId, targetEntityType, targetEntityId);
     const existing = await tx.enterpriseApproval.findFirst({ where: { organizationId, targetEntityType, targetEntityId, status: "PENDING", archivedAt: null }, select: { id: true } });
     if (existing) throw new EnterpriseCoreV2Error("Une validation en attente existe déjà pour cet objet.", 409, "PENDING_APPROVAL_EXISTS");
@@ -145,6 +147,7 @@ export async function decideAssignedEnterpriseApproval(args: {
   return prisma.$transaction(async (tx) => {
     const approval = await tx.enterpriseApproval.findFirst({ where: { id: args.approvalId, organizationId: args.organizationId, status: "PENDING", archivedAt: null } });
     if (!approval) throw new EnterpriseCoreV2Error("Validation introuvable.", 404, "APPROVAL_NOT_FOUND");
+    if(approval.targetEntityType==="EnterpriseMeeting")await assertLinkedMeetingSourceAccess(tx,{organizationId:args.organizationId,userId:args.actorUserId,meetingId:approval.targetEntityId});
     if (approval.approverUserId !== args.actorUserId) throw new EnterpriseCoreV2Error("Seul le validateur désigné peut prendre cette décision.", 403, "WRONG_APPROVER");
     const nextStatus = args.action === "APPROVE" ? "APPROVED" : "REJECTED";
     const updated = await tx.enterpriseApproval.updateMany({

@@ -1,3 +1,4 @@
+import { canReadMeetingSource } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
@@ -117,6 +118,7 @@ export async function POST(req: Request, { params }: Params) {
   const current = await prisma.enterpriseApproval.findFirst({ where: { id, organizationId, archivedAt: null } }); if (!current) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
   try {
+    if(current.targetEntityType==="EnterpriseMeeting"&&!await canReadMeetingSource({organizationId,userId:session.userId,meetingId:current.targetEntityId}))return NextResponse.json({error:"NOT_FOUND"},{status:404});
     if (current.targetEntityType === SUPPLIER_RETURN_TARGET) await assertSupplierReturnReviewAccess(organizationId, session.userId, current);
     if (current.targetEntityType === RECOVERY_ASSESSMENT_TARGET) await assertRecoveryReviewAccess(organizationId,session.userId,current);
     if (current.targetEntityType === "EnterpriseStockLotReclassification") {

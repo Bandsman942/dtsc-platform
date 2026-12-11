@@ -18,6 +18,8 @@ const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
 const { prepareNativeMeetingMedia,reconcileMeetingMedia,meetingMediaAcceptanceEnabled,checkNativeMeetingMedia,reconcileClosedMediaRooms }=load("@/lib/enterprise/core-v2/meeting-media-grants");
 const {verifyMeetingMediaWebhook,recordMeetingMediaFact}=load("@/lib/enterprise/core-v2/meeting-media-webhook");
 const {loadMeetingMediaAttendance,projectMeetingMediaAttendance}=load("@/lib/enterprise/core-v2/meeting-media-attendance");
+const { canReadMeetingSource,visibleMeetingSourceIds,assertLinkedMeetingSourceAccess } = load("@/lib/enterprise/core-v2/meeting-source-access");
+const { findWorkflowManualSources } = load("@/lib/enterprise/workflows/manual-source-options");
 const { operateMeetingStudioReferences } = load("@/lib/enterprise/core-v2/meeting-studio-references");
 const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-private-note");
 const { loadVisibleMeetingFollowUps,loadVisibleMeetingRequestFollowUps } = load("@/lib/enterprise/core-v2/meeting-follow-ups");
@@ -203,6 +205,14 @@ try {
   await assert.rejects(operateMeetingStudioReferences(studioScope,{action:"PREVIEW",artifactVersionId:v1.id}),code("MEETING_STUDIO_VERSION_NOT_FOUND"));
   assert.equal((await operateMeetingStudioReferences(studioScope,{action:"UNLINK",artifactVersionId:v1.id})).changed,true);
   await prisma.enterpriseAiConversation.delete({where:{id:conversation.id}});
+  // Cross-module source ACL: even an OWNER in the linked group needs an invitation.
+  const sourceScope={organizationId:org.id,meetingId:meeting.id};
+  assert.equal(await canReadMeetingSource({...sourceScope,userId:host.id}),true);
+  assert.equal(await canReadMeetingSource({...sourceScope,userId:guest.id}),true);
+  assert.equal(await canReadMeetingSource({...sourceScope,userId:outsider.id}),false);
+  assert.ok(!(await visibleMeetingSourceIds(org.id,outsider.id)).includes(meeting.id));
+  assert.deepEqual(await findWorkflowManualSources({organizationId:org.id,userId:outsider.id,entityType:"EnterpriseMeeting",sourceEntityId:meeting.id,allowAll:true}),[]);
+  await assert.rejects(prisma.$transaction(tx=>assertLinkedMeetingSourceAccess(tx,{...sourceScope,userId:outsider.id})),code("MEETING_SOURCE_FORBIDDEN"));
   // At this point outsider is a group member but has not been invited.
   assert.equal((await readMeetingContext(prisma,{organizationId:org.id,userId:outsider.id,canSeeAll:true,meetingLink:"/enterprise-modules/MEETINGS?meeting="+meeting.id,includeWrittenExchanges:false,limit:5})).detail,null);
   await prisma.$transaction(tx=>createEnterpriseLink(tx,linkInput));

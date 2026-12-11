@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 32 candidat)
+
+- Vérification transversale de la visibilité des réunions dans Workflows et Validations, avant projection et décisions ; QA de non-invité.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 31 candidat)
 
 - Vérification consultative des conflits de toute la série, mêmes règles civiles que la création, résultats par occurrence et limites dédiées ; QA de confidentialité et deuxième occurrence.

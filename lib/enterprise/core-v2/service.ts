@@ -1,3 +1,4 @@
+import { assertLinkedMeetingSourceAccess } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { assertMeetingDraftReference,consumeMeetingDraft } from "@/lib/enterprise/core-v2/meeting-drafts";
 import type { MeetingDraftReference } from "@/lib/enterprise/core-v2/meeting-draft-schema";
 import { Prisma } from "@prisma/client";
@@ -369,6 +370,7 @@ export async function createEnterpriseApproval({
     if (actorUserId === approverUserId) {
       throw new EnterpriseCoreV2Error("Le demandeur d’une validation ne peut pas être son propre approbateur.", 400, "SELF_APPROVAL_DENIED");
     }
+    if(targetEntityType==="EnterpriseMeeting")for(const userId of [actorUserId,approverUserId])await assertLinkedMeetingSourceAccess(tx,{organizationId,userId,meetingId:targetEntityId});
     const target = await requireApprovalTarget(tx, organizationId, targetEntityType, targetEntityId);
     const existing = await tx.enterpriseApproval.findFirst({
       where: { organizationId, targetEntityType, targetEntityId, approverUserId, status: "PENDING", archivedAt: null },
@@ -692,6 +694,7 @@ export async function decideEnterpriseApproval({
   return prisma.$transaction(async (tx) => {
     const approval = await tx.enterpriseApproval.findFirst({ where: { id: approvalId, organizationId, archivedAt: null } });
     if (!approval) throw new EnterpriseCoreV2Error("Validation introuvable.", 404, "APPROVAL_NOT_FOUND");
+    if(approval.targetEntityType==="EnterpriseMeeting")await assertLinkedMeetingSourceAccess(tx,{organizationId,userId:actorUserId,meetingId:approval.targetEntityId});
     if (approval.status !== "PENDING") throw new EnterpriseCoreV2Error("Cette validation a déjà été décidée.", 409, "APPROVAL_ALREADY_DECIDED");
     if (action === "APPROVE" || action === "REJECT") {
       if (approval.approverUserId !== actorUserId) throw new EnterpriseCoreV2Error("Seul l’approbateur désigné peut prendre cette décision.", 403, "WRONG_APPROVER");
