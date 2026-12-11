@@ -1,3 +1,8 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 7 candidat)
+
+- Secrétaire et coorganisateur : rédaction de brouillons et modération de la salle selon les droits délégués, sans élévation des permissions.
+- Exports Word/PDF des versions publiées, préparation des prochaines réunions par l'assistant entreprise et conflits de calendrier visibles. Tests de confidentialité et de non-régression étendus. Candidat non livré, média natif non activé.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 6 candidat)
 
 - Réaffectation contrôlée d'une réunion programmée à un groupe existant ou nouveau groupe privé, avant ouverture de la salle. Réinitialisation des invitations et traçabilité. Test historique de vérité des releases isolé du budget de contexte sans altérer les preuves archivées. Certification en attente.

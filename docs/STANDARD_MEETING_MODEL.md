@@ -55,3 +55,7 @@ Tous les créateurs ERP connus exigent désormais un groupe, y compris l'IA avec
 ## #1270 — point 3 candidat
 
 Le composant MeetingInvitationActions mutualise les réponses RSVP ; MeetingLobbyPanel mutualise la salle d'attente. Les participants sont sélectionnables par recherche et rôle obligatoire/facultatif/observateur. Une reprogrammation matérielle réinitialise les réponses, la programmation est verrouillée après réservation. L'admission en salle d'attente n'est ni une présence ni une connexion LiveKit. Les tests COO historiques restent opposables et sont complétés par les contrats ERP et un E2E navigateur isolé.
+
+## #1270 — point 7 candidat
+
+SECRETARY accepté et membre actif du groupe : brouillon seulement si droit module d'écriture. COORGANIZER accepté et admis : modération de la salle déjà réservée avec droit de soumission. L'organisateur reste seul habilité à déléguer et publier les comptes rendus des réunions liées ; compatibilité manager des historiques non liés conservée. Export PDF/DOCX de la version publiée explicite, aucune exportation de brouillon. Préparation par ERP_MEETINGS_READ et calendrier interne selon ACL. Média et validation avancée restent ouverts.

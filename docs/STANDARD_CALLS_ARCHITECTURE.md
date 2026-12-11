@@ -31,3 +31,7 @@ La connexion à un appel existant revendique atomiquement un état RINGING/ACTIV
 ## #1270 — admission en salle d'attente
 
 Le modèle EnterpriseMeetingLobbyEntry conserve WAITING/ADMITTED/DENIED/CLOSED indépendamment de CollaborationGroupCallParticipant. L'admission est sérialisée sur la réunion et ne produit aucun token LiveKit ni présence effective. Hôte seul modère les demandes ; fermeture et retrait RSVP révoquent l'état applicatif. Pas de révocation fournisseur nécessaire tant que le média ERP reste désactivé. La future activation doit certifier la fermeture et la révocation réelle de chaque session média, y compris les changements de groupe et d'abonnement.
+
+## #1270 — délégation et limite de l'activation média
+
+Un coorganisateur accepté, admis, encore éligible et autorisé à soumettre peut modérer le lobby. La salle initiale reste ouverte par l'organisateur seul. L'admission et la modération applicatives ne sont pas une connexion média. Aucun token ERP émis. Avant activation, vérifier la révocation réelle des jetons renouvelés et des sessions côté fournisseur, y compris fermeture, suppression de membre et changement d'abonnement. LiveKit Cloud dispose d'une révocation de jeton que le self-hosted ne garantit pas ; ne pas considérer le TTL seul comme une déconnexion. Références : https://docs.livekit.io/frontends/reference/tokens-grants/ et https://docs.livekit.io/reference/other/roomservice-api/.
