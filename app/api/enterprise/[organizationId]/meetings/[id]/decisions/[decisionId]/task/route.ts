@@ -24,9 +24,9 @@ export async function POST(req: Request, { params }: Params) {
   const meetingAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
   const taskAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "submit" });
   if (!meetingAccess || !taskAccess?.canCreate) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: meetingAccess.canSeeAll }) }, select: { organizerUserId: true } });
+  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: meetingAccess.canSeeAll }) }, select: { organizerUserId: true, collaborationGroupId: true } });
   if (!meeting) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!meetingAccess.canManage && meeting.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut créer une tâche depuis une décision." }, { status: 403 });
+  if ((meeting.collaborationGroupId || !meetingAccess.canManage) && meeting.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut créer une tâche depuis une décision." }, { status: 403 });
   const parsed = enterpriseMeetingDecisionTaskSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Tâche invalide." }, { status: 400 });
   const decision = await prisma.enterpriseMeetingDecision.findFirst({ where: { id: decisionId, meetingId: id, organizationId }, select: { title: true } });
@@ -48,12 +48,7 @@ export async function POST(req: Request, { params }: Params) {
         dueAt: data.dueAt instanceof Date ? data.dueAt : undefined,
       },
     });
-    await prisma.enterpriseMeetingAction.upsert({
-      where: { organizationId_meetingId_taskId: { organizationId, meetingId: id, taskId: task.id } },
-      create: { organizationId, meetingId: id, taskId: task.id, createdById: session.userId },
-      update: {},
-    });
-    if (task.assignedToUserId && task.assignedToUserId !== session.userId) await notifyUser({ userId: task.assignedToUserId, organizationId, type: "ENTERPRISE_TASK", title: "Action issue d’une réunion", body: task.title, targetUrl: workCoordinationDeepLink("TASK", task.id) });
+    if (task.assignedToUserId && task.assignedToUserId !== session.userId) await notifyUser({ userId: task.assignedToUserId, organizationId, type: "ENTERPRISE_TASK", title: "Action issue d’une réunion", body: "Une action de suivi vous a été attribuée. Ouvrez Tâches pour la consulter.", targetUrl: workCoordinationDeepLink("TASK", task.id), idempotencyKey: "meeting-decision-task:" + task.id });
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_DECISION_TASK_CREATED", entity: "EnterpriseTask", entityId: task.id, request: req, metadata: { organizationId, meetingId: id, decisionId, meetingActionLinked: true } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", meetingId: id, decisionId, taskId: task.id } });
     return NextResponse.json({ ok: true, task });

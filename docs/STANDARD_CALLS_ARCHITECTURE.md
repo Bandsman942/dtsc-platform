@@ -35,3 +35,8 @@ Le modèle EnterpriseMeetingLobbyEntry conserve WAITING/ADMITTED/DENIED/CLOSED i
 ## #1270 — délégation et limite de l'activation média
 
 Un coorganisateur accepté, admis, encore éligible et autorisé à soumettre peut modérer le lobby. La salle initiale reste ouverte par l'organisateur seul. L'admission et la modération applicatives ne sont pas une connexion média. Aucun token ERP émis. Avant activation, vérifier la révocation réelle des jetons renouvelés et des sessions côté fournisseur, y compris fermeture, suppression de membre et changement d'abonnement. LiveKit Cloud dispose d'une révocation de jeton que le self-hosted ne garantit pas ; ne pas considérer le TTL seul comme une déconnexion. Références : https://docs.livekit.io/frontends/reference/tokens-grants/ et https://docs.livekit.io/reference/other/roomservice-api/.
+
+
+## #1270 — brique de contrôle fournisseur
+
+controlLiveKitMeetingRoom effectue les appels RoomService Cloud RemoveParticipant (cutoff explicite) ou DeleteRoom avec JWT roomAdmin dédié, borné à la salle et 60 secondes. Échec HTTP, timeout ou origine non conforme = aucune confirmation de révocation. Le test utilise un transport synthétique sans réseau. Aucun client ni jeton ERP n'est activé à ce point ; l'intégration transactionnelle/outbox et la recette Cloud sont encore nécessaires. La documentation fournisseur distingue révocation des jetons et déconnexion active.

@@ -194,3 +194,7 @@ assert(vercel.includes('"*": false'), "Feature branch Vercel deployments must st
 assert(vercel.includes("ignoreCommand"), "Vercel preview ignoreCommand must remain configured");
 
 console.log("Collaboration immersive scroll, contact rail/profile, contextual AI agent, messenger polish, presence journal, read info, meetings and voice QA passed.");
+
+// #1270 provider controls are server-scoped and not enabled as a lobby token path.
+const erpProviderControl = read("lib/livekit-service.ts");
+assert(erpProviderControl.includes("controlLiveKitMeetingRoom") && erpProviderControl.includes("revoke_token_ts") && erpProviderControl.includes("roomAdmin: true") && erpProviderControl.includes("redirect: \"error\"") && erpProviderControl.includes("MEETING_PROVIDER_CONTROL_FAILED"), "ERP provider control must remain bounded and fail closed");

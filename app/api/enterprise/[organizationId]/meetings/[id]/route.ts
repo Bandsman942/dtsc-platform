@@ -44,7 +44,7 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Modification invalide." }, { status: 400 });
   const existing = await prisma.enterpriseMeeting.findFirst({ where: { id, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }) }, include: { participants: true } });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!access.canManage && existing.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut modifier la réunion." }, { status: 403 });
+  if ((existing.collaborationGroupId || !access.canManage) && existing.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut modifier la réunion." }, { status: 403 });
   if (["COMPLETED", "CANCELLED"].includes(existing.status)) {
     return NextResponse.json({ error: "MEETING_NOT_EDITABLE", message: "Une réunion terminée ou annulée ne peut plus être modifiée depuis l’édition générale." }, { status: 409 });
   }

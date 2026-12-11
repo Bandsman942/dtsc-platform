@@ -16,13 +16,34 @@ const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/mee
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
 const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-private-note");
 const { loadVisibleMeetingFollowUps } = load("@/lib/enterprise/core-v2/meeting-follow-ups");
-const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
+const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting, createEnterpriseMeetingDecision, createTaskFromMeetingDecision } = load("@/lib/enterprise/core-v2/service");
+const { controlLiveKitMeetingRoom } = load("@/lib/livekit-service");
 const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
 const tag = randomUUID();
 const users = [];
 let org, group, meeting, replayMeetingId, replayGroupId;
 try {
+  const providerEnv = Object.fromEntries(["LIVEKIT_URL","LIVEKIT_API_KEY","LIVEKIT_API_SECRET"].map(key=>[key,process.env[key]]));
+  try {
+    Object.assign(process.env,{LIVEKIT_URL:"wss://qa.livekit.cloud",LIVEKIT_API_KEY:"qa-key",LIVEKIT_API_SECRET:"qa-test-secret"});
+    const roomName="dtsc-video-qa-meeting";
+    const cutoffSeconds=Math.floor(Date.now()/1000);
+    const seen=[];
+    const transport=async (url,options)=>{seen.push([url,options]);return new Response("{}",{status:200});};
+    assert.equal((await controlLiveKitMeetingRoom({action:"REMOVE",roomName,identity:"qa-user",cutoffSeconds},transport)).acknowledged,true);
+    assert.equal(seen[0][0],"https://qa.livekit.cloud/twirp/livekit.RoomService/RemoveParticipant");
+    assert.deepEqual(JSON.parse(seen[0][1].body),{room:roomName,identity:"qa-user",revoke_token_ts:String(cutoffSeconds)});
+    const grant=JSON.parse(Buffer.from(seen[0][1].headers.Authorization.split(".")[1],"base64url").toString());
+    assert.deepEqual(grant.video,{room:roomName,roomAdmin:true});
+    assert.equal(grant.exp-grant.iat,60);
+    assert.equal((await controlLiveKitMeetingRoom({action:"DELETE",roomName},transport)).acknowledged,true);
+    assert.ok(seen[1][0].endsWith("/DeleteRoom"));
+    await assert.rejects(controlLiveKitMeetingRoom({action:"DELETE",roomName},async()=>new Response("{}",{status:404})),/MEETING_PROVIDER_CONTROL_FAILED/);
+    process.env.LIVEKIT_URL="wss://self-hosted.example.test";
+    await assert.rejects(controlLiveKitMeetingRoom({action:"DELETE",roomName},transport),/MEETING_PROVIDER_UNAVAILABLE/);
+    assert.equal(seen.length,2);
+  } finally { for(const [key,value] of Object.entries(providerEnv)){if(value===undefined)delete process.env[key];else process.env[key]=value;} }
   const now = new Date();
   const interval = { startAt: new Date(now.getTime() - 1000), endAt: new Date(now.getTime() + 600000), status: "SCHEDULED", archivedAt: null };
   assert.equal(nativeMeetingWindowOpen(interval, interval.startAt), true);
@@ -79,6 +100,12 @@ try {
   assert.ok(await prisma.collaborationGroup.findUnique({where:{id:replayGroupId}}));
   await assert.rejects(updateEnterpriseMeeting({ organizationId: org.id, meetingId: replayMeetingId, actorUserId: outsider.id, revision: reassigned.revision, data: { collaborationGroupId: replayGroupId } }), error=>error?.code==="MEETING_GROUP_CHANGE_FORBIDDEN");
   meeting = await prisma.enterpriseMeeting.create({ data: { organizationId: org.id, title: "QA native room", organizerUserId: host.id, collaborationGroupId: group.id, conferenceMode: "DTSC_VIDEO", locationMode: "ONLINE", ...interval, participants: { create: { organizationId: org.id, userId: guest.id, responseStatus: "ACCEPTED" } } } });
+  await assert.rejects(transitionEnterpriseMeeting({organizationId:org.id,meetingId:meeting.id,actorUserId:guest.id,revision:meeting.revision,action:"CANCEL"}),error=>error?.code==="MEETING_ORGANIZER_REQUIRED");
+  await assert.rejects(updateEnterpriseMeeting({organizationId:org.id,meetingId:meeting.id,actorUserId:guest.id,revision:meeting.revision,data:{title:"Unauthorized"}}),error=>error?.code==="MEETING_ORGANIZER_REQUIRED");
+  const unchanged = await updateEnterpriseMeeting({organizationId:org.id,meetingId:meeting.id,actorUserId:host.id,revision:meeting.revision,data:{participants:[{userId:guest.id,role:"PARTICIPANT",responseStatus:"DECLINED"}]}});
+  assert.equal(unchanged.participants[0].responseStatus,"ACCEPTED");
+  meeting=unchanged;
+  await assert.rejects(createEnterpriseMeetingDecision({organizationId:org.id,meetingId:meeting.id,actorUserId:host.id,title:"Too early"}),error=>error?.code==="MEETING_DECISION_NOT_AVAILABLE");
   const planning = { organizationId: org.id, userId: host.id, canSeeAll: true, startAt: interval.startAt, endAt: interval.endAt, participantIds: [guest.id] };
   const visiblePlan = await checkMeetingPlanning(planning);
   assert.equal(visiblePlan.participants.find(row => row.userId === guest.id).status, "VISIBLE_CONFLICT");
@@ -190,6 +217,12 @@ try {
   assert.equal(await prisma.notification.count({ where: { organizationId: org.id, targetUrl } }), beforePublication + 1);
   await assert.rejects(applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Stale edit", publish: false, expectedVersion: 1, requestKey: randomUUID() } }), error => error?.code === "MEETING_MINUTES_VERSION_CONFLICT");
   assert.equal(await prisma.enterpriseMeetingMinutesVersion.count({where:{meetingId:meeting.id}}), 2);
+  await prisma.enterpriseModule.create({data:{organizationId:org.id,moduleCode:"TASKS_OPERATIONS",labelFr:"Tâches",labelEn:"Tasks",moduleCategory:"QA",isEnabled:true,requiresPlanLevel:"BUSINESS"}});
+  await assert.rejects(createEnterpriseMeetingDecision({organizationId:org.id,meetingId:meeting.id,actorUserId:guest.id,title:"Unauthorized decision"}),code("MEETING_ORGANIZER_REQUIRED"));
+  const decision=await createEnterpriseMeetingDecision({organizationId:org.id,meetingId:meeting.id,actorUserId:host.id,title:"Canonical decision"});
+  const generated=await createTaskFromMeetingDecision({organizationId:org.id,meetingId:meeting.id,decisionId:decision.id,actorUserId:host.id,input:{title:"Generated follow-up"}});
+  assert.equal(await prisma.enterpriseMeetingAction.count({where:{organizationId:org.id,meetingId:meeting.id,taskId:generated.id}}),1);
+  await assert.rejects(createTaskFromMeetingDecision({organizationId:org.id,meetingId:meeting.id,decisionId:decision.id,actorUserId:host.id,input:{title:"Retry"}}),code("DECISION_TASK_ALREADY_EXISTS"));
   const hostTask = await prisma.enterpriseTask.create({data:{organizationId:org.id,title:"Host only follow-up",createdByUserId:host.id,status:"DONE",completedAt:new Date()}});
   const guestTask = await prisma.enterpriseTask.create({data:{organizationId:org.id,title:"Guest follow-up",createdByUserId:host.id,assignedToUserId:guest.id,status:"TODO",dueAt:new Date()}});
   await prisma.enterpriseMeetingAction.createMany({data:[hostTask,guestTask].map(task=>({organizationId:org.id,meetingId:meeting.id,taskId:task.id,createdById:host.id}))});
@@ -198,7 +231,7 @@ try {
   assert.deepEqual(visibleTasks.actions.map(action=>action.task.title),["Guest follow-up"]);
   assert.equal(visibleTasks.actions[0].task.status,"TODO");
   assert.equal((await loadVisibleMeetingFollowUps(prisma,{...followUpScope,access:{canRead:false,canSeeAll:true}})).actions.length,0);
-  assert.equal((await loadVisibleMeetingFollowUps(prisma,{...followUpScope,access:{canRead:true,canSeeAll:true}})).actions.length,2);
+  assert.equal((await loadVisibleMeetingFollowUps(prisma,{...followUpScope,access:{canRead:true,canSeeAll:true}})).actions.length,3);
   assert.equal((await loadVisibleMeetingFollowUps(prisma,{...followUpScope,organizationId:"different-tenant",access:{canRead:true,canSeeAll:true}})).actions.length,0);
   const participantView = await loadMeetingCoordination(org.id, meeting.id, { userId: guest.id, canSeeAll: false, includeDrafts: false });
   assert.equal(participantView.minutesVersions.length, 1);
@@ -232,6 +265,8 @@ try {
     await prisma.notification.deleteMany({ where: { organizationId: org.id } });
     await prisma.collaboratorAvailability.deleteMany({ where: { organizationId: org.id } });
     await prisma.enterpriseMeetingAction.deleteMany({where:{organizationId:org.id}});
+    await prisma.enterpriseEntityLink.deleteMany({where:{organizationId:org.id}});
+    await prisma.enterpriseOperationalEvent.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseTask.deleteMany({where:{organizationId:org.id}});
     await prisma.organization.deleteMany({ where: { id: org.id } });
   }

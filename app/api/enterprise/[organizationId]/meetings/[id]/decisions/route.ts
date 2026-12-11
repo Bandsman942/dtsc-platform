@@ -21,9 +21,9 @@ export async function POST(req: Request, { params }: Params) {
   const { organizationId, id } = await params;
   const access = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }) }, select: { organizerUserId: true } });
+  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }) }, select: { organizerUserId: true, collaborationGroupId: true } });
   if (!meeting) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!access.canManage && meeting.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut consigner une décision." }, { status: 403 });
+  if ((meeting.collaborationGroupId || !access.canManage) && meeting.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut consigner une décision." }, { status: 403 });
   const parsed = enterpriseMeetingDecisionCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Décision invalide." }, { status: 400 });
   try {

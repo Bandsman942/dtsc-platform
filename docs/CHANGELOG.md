@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 14 candidat)
+
+- Contrôle serveur LiveKit Cloud limité à la salle et refus des erreurs de révocation ; aucune activation média. Autorité de l'organisateur vérifiée en transaction, RSVP préservés, tâche issue de décision liée atomiquement. QA et documentation renforcées.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 13 candidat)
 
 - Consolidation du transport HTTP des notes personnelles dans la coordination, sans affaiblir la limite de routes. Replay durable et contrôle de collision des sauvegardes/publications de comptes rendus. Migration additive et QA renforcée ; certification en attente.

@@ -224,13 +224,13 @@ function meetingActionLabel(locale: string | null | undefined, action: string) {
 
 function meetingActions(meeting: Meeting, canManage: boolean, currentUserId: string, locale: string | null | undefined, detail: (item: Meeting) => void, edit: (item: Meeting) => void, decision: (item: Meeting) => void, action: (meeting: Meeting, action: string) => void): BusinessContextAction[] {
   const organizer = meeting.organizerUserId === currentUserId;
-  const canOperate = canManage || organizer;
+  const canOperate = organizer || (canManage && !meeting.collaborationGroupId);
   const items: BusinessContextAction[] = [{ id: "open", label: enterpriseCoreT(locale, "common.open"), icon: Eye, onSelect: () => detail(meeting) }];
   if (canOperate && ["SCHEDULED", "IN_PROGRESS"].includes(meeting.status)) items.push({ id: "edit", label: enterpriseCoreT(locale, "meetings.edit.meeting"), icon: Pencil, onSelect: () => edit(meeting) });
   if (canOperate && meeting.status === "SCHEDULED") items.push({ id: "start", label: enterpriseCoreT(locale, "common.start"), icon: Play, onSelect: () => action(meeting, "START") });
   if (canOperate && meeting.status === "IN_PROGRESS") items.push({ id: "complete", label: enterpriseCoreT(locale, "common.complete"), icon: CheckCircle2, onSelect: () => action(meeting, "COMPLETE") });
   if (canOperate && ["IN_PROGRESS", "COMPLETED"].includes(meeting.status)) items.push({ id: "decision", label: enterpriseCoreT(locale, "meetings.record.decision"), icon: FileCheck2, onSelect: () => decision(meeting) });
   if (canOperate && ["SCHEDULED", "IN_PROGRESS"].includes(meeting.status)) items.push({ id: "cancel", label: enterpriseCoreT(locale, "common.cancel"), icon: XCircle, destructive: true, separatorBefore: true, onSelect: () => action(meeting, "CANCEL") });
-  if (canManage) items.push({ id: "archive", label: enterpriseCoreT(locale, "common.archive"), icon: Archive, separatorBefore: true, onSelect: () => action(meeting, "ARCHIVE") });
+  if (canOperate && (canManage || Boolean(meeting.collaborationGroupId))) items.push({ id: "archive", label: enterpriseCoreT(locale, "common.archive"), icon: Archive, separatorBefore: true, onSelect: () => action(meeting, "ARCHIVE") });
   return items;
 }

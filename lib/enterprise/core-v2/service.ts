@@ -16,6 +16,7 @@ import { nativeMeetingCallType, normalizeMeetingConferenceMode, isSafeExternalMe
 import { getOrganizationEntitlements, resolveFeatureAccessFromEntitlements } from "@/lib/billing/entitlements";
 import { resolveMeetingGroup, type MeetingGroupInput } from "@/lib/enterprise/core-v2/meeting-group";
 import { notifyMeetingParticipantsInTransaction } from "@/lib/enterprise/core-v2/meeting-notifications";
+import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 
 type TransactionClient = Prisma.TransactionClient;
 
@@ -466,7 +467,7 @@ export async function createEnterpriseMeetingInTransaction(
               organizationId,
               userId: participant.userId,
               role: participant.role || "PARTICIPANT",
-              responseStatus: participant.responseStatus || "INVITED",
+              responseStatus: "INVITED",
             })),
           }
         : undefined,
@@ -719,8 +720,10 @@ export async function transitionEnterpriseMeeting({
 }) {
   const transition = MEETING_TRANSITIONS[action];
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, archivedAt: null }, select: { id: true, status: true } });
+    await tx.$queryRaw`SELECT "id" FROM "EnterpriseMeeting" WHERE "id" = ${meetingId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+    const existing = await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, archivedAt: null }, select: { id: true, status: true, organizerUserId: true, collaborationGroupId: true } });
     if (!existing) throw new EnterpriseCoreV2Error("Réunion introuvable.", 404, "MEETING_NOT_FOUND");
+    await requireLinkedMeetingOrganizer(tx, organizationId, actorUserId, existing);
     if (!transition.from.includes(existing.status as never)) throw new EnterpriseCoreV2Error("Cette transition n’est pas autorisée pour l’état actuel de la réunion.", 409, "INVALID_MEETING_TRANSITION");
     const updated = await tx.enterpriseMeeting.updateMany({
       where: { id: meetingId, organizationId, status: existing.status, revision, archivedAt: null },
@@ -874,6 +877,7 @@ export async function updateEnterpriseMeeting({
       await requireActiveMembers(tx, organizationId, ids);
       if (data.newGroupName || data.collaborationGroupId !== existing.collaborationGroupId) nextGroupId = await resolveMeetingGroup(tx, organizationId, actorUserId, data, ids);
     }
+    await requireLinkedMeetingOrganizer(tx, organizationId, actorUserId, existing);
     const groupChanged = nextGroupId !== existing.collaborationGroupId;
     if (!groupChanged && existing.collaborationGroupId && data.participants) {
       const ids = [...new Set(data.participants.map((participant) => participant.userId))].filter((id) => id !== existing.organizerUserId);
@@ -923,7 +927,7 @@ export async function updateEnterpriseMeeting({
             meetingId,
             userId: participant.userId,
             role: participant.role || "PARTICIPANT",
-            responseStatus: scheduleChanged ? "INVITED" : participant.responseStatus || "INVITED",
+            responseStatus: scheduleChanged ? "INVITED" : existing.participants.find(previous => previous.userId === participant.userId)?.responseStatus || "INVITED",
           })),
         });
       }
@@ -949,8 +953,11 @@ export async function createEnterpriseMeetingDecision({
   description?: string | null;
 }) {
   return prisma.$transaction(async (tx) => {
-    const meeting = await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, archivedAt: null }, select: { id: true, status: true } });
+    await tx.$queryRaw`SELECT "id" FROM "EnterpriseMeeting" WHERE "id" = ${meetingId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+    const meeting = await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, archivedAt: null }, select: { id: true, status: true, organizerUserId: true, collaborationGroupId: true } });
     if (!meeting) throw new EnterpriseCoreV2Error("Réunion introuvable.", 404, "MEETING_NOT_FOUND");
+    await requireLinkedMeetingOrganizer(tx, organizationId, actorUserId, meeting);
+    if (meeting.collaborationGroupId && !["IN_PROGRESS", "COMPLETED"].includes(meeting.status)) throw new EnterpriseCoreV2Error("Démarrez la réunion avant de consigner une décision.", 409, "MEETING_DECISION_NOT_AVAILABLE");
     if (meeting.status === "CANCELLED") throw new EnterpriseCoreV2Error("Une réunion annulée ne peut pas produire de décision.", 409, "CANCELLED_MEETING_DECISION_DENIED");
     const decision = await tx.enterpriseMeetingDecision.create({ data: { organizationId, meetingId, title, description: nullable(description), createdByUserId: actorUserId } });
     await createEntityLink(tx, {
@@ -991,6 +998,13 @@ export async function createTaskFromMeetingDecision({
   input: Omit<CreateEnterpriseTaskInput, "sourceModule" | "sourceEntityType" | "sourceEntityId">;
 }) {
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "EnterpriseMeeting" WHERE "id" = ${meetingId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+    const meeting = await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, archivedAt: null }, select: { id: true, status: true, organizerUserId: true, collaborationGroupId: true } });
+    if (!meeting) throw new EnterpriseCoreV2Error("Réunion introuvable.", 404, "MEETING_NOT_FOUND");
+    await requireLinkedMeetingOrganizer(tx, organizationId, actorUserId, meeting);
+    if (meeting.collaborationGroupId && !["IN_PROGRESS", "COMPLETED"].includes(meeting.status)) throw new EnterpriseCoreV2Error("Le suivi est disponible pendant ou après la réunion.", 409, "MEETING_DECISION_NOT_AVAILABLE");
+    const taskAccess = await resolveEnterpriseModuleCapabilities({ userId: actorUserId, organizationId, moduleCode: "TASKS_OPERATIONS", db: tx });
+    if (!taskAccess.canCreate) throw new EnterpriseCoreV2Error("Création de tâche non autorisée.", 403, "TASK_ACCESS_DENIED");
     const decision = await tx.enterpriseMeetingDecision.findFirst({ where: { id: decisionId, meetingId, organizationId }, select: { id: true, title: true, description: true, taskId: true } });
     if (!decision) throw new EnterpriseCoreV2Error("Décision de réunion introuvable.", 404, "MEETING_DECISION_NOT_FOUND");
     if (decision.taskId) {
@@ -1018,6 +1032,7 @@ export async function createTaskFromMeetingDecision({
       linkType: "GENERATED_TASK",
       createdById: actorUserId,
     });
+    await tx.enterpriseMeetingAction.upsert({ where: { organizationId_meetingId_taskId: { organizationId, meetingId, taskId: task.id } }, create: { organizationId, meetingId, taskId: task.id, createdById: actorUserId }, update: {} });
     return task;
   });
 }
@@ -1069,4 +1084,12 @@ function validateMeetingRoles(participants: Array<{ userId: string; role?: strin
     if (!(MEETING_PARTICIPANT_ROLES as readonly string[]).includes(role)) throw new EnterpriseCoreV2Error("Rôle de réunion invalide.", 400, "INVALID_MEETING_ROLE");
     if (participant.userId === organizerUserId && ["SECRETARY", "COORGANIZER"].includes(role)) throw new EnterpriseCoreV2Error("L’organisateur dispose déjà des droits de coordination.", 400, "INVALID_MEETING_ROLE");
   }
+}
+
+// Legacy unlinked meetings retain their historic management/Workflow behavior.
+async function requireLinkedMeetingOrganizer(tx: TransactionClient, organizationId: string, actorUserId: string, meeting: { collaborationGroupId: string | null; organizerUserId: string }) {
+  if (!meeting.collaborationGroupId) return;
+  if (meeting.organizerUserId !== actorUserId) throw new EnterpriseCoreV2Error("Seul l’organisateur peut réaliser cette action.", 403, "MEETING_ORGANIZER_REQUIRED");
+  const access = await resolveEnterpriseModuleCapabilities({ userId: actorUserId, organizationId, moduleCode: "MEETINGS", db: tx });
+  if (!access.canSubmit) throw new EnterpriseCoreV2Error("Action réunion non autorisée.", 403, "MEETING_ORGANIZER_REQUIRED");
 }

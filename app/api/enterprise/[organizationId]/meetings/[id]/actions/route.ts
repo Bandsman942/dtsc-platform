@@ -55,7 +55,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: "L’action demandée est invalide." }, { status: 400 });
   const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }) }, include: { participants: true } });
   if (!meeting) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!access.canManage && meeting.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut changer l’état de la réunion." }, { status: 403 });
+  if ((meeting.collaborationGroupId || !access.canManage) && meeting.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut changer l’état de la réunion." }, { status: 403 });
   const data = parsed.data;
   const comment = (data.comment || "").trim();
   if (["CANCEL", "ARCHIVE"].includes(data.action) && comment.length < 3) {

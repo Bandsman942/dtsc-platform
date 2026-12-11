@@ -46,7 +46,7 @@ export async function reserveNativeMeetingRoomInTransaction(tx: Prisma.Transacti
     if (existing) {
       if (host && !capabilities.canSubmit) throw denied();
       if (existing.groupId !== group.id || existing.meetingId || existing.callType !== callType || !["RINGING", "ACTIVE"].includes(existing.status)) throw new EnterpriseCoreV2Error("Cette salle n’est plus disponible.", 409, "MEETING_ROOM_CLOSED");
-      return { callId: existing.id, roomName: existing.roomName, callType, host, delegatedModerator: delegated && capabilities.canSubmit, created: false };
+      return { callId: existing.id, roomName: existing.roomName, callType, host, delegatedModerator: delegated && capabilities.canSubmit, endsAt: meeting.endAt, created: false };
     }
     if (!allowCreate || !host || !capabilities.canSubmit) throw new EnterpriseCoreV2Error("L’organisateur doit ouvrir la salle.", 409, "MEETING_HOST_REQUIRED");
     // One room per occurrence, enforced by a unique database constraint.
@@ -55,7 +55,7 @@ export async function reserveNativeMeetingRoomInTransaction(tx: Prisma.Transacti
       data: { enterpriseMeetingId: meetingId, meetingId: null, groupId: group.id, callType, provider: "LIVEKIT", roomName: buildLiveKitRoomName({ groupId: group.id, meetingId, callType }), status: "RINGING", startedById: session.userId },
       select: { id: true, roomName: true },
     });
-    return { callId: call.id, roomName: call.roomName, callType, host, delegatedModerator: false, created: true };
+    return { callId: call.id, roomName: call.roomName, callType, host, delegatedModerator: false, endsAt: meeting.endAt, created: true };
 }
 
 function denied() {

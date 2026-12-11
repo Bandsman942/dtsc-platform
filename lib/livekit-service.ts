@@ -74,3 +74,31 @@ function signJwt(payload: Record<string, unknown>, secret: string) {
 function base64Url(value: string) {
   return Buffer.from(value).toString("base64url");
 }
+
+/** Provider control is server-only, scoped to one ERP room. Cloud only:
+ * self-hosted token revocation semantics are not equivalent. This adapter does
+ * not enable ERP media or claim provider success without a successful response. */
+export async function controlLiveKitMeetingRoom(
+  command: { action: "REMOVE"; roomName: string; identity: string; cutoffSeconds: number } | { action: "DELETE"; roomName: string },
+  transport: typeof fetch = fetch,
+) {
+  const apiKey = process.env.LIVEKIT_API_KEY;
+  const apiSecret = process.env.LIVEKIT_API_SECRET;
+  let url: URL;
+  try { url = new URL(process.env.LIVEKIT_URL || ""); } catch { throw new Error("MEETING_PROVIDER_UNAVAILABLE"); }
+  if (!apiKey || !apiSecret || !["wss:", "https:"].includes(url.protocol) || !url.hostname.endsWith(".livekit.cloud") || url.username || url.password || url.port || (url.pathname !== "/" && url.pathname !== "") || url.search || url.hash) throw new Error("MEETING_PROVIDER_UNAVAILABLE");
+  if (!/^dtsc-(audio|video)-[a-zA-Z0-9_-]{1,209}$/.test(command.roomName)) throw new Error("MEETING_PROVIDER_INVALID_ROOM");
+  const now = Math.floor(Date.now() / 1000);
+  if (command.action === "REMOVE" && (!command.identity || command.identity.length > 160 || !Number.isSafeInteger(command.cutoffSeconds) || command.cutoffSeconds < 0 || command.cutoffSeconds > now + 60)) throw new Error("MEETING_PROVIDER_INVALID_REVOCATION");
+  const method = command.action === "REMOVE" ? "RemoveParticipant" : "DeleteRoom";
+  const token = signJwt({ iss: apiKey, iat: now, nbf: now, exp: now + 60, video: { room: command.roomName, roomAdmin: true } }, apiSecret);
+  const body = command.action === "REMOVE" ? { room: command.roomName, identity: command.identity, revoke_token_ts: String(command.cutoffSeconds) } : { room: command.roomName };
+  let response: Response;
+  try {
+    response = await transport("https://" + url.hostname + "/twirp/livekit.RoomService/" + method, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body), redirect: "error", cache: "no-store", signal: AbortSignal.timeout(5000) });
+  } catch { throw new Error("MEETING_PROVIDER_CONTROL_FAILED"); }
+  // A provider error is not evidence of removal, even a 404. The caller must
+  // retain a pending revocation and retry/reconcile before certifying closure.
+  if (!response.ok) throw new Error("MEETING_PROVIDER_CONTROL_FAILED");
+  return { acknowledged: true as const };
+}
