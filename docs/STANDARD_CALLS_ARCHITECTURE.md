@@ -60,3 +60,5 @@ MEETING_MEDIA_ACCEPTANCE_ENABLED=true, MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID 
 ### #1270 — clôture du média
 
 EnterpriseMeetingMediaRoom persiste l'intention de fin au-delà de la suppression locale. reconcileClosedMediaRooms ne confirme pas une fermeture tant qu'un grant reste non révoqué ; DeleteRoom doit réussir ou ListRooms (filtré sur la seule salle) doit attester une réponse vide. Le worker conserve les échecs et reprend avec lease et CAS. L'échéance ferme le média, pas le workflow métier de la réunion. Aucun cron nouveau activé. Source : https://docs.livekit.io/reference/other/roomservice-api/.
+
+Le worker média de recette doit être déclenché périodiquement dans l'environnement isolé ; le transport refuse la production et filtre MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID. Aucun cron média de production ajouté. Le cron des rappels métier est indépendant de la maintenance média.

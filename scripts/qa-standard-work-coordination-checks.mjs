@@ -165,7 +165,9 @@ function meetingChecks() {
   requireNoText("lib/enterprise/core-v2/meeting-lobby.ts", ["generateLiveKitParticipantToken", "prepareNativeMeetingMedia"]);
   requireText("lib/enterprise/core-v2/meeting-media-grants.ts", ['env.VERCEL_ENV!=="production"', "MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID", "MEETING_MEDIA_WORKER_ENABLED", "MEETING_MEDIA_WEBHOOK_ENABLED"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["if(!meetingMediaAcceptanceEnabled(organizationId))", "MEETING_MEDIA_DISABLED", "private, no-store"]);
-  requireText("lib/enterprise/core-v2/meeting-reminders.ts", ["enterpriseWorkReminder", "FOR UPDATE", "resolveEnterpriseModuleCapabilities", "buildWebPushDomainEventData", "deterministicNotificationId"]);
+  requireText("lib/enterprise/core-v2/meeting-reminders.ts", ["enterpriseWorkReminder", "FOR UPDATE", "resolveEnterpriseModuleCapabilities", "buildWebPushDomainEventData", "deterministicNotificationId", "remindAt<=now"]);
+  requireText("app/api/internal/workflows/process/route.ts", ["authorizeMeetingMaintenance", "MEETING_REMINDER_CRON_ENABLED", "MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID", "reconcileMeetingMedia({organizationId})"]);
+  requireText("vercel.json", ["/api/internal/workflows/process?meetingReminders=1"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["meetingLobbyCommandSchema", "operateMeetingLobby"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["authorizedGroupSurface", "assertGroupMemberForSession", "context.meeting.collaborationGroupId"]);
   requireText("components/collaborators/group-meeting-register.tsx", ["MeetingCoordinationPanel", "canCoordinate", "groupId={groupId}"]);

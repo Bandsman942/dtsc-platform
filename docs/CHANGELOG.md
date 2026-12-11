@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 21 complément)
+
+- Cron des rappels explicitement opt-in, correction de la fenêtre de rappel dû et confinement du worker média au tenant de recette ; aucun changement de configuration en production.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 21 candidat)
 
 - Correction du contrat QA obsolète en conservant le refus d'émission média production ; rappels facultatifs dans EnterpriseWorkReminder et dispatch interne idempotent. Migration additive, tests ciblés et CI à certifier.

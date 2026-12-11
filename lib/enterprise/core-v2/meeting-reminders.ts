@@ -21,10 +21,12 @@ export async function syncMeetingReminders(tx:Prisma.TransactionClient,organizat
   const meeting=await tx.enterpriseMeeting.findFirst({where:{id:meetingId,organizationId},select:{status:true,archivedAt:true,collaborationGroupId:true,organizerUserId:true,startAt:true,reminderMinutes:true,participants:{where:{organizationId,responseStatus:{not:"DECLINED"}},select:{userId:true}}}});
   const minutes=meeting?.reminderMinutes||0;
   const remindAt=meeting?new Date(meeting.startAt.getTime()-minutes*60000):now;
-  const enabled=Boolean(meeting&&!meeting.archivedAt&&meeting.collaborationGroupId&&meeting.status==="SCHEDULED"&&minutes>0&&remindAt>now);
+  const enabled=Boolean(meeting&&!meeting.archivedAt&&meeting.collaborationGroupId&&meeting.status==="SCHEDULED"&&minutes>0&&meeting.startAt>now);
   const keys=enabled&&meeting?[...new Set([meeting.organizerUserId,...meeting.participants.map(p=>p.userId)])].map(userId=>({userId,idempotencyKey:keyOf(organizationId,meetingId,userId,meeting.startAt,minutes)})):[];
   await tx.enterpriseWorkReminder.updateMany({where:{...scope,status:"SCHEDULED",...(keys.length?{idempotencyKey:{notIn:keys.map(k=>k.idempotencyKey)}}:{})},data:{status:"CANCELLED",cancelledAt:now}});
-  if(!keys.length)return;
+  // Keep existing due reminders intact when an RSVP or unrelated edit occurs
+  // between remindAt and startAt. Do not create new late reminders.
+  if(!keys.length||remindAt<=now)return;
   await tx.enterpriseWorkReminder.createMany({data:keys.map(k=>({...scope,...k,remindAt,status:"SCHEDULED"})),skipDuplicates:true});
   await tx.enterpriseWorkReminder.updateMany({where:{...scope,status:"CANCELLED",idempotencyKey:{in:keys.map(k=>k.idempotencyKey)}},data:{status:"SCHEDULED",cancelledAt:null}});
 }

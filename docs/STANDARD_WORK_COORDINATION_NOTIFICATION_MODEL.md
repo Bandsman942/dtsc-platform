@@ -74,3 +74,5 @@ Les logs peuvent inclure le type, le destinataire, l'organisation, l'objet, la c
 ### Rappels Réunions #1270 (candidat)
 
 Le formulaire expose un rappel facultatif 15/30/60 min ou 24 h. EnterpriseWorkReminder (type MEETING_START_1270) utilise la clé tenant/réunion/destinataire/début/délai, et l'envoi atomique avec Notification + Web Push outbox ne contient aucun titre de réunion. Réévaluation des droits et annulation si obsolète. Le transport interne /api/internal/workflows/process?meetingReminders=1 exige MEETING_REMINDER_WORKER_SECRET et MEETING_REMINDER_WORKER_ENABLED=true. Planification effective à configurer et certifier avant commercialisation ; aucune reprise des rappels historiques.
+
+Cron Vercel candidat : /api/internal/workflows/process?meetingReminders=1 toutes les minutes, exige les deux flags MEETING_REMINDER_WORKER_ENABLED et MEETING_REMINDER_CRON_ENABLED et CRON_SECRET pour GET. Ne pas activer sans validation ; secret manuel distinct pour dispatch contrôlé. Les rappels déjà dus restent valides jusqu'au début, aucune création tardive.

@@ -45,7 +45,7 @@ export async function prepareNativeMeetingMedia(input: NativeRoomInput) {
     const expiresAt=new Date(now.getTime()+ttl*1000);
     const roomRecord=await tx.enterpriseMeetingMediaRoom.findUnique({where:{organizationId_meetingId:{organizationId,meetingId}}});
     if(roomRecord&&(roomRecord.status!=="OPEN"||roomRecord.callId!==room.callId||roomRecord.roomName!==room.roomName))throw deny();
-    await tx.enterpriseMeetingMediaRoom.upsert({where:{organizationId_meetingId:{organizationId,meetingId}},create:{organizationId,meetingId,callId:room.callId,roomName:room.roomName,scheduledEndAt:room.endsAt,nextCheckAt:room.endsAt},update:{}});
+    await tx.enterpriseMeetingMediaRoom.upsert({where:{organizationId_meetingId:{organizationId,meetingId}},create:{organizationId,meetingId,callId:room.callId,roomName:room.roomName,scheduledEndAt:room.endsAt,nextCheckAt:new Date(Math.min(room.endsAt.getTime(),now.getTime()+30000))},update:{}});
     await tx.enterpriseMeetingMediaGrant.upsert({where:{organizationId_meetingId_userId:scope},create:{...scope,callId:room.callId,roomName:room.roomName,status:"ISSUED",issuedAt:now,expiresAt,nextCheckAt:now},update:{issuedAt:now,expiresAt,nextCheckAt:now}});
     const token=generateLiveKitParticipantToken({roomName:room.roomName,identity:userId,name:user.name||"DTSC",ttlSeconds:ttl,canPublishSources:room.callType==="AUDIO"?["microphone"]:["microphone","camera","screen_share","screen_share_audio"]});
     return {token,livekitUrl:liveKitUrl(),expiresAt,endsAt:room.endsAt,callId:room.callId,callType:room.callType};
