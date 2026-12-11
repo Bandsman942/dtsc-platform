@@ -103,6 +103,7 @@ model EnterpriseMeeting {
   physicalLocation String?
   meetingLink      String?
   collaborationGroupId String?
+  conferenceMode String?
   minutes          String?
   departmentId     String?
   sourceModule     String?

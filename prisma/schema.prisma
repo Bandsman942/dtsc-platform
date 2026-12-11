@@ -6707,6 +6707,7 @@ model CollaborationGroupCall {
   id              String                              @id @default(cuid())
   groupId         String
   meetingId       String?
+  enterpriseMeetingId String? @unique
   callType        String
   provider        String                              @default("LIVEKIT")
   roomName        String

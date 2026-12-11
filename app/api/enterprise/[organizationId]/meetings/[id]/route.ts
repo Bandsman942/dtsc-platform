@@ -68,6 +68,7 @@ export async function PATCH(req: Request, { params }: Params) {
         startAt: data.startAt === undefined ? undefined : data.startAt instanceof Date ? data.startAt : null,
         endAt: data.endAt === undefined ? undefined : data.endAt instanceof Date ? data.endAt : null,
         locationMode: data.locationMode,
+        conferenceMode: data.conferenceMode,
         physicalLocation: data.physicalLocation === undefined ? undefined : data.physicalLocation || null,
         meetingLink: data.meetingLink === undefined ? undefined : data.meetingLink || null,
         departmentId: data.departmentId === undefined ? undefined : data.departmentId || null,

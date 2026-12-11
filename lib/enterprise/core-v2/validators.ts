@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEETING_CONFERENCE_MODES, nativeMeetingCallType, isSafeExternalMeetingLink } from "@/lib/enterprise/core-v2/meeting-conference";
 import {
   APPROVAL_ACTIONS,
   APPROVAL_TARGET_TYPES,
@@ -117,6 +118,7 @@ const enterpriseMeetingCreateBase = z.object({
   startAt: z.coerce.date(),
   endAt: z.coerce.date(),
   locationMode: z.enum(MEETING_LOCATION_MODES).default("ONLINE"),
+  conferenceMode: z.enum(MEETING_CONFERENCE_MODES).optional(),
   physicalLocation: optionalText(500),
   meetingLink: optionalText(1000),
   departmentId: optionalId,
@@ -134,7 +136,7 @@ export const enterpriseMeetingCreateSchema = enterpriseMeetingCreateBase.superRe
   if ((data.locationMode === "PHYSICAL" || data.locationMode === "HYBRID") && !data.physicalLocation) {
     ctx.addIssue({ code: "custom", path: ["physicalLocation"], message: "Le lieu physique est obligatoire pour ce mode." });
   }
-  if ((data.locationMode === "ONLINE" || data.locationMode === "HYBRID") && !data.meetingLink) {
+  if ((data.locationMode === "ONLINE" || data.locationMode === "HYBRID") && !nativeMeetingCallType(data.conferenceMode) && !isSafeExternalMeetingLink(data.meetingLink)) {
     ctx.addIssue({ code: "custom", path: ["meetingLink"], message: "Le lien de réunion est obligatoire pour ce mode." });
   }
 });
@@ -146,6 +148,7 @@ export const enterpriseMeetingUpdateSchema = z.object({
   startAt: optionalDate,
   endAt: optionalDate,
   locationMode: z.enum(MEETING_LOCATION_MODES).optional(),
+  conferenceMode: z.enum(MEETING_CONFERENCE_MODES).optional(),
   physicalLocation: optionalText(500),
   meetingLink: optionalText(1000),
   departmentId: optionalId,

@@ -127,6 +127,7 @@ export async function POST(req: Request, { params }: Params) {
       startAt: data.startAt,
       endAt: data.endAt,
       locationMode: data.locationMode,
+      conferenceMode: data.conferenceMode,
       physicalLocation: data.physicalLocation || undefined,
       meetingLink: data.meetingLink || undefined,
       departmentId: data.departmentId || undefined,

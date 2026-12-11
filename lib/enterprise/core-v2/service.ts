@@ -10,6 +10,8 @@ import {
 } from "@/lib/enterprise/core-v2/constants";
 import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { prisma } from "@/lib/prisma";
+import { nativeMeetingCallType, normalizeMeetingConferenceMode, isSafeExternalMeetingLink, type MeetingConferenceMode } from "@/lib/enterprise/core-v2/meeting-conference";
+import { getOrganizationEntitlements, resolveFeatureAccessFromEntitlements } from "@/lib/billing/entitlements";
 import { resolveMeetingGroup, type MeetingGroupInput } from "@/lib/enterprise/core-v2/meeting-group";
 
 type TransactionClient = Prisma.TransactionClient;
@@ -49,6 +51,7 @@ export type CreateEnterpriseMeetingInput = SourceReference & MeetingGroupInput &
   startAt: Date;
   endAt: Date;
   locationMode: string;
+  conferenceMode?: MeetingConferenceMode | null;
   physicalLocation?: string | null;
   meetingLink?: string | null;
   departmentId?: string | null;
@@ -423,6 +426,14 @@ export async function createEnterpriseMeetingInTransaction(
   }
   await requireActiveMembers(tx, organizationId, participants.map((participant) => participant.userId));
   const source = await requireSourceReference(tx, organizationId, input);
+  if (!Number.isFinite(input.startAt.getTime()) || !Number.isFinite(input.endAt.getTime()) || input.endAt <= input.startAt) throw new EnterpriseCoreV2Error("La fin de réunion doit être postérieure au début.", 400, "INVALID_MEETING_RANGE");
+  const conferenceMode = normalizeMeetingConferenceMode(input.locationMode, input.conferenceMode);
+  if (["PHYSICAL", "HYBRID"].includes(input.locationMode) && !nullable(input.physicalLocation)) throw new EnterpriseCoreV2Error("Le lieu physique est obligatoire.", 400, "MEETING_LOCATION_REQUIRED");
+  if (conferenceMode === "EXTERNAL" && !isSafeExternalMeetingLink(input.meetingLink)) throw new EnterpriseCoreV2Error("Un lien externe HTTP(S) valide est obligatoire.", 400, "MEETING_LINK_REQUIRED");
+  if (nativeMeetingCallType(conferenceMode)) {
+    const feature = resolveFeatureAccessFromEntitlements(await getOrganizationEntitlements(organizationId, tx), "collaboration-calls");
+    if (!feature.allowed) throw new EnterpriseCoreV2Error(feature.message, 403, feature.code);
+  }
   const collaborationGroupId = await resolveMeetingGroup(tx, organizationId, actorUserId, input, participants.map((participant) => participant.userId));
   const meeting = await tx.enterpriseMeeting.create({
     data: {
@@ -435,8 +446,9 @@ export async function createEnterpriseMeetingInTransaction(
       endAt: input.endAt,
       status: "SCHEDULED",
       locationMode: input.locationMode,
-      physicalLocation: nullable(input.physicalLocation),
-      meetingLink: nullable(input.meetingLink),
+      conferenceMode,
+      physicalLocation: input.locationMode === "ONLINE" ? null : nullable(input.physicalLocation),
+      meetingLink: conferenceMode === "EXTERNAL" ? nullable(input.meetingLink) : null,
       departmentId: nullable(input.departmentId),
       sourceModule: source?.sourceModule || null,
       sourceEntityType: source?.sourceEntityType || null,
@@ -800,6 +812,7 @@ export async function updateEnterpriseMeeting({
     startAt?: Date | null;
     endAt?: Date | null;
     locationMode?: string;
+    conferenceMode?: MeetingConferenceMode;
     physicalLocation?: string | null;
     meetingLink?: string | null;
     minutes?: string | null;
@@ -826,10 +839,16 @@ export async function updateEnterpriseMeeting({
     const nextEndAt = data.endAt === undefined || data.endAt === null ? existing.endAt : data.endAt;
     if (nextEndAt <= nextStartAt) throw new EnterpriseCoreV2Error("La fin de réunion doit être postérieure au début.", 400, "INVALID_MEETING_RANGE");
     const nextLocationMode = data.locationMode || existing.locationMode;
+    const nextConferenceMode = normalizeMeetingConferenceMode(nextLocationMode, data.conferenceMode || (existing.conferenceMode as MeetingConferenceMode | null));
     const nextPhysicalLocation = data.physicalLocation === undefined ? existing.physicalLocation : nullable(data.physicalLocation);
     const nextMeetingLink = data.meetingLink === undefined ? existing.meetingLink : nullable(data.meetingLink);
     if ((nextLocationMode === "PHYSICAL" || nextLocationMode === "HYBRID") && !nextPhysicalLocation) throw new EnterpriseCoreV2Error("Le lieu physique est obligatoire pour ce mode de réunion.", 400, "MEETING_LOCATION_REQUIRED");
-    if ((nextLocationMode === "ONLINE" || nextLocationMode === "HYBRID") && !nextMeetingLink) throw new EnterpriseCoreV2Error("Le lien de réunion est obligatoire pour ce mode.", 400, "MEETING_LINK_REQUIRED");
+    if (nextConferenceMode === "EXTERNAL" && !isSafeExternalMeetingLink(nextMeetingLink)) throw new EnterpriseCoreV2Error("Un lien externe HTTP(S) valide est obligatoire.", 400, "MEETING_LINK_REQUIRED");
+    if (nativeMeetingCallType(nextConferenceMode)) {
+      if (!existing.collaborationGroupId) throw new EnterpriseCoreV2Error("Associez d’abord un groupe de collaboration à cette réunion.", 409, "MEETING_GROUP_REQUIRED");
+      const feature = resolveFeatureAccessFromEntitlements(await getOrganizationEntitlements(organizationId, tx), "collaboration-calls");
+      if (!feature.allowed) throw new EnterpriseCoreV2Error(feature.message, 403, feature.code);
+    }
     const updated = await tx.enterpriseMeeting.updateMany({
       where: { id: meetingId, organizationId, revision, archivedAt: null },
       data: {
@@ -839,7 +858,8 @@ export async function updateEnterpriseMeeting({
         ...(data.endAt !== undefined && data.endAt !== null ? { endAt: data.endAt } : {}),
         ...(data.locationMode !== undefined ? { locationMode: data.locationMode } : {}),
         ...(data.physicalLocation !== undefined ? { physicalLocation: nullable(data.physicalLocation) } : {}),
-        ...(data.meetingLink !== undefined ? { meetingLink: nullable(data.meetingLink) } : {}),
+        conferenceMode: nextConferenceMode,
+        meetingLink: nextConferenceMode === "EXTERNAL" ? nextMeetingLink : null,
         ...(data.minutes !== undefined ? { minutes: nullable(data.minutes) } : {}),
         ...(data.departmentId !== undefined ? { departmentId: nullable(data.departmentId) } : {}),
         revision: { increment: 1 },
