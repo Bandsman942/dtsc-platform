@@ -94,3 +94,7 @@ Estimation de couverture code : L1 80%, L2 65%, L3 50%, L4 67%, L5 40%, L6 65%, 
 
 ### Correction CI point 4
 Run 48796717256 : 15 workflows réussis, Quality et Migration bloqués par le même faux positif du détecteur historique i18n (opérateur fléché `=>` dans deux attributs onChange des dates). Le contrôle est corrigé sans relever les seuils, avec quatre cas de régression positifs/négatifs ; handlers nommés dans le formulaire. Le reste des tests précédents ne certifie pas le nouveau HEAD.
+
+## Point de contrôle 5 — versions et convergence CI
+
+Le détecteur historique i18n est corrigé pour les opérateurs fléchés JSX ; quatre cas de régression exécutés avec succès lors de la préparation du correctif. Les seuils et la baseline sont inchangés. L'éditeur partagé des comptes rendus affiche les versions autorisées, refuse les modifications obsolètes via expectedVersion sous verrou transactionnel et conserve le texte local en cas de conflit. Le numéro de base de l'éditeur est celui effectivement enregistré et non celui d'une éventuelle publication concurrente. Rechargement explicite avec avertissement de remplacement du texte. Le chargeur de coordination applique aussi la visibilité de réunion. QA PostgreSQL étendue pour le conflit de version et assertions historiques adaptées. Certification CI sur le nouveau SHA en attente. Estimation de couverture de code (non certifiée) : L1 80%, L2 65%, L3 50%, L4 70%, L5 42%, L6 75%, L7 25%, L8 60% = 62.45% pondéré. Aucun média natif activé ni déploiement.

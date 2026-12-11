@@ -1,3 +1,5 @@
+> **#1270 — point 5 candidat** : verrou et version attendue des comptes rendus, consultation des versions autorisées, conflit explicite sans écrasement silencieux. Correctif du détecteur i18n historique avec cas positifs/négatifs. CI du SHA courant à certifier.
+
 > **#1270 — point 4 candidat** : contrôle des conflits ERP visibles (aucune affirmation de disponibilité globale), préparation locale des périphériques dans les deux surfaces, sans émission de jeton ni transmission. Tests de confidentialité et bornes ajoutés ; certification du nouveau SHA en attente.
 
 > **#1270 — point 2 (candidat 1.29.0)** : groupe obligatoire API/IA, programmation depuis Collaboration, replay transactionnel, modes natifs planifiés et réservation privée non routée, édition des comptes rendus sur les deux surfaces via service commun, visibilité et KPIs bornés. Aucun jeton ERP ni activation média ; certification en attente. Voir `docs/MEETINGS_COLLABORATION_1270.md`.

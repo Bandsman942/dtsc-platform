@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 5 candidat)
+
+- Historique consultable et protection des comptes rendus contre les modifications concurrentes ; correctif du faux positif du contrat i18n historique, sans baisse des seuils. Tests et certification en cours, pas de release.
+
 ## 2026-12-11 — v1.29.0 — Meetings & Collaboration #1270 (point 4 candidat)
 
 - Correctifs TypeScript multilingues ; contrôle des conflits ERP visibles avant programmation, sans divulguer les titres de réunion ; préparation locale caméra/micro dans la salle d'attente. QA renforcée, aucune activation média ni release.
