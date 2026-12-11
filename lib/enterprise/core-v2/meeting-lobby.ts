@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { enqueueMeetingMediaRevocation } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
@@ -9,6 +10,7 @@ export const meetingLobbyCommandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("OPEN_OR_REQUEST") }), z.strictObject({ action: z.literal("STATUS") }), z.strictObject({ action: z.literal("WITHDRAW") }),
   z.strictObject({ action: z.literal("ADMIT"), targetUserId: z.string().trim().min(1).max(160) }),
   z.strictObject({ action: z.literal("DENY"), targetUserId: z.string().trim().min(1).max(160) }),
+  z.strictObject({ action: z.literal("REVOKE"), targetUserId: z.string().trim().min(1).max(160) }),
 ]);
 type LobbyAction = z.infer<typeof meetingLobbyCommandSchema>;
 
@@ -21,7 +23,14 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
     const key = { organizationId_meetingId_userId: { ...scope, userId: session.userId } };
     const ownAdmission = await tx.enterpriseMeetingLobbyEntry.findUnique({ where: key, select: { status: true } });
     const canModerate = room.host || (room.delegatedModerator && ownAdmission?.status === "ADMITTED");
-    if (command.action === "ADMIT" || command.action === "DENY") {
+    if(command.action==="REVOKE") {
+      if(!canModerate||command.targetUserId===session.userId)throw forbidden();
+      const organizer=await tx.enterpriseMeeting.findFirstOrThrow({where:{id:meetingId,organizationId},select:{organizerUserId:true}});
+      if(command.targetUserId===organizer.organizerUserId)throw forbidden();
+      const changed=await tx.enterpriseMeetingLobbyEntry.updateMany({where:{...scope,userId:command.targetUserId,status:"ADMITTED"},data:{status:"DENIED",decidedAt:new Date(),decidedByUserId:session.userId}});
+      if(changed.count!==1)throw new EnterpriseCoreV2Error("Cette admission n’est plus active.",409,"MEETING_LOBBY_REQUEST_CHANGED");
+      await enqueueMeetingMediaRevocation(tx,{...scope,userId:command.targetUserId});
+    } else if (command.action === "ADMIT" || command.action === "DENY") {
       if (!canModerate || command.targetUserId === session.userId) throw forbidden();
       const target = await tx.enterpriseMeetingParticipant.findFirst({
         where: { ...scope, userId: command.targetUserId, responseStatus: { not: "DECLINED" } }, select: { userId: true },

@@ -17,6 +17,7 @@ import { nativeMeetingCallType, normalizeMeetingConferenceMode, isSafeExternalMe
 import { getOrganizationEntitlements, resolveFeatureAccessFromEntitlements } from "@/lib/billing/entitlements";
 import { resolveMeetingGroup, type MeetingGroupInput } from "@/lib/enterprise/core-v2/meeting-group";
 import { notifyMeetingParticipantsInTransaction } from "@/lib/enterprise/core-v2/meeting-notifications";
+import { enqueueMeetingMediaRevocation } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 
 type TransactionClient = Prisma.TransactionClient;
@@ -731,7 +732,10 @@ export async function respondToEnterpriseMeeting({ organizationId, meetingId, ac
     if (updated.count !== 1) throw new EnterpriseCoreV2Error("Cette invitation a changé ou la réunion n’est plus planifiée. Actualisez la page.", 409, "REVISION_CONFLICT");
     const response = await tx.enterpriseMeetingParticipant.updateMany({ where: { id: invited.id, organizationId, meetingId, userId: actorUserId }, data: { responseStatus } });
     if (response.count !== 1) throw new EnterpriseCoreV2Error("L’invitation a été retirée.", 409, "MEETING_INVITATION_REQUIRED");
-    if (responseStatus === "DECLINED") await tx.enterpriseMeetingLobbyEntry.updateMany({ where: { organizationId, meetingId, userId: actorUserId, status: { in: ["WAITING", "ADMITTED"] } }, data: { status: "CLOSED", decidedAt: new Date(), decidedByUserId: actorUserId } });
+    if (responseStatus === "DECLINED") {
+      await tx.enterpriseMeetingLobbyEntry.updateMany({ where: { organizationId, meetingId, userId: actorUserId, status: { in: ["WAITING", "ADMITTED"] } }, data: { status: "CLOSED", decidedAt: new Date(), decidedByUserId: actorUserId } });
+      await enqueueMeetingMediaRevocation(tx,{organizationId,meetingId,userId:actorUserId});
+    }
     await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, actorUserId, eventType: "ENTERPRISE_MEETING_RESPONSE", summary: "Réponse à l’invitation enregistrée." });
     return { revision: revision + 1, responseStatus };
   });
@@ -771,6 +775,7 @@ export async function transitionEnterpriseMeeting({
     });
     if (updated.count !== 1) throw new EnterpriseCoreV2Error("La réunion a été modifiée par un autre utilisateur. Actualisez avant de réessayer.", 409, "REVISION_CONFLICT");
     if (["COMPLETE", "CANCEL", "ARCHIVE"].includes(action)) {
+      await enqueueMeetingMediaRevocation(tx,{organizationId,meetingId});
       await tx.collaborationGroupCall.updateMany({ where: { enterpriseMeetingId: meetingId, status: { in: ["RINGING", "ACTIVE"] } }, data: { status: "ENDED", endedAt: new Date() } });
       await tx.enterpriseMeetingLobbyEntry.updateMany({ where: { organizationId, meetingId, status: { in: ["WAITING", "ADMITTED"] } }, data: { status: "CLOSED", decidedAt: new Date(), decidedByUserId: actorUserId } });
     }

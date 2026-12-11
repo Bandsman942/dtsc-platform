@@ -15,6 +15,7 @@ const { checkDeclaredCalendarConflicts } = load("@/lib/enterprise/core-v2/meetin
 const { getCalendarContext } = load("@/lib/internal-calendar");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
+const { prepareNativeMeetingMedia,reconcileMeetingMedia }=load("@/lib/enterprise/core-v2/meeting-media-grants");
 const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-private-note");
 const { loadVisibleMeetingFollowUps } = load("@/lib/enterprise/core-v2/meeting-follow-ups");
 const { readMeetingContext } = load("@/lib/enterprise/core-v2/meeting-ai-context");
@@ -194,11 +195,33 @@ try {
   assert.equal((await operateMeetingLobby(args(outsider.id), { action: "OPEN_OR_REQUEST" })).status, "DENIED");
   await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{role:"PARTICIPANT"}});
   assert.equal((await operateMeetingLobby(args(guest.id), {action:"STATUS"})).canModerate,false);
+  // Synthetic JWT issuance only: never connect to a real room in Quality.
+  const savedEnv=Object.fromEntries(["LIVEKIT_URL","LIVEKIT_API_KEY","LIVEKIT_API_SECRET"].map(key=>[key,process.env[key]]));
+  try{
+    Object.assign(process.env,{LIVEKIT_URL:"wss://qa.livekit.cloud",LIVEKIT_API_KEY:"qa-key",LIVEKIT_API_SECRET:"qa-secret"});
+    const grant=await prepareNativeMeetingMedia(args(guest.id));
+    const claims=JSON.parse(Buffer.from(grant.token.split(".")[1],"base64url").toString());
+    assert.equal(claims.sub,guest.id);assert.ok(claims.exp-claims.iat<=120);assert.equal(claims.video.roomJoin,true);assert.equal(claims.video.roomAdmin,undefined);
+    await assert.rejects(prepareNativeMeetingMedia(args(outsider.id)),code("MEETING_MEDIA_FORBIDDEN"));
+    assert.equal(await prisma.collaborationGroupCallParticipant.count({where:{callId:rooms[0].callId}}),0);
+    assert.equal(JSON.stringify(await prisma.enterpriseMeetingMediaGrant.findMany({where:{organizationId:org.id}})).includes(grant.token),false);
+  }finally{for(const [key,value] of Object.entries(savedEnv)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
   const declined = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: meeting.revision, responseStatus: "DECLINED" });
   meeting = await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
   assert.equal(meeting.revision, declined.revision);
   assert.equal((await prisma.enterpriseMeetingLobbyEntry.findFirstOrThrow({ where: { meetingId: meeting.id, userId: guest.id } })).status, "CLOSED");
   await assert.rejects(reserve(args(guest.id)), code("MEETING_ROOM_FORBIDDEN"));
+  const grantScope={organizationId:org.id,meetingId:meeting.id,userId:guest.id};
+  assert.equal((await prisma.enterpriseMeetingMediaGrant.findFirstOrThrow({where:grantScope})).status,"REVOKE_PENDING");
+  const failed=await reconcileMeetingMedia({organizationId:org.id,provider:async()=>{throw Error("synthetic provider outage");}});
+  assert.equal(failed.failed,1);
+  assert.equal((await prisma.enterpriseMeetingMediaGrant.findFirstOrThrow({where:grantScope})).providerConfirmedAt,null);
+  await prisma.enterpriseMeetingMediaGrant.updateMany({where:grantScope,data:{nextCheckAt:new Date(0)}});
+  let providerCalls=0;
+  const provider=async command=>{providerCalls++;assert.equal(command.action,"REMOVE");assert.equal(command.identity,guest.id);assert.ok(command.cutoffSeconds>=Math.floor(Date.now()/1000));return {acknowledged:true};};
+  const recovered=await Promise.all([reconcileMeetingMedia({organizationId:org.id,provider}),reconcileMeetingMedia({organizationId:org.id,provider})]);
+  assert.equal(providerCalls,1);assert.equal(recovered.reduce((sum,item)=>sum+item.revoked,0),1);
+  assert.equal((await prisma.enterpriseMeetingMediaGrant.findFirstOrThrow({where:grantScope})).status,"REVOKED");
   const reaccepted = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: meeting.revision, responseStatus: "ACCEPTED" });
   meeting = await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
   assert.equal(meeting.revision, reaccepted.revision);
@@ -295,6 +318,7 @@ try {
   if(recurrenceSeriesId) await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,recurrenceSeriesId}});
   if(recurrenceGroupId) await prisma.collaborationGroup.deleteMany({where:{id:recurrenceGroupId}});
   if (org) {
+    await prisma.enterpriseMeetingMediaGrant.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseDomainEvent.deleteMany({ where: { organizationId: org.id, eventType: "PLATFORM_WEB_PUSH_NOTIFICATION" } });
     await prisma.notification.deleteMany({ where: { organizationId: org.id } });
     await prisma.collaboratorAvailability.deleteMany({ where: { organizationId: org.id } });

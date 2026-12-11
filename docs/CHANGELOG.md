@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 17 candidat)
+
+- Contrat interne de grant média court et révocation durable sous contrôle du tenant, retries fournisseur avec lease, préparation du worker interne distinct. Aucun média activé ; tests synthétiques et migration à certifier.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 16 candidat)
 
 - Récurrence finie quotidienne, hebdomadaire ou mensuelle, transaction unique, idempotence et conversion de fuseau sans glissement silencieux. Migration additive et QA ciblée ; certification en attente.

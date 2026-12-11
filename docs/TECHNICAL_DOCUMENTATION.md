@@ -1181,3 +1181,8 @@ Création, modification, annulation et publication des minutes appellent l'adapt
 ### Meetings #1270 — contexte IA et modèles (candidat 1.29.0)
 
 La recherche contextuelle ERP_MEETINGS_READ reste dans le périmètre du registre MEETINGS et requiert une demande explicite pour les commentaires écrits de la réunion. Projection bornée et sources autorisées, pas de chat global ni de note personnelle ; suggestions humaines uniquement. Trois modèles de compte rendu textuels FR/EN partagent la version canonique. Voir MEETINGS_COLLABORATION_1270.md. Pas de route, migration ou fournisseur supplémentaire ; QA à certifier.
+
+
+### Meetings #1270 — registre de grants et révocation (candidat)
+
+Migration additive EnterpriseMeetingMediaGrant, contrôle d'admission/TTL et journal durable de retrait, worker borné et secret distinct. Aucun token ERP retourné par une route, aucun fournisseur réellement appelé dans les tests Quality, aucune présence inférée. Voir STANDARD_CALLS_ARCHITECTURE.md et MEETINGS_COLLABORATION_1270.md ; le chemin média effectif reste fermé.

@@ -198,3 +198,7 @@ console.log("Collaboration immersive scroll, contact rail/profile, contextual AI
 // #1270 provider controls are server-scoped and not enabled as a lobby token path.
 const erpProviderControl = read("lib/livekit-service.ts");
 assert(erpProviderControl.includes("controlLiveKitMeetingRoom") && erpProviderControl.includes("revoke_token_ts") && erpProviderControl.includes("roomAdmin: true") && erpProviderControl.includes("redirect: \"error\"") && erpProviderControl.includes("MEETING_PROVIDER_CONTROL_FAILED"), "ERP provider control must remain bounded and fail closed");
+
+const meetingMediaGrant=read("lib/enterprise/core-v2/meeting-media-grants.ts");
+assert(meetingMediaGrant.includes("ttlSeconds:ttl")&&meetingMediaGrant.includes("REVOKE_PENDING")&&meetingMediaGrant.includes("providerConfirmedAt")&&meetingMediaGrant.includes("reserveNativeMeetingRoomInTransaction"),"Media candidate must use scoped admission and durable provider acknowledgement");
+assert(!erpLobby.includes("prepareNativeMeetingMedia"),"No HTTP token path until live provider acceptance");

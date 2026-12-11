@@ -233,3 +233,24 @@ model EnterpriseMeetingPrivateNote {
   meeting EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade, map: "EnterpriseMeetingPrivateNote_meeting_fkey")
   @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingPrivateNote_scope_key")
 }
+
+// Durable media control ledger; no credential, chat, presence or HR data.
+model EnterpriseMeetingMediaGrant {
+  id String @id @default(cuid())
+  organizationId String
+  meetingId String
+  userId String
+  callId String
+  roomName String
+  status String @default("ISSUED")
+  issuedAt DateTime
+  expiresAt DateTime
+  nextCheckAt DateTime
+  revocationRequestedAt DateTime?
+  providerConfirmedAt DateTime?
+  leaseId String?
+  leaseUntil DateTime?
+  attemptCount Int @default(0)
+  @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingMediaGrant_scope_key")
+  @@index([status, nextCheckAt], map: "EnterpriseMeetingMediaGrant_queue_idx")
+}

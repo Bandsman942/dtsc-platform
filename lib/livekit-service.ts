@@ -89,7 +89,7 @@ export async function controlLiveKitMeetingRoom(
   if (!apiKey || !apiSecret || !["wss:", "https:"].includes(url.protocol) || !url.hostname.endsWith(".livekit.cloud") || url.username || url.password || url.port || (url.pathname !== "/" && url.pathname !== "") || url.search || url.hash) throw new Error("MEETING_PROVIDER_UNAVAILABLE");
   if (!/^dtsc-(audio|video)-[a-zA-Z0-9_-]{1,209}$/.test(command.roomName)) throw new Error("MEETING_PROVIDER_INVALID_ROOM");
   const now = Math.floor(Date.now() / 1000);
-  if (command.action === "REMOVE" && (!command.identity || command.identity.length > 160 || !Number.isSafeInteger(command.cutoffSeconds) || command.cutoffSeconds < 0 || command.cutoffSeconds > now + 60)) throw new Error("MEETING_PROVIDER_INVALID_REVOCATION");
+  if (command.action === "REMOVE" && (!command.identity || command.identity.length > 160 || !Number.isSafeInteger(command.cutoffSeconds) || command.cutoffSeconds < now - 60 || command.cutoffSeconds > now + 60)) throw new Error("MEETING_PROVIDER_INVALID_REVOCATION");
   const method = command.action === "REMOVE" ? "RemoveParticipant" : "DeleteRoom";
   const token = signJwt({ iss: apiKey, iat: now, nbf: now, exp: now + 60, video: { room: command.roomName, roomAdmin: true } }, apiSecret);
   const body = command.action === "REMOVE" ? { room: command.roomName, identity: command.identity, revoke_token_ts: String(command.cutoffSeconds) } : { room: command.roomName };

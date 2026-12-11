@@ -40,3 +40,8 @@ Un coorganisateur accepté, admis, encore éligible et autorisé à soumettre pe
 ## #1270 — brique de contrôle fournisseur
 
 controlLiveKitMeetingRoom effectue les appels RoomService Cloud RemoveParticipant (cutoff explicite) ou DeleteRoom avec JWT roomAdmin dédié, borné à la salle et 60 secondes. Échec HTTP, timeout ou origine non conforme = aucune confirmation de révocation. Le test utilise un transport synthétique sans réseau. Aucun client ni jeton ERP n'est activé à ce point ; l'intégration transactionnelle/outbox et la recette Cloud sont encore nécessaires. La documentation fournisseur distingue révocation des jetons et déconnexion active.
+
+
+### #1270 — contrat durable de révocation
+
+Le service interne prepareNativeMeetingMedia est non exposé ; son ledger ne contient pas le JWT et n'atteste aucune présence. L'enqueue de révocation est atomique avec les mutations canoniques. reconcileMeetingMedia reprend les lignes échues et les admissions devenues invalides, via lease et CAS, et ne confirme qu'après RemoveParticipant réussi. Cutoff recalculé à chaque retry conformément à https://docs.livekit.io/intro/basics/rooms-participants-tracks/participants/ ; LiveKit Cloud uniquement, TTL initial 120 secondes au plus. Transport interne explicite /api/internal/workflows/process?meetingMedia=1, MEETING_MEDIA_WORKER_SECRET et MEETING_MEDIA_WORKER_ENABLED distincts, sans cron automatique à ce point. Vérifier fin globale, rotation/reconnect, réadmission, supervision, cadence et vrais appels avant activation. Aucun changement des appels COO et classiques.

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { WORKFLOW_LIMITS } from "@/lib/enterprise/workflows/constants";
 import { processPendingWorkflowEventsIsolated, getWorkflowQueueSnapshot } from "@/lib/enterprise/workflows/worker-isolated";
 import { workflowEventClaimCutover } from "@/lib/enterprise/workflows/event-recovery";
+import { reconcileMeetingMedia } from "@/lib/enterprise/core-v2/meeting-media-grants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,14 @@ function authorize(request: NextRequest) {
 }
 
 async function handle(request: NextRequest) {
+  // Distinct purpose, secret and activation; never dispatch ordinary workflows.
+  if(request.nextUrl.searchParams.get("meetingMedia")==="1") {
+    const secret=process.env.MEETING_MEDIA_WORKER_SECRET;
+    if(!secret||process.env.MEETING_MEDIA_WORKER_ENABLED!=="true")return NextResponse.json({error:"MEETING_MEDIA_WORKER_DISABLED"},{status:503});
+    const presented=request.headers.get("authorization")||"";
+    if(!safeEqual(presented,"Bearer "+secret))return NextResponse.json({error:"Unauthorized."},{status:401});
+    return NextResponse.json({ok:true,media:await reconcileMeetingMedia()},{headers:{"Cache-Control":"private, no-store"}});
+  }
   const auth = authorize(request);
   if (!auth.ok) return NextResponse.json({ error: auth.message }, { status: auth.status });
   // Authenticated read-only inventory is allowed while the financial queue
