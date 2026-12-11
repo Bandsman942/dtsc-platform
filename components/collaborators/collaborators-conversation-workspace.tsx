@@ -266,6 +266,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
     activeGroupRef.current = groupId;
     groupEpochRef.current += 1;
     setMessages([]);
+    setReceiptGroupId(null);
     setEditMessage(null);
     setEditGroupId("");
     setSavedDraft(null);
@@ -280,8 +281,8 @@ export function CollaboratorsConversationWorkspace(props: Props) {
 
   const activeGroup = groups.find((group) => group.id === activeGroupId) || null;
   const activeMembership = activeGroup?.members.find((member) => member.userId === currentUserId) || null;
-  const canManage = Boolean(activeMembership && (activeMembership.role === "OWNER" || activeMembership.role === "ADMIN"));
-  const isOwner = activeMembership?.role === "OWNER";
+  const canManage = Boolean(activeGroup?.groupType !== "DIRECT" && activeMembership && (activeMembership.role === "OWNER" || activeMembership.role === "ADMIN"));
+  const isOwner = activeGroup?.groupType !== "DIRECT" && activeMembership?.role === "OWNER";
   const activePreference = activeGroup ? preferences[activeGroup.id] || defaultPreference(activeGroup.id, currentUserId) : null;
   const directPeer = activeGroup?.groupType === "DIRECT" ? activeGroup.members.find((member) => member.userId !== currentUserId) || null : null;
   const voiceByMessage = voices;

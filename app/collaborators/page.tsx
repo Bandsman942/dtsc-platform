@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { SaasAccessNotice } from "@/components/enterprise/saas-access-notice";
 import { AppShell } from "@/components/layout/app-shell";
 import { CollaboratorsImmersiveConversationShell } from "@/components/collaborators/collaborators-immersive-conversation-shell";
@@ -29,6 +30,29 @@ export default async function CollaboratorsPage({ searchParams }: { searchParams
           />
         </AppShell>
       );
+    }
+  }
+  // Archived repair sources retain their original group IDs for old notifications.
+  const requestedGroup = params?.groupId || params?.group;
+  if (requestedGroup) {
+    const source = await prisma.collaborationGroup.findFirst({
+      where: { id: requestedGroup, groupType: "DIRECT", status: "ARCHIVED", members: { some: { userId: user.id, status: "ACTIVE" } } },
+      select: { rulesJson: true },
+    });
+    const rules = source?.rulesJson;
+    if (rules && typeof rules === "object" && !Array.isArray(rules)) {
+      const repair = rules.contactDirectRepair;
+      if (repair && typeof repair === "object" && !Array.isArray(repair) && typeof repair.canonicalGroupId === "string") {
+        const target = await prisma.collaborationGroup.findFirst({
+          where: { id: repair.canonicalGroupId, status: "ACTIVE", groupType: "DIRECT", contextType: "CONTACT_GLOBAL", organizationId: null, members: { some: { userId: user.id, status: "ACTIVE" } } },
+          select: { id: true },
+        });
+        if (target) {
+          const query = new URLSearchParams({ groupId: target.id });
+          if (params?.messageId) query.set("messageId", params.messageId);
+          redirect(`/collaborators?${query.toString()}`);
+        }
+      }
     }
   }
   const scopedGroupFilter = collaborationGroupScopeWhere(session);

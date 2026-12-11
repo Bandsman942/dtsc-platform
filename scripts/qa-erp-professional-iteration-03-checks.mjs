@@ -248,7 +248,7 @@ const checks = {
     for (const marker of ["VOICE_STORAGE_NOT_CONFIGURED", "VOICE_UPLOAD_FAILED", "VOICE_MESSAGE_SAVE_FAILED", "removeCollaborationMedia", "message:"]) need(content.voiceRoute, marker, "Erreurs vocales actionnables");
   },
   receipts() {
-    for (const marker of ["receiptSummary", "recipientCount", "deliveredCount", "readCount", "allDelivered", "allRead", "lastSeenAt", "message.reads"]) need(content.messagesRoute, marker, "Résumé accusés serveur");
+    for (const marker of ["receiptSummary", "recipientCount", "deliveredCount", "readCount", "allDelivered", "allRead", "message.reads", "message.deliveries", "explicitReceipts"]) need(content.messagesRoute, marker, "Résumé accusés serveur fondé sur reçus explicites");
     for (const marker of ["CheckCheck", "MessageReceiptIndicator", "summary?.allDelivered"]) need(content.conversation, marker, "Accusés dans les bulles");
     needAny(content.conversation, ["summary?.allRead", "summary?.readCount"], "Lecture explicite dans les bulles");
     needAny(content.conversation, ["text-emerald-300", "text-cyan-200"], "Couleur des accusés lus");

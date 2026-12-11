@@ -278,6 +278,9 @@ export async function POST(req: Request, { params }: Params) {
     ? memberUserIds.filter((userId) => userId !== session.userId)
     : await parseMentionedUserIds(parsed.data.mentionedUserIds, memberUserIds);
   const message = await prisma.$transaction(async (tx) => {
+    // Recheck active state inside the write transaction; a repaired archived group cannot receive new text.
+    const writableGroup = await tx.collaborationGroup.findFirst({ where: { id, status: "ACTIVE", members: { some: { userId: session.userId, status: "ACTIVE" } } }, select: { id: true } });
+    if (!writableGroup) return null;
     if(isPoll){
       const current=await tx.collaborationGroupMember.findFirst({where:{id:member.id,groupId:id,userId:session.userId,status:"ACTIVE",user:{status:"ACTIVE"}},include:{group:true}});
       if(!current||!pollGroupAllowed(current.group)||current.group.organizationId!==organizationId||(organizationId&&!await tx.organizationMember.findFirst({where:{organizationId,userId:session.userId,status:"ACTIVE",removedAt:null},select:{id:true}})))return null;

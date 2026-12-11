@@ -1,3 +1,5 @@
+> **#1268 — conversations directes de contacts (candidat)** : clé symétrique CONTACT_GLOBAL, scope privé exact, historique interne non élargi, ACK de livraison distinct de la lecture. Voir `docs/HOTFIX_1268_DIRECT_CONTACTS.md`.
+
 > **#1266 — catalogue ERP et libellés entiers (candidat)** : /modules et /enterprise-modules réutilisent le launcher partagé à largeur intrinsèque des mots, groupes ERP et sous-groupes Finance directement visibles; le libre-service RH conserve sa destination canonique, accès rapide et résolution serveur inchangés. Relations avec les entreprises conserve un unique ModuleHeader compact, avec guide, retour et actualisation; décisions et invitations inchangées. Voir `docs/HOTFIX_1266_ERP_ICON_LAUNCHER.md`.
 
 > **#1264 — navigation mobile (candidat)** : `/modules` conserve les résolveurs serveur et expose ses sous-groupes sans accordéons via la variante launcher de `ModuleNavigationGrid`. `ModuleSection` utilise un dock retour local sticky en bas mobile, en haut desktop. Le retour contextuel garde la pile et la confirmation de sortie. Aucun changement de données. Contrat et recette : `docs/HOTFIX_1264_MOBILE_NAVIGATION.md`.

@@ -23,3 +23,6 @@ L’ordre canonique utilise `createdAt` serveur et les curseurs d’identifiants
 ## Limitation documentée
 
 La synchronisation de secours reste un polling visible et borné. Une migration future vers un transport push unique devra conserver les mêmes contrôles d’accès, curseurs et clés d’idempotence.
+
+## Contacts acceptés (#1268)
+Le client confirme la livraison après réception de la réponse et la lecture quand une bulle entrante devient visible dans l'onglet actif. `CollaborationMessageDelivery` distingue réception et lecture; `CollaborationGroupMessageRead` reste la preuve de lecture. Ni polling ni présence ne prouvent seuls la lecture. L'ancien comportement des groupes professionnels reste inchangé.

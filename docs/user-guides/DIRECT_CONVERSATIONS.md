@@ -39,3 +39,6 @@ Un trait confirme l’envoi au serveur. Deux traits apparaissent dès qu’une l
 - Actualisez la vue si une opération validée n’apparaît pas immédiatement.
 - Vérifiez le contexte d’organisation, les permissions, le statut du module et la connexion réseau.
 - En cas de refus persistant, conservez le message affiché et contactez le responsable du module ou le support DTSC sans partager de donnée sensible.
+
+## Contacts ayant accepté une invitation
+Une conversation privée unique est disponible depuis les contextes autorisés, quel que soit celui depuis lequel le contact l'ouvre. Un trait signifie envoyé au serveur, deux traits neutres signifient reçu par l'application, deux traits colorés signifient lu. Les anciennes conversations d'entreprise ne sont pas automatiquement fusionnées.
