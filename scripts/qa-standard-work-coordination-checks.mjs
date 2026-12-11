@@ -124,6 +124,9 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["authorizedGroupSurface", "assertGroupMemberForSession", "context.meeting.collaborationGroupId"]);
+  requireText("components/collaborators/group-meeting-register.tsx", ["MeetingCoordinationPanel", "canCoordinate", "groupId={groupId}"]);
+  requireText("lib/enterprise/core-v2/service.ts", ["creationRequestKey", "MEETING_REQUEST_CONFLICT", "FOR UPDATE"]);
   requireText("lib/standard-work-coordination/meeting-coordination.ts", ["FOR UPDATE", "replayed: true", "enterpriseTaskVisibilityWhere", "viewer.includeDrafts"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["canLinkTasks", "taskAccess", "replayed"]);
   requireText("lib/enterprise/core-v2/meeting-native-room.ts", ["FOR UPDATE", "enterpriseMeetingId: meetingId", "MEETING_HOST_REQUIRED", "MEETING_ROOM_FORBIDDEN", "nativeMeetingWindowOpen"]);

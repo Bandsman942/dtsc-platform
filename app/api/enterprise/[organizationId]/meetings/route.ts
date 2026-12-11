@@ -57,13 +57,13 @@ export async function GET(req: Request, { params }: Params) {
     }
     const canSchedule = access.canCreate && ["OWNER", "ADMIN"].includes(member.role);
     const [meetings, total] = await Promise.all([
-      prisma.enterpriseMeeting.findMany({ where, select: { id: true, title: true, startAt: true, endAt: true, status: true }, orderBy: [{ startAt: "desc" }, { id: "desc" }], skip: (page - 1) * 10, take: 10 }),
+      prisma.enterpriseMeeting.findMany({ where, select: { id: true, title: true, startAt: true, endAt: true, status: true, organizerUserId: true }, orderBy: [{ startAt: "desc" }, { id: "desc" }], skip: (page - 1) * 10, take: 10 }),
       prisma.enterpriseMeeting.count({ where }),
     ]);
     const published = meetings.length ? await prisma.enterpriseMeetingMinutesVersion.groupBy({ by: ["meetingId"], where: { organizationId, meetingId: { in: meetings.map((meeting) => meeting.id) }, status: "PUBLISHED", publishedAt: { not: null } }, _max: { versionNumber: true } }) : [];
     const versions = new Map(published.map((version) => [version.meetingId, version._max.versionNumber]));
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "group-meetings", page } });
-    return NextResponse.json({ meetings: meetings.map((meeting) => ({ ...meeting, publishedVersion: versions.get(meeting.id) ?? null })), page, pageCount: Math.max(1, Math.ceil(total / 10)), canSchedule });
+    return NextResponse.json({ meetings: meetings.map(({ organizerUserId, ...meeting }) => ({ ...meeting, publishedVersion: versions.get(meeting.id) ?? null, canCoordinate: access.canWrite && (access.canManage || organizerUserId === session.userId) && meeting.status !== "CANCELLED" })), page, pageCount: Math.max(1, Math.ceil(total / 10)), canSchedule });
   }
   const page = Math.max(1, Math.min(10000, Math.floor(Number(url.searchParams.get("page")) || 1)));
   const pageSize = Math.min(50, Math.max(5, Math.floor(Number(url.searchParams.get("pageSize")) || 20)));

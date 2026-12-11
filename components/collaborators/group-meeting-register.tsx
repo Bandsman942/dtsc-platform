@@ -6,12 +6,15 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
+import { MeetingCoordinationPanel } from "@/components/enterprise/core-v2/meeting-coordination-panel";
+import type { EnterpriseChoice } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { formatEnterpriseDate, statusLabel, statusTone } from "@/components/enterprise/core-v2/erp-v2-ui";
 
-type Row = { id: string; title: string; startAt: string; endAt: string; status: string; publishedVersion: number | null };
+type Row = { id: string; title: string; startAt: string; endAt: string; status: string; publishedVersion: number | null; canCoordinate?: boolean };
 
-export function GroupMeetingRegister({ groupId, organizationId, locale }: { groupId: string; organizationId: string; locale?: string | null }) {
+export function GroupMeetingRegister({ groupId, organizationId, locale, members }: { groupId: string; organizationId: string; locale?: string | null; members: EnterpriseChoice[] }) {
   const [page, setPage] = useState(1);
+  const [coordinatingId, setCoordinatingId] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [data, setData] = useState<{ meetings: Row[]; pageCount: number; canSchedule?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,7 +39,7 @@ export function GroupMeetingRegister({ groupId, organizationId, locale }: { grou
     {data?.canSchedule ? <Link href={`/enterprise-modules/MEETINGS?scheduleGroup=${encodeURIComponent(groupId)}`} className="flex w-fit items-center gap-2 rounded-lg border border-dtsc-border px-3 py-2 text-xs font-semibold text-dtsc-blue"><Plus className="h-4 w-4" />{enterpriseCoreT(locale, "meetings.group.schedule")}</Link> : null}
     {loading ? <p role="status" className="text-xs text-dtsc-muted">{enterpriseCoreT(locale, "common.loading")}</p> : error ? <p role="alert" className="text-xs text-dtsc-muted">{enterpriseCoreT(locale, "meetings.group.registerUnavailable")}</p> : data?.meetings.length ? <div className="grid gap-1">{data.meetings.map((meeting) => <article key={meeting.id} className="grid min-w-0 gap-2 rounded-lg border border-dtsc-border px-3 py-2"><Link href={`/enterprise-modules/MEETINGS?meeting=${encodeURIComponent(meeting.id)}`} className="grid min-w-0 gap-1 rounded focus-visible:ring-2">
       <span className="break-words text-sm font-semibold">{meeting.title}</span><span className="text-xs text-dtsc-muted">{formatEnterpriseDate(meeting.startAt, locale)}</span><div className="flex flex-wrap items-center gap-2"><StatusBadge tone={statusTone(meeting.status)}>{statusLabel(locale, meeting.status)}</StatusBadge>{meeting.publishedVersion !== null ? <span className="inline-flex items-center gap-1 text-xs text-dtsc-muted"><FileCheck2 className="h-4 w-4 text-emerald-600" />{enterpriseCoreT(locale, "meetings.group.published")} v{meeting.publishedVersion}</span> : null}</div>
-    </Link>{meeting.publishedVersion !== null ? <GroupPublishedMinutes organizationId={organizationId} groupId={groupId} meetingId={meeting.id} locale={locale} /> : null}</article>)}</div> : <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale, "meetings.group.registerEmpty")}</p>}
+    </Link>{meeting.publishedVersion !== null ? <GroupPublishedMinutes organizationId={organizationId} groupId={groupId} meetingId={meeting.id} locale={locale} /> : null}{meeting.canCoordinate ? <Button type="button" variant="outline" size="sm" aria-expanded={coordinatingId === meeting.id} onClick={() => { if (coordinatingId === meeting.id) { setCoordinatingId(null); setRefresh((value) => value + 1); } else setCoordinatingId(meeting.id); }} className="w-fit">{enterpriseCoreT(locale, coordinatingId === meeting.id ? "meetings.group.closeCoordination" : "meetings.group.coordinate")}</Button> : null}{meeting.canCoordinate && coordinatingId === meeting.id ? <MeetingCoordinationPanel key={meeting.id} organizationId={organizationId} meetingId={meeting.id} groupId={groupId} members={members} locale={locale} /> : null}</article>)}</div> : <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale, "meetings.group.registerEmpty")}</p>}
     {data && data.pageCount > 1 ? <div className="flex items-center justify-between gap-2"><Button type="button" size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((value) => value - 1)}>{enterpriseCoreT(locale, "meetings.group.previous")}</Button><span className="text-xs text-dtsc-muted">{page} / {data.pageCount}</span><Button type="button" size="sm" variant="outline" disabled={page >= data.pageCount || loading} onClick={() => setPage((value) => value + 1)}>{enterpriseCoreT(locale, "meetings.group.next")}</Button></div> : null}
   </section>;
 }

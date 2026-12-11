@@ -1225,7 +1225,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
               <ConversationAvatar title={activeGroup.name} avatarUrl={profiles[activeGroup.id]} type={activeGroup.groupType === "DIRECT" ? "collaborator" : "group"} className="h-16 w-16" />
               <div className="min-w-0"><h3 className="truncate text-xl font-black text-dtsc-ink">{activeGroup.name}</h3><p className="text-sm text-dtsc-muted">{activeGroup.description || activeGroup.groupType}</p></div>
             </div>
-            {infoOpen && activeGroup.organizationId && activeGroup.contextType === "ORGANIZATION" && activeGroup.groupType !== "DIRECT" && !activeGroup.meetingId ? <GroupMeetingRegister key={activeGroup.id} groupId={activeGroup.id} organizationId={activeGroup.organizationId} locale={userPreferences.locale} /> : null}
+            {infoOpen && activeGroup.organizationId && activeGroup.contextType === "ORGANIZATION" && activeGroup.groupType !== "DIRECT" && !activeGroup.meetingId ? <GroupMeetingRegister key={activeGroup.id} groupId={activeGroup.id} organizationId={activeGroup.organizationId} locale={userPreferences.locale} members={activeGroup.members.map((member) => ({ id: member.userId, label: member.user.name }))} /> : null}
             {directPeer && directBlock ? (
               <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-3">
                 <p className="text-sm font-bold text-dtsc-ink">{t("conversationUiPrivacyTitle")}</p>

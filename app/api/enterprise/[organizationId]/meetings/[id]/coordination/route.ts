@@ -3,6 +3,8 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { assertGroupMemberForSession } from "@/lib/collaboration";
+import type { SessionPayload } from "@/lib/session";
 import { enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { withPublishedMeetingMinutes } from "@/lib/enterprise/core-v2/meeting-publication";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -18,6 +20,14 @@ import {
 
 type Params = { params: Promise<{ organizationId: string; id: string }> };
 
+async function authorizedGroupSurface(req: Request, session: SessionPayload, organizationId: string, linkedGroupId: string | null) {
+  const groupId = new URL(req.url).searchParams.get("groupId");
+  if (!groupId) return true;
+  if (groupId !== linkedGroupId) return false;
+  const member = await assertGroupMemberForSession(groupId, session);
+  return Boolean(member && !member.leftAt && member.group.organizationId === organizationId && member.group.contextType === "ORGANIZATION" && ["GROUP", "ORGANIZATION", "COMPANY", "PROJECT", "INTERNAL", "CLIENT", "OTHER"].includes(member.group.groupType) && !member.group.meetingId && !member.group.archived && !member.group.archivedAt && !member.group.closedAt);
+}
+
 export async function GET(req: Request, { params }: Params) {
   const startedAt = Date.now();
   const session = await getSession();
@@ -25,6 +35,7 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId, id } = await params;
   const context = await getMeetingCoordinationContext({ session, organizationId, meetingId: id, action: "read" });
   if (!context) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if (!(await authorizedGroupSurface(req, session, organizationId, context.meeting.collaborationGroupId))) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const taskAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
   const viewer = { userId: session.userId, canSeeAll: context.access.canSeeAll, includeDrafts: context.canMutate };
   const [coordination, tasks] = await Promise.all([
@@ -47,6 +58,7 @@ export async function POST(req: Request, { params }: Params) {
   const { organizationId, id } = await params;
   const context = await getMeetingCoordinationContext({ session, organizationId, meetingId: id, action: "write" });
   if (!context) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if (!(await authorizedGroupSurface(req, session, organizationId, context.meeting.collaborationGroupId))) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   if (!context.canMutate) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const parsed = meetingCoordinationActionSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message || "Action réunion invalide." }, { status: 400 });

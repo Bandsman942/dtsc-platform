@@ -335,5 +335,7 @@
   "meetings.conference.external": "Lien de conférence externe",
   "meetings.conference.pending": "Mode prévu pour cette réunion. La connexion native n’est pas encore activée dans cette version candidate.",
   "meetings.view.inProgress": "En cours",
-  "meetings.view.invitations": "Invitations à traiter"
+  "meetings.view.invitations": "Invitations à traiter",
+  "meetings.group.coordinate": "Préparer / rédiger le compte rendu",
+  "meetings.group.closeCoordination": "Fermer l’espace de coordination"
 }

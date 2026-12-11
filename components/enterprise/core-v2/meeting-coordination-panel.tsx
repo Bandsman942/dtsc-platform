@@ -32,14 +32,14 @@ type MeetingCoordinationResponse = {
   };
 };
 
-export function MeetingCoordinationPanel({ organizationId, meetingId, members, locale, onChanged }: { organizationId: string; meetingId: string; members: EnterpriseChoice[]; locale?: string | null; onChanged?: () => void }) {
+export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, members, locale, onChanged }: { organizationId: string; meetingId: string; groupId?: string; members: EnterpriseChoice[]; locale?: string | null; onChanged?: () => void }) {
   const [data, setData] = useState<MeetingCoordinationResponse | null>(null);
   const [minutes, setMinutes] = useState("");
   const [attendance, setAttendance] = useState<Record<string, "PRESENT" | "ABSENT">>({});
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const endpoint = `/api/enterprise/${organizationId}/meetings/${meetingId}/coordination`;
+  const endpoint = `/api/enterprise/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(meetingId)}/coordination${groupId ? `?groupId=${encodeURIComponent(groupId)}` : ""}`;
 
   const load = useCallback(async () => {
     setLoading(true);

@@ -335,5 +335,7 @@
   "meetings.conference.external": "External conference link",
   "meetings.conference.pending": "Mode planned for this meeting. Native joining is not enabled in this candidate version.",
   "meetings.view.inProgress": "In progress",
-  "meetings.view.invitations": "Invitations to answer"
+  "meetings.view.invitations": "Invitations to answer",
+  "meetings.group.coordinate": "Prepare / edit minutes",
+  "meetings.group.closeCoordination": "Close coordination workspace"
 }
