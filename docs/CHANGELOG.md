@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 19 candidat)
+
+- Raccordement HTTP média uniquement en recette isolée, host persistant audio/vidéo en mémoire, vérification continue et révocation des admissions ; correction du grant DeleteRoom. CI et vraie recette fournisseur encore requises.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 18 candidat)
 
 - Faits techniques de connexion sur webhook signé, déduplication et projection d'intervalles sans présence synthétique. Rapport scoped organisateur/participant et locales FR/EN ; migration additive, aucune activation fournisseur.

@@ -416,5 +416,17 @@
   "meetings.mediaAttendance.help": "Uniquement les connexions attestées par le fournisseur. Une invitation ou une admission ne confirme pas la présence. Les durées ne représentent ni le travail ni la paie.",
   "meetings.mediaAttendance.partial": "Données partielles",
   "meetings.mediaAttendance.empty": "Aucun intervalle média attesté pour votre périmètre.",
-  "meetings.mediaAttendance.unknownEnd": "Fin non attestée"
+  "meetings.mediaAttendance.unknownEnd": "Fin non attestée",
+  "meetings.media.title": "Appel de réunion DTSC",
+  "meetings.media.minimize": "Réduire",
+  "meetings.media.expand": "Agrandir",
+  "meetings.media.leave": "Quitter individuellement",
+  "meetings.media.connected": "Connecté",
+  "meetings.media.connecting": "Connexion ou reconnexion…",
+  "meetings.media.microphone": "Microphone",
+  "meetings.media.acceptance": "Salle média de recette isolée ; pas encore disponible en production.",
+  "meetings.media.join": "Rejoindre l’appel",
+  "meetings.media.unavailable": "Impossible de rejoindre. Quittez tout autre appel et vérifiez votre accès.",
+  "meetings.media.admitted": "Admissions autorisées",
+  "meetings.media.revoke": "Révoquer l’accès"
 }

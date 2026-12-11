@@ -7,6 +7,7 @@ type LiveKitTokenInput = {
   canPublish?: boolean;
   canSubscribe?: boolean;
   ttlSeconds?: number;
+  canPublishSources?: Array<"microphone" | "camera" | "screen_share" | "screen_share_audio">;
 };
 
 type LiveKitRoomInput = {
@@ -36,6 +37,7 @@ export function generateLiveKitParticipantToken({
   canPublish = true,
   canSubscribe = true,
   ttlSeconds = 60 * 60 * 2,
+  canPublishSources,
 }: LiveKitTokenInput) {
   const apiKey = process.env.LIVEKIT_API_KEY;
   const apiSecret = process.env.LIVEKIT_API_SECRET;
@@ -57,6 +59,7 @@ export function generateLiveKitParticipantToken({
       canPublish,
       canSubscribe,
       canPublishData: true,
+      ...(canPublishSources ? {canPublishSources} : {}),
     },
   };
 
@@ -91,7 +94,7 @@ export async function controlLiveKitMeetingRoom(
   const now = Math.floor(Date.now() / 1000);
   if (command.action === "REMOVE" && (!command.identity || command.identity.length > 160 || !Number.isSafeInteger(command.cutoffSeconds) || command.cutoffSeconds < now - 60 || command.cutoffSeconds > now + 60)) throw new Error("MEETING_PROVIDER_INVALID_REVOCATION");
   const method = command.action === "REMOVE" ? "RemoveParticipant" : "DeleteRoom";
-  const token = signJwt({ iss: apiKey, iat: now, nbf: now, exp: now + 60, video: { room: command.roomName, roomAdmin: true } }, apiSecret);
+  const token = signJwt({ iss: apiKey, iat: now, nbf: now, exp: now + 60, video: command.action === "REMOVE" ? { room: command.roomName, roomAdmin: true } : { room: command.roomName, roomCreate: true } }, apiSecret);
   const body = command.action === "REMOVE" ? { room: command.roomName, identity: command.identity, revoke_token_ts: String(command.cutoffSeconds) } : { room: command.roomName };
   let response: Response;
   try {

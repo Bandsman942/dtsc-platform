@@ -57,6 +57,10 @@ test("ERP #1270 shared lobby and canonical meeting admission", async ({ browser 
     await expect(lobby).toContainText(/LiveKit/);
     const room = await db.collaborationGroupCall.findUniqueOrThrow({ where:{enterpriseMeetingId:meetingId} });
     expect(await db.collaborationGroupCallParticipant.count({where:{callId:room.id}})).toBe(0);
+    const mediaDisabled=await owner.request.post(action,{headers,data:{action:"MEDIA_JOIN"}});
+    expect(mediaDisabled.status()).toBe(503);expect((await mediaDisabled.json()).error).toBe("MEETING_MEDIA_DISABLED");
+    expect(mediaDisabled.headers()["cache-control"]).toContain("no-store");
+    expect(await db.enterpriseMeetingMediaGrant.count({where:{organizationId,meetingId}})).toBe(0);
     const legacy = await owner.request.post(base+"/api/collaborators/calls/"+room.id+"/join",{headers,data:{}});
     expect(legacy.ok()).toBe(false);
     const groupView = await owner.request.get(endpoint+"?"+new URLSearchParams({groupMeetings:groupId}));

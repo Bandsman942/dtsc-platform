@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { enqueueMeetingMediaRevocation } from "@/lib/enterprise/core-v2/meeting-media-grants";
+import { enqueueMeetingMediaRevocation, meetingMediaAcceptanceEnabled } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
@@ -72,7 +72,8 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
     const groupMembers = new Set(eligibleGroupMembers.map(entry => entry.userId));
     const queue = waiting.filter(entry => invitations.has(entry.userId) && members.has(entry.userId) && groupMembers.has(entry.userId));
     // Neither room name nor credentials are returned. Lobby approval is never attendance.
-    return { host: room.host, canModerate, callType: room.callType, status: self?.status ?? "NOT_REQUESTED", queue, mediaEnabled: false as const };
+    const admitted=canModerate?await tx.enterpriseMeetingLobbyEntry.findMany({where:{...scope,status:"ADMITTED",userId:{not:session.userId}},select:{userId:true},orderBy:{userId:"asc"},take:100}):[];
+    return { host: room.host, canModerate, callType: room.callType, status: self?.status ?? "NOT_REQUESTED", queue, admitted, mediaEnabled: meetingMediaAcceptanceEnabled(organizationId) };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 

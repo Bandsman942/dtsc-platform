@@ -15,8 +15,13 @@ function cloudConfigured() {
   if(!isLiveKitConfigured())return false;
   try { const u=new URL(liveKitUrl());return u.protocol==="wss:"&&u.hostname.endsWith(".livekit.cloud")&&!u.username&&!u.password&&!u.port&&u.pathname==="/"&&!u.search&&!u.hash; } catch {return false;}
 }
-/** Candidate internal issuance contract. Deliberately NOT exposed by any HTTP
- * surface while provider/browser revocation and persistent room are unverified.
+/** Explicit acceptance sandbox gate. No production issuance, including when
+ * generic LiveKit credentials are configured. Never change this gate merely
+ * because a synthetic browser test passes. */
+export function meetingMediaAcceptanceEnabled(organizationId:string,env:NodeJS.ProcessEnv=process.env){
+  return env.VERCEL_ENV!=="production" && env.MEETING_MEDIA_ACCEPTANCE_ENABLED==="true" && Boolean(organizationId) && env.MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID===organizationId && env.MEETING_MEDIA_WORKER_ENABLED==="true" && Boolean(env.MEETING_MEDIA_WORKER_SECRET) && env.MEETING_MEDIA_WEBHOOK_ENABLED==="true" && Boolean(env.MEETING_MEDIA_WEBHOOK_KEY&&env.MEETING_MEDIA_WEBHOOK_SECRET) && env.MEETING_MEDIA_WEBHOOK_KEY!==env.LIVEKIT_API_KEY && env.MEETING_MEDIA_WEBHOOK_SECRET!==env.LIVEKIT_API_SECRET;
+}
+/** Candidate issuance contract. HTTP is separately sandbox-gated.
  * No token is written to the database or treated as a presence. */
 export async function prepareNativeMeetingMedia(input: NativeRoomInput) {
   if(!cloudConfigured())throw new EnterpriseCoreV2Error("Le service média n’est pas disponible.",503,"MEETING_PROVIDER_UNAVAILABLE");
@@ -39,8 +44,20 @@ export async function prepareNativeMeetingMedia(input: NativeRoomInput) {
     if(!user||user.status!=="ACTIVE")throw deny();
     const expiresAt=new Date(now.getTime()+ttl*1000);
     await tx.enterpriseMeetingMediaGrant.upsert({where:{organizationId_meetingId_userId:scope},create:{...scope,callId:room.callId,roomName:room.roomName,status:"ISSUED",issuedAt:now,expiresAt,nextCheckAt:now},update:{issuedAt:now,expiresAt,nextCheckAt:now}});
-    const token=generateLiveKitParticipantToken({roomName:room.roomName,identity:userId,name:user.name||"DTSC",ttlSeconds:ttl});
-    return {token,livekitUrl:liveKitUrl(),expiresAt,callId:room.callId,callType:room.callType};
+    const token=generateLiveKitParticipantToken({roomName:room.roomName,identity:userId,name:user.name||"DTSC",ttlSeconds:ttl,canPublishSources:room.callType==="AUDIO"?["microphone"]:["microphone","camera","screen_share","screen_share_audio"]});
+    return {token,livekitUrl:liveKitUrl(),expiresAt,endsAt:room.endsAt,callId:room.callId,callType:room.callType};
+  },{isolationLevel:Prisma.TransactionIsolationLevel.ReadCommitted});
+}
+
+/** No refresh token and no invented connection fact. Recheck active session,
+ * current meeting and admission; the client fails closed on network error. */
+export async function checkNativeMeetingMedia(input:NativeRoomInput){
+  return prisma.$transaction(async tx=>{
+    const room=await reserveNativeMeetingRoomInTransaction(tx,input,false);
+    const scope={organizationId:input.organizationId,meetingId:input.meetingId,userId:input.session.userId};
+    const [admission,grant]=await Promise.all([tx.enterpriseMeetingLobbyEntry.findUnique({where:{organizationId_meetingId_userId:scope}}),tx.enterpriseMeetingMediaGrant.findUnique({where:{organizationId_meetingId_userId:scope}})]);
+    if(admission?.status!=="ADMITTED"||grant?.status!=="ISSUED"||grant.callId!==room.callId||grant.roomName!==room.roomName)throw deny();
+    return {allowed:true as const,endsAt:room.endsAt};
   },{isolationLevel:Prisma.TransactionIsolationLevel.ReadCommitted});
 }
 

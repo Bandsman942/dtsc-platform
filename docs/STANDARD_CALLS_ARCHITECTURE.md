@@ -50,3 +50,8 @@ Le service interne prepareNativeMeetingMedia est non exposé ; son ledger ne con
 ### #1270 — présence observée par webhook
 
 Le transport ?meetingMediaWebhook=1 est désactivé tant que MEETING_MEDIA_WEBHOOK_ENABLED, MEETING_MEDIA_WEBHOOK_KEY et MEETING_MEDIA_WEBHOOK_SECRET (distincts du grant) ne sont pas configurés. Signature sur le corps exact selon https://docs.livekit.io/intro/basics/rooms-participants-tracks/webhooks-events/. Aucun payload brut, uniquement faits canoniquement rattachés au ledger. Les durées ne comptent que des paires joined/left fiables, jamais un RSVP ni une fin planifiée. Les rapports sont partiels en cas de faits incomplets ; la recette fournisseur et la réconciliation restent obligatoires avant activation.
+
+
+### #1270 — transport candidat et host de recette
+
+MEETING_MEDIA_ACCEPTANCE_ENABLED=true, MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID exact, worker et webhook activés (secrets distincts), VERCEL_ENV différent de production. Le gate retourne 503 par défaut, y compris en production. MEDIA_JOIN et MEDIA_CHECK sont sans cache ; le host persistant est monté sous PersistentCallHost, garde le token exclusivement en mémoire et vérifie le droit toutes les 20 secondes. Les erreurs ferment le client ; cela ne remplace pas la révocation fournisseur. Le token AUDIO n'autorise que microphone, VIDEO autorise caméra et partage. DeleteRoom utilise roomCreate selon https://docs.livekit.io/reference/other/roomservice-api/ ; la fermeture globale durable reste à intégrer. Aucun fournisseur, clé ou cron de production modifié.

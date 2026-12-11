@@ -416,5 +416,17 @@
   "meetings.mediaAttendance.help": "Only provider-confirmed connections. Invitation or admission does not prove attendance. Durations do not represent worked time or pay.",
   "meetings.mediaAttendance.partial": "Partial data",
   "meetings.mediaAttendance.empty": "No provider-confirmed media interval in your scope.",
-  "meetings.mediaAttendance.unknownEnd": "End not confirmed"
+  "meetings.mediaAttendance.unknownEnd": "End not confirmed",
+  "meetings.media.title": "DTSC meeting call",
+  "meetings.media.minimize": "Minimize",
+  "meetings.media.expand": "Expand",
+  "meetings.media.leave": "Leave individually",
+  "meetings.media.connected": "Connected",
+  "meetings.media.connecting": "Connecting or reconnecting…",
+  "meetings.media.microphone": "Microphone",
+  "meetings.media.acceptance": "Isolated media acceptance room; not yet available in production.",
+  "meetings.media.join": "Join call",
+  "meetings.media.unavailable": "Unable to join. Leave any other call and check your access.",
+  "meetings.media.admitted": "Admitted participants",
+  "meetings.media.revoke": "Revoke access"
 }

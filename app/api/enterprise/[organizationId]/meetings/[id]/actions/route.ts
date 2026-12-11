@@ -7,6 +7,7 @@ import { respondToEnterpriseMeeting, transitionEnterpriseMeeting } from "@/lib/e
 import { enterpriseMeetingActionSchema, enterpriseMeetingResponseSchema } from "@/lib/enterprise/core-v2/validators";
 import { prisma } from "@/lib/prisma";
 import { meetingLobbyCommandSchema, operateMeetingLobby } from "@/lib/enterprise/core-v2/meeting-lobby";
+import { meetingMediaAcceptanceEnabled, prepareNativeMeetingMedia, checkNativeMeetingMedia } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -17,10 +18,24 @@ export async function POST(req: Request, { params }: Params) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const limited = await rateLimit(getRateLimitKey(req, `enterprise-meeting-action:${session.userId}`), 120, 60 * 60 * 1000);
-  if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const { organizationId, id } = await params;
   const body = await req.json().catch(() => null);
+  if(body?.action==="MEDIA_JOIN"||body?.action==="MEDIA_CHECK"){
+    const headers={"Cache-Control":"private, no-store"};
+    if(!meetingMediaAcceptanceEnabled(organizationId))return NextResponse.json({error:"MEETING_MEDIA_DISABLED"},{status:503,headers});
+    const join=body.action==="MEDIA_JOIN";
+    const limited=await rateLimit(getRateLimitKey(req,`enterprise-meeting-media-${join?"join":"check"}:${session.userId}`),join?30:360,60*60*1000);
+    if(!limited.ok)return NextResponse.json({error:"RATE_LIMITED"},{status:429,headers});
+    if(Object.keys(body).length!==1)return NextResponse.json({error:"ENTERPRISE_INPUT_INVALID"},{status:400,headers});
+    try{
+      const scope={organizationId,meetingId:id,session};
+      const result=join?await prepareNativeMeetingMedia(scope):await checkNativeMeetingMedia(scope);
+      if(join)await writeAuditLog({userId:session.userId,action:"ENTERPRISE_MEETING_MEDIA_GRANT",entity:"EnterpriseMeeting",entityId:id,request:req,metadata:{organizationId}});
+      return NextResponse.json(result,{headers});
+    }catch(error){const normalized=normalizeEnterpriseCoreV2Error(error);return NextResponse.json({error:normalized.code,message:normalized.message},{status:normalized.status,headers});}
+  }
+  const limited = await rateLimit(getRateLimitKey(req, `enterprise-meeting-action:${session.userId}`), 120, 60 * 60 * 1000);
+  if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   if (body?.action === "LOBBY") {
     const command = meetingLobbyCommandSchema.safeParse(body.command);
     if (!command.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID" }, { status: 400 });

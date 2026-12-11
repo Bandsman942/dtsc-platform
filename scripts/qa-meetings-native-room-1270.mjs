@@ -15,7 +15,7 @@ const { checkDeclaredCalendarConflicts } = load("@/lib/enterprise/core-v2/meetin
 const { getCalendarContext } = load("@/lib/internal-calendar");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
-const { prepareNativeMeetingMedia,reconcileMeetingMedia }=load("@/lib/enterprise/core-v2/meeting-media-grants");
+const { prepareNativeMeetingMedia,reconcileMeetingMedia,meetingMediaAcceptanceEnabled,checkNativeMeetingMedia }=load("@/lib/enterprise/core-v2/meeting-media-grants");
 const {verifyMeetingMediaWebhook,recordMeetingMediaFact}=load("@/lib/enterprise/core-v2/meeting-media-webhook");
 const {loadMeetingMediaAttendance,projectMeetingMediaAttendance}=load("@/lib/enterprise/core-v2/meeting-media-attendance");
 const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-private-note");
@@ -45,6 +45,7 @@ try {
     assert.equal(grant.exp-grant.iat,60);
     assert.equal((await controlLiveKitMeetingRoom({action:"DELETE",roomName},transport)).acknowledged,true);
     assert.ok(seen[1][0].endsWith("/DeleteRoom"));
+    assert.deepEqual(JSON.parse(Buffer.from(seen[1][1].headers.Authorization.split(".")[1],"base64url").toString()).video,{room:roomName,roomCreate:true});
     await assert.rejects(controlLiveKitMeetingRoom({action:"DELETE",roomName},async()=>new Response("{}",{status:404})),/MEETING_PROVIDER_CONTROL_FAILED/);
     process.env.LIVEKIT_URL="wss://self-hosted.example.test";
     await assert.rejects(controlLiveKitMeetingRoom({action:"DELETE",roomName},transport),/MEETING_PROVIDER_UNAVAILABLE/);
@@ -170,6 +171,12 @@ try {
   assert.equal(await prisma.collaborationGroupCallParticipant.count({ where: { callId: rooms[0].callId } }), 0);
   const opened = await operateMeetingLobby(args(host.id), { action: "OPEN_OR_REQUEST" });
   assert.equal(opened.status, "ADMITTED"); assert.equal(opened.mediaEnabled, false);
+  const sandbox={MEETING_MEDIA_ACCEPTANCE_ENABLED:"true",MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID:org.id,MEETING_MEDIA_WORKER_ENABLED:"true",MEETING_MEDIA_WORKER_SECRET:"qa-worker",MEETING_MEDIA_WEBHOOK_ENABLED:"true",MEETING_MEDIA_WEBHOOK_KEY:"qa-webhook-key",MEETING_MEDIA_WEBHOOK_SECRET:"qa-webhook-secret"};
+  assert.equal(meetingMediaAcceptanceEnabled(org.id,sandbox),true);
+  assert.equal(meetingMediaAcceptanceEnabled(org.id,{...sandbox,VERCEL_ENV:"production"}),false);
+  assert.equal(meetingMediaAcceptanceEnabled("other-tenant",sandbox),false);
+  assert.equal(meetingMediaAcceptanceEnabled(org.id,{...sandbox,MEETING_MEDIA_WORKER_ENABLED:"false"}),false);
+  assert.equal(meetingMediaAcceptanceEnabled(org.id,{...sandbox,LIVEKIT_API_KEY:sandbox.MEETING_MEDIA_WEBHOOK_KEY}),false);
   const pending = await operateMeetingLobby(args(guest.id), { action: "OPEN_OR_REQUEST" });
   assert.equal(pending.status, "WAITING"); assert.deepEqual(pending.queue, []);
   assert.equal((await operateMeetingLobby(args(guest.id), {action:"WITHDRAW"})).status,"CLOSED");
@@ -204,6 +211,9 @@ try {
     const grant=await prepareNativeMeetingMedia(args(guest.id));
     const claims=JSON.parse(Buffer.from(grant.token.split(".")[1],"base64url").toString());
     assert.equal(claims.sub,guest.id);assert.ok(claims.exp-claims.iat<=120);assert.equal(claims.video.roomJoin,true);assert.equal(claims.video.roomAdmin,undefined);
+    assert.ok(claims.video.canPublishSources.includes("microphone"));
+    assert.equal((await checkNativeMeetingMedia(args(guest.id))).allowed,true);
+    await assert.rejects(checkNativeMeetingMedia(args(outsider.id)),code("MEETING_MEDIA_FORBIDDEN"));
     await assert.rejects(prepareNativeMeetingMedia(args(outsider.id)),code("MEETING_MEDIA_FORBIDDEN"));
     assert.equal(await prisma.collaborationGroupCallParticipant.count({where:{callId:rooms[0].callId}}),0);
     assert.equal(JSON.stringify(await prisma.enterpriseMeetingMediaGrant.findMany({where:{organizationId:org.id}})).includes(grant.token),false);

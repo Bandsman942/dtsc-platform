@@ -8,10 +8,13 @@ import { ConnectionState, Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   PERSISTENT_CALL_HANDOFF_EVENT,
+  PERSISTENT_ERP_MEETING_EVENT,
+  type PersistentErpMeetingRequest,
   requestPersistentCallRestore,
   type PersistentCallHandoffDetail,
 } from "@/components/calls/persistent-call-events";
 import { Button } from "@/components/ui/button";
+import { PersistentErpMeeting, type ErpMediaSession } from "@/components/calls/persistent-erp-meeting";
 
 const STORAGE_KEY = "dtsc.active-call-handoff.v1";
 const JOIN_PATTERN = /\/api\/collaborators\/calls\/([^/]+)\/join(?:\?|$)/;
@@ -87,6 +90,32 @@ export function PersistentCallHost() {
   const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.Disconnected);
   const room = useMemo(() => new Room({ disconnectOnPageLeave: true }), []);
   const activationRef = useRef<Promise<void> | null>(null);
+  const [erpSession,setErpSession]=useState<ErpMediaSession|null>(null);
+  const erpBusy=useRef(false);
+  const legacyJoining=useRef(0);
+  const closeErp=useCallback(()=>{erpBusy.current=false;setErpSession(null);},[]);
+  useEffect(()=>{
+    let disposed=false;let controller:AbortController|null=null;
+    function request(event:Event){
+      const detail=(event as CustomEvent<PersistentErpMeetingRequest>).detail;
+      if(!detail)return;
+      if(erpBusy.current||legacyJoining.current||readSession()){detail.reject(new Error("MEETING_MEDIA_CALL_ACTIVE"));return;}
+      erpBusy.current=true;
+      controller=new AbortController();
+      void (async()=>{
+        try{
+          const endpoint="/api/enterprise/"+encodeURIComponent(detail.organizationId)+"/meetings/"+encodeURIComponent(detail.meetingId)+"/actions";
+          const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"MEDIA_JOIN"}),cache:"no-store",signal:AbortSignal.any([controller!.signal,AbortSignal.timeout(12000)])});
+          const result=await response.json();
+          if(disposed||!response.ok||typeof result.token!=="string"||typeof result.livekitUrl!=="string"||!["VIDEO","AUDIO"].includes(result.callType)||!Number.isFinite(Date.parse(result.expiresAt))||Date.parse(result.expiresAt)<=Date.now()||!Number.isFinite(Date.parse(result.endsAt))||Date.parse(result.endsAt)<=Date.now())throw new Error("MEETING_MEDIA_UNAVAILABLE");
+          setErpSession({organizationId:detail.organizationId,meetingId:detail.meetingId,locale:detail.locale,token:result.token,livekitUrl:result.livekitUrl,expiresAt:result.expiresAt,endsAt:result.endsAt,callType:result.callType});
+          detail.resolve();
+        }catch(error){erpBusy.current=false;detail.reject(error);}
+      })();
+    }
+    window.addEventListener(PERSISTENT_ERP_MEETING_EVENT,request);
+    return()=>{disposed=true;controller?.abort();window.removeEventListener(PERSISTENT_ERP_MEETING_EVENT,request);};
+  },[]);
 
   useEffect(() => {
     const stored = readSession();
@@ -105,6 +134,9 @@ export function PersistentCallHost() {
       const method = (init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
       const joinMatch = method === "POST" ? requestUrl.match(JOIN_PATTERN) : null;
       const exitMatch = method === "POST" ? requestUrl.match(EXIT_PATTERN) : null;
+      if(joinMatch&&erpBusy.current)return new Response(JSON.stringify({error:"MEETING_MEDIA_CALL_ACTIVE"}),{status:409,headers:{"Content-Type":"application/json"}});
+      if(joinMatch)legacyJoining.current++;
+      try {
       const response = await originalFetch(input, init);
 
       if (joinMatch && response.ok) {
@@ -137,6 +169,7 @@ export function PersistentCallHost() {
         }
       }
       return response;
+      } finally { if(joinMatch)legacyJoining.current--; }
     };
 
     window.fetch = wrappedFetch;
@@ -253,6 +286,7 @@ export function PersistentCallHost() {
     }, 1200);
   }
 
+  if(erpSession)return <PersistentErpMeeting session={erpSession} onClosed={closeErp}/>;
   if (!session || !persistent) return null;
 
   const connected = connectionState === ConnectionState.Connected;
