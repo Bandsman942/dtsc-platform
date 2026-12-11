@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 31 candidat)
+
+- Vérification consultative des conflits de toute la série, mêmes règles civiles que la création, résultats par occurrence et limites dédiées ; QA de confidentialité et deuxième occurrence.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 30 candidat)
 
 - Références privées Studio à une version enregistrée, accès revérifié et aperçu explicite sans copie ou partage ; migration additive, QA et recette requises.

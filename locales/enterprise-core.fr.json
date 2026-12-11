@@ -371,7 +371,7 @@
   "meetings.role.OPTIONAL": "Facultatif",
   "meetings.role.OBSERVER": "Observateur",
   "meetings.planning.title": "Vérifier le créneau",
-  "meetings.planning.scope": "Contrôle des réunions ERP et, si autorisés, des événements du calendrier interne visibles. Aucun conflit visible ne garantit la disponibilité. Les absences non inscrites au calendrier et les horaires déclarés ne sont pas vérifiés.",
+  "meetings.planning.scope": "Contrôle des réunions ERP et, si autorisés, des événements du calendrier interne et indisponibilités déclarées visibles. Aucun conflit visible ne garantit la disponibilité ; aucun créneau n’est réservé.",
   "meetings.planning.check": "Vérifier les conflits",
   "meetings.planning.error": "Vérification indisponible. Vérifiez les dates et vos droits.",
   "meetings.planning.conflict": "Conflit visible",
@@ -404,7 +404,7 @@
   "meetings.templates.DECISIONS": "Relevé de décisions",
   "meetings.templates.FOLLOW_UP": "Suivi des actions",
   "meetings.recurrence.frequency": "Répéter la réunion (facultatif)",
-  "meetings.recurrence.help": "Les occurrences conservent l’heure civile dans le fuseau de l’entreprise. Le contrôle des conflits ci-dessous porte sur le premier créneau uniquement. Modifiez ou annulez chaque occurrence séparément.",
+  "meetings.recurrence.help": "Les occurrences conservent l’heure civile dans le fuseau de l’entreprise. Vérifiez les conflits visibles pour chaque occurrence avant de créer la série. Modifiez ou annulez chaque occurrence séparément.",
   "meetings.recurrence.DAILY": "Tous les jours",
   "meetings.recurrence.WEEKLY": "Toutes les semaines",
   "meetings.recurrence.MONTHLY": "Tous les mois",
@@ -506,5 +506,6 @@
   "meetings.studio.empty": "Aucune référence personnelle.",
   "meetings.studio.partial": "Les 50 versions récentes sont proposées.",
   "meetings.studio.error": "Références indisponibles. Actualisez pour vérifier les droits et les sources.",
-  "meetings.studio.loading": "Chargement des références…"
+  "meetings.studio.loading": "Chargement des références…",
+  "meetings.planning.visibleConflicts": "conflit(s) visible(s)"
 }

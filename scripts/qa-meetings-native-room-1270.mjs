@@ -9,7 +9,7 @@ const prisma = new PrismaClient();
 const load = workflowTestLoader({ "@/lib/prisma": { prisma } });
 const { createEnterpriseMeeting, createRecurringEnterpriseMeetings } = load("@/lib/enterprise/core-v2/service");
 const { expandMeetingRecurrence } = load("@/lib/enterprise/core-v2/meeting-recurrence");
-const { checkMeetingPlanning } = load("@/lib/enterprise/core-v2/meeting-planning");
+const { checkMeetingPlanning,checkMeetingSeriesPlanning } = load("@/lib/enterprise/core-v2/meeting-planning");
 const { meetingCivilRange, declaredAvailabilityOverlaps } = load("@/lib/enterprise/core-v2/meeting-availability");
 const { checkDeclaredCalendarConflicts } = load("@/lib/enterprise/core-v2/meeting-calendar-planning");
 const { getCalendarContext } = load("@/lib/internal-calendar");
@@ -115,6 +115,13 @@ try {
   assert.deepEqual(occurrences.map(item=>item.recurrenceIndex),[1,2,3]);
   assert.ok(occurrences.every(item=>item.collaborationGroupId===recurrenceGroupId&&item.participants[0].responseStatus==="INVITED"));
   assert.equal(await prisma.collaborationGroupInvitation.count({where:{groupId:recurrenceGroupId}}),1);
+  const checkedSlots=[];
+  const preview=await checkMeetingSeriesPlanning({organizationId:org.id,userId:host.id,canSeeAll:true,startAt:new Date("2026-12-07T08:00:00Z"),endAt:new Date("2026-12-07T09:00:00Z"),participantIds:[guest.id],recurrence:{frequency:"WEEKLY",interval:1,count:2}},async slot=>{checkedSlots.push(slot.startAt.toISOString());return {checked:false,availabilityChecked:false,busyUserIds:new Set(),truncated:false};});
+  assert.deepEqual(checkedSlots,["2026-12-07T08:00:00.000Z","2026-12-14T08:00:00.000Z"]);
+  assert.equal(preview.occurrences[0].participants.find(row=>row.userId===guest.id).status,"NOT_CONFIRMED");
+  assert.equal(preview.occurrences[1].participants.find(row=>row.userId===guest.id).status,"VISIBLE_CONFLICT");
+  assert.equal(preview.occurrences[1].calendarChecked,false);
+  assert.ok(!JSON.stringify(preview).includes("QA recurring"));
   await assert.rejects(createRecurringEnterpriseMeetings(org.id,host.id,seriesInput,{...rule,count:4},seriesKey),error=>error?.code==="MEETING_REQUEST_CONFLICT");
   // Use a future fixture relative to runtime, not a fixed calendar date.
   const reminderStart=new Date(Date.now()+4*3600000);

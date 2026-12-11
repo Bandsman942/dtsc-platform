@@ -371,7 +371,7 @@
   "meetings.role.OPTIONAL": "Optional",
   "meetings.role.OBSERVER": "Observer",
   "meetings.planning.title": "Check time slot",
-  "meetings.planning.scope": "Checks visible ERP meetings and, if authorized, visible internal calendar events. No visible conflict does not guarantee availability. Absences not entered in the calendar and declared work schedules are not checked.",
+  "meetings.planning.scope": "Checks ERP meetings and, where authorized, visible internal calendar events and declared unavailability. No visible conflict does not confirm availability; no time slot is reserved.",
   "meetings.planning.check": "Check conflicts",
   "meetings.planning.error": "Check unavailable. Verify dates and permissions.",
   "meetings.planning.conflict": "Visible conflict",
@@ -404,7 +404,7 @@
   "meetings.templates.DECISIONS": "Decision record",
   "meetings.templates.FOLLOW_UP": "Action follow-up",
   "meetings.recurrence.frequency": "Repeat meeting (optional)",
-  "meetings.recurrence.help": "Occurrences preserve wall-clock time in the organization’s timezone. The conflict check below covers only the first slot. Edit or cancel each occurrence separately.",
+  "meetings.recurrence.help": "Occurrences preserve local civil time in the organization time zone. Check visible conflicts for each occurrence before creating the series. Edit or cancel each occurrence separately.",
   "meetings.recurrence.DAILY": "Daily",
   "meetings.recurrence.WEEKLY": "Weekly",
   "meetings.recurrence.MONTHLY": "Monthly",
@@ -506,5 +506,6 @@
   "meetings.studio.empty": "No private references.",
   "meetings.studio.partial": "Showing the 50 most recent revisions.",
   "meetings.studio.error": "References unavailable. Refresh to check access and sources.",
-  "meetings.studio.loading": "Loading references…"
+  "meetings.studio.loading": "Loading references…",
+  "meetings.planning.visibleConflicts": "visible conflict(s)"
 }

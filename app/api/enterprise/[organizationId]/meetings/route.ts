@@ -12,7 +12,7 @@ import { createEnterpriseMeeting, createRecurringEnterpriseMeetings } from "@/li
 import { enterpriseMeetingCreateSchema } from "@/lib/enterprise/core-v2/validators";
 import { prisma } from "@/lib/prisma";
 import { checkVisibleCalendarConflicts } from "@/lib/enterprise/core-v2/meeting-calendar-planning";
-import { checkMeetingPlanning, meetingPlanningSchema } from "@/lib/enterprise/core-v2/meeting-planning";
+import { checkMeetingSeriesPlanning, meetingPlanningSchema } from "@/lib/enterprise/core-v2/meeting-planning";
 import { withPublishedMeetingMinutes } from "@/lib/enterprise/core-v2/meeting-publication";
 import { assertGroupMemberForSession } from "@/lib/collaboration";
 import { canUseFeature } from "@/lib/billing/entitlements";
@@ -37,15 +37,18 @@ export async function GET(req: Request, { params }: Params) {
   if (url.searchParams.get("planning") === "1") {
     const submit = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
     if (!submit?.canCreate) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    const seriesKeys=["recurrenceFrequency","recurrenceInterval","recurrenceCount"];
+    const series=seriesKeys.some(key=>url.searchParams.has(key));
+    if(series&&seriesKeys.some(key=>url.searchParams.getAll(key).length!==1))return NextResponse.json({error:"MEETING_RECURRENCE_INVALID"},{status:400});
     const limited = await rateLimit(getRateLimitKey(req, `meeting-planning:${session.userId}`), 60, 60 * 1000);
     if (!limited.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
-    const input = meetingPlanningSchema.safeParse({ startAt: url.searchParams.get("startAt"), endAt: url.searchParams.get("endAt"), participantIds: url.searchParams.getAll("participantId") });
+    if(series){const seriesLimit=await rateLimit(getRateLimitKey(req,`meeting-series-planning:${session.userId}`),8,60*1000);if(!seriesLimit.ok)return NextResponse.json({error:"RATE_LIMITED"},{status:429});}
+    const input = meetingPlanningSchema.safeParse({ startAt: url.searchParams.get("startAt"), endAt: url.searchParams.get("endAt"), participantIds: url.searchParams.getAll("participantId"), ...(series?{recurrence:{frequency:url.searchParams.get("recurrenceFrequency"),interval:url.searchParams.get("recurrenceInterval"),count:url.searchParams.get("recurrenceCount")}}:{}) });
     if (!input.success) return NextResponse.json({ error: "INVALID_MEETING_RANGE" }, { status: 400 });
     try {
-      const result = await checkMeetingPlanning({ ...input.data, organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
-      await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meeting-planning" } });
-      const calendar = await checkVisibleCalendarConflicts({ session, organizationId, userIds: result.participants.map(row => row.userId), startAt: input.data.startAt, endAt: input.data.endAt });
-      return NextResponse.json({ ...result, participants: result.participants.map(row => ({ ...row, status: calendar.busyUserIds.has(row.userId) ? "VISIBLE_CONFLICT" : row.status })), calendarChecked: calendar.checked, availabilityChecked: calendar.availabilityChecked, truncated: result.truncated || calendar.truncated }, { headers: { "Cache-Control": "no-store" } });
+      const result = await checkMeetingSeriesPlanning({...input.data,organizationId,userId:session.userId,canSeeAll:access.canSeeAll},slot=>checkVisibleCalendarConflicts({session,organizationId,...slot}));
+      await writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"meeting-planning",occurrenceCount:result.occurrences.length}});
+      return NextResponse.json(result,{headers:{"Cache-Control":"no-store"}});
     } catch (error) {
       const normalized = normalizeEnterpriseCoreV2Error(error);
       return NextResponse.json({ error: normalized.code }, { status: normalized.status });

@@ -124,6 +124,10 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("lib/enterprise/core-v2/meeting-planning.ts",["checkMeetingSeriesPlanning","expandMeetingRecurrence","calendarFor","organization.timezone","occurrences"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/route.ts",["checkMeetingSeriesPlanning","meeting-series-planning:","recurrenceFrequency"]);
+  requireText("components/enterprise/core-v2/meeting-planning-panel.tsx",["slots.map(slot","recurrenceCount","visibleConflicts"]);
+  requireText("scripts/qa-meetings-native-room-1270.mjs",["preview.occurrences[0]","preview.occurrences[1]","checkedSlots"]);
   requireText("lib/enterprise/core-v2/meeting-studio-references.ts", ["FOR UPDATE","personalMessageId:null","conversation:{organizationId,userId,deletedAt:null","artifactVersion:source","MEETING_STUDIO_VERSION_NOT_FOUND","take:51"]);
   requireText("lib/enterprise/core-v2/meeting-studio-http.ts",["isSameOriginRequest","rateLimit","private, no-store"]);
   requireText("components/enterprise/core-v2/meeting-studio-references-panel.tsx",["data-meeting-studio-references","artifactVersionId","preview.content","AbortController"]);
