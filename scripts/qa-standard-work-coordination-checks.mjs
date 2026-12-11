@@ -124,6 +124,9 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("lib/enterprise/core-v2/meeting-native-room.ts", ["FOR UPDATE", "enterpriseMeetingId: meetingId", "MEETING_HOST_REQUIRED", "MEETING_ROOM_FORBIDDEN", "nativeMeetingWindowOpen"]);
+  requireText("scripts/qa-meetings-native-room-1270.mjs", ["Promise.all", "MEETING_ROOM_FORBIDDEN", "MEETING_NOT_OPEN", "MEETING_HOST_REQUIRED"]);
+  for (const route of ["join", "end", "leave", "reject", "events", "participants", "minutes"]) requireText(`app/api/collaborators/calls/[id]/${route}/route.ts`, ["call.enterpriseMeetingId"]);
   requireText("lib/enterprise/core-v2/meeting-group.ts", ["MEETING_GROUP_REQUIRED", "getOrganizationEntitlements(organizationId, tx)"]);
   requireText("lib/ai/tools/enterprise-action-contract.ts", ["newGroupName", "nouveau groupe privé"]);
   requireText("lib/enterprise/core-v2/meeting-conference.ts", ["DTSC_AUDIO", "DTSC_VIDEO", "nativeMeetingWindowOpen", "isSafeExternalMeetingLink"]);

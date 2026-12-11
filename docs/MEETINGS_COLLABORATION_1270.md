@@ -43,3 +43,10 @@ Protection de la transition de connexion existante contre la réactivation d'un 
 
 ### État d'avancement indicatif (code candidat, non certifié)
 L1 45%, L2 25%, L3 5%, L4 25%, L5 10%, L6 25%, L7 10%, L8 15%. Pondération issue #1270 : 22% environ du développement, 0 lot certifié sur 8. Ce score est une estimation de couverture fonctionnelle et non une preuve. CI, tests DB et OWNER_E2E restent opposables. Objectif intermédiaire 50% non atteint. Toutes les fonctionnalités restantes restent dans la même PR.
+
+## Tranche 3 — groupe obligatoire, programmation intermodules et salles natives (non routées)
+
+- Les créations ERP API et IA exigent un groupe ; action IA confirmée affiche explicitement le nom du nouveau groupe privé et le crée dans la transaction métier après contrôle des droits et de l'abonnement. Fixtures #1252 adaptées avec rollback et replay de groupe.
+- Programmation depuis les informations du groupe, sélection préremplie vérifiée côté serveur, conversion des dates locales en ISO avec offset implicite du navigateur. Consultation du compte rendu canonique publié directement dans le panneau du groupe (requête autorisée, pas de copie).
+- Mode de conférence séparé de la localisation : externe, DTSC_AUDIO ou DTSC_VIDEO. Migration additive ; association ERP distincte de COO dans CollaborationGroupCall, unique par occurrence. Routes génériques et flux de groupe n'exposent pas ces appels privés. Réservation interne de salle après contrôle entreprise, groupe, invitation, abonnement, module, fenêtre horaire et organisateur ; verrou PostgreSQL et contrainte unique. Aucun token ni appel effectivement ouvert dans cette tranche. La connexion reste désactivée jusqu'à révocation média, cycle de vie et UI certifiés.
+- Nouveau test PostgreSQL de réservation et isolation, contrôles historiques renforcés. Tous les résultats doivent être liés au SHA exact. Aucun déploiement.

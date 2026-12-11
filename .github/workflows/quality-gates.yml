@@ -105,6 +105,8 @@ jobs:
         run: node scripts/qa-assistant-scope-1246-postgres.mjs
       - name: Hotfix 1252 atomic action PostgreSQL integration
         run: node scripts/qa-assistant-atomic-postgres-1252.mjs
+      - name: Meetings #1270 native room PostgreSQL integration
+        run: node scripts/qa-meetings-native-room-1270.mjs
       - name: Hotfix 1252 draft recovery PostgreSQL integration
         run: node --experimental-strip-types scripts/qa-assistant-artifact-draft-postgres-1252.mjs
       - name: Workflow ERP contracts PostgreSQL integration
