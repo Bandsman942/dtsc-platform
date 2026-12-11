@@ -73,14 +73,16 @@ export async function GET(req: Request, { params }: Params) {
   }
   const taskAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
   const viewer = { userId: session.userId, canSeeAll: context.access.canSeeAll, includeDrafts: context.canDraft };
-  const [coordination, tasks] = await Promise.all([
+  const meetingUserIds=[...new Set([context.meeting.organizerUserId,...context.meeting.participants.map(p=>p.userId)])];
+  const [coordination, tasks,meetingMembers] = await Promise.all([
     loadMeetingCoordination(organizationId, id, viewer),
     taskAccess ? prisma.enterpriseTask.findMany({ where: { ...enterpriseTaskVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: taskAccess.canSeeAll }), status: { in: ["TODO", "IN_PROGRESS", "BLOCKED"] } }, select: { id: true, title: true, status: true, assignedToUserId: true }, orderBy: { updatedAt: "desc" }, take: 300 }) : Promise.resolve([]),
+    prisma.organizationMember.findMany({where:{organizationId,userId:{in:meetingUserIds},status:"ACTIVE",removedAt:null,user:{status:"ACTIVE"}},select:{userId:true,user:{select:{name:true}}},take:101}),
   ]);
   const capabilities = { ...meetingCoordinationCapabilities(context.meeting.status, context.canMutate, context.canDraft), canLinkTasks: Boolean(taskAccess && context.canMutate && ["IN_PROGRESS", "COMPLETED"].includes(context.meeting.status)) };
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, meetingId: id, domain: "meeting-coordination" } });
   const [publishedMeeting] = await withPublishedMeetingMinutes(organizationId, [context.meeting]);
-  return NextResponse.json({ meeting: publishedMeeting, coordination, tasks, capabilities });
+  return NextResponse.json({ meeting: publishedMeeting, coordination, tasks, capabilities,meetingMembers:meetingMembers.map(member=>({id:member.userId,label:member.user.name})) },{headers:{"Cache-Control":"private, no-store"}});
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -110,7 +112,7 @@ export async function POST(req: Request, { params }: Params) {
     // Publication and its notification outbox are committed by the same service transaction.
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_MEETING_${parsed.data.action}`, entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, meetingStatus: context.meeting.status } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, meetingId: id, action: parsed.data.action, domain: "meeting-coordination" } });
-    return NextResponse.json({ ok: true, result, coordination });
+    return NextResponse.json({ ok: true, result, coordination },{headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
     const known = error instanceof MeetingCoordinationError ? error : null;
     const status = known?.status || 500;

@@ -461,5 +461,12 @@
   "meetings.editor.lossless": "Le texte ne peut pas être converti sans modification. Restez en mode source.",
   "meetings.editor.invalid": "Cette mise en forme ne peut pas être conservée ou dépasse 40 000 caractères. Corrigez-la ou revenez au dernier texte valide.",
   "meetings.editor.recover": "Revenir au dernier texte valide",
-  "meetings.editor.exportHelp": "Les titres et certaines mises en forme sont interprétés dans les exports. Les marques non prises en charge restent en texte ; le document source est conservé."
+  "meetings.editor.exportHelp": "Les titres et certaines mises en forme sont interprétés dans les exports. Les marques non prises en charge restent en texte ; le document source est conservé.",
+  "meetings.workspace.title": "Espace de travail de la réunion",
+  "meetings.workspace.media": "Appel",
+  "meetings.workspace.coordination": "Ordre du jour et suivi",
+  "meetings.workspace.roster": "Participants connectés",
+  "meetings.workspace.rosterHelp": "Liste technique en direct, distincte du rapport de présence attesté.",
+  "meetings.workspace.chat": "Chat de l'appel",
+  "meetings.workspace.chatHelp": "Messages éphémères visibles aux participants connectés, sans historique persistant ni analyse IA."
 }

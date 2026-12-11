@@ -307,3 +307,5 @@ if (failures.length) {
 console.log(`QA coordination du travail réussie (${scope}).`);
 
 requireText("components/enterprise/core-v2/meeting-minutes-editor.tsx",["RichTextEditor","richClipboardToText(html,document,40000)","maxLength={40000}","CollaborationFormattedText","onInvalid"]);
+
+requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts",["meetingUserIds","meetingMembers","private, no-store"]);

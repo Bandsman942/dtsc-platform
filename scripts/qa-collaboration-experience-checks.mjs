@@ -208,3 +208,5 @@ const persistentErp=read("components/calls/persistent-erp-meeting.tsx");
 assert(persistentErp.includes("MEDIA_CHECK")&&persistentErp.includes("onDisconnected={close}")&&!persistentErp.includes("sessionStorage")&&!persistentErp.includes("localStorage"),"ERP media must fail closed and keep credentials only in memory");
 
 assert(meetingMediaGrant.includes("reconcileClosedMediaRooms")&&meetingMediaGrant.includes('status:{not:"REVOKED"}')&&meetingMediaGrant.includes('action:"VERIFY_ABSENT"')&&meetingMediaGrant.includes("providerClosedAt"),"Terminal closure must wait for confirmed participant cutoffs and provider evidence");
+
+assert(persistentErp.includes("useParticipants")&&persistentErp.includes("<Chat/>")&&persistentErp.includes("MeetingCoordinationPanel")&&persistentErp.includes("coordinationOpened")&&persistentErp.includes("data-meeting-call-coordination"),"Persistent meeting call must reuse its room and authorized coordination without remounting on tab change");

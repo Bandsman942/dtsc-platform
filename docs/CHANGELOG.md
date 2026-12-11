@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 24 complément)
+
+- Coordination ERP dans le host persistant, roster technique LiveKit, chat audio éphémère, noms invités scoped et réponses sans cache. Aucun média production activé, CI et recette requises.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 24 candidat)
 
 - Éditeur visuel restreint et aperçu des versions structurées, format canonique explicite, export partiellement formaté ; migration additive et QA. Correction CI préalable sur le prédicat de test et type nullable. Certification requise.

@@ -461,5 +461,12 @@
   "meetings.editor.lossless": "The text cannot be converted without changes. Continue in source mode.",
   "meetings.editor.invalid": "This formatting cannot be preserved or exceeds 40,000 characters. Correct it or return to the last valid text.",
   "meetings.editor.recover": "Return to last valid text",
-  "meetings.editor.exportHelp": "Headings and some formatting are rendered in exports. Unsupported marks remain literal; the source document is preserved."
+  "meetings.editor.exportHelp": "Headings and some formatting are rendered in exports. Unsupported marks remain literal; the source document is preserved.",
+  "meetings.workspace.title": "Meeting workspace",
+  "meetings.workspace.media": "Call",
+  "meetings.workspace.coordination": "Agenda and follow-up",
+  "meetings.workspace.roster": "Connected participants",
+  "meetings.workspace.rosterHelp": "Live technical roster, separate from verified attendance reports.",
+  "meetings.workspace.chat": "Call chat",
+  "meetings.workspace.chatHelp": "Ephemeral messages visible to connected participants, without persistent history or AI analysis."
 }
