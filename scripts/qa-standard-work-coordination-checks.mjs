@@ -124,6 +124,8 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("lib/standard-work-coordination/meeting-coordination.ts", ["meetingCoordinationRights", "MEETING_COORDINATION_FORBIDDEN", 'p.role === "SECRETARY"', "canDraft"]);
+  requireText("lib/enterprise/core-v2/service.ts", ["MEETING_DELEGATION_FORBIDDEN", "validateMeetingRoles"]);
   requireText("lib/enterprise/core-v2/service.ts", ["MEETING_GROUP_CHANGE_FORBIDDEN", "ENTERPRISE_MEETING_GROUP_CHANGED", "groupChanged"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["canChangeGroup", "meetings.group.keep"]);
   requireText("lib/standard-work-coordination/meeting-coordination.ts", ["expectedVersion", "MEETING_MINUTES_VERSION_CONFLICT"]);

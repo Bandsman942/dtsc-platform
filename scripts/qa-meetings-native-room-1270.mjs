@@ -108,6 +108,14 @@ try {
   assert.equal(participantView.minutesVersions.length, 1);
   assert.equal(participantView.minutesVersions[0].content, publish.payload.content);
   assert.equal((await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).minutes, publish.payload.content);
+  // Delegated secretary can draft after acceptance, but cannot publish even if
+  // the test account holds broad organization management rights.
+  await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{role:"SECRETARY",responseStatus:"ACCEPTED"}});
+  const delegatedDraft = { ...publish, actorUserId: guest.id, payload: {...publish.payload, content:"Secretary draft", publish:false, expectedVersion:2} };
+  assert.equal((await applyMeetingCoordinationAction(delegatedDraft)).version.status,"DRAFT");
+  await assert.rejects(applyMeetingCoordinationAction({...delegatedDraft,payload:{...delegatedDraft.payload,publish:true,expectedVersion:3}}),code("MEETING_COORDINATION_FORBIDDEN"));
+  await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{responseStatus:"DECLINED"}});
+  await assert.rejects(applyMeetingCoordinationAction({...delegatedDraft,payload:{...delegatedDraft.payload,expectedVersion:3}}),code("MEETING_COORDINATION_FORBIDDEN"));
   console.log("QA #1270: native room scheduling, tenant/invite gates, host, concurrency, no synthetic attendance and publication replay passed.");
 } finally {
   if (group) await prisma.collaborationGroup.deleteMany({ where: { id: group.id } });

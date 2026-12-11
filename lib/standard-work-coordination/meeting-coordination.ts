@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { canMutateOwnedObject, enterpriseMeetingVisibilityWhere, enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { prisma } from "@/lib/prisma";
+import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import type { SessionPayload } from "@/lib/session";
 
 export const meetingCoordinationActionSchema = z.discriminatedUnion("action", [
@@ -29,8 +30,19 @@ export async function getMeetingCoordinationContext(args: { session: SessionPayl
     include: { participants: true },
   });
   if (!meeting) return null;
-  const canMutate = access.canWrite && canMutateOwnedObject({ canManage: access.canManage, userId: args.session.userId, relatedUserIds: [meeting.organizerUserId] });
-  return { access, meeting, canMutate };
+  const rights = await meetingCoordinationRights(prisma, meeting, args.session.userId, access);
+  return { access, meeting, canMutate: rights.full, canDraft: rights.draft };
+}
+
+async function meetingCoordinationRights(db: Prisma.TransactionClient, meeting: { organizationId: string; collaborationGroupId: string | null; organizerUserId: string; participants: Array<{ userId: string; role: string; responseStatus: string }> }, userId: string, access: { canWrite: boolean; canManage: boolean }) {
+  if (!access.canWrite) return { full: false, draft: false };
+  // Keep legacy management for unlinked records. Linked meetings reserve publication
+  // and follow-up mutations to the organizer; a secretary receives draft rights only.
+  const full = canMutateOwnedObject({ canManage: access.canManage && !meeting.collaborationGroupId, userId, relatedUserIds: [meeting.organizerUserId] });
+  if (full) return { full: true, draft: true };
+  if (!meeting.collaborationGroupId || !meeting.participants.some(p => p.userId === userId && p.role === "SECRETARY" && p.responseStatus === "ACCEPTED")) return { full: false, draft: false };
+  const group = await db.collaborationGroup.findFirst({ where: { id: meeting.collaborationGroupId, organizationId: meeting.organizationId, contextType: "ORGANIZATION", status: "ACTIVE", archived: false, archivedAt: null, closedAt: null, meetingId: null, members: { some: { userId, status: "ACTIVE", leftAt: null, user: { status: "ACTIVE" } } } }, select: { id: true } });
+  return { full: false, draft: Boolean(group) };
 }
 
 export async function loadMeetingCoordination(organizationId: string, meetingId: string, viewer: { userId: string; canSeeAll: boolean; includeDrafts: boolean }) {
@@ -70,11 +82,11 @@ export async function loadMeetingCoordination(organizationId: string, meetingId:
   };
 }
 
-export function meetingCoordinationCapabilities(status: string, canMutate: boolean) {
+export function meetingCoordinationCapabilities(status: string, canMutate: boolean, canDraft = canMutate) {
   return {
     canUpdateAgenda: canMutate && ["SCHEDULED", "IN_PROGRESS"].includes(status),
     canAddOrDeleteAgenda: canMutate && status === "SCHEDULED",
-    canSaveMinutes: canMutate && ["IN_PROGRESS", "COMPLETED"].includes(status),
+    canSaveMinutes: canDraft && ["IN_PROGRESS", "COMPLETED"].includes(status),
     canPublishMinutes: canMutate && status === "COMPLETED",
     canCreateFollowUpActions: canMutate && ["IN_PROGRESS", "COMPLETED"].includes(status),
   };
@@ -87,6 +99,9 @@ export async function applyMeetingCoordinationAction(args: { organizationId: str
     if (!locked.length) throw new MeetingCoordinationError("NOT_FOUND", 404, "Réunion introuvable.");
     const meeting = await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, archivedAt: null }, include: { participants: true } });
     if (!meeting) throw new MeetingCoordinationError("NOT_FOUND", 404, "Réunion introuvable.");
+    const capabilities = await resolveEnterpriseModuleCapabilities({ userId: actorUserId, organizationId, moduleCode: "MEETINGS", db: tx });
+    const rights = await meetingCoordinationRights(tx, meeting, actorUserId, capabilities);
+    if (!rights.full && !(rights.draft && payload.action === "SAVE_MINUTES" && !payload.publish)) throw new MeetingCoordinationError("MEETING_COORDINATION_FORBIDDEN", 403, "Vous ne disposez pas du droit de réaliser cette action de coordination.");
     assertMeetingCoordinationState(meeting.status, payload);
 
     if (payload.action === "ADD_AGENDA_ITEM") {

@@ -37,12 +37,12 @@ export async function GET(req: Request, { params }: Params) {
   if (!context) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (!(await authorizedGroupSurface(req, session, organizationId, context.meeting.collaborationGroupId))) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const taskAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
-  const viewer = { userId: session.userId, canSeeAll: context.access.canSeeAll, includeDrafts: context.canMutate };
+  const viewer = { userId: session.userId, canSeeAll: context.access.canSeeAll, includeDrafts: context.canDraft };
   const [coordination, tasks] = await Promise.all([
     loadMeetingCoordination(organizationId, id, viewer),
     taskAccess ? prisma.enterpriseTask.findMany({ where: { ...enterpriseTaskVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: taskAccess.canSeeAll }), status: { in: ["TODO", "IN_PROGRESS", "BLOCKED"] } }, select: { id: true, title: true, status: true, assignedToUserId: true }, orderBy: { updatedAt: "desc" }, take: 300 }) : Promise.resolve([]),
   ]);
-  const capabilities = { ...meetingCoordinationCapabilities(context.meeting.status, context.canMutate), canLinkTasks: Boolean(taskAccess && context.canMutate && ["IN_PROGRESS", "COMPLETED"].includes(context.meeting.status)) };
+  const capabilities = { ...meetingCoordinationCapabilities(context.meeting.status, context.canMutate, context.canDraft), canLinkTasks: Boolean(taskAccess && context.canMutate && ["IN_PROGRESS", "COMPLETED"].includes(context.meeting.status)) };
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, meetingId: id, domain: "meeting-coordination" } });
   const [publishedMeeting] = await withPublishedMeetingMinutes(organizationId, [context.meeting]);
   return NextResponse.json({ meeting: publishedMeeting, coordination, tasks, capabilities });
@@ -59,13 +59,14 @@ export async function POST(req: Request, { params }: Params) {
   const context = await getMeetingCoordinationContext({ session, organizationId, meetingId: id, action: "write" });
   if (!context) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (!(await authorizedGroupSurface(req, session, organizationId, context.meeting.collaborationGroupId))) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
-  if (!context.canMutate) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  if (!context.canMutate && !context.canDraft) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const parsed = meetingCoordinationActionSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message || "Action réunion invalide." }, { status: 400 });
+  if (!context.canMutate && !(parsed.data.action === "SAVE_MINUTES" && !parsed.data.publish)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   try {
     const taskAccess = parsed.data.action === "LINK_TASK" ? await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" }) : null;
     const result = await applyMeetingCoordinationAction({ organizationId, meetingId: id, actorUserId: session.userId, payload: parsed.data, allowTaskLink: Boolean(taskAccess), taskCanSeeAll: taskAccess?.canSeeAll });
-    const coordination = await loadMeetingCoordination(organizationId, id, { userId: session.userId, canSeeAll: context.access.canSeeAll, includeDrafts: context.canMutate });
+    const coordination = await loadMeetingCoordination(organizationId, id, { userId: session.userId, canSeeAll: context.access.canSeeAll, includeDrafts: context.canDraft });
     if (parsed.data.action === "SAVE_MINUTES" && parsed.data.publish && !("replayed" in result && result.replayed)) {
       const recipientIds = [...new Set(context.meeting.participants.map((participant) => participant.userId).filter((userId) => userId !== session.userId))];
       if (recipientIds.length) await notifyUsers({ userIds: recipientIds, organizationId, type: "ENTERPRISE_MEETING", title: "Compte rendu publié", body: context.meeting.title, targetUrl: `/enterprise-modules/MEETINGS?meeting=${encodeURIComponent(id)}` });
