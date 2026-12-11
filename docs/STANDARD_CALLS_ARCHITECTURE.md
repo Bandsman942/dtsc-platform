@@ -23,3 +23,7 @@ Ils utilisent la même salle et le même modèle de participants. Ils ne sont pr
 ## Candidat #1270 — garde de concurrence avant convergence ERP
 
 La connexion à un appel existant revendique atomiquement un état RINGING/ACTIVE avant d'inscrire la participation et d'émettre le token. Un appel passé à un état terminal entre la lecture et la mutation renvoie 409 sans réactivation. Le premier acceptedAt est conservé. Cette garde ne remplace pas les futurs contrôles d'invitation ERP, de révocation média et de fenêtre horaire. QA concurrence réelle et non-régression à exécuter ; aucun nouveau mode de réunion natif n'est encore activé.
+
+## #1270 — salles ERP candidates, non activées
+
+`CollaborationGroupCall.enterpriseMeetingId` identifie au plus une salle par occurrence ERP et ne coexiste pas avec le meetingId COO. La réservation interne sérialise les admissions par verrou de la réunion et vérifie contexte tenant, membre actif, droits module, abonnement, groupe, invitation personnelle non refusée, fenêtre [début, fin[ et hôte initial. Aucun participant n'est marqué présent lors de la réservation. Les flux Redis/DB, listes et routes historiques ignorent ces appels ERP ; aucun token n'est émis par ce service et aucune route native n'est activée. L'activation requiert encore le cycle de vie LiveKit, la révocation effective de média, l'interface persistante, et les tests réels.

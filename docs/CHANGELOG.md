@@ -1,3 +1,9 @@
+## 2026-12-11 — v1.29.0 — Meetings & Collaboration #1270 (point 2 candidat)
+
+- Convergence ERP/Collaboration : groupe obligatoire API et action IA confirmée, création/replay transactionnel, programmation depuis le groupe, filtres RSVP et en cours, indicateurs agrégés, modes de conférence distincts.
+- Coordination partagée : versions publiées canoniques lues et rédigées sur les deux surfaces, confidentialité des brouillons, publication sérialisée et déduplication de la dernière demande identique.
+- Salles ERP natives distinctes, réservation interne transactionnelle, exclusion des routes et flux historiques ; connexion et révocation média non activées. QA PostgreSQL ajoutée ; pas de release, fusion, déploiement ni OWNER_E2E.
+
 ## 2026-12-11 — v1.29.0 — Meetings & Collaboration 2.0 #1270 (candidat)
 
 - Première intégration ERP/groupe : sélection des groupes internes gérés ou création privée avec invitations en attente ; migration additive. Réponse individuelle aux invitations, liens profonds, présences déclarées explicitement, registre de groupe et projection des comptes rendus publiés. Garde atomique de connexion aux appels existants.

@@ -50,3 +50,29 @@ L1 45%, L2 25%, L3 5%, L4 25%, L5 10%, L6 25%, L7 10%, L8 15%. Pondération issu
 - Programmation depuis les informations du groupe, sélection préremplie vérifiée côté serveur, conversion des dates locales en ISO avec offset implicite du navigateur. Consultation du compte rendu canonique publié directement dans le panneau du groupe (requête autorisée, pas de copie).
 - Mode de conférence séparé de la localisation : externe, DTSC_AUDIO ou DTSC_VIDEO. Migration additive ; association ERP distincte de COO dans CollaborationGroupCall, unique par occurrence. Routes génériques et flux de groupe n'exposent pas ces appels privés. Réservation interne de salle après contrôle entreprise, groupe, invitation, abonnement, module, fenêtre horaire et organisateur ; verrou PostgreSQL et contrainte unique. Aucun token ni appel effectivement ouvert dans cette tranche. La connexion reste désactivée jusqu'à révocation média, cycle de vie et UI certifiés.
 - Nouveau test PostgreSQL de réservation et isolation, contrôles historiques renforcés. Tous les résultats doivent être liés au SHA exact. Aucun déploiement.
+
+## Point de contrôle 2 — 11 décembre 2026
+
+Cette section remplace les estimations et limites des tranches antérieures lorsqu'elles ont évolué. Candidat 1.29.0, PR draft #1271, production inchangée.
+
+- Groupe obligatoire dans les créateurs ERP/API et IA connus ; le nom du nouveau groupe IA fait partie de la confirmation. Création atomique avec clé de requête optionnelle pour les clients historiques, liaison au contenu exact, verrou du membre et contrainte unique, replay sans nouvelles invitations. Création depuis Collaboration et retour au groupe. Historiques conservés sans backfill ; changement de groupe, intégrité référentielle complète et parcours d'invitation avancés restent ouverts.
+- Programmation : mode physique/externe/audio/vidéo/hybride, contrôle des dates et lien externe, conversion ISO depuis le fuseau du navigateur, RSVP, filtres invitations et réunions en cours, indicateurs serveur. Récurrence, assistant de disponibilité multi-agendas, fuseau sélectionnable et brouillons restent ouverts.
+- Appels : identifiant ERP distinct et unique, contrôle entreprise/groupe/invitation/abonnement/module/fenêtre/hôte, réservation atomique de salle interne. Aucun jeton ERP émis ni route média activée. Les lectures/commandes historiques de collaboration excluent les salles ERP. Cycle de vie média, révocation réelle et interface LiveKit restent bloquants avant activation.
+- Coordination ERP et groupe réutilisent le même panneau et les mêmes versions. Lecture directe du texte publié, rédaction depuis le groupe pour utilisateurs autorisés, contrôle du groupe sur chaque requête, mise à jour des versions et de la fiche ERP après mutation. Verrou et déduplication de la dernière sauvegarde identique, notifications non répétées sur replay ; pas de garantie de replay durable des publications après d'autres versions, ni de Workflow Engine, secrétaire dédié, exports premium ou documents de réunion à ce stade.
+- Confidentialité : les principales lectures, mutations ERP, calendrier, commentaires et choix documentaires passent par la visibilité personnelle des réunions liées. Conflits et choix de tâches filtrés ; les autres projections indirectes (approbations/workflows/rapports/exports) et révocations doivent être auditées avant livraison. Présence manuelle, pas de présence fictive ; aucun intervalle de présence média encore certifié.
+- QA : fixture PostgreSQL réelle ajoutée au workflow Quality pour les réservations concurrentes, accès, replay de création et publication. Le HEAD antérieur 87c4ecb a validé Delivery Governance, Migration et Quality (run 48778780237), mais son navigateur authentifié a été annulé. Ce résultat ne certifie pas les nouveaux commits ; CI et E2E à obtenir sur le dernier SHA.
+
+### Progression indicative pondérée
+
+| Lot | Poids | Couverture estimée | Reste notable |
+|---|---:|---:|---|
+| L1 | 15 | 80% | réaffectation, relations et invitation avancée |
+| L2 | 15 | 50% | récurrence, disponibilité, fuseaux, brouillons |
+| L3 | 15 | 30% | connexion média effective, révocation et modération |
+| L4 | 15 | 55% | refonte intégrale, calendrier, responsive et recette |
+| L5 | 10 | 20% | workspace persistant d'appel, présence technique |
+| L6 | 15 | 65% | secrétaire, workflow, exports, suivi complet |
+| L7 | 5 | 25% | assistance contextuelle, propositions d'actions et sources |
+| L8 | 10 | 45% | audit transversal, administration, certification |
+
+Estimation de code candidat : 49,75%, proche de l'objectif de 50%. Aucun lot intégralement certifié. Les pondérations ne constituent pas une mesure instrumentée ni une preuve E2E. Pas de fusion, pas de déploiement. Aucun contournement des gates.
