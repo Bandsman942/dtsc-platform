@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 6 candidat)
+
+- Réaffectation contrôlée d'une réunion programmée à un groupe existant ou nouveau groupe privé, avant ouverture de la salle. Réinitialisation des invitations et traçabilité. Test historique de vérité des releases isolé du budget de contexte sans altérer les preuves archivées. Certification en attente.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 5 candidat)
 
 - Historique consultable et protection des comptes rendus contre les modifications concurrentes ; correctif du faux positif du contrat i18n historique, sans baisse des seuils. Tests et certification en cours, pas de release.

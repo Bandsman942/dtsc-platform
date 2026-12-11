@@ -1,3 +1,5 @@
+> **#1270 — point 6 candidat** : réaffectation transactionnelle par organisateur avant réservation de salle ; groupe existant géré ou création privée, conservation de l'ancien groupe et réinitialisation RSVP. Test historique #1259 stabilisé, preuves intactes. CI du SHA courant à certifier.
+
 > **#1270 — point 5 candidat** : verrou et version attendue des comptes rendus, consultation des versions autorisées, conflit explicite sans écrasement silencieux. Correctif du détecteur i18n historique avec cas positifs/négatifs. CI du SHA courant à certifier.
 
 > **#1270 — point 4 candidat** : contrôle des conflits ERP visibles (aucune affirmation de disponibilité globale), préparation locale des périphériques dans les deux surfaces, sans émission de jeton ni transmission. Tests de confidentialité et bornes ajoutés ; certification du nouveau SHA en attente.
