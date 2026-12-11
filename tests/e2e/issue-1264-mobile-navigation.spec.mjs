@@ -100,6 +100,13 @@ test.describe("#1264 module launcher and safe return", () => {
         await assertWholeWords(erp);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
         if (width === 390) await page.screenshot({ path: testInfo.outputPath("erp-icon-catalog.png"), fullPage: true });
+        await page.goto(`${baseUrl}/enterprise-links`, { waitUntil: "domcontentloaded" });
+        const relationHeader = page.locator("[data-workspace-module-header]");
+        await expect(relationHeader).toHaveCount(1);
+        await expect(page.getByRole("heading", { level: 1, name: "Relations avec les entreprises", exact: true })).toHaveCount(1);
+        await expect(relationHeader.getByRole("link", { name: "Guide des Relations", exact: true })).toHaveAttribute("href", "/help/standard?guide=company-relationships");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+        if (width === 390) await page.screenshot({ path: testInfo.outputPath("relationships-single-header.png"), fullPage: true });
       } finally { await context.close(); }
     });
   }

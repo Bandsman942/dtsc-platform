@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { notifyToast } from "@/lib/client-toast";
 import { Building2, Check, CheckCircle2, Clock3, History, RotateCcw, Send, ShieldCheck, X } from "lucide-react";
@@ -264,12 +265,19 @@ export function EnterpriseIdentityUserPanel({
   }
 
   return (
-    <ModuleWorkspace>
+    <ModuleWorkspace density="compact">
       <ModuleHeader
-        eyebrow="Vie privée, consentements et accès dérivés"
-        title="Relations avec les entreprises"
-        description="Traitez les invitations reçues, suivez vos demandes et contrôlez les relations actives de votre compte DTSC, même sans entreprise active. Vous gardez le contrôle de votre consentement."
-        count={`${initialLinks.length} relation${initialLinks.length > 1 ? "s" : ""}`}
+        eyebrow={english ? "Global account" : "Compte global"}
+        title={english ? "Company relationships" : "Relations avec les entreprises"}
+        description={english
+          ? "Manage invitations, requests and active company relationships, even without an active company. You stay in control of your consent."
+          : "Traitez les invitations, suivez vos demandes et contrôlez vos relations actives, même sans entreprise active. Vous gardez le contrôle de votre consentement."}
+        count={`${initialLinks.length} relation${english ? "ship" : ""}${initialLinks.length !== 1 ? "s" : ""}`}
+        primaryAction={(
+          <Link href="/help/standard?guide=company-relationships" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+            {english ? "Relationship guide" : "Guide des Relations"}
+          </Link>
+        )}
       />
 
       <ModuleMetrics label="Indicateurs des relations avec les entreprises">

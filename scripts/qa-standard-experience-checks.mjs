@@ -91,6 +91,11 @@ expect(erpLauncher.includes("data-erp-module-launcher") && erpLauncher.includes(
 expect(erpLauncher.includes("getEnterpriseNavigationModules(organizationId, user.id, user.locale)") && erpLauncher.includes("hasEnterpriseSelfHrModule") && erpLauncher.includes("FINANCE_NAVIGATION_SECTIONS.map") && erpLauncher.includes("<EnterpriseQuickAccess"), "ERP catalog must preserve canonical authorization, HR, Finance and quick access");
 expect(mobileStability.includes("[data-module-launcher-word]") && mobileStability.includes("white-space: nowrap") && mobileStability.includes("hyphens: none"), "Launcher must not split words");
 
+const relationsPage = read("app/enterprise-links/page.tsx");
+const relationsPanel = read("components/enterprise/identity-links/enterprise-identity-user-panel.tsx");
+expect(!relationsPage.includes("<h1") && !relationsPage.includes("<ModuleHeader") && relationsPage.includes("<EnterpriseIdentityUserPanel"), "Company relationships: route must not duplicate the panel header");
+expect((relationsPanel.match(/<ModuleHeader\b/g) || []).length === 1 && relationsPanel.includes('href="/help/standard?guide=company-relationships"') && relationsPanel.includes("primaryAction={("), "Company relationships: one shared header with guide action");
+
 if (failures.length) {
   console.error(`Standard experience QA failed:\n- ${failures.join("\n- ")}`);
   process.exit(1);
