@@ -10,6 +10,7 @@ import { createEnterpriseMeeting } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingCreateSchema } from "@/lib/enterprise/core-v2/validators";
 import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { checkMeetingPlanning, meetingPlanningSchema } from "@/lib/enterprise/core-v2/meeting-planning";
 import { withPublishedMeetingMinutes } from "@/lib/enterprise/core-v2/meeting-publication";
 import { assertGroupMemberForSession } from "@/lib/collaboration";
 import { canUseFeature } from "@/lib/billing/entitlements";
@@ -27,6 +28,22 @@ export async function GET(req: Request, { params }: Params) {
   const access = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const url = new URL(req.url);
+  if (url.searchParams.get("planning") === "1") {
+    const submit = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
+    if (!submit?.canCreate) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    const limited = await rateLimit(getRateLimitKey(req, `meeting-planning:${session.userId}`), 60, 60 * 1000);
+    if (!limited.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+    const input = meetingPlanningSchema.safeParse({ startAt: url.searchParams.get("startAt"), endAt: url.searchParams.get("endAt"), participantIds: url.searchParams.getAll("participantId") });
+    if (!input.success) return NextResponse.json({ error: "INVALID_MEETING_RANGE" }, { status: 400 });
+    try {
+      const result = await checkMeetingPlanning({ ...input.data, organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
+      await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meeting-planning" } });
+      return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      const normalized = normalizeEnterpriseCoreV2Error(error);
+      return NextResponse.json({ error: normalized.code }, { status: normalized.status });
+    }
+  }
   if (url.searchParams.get("groupOptions") === "1") {
     const createAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
     const feature = await canUseFeature(organizationId, "collaborators");

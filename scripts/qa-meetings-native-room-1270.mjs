@@ -8,6 +8,7 @@ if (process.env.CI !== "true" || !["localhost", "127.0.0.1"].includes(url.hostna
 const prisma = new PrismaClient();
 const load = workflowTestLoader({ "@/lib/prisma": { prisma } });
 const { createEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
+const { checkMeetingPlanning } = load("@/lib/enterprise/core-v2/meeting-planning");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
 const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
@@ -47,6 +48,14 @@ try {
   await assert.rejects(createEnterpriseMeeting(org.id, host.id, { ...creationInput, title: "Changed input" }, creationKey), (error) => error?.code === "MEETING_REQUEST_CONFLICT");
   group = await prisma.collaborationGroup.create({ data: { name: "QA room", ownerId: host.id, organizationId: org.id, contextType: "ORGANIZATION", groupType: "PROJECT", members: { create: users.map((user, i) => ({ userId: user.id, role: i === 0 ? "OWNER" : "MEMBER", status: "ACTIVE" })) } } });
   meeting = await prisma.enterpriseMeeting.create({ data: { organizationId: org.id, title: "QA native room", organizerUserId: host.id, collaborationGroupId: group.id, conferenceMode: "DTSC_VIDEO", locationMode: "ONLINE", ...interval, participants: { create: { organizationId: org.id, userId: guest.id, responseStatus: "ACCEPTED" } } } });
+  const planning = { organizationId: org.id, userId: host.id, canSeeAll: true, startAt: interval.startAt, endAt: interval.endAt, participantIds: [guest.id] };
+  const visiblePlan = await checkMeetingPlanning(planning);
+  assert.equal(visiblePlan.participants.find(row => row.userId === guest.id).status, "VISIBLE_CONFLICT");
+  const privatePlan = await checkMeetingPlanning({ ...planning, userId: outsider.id });
+  assert.ok(privatePlan.participants.every(row => row.status === "NOT_CONFIRMED"));
+  const adjacent = await checkMeetingPlanning({ ...planning, startAt: interval.endAt, endAt: new Date(interval.endAt.getTime()+60000) });
+  assert.ok(adjacent.participants.every(row => row.status === "NOT_CONFIRMED"));
+  await assert.rejects(checkMeetingPlanning({ ...planning, participantIds: ["foreign-member"] }), error => error?.code === "INVALID_ENTERPRISE_MEMBERS");
   const args = (userId) => ({ organizationId: org.id, meetingId: meeting.id, session: { activeContext: "ORGANIZATION", activeOrganizationId: org.id, userId } });
   const code = (expected) => (error) => error?.code === expected;
   await assert.rejects(reserve(args(outsider.id)), code("MEETING_ROOM_FORBIDDEN"));

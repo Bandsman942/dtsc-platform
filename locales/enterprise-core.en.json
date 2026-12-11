@@ -358,5 +358,13 @@
   "meetings.participant.role": "Meeting role",
   "meetings.role.PARTICIPANT": "Required",
   "meetings.role.OPTIONAL": "Optional",
-  "meetings.role.OBSERVER": "Observer"
+  "meetings.role.OBSERVER": "Observer",
+  "meetings.planning.title": "Check time slot",
+  "meetings.planning.scope": "Checks visible ERP meetings only. No visible conflict does not guarantee availability. Other calendars and absences are not checked.",
+  "meetings.planning.check": "Check conflicts",
+  "meetings.planning.error": "Check unavailable. Verify dates and permissions.",
+  "meetings.planning.conflict": "Visible conflict",
+  "meetings.planning.unknown": "Availability not confirmed",
+  "meetings.planning.organizer": "Organizer",
+  "meetings.planning.truncated": "Partial results: too many meetings in this time slot."
 }
