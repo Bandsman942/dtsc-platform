@@ -89,6 +89,11 @@ try {
   await assert.rejects(updateEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, revision: meeting.revision, data: { title: "Changed after opening" } }), code("MEETING_ROOM_ALREADY_OPEN"));
   await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{role:"COORGANIZER"}});
   assert.equal((await operateMeetingLobby(args(guest.id), {action:"STATUS"})).canModerate,true);
+  await prisma.enterpriseMeetingParticipant.create({data:{organizationId:org.id,meetingId:meeting.id,userId:outsider.id,responseStatus:"ACCEPTED"}});
+  assert.equal((await operateMeetingLobby(args(outsider.id),{action:"OPEN_OR_REQUEST"})).status,"WAITING");
+  await assert.rejects(operateMeetingLobby(args(guest.id),{action:"ADMIT",targetUserId:guest.id}),code("MEETING_LOBBY_FORBIDDEN"));
+  await operateMeetingLobby(args(guest.id),{action:"DENY",targetUserId:outsider.id});
+  assert.equal((await operateMeetingLobby(args(outsider.id),{action:"STATUS"})).status,"DENIED");
   await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{role:"PARTICIPANT"}});
   assert.equal((await operateMeetingLobby(args(guest.id), {action:"STATUS"})).canModerate,false);
   const declined = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: meeting.revision, responseStatus: "DECLINED" });
@@ -117,6 +122,13 @@ try {
   await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{role:"SECRETARY",responseStatus:"ACCEPTED"}});
   const delegatedDraft = { ...publish, actorUserId: guest.id, payload: {...publish.payload, content:"Secretary draft", publish:false, expectedVersion:2} };
   assert.equal((await applyMeetingCoordinationAction(delegatedDraft)).version.status,"DRAFT");
+  const secretaryView=await loadMeetingCoordination(org.id,meeting.id,{userId:guest.id,canSeeAll:true,includeDrafts:true});
+  assert.equal(secretaryView.minutesVersions[0].content,"Secretary draft");
+  await prisma.collaborationGroupMember.updateMany({where:{groupId:group.id,userId:guest.id},data:{leftAt:new Date()}});
+  await assert.rejects(applyMeetingCoordinationAction({...delegatedDraft,payload:{...delegatedDraft.payload,expectedVersion:3}}),code("MEETING_COORDINATION_FORBIDDEN"));
+  const revokedView=await loadMeetingCoordination(org.id,meeting.id,{userId:guest.id,canSeeAll:true,includeDrafts:true});
+  assert.ok(revokedView.minutesVersions.every(version=>version.status==="PUBLISHED"));
+  await prisma.collaborationGroupMember.updateMany({where:{groupId:group.id,userId:guest.id},data:{leftAt:null}});
   await assert.rejects(applyMeetingCoordinationAction({...delegatedDraft,payload:{...delegatedDraft.payload,publish:true,expectedVersion:3}}),code("MEETING_COORDINATION_FORBIDDEN"));
   await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{responseStatus:"DECLINED"}});
   await assert.rejects(applyMeetingCoordinationAction({...delegatedDraft,payload:{...delegatedDraft.payload,expectedVersion:3}}),code("MEETING_COORDINATION_FORBIDDEN"));

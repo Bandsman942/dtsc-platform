@@ -131,7 +131,7 @@ function meetingChecks() {
   for (const surface of ["components/enterprise/core-v2/meeting-coordination-panel.tsx","components/collaborators/group-meeting-register.tsx"]) requireText(surface, ["MeetingMinutesExportActions"]);
   requireText("lib/enterprise/core-v2/meeting-native-room.ts", ["delegatedModerator", 'p.role === "COORGANIZER"']);
   requireText("lib/enterprise/core-v2/meeting-lobby.ts", ["canModerate", 'ownAdmission?.status === "ADMITTED"']);
-  requireText("lib/standard-work-coordination/meeting-coordination.ts", ["meetingCoordinationRights", "MEETING_COORDINATION_FORBIDDEN", 'p.role === "SECRETARY"', "canDraft"]);
+  requireText("lib/standard-work-coordination/meeting-coordination.ts", ["meetingCoordinationRights", "MEETING_COORDINATION_FORBIDDEN", 'p.role === "SECRETARY"', "canDraft", "draftAccess"]);
   requireText("lib/enterprise/core-v2/service.ts", ["MEETING_DELEGATION_FORBIDDEN", "validateMeetingRoles"]);
   requireText("lib/enterprise/core-v2/service.ts", ["MEETING_GROUP_CHANGE_FORBIDDEN", "ENTERPRISE_MEETING_GROUP_CHANGED", "groupChanged"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["canChangeGroup", "meetings.group.keep"]);

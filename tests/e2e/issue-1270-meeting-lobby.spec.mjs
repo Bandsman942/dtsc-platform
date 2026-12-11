@@ -66,7 +66,10 @@ test("ERP #1270 shared lobby and canonical meeting admission", async ({ browser 
       const result=await owner.request.get(url);
       expect(result.status(),await result.text()).toBe(200);
       expect(result.headers()["cache-control"]).toContain("no-store");
-      expect((await result.body()).subarray(0,signature.length).toString()).toBe(signature);
+      const bytes=await result.body();
+      expect(bytes.subarray(0,signature.length).toString()).toBe(signature);
+      expect(bytes.includes(Buffer.from("Published QA report"))).toBe(true);
+      expect(bytes.includes(Buffer.from("Unpublished QA report"))).toBe(false);
       expect((await outside.request.get(url)).ok()).toBe(false);
       expect((await owner.request.get(exportEndpoint+new URLSearchParams({export:format,version:"2",groupId}))).status()).toBe(404);
     }

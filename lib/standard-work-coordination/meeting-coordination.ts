@@ -48,10 +48,13 @@ async function meetingCoordinationRights(db: Prisma.TransactionClient, meeting: 
 export async function loadMeetingCoordination(organizationId: string, meetingId: string, viewer: { userId: string; canSeeAll: boolean; includeDrafts: boolean }) {
   const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id: meetingId, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: viewer.userId, canSeeAll: viewer.canSeeAll }) }, include: { participants: true } });
   if (!meeting) throw new MeetingCoordinationError("NOT_FOUND", 404, "Réunion introuvable.");
+  // A request-scoped capability is not sufficient to retain draft access after a role change.
+  const draftAccess = viewer.includeDrafts ? await resolveEnterpriseModuleCapabilities({ userId: viewer.userId, organizationId, moduleCode: "MEETINGS" }) : null;
+  const includeDrafts = Boolean(draftAccess && (await meetingCoordinationRights(prisma, meeting, viewer.userId, draftAccess)).draft);
   const userIds = [...new Set([meeting.organizerUserId, ...meeting.participants.map((participant) => participant.userId)])];
   const [agendaItems, minutesVersions, actions, conflicts] = await Promise.all([
     prisma.enterpriseMeetingAgendaItem.findMany({ where: { organizationId, meetingId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 300 }),
-    prisma.enterpriseMeetingMinutesVersion.findMany({ where: { organizationId, meetingId, ...(viewer.includeDrafts ? {} : { status: "PUBLISHED", publishedAt: { not: null } }) }, orderBy: { versionNumber: "desc" }, take: 100 }),
+    prisma.enterpriseMeetingMinutesVersion.findMany({ where: { organizationId, meetingId, ...(includeDrafts ? {} : { status: "PUBLISHED", publishedAt: { not: null } }) }, orderBy: { versionNumber: "desc" }, take: 100 }),
     prisma.enterpriseMeetingAction.findMany({ where: { organizationId, meetingId }, orderBy: { createdAt: "desc" }, take: 300 }),
     prisma.enterpriseMeeting.findMany({
       where: {
