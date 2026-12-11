@@ -44,7 +44,8 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
     }
     const self = await tx.enterpriseMeetingLobbyEntry.findUnique({ where: key, select: { status: true } });
     const queue = canModerate ? await tx.enterpriseMeetingLobbyEntry.findMany({
-      where: scope, select: { userId: true, status: true, requestedAt: true }, orderBy: { requestedAt: "asc" }, take: 101,
+      // Historical admissions must not consume the bounded waiting queue.
+      where: { ...scope, status: "WAITING" }, select: { userId: true, status: true, requestedAt: true }, orderBy: [{ requestedAt: "asc" }, { userId: "asc" }], take: 101,
     }) : [];
     // Neither room name nor credentials are returned. Lobby approval is never attendance.
     return { host: room.host, canModerate, callType: room.callType, status: self?.status ?? "NOT_REQUESTED", queue, mediaEnabled: false as const };

@@ -31,7 +31,7 @@ export function MeetingLobbyPanel({ organizationId, meetingId, conferenceMode, m
     {message ? <p role="alert" className="text-sm text-red-600">{message}</p> : null}
     {lobby ? <p role="status" className="flex items-center gap-2 text-sm font-medium"><Clock3 className="h-4 w-4 text-amber-600" />{t(`status.${lobby.status}`)}</p> : null}
     <div className="flex flex-wrap gap-2">
-      {!lobby || lobby.status === "NOT_REQUESTED" ? <Button disabled={busy} type="button" onClick={() => void command({ action: "OPEN_OR_REQUEST" })}>{t("request")}</Button> : null}
+      {!lobby || lobby.status === "NOT_REQUESTED" || lobby.status === "CLOSED" ? <Button disabled={busy} type="button" onClick={() => void command({ action: "OPEN_OR_REQUEST" })}>{t("request")}</Button> : null}
       <Button disabled={busy} type="button" variant="outline" onClick={() => void command({ action: "STATUS" })}><RefreshCw className="h-4 w-4" />{t("refresh")}</Button>
     </div>
     <MeetingDevicePreview key={conferenceMode} videoMode={conferenceMode === "DTSC_VIDEO"} locale={locale} />

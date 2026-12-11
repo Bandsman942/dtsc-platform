@@ -81,10 +81,12 @@ try {
   assert.equal(opened.status, "ADMITTED"); assert.equal(opened.mediaEnabled, false);
   const pending = await operateMeetingLobby(args(guest.id), { action: "OPEN_OR_REQUEST" });
   assert.equal(pending.status, "WAITING"); assert.deepEqual(pending.queue, []);
+  assert.deepEqual((await operateMeetingLobby(args(host.id), { action: "STATUS" })).queue.map(entry => [entry.userId, entry.status]), [[guest.id, "WAITING"]]);
   await assert.rejects(operateMeetingLobby(args(guest.id), { action: "ADMIT", targetUserId: host.id }), code("MEETING_LOBBY_FORBIDDEN"));
   await assert.rejects(operateMeetingLobby(args(outsider.id), { action: "OPEN_OR_REQUEST" }), code("MEETING_ROOM_FORBIDDEN"));
   await operateMeetingLobby(args(host.id), { action: "ADMIT", targetUserId: guest.id });
   assert.equal((await operateMeetingLobby(args(guest.id), { action: "STATUS" })).status, "ADMITTED");
+  assert.deepEqual((await operateMeetingLobby(args(host.id), { action: "STATUS" })).queue, []);
   assert.equal(await prisma.collaborationGroupCallParticipant.count({ where: { callId: rooms[0].callId } }), 0);
   await assert.rejects(updateEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, revision: meeting.revision, data: { title: "Changed after opening" } }), code("MEETING_ROOM_ALREADY_OPEN"));
   await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{role:"COORGANIZER"}});
@@ -94,6 +96,8 @@ try {
   await assert.rejects(operateMeetingLobby(args(guest.id),{action:"ADMIT",targetUserId:guest.id}),code("MEETING_LOBBY_FORBIDDEN"));
   await operateMeetingLobby(args(guest.id),{action:"DENY",targetUserId:outsider.id});
   assert.equal((await operateMeetingLobby(args(outsider.id),{action:"STATUS"})).status,"DENIED");
+  assert.deepEqual((await operateMeetingLobby(args(host.id), { action: "STATUS" })).queue, []);
+  assert.equal((await operateMeetingLobby(args(outsider.id), { action: "OPEN_OR_REQUEST" })).status, "DENIED");
   await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{role:"PARTICIPANT"}});
   assert.equal((await operateMeetingLobby(args(guest.id), {action:"STATUS"})).canModerate,false);
   const declined = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: meeting.revision, responseStatus: "DECLINED" });
@@ -101,6 +105,15 @@ try {
   assert.equal(meeting.revision, declined.revision);
   assert.equal((await prisma.enterpriseMeetingLobbyEntry.findFirstOrThrow({ where: { meetingId: meeting.id, userId: guest.id } })).status, "CLOSED");
   await assert.rejects(reserve(args(guest.id)), code("MEETING_ROOM_FORBIDDEN"));
+  const reaccepted = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: meeting.revision, responseStatus: "ACCEPTED" });
+  meeting = await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
+  assert.equal(meeting.revision, reaccepted.revision);
+  assert.equal((await operateMeetingLobby(args(guest.id), { action: "STATUS" })).status, "CLOSED");
+  assert.equal((await operateMeetingLobby(args(guest.id), { action: "OPEN_OR_REQUEST" })).status, "WAITING");
+  assert.deepEqual((await operateMeetingLobby(args(host.id), { action: "STATUS" })).queue.map(entry => entry.userId), [guest.id]);
+  const declinedAgain = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: meeting.revision, responseStatus: "DECLINED" });
+  meeting = await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
+  assert.equal(meeting.revision, declinedAgain.revision);
   await transitionEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, action: "CANCEL", revision: meeting.revision, comment: "QA lobby closure" });
   assert.equal(await prisma.enterpriseMeetingLobbyEntry.count({ where: { meetingId: meeting.id, status: "CLOSED" } }), 2);
   assert.equal((await prisma.collaborationGroupCall.findUniqueOrThrow({ where: { id: rooms[0].callId } })).status, "ENDED");

@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 8 candidat)
+
+- Salle d'attente : la file de modération ne contient que les demandes en attente ; réouverture explicite après rétablissement de l'éligibilité, sans rouvrir un refus de modération. QA PostgreSQL étendue. Média non activé, certification en attente.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 7 candidat)
 
 - Secrétaire et coorganisateur : rédaction de brouillons et modération de la salle selon les droits délégués, sans élévation des permissions.
