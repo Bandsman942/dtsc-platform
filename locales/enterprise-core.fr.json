@@ -328,5 +328,10 @@
   "meetings.group.readMinutes": "Lire le compte rendu",
   "meetings.group.closeMinutes": "Masquer le compte rendu",
   "meetings.group.minutesUnavailable": "Aucun compte rendu publié accessible.",
-  "meetings.schedule.invalidRange": "Vérifiez les dates : la fin doit être postérieure au début."
+  "meetings.schedule.invalidRange": "Vérifiez les dates : la fin doit être postérieure au début.",
+  "meetings.conference.mode": "Type de conférence",
+  "meetings.conference.audio": "Appel vocal DTSC",
+  "meetings.conference.video": "Appel vidéo DTSC",
+  "meetings.conference.external": "Lien de conférence externe",
+  "meetings.conference.pending": "Mode prévu pour cette réunion. La connexion native n’est pas encore activée dans cette version candidate."
 }

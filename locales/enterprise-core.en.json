@@ -328,5 +328,10 @@
   "meetings.group.readMinutes": "Read minutes",
   "meetings.group.closeMinutes": "Hide minutes",
   "meetings.group.minutesUnavailable": "No accessible published minutes.",
-  "meetings.schedule.invalidRange": "Check the dates: the end must be after the start."
+  "meetings.schedule.invalidRange": "Check the dates: the end must be after the start.",
+  "meetings.conference.mode": "Conference type",
+  "meetings.conference.audio": "DTSC voice call",
+  "meetings.conference.video": "DTSC video call",
+  "meetings.conference.external": "External conference link",
+  "meetings.conference.pending": "Mode planned for this meeting. Native joining is not enabled in this candidate version."
 }

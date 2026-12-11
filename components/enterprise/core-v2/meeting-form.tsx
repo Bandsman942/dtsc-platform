@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, NativeSelect, type EnterpriseChoice } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
+import { MEETING_CONFERENCE_MODES, nativeMeetingCallType } from "@/lib/enterprise/core-v2/meeting-conference";
 
-export type MeetingFormValue = { title?: string; agenda?: string | null; startAt?: string | null; endAt?: string | null; locationMode?: string; physicalLocation?: string | null; meetingLink?: string | null; departmentId?: string | null; participantIds?: string[] };
+export type MeetingFormValue = { title?: string; agenda?: string | null; startAt?: string | null; endAt?: string | null; locationMode?: string; conferenceMode?: string | null; physicalLocation?: string | null; meetingLink?: string | null; departmentId?: string | null; participantIds?: string[] };
 
 export function EnterpriseMeetingForm({ locale, members, departments, value, onSubmit, organizationId, initialGroupId, submitting = false }: { locale?: string | null; members: EnterpriseChoice[]; departments: EnterpriseChoice[]; value?: MeetingFormValue; onSubmit: (event: FormEvent<HTMLFormElement>) => void; organizationId?: string; initialGroupId?: string | null; submitting?: boolean }) {
   const selected = new Set(value?.participantIds || []);
   const [locationMode, setLocationMode] = useState(value?.locationMode || "ONLINE");
+  const [conferenceMode, setConferenceMode] = useState(value?.conferenceMode || "EXTERNAL");
   const [groupMode, setGroupMode] = useState(initialGroupId ? "existing" : "");
   const [groups, setGroups] = useState<EnterpriseChoice[]>([]);
   const [groupSearch, setGroupSearch] = useState("");
@@ -37,7 +39,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [organizationId, value, groupMode, groupSearch, requestedGroupId]);
   const needsPhysicalLocation = locationMode === "PHYSICAL" || locationMode === "HYBRID";
-  const needsMeetingLink = locationMode === "ONLINE" || locationMode === "HYBRID";
+  const needsMeetingLink = (locationMode === "ONLINE" || locationMode === "HYBRID") && !nativeMeetingCallType(conferenceMode);
 
   return <form onSubmit={onSubmit} className="grid gap-4">
     <div className="grid gap-3 md:grid-cols-2">
@@ -46,6 +48,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
       <Field label={enterpriseCoreT(locale, "meetings.start")}><Input name="startAt" type="datetime-local" required defaultValue={toLocalInput(value?.startAt)} /></Field>
       <Field label={enterpriseCoreT(locale, "meetings.end")}><Input name="endAt" type="datetime-local" required defaultValue={toLocalInput(value?.endAt)} /></Field>
       <Field label={enterpriseCoreT(locale, "meetings.form.mode")}><NativeSelect name="locationMode" required value={locationMode} onChange={setLocationMode} items={[{ id: "ONLINE", label: enterpriseCoreT(locale, "meeting.locationMode.ONLINE") }, { id: "PHYSICAL", label: enterpriseCoreT(locale, "meeting.locationMode.PHYSICAL") }, { id: "HYBRID", label: enterpriseCoreT(locale, "meeting.locationMode.HYBRID") }]} /></Field>
+      {locationMode !== "PHYSICAL" ? <Field label={enterpriseCoreT(locale, "meetings.conference.mode")} help={nativeMeetingCallType(conferenceMode) ? enterpriseCoreT(locale, "meetings.conference.pending") : undefined}><NativeSelect name="conferenceMode" required value={conferenceMode} onChange={setConferenceMode} items={MEETING_CONFERENCE_MODES.map((id) => ({ id, label: enterpriseCoreT(locale, id === "DTSC_AUDIO" ? "meetings.conference.audio" : id === "DTSC_VIDEO" ? "meetings.conference.video" : "meetings.conference.external") }))} /></Field> : null}
       {needsPhysicalLocation ? <Field label={enterpriseCoreT(locale, "meetings.form.physical.location")}><Input name="physicalLocation" required aria-required="true" defaultValue={value?.physicalLocation || ""} /></Field> : null}
       {needsMeetingLink ? <Field label={enterpriseCoreT(locale, "meetings.form.meeting.link")}><Input name="meetingLink" type="url" required aria-required="true" defaultValue={value?.meetingLink || ""} /></Field> : null}
     </div>

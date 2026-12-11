@@ -124,6 +124,14 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("lib/enterprise/core-v2/meeting-group.ts", ["MEETING_GROUP_REQUIRED", "getOrganizationEntitlements(organizationId, tx)"]);
+  requireText("lib/ai/tools/enterprise-action-contract.ts", ["newGroupName", "nouveau groupe privé"]);
+  requireText("lib/enterprise/core-v2/meeting-conference.ts", ["DTSC_AUDIO", "DTSC_VIDEO", "nativeMeetingWindowOpen", "isSafeExternalMeetingLink"]);
+  requireText("prisma/schema.prisma", ["enterpriseMeetingId String? @unique"]);
+  requireText("components/enterprise/core-v2/meeting-form.tsx", ["conferenceMode", "nativeMeetingCallType", "initialGroupId"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/route.ts", ["publishedMinutesFor", "canSchedule", "selectedGroupId"]);
+  requireText("components/collaborators/group-meeting-register.tsx", ["scheduleGroup", "publishedMinutesFor", "GroupPublishedMinutes"]);
+  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx", ["start.toISOString()", "end.toISOString()"]);
   requireText("prisma/enterprise-core-v2.prisma", ["collaborationGroupId String?", "@@index([organizationId, collaborationGroupId, startAt])"]);
   requireText("lib/enterprise/core-v2/meeting-group.ts", ['contextType: "ORGANIZATION"', 'meetingId: null', 'role: { in: ["OWNER", "ADMIN"] }', 'status: "PENDING"', "MEETING_GROUP_MEMBERS_REQUIRED"]);
   requireText("lib/enterprise/core-v2/service.ts", ["resolveMeetingGroup", "respondToEnterpriseMeeting", "MEETING_INVITATION_REQUIRED"]);
