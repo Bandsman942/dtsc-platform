@@ -14,7 +14,7 @@ async function assertWholeWords(launcher) {
       const text = label.textContent.trim().replace(/\s+/g, " ");
       const words = [...label.querySelectorAll("[data-module-launcher-word]")];
       const problems = [];
-      if (words.map(w => w.textContent).join(" ") !== text) problems.push("label changed: " + text);
+      if (words.map(w => w.textContent).join(" ") !== text || !tile.getAttribute("aria-label").endsWith(" " + text)) problems.push("label changed: " + text);
       for (const word of words) {
         const range = document.createRange();
         range.selectNodeContents(word);
@@ -72,6 +72,10 @@ test.describe("#1264 module launcher and safe return", () => {
           await assertWholeWords(launcher);
           expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
           if (group === "ORGANIZATION_ERP") {
+            const subscription = launcher.locator('[data-module-navigation-card="SUBSCRIPTION"] [data-module-launcher-word]');
+            await expect(subscription).toHaveText("Abonnement");
+            const administration = launcher.locator('[data-module-navigation-card="ENTERPRISE_ADMINISTRATION"] [data-module-launcher-word]');
+            await expect(administration).toHaveText(["Administration", "entreprise"]);
             const benefits = launcher.locator('[data-module-navigation-card="RELATIONSHIP_BENEFITS"]');
             await expect(benefits).toHaveCount(1);
             await expect(benefits).toBeVisible();
