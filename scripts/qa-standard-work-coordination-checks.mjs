@@ -156,7 +156,11 @@ function meetingChecks() {
   requireText("components/collaborators/group-meeting-register.tsx", ["MeetingCoordinationPanel", "canCoordinate", "groupId={groupId}"]);
   requireText("lib/enterprise/core-v2/service.ts", ["creationRequestKey", "MEETING_REQUEST_CONFLICT", "FOR UPDATE"]);
   requireText("lib/standard-work-coordination/meeting-coordination.ts", ["FOR UPDATE", "replayed: true", "enterpriseTaskVisibilityWhere", "viewer.includeDrafts"]);
-  requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["canLinkTasks", "taskAccess", "replayed"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["canLinkTasks", "taskAccess", "ENTERPRISE_MEETING_MINUTES_EXPORTED"]);
+  requireText("lib/standard-work-coordination/meeting-coordination.ts", ["replayed: true", "notifyMeetingParticipantsInTransaction", 'event: "MINUTES_PUBLISHED"']);
+  requireText("lib/enterprise/core-v2/service.ts", ["notifyMeetingParticipantsInTransaction", 'event: "INVITATION"', 'event: "UPDATED"', 'event: "CANCELLED"']);
+  requireText("lib/enterprise/core-v2/meeting-notifications.ts", ["deterministicNotificationId", "buildWebPushDomainEventData", 'workCoordinationDeepLink("MEETING", meetingId)', 'status: "ACTIVE"', "skipDuplicates: true"]);
+  for (const route of ["app/api/enterprise/[organizationId]/meetings/route.ts", "app/api/enterprise/[organizationId]/meetings/[id]/route.ts", "app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", "app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts"]) requireNoText(route, ["notifyUsers("]);
   requireText("lib/enterprise/core-v2/meeting-native-room.ts", ["FOR UPDATE", "enterpriseMeetingId: meetingId", "MEETING_HOST_REQUIRED", "MEETING_ROOM_FORBIDDEN", "nativeMeetingWindowOpen"]);
   requireText("scripts/qa-meetings-native-room-1270.mjs", ["Promise.all", "MEETING_ROOM_FORBIDDEN", "MEETING_NOT_OPEN", "MEETING_HOST_REQUIRED"]);
   for (const route of ["join", "end", "leave", "reject", "events", "participants", "minutes"]) requireText(`app/api/collaborators/calls/[id]/${route}/route.ts`, ["call.enterpriseMeetingId"]);

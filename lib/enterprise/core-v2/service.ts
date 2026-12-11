@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { nativeMeetingCallType, normalizeMeetingConferenceMode, isSafeExternalMeetingLink, type MeetingConferenceMode } from "@/lib/enterprise/core-v2/meeting-conference";
 import { getOrganizationEntitlements, resolveFeatureAccessFromEntitlements } from "@/lib/billing/entitlements";
 import { resolveMeetingGroup, type MeetingGroupInput } from "@/lib/enterprise/core-v2/meeting-group";
+import { notifyMeetingParticipantsInTransaction } from "@/lib/enterprise/core-v2/meeting-notifications";
 
 type TransactionClient = Prisma.TransactionClient;
 
@@ -495,6 +496,7 @@ export async function createEnterpriseMeetingInTransaction(
     });
   }
   if (collaborationGroupId) await tx.collaborationGroupAuditLog.create({ data: { groupId: collaborationGroupId, actorId: actorUserId, action: "meeting.link", entityType: "EnterpriseMeeting", entityId: meeting.id } });
+  await notifyMeetingParticipantsInTransaction(tx, { organizationId, meetingId: meeting.id, actorUserId, event: "INVITATION", version: meeting.revision });
   return meeting;
 }
 
@@ -746,6 +748,7 @@ export async function transitionEnterpriseMeeting({
       fromStatus: existing.status,
       toStatus: transition.to || existing.status,
     });
+    if (action === "CANCEL") await notifyMeetingParticipantsInTransaction(tx, { organizationId, meetingId, actorUserId, event: "CANCELLED", version: revision + 1 });
     return saved;
   });
 }
@@ -927,6 +930,7 @@ export async function updateEnterpriseMeeting({
     } else if (scheduleChanged) await tx.enterpriseMeetingParticipant.updateMany({ where: { organizationId, meetingId }, data: { responseStatus: "INVITED" } });
     if (groupChanged) await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, eventType: "ENTERPRISE_MEETING_GROUP_CHANGED", summary: "Groupe de collaboration de la réunion modifié.", actorUserId });
     await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, eventType: "ENTERPRISE_MEETING_UPDATED", summary: "Réunion mise à jour.", actorUserId });
+    await notifyMeetingParticipantsInTransaction(tx, { organizationId, meetingId, actorUserId, event: "UPDATED", version: revision + 1 });
     return tx.enterpriseMeeting.findUnique({ where: { id: meetingId }, include: { participants: true, decisions: true } });
   });
 }

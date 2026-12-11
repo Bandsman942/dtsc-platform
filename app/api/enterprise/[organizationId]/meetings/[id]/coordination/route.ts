@@ -4,7 +4,6 @@ import { zipStore } from "@/lib/reporting/professional-export";
 import { renderArtifactPdfBytes } from "@/lib/reporting/professional-pdf-v2";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
-import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { assertGroupMemberForSession } from "@/lib/collaboration";
 import type { SessionPayload } from "@/lib/session";
@@ -59,6 +58,7 @@ export async function GET(req: Request, { params }: Params) {
       const document = { id: version.id, revision: version.versionNumber, title, content, createdAt: version.publishedAt.toISOString() };
       const header = english ? "DTSC Platform · Meetings" : "DTSC Platform · Réunions";
       const bytes = exportFormat === "pdf" ? renderArtifactPdfBytes({ ...document, header }) : zipStore(artifactDocxEntries(document, { literalText: true, header }));
+      await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_MINUTES_EXPORTED", entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, version: version.versionNumber, format: exportFormat } });
       await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, meetingId: id, domain: "meeting-minutes-export", version: version.versionNumber, format: exportFormat } });
       return new NextResponse(new Uint8Array(bytes).buffer, { headers: { "Content-Type": exportFormat === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename="meeting-minutes-v${version.versionNumber}.${exportFormat}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
     } catch {
@@ -96,10 +96,7 @@ export async function POST(req: Request, { params }: Params) {
     const taskAccess = parsed.data.action === "LINK_TASK" ? await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" }) : null;
     const result = await applyMeetingCoordinationAction({ organizationId, meetingId: id, actorUserId: session.userId, payload: parsed.data, allowTaskLink: Boolean(taskAccess), taskCanSeeAll: taskAccess?.canSeeAll });
     const coordination = await loadMeetingCoordination(organizationId, id, { userId: session.userId, canSeeAll: context.access.canSeeAll, includeDrafts: context.canDraft });
-    if (parsed.data.action === "SAVE_MINUTES" && parsed.data.publish && !("replayed" in result && result.replayed)) {
-      const recipientIds = [...new Set(context.meeting.participants.map((participant) => participant.userId).filter((userId) => userId !== session.userId))];
-      if (recipientIds.length) await notifyUsers({ userIds: recipientIds, organizationId, type: "ENTERPRISE_MEETING", title: "Compte rendu publié", body: context.meeting.title, targetUrl: `/enterprise-modules/MEETINGS?meeting=${encodeURIComponent(id)}` });
-    }
+    // Publication and its notification outbox are committed by the same service transaction.
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_MEETING_${parsed.data.action}`, entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, meetingStatus: context.meeting.status } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, meetingId: id, action: parsed.data.action, domain: "meeting-coordination" } });
     return NextResponse.json({ ok: true, result, coordination });

@@ -68,6 +68,10 @@ try {
   // A material schedule change invalidates the prior RSVP; ordinary title changes do not.
   const moved = await updateEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, revision: meeting.revision, data: { endAt: new Date(interval.endAt.getTime()+60000) } });
   assert.equal(moved.participants[0].responseStatus, "INVITED");
+  const targetUrl = "/enterprise-modules/MEETINGS?meeting=" + meeting.id;
+  const updateNotices = await prisma.notification.findMany({ where: { organizationId: org.id, targetUrl } });
+  assert.deepEqual(updateNotices.map(n => n.userId), [guest.id]);
+  assert.ok(updateNotices.every(n => !n.title.includes(meeting.title) && !n.body.includes(meeting.title)));
   const accepted = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: moved.revision, responseStatus: "ACCEPTED" });
   meeting = await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
   assert.equal(meeting.revision, accepted.revision);
@@ -120,10 +124,20 @@ try {
   await assert.rejects(reserve(args(host.id)), code("MEETING_NOT_OPEN"));
   await prisma.enterpriseMeeting.update({ where: { id: meeting.id }, data: { status: "COMPLETED" } });
   const publish = { organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, payload: { action: "SAVE_MINUTES", content: "Published QA meeting report", attendeeUserIds: [host.id], absentUserIds: [], publish: true } };
+  // A former member must not get a new notification, even if an old invitation remains.
+  await prisma.organizationMember.updateMany({ where: { organizationId: org.id, userId: outsider.id }, data: { status: "SUSPENDED" } });
+  const beforePublication = await prisma.notification.count({ where: { organizationId: org.id, targetUrl } });
   const publications = await Promise.all([applyMeetingCoordinationAction(publish), applyMeetingCoordinationAction(publish)]);
+  const publicationNotices = await prisma.notification.findMany({ where: { organizationId: org.id, targetUrl, title: "Compte rendu publié" } });
+  assert.deepEqual(publicationNotices.map(n => n.userId), [guest.id]);
+  assert.ok(publicationNotices.every(n => !n.body.includes(publish.payload.content) && !n.body.includes(meeting.title)));
+  assert.equal(await prisma.enterpriseDomainEvent.count({ where: { organizationId: org.id, eventType: "PLATFORM_WEB_PUSH_NOTIFICATION", entityId: publicationNotices[0].id } }), 1);
+  assert.equal(await prisma.notification.count({ where: { organizationId: org.id, targetUrl } }), beforePublication + 1);
+  await prisma.organizationMember.updateMany({ where: { organizationId: org.id, userId: outsider.id }, data: { status: "ACTIVE" } });
   assert.equal(publications[0].version.id, publications[1].version.id);
   assert.equal(publications.filter((result) => result.replayed).length, 1);
   await applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Unpublished QA revision", publish: false } });
+  assert.equal(await prisma.notification.count({ where: { organizationId: org.id, targetUrl } }), beforePublication + 1);
   await assert.rejects(applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Stale edit", publish: false, expectedVersion: 1 } }), error => error?.code === "MEETING_MINUTES_VERSION_CONFLICT");
   assert.equal(await prisma.enterpriseMeetingMinutesVersion.count({where:{meetingId:meeting.id}}), 2);
   const participantView = await loadMeetingCoordination(org.id, meeting.id, { userId: guest.id, canSeeAll: false, includeDrafts: false });
@@ -151,7 +165,11 @@ try {
   if (meeting) { await prisma.enterpriseMeetingMinutesVersion.deleteMany({ where: { meetingId: meeting.id } }); await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: meeting.id } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: meeting.id } }); }
   if (replayMeetingId) { await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: replayMeetingId } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: replayMeetingId } }); }
   if (replayGroupId) await prisma.collaborationGroup.deleteMany({ where: { id: replayGroupId } });
-  if (org) await prisma.organization.deleteMany({ where: { id: org.id } });
+  if (org) {
+    await prisma.enterpriseDomainEvent.deleteMany({ where: { organizationId: org.id, eventType: "PLATFORM_WEB_PUSH_NOTIFICATION" } });
+    await prisma.notification.deleteMany({ where: { organizationId: org.id } });
+    await prisma.organization.deleteMany({ where: { id: org.id } });
+  }
   if (users.length) await prisma.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } });
   await prisma.$disconnect();
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { canMutateOwnedObject, enterpriseMeetingVisibilityWhere, enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { prisma } from "@/lib/prisma";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
+import { notifyMeetingParticipantsInTransaction } from "@/lib/enterprise/core-v2/meeting-notifications";
 import type { SessionPayload } from "@/lib/session";
 
 export const meetingCoordinationActionSchema = z.discriminatedUnion("action", [
@@ -142,6 +143,7 @@ export async function applyMeetingCoordinationAction(args: { organizationId: str
       const version = await tx.enterpriseMeetingMinutesVersion.create({ data: { organizationId, meetingId, versionNumber: (latest?.versionNumber || 0) + 1, content: payload.content, attendeeUserIds: attendeeIds, absentUserIds: absentIds, status: payload.publish ? "PUBLISHED" : "DRAFT", createdByUserId: actorUserId, publishedByUserId: payload.publish ? actorUserId : null, publishedAt: payload.publish ? new Date() : null } });
       await tx.enterpriseMeeting.update({ where: { id: meetingId }, data: { ...(payload.publish ? { minutes: payload.content } : {}), revision: { increment: 1 } } });
       await addEvent(tx, organizationId, meetingId, actorUserId, payload.publish ? "MEETING_MINUTES_PUBLISHED" : "MEETING_MINUTES_VERSION_SAVED", payload.publish ? `Compte rendu publié en version ${version.versionNumber}.` : `Brouillon du compte rendu enregistré en version ${version.versionNumber}.`);
+      if (payload.publish) await notifyMeetingParticipantsInTransaction(tx, { organizationId, meetingId, actorUserId, event: "MINUTES_PUBLISHED", version: version.versionNumber });
       return { version, replayed: false };
     }
     if (payload.action === "LINK_TASK") {

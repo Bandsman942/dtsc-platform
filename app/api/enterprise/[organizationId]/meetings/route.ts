@@ -8,7 +8,6 @@ import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/l
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { createEnterpriseMeeting } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingCreateSchema } from "@/lib/enterprise/core-v2/validators";
-import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { checkVisibleCalendarConflicts } from "@/lib/enterprise/core-v2/meeting-calendar-planning";
 import { checkMeetingPlanning, meetingPlanningSchema } from "@/lib/enterprise/core-v2/meeting-planning";
@@ -166,9 +165,6 @@ export async function POST(req: Request, { params }: Params) {
       return NextResponse.json({ ok: true, meeting: publishedMeeting, replayed: true });
     }
     const participantIds = meeting.participants.map((participantItem) => participantItem.userId).filter((userId) => userId !== session.userId);
-    if (participantIds.length) {
-      await notifyUsers({ userIds: participantIds, organizationId, type: "ENTERPRISE_MEETING", title: "Invitation à une réunion", body: meeting.title, targetUrl: `/enterprise-modules/MEETINGS?meeting=${encodeURIComponent(meeting.id)}` });
-    }
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_CREATED", entity: "EnterpriseMeeting", entityId: meeting.id, request: req, metadata: { organizationId, participants: participantIds.length, startAt: meeting.startAt.toISOString() } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings" } });
     return NextResponse.json({ ok: true, meeting }, { status: 201 });

@@ -1171,3 +1171,8 @@ Voir [preuves cumulées et limites](changelog/2026-12-09-assistant-1252-candidat
 ### Agent responsive — v1.28.0 candidate (#1258)
 
 Le dock utilise le composant Dialog partagé en présentation editor, mobileFullscreen, avec un corps défilable et un pied compact. Le contexte et les permissions restent résolus par le serveur. Les libellés d’outils proviennent des clés i18n du registre canonique, sans modifier le périmètre de lecture ou de mutation. Aucun changement de route, migration ni secret.
+
+
+### Meetings #1270 — notifications et exports (candidat 1.29.0)
+
+Création, modification, annulation et publication des minutes appellent l'adaptateur de notification dans la transaction canonique, avec l'outbox Push existante. Les notifications minimisent les données et sont liées à la réunion autorisée ; les brouillons n'en génèrent pas. Les exports PDF/Word publiés sont audités. Voir [le contrat et les preuves](MEETINGS_COLLABORATION_1270.md). Aucun nouveau fournisseur, secret ou migration.

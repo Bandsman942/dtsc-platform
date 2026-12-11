@@ -5,7 +5,6 @@ import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/l
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { respondToEnterpriseMeeting, transitionEnterpriseMeeting } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingActionSchema, enterpriseMeetingResponseSchema } from "@/lib/enterprise/core-v2/validators";
-import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { meetingLobbyCommandSchema, operateMeetingLobby } from "@/lib/enterprise/core-v2/meeting-lobby";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -64,10 +63,6 @@ export async function POST(req: Request, { params }: Params) {
   }
   try {
     const updated = await transitionEnterpriseMeeting({ organizationId, meetingId: id, actorUserId: session.userId, action: data.action, revision: data.revision, comment: comment || undefined });
-    if (data.action === "CANCEL") {
-      const participantIds = meeting.participants.map((participantItem) => participantItem.userId).filter((userId) => userId !== session.userId);
-      if (participantIds.length) await notifyUsers({ userIds: participantIds, organizationId, type: "ENTERPRISE_MEETING", title: "Réunion annulée", body: meeting.title, targetUrl: `/enterprise-modules/MEETINGS?meeting=${encodeURIComponent(id)}` });
-    }
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_MEETING_${data.action}`, entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, fromStatus: meeting.status, toStatus: updated?.status, reason: comment || null } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", meetingId: id, action: data.action } });
     return NextResponse.json({ ok: true, meeting: updated });
