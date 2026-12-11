@@ -9,6 +9,7 @@ import {
   HeartPulse, Landmark, Layers3, LoaderCircle, MonitorSmartphone, PackageCheck,
   PackageSearch, Pill, ReceiptText, Settings2, ShieldCheck, ShoppingBasket,
   ShoppingCart, Truck, UsersRound, Wallet, Warehouse, Workflow, Wrench,
+  Gauge, Handshake, Megaphone, UserRound, Sparkles, MessagesSquare,
   type LucideIcon,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
@@ -27,6 +28,12 @@ export type ModuleNavigationCard = {
 
 const ICONS: Record<string, LucideIcon> = {
   "activity": Activity,
+  "gauge": Gauge,
+  "handshake": Handshake,
+  "megaphone": Megaphone,
+  "user-round": UserRound,
+  "sparkles": Sparkles,
+  "messages-square": MessagesSquare,
   "badge-dollar-sign": BadgeDollarSign,
   "bar-chart-3": BarChart3,
   "bell-ring": BellRing,
@@ -68,10 +75,42 @@ const ICONS: Record<string, LucideIcon> = {
   "wrench": Wrench,
 };
 
+const STANDARD_ICONS: Record<string, LucideIcon> = {
+  DASHBOARD: Gauge, CALENDAR: CalendarDays, NOTIFICATIONS: BellRing,
+  GLOBAL_CHATBOT: Sparkles, COLLABORATORS: UsersRound, ANNOUNCEMENTS: Megaphone,
+  COMPANY_PROFILE: Building2, COMPANY_RELATIONSHIPS: Handshake, ENTERPRISE_INVITATIONS: ContactRound,
+  ENTERPRISE_ACTIVITIES: Activity, ENTERPRISE_MODULES_SUBSCRIPTION: Layers3,
+  ENTERPRISE_ADMINISTRATION: Settings2, RELATIONSHIP_BENEFITS: BadgeDollarSign,
+  SUBSCRIPTION: CreditCard, PROFILE: UserRound, SETTINGS: Settings2, SUPPORT: CircleHelp,
+  DTSC_ACTIVITIES: ClipboardList, DTSC_INTERNAL_ADMIN: ShieldCheck,
+};
+
+// Decorative launcher accents only: no status, permission or business meaning.
+const LAUNCHER_TONES = [
+  "border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  "border-violet-500/30 bg-violet-500/15 text-violet-700 dark:text-violet-300",
+  "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  "border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-300",
+  "border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300",
+  "border-cyan-500/30 bg-cyan-500/15 text-cyan-800 dark:text-cyan-300",
+] as const;
+const STANDARD_TONES: Record<string, number> = {
+  DASHBOARD: 0, CALENDAR: 2, NOTIFICATIONS: 3, GLOBAL_CHATBOT: 1,
+  COLLABORATORS: 0, ANNOUNCEMENTS: 4, COMPANY_PROFILE: 5, COMPANY_RELATIONSHIPS: 1,
+  ENTERPRISE_INVITATIONS: 3, ENTERPRISE_ACTIVITIES: 2, ENTERPRISE_MODULES_SUBSCRIPTION: 0,
+  ENTERPRISE_ADMINISTRATION: 1, RELATIONSHIP_BENEFITS: 3, SUBSCRIPTION: 3,
+  PROFILE: 0, SETTINGS: 1, SUPPORT: 2, DTSC_ACTIVITIES: 5, DTSC_INTERNAL_ADMIN: 4,
+};
+function launcherTone(code: string) {
+  const fallback = Array.from(code).reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % LAUNCHER_TONES.length, 0);
+  return LAUNCHER_TONES[STANDARD_TONES[code] ?? fallback];
+}
+
 function iconForCard(item: ModuleNavigationCard): LucideIcon {
   const registryIcon = item.icon?.trim().toLowerCase().replace(/_/g, "-");
   if (registryIcon && ICONS[registryIcon]) return ICONS[registryIcon];
   const code = item.code.toUpperCase();
+  if (STANDARD_ICONS[code]) return STANDARD_ICONS[code];
   if (/HEALTH|PATIENT|CONSULT|MEDICAL|LAB/.test(code)) return HeartPulse;
   if (/PHARM|DRUG|MEDICINE/.test(code)) return Pill;
   if (/EDUCATION|COURSE|STUDENT/.test(code)) return GraduationCap;
@@ -98,11 +137,13 @@ export function ModuleNavigationGrid({
   ariaLabel,
   locale,
   className,
+  variant = "card",
 }: {
   items: readonly ModuleNavigationCard[];
   ariaLabel: string;
   locale?: string | null;
   className?: string;
+  variant?: "card" | "launcher";
 }) {
   const pathname = usePathname();
   const english = locale === "en";
@@ -129,12 +170,33 @@ export function ModuleNavigationGrid({
   return (
     <nav
       data-module-navigation-grid
+      data-module-navigation-variant={variant}
       aria-label={ariaLabel}
-      className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3", className)}
+      className={cn("grid min-w-0 max-w-full", variant === "launcher" ? "grid-cols-3 gap-x-2 gap-y-3 min-[360px]:grid-cols-4 sm:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8" : "grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3", className)}
     >
       {items.map((item) => {
         const Icon = iconForCard(item);
         const pending = pendingCode === item.code;
+        if (variant === "launcher") return (
+          <Link
+            key={item.code}
+            href={item.href}
+            title={item.description}
+            data-module-navigation-card={item.code}
+            data-enterprise-module-code={item.code}
+            aria-label={`${english ? "Open" : "Ouvrir"} ${item.label}`}
+            aria-busy={pending}
+            onClick={(event) => onNavigate(event, item.code)}
+            className="group flex min-h-11 min-w-0 max-w-full flex-col items-center gap-1.5 rounded-xl px-1 py-1.5 text-center transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 active:bg-dtsc-soft motion-reduce:transition-none"
+          >
+            <span data-module-launcher-icon className={cn("relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border sm:h-14 sm:w-14", launcherTone(item.code))}>
+              {pending ? <LoaderCircle className="h-6 w-6 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Icon className="h-6 w-6" aria-hidden="true" />}
+            </span>
+            <span className="w-full min-w-0 break-words [overflow-wrap:anywhere] text-xs font-semibold leading-4 text-dtsc-ink">{item.label}</span>
+            {item.status === "BETA" ? <span className="text-[10px] font-semibold text-dtsc-muted">Beta</span> : null}
+            {pending ? <span role="status" className="w-full min-w-0 break-words text-[10px] leading-4 text-dtsc-muted" aria-live="polite">{slow ? english ? "Still loading…" : "Chargement prolongé…" : english ? "Opening…" : "Ouverture…"}</span> : null}
+          </Link>
+        );
         return (
           <Link
             key={item.code}

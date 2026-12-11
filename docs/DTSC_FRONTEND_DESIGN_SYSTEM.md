@@ -75,3 +75,6 @@ Tout contrôle interactif possède un nom accessible, un focus visible et une ci
 
 ### D2-07 — Contrôle de contribution
 Toute évolution concernée doit documenter les primitives/sources réutilisées, l'impact sur D2-01 à D2-06, les exclusions motivées, les tests et preuves. Tests unitaires, intégration API/DB, UI, exports, RBAC/entitlements, isolation, performance, non-régression et OWNER_E2E selon le scope ; jamais déclarer une preuve sans exécution. Toute évolution de ce standard se fait par PR revue et changelog, sans duplication de contrat. Pour une anomalie financière, intégrité avant présentation.
+
+### Navigation par icônes (#1264)
+Le lanceur des modules autorisés peut utiliser des accents chromatiques décoratifs stables sur les icônes uniquement, avec libellé explicite et contraste clair/sombre. Ces accents ne représentent ni statut, ni permission, ni priorité; les surfaces de sections restent neutres. Les panneaux métier RH gardent leurs règles propres. Les sous-groupes du hub sont toujours visibles, séparés par des lignes; aucune case vide ni accordéon. Les sections plein écran disposent d'une action Retour locale accessible dans un dock inférieur mobile avec safe area, sans modifier l'autorité de la navigation ni les actions métier.

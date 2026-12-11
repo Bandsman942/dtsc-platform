@@ -288,9 +288,9 @@ export function ModuleSection({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={cn("fixed inset-0 z-[80] min-w-0 max-w-full overflow-y-auto bg-dtsc-page", className)}
+        className={cn("fixed inset-0 z-[80] flex min-w-0 max-w-full flex-col overflow-y-auto bg-dtsc-page", className)}
       >
-        <div className="sticky top-0 z-20 border-b border-dtsc-border bg-dtsc-surface/95 px-4 py-2.5 shadow-sm backdrop-blur-xl sm:px-6 lg:px-8">
+        <div data-workspace-section-return-dock className="sticky bottom-0 z-20 order-last shrink-0 border-t border-dtsc-border bg-dtsc-surface px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] shadow-sm sm:px-6 lg:top-0 lg:bottom-auto lg:order-first lg:border-t-0 lg:border-b lg:px-8 lg:py-2.5">
           <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
             <button type="button" data-workspace-section-back onClick={closeWorkspace} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-black text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 active:translate-y-px">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -299,7 +299,7 @@ export function ModuleSection({
             {action ? <div data-responsive-actions>{action}</div> : null}
           </div>
         </div>
-        <div className="mx-auto w-full min-w-0 max-w-[1600px] px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pt-5">
+        <div className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 pb-8 pt-[calc(1rem+env(safe-area-inset-top,0px))] sm:px-6 lg:px-8 lg:pt-5">
           <div data-workspace-section-header className="mb-6 min-w-0 border-l-[3px] border-cyan-500 pl-4">
             <div className="flex min-w-0 flex-wrap items-baseline gap-2.5 sm:flex-nowrap">
               <h2 id={titleId} className="min-w-0 break-words text-xl font-black tracking-[-0.02em] text-dtsc-ink sm:text-2xl">{title}</h2>
