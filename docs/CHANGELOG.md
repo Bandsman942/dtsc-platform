@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 24 candidat)
+
+- Éditeur visuel restreint et aperçu des versions structurées, format canonique explicite, export partiellement formaté ; migration additive et QA. Correction CI préalable sur le prédicat de test et type nullable. Certification requise.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 23 complément)
 
 - Suivi des demandes et validations liées, états canoniques en lecture seule dans la coordination et l'IA avec droits indépendants et limites explicites. QA et documentation ; CI requise.

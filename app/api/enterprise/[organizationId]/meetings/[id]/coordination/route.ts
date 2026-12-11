@@ -63,7 +63,7 @@ export async function GET(req: Request, { params }: Params) {
     try {
       const document = { id: version.id, revision: version.versionNumber, title, content, createdAt: version.publishedAt.toISOString() };
       const header = english ? "DTSC Platform · Meetings" : "DTSC Platform · Réunions";
-      const bytes = exportFormat === "pdf" ? renderArtifactPdfBytes({ ...document, header }) : zipStore(artifactDocxEntries(document, { literalText: true, header }));
+      const bytes = exportFormat === "pdf" ? renderArtifactPdfBytes({ ...document, header, structuredText:version.contentFormat==="FORMATTED" }) : zipStore(artifactDocxEntries(document, { literalText: version.contentFormat!=="FORMATTED", header }));
       await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_MINUTES_EXPORTED", entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, version: version.versionNumber, format: exportFormat } });
       await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, meetingId: id, domain: "meeting-minutes-export", version: version.versionNumber, format: exportFormat } });
       return new NextResponse(new Uint8Array(bytes).buffer, { headers: { "Content-Type": exportFormat === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename="meeting-minutes-v${version.versionNumber}.${exportFormat}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });

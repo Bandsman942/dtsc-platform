@@ -141,7 +141,7 @@ function meetingChecks() {
   requireText("lib/enterprise/core-v2/meeting-private-note-http.ts", ["private, no-store", "isSameOriginRequest", "privateMeetingNoteSchema"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["handlePrivateMeetingNote", 'surface.has("privateNote")']);
   requireText("components/enterprise/core-v2/meeting-private-note-panel.tsx", ["coordination?privateNote=1"]);
-  requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["MeetingPrivateNotePanel", "meetingMinutesTemplate", "insertTemplate", "maxLength={40000}","data-meeting-media-attendance"]);
+  requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["MeetingPrivateNotePanel", "meetingMinutesTemplate", "insertTemplate", "MeetingMinutesEditor","data-meeting-media-attendance"]);
   requireText("lib/enterprise/core-v2/meeting-media-webhook.ts",["timingSafeEqual","sha256","recordMeetingMediaFact","skipDuplicates"]);
   requireText("lib/enterprise/core-v2/meeting-media-attendance.ts",["VERIFIED_PROVIDER_EVENTS","OPEN_OR_MISSING_LEAVE","scope.viewerUserId===scope.organizerUserId"]);
   requireNoText("lib/standard-work-coordination/meeting-coordination.ts", ["enterpriseMeetingPrivateNote"]);
@@ -305,3 +305,5 @@ if (failures.length) {
 }
 
 console.log(`QA coordination du travail réussie (${scope}).`);
+
+requireText("components/enterprise/core-v2/meeting-minutes-editor.tsx",["RichTextEditor","richClipboardToText(html,document,40000)","maxLength={40000}","CollaborationFormattedText","onInvalid"]);

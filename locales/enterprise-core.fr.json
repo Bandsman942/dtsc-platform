@@ -452,5 +452,14 @@
   "meetings.followUpRequests.title": "Demandes et validations de suivi",
   "meetings.followUpRequests.help": "États réels des demandes issues des décisions et validations accessibles selon vos droits. Une liste vide ne prouve pas l’absence de demande ou de validation.",
   "meetings.followUpRequests.empty": "Aucune demande visible dans ce périmètre.",
-  "meetings.followUpRequests.approval": "Validation"
+  "meetings.followUpRequests.approval": "Validation",
+  "meetings.editor.title": "Modes de rédaction du compte rendu",
+  "meetings.editor.source": "Texte source",
+  "meetings.editor.visual": "Édition visuelle",
+  "meetings.editor.preview": "Aperçu",
+  "meetings.editor.format": "Mise en forme structurée",
+  "meetings.editor.lossless": "Le texte ne peut pas être converti sans modification. Restez en mode source.",
+  "meetings.editor.invalid": "Cette mise en forme ne peut pas être conservée ou dépasse 40 000 caractères. Corrigez-la ou revenez au dernier texte valide.",
+  "meetings.editor.recover": "Revenir au dernier texte valide",
+  "meetings.editor.exportHelp": "Les titres et certaines mises en forme sont interprétés dans les exports. Les marques non prises en charge restent en texte ; le document source est conservé."
 }

@@ -452,5 +452,14 @@
   "meetings.followUpRequests.title": "Follow-up requests and approvals",
   "meetings.followUpRequests.help": "Live statuses of requests arising from decisions and approvals visible under your permissions. An empty list does not prove no request or approval exists.",
   "meetings.followUpRequests.empty": "No visible requests in this scope.",
-  "meetings.followUpRequests.approval": "Approval"
+  "meetings.followUpRequests.approval": "Approval",
+  "meetings.editor.title": "Meeting minutes editing modes",
+  "meetings.editor.source": "Source text",
+  "meetings.editor.visual": "Visual editing",
+  "meetings.editor.preview": "Preview",
+  "meetings.editor.format": "Structured formatting",
+  "meetings.editor.lossless": "The text cannot be converted without changes. Continue in source mode.",
+  "meetings.editor.invalid": "This formatting cannot be preserved or exceeds 40,000 characters. Correct it or return to the last valid text.",
+  "meetings.editor.recover": "Return to last valid text",
+  "meetings.editor.exportHelp": "Headings and some formatting are rendered in exports. Unsupported marks remain literal; the source document is preserved."
 }

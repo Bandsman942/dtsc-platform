@@ -5,7 +5,8 @@ const INLINE = new Set(["SPAN", "B", "STRONG", "I", "EM", "U", "S", "STRIKE", "D
 const BLOCKS = new Set(["P", "DIV", "SECTION", "ARTICLE", "BODY", "H1", "H2", "H3", "BLOCKQUOTE"]);
 const MAX_HTML = 100_000;
 
-export function richClipboardToText(html: string, doc: Document): string | null {
+export function richClipboardToText(html: string, doc: Document, maxLength: number = COLLABORATION_TEXT_LIMIT): string | null {
+  const limit=Math.min(40000,Math.max(1,Math.trunc(maxLength)||COLLABORATION_TEXT_LIMIT));
   if (!html || html.length > MAX_HTML) return null;
   // A template is inert: never insert clipboard elements into the document.
   const template = doc.createElement("template");
@@ -87,7 +88,7 @@ export function richClipboardToText(html: string, doc: Document): string | null 
     return BLOCKS.has(tag) ? "\n\n" + text.trim() + "\n\n" : text;
   }
   const result = children(template.content, 0).trim().replace(/\n{3,}/g, "\n\n");
-  return supported && result && result.length <= COLLABORATION_TEXT_LIMIT ? result : null;
+  return supported && result && result.length <= limit ? result : null;
 }
 
 const COLOR_HEX: Record<CollaborationColor, string> = {blue:"#1d4ed8",green:"#047857",red:"#b91c1c",amber:"#b45309",violet:"#6d28d9"};

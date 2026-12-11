@@ -26,7 +26,7 @@ const {processMeetingReminders}=load("@/lib/enterprise/core-v2/meeting-reminders
 const {operateMeetingDraft}=load("@/lib/enterprise/core-v2/meeting-drafts");
 const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting, createEnterpriseMeetingDecision, createTaskFromMeetingDecision,createRequestFromMeetingDecision } = load("@/lib/enterprise/core-v2/service");
 const { controlLiveKitMeetingRoom } = load("@/lib/livekit-service");
-const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
+const { applyMeetingCoordinationAction, loadMeetingCoordination,meetingCoordinationActionSchema } = load("@/lib/standard-work-coordination/meeting-coordination");
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
 const code = (expected) => (error) => error?.code === expected;
 const tag = randomUUID();
@@ -127,6 +127,8 @@ try {
   await transitionEnterpriseMeeting({organizationId:org.id,meetingId:reminderMeeting.id,actorUserId:host.id,revision:movedReminder.revision,action:"CANCEL"});
   assert.equal(await prisma.enterpriseWorkReminder.count({where:{...reminderScope,status:"CANCELLED"}}),1);
   await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,id:reminderMeeting.id}});
+  assert.equal(meetingCoordinationActionSchema.safeParse({action:"SAVE_MINUTES",content:"QA format",contentFormat:"HTML",publish:false}).success,false);
+  assert.equal(meetingCoordinationActionSchema.safeParse({action:"SAVE_MINUTES",content:"# QA heading",contentFormat:"FORMATTED",publish:false}).success,true);
   const draftScope={organizationId:org.id,session:{activeContext:"ORGANIZATION",activeOrganizationId:org.id,userId:host.id}};
   const draftPayload={title:"QA private preparation",agenda:"Private QA text",startAt:"",endAt:"",locationMode:"PHYSICAL",conferenceMode:"",physicalLocation:"",meetingLink:"",departmentId:"",collaborationGroupId:"",newGroupName:"",reminderMinutes:0,recurrenceFrequency:"",recurrenceInterval:1,recurrenceCount:2,participants:[]};
   const privateDraft=(await operateMeetingDraft(draftScope,{action:"SAVE",payload:draftPayload})).draft;

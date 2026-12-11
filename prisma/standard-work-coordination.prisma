@@ -123,6 +123,7 @@ model EnterpriseMeetingMinutesVersion {
   meetingId         String
   versionNumber     Int
   content           String
+  contentFormat     String   @default("PLAIN")
   attendeeUserIds   Json?
   absentUserIds     Json?
   status            String   @default("DRAFT")

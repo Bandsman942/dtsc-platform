@@ -1,6 +1,8 @@
 "use client";
 import { meetingMinutesTemplate, type MeetingMinutesTemplate } from "@/lib/enterprise/core-v2/meeting-minutes-templates";
 
+import { MeetingMinutesEditor,type MinutesFormat } from "@/components/enterprise/core-v2/meeting-minutes-editor";
+import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 import { MeetingMinutesExportActions } from "@/components/enterprise/core-v2/meeting-minutes-export-actions";
 import { MeetingPrivateNotePanel } from "@/components/enterprise/core-v2/meeting-private-note-panel";
 
@@ -17,7 +19,7 @@ import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-
 
 type MeetingCoordination = {
   agendaItems: Array<{ id: string; title: string; description: string | null; ownerUserId: string | null; durationMinutes: number | null; status: string; position: number }>;
-  minutesVersions: Array<{ id: string; versionNumber: number; content: string; status: string; createdAt: string; publishedAt: string | null; attendeeUserIds?: unknown; absentUserIds?: unknown }>;
+  minutesVersions: Array<{ id: string; versionNumber: number; content: string; contentFormat?:MinutesFormat; status: string; createdAt: string; publishedAt: string | null; attendeeUserIds?: unknown; absentUserIds?: unknown }>;
   actions: Array<{ id: string; taskId: string; agendaItemId: string | null; createdAt: string; task: { title: string; status: string; priority: string; dueAt: string | null; completedAt: string | null } }>;
   actionsTruncated: boolean;
   requestFollowUps?:{rows:Array<{id:string;title:string;status:string;priority:string;dueAt:string|null;approvals:Array<{id:string;status:string;requestedAt:string;decidedAt:string|null}>|null}>;truncated:boolean;approvalsTruncated:boolean}|null;
@@ -42,6 +44,9 @@ type MeetingCoordinationResponse = {
 export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, members, locale, onChanged }: { organizationId: string; meetingId: string; groupId?: string; members: EnterpriseChoice[]; locale?: string | null; onChanged?: () => void }) {
   const [data, setData] = useState<MeetingCoordinationResponse | null>(null);
   const [minutes, setMinutes] = useState("");
+  const [minutesFormat,setMinutesFormat]=useState<MinutesFormat>("PLAIN");
+  const [editorInvalid,setEditorInvalid]=useState(false);
+  const [editorRevision,setEditorRevision]=useState(0);
   const [expectedVersion, setExpectedVersion] = useState(0);
   const pendingSave = useRef<{ signature: string; key: string } | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
@@ -62,6 +67,7 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
       setData(body);
       const latest = body.coordination.minutesVersions[0];
       setMinutes(latest?.content || "");
+      setMinutesFormat(latest?.contentFormat==="FORMATTED"?"FORMATTED":"PLAIN");setEditorInvalid(false);setEditorRevision(value=>value+1);
       setExpectedVersion(latest?.versionNumber || 0);
       pendingSave.current = null;
       setSelectedVersionId(null);
@@ -112,15 +118,16 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
   }
 
   function insertTemplate(kind: MeetingMinutesTemplate) {
-    if (!data?.capabilities.canSaveMinutes || submitting) return;
+    if (!data?.capabilities.canSaveMinutes || submitting || editorInvalid) return;
+    setEditorRevision(value=>value+1);
     const addition = meetingMinutesTemplate(kind, locale, data.coordination.agendaItems);
     setMinutes(current => { const combined = current.trim() ? current + "\n\n" + addition : addition; return combined.length <= 40000 ? combined : current; });
   }
 
   async function saveMinutes(publish: boolean) {
-    if (!data || !minutes.trim()) return;
+    if (!data || !minutes.trim() || editorInvalid) return;
     const participantIds = [...new Set([data.meeting.organizerUserId, ...data.meeting.participants.map((participant) => participant.userId)])];
-    const payload = { action: "SAVE_MINUTES", content: minutes, attendeeUserIds: participantIds.filter((id) => attendance[id] === "PRESENT"), absentUserIds: participantIds.filter((id) => attendance[id] === "ABSENT"), publish, expectedVersion };
+    const payload = { action: "SAVE_MINUTES", content: minutes, contentFormat:minutesFormat, attendeeUserIds: participantIds.filter((id) => attendance[id] === "PRESENT"), absentUserIds: participantIds.filter((id) => attendance[id] === "ABSENT"), publish, expectedVersion };
     const signature = JSON.stringify([endpoint, payload]);
     if (pendingSave.current?.signature !== signature) pendingSave.current = { signature, key: crypto.randomUUID() };
     if (await mutate({ ...payload, requestKey: pendingSave.current.key })) pendingSave.current = null;
@@ -149,15 +156,15 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
     <section className="grid gap-3 border-t border-dtsc-border pt-4">
       <h4 className="flex items-center gap-2 font-black text-dtsc-ink"><FileText className="h-4 w-4" />{enterpriseCoreT(locale, "meetings.coordination.versioned.minutes")}</h4>
       {versionConflict ? <div role="alert" className="grid gap-2 rounded-lg border border-amber-300 p-3"><p className="text-sm">{enterpriseCoreT(locale,"meetings.versions.conflict")}</p><Button type="button" variant="outline" onClick={() => void load()}>{enterpriseCoreT(locale,"meetings.versions.reload")}</Button></div> : null}
-      {data.capabilities.canSaveMinutes ? <div className="grid gap-1"><p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.templates.help")}</p><div className="flex flex-wrap gap-2">{(["STANDARD","DECISIONS","FOLLOW_UP"] as const).map(kind => <Button key={kind} type="button" size="sm" variant="outline" disabled={submitting || minutes.length + meetingMinutesTemplate(kind,locale,data.coordination.agendaItems).length + 2 > 40000} onClick={() => insertTemplate(kind)}>{enterpriseCoreT(locale,`meetings.templates.${kind}`)}</Button>)}</div></div> : null}
-      <textarea maxLength={40000} value={minutes} onChange={(event) => setMinutes(event.target.value)} disabled={!data.capabilities.canSaveMinutes || submitting} aria-invalid={data.capabilities.canSaveMinutes && !minutes.trim()} className="min-h-44 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm disabled:opacity-60" placeholder={enterpriseCoreT(locale, "meetings.coordination.meeting.minutes.decisions.and.context")} />
+      {data.capabilities.canSaveMinutes ? <div className="grid gap-1"><p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.templates.help")}</p><div className="flex flex-wrap gap-2">{(["STANDARD","DECISIONS","FOLLOW_UP"] as const).map(kind => <Button key={kind} type="button" size="sm" variant="outline" disabled={submitting || editorInvalid || minutes.length + meetingMinutesTemplate(kind,locale,data.coordination.agendaItems).length + 2 > 40000} onClick={() => insertTemplate(kind)}>{enterpriseCoreT(locale,`meetings.templates.${kind}`)}</Button>)}</div></div> : null}
+      <MeetingMinutesEditor key={editorRevision} content={minutes} format={minutesFormat} locale={locale} disabled={!data.capabilities.canSaveMinutes||submitting} onChange={setMinutes} onFormat={setMinutesFormat} onInvalid={setEditorInvalid}/>
       {data.capabilities.canSaveMinutes ? <p className="text-xs text-dtsc-muted text-right" aria-live="polite">{minutes.length.toLocaleString()} / 40 000</p> : null}
       {data.capabilities.canSaveMinutes ? <div className="grid gap-2">
         <h5 className="font-semibold">{enterpriseCoreT(locale, "meetings.attendance.title")}</h5>
         {[...new Set([data.meeting.organizerUserId, ...data.meeting.participants.map((participant) => participant.userId)])].map((id) => <label key={id} className="grid min-w-0 gap-1 sm:grid-cols-2 sm:items-center"><span className="break-words">{members.find((member) => member.id === id)?.label || enterpriseCoreT(locale, "meetings.attendance.unknownMember")}</span><select value={attendance[id] || ""} disabled={submitting} onChange={(event) => { const next = event.target.value; setAttendance((current) => { const copy = { ...current }; if (next === "PRESENT" || next === "ABSENT") copy[id] = next; else delete copy[id]; return copy; }); }} className="h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm"><option value="">{enterpriseCoreT(locale, "meetings.attendance.unknown")}</option><option value="PRESENT">{enterpriseCoreT(locale, "meetings.attendance.present")}</option><option value="ABSENT">{enterpriseCoreT(locale, "meetings.attendance.absent")}</option></select></label>)}
       </div> : null}
-      {data.capabilities.canSaveMinutes ? <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={submitting || versionConflict || !minutes.trim()} onClick={() => void saveMinutes(false)}>{enterpriseCoreT(locale, "meetings.coordination.save.draft.version")}</Button>{data.capabilities.canPublishMinutes ? <Button type="button" disabled={submitting || versionConflict || !minutes.trim()} onClick={() => void saveMinutes(true)} className="bg-dtsc-blue text-white">{enterpriseCoreT(locale, "meetings.coordination.publish.minutes")}</Button> : null}</div> : null}
-      <div className="grid gap-2">{data.coordination.minutesVersions.map((version) => <div key={version.id} className="rounded-xl border border-dtsc-border p-3 text-sm"><div className="flex flex-wrap items-center gap-2"><StatusBadge>v{version.versionNumber}</StatusBadge><StatusBadge>{coreStatusLabel(locale, version.status)}</StatusBadge><span className="text-dtsc-muted">{coreFormatEnterpriseDate(version.createdAt, locale)}</span><Button type="button" size="sm" variant="outline" aria-expanded={selectedVersionId === version.id} onClick={() => setSelectedVersionId(selectedVersionId === version.id ? null : version.id)}>{enterpriseCoreT(locale,selectedVersionId === version.id ? "meetings.versions.hide" : "meetings.versions.view")}</Button></div>{selectedVersionId === version.id ? <p className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words">{version.content}</p> : null}{version.status === "PUBLISHED" && version.publishedAt ? <MeetingMinutesExportActions organizationId={organizationId} meetingId={meetingId} groupId={groupId} version={version.versionNumber} locale={locale} /> : null}</div>)}</div>
+      {data.capabilities.canSaveMinutes ? <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={submitting || editorInvalid || versionConflict || !minutes.trim()} onClick={() => void saveMinutes(false)}>{enterpriseCoreT(locale, "meetings.coordination.save.draft.version")}</Button>{data.capabilities.canPublishMinutes ? <Button type="button" disabled={submitting || editorInvalid || versionConflict || !minutes.trim()} onClick={() => void saveMinutes(true)} className="bg-dtsc-blue text-white">{enterpriseCoreT(locale, "meetings.coordination.publish.minutes")}</Button> : null}</div> : null}
+      <div className="grid gap-2">{data.coordination.minutesVersions.map((version) => <div key={version.id} className="rounded-xl border border-dtsc-border p-3 text-sm"><div className="flex flex-wrap items-center gap-2"><StatusBadge>v{version.versionNumber}</StatusBadge><StatusBadge>{coreStatusLabel(locale, version.status)}</StatusBadge><span className="text-dtsc-muted">{coreFormatEnterpriseDate(version.createdAt, locale)}</span><Button type="button" size="sm" variant="outline" aria-expanded={selectedVersionId === version.id} onClick={() => setSelectedVersionId(selectedVersionId === version.id ? null : version.id)}>{enterpriseCoreT(locale,selectedVersionId === version.id ? "meetings.versions.hide" : "meetings.versions.view")}</Button></div>{selectedVersionId === version.id ? <div className="mt-2 max-h-64 overflow-y-auto">{version.contentFormat==="FORMATTED"?<CollaborationFormattedText content={version.content}/>:<p className="whitespace-pre-wrap break-words">{version.content}</p>}</div> : null}{version.status === "PUBLISHED" && version.publishedAt ? <MeetingMinutesExportActions organizationId={organizationId} meetingId={meetingId} groupId={groupId} version={version.versionNumber} locale={locale} /> : null}</div>)}</div>
     </section>
 
     {data.coordination.requestFollowUps?<section className="grid gap-2 border-t border-dtsc-border pt-4">
