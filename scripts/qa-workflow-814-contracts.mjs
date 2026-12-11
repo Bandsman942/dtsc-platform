@@ -35,7 +35,12 @@ const { workflowReadinessMessage } = load("@/lib/enterprise/workflows/readiness-
 const { createWorkflowFromTemplate } = load("@/lib/enterprise/workflows/definitions");
 const supported = ["EnterpriseTask", "EnterpriseRequest", "EnterpriseMeeting", "EnterprisePurchase", "EnterpriseBudget", "EnterpriseExpense"];
 const enabled = templates.map((template) => template.code);
-assert.equal(templates.length, 9);
+assert.equal(templates.length, 10);
+const minutesTemplate=templates.find(t=>t.code==="MEETING_MINUTES_INDEPENDENT_REVIEW");
+assert.ok(minutesTemplate&&compatibility(minutesTemplate).ready);
+assert.equal(readiness({...minutesTemplate,triggerType:"MANUAL"},minutesTemplate.version).ready,false);
+assert.equal(readiness({...minutesTemplate,allowManualStart:true},minutesTemplate.version).ready,false);
+assert.equal(readiness(minutesTemplate,{...minutesTemplate.version,transitions:minutesTemplate.version.transitions.filter(t=>t.outcome!=="APPROVED")}).ready,false);
 for (const template of templates) {
   const result = compatibility(template);
   assert.equal(result.ready, enabled.includes(template.code), `${template.code}: ${JSON.stringify(result.blockers)}`);

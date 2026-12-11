@@ -4,6 +4,7 @@ import { meetingMinutesTemplate, type MeetingMinutesTemplate } from "@/lib/enter
 import { MeetingMinutesEditor,type MinutesFormat } from "@/components/enterprise/core-v2/meeting-minutes-editor";
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 import { MeetingMinutesExportActions } from "@/components/enterprise/core-v2/meeting-minutes-export-actions";
+import { MeetingMinutesReviewPanel } from "@/components/enterprise/core-v2/meeting-minutes-review-panel";
 import { MeetingStudioReferencesPanel } from "@/components/enterprise/core-v2/meeting-studio-references-panel";
 import { MeetingPrivateNotePanel } from "@/components/enterprise/core-v2/meeting-private-note-panel";
 
@@ -156,6 +157,7 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
       <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.ai.help")}</p>
       <Link href={meetingAssistantDeepLink(meetingId)} className="w-fit max-w-full break-words rounded-lg border border-dtsc-border px-3 py-2 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2">{enterpriseCoreT(locale,"meetings.ai.open")}</Link>
     </section>:null}
+    {data.meeting.status==="COMPLETED"?<MeetingMinutesReviewPanel key={endpoint} endpoint={endpoint} locale={locale} members={displayMembers} draftKey={data.coordination.minutesVersions[0]?.id||""}/>:null}
     {data.capabilities.canUseMeetingAssistant?<MeetingStudioReferencesPanel key={endpoint} endpoint={endpoint} locale={locale}/>:null}
     {data.coordination.meetingDocuments?<section data-meeting-linked-documents className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 border-t border-dtsc-border pt-4">
       <h4 className="flex items-center gap-2 font-semibold"><FileText aria-hidden="true" className="h-4 w-4"/>{enterpriseCoreT(locale,"meetings.documents.title")}</h4>

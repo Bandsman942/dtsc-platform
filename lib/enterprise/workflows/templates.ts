@@ -212,6 +212,24 @@ export const ENTERPRISE_WORKFLOW_TEMPLATES: readonly EnterpriseWorkflowTemplate[
   approvalTemplate({ code: "BUDGET_APPROVAL", nameFr: "Validation de budget", nameEn: "Budget approval", descriptionFr: "Validation d’un budget et notification de son créateur.", descriptionEn: "Budget approval and creator notification.", entityType: "EnterpriseBudget", eventType: "ENTERPRISE_BUDGET_SUBMITTED", targetUrl: "/enterprise-modules/FINANCE_BUDGETS" }),
   approvalTemplate({ code: "EXPENSE_APPROVAL", nameFr: "Validation de dépense", nameEn: "Expense approval", descriptionFr: "Validation d’une dépense et notification du demandeur.", descriptionEn: "Expense approval and requester notification.", entityType: "EnterpriseExpense", eventType: "ENTERPRISE_EXPENSE_SUBMITTED", targetUrl: "/enterprise-modules/FINANCE_BUDGETS" }),
   ...financeTemplates,
+  {
+    code:"MEETING_MINUTES_INDEPENDENT_REVIEW",
+    nameFr:"Compte rendu — revue indépendante",nameEn:"Minutes — independent review",
+    descriptionFr:"Revue du brouillon exact par un validateur indépendant invité. Publication humaine séparée.",
+    descriptionEn:"Review an exact saved draft by an independent invited reviewer. Publication remains separate.",
+    triggerEntityType:"EnterpriseMeetingMinutesVersion",triggerEventType:"ENTERPRISE_MEETING_MINUTES_SUBMITTED",
+    version:{steps:[
+      {code:"START",name:"Soumission",stepType:"START",position:0,configuration:{}},
+      {code:"REVIEW",name:"Revue indépendante",stepType:"CREATE_APPROVAL",position:1,configuration:{assignment:{strategy:"DEPARTMENT_MANAGER"},titleTemplate:"Revue de {{entity.reference}}"}},
+      {code:"END_APPROVED",name:"Revue approuvée",stepType:"END",position:2,configuration:{outcome:"COMPLETED"}},
+      {code:"END_REJECTED",name:"Revue rejetée",stepType:"END",position:3,configuration:{outcome:"REJECTED"}}
+    ],transitions:[
+      {fromStepCode:"START",toStepCode:"REVIEW",outcome:"DEFAULT",priority:0},
+      {fromStepCode:"REVIEW",toStepCode:"END_APPROVED",outcome:"APPROVED",priority:0},
+      {fromStepCode:"REVIEW",toStepCode:"END_REJECTED",outcome:"REJECTED",priority:0},
+      {fromStepCode:"REVIEW",toStepCode:"END_REJECTED",outcome:"CANCELLED",priority:1}
+    ]}
+  },
 ];
 
 export function getEnterpriseWorkflowTemplate(code: string) {

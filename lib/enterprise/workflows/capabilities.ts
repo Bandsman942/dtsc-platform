@@ -8,7 +8,7 @@ import { validateTemplatePlaceholders } from "@/lib/enterprise/workflows/templat
 import type { EnterpriseWorkflowTemplate } from "@/lib/enterprise/workflows/templates";
 import { workflowVersionSchema, type WorkflowVersionInput } from "@/lib/enterprise/workflows/validators";
 
-type Source = { triggerEntityType: string | null; triggerEventType: string | null };
+type Source = { triggerEntityType: string | null; triggerEventType: string | null; triggerType?:string; allowManualStart?:boolean };
 
 // Used both by the catalogue and publication. Capabilities are the actual adapter
 // methods/allowlists, never a second list of supposedly supported finance actions.
@@ -34,7 +34,7 @@ export function getWorkflowContractReadiness(source: Source, input: WorkflowVers
         const routes=starts.length===1&&reviews.length===1&&approved&&rejected?[
           [starts[0].code,review.code,"DEFAULT"],[review.code,approved.code,"APPROVED"],[review.code,rejected.code,"REJECTED"],[review.code,rejected.code,"CANCELLED"]
         ]:[];
-        if(source.triggerEventType!=="ENTERPRISE_MEETING_MINUTES_SUBMITTED"||input.steps.length!==4||ends.length!==2||routes.length!==4||input.transitions.length!==4||!routes.every(([from,to,outcome])=>input.transitions.some(edge=>edge.fromStepCode===from&&edge.toStepCode===to&&(edge.outcome||"DEFAULT")===outcome&&!edge.condition))||!review||review.stepType!=="CREATE_APPROVAL"||!["SPECIFIC_USER","DEPARTMENT_MANAGER"].includes(review.configuration.assignment.strategy)||review.configuration.canonicalApprovalTarget)add("INVALID_TYPED_CONFIGURATION");
+        if((source.triggerType!==undefined&&source.triggerType!=="DOMAIN_EVENT")||source.allowManualStart===true||source.triggerEventType!=="ENTERPRISE_MEETING_MINUTES_SUBMITTED"||input.steps.length!==4||ends.length!==2||routes.length!==4||input.transitions.length!==4||!routes.every(([from,to,outcome])=>input.transitions.some(edge=>edge.fromStepCode===from&&edge.toStepCode===to&&(edge.outcome||"DEFAULT")===outcome&&!edge.condition))||!review||review.stepType!=="CREATE_APPROVAL"||!["SPECIFIC_USER","DEPARTMENT_MANAGER"].includes(review.configuration.assignment.strategy)||review.configuration.canonicalApprovalTarget)add("INVALID_TYPED_CONFIGURATION");
       }
       const condition = (value: NonNullable<WorkflowVersionInput["transitions"][number]["condition"]>, stepCode: string) => {
         const invalid = workflowConditionError(adapter, value);
