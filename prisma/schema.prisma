@@ -163,6 +163,7 @@ model User {
   receivedCollaborationContactRequests CollaborationContactRequest[]      @relation("CollaborationContactTarget")
   collaborationGroupMessages            CollaborationGroupMessage[]
   collaborationGroupMessageReads        CollaborationGroupMessageRead[]
+  collaborationMessageDeliveries        CollaborationMessageDelivery[]
   collaborationMessageMentions          CollaborationMessageMention[]
   sharedConversationSnapshots           CollaborationSharedConversation[] @relation("SharedConversationSharer")
   collaborationAuditLogs                CollaborationGroupAuditLog[]
@@ -6688,6 +6689,7 @@ model CollaborationGroupMessage {
   sharedConversationSnapshot  CollaborationSharedConversation?
   mentions                    CollaborationMessageMention[]
   reads                       CollaborationGroupMessageRead[]
+  deliveries                  CollaborationMessageDelivery[]
   reactions                   CollaborationMessageReaction[]
   attachments                 CollaborationMessageAttachment[]
   reports                     CollaborationMessageReport[]
@@ -7494,4 +7496,17 @@ model AiGovernanceAlertRule {
   reason          String
   updatedByUserId String
   updatedAt       DateTime @updatedAt
+}
+
+model CollaborationMessageDelivery {
+  id          String @id @default(cuid())
+  messageId   String
+  groupId     String
+  userId      String
+  deliveredAt DateTime @default(now())
+  message     CollaborationGroupMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([groupId, userId, deliveredAt])
 }

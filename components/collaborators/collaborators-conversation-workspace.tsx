@@ -73,6 +73,7 @@ type Group = {
   name: string;
   description?: string | null;
   groupType: string;
+  contextType?: string;
   meetingId?: string | null;
   autoCreated?: boolean;
   status: string;
@@ -126,6 +127,7 @@ type GroupMessage = {
   mentions?: Array<{ mentionedUser: { id: string; name: string; email: string; jobTitle?: string | null } }>;
   mentionAll?: boolean;
   reads?: Array<{ userId: string; readAt: string }>;
+  deliveries?: Array<{ userId: string; deliveredAt: string }>;
   receiptSummary?: { recipientCount: number; deliveredCount: number; readCount: number; allDelivered: boolean; allRead: boolean };
   reactions?: MessageReaction[];
   attachments?: MessageAttachment[];
@@ -183,6 +185,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
   const [editingCustomFilter, setEditingCustomFilter] = useState<CustomFilter | null>(null);
   const [mentionAction, setMentionAction] = useState<MentionAction | null>(null);
   const [messages, setMessages] = useState<GroupMessage[]>([]);
+  const [receiptGroupId, setReceiptGroupId] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -337,10 +340,15 @@ export function CollaboratorsConversationWorkspace(props: Props) {
     const response = await fetch(`/api/collaborators/groups/${groupId}/messages?${params.toString()}`, { cache: "no-store" }).catch(() => null);
     if (epoch !== groupEpochRef.current || activeGroupRef.current !== groupId) return;
     if (!response) { setLoadingOlder(false); return; }
-    const body = await response.json().catch(() => null) as { messages?: GroupMessage[]; nextCursor?: string | null; hasMore?: boolean; firstUnreadMessageId?: string | null } | null;
+    const body = await response.json().catch(() => null) as { messages?: GroupMessage[]; nextCursor?: string | null; hasMore?: boolean; explicitReceipts?: boolean; firstUnreadMessageId?: string | null } | null;
     if (epoch !== groupEpochRef.current || activeGroupRef.current !== groupId) return;
     if (response.ok && body) {
       const incoming = body.messages || [];
+      setReceiptGroupId(body.explicitReceipts ? groupId : null);
+      if (body.explicitReceipts) {
+        const delivered = incoming.filter(m => m.authorId !== currentUserId && !m.deletedAt && m.messageType !== "SYSTEM" && !m.deliveries?.some(r => r.userId === currentUserId)).map(m => m.id);
+        if (delivered.length) void fetch(`/api/collaborators/groups/${groupId}/receipts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delivered }) }).catch(() => undefined);
+      }
       setMessages((current) => cursor
         ? mergeMessages(incoming, current)
         : preserveHistory || historyExpandedRef.current
@@ -356,10 +364,37 @@ export function CollaboratorsConversationWorkspace(props: Props) {
           const element = messageListRef.current;
           if (element) element.scrollTop = previousTop + (element.scrollHeight - previousHeight);
         }));
-      } else setGroups((current) => current.map((group) => group.id === groupId ? { ...group, unreadMessageCount: 0, unreadMentionCount: 0, unreadMentionPreview: null } : group));
+      } else if (!body.explicitReceipts) setGroups((current) => current.map((group) => group.id === groupId ? { ...group, unreadMessageCount: 0, unreadMentionCount: 0, unreadMentionPreview: null } : group));
     }
     setLoadingOlder(false);
-  }, [initialMessageId]);
+  }, [initialMessageId, currentUserId]);
+
+  // A rendered, visible incoming bubble is the read signal; polling or page exit is not.
+  useEffect(() => {
+    if (receiptGroupId !== activeGroupId || !activeGroupId || !messageListRef.current || !("IntersectionObserver" in window)) return;
+    const root = messageListRef.current;
+    const unread = new Set(messages.filter(m => m.authorId !== currentUserId && !m.deletedAt && m.messageType !== "SYSTEM" && !m.reads?.some(r => r.userId === currentUserId)).map(m => m.id));
+    if (!unread.size) return;
+    const seen = new Set<string>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new IntersectionObserver(entries => {
+      if (document.visibilityState !== "visible") return;
+      for (const entry of entries) {
+        const id = entry.target.getAttribute("data-message-id");
+        if (entry.isIntersecting && id && unread.has(id)) seen.add(id);
+      }
+      if (seen.size && !timer) timer = setTimeout(() => {
+        timer = undefined;
+        if (activeGroupRef.current !== activeGroupId || document.visibilityState !== "visible") return;
+        const read = [...seen].slice(0, 50);
+        for (const id of read) seen.delete(id);
+        void fetch(`/api/collaborators/groups/${activeGroupId}/receipts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ read }) })
+          .then(response => { if (response.ok) void refreshGroups(); }).catch(() => undefined);
+      }, 150);
+    }, { root, threshold: 0.01 });
+    for (const node of root.querySelectorAll("[data-message-id]")) if (unread.has(node.getAttribute("data-message-id") || "")) observer.observe(node);
+    return () => { observer.disconnect(); if (timer) clearTimeout(timer); };
+  }, [receiptGroupId, activeGroupId, messages, currentUserId, refreshGroups]);
 
   const loadVoices = useCallback(async (groupId: string) => {
     if (!groupId || activeGroupRef.current !== groupId) return;
@@ -405,6 +440,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
   }, [directOpen, directSearch]);
   useEffect(() => {
     setMessages([]);
+    setReceiptGroupId(null);
     setInitialScrollTarget(null);
     if (!activeGroupId) { setVoices({}); return; }
     setNextCursor(null);
@@ -1005,7 +1041,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
 
   const markConversationClosed = useCallback((groupId: string) => {
     if (!groupId) return;
-    setGroups((current) => current.map((group) => group.id === groupId
+    setGroups((current) => current.map((group) => group.id === groupId && group.contextType !== "CONTACT_GLOBAL"
       ? { ...group, unreadMessageCount: 0, unreadMentionCount: 0, unreadMentionPreview: null }
       : group));
     void fetch(`/api/collaborators/groups/${groupId}/read`, { method: "POST", keepalive: true })

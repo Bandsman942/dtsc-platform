@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isContactDirectGroup } from "@/lib/collaboration-direct-identity";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { assertGroupMemberForSession, markGroupMessagesRead } from "@/lib/collaboration";
@@ -20,6 +21,8 @@ export async function POST(req: Request, { params }: Params) {
   if (!member || member.group.status !== "ACTIVE") return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const limited = await rateLimit(getRateLimitKey(req, `collaboration-read:${session.userId}`), 120, 60 * 60 * 1000);
   if (!limited.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+  // Global contact conversations acknowledge only explicitly displayed messages.
+  if (isContactDirectGroup(member.group)) return NextResponse.json({ ok: true, count: 0, complete: true });
   const cutoff = new Date();
   let count = 0;
   let complete = false;

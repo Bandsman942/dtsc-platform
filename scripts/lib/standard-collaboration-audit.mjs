@@ -32,7 +32,7 @@ const scopes = {
     const collaboration = read("lib/collaboration.ts");
     expect(errors, !page.includes("take: 500"), "Mes collaborateurs ne doit plus charger un annuaire global de 500 utilisateurs");
     expect(errors, service.includes("authorizedCollaboratorIds") && service.includes("organizationMember.findMany"), "Recherche collaborateurs: périmètre autorisé absent");
-    expect(errors, service.includes("resolveDirectConversation") && service.includes("directKey"), "Conversation directe idempotente absente");
+    expect(errors, service.includes("resolveDirectConversation") && service.includes("directKey") && service.includes("contactDirectKey") && service.includes("CONTACT_DIRECT_CONTEXT") && service.includes('status: "ACCEPTED"'), "Conversation directe idempotente et contact accepté absents");
     expect(errors, !collaboration.includes("role === UserRole.ADMIN || member?.role"), "Un rôle global ne doit pas gérer implicitement un groupe");
     return errors;
   },
