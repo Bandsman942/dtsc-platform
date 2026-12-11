@@ -143,6 +143,8 @@ export const enterpriseMeetingCreateSchema = enterpriseMeetingCreateBase.superRe
 });
 
 export const enterpriseMeetingUpdateSchema = z.object({
+  collaborationGroupId: optionalId,
+  newGroupName: optionalText(120),
   revision: z.coerce.number().int().min(1),
   title: z.string().trim().min(3).max(180).optional(),
   agenda: optionalText(8000),

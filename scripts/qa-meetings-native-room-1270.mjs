@@ -47,6 +47,10 @@ try {
   assert.equal(await prisma.collaborationGroup.count({ where: { organizationId: org.id, name: creationInput.newGroupName } }), 1);
   await assert.rejects(createEnterpriseMeeting(org.id, host.id, { ...creationInput, title: "Changed input" }, creationKey), (error) => error?.code === "MEETING_REQUEST_CONFLICT");
   group = await prisma.collaborationGroup.create({ data: { name: "QA room", ownerId: host.id, organizationId: org.id, contextType: "ORGANIZATION", groupType: "PROJECT", members: { create: users.map((user, i) => ({ userId: user.id, role: i === 0 ? "OWNER" : "MEMBER", status: "ACTIVE" })) } } });
+  const reassigned = await updateEnterpriseMeeting({ organizationId: org.id, meetingId: replayMeetingId, actorUserId: host.id, revision: created[0].meeting.revision, data: { collaborationGroupId: group.id } });
+  assert.equal(reassigned.collaborationGroupId, group.id);
+  assert.ok(await prisma.collaborationGroup.findUnique({where:{id:replayGroupId}}));
+  await assert.rejects(updateEnterpriseMeeting({ organizationId: org.id, meetingId: replayMeetingId, actorUserId: outsider.id, revision: reassigned.revision, data: { collaborationGroupId: replayGroupId } }), error=>error?.code==="MEETING_GROUP_CHANGE_FORBIDDEN");
   meeting = await prisma.enterpriseMeeting.create({ data: { organizationId: org.id, title: "QA native room", organizerUserId: host.id, collaborationGroupId: group.id, conferenceMode: "DTSC_VIDEO", locationMode: "ONLINE", ...interval, participants: { create: { organizationId: org.id, userId: guest.id, responseStatus: "ACCEPTED" } } } });
   const planning = { organizationId: org.id, userId: host.id, canSeeAll: true, startAt: interval.startAt, endAt: interval.endAt, participantIds: [guest.id] };
   const visiblePlan = await checkMeetingPlanning(planning);

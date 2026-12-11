@@ -840,14 +840,16 @@ export async function updateEnterpriseMeeting({
     meetingLink?: string | null;
     minutes?: string | null;
     departmentId?: string | null;
+    collaborationGroupId?: string | null;
+    newGroupName?: string | null;
     participants?: Array<{ userId: string; role?: string; responseStatus?: string }>;
   };
 }) {
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, revision, archivedAt: null } });
+    await tx.$queryRaw`SELECT "id" FROM "EnterpriseMeeting" WHERE "id" = ${meetingId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+    const existing = await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, revision, archivedAt: null }, include: { participants: true } });
     if (!existing) throw new EnterpriseCoreV2Error("La réunion a changé ou est introuvable. Actualisez la page.", 409, "REVISION_CONFLICT");
     if (["CANCELLED", "COMPLETED"].includes(existing.status)) throw new EnterpriseCoreV2Error("Une réunion annulée ou terminée ne peut plus être modifiée.", 409, "MEETING_NOT_EDITABLE");
-    await tx.$queryRaw`SELECT "id" FROM "EnterpriseMeeting" WHERE "id" = ${meetingId} AND "organizationId" = ${organizationId} FOR UPDATE`;
     const reserved = await tx.collaborationGroupCall.findUnique({ where: { enterpriseMeetingId: meetingId }, select: { id: true } });
     if (reserved) throw new EnterpriseCoreV2Error("La salle a déjà été ouverte. Terminez ou annulez cette réunion avant de modifier sa programmation.", 409, "MEETING_ROOM_ALREADY_OPEN");
     if (data.departmentId) await requireDepartment(tx, organizationId, data.departmentId);
@@ -855,7 +857,17 @@ export async function updateEnterpriseMeeting({
       if (new Set(data.participants.map((participant) => participant.userId)).size !== data.participants.length) throw new EnterpriseCoreV2Error("Un participant ne peut être ajouté qu’une seule fois.", 400, "DUPLICATE_MEETING_PARTICIPANT");
       await requireActiveMembers(tx, organizationId, data.participants.map((participant) => participant.userId));
     }
-    if (existing.collaborationGroupId && data.participants) {
+    const groupChangeRequested = Boolean(data.collaborationGroupId || data.newGroupName);
+    let nextGroupId = existing.collaborationGroupId;
+    if (groupChangeRequested) {
+      if (existing.organizerUserId !== actorUserId || existing.status !== "SCHEDULED") throw new EnterpriseCoreV2Error("Seul l’organisateur peut réaffecter une réunion programmée.", 403, "MEETING_GROUP_CHANGE_FORBIDDEN");
+      if (data.collaborationGroupId && data.newGroupName) throw new EnterpriseCoreV2Error("Choisissez un seul groupe.", 400, "MEETING_GROUP_CHOICE_INVALID");
+      const ids = (data.participants || existing.participants).map(participant => participant.userId);
+      await requireActiveMembers(tx, organizationId, ids);
+      if (data.newGroupName || data.collaborationGroupId !== existing.collaborationGroupId) nextGroupId = await resolveMeetingGroup(tx, organizationId, actorUserId, data, ids);
+    }
+    const groupChanged = nextGroupId !== existing.collaborationGroupId;
+    if (!groupChanged && existing.collaborationGroupId && data.participants) {
       const ids = [...new Set(data.participants.map((participant) => participant.userId))].filter((id) => id !== existing.organizerUserId);
       const group = await tx.collaborationGroup.findFirst({ where: { id: existing.collaborationGroupId, organizationId, contextType: "ORGANIZATION", status: "ACTIVE", archived: false, archivedAt: null, closedAt: null, meetingId: null }, select: { members: { where: { userId: { in: ids }, status: "ACTIVE", leftAt: null }, select: { userId: true } }, invitations: { where: { invitedUserId: { in: ids }, status: "PENDING", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { invitedUserId: true } } } });
       const permittedIds = new Set([...(group?.members.map((member) => member.userId) || []), ...(group?.invitations.map((invitation) => invitation.invitedUserId) || [])]);
@@ -868,11 +880,11 @@ export async function updateEnterpriseMeeting({
     const nextConferenceMode = normalizeMeetingConferenceMode(nextLocationMode, data.conferenceMode || (existing.conferenceMode as MeetingConferenceMode | null));
     const nextPhysicalLocation = data.physicalLocation === undefined ? existing.physicalLocation : nullable(data.physicalLocation);
     const nextMeetingLink = data.meetingLink === undefined ? existing.meetingLink : nullable(data.meetingLink);
-    const scheduleChanged = nextStartAt.getTime() !== existing.startAt.getTime() || nextEndAt.getTime() !== existing.endAt.getTime() || nextLocationMode !== existing.locationMode || nextConferenceMode !== normalizeMeetingConferenceMode(existing.locationMode, existing.conferenceMode as MeetingConferenceMode | null) || nextPhysicalLocation !== existing.physicalLocation || nextMeetingLink !== existing.meetingLink;
+    const scheduleChanged = groupChanged || nextStartAt.getTime() !== existing.startAt.getTime() || nextEndAt.getTime() !== existing.endAt.getTime() || nextLocationMode !== existing.locationMode || nextConferenceMode !== normalizeMeetingConferenceMode(existing.locationMode, existing.conferenceMode as MeetingConferenceMode | null) || nextPhysicalLocation !== existing.physicalLocation || nextMeetingLink !== existing.meetingLink;
     if ((nextLocationMode === "PHYSICAL" || nextLocationMode === "HYBRID") && !nextPhysicalLocation) throw new EnterpriseCoreV2Error("Le lieu physique est obligatoire pour ce mode de réunion.", 400, "MEETING_LOCATION_REQUIRED");
     if (nextConferenceMode === "EXTERNAL" && !isSafeExternalMeetingLink(nextMeetingLink)) throw new EnterpriseCoreV2Error("Un lien externe HTTP(S) valide est obligatoire.", 400, "MEETING_LINK_REQUIRED");
     if (nativeMeetingCallType(nextConferenceMode)) {
-      if (!existing.collaborationGroupId) throw new EnterpriseCoreV2Error("Associez d’abord un groupe de collaboration à cette réunion.", 409, "MEETING_GROUP_REQUIRED");
+      if (!nextGroupId) throw new EnterpriseCoreV2Error("Associez d’abord un groupe de collaboration à cette réunion.", 409, "MEETING_GROUP_REQUIRED");
       const feature = resolveFeatureAccessFromEntitlements(await getOrganizationEntitlements(organizationId, tx), "collaboration-calls");
       if (!feature.allowed) throw new EnterpriseCoreV2Error(feature.message, 403, feature.code);
     }
@@ -886,6 +898,7 @@ export async function updateEnterpriseMeeting({
         ...(data.locationMode !== undefined ? { locationMode: data.locationMode } : {}),
         ...(data.physicalLocation !== undefined ? { physicalLocation: nullable(data.physicalLocation) } : {}),
         conferenceMode: nextConferenceMode,
+        ...(groupChanged ? { collaborationGroupId: nextGroupId } : {}),
         meetingLink: nextConferenceMode === "EXTERNAL" ? nextMeetingLink : null,
         ...(data.minutes !== undefined ? { minutes: nullable(data.minutes) } : {}),
         ...(data.departmentId !== undefined ? { departmentId: nullable(data.departmentId) } : {}),
@@ -907,6 +920,7 @@ export async function updateEnterpriseMeeting({
         });
       }
     } else if (scheduleChanged) await tx.enterpriseMeetingParticipant.updateMany({ where: { organizationId, meetingId }, data: { responseStatus: "INVITED" } });
+    if (groupChanged) await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, eventType: "ENTERPRISE_MEETING_GROUP_CHANGED", summary: "Groupe de collaboration de la réunion modifié.", actorUserId });
     await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, eventType: "ENTERPRISE_MEETING_UPDATED", summary: "Réunion mise à jour.", actorUserId });
     return tx.enterpriseMeeting.findUnique({ where: { id: meetingId }, include: { participants: true, decisions: true } });
   });
