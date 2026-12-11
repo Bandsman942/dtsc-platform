@@ -46,14 +46,16 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
 
   const load = useCallback(async () => {
     setLoading(true);
+    try {
     const response = await fetch(endpoint, { cache: "no-store" });
     const body = (await response.json().catch(() => null)) as MeetingCoordinationResponse & { message?: string } | null;
-    if (!response.ok || !body?.coordination) setMessage(body?.message || enterpriseCoreT(locale, "meetings.coordination.unable.to.load.meeting.coordination"));
+    if (!response.ok || !body?.coordination) { setData(null); setMinutes(""); setAttendance({}); setSelectedVersionId(null); setMessage(body?.message || enterpriseCoreT(locale, "meetings.coordination.unable.to.load.meeting.coordination")); }
     else {
       setData(body);
       const latest = body.coordination.minutesVersions[0];
       setMinutes(latest?.content || "");
       setExpectedVersion(latest?.versionNumber || 0);
+      setSelectedVersionId(null);
       setVersionConflict(false);
       const values: Record<string, "PRESENT" | "ABSENT"> = {};
       if (Array.isArray(latest?.attendeeUserIds)) for (const id of latest.attendeeUserIds) if (typeof id === "string") values[id] = "PRESENT";
@@ -61,7 +63,8 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
       setAttendance(values);
       setMessage("");
     }
-    setLoading(false);
+    } catch { setData(null); setMinutes(""); setAttendance({}); setSelectedVersionId(null); setMessage(enterpriseCoreT(locale, "meetings.coordination.unable.to.load.meeting.coordination")); }
+    finally { setLoading(false); }
   }, [endpoint, locale]);
 
   useEffect(() => { void load(); }, [load]);
@@ -71,7 +74,7 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
     setSubmitting(true);
     try {
     const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    const body = (await response.json().catch(() => null)) as { coordination?: MeetingCoordination; message?: string; error?: string } | null;
+    const body = (await response.json().catch(() => null)) as { coordination?: MeetingCoordination; result?: { version?: { versionNumber: number } }; message?: string; error?: string } | null;
     if (!response.ok || !body?.coordination) {
       if (body?.error === "MEETING_MINUTES_VERSION_CONFLICT") setVersionConflict(true);
       setMessage(body?.message || enterpriseCoreT(locale, "meetings.coordination.meeting.action.failed"));
@@ -79,7 +82,11 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
       return false;
     }
     setData((current) => current ? { ...current, coordination: body.coordination as MeetingCoordination } : current);
-    if (payload.action === "SAVE_MINUTES") { setExpectedVersion(body.coordination.minutesVersions[0]?.versionNumber || 0); setVersionConflict(false); }
+    if (payload.action === "SAVE_MINUTES") {
+      const savedVersion = body.result?.version?.versionNumber;
+      if (typeof savedVersion === "number") setExpectedVersion(savedVersion);
+      setVersionConflict(typeof savedVersion !== "number" || body.coordination.minutesVersions[0]?.versionNumber !== savedVersion);
+    }
     setMessage(enterpriseCoreT(locale, "meetings.coordination.meeting.coordination.updated"));
     onChanged?.();
     setSubmitting(false);

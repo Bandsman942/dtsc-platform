@@ -34,7 +34,7 @@ export async function getMeetingCoordinationContext(args: { session: SessionPayl
 }
 
 export async function loadMeetingCoordination(organizationId: string, meetingId: string, viewer: { userId: string; canSeeAll: boolean; includeDrafts: boolean }) {
-  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, archivedAt: null }, include: { participants: true } });
+  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id: meetingId, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: viewer.userId, canSeeAll: viewer.canSeeAll }) }, include: { participants: true } });
   if (!meeting) throw new MeetingCoordinationError("NOT_FOUND", 404, "Réunion introuvable.");
   const userIds = [...new Set([meeting.organizerUserId, ...meeting.participants.map((participant) => participant.userId)])];
   const [agendaItems, minutesVersions, actions, conflicts] = await Promise.all([
