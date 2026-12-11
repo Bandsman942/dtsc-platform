@@ -5,6 +5,7 @@ import {
   ENTERPRISE_CORE_V2_ENTITY_TYPES,
   ENTERPRISE_CORE_V2_MODULES,
   MEETING_TRANSITIONS,
+  MEETING_PARTICIPANT_ROLES,
   REQUEST_TRANSITIONS,
   SUPPORTED_SOURCE_ENTITY_TYPES,
   TASK_TRANSITIONS,
@@ -426,6 +427,7 @@ export async function createEnterpriseMeetingInTransaction(
   if (new Set(participants.map((participant) => participant.userId)).size !== participants.length) {
     throw new EnterpriseCoreV2Error("Un participant ne peut être ajouté qu’une seule fois à la réunion.", 400, "DUPLICATE_MEETING_PARTICIPANT");
   }
+  validateMeetingRoles(participants, actorUserId);
   await requireActiveMembers(tx, organizationId, participants.map((participant) => participant.userId));
   const source = await requireSourceReference(tx, organizationId, input);
   if (!Number.isFinite(input.startAt.getTime()) || !Number.isFinite(input.endAt.getTime()) || input.endAt <= input.startAt) throw new EnterpriseCoreV2Error("La fin de réunion doit être postérieure au début.", 400, "INVALID_MEETING_RANGE");
@@ -855,6 +857,9 @@ export async function updateEnterpriseMeeting({
     if (data.departmentId) await requireDepartment(tx, organizationId, data.departmentId);
     if (data.participants) {
       if (new Set(data.participants.map((participant) => participant.userId)).size !== data.participants.length) throw new EnterpriseCoreV2Error("Un participant ne peut être ajouté qu’une seule fois.", 400, "DUPLICATE_MEETING_PARTICIPANT");
+      validateMeetingRoles(data.participants, existing.organizerUserId);
+      const delegated = (items: Array<{ userId: string; role?: string }>) => JSON.stringify(items.filter(item => ["SECRETARY", "COORGANIZER"].includes(item.role || "")).map(item => item.userId + ":" + item.role).sort());
+      if (existing.organizerUserId !== actorUserId && delegated(data.participants) !== delegated(existing.participants)) throw new EnterpriseCoreV2Error("Seul l’organisateur peut déléguer les rôles de coordination.", 403, "MEETING_DELEGATION_FORBIDDEN");
       await requireActiveMembers(tx, organizationId, data.participants.map((participant) => participant.userId));
     }
     const groupChangeRequested = Boolean(data.collaborationGroupId || data.newGroupName);
@@ -1052,4 +1057,12 @@ export async function getEnterpriseOperationalTimeline({
     prisma.enterpriseOperationalComment.findMany({ where: { organizationId, entityType, entityId, deletedAt: null }, orderBy: { createdAt: "desc" }, take: Math.min(Math.max(commentTake, 1), 50) }),
   ]);
   return { events, comments };
+}
+
+function validateMeetingRoles(participants: Array<{ userId: string; role?: string }>, organizerUserId: string) {
+  for (const participant of participants) {
+    const role = participant.role || "PARTICIPANT";
+    if (!(MEETING_PARTICIPANT_ROLES as readonly string[]).includes(role)) throw new EnterpriseCoreV2Error("Rôle de réunion invalide.", 400, "INVALID_MEETING_ROLE");
+    if (participant.userId === organizerUserId && ["SECRETARY", "COORGANIZER"].includes(role)) throw new EnterpriseCoreV2Error("L’organisateur dispose déjà des droits de coordination.", 400, "INVALID_MEETING_ROLE");
+  }
 }

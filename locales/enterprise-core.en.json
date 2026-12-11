@@ -380,5 +380,7 @@
   "meetings.versions.reload": "Reload latest version (replaces local text)",
   "meetings.versions.view": "View this version",
   "meetings.versions.hide": "Hide this version",
-  "meetings.group.keep": "Keep current group / no change"
+  "meetings.group.keep": "Keep current group / no change",
+  "meetings.role.SECRETARY": "Secretary — draft minutes",
+  "meetings.role.COORGANIZER": "Co-organizer — lobby moderation"
 }

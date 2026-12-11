@@ -380,5 +380,7 @@
   "meetings.versions.reload": "Recharger la dernière version (remplace le texte local)",
   "meetings.versions.view": "Consulter cette version",
   "meetings.versions.hide": "Masquer cette version",
-  "meetings.group.keep": "Conserver le groupe actuel / aucun changement"
+  "meetings.group.keep": "Conserver le groupe actuel / aucun changement",
+  "meetings.role.SECRETARY": "Secrétaire — rédaction des brouillons",
+  "meetings.role.COORGANIZER": "Coorganisateur — modération de la salle"
 }
