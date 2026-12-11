@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { reserveNativeMeetingRoomInTransaction, type NativeRoomInput } from "@/lib/enterprise/core-v2/meeting-native-room";
 
@@ -27,6 +28,8 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
       const membership = await tx.organizationMember.findFirst({ where: { organizationId, userId: command.targetUserId, status: "ACTIVE", removedAt: null, user: { status: "ACTIVE" } }, select: { id: true } });
       const groupMember = await tx.collaborationGroupMember.findFirst({ where: { groupId: call.groupId, userId: command.targetUserId, status: "ACTIVE", leftAt: null }, select: { id: true } });
       if (!target || !membership || !groupMember) throw forbidden();
+      const targetCapabilities = await resolveEnterpriseModuleCapabilities({ userId: command.targetUserId, organizationId, moduleCode: "MEETINGS", db: tx });
+      if (!targetCapabilities.canRead) throw forbidden();
       const changed = await tx.enterpriseMeetingLobbyEntry.updateMany({
         where: { ...scope, userId: command.targetUserId, status: "WAITING" },
         data: { status: command.action === "ADMIT" ? "ADMITTED" : "DENIED", decidedAt: new Date(), decidedByUserId: session.userId },
@@ -34,6 +37,8 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
       if (changed.count !== 1) throw new EnterpriseCoreV2Error("Cette demande n’est plus en attente.", 409, "MEETING_LOBBY_REQUEST_CHANGED");
     } else if (command.action === "OPEN_OR_REQUEST") {
       await tx.enterpriseMeetingLobbyEntry.upsert({ where: key, create: { ...scope, userId: session.userId, status: room.host ? "ADMITTED" : "WAITING" }, update: {} });
+      // A previously withdrawn request can be reopened only by a fresh explicit request after eligibility is rechecked.
+      await tx.enterpriseMeetingLobbyEntry.updateMany({ where: { ...scope, userId: session.userId, status: "CLOSED" }, data: { status: room.host ? "ADMITTED" : "WAITING", requestedAt: new Date(), decidedAt: null, decidedByUserId: null } });
     }
     const self = await tx.enterpriseMeetingLobbyEntry.findUnique({ where: key, select: { status: true } });
     const queue = room.host ? await tx.enterpriseMeetingLobbyEntry.findMany({

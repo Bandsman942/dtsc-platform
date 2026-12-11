@@ -692,6 +692,7 @@ export async function respondToEnterpriseMeeting({ organizationId, meetingId, ac
     if (updated.count !== 1) throw new EnterpriseCoreV2Error("Cette invitation a changé ou la réunion n’est plus planifiée. Actualisez la page.", 409, "REVISION_CONFLICT");
     const response = await tx.enterpriseMeetingParticipant.updateMany({ where: { id: invited.id, organizationId, meetingId, userId: actorUserId }, data: { responseStatus } });
     if (response.count !== 1) throw new EnterpriseCoreV2Error("L’invitation a été retirée.", 409, "MEETING_INVITATION_REQUIRED");
+    if (responseStatus === "DECLINED") await tx.enterpriseMeetingLobbyEntry.updateMany({ where: { organizationId, meetingId, userId: actorUserId, status: { in: ["WAITING", "ADMITTED"] } }, data: { status: "CLOSED", decidedAt: new Date(), decidedByUserId: actorUserId } });
     await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, actorUserId, eventType: "ENTERPRISE_MEETING_RESPONSE", summary: "Réponse à l’invitation enregistrée." });
     return { revision: revision + 1, responseStatus };
   });
@@ -867,6 +868,7 @@ export async function updateEnterpriseMeeting({
     const nextConferenceMode = normalizeMeetingConferenceMode(nextLocationMode, data.conferenceMode || (existing.conferenceMode as MeetingConferenceMode | null));
     const nextPhysicalLocation = data.physicalLocation === undefined ? existing.physicalLocation : nullable(data.physicalLocation);
     const nextMeetingLink = data.meetingLink === undefined ? existing.meetingLink : nullable(data.meetingLink);
+    const scheduleChanged = nextStartAt.getTime() !== existing.startAt.getTime() || nextEndAt.getTime() !== existing.endAt.getTime() || nextLocationMode !== existing.locationMode || nextConferenceMode !== normalizeMeetingConferenceMode(existing.locationMode, existing.conferenceMode as MeetingConferenceMode | null) || nextPhysicalLocation !== existing.physicalLocation || nextMeetingLink !== existing.meetingLink;
     if ((nextLocationMode === "PHYSICAL" || nextLocationMode === "HYBRID") && !nextPhysicalLocation) throw new EnterpriseCoreV2Error("Le lieu physique est obligatoire pour ce mode de réunion.", 400, "MEETING_LOCATION_REQUIRED");
     if (nextConferenceMode === "EXTERNAL" && !isSafeExternalMeetingLink(nextMeetingLink)) throw new EnterpriseCoreV2Error("Un lien externe HTTP(S) valide est obligatoire.", 400, "MEETING_LINK_REQUIRED");
     if (nativeMeetingCallType(nextConferenceMode)) {
@@ -900,11 +902,11 @@ export async function updateEnterpriseMeeting({
             meetingId,
             userId: participant.userId,
             role: participant.role || "PARTICIPANT",
-            responseStatus: participant.responseStatus || "INVITED",
+            responseStatus: scheduleChanged ? "INVITED" : participant.responseStatus || "INVITED",
           })),
         });
       }
-    }
+    } else if (scheduleChanged) await tx.enterpriseMeetingParticipant.updateMany({ where: { organizationId, meetingId }, data: { responseStatus: "INVITED" } });
     await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, eventType: "ENTERPRISE_MEETING_UPDATED", summary: "Réunion mise à jour.", actorUserId });
     return tx.enterpriseMeeting.findUnique({ where: { id: meetingId }, include: { participants: true, decisions: true } });
   });

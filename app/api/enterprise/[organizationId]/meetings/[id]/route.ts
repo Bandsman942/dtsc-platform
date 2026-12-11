@@ -77,7 +77,7 @@ export async function PATCH(req: Request, { params }: Params) {
     });
     const participantIds = meeting?.participants.map((participantItem) => participantItem.userId).filter((userId) => userId !== session.userId) || [];
     if (participantIds.length) await notifyUsers({ userIds: participantIds, organizationId, type: "ENTERPRISE_MEETING", title: "Réunion mise à jour", body: meeting?.title || existing.title, targetUrl: `/enterprise-modules/MEETINGS?meeting=${encodeURIComponent(id)}` });
-    await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_UPDATED", entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, revision: data.revision, participants: participantIds.length, responseStatusesPreserved: true } });
+    await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_UPDATED", entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, revision: data.revision, participants: participantIds.length, responseStatusesPreserved: Boolean(meeting?.participants.every((participant) => participant.responseStatus === (responseByUserId.get(participant.userId) || "INVITED"))) } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", meetingId: id } });
     return NextResponse.json({ ok: true, meeting });
   } catch (error) {

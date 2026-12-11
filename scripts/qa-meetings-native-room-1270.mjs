@@ -10,7 +10,7 @@ const load = workflowTestLoader({ "@/lib/prisma": { prisma } });
 const { createEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
-const { transitionEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
+const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
 const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
 const tag = randomUUID();
@@ -52,6 +52,12 @@ try {
   await assert.rejects(reserve(args(outsider.id)), code("MEETING_ROOM_FORBIDDEN"));
   await assert.rejects(reserve(args(guest.id)), code("MEETING_HOST_REQUIRED"));
   await assert.rejects(reserve({ ...args(host.id), session: { ...args(host.id).session, activeOrganizationId: "other-tenant" } }), code("MEETING_ROOM_FORBIDDEN"));
+  // A material schedule change invalidates the prior RSVP; ordinary title changes do not.
+  const moved = await updateEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, revision: meeting.revision, data: { endAt: new Date(interval.endAt.getTime()+60000) } });
+  assert.equal(moved.participants[0].responseStatus, "INVITED");
+  const accepted = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: moved.revision, responseStatus: "ACCEPTED" });
+  meeting = await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
+  assert.equal(meeting.revision, accepted.revision);
   const rooms = await Promise.all([reserve(args(host.id)), reserve(args(host.id))]);
   assert.equal(rooms[0].callId, rooms[1].callId);
   assert.equal(rooms.filter((room) => room.created).length, 1);
@@ -67,7 +73,11 @@ try {
   await operateMeetingLobby(args(host.id), { action: "ADMIT", targetUserId: guest.id });
   assert.equal((await operateMeetingLobby(args(guest.id), { action: "STATUS" })).status, "ADMITTED");
   assert.equal(await prisma.collaborationGroupCallParticipant.count({ where: { callId: rooms[0].callId } }), 0);
-  await prisma.enterpriseMeetingParticipant.updateMany({ where: { meetingId: meeting.id, userId: guest.id }, data: { responseStatus: "DECLINED" } });
+  await assert.rejects(updateEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, revision: meeting.revision, data: { title: "Changed after opening" } }), code("MEETING_ROOM_ALREADY_OPEN"));
+  const declined = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: meeting.revision, responseStatus: "DECLINED" });
+  meeting = await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
+  assert.equal(meeting.revision, declined.revision);
+  assert.equal((await prisma.enterpriseMeetingLobbyEntry.findFirstOrThrow({ where: { meetingId: meeting.id, userId: guest.id } })).status, "CLOSED");
   await assert.rejects(reserve(args(guest.id)), code("MEETING_ROOM_FORBIDDEN"));
   await transitionEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, action: "CANCEL", revision: meeting.revision, comment: "QA lobby closure" });
   assert.equal(await prisma.enterpriseMeetingLobbyEntry.count({ where: { meetingId: meeting.id, status: "CLOSED" } }), 2);
