@@ -1,0 +1,23 @@
+# DTSC Meetings & Collaboration 2.0 — #1270
+
+Statut : DRAFT, non livrable. Baseline main 335d20b3c9d0d29bbc026957512b711b0546f71a (1.28.3). Le contrat complet, critères des huit lots et 21 parcours OWNER_E2E sont maintenus dans l’[Issue #1270](https://github.com/Bandsman942/dtsc-platform/issues/1270).
+
+## Première tranche : protection de la lecture IA (L6/L7/L8)
+
+- ERP_MEETINGS_READ ne lit plus le champ EnterpriseMeeting.minutes, potentiellement brouillon.
+- Recherche de la dernière version publiée et datée, limitée aux réunions visibles et à l'organisation active ; les versions et la liste proviennent du même instantané RepeatableRead.
+- Aucune version publiée vérifiable : minutes = null ; pas d'invention d'un statut pour les historiques, aucun backfill.
+- QA statique étendue dans qa-hotfix-556-enterprise-ai-erp-read.mjs. Aucun test local complet : environnement sans pnpm et checkout GitHub impossible. CI, PostgreSQL et OWNER_E2E NOT_EXECUTED.
+- Aucune modification UI, API de mutation, migration, fournisseur, entitlement, version de release ou production. L'édition officielle et ses droits spécifiques restent à implémenter.
+
+## Séquence restante
+
+L1 convergence/tenant/groupe ; L2 programmation et RSVP ; L3 appels programmés ; L4 Design 2.0 intermodules ; L5 workspace et présences ; L6 publication et suivi ERP ; L7 assistance IA ; L8 sécurité, administration, reporting et certification. Les contrôles de sécurité sont intégrés dès chaque tranche.
+
+## Contrat de preuve
+
+Cas DB obligatoires pour cette tranche : réunion avec uniquement brouillon, réunion avec publication v1 et brouillon v2 (v1 seule retournée), publication v3, historique sans version, autre tenant, utilisateur non invité sans canSeeAll, liste vide. Contrôler que la lecture IA est bornée, ne restitue aucun ID technique ajouté et ne modifie aucune donnée. Compléter ensuite tests du groupe, de toutes les routes de jetons et des projections UI/export, avec révoqués et non-invités. Pas de test affaibli.
+
+D2-01..06 : aucune surface UI ou export modifiée dans cette tranche. D2-07 : matrice de preuves requise ; QA et documentation mises à jour. Les lots UI appliqueront les primitives DTSC, responsive 320..1440, zoom 200%, FR/EN, clair/sombre, clavier et toasts.
+
+Rollback : revert de la tranche via PR traçable ; aucune migration. La réintroduction du champ de compatibilité dans une lecture IA serait un risque de confidentialité à traiter avant rollback. Aucune fusion sans validation propriétaire finale. Production depuis main uniquement.

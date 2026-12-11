@@ -1,3 +1,5 @@
+> **#1270 — Meetings & Collaboration 2.0 (DRAFT)** : première tranche de séparation des brouillons et publications dans `ERP_MEETINGS_READ`. Dernière version publiée et datée, périmètre des réunions visibles, instantané RepeatableRead, aucun fallback sur le champ de compatibilité. Aucun changement UI, schéma, entitlement ou production. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
 > **#1268 — conversations directes de contacts (candidat)** : clé symétrique CONTACT_GLOBAL, scope privé exact, historique interne non élargi, ACK de livraison distinct de la lecture. Voir `docs/HOTFIX_1268_DIRECT_CONTACTS.md`.
 
 > **#1266 — catalogue ERP et libellés entiers (candidat)** : /modules et /enterprise-modules réutilisent le launcher partagé à largeur intrinsèque des mots, groupes ERP et sous-groupes Finance directement visibles; le libre-service RH conserve sa destination canonique, accès rapide et résolution serveur inchangés. Relations avec les entreprises conserve un unique ModuleHeader compact, avec guide, retour et actualisation; décisions et invitations inchangées. Voir `docs/HOTFIX_1266_ERP_ICON_LAUNCHER.md`.

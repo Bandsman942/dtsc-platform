@@ -128,3 +128,7 @@ The gate is included in `scripts/qa-standard-modules-iteration-05.mjs` so future
 ## Migration et déploiement
 
 Aucune migration Prisma et aucune nouvelle variable d’environnement. Production uniquement après merge sur `main`, conformément à la politique DTSC sans Preview Vercel intermédiaire.
+
+## Candidat #1270 — comptes rendus de réunion
+
+La lecture IA des réunions utilise la dernière version publiée et datée du compte rendu, bornée aux réunions visibles et à l’organisation courante. Aucun repli vers `EnterpriseMeeting.minutes` (qui peut contenir un brouillon). Sans preuve de publication, la valeur est nulle, même pour l’organisateur ; les brouillons restent à traiter par une future commande explicite permissionnée de #1270. Aucun changement d’entitlement, de mutation ou de stockage. QA statique ciblée renforcée ; recette DB/IA et CI encore requises.

@@ -37,3 +37,7 @@ L'organisateur ou le gestionnaire autorisé modifie l'ordre du jour, le compte r
 - La proposition automatique de créneau et la réservation de salle ne sont pas introduites.
 - Les invitations externes et calendriers tiers nécessitent une intégration distincte.
 - Le modèle permet de lier ou créer une tâche depuis une décision ; il ne génère pas automatiquement une tâche pour chaque ligne du compte rendu.
+
+## Candidat #1270 — première tranche de confidentialité IA
+
+Le lecteur `ERP_MEETINGS_READ` sélectionne uniquement la dernière version `PUBLISHED` datée pour les réunions visibles de l’organisation, dans le même instantané que la liste. Il ne lit plus le champ de compatibilité `EnterpriseMeeting.minutes` : un brouillon ou une ancienne réunion sans version publiée vérifiable renvoie un compte rendu indisponible (`null`) à l'IA. Aucune donnée historique n'est modifiée. Cette tranche ne change pas encore les vues ERP ni les groupes ; leur politique de publication doit être achevée dans #1270 avant merge.

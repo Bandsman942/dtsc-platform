@@ -143,23 +143,43 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
   if (!access) throw new Error("MEETINGS_ACCESS_DENIED");
   const visibility = enterpriseMeetingVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start, end } = windowFor(args);
-  const items = await prisma.enterpriseMeeting.findMany({
-    where: { ...visibility, startAt: { gte: start, lte: end } },
-    orderBy: { startAt: "desc" },
-    take: limit,
-    select: {
-      title: true,
-      agenda: true,
-      startAt: true,
-      endAt: true,
-      status: true,
-      locationMode: true,
-      physicalLocation: true,
-      minutes: true,
-      decisions: { orderBy: { decidedAt: "desc" }, take: 8, select: { title: true, description: true, decidedAt: true } },
-    },
-  });
-  const upcoming = await prisma.enterpriseMeeting.count({ where: { ...visibility, status: "SCHEDULED", startAt: { gte: new Date() } } });
+  const { items, upcoming } = await prisma.$transaction(async (tx) => {
+    const meetings = await tx.enterpriseMeeting.findMany({
+      where: { ...visibility, startAt: { gte: start, lte: end } },
+      orderBy: [{ startAt: "desc" }, { id: "desc" }],
+      take: limit,
+      select: {
+        id: true,
+        title: true,
+        agenda: true,
+        startAt: true,
+        endAt: true,
+        status: true,
+        locationMode: true,
+        physicalLocation: true,
+        decisions: { where: { organizationId }, orderBy: { decidedAt: "desc" }, take: 8, select: { title: true, description: true, decidedAt: true } },
+      },
+    });
+    // The compatibility field on EnterpriseMeeting can contain an unpublished draft.
+    // Resolve the latest published version only, within the visible meeting IDs.
+    const latest = meetings.length ? await tx.enterpriseMeetingMinutesVersion.groupBy({
+      by: ["meetingId"],
+      where: { organizationId, meetingId: { in: meetings.map((meeting) => meeting.id) }, status: "PUBLISHED", publishedAt: { not: null } },
+      _max: { versionNumber: true },
+    }) : [];
+    const keys = latest.flatMap((item) => item._max.versionNumber === null
+      ? []
+      : [{ meetingId: item.meetingId, versionNumber: item._max.versionNumber }]);
+    const published = keys.length ? await tx.enterpriseMeetingMinutesVersion.findMany({
+      where: { organizationId, status: "PUBLISHED", publishedAt: { not: null }, OR: keys },
+      select: { meetingId: true, content: true },
+      take: keys.length,
+    }) : [];
+    const minutesByMeeting = new Map(published.map((version) => [version.meetingId, version.content]));
+    const items = meetings.map(({ id, ...meeting }) => ({ ...meeting, minutes: minutesByMeeting.get(id) ?? null }));
+    const upcoming = await tx.enterpriseMeeting.count({ where: { ...visibility, status: "SCHEDULED", startAt: { gte: end } } });
+    return { items, upcoming };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   return output(toolName, items.length, `${items.length} réunion(s) dans la période; ${upcoming} réunion(s) sont planifiées à venir.`, { upcoming, items });
 }
 

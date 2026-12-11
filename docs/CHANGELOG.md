@@ -1,3 +1,8 @@
+## 2026-12-11 — Meetings & Collaboration 2.0 #1270 (candidat non livré)
+
+- Première tranche : le lecteur IA ne restitue que le dernier compte rendu publié et daté, sans exposer le champ de compatibilité pouvant contenir un brouillon. Les anciennes réunions sans version publiée ne sont pas modifiées ; le compte rendu est indisponible à l'IA.
+- Huit lots restant à certifier, aucun changement UI, migration, entitlement ou déploiement. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
 ## 2026-12-11 — v1.28.3 — Hotfix #1268 (candidat)
 
 - Contacts acceptés : conversation directe privée canonique globale, sans modifier les groupes internes.
