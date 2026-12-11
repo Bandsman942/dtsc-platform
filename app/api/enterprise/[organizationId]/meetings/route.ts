@@ -10,6 +10,8 @@ import { createEnterpriseMeeting } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingCreateSchema } from "@/lib/enterprise/core-v2/validators";
 import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { withPublishedMeetingMinutes } from "@/lib/enterprise/core-v2/meeting-publication";
+import { assertGroupMemberForSession } from "@/lib/collaboration";
 import { canUseFeature } from "@/lib/billing/entitlements";
 import { eligibleMeetingGroupWhere } from "@/lib/enterprise/core-v2/meeting-group";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -33,6 +35,21 @@ export async function GET(req: Request, { params }: Params) {
     const groups = await prisma.collaborationGroup.findMany({ where: { ...eligibleMeetingGroupWhere(organizationId, session.userId), ...(query ? { name: { contains: query, mode: "insensitive" } } : {}) }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 50 });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meeting-group-options" } });
     return NextResponse.json({ groups });
+  }
+  const groupId = url.searchParams.get("groupMeetings")?.trim();
+  if (groupId) {
+    const member = await assertGroupMemberForSession(groupId, session);
+    if (!member || member.group.organizationId !== organizationId || member.group.contextType !== "ORGANIZATION" || member.group.groupType === "DIRECT" || member.group.meetingId) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    const page = Math.max(1, Math.min(10000, Math.floor(Number(url.searchParams.get("page")) || 1)));
+    const where = { ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: false }), collaborationGroupId: groupId };
+    const [meetings, total] = await Promise.all([
+      prisma.enterpriseMeeting.findMany({ where, select: { id: true, title: true, startAt: true, endAt: true, status: true }, orderBy: [{ startAt: "desc" }, { id: "desc" }], skip: (page - 1) * 10, take: 10 }),
+      prisma.enterpriseMeeting.count({ where }),
+    ]);
+    const published = meetings.length ? await prisma.enterpriseMeetingMinutesVersion.groupBy({ by: ["meetingId"], where: { organizationId, meetingId: { in: meetings.map((meeting) => meeting.id) }, status: "PUBLISHED", publishedAt: { not: null } }, _max: { versionNumber: true } }) : [];
+    const versions = new Map(published.map((version) => [version.meetingId, version._max.versionNumber]));
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "group-meetings", page } });
+    return NextResponse.json({ meetings: meetings.map((meeting) => ({ ...meeting, publishedVersion: versions.get(meeting.id) ?? null })), page, pageCount: Math.max(1, Math.ceil(total / 10)) });
   }
   const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
   const pageSize = Math.min(50, Math.max(5, Number(url.searchParams.get("pageSize") || 20) || 20));
@@ -67,7 +84,7 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseMeeting.count({ where }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", view, page, pageSize } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canManage: access.canManage, currentUserId: session.userId });
+  return NextResponse.json({ items: await withPublishedMeetingMinutes(organizationId, items), pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canManage: access.canManage, currentUserId: session.userId });
 }
 
 export async function POST(req: Request, { params }: Params) {

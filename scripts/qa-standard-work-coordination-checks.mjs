@@ -124,6 +124,14 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("prisma/enterprise-core-v2.prisma", ["collaborationGroupId String?", "@@index([organizationId, collaborationGroupId, startAt])"]);
+  requireText("lib/enterprise/core-v2/meeting-group.ts", ['contextType: "ORGANIZATION"', 'meetingId: null', 'role: { in: ["OWNER", "ADMIN"] }', 'status: "PENDING"', "MEETING_GROUP_MEMBERS_REQUIRED"]);
+  requireText("lib/enterprise/core-v2/service.ts", ["resolveMeetingGroup", "respondToEnterpriseMeeting", "MEETING_INVITATION_REQUIRED"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["enterpriseMeetingResponseSchema", "respondToEnterpriseMeeting"]);
+  requireText("lib/enterprise/core-v2/meeting-publication.ts", ['status: "PUBLISHED"', "publishedAt: { not: null }", "withPublishedMeetingMinutes"]);
+  requireText("components/enterprise/core-v2/meeting-form.tsx", ["groupOptions", "newGroupName", "collaborationGroupId"]);
+  requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ['attendance[id] === "PRESENT"', 'attendance[id] === "ABSENT"']);
+  requireText("app/api/enterprise/[organizationId]/meetings/route.ts", ["groupMeetings", "assertGroupMemberForSession", "canSeeAll: false", "publishedVersion", "withPublishedMeetingMinutes"]);
   requireText("prisma/standard-work-coordination.prisma", ["model EnterpriseMeetingAgendaItem", "model EnterpriseMeetingMinutesVersion", "model EnterpriseMeetingAction"]);
   requireText("lib/standard-work-coordination/meeting-coordination.ts", ["ADD_AGENDA_ITEM", "SAVE_MINUTES", "LINK_TASK", "MEETING_MINUTES_PUBLISHED", "MEETING_COORDINATION_LOCKED", "AGENDA_STRUCTURE_LOCKED", "AGENDA_STATUS_LOCKED", "MINUTES_NOT_AVAILABLE", "MINUTES_PUBLISH_REQUIRES_COMPLETION", "FOLLOW_UP_NOT_AVAILABLE"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["isSameOriginRequest", "rateLimit", "meetingCoordinationCapabilities"]);

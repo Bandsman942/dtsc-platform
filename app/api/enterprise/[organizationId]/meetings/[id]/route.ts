@@ -7,6 +7,7 @@ import { getEnterpriseOperationalTimeline, updateEnterpriseMeeting } from "@/lib
 import { enterpriseMeetingUpdateSchema } from "@/lib/enterprise/core-v2/validators";
 import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { withPublishedMeetingMinutes } from "@/lib/enterprise/core-v2/meeting-publication";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -26,7 +27,8 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseEntityLink.findMany({ where: { organizationId, OR: [{ sourceEntityType: "EnterpriseMeeting", sourceEntityId: id }, { targetEntityType: "EnterpriseMeeting", targetEntityId: id }] }, orderBy: { createdAt: "desc" }, take: 30 }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", meetingId: id } });
-  return NextResponse.json({ meeting, timeline, links, canManage: access.canManage, currentUserId: session.userId });
+  const [publishedMeeting] = await withPublishedMeetingMinutes(organizationId, [meeting]);
+  return NextResponse.json({ meeting: publishedMeeting, timeline, links, canManage: access.canManage, currentUserId: session.userId });
 }
 
 export async function PATCH(req: Request, { params }: Params) {
@@ -73,7 +75,7 @@ export async function PATCH(req: Request, { params }: Params) {
       },
     });
     const participantIds = meeting?.participants.map((participantItem) => participantItem.userId).filter((userId) => userId !== session.userId) || [];
-    if (participantIds.length) await notifyUsers({ userIds: participantIds, organizationId, type: "ENTERPRISE_MEETING", title: "Réunion mise à jour", body: meeting?.title || existing.title, targetUrl: "/enterprise-modules/MEETINGS" });
+    if (participantIds.length) await notifyUsers({ userIds: participantIds, organizationId, type: "ENTERPRISE_MEETING", title: "Réunion mise à jour", body: meeting?.title || existing.title, targetUrl: `/enterprise-modules/MEETINGS?meeting=${encodeURIComponent(id)}` });
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_UPDATED", entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, revision: data.revision, participants: participantIds.length, responseStatusesPreserved: true } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", meetingId: id } });
     return NextResponse.json({ ok: true, meeting });

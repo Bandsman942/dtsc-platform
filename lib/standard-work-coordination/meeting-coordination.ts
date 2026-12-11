@@ -33,13 +33,13 @@ export async function getMeetingCoordinationContext(args: { session: SessionPayl
   return { access, meeting, canMutate };
 }
 
-export async function loadMeetingCoordination(organizationId: string, meetingId: string) {
+export async function loadMeetingCoordination(organizationId: string, meetingId: string, includeDrafts = false) {
   const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, archivedAt: null }, include: { participants: true } });
   if (!meeting) throw new MeetingCoordinationError("NOT_FOUND", 404, "Réunion introuvable.");
   const userIds = [...new Set([meeting.organizerUserId, ...meeting.participants.map((participant) => participant.userId)])];
   const [agendaItems, minutesVersions, actions, conflicts] = await Promise.all([
     prisma.enterpriseMeetingAgendaItem.findMany({ where: { organizationId, meetingId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 300 }),
-    prisma.enterpriseMeetingMinutesVersion.findMany({ where: { organizationId, meetingId }, orderBy: { versionNumber: "desc" }, take: 100 }),
+    prisma.enterpriseMeetingMinutesVersion.findMany({ where: { organizationId, meetingId, ...(includeDrafts ? {} : { status: "PUBLISHED", publishedAt: { not: null } }) }, orderBy: { versionNumber: "desc" }, take: 100 }),
     prisma.enterpriseMeetingAction.findMany({ where: { organizationId, meetingId }, orderBy: { createdAt: "desc" }, take: 300 }),
     prisma.enterpriseMeeting.findMany({
       where: {
@@ -117,7 +117,7 @@ export async function applyMeetingCoordinationAction(args: { organizationId: str
       if (attendeeIds.some((id) => absentIds.includes(id))) throw new MeetingCoordinationError("ATTENDANCE_CONFLICT", 400, "Un participant ne peut pas être présent et absent simultanément.");
       const latest = await tx.enterpriseMeetingMinutesVersion.findFirst({ where: { organizationId, meetingId }, orderBy: { versionNumber: "desc" } });
       const version = await tx.enterpriseMeetingMinutesVersion.create({ data: { organizationId, meetingId, versionNumber: (latest?.versionNumber || 0) + 1, content: payload.content, attendeeUserIds: attendeeIds, absentUserIds: absentIds, status: payload.publish ? "PUBLISHED" : "DRAFT", createdByUserId: actorUserId, publishedByUserId: payload.publish ? actorUserId : null, publishedAt: payload.publish ? new Date() : null } });
-      await tx.enterpriseMeeting.update({ where: { id: meetingId }, data: { minutes: payload.content, revision: { increment: 1 } } });
+      await tx.enterpriseMeeting.update({ where: { id: meetingId }, data: { ...(payload.publish ? { minutes: payload.content } : {}), revision: { increment: 1 } } });
       await addEvent(tx, organizationId, meetingId, actorUserId, payload.publish ? "MEETING_MINUTES_PUBLISHED" : "MEETING_MINUTES_VERSION_SAVED", payload.publish ? `Compte rendu publié en version ${version.versionNumber}.` : `Brouillon du compte rendu enregistré en version ${version.versionNumber}.`);
       return { version };
     }
