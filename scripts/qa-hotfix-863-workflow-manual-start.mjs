@@ -43,8 +43,23 @@ const {
 } = load("@/lib/enterprise/workflows/manual-start-copy");
 const { ENTERPRISE_WORKFLOW_TEMPLATES } = load("@/lib/enterprise/workflows/templates");
 
-assert.equal(ENTERPRISE_WORKFLOW_TEMPLATES.length, 9, "Exactly nine canonical templates");
+// Keep the nine original manual-source contracts and separately certify that
+// the new exact-version minutes template cannot use the generic manual picker.
+assert.equal(cases.length, 9, "All nine historical manual templates remain covered");
+assert.deepEqual(ENTERPRISE_WORKFLOW_TEMPLATES.map(t => t.code).sort(),
+  [...cases.map(spec => spec.code), "MEETING_MINUTES_INDEPENDENT_REVIEW"].sort(),
+  "Exact canonical catalogue, including the event-only review template");
 const byCode = new Map(ENTERPRISE_WORKFLOW_TEMPLATES.map((t) => [t.code, t]));
+const minutes = byCode.get("MEETING_MINUTES_INDEPENDENT_REVIEW");
+assert.equal(minutes.triggerEntityType, "EnterpriseMeetingMinutesVersion");
+assert.equal(minutes.triggerEventType, "ENTERPRISE_MEETING_MINUTES_SUBMITTED");
+for (const allowAll of [false, true]) {
+  const before = databaseCalls.length;
+  const scope = { organizationId: "tenant-a", userId: "actor-a", entityType: minutes.triggerEntityType, allowAll };
+  assert.equal(await findWorkflowManualSources(scope), null);
+  assert.equal(await isWorkflowManualSourceSelectable({ ...scope, entityId: "private-draft" }), false);
+  assert.equal(databaseCalls.length, before, "Private minutes must never reach generic manual-source lookup");
+}
 for (const spec of cases) {
   assert.equal(byCode.get(spec.code)?.triggerEntityType, spec.type, spec.code + " must match source type");
   const archivedAt = null;
@@ -126,4 +141,4 @@ assert.ok(!ui.includes('lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]'), "Defin
 assert.ok(!ui.includes("window.confirm("), "Do not use native blocking confirmation; shared async dialog is required");
 assert.ok(ui.includes('setStartDefinition(null);\n      setSelected(null);\n      setTab("runs")'), "Successful start must show runs, not leave full-screen detail over timeline");
 
-console.log("PASS HOTFIX #863: nine template source contracts; same picker/POST predicates, tenant/actor/status/subtype fail-closed, ERP links, FR/EN and safe empty states");
+console.log("PASS HOTFIX #863: nine manual template source contracts plus event-only minutes exclusion; same picker/POST predicates, tenant/actor/status/subtype fail-closed, ERP links, FR/EN and safe empty states");
