@@ -133,6 +133,8 @@ model EnterpriseMeetingMinutesVersion {
   publishedAt       DateTime?
   saveRequestKey    String?
   saveBaseVersion   Int?
+  reviewRequirementsJson Json?
+  reviewedDraftVersionId String?
 
   @@unique([organizationId, meetingId, createdByUserId, saveRequestKey], map: "EnterpriseMeetingMinutesVersion_save_request_key")
   @@unique([organizationId, meetingId, versionNumber])

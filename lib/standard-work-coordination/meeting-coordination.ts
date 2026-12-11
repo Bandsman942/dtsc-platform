@@ -1,3 +1,5 @@
+import { pinMinutesReviewRequirements, verifyMinutesPublicationReview } from "@/lib/enterprise/core-v2/meeting-minutes-review";
+import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { enterpriseDocumentDetailVisibilityWhere } from "@/lib/enterprise/procurement/access";
 import { loadMeetingMediaAttendance } from "@/lib/enterprise/core-v2/meeting-media-attendance";
 import { loadVisibleMeetingFollowUps,loadVisibleMeetingRequestFollowUps } from "@/lib/enterprise/core-v2/meeting-follow-ups";
@@ -188,7 +190,13 @@ export async function applyMeetingCoordinationAction(args: { organizationId: str
       const latest = await tx.enterpriseMeetingMinutesVersion.findFirst({ where: { organizationId, meetingId }, orderBy: { versionNumber: "desc" } });
       if (!payload.requestKey && latest && latest.createdByUserId === actorUserId && matches(latest)) return { version: publicMinutesVersion(latest), replayed: true };
       if (payload.expectedVersion !== undefined && payload.expectedVersion !== (latest?.versionNumber || 0)) throw new MeetingCoordinationError("MEETING_MINUTES_VERSION_CONFLICT", 409, "Le compte rendu a été modifié depuis votre ouverture. Rechargez la dernière version avant de poursuivre.");
-      const version = await tx.enterpriseMeetingMinutesVersion.create({ data: { organizationId, meetingId, versionNumber: (latest?.versionNumber || 0) + 1, content: payload.content, contentFormat:payload.contentFormat??"PLAIN", attendeeUserIds: attendeeIds, absentUserIds: absentIds, status: payload.publish ? "PUBLISHED" : "DRAFT", createdByUserId: actorUserId, publishedByUserId: payload.publish ? actorUserId : null, publishedAt: payload.publish ? new Date() : null, saveRequestKey: payload.requestKey ?? null, saveBaseVersion: payload.requestKey ? payload.expectedVersion : null } });
+      let reviewRequirements: Awaited<ReturnType<typeof pinMinutesReviewRequirements>>=[];
+      let reviewedDraftVersionId:string|null=null;
+      try {
+        if(payload.publish){const verified=await verifyMinutesPublicationReview(tx,{organizationId,meetingId,organizerUserId:meeting.organizerUserId,collaborationGroupId:meeting.collaborationGroupId},latest,{content:payload.content,contentFormat:payload.contentFormat??"PLAIN",attendeeUserIds:attendeeIds,absentUserIds:absentIds});reviewRequirements=verified.requirements;reviewedDraftVersionId=verified.reviewedDraftVersionId;}
+        else reviewRequirements=await pinMinutesReviewRequirements(tx,organizationId,latest);
+      } catch(error){if(error instanceof EnterpriseCoreV2Error)throw new MeetingCoordinationError(error.code,error.status,error.message);throw error;}
+      const version = await tx.enterpriseMeetingMinutesVersion.create({ data: { organizationId, meetingId, reviewRequirementsJson:reviewRequirements.length?reviewRequirements:undefined, reviewedDraftVersionId, versionNumber: (latest?.versionNumber || 0) + 1, content: payload.content, contentFormat:payload.contentFormat??"PLAIN", attendeeUserIds: attendeeIds, absentUserIds: absentIds, status: payload.publish ? "PUBLISHED" : "DRAFT", createdByUserId: actorUserId, publishedByUserId: payload.publish ? actorUserId : null, publishedAt: payload.publish ? new Date() : null, saveRequestKey: payload.requestKey ?? null, saveBaseVersion: payload.requestKey ? payload.expectedVersion : null } });
       await tx.enterpriseMeeting.update({ where: { id: meetingId }, data: { ...(payload.publish ? { minutes: payload.content } : {}), revision: { increment: 1 } } });
       await addEvent(tx, organizationId, meetingId, actorUserId, payload.publish ? "MEETING_MINUTES_PUBLISHED" : "MEETING_MINUTES_VERSION_SAVED", payload.publish ? `Compte rendu publié en version ${version.versionNumber}.` : `Brouillon du compte rendu enregistré en version ${version.versionNumber}.`);
       if (payload.publish) await notifyMeetingParticipantsInTransaction(tx, { organizationId, meetingId, actorUserId, event: "MINUTES_PUBLISHED", version: version.versionNumber });
@@ -252,9 +260,9 @@ function normalize(value?: string | null) {
 }
 
 // Request bookkeeping is internal; keep it out of coordination JSON.
-function publicMinutesVersion<T extends { saveRequestKey: string | null; saveBaseVersion: number | null }>(version: T) {
+function publicMinutesVersion<T extends { saveRequestKey: string | null; saveBaseVersion: number | null;reviewRequirementsJson:Prisma.JsonValue|null;reviewedDraftVersionId:string|null }>(version: T) {
   const result = { ...version };
-  const { saveRequestKey: requestKey, saveBaseVersion: baseVersion, ...visible } = result;
+  const { saveRequestKey: requestKey, saveBaseVersion: baseVersion,reviewRequirementsJson,reviewedDraftVersionId,...visible } = result;
   void requestKey; void baseVersion;
-  return visible;
+  return {...visible,reviewRequired:Array.isArray(reviewRequirementsJson)&&reviewRequirementsJson.length>0,reviewed:Boolean(reviewedDraftVersionId)};
 }

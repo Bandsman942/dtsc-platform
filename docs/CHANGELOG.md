@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 33 candidat)
+
+- Fondation de la revue versionnée : politique figée, preuve d'approbation exacte et indépendante avant publication; contrat testé par reçus synthétiques. Source workflow non activée à ce stade.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 32 candidat)
 
 - Vérification transversale de la visibilité des réunions dans Workflows et Validations, avant projection et décisions ; QA de non-invité.

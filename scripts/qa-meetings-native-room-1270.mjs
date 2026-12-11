@@ -492,6 +492,44 @@ try {
   await assert.rejects(applyMeetingCoordinationAction({...delegatedDraft,payload:{...delegatedDraft.payload,publish:true,expectedVersion:3}}),code("MEETING_COORDINATION_FORBIDDEN"));
   await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{responseStatus:"DECLINED"}});
   await assert.rejects(applyMeetingCoordinationAction({...delegatedDraft,payload:{...delegatedDraft.payload,expectedVersion:3}}),code("MEETING_COORDINATION_FORBIDDEN"));
+  // Exact-version review contract: fixtures exercise the publication gate
+  // before the dedicated adapter and reviewer UI are registered. No worker run
+  // or end-to-end review is claimed by these synthetic receipts.
+  const reviewSource="EnterpriseMeetingMinutesVersion",reviewEvent="ENTERPRISE_MEETING_MINUTES_SUBMITTED";
+  const definition=await prisma.enterpriseWorkflowDefinition.create({data:{organizationId:org.id,code:"QA_MINUTES_REVIEW",name:"QA exact review",status:"ACTIVE",triggerType:"DOMAIN_EVENT",triggerEntityType:reviewSource,triggerEventType:reviewEvent,createdByUserId:host.id}});
+  const workflowVersion=await prisma.enterpriseWorkflowVersion.create({data:{organizationId:org.id,definitionId:definition.id,versionNumber:1,status:"PUBLISHED",createdByUserId:host.id,publishedByUserId:host.id,publishedAt:new Date()}});
+  const step=await prisma.enterpriseWorkflowStep.create({data:{organizationId:org.id,workflowVersionId:workflowVersion.id,code:"REVIEW",name:"Review",stepType:"CREATE_APPROVAL",position:1,configurationJson:{assignment:{strategy:"SPECIFIC_USER",userId:guest.id}}}});
+  await prisma.enterpriseWorkflowDefinition.update({where:{id:definition.id},data:{currentVersionId:workflowVersion.id}});
+  await prisma.enterpriseMeetingParticipant.updateMany({where:{organizationId:org.id,meetingId:meeting.id,userId:guest.id},data:{responseStatus:"ACCEPTED"}});
+  const reviewedPayload={...publish,payload:{...publish.payload,content:"Exact review content",publish:true,expectedVersion:3,requestKey:randomUUID()}};
+  await assert.rejects(applyMeetingCoordinationAction(reviewedPayload),code("MEETING_MINUTES_REVIEW_EXACT_DRAFT_REQUIRED"));
+  const savedReview=(await applyMeetingCoordinationAction({...reviewedPayload,payload:{...reviewedPayload.payload,publish:false,requestKey:randomUUID()}})).version;
+  assert.equal(savedReview.reviewRequired,true);
+  const pinnedRow=await prisma.enterpriseMeetingMinutesVersion.findUniqueOrThrow({where:{id:savedReview.id}});
+  assert.deepEqual(pinnedRow.reviewRequirementsJson,[{definitionId:definition.id,workflowVersionId:workflowVersion.id}]);
+  const publishReviewed={...reviewedPayload,payload:{...reviewedPayload.payload,expectedVersion:savedReview.versionNumber,requestKey:randomUUID()}};
+  await assert.rejects(applyMeetingCoordinationAction(publishReviewed),code("MEETING_MINUTES_REVIEW_PENDING"));
+  await prisma.enterpriseWorkflowDefinition.update({where:{id:definition.id},data:{status:"RETIRED"}});
+  await assert.rejects(applyMeetingCoordinationAction(publishReviewed),code("MEETING_MINUTES_REVIEW_PENDING"));
+  const run=await prisma.enterpriseWorkflowRun.create({data:{organizationId:org.id,workflowDefinitionId:definition.id,workflowVersionId:workflowVersion.id,sourceEntityType:reviewSource,sourceEntityId:savedReview.id,triggerType:"DOMAIN_EVENT",status:"COMPLETED",completedAt:new Date()}});
+  await assert.rejects(applyMeetingCoordinationAction(publishReviewed),code("MEETING_MINUTES_REVIEW_PENDING"));
+  const stepRun=await prisma.enterpriseWorkflowStepRun.create({data:{organizationId:org.id,workflowRunId:run.id,workflowStepId:step.id,status:"SUCCEEDED",assignedUserId:guest.id,completedAt:new Date()}});
+  const approval=await prisma.enterpriseApproval.create({data:{organizationId:org.id,targetEntityType:"EnterpriseMeeting",targetEntityId:meeting.id,workflowRunId:run.id,workflowStepRunId:stepRun.id,requestedByUserId:host.id,approverUserId:guest.id,status:"APPROVED",decidedAt:new Date()}});
+  await prisma.enterpriseWorkflowStepRun.update({where:{id:stepRun.id},data:{outputJson:{approvalId:approval.id,outcome:"APPROVED"}}});
+  await assert.rejects(applyMeetingCoordinationAction(publishReviewed),code("MEETING_MINUTES_REVIEW_PENDING"));
+  await prisma.enterpriseApproval.update({where:{id:approval.id},data:{targetEntityType:reviewSource,targetEntityId:savedReview.id,approverUserId:host.id}});
+  await assert.rejects(applyMeetingCoordinationAction(publishReviewed),code("MEETING_MINUTES_REVIEW_PENDING"));
+  await prisma.enterpriseApproval.update({where:{id:approval.id},data:{approverUserId:guest.id}});
+  await assert.rejects(applyMeetingCoordinationAction({...publishReviewed,payload:{...publishReviewed.payload,content:"Different reviewed content"}}),code("MEETING_MINUTES_REVIEW_EXACT_DRAFT_REQUIRED"));
+  await assert.rejects(applyMeetingCoordinationAction({...publishReviewed,payload:{...publishReviewed.payload,absentUserIds:[guest.id]}}),code("MEETING_MINUTES_REVIEW_EXACT_DRAFT_REQUIRED"));
+  await prisma.collaborationGroupMember.updateMany({where:{groupId:group.id,userId:guest.id},data:{leftAt:new Date()}});
+  await assert.rejects(applyMeetingCoordinationAction(publishReviewed),code("MEETING_MINUTES_REVIEW_MANDATE_REVOKED"));
+  await prisma.collaborationGroupMember.updateMany({where:{groupId:group.id,userId:guest.id},data:{leftAt:null}});
+  const finalReview=(await applyMeetingCoordinationAction(publishReviewed)).version;
+  assert.equal(finalReview.reviewed,true);
+  assert.equal(finalReview.content,savedReview.content);
+  assert.equal((await prisma.enterpriseMeetingMinutesVersion.findUniqueOrThrow({where:{id:finalReview.id}})).reviewedDraftVersionId,savedReview.id);
+  assert.equal((await applyMeetingCoordinationAction(publishReviewed)).replayed,true);
   console.log("QA #1270: native room scheduling, tenant/invite gates, host, concurrency, no synthetic attendance and publication replay passed.");
 } finally {
   if (group) await prisma.collaborationGroup.deleteMany({ where: { id: group.id } });
@@ -516,6 +554,8 @@ try {
     await prisma.enterpriseDocument.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseOperationalEvent.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseApproval.deleteMany({where:{organizationId:org.id}});
+    await prisma.enterpriseWorkflowRun.deleteMany({where:{organizationId:org.id}});
+    await prisma.enterpriseWorkflowDefinition.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseRequest.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseTask.deleteMany({where:{organizationId:org.id}});
     await prisma.organization.deleteMany({ where: { id: org.id } });
