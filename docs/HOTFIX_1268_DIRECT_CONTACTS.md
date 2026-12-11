@@ -11,3 +11,6 @@ Aucun déplacement automatique de contenu d'une entreprise vers un compte global
 
 ## Recette propriétaire
 Deux comptes avec contact accepté et contextes distincts; ouvrir depuis les deux sens, envoyer, recevoir, lire, vérifier notifications et liens, changer de contexte, tester blocage, réessai concurrent et tiers non membre. Vérifier conversations internes séparées, confidentialité, pièces jointes, appels, FR/EN et mobile. CI obligatoire; pas de preview. Rollback applicatif par revert, table additive conservée. Aucun changement production avant OWNER_E2E et main. D2-01/02 : composants conversationnels conservés; D2-07 : preuves CI et OWNER_E2E distinctes.
+
+## Budget de routes (ROUTES-01)
+La première CI a refusé 876 fichiers de routes (39 libérés sur 40 requis), malgré TypeScript, QA, lint, build et migration réussis. Le point d'entrée existant `POST /api/collaborators/groups/[id]/read?receipt=1` traite les accusés explicites après les mêmes contrôles de session, membership, origine, scope, rate-limit dédié et validation des messages. `POST /read` sans ce paramètre conserve le contrat historique. Aucune modification du plafond ni des contrôles ROUTES-01/03. La nouvelle route `/receipts` est retirée avant toute livraison.

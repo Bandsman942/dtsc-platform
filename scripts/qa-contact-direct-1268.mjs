@@ -14,7 +14,9 @@ assert.match(read("app/api/collaborators/contact-requests/[id]/route.ts"),/colla
 const msg=read("app/api/collaborators/groups/[id]/messages/route.ts");
 assert.match(msg,/message.deliveries/);
 assert.match(msg,/if \(!explicitReceipts\) await markGroupMessagesRead/);
-const receipt=read("app/api/collaborators/groups/[id]/receipts/route.ts");
+const receipt=read("app/api/collaborators/groups/[id]/read/route.ts");
+assert.match(receipt,/searchParams.get\("receipt"\) === "1"/);
+assert.match(receipt,/if \(!isContactDirectGroup\(member.group\)\)/);
 for(const token of ["assertGroupMemberForSession","isSameOriginRequest","await rateLimit","authorId: { not: session.userId }","messages.length !== ids.length","skipDuplicates: true"])assert.ok(receipt.includes(token),token);
 assert.match(read("components/collaborators/collaborators-conversation-workspace.tsx"),/IntersectionObserver/);
 assert.match(read("app/api/collaborators/groups/[id]/invitations/route.ts"),/member.group.groupType === "DIRECT"/);

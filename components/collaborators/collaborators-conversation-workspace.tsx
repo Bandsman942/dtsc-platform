@@ -348,7 +348,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
       setReceiptGroupId(body.explicitReceipts ? groupId : null);
       if (body.explicitReceipts) {
         const delivered = incoming.filter(m => m.authorId !== currentUserId && !m.deletedAt && m.messageType !== "SYSTEM" && !m.deliveries?.some(r => r.userId === currentUserId)).map(m => m.id);
-        if (delivered.length) void fetch(`/api/collaborators/groups/${groupId}/receipts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delivered }) }).catch(() => undefined);
+        if (delivered.length) void fetch(`/api/collaborators/groups/${groupId}/read?receipt=1`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delivered }) }).catch(() => undefined);
       }
       setMessages((current) => cursor
         ? mergeMessages(incoming, current)
@@ -389,7 +389,7 @@ export function CollaboratorsConversationWorkspace(props: Props) {
         if (activeGroupRef.current !== activeGroupId || document.visibilityState !== "visible") return;
         const read = [...seen].slice(0, 50);
         for (const id of read) seen.delete(id);
-        void fetch(`/api/collaborators/groups/${activeGroupId}/receipts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ read }) })
+        void fetch(`/api/collaborators/groups/${activeGroupId}/read?receipt=1`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ read }) })
           .then(response => { if (response.ok) void refreshGroups(); }).catch(() => undefined);
       }, 150);
     }, { root, threshold: 0.01 });

@@ -43,11 +43,11 @@ test("accepted contact shares one conversation across personal and enterprise co
     expect(first.status()).toBe(201);const mid=(await first.json()).message.id;
     const seen=await b.request.get(route+"/messages");expect(seen.status()).toBe(200);expect((await seen.json()).messages.some(m=>m.id===mid)).toBe(true);
     const before=await a.request.get(route+"/messages");expect((await before.json()).messages.find(m=>m.id===mid).receiptSummary).toMatchObject({deliveredCount:0,readCount:0});
-    expect((await outsider.request.post(route+"/receipts",{headers,data:{read:[mid]}})).status()).toBe(403);
-    expect((await a.request.post(route+"/receipts",{headers,data:{read:[mid]}})).status()).toBe(400);
-    expect((await b.request.post(route+"/receipts",{headers,data:{delivered:[mid]}})).status()).toBe(200);
+    expect((await outsider.request.post(route+"/read?receipt=1",{headers,data:{read:[mid]}})).status()).toBe(403);
+    expect((await a.request.post(route+"/read?receipt=1",{headers,data:{read:[mid]}})).status()).toBe(400);
+    expect((await b.request.post(route+"/read?receipt=1",{headers,data:{delivered:[mid]}})).status()).toBe(200);
     const delivered=await a.request.get(route+"/messages");expect((await delivered.json()).messages.find(m=>m.id===mid).receiptSummary).toMatchObject({deliveredCount:1,readCount:0});
-    expect((await b.request.post(route+"/receipts",{headers,data:{read:[mid]}})).status()).toBe(200);
+    expect((await b.request.post(route+"/read?receipt=1",{headers,data:{read:[mid]}})).status()).toBe(200);
     const read=await a.request.get(route+"/messages");expect((await read.json()).messages.find(m=>m.id===mid).receiptSummary).toMatchObject({deliveredCount:1,readCount:1});
     const reply=await b.request.post(route+"/messages",{headers,data:{content:"QA1268 B",messageType:"TEXT",clientMessageId:"qa1268-message-b"}});
     expect(reply.status()).toBe(201);const replyId=(await reply.json()).message.id;
