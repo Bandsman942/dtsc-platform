@@ -124,6 +124,7 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("components/enterprise/core-v2/meeting-form.tsx", ["participantRole:", "MEETING_PARTICIPANT_ROLES", "participantSearch"]);
   // UI contracts follow the shared components, not the retired inline ERP RSVP.
   requireText("components/enterprise/core-v2/meeting-invitation-actions.tsx", ["data-meeting-rsvp", 'action: "RESPOND"', "revision", "aria-pressed", "ACCEPTED", "TENTATIVE", "DECLINED"]);
   for (const surface of ["components/enterprise/core-v2/enterprise-meetings-workspace.tsx", "components/collaborators/group-meeting-register.tsx"]) requireText(surface, ["MeetingInvitationActions", "MeetingLobbyPanel"]);

@@ -352,5 +352,11 @@
   "meetings.lobby.status.ADMITTED": "Admitted — media not connected",
   "meetings.lobby.status.DENIED": "Admission denied",
   "meetings.lobby.status.CLOSED": "Lobby closed",
-  "meetings.lobby.status.NOT_REQUESTED": "Access not requested"
+  "meetings.lobby.status.NOT_REQUESTED": "Access not requested",
+  "meetings.participant.search": "Search participants",
+  "meetings.participant.selected": "participants selected",
+  "meetings.participant.role": "Meeting role",
+  "meetings.role.PARTICIPANT": "Required",
+  "meetings.role.OPTIONAL": "Optional",
+  "meetings.role.OBSERVER": "Observer"
 }
