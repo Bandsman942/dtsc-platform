@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 23 candidat)
+
+- Brouillon de préparation privé persistant, reprise et suppression, consommation transactionnelle avec la programmation simple/récurrente. Migration additive et QA ciblée ; certification requise.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 22 complément)
 
 - Demande interne de suivi en brouillon à partir d'une décision, contrôle transactionnel des droits et protection des doublons sur le parcours dédié. CI à certifier.

@@ -74,3 +74,8 @@ La clé optionnelle de sauvegarde UUID et la version de départ sont conservées
 ### Récurrence finie (#1270 candidat)
 
 Une série matérialise 2–8 EnterpriseMeeting indépendantes dans une transaction, avec recurrenceSeriesId, recurrenceIndex, recurrenceCount et recurrenceTimezone. Groupe résolu une seule fois, aucun RSVP pré-accepté. Même heure civile du fuseau de l'entreprise, dates impossibles/ambiguës rejetées. Pas de scheduler, édition/annulation globale ou reconstruction historique. Contrôle des conflits initial uniquement, chaque occurrence reste modifiable selon ses droits et son état.
+
+
+### Préparation privée #1270
+
+EnterpriseMeetingDraft est un tampon privé de formulaire (un par auteur/tenant), pas une réunion métier ni une invitation. La publication via le service canonique valide le groupe et les participants, et consomme le brouillon par référence/révision sous le verrou membership dans la même transaction. Pas de projection dans le calendrier, groupe ou IA avant confirmation. Pas de migration d'historique.

@@ -197,7 +197,10 @@ function meetingChecks() {
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["enterpriseMeetingResponseSchema", "respondToEnterpriseMeeting"]);
   requireText("lib/enterprise/core-v2/meeting-publication.ts", ['status: "PUBLISHED"', "publishedAt: { not: null }", "withPublishedMeetingMinutes"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["groupOptions", "newGroupName", "collaborationGroupId", "duplicate", "meetings.quick.now"]);
-  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx",["duplicateMeeting","participantIds:[]","kind=request","EnterpriseRequestForm"]);
+  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx",["duplicateMeeting","participantIds:[]","kind=request","EnterpriseRequestForm","draftPayloadFromForm","draftReference"]);
+  requireText("lib/enterprise/core-v2/meeting-drafts.ts",["organizationId_userId","FOR UPDATE","MEETING_DRAFT_CONFLICT","assertMeetingDraftReference","consumeMeetingDraft"]);
+  requireText("lib/enterprise/core-v2/service.ts",["assertMeetingDraftReference","consumeMeetingDraft"]);
+  requireText("prisma/enterprise-core-v2.prisma",["model EnterpriseMeetingDraft","EnterpriseMeetingDraft_owner_key"]);
   requireText("lib/enterprise/core-v2/service.ts",["createRequestFromMeetingDecision","DECISION_REQUEST_ALREADY_EXISTS",'initialStatus:"DRAFT"']);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ['attendance[id] === "PRESENT"', 'attendance[id] === "ABSENT"']);
   requireText("app/api/enterprise/[organizationId]/meetings/route.ts", ["groupMeetings", "assertGroupMemberForSession", "canSeeAll: false", "publishedVersion", "withPublishedMeetingMinutes"]);

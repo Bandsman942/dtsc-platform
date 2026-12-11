@@ -289,3 +289,14 @@ model EnterpriseMeetingMediaRoom {
   @@unique([organizationId, meetingId], map: "EnterpriseMeetingMediaRoom_scope_key")
   @@index([status, nextCheckAt], map: "EnterpriseMeetingMediaRoom_queue_idx")
 }
+
+// Private preparation only; never included in meeting lists, invitations or AI.
+model EnterpriseMeetingDraft {
+  id String @id
+  organizationId String
+  userId String
+  payload Json
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
+  @@unique([organizationId,userId],map:"EnterpriseMeetingDraft_owner_key")
+}

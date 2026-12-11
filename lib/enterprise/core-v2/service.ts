@@ -1,3 +1,5 @@
+import { assertMeetingDraftReference,consumeMeetingDraft } from "@/lib/enterprise/core-v2/meeting-drafts";
+import type { MeetingDraftReference } from "@/lib/enterprise/core-v2/meeting-draft-schema";
 import { Prisma } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
 import { expandMeetingRecurrence, type MeetingRecurrence } from "@/lib/enterprise/core-v2/meeting-recurrence";
@@ -514,7 +516,8 @@ export async function createEnterpriseMeetingInTransaction(
   return meeting;
 }
 
-export async function createEnterpriseMeeting(organizationId: string, actorUserId: string, input: CreateEnterpriseMeetingInput, requestKey?: string) {
+export async function createEnterpriseMeeting(organizationId: string, actorUserId: string, input: CreateEnterpriseMeetingInput, requestKey?: string, draftReference?:MeetingDraftReference) {
+  if(draftReference&&!requestKey)throw new EnterpriseCoreV2Error("Référence de création obligatoire.",400,"MEETING_DRAFT_CONFLICT");
   return prisma.$transaction(async (tx) => {
     if (!requestKey) return { meeting: await createEnterpriseMeetingInTransaction(tx, organizationId, actorUserId, input), replayed: false };
     // Serialize same-actor creation retries on the active organization membership.
@@ -528,13 +531,16 @@ export async function createEnterpriseMeeting(organizationId: string, actorUserI
       if (existing.archivedAt) throw new EnterpriseCoreV2Error("Cette réunion a été archivée.", 409, "MEETING_NOT_EDITABLE");
       return { meeting: existing, replayed: true };
     }
-    return { meeting: await createEnterpriseMeetingInTransaction(tx, organizationId, actorUserId, input, { key: requestKey, hash }), replayed: false };
+    await assertMeetingDraftReference(tx,organizationId,actorUserId,draftReference);
+    const meeting=await createEnterpriseMeetingInTransaction(tx, organizationId, actorUserId, input, { key: requestKey, hash });
+    await consumeMeetingDraft(tx,organizationId,actorUserId,draftReference);
+    return {meeting,replayed:false};
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
 /** Finite series, atomically materialized into independent canonical meetings.
  * No scheduler, synthetic attendance or hidden participant acceptance. */
-export async function createRecurringEnterpriseMeetings(organizationId: string, actorUserId: string, input: CreateEnterpriseMeetingInput, recurrence: MeetingRecurrence, requestKey: string) {
+export async function createRecurringEnterpriseMeetings(organizationId: string, actorUserId: string, input: CreateEnterpriseMeetingInput, recurrence: MeetingRecurrence, requestKey: string, draftReference?:MeetingDraftReference) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestKey) || (input.participants?.length || 0)*recurrence.count>200) throw new EnterpriseCoreV2Error("La série doit contenir au maximum 200 invitations et une référence valide.",400,"MEETING_RECURRENCE_LIMIT");
   return prisma.$transaction(async tx => {
     const members=await tx.$queryRaw<Array<{id:string}>>`SELECT "id" FROM "OrganizationMember" WHERE "organizationId" = ${organizationId} AND "userId" = ${actorUserId} AND "status" = 'ACTIVE' AND "removedAt" IS NULL FOR UPDATE`;
@@ -550,11 +556,13 @@ export async function createRecurringEnterpriseMeetings(organizationId: string, 
     }
     const organization=await tx.organization.findFirst({where:{id:organizationId,status:"ACTIVE",deletedAt:null,organizationType:"CLIENT"},select:{timezone:true}});
     if(!organization)throw new EnterpriseCoreV2Error("Entreprise non disponible.",403,"MEETING_GROUP_FORBIDDEN");
+    await assertMeetingDraftReference(tx,organizationId,actorUserId,draftReference);
     const dates=expandMeetingRecurrence(input.startAt,input.endAt,organization.timezone,recurrence);
     const id=randomUUID();
     const first=await createEnterpriseMeetingInTransaction(tx,organizationId,actorUserId,{...input,...dates[0]},{key:requestKey,hash,series:{id,index:1,count:dates.length,timezone:organization.timezone}});
     if(!first.collaborationGroupId)throw new EnterpriseCoreV2Error("Groupe de série introuvable.",409,"MEETING_GROUP_REQUIRED");
     for(let index=1;index<dates.length;index++) await createEnterpriseMeetingInTransaction(tx,organizationId,actorUserId,{...input,...dates[index]},{series:{id,index:index+1,count:dates.length,timezone:organization.timezone},resolvedSeriesGroupId:first.collaborationGroupId});
+    await consumeMeetingDraft(tx,organizationId,actorUserId,draftReference);
     return {meeting:first,replayed:false,occurrenceCount:dates.length};
   },{isolationLevel:Prisma.TransactionIsolationLevel.ReadCommitted,timeout:30000});
 }

@@ -1,3 +1,4 @@
+import { meetingDraftReferenceSchema } from "@/lib/enterprise/core-v2/meeting-draft-schema";
 import { z } from "zod";
 import { MEETING_CONFERENCE_MODES, nativeMeetingCallType, isSafeExternalMeetingLink } from "@/lib/enterprise/core-v2/meeting-conference";
 import {
@@ -112,6 +113,7 @@ const meetingParticipantSchema = z.object({
 
 const enterpriseMeetingCreateBase = z.object({
   requestKey: z.string().uuid().optional(),
+  draftReference:meetingDraftReferenceSchema.optional(),
   recurrence: z.strictObject({ frequency: z.enum(["DAILY","WEEKLY","MONTHLY"]), interval: z.number().int().min(1).max(4), count: z.number().int().min(2).max(8) }).optional(),
   reminderMinutes:z.union([z.literal(0),z.literal(15),z.literal(30),z.literal(60),z.literal(1440)]).optional(),
   collaborationGroupId: optionalId,
@@ -130,6 +132,7 @@ const enterpriseMeetingCreateBase = z.object({
 });
 
 export const enterpriseMeetingCreateSchema = enterpriseMeetingCreateBase.superRefine((data, ctx) => {
+  if(data.draftReference&&!data.requestKey)ctx.addIssue({code:"custom",path:["draftReference"],message:"La référence de création est obligatoire."});
   if(data.recurrence && (!data.requestKey || data.participants.length*data.recurrence.count>200)) ctx.addIssue({code:"custom",path:["recurrence"],message:"La série nécessite une référence de création et au maximum 200 invitations."});
   if (!data.collaborationGroupId && !data.newGroupName) ctx.addIssue({ code: "custom", path: ["collaborationGroupId"], message: "Un groupe de collaboration est obligatoire." });
   if (data.collaborationGroupId && data.newGroupName) ctx.addIssue({ code: "custom", path: ["collaborationGroupId"], message: "Choisissez un seul groupe." });

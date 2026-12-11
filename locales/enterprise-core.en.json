@@ -441,5 +441,12 @@
   "meetings.duplicate.title": "Duplicate preparation",
   "meetings.request.create": "Create request",
   "meetings.request.help": "Creates a draft in Internal Requests. Review content and authorized recipients, then submit it in its module for approval if needed.",
-  "meetings.request.created": "Follow-up request created as a draft in Internal Requests."
+  "meetings.request.created": "Follow-up request created as a draft in Internal Requests.",
+  "meetings.draft.open": "My draft",
+  "meetings.draft.save": "Save private draft",
+  "meetings.draft.saved": "Private draft saved.",
+  "meetings.draft.empty": "You have no draft in this organization.",
+  "meetings.draft.discard": "Discard draft",
+  "meetings.draft.discardHelp": "This deletes your saved private preparation. No scheduled meeting is cancelled.",
+  "meetings.draft.discarded": "Draft discarded."
 }

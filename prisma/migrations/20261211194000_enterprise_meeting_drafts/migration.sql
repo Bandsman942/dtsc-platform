@@ -1,0 +1,2 @@
+CREATE TABLE "EnterpriseMeetingDraft" ("id" TEXT NOT NULL,"organizationId" TEXT NOT NULL,"userId" TEXT NOT NULL,"payload" JSONB NOT NULL,"revision" INTEGER NOT NULL DEFAULT 1,"updatedAt" TIMESTAMP(3) NOT NULL,CONSTRAINT "EnterpriseMeetingDraft_pkey" PRIMARY KEY ("id"),CONSTRAINT "EnterpriseMeetingDraft_payload_check" CHECK (jsonb_typeof("payload")='object' AND octet_length("payload"::text)<=65536 AND "revision">0));
+CREATE UNIQUE INDEX "EnterpriseMeetingDraft_owner_key" ON "EnterpriseMeetingDraft"("organizationId","userId");

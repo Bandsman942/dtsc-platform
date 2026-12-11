@@ -441,5 +441,12 @@
   "meetings.duplicate.title": "Dupliquer la préparation",
   "meetings.request.create": "Créer une demande",
   "meetings.request.help": "Crée un brouillon dans Demandes internes. Relisez le contenu et choisissez les destinataires autorisés ; soumettez ensuite la demande dans son module pour validation si nécessaire.",
-  "meetings.request.created": "Demande de suivi créée en brouillon dans Demandes internes."
+  "meetings.request.created": "Demande de suivi créée en brouillon dans Demandes internes.",
+  "meetings.draft.open": "Mon brouillon",
+  "meetings.draft.save": "Enregistrer le brouillon privé",
+  "meetings.draft.saved": "Brouillon privé enregistré.",
+  "meetings.draft.empty": "Vous n’avez pas de brouillon dans cette entreprise.",
+  "meetings.draft.discard": "Supprimer le brouillon",
+  "meetings.draft.discardHelp": "Cette action supprime votre préparation privée enregistrée. Aucune réunion n’est annulée.",
+  "meetings.draft.discarded": "Brouillon supprimé."
 }

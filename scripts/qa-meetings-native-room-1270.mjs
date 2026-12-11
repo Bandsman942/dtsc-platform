@@ -23,6 +23,7 @@ const { loadVisibleMeetingFollowUps } = load("@/lib/enterprise/core-v2/meeting-f
 const { readMeetingContext } = load("@/lib/enterprise/core-v2/meeting-ai-context");
 const { meetingMinutesTemplate } = load("@/lib/enterprise/core-v2/meeting-minutes-templates");
 const {processMeetingReminders}=load("@/lib/enterprise/core-v2/meeting-reminders");
+const {operateMeetingDraft}=load("@/lib/enterprise/core-v2/meeting-drafts");
 const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting, createEnterpriseMeetingDecision, createTaskFromMeetingDecision,createRequestFromMeetingDecision } = load("@/lib/enterprise/core-v2/service");
 const { controlLiveKitMeetingRoom } = load("@/lib/livekit-service");
 const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
@@ -125,6 +126,22 @@ try {
   await transitionEnterpriseMeeting({organizationId:org.id,meetingId:reminderMeeting.id,actorUserId:host.id,revision:movedReminder.revision,action:"CANCEL"});
   assert.equal(await prisma.enterpriseWorkReminder.count({where:{...reminderScope,status:"CANCELLED"}}),1);
   await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,id:reminderMeeting.id}});
+  const draftScope={organizationId:org.id,session:{activeContext:"ORGANIZATION",activeOrganizationId:org.id,userId:host.id}};
+  const draftPayload={title:"QA private preparation",agenda:"Private QA text",startAt:"",endAt:"",locationMode:"PHYSICAL",conferenceMode:"",physicalLocation:"",meetingLink:"",departmentId:"",collaborationGroupId:"",newGroupName:"",reminderMinutes:0,recurrenceFrequency:"",recurrenceInterval:1,recurrenceCount:2,participants:[]};
+  const privateDraft=(await operateMeetingDraft(draftScope,{action:"SAVE",payload:draftPayload})).draft;
+  assert.equal((await operateMeetingDraft(draftScope)).draft.payload.agenda,"Private QA text");
+  await assert.rejects(operateMeetingDraft({...draftScope,session:{...draftScope.session,activeOrganizationId:"foreign"} }),code("MEETING_DRAFT_FORBIDDEN"));
+  await assert.rejects(operateMeetingDraft(draftScope,{action:"SAVE",payload:draftPayload}),code("MEETING_DRAFT_CONFLICT"));
+  const nextDraft=(await operateMeetingDraft(draftScope,{action:"SAVE",reference:{id:privateDraft.id,revision:privateDraft.revision},payload:{...draftPayload,title:"QA revised draft"}})).draft;
+  assert.equal(nextDraft.revision,privateDraft.revision+1);
+  assert.equal(await prisma.enterpriseMeeting.count({where:{organizationId:org.id,title:{in:[draftPayload.title,"QA revised draft"]}}}),0);
+  const draftCreation={title:"QA draft publication",startAt:interval.startAt,endAt:interval.endAt,locationMode:"PHYSICAL",physicalLocation:"QA room",collaborationGroupId:recurrenceGroupId,participants:[]};
+  await assert.rejects(createEnterpriseMeeting(org.id,host.id,draftCreation,randomUUID(),{id:privateDraft.id,revision:privateDraft.revision}),code("MEETING_DRAFT_CONFLICT"));
+  const draftKey=randomUUID();
+  const draftPublished=await createEnterpriseMeeting(org.id,host.id,draftCreation,draftKey,{id:nextDraft.id,revision:nextDraft.revision});
+  assert.equal((await operateMeetingDraft(draftScope)).draft,null);
+  assert.equal((await createEnterpriseMeeting(org.id,host.id,draftCreation,draftKey,{id:nextDraft.id,revision:nextDraft.revision})).meeting.id,draftPublished.meeting.id);
+  await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,id:draftPublished.meeting.id}});
   const creationInput = { title: "QA creation replay", startAt: interval.startAt, endAt: interval.endAt, locationMode: "PHYSICAL", physicalLocation: "QA room", newGroupName: "QA replay group", participants: [] };
   const creationKey = randomUUID();
   const created = await Promise.all([createEnterpriseMeeting(org.id, host.id, creationInput, creationKey), createEnterpriseMeeting(org.id, host.id, creationInput, creationKey)]);
@@ -388,6 +405,8 @@ try {
   if(recurrenceSeriesId) await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,recurrenceSeriesId}});
   if(recurrenceGroupId) await prisma.collaborationGroup.deleteMany({where:{id:recurrenceGroupId}});
   if (org) {
+    await prisma.enterpriseMeetingDraft.deleteMany({where:{organizationId:org.id}});
+    await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,title:"QA draft publication"}});
     await prisma.enterpriseWorkReminder.deleteMany({where:{organizationId:org.id,reminderType:"MEETING_START_1270"}});
     await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,title:"QA reminder"}});
     await prisma.enterpriseMeetingMediaRoom.deleteMany({where:{organizationId:org.id}});

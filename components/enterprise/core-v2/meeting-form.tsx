@@ -9,9 +9,9 @@ import { MeetingPlanningPanel } from "@/components/enterprise/core-v2/meeting-pl
 import { MEETING_PARTICIPANT_ROLES } from "@/lib/enterprise/core-v2/constants";
 import { MEETING_CONFERENCE_MODES, nativeMeetingCallType } from "@/lib/enterprise/core-v2/meeting-conference";
 
-export type MeetingFormValue = { reminderMinutes?:number; title?: string; agenda?: string | null; startAt?: string | null; endAt?: string | null; locationMode?: string; conferenceMode?: string | null; physicalLocation?: string | null; meetingLink?: string | null; departmentId?: string | null; participantIds?: string[]; participantRoles?: Record<string, string> };
+export type MeetingFormValue = { newGroupName?:string; recurrenceFrequency?:string; recurrenceInterval?:number; recurrenceCount?:number; reminderMinutes?:number; title?: string; agenda?: string | null; startAt?: string | null; endAt?: string | null; locationMode?: string; conferenceMode?: string | null; physicalLocation?: string | null; meetingLink?: string | null; departmentId?: string | null; participantIds?: string[]; participantRoles?: Record<string, string> };
 
-export function EnterpriseMeetingForm({ locale, members, departments, value, onSubmit, organizationId, initialGroupId, duplicate = false, canChangeGroup = false, submitting = false }: { locale?: string | null; members: EnterpriseChoice[]; departments: EnterpriseChoice[]; value?: MeetingFormValue; canChangeGroup?: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void; organizationId?: string; initialGroupId?: string | null; duplicate?: boolean; submitting?: boolean }) {
+export function EnterpriseMeetingForm({ locale, members, departments, value, onSubmit, organizationId, initialGroupId, duplicate = false, onSaveDraft,onDiscardDraft, canChangeGroup = false, submitting = false }: { locale?: string | null; members: EnterpriseChoice[]; departments: EnterpriseChoice[]; value?: MeetingFormValue; canChangeGroup?: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void; organizationId?: string; initialGroupId?: string | null; duplicate?: boolean; onSaveDraft?:(form:FormData)=>void; onDiscardDraft?:()=>void; submitting?: boolean }) {
   const creating = !value || duplicate;
   const [selected, setSelected] = useState(() => new Set(value?.participantIds || []));
   const [participantSearch, setParticipantSearch] = useState("");
@@ -19,8 +19,8 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
   const [endAt, setEndAt] = useState(toLocalInput(value?.endAt));
   const [locationMode, setLocationMode] = useState(value?.locationMode || "ONLINE");
   const [conferenceMode, setConferenceMode] = useState(value?.conferenceMode || "EXTERNAL");
-  const [groupMode, setGroupMode] = useState(!creating ? "keep" : initialGroupId ? "existing" : "");
-  const [recurrenceFrequency,setRecurrenceFrequency]=useState("");
+  const [groupMode, setGroupMode] = useState(!creating ? "keep" : initialGroupId ? "existing" : value?.newGroupName ? "new" : "");
+  const [recurrenceFrequency,setRecurrenceFrequency]=useState(value?.recurrenceFrequency||"");
   const [groups, setGroups] = useState<EnterpriseChoice[]>([]);
   const [groupSearch, setGroupSearch] = useState("");
   const [groupId, setGroupId] = useState(initialGroupId || "");
@@ -65,7 +65,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
     {organizationId ? <Field label={enterpriseCoreT(locale,"meetings.reminder.label")} help={enterpriseCoreT(locale,"meetings.reminder.help")}><NativeSelect name="reminderMinutes" defaultValue={String(value?.reminderMinutes||0)} items={([0,15,30,60,1440] as const).map(minutes=>({id:String(minutes),label:enterpriseCoreT(locale,`meetings.reminder.${minutes}`)}))}/></Field>:null}
     {creating && organizationId ? <section className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-3">
       <Field label={enterpriseCoreT(locale,"meetings.recurrence.frequency")} help={enterpriseCoreT(locale,"meetings.recurrence.help")}><NativeSelect name="recurrenceFrequency" value={recurrenceFrequency} onChange={setRecurrenceFrequency} items={[{id:"DAILY",label:enterpriseCoreT(locale,"meetings.recurrence.DAILY")},{id:"WEEKLY",label:enterpriseCoreT(locale,"meetings.recurrence.WEEKLY")},{id:"MONTHLY",label:enterpriseCoreT(locale,"meetings.recurrence.MONTHLY")}]} /></Field>
-      {recurrenceFrequency ? <div className="grid gap-2 sm:grid-cols-2"><Field label={enterpriseCoreT(locale,"meetings.recurrence.interval")}><Input name="recurrenceInterval" type="number" min={1} max={4} required defaultValue={1} /></Field><Field label={enterpriseCoreT(locale,"meetings.recurrence.count")}><Input name="recurrenceCount" type="number" min={2} max={8} required defaultValue={2} /></Field></div> : null}
+      {recurrenceFrequency ? <div className="grid gap-2 sm:grid-cols-2"><Field label={enterpriseCoreT(locale,"meetings.recurrence.interval")}><Input name="recurrenceInterval" type="number" min={1} max={4} required defaultValue={value?.recurrenceInterval||1} /></Field><Field label={enterpriseCoreT(locale,"meetings.recurrence.count")}><Input name="recurrenceCount" type="number" min={2} max={8} required defaultValue={value?.recurrenceCount||2} /></Field></div> : null}
     </section> : null}
     {(creating || canChangeGroup) && organizationId ? <section className="grid min-w-0 gap-3 rounded-xl border border-dtsc-border p-3">
       <Field label={enterpriseCoreT(locale, "meetings.group.choice")} help={enterpriseCoreT(locale, "meetings.group.help")}>
@@ -76,7 +76,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
         <Field label={enterpriseCoreT(locale, "meetings.group.existing")}><NativeSelect name="collaborationGroupId" required items={groups} value={groupId} onChange={setGroupId} disabled={groupLoading || groupError} /></Field>
         {groupLoading ? <p role="status" className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "common.loading")}</p> : groupError ? <p role="alert" className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "meetings.group.unavailable")}</p> : !groups.length ? <p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "meetings.group.empty")}</p> : null}
       </> : null}
-      {groupMode === "new" ? <Field label={enterpriseCoreT(locale, "meetings.group.name")} help={enterpriseCoreT(locale, "meetings.group.inviteHelp")}><Input name="newGroupName" minLength={2} maxLength={120} required /></Field> : null}
+      {groupMode === "new" ? <Field label={enterpriseCoreT(locale, "meetings.group.name")} help={enterpriseCoreT(locale, "meetings.group.inviteHelp")}><Input name="newGroupName" minLength={2} maxLength={120} defaultValue={value?.newGroupName||""} required /></Field> : null}
     </section> : null}
     <Field label={enterpriseCoreT(locale, "meetings.form.agenda")}><textarea name="agenda" defaultValue={value?.agenda || ""} className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm" /></Field>
     <Field label={enterpriseCoreT(locale, "meetings.participants.2")} help={enterpriseCoreT(locale, "meetings.form.only.active.organization.members.are.accepted.by.the")}>
@@ -90,6 +90,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
       </div>
     </Field>
     {creating && organizationId ? <MeetingPlanningPanel organizationId={organizationId} startAt={startAt} endAt={endAt} participantIds={[...selected]} members={members} locale={locale} /> : null}
+    {creating&&onSaveDraft?<div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={submitting||groupLoading} onClick={event=>{const form=event.currentTarget.closest("form");if(form)onSaveDraft(new FormData(form));}}>{enterpriseCoreT(locale,"meetings.draft.save")}</Button>{onDiscardDraft?<Button type="button" variant="outline" disabled={submitting} onClick={onDiscardDraft}>{enterpriseCoreT(locale,"meetings.draft.discard")}</Button>:null}</div>:null}
     <Button disabled={submitting || ((creating || canChangeGroup) && Boolean(organizationId) && (!groupMode || (groupMode === "existing" && (groupLoading || groupError || !groups.some((group) => group.id === groupId)))))} className="w-full bg-dtsc-blue text-white sm:w-fit">{!creating ? enterpriseCoreT(locale, "meetings.form.save.meeting") : enterpriseCoreT(locale, "meetings.form.schedule.meeting")}</Button>
   </form>;
 }

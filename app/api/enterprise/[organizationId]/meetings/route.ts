@@ -1,3 +1,5 @@
+import { operateMeetingDraft } from "@/lib/enterprise/core-v2/meeting-drafts";
+import { meetingDraftCommandSchema } from "@/lib/enterprise/core-v2/meeting-draft-schema";
 import { Prisma } from "@prisma/client";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { MEETING_STATUSES } from "@/lib/enterprise/core-v2/constants";
@@ -28,6 +30,10 @@ export async function GET(req: Request, { params }: Params) {
   const access = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const url = new URL(req.url);
+  if(url.searchParams.get("draft")==="1"){
+    const headers={"Cache-Control":"private, no-store"};
+    try{return NextResponse.json(await operateMeetingDraft({organizationId,session}),{headers});}catch(error){const normalized=normalizeEnterpriseCoreV2Error(error);return NextResponse.json({error:normalized.code,message:normalized.message},{status:normalized.status,headers});}
+  }
   if (url.searchParams.get("planning") === "1") {
     const submit = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
     if (!submit?.canCreate) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
@@ -133,6 +139,12 @@ export async function POST(req: Request, { params }: Params) {
   const { organizationId } = await params;
   const access = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
   if (!access?.canCreate) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if(new URL(req.url).searchParams.get("draft")==="1"){
+    const headers={"Cache-Control":"private, no-store"};
+    const parsed=meetingDraftCommandSchema.safeParse(await req.json().catch(()=>null));
+    if(!parsed.success)return NextResponse.json({error:"MEETING_DRAFT_INVALID"},{status:400,headers});
+    try{const result=await operateMeetingDraft({organizationId,session},parsed.data);await writeAuditLog({userId:session.userId,action:parsed.data.action==="SAVE"?"ENTERPRISE_MEETING_DRAFT_SAVED":"ENTERPRISE_MEETING_DRAFT_DISCARDED",entity:"EnterpriseMeetingDraft",entityId:result.draft?.id||parsed.data.reference?.id||session.userId,request:req,metadata:{organizationId}});return NextResponse.json(result,{headers});}catch(error){const normalized=normalizeEnterpriseCoreV2Error(error);return NextResponse.json({error:normalized.code,message:normalized.message},{status:normalized.status,headers});}
+  }
   const parsed = enterpriseMeetingCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Vérifiez les informations de la réunion." }, { status: 400 });
   try {
@@ -159,7 +171,7 @@ export async function POST(req: Request, { params }: Params) {
       sourceEntityType: data.sourceEntityType || undefined,
       sourceEntityId: data.sourceEntityId || undefined,
     };
-    const {meeting,replayed,occurrenceCount} = data.recurrence && data.requestKey ? await createRecurringEnterpriseMeetings(organizationId,session.userId,input,data.recurrence,data.requestKey) : {...await createEnterpriseMeeting(organizationId,session.userId,input,data.requestKey),occurrenceCount:1};
+    const {meeting,replayed,occurrenceCount} = data.recurrence && data.requestKey ? await createRecurringEnterpriseMeetings(organizationId,session.userId,input,data.recurrence,data.requestKey,data.draftReference) : {...await createEnterpriseMeeting(organizationId,session.userId,input,data.requestKey,data.draftReference),occurrenceCount:1};
     // A replay must not resend invitations or duplicate the creation audit.
     if (replayed) {
       const [publishedMeeting] = await withPublishedMeetingMinutes(organizationId, [meeting]);

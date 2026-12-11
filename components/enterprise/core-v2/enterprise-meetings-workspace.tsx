@@ -1,4 +1,5 @@
 "use client";
+import { draftPayloadFromForm,meetingDraftPayloadSchema,type MeetingDraftPayload,type MeetingDraftReference } from "@/lib/enterprise/core-v2/meeting-draft-schema";
 
 import { ErpDesign2Metric, ErpDesign2RegisterSection } from "@/components/enterprise/professional/erp-design2-register";
 import { CoordinationDesign2Tools, coordinationDesign2Locale } from "@/components/enterprise/professional/coordination-design2-tools";
@@ -49,6 +50,9 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
   const [refreshKey, setRefreshKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(Boolean(canCreate && schedulingGroupId));
   const [duplicateMeeting,setDuplicateMeeting]=useState<Meeting|null>(null);
+  const [draft,setDraft]=useState<(MeetingDraftReference&{payload:MeetingDraftPayload;organizationId:string})|null>(null);
+  const activeDraft=draft?.organizationId===organizationId?draft:null;
+  const [draftDiscardOpen,setDraftDiscardOpen]=useState(false);
   const [requestDecision,setRequestDecision]=useState<{meeting:Meeting;decision:Decision}|null>(null);
   const [requestSaving,setRequestSaving]=useState(false);
   const [saving, setSaving] = useState(false);
@@ -126,9 +130,9 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
       const payload = meetingPayload(new FormData(event.currentTarget));
       const serialized = JSON.stringify(payload);
       if (!creationRef.current || creationRef.current.payload !== serialized) creationRef.current = { payload: serialized, key: crypto.randomUUID() };
-      const result=await enterpriseV2Mutation(`/api/enterprise/${organizationId}/meetings`, "POST", { ...payload, requestKey: creationRef.current.key });
+      const result=await enterpriseV2Mutation(`/api/enterprise/${organizationId}/meetings`, "POST", { ...payload, requestKey: creationRef.current.key,...(activeDraft?{draftReference:{id:activeDraft.id,revision:activeDraft.revision}}:{}) });
       creationRef.current = null;
-      setCreateOpen(false); setDuplicateMeeting(null); setPage(1); setRefreshKey((value) => value + 1); setMessage(typeof result?.occurrenceCount==="number" && result.occurrenceCount>1 ? enterpriseCoreT(locale,"meetings.recurrence.created",{count:String(result.occurrenceCount)}) : enterpriseCoreT(locale, "meetings.meeting.scheduled")); }
+      setCreateOpen(false); setDuplicateMeeting(null); setDraft(null); setPage(1); setRefreshKey((value) => value + 1); setMessage(typeof result?.occurrenceCount==="number" && result.occurrenceCount>1 ? enterpriseCoreT(locale,"meetings.recurrence.created",{count:String(result.occurrenceCount)}) : enterpriseCoreT(locale, "meetings.meeting.scheduled")); }
     catch (error) { setMessage(error instanceof Error ? error.message : "ACTION_FAILED"); }
     finally { setSaving(false); }
   }
@@ -169,7 +173,20 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
     setRequestSaving(true);
     try{await enterpriseV2Mutation("/api/enterprise/"+organizationId+"/meetings/"+requestDecision.meeting.id+"/decisions/"+requestDecision.decision.id+"/task?kind=request","POST",Object.fromEntries(new FormData(event.currentTarget).entries()));setRequestDecision(null);setDetail(null);setRefreshKey(value=>value+1);setMessage(enterpriseCoreT(locale,"meetings.request.created"));}catch(error){setMessage(error instanceof Error?error.message:"ACTION_FAILED");}finally{setRequestSaving(false);}
   }
-  function duplicate(meeting:Meeting){if(!canCreate||meeting.organizerUserId!==currentUserId)return;creationRef.current=null;setDuplicateMeeting(meeting);setCreateOpen(true);}
+  const draftEndpoint="/api/enterprise/"+encodeURIComponent(organizationId)+"/meetings?draft=1";
+  async function openDraft(){
+    if(saving)return;setSaving(true);
+    try{const response=await fetch(draftEndpoint,{cache:"no-store"});const result=await response.json();if(!response.ok)throw Error(result.message||"MEETING_DRAFT_FORBIDDEN");if(!result.draft){setMessage(enterpriseCoreT(locale,"meetings.draft.empty"));return;}const payload=meetingDraftPayloadSchema.parse(result.draft.payload);setDraft({id:result.draft.id,revision:result.draft.revision,payload,organizationId});creationRef.current=null;setDuplicateMeeting(null);setCreateOpen(true);}catch(error){setMessage(error instanceof Error?error.message:"ACTION_FAILED");}finally{setSaving(false);}
+  }
+  async function saveDraft(form:FormData){
+    if(saving)return;setSaving(true);
+    try{await enterpriseV2Mutation(draftEndpoint,"POST",{action:"SAVE",payload:draftPayloadFromForm(form),...(activeDraft?{reference:{id:activeDraft.id,revision:activeDraft.revision}}:{})});setCreateOpen(false);setDraft(null);setDuplicateMeeting(null);creationRef.current=null;setMessage(enterpriseCoreT(locale,"meetings.draft.saved"));}catch(error){setMessage(error instanceof Error?error.message:"ACTION_FAILED");}finally{setSaving(false);}
+  }
+  async function discardDraft(){
+    if(!activeDraft||saving)return;setSaving(true);
+    try{await enterpriseV2Mutation(draftEndpoint,"POST",{action:"DISCARD",reference:{id:activeDraft.id,revision:activeDraft.revision}});setDraftDiscardOpen(false);setCreateOpen(false);setDraft(null);setMessage(enterpriseCoreT(locale,"meetings.draft.discarded"));}catch(error){setMessage(error instanceof Error?error.message:"ACTION_FAILED");}finally{setSaving(false);}
+  }
+  function duplicate(meeting:Meeting){if(!canCreate||meeting.organizerUserId!==currentUserId)return;creationRef.current=null;setDraft(null);setDuplicateMeeting(meeting);setCreateOpen(true);}
 
   function openAction(meeting: Meeting, action: string) {
     setActionComment("");
@@ -184,7 +201,7 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
       <ErpDesign2Metric tone="emerald" label={enterpriseCoreT(locale, "meetings.completed.here")} value={collection.meta.metrics?.COMPLETED ?? 0} />
       <ErpDesign2Metric tone="violet" label={enterpriseCoreT(locale, "tasks.historicalMetric")} value={legacyRecords.length} />
     </ModuleMetrics>
-    <ErpDesign2RegisterSection title={enterpriseCoreT(locale, "meetings.meetings.minutes")} description={enterpriseCoreT(locale, "meetings.meetings.own.their.agenda.participants.minutes.and.decisions")} count={`${collection.pagination.total}`} action={canCreate ? <Button onClick={() => {setDuplicateMeeting(null);setCreateOpen(true);}} className="bg-dtsc-blue text-white"><Plus className="h-4 w-4" />{enterpriseCoreT(locale, "meetings.new.meeting")}</Button> : undefined}>
+    <ErpDesign2RegisterSection title={enterpriseCoreT(locale, "meetings.meetings.minutes")} description={enterpriseCoreT(locale, "meetings.meetings.own.their.agenda.participants.minutes.and.decisions")} count={`${collection.pagination.total}`} action={canCreate ? <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={saving} onClick={()=>void openDraft()}>{enterpriseCoreT(locale,"meetings.draft.open")}</Button><Button disabled={saving} onClick={() => {setDraft(null);setDuplicateMeeting(null);setCreateOpen(true);}} className="bg-dtsc-blue text-white"><Plus className="h-4 w-4" />{enterpriseCoreT(locale, "meetings.new.meeting")}</Button></div> : undefined}>
       <div className="grid gap-2 border-y border-dtsc-border py-3 md:grid-cols-3 xl:grid-cols-5">
         <NativeSelect value={view} onChange={(value) => { setView(value || "upcoming"); setStatus(""); setPage(1); }} items={[{ id: "all", label: enterpriseCoreT(locale, "meetings.meetings") }, { id: "upcoming", label: enterpriseCoreT(locale, "meetings.upcoming") }, { id: "inProgress", label: enterpriseCoreT(locale, "meetings.view.inProgress") }, { id: "invitations", label: enterpriseCoreT(locale, "meetings.view.invitations") }, { id: "past", label: enterpriseCoreT(locale, "meetings.past") }, { id: "cancelled", label: enterpriseCoreT(locale, "meetings.cancelled") }]} />
         <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={enterpriseCoreT(locale, "meetings.search.meetings")} />
@@ -201,7 +218,8 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
       <div className="mt-3 flex items-center justify-between border-t border-dtsc-border pt-3 text-sm text-dtsc-muted"><span>{enterpriseCoreT(locale, "common.page", { current: collection.pagination.page, total: collection.pagination.pageCount })}</span><div className="flex gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{enterpriseCoreT(locale, "common.previous")}</Button><Button variant="outline" disabled={page >= collection.pagination.pageCount} onClick={() => setPage((value) => value + 1)}>{enterpriseCoreT(locale, "common.next")}</Button></div></div>
     </ErpDesign2RegisterSection>
     {legacyRecords.length ? <ModuleSection title={enterpriseCoreT(locale, "meetings.historical.meetings")} description={enterpriseCoreT(locale, "meetings.legacy.meetings.and.minutes.records.remain.read.only")}><BusinessList ariaLabel={enterpriseCoreT(locale, "meetings.legacy.aria")}>{legacyRecords.map((record) => <BusinessListItem key={record.id} title={record.title} status={<StatusBadge>{enterpriseCoreT(locale, "tasks.historyBadge")}</StatusBadge>} meta={`${record.recordType} · ${statusLabel(locale, record.status)}`} description={record.description || formatEnterpriseDate(record.updatedAt, locale)} />)}</BusinessList></ModuleSection> : null}
-    <Dialog open={createOpen} onClose={() => { if (!saving) { setCreateOpen(false); setDuplicateMeeting(null); creationRef.current = null; } }} title={enterpriseCoreT(locale, duplicateMeeting?"meetings.duplicate.title":"meetings.new.meeting")} presentation="editor" className="h-[94dvh] max-w-4xl"><EnterpriseMeetingForm key={duplicateMeeting?.id||"new"} locale={locale} members={members} departments={departments} organizationId={organizationId} initialGroupId={duplicateMeeting?.collaborationGroupId||(!duplicateMeeting?schedulingGroupId:null)} duplicate={Boolean(duplicateMeeting)} value={duplicateMeeting?{title:duplicateMeeting.title,agenda:duplicateMeeting.agenda,locationMode:duplicateMeeting.locationMode,conferenceMode:duplicateMeeting.conferenceMode,physicalLocation:duplicateMeeting.physicalLocation,departmentId:duplicateMeeting.departmentId,reminderMinutes:duplicateMeeting.reminderMinutes,participantIds:[],participantRoles:{}}:undefined} submitting={saving} onSubmit={createMeeting} /></Dialog>
+    <Dialog open={createOpen} onClose={() => { if (!saving) { setCreateOpen(false); setDuplicateMeeting(null); setDraft(null); creationRef.current = null; } }} title={enterpriseCoreT(locale, activeDraft?"meetings.draft.open":duplicateMeeting?"meetings.duplicate.title":"meetings.new.meeting")} presentation="editor" className="h-[94dvh] max-w-4xl"><EnterpriseMeetingForm key={activeDraft?.id||duplicateMeeting?.id||"new"} locale={locale} members={members} departments={departments} organizationId={organizationId} initialGroupId={activeDraft?activeDraft.payload.collaborationGroupId:duplicateMeeting?.collaborationGroupId||(!duplicateMeeting?schedulingGroupId:null)} duplicate={Boolean(duplicateMeeting||activeDraft)} onSaveDraft={form=>void saveDraft(form)} onDiscardDraft={activeDraft?()=>setDraftDiscardOpen(true):undefined} value={activeDraft?{...activeDraft.payload,participantIds:activeDraft.payload.participants.map(p=>p.userId),participantRoles:Object.fromEntries(activeDraft.payload.participants.map(p=>[p.userId,p.role]))}:duplicateMeeting?{title:duplicateMeeting.title,agenda:duplicateMeeting.agenda,locationMode:duplicateMeeting.locationMode,conferenceMode:duplicateMeeting.conferenceMode,physicalLocation:duplicateMeeting.physicalLocation,departmentId:duplicateMeeting.departmentId,reminderMinutes:duplicateMeeting.reminderMinutes,participantIds:[],participantRoles:{}}:undefined} submitting={saving} onSubmit={createMeeting} /></Dialog>
+    <Dialog open={draftDiscardOpen} onClose={()=>{if(!saving)setDraftDiscardOpen(false);}} title={enterpriseCoreT(locale,"meetings.draft.discard")}><div className="grid gap-3"><p>{enterpriseCoreT(locale,"meetings.draft.discardHelp")}</p><Button type="button" variant="outline" disabled={saving} onClick={()=>void discardDraft()}>{enterpriseCoreT(locale,"meetings.draft.discard")}</Button></div></Dialog>
     <Dialog open={Boolean(edit)} onClose={() => setEdit(null)} title={enterpriseCoreT(locale, "meetings.edit.meeting")} presentation="editor" className="h-[94dvh] max-w-4xl">{edit ? <EnterpriseMeetingForm key={edit.id} organizationId={organizationId} canChangeGroup={edit.status === "SCHEDULED" && edit.organizerUserId === currentUserId} submitting={saving} locale={locale} members={members} departments={departments} value={{ ...edit, participantIds: edit.participants.map((item) => item.userId), participantRoles: Object.fromEntries(edit.participants.map((item) => [item.userId, item.role])) }} onSubmit={updateMeeting} /> : null}</Dialog>
     <Dialog open={Boolean(detail)} onClose={() => setDetail(null)} title={detail?.title || ""} presentation="editor" className="h-[94dvh] max-w-5xl">{detail ? <MeetingDetail organizationId={organizationId} currentUserId={currentUserId} meeting={detail} members={members} locale={locale} onDecision={() => setDecisionMeeting(detail)} onTask={(decision) => setTaskDecision({ meeting: detail, decision })} onRequest={(decision)=>setRequestDecision({meeting:detail,decision})} onChanged={() => {
       const id = detail.id;
