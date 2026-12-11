@@ -366,5 +366,14 @@
   "meetings.planning.conflict": "Conflit visible",
   "meetings.planning.unknown": "Disponibilité non confirmée",
   "meetings.planning.organizer": "Organisateur",
-  "meetings.planning.truncated": "Résultats partiels : trop de réunions sur ce créneau."
+  "meetings.planning.truncated": "Résultats partiels : trop de réunions sur ce créneau.",
+  "meetings.devices.title": "Préparation des périphériques",
+  "meetings.devices.local": "Test local uniquement, sans transmission ni connexion à la réunion. Arrêtez le test pour libérer les périphériques.",
+  "meetings.devices.camera": "Caméra",
+  "meetings.devices.microphone": "Microphone",
+  "meetings.devices.default": "Périphérique par défaut",
+  "meetings.devices.check": "Tester les périphériques",
+  "meetings.devices.stop": "Arrêter le test",
+  "meetings.devices.ready": "Accès aux périphériques autorisé. Cela ne certifie pas la qualité audio.",
+  "meetings.devices.error": "Accès aux périphériques impossible ou refusé."
 }

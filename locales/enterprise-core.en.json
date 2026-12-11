@@ -366,5 +366,14 @@
   "meetings.planning.conflict": "Visible conflict",
   "meetings.planning.unknown": "Availability not confirmed",
   "meetings.planning.organizer": "Organizer",
-  "meetings.planning.truncated": "Partial results: too many meetings in this time slot."
+  "meetings.planning.truncated": "Partial results: too many meetings in this time slot.",
+  "meetings.devices.title": "Device preparation",
+  "meetings.devices.local": "Local test only, no transmission or meeting connection. Stop the test to release your devices.",
+  "meetings.devices.camera": "Camera",
+  "meetings.devices.microphone": "Microphone",
+  "meetings.devices.default": "Default device",
+  "meetings.devices.check": "Test devices",
+  "meetings.devices.stop": "Stop test",
+  "meetings.devices.ready": "Device access granted. This does not certify audio quality.",
+  "meetings.devices.error": "Device access unavailable or denied."
 }

@@ -124,6 +124,9 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("components/enterprise/core-v2/meeting-lobby-panel.tsx", ["MeetingDevicePreview"]);
+  requireText("components/enterprise/core-v2/meeting-device-preview.tsx", ["getUserMedia", "enumerateDevices", "track.stop()", "data-meeting-device-preview"]);
+  requireNoText("components/enterprise/core-v2/meeting-device-preview.tsx", ["generateLiveKitParticipantToken", "fetch("]);
   requireText("lib/enterprise/core-v2/meeting-planning.ts", ["enterpriseMeetingVisibilityWhere", "VISIBLE_CONFLICT", "NOT_CONFIRMED", "INVALID_ENTERPRISE_MEMBERS"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["MeetingPlanningPanel"]);
   requireText("components/enterprise/core-v2/meeting-planning-panel.tsx", ["data-meeting-planning", "AbortController", "toISOString()"]);

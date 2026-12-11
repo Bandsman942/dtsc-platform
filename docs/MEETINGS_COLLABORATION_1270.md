@@ -85,3 +85,9 @@ Estimation de code candidat : 49,75%, proche de l'objectif de 50%. Aucun lot int
 - CI du précédent HEAD 26ff735 : 16 workflows réussis, Quality/Migration et navigateur authentifié inclus (run 48782864615). Les nouvelles preuves restent à établir au HEAD courant ; aucun OWNER_E2E ni test média LiveKit déclaré réussi.
 
 Estimation pondérée de couverture du code candidat (non certifiée) : L1 80%, L2 60%, L3 45%, L4 65%, L5 35%, L6 65%, L7 25%, L8 55%, soit **57,50%**. Aucun lot complet certifié. Les principaux blocages restent le média effectif, la révocation côté fournisseur, la présence réelle, le calendrier avancé, les rôles de coordination, les workflows et l'IA.
+
+## Point de contrôle 4 — préparation et contrôle de créneau
+
+Le HEAD edbd8d7 corrige les trois erreurs TypeScript i18n ; 15 workflows réussis, Delivery Governance/Quality/Migration réussis et navigateur authentifié encore en cours lors de la vérification (48793440245). Nouvelle tranche : contrôle avant programmation des conflits ERP visibles avec bornes, appartenance à l'entreprise, filtre ACL et réponse sans titre ni identifiant de réunion. Aucune disponibilité certaine déduite de l'absence de conflit ; autres calendriers et absences restent à intégrer. Test local explicite des périphériques microphone/caméra dans le lobby partagé ; aucun média transmis ni token, arrêt des pistes à l'arrêt et au démontage. QA historique renforcée et fixture PostgreSQL étendue (conflit visible, confidentialité, borne adjacente, tiers non membre). Tests sur nouveau SHA non encore certifiés.
+
+Estimation de couverture code : L1 80%, L2 65%, L3 50%, L4 67%, L5 40%, L6 65%, L7 25%, L8 57% = 60,00% pondéré. Aucun lot intégralement certifié. Réunion média effective toujours bloquée. Aucun merge ni déploiement.
