@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 15 candidat)
+
+- Recherche IA littérale et contexte écrit explicitement demandé, sources et droits filtrés ; modèles textuels de compte rendu FR/EN, compteur et conservation du texte. QA DB et documentation ; certification du nouveau SHA en attente.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 14 candidat)
 
 - Contrôle serveur LiveKit Cloud limité à la salle et refus des erreurs de révocation ; aucune activation média. Autorité de l'organisateur vérifiée en transaction, RSVP préservés, tâche issue de décision liée atomiquement. QA et documentation renforcées.

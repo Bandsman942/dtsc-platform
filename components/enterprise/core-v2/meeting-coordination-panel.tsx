@@ -1,4 +1,5 @@
 "use client";
+import { meetingMinutesTemplate, type MeetingMinutesTemplate } from "@/lib/enterprise/core-v2/meeting-minutes-templates";
 
 import { MeetingMinutesExportActions } from "@/components/enterprise/core-v2/meeting-minutes-export-actions";
 import { MeetingPrivateNotePanel } from "@/components/enterprise/core-v2/meeting-private-note-panel";
@@ -108,6 +109,12 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
     if (await mutate({ action: "ADD_AGENDA_ITEM", title: String(values.get("title") || ""), description: String(values.get("description") || ""), ownerUserId: String(values.get("ownerUserId") || "") || undefined, durationMinutes: Number(values.get("durationMinutes") || 0) || undefined, position: data?.coordination.agendaItems.length || 0 })) form.reset();
   }
 
+  function insertTemplate(kind: MeetingMinutesTemplate) {
+    if (!data?.capabilities.canSaveMinutes || submitting) return;
+    const addition = meetingMinutesTemplate(kind, locale, data.coordination.agendaItems);
+    setMinutes(current => { const combined = current.trim() ? current + "\n\n" + addition : addition; return combined.length <= 40000 ? combined : current; });
+  }
+
   async function saveMinutes(publish: boolean) {
     if (!data || !minutes.trim()) return;
     const participantIds = [...new Set([data.meeting.organizerUserId, ...data.meeting.participants.map((participant) => participant.userId)])];
@@ -134,7 +141,9 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
     <section className="grid gap-3 border-t border-dtsc-border pt-4">
       <h4 className="flex items-center gap-2 font-black text-dtsc-ink"><FileText className="h-4 w-4" />{enterpriseCoreT(locale, "meetings.coordination.versioned.minutes")}</h4>
       {versionConflict ? <div role="alert" className="grid gap-2 rounded-lg border border-amber-300 p-3"><p className="text-sm">{enterpriseCoreT(locale,"meetings.versions.conflict")}</p><Button type="button" variant="outline" onClick={() => void load()}>{enterpriseCoreT(locale,"meetings.versions.reload")}</Button></div> : null}
-      <textarea value={minutes} onChange={(event) => setMinutes(event.target.value)} disabled={!data.capabilities.canSaveMinutes || submitting} aria-invalid={data.capabilities.canSaveMinutes && !minutes.trim()} className="min-h-44 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm disabled:opacity-60" placeholder={enterpriseCoreT(locale, "meetings.coordination.meeting.minutes.decisions.and.context")} />
+      {data.capabilities.canSaveMinutes ? <div className="grid gap-1"><p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.templates.help")}</p><div className="flex flex-wrap gap-2">{(["STANDARD","DECISIONS","FOLLOW_UP"] as const).map(kind => <Button key={kind} type="button" size="sm" variant="outline" disabled={submitting || minutes.length + meetingMinutesTemplate(kind,locale,data.coordination.agendaItems).length + 2 > 40000} onClick={() => insertTemplate(kind)}>{enterpriseCoreT(locale,`meetings.templates.${kind}`)}</Button>)}</div></div> : null}
+      <textarea maxLength={40000} value={minutes} onChange={(event) => setMinutes(event.target.value)} disabled={!data.capabilities.canSaveMinutes || submitting} aria-invalid={data.capabilities.canSaveMinutes && !minutes.trim()} className="min-h-44 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm disabled:opacity-60" placeholder={enterpriseCoreT(locale, "meetings.coordination.meeting.minutes.decisions.and.context")} />
+      {data.capabilities.canSaveMinutes ? <p className="text-xs text-dtsc-muted text-right" aria-live="polite">{minutes.length.toLocaleString()} / 40 000</p> : null}
       {data.capabilities.canSaveMinutes ? <div className="grid gap-2">
         <h5 className="font-semibold">{enterpriseCoreT(locale, "meetings.attendance.title")}</h5>
         {[...new Set([data.meeting.organizerUserId, ...data.meeting.participants.map((participant) => participant.userId)])].map((id) => <label key={id} className="grid min-w-0 gap-1 sm:grid-cols-2 sm:items-center"><span className="break-words">{members.find((member) => member.id === id)?.label || enterpriseCoreT(locale, "meetings.attendance.unknownMember")}</span><select value={attendance[id] || ""} disabled={submitting} onChange={(event) => { const next = event.target.value; setAttendance((current) => { const copy = { ...current }; if (next === "PRESENT" || next === "ABSENT") copy[id] = next; else delete copy[id]; return copy; }); }} className="h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm"><option value="">{enterpriseCoreT(locale, "meetings.attendance.unknown")}</option><option value="PRESENT">{enterpriseCoreT(locale, "meetings.attendance.present")}</option><option value="ABSENT">{enterpriseCoreT(locale, "meetings.attendance.absent")}</option></select></label>)}

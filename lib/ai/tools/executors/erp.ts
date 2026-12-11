@@ -1,3 +1,4 @@
+import { readMeetingContext } from "@/lib/enterprise/core-v2/meeting-ai-context";
 import { loadVisibleMeetingFollowUps } from "@/lib/enterprise/core-v2/meeting-follow-ups";
 import { Prisma } from "@prisma/client";
 import type { AiToolExecutor, AiToolRuntimeContext } from "@/lib/ai/tools/types";
@@ -31,7 +32,7 @@ import { civilMidnightUtc, followingCivilDate } from "@/lib/enterprise/retail/ci
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 import { readRetailFinancialTrace } from "@/lib/enterprise/retail/financial-drilldown";
 
-type ErpReadArgs = { periodDays?: number; limit?: number; siteId?: string; currencyCode?: string; from?: string; to?: string; metric?: RetailAiTraceMetric };
+type ErpReadArgs = { periodDays?: number; limit?: number; siteId?: string; currencyCode?: string; from?: string; to?: string; metric?: RetailAiTraceMetric; search?: string; includeWrittenExchanges?: boolean };
 type ErpReadResult = {
   toolName: ErpAiReadToolCode;
   label: string;
@@ -145,6 +146,14 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
   const visibility = enterpriseMeetingVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start, end } = windowFor(args);
   const taskAccess = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
+  if (args.search) {
+    const result = await prisma.$transaction(async tx => {
+      const { meetingIds, ...projection } = await readMeetingContext(tx, { organizationId, userId: context.userId, canSeeAll: access.canSeeAll, search: args.search!, includeWrittenExchanges: args.includeWrittenExchanges === true, limit });
+      const followUps = projection.detail ? await loadVisibleMeetingFollowUps(tx, { organizationId, userId: context.userId, meetingIds, access: { canRead: Boolean(taskAccess), canSeeAll: taskAccess?.canSeeAll === true } }) : null;
+      return { ...projection, followUpTasks: taskAccess && followUps ? followUps.actions.slice(0, 8).map(action => action.task) : null, followUpTasksTruncated: Boolean(followUps && (followUps.truncated || followUps.actions.length > 8)) };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    return output(toolName, result.matches.length, result.ambiguous ? "Plusieurs réunions autorisées correspondent au titre ; précisez le titre avant de synthétiser les échanges." : result.detail ? "Contexte autorisé de la réunion ; les suggestions restent à valider par un humain." : "Aucune réunion autorisée ne correspond au titre.", result);
+  }
   const { items, upcoming, upcomingItems, followUpsTruncated } = await prisma.$transaction(async (tx) => {
     const meetings = await tx.enterpriseMeeting.findMany({
       where: { ...visibility, startAt: { gte: start, lte: end } },

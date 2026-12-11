@@ -149,6 +149,8 @@ includesAll(meetingsReader, [
   "loadVisibleMeetingFollowUps",
   "followUpTasksAccess",
   "followUpTasksTruncated",
+  "readMeetingContext",
+  "includeWrittenExchanges",
   "TASKS_OPERATIONS",
   "Prisma.TransactionIsolationLevel.RepeatableRead",
 ], "Meeting published minutes projection");
@@ -156,6 +158,11 @@ check(!meetingsReader.includes("minutes: true"), "AI meetings reader must not re
 check(!meetingsReader.includes('status: "DRAFT"'), "AI meeting reader must not select draft versions");
 check(!meetingsReader.includes("enterpriseMeetingPrivateNote"), "AI meeting reader must not read personal notes");
 check(!meetingsReader.includes("map(action => action.taskId)"), "AI meeting reader must not expose task identifiers");
+
+const meetingContext = read("lib/enterprise/core-v2/meeting-ai-context.ts");
+includesAll(meetingContext, ["enterpriseMeetingVisibilityWhere", "rows.length !== 1", 'entityType: "EnterpriseMeeting"', 'visibility: "INTERNAL"', "deletedAt: null", 'status: "PUBLISHED"', "sourceLink", "draftSuggestionsOnly"], "Explicit meeting context");
+check(!meetingContext.includes("enterpriseMeetingPrivateNote") && !meetingContext.includes("collaborationGroupMessage") && !meetingContext.includes("minutes: true"), "Meeting context must not project private notes, broad group chat or legacy draft content");
+includesAll(contract, ["meetingReadInputSchema", "MEETING_INPUT_JSON_SCHEMA", "Written exchanges require an explicit meeting search"], "Meeting search schema");
 
 if (failures.length) {
   console.error("[hotfix-556] FAILED");

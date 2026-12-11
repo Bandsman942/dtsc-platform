@@ -1176,3 +1176,8 @@ Le dock utilise le composant Dialog partagé en présentation editor, mobileFull
 ### Meetings #1270 — notifications et exports (candidat 1.29.0)
 
 Création, modification, annulation et publication des minutes appellent l'adaptateur de notification dans la transaction canonique, avec l'outbox Push existante. Les notifications minimisent les données et sont liées à la réunion autorisée ; les brouillons n'en génèrent pas. Les exports PDF/Word publiés sont audités. Voir [le contrat et les preuves](MEETINGS_COLLABORATION_1270.md). Aucun nouveau fournisseur, secret ou migration.
+
+
+### Meetings #1270 — contexte IA et modèles (candidat 1.29.0)
+
+La recherche contextuelle ERP_MEETINGS_READ reste dans le périmètre du registre MEETINGS et requiert une demande explicite pour les commentaires écrits de la réunion. Projection bornée et sources autorisées, pas de chat global ni de note personnelle ; suggestions humaines uniquement. Trois modèles de compte rendu textuels FR/EN partagent la version canonique. Voir MEETINGS_COLLABORATION_1270.md. Pas de route, migration ou fournisseur supplémentaire ; QA à certifier.

@@ -137,3 +137,8 @@ La lecture IA des réunions utilise la dernière version publiée et datée du c
 ### #1270 — suivi des tâches liées
 
 ERP_MEETINGS_READ inclut les tâches de suivi liées à une réunion visible uniquement si le droit de lecture du module Tâches et la visibilité de chaque objet le permettent. Les titres, statuts, priorités et dates proviennent du modèle EnterpriseTask ; aucune référence technique dans la projection. Maximum huit par réunion et 300 liens examinés par appel, indicateurs de troncature et d'accès. Une absence d'accès donne null et non une affirmation d'absence de tâches. Les notes personnelles et brouillons restent exclus.
+
+
+### #1270 — recherche contextuelle explicite
+
+search (3–160 caractères) filtre littéralement le titre des réunions autorisées, sans filtrer sur la période glissante. En cas d'ambiguïté, les détails ne sont pas collectés. includeWrittenExchanges exige search et une seule correspondance ; au plus huit commentaires opérationnels INTERNAL non supprimés, et aucune conversation générale du groupe, note privée ou brouillon. Provenance et liens du registre autorisé ; le modèle ne doit pas assimiler un commentaire à une décision adoptée. Pas de mutation ou nouvel entitlement.

@@ -398,5 +398,9 @@
   "meetings.export.docx": "Word publié",
   "meetings.export.error": "Export indisponible. Pour un texte contenant des caractères non pris en charge par le PDF, essayez Word.",
   "meetings.planning.calendarChecked": "Calendrier interne visible inclus ; les événements privés non autorisés sont exclus.",
-  "meetings.planning.calendarUnavailable": "Calendrier interne non vérifié : accès ou abonnement indisponible."
+  "meetings.planning.calendarUnavailable": "Calendrier interne non vérifié : accès ou abonnement indisponible.",
+  "meetings.templates.help": "Insérer un modèle de rubriques à la fin du texte, sans effacer votre rédaction. Vérifiez les décisions et actions avant publication.",
+  "meetings.templates.STANDARD": "Compte rendu standard",
+  "meetings.templates.DECISIONS": "Relevé de décisions",
+  "meetings.templates.FOLLOW_UP": "Suivi des actions"
 }

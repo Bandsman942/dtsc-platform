@@ -398,5 +398,9 @@
   "meetings.export.docx": "Published Word",
   "meetings.export.error": "Export unavailable. If PDF does not support some characters, try Word.",
   "meetings.planning.calendarChecked": "Visible internal calendar included; unauthorized private events are excluded.",
-  "meetings.planning.calendarUnavailable": "Internal calendar not checked: access or subscription unavailable."
+  "meetings.planning.calendarUnavailable": "Internal calendar not checked: access or subscription unavailable.",
+  "meetings.templates.help": "Append template sections without erasing your draft. Review decisions and actions before publishing.",
+  "meetings.templates.STANDARD": "Standard minutes",
+  "meetings.templates.DECISIONS": "Decision record",
+  "meetings.templates.FOLLOW_UP": "Action follow-up"
 }

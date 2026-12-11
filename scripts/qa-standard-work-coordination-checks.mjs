@@ -141,7 +141,7 @@ function meetingChecks() {
   requireText("lib/enterprise/core-v2/meeting-private-note-http.ts", ["private, no-store", "isSameOriginRequest", "privateMeetingNoteSchema"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["handlePrivateMeetingNote", 'surface.has("privateNote")']);
   requireText("components/enterprise/core-v2/meeting-private-note-panel.tsx", ["coordination?privateNote=1"]);
-  requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["MeetingPrivateNotePanel"]);
+  requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["MeetingPrivateNotePanel", "meetingMinutesTemplate", "insertTemplate", "maxLength={40000}"]);
   requireNoText("lib/standard-work-coordination/meeting-coordination.ts", ["enterpriseMeetingPrivateNote"]);
   requireNoText("lib/ai/tools/executors/erp.ts", ["enterpriseMeetingPrivateNote"]);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["selectedVersionId", "versionConflict", "expectedVersion", "body.result?.version?.versionNumber"]);

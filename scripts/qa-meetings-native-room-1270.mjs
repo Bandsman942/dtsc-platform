@@ -16,6 +16,8 @@ const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/mee
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
 const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-private-note");
 const { loadVisibleMeetingFollowUps } = load("@/lib/enterprise/core-v2/meeting-follow-ups");
+const { readMeetingContext } = load("@/lib/enterprise/core-v2/meeting-ai-context");
+const { meetingMinutesTemplate } = load("@/lib/enterprise/core-v2/meeting-minutes-templates");
 const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting, createEnterpriseMeetingDecision, createTaskFromMeetingDecision } = load("@/lib/enterprise/core-v2/service");
 const { controlLiveKitMeetingRoom } = load("@/lib/livekit-service");
 const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
@@ -234,6 +236,20 @@ try {
   assert.equal((await loadVisibleMeetingFollowUps(prisma,{...followUpScope,access:{canRead:false,canSeeAll:true}})).actions.length,0);
   assert.equal((await loadVisibleMeetingFollowUps(prisma,{...followUpScope,access:{canRead:true,canSeeAll:true}})).actions.length,3);
   assert.equal((await loadVisibleMeetingFollowUps(prisma,{...followUpScope,organizationId:"different-tenant",access:{canRead:true,canSeeAll:true}})).actions.length,0);
+  const searchScope={organizationId:org.id,userId:guest.id,canSeeAll:true,search:meeting.title,includeWrittenExchanges:true,limit:5};
+  await prisma.enterpriseOperationalComment.createMany({data:[{organizationId:org.id,entityType:"EnterpriseMeeting",entityId:meeting.id,authorUserId:host.id,content:"Allowed QA written exchange"},{organizationId:org.id,entityType:"EnterpriseMeeting",entityId:meeting.id,authorUserId:host.id,content:"Deleted QA exchange",deletedAt:new Date()},{organizationId:org.id,entityType:"EnterpriseMeeting",entityId:meeting.id,authorUserId:host.id,content:"Private QA exchange",visibility:"PRIVATE"},{organizationId:"different-tenant",entityType:"EnterpriseMeeting",entityId:meeting.id,authorUserId:host.id,content:"Foreign QA exchange"}]});
+  const context=await readMeetingContext(prisma,searchScope);
+  assert.equal(context.detail.writtenExchanges.length,1);
+  assert.equal(context.detail.writtenExchanges[0].content,"Allowed QA written exchange");
+  assert.equal(context.detail.publishedMinutes.content,publish.payload.content);
+  assert.ok(!JSON.stringify(context).includes("Unpublished QA revision") && !JSON.stringify(context).includes("Guest personal QA note"));
+  assert.equal((await readMeetingContext(prisma,{...searchScope,includeWrittenExchanges:false})).detail.writtenExchanges,null);
+  assert.equal((await readMeetingContext(prisma,{...searchScope,search:"%%%"})).matches.length,0);
+  assert.equal((await readMeetingContext(prisma,{...searchScope,userId:"uninvited-qa-user"})).detail,null);
+  const template=meetingMinutesTemplate("STANDARD","fr",[{title:"QA Agenda",status:"PENDING"},{title:"Cancelled topic",status:"CANCELLED"}]);
+  assert.ok(template.includes("QA Agenda") && template.includes("Décisions") && !template.includes("Cancelled topic"));
+  assert.ok(meetingMinutesTemplate("FOLLOW_UP","en",[]).includes("owner"));
+  await prisma.enterpriseOperationalComment.deleteMany({where:{entityType:"EnterpriseMeeting",entityId:meeting.id}});
   const participantView = await loadMeetingCoordination(org.id, meeting.id, { userId: guest.id, canSeeAll: false, includeDrafts: false });
   assert.equal(participantView.minutesVersions.length, 1);
   assert.equal(participantView.minutesVersions[0].content, publish.payload.content);
@@ -258,7 +274,7 @@ try {
   console.log("QA #1270: native room scheduling, tenant/invite gates, host, concurrency, no synthetic attendance and publication replay passed.");
 } finally {
   if (group) await prisma.collaborationGroup.deleteMany({ where: { id: group.id } });
-  if (meeting) { await prisma.enterpriseMeetingMinutesVersion.deleteMany({ where: { meetingId: meeting.id } }); await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: meeting.id } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: meeting.id } }); }
+  if (meeting) { await prisma.enterpriseOperationalComment.deleteMany({where:{entityType:"EnterpriseMeeting",entityId:meeting.id}}); await prisma.enterpriseMeetingMinutesVersion.deleteMany({ where: { meetingId: meeting.id } }); await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: meeting.id } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: meeting.id } }); }
   if (replayMeetingId) { await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: replayMeetingId } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: replayMeetingId } }); }
   if (replayGroupId) await prisma.collaborationGroup.deleteMany({ where: { id: replayGroupId } });
   if (org) {

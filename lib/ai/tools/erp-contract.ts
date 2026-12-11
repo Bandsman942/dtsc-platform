@@ -11,7 +11,7 @@ export const ERP_AI_READ_SPECS = [
   { code: "ERP_TASKS_READ", moduleCode: "TASKS_OPERATIONS", label: "Tâches & opérations", description: "Lire les tâches et opérations récentes autorisées de l’entreprise." },
   { code: "ERP_REQUESTS_READ", moduleCode: "INTERNAL_REQUESTS", label: "Demandes internes", description: "Lire les demandes internes récentes et leurs statuts." },
   { code: "ERP_APPROVALS_READ", moduleCode: "VALIDATIONS", label: "Validations", description: "Lire les validations et décisions récentes autorisées." },
-  { code: "ERP_MEETINGS_READ", moduleCode: "MEETINGS", label: "Réunions", description: "Lire les réunions récentes, les comptes rendus publiés et les prochaines réunions autorisées avec ordre du jour et état agrégé des invitations. Aide à préparer une réunion et suivre les tâches liées autorisées par le module Tâches, avec leur état et échéance ; un résultat partiel ou non autorisé ne prouve pas l’absence de tâches. Aucune modification de données." },
+  { code: "ERP_MEETINGS_READ", moduleCode: "MEETINGS", label: "Réunions", description: "Lire les réunions récentes, les comptes rendus publiés et les prochaines réunions autorisées avec ordre du jour et état agrégé des invitations. Aide à préparer une réunion et suivre les tâches liées autorisées par le module Tâches, avec leur état et échéance ; un résultat partiel ou non autorisé ne prouve pas l’absence de tâches. Pour une réunion précise, utiliser search (titre littéral, hors période glissante) ; includeWrittenExchanges uniquement sur demande explicite de synthèse des commentaires opérationnels, jamais le chat général, ni les notes privées. Si plusieurs résultats, demander de préciser. Les suggestions de compte rendu et décisions ne sont pas des décisions adoptées. Aucune modification de données." },
   { code: "ERP_WORKFLOWS_READ", moduleCode: "WORKFLOWS", label: "Workflows", description: "Lire les workflows actifs et leurs exécutions récentes." },
   { code: "ERP_PROCUREMENT_READ", moduleCode: "SUPPLIERS_PURCHASES", label: "Fournisseurs & achats", description: "Lire les fournisseurs et achats autorisés, avec montants, devises et statuts utiles." },
   { code: "ERP_DOCUMENTS_READ", moduleCode: "DOCUMENTS", label: "Documents", description: "Lire les métadonnées métier des documents autorisés, sans exposer les chemins de stockage." },
@@ -45,6 +45,7 @@ const inputSchema = z.object({
   limit: z.number().int().min(1).max(25).optional(),
 }).strict();
 
+const meetingReadInputSchema = inputSchema.extend({ search: z.string().trim().min(3).max(160).optional(), includeWrittenExchanges: z.boolean().optional() }).refine(value => !value.includeWrittenExchanges || Boolean(value.search), "Written exchanges require an explicit meeting search.");
 const hrAggregateInputSchema = z.object({}).strict();
 const analyticsInputSchema = inputSchema.extend({
   currencyCode: z.string().regex(/^[A-Z]{3}$/).optional(),
@@ -94,6 +95,8 @@ const INPUT_JSON_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+const MEETING_INPUT_JSON_SCHEMA = { ...INPUT_JSON_SCHEMA, properties: { ...INPUT_JSON_SCHEMA.properties, search: { type: "string", minLength: 3, maxLength: 160, description: "Literal meeting title, across the authorized register. Narrow to one result before requesting written exchanges." }, includeWrittenExchanges: { type: "boolean", description: "Explicitly request written operational comments for a single matching meeting; requires search. No group chat or personal notes." } } } as const;
+
 const ANALYTICS_INPUT_JSON_SCHEMA = {
   ...INPUT_JSON_SCHEMA,
   properties: {
@@ -121,8 +124,8 @@ const RETAIL_TRACE_INPUT_JSON_SCHEMA = {
 const OUTPUT_JSON_SCHEMA = { type: "object" } as const;
 
 export const ERP_AI_TOOL_INPUT_SCHEMAS = Object.fromEntries(
-  ERP_AI_READ_SPECS.map((spec) => [spec.code, spec.code === "ERP_HR_AGGREGATES_READ" ? hrAggregateInputSchema : spec.code === "ERP_RETAIL_FINANCIAL_TRACE_READ" ? retailTraceReadInputSchema : isRetailAnalytics(spec.code) ? posReadInputSchema : isCommercialAnalytics(spec.code) ? commercialReadInputSchema : inputSchema]),
-) as Record<ErpAiReadToolCode, typeof inputSchema | typeof posReadInputSchema | typeof commercialReadInputSchema | typeof retailTraceReadInputSchema | typeof hrAggregateInputSchema>;
+  ERP_AI_READ_SPECS.map((spec) => [spec.code, spec.code === "ERP_MEETINGS_READ" ? meetingReadInputSchema : spec.code === "ERP_HR_AGGREGATES_READ" ? hrAggregateInputSchema : spec.code === "ERP_RETAIL_FINANCIAL_TRACE_READ" ? retailTraceReadInputSchema : isRetailAnalytics(spec.code) ? posReadInputSchema : isCommercialAnalytics(spec.code) ? commercialReadInputSchema : inputSchema]),
+) as Record<ErpAiReadToolCode, typeof inputSchema | typeof posReadInputSchema | typeof commercialReadInputSchema | typeof retailTraceReadInputSchema | typeof hrAggregateInputSchema | typeof meetingReadInputSchema>;
 
 export const ERP_AI_TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
   ERP_AI_READ_SPECS.map((spec) => [spec.code, outputSchema]),
@@ -136,7 +139,7 @@ export const ERP_AI_TOOL_DEFINITIONS: AiToolDefinition[] = ERP_AI_READ_SPECS.map
   code: spec.code,
   labelKey: `ai.tools.erp.${spec.moduleCode.toLowerCase()}.label`,
   descriptionKey: spec.description,
-  inputSchema: spec.code === "ERP_HR_AGGREGATES_READ" ? { type: "object", properties: {}, additionalProperties: false } : spec.code === "ERP_RETAIL_FINANCIAL_TRACE_READ" ? RETAIL_TRACE_INPUT_JSON_SCHEMA : isRetailAnalytics(spec.code) ? POS_INPUT_JSON_SCHEMA : isCommercialAnalytics(spec.code) ? ANALYTICS_INPUT_JSON_SCHEMA : INPUT_JSON_SCHEMA,
+  inputSchema: spec.code === "ERP_MEETINGS_READ" ? MEETING_INPUT_JSON_SCHEMA : spec.code === "ERP_HR_AGGREGATES_READ" ? { type: "object", properties: {}, additionalProperties: false } : spec.code === "ERP_RETAIL_FINANCIAL_TRACE_READ" ? RETAIL_TRACE_INPUT_JSON_SCHEMA : isRetailAnalytics(spec.code) ? POS_INPUT_JSON_SCHEMA : isCommercialAnalytics(spec.code) ? ANALYTICS_INPUT_JSON_SCHEMA : INPUT_JSON_SCHEMA,
   outputSchema: OUTPUT_JSON_SCHEMA,
   contexts: ["ORGANIZATION"],
   requiredModuleCodes: [spec.moduleCode],
