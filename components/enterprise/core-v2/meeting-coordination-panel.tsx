@@ -7,7 +7,7 @@ import { formatEnterpriseDate as coreFormatEnterpriseDate, statusLabel as coreSt
 import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
 import Link from "next/link";
 import { AlertTriangle, Check, FileText, Link2, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/workspace/status-badge";
@@ -40,6 +40,7 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
   const [data, setData] = useState<MeetingCoordinationResponse | null>(null);
   const [minutes, setMinutes] = useState("");
   const [expectedVersion, setExpectedVersion] = useState(0);
+  const pendingSave = useRef<{ signature: string; key: string } | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [versionConflict, setVersionConflict] = useState(false);
   const [attendance, setAttendance] = useState<Record<string, "PRESENT" | "ABSENT">>({});
@@ -59,6 +60,7 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
       const latest = body.coordination.minutesVersions[0];
       setMinutes(latest?.content || "");
       setExpectedVersion(latest?.versionNumber || 0);
+      pendingSave.current = null;
       setSelectedVersionId(null);
       setVersionConflict(false);
       const values: Record<string, "PRESENT" | "ABSENT"> = {};
@@ -109,7 +111,10 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
   async function saveMinutes(publish: boolean) {
     if (!data || !minutes.trim()) return;
     const participantIds = [...new Set([data.meeting.organizerUserId, ...data.meeting.participants.map((participant) => participant.userId)])];
-    await mutate({ action: "SAVE_MINUTES", content: minutes, attendeeUserIds: participantIds.filter((id) => attendance[id] === "PRESENT"), absentUserIds: participantIds.filter((id) => attendance[id] === "ABSENT"), publish, expectedVersion });
+    const payload = { action: "SAVE_MINUTES", content: minutes, attendeeUserIds: participantIds.filter((id) => attendance[id] === "PRESENT"), absentUserIds: participantIds.filter((id) => attendance[id] === "ABSENT"), publish, expectedVersion };
+    const signature = JSON.stringify([endpoint, payload]);
+    if (pendingSave.current?.signature !== signature) pendingSave.current = { signature, key: crypto.randomUUID() };
+    if (await mutate({ ...payload, requestKey: pendingSave.current.key })) pendingSave.current = null;
   }
 
   if (loading) return <p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "meetings.coordination.loading.agenda.and.minutes")}</p>;

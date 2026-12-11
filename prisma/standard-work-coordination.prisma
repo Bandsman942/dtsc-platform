@@ -130,7 +130,10 @@ model EnterpriseMeetingMinutesVersion {
   publishedByUserId String?
   createdAt         DateTime @default(now())
   publishedAt       DateTime?
+  saveRequestKey    String?
+  saveBaseVersion   Int?
 
+  @@unique([organizationId, meetingId, createdByUserId, saveRequestKey], map: "EnterpriseMeetingMinutesVersion_save_request_key")
   @@unique([organizationId, meetingId, versionNumber])
   @@unique([organizationId, id])
   @@index([organizationId, meetingId, createdAt])

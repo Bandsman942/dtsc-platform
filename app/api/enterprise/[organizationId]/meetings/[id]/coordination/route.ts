@@ -1,3 +1,4 @@
+import { handlePrivateMeetingNote } from "@/lib/enterprise/core-v2/meeting-private-note-http";
 import { NextResponse } from "next/server";
 import { artifactDocxEntries } from "@/lib/ai/assistant-artifact-contract";
 import { zipStore } from "@/lib/reporting/professional-export";
@@ -31,6 +32,11 @@ async function authorizedGroupSurface(req: Request, session: SessionPayload, org
 }
 
 export async function GET(req: Request, { params }: Params) {
+  const surface = new URL(req.url).searchParams;
+  if (surface.has("privateNote")) {
+    if (surface.get("privateNote") !== "1" || surface.has("export")) return NextResponse.json({ error: "INVALID_NOTE" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+    return handlePrivateMeetingNote(req, { params }, false);
+  }
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
@@ -78,6 +84,11 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 export async function POST(req: Request, { params }: Params) {
+  const surface = new URL(req.url).searchParams;
+  if (surface.has("privateNote")) {
+    if (surface.get("privateNote") !== "1" || surface.has("export")) return NextResponse.json({ error: "INVALID_NOTE" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+    return handlePrivateMeetingNote(req, { params }, true);
+  }
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const session = await getSession();

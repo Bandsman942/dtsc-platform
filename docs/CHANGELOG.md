@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 13 candidat)
+
+- Consolidation du transport HTTP des notes personnelles dans la coordination, sans affaiblir la limite de routes. Replay durable et contrôle de collision des sauvegardes/publications de comptes rendus. Migration additive et QA renforcée ; certification en attente.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 12 candidat)
 
 - Suivi des tâches liées : contrôle du module et des droits de lecture objet, statut et échéance dans le panneau commun et projection IA bornée sans identifiants. Contrôle transactionnel de liaison/retrait et QA renforcée. Certification en attente.

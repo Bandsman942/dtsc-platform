@@ -8,7 +8,7 @@ import { isSameOriginRequest } from "@/lib/request-security";
 
 type Params = { params: Promise<{ organizationId: string; id: string }> };
 const headers = { "Cache-Control": "private, no-store" };
-async function handle(req: Request, { params }: Params, write: boolean) {
+export async function handlePrivateMeetingNote(req: Request, { params }: Params, write: boolean) {
   const startedAt = Date.now();
   if (write && !isSameOriginRequest(req)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403, headers });
   const session = await getSession();
@@ -30,5 +30,3 @@ async function handle(req: Request, { params }: Params, write: boolean) {
     return NextResponse.json({ error: normalized.code }, { status: normalized.status, headers });
   }
 }
-export async function GET(req: Request, params: Params) { return handle(req, params, false); }
-export async function POST(req: Request, params: Params) { return handle(req, params, true); }

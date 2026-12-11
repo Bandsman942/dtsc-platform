@@ -168,7 +168,7 @@ try {
   assert.equal((await prisma.collaborationGroupCall.findUniqueOrThrow({ where: { id: rooms[0].callId } })).status, "ENDED");
   await assert.rejects(reserve(args(host.id)), code("MEETING_NOT_OPEN"));
   await prisma.enterpriseMeeting.update({ where: { id: meeting.id }, data: { status: "COMPLETED" } });
-  const publish = { organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, payload: { action: "SAVE_MINUTES", content: "Published QA meeting report", attendeeUserIds: [host.id], absentUserIds: [], publish: true } };
+  const publish = { organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, payload: { action: "SAVE_MINUTES", content: "Published QA meeting report", attendeeUserIds: [host.id], absentUserIds: [], publish: true, expectedVersion: 0, requestKey: randomUUID() } };
   // A former member must not get a new notification, even if an old invitation remains.
   await prisma.organizationMember.updateMany({ where: { organizationId: org.id, userId: outsider.id }, data: { status: "SUSPENDED" } });
   const beforePublication = await prisma.notification.count({ where: { organizationId: org.id, targetUrl } });
@@ -181,9 +181,14 @@ try {
   await prisma.organizationMember.updateMany({ where: { organizationId: org.id, userId: outsider.id }, data: { status: "ACTIVE" } });
   assert.equal(publications[0].version.id, publications[1].version.id);
   assert.equal(publications.filter((result) => result.replayed).length, 1);
-  await applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Unpublished QA revision", publish: false } });
+  await applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Unpublished QA revision", publish: false, expectedVersion: 1, requestKey: randomUUID() } });
+  const lateReplay = await applyMeetingCoordinationAction(publish);
+  assert.equal(lateReplay.version.id, publications[0].version.id);
+  assert.equal(lateReplay.replayed,true);
+  assert.equal("saveRequestKey" in lateReplay.version,false);
+  await assert.rejects(applyMeetingCoordinationAction({...publish,payload:{...publish.payload,content:"Different payload"}}),code("MEETING_MINUTES_REQUEST_CONFLICT"));
   assert.equal(await prisma.notification.count({ where: { organizationId: org.id, targetUrl } }), beforePublication + 1);
-  await assert.rejects(applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Stale edit", publish: false, expectedVersion: 1 } }), error => error?.code === "MEETING_MINUTES_VERSION_CONFLICT");
+  await assert.rejects(applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Stale edit", publish: false, expectedVersion: 1, requestKey: randomUUID() } }), error => error?.code === "MEETING_MINUTES_VERSION_CONFLICT");
   assert.equal(await prisma.enterpriseMeetingMinutesVersion.count({where:{meetingId:meeting.id}}), 2);
   const hostTask = await prisma.enterpriseTask.create({data:{organizationId:org.id,title:"Host only follow-up",createdByUserId:host.id,status:"DONE",completedAt:new Date()}});
   const guestTask = await prisma.enterpriseTask.create({data:{organizationId:org.id,title:"Guest follow-up",createdByUserId:host.id,assignedToUserId:guest.id,status:"TODO",dueAt:new Date()}});
@@ -204,7 +209,7 @@ try {
   // Delegated secretary can draft after acceptance, but cannot publish even if
   // the test account holds broad organization management rights.
   await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{role:"SECRETARY",responseStatus:"ACCEPTED"}});
-  const delegatedDraft = { ...publish, actorUserId: guest.id, payload: {...publish.payload, content:"Secretary draft", publish:false, expectedVersion:2} };
+  const delegatedDraft = { ...publish, actorUserId: guest.id, payload: {...publish.payload, content:"Secretary draft", publish:false, expectedVersion:2, requestKey:randomUUID()} };
   assert.equal((await applyMeetingCoordinationAction(delegatedDraft)).version.status,"DRAFT");
   const secretaryView=await loadMeetingCoordination(org.id,meeting.id,{userId:guest.id,canSeeAll:true,includeDrafts:true});
   assert.equal(secretaryView.minutesVersions[0].content,"Secretary draft");

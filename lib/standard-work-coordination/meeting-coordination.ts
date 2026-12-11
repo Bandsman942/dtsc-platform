@@ -11,7 +11,7 @@ export const meetingCoordinationActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("ADD_AGENDA_ITEM"), title: z.string().trim().min(2).max(240), description: z.string().trim().max(3000).optional(), ownerUserId: z.string().trim().max(160).optional(), durationMinutes: z.coerce.number().int().min(1).max(480).optional(), position: z.coerce.number().int().min(0).max(10000).default(0) }),
   z.object({ action: z.literal("SET_AGENDA_STATUS"), agendaItemId: z.string().cuid(), status: z.enum(["PENDING", "DISCUSSED", "DEFERRED", "CANCELLED"]) }),
   z.object({ action: z.literal("DELETE_AGENDA_ITEM"), agendaItemId: z.string().cuid() }),
-  z.object({ action: z.literal("SAVE_MINUTES"), content: z.string().trim().min(3).max(40000), attendeeUserIds: z.array(z.string().trim().max(160)).max(300).default([]), absentUserIds: z.array(z.string().trim().max(160)).max(300).default([]), publish: z.boolean().default(false), expectedVersion: z.number().int().min(0).optional() }),
+  z.object({ action: z.literal("SAVE_MINUTES"), content: z.string().trim().min(3).max(40000), attendeeUserIds: z.array(z.string().trim().max(160)).max(300).default([]), absentUserIds: z.array(z.string().trim().max(160)).max(300).default([]), publish: z.boolean().default(false), expectedVersion: z.number().int().min(0).optional(), requestKey: z.string().uuid().optional() }),
   z.object({ action: z.literal("LINK_TASK"), taskId: z.string().cuid(), agendaItemId: z.string().cuid().optional() }),
   z.object({ action: z.literal("UNLINK_TASK"), meetingActionId: z.string().cuid() }),
 ]);
@@ -76,7 +76,7 @@ export async function loadMeetingCoordination(organizationId: string, meetingId:
   ]);
   return {
     agendaItems,
-    minutesVersions,
+    minutesVersions: minutesVersions.map(publicMinutesVersion),
     actions: followUps.actions,
     actionsTruncated: followUps.truncated,
     conflicts: conflicts.map((conflict) => ({
@@ -139,15 +139,26 @@ export async function applyMeetingCoordinationAction(args: { organizationId: str
       const absentIds = [...new Set(payload.absentUserIds)].sort();
       if (attendeeIds.some((id) => !participants.has(id)) || absentIds.some((id) => !participants.has(id))) throw new MeetingCoordinationError("INVALID_ATTENDEE", 400, "Les présences doivent correspondre aux participants de la réunion.");
       if (attendeeIds.some((id) => absentIds.includes(id))) throw new MeetingCoordinationError("ATTENDANCE_CONFLICT", 400, "Un participant ne peut pas être présent et absent simultanément.");
-      const latest = await tx.enterpriseMeetingMinutesVersion.findFirst({ where: { organizationId, meetingId }, orderBy: { versionNumber: "desc" } });
       const sameIds = (stored: Prisma.JsonValue | null, ids: string[]) => Array.isArray(stored) && JSON.stringify([...stored].sort()) === JSON.stringify(ids);
-      if (latest && latest.createdByUserId === actorUserId && latest.status === (payload.publish ? "PUBLISHED" : "DRAFT") && (!payload.publish || latest.publishedAt) && latest.content === payload.content && sameIds(latest.attendeeUserIds, attendeeIds) && sameIds(latest.absentUserIds, absentIds)) return { version: latest, replayed: true };
+      const matches = (version: { status: string; publishedAt: Date | null; content: string; attendeeUserIds: Prisma.JsonValue | null; absentUserIds: Prisma.JsonValue | null }) => version.status === (payload.publish ? "PUBLISHED" : "DRAFT") && (!payload.publish || Boolean(version.publishedAt)) && version.content === payload.content && sameIds(version.attendeeUserIds, attendeeIds) && sameIds(version.absentUserIds, absentIds);
+      // The canonical meeting lock serializes key claims. Check current rights
+      // first, then replay the original version even after subsequent saves.
+      if (payload.requestKey) {
+        if (payload.expectedVersion === undefined) throw new MeetingCoordinationError("MEETING_MINUTES_VERSION_REQUIRED", 400, "La version de départ est obligatoire.");
+        const replay = await tx.enterpriseMeetingMinutesVersion.findFirst({ where: { organizationId, meetingId, createdByUserId: actorUserId, saveRequestKey: payload.requestKey } });
+        if (replay) {
+          if (replay.saveBaseVersion !== payload.expectedVersion || !matches(replay)) throw new MeetingCoordinationError("MEETING_MINUTES_REQUEST_CONFLICT", 409, "Cette demande a déjà été utilisée pour un autre contenu.");
+          return { version: publicMinutesVersion(replay), replayed: true };
+        }
+      }
+      const latest = await tx.enterpriseMeetingMinutesVersion.findFirst({ where: { organizationId, meetingId }, orderBy: { versionNumber: "desc" } });
+      if (!payload.requestKey && latest && latest.createdByUserId === actorUserId && matches(latest)) return { version: publicMinutesVersion(latest), replayed: true };
       if (payload.expectedVersion !== undefined && payload.expectedVersion !== (latest?.versionNumber || 0)) throw new MeetingCoordinationError("MEETING_MINUTES_VERSION_CONFLICT", 409, "Le compte rendu a été modifié depuis votre ouverture. Rechargez la dernière version avant de poursuivre.");
-      const version = await tx.enterpriseMeetingMinutesVersion.create({ data: { organizationId, meetingId, versionNumber: (latest?.versionNumber || 0) + 1, content: payload.content, attendeeUserIds: attendeeIds, absentUserIds: absentIds, status: payload.publish ? "PUBLISHED" : "DRAFT", createdByUserId: actorUserId, publishedByUserId: payload.publish ? actorUserId : null, publishedAt: payload.publish ? new Date() : null } });
+      const version = await tx.enterpriseMeetingMinutesVersion.create({ data: { organizationId, meetingId, versionNumber: (latest?.versionNumber || 0) + 1, content: payload.content, attendeeUserIds: attendeeIds, absentUserIds: absentIds, status: payload.publish ? "PUBLISHED" : "DRAFT", createdByUserId: actorUserId, publishedByUserId: payload.publish ? actorUserId : null, publishedAt: payload.publish ? new Date() : null, saveRequestKey: payload.requestKey ?? null, saveBaseVersion: payload.requestKey ? payload.expectedVersion : null } });
       await tx.enterpriseMeeting.update({ where: { id: meetingId }, data: { ...(payload.publish ? { minutes: payload.content } : {}), revision: { increment: 1 } } });
       await addEvent(tx, organizationId, meetingId, actorUserId, payload.publish ? "MEETING_MINUTES_PUBLISHED" : "MEETING_MINUTES_VERSION_SAVED", payload.publish ? `Compte rendu publié en version ${version.versionNumber}.` : `Brouillon du compte rendu enregistré en version ${version.versionNumber}.`);
       if (payload.publish) await notifyMeetingParticipantsInTransaction(tx, { organizationId, meetingId, actorUserId, event: "MINUTES_PUBLISHED", version: version.versionNumber });
-      return { version, replayed: false };
+      return { version: publicMinutesVersion(version), replayed: false };
     }
     if (payload.action === "LINK_TASK") {
       const taskRights = await resolveEnterpriseModuleCapabilities({ userId: actorUserId, organizationId, moduleCode: "TASKS_OPERATIONS", db: tx });
@@ -204,4 +215,12 @@ async function addEvent(tx: Prisma.TransactionClient, organizationId: string, me
 function normalize(value?: string | null) {
   const normalized = value?.trim();
   return normalized ? normalized : null;
+}
+
+// Request bookkeeping is internal; keep it out of coordination JSON.
+function publicMinutesVersion<T extends { saveRequestKey: string | null; saveBaseVersion: number | null }>(version: T) {
+  const result = { ...version };
+  const { saveRequestKey: requestKey, saveBaseVersion: baseVersion, ...visible } = result;
+  void requestKey; void baseVersion;
+  return visible;
 }

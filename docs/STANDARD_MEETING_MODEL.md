@@ -64,3 +64,8 @@ SECRETARY accepté et membre actif du groupe : brouillon seulement si droit modu
 ### Notes personnelles (#1270 candidat)
 
 Une note personnelle appartient exclusivement à son auteur autorisé pour une réunion de son organisation ; ce modèle ne remplace ni EnterpriseMeetingMinutesVersion ni les commentaires officiels. Révision individuelle, API sans cache, pas de projection IA/rapport/notification, pas de backfill. La suppression effective de la réunion entraîne la suppression de ses notes. Voir MEETINGS_COLLABORATION_1270.md.
+
+
+### Replay durable des comptes rendus (#1270 candidat)
+
+La clé optionnelle de sauvegarde UUID et la version de départ sont conservées dans la version canonique et liées à l'auteur et au tenant. Un retry strictement identique ne crée ni nouvelle version ni nouvelle notification, même après une rectification ; une collision de contenu est refusée. La clé ne sort pas dans les projections de coordination. Notes personnelles : transport coordination?privateNote=1, sans route supplémentaire, sans mélange avec le contenu officiel.

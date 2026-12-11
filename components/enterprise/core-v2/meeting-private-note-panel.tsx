@@ -12,7 +12,7 @@ export function MeetingPrivateNotePanel({ organizationId, meetingId, groupId, lo
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"saved" | "error" | "conflict" | null>(null);
   const active = useRef<AbortController | null>(null);
-  const endpoint = `/api/enterprise/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(meetingId)}/private-note${groupId ? `?groupId=${encodeURIComponent(groupId)}` : ""}`;
+  const endpoint = `/api/enterprise/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(meetingId)}/coordination?privateNote=1${groupId ? `&groupId=${encodeURIComponent(groupId)}` : ""}`;
   const t = (key: "title" | "help" | "open" | "close" | "field" | "saved" | "error" | "conflict" | "reload") => enterpriseCoreT(locale, `meetings.privateNote.${key}`);
   useEffect(() => () => active.current?.abort(), []);
   async function request(save = false) {

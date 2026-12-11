@@ -136,9 +136,11 @@ function meetingChecks() {
   requireText("lib/enterprise/core-v2/service.ts", ["MEETING_DELEGATION_FORBIDDEN", "validateMeetingRoles"]);
   requireText("lib/enterprise/core-v2/service.ts", ["MEETING_GROUP_CHANGE_FORBIDDEN", "ENTERPRISE_MEETING_GROUP_CHANGED", "groupChanged"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["canChangeGroup", "meetings.group.keep"]);
-  requireText("lib/standard-work-coordination/meeting-coordination.ts", ["expectedVersion", "MEETING_MINUTES_VERSION_CONFLICT"]);
+  requireText("lib/standard-work-coordination/meeting-coordination.ts", ["expectedVersion", "MEETING_MINUTES_VERSION_CONFLICT", "saveRequestKey", "saveBaseVersion", "MEETING_MINUTES_REQUEST_CONFLICT", "publicMinutesVersion"]);
   requireText("lib/enterprise/core-v2/meeting-private-note.ts", ["FOR UPDATE", "session.userId", "MEETING_NOTE_CONFLICT", "enterpriseMeetingPrivateNote", "canRead"]);
-  requireText("app/api/enterprise/[organizationId]/meetings/[id]/private-note/route.ts", ["private, no-store", "isSameOriginRequest", "privateMeetingNoteSchema"]);
+  requireText("lib/enterprise/core-v2/meeting-private-note-http.ts", ["private, no-store", "isSameOriginRequest", "privateMeetingNoteSchema"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["handlePrivateMeetingNote", 'surface.has("privateNote")']);
+  requireText("components/enterprise/core-v2/meeting-private-note-panel.tsx", ["coordination?privateNote=1"]);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["MeetingPrivateNotePanel"]);
   requireNoText("lib/standard-work-coordination/meeting-coordination.ts", ["enterpriseMeetingPrivateNote"]);
   requireNoText("lib/ai/tools/executors/erp.ts", ["enterpriseMeetingPrivateNote"]);
