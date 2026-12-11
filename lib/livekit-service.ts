@@ -82,7 +82,7 @@ function base64Url(value: string) {
  * self-hosted token revocation semantics are not equivalent. This adapter does
  * not enable ERP media or claim provider success without a successful response. */
 export async function controlLiveKitMeetingRoom(
-  command: { action: "REMOVE"; roomName: string; identity: string; cutoffSeconds: number } | { action: "DELETE"; roomName: string },
+  command: { action: "REMOVE"; roomName: string; identity: string; cutoffSeconds: number } | { action: "DELETE"; roomName: string } | { action: "VERIFY_ABSENT"; roomName: string },
   transport: typeof fetch = fetch,
 ) {
   const apiKey = process.env.LIVEKIT_API_KEY;
@@ -93,9 +93,9 @@ export async function controlLiveKitMeetingRoom(
   if (!/^dtsc-(audio|video)-[a-zA-Z0-9_-]{1,209}$/.test(command.roomName)) throw new Error("MEETING_PROVIDER_INVALID_ROOM");
   const now = Math.floor(Date.now() / 1000);
   if (command.action === "REMOVE" && (!command.identity || command.identity.length > 160 || !Number.isSafeInteger(command.cutoffSeconds) || command.cutoffSeconds < now - 60 || command.cutoffSeconds > now + 60)) throw new Error("MEETING_PROVIDER_INVALID_REVOCATION");
-  const method = command.action === "REMOVE" ? "RemoveParticipant" : "DeleteRoom";
-  const token = signJwt({ iss: apiKey, iat: now, nbf: now, exp: now + 60, video: command.action === "REMOVE" ? { room: command.roomName, roomAdmin: true } : { room: command.roomName, roomCreate: true } }, apiSecret);
-  const body = command.action === "REMOVE" ? { room: command.roomName, identity: command.identity, revoke_token_ts: String(command.cutoffSeconds) } : { room: command.roomName };
+  const method = command.action === "REMOVE" ? "RemoveParticipant" : command.action === "DELETE" ? "DeleteRoom" : "ListRooms";
+  const token = signJwt({ iss: apiKey, iat: now, nbf: now, exp: now + 60, video: command.action === "REMOVE" ? { room: command.roomName, roomAdmin: true } : command.action === "DELETE" ? { room: command.roomName, roomCreate: true } : { roomList: true } }, apiSecret);
+  const body = command.action === "REMOVE" ? { room: command.roomName, identity: command.identity, revoke_token_ts: String(command.cutoffSeconds) } : command.action === "DELETE" ? { room: command.roomName } : { names: [command.roomName] };
   let response: Response;
   try {
     response = await transport("https://" + url.hostname + "/twirp/livekit.RoomService/" + method, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body), redirect: "error", cache: "no-store", signal: AbortSignal.timeout(5000) });
@@ -103,5 +103,12 @@ export async function controlLiveKitMeetingRoom(
   // A provider error is not evidence of removal, even a 404. The caller must
   // retain a pending revocation and retry/reconcile before certifying closure.
   if (!response.ok) throw new Error("MEETING_PROVIDER_CONTROL_FAILED");
+  if(command.action==="VERIFY_ABSENT"){
+    const result=await response.json().catch(()=>null) as {rooms?:unknown}|null;
+    // Protobuf JSON can omit an empty repeated field. Reject malformed or
+    // unexpected room data; absence requires a successful filtered query.
+    if(!result||typeof result!=="object"||Array.isArray(result)||Object.keys(result).some(key=>key!=="rooms")||(result.rooms!==undefined&&!Array.isArray(result.rooms)))throw new Error("MEETING_PROVIDER_CONTROL_FAILED");
+    if(Array.isArray(result.rooms)&&result.rooms.length!==0)throw new Error("MEETING_PROVIDER_ROOM_STILL_ACTIVE");
+  }
   return { acknowledged: true as const };
 }

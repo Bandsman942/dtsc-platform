@@ -43,6 +43,9 @@ export async function prepareNativeMeetingMedia(input: NativeRoomInput) {
     const user=await tx.user.findUnique({where:{id:userId},select:{name:true,status:true}});
     if(!user||user.status!=="ACTIVE")throw deny();
     const expiresAt=new Date(now.getTime()+ttl*1000);
+    const roomRecord=await tx.enterpriseMeetingMediaRoom.findUnique({where:{organizationId_meetingId:{organizationId,meetingId}}});
+    if(roomRecord&&(roomRecord.status!=="OPEN"||roomRecord.callId!==room.callId||roomRecord.roomName!==room.roomName))throw deny();
+    await tx.enterpriseMeetingMediaRoom.upsert({where:{organizationId_meetingId:{organizationId,meetingId}},create:{organizationId,meetingId,callId:room.callId,roomName:room.roomName,scheduledEndAt:room.endsAt,nextCheckAt:room.endsAt},update:{}});
     await tx.enterpriseMeetingMediaGrant.upsert({where:{organizationId_meetingId_userId:scope},create:{...scope,callId:room.callId,roomName:room.roomName,status:"ISSUED",issuedAt:now,expiresAt,nextCheckAt:now},update:{issuedAt:now,expiresAt,nextCheckAt:now}});
     const token=generateLiveKitParticipantToken({roomName:room.roomName,identity:userId,name:user.name||"DTSC",ttlSeconds:ttl,canPublishSources:room.callType==="AUDIO"?["microphone"]:["microphone","camera","screen_share","screen_share_audio"]});
     return {token,livekitUrl:liveKitUrl(),expiresAt,endsAt:room.endsAt,callId:room.callId,callType:room.callType};
@@ -65,7 +68,9 @@ export async function checkNativeMeetingMedia(input:NativeRoomInput){
  * transaction commit, provider outage and local group deletion. */
 export async function enqueueMeetingMediaRevocation(tx:Prisma.TransactionClient,scope:{organizationId:string;meetingId:string;userId?:string}) {
   const now=new Date();
-  return tx.enterpriseMeetingMediaGrant.updateMany({where:{...scope,status:"ISSUED"},data:{status:"REVOKE_PENDING",revocationRequestedAt:now,nextCheckAt:now,leaseId:null,leaseUntil:null}});
+  const grants=await tx.enterpriseMeetingMediaGrant.updateMany({where:{...scope,status:"ISSUED"},data:{status:"REVOKE_PENDING",revocationRequestedAt:now,nextCheckAt:now,leaseId:null,leaseUntil:null}});
+  if(!scope.userId)await tx.enterpriseMeetingMediaRoom.updateMany({where:{organizationId:scope.organizationId,meetingId:scope.meetingId,status:"OPEN"},data:{status:"CLOSE_PENDING",closeRequestedAt:now,nextCheckAt:now}});
+  return grants;
 }
 
 type ProviderControl=typeof controlLiveKitMeetingRoom;
@@ -112,5 +117,49 @@ export async function reconcileMeetingMedia({batchSize=4,organizationId,provider
       counts.failed++;counts.pending++;
     }
   }
-  return counts;
+  return {...counts,rooms:await reconcileClosedMediaRooms({organizationId,provider,batchSize:2})};
+}
+
+/** The meeting lock is held only for database work. Provider calls happen
+ * outside it and acknowledge through the lease CAS. Never delete a room
+ * before every issued identity has a confirmed cutoff. */
+export async function reconcileClosedMediaRooms({organizationId,provider=controlLiveKitMeetingRoom,batchSize=2}:ReconcileOptions={}){
+  const now=new Date();
+  const candidates=await prisma.enterpriseMeetingMediaRoom.findMany({where:{...(organizationId?{organizationId}:{}),status:{in:["OPEN","CLOSE_PENDING"]},nextCheckAt:{lte:now},OR:[{leaseUntil:null},{leaseUntil:{lt:now}}]},orderBy:[{nextCheckAt:"asc"},{id:"asc"}],take:Math.max(1,Math.min(2,Math.trunc(batchSize)||2))});
+  const result={closed:0,waiting:0,failed:0};
+  for(const candidate of candidates){
+    const leaseId=randomUUID();
+    const claim=await prisma.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT "id" FROM "EnterpriseMeeting" WHERE "id" = ${candidate.meetingId} AND "organizationId" = ${candidate.organizationId} FOR UPDATE`;
+      const row=await tx.enterpriseMeetingMediaRoom.findUnique({where:{id:candidate.id}});
+      if(!row||row.status==="CLOSED"||row.nextCheckAt>new Date()||row.leaseUntil&&row.leaseUntil>new Date())return null;
+      const meeting=await tx.enterpriseMeeting.findFirst({where:{organizationId:row.organizationId,id:row.meetingId},select:{status:true,archivedAt:true,endAt:true,collaborationGroupId:true}});
+      const call=await tx.collaborationGroupCall.findFirst({where:{id:row.callId,enterpriseMeetingId:row.meetingId,roomName:row.roomName},select:{status:true,groupId:true}});
+      const terminal=row.status==="CLOSE_PENDING"||!meeting||meeting.archivedAt||!["SCHEDULED","IN_PROGRESS"].includes(meeting.status)||meeting.endAt<=new Date()||!call||!["RINGING","ACTIVE"].includes(call.status)||call.groupId!==meeting.collaborationGroupId;
+      if(!terminal){await tx.enterpriseMeetingMediaRoom.updateMany({where:{id:row.id,status:"OPEN"},data:{nextCheckAt:new Date(Date.now()+30000)}});return null;}
+      const scope={organizationId:row.organizationId,meetingId:row.meetingId};
+      await enqueueMeetingMediaRevocation(tx,scope);
+      // Expiry terminates only the media call; it never marks the business meeting completed.
+      await tx.collaborationGroupCall.updateMany({where:{id:row.callId,enterpriseMeetingId:row.meetingId,status:{in:["RINGING","ACTIVE"]}},data:{status:"ENDED",endedAt:new Date()}});
+      await tx.enterpriseMeetingLobbyEntry.updateMany({where:{...scope,status:{in:["WAITING","ADMITTED"]}},data:{status:"CLOSED",decidedAt:new Date()}});
+      const pending=await tx.enterpriseMeetingMediaGrant.count({where:{...scope,status:{not:"REVOKED"}}});
+      if(pending){await tx.enterpriseMeetingMediaRoom.updateMany({where:{id:row.id,status:"CLOSE_PENDING"},data:{nextCheckAt:new Date(Date.now()+15000)}});return {waiting:true as const};}
+      const changed=await tx.enterpriseMeetingMediaRoom.updateMany({where:{id:row.id,status:"CLOSE_PENDING",leaseId:row.leaseId},data:{leaseId,leaseUntil:new Date(Date.now()+30000),attemptCount:{increment:1}}});
+      return changed.count===1?{waiting:false as const,row}:null;
+    },{isolationLevel:Prisma.TransactionIsolationLevel.ReadCommitted});
+    if(!claim)continue;
+    if(claim.waiting){result.waiting++;continue;}
+    const row=claim.row;
+    try{
+      // An empty room may already have disappeared. Verify via ListRooms,
+      // never infer absence from an error or from a local ENDED flag.
+      try{await provider({action:"DELETE",roomName:row.roomName});}catch{await provider({action:"VERIFY_ABSENT",roomName:row.roomName});}
+      const changed=await prisma.enterpriseMeetingMediaRoom.updateMany({where:{id:row.id,status:"CLOSE_PENDING",leaseId},data:{status:"CLOSED",providerClosedAt:new Date(),leaseId:null,leaseUntil:null}});
+      result.closed+=changed.count;
+    }catch{
+      await prisma.enterpriseMeetingMediaRoom.updateMany({where:{id:row.id,status:"CLOSE_PENDING",leaseId},data:{nextCheckAt:new Date(Date.now()+Math.min(300,10*Math.max(1,row.attemptCount+1))*1000),leaseId:null,leaseUntil:null}});
+      result.failed++;
+    }
+  }
+  return result;
 }

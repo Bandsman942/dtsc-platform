@@ -15,7 +15,7 @@ const { checkDeclaredCalendarConflicts } = load("@/lib/enterprise/core-v2/meetin
 const { getCalendarContext } = load("@/lib/internal-calendar");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
-const { prepareNativeMeetingMedia,reconcileMeetingMedia,meetingMediaAcceptanceEnabled,checkNativeMeetingMedia }=load("@/lib/enterprise/core-v2/meeting-media-grants");
+const { prepareNativeMeetingMedia,reconcileMeetingMedia,meetingMediaAcceptanceEnabled,checkNativeMeetingMedia,reconcileClosedMediaRooms }=load("@/lib/enterprise/core-v2/meeting-media-grants");
 const {verifyMeetingMediaWebhook,recordMeetingMediaFact}=load("@/lib/enterprise/core-v2/meeting-media-webhook");
 const {loadMeetingMediaAttendance,projectMeetingMediaAttendance}=load("@/lib/enterprise/core-v2/meeting-media-attendance");
 const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-private-note");
@@ -50,6 +50,9 @@ try {
     process.env.LIVEKIT_URL="wss://self-hosted.example.test";
     await assert.rejects(controlLiveKitMeetingRoom({action:"DELETE",roomName},transport),/MEETING_PROVIDER_UNAVAILABLE/);
     assert.equal(seen.length,2);
+    process.env.LIVEKIT_URL="wss://qa.livekit.cloud";
+    await assert.rejects(controlLiveKitMeetingRoom({action:"VERIFY_ABSENT",roomName},async()=>new Response(JSON.stringify({rooms:[{name:roomName}]}),{status:200})),/MEETING_PROVIDER_ROOM_STILL_ACTIVE/);
+    assert.equal((await controlLiveKitMeetingRoom({action:"VERIFY_ABSENT",roomName},async(url,options)=>{assert.ok(url.endsWith("/ListRooms"));assert.deepEqual(JSON.parse(options.body),{names:[roomName]});return new Response(JSON.stringify({rooms:[]}),{status:200});})).acknowledged,true);
   } finally { for(const [key,value] of Object.entries(providerEnv)){if(value===undefined)delete process.env[key];else process.env[key]=value;} }
   const now = new Date();
   const interval = { startAt: new Date(now.getTime() - 1000), endAt: new Date(now.getTime() + 600000), status: "SCHEDULED", archivedAt: null };
@@ -267,6 +270,16 @@ try {
   await transitionEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, action: "CANCEL", revision: meeting.revision, comment: "QA lobby closure" });
   assert.equal(await prisma.enterpriseMeetingLobbyEntry.count({ where: { meetingId: meeting.id, status: "CLOSED" } }), 2);
   assert.equal((await prisma.collaborationGroupCall.findUniqueOrThrow({ where: { id: rooms[0].callId } })).status, "ENDED");
+  const closeScope={organizationId:org.id,meetingId:meeting.id};
+  assert.equal((await prisma.enterpriseMeetingMediaRoom.findFirstOrThrow({where:closeScope})).status,"CLOSE_PENDING");
+  const failure=await reconcileClosedMediaRooms({organizationId:org.id,provider:async()=>{throw Error("synthetic closure outage");}});
+  assert.equal(failure.failed,1);assert.equal((await prisma.enterpriseMeetingMediaRoom.findFirstOrThrow({where:closeScope})).providerClosedAt,null);
+  await prisma.enterpriseMeetingMediaRoom.updateMany({where:closeScope,data:{nextCheckAt:new Date(0)}});
+  let deleteCalls=0,absenceCalls=0;
+  const closureProvider=async command=>{if(command.action==="DELETE"){deleteCalls++;throw Error("synthetic already gone");}assert.equal(command.action,"VERIFY_ABSENT");absenceCalls++;return {acknowledged:true};};
+  const closed=await Promise.all([reconcileClosedMediaRooms({organizationId:org.id,provider:closureProvider}),reconcileClosedMediaRooms({organizationId:org.id,provider:closureProvider})]);
+  assert.equal(deleteCalls,1);assert.equal(absenceCalls,1);assert.equal(closed.reduce((sum,item)=>sum+item.closed,0),1);
+  assert.equal((await prisma.enterpriseMeetingMediaRoom.findFirstOrThrow({where:closeScope})).status,"CLOSED");
   await assert.rejects(reserve(args(host.id)), code("MEETING_NOT_OPEN"));
   await prisma.enterpriseMeeting.update({ where: { id: meeting.id }, data: { status: "COMPLETED" } });
   const publish = { organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, payload: { action: "SAVE_MINUTES", content: "Published QA meeting report", attendeeUserIds: [host.id], absentUserIds: [], publish: true, expectedVersion: 0, requestKey: randomUUID() } };
@@ -351,6 +364,7 @@ try {
   if(recurrenceSeriesId) await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,recurrenceSeriesId}});
   if(recurrenceGroupId) await prisma.collaborationGroup.deleteMany({where:{id:recurrenceGroupId}});
   if (org) {
+    await prisma.enterpriseMeetingMediaRoom.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseMeetingMediaFact.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseMeetingMediaGrant.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseDomainEvent.deleteMany({ where: { organizationId: org.id, eventType: "PLATFORM_WEB_PUSH_NOTIFICATION" } });

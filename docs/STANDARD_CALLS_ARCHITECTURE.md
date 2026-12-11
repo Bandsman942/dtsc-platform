@@ -55,3 +55,8 @@ Le transport ?meetingMediaWebhook=1 est désactivé tant que MEETING_MEDIA_WEBHO
 ### #1270 — transport candidat et host de recette
 
 MEETING_MEDIA_ACCEPTANCE_ENABLED=true, MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID exact, worker et webhook activés (secrets distincts), VERCEL_ENV différent de production. Le gate retourne 503 par défaut, y compris en production. MEDIA_JOIN et MEDIA_CHECK sont sans cache ; le host persistant est monté sous PersistentCallHost, garde le token exclusivement en mémoire et vérifie le droit toutes les 20 secondes. Les erreurs ferment le client ; cela ne remplace pas la révocation fournisseur. Le token AUDIO n'autorise que microphone, VIDEO autorise caméra et partage. DeleteRoom utilise roomCreate selon https://docs.livekit.io/reference/other/roomservice-api/ ; la fermeture globale durable reste à intégrer. Aucun fournisseur, clé ou cron de production modifié.
+
+
+### #1270 — clôture du média
+
+EnterpriseMeetingMediaRoom persiste l'intention de fin au-delà de la suppression locale. reconcileClosedMediaRooms ne confirme pas une fermeture tant qu'un grant reste non révoqué ; DeleteRoom doit réussir ou ListRooms (filtré sur la seule salle) doit attester une réponse vide. Le worker conserve les échecs et reprend avec lease et CAS. L'échéance ferme le média, pas le workflow métier de la réunion. Aucun cron nouveau activé. Source : https://docs.livekit.io/reference/other/roomservice-api/.

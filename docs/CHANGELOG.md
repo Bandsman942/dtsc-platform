@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 20 candidat)
+
+- Fermeture globale durable du média après retrait attesté des identités ; vérification fournisseur de l'absence, reprise des échecs et migration additive. Aucun appel réel certifié ni activation production.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 19 candidat)
 
 - Raccordement HTTP média uniquement en recette isolée, host persistant audio/vidéo en mémoire, vérification continue et révocation des admissions ; correction du grant DeleteRoom. CI et vraie recette fournisseur encore requises.

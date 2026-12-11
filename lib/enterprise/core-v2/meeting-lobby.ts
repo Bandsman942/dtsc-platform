@@ -72,7 +72,9 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
     const groupMembers = new Set(eligibleGroupMembers.map(entry => entry.userId));
     const queue = waiting.filter(entry => invitations.has(entry.userId) && members.has(entry.userId) && groupMembers.has(entry.userId));
     // Neither room name nor credentials are returned. Lobby approval is never attendance.
-    const admitted=canModerate?await tx.enterpriseMeetingLobbyEntry.findMany({where:{...scope,status:"ADMITTED",userId:{not:session.userId}},select:{userId:true},orderBy:{userId:"asc"},take:100}):[];
+    const organizer=canModerate?await tx.enterpriseMeeting.findFirstOrThrow({where:{organizationId,id:meetingId},select:{organizerUserId:true}}):null;
+    const admittedRows=canModerate&&organizer?await tx.enterpriseMeetingLobbyEntry.findMany({where:{...scope,status:"ADMITTED",userId:{notIn:[session.userId,organizer.organizerUserId]}},select:{userId:true},orderBy:{userId:"asc"},take:100}):[];
+    const admitted=admittedRows; // Authorized moderator may revoke a stale admission as well.
     return { host: room.host, canModerate, callType: room.callType, status: self?.status ?? "NOT_REQUESTED", queue, admitted, mediaEnabled: meetingMediaAcceptanceEnabled(organizationId) };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
