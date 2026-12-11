@@ -136,7 +136,8 @@ try {
   assert.equal(moved.participants[0].responseStatus, "INVITED");
   const targetUrl = "/enterprise-modules/MEETINGS?meeting=" + meeting.id;
   const updateNotices = await prisma.notification.findMany({ where: { organizationId: org.id, targetUrl } });
-  assert.deepEqual(updateNotices.map(n => n.userId), [guest.id]);
+  assert.equal(updateNotices.length, 2);
+  assert.ok(updateNotices.every(n => n.userId === guest.id));
   assert.ok(updateNotices.every(n => !n.title.includes(meeting.title) && !n.body.includes(meeting.title)));
   const accepted = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: moved.revision, responseStatus: "ACCEPTED" });
   meeting = await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } });

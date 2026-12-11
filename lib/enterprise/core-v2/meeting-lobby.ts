@@ -49,10 +49,19 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
       await tx.enterpriseMeetingLobbyEntry.updateMany({ where: { ...scope, userId: session.userId, status: "CLOSED" }, data: { status: room.host ? "ADMITTED" : "WAITING", requestedAt: new Date(), decidedAt: null, decidedByUserId: null } });
     }
     const self = await tx.enterpriseMeetingLobbyEntry.findUnique({ where: key, select: { status: true } });
-    const queue = canModerate ? await tx.enterpriseMeetingLobbyEntry.findMany({
+    const waiting = canModerate ? await tx.enterpriseMeetingLobbyEntry.findMany({
       // Historical admissions must not consume the bounded waiting queue.
       where: { ...scope, status: "WAITING" }, select: { userId: true, status: true, requestedAt: true }, orderBy: [{ requestedAt: "asc" }, { userId: "asc" }], take: 101,
     }) : [];
+    const waitingIds = waiting.map(entry => entry.userId);
+    const eligibleInvites = waitingIds.length ? await tx.enterpriseMeetingParticipant.findMany({ where: { ...scope, userId: { in: waitingIds }, responseStatus: { not: "DECLINED" } }, select: { userId: true } }) : [];
+    const eligibleMembers = waitingIds.length ? await tx.organizationMember.findMany({ where: { organizationId, userId: { in: waitingIds }, status: "ACTIVE", removedAt: null, user: { status: "ACTIVE" } }, select: { userId: true } }) : [];
+    const currentCall = waitingIds.length ? await tx.collaborationGroupCall.findUniqueOrThrow({ where: { id: room.callId }, select: { groupId: true } }) : null;
+    const eligibleGroupMembers = currentCall ? await tx.collaborationGroupMember.findMany({ where: { groupId: currentCall.groupId, userId: { in: waitingIds }, status: "ACTIVE", leftAt: null }, select: { userId: true } }) : [];
+    const invitations = new Set(eligibleInvites.map(entry => entry.userId));
+    const members = new Set(eligibleMembers.map(entry => entry.userId));
+    const groupMembers = new Set(eligibleGroupMembers.map(entry => entry.userId));
+    const queue = waiting.filter(entry => invitations.has(entry.userId) && members.has(entry.userId) && groupMembers.has(entry.userId));
     // Neither room name nor credentials are returned. Lobby approval is never attendance.
     return { host: room.host, canModerate, callType: room.callType, status: self?.status ?? "NOT_REQUESTED", queue, mediaEnabled: false as const };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
