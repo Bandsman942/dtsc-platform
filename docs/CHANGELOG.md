@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 23 complément)
+
+- Suivi des demandes et validations liées, états canoniques en lecture seule dans la coordination et l'IA avec droits indépendants et limites explicites. QA et documentation ; CI requise.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 23 candidat)
 
 - Brouillon de préparation privé persistant, reprise et suppression, consommation transactionnelle avec la programmation simple/récurrente. Migration additive et QA ciblée ; certification requise.

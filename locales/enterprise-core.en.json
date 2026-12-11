@@ -448,5 +448,9 @@
   "meetings.draft.empty": "You have no draft in this organization.",
   "meetings.draft.discard": "Discard draft",
   "meetings.draft.discardHelp": "This deletes your saved private preparation. No scheduled meeting is cancelled.",
-  "meetings.draft.discarded": "Draft discarded."
+  "meetings.draft.discarded": "Draft discarded.",
+  "meetings.followUpRequests.title": "Follow-up requests and approvals",
+  "meetings.followUpRequests.help": "Live statuses of requests arising from decisions and approvals visible under your permissions. An empty list does not prove no request or approval exists.",
+  "meetings.followUpRequests.empty": "No visible requests in this scope.",
+  "meetings.followUpRequests.approval": "Approval"
 }

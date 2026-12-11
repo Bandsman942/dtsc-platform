@@ -200,6 +200,8 @@ function meetingChecks() {
   requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx",["duplicateMeeting","participantIds:[]","kind=request","EnterpriseRequestForm","draftPayloadFromForm","draftReference"]);
   requireText("lib/enterprise/core-v2/meeting-drafts.ts",["organizationId_userId","FOR UPDATE","MEETING_DRAFT_CONFLICT","assertMeetingDraftReference","consumeMeetingDraft"]);
   requireText("lib/enterprise/core-v2/service.ts",["assertMeetingDraftReference","consumeMeetingDraft"]);
+  requireText("lib/enterprise/core-v2/meeting-follow-ups.ts",["loadVisibleMeetingRequestFollowUps","enterpriseRequestVisibilityWhere","enterpriseApprovalVisibilityWhere","approvalAccess.canRead","requestAccess.canRead"]);
+  requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx",["requestFollowUps",'workCoordinationDeepLink("REQUEST"','workCoordinationDeepLink("APPROVAL"']);
   requireText("prisma/enterprise-core-v2.prisma",["model EnterpriseMeetingDraft","EnterpriseMeetingDraft_owner_key"]);
   requireText("lib/enterprise/core-v2/service.ts",["createRequestFromMeetingDecision","DECISION_REQUEST_ALREADY_EXISTS",'initialStatus:"DRAFT"']);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ['attendance[id] === "PRESENT"', 'attendance[id] === "ABSENT"']);

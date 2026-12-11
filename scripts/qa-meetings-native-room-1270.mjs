@@ -19,7 +19,7 @@ const { prepareNativeMeetingMedia,reconcileMeetingMedia,meetingMediaAcceptanceEn
 const {verifyMeetingMediaWebhook,recordMeetingMediaFact}=load("@/lib/enterprise/core-v2/meeting-media-webhook");
 const {loadMeetingMediaAttendance,projectMeetingMediaAttendance}=load("@/lib/enterprise/core-v2/meeting-media-attendance");
 const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-private-note");
-const { loadVisibleMeetingFollowUps } = load("@/lib/enterprise/core-v2/meeting-follow-ups");
+const { loadVisibleMeetingFollowUps,loadVisibleMeetingRequestFollowUps } = load("@/lib/enterprise/core-v2/meeting-follow-ups");
 const { readMeetingContext } = load("@/lib/enterprise/core-v2/meeting-ai-context");
 const { meetingMinutesTemplate } = load("@/lib/enterprise/core-v2/meeting-minutes-templates");
 const {processMeetingReminders}=load("@/lib/enterprise/core-v2/meeting-reminders");
@@ -348,6 +348,16 @@ try {
   assert.equal(requestRace.find(result=>result.status==="rejected").reason.code,"DECISION_REQUEST_ALREADY_EXISTS");
   const decisionRequest=requestRace.find(result=>result.status==="fulfilled").value;
   assert.equal(decisionRequest.status,"DRAFT");assert.equal(decisionRequest.sourceEntityId,decision.id);assert.equal(await prisma.enterpriseRequest.count({where:{organizationId:org.id,sourceEntityType:"EnterpriseMeetingDecision",sourceEntityId:decision.id}}),1);
+  // Projection only: the ordinary approval workflow is tested separately.
+  const followUpApproval=await prisma.enterpriseApproval.create({data:{organizationId:org.id,targetEntityType:"EnterpriseRequest",targetEntityId:decisionRequest.id,requestedByUserId:host.id,approverUserId:guest.id,status:"PENDING"}});
+  const requestReportScope={organizationId:org.id,meetingId:meeting.id,userId:host.id,requestAccess:{canRead:true,canSeeAll:false},approvalAccess:{canRead:true,canSeeAll:false}};
+  const report=await loadVisibleMeetingRequestFollowUps(prisma,requestReportScope);
+  assert.equal(report.rows.length,1);assert.equal(report.rows[0].id,decisionRequest.id);assert.equal(report.rows[0].approvals[0].id,followUpApproval.id);
+  assert.equal((await loadVisibleMeetingRequestFollowUps(prisma,{...requestReportScope,userId:guest.id})).rows.length,0);
+  assert.equal((await loadVisibleMeetingRequestFollowUps(prisma,{...requestReportScope,requestAccess:{canRead:false,canSeeAll:true}})),null);
+  assert.equal((await loadVisibleMeetingRequestFollowUps(prisma,{...requestReportScope,approvalAccess:{canRead:false,canSeeAll:true}})).rows[0].approvals,null);
+  assert.equal((await loadVisibleMeetingRequestFollowUps(prisma,{...requestReportScope,organizationId:"foreign-tenant"})).rows.length,0);
+  await prisma.enterpriseApproval.deleteMany({where:{organizationId:org.id,id:followUpApproval.id}});
   const generated=await createTaskFromMeetingDecision({organizationId:org.id,meetingId:meeting.id,decisionId:decision.id,actorUserId:host.id,input:{title:"Generated follow-up"}});
   assert.equal(await prisma.enterpriseMeetingAction.count({where:{organizationId:org.id,meetingId:meeting.id,taskId:generated.id}}),1);
   await assert.rejects(createTaskFromMeetingDecision({organizationId:org.id,meetingId:meeting.id,decisionId:decision.id,actorUserId:host.id,input:{title:"Retry"}}),code("DECISION_TASK_ALREADY_EXISTS"));
@@ -418,6 +428,7 @@ try {
     await prisma.enterpriseMeetingAction.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseEntityLink.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseOperationalEvent.deleteMany({where:{organizationId:org.id}});
+    await prisma.enterpriseApproval.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseRequest.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseTask.deleteMany({where:{organizationId:org.id}});
     await prisma.organization.deleteMany({ where: { id: org.id } });

@@ -448,5 +448,9 @@
   "meetings.draft.empty": "Vous n’avez pas de brouillon dans cette entreprise.",
   "meetings.draft.discard": "Supprimer le brouillon",
   "meetings.draft.discardHelp": "Cette action supprime votre préparation privée enregistrée. Aucune réunion n’est annulée.",
-  "meetings.draft.discarded": "Brouillon supprimé."
+  "meetings.draft.discarded": "Brouillon supprimé.",
+  "meetings.followUpRequests.title": "Demandes et validations de suivi",
+  "meetings.followUpRequests.help": "États réels des demandes issues des décisions et validations accessibles selon vos droits. Une liste vide ne prouve pas l’absence de demande ou de validation.",
+  "meetings.followUpRequests.empty": "Aucune demande visible dans ce périmètre.",
+  "meetings.followUpRequests.approval": "Validation"
 }

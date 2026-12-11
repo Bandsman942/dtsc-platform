@@ -1,5 +1,6 @@
+import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 import { readMeetingContext } from "@/lib/enterprise/core-v2/meeting-ai-context";
-import { loadVisibleMeetingFollowUps } from "@/lib/enterprise/core-v2/meeting-follow-ups";
+import { loadVisibleMeetingFollowUps,loadVisibleMeetingRequestFollowUps } from "@/lib/enterprise/core-v2/meeting-follow-ups";
 import { Prisma } from "@prisma/client";
 import type { AiToolExecutor, AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import {
@@ -147,10 +148,12 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
   const { limit, start, end } = windowFor(args);
   const taskAccess = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
   if (args.search) {
+    const [requestAccess,approvalAccess]=await Promise.all([getEnterpriseCoreV2Access({session:context.session,organizationId,moduleCode:"INTERNAL_REQUESTS",action:"read"}),getEnterpriseCoreV2Access({session:context.session,organizationId,moduleCode:"VALIDATIONS",action:"read"})]);
     const result = await prisma.$transaction(async tx => {
       const { meetingIds, ...projection } = await readMeetingContext(tx, { organizationId, userId: context.userId, canSeeAll: access.canSeeAll, search: args.search!, includeWrittenExchanges: args.includeWrittenExchanges === true, limit });
       const followUps = projection.detail ? await loadVisibleMeetingFollowUps(tx, { organizationId, userId: context.userId, meetingIds, access: { canRead: Boolean(taskAccess), canSeeAll: taskAccess?.canSeeAll === true } }) : null;
-      return { ...projection, followUpTasks: taskAccess && followUps ? followUps.actions.slice(0, 8).map(action => action.task) : null, followUpTasksTruncated: Boolean(followUps && (followUps.truncated || followUps.actions.length > 8)) };
+      const requests=projection.detail&&meetingIds.length===1?await loadVisibleMeetingRequestFollowUps(tx,{organizationId,meetingId:meetingIds[0],userId:context.userId,requestAccess:{canRead:Boolean(requestAccess),canSeeAll:requestAccess?.canSeeAll===true},approvalAccess:{canRead:Boolean(approvalAccess),canSeeAll:approvalAccess?.canSeeAll===true}}):null;
+      return { ...projection, followUpTasks: taskAccess && followUps ? followUps.actions.slice(0, 8).map(action => action.task) : null, followUpTasksTruncated: Boolean(followUps && (followUps.truncated || followUps.actions.length > 8)),followUpRequests:requests?requests.rows.slice(0,8).map(({id:requestId,approvals,...request})=>({...request,sourceLink:workCoordinationDeepLink("REQUEST",requestId),approvals:approvals?.slice(0,5).map(({id:approvalId,...approval})=>({...approval,sourceLink:workCoordinationDeepLink("APPROVAL",approvalId)}))??null,approvalsTruncated:Boolean(approvals&&approvals.length>5)||requests.approvalsTruncated})):null,followUpRequestsTruncated:Boolean(requests&&(requests.truncated||requests.rows.length>8)) };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
     return output(toolName, result.matches.length, result.ambiguous ? "Plusieurs réunions autorisées correspondent au titre ; précisez le titre avant de synthétiser les échanges." : result.detail ? "Contexte autorisé de la réunion ; les suggestions restent à valider par un humain." : "Aucune réunion autorisée ne correspond au titre.", result);
   }
