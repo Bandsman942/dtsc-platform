@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { useAppLocale } from "@/components/i18n/locale-provider";
@@ -52,7 +52,8 @@ function recordRoute() {
   const last = stack[stack.length - 1];
   if (last === route) return;
   // Search/filter updates within one module replace the top entry, not another history step.
-  if (new URL(last, window.location.origin).pathname === new URL(route, window.location.origin).pathname) {
+  if (new URL(last, window.location.origin).pathname === new URL(route, window.location.origin).pathname &&
+      new URL(route, window.location.origin).pathname !== "/modules") {
     stack[stack.length - 1] = route;
     saveStack(stack);
     return;
@@ -78,6 +79,8 @@ function saveScroll() {
 export function ContextualBackButton({ compact = false }: { compact?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const routeQuery = searchParams.toString();
   const english = useAppLocale() === "en";
   const editedForms = useRef(new Set<HTMLFormElement>());
   const [navigating, setNavigating] = useState(false);
@@ -95,7 +98,7 @@ export function ContextualBackButton({ compact = false }: { compact?: boolean })
         requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top, behavior: "instant" })));
       }
     } catch { /* browser security settings may disable storage */ }
-  }, [pathname]);
+  }, [pathname, routeQuery]);
 
   useEffect(() => {
     const forms = editedForms.current;
@@ -159,7 +162,8 @@ export function ContextualBackButton({ compact = false }: { compact?: boolean })
     const requested = safeInternalPath(new URLSearchParams(window.location.search).get("returnTo"));
     const stack = readStack();
     const previous = stack.length > 1 ? stack[stack.length - 2] : null;
-    const fallback = pathname.startsWith("/admin") ? "/admin" :
+    const fallback = pathname.startsWith("/billing") ? "/modules?group=ORGANIZATION_ERP" :
+      pathname.startsWith("/admin") ? "/admin" :
       pathname.startsWith("/enterprise-") || pathname.startsWith("/enterprise-modules") ? "/enterprise-admin" :
       pathname.startsWith("/support") ? "/support" : "/modules";
     const target = requested && requested !== current ? requested
@@ -178,7 +182,7 @@ export function ContextualBackButton({ compact = false }: { compact?: boolean })
       data-contextual-module-back
       aria-label={english ? "Return to the previous page" : "Revenir à la page précédente"}
       className={compact
-        ? "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dtsc-border/60 bg-dtsc-surface/75 text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-50"
+        ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-dtsc-border/60 bg-dtsc-surface/75 text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-50"
         : "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-50"}
     >
       <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />

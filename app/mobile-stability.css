@@ -381,3 +381,37 @@
 [data-collaboration-table-scroll][data-horizontal-rail] button {
   touch-action: pan-x pan-y !important;
 }
+
+/* #1264: keep the existing route back action reachable without the top chrome.
+ * The local full-screen section has its own sticky return dock and remains above this action.
+ * Preserve the bottom group navigation on ordinary module pages. */
+@media (max-width: 1023px) {
+  :is([data-workspace-back-action], [data-module-back-fallback], [data-support-back-fallback]):has(> [data-contextual-module-back]) {
+    position: fixed;
+    left: max(0.75rem, env(safe-area-inset-left, 0px));
+    bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    margin: 0;
+  }
+  :is([data-workspace-back-action], [data-module-back-fallback], [data-support-back-fallback]) > [data-contextual-module-back] {
+    min-height: 44px;
+    min-width: 44px;
+    background: var(--dtsc-surface);
+    box-shadow: 0 4px 16px rgba(0, 23, 54, 0.18);
+  }
+  html[data-private-mobile-nav="hidden"] :is([data-workspace-back-action], [data-module-back-fallback], [data-support-back-fallback]):has(> [data-contextual-module-back]),
+  html:not(:has([data-mobile-bottom-nav])) :is([data-workspace-back-action], [data-module-back-fallback], [data-support-back-fallback]):has(> [data-contextual-module-back]) {
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+  html[data-dtsc-mobile-input="active"] :is([data-workspace-back-action], [data-module-back-fallback], [data-support-back-fallback], [data-workspace-section-return-dock]) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  html:has([data-workspace-section-open="true"]) :is([data-workspace-back-action], [data-module-back-fallback], [data-support-back-fallback]) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .dtsc-support-main:has([data-contextual-module-back]) { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+  .dtsc-private-main:has([data-contextual-module-back]) { padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px)); }
+  [data-workspace-section-return-dock] { padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(1rem, env(safe-area-inset-right, 0px)); }
+}

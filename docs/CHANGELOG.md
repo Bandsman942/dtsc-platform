@@ -1,3 +1,9 @@
+## 2026-12-11 — v1.28.1 — Hotfix #1264 (candidat)
+
+- Hub des modules : groupes autorisés directement visibles, icônes compactes multicolores, légendes et séparateurs; aucun accordéon ni emplacement fictif. Les liens, conditions d’accès et le registre restent canoniques.
+- Retour mobile : dock de fermeture local des sections plein écran, safe areas iOS, retour contextuel accessible en bas à gauche et navigation primaire conservée sur les pages ordinaires. Desktop inchangé.
+- Aucun changement Prisma, API, entitlement ni déploiement depuis la branche. Recette propriétaire et CI requises; voir `docs/HOTFIX_1264_MOBILE_NAVIGATION.md`.
+
 ## 2026-12-09 — v1.28.0 — Studio privé #1258 (candidat)
 
 - Incrément 1 : édition par blocs (déplacement/duplication), signature textuelle des présentations dans le PPTX natif, formulaires privés e-mail/heure/choix multiples, aide et progression.

@@ -74,6 +74,17 @@ const packageJson = read("package.json");
 expect(packageJson.includes("qa:standard-experience"), "package.json: script qa:standard-experience absent");
 expect(packageJson.includes("qa-standard-experience-checks.mjs"), "package.json: quality gate standard experience absent de qa:regression");
 
+// #1264: guard the always-visible launcher and shared section return contract.
+const launcher = read("app/modules/page.tsx");
+const launcherGrid = read("components/workspace/module-navigation-grid.tsx");
+const workspace = read("components/workspace/module-workspace.tsx");
+const mobileStability = read("app/mobile-stability.css");
+expect(launcher.includes("data-module-launcher-group") && launcher.includes('variant="launcher"') && !launcher.includes("<Accordion"), "Module hub: authorized subgroups must be directly visible");
+expect(launcher.includes("standardCodeAllowed") && launcher.includes("resolveEnterpriseModuleAccess") && launcher.includes("enterpriseModules.find"), "Module hub: access resolution must stay server-side");
+expect(launcherGrid.includes("data-module-launcher-icon") && launcherGrid.includes("LAUNCHER_TONES") && launcherGrid.includes("grid-cols-3") && launcherGrid.includes("min-[360px]:grid-cols-4"), "Module hub: compact responsive color-coded launcher missing");
+expect(workspace.includes("data-workspace-section-return-dock") && workspace.includes("sticky bottom-0") && workspace.includes("safe-area-inset-bottom") && workspace.includes("data-workspace-section-back"), "Workspace: safe area return dock missing");
+expect(mobileStability.includes("data-contextual-module-back") && mobileStability.includes("safe-area-inset-left") && mobileStability.includes('data-dtsc-mobile-input="active"'), "Mobile contextual return: safe area or keyboard handling missing");
+
 if (failures.length) {
   console.error(`Standard experience QA failed:\n- ${failures.join("\n- ")}`);
   process.exit(1);

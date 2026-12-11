@@ -27,7 +27,7 @@ Aucun raccourci ne fabrique sa propre URL métier. Une destination n’est visib
 
 Lorsque `RELATIONSHIP_BENEFITS` est réellement autorisé :
 
-1. **Entreprise & ERP** affiche un raccourci **Relations & avantages** dans l’en-tête du groupe ;
+1. **Entreprise & ERP** affiche un raccourci **Relations & avantages** dans l’en-tête du groupe ; à partir du hotfix #1264, dans la grille directement visible du sous-groupe Entreprise & relations, sans accordéon ;
 2. **Administration entreprise** affiche **Relations & avantages** dans son rail de navigation secondaire ;
 3. **Administration entreprise → Modules → … → Ouvrir le module** utilise exactement la destination canonique renvoyée par le résolveur ;
 4. la destination finale est `/enterprise-relationship-benefits`.

@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, BadgeDollarSign, Blocks, Bot, Gauge, LifeBuoy, ShieldCheck } from "lucide-react";
+import { Blocks, Bot, Gauge, LifeBuoy, ShieldCheck } from "lucide-react";
 import type { ElementType } from "react";
 import { AppShell } from "@/components/layout/app-shell";
-import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { ModuleNavigationGrid } from "@/components/workspace/module-navigation-grid";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { ModuleContent, ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
@@ -19,7 +18,6 @@ import {
   getModuleNavigationGroupDescription,
   getModuleNavigationGroupHref,
   getModuleNavigationGroupLabel,
-  getModuleNavigationSubgroupDescription,
   getModuleNavigationSubgroupLabel,
   isModuleNavigationGroupCode,
   type ModuleNavigationGroupCode,
@@ -39,7 +37,6 @@ type HubModule = {
 type HubSubgroup = {
   code: string;
   label: string;
-  description: string;
   modules: HubModule[];
 };
 
@@ -106,35 +103,42 @@ export default async function ModulesHubPage({ searchParams }: { searchParams: P
     requestedModuleDenied = true;
   }
 
+  const relationshipBenefitsModule = requestedGroup === "ORGANIZATION_ERP"
+    ? enterpriseModules.find((item) => item.code === "RELATIONSHIP_BENEFITS") || null
+    : null;
   const subgroups: HubSubgroup[] = group.subgroups.map((subgroup) => {
     const codes = subgroup.standardModuleCodes.filter(standardCodeAllowed);
-    const modules = listStandardNavigationItems({ includeCodes: codes, locale: user.locale }).map((item) => ({
+    const modules: HubModule[] = listStandardNavigationItems({ includeCodes: codes, locale: user.locale }).map((item) => ({
       code: item.code,
       label: item.label,
       description: item.description,
       href: item.href,
       icon: item.iconKey,
     }));
+    if (subgroup.code === "COMPANY" && relationshipBenefitsModule && !modules.some((item) => item.code === relationshipBenefitsModule.code)) {
+      modules.push({
+        code: relationshipBenefitsModule.code,
+        label: relationshipBenefitsModule.label,
+        description: relationshipBenefitsModule.description,
+        href: relationshipBenefitsModule.href,
+        icon: relationshipBenefitsModule.icon,
+      });
+    }
     return {
       code: subgroup.code,
       label: getModuleNavigationSubgroupLabel(subgroup, user.locale),
-      description: getModuleNavigationSubgroupDescription(subgroup, user.locale),
       modules,
     };
   }).filter((subgroup) => subgroup.modules.length > 0);
 
   const visibleGroups = MODULE_NAVIGATION_GROUPS.filter((item) => item.code !== "DTSC_INTERNAL" || canOpenInternalGroup);
-  const relationshipBenefitsModule =
-    requestedGroup === "ORGANIZATION_ERP"
-      ? enterpriseModules.find((item) => item.code === "RELATIONSHIP_BENEFITS") || null
-      : null;
-  const GroupIcon = ICON_BY_GROUP[group.code];
   const isEnglish = user.locale === "en";
 
   return (
     <AppShell user={user}>
-      <ModuleWorkspace>
+      <ModuleWorkspace density="compact">
         <ModuleHeader
+          hideBack
           eyebrow={isEnglish ? "Grouped navigation" : "Navigation groupée"}
           title={getModuleNavigationGroupLabel(group, user.locale)}
           count={session.activeOrganizationName || (dtscInternalContext ? "DTSC" : isEnglish ? "Personal space" : "Espace personnel")}
@@ -147,7 +151,7 @@ export default async function ModulesHubPage({ searchParams }: { searchParams: P
           ) : undefined}
         />
 
-        <nav aria-label={isEnglish ? "Module groups" : "Groupes de modules"} className="flex min-w-0 max-w-full gap-2 overflow-x-auto pb-1 scrollbar-hide">
+        <nav aria-label={isEnglish ? "Module groups" : "Groupes de modules"} className="hidden min-w-0 max-w-full gap-2 overflow-x-auto pb-1 scrollbar-hide lg:flex">
           {visibleGroups.map((item) => {
             const Icon = ICON_BY_GROUP[item.code];
             const active = item.code === requestedGroup;
@@ -168,40 +172,15 @@ export default async function ModulesHubPage({ searchParams }: { searchParams: P
             </div>
           ) : null}
 
-          <div className="flex min-w-0 flex-wrap items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface/70 p-4 sm:p-5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cyan-400/12 text-cyan-600"><GroupIcon className="h-5 w-5" /></span>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{isEnglish ? "Available in this workspace" : "Disponible dans cet espace"}</p>
-              <p className="mt-1 break-words text-sm leading-6 text-dtsc-muted">
-                {isEnglish ? "Open a subgroup to see the destinations available in your current workspace." : "Dépliez un sous-groupe pour voir les destinations disponibles dans votre espace de travail actuel."}
-              </p>
-            </div>
-            {relationshipBenefitsModule ? (
-              <div data-responsive-actions className="w-full sm:w-auto">
-                <Link
-                  href={relationshipBenefitsModule.href}
-                  title={relationshipBenefitsModule.description}
-                  className="inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-3 text-sm font-black text-cyan-700 transition hover:bg-cyan-400/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:w-auto dark:text-cyan-300"
-                >
-                  <BadgeDollarSign className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 break-words">{relationshipBenefitsModule.label}</span>
-                  <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                </Link>
-              </div>
-            ) : null}
-          </div>
-
           {subgroups.length > 0 ? (
-            <Accordion>
+            <div data-module-launcher className="w-full min-w-0 max-w-full divide-y divide-dtsc-border">
               {subgroups.map((subgroup) => (
-                <AccordionItem key={subgroup.code} title={`${subgroup.label} · ${subgroup.modules.length}`}>
-                  <div className="min-w-0 space-y-4">
-                    <p className="break-words text-sm leading-6 text-dtsc-muted">{subgroup.description}</p>
-                    <ModuleNavigationGrid ariaLabel={subgroup.label} locale={user.locale} items={subgroup.modules} />
-                  </div>
-                </AccordionItem>
+                <section key={subgroup.code} data-module-launcher-group={subgroup.code} aria-labelledby={`launcher-${subgroup.code}`} className="min-w-0 space-y-2 py-4 first:pt-0 last:pb-0">
+                  <h2 id={`launcher-${subgroup.code}`} className="min-w-0 break-words text-sm font-bold text-dtsc-ink sm:text-base">{subgroup.label}</h2>
+                  <ModuleNavigationGrid variant="launcher" ariaLabel={subgroup.label} locale={user.locale} items={subgroup.modules} />
+                </section>
               ))}
-            </Accordion>
+            </div>
           ) : (
             <EmptyState title={isEnglish ? "No module available" : "Aucun module disponible"} description={isEnglish ? "No module in this group is currently available for your active workspace." : "Aucun module de ce groupe n’est actuellement disponible dans votre espace actif."} />
           )}
