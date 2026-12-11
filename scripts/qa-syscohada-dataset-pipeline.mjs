@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   buildDraftTemplate,
   datasetIntegrityReport,
+  datasetPublicationReport,
   fingerprintReviewedDataset,
   normalizeReviewedDataset,
   validateReviewedDataset,
@@ -164,8 +165,59 @@ if (manifest.datasetPipeline?.schemaVersion !== "1.0.0" || manifest.datasetPipel
   fail("Manifeste SYSCOHADA: contrat datasetPipeline incomplet");
 }
 
+// Positive evidence is synthetic only; the real dataset is not fabricated.
+const approvedManifest = {
+  ...verifiedManifest,
+  verificationStatus: "DATASET_VERIFIED",
+  legalUseStatus: "AUTHORIZED_FOR_DTSC_IMPLEMENTATION",
+  canonicalDataset: {
+    path: verifiedManifest.datasetPipeline.normalizedDatasetPath,
+    sha256: report.datasetSha256,
+    accountCount: report.accountCount,
+    groupCount: report.groupCount,
+    generatedAt: "2026-08-09T10:10:00Z",
+  },
+};
+for (const [mutate, code] of [
+  [d => d.accounts.push(null), "DATASET_ROW_INVALID"],
+  [d => { d.groups[0] = []; }, "DATASET_ROW_INVALID"],
+  [d => { d.accounts[1].code = " TEST-A "; }, "DATASET_CODE_NOT_CANONICAL"],
+  [d => { d.accounts[1].parentCode = "TEST-A "; }, "DATASET_CODE_NOT_CANONICAL"],
+  [d => { d.scope.languages.push(42); }, "SCOPE_VALUE_INVALID"],
+  [d => { d.groups[0].nameEnDtsc = null; }, "GROUP_NAME_EN_INVALID"],
+]) {
+  const invalid = structuredClone(syntheticDataset);
+  mutate(invalid);
+  const result = datasetIntegrityReport(invalid, verifiedManifest);
+  if (result.valid || !result.issues.some(entry => entry.code === code)) fail("Malformed dataset must be rejected without throwing: " + code);
+}
+
+const publication = datasetPublicationReport(syntheticDataset, approvedManifest);
+if (!publication.valid || !publication.publicationEvidenceComplete || publication.templatePublished) fail("Publication evidence must accept verified synthetic data without publishing");
+for (const [candidate, changedManifest, code] of [
+  [syntheticDataset, { ...approvedManifest, verificationStatus: "SOURCE_FILE_VERIFIED" }, "DATASET_REVIEW_REQUIRED"],
+  [syntheticDataset, { ...approvedManifest, legalUseStatus: "REVIEW_REQUIRED" }, "LEGAL_USE_AUTHORIZATION_REQUIRED"],
+  [syntheticDataset, { ...approvedManifest, canonicalDataset: { ...approvedManifest.canonicalDataset, path: "wrong.json" } }, "CANONICAL_DATASET_PATH_INVALID"],
+  [syntheticDataset, { ...approvedManifest, canonicalDataset: { ...approvedManifest.canonicalDataset, sha256: "b".repeat(64) } }, "CANONICAL_DATASET_FINGERPRINT_MISMATCH"],
+  [syntheticDataset, { ...approvedManifest, canonicalDataset: { ...approvedManifest.canonicalDataset, accountCount: 1 } }, "CANONICAL_DATASET_COUNT_MISMATCH"],
+  [pendingTranslation, approvedManifest, "CANONICAL_DATASET_TRANSLATIONS_PENDING"],
+  [{ ...syntheticDataset, source: { ...syntheticDataset.source, fileName: "other.pdf" } }, approvedManifest, "CANONICAL_SOURCE_NAME_MISMATCH"],
+  [syntheticDataset, { ...approvedManifest, canonicalDataset: { ...approvedManifest.canonicalDataset, generatedAt: "2026-08-08T00:00:00Z" } }, "CANONICAL_REVIEW_CHRONOLOGY_INVALID"],
+]) {
+  const proof = datasetPublicationReport(candidate, changedManifest);
+  if (proof.valid || !proof.issues.some(entry => entry.code === code)) fail("Publication evidence must refuse " + code);
+}
+if (manifest.verificationStatus === "DATASET_VERIFIED") {
+  const canonicalPath = manifest.canonicalDataset?.path;
+  if (canonicalPath !== manifest.datasetPipeline.normalizedDatasetPath || !canonicalPath || !fs.existsSync(path.join(root, canonicalPath))) fail("Verified manifest must point to a real canonical dataset");
+  else {
+    const realProof = datasetPublicationReport(parseJson(canonicalPath), manifest);
+    if (!realProof.valid) fail("Verified real dataset lacks publication evidence: " + realProof.issues.map(entry => entry.code).join(", "));
+  }
+}
+
 const cli = read("scripts/accounting/build-syscohada-dataset.mjs");
-for (const marker of ["--dry-run", "--input", "--out", "--template-out", "datasetIntegrityReport", "buildDraftTemplate"]) {
+for (const marker of ["--dry-run", "--input", "--out", "--template-out", "--check-publication", "datasetIntegrityReport", "datasetPublicationReport", "buildDraftTemplate"]) {
   if (!cli.includes(marker)) fail(`CLI dataset: marqueur manquant ${marker}`);
 }
 
