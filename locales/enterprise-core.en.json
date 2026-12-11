@@ -323,5 +323,10 @@
   "meetings.group.published": "Published minutes",
   "meetings.group.previous": "Previous",
   "meetings.group.next": "Next",
-  "meetings.group.open": "Open linked group"
+  "meetings.group.open": "Open linked group",
+  "meetings.group.schedule": "Schedule a meeting",
+  "meetings.group.readMinutes": "Read minutes",
+  "meetings.group.closeMinutes": "Hide minutes",
+  "meetings.group.minutesUnavailable": "No accessible published minutes.",
+  "meetings.schedule.invalidRange": "Check the dates: the end must be after the start."
 }

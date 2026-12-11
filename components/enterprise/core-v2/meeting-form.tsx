@@ -8,13 +8,14 @@ import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
 
 export type MeetingFormValue = { title?: string; agenda?: string | null; startAt?: string | null; endAt?: string | null; locationMode?: string; physicalLocation?: string | null; meetingLink?: string | null; departmentId?: string | null; participantIds?: string[] };
 
-export function EnterpriseMeetingForm({ locale, members, departments, value, onSubmit, organizationId, submitting = false }: { locale?: string | null; members: EnterpriseChoice[]; departments: EnterpriseChoice[]; value?: MeetingFormValue; onSubmit: (event: FormEvent<HTMLFormElement>) => void; organizationId?: string; submitting?: boolean }) {
+export function EnterpriseMeetingForm({ locale, members, departments, value, onSubmit, organizationId, initialGroupId, submitting = false }: { locale?: string | null; members: EnterpriseChoice[]; departments: EnterpriseChoice[]; value?: MeetingFormValue; onSubmit: (event: FormEvent<HTMLFormElement>) => void; organizationId?: string; initialGroupId?: string | null; submitting?: boolean }) {
   const selected = new Set(value?.participantIds || []);
   const [locationMode, setLocationMode] = useState(value?.locationMode || "ONLINE");
-  const [groupMode, setGroupMode] = useState("");
+  const [groupMode, setGroupMode] = useState(initialGroupId ? "existing" : "");
   const [groups, setGroups] = useState<EnterpriseChoice[]>([]);
   const [groupSearch, setGroupSearch] = useState("");
-  const [groupId, setGroupId] = useState("");
+  const [groupId, setGroupId] = useState(initialGroupId || "");
+  const [requestedGroupId, setRequestedGroupId] = useState(initialGroupId || "");
   const [groupLoading, setGroupLoading] = useState(false);
   const [groupError, setGroupError] = useState(false);
   useEffect(() => {
@@ -24,6 +25,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
       setGroupLoading(true);
       setGroupError(false);
       const query = new URLSearchParams({ groupOptions: "1", groupSearch });
+      if (requestedGroupId) query.set("selectedGroupId", requestedGroupId);
       void fetch(`/api/enterprise/${encodeURIComponent(organizationId)}/meetings?${query}`, { cache: "no-store", signal: controller.signal })
         .then(async (response) => {
           if (!response.ok) throw new Error("GROUPS_UNAVAILABLE");
@@ -33,7 +35,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
         .finally(() => { if (!controller.signal.aborted) setGroupLoading(false); });
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [organizationId, value, groupMode, groupSearch]);
+  }, [organizationId, value, groupMode, groupSearch, requestedGroupId]);
   const needsPhysicalLocation = locationMode === "PHYSICAL" || locationMode === "HYBRID";
   const needsMeetingLink = locationMode === "ONLINE" || locationMode === "HYBRID";
 
@@ -49,10 +51,10 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
     </div>
     {!value && organizationId ? <section className="grid min-w-0 gap-3 rounded-xl border border-dtsc-border p-3">
       <Field label={enterpriseCoreT(locale, "meetings.group.choice")} help={enterpriseCoreT(locale, "meetings.group.help")}>
-        <NativeSelect required value={groupMode} onChange={(mode) => { setGroupMode(mode); setGroupId(""); setGroups([]); }} items={[{ id: "existing", label: enterpriseCoreT(locale, "meetings.group.existing") }, { id: "new", label: enterpriseCoreT(locale, "meetings.group.new") }]} />
+        <NativeSelect required value={groupMode} onChange={(mode) => { setGroupMode(mode); setGroupId(""); setRequestedGroupId(""); setGroups([]); }} items={[{ id: "existing", label: enterpriseCoreT(locale, "meetings.group.existing") }, { id: "new", label: enterpriseCoreT(locale, "meetings.group.new") }]} />
       </Field>
       {groupMode === "existing" ? <>
-        <Field label={enterpriseCoreT(locale, "meetings.group.search")}><Input value={groupSearch} onChange={(event) => { setGroupSearch(event.target.value); setGroupId(""); setGroups([]); }} maxLength={120} /></Field>
+        <Field label={enterpriseCoreT(locale, "meetings.group.search")}><Input value={groupSearch} onChange={(event) => { setGroupSearch(event.target.value); setGroupId(""); setRequestedGroupId(""); setGroups([]); }} maxLength={120} /></Field>
         <Field label={enterpriseCoreT(locale, "meetings.group.existing")}><NativeSelect name="collaborationGroupId" required items={groups} value={groupId} onChange={setGroupId} disabled={groupLoading || groupError} /></Field>
         {groupLoading ? <p role="status" className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "common.loading")}</p> : groupError ? <p role="alert" className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "meetings.group.unavailable")}</p> : !groups.length ? <p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "meetings.group.empty")}</p> : null}
       </> : null}

@@ -32,7 +32,8 @@ export async function GET(req: Request, { params }: Params) {
     const feature = await canUseFeature(organizationId, "collaborators");
     if (!createAccess?.canCreate || !feature.allowed) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
     const query = (url.searchParams.get("groupSearch") || "").trim().slice(0, 120);
-    const groups = await prisma.collaborationGroup.findMany({ where: { ...eligibleMeetingGroupWhere(organizationId, session.userId), ...(query ? { name: { contains: query, mode: "insensitive" } } : {}) }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 50 });
+    const selectedId = (url.searchParams.get("selectedGroupId") || "").trim().slice(0, 160);
+    const groups = await prisma.collaborationGroup.findMany({ where: { ...eligibleMeetingGroupWhere(organizationId, session.userId), ...(selectedId ? { id: selectedId } : query ? { name: { contains: query, mode: "insensitive" } } : {}) }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 50 });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meeting-group-options" } });
     return NextResponse.json({ groups });
   }
@@ -40,8 +41,21 @@ export async function GET(req: Request, { params }: Params) {
   if (groupId) {
     const member = await assertGroupMemberForSession(groupId, session);
     if (!member || member.group.organizationId !== organizationId || member.group.contextType !== "ORGANIZATION" || member.group.groupType === "DIRECT" || member.group.meetingId) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    if (member.leftAt || member.group.archived || member.group.archivedAt || member.group.closedAt || !["GROUP", "ORGANIZATION", "COMPANY", "PROJECT", "INTERNAL", "CLIENT", "OTHER"].includes(member.group.groupType)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
     const page = Math.max(1, Math.min(10000, Math.floor(Number(url.searchParams.get("page")) || 1)));
     const where = { ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: false }), collaborationGroupId: groupId };
+    const minutesMeetingId = url.searchParams.get("publishedMinutesFor")?.trim();
+    if (minutesMeetingId) {
+      const meeting = await prisma.enterpriseMeeting.findFirst({ where: { ...where, id: minutesMeetingId }, select: { id: true } });
+      if (!meeting) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+      const version = await prisma.enterpriseMeetingMinutesVersion.findFirst({
+        where: { organizationId, meetingId: meeting.id, status: "PUBLISHED", publishedAt: { not: null } },
+        select: { versionNumber: true, content: true, publishedAt: true }, orderBy: { versionNumber: "desc" },
+      });
+      await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "group-published-minutes", meetingId: meeting.id } });
+      return NextResponse.json({ version });
+    }
+    const canSchedule = access.canCreate && ["OWNER", "ADMIN"].includes(member.role);
     const [meetings, total] = await Promise.all([
       prisma.enterpriseMeeting.findMany({ where, select: { id: true, title: true, startAt: true, endAt: true, status: true }, orderBy: [{ startAt: "desc" }, { id: "desc" }], skip: (page - 1) * 10, take: 10 }),
       prisma.enterpriseMeeting.count({ where }),
@@ -49,7 +63,7 @@ export async function GET(req: Request, { params }: Params) {
     const published = meetings.length ? await prisma.enterpriseMeetingMinutesVersion.groupBy({ by: ["meetingId"], where: { organizationId, meetingId: { in: meetings.map((meeting) => meeting.id) }, status: "PUBLISHED", publishedAt: { not: null } }, _max: { versionNumber: true } }) : [];
     const versions = new Map(published.map((version) => [version.meetingId, version._max.versionNumber]));
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "group-meetings", page } });
-    return NextResponse.json({ meetings: meetings.map((meeting) => ({ ...meeting, publishedVersion: versions.get(meeting.id) ?? null })), page, pageCount: Math.max(1, Math.ceil(total / 10)) });
+    return NextResponse.json({ meetings: meetings.map((meeting) => ({ ...meeting, publishedVersion: versions.get(meeting.id) ?? null })), page, pageCount: Math.max(1, Math.ceil(total / 10)), canSchedule });
   }
   const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
   const pageSize = Math.min(50, Math.max(5, Number(url.searchParams.get("pageSize") || 20) || 20));

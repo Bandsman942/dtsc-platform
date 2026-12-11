@@ -323,5 +323,10 @@
   "meetings.group.published": "Compte rendu publié",
   "meetings.group.previous": "Précédent",
   "meetings.group.next": "Suivant",
-  "meetings.group.open": "Ouvrir le groupe associé"
+  "meetings.group.open": "Ouvrir le groupe associé",
+  "meetings.group.schedule": "Programmer une réunion",
+  "meetings.group.readMinutes": "Lire le compte rendu",
+  "meetings.group.closeMinutes": "Masquer le compte rendu",
+  "meetings.group.minutesUnavailable": "Aucun compte rendu publié accessible.",
+  "meetings.schedule.invalidRange": "Vérifiez les dates : la fin doit être postérieure au début."
 }
