@@ -93,7 +93,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message || "Action réunion invalide." }, { status: 400 });
   if (!context.canMutate && !(parsed.data.action === "SAVE_MINUTES" && !parsed.data.publish)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   try {
-    const taskAccess = parsed.data.action === "LINK_TASK" ? await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" }) : null;
+    const taskAccess = ["LINK_TASK", "UNLINK_TASK"].includes(parsed.data.action) ? await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" }) : null;
     const result = await applyMeetingCoordinationAction({ organizationId, meetingId: id, actorUserId: session.userId, payload: parsed.data, allowTaskLink: Boolean(taskAccess), taskCanSeeAll: taskAccess?.canSeeAll });
     const coordination = await loadMeetingCoordination(organizationId, id, { userId: session.userId, canSeeAll: context.access.canSeeAll, includeDrafts: context.canDraft });
     // Publication and its notification outbox are committed by the same service transaction.

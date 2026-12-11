@@ -161,7 +161,9 @@ function meetingChecks() {
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["authorizedGroupSurface", "assertGroupMemberForSession", "context.meeting.collaborationGroupId"]);
   requireText("components/collaborators/group-meeting-register.tsx", ["MeetingCoordinationPanel", "canCoordinate", "groupId={groupId}"]);
   requireText("lib/enterprise/core-v2/service.ts", ["creationRequestKey", "MEETING_REQUEST_CONFLICT", "FOR UPDATE"]);
-  requireText("lib/standard-work-coordination/meeting-coordination.ts", ["FOR UPDATE", "replayed: true", "enterpriseTaskVisibilityWhere", "viewer.includeDrafts"]);
+  requireText("lib/standard-work-coordination/meeting-coordination.ts", ["FOR UPDATE", "replayed: true", "enterpriseTaskVisibilityWhere", "viewer.includeDrafts", "loadVisibleMeetingFollowUps", "taskRights.canRead"]);
+  requireText("lib/enterprise/core-v2/meeting-follow-ups.ts", ["enterpriseTaskVisibilityWhere", "access.canRead", "take: 301", "completedAt: true"]);
+  requireNoText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["|| taskId"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["canLinkTasks", "taskAccess", "ENTERPRISE_MEETING_MINUTES_EXPORTED"]);
   requireText("lib/standard-work-coordination/meeting-coordination.ts", ["replayed: true", "notifyMeetingParticipantsInTransaction", 'event: "MINUTES_PUBLISHED"']);
   requireText("lib/enterprise/core-v2/service.ts", ["notifyMeetingParticipantsInTransaction", 'event: "INVITATION"', 'event: "UPDATED"', 'event: "CANCELLED"']);

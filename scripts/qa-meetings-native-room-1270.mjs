@@ -15,6 +15,7 @@ const { getCalendarContext } = load("@/lib/internal-calendar");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
 const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-private-note");
+const { loadVisibleMeetingFollowUps } = load("@/lib/enterprise/core-v2/meeting-follow-ups");
 const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
 const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
@@ -184,6 +185,16 @@ try {
   assert.equal(await prisma.notification.count({ where: { organizationId: org.id, targetUrl } }), beforePublication + 1);
   await assert.rejects(applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Stale edit", publish: false, expectedVersion: 1 } }), error => error?.code === "MEETING_MINUTES_VERSION_CONFLICT");
   assert.equal(await prisma.enterpriseMeetingMinutesVersion.count({where:{meetingId:meeting.id}}), 2);
+  const hostTask = await prisma.enterpriseTask.create({data:{organizationId:org.id,title:"Host only follow-up",createdByUserId:host.id,status:"DONE",completedAt:new Date()}});
+  const guestTask = await prisma.enterpriseTask.create({data:{organizationId:org.id,title:"Guest follow-up",createdByUserId:host.id,assignedToUserId:guest.id,status:"TODO",dueAt:new Date()}});
+  await prisma.enterpriseMeetingAction.createMany({data:[hostTask,guestTask].map(task=>({organizationId:org.id,meetingId:meeting.id,taskId:task.id,createdById:host.id}))});
+  const followUpScope={organizationId:org.id,userId:guest.id,meetingIds:[meeting.id]};
+  const visibleTasks=await loadVisibleMeetingFollowUps(prisma,{...followUpScope,access:{canRead:true,canSeeAll:false}});
+  assert.deepEqual(visibleTasks.actions.map(action=>action.task.title),["Guest follow-up"]);
+  assert.equal(visibleTasks.actions[0].task.status,"TODO");
+  assert.equal((await loadVisibleMeetingFollowUps(prisma,{...followUpScope,access:{canRead:false,canSeeAll:true}})).actions.length,0);
+  assert.equal((await loadVisibleMeetingFollowUps(prisma,{...followUpScope,access:{canRead:true,canSeeAll:true}})).actions.length,2);
+  assert.equal((await loadVisibleMeetingFollowUps(prisma,{...followUpScope,organizationId:"different-tenant",access:{canRead:true,canSeeAll:true}})).actions.length,0);
   const participantView = await loadMeetingCoordination(org.id, meeting.id, { userId: guest.id, canSeeAll: false, includeDrafts: false });
   assert.equal(participantView.minutesVersions.length, 1);
   assert.equal(participantView.minutesVersions[0].content, publish.payload.content);
@@ -215,6 +226,8 @@ try {
     await prisma.enterpriseDomainEvent.deleteMany({ where: { organizationId: org.id, eventType: "PLATFORM_WEB_PUSH_NOTIFICATION" } });
     await prisma.notification.deleteMany({ where: { organizationId: org.id } });
     await prisma.collaboratorAvailability.deleteMany({ where: { organizationId: org.id } });
+    await prisma.enterpriseMeetingAction.deleteMany({where:{organizationId:org.id}});
+    await prisma.enterpriseTask.deleteMany({where:{organizationId:org.id}});
     await prisma.organization.deleteMany({ where: { id: org.id } });
   }
   if (users.length) await prisma.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } });

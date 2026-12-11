@@ -348,6 +348,7 @@
   "meetings.privateNote.conflict": "The note changed elsewhere. Reload it before continuing.",
   "meetings.privateNote.reload": "Reload note (discard local edits)",
   "meetings.lobby.withdraw": "Withdraw my request",
+  "meetings.followUps.partial": "Partial list: only checked and authorized links are displayed.",
   "meetings.lobby.title": "Meeting lobby",
   "meetings.lobby.mediaPending": "Lobby admission only. LiveKit media remains disabled in this candidate.",
   "meetings.lobby.error": "Unable to access the meeting lobby.",

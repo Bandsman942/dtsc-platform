@@ -1,3 +1,4 @@
+import { loadVisibleMeetingFollowUps } from "@/lib/enterprise/core-v2/meeting-follow-ups";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { canMutateOwnedObject, enterpriseMeetingVisibilityWhere, enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
@@ -53,10 +54,11 @@ export async function loadMeetingCoordination(organizationId: string, meetingId:
   const draftAccess = viewer.includeDrafts ? await resolveEnterpriseModuleCapabilities({ userId: viewer.userId, organizationId, moduleCode: "MEETINGS" }) : null;
   const includeDrafts = Boolean(draftAccess && (await meetingCoordinationRights(prisma, meeting, viewer.userId, draftAccess)).draft);
   const userIds = [...new Set([meeting.organizerUserId, ...meeting.participants.map((participant) => participant.userId)])];
-  const [agendaItems, minutesVersions, actions, conflicts] = await Promise.all([
+  const taskAccess = await resolveEnterpriseModuleCapabilities({ userId: viewer.userId, organizationId, moduleCode: "TASKS_OPERATIONS" });
+  const [agendaItems, minutesVersions, followUps, conflicts] = await Promise.all([
     prisma.enterpriseMeetingAgendaItem.findMany({ where: { organizationId, meetingId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 300 }),
     prisma.enterpriseMeetingMinutesVersion.findMany({ where: { organizationId, meetingId, ...(includeDrafts ? {} : { status: "PUBLISHED", publishedAt: { not: null } }) }, orderBy: { versionNumber: "desc" }, take: 100 }),
-    prisma.enterpriseMeetingAction.findMany({ where: { organizationId, meetingId }, orderBy: { createdAt: "desc" }, take: 300 }),
+    loadVisibleMeetingFollowUps(prisma, { organizationId, userId: viewer.userId, meetingIds: [meetingId], access: { canRead: taskAccess.canRead, canSeeAll: taskAccess.canApprove || taskAccess.canManage } }),
     prisma.enterpriseMeeting.findMany({
       where: {
         organizationId,
@@ -75,7 +77,8 @@ export async function loadMeetingCoordination(organizationId: string, meetingId:
   return {
     agendaItems,
     minutesVersions,
-    actions,
+    actions: followUps.actions,
+    actionsTruncated: followUps.truncated,
     conflicts: conflicts.map((conflict) => ({
       id: conflict.id,
       title: conflict.title,
@@ -147,19 +150,24 @@ export async function applyMeetingCoordinationAction(args: { organizationId: str
       return { version, replayed: false };
     }
     if (payload.action === "LINK_TASK") {
-      if (!args.allowTaskLink) throw new MeetingCoordinationError("TASK_ACCESS_DENIED", 403, "Accès aux tâches requis.");
-      const task = await tx.enterpriseTask.findFirst({ where: { id: payload.taskId, ...enterpriseTaskVisibilityWhere({ organizationId, userId: actorUserId, canSeeAll: args.taskCanSeeAll === true }) }, select: { id: true, title: true } });
+      const taskRights = await resolveEnterpriseModuleCapabilities({ userId: actorUserId, organizationId, moduleCode: "TASKS_OPERATIONS", db: tx });
+      if (!args.allowTaskLink || !taskRights.canRead) throw new MeetingCoordinationError("TASK_ACCESS_DENIED", 403, "Accès aux tâches requis.");
+      const task = await tx.enterpriseTask.findFirst({ where: { id: payload.taskId, ...enterpriseTaskVisibilityWhere({ organizationId, userId: actorUserId, canSeeAll: args.taskCanSeeAll === true && (taskRights.canApprove || taskRights.canManage) }) }, select: { id: true } });
       if (!task) throw new MeetingCoordinationError("TASK_NOT_FOUND", 404, "Tâche de suivi introuvable.");
       if (payload.agendaItemId) {
         const agenda = await tx.enterpriseMeetingAgendaItem.findFirst({ where: { id: payload.agendaItemId, organizationId, meetingId }, select: { id: true } });
         if (!agenda) throw new MeetingCoordinationError("AGENDA_ITEM_NOT_FOUND", 404, "Sujet d’ordre du jour introuvable.");
       }
       const action = await tx.enterpriseMeetingAction.upsert({ where: { organizationId_meetingId_taskId: { organizationId, meetingId, taskId: task.id } }, create: { organizationId, meetingId, agendaItemId: payload.agendaItemId || null, taskId: task.id, createdById: actorUserId }, update: { agendaItemId: payload.agendaItemId || null } });
-      await addEvent(tx, organizationId, meetingId, actorUserId, "MEETING_FOLLOW_UP_TASK_LINKED", `Tâche de suivi liée : ${task.title}.`);
+      await addEvent(tx, organizationId, meetingId, actorUserId, "MEETING_FOLLOW_UP_TASK_LINKED", "Une tâche de suivi a été liée.");
       return { action };
     }
     const action = await tx.enterpriseMeetingAction.findFirst({ where: { id: payload.meetingActionId, organizationId, meetingId } });
     if (!action) throw new MeetingCoordinationError("FOLLOW_UP_NOT_FOUND", 404, "Action de suivi introuvable.");
+    const taskRights = await resolveEnterpriseModuleCapabilities({ userId: actorUserId, organizationId, moduleCode: "TASKS_OPERATIONS", db: tx });
+    if (!args.allowTaskLink || !taskRights.canRead) throw new MeetingCoordinationError("TASK_ACCESS_DENIED", 403, "Accès aux tâches requis.");
+    const visibleTask = await tx.enterpriseTask.findFirst({ where: { id: action.taskId, ...enterpriseTaskVisibilityWhere({ organizationId, userId: actorUserId, canSeeAll: args.taskCanSeeAll === true && (taskRights.canApprove || taskRights.canManage) }) }, select: { id: true } });
+    if (!visibleTask) throw new MeetingCoordinationError("FOLLOW_UP_NOT_FOUND", 404, "Action de suivi introuvable.");
     await tx.enterpriseMeetingAction.delete({ where: { id: action.id } });
     await addEvent(tx, organizationId, meetingId, actorUserId, "MEETING_FOLLOW_UP_TASK_UNLINKED", "Tâche de suivi déliée de la réunion.");
     return { deletedId: action.id };

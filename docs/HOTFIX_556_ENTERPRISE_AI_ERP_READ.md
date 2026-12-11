@@ -132,3 +132,8 @@ Aucune migration Prisma et aucune nouvelle variable d’environnement. Productio
 ## Candidat #1270 — comptes rendus de réunion
 
 La lecture IA des réunions utilise la dernière version publiée et datée du compte rendu, bornée aux réunions visibles et à l’organisation courante. Aucun repli vers `EnterpriseMeeting.minutes` (qui peut contenir un brouillon). Sans preuve de publication, la valeur est nulle, même pour l’organisateur ; les brouillons restent à traiter par une future commande explicite permissionnée de #1270. Aucun changement d’entitlement, de mutation ou de stockage. QA statique ciblée renforcée ; recette DB/IA et CI encore requises.
+
+
+### #1270 — suivi des tâches liées
+
+ERP_MEETINGS_READ inclut les tâches de suivi liées à une réunion visible uniquement si le droit de lecture du module Tâches et la visibilité de chaque objet le permettent. Les titres, statuts, priorités et dates proviennent du modèle EnterpriseTask ; aucune référence technique dans la projection. Maximum huit par réunion et 300 liens examinés par appel, indicateurs de troncature et d'accès. Une absence d'accès donne null et non une affirmation d'absence de tâches. Les notes personnelles et brouillons restent exclus.

@@ -146,10 +146,16 @@ includesAll(meetingsReader, [
   "structuredAgenda",
   'status: "SCHEDULED"',
   "upcomingItemsTruncated",
+  "loadVisibleMeetingFollowUps",
+  "followUpTasksAccess",
+  "followUpTasksTruncated",
+  "TASKS_OPERATIONS",
   "Prisma.TransactionIsolationLevel.RepeatableRead",
 ], "Meeting published minutes projection");
 check(!meetingsReader.includes("minutes: true"), "AI meetings reader must not read the draft-compatible EnterpriseMeeting.minutes field");
 check(!meetingsReader.includes('status: "DRAFT"'), "AI meeting reader must not select draft versions");
+check(!meetingsReader.includes("enterpriseMeetingPrivateNote"), "AI meeting reader must not read personal notes");
+check(!meetingsReader.includes("map(action => action.taskId)"), "AI meeting reader must not expose task identifiers");
 
 if (failures.length) {
   console.error("[hotfix-556] FAILED");

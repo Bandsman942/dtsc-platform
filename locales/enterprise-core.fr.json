@@ -348,6 +348,7 @@
   "meetings.privateNote.conflict": "La note a changé ailleurs. Rechargez-la avant de poursuivre.",
   "meetings.privateNote.reload": "Recharger la note (abandonner la saisie locale)",
   "meetings.lobby.withdraw": "Retirer ma demande",
+  "meetings.followUps.partial": "Liste partielle : seuls les liens examinés et autorisés sont affichés.",
   "meetings.lobby.title": "Salle d’attente",
   "meetings.lobby.mediaPending": "Admission à la salle uniquement. Le média LiveKit reste désactivé dans cette version candidate.",
   "meetings.lobby.error": "Impossible d’accéder à la salle d’attente.",

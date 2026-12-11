@@ -1,3 +1,4 @@
+import { loadVisibleMeetingFollowUps } from "@/lib/enterprise/core-v2/meeting-follow-ups";
 import { Prisma } from "@prisma/client";
 import type { AiToolExecutor, AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import {
@@ -143,7 +144,8 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
   if (!access) throw new Error("MEETINGS_ACCESS_DENIED");
   const visibility = enterpriseMeetingVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start, end } = windowFor(args);
-  const { items, upcoming, upcomingItems } = await prisma.$transaction(async (tx) => {
+  const taskAccess = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
+  const { items, upcoming, upcomingItems, followUpsTruncated } = await prisma.$transaction(async (tx) => {
     const meetings = await tx.enterpriseMeeting.findMany({
       where: { ...visibility, startAt: { gte: start, lte: end } },
       orderBy: [{ startAt: "desc" }, { id: "desc" }],
@@ -172,7 +174,13 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
       where: { organizationId, meetingId: meeting.id }, orderBy: [{ position: "asc" }, { id: "asc" }], take: 12,
       select: { title: true, description: true, status: true, durationMinutes: true },
     })));
+    const followUps = await loadVisibleMeetingFollowUps(tx, { organizationId, userId: context.userId, meetingIds: [...meetings.map(meeting => meeting.id), ...future.map(meeting => meeting.id)], access: { canRead: Boolean(taskAccess), canSeeAll: taskAccess?.canSeeAll === true } });
+    const followUpProjection = (meetingId: string) => {
+      const visible = followUps.actions.filter(action => action.meetingId === meetingId);
+      return { followUpTasks: taskAccess ? visible.slice(0, 8).map(action => action.task) : null, followUpTasksTruncated: Boolean(taskAccess && (followUps.truncated || visible.length > 8)) };
+    };
     const upcomingItems = future.map((meeting, index) => ({
+      ...followUpProjection(meeting.id),
       title: meeting.title, agenda: meeting.agenda, startAt: meeting.startAt, endAt: meeting.endAt,
       status: meeting.status, locationMode: meeting.locationMode, physicalLocation: meeting.physicalLocation,
       structuredAgenda: futureAgenda[index], agendaLimit: 12,
@@ -194,11 +202,11 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
       take: keys.length,
     }) : [];
     const minutesByMeeting = new Map(published.map((version) => [version.meetingId, version.content]));
-    const items = meetings.map(({ id, ...meeting }) => ({ ...meeting, minutes: minutesByMeeting.get(id) ?? null }));
+    const items = meetings.map(({ id, ...meeting }) => ({ ...meeting, minutes: minutesByMeeting.get(id) ?? null, ...followUpProjection(id) }));
     const upcoming = await tx.enterpriseMeeting.count({ where: { ...visibility, status: "SCHEDULED", startAt: { gte: end } } });
-    return { items, upcoming, upcomingItems };
+    return { items, upcoming, upcomingItems, followUpsTruncated: followUps.truncated };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-  return output(toolName, items.length + upcomingItems.length, `${items.length} réunion(s) dans la période; ${upcoming} réunion(s) sont planifiées à venir.`, { upcoming, items, upcomingItems, upcomingItemsLimit: Math.min(limit, 10), upcomingItemsTruncated: upcoming > upcomingItems.length });
+  return output(toolName, items.length + upcomingItems.length, `${items.length} réunion(s) dans la période; ${upcoming} réunion(s) sont planifiées à venir.`, { upcoming, items, upcomingItems, upcomingItemsLimit: Math.min(limit, 10), upcomingItemsTruncated: upcoming > upcomingItems.length, followUpTasksAccess: Boolean(taskAccess), followUpsTruncated });
 }
 
 async function workflows(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
