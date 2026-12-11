@@ -40,6 +40,10 @@
     {
       "path": "/api/internal/inventory-quality/process?batch=8",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/internal/workflows/process?meetingReminders=1",
+      "schedule": "* * * * *"
     }
   ],
   "git": {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
-import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
+import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { enterpriseOperationalCommentSchema } from "@/lib/enterprise/core-v2/validators";
 import { enterpriseBudgetVisibilityWhere, enterpriseExpenseVisibilityWhere, enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { enterpriseSprint8OperationalCommentSchema } from "@/lib/enterprise/finance/validators";
@@ -37,7 +37,7 @@ async function canAccessEntity(organizationId: string, userId: string, canSeeAll
   if (entityType === "EnterpriseTask") return Boolean(await prisma.enterpriseTask.findFirst({ where: { id: entityId, organizationId, archivedAt: null, ...(canSeeAll ? {} : { OR: [{ createdByUserId: userId }, { assignedToUserId: userId }] }) }, select: { id: true } }));
   if (entityType === "EnterpriseRequest") return Boolean(await prisma.enterpriseRequest.findFirst({ where: { id: entityId, organizationId, archivedAt: null, ...(canSeeAll ? {} : { OR: [{ requestedByUserId: userId }, { assignedToUserId: userId }] }) }, select: { id: true } }));
   if (entityType === "EnterpriseApproval") return Boolean(await prisma.enterpriseApproval.findFirst({ where: { id: entityId, organizationId, archivedAt: null, ...(canSeeAll ? {} : { OR: [{ requestedByUserId: userId }, { approverUserId: userId }] }) }, select: { id: true } }));
-  if (entityType === "EnterpriseMeeting") return Boolean(await prisma.enterpriseMeeting.findFirst({ where: { id: entityId, organizationId, archivedAt: null, ...(canSeeAll ? {} : { OR: [{ organizerUserId: userId }, { participants: { some: { userId } } }] }) }, select: { id: true } }));
+  if (entityType === "EnterpriseMeeting") return Boolean(await prisma.enterpriseMeeting.findFirst({ where: { id: entityId, ...enterpriseMeetingVisibilityWhere({ organizationId, userId, canSeeAll }) }, select: { id: true } }));
   if (entityType === "EnterpriseDocument") return Boolean(await canAccessEnterpriseDocument({ organizationId, userId, canManage, documentId: entityId }));
   if (entityType === "EnterpriseSupplier") return Boolean(await prisma.enterpriseSupplier.findFirst({ where: { id: entityId, organizationId, archivedAt: null }, select: { id: true } }));
   if (entityType === "EnterprisePurchase") { const visibility = enterprisePurchaseVisibilityWhere({ organizationId, userId, canSeeAll }); return Boolean(await prisma.enterprisePurchase.findFirst({ where: { AND: [visibility, { id: entityId }] }, select: { id: true } })); }

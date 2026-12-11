@@ -131,6 +131,41 @@ for (const mutationToken of [".create({", ".update({", ".delete({", ".upsert({",
 check(!executor.includes("movementType: true, quantity: true, occurredAt: true, reference: true, notes: true"), "Inventory READ must not select non-canonical stock movement fields");
 includesAll(executor, ["movementType: true", "direction: true", "balanceAfter: true", "reason: true", "sourceEntityType: true"], "Canonical stock movement projection");
 
+// #1270 — a draft must never become an official AI meeting report.
+const meetingsReader = executor.slice(executor.indexOf("async function meetings("), executor.indexOf("async function workflows("));
+includesAll(meetingsReader, [
+  "enterpriseMeetingVisibilityWhere",
+  "meetingId: { in: meetings.map((meeting) => meeting.id) }",
+  'status: "PUBLISHED"',
+  "publishedAt: { not: null }",
+  "_max: { versionNumber: true }",
+  "OR: keys",
+  "minutesByMeeting.get(id) ?? null",
+  "upcomingItems",
+  "futureAgenda",
+  "structuredAgenda",
+  'status: "SCHEDULED"',
+  "upcomingItemsTruncated",
+  "loadVisibleMeetingFollowUps",
+  "followUpTasksAccess",
+  "followUpTasksTruncated",
+  "readMeetingContext",
+  "includeWrittenExchanges",
+  "TASKS_OPERATIONS",
+  "Prisma.TransactionIsolationLevel.RepeatableRead",
+], "Meeting published minutes projection");
+check(!meetingsReader.includes("minutes: true"), "AI meetings reader must not read the draft-compatible EnterpriseMeeting.minutes field");
+check(!meetingsReader.includes('status: "DRAFT"'), "AI meeting reader must not select draft versions");
+check(!meetingsReader.includes("enterpriseMeetingPrivateNote"), "AI meeting reader must not read personal notes");
+check(!meetingsReader.includes("map(action => action.taskId)"), "AI meeting reader must not expose task identifiers");
+
+const meetingContext = read("lib/enterprise/core-v2/meeting-ai-context.ts");
+includesAll(meetingContext, ["enterpriseMeetingVisibilityWhere", "rows.length !== 1", 'entityType: "EnterpriseMeeting"', 'visibility: "INTERNAL"', "deletedAt: null", 'status: "PUBLISHED"', "sourceLink", "draftSuggestionsOnly"], "Explicit meeting context");
+check(!meetingContext.includes("enterpriseMeetingPrivateNote") && !meetingContext.includes("collaborationGroupMessage") && !meetingContext.includes("minutes: true"), "Meeting context must not project private notes, broad group chat or legacy draft content");
+includesAll(contract, ["meetingReadInputSchema", "MEETING_INPUT_JSON_SCHEMA", "Written exchanges require an explicit meeting search", "meetingLink", "meetingIdFromCoordinationLink", "includeLinkedDocuments"], "Meeting search schema");
+includesAll(meetingContext, ["meetingIdFromCoordinationLink", "loadVisibleMeetingDocuments", "scope.documentAccess?.canRead", "linkedDocumentsNonExhaustive"], "Meeting exact link and document ACL");
+includesAll(meetingsReader, ["args.meetingLink", "getEnterpriseProcurementAccess", "documentAccess?.canManage"], "Meeting document context authorization");
+
 if (failures.length) {
   console.error("[hotfix-556] FAILED");
   for (const failure of failures) console.error(`- ${failure}`);

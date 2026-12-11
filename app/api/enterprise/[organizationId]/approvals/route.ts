@@ -1,3 +1,4 @@
+import { canReadMeetingSource, visibleMeetingSourceIds } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { Prisma } from "@prisma/client";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { NextResponse } from "next/server";
@@ -65,10 +66,10 @@ async function targetSummaries(organizationId: string, search = "") {
 }
 
 async function canAccessTarget(organizationId: string, userId: string, canManage: boolean, targetEntityType: string, targetEntityId: string) {
+  if(targetEntityType==="EnterpriseMeeting")return canReadMeetingSource({organizationId,userId,meetingId:targetEntityId});
   if (canManage) return true;
   if (targetEntityType === "EnterpriseTask") return Boolean(await prisma.enterpriseTask.findFirst({ where: { id: targetEntityId, organizationId, archivedAt: null, OR: [{ createdByUserId: userId }, { assignedToUserId: userId }] }, select: { id: true } }));
   if (targetEntityType === "EnterpriseRequest") return Boolean(await prisma.enterpriseRequest.findFirst({ where: { id: targetEntityId, organizationId, archivedAt: null, OR: [{ requestedByUserId: userId }, { assignedToUserId: userId }] }, select: { id: true } }));
-  if (targetEntityType === "EnterpriseMeeting") return Boolean(await prisma.enterpriseMeeting.findFirst({ where: { id: targetEntityId, organizationId, archivedAt: null, OR: [{ organizerUserId: userId }, { participants: { some: { userId } } }] }, select: { id: true } }));
   if (targetEntityType === "EnterprisePurchase") return Boolean(await prisma.enterprisePurchase.findFirst({ where: { id: targetEntityId, organizationId, archivedAt: null, OR: [{ requestedByUserId: userId }, { buyerUserId: userId }, { createdByUserId: userId }] }, select: { id: true } }));
   if (targetEntityType === "EnterpriseBudget") return Boolean(await prisma.enterpriseBudget.findFirst({ where: { id: targetEntityId, organizationId, archivedAt: null, createdByUserId: userId }, select: { id: true } }));
   if (targetEntityType === "EnterpriseExpense") return Boolean(await prisma.enterpriseExpense.findFirst({ where: { id: targetEntityId, organizationId, archivedAt: null, OR: [{ requestedByUserId: userId }, { createdByUserId: userId }] }, select: { id: true } }));
@@ -95,6 +96,9 @@ export async function GET(req: Request, { params }: Params) {
   filters.push({ OR: [{ targetEntityType: { not: SUPPLIER_RETURN_TARGET } }, ...(requesterAccess ? [{ targetEntityType: SUPPLIER_RETURN_TARGET, requestedByUserId: session.userId }] : []), ...(reviewerAccess ? [{ targetEntityType: SUPPLIER_RETURN_TARGET, approverUserId: session.userId }] : [])] });
   const [recoveryRequesterAccess,recoveryReviewerAccess]=await Promise.all([false,true].map(approve=>requireRecoveryParticipantAccess(organizationId,session.userId,approve).then(()=>true,()=>false)));
   filters.push({OR:[{targetEntityType:{not:RECOVERY_ASSESSMENT_TARGET}},...(recoveryRequesterAccess?[{targetEntityType:RECOVERY_ASSESSMENT_TARGET,requestedByUserId:session.userId}]:[]),...(recoveryReviewerAccess?[{targetEntityType:RECOVERY_ASSESSMENT_TARGET,approverUserId:session.userId}]:[])]});
+  const meetingIds=await visibleMeetingSourceIds(organizationId,session.userId).catch(()=>null);
+  if(meetingIds===null)return NextResponse.json({error:"MEETING_SOURCE_SCOPE_UNAVAILABLE"},{status:409});
+  filters.push({OR:[{targetEntityType:{not:"EnterpriseMeeting"}},{targetEntityType:"EnterpriseMeeting",targetEntityId:{in:meetingIds}}]});
   const where: Prisma.EnterpriseApprovalWhereInput = { AND: [enterpriseApprovalVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }), ...filters] };
   const [items, total] = await Promise.all([prisma.enterpriseApproval.findMany({ where, orderBy: { requestedAt: "desc" }, skip: (page - 1) * pageSize, take: pageSize }), prisma.enterpriseApproval.count({ where })]);
   const allTargetMap = search ? matchingTargets : await resolveTargets(organizationId, items); const enriched = items.map((item) => ({ ...item, target: allTargetMap.get(`${item.targetEntityType}:${item.targetEntityId}`) || null }));

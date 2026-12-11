@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
-import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
+import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
-import { createTaskFromMeetingDecision } from "@/lib/enterprise/core-v2/service";
-import { enterpriseMeetingDecisionTaskSchema } from "@/lib/enterprise/core-v2/validators";
+import { createTaskFromMeetingDecision, createRequestFromMeetingDecision } from "@/lib/enterprise/core-v2/service";
+import { enterpriseMeetingDecisionTaskSchema, enterpriseMeetingDecisionRequestSchema } from "@/lib/enterprise/core-v2/validators";
 import { notifyUser } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -22,11 +22,26 @@ export async function POST(req: Request, { params }: Params) {
   if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const { organizationId, id, decisionId } = await params;
   const meetingAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
+  const kind=new URL(req.url).searchParams.get("kind");
+  if(kind&&kind!=="request"&&kind!=="task")return NextResponse.json({error:"ENTERPRISE_INPUT_INVALID"},{status:400});
+  if(kind==="request"){
+    const requestAccess=await getEnterpriseCoreV2Access({session,organizationId,moduleCode:"INTERNAL_REQUESTS",action:"submit"});
+    if(!meetingAccess||!requestAccess?.canCreate)return NextResponse.json({error:"Forbidden"},{status:403});
+    const parsed=enterpriseMeetingDecisionRequestSchema.safeParse(await req.json().catch(()=>null));
+    if(!parsed.success)return NextResponse.json({error:"ENTERPRISE_INPUT_INVALID",message:parsed.error.issues[0]?.message},{status:400});
+    try{
+      const data=parsed.data;
+      const request=await createRequestFromMeetingDecision({organizationId,meetingId:id,decisionId,actorUserId:session.userId,input:{requestType:data.requestType,title:data.title,description:data.description,priority:data.priority,assignedToUserId:data.assignedToUserId||undefined,departmentId:data.departmentId||undefined,dueAt:data.dueAt instanceof Date?data.dueAt:undefined}});
+      await writeAuditLog({userId:session.userId,action:"ENTERPRISE_MEETING_DECISION_REQUEST_CREATED",entity:"EnterpriseRequest",entityId:request.id,request:req,metadata:{organizationId,meetingId:id,decisionId}});
+      await writeApiLog({request:req,statusCode:201,userId:session.userId,startedAt,metadata:{organizationId,domain:"meetings",meetingId:id,decisionId}});
+      return NextResponse.json({ok:true,request},{status:201,headers:{"Cache-Control":"private, no-store"}});
+    }catch(error){const normalized=normalizeEnterpriseCoreV2Error(error);return NextResponse.json({error:normalized.code,message:normalized.message},{status:normalized.status});}
+  }
   const taskAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "submit" });
   if (!meetingAccess || !taskAccess?.canCreate) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, organizationId, archivedAt: null }, select: { organizerUserId: true } });
+  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: meetingAccess.canSeeAll }) }, select: { organizerUserId: true, collaborationGroupId: true } });
   if (!meeting) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!meetingAccess.canManage && meeting.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut créer une tâche depuis une décision." }, { status: 403 });
+  if ((meeting.collaborationGroupId || !meetingAccess.canManage) && meeting.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut créer une tâche depuis une décision." }, { status: 403 });
   const parsed = enterpriseMeetingDecisionTaskSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Tâche invalide." }, { status: 400 });
   const decision = await prisma.enterpriseMeetingDecision.findFirst({ where: { id: decisionId, meetingId: id, organizationId }, select: { title: true } });
@@ -48,12 +63,7 @@ export async function POST(req: Request, { params }: Params) {
         dueAt: data.dueAt instanceof Date ? data.dueAt : undefined,
       },
     });
-    await prisma.enterpriseMeetingAction.upsert({
-      where: { organizationId_meetingId_taskId: { organizationId, meetingId: id, taskId: task.id } },
-      create: { organizationId, meetingId: id, taskId: task.id, createdById: session.userId },
-      update: {},
-    });
-    if (task.assignedToUserId && task.assignedToUserId !== session.userId) await notifyUser({ userId: task.assignedToUserId, organizationId, type: "ENTERPRISE_TASK", title: "Action issue d’une réunion", body: task.title, targetUrl: workCoordinationDeepLink("TASK", task.id) });
+    if (task.assignedToUserId && task.assignedToUserId !== session.userId) await notifyUser({ userId: task.assignedToUserId, organizationId, type: "ENTERPRISE_TASK", title: "Action issue d’une réunion", body: "Une action de suivi vous a été attribuée. Ouvrez Tâches pour la consulter.", targetUrl: workCoordinationDeepLink("TASK", task.id), idempotencyKey: "meeting-decision-task:" + task.id });
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_DECISION_TASK_CREATED", entity: "EnterpriseTask", entityId: task.id, request: req, metadata: { organizationId, meetingId: id, decisionId, meetingActionLinked: true } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", meetingId: id, decisionId, taskId: task.id } });
     return NextResponse.json({ ok: true, task });

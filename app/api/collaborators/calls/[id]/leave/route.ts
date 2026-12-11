@@ -30,7 +30,7 @@ export async function POST(req: Request, { params }: Params) {
 
   const { id } = await params;
   const call = await prisma.collaborationGroupCall.findUnique({ where: { id } });
-  if (!call) {
+  if (!call || call.enterpriseMeetingId) {
     await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
     return NextResponse.json({ message: "Appel introuvable." }, { status: 404 });
   }

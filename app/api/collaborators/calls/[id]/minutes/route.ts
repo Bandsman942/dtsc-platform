@@ -31,7 +31,7 @@ export async function POST(req: Request, { params }: Params) {
 
   const { id } = await params;
   const call = await prisma.collaborationGroupCall.findUnique({ where: { id } });
-  if (!call || !call.meetingId || call.status !== "ENDED") {
+  if (!call || call.enterpriseMeetingId || !call.meetingId || call.status !== "ENDED") {
     await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt });
     return NextResponse.json({ message: "Le compte-rendu est disponible uniquement après la fin d’une réunion liée au COO." }, { status: 409 });
   }

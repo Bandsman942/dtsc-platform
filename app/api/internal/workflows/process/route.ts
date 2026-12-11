@@ -3,6 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { WORKFLOW_LIMITS } from "@/lib/enterprise/workflows/constants";
 import { processPendingWorkflowEventsIsolated, getWorkflowQueueSnapshot } from "@/lib/enterprise/workflows/worker-isolated";
 import { workflowEventClaimCutover } from "@/lib/enterprise/workflows/event-recovery";
+import { reconcileMeetingMedia } from "@/lib/enterprise/core-v2/meeting-media-grants";
+import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
+import { readMeetingWebhookBody,verifyMeetingMediaWebhook,recordMeetingMediaFact } from "@/lib/enterprise/core-v2/meeting-media-webhook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +26,45 @@ function authorize(request: NextRequest) {
   return { ok: true, status: 200, message: "OK" };
 }
 
+/** Vercel cron may dispatch only the explicitly enabled worker and never
+ * inherit activation from CRON_SECRET alone. Distinct manual secret retained. */
+function authorizeMeetingMaintenance(request:NextRequest,secret:string|undefined,enabled:boolean,cronEnabled:boolean){
+  if(!enabled)return {ok:false,status:503};
+  const header=request.headers.get("authorization")||"";
+  const shared=process.env.CRON_SECRET;
+  if(shared&&safeEqual(header,"Bearer "+shared))return {ok:cronEnabled&&request.method==="GET",status:cronEnabled&&request.method==="GET"?200:403};
+  const manual=Boolean(secret&&secret!==shared&&safeEqual(header,"Bearer "+secret));
+  return {ok:manual,status:manual?200:401};
+}
+
 async function handle(request: NextRequest) {
+  // Reminder dispatch is independent of workflow and media activation.
+  if(request.nextUrl.searchParams.get("meetingReminders")==="1"){
+    const auth=authorizeMeetingMaintenance(request,process.env.MEETING_REMINDER_WORKER_SECRET,process.env.MEETING_REMINDER_WORKER_ENABLED==="true",process.env.MEETING_REMINDER_CRON_ENABLED==="true");
+    if(!auth.ok)return NextResponse.json({error:auth.status===503?"MEETING_REMINDER_WORKER_DISABLED":"Unauthorized."},{status:auth.status});
+    return NextResponse.json({ok:true,reminders:await processMeetingReminders()},{headers:{"Cache-Control":"private, no-store"}});
+  }
+  // Provider ingress is separately activated and authenticated over raw bytes.
+  // No user or ordinary workflow secret can create provider attendance facts.
+  if(request.nextUrl.searchParams.get("meetingMediaWebhook")==="1"){
+    if(request.method!=="POST")return NextResponse.json({error:"METHOD_NOT_ALLOWED"},{status:405});
+    const key=process.env.MEETING_MEDIA_WEBHOOK_KEY,secret=process.env.MEETING_MEDIA_WEBHOOK_SECRET;
+    if(process.env.MEETING_MEDIA_WEBHOOK_ENABLED!=="true"||!key||!secret||key===process.env.LIVEKIT_API_KEY||secret===process.env.LIVEKIT_API_SECRET)return NextResponse.json({error:"MEETING_WEBHOOK_DISABLED"},{status:503});
+    if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/webhook+json")return NextResponse.json({error:"UNSUPPORTED_MEDIA_TYPE"},{status:415});
+    let event;
+    try{event=verifyMeetingMediaWebhook(await readMeetingWebhookBody(request),request.headers.get("authorization")||"",{key,secret});}catch{return NextResponse.json({error:"MEETING_WEBHOOK_INVALID"},{status:401});}
+    if(event)await recordMeetingMediaFact(event);
+    return NextResponse.json({ok:true},{headers:{"Cache-Control":"private, no-store"}});
+  }
+  // Distinct purpose, secret and activation; never dispatch ordinary workflows.
+  if(request.nextUrl.searchParams.get("meetingMedia")==="1") {
+    const organizationId=process.env.MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID;
+    // Candidate media worker is confined to the explicitly selected sandbox.
+    const enabled=process.env.VERCEL_ENV!=="production"&&Boolean(organizationId)&&process.env.MEETING_MEDIA_WORKER_ENABLED==="true";
+    const auth=authorizeMeetingMaintenance(request,process.env.MEETING_MEDIA_WORKER_SECRET,enabled,process.env.MEETING_MEDIA_CRON_ENABLED==="true");
+    if(!auth.ok||!organizationId)return NextResponse.json({error:auth.status===503?"MEETING_MEDIA_WORKER_DISABLED":"Unauthorized."},{status:auth.status});
+    return NextResponse.json({ok:true,media:await reconcileMeetingMedia({organizationId})},{headers:{"Cache-Control":"private, no-store"}});
+  }
   const auth = authorize(request);
   if (!auth.ok) return NextResponse.json({ error: auth.message }, { status: auth.status });
   // Authenticated read-only inventory is allowed while the financial queue

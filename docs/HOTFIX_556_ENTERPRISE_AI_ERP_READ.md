@@ -128,3 +128,21 @@ The gate is included in `scripts/qa-standard-modules-iteration-05.mjs` so future
 ## Migration et déploiement
 
 Aucune migration Prisma et aucune nouvelle variable d’environnement. Production uniquement après merge sur `main`, conformément à la politique DTSC sans Preview Vercel intermédiaire.
+
+## Candidat #1270 — comptes rendus de réunion
+
+La lecture IA des réunions utilise la dernière version publiée et datée du compte rendu, bornée aux réunions visibles et à l’organisation courante. Aucun repli vers `EnterpriseMeeting.minutes` (qui peut contenir un brouillon). Sans preuve de publication, la valeur est nulle, même pour l’organisateur ; les brouillons restent à traiter par une future commande explicite permissionnée de #1270. Aucun changement d’entitlement, de mutation ou de stockage. QA statique ciblée renforcée ; recette DB/IA et CI encore requises.
+
+
+### #1270 — suivi des tâches liées
+
+ERP_MEETINGS_READ inclut les tâches de suivi liées à une réunion visible uniquement si le droit de lecture du module Tâches et la visibilité de chaque objet le permettent. Les titres, statuts, priorités et dates proviennent du modèle EnterpriseTask ; aucune référence technique dans la projection. Maximum huit par réunion et 300 liens examinés par appel, indicateurs de troncature et d'accès. Une absence d'accès donne null et non une affirmation d'absence de tâches. Les notes personnelles et brouillons restent exclus.
+
+
+### #1270 — recherche contextuelle explicite
+
+search (3–160 caractères) filtre littéralement le titre des réunions autorisées, sans filtrer sur la période glissante. En cas d'ambiguïté, les détails ne sont pas collectés. includeWrittenExchanges exige search et une seule correspondance ; au plus huit commentaires opérationnels INTERNAL non supprimés, et aucune conversation générale du groupe, note privée ou brouillon. Provenance et liens du registre autorisé ; le modèle ne doit pas assimiler un commentaire à une décision adoptée. Pas de mutation ou nouvel entitlement.
+
+### #1270 — accès contextuel par lien exact (candidat)
+
+ERP_MEETINGS_READ : choisir search ou meetingLink (lien relatif canonique retourné par le registre). includeWrittenExchanges et includeLinkedDocuments exigent un contexte explicite ; si plusieurs titres, aucune collecte de détail avant sélection. Documents : métadonnées de huit documents actifs accessibles au plus, ACL de détail et droit DOCUMENTS, liens sources, liste non exhaustive. Aucune lecture de fichier, aucun stockage signé, aucune mutation. QA isolée et CI requises.

@@ -86,6 +86,17 @@ for (const [file, token] of forbiddenRawLabels) {
   if (content.includes(token)) failures.push(`${file}: enum technique exposé: ${token}`);
 }
 
+const heuristicCases = [
+  ['<Field label={t("start")}><Input value={startAt} onChange={(event) => setStartAt(event.target.value)} /></Field>', 0],
+  ['<Field label={t("start")}><Input value={startAt} onChange={(event) => setStartAt(event.target.value)} /></Field><span>Texte fixe</span>', 1],
+  ['<Input placeholder="Nom fixe" onChange={(event) => update(event.target.value)} />', 1],
+  ['<button onClick={() => save()}>Save meeting</button>', 1],
+];
+for (const [source, expected] of heuristicCases) {
+  const actual = countLikelyHardcodedLabels(source);
+  if (actual !== expected) failures.push(`Heuristique i18n: attendu ${expected}, obtenu ${actual} pour ${source}`);
+}
+
 const baselinePath = path.join(root, "config/i18n-hardcoded-baseline.json");
 if (!fs.existsSync(baselinePath)) failures.push("Inventaire global i18n absent.");
 else {
@@ -164,7 +175,15 @@ function readBaseVersion(file) {
   return result.status === 0 ? result.stdout : null;
 }
 
+// Arrow callbacks contain a ">" inside a JSX attribute expression. Mask only
+// that operator (not the surrounding attribute or actual visible text) before
+// applying the historical heuristic. Keep the baseline and thresholds intact.
+function maskJsxArrowOperators(content) {
+  return content.replace(/=>/g, "= ");
+}
+
 function countLikelyHardcodedLabels(content) {
+  content = maskJsxArrowOperators(content);
   const jsxText = [...content.matchAll(/<(?:[A-Z][A-Za-z0-9.]*|[a-z][a-z0-9-]*)\b[^>\n]*>([^<{\n][^<{]*?)<\//g)]
     .map((match) => match[1].trim())
     .filter((value) => /[A-Za-zÀ-ÿ]{3}/.test(value));

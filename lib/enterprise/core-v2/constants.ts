@@ -74,7 +74,7 @@ export const MEETING_TRANSITIONS: Record<(typeof MEETING_ACTIONS)[number], { fro
 };
 
 export const MEETING_LOCATION_MODES = ["ONLINE", "PHYSICAL", "HYBRID"] as const;
-export const MEETING_PARTICIPANT_ROLES = ["PARTICIPANT", "OPTIONAL", "OBSERVER"] as const;
+export const MEETING_PARTICIPANT_ROLES = ["PARTICIPANT", "OPTIONAL", "OBSERVER", "SECRETARY", "COORGANIZER"] as const;
 export const MEETING_RESPONSE_STATUSES = ["INVITED", "ACCEPTED", "DECLINED", "TENTATIVE"] as const;
 
 export const SUPPORTED_SOURCE_ENTITY_TYPES = new Set<string>([

@@ -1,3 +1,4 @@
+import { canReadMeetingSource } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
@@ -23,6 +24,7 @@ export async function GET(req: Request, { params }: Params) {
     where: { id, ...enterpriseApprovalVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }) },
   });
   if (!approval) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if(approval.targetEntityType==="EnterpriseMeeting"&&!await canReadMeetingSource({organizationId,userId:session.userId,meetingId:approval.targetEntityId}))return NextResponse.json({error:"NOT_FOUND"},{status:404});
   if (approval.targetEntityType === RECOVERY_ASSESSMENT_TARGET) {
     try { await assertRecoveryReviewAccess(organizationId,session.userId,approval); } catch { return NextResponse.json({error:"FORBIDDEN"},{status:403}); }
   }

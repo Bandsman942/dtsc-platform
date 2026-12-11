@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
 import { prisma } from "@/lib/prisma";
+import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 
 type Params = { params: Promise<{ organizationId: string }> };
 
@@ -95,8 +96,10 @@ export async function GET(req: Request, { params }: Params) {
     });
     targets = rows.map((row) => ({ id: row.id, status: row.status, date: row.requestedAt.toISOString(), relatedEntityType: row.targetEntityType }));
   } else if (type === "EnterpriseMeeting") {
+    const meetingAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "read" });
+    if (!meetingAccess) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     const rows = await prisma.enterpriseMeeting.findMany({
-      where: { organizationId, archivedAt: null },
+      where: enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: meetingAccess.canSeeAll }),
       select: { id: true, title: true, status: true, startAt: true },
       orderBy: { startAt: "desc" },
       take: 300,

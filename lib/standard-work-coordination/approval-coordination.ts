@@ -1,3 +1,4 @@
+import { assertLinkedMeetingSourceAccess } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { Prisma } from "@prisma/client";
 import { assertEnterpriseApprovalCandidate } from "@/lib/enterprise/approval-assignment";
 import { enterpriseApprovalModuleForTarget } from "@/lib/enterprise/approval-targets";
@@ -30,6 +31,7 @@ export async function applyProfessionalApprovalAction(args: { organizationId: st
   return prisma.$transaction(async (tx) => {
     const approval = await tx.enterpriseApproval.findFirst({ where: { id: args.approvalId, organizationId: args.organizationId, archivedAt: null } });
     if (!approval) throw new ApprovalCoordinationError("NOT_FOUND", 404, "Validation introuvable.");
+    if(approval.targetEntityType==="EnterpriseMeeting")await assertLinkedMeetingSourceAccess(tx,{organizationId:args.organizationId,userId:args.actorUserId,meetingId:approval.targetEntityId});
     if (approval.revision !== args.revision) throw new ApprovalCoordinationError("VERSION_MISMATCH", 409, "Cette validation a été modifiée. Actualisez avant de continuer.");
 
     if (args.action === "RESUBMIT") {
@@ -61,6 +63,7 @@ export async function applyProfessionalApprovalAction(args: { organizationId: st
         const status = error && typeof error === "object" && "statusCode" in error ? Number(error.statusCode) : 403;
         throw new ApprovalCoordinationError(code, Number.isFinite(status) ? status : 403, error instanceof Error ? error.message : "Le validateur délégué n’est pas autorisé pour ce module.");
       }
+      if(approval.targetEntityType==="EnterpriseMeeting")await assertLinkedMeetingSourceAccess(tx,{organizationId:args.organizationId,userId:delegateUserId,meetingId:approval.targetEntityId});
       await syncTargetApproverForDelegation(tx, approval.targetEntityType, approval.targetEntityId, args.organizationId, delegateUserId);
       const updated = await tx.enterpriseApproval.update({ where: { id: approval.id }, data: { approverUserId: delegateUserId, revision: { increment: 1 } } });
       await addApprovalEvent(tx, args.organizationId, approval.id, args.actorUserId, "APPROVAL_DELEGATED", "Validation déléguée à un autre validateur autorisé.", approval.status, updated.status, { previousApproverUserId: approval.approverUserId, approverUserId: delegateUserId, moduleCode });

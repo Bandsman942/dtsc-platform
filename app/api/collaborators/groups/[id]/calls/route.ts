@@ -63,7 +63,7 @@ export async function GET(req: Request, { params }: Params) {
 
   await expireMissedCollaborationCalls([id]);
   const calls = await prisma.collaborationGroupCall.findMany({
-    where: { groupId: id },
+    where: { groupId: id, enterpriseMeetingId: null },
     orderBy: { startedAt: "desc" },
     take: 20,
     include: { participants: true, events: { orderBy: { createdAt: "desc" }, take: 10 } },
@@ -127,7 +127,7 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   const existingCall = await prisma.collaborationGroupCall.findFirst({
-    where: { groupId: id, status: { in: ["RINGING", "ACTIVE"] } },
+    where: { groupId: id, enterpriseMeetingId: null, status: { in: ["RINGING", "ACTIVE"] } },
     orderBy: { startedAt: "desc" },
   });
   if (existingCall) {

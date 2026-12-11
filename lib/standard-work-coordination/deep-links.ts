@@ -28,6 +28,10 @@ export function workCoordinationDeepLink(type: WorkCoordinationEntityType, id: s
   return `/enterprise-modules/DOCUMENTS?document=${objectId}${version}`;
 }
 
+export function meetingAssistantDeepLink(meetingId: string) {
+  return "/enterprise-modules/AI_ASSISTANT?meetingContext="+encodeURIComponent(workCoordinationDeepLink("MEETING",meetingId));
+}
+
 export function isInternalWorkCoordinationLink(value: string) {
   if (!value.startsWith("/")) return false;
   try {
@@ -36,4 +40,12 @@ export function isInternalWorkCoordinationLink(value: string) {
   } catch {
     return false;
   }
+}
+
+// Only the canonical relative meeting deep link is accepted by contextual tools.
+export const MEETING_SOURCE_LINK_PATTERN = /^\/enterprise-modules\/MEETINGS\?meeting=([A-Za-z0-9_-]{1,160})$/;
+export function meetingIdFromCoordinationLink(value: string) {
+  const match = MEETING_SOURCE_LINK_PATTERN.exec(value);
+  // JavaScript's $ may match before a final newline; require full equality.
+  return match && match[0] === value ? match[1] : null;
 }

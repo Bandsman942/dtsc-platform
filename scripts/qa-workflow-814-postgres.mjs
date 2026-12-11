@@ -119,7 +119,7 @@ try {
     await assert.rejects(decide(entityType, approval));
   }
 
-  // All nine catalogue entries use real create/save/publish services.
+  // All catalogue entries use real create/save/publish services.
   // The original four still execute through their canonical business services;
   // five finance templates attach only EXISTING human approvals (separate #861 PG QA).
   // Never fabricate a posting or payment confirmation to make a test pass.
@@ -144,6 +144,22 @@ try {
       // finance entity. Runtime requires an exact pre-existing approval.
       assert.ok(template.version.steps.every((step) => step.stepType !== "DOMAIN_ACTION"),
         "No finance DOMAIN_ACTION may bypass human decisions");
+      continue;
+    }
+    if (template.triggerEntityType === "EnterpriseMeetingMinutesVersion") {
+      // Exact minutes review is event-only. The actual submission, approval,
+      // redelivery and publication lifecycle is exercised by Meetings PostgreSQL.
+      assert.equal(template.code, "MEETING_MINUTES_INDEPENDENT_REVIEW");
+      assert.equal(definition.allowManualStart, false);
+      assert.equal(definition.triggerEventType, "ENTERPRISE_MEETING_MINUTES_SUBMITTED");
+      const sourceEntityId = randomUUID();
+      const input = { organizationId, workflowDefinitionId: definition.id,
+        sourceEntityType: template.triggerEntityType, sourceEntityId, startedByUserId: maker };
+      await assert.rejects(engine.startWorkflowRun({ ...input, triggerType: "MANUAL" }),
+        (error) => error.code === "WORKFLOW_SOURCE_FORBIDDEN");
+      await assert.rejects(engine.startWorkflowRun({ ...input, triggerType: "DOMAIN_EVENT", triggerEventId: randomUUID() }),
+        (error) => error.code === "WORKFLOW_SOURCE_FORBIDDEN");
+      assert.equal(await prisma.enterpriseWorkflowRun.count({ where: { organizationId, workflowDefinitionId: definition.id } }), 0);
       continue;
     }
     const entity = await source(template.triggerEntityType);
@@ -235,7 +251,7 @@ try {
   assert.equal(run.status, "COMPLETED", run.failureMessage || "Post-action branch must win");
   assert.equal(run.version.steps.find((step) => step.id === run.currentStepId).code, "POST_ACTION");
   assert.equal((await prisma.enterpriseTask.findUniqueOrThrow({ where: { id: task.id } })).revision, 2);
-  console.log("WF-01 PostgreSQL passed: six canonical approval targets plus actual supplier payment human approval/run recovery, SoD/tenant/revision/role checks, concurrent decisions, nine templates, real enabled-template execution, sector access, immutable versions and post-action engine routing.");
+  console.log("WF-01 PostgreSQL passed: six canonical approval targets plus actual supplier payment human approval/run recovery, SoD/tenant/revision/role checks, concurrent decisions, all templates, exact minutes event-only guard, real enabled-template execution, sector access, immutable versions and post-action engine routing.");
 } finally {
   // Scoped cleanup only, respecting FKs; no production or remote database allowed.
   await prisma.notification.deleteMany({ where: { organizationId } });

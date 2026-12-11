@@ -21,7 +21,7 @@ function actionInProgress() {
 }
 
 export async function beginWorkflowActionAttempt({ organizationId, stepRunId, runId, stepId, actionType, executionToken, effectProtocol }: {
-  organizationId: string; stepRunId: string; runId: string; stepId: string; actionType: string; executionToken?: string | null; effectProtocol?: "ATOMIC_TASK_V1";
+  organizationId: string; stepRunId: string; runId: string; stepId: string; actionType: string; executionToken?: string | null; effectProtocol?: "ATOMIC_TASK_V1"|"ATOMIC_MINUTES_REVIEW_V1";
 }) {
   if (!executionToken) throw workflowLeaseLost();
   const idempotencyKey = workflowActionIdempotencyKey(runId, stepId, actionType);
@@ -83,7 +83,7 @@ export async function reconcileWorkflowActionAttempts(tx: Prisma.TransactionClie
     }
     if (receipt) {
       await completeWorkflowActionAttempt(attempt, receipt, tx);
-    } else if (attempt.effectProtocol === "ATOMIC_TASK_V1" || attempt.actionType === "NOTIFICATION") {
+    } else if (attempt.effectProtocol === "ATOMIC_TASK_V1" || attempt.effectProtocol === "ATOMIC_MINUTES_REVIEW_V1" || attempt.actionType === "NOTIFICATION") {
       // The task and receipt commit together; notification has a unique durable ID.
       // Older task attempts have no protocol and must NOT be replayed automatically.
       await tx.enterpriseWorkflowActionAttempt.updateMany({ where: { id: attempt.id, attemptNumber: attempt.attemptNumber, status: attempt.status }, data: { status: "FAILED", errorCode: "WORKFLOW_SAFE_RECOVERY", completedAt: new Date() } });

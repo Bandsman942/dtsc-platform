@@ -6,7 +6,7 @@ import { getCanonicalEnterpriseModuleCode } from "@/lib/enterprise/module-regist
 import { resolveEnterpriseModuleAccess, type EnterpriseModuleAction } from "@/lib/enterprise/module-access";
 
 export function workflowSourceModule(entityType: string) {
-  const sourceModule = moduleCodeForEnterpriseEntity(entityType);
+  const sourceModule = entityType==="EnterpriseMeetingMinutesVersion"?"MEETINGS":moduleCodeForEnterpriseEntity(entityType);
   const moduleCode = sourceModule ? getCanonicalEnterpriseModuleCode(sourceModule) : null;
   if (!moduleCode) throw new EnterpriseWorkflowError("Le module source du workflow est inconnu.", 400, "WORKFLOW_SOURCE_MODULE_UNKNOWN", "CONFIGURATION");
   return moduleCode;

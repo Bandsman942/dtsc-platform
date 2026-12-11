@@ -71,19 +71,20 @@ try{
  assert.equal(replay.replayed,true);
  assert.equal(await count(),2);
  assert.equal(await receipts(),3);
- const meetingCtx={...ctx,turnId:randomUUID()},meetingArgs={title:"QA physical meeting",description:"Synthetic physical meeting without invitees",startAt:"2027-01-05T09:00:00+01:00",endAt:"2027-01-05T10:00:00+01:00",physicalLocation:"QA room"};
+ const meetingCtx={...ctx,turnId:randomUUID()},meetingArgs={title:"QA physical meeting",description:"Synthetic physical meeting without invitees",startAt:"2027-01-05T09:00:00+01:00",endAt:"2027-01-05T10:00:00+01:00",physicalLocation:"QA room",newGroupName:"QA meeting group"};
  assert.equal(enterpriseActionInputs.ERP_MEETING_CREATE.safeParse({...meetingArgs,endAt:meetingArgs.startAt}).success,false);
  assert.equal(enterpriseActionInputs.ERP_MEETING_CREATE.safeParse({...meetingArgs,participants:[{userId:"other"}]}).success,false);
  const m=await confirm("ERP_MEETING_CREATE",meetingArgs,meetingCtx);
  const meetingCount=()=>prisma.enterpriseMeeting.count({where:{organizationId:org.id}});
  failReceipt=true;await assert.rejects(execute("ERP_MEETING_CREATE",meetingArgs,meetingCtx,m.id),/QA_RECEIPT_FAILURE/);failReceipt=false;
  assert.equal(await meetingCount(),0);
+ assert.equal(await prisma.collaborationGroup.count({where:{organizationId:org.id}}),0);
  assert.equal((await prisma.aiToolConfirmation.findUniqueOrThrow({where:{id:m.id}})).status,"CONFIRMED");
  const meeting=await execute("ERP_MEETING_CREATE",meetingArgs,meetingCtx,m.id);
  assert.equal(meeting.result.status,"SCHEDULED");
  const row=await prisma.enterpriseMeeting.findUniqueOrThrow({where:{id:meeting.result.entityId},include:{participants:true}});
- assert.equal(row.organizerUserId,user.id);assert.equal(row.locationMode,"PHYSICAL");assert.equal(row.physicalLocation,meetingArgs.physicalLocation);assert.deepEqual(row.participants,[]);
- assert.equal((await execute("ERP_MEETING_CREATE",meetingArgs,meetingCtx,m.id)).replayed,true);assert.equal(await meetingCount(),1);
+ assert.equal(row.organizerUserId,user.id);assert.equal(row.locationMode,"PHYSICAL");assert.equal(row.physicalLocation,meetingArgs.physicalLocation);assert.deepEqual(row.participants,[]);assert.ok(row.collaborationGroupId);const group=await prisma.collaborationGroup.findUniqueOrThrow({where:{id:row.collaborationGroupId},include:{members:true}});assert.equal(group.name,meetingArgs.newGroupName);assert.equal(group.visibility,"PRIVATE");assert.equal(group.organizationId,org.id);assert.equal(group.members.length,1);assert.equal(group.members[0].userId,user.id);
+ assert.equal((await execute("ERP_MEETING_CREATE",meetingArgs,meetingCtx,m.id)).replayed,true);assert.equal(await meetingCount(),1);assert.equal(await prisma.collaborationGroup.count({where:{organizationId:org.id}}),1);
  await prisma.enterpriseModule.update({where:{organizationId_moduleCode:{organizationId:org.id,moduleCode:"MEETINGS"}},data:{isEnabled:false}});
  await assert.rejects(execute("ERP_MEETING_CREATE",meetingArgs,meetingCtx,m.id),/ENTERPRISE_ACTION_ACCESS_REVOKED/);
  console.log("QA #1252 meeting: canonical validation, no invitees, rollback, single effect, replay and revoked module PASS");
@@ -191,7 +192,7 @@ try{
  assert.equal(await count(),2);
  console.log("QA #1252 actual PostgreSQL serializable action: task/request, rollback of effect + receipt + confirmation, replay, cancellation, expiry, revocation PASS (outer authorization stub; actual transactional module, plan, role, restriction and conversation checks)");
 }finally{
- if(org){await prisma.enterpriseDomainEvent.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseOperationalEvent.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseReport.deleteMany({where:{organizationId:org.id}});await prisma.enterprisePurchase.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseLead.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBusinessPartyRole.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBusinessParty.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBudgetLine.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBudget.deleteMany({where:{organizationId:org.id}});await prisma.aiToolExecution.deleteMany({where:{organizationId:org.id}});await prisma.aiToolConfirmation.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseCoreEvent.deleteMany({where:{organizationId:org.id}}).catch(()=>{});await prisma.enterpriseTask.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseRequest.deleteMany({where:{organizationId:org.id}});await prisma.organization.delete({where:{id:org.id}});}
+ if(org){await prisma.enterpriseDomainEvent.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseOperationalEvent.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseReport.deleteMany({where:{organizationId:org.id}});await prisma.enterprisePurchase.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseLead.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBusinessPartyRole.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBusinessParty.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBudgetLine.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseBudget.deleteMany({where:{organizationId:org.id}});await prisma.aiToolExecution.deleteMany({where:{organizationId:org.id}});await prisma.aiToolConfirmation.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseCoreEvent.deleteMany({where:{organizationId:org.id}}).catch(()=>{});await prisma.enterpriseTask.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseRequest.deleteMany({where:{organizationId:org.id}});await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id}});await prisma.collaborationGroup.deleteMany({where:{organizationId:org.id}});await prisma.organization.delete({where:{id:org.id}});}
  if(user)await prisma.user.delete({where:{id:user.id}});
  await prisma.$disconnect();
 }

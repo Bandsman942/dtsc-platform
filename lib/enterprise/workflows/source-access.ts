@@ -12,6 +12,7 @@ export async function requireWorkflowSourceAccess(input: {
   sourceEntityType: string;
   action?: EnterpriseModuleAction;
 }) {
+  if(input.sourceEntityType==="EnterpriseMeetingMinutesVersion"&&input.action&&input.action!=="read")throw new EnterpriseWorkflowError("Utilisez la revue dédiée dans Réunions.",403,"WORKFLOW_SOURCE_MODULE_ACCESS_DENIED","SECURITY");
   const moduleCode = workflowSourceModule(input.sourceEntityType);
   const decision = await resolveEnterpriseModuleAccess({
     userId: input.userId,
@@ -31,10 +32,10 @@ export async function requireWorkflowSourceAccess(input: {
 }
 
 /** One entitlement snapshot, not a DB query per workflow run or source type. */
-export async function listReadableWorkflowEntityTypes(userId: string, organizationId: string) {
+export async function listReadableWorkflowEntityTypes(userId: string, organizationId: string,includeMinutesDefinition=false) {
   const modules = await listNavigableEnterpriseModules({ userId, organizationId, action: "read" });
   const allowed = new Set(modules.map((entry) => entry.canonicalCode));
-  return WORKFLOW_ENTITY_TYPES.filter((entityType) => allowed.has(workflowSourceModule(entityType)));
+  return WORKFLOW_ENTITY_TYPES.filter((entityType) => (includeMinutesDefinition||entityType!=="EnterpriseMeetingMinutesVersion")&&allowed.has(workflowSourceModule(entityType)));
 }
 
 /** Check the persisted source type, never a client-supplied substitute. */

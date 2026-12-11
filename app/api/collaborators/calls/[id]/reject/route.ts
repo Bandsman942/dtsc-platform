@@ -19,7 +19,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!limited.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   const { id } = await params;
   const call = await prisma.collaborationGroupCall.findUnique({ where: { id }, include: { group: { select: { groupType: true } } } });
-  if (!call || !["RINGING", "ACTIVE"].includes(call.status)) return NextResponse.json({ error: "CALL_EXPIRED", message: "Cet appel n’est plus disponible." }, { status: 409 });
+  if (!call || call.enterpriseMeetingId || !["RINGING", "ACTIVE"].includes(call.status)) return NextResponse.json({ error: "CALL_EXPIRED", message: "Cet appel n’est plus disponible." }, { status: 409 });
   if (!(await assertGroupMemberForSession(call.groupId, session))) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   if (call.startedById === session.userId) return NextResponse.json({ error: "INVALID_STATE", message: "L’appelant doit annuler ou terminer l’appel." }, { status: 409 });
 

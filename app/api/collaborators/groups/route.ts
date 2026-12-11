@@ -64,6 +64,7 @@ export async function GET(req: Request) {
           include: { author: { select: { name: true } } },
         },
         calls: {
+          where: { enterpriseMeetingId: null },
           orderBy: { startedAt: "desc" },
           take: 5,
           select: {

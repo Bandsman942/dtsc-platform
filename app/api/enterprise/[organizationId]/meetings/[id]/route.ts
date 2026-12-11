@@ -5,8 +5,8 @@ import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/l
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { getEnterpriseOperationalTimeline, updateEnterpriseMeeting } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingUpdateSchema } from "@/lib/enterprise/core-v2/validators";
-import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { withPublishedMeetingMinutes } from "@/lib/enterprise/core-v2/meeting-publication";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -26,7 +26,8 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseEntityLink.findMany({ where: { organizationId, OR: [{ sourceEntityType: "EnterpriseMeeting", sourceEntityId: id }, { targetEntityType: "EnterpriseMeeting", targetEntityId: id }] }, orderBy: { createdAt: "desc" }, take: 30 }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", meetingId: id } });
-  return NextResponse.json({ meeting, timeline, links, canManage: access.canManage, currentUserId: session.userId });
+  const [publishedMeeting] = await withPublishedMeetingMinutes(organizationId, [meeting]);
+  return NextResponse.json({ meeting: publishedMeeting, timeline, links, canManage: access.canManage, currentUserId: session.userId });
 }
 
 export async function PATCH(req: Request, { params }: Params) {
@@ -41,9 +42,9 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = enterpriseMeetingUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Modification invalide." }, { status: 400 });
-  const existing = await prisma.enterpriseMeeting.findFirst({ where: { id, organizationId, archivedAt: null }, include: { participants: true } });
+  const existing = await prisma.enterpriseMeeting.findFirst({ where: { id, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }) }, include: { participants: true } });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!access.canManage && existing.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut modifier la réunion." }, { status: 403 });
+  if ((existing.collaborationGroupId || !access.canManage) && existing.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut modifier la réunion." }, { status: 403 });
   if (["COMPLETED", "CANCELLED"].includes(existing.status)) {
     return NextResponse.json({ error: "MEETING_NOT_EDITABLE", message: "Une réunion terminée ou annulée ne peut plus être modifiée depuis l’édition générale." }, { status: 409 });
   }
@@ -62,10 +63,14 @@ export async function PATCH(req: Request, { params }: Params) {
       revision: data.revision,
       data: {
         title: data.title,
+        reminderMinutes:data.reminderMinutes,
         agenda: data.agenda === undefined ? undefined : data.agenda || null,
         startAt: data.startAt === undefined ? undefined : data.startAt instanceof Date ? data.startAt : null,
         endAt: data.endAt === undefined ? undefined : data.endAt instanceof Date ? data.endAt : null,
         locationMode: data.locationMode,
+        conferenceMode: data.conferenceMode,
+        collaborationGroupId: data.collaborationGroupId,
+        newGroupName: data.newGroupName,
         physicalLocation: data.physicalLocation === undefined ? undefined : data.physicalLocation || null,
         meetingLink: data.meetingLink === undefined ? undefined : data.meetingLink || null,
         departmentId: data.departmentId === undefined ? undefined : data.departmentId || null,
@@ -73,8 +78,7 @@ export async function PATCH(req: Request, { params }: Params) {
       },
     });
     const participantIds = meeting?.participants.map((participantItem) => participantItem.userId).filter((userId) => userId !== session.userId) || [];
-    if (participantIds.length) await notifyUsers({ userIds: participantIds, organizationId, type: "ENTERPRISE_MEETING", title: "Réunion mise à jour", body: meeting?.title || existing.title, targetUrl: "/enterprise-modules/MEETINGS" });
-    await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_UPDATED", entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, revision: data.revision, participants: participantIds.length, responseStatusesPreserved: true } });
+    await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_UPDATED", entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, revision: data.revision, participants: participantIds.length, responseStatusesPreserved: Boolean(meeting?.participants.every((participant) => participant.responseStatus === (responseByUserId.get(participant.userId) || "INVITED"))) } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", meetingId: id } });
     return NextResponse.json({ ok: true, meeting });
   } catch (error) {

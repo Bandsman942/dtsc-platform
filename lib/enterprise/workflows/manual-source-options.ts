@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { enterpriseMeetingVisibilityWhere } from "@/lib/enterprise/core-v2/access";
 
 /**
  * One allow-listed query per canonical ERP source. The manual-start picker and
@@ -48,7 +49,7 @@ export async function findWorkflowManualSources({
     }
     case "EnterpriseMeeting": {
       const rows = await prisma.enterpriseMeeting.findMany({
-        where: { organizationId, ...byId, archivedAt: null, ...(own ? { organizerUserId: userId } : {}) },
+        where: { ...enterpriseMeetingVisibilityWhere({organizationId,userId,canSeeAll:allowAll}), ...byId, ...(own ? { organizerUserId: userId } : {}) },
         select: { id: true, title: true, status: true },
         orderBy: { updatedAt: "desc" }, take,
       });

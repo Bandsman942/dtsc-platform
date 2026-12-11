@@ -1,3 +1,25 @@
+> **#1270 — point 29 candidat** : passerelle IA contextuelle contrôlée dans l'entreprise active, demandes explicites sans envoi automatique et Studio privé existant ; revalidation média au retour/reconnexion, correction du fixture d'invitation. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
+> **#1270 — point 28 candidat** : contexte IA par lien de réunion exact et documents liés sur demande avec ACL distincte ; lecture seule, pas de notes privées ou fichiers. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
+> **#1270 — point 27 candidat** : documents ERP actifs liés à la réunion, double contrôle de visibilité et liens profonds ; aucun contenu, stockage ou jeton exposé. Studio encore à intégrer. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
+> **#1270 — point 26 candidat** : demande de parole éphémère dans la salle autorisée et microphone audio synchronisé sur la piste réelle. Aucun droit média supplémentaire, historique, IA ou activation production ; QA statique et recette fournisseur distinctes. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
+> **#1270 — point 7 candidat** : délégation secrétaire/coorganisateur bornée, contrôle transactionnel des droits, exports PDF/DOCX uniquement publiés, préparation IA des prochaines réunions visibles, conflits calendrier selon ACL. CI du dernier SHA à certifier ; média ERP non activé.
+
+> **#1270 — point 6 candidat** : réaffectation transactionnelle par organisateur avant réservation de salle ; groupe existant géré ou création privée, conservation de l'ancien groupe et réinitialisation RSVP. Test historique #1259 stabilisé, preuves intactes. CI du SHA courant à certifier.
+
+> **#1270 — point 5 candidat** : verrou et version attendue des comptes rendus, consultation des versions autorisées, conflit explicite sans écrasement silencieux. Correctif du détecteur i18n historique avec cas positifs/négatifs. CI du SHA courant à certifier.
+
+> **#1270 — point 4 candidat** : contrôle des conflits ERP visibles (aucune affirmation de disponibilité globale), préparation locale des périphériques dans les deux surfaces, sans émission de jeton ni transmission. Tests de confidentialité et bornes ajoutés ; certification du nouveau SHA en attente.
+
+> **#1270 — point 2 (candidat 1.29.0)** : groupe obligatoire API/IA, programmation depuis Collaboration, replay transactionnel, modes natifs planifiés et réservation privée non routée, édition des comptes rendus sur les deux surfaces via service commun, visibilité et KPIs bornés. Aucun jeton ERP ni activation média ; certification en attente. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
+> **#1270 — Meetings & Collaboration 2.0 (candidat 1.29.0)** : liaison ERP-groupe additive, sélection/création privée depuis le formulaire, invitations de groupe en attente, RSVP individuel avec révision et audit, présences manuelles explicites, registre de groupe autorisé et séparation des brouillons. Connexion aux appels existants protégée contre une réactivation terminale. Appels ERP programmés et diffusion dans le fil non encore activés. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
+> **#1270 — Meetings & Collaboration 2.0 (DRAFT)** : première tranche de séparation des brouillons et publications dans `ERP_MEETINGS_READ`. Dernière version publiée et datée, périmètre des réunions visibles, instantané RepeatableRead, aucun fallback sur le champ de compatibilité. Aucun changement UI, schéma, entitlement ou production. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
 > **#1268 — conversations directes de contacts (candidat)** : clé symétrique CONTACT_GLOBAL, scope privé exact, historique interne non élargi, ACK de livraison distinct de la lecture. Voir `docs/HOTFIX_1268_DIRECT_CONTACTS.md`.
 
 > **#1266 — catalogue ERP et libellés entiers (candidat)** : /modules et /enterprise-modules réutilisent le launcher partagé à largeur intrinsèque des mots, groupes ERP et sous-groupes Finance directement visibles; le libre-service RH conserve sa destination canonique, accès rapide et résolution serveur inchangés. Relations avec les entreprises conserve un unique ModuleHeader compact, avec guide, retour et actualisation; décisions et invitations inchangées. Voir `docs/HOTFIX_1266_ERP_ICON_LAUNCHER.md`.
@@ -1157,3 +1179,18 @@ Voir [preuves cumulées et limites](changelog/2026-12-09-assistant-1252-candidat
 ### Agent responsive — v1.28.0 candidate (#1258)
 
 Le dock utilise le composant Dialog partagé en présentation editor, mobileFullscreen, avec un corps défilable et un pied compact. Le contexte et les permissions restent résolus par le serveur. Les libellés d’outils proviennent des clés i18n du registre canonique, sans modifier le périmètre de lecture ou de mutation. Aucun changement de route, migration ni secret.
+
+
+### Meetings #1270 — notifications et exports (candidat 1.29.0)
+
+Création, modification, annulation et publication des minutes appellent l'adaptateur de notification dans la transaction canonique, avec l'outbox Push existante. Les notifications minimisent les données et sont liées à la réunion autorisée ; les brouillons n'en génèrent pas. Les exports PDF/Word publiés sont audités. Voir [le contrat et les preuves](MEETINGS_COLLABORATION_1270.md). Aucun nouveau fournisseur, secret ou migration.
+
+
+### Meetings #1270 — contexte IA et modèles (candidat 1.29.0)
+
+La recherche contextuelle ERP_MEETINGS_READ reste dans le périmètre du registre MEETINGS et requiert une demande explicite pour les commentaires écrits de la réunion. Projection bornée et sources autorisées, pas de chat global ni de note personnelle ; suggestions humaines uniquement. Trois modèles de compte rendu textuels FR/EN partagent la version canonique. Voir MEETINGS_COLLABORATION_1270.md. Pas de route, migration ou fournisseur supplémentaire ; QA à certifier.
+
+
+### Meetings #1270 — registre de grants et révocation (candidat)
+
+Migration additive EnterpriseMeetingMediaGrant, contrôle d'admission/TTL et journal durable de retrait, worker borné et secret distinct. Aucun token ERP retourné par une route, aucun fournisseur réellement appelé dans les tests Quality, aucune présence inférée. Voir STANDARD_CALLS_ARCHITECTURE.md et MEETINGS_COLLABORATION_1270.md ; le chemin média effectif reste fermé.

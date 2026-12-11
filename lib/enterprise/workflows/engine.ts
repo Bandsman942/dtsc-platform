@@ -1,3 +1,4 @@
+import { MINUTES_REVIEW_SOURCE,MINUTES_REVIEW_EVENT,parseMinutesReviewRequirements } from "@/lib/enterprise/core-v2/meeting-minutes-review";
 import { acquireWorkflowExecution, releaseWorkflowExecution, requireWorkflowExecution, workflowLeaseLost } from "@/lib/enterprise/workflows/execution-lease";
 import { reconcileWorkflowActionAttempts, workflowReconciliationRequired } from "@/lib/enterprise/workflows/action-attempts";
 import { Prisma } from "@prisma/client";
@@ -143,11 +144,20 @@ export async function startWorkflowRun({
     const delivered = await prisma.enterpriseWorkflowRun.findFirst({ where: { organizationId, workflowDefinitionId, sourceEntityType, sourceEntityId, triggerEventId } });
     if (delivered) return advanceWorkflowRun(delivered.id);
   }
-  const definition = await prisma.enterpriseWorkflowDefinition.findFirst({ where: { id: workflowDefinitionId, organizationId, status: "ACTIVE", archivedAt: null } });
-  if (!definition || !definition.currentVersionId) throw new EnterpriseWorkflowError("Ce workflow ne possède aucune version publiée active.", 409, "WORKFLOW_NOT_PUBLISHED", "CONFIGURATION");
+  let pinnedReviewVersionId:string|null=null;
+  if(sourceEntityType===MINUTES_REVIEW_SOURCE){
+    const event=triggerEventId&&triggerType==="DOMAIN_EVENT"?await prisma.enterpriseDomainEvent.findFirst({where:{id:triggerEventId,organizationId,entityType:MINUTES_REVIEW_SOURCE,entityId:sourceEntityId,eventType:MINUTES_REVIEW_EVENT}}):null;
+    const draft=event?await prisma.enterpriseMeetingMinutesVersion.findFirst({where:{organizationId,id:sourceEntityId,status:"DRAFT"},select:{reviewRequirementsJson:true}}):null;
+    pinnedReviewVersionId=parseMinutesReviewRequirements(draft?.reviewRequirementsJson).find(pin=>pin.definitionId===workflowDefinitionId)?.workflowVersionId||null;
+    const actor=event?payloadObject(event.payloadJson).actorUserId:null;
+    if(!pinnedReviewVersionId||typeof actor!=="string"||!actor)throw new EnterpriseWorkflowError("La revue exige une soumission métier exacte.",403,"WORKFLOW_SOURCE_FORBIDDEN","SECURITY");
+    startedByUserId=actor;
+  }
+  const definition = await prisma.enterpriseWorkflowDefinition.findFirst({ where: { id: workflowDefinitionId, organizationId, ...(pinnedReviewVersionId?{}:{status:"ACTIVE",archivedAt:null}) } });
+  if (!definition || (!definition.currentVersionId&&!pinnedReviewVersionId)) throw new EnterpriseWorkflowError("Ce workflow ne possède aucune version publiée active.", 409, "WORKFLOW_NOT_PUBLISHED", "CONFIGURATION");
   if (definition.triggerEntityType && definition.triggerEntityType !== sourceEntityType) throw new EnterpriseWorkflowError("Le type de l’objet source ne correspond pas au workflow.", 400, "WORKFLOW_SOURCE_TYPE_MISMATCH", "SECURITY");
   if (triggerType === "MANUAL" && !definition.allowManualStart) throw new EnterpriseWorkflowError("Ce workflow n’autorise pas le lancement manuel.", 403, "WORKFLOW_MANUAL_START_DENIED", "SECURITY");
-  const version = await prisma.enterpriseWorkflowVersion.findFirst({ where: { id: definition.currentVersionId, organizationId, definitionId: definition.id, status: "PUBLISHED" }, include: { steps: true } });
+  const version = await prisma.enterpriseWorkflowVersion.findFirst({ where: { id: pinnedReviewVersionId||definition.currentVersionId!, organizationId, definitionId: definition.id, ...(pinnedReviewVersionId?{status:{in:["PUBLISHED","RETIRED"]},publishedAt:{not:null}}:{status:"PUBLISHED"}) }, include: { steps: true } });
   if (!version) throw new EnterpriseWorkflowError("La version publiée est introuvable.", 409, "WORKFLOW_PUBLISHED_VERSION_MISSING", "CONFIGURATION");
   const start = version.steps.find((step) => step.stepType === "START");
   if (!start) throw new EnterpriseWorkflowError("La version publiée ne possède pas d’étape de départ.", 409, "WORKFLOW_START_MISSING", "CONFIGURATION");
@@ -312,7 +322,7 @@ export async function resumeWorkflowFromApproval(approvalId: string, decisionAct
   return advanceWorkflowRun(run.id);
 }
 
-export async function retryWorkflowStep(runId: string, actorUserId: string, reason: string) {
+export async function retryWorkflowStep(runId: string, actorUserId: string, reason: string, guard?: (tx: Prisma.TransactionClient) => Promise<void>) {
   const run = await prisma.enterpriseWorkflowRun.findUnique({ where: { id: runId } });
   if (!run || !["BLOCKED", "FAILED"].includes(run.status)) throw new EnterpriseWorkflowError("Seul un workflow bloqué ou en échec peut être réessayé.", 409, "WORKFLOW_RETRY_NOT_ALLOWED", "BUSINESS");
   if (!run.currentStepId) throw new EnterpriseWorkflowError("Aucune étape courante à réessayer.", 409, "WORKFLOW_RETRY_STEP_MISSING", "CONFIGURATION");
@@ -322,6 +332,7 @@ export async function retryWorkflowStep(runId: string, actorUserId: string, reas
     const now = new Date();
     const claimed = await tx.enterpriseWorkflowRun.updateMany({ where: { id: run.id, organizationId: run.organizationId, revision: run.revision, status: run.status, OR: [{ executionLeaseUntil: null }, { executionLeaseUntil: { lte: now } }] }, data: { revision: { increment: 1 } } });
     if (claimed.count !== 1) throw workflowLeaseLost();
+    if (guard) await guard(tx);
     if (!await reconcileWorkflowActionAttempts(tx, run.organizationId, stepRun.id)) return false;
     await tx.enterpriseWorkflowStepRun.updateMany({ where: { id: stepRun.id, organizationId: run.organizationId, status: { in: ["FAILED", "PENDING", "RUNNING"] } }, data: { status: "PENDING", failedAt: null, failureCategory: null, failureCode: null, failureMessage: null } });
     await tx.enterpriseWorkflowRun.updateMany({ where: { id: run.id, organizationId: run.organizationId, revision: run.revision + 1 }, data: { status: "RUNNING", failedAt: null, executionToken: null, executionLeaseUntil: null, failureCategory: null, failureCode: null, failureMessage: null } });
@@ -356,7 +367,53 @@ export async function cancelWorkflowRun(runId: string, actorUserId: string, reas
   return loadRun(run.id);
 }
 
+/** Retire only active reviews whose immutable source is no longer the latest
+ * minutes revision. Keep historical decisions/receipts; never approve or publish.
+ * Lock order matches CREATE_APPROVAL: run, then meeting, then approval. */
+export async function reconcileSupersededMinutesReviews(batchSize: number = WORKFLOW_LIMITS.workerBatchSize, organizationId?: string) {
+  const limit = Math.max(1, Math.min(batchSize, WORKFLOW_LIMITS.workerBatchSize));
+  const candidates = await prisma.$queryRaw<Array<{id:string;organizationId:string;meetingId:string;versionId:string}>>(Prisma.sql`
+    SELECT r."id", r."organizationId", d."meetingId", d."id" AS "versionId"
+    FROM "EnterpriseWorkflowRun" r
+    JOIN "EnterpriseMeetingMinutesVersion" d ON d."organizationId"=r."organizationId" AND d."id"=r."sourceEntityId"
+    WHERE r."sourceEntityType"=${MINUTES_REVIEW_SOURCE}
+      AND r."status" IN (${Prisma.join(ACTIVE_RUN_STATUSES)})
+      ${organizationId ? Prisma.sql`AND r."organizationId"=${organizationId}` : Prisma.empty}
+      AND EXISTS (
+        SELECT 1 FROM "EnterpriseMeetingMinutesVersion" newer
+        WHERE newer."organizationId"=d."organizationId" AND newer."meetingId"=d."meetingId" AND newer."versionNumber">d."versionNumber"
+      )
+    ORDER BY r."updatedAt",r."id" LIMIT ${limit}
+  `);
+  let cancelled=0;
+  for(const candidate of candidates){
+    const changed=await prisma.$transaction(async tx=>{
+      const locked=await tx.$queryRaw<Array<{id:string}>>(Prisma.sql`
+        SELECT "id" FROM "EnterpriseWorkflowRun"
+        WHERE "id"=${candidate.id} AND "organizationId"=${candidate.organizationId} AND "sourceEntityType"=${MINUTES_REVIEW_SOURCE}
+          AND "sourceEntityId"=${candidate.versionId} AND "status" IN (${Prisma.join(ACTIVE_RUN_STATUSES)})
+        FOR UPDATE SKIP LOCKED
+      `);
+      if(!locked.length)return false;
+      const meeting=await tx.$queryRaw<Array<{id:string}>>`SELECT "id" FROM "EnterpriseMeeting" WHERE "organizationId"=${candidate.organizationId} AND "id"=${candidate.meetingId} FOR UPDATE`;
+      if(!meeting.length)return false;
+      const latest=await tx.enterpriseMeetingMinutesVersion.findFirst({where:{organizationId:candidate.organizationId,meetingId:candidate.meetingId},orderBy:{versionNumber:"desc"},select:{id:true}});
+      if(!latest||latest.id===candidate.versionId)return false;
+      const now=new Date();
+      const run=await tx.enterpriseWorkflowRun.updateMany({where:{id:candidate.id,organizationId:candidate.organizationId,sourceEntityType:MINUTES_REVIEW_SOURCE,sourceEntityId:candidate.versionId,status:{in:ACTIVE_RUN_STATUSES}},data:{status:"CANCELLED",cancelledAt:now,executionToken:null,executionLeaseUntil:null,resumeAt:null,revision:{increment:1}}});
+      if(run.count!==1)return false;
+      await tx.enterpriseWorkflowStepRun.updateMany({where:{organizationId:candidate.organizationId,workflowRunId:candidate.id,status:{in:["PENDING","RUNNING","WAITING","FAILED"]}},data:{status:"CANCELLED"}});
+      const approvals=await tx.enterpriseApproval.updateMany({where:{organizationId:candidate.organizationId,workflowRunId:candidate.id,targetEntityType:MINUTES_REVIEW_SOURCE,targetEntityId:candidate.versionId,archivedAt:null,status:"PENDING"},data:{status:"CANCELLED",decidedAt:now,revision:{increment:1}}});
+      await tx.enterpriseWorkflowEvent.create({data:{organizationId:candidate.organizationId,workflowRunId:candidate.id,eventType:"ENTERPRISE_WORKFLOW_RUN_CANCELLED",status:"CANCELLED",actorType:"SYSTEM",summary:"Version du compte rendu remplacée.",metadataJson:{reason:"MEETING_MINUTES_REVIEW_SUPERSEDED",cancelledApprovals:approvals.count}}});
+      return true;
+    });
+    if(changed)cancelled++;
+  }
+  return cancelled;
+}
+
 export async function resumeWaitingRuns(batchSize: number = WORKFLOW_LIMITS.workerBatchSize) {
+  await reconcileSupersededMinutesReviews(batchSize);
   const now = new Date();
   const due = await prisma.enterpriseWorkflowRun.findMany({ where: {
     AND: [
@@ -387,6 +444,16 @@ export async function processWorkflowDomainEvent(eventId: string) {
     return [];
   }
 
+  if(event.entityType===MINUTES_REVIEW_SOURCE){
+    if(event.eventType!==MINUTES_REVIEW_EVENT)return [];
+    const draft=await prisma.enterpriseMeetingMinutesVersion.findFirst({where:{organizationId:event.organizationId,id:event.entityId,status:"DRAFT"},select:{reviewRequirementsJson:true,meetingId:true}});
+    if(!draft)return [];
+    const latest=await prisma.enterpriseMeetingMinutesVersion.findFirst({where:{organizationId:event.organizationId,meetingId:draft.meetingId},orderBy:{versionNumber:"desc"},select:{id:true}});
+    if(latest?.id!==event.entityId)return [];
+    const reviewRuns=[];
+    for(const pin of parseMinutesReviewRequirements(draft.reviewRequirementsJson))reviewRuns.push(await startWorkflowRun({organizationId:event.organizationId,workflowDefinitionId:pin.definitionId,sourceEntityType:MINUTES_REVIEW_SOURCE,sourceEntityId:event.entityId,triggerType:"DOMAIN_EVENT",triggerEventId:event.id}));
+    return reviewRuns;
+  }
   const triggerFilters: Prisma.EnterpriseWorkflowDefinitionWhereInput[] = [{ triggerEventType: event.eventType }];
   if (event.eventType.endsWith("_CREATED")) triggerFilters.push({ triggerType: "ENTITY_CREATED", triggerEventType: null });
   const fromStatus = typeof payload.fromStatus === "string" ? payload.fromStatus : null;

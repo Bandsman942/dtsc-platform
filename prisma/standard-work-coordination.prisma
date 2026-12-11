@@ -123,6 +123,7 @@ model EnterpriseMeetingMinutesVersion {
   meetingId         String
   versionNumber     Int
   content           String
+  contentFormat     String   @default("PLAIN")
   attendeeUserIds   Json?
   absentUserIds     Json?
   status            String   @default("DRAFT")
@@ -130,7 +131,12 @@ model EnterpriseMeetingMinutesVersion {
   publishedByUserId String?
   createdAt         DateTime @default(now())
   publishedAt       DateTime?
+  saveRequestKey    String?
+  saveBaseVersion   Int?
+  reviewRequirementsJson Json?
+  reviewedDraftVersionId String?
 
+  @@unique([organizationId, meetingId, createdByUserId, saveRequestKey], map: "EnterpriseMeetingMinutesVersion_save_request_key")
   @@unique([organizationId, meetingId, versionNumber])
   @@unique([organizationId, id])
   @@index([organizationId, meetingId, createdAt])

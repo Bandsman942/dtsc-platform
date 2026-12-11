@@ -102,6 +102,15 @@ model EnterpriseMeeting {
   locationMode     String                         @default("ONLINE")
   physicalLocation String?
   meetingLink      String?
+  collaborationGroupId String?
+  conferenceMode String?
+  creationRequestKey String?
+  creationRequestHash String?
+  recurrenceSeriesId String?
+  recurrenceIndex Int?
+  recurrenceCount Int?
+  recurrenceTimezone String?
+  reminderMinutes Int @default(0)
   minutes          String?
   departmentId     String?
   sourceModule     String?
@@ -115,7 +124,13 @@ model EnterpriseMeeting {
   archivedAt       DateTime?
   participants     EnterpriseMeetingParticipant[]
   decisions        EnterpriseMeetingDecision[]
+  lobbyEntries     EnterpriseMeetingLobbyEntry[]
+  privateNotes     EnterpriseMeetingPrivateNote[]
+  studioReferences EnterpriseMeetingStudioReference[]
 
+  @@unique([organizationId, organizerUserId, creationRequestKey], map: "EnterpriseMeeting_create_request_key")
+  @@unique([organizationId, recurrenceSeriesId, recurrenceIndex], map: "EnterpriseMeeting_series_occurrence_key")
+  @@index([organizationId, collaborationGroupId, startAt])
   @@index([organizationId, startAt])
   @@index([organizationId, organizerUserId, startAt])
   @@index([organizationId, departmentId, startAt])
@@ -190,4 +205,99 @@ model EnterpriseOperationalComment {
   @@index([organizationId, entityType, entityId, createdAt])
   @@index([authorUserId, createdAt])
   @@index([deletedAt])
+}
+
+// Lobby admission is not evidence of a LiveKit connection or actual attendance.
+model EnterpriseMeetingLobbyEntry {
+  id String @id @default(cuid())
+  organizationId String
+  meetingId String
+  userId String
+  status String @default("WAITING")
+  requestedAt DateTime @default(now())
+  decidedAt DateTime?
+  decidedByUserId String?
+  meeting EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade, map: "EnterpriseMeetingLobbyEntry_meeting_fkey")
+  @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingLobbyEntry_scope_key")
+  @@index([organizationId, meetingId, status, requestedAt], map: "EnterpriseMeetingLobbyEntry_queue_idx")
+}
+
+// Personal notes are not minutes, group messages, operational comments or AI sources.
+model EnterpriseMeetingPrivateNote {
+  id String @id @default(cuid())
+  organizationId String
+  meetingId String
+  userId String
+  content String
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  meeting EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade, map: "EnterpriseMeetingPrivateNote_meeting_fkey")
+  @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingPrivateNote_scope_key")
+}
+
+// Durable media control ledger; no credential, chat, presence or HR data.
+model EnterpriseMeetingMediaGrant {
+  id String @id @default(cuid())
+  organizationId String
+  meetingId String
+  userId String
+  callId String
+  roomName String
+  status String @default("ISSUED")
+  issuedAt DateTime
+  expiresAt DateTime
+  nextCheckAt DateTime
+  revocationRequestedAt DateTime?
+  providerConfirmedAt DateTime?
+  leaseId String?
+  leaseUntil DateTime?
+  attemptCount Int @default(0)
+  @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingMediaGrant_scope_key")
+  @@index([status, nextCheckAt], map: "EnterpriseMeetingMediaGrant_queue_idx")
+}
+
+// Authenticated provider facts only. No payload, token or HR linkage.
+model EnterpriseMeetingMediaFact {
+  id String @id
+  organizationId String
+  meetingId String
+  callId String
+  roomSid String
+  userId String?
+  participantSid String?
+  eventType String
+  occurredAt DateTime
+  receivedAt DateTime @default(now())
+  @@index([organizationId, meetingId, userId, occurredAt], map: "EnterpriseMeetingMediaFact_scope_idx")
+}
+
+// Terminal provider closure is independent from the group/call cascade.
+model EnterpriseMeetingMediaRoom {
+  id String @id @default(cuid())
+  organizationId String
+  meetingId String
+  callId String
+  roomName String
+  status String @default("OPEN")
+  scheduledEndAt DateTime
+  nextCheckAt DateTime
+  closeRequestedAt DateTime?
+  providerClosedAt DateTime?
+  leaseId String?
+  leaseUntil DateTime?
+  attemptCount Int @default(0)
+  @@unique([organizationId, meetingId], map: "EnterpriseMeetingMediaRoom_scope_key")
+  @@index([status, nextCheckAt], map: "EnterpriseMeetingMediaRoom_queue_idx")
+}
+
+// Private preparation only; never included in meeting lists, invitations or AI.
+model EnterpriseMeetingDraft {
+  id String @id
+  organizationId String
+  userId String
+  payload Json
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
+  @@unique([organizationId,userId],map:"EnterpriseMeetingDraft_owner_key")
 }

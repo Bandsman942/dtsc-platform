@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { authorizedMeetingAssistantLink } from "@/lib/enterprise/meeting-assistant-context";
 import { AssistantImmersiveWorkspaceShell } from "@/components/chat/assistant-immersive-workspace-shell";
 import { EnterpriseAiWorkspace } from "@/components/enterprise/enterprise-ai-workspace";
 import { EnterpriseManufacturingWorkspace } from "@/components/enterprise/manufacturing/enterprise-manufacturing-workspace";
@@ -37,7 +38,7 @@ import { getCanonicalAiUsageLimits } from "@/lib/billing/ai-usage-limits";
 import { prisma } from "@/lib/prisma";
 import { safeHealthLegacyProjection } from "@/lib/health-legacy-projection";
 
-type Params = { params: Promise<{ moduleCode: string }> };
+type Params = { params: Promise<{ moduleCode: string }>; searchParams: Promise<{ meetingContext?: string | string[] }> };
 
 const FINANCE_ROUTE_CODES: ReadonlySet<string> = new Set([
   "FINANCE_ACCOUNTING",
@@ -61,7 +62,7 @@ const FINANCE_ROUTE_CODES: ReadonlySet<string> = new Set([
 // canAccessEnterpriseModule / requireEnterpriseMembership / organizationId_moduleCode / !enterpriseModule.isCore
 // enterpriseModule.moduleCode === "AI_ASSISTANT"
 // The executable route now uses canonical capability resolution and explicit routeKind/workspace allow-lists.
-export default async function EnterpriseModulePage({ params }: Params) {
+export default async function EnterpriseModulePage({ params, searchParams }: Params) {
   const { moduleCode: requestedModuleCode } = await params;
   // ROUTES-03: Same historical /enterprise-modules/FINANCE_* URLs, now
   // handled by the existing dynamic page. The original finance server component
@@ -100,9 +101,11 @@ export default async function EnterpriseModulePage({ params }: Params) {
   const definition = capabilities.definition;
 
   if (definition.routeKind === "AI_SERVICE") {
-    const [{ planCode }, platformPolicy] = await Promise.all([
+    const { meetingContext } = await searchParams;
+    const [{ planCode }, platformPolicy, meetingContextLink] = await Promise.all([
       getCanonicalAiUsageLimits({ userId: user.id, organizationId }),
       getAiPlatformPolicy(),
+      authorizedMeetingAssistantLink(session,organizationId,meetingContext).catch(()=>null),
     ]);
     const models = filterPlatformAllowedAiModels(listCatalogAiModelsForUi({ context: "ORGANIZATION", locale: user.locale, planCode }), platformPolicy);
     return (
@@ -113,6 +116,7 @@ export default async function EnterpriseModulePage({ params }: Params) {
             organizationName={organization.name}
             sectorCode={organization.sectorCode}
             canManage={capabilities.canManage}
+            meetingContextLink={meetingContextLink}
             models={models}
           />
         </AssistantImmersiveWorkspaceShell>

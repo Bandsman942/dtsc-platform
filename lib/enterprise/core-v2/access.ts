@@ -89,6 +89,7 @@ export function enterpriseApprovalVisibilityWhere({
   return {
     organizationId,
     archivedAt: null,
+    targetEntityType:{not:"EnterpriseMeetingMinutesVersion"}, // private dedicated review surface
     ...{ OR: [...(canSeeAll ? [{ targetEntityType: { notIn: ["EnterpriseSupplierReturnRequest","EnterpriseInventoryReturnRecoveryAssessment"] } }] : []), { requestedByUserId: userId }, { approverUserId: userId }] },
   };
 }
@@ -105,7 +106,8 @@ export function enterpriseMeetingVisibilityWhere({
   return {
     organizationId,
     archivedAt: null,
-    ...(canSeeAll ? {} : { OR: [{ organizerUserId: userId }, { participants: { some: { userId } } }] }),
+    // Existing unlinked records retain their historical manager visibility. New group-linked meetings require a personal relationship.
+    OR: [{ organizerUserId: userId }, { participants: { some: { organizationId, userId } } }, ...(canSeeAll ? [{ collaborationGroupId: null }] : [])],
   };
 }
 

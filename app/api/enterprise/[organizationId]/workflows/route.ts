@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: Params) {
   const [definitions, legacyCount, readableTypes] = await Promise.all([
     listWorkflowDefinitions(organizationId),
     access.canViewAllRuns ? prisma.enterpriseWorkflow.count({ where: { organizationId } }) : Promise.resolve(0),
-    listReadableWorkflowEntityTypes(session.userId, organizationId),
+    listReadableWorkflowEntityTypes(session.userId, organizationId,true),
   ]);
   const allowed = new Set(readableTypes);
   const visibleDefinitions = definitions.filter((item) => item.triggerEntityType ? allowed.has(item.triggerEntityType as typeof readableTypes[number]) : access.canCreateDraft);

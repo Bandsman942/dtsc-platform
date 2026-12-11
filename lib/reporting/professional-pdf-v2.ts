@@ -270,15 +270,16 @@ function assertArtifactPdfText(value: string) {
   }
 }
 
-export function renderArtifactPdfBytes(document: {title:string;revision:number;content:string}):Uint8Array {
-  assertArtifactPdfText(document.title + "\n" + document.content);
+export function renderArtifactPdfBytes(document: {title:string;revision:number;content:string;header?:string;structuredText?:boolean}):Uint8Array {
+  const header=document.header || "DTSC Platform · Studio";
+  assertArtifactPdfText(header + "\n" + document.title + "\n" + document.content);
   const pages:PdfPage[]=[];
   let page:PdfPage;
   let y=0;
   function nextPage(){
     page={width:595,height:842,commands:[]};pages.push(page);
     rect(page,0,836,595,6,hexRgb("#087EA4") as [number,number,number]);
-    mutedText(page,36,808,9,"DTSC Platform · Studio · v"+document.revision,true);
+    mutedText(page,36,808,9,header+" · v"+document.revision,true);
     line(page,36,793,559,793);
     y=770;
   }
@@ -293,8 +294,14 @@ export function renderArtifactPdfBytes(document: {title:string;revision:number;c
     }
   }
   nextPage();put(document.title,true);y-=12;
-  for(const paragraph of document.content.split(/\r\n|\r|\n/))put(paragraph);
-  pages.forEach((p,i)=>{line(p,36,30,559,30);mutedText(p,36,17,7,"DTSC Platform · Studio");mutedText(p,490,17,7,"Page "+(i+1)+"/"+pages.length);});
+  for(const paragraph of document.content.split(/\r\n|\r|\n/)){
+    // Optional, conservative heading/full-line bold. Other marks stay literal
+    // instead of dropping words or interpreting raw HTML. Legacy exports unchanged.
+    const heading=document.structuredText?/^#{1,3} ([^#*\\]+)$/.exec(paragraph):null;
+    const bold=document.structuredText?/^\*\*([^*\\]+)\*\*$/.exec(paragraph):null;
+    if(heading||bold)put((heading||bold)![1],true);else put(paragraph);
+  }
+  pages.forEach((p,i)=>{line(p,36,30,559,30);mutedText(p,36,17,7,header);mutedText(p,490,17,7,"Page "+(i+1)+"/"+pages.length);});
   return serializePages(pages);
 }
 

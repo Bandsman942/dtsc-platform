@@ -1,3 +1,160 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 36 candidat)
+
+- Reprise autorisée des revues exactes bloquées et clôture des circuits supplantés par le worker commun, reçus historiques préservés ; QA PostgreSQL renforcée et contrats historiques #814/#863 adaptés sans supprimer les neuf parcours manuels. Certification requise.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (points 34–35 candidats)
+
+- Circuit de revue indépendante versionnée, modèle et interface dédiés, QA moteur réel ajoutée. Certification requise.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 33 candidat)
+
+- Fondation de la revue versionnée : politique figée, preuve d'approbation exacte et indépendante avant publication; contrat testé par reçus synthétiques. Source workflow non activée à ce stade.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 32 candidat)
+
+- Vérification transversale de la visibilité des réunions dans Workflows et Validations, avant projection et décisions ; QA de non-invité.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 31 candidat)
+
+- Vérification consultative des conflits de toute la série, mêmes règles civiles que la création, résultats par occurrence et limites dédiées ; QA de confidentialité et deuxième occurrence.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 30 candidat)
+
+- Références privées Studio à une version enregistrée, accès revérifié et aperçu explicite sans copie ou partage ; migration additive, QA et recette requises.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 29 candidat)
+
+- Correction de la fixture CI d'invitation ; passerelle IA contextualisée avec droits et demandes explicites, contrôle média au retour/reconnexion. Aucun envoi ou publication automatique, aucune activation production ; CI et recette requises.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 28 candidat)
+
+- Contexte IA par lien exact, métadonnées de documents liées opt-in et confidentialité ; tests ciblés, CI requise.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 27 candidat)
+
+- Documents ERP contextuels, prédicat de détail partagé et ACL réunion lors de la création de lien ; QA de confidentialité, CI à certifier.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 26 candidat)
+
+- Main levée et synchronisation éphémère entre participants connectés, état du microphone audio issu du SDK, erreurs FR/EN, contrôles statiques et documentation ; aucune activation média production ni preuve Cloud réelle.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 24 complément)
+
+- Coordination ERP dans le host persistant, roster technique LiveKit, chat audio éphémère, noms invités scoped et réponses sans cache. Aucun média production activé, CI et recette requises.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 24 candidat)
+
+- Éditeur visuel restreint et aperçu des versions structurées, format canonique explicite, export partiellement formaté ; migration additive et QA. Correction CI préalable sur le prédicat de test et type nullable. Certification requise.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 23 complément)
+
+- Suivi des demandes et validations liées, états canoniques en lecture seule dans la coordination et l'IA avec droits indépendants et limites explicites. QA et documentation ; CI requise.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 23 candidat)
+
+- Brouillon de préparation privé persistant, reprise et suppression, consommation transactionnelle avec la programmation simple/récurrente. Migration additive et QA ciblée ; certification requise.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 22 complément)
+
+- Demande interne de suivi en brouillon à partir d'une décision, contrôle transactionnel des droits et protection des doublons sur le parcours dédié. CI à certifier.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 22 candidat)
+
+- Correction i18n TypeScript des délais de rappel, programmation rapide et duplication de préparation sans invitations copiées. CI à certifier.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 21 complément)
+
+- Cron des rappels explicitement opt-in, correction de la fenêtre de rappel dû et confinement du worker média au tenant de recette ; aucun changement de configuration en production.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 21 candidat)
+
+- Correction du contrat QA obsolète en conservant le refus d'émission média production ; rappels facultatifs dans EnterpriseWorkReminder et dispatch interne idempotent. Migration additive, tests ciblés et CI à certifier.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 20 candidat)
+
+- Fermeture globale durable du média après retrait attesté des identités ; vérification fournisseur de l'absence, reprise des échecs et migration additive. Aucun appel réel certifié ni activation production.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 19 candidat)
+
+- Raccordement HTTP média uniquement en recette isolée, host persistant audio/vidéo en mémoire, vérification continue et révocation des admissions ; correction du grant DeleteRoom. CI et vraie recette fournisseur encore requises.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 18 candidat)
+
+- Faits techniques de connexion sur webhook signé, déduplication et projection d'intervalles sans présence synthétique. Rapport scoped organisateur/participant et locales FR/EN ; migration additive, aucune activation fournisseur.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 17 candidat)
+
+- Contrat interne de grant média court et révocation durable sous contrôle du tenant, retries fournisseur avec lease, préparation du worker interne distinct. Aucun média activé ; tests synthétiques et migration à certifier.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 16 candidat)
+
+- Récurrence finie quotidienne, hebdomadaire ou mensuelle, transaction unique, idempotence et conversion de fuseau sans glissement silencieux. Migration additive et QA ciblée ; certification en attente.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 15 candidat)
+
+- Recherche IA littérale et contexte écrit explicitement demandé, sources et droits filtrés ; modèles textuels de compte rendu FR/EN, compteur et conservation du texte. QA DB et documentation ; certification du nouveau SHA en attente.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 14 candidat)
+
+- Contrôle serveur LiveKit Cloud limité à la salle et refus des erreurs de révocation ; aucune activation média. Autorité de l'organisateur vérifiée en transaction, RSVP préservés, tâche issue de décision liée atomiquement. QA et documentation renforcées.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 13 candidat)
+
+- Consolidation du transport HTTP des notes personnelles dans la coordination, sans affaiblir la limite de routes. Replay durable et contrôle de collision des sauvegardes/publications de comptes rendus. Migration additive et QA renforcée ; certification en attente.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 12 candidat)
+
+- Suivi des tâches liées : contrôle du module et des droits de lecture objet, statut et échéance dans le panneau commun et projection IA bornée sans identifiants. Contrôle transactionnel de liaison/retrait et QA renforcée. Certification en attente.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 11 candidat)
+
+- Notes personnelles séparées des comptes rendus, privées par auteur, garde de révision et accès ERP/groupe. Retrait explicite de demande d'admission en attente. Migration additive, QA PostgreSQL et navigateur renforcées ; certification en attente.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 10 candidat)
+
+- Assistant de créneaux : indisponibilités déclarées visibles, ACL calendrier, fuseau de l'entreprise, récurrence bornée, statut prudent et interface FR/EN. QA renforcée. Certification en attente.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 9 candidat)
+
+- Notifications de réunion neutres et bilingues, destinataires actifs invités, persistance transactionnelle avec l'outbox Push et clés déterministes. Aucun envoi de brouillon. Audit des exports publiés. QA PostgreSQL renforcée ; certification et média effectif toujours en attente.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 8 candidat)
+
+- Salle d'attente : la file de modération ne contient que les demandes en attente ; réouverture explicite après rétablissement de l'éligibilité, sans rouvrir un refus de modération. QA PostgreSQL étendue. Média non activé, certification en attente.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 7 candidat)
+
+- Secrétaire et coorganisateur : rédaction de brouillons et modération de la salle selon les droits délégués, sans élévation des permissions.
+- Exports Word/PDF des versions publiées, préparation des prochaines réunions par l'assistant entreprise et conflits de calendrier visibles. Tests de confidentialité et de non-régression étendus. Candidat non livré, média natif non activé.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 6 candidat)
+
+- Réaffectation contrôlée d'une réunion programmée à un groupe existant ou nouveau groupe privé, avant ouverture de la salle. Réinitialisation des invitations et traçabilité. Test historique de vérité des releases isolé du budget de contexte sans altérer les preuves archivées. Certification en attente.
+
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 5 candidat)
+
+- Historique consultable et protection des comptes rendus contre les modifications concurrentes ; correctif du faux positif du contrat i18n historique, sans baisse des seuils. Tests et certification en cours, pas de release.
+
+## 2026-12-11 — v1.29.0 — Meetings & Collaboration #1270 (point 4 candidat)
+
+- Correctifs TypeScript multilingues ; contrôle des conflits ERP visibles avant programmation, sans divulguer les titres de réunion ; préparation locale caméra/micro dans la salle d'attente. QA renforcée, aucune activation média ni release.
+
+## 2026-12-11 — v1.29.0 — Meetings & Collaboration #1270 (point 2 candidat)
+
+- Convergence ERP/Collaboration : groupe obligatoire API et action IA confirmée, création/replay transactionnel, programmation depuis le groupe, filtres RSVP et en cours, indicateurs agrégés, modes de conférence distincts.
+- Coordination partagée : versions publiées canoniques lues et rédigées sur les deux surfaces, confidentialité des brouillons, publication sérialisée et déduplication de la dernière demande identique.
+- Salles ERP natives distinctes, réservation interne transactionnelle, exclusion des routes et flux historiques ; connexion et révocation média non activées. QA PostgreSQL ajoutée ; pas de release, fusion, déploiement ni OWNER_E2E.
+
+## 2026-12-11 — v1.29.0 — Meetings & Collaboration 2.0 #1270 (candidat)
+
+- Première intégration ERP/groupe : sélection des groupes internes gérés ou création privée avec invitations en attente ; migration additive. Réponse individuelle aux invitations, liens profonds, présences déclarées explicitement, registre de groupe et projection des comptes rendus publiés. Garde atomique de connexion aux appels existants.
+- Périmètre incomplet, aucune fusion ni release ; contrôles DB, CI, navigateur et OWNER_E2E requis. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
+## 2026-12-11 — Meetings & Collaboration 2.0 #1270 (candidat non livré)
+
+- Première tranche : le lecteur IA ne restitue que le dernier compte rendu publié et daté, sans exposer le champ de compatibilité pouvant contenir un brouillon. Les anciennes réunions sans version publiée ne sont pas modifiées ; le compte rendu est indisponible à l'IA.
+- Huit lots restant à certifier, aucun changement UI, migration, entitlement ou déploiement. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
 ## 2026-12-11 — v1.28.3 — Hotfix #1268 (candidat)
 
 - Contacts acceptés : conversation directe privée canonique globale, sans modifier les groupes internes.

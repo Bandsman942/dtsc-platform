@@ -1,5 +1,5 @@
 import { buildAiToolIdempotencyScopeKey, hashAiToolArguments } from "@/lib/ai/tools/security";
-import {getOrganizationEntitlements} from "@/lib/billing/entitlements";
+import {canUseFeature,getOrganizationEntitlements} from "@/lib/billing/entitlements";
 import {resolveEnterpriseModuleCapabilities,resolveEnterpriseActionTransactionAccess} from "@/lib/enterprise/module-access";
 import { Prisma } from "@prisma/client";
 import type { AiToolRuntimeContext } from "@/lib/ai/tools/types";
@@ -42,6 +42,7 @@ async function actionOrganization(code: EnterpriseActionCode, context: AiToolRun
     session: context.session, organizationId, moduleCode: enterpriseActionModules[code], action: "submit",
   });
   if (!access?.canCreate) throw new Error("ENTERPRISE_ACTION_CREATE_DENIED");
+  if (code === "ERP_MEETING_CREATE" && !(await canUseFeature(organizationId, "collaborators")).allowed) throw new Error("ENTERPRISE_ACTION_CREATE_DENIED");
   return organizationId;
 }
 
@@ -77,7 +78,7 @@ async function applyEnterpriseActionInTransaction(tx: Prisma.TransactionClient, 
     }
     if(code==="ERP_MEETING_CREATE"){
       const input=enterpriseActionInputs.ERP_MEETING_CREATE.parse(args);
-      const row=await createEnterpriseMeetingInTransaction(tx,organizationId,context.userId,{title:input.title,agenda:input.description,startAt:new Date(input.startAt),endAt:new Date(input.endAt),locationMode:"PHYSICAL",physicalLocation:input.physicalLocation,participants:[]});
+      const row=await createEnterpriseMeetingInTransaction(tx,organizationId,context.userId,{title:input.title,agenda:input.description,startAt:new Date(input.startAt),endAt:new Date(input.endAt),locationMode:"PHYSICAL",physicalLocation:input.physicalLocation,newGroupName:input.newGroupName,participants:[]});
       return enterpriseActionOutput.parse({entityType:"EnterpriseMeeting",entityId:row.id,status:row.status,revision:row.revision});
     }
     if(code==="ERP_CRM_PROSPECT_CREATE"){

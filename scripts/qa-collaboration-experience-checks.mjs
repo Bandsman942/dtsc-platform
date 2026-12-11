@@ -24,6 +24,9 @@ const presenceJournalRoute = read("app/api/collaborators/groups/[id]/presence-jo
 const meetingJoinRoute = read("app/api/collaborators/meeting-links/[id]/join/route.ts");
 const meetingMinutesRoute = read("app/api/collaborators/calls/[id]/minutes/route.ts");
 const callEndRoute = read("app/api/collaborators/calls/[id]/end/route.ts");
+const callJoinRoute1270 = read("app/api/collaborators/calls/[id]/join/route.ts");
+assert(callJoinRoute1270.includes('status: { in: ["RINGING", "ACTIVE"] }') && callJoinRoute1270.includes("claimed.count !== 1"), "Call join must atomically refuse terminal states");
+assert(callJoinRoute1270.indexOf("if (!eventId)") < callJoinRoute1270.indexOf("const token = generateLiveKitParticipantToken("), "No token may be generated for an unclaimed call");
 const readInfoRoute = read("app/api/collaborators/messages/[id]/reads/route.ts");
 const experienceRoute = read("app/api/collaborators/groups/experience/route.ts");
 const photoRoute = read("app/api/collaborators/groups/[id]/profile-photo/route.ts");
@@ -109,7 +112,14 @@ assert(readInfoRoute.includes('orderBy: { readAt: "desc" }') && readInfoRoute.in
 assert(workspace.includes("readAt: string") && workspace.includes("formatUserDateTime(item.readAt"), "Message info UI must preserve and render readAt instead of dropping it");
 assert(workspace.includes("OnlineBadge") && workspace.includes("isOnline(item.user.lastSeenAt)"), "Message info UI must show online/offline state");
 
-// Scheduled COO meeting links and minutes must reuse the existing meeting/call/minutes sources.
+// Historical scheduled COO meetings retain their own messages and minutes. ERP meetings use separate canonical, private group panels.
+const erpMeetingRegister = read("components/collaborators/group-meeting-register.tsx");
+const erpLobby = read("lib/enterprise/core-v2/meeting-lobby.ts");
+assert(workspace.includes("GroupMeetingRegister") && erpMeetingRegister.includes("MeetingInvitationActions") && erpMeetingRegister.includes("MeetingLobbyPanel") && erpMeetingRegister.includes("MeetingCoordinationPanel"), "ERP meeting actions must be wired through the shared group register, not the COO-only message component");
+assert(erpLobby.includes("mediaEnabled: meetingMediaAcceptanceEnabled(organizationId)") && !erpLobby.includes("generateLiveKitParticipantToken") && !erpLobby.includes("prepareNativeMeetingMedia"), "ERP lobby must not bypass media activation gates");
+const erpMediaRoute=read("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts");
+assert(erpMediaRoute.indexOf("if(!meetingMediaAcceptanceEnabled(organizationId))")<erpMediaRoute.indexOf("await prepareNativeMeetingMedia(scope)")&&erpMediaRoute.includes("MEETING_MEDIA_DISABLED")&&erpMediaRoute.includes("private, no-store"),"Sandbox gate must precede token issuance");
+assert(callEndRoute.includes("call.enterpriseMeetingId") && meetingMinutesRoute.includes("call.enterpriseMeetingId") && callJoinRoute1270.includes("call.enterpriseMeetingId"), "Legacy COO endpoints must exclude private ERP calls");
 assert(meetingLinks.includes("CooMeetingLinkSource") && meetingLinks.includes('messageType: "MEETING_LINK"'), "Meeting helper must materialize a scheduled link as a real group message");
 assert(meetingLinks.includes("availableFrom") && meetingLinks.includes("meetingLinkCanJoin"), "Scheduled meeting links must be time-gated server-side");
 assert(messagesRoute.includes("syncCooMeetingLink") && messagesRoute.includes("meetingFollowUp"), "Conversation loading must self-heal scheduled meeting messages and expose follow-up metadata");
@@ -186,3 +196,17 @@ assert(vercel.includes('"*": false'), "Feature branch Vercel deployments must st
 assert(vercel.includes("ignoreCommand"), "Vercel preview ignoreCommand must remain configured");
 
 console.log("Collaboration immersive scroll, contact rail/profile, contextual AI agent, messenger polish, presence journal, read info, meetings and voice QA passed.");
+
+// #1270 provider controls are server-scoped and not enabled as a lobby token path.
+const erpProviderControl = read("lib/livekit-service.ts");
+assert(erpProviderControl.includes("controlLiveKitMeetingRoom") && erpProviderControl.includes("revoke_token_ts") && erpProviderControl.includes("roomAdmin: true") && erpProviderControl.includes("redirect: \"error\"") && erpProviderControl.includes("MEETING_PROVIDER_CONTROL_FAILED"), "ERP provider control must remain bounded and fail closed");
+
+const meetingMediaGrant=read("lib/enterprise/core-v2/meeting-media-grants.ts");
+assert(meetingMediaGrant.includes("ttlSeconds:ttl")&&meetingMediaGrant.includes("REVOKE_PENDING")&&meetingMediaGrant.includes("providerConfirmedAt")&&meetingMediaGrant.includes("reserveNativeMeetingRoomInTransaction"),"Media candidate must use scoped admission and durable provider acknowledgement");
+assert(meetingMediaGrant.includes('env.VERCEL_ENV!=="production"')&&meetingMediaGrant.includes("MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID")&&meetingMediaGrant.includes("MEETING_MEDIA_WORKER_ENABLED")&&meetingMediaGrant.includes("MEETING_MEDIA_WEBHOOK_ENABLED"),"Production token issuance must remain disabled until live acceptance");
+const persistentErp=read("components/calls/persistent-erp-meeting.tsx");
+assert(persistentErp.includes("MEDIA_CHECK")&&persistentErp.includes("onDisconnected={close}")&&!persistentErp.includes("sessionStorage")&&!persistentErp.includes("localStorage"),"ERP media must fail closed and keep credentials only in memory");
+
+assert(meetingMediaGrant.includes("reconcileClosedMediaRooms")&&meetingMediaGrant.includes('status:{not:"REVOKED"}')&&meetingMediaGrant.includes('action:"VERIFY_ABSENT"')&&meetingMediaGrant.includes("providerClosedAt"),"Terminal closure must wait for confirmed participant cutoffs and provider evidence");
+
+assert(persistentErp.includes("useParticipants")&&persistentErp.includes("<Chat/>")&&persistentErp.includes("MeetingCoordinationPanel")&&persistentErp.includes("coordinationOpened")&&persistentErp.includes("data-meeting-call-coordination"),"Persistent meeting call must reuse its room and authorized coordination without remounting on tab change");

@@ -8,6 +8,7 @@ export async function expireMissedCollaborationCalls(groupIds?: string[]) {
   const calls = await prisma.collaborationGroupCall.findMany({
     where: {
       status: "RINGING",
+      enterpriseMeetingId: null,
       ringExpiresAt: { lte: now },
       ...(groupIds?.length ? { groupId: { in: groupIds } } : {}),
     },

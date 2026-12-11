@@ -42,3 +42,14 @@ export function requestPersistentCallRestore() {
     window.dispatchEvent(new Event(PERSISTENT_CALL_RESTORE_EVENT));
   }
 }
+
+export const PERSISTENT_ERP_MEETING_EVENT="dtsc:persistent-erp-meeting";
+export type PersistentErpMeetingRequest={organizationId:string;meetingId:string;locale?:string|null;resolve:()=>void;reject:(reason?:unknown)=>void};
+export function requestPersistentErpMeeting(organizationId:string,meetingId:string,locale?:string|null){
+  return new Promise<void>((resolve,reject)=>{
+    let settled=false;
+    const timeout=window.setTimeout(()=>finish(()=>reject(new Error("MEETING_MEDIA_UNAVAILABLE"))),20000);
+    function finish(callback:()=>void){if(settled)return;settled=true;window.clearTimeout(timeout);callback();}
+    window.dispatchEvent(new CustomEvent<PersistentErpMeetingRequest>(PERSISTENT_ERP_MEETING_EVENT,{detail:{organizationId,meetingId,locale,resolve:()=>finish(resolve),reject:reason=>finish(()=>reject(reason))}}));
+  });
+}

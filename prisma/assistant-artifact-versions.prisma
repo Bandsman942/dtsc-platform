@@ -12,6 +12,23 @@ model AssistantArtifactVersion {
   personalMessage     Message?             @relation(fields: [personalMessageId], references: [id], onDelete: Cascade)
   enterpriseMessage   EnterpriseAiMessage? @relation(fields: [enterpriseMessageId], references: [id], onDelete: Cascade)
 
+  meetingReferences EnterpriseMeetingStudioReference[]
+
   @@unique([personalMessageId, revision])
   @@unique([enterpriseMessageId, revision])
+}
+
+// Private pointer to an exact saved Studio revision, never a shared document.
+model EnterpriseMeetingStudioReference {
+  organizationId    String
+  meetingId         String
+  userId            String
+  artifactVersionId String
+  createdAt         DateTime @default(now())
+  meeting           EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  artifactVersion   AssistantArtifactVersion @relation(fields: [artifactVersionId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, meetingId, userId, artifactVersionId], map: "MeetingStudioReference_pkey")
+  @@index([artifactVersionId], map: "MeetingStudioReference_artifact_idx")
+  @@index([meetingId], map: "MeetingStudioReference_meeting_idx")
 }

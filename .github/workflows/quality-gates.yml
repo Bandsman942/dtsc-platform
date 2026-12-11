@@ -105,6 +105,8 @@ jobs:
         run: node scripts/qa-assistant-scope-1246-postgres.mjs
       - name: Hotfix 1252 atomic action PostgreSQL integration
         run: node scripts/qa-assistant-atomic-postgres-1252.mjs
+      - name: Meetings #1270 native room PostgreSQL integration
+        run: node scripts/qa-meetings-native-room-1270.mjs
       - name: Hotfix 1252 draft recovery PostgreSQL integration
         run: node --experimental-strip-types scripts/qa-assistant-artifact-draft-postgres-1252.mjs
       - name: Workflow ERP contracts PostgreSQL integration
@@ -641,6 +643,8 @@ jobs:
             http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Hotfix 1252 authenticated assistant safety acceptance
         run: pnpm exec playwright test tests/e2e/issue-1252-assistant-safety.spec.mjs
+      - name: Meetings 1270 authenticated lobby acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1270-meeting-lobby.spec.mjs --browser=chromium --workers=1
       - name: Hotfix 1244 persisted rich response browser acceptance
         run: pnpm exec playwright test tests/e2e/issue-1244-rich-response.spec.mjs
       - name: Reset isolated Redis before Authenticated ERP browser acceptance

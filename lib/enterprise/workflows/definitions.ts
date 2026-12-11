@@ -91,7 +91,7 @@ export async function createWorkflowFromTemplate(organizationId: string, actorUs
     triggerType: "DOMAIN_EVENT",
     triggerEntityType: template.triggerEntityType,
     triggerEventType: template.triggerEventType,
-    allowManualStart: true,
+    allowManualStart: template.triggerEntityType!=="EnterpriseMeetingMinutesVersion",
     singleActiveRun: true,
   });
   const version = definition.versions[0];

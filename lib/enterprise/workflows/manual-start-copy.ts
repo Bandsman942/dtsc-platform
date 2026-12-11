@@ -6,6 +6,7 @@ const entityLabels: Record<string, readonly [string, string]> = {
   EnterpriseTask: ["Tâche", "Task"],
   EnterpriseRequest: ["Demande", "Request"],
   EnterpriseMeeting: ["Réunion", "Meeting"],
+  EnterpriseMeetingMinutesVersion: ["Version du compte rendu", "Meeting minutes revision"],
   EnterprisePurchase: ["Achat", "Purchase"],
   EnterpriseBudget: ["Budget", "Budget"],
   EnterpriseExpense: ["Dépense", "Expense"],

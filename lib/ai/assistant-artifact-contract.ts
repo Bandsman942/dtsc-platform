@@ -110,8 +110,8 @@ export function artifactGraphicSvg(version:ArtifactVersion,input:ArtifactGraphic
 /** Native editable Word runs for the Studio's simple Markdown controls.
  * Fenced content and unsupported syntax remain literal; no external relationships,
  * fields, embedded HTML, macros or model-generated XML. */
-export function artifactDocxEntries(version:ArtifactVersion) {
-  assertArtifactXmlText(version.title);assertArtifactXmlText(version.content);
+export function artifactDocxEntries(version:ArtifactVersion, options?: { literalText?: boolean; header?: string }) {
+  assertArtifactXmlText(version.title);assertArtifactXmlText(version.content);if(options?.header)assertArtifactXmlText(options.header);
   const run=(value:string,props="")=>'<w:r>'+(props?'<w:rPr>'+props+'</w:rPr>':'')+value.split("\t").map((part,index)=>(index?'<w:tab/>':'')+'<w:t xml:space="preserve">'+artifactXml(part)+'</w:t>').join("")+'</w:r>';
   const paragraph=(runs:string,props="",numbering="")=>'<w:p><w:pPr>'+numbering+'<w:spacing w:after="80"/>'+props+'</w:pPr>'+runs+'</w:p>';
   // Only simple, non-nested emphasis from the existing Studio controls.
@@ -135,6 +135,7 @@ export function artifactDocxEntries(version:ArtifactVersion) {
   let fence:{marker:string;length:number}|null=null;
   let hasBullets=false;
   const body=version.content.split(/\r\n|\r|\n/).map(line=>{
+    if(options?.literalText)return paragraph(run(line));
     const marker=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
     if(fence){
       if(marker&&marker[1][0]===fence.marker&&marker[1].length>=fence.length&&!marker[2].trim())fence=null;
@@ -153,7 +154,7 @@ export function artifactDocxEntries(version:ArtifactVersion) {
     if(bullet){hasBullets=true;return paragraph(inline(bullet[1]),"",'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>');}
     return paragraph(inline(line));
   }).join("");
-  const paragraphs=paragraph(run(version.title,'<w:b/><w:sz w:val="32"/>'))+paragraph(run("DTSC Platform · v"+version.revision))+body;
+  const paragraphs=paragraph(run(version.title,'<w:b/><w:sz w:val="32"/>'))+paragraph(run((options?.header || "DTSC Platform")+" · v"+version.revision))+body;
   const entries=[
     {name:"[Content_Types].xml",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'+(hasBullets?'<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>':'')+'</Types>'},
     {name:"_rels/.rels",content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},

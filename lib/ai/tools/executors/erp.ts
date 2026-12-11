@@ -1,3 +1,6 @@
+import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
+import { readMeetingContext } from "@/lib/enterprise/core-v2/meeting-ai-context";
+import { loadVisibleMeetingFollowUps,loadVisibleMeetingRequestFollowUps } from "@/lib/enterprise/core-v2/meeting-follow-ups";
 import { Prisma } from "@prisma/client";
 import type { AiToolExecutor, AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import {
@@ -30,7 +33,7 @@ import { civilMidnightUtc, followingCivilDate } from "@/lib/enterprise/retail/ci
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 import { readRetailFinancialTrace } from "@/lib/enterprise/retail/financial-drilldown";
 
-type ErpReadArgs = { periodDays?: number; limit?: number; siteId?: string; currencyCode?: string; from?: string; to?: string; metric?: RetailAiTraceMetric };
+type ErpReadArgs = { periodDays?: number; limit?: number; siteId?: string; currencyCode?: string; from?: string; to?: string; metric?: RetailAiTraceMetric; search?: string; meetingLink?: string; includeWrittenExchanges?: boolean; includeLinkedDocuments?: boolean };
 type ErpReadResult = {
   toolName: ErpAiReadToolCode;
   label: string;
@@ -143,24 +146,79 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
   if (!access) throw new Error("MEETINGS_ACCESS_DENIED");
   const visibility = enterpriseMeetingVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start, end } = windowFor(args);
-  const items = await prisma.enterpriseMeeting.findMany({
-    where: { ...visibility, startAt: { gte: start, lte: end } },
-    orderBy: { startAt: "desc" },
-    take: limit,
-    select: {
-      title: true,
-      agenda: true,
-      startAt: true,
-      endAt: true,
-      status: true,
-      locationMode: true,
-      physicalLocation: true,
-      minutes: true,
-      decisions: { orderBy: { decidedAt: "desc" }, take: 8, select: { title: true, description: true, decidedAt: true } },
-    },
-  });
-  const upcoming = await prisma.enterpriseMeeting.count({ where: { ...visibility, status: "SCHEDULED", startAt: { gte: new Date() } } });
-  return output(toolName, items.length, `${items.length} réunion(s) dans la période; ${upcoming} réunion(s) sont planifiées à venir.`, { upcoming, items });
+  const taskAccess = await getEnterpriseCoreV2Access({ session: context.session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
+  if (args.search || args.meetingLink) {
+    const [requestAccess,approvalAccess,documentAccess]=await Promise.all([getEnterpriseCoreV2Access({session:context.session,organizationId,moduleCode:"INTERNAL_REQUESTS",action:"read"}),getEnterpriseCoreV2Access({session:context.session,organizationId,moduleCode:"VALIDATIONS",action:"read"}),args.includeLinkedDocuments ? getEnterpriseProcurementAccess({session:context.session,organizationId,moduleCode:"DOCUMENTS",action:"read"}) : Promise.resolve(null)]);
+    const result = await prisma.$transaction(async tx => {
+      const { meetingIds, ...projection } = await readMeetingContext(tx, { organizationId, userId: context.userId, canSeeAll: access.canSeeAll, search: args.search, meetingLink: args.meetingLink, includeWrittenExchanges: args.includeWrittenExchanges === true, includeLinkedDocuments: args.includeLinkedDocuments === true, documentAccess: { canRead: Boolean(documentAccess), canManage: documentAccess?.canManage === true }, limit });
+      const followUps = projection.detail ? await loadVisibleMeetingFollowUps(tx, { organizationId, userId: context.userId, meetingIds, access: { canRead: Boolean(taskAccess), canSeeAll: taskAccess?.canSeeAll === true } }) : null;
+      const requests=projection.detail&&meetingIds.length===1?await loadVisibleMeetingRequestFollowUps(tx,{organizationId,meetingId:meetingIds[0],userId:context.userId,requestAccess:{canRead:Boolean(requestAccess),canSeeAll:requestAccess?.canSeeAll===true},approvalAccess:{canRead:Boolean(approvalAccess),canSeeAll:approvalAccess?.canSeeAll===true}}):null;
+      return { ...projection, followUpTasks: taskAccess && followUps ? followUps.actions.slice(0, 8).map(action => action.task) : null, followUpTasksTruncated: Boolean(followUps && (followUps.truncated || followUps.actions.length > 8)),followUpRequests:requests?requests.rows.slice(0,8).map(({id:requestId,approvals,...request})=>({...request,sourceLink:workCoordinationDeepLink("REQUEST",requestId),approvals:approvals?.slice(0,5).map(({id:approvalId,...approval})=>({...approval,sourceLink:workCoordinationDeepLink("APPROVAL",approvalId)}))??null,approvalsTruncated:Boolean(approvals&&approvals.length>5)||requests.approvalsTruncated})):null,followUpRequestsTruncated:Boolean(requests&&(requests.truncated||requests.rows.length>8)) };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    return output(toolName, result.matches.length, result.ambiguous ? "Plusieurs réunions autorisées correspondent au titre ; choisissez le lien exact avant de synthétiser les échanges." : result.detail ? "Contexte autorisé de la réunion ; les suggestions restent à valider par un humain." : "Aucune réunion autorisée ne correspond au titre.", result);
+  }
+  const { items, upcoming, upcomingItems, followUpsTruncated } = await prisma.$transaction(async (tx) => {
+    const meetings = await tx.enterpriseMeeting.findMany({
+      where: { ...visibility, startAt: { gte: start, lte: end } },
+      orderBy: [{ startAt: "desc" }, { id: "desc" }],
+      take: limit,
+      select: {
+        id: true,
+        title: true,
+        agenda: true,
+        startAt: true,
+        endAt: true,
+        status: true,
+        locationMode: true,
+        physicalLocation: true,
+        decisions: { where: { organizationId }, orderBy: { decidedAt: "desc" }, take: 8, select: { title: true, description: true, decidedAt: true } },
+      },
+    });
+    // Upcoming preparation must contain actual authorized meetings, not just
+    // a count. Keep historical results and future results separately bounded.
+    const future = await tx.enterpriseMeeting.findMany({
+      where: { ...visibility, status: "SCHEDULED", startAt: { gte: end } },
+      orderBy: [{ startAt: "asc" }, { id: "asc" }],
+      take: Math.min(limit, 10),
+      select: { id: true, title: true, agenda: true, startAt: true, endAt: true, status: true, locationMode: true, physicalLocation: true, participants: { where: { organizationId }, select: { responseStatus: true } } },
+    });
+    const futureAgenda = await Promise.all(future.map(meeting => tx.enterpriseMeetingAgendaItem.findMany({
+      where: { organizationId, meetingId: meeting.id }, orderBy: [{ position: "asc" }, { id: "asc" }], take: 12,
+      select: { title: true, description: true, status: true, durationMinutes: true },
+    })));
+    const followUps = await loadVisibleMeetingFollowUps(tx, { organizationId, userId: context.userId, meetingIds: [...meetings.map(meeting => meeting.id), ...future.map(meeting => meeting.id)], access: { canRead: Boolean(taskAccess), canSeeAll: taskAccess?.canSeeAll === true } });
+    const followUpProjection = (meetingId: string) => {
+      const visible = followUps.actions.filter(action => action.meetingId === meetingId);
+      return { followUpTasks: taskAccess ? visible.slice(0, 8).map(action => action.task) : null, followUpTasksTruncated: Boolean(taskAccess && (followUps.truncated || visible.length > 8)) };
+    };
+    const upcomingItems = future.map((meeting, index) => ({
+      ...followUpProjection(meeting.id),
+      title: meeting.title, agenda: meeting.agenda, startAt: meeting.startAt, endAt: meeting.endAt,
+      status: meeting.status, locationMode: meeting.locationMode, physicalLocation: meeting.physicalLocation,
+      structuredAgenda: futureAgenda[index], agendaLimit: 12,
+      responses: Object.fromEntries(["INVITED", "ACCEPTED", "DECLINED", "TENTATIVE"].map(status => [status, meeting.participants.filter(participant => participant.responseStatus === status).length])),
+    }));
+    // The compatibility field on EnterpriseMeeting can contain an unpublished draft.
+    // Resolve the latest published version only, within the visible meeting IDs.
+    const latest = meetings.length ? await tx.enterpriseMeetingMinutesVersion.groupBy({
+      by: ["meetingId"],
+      where: { organizationId, meetingId: { in: meetings.map((meeting) => meeting.id) }, status: "PUBLISHED", publishedAt: { not: null } },
+      _max: { versionNumber: true },
+    }) : [];
+    const keys = latest.flatMap((item) => item._max.versionNumber === null
+      ? []
+      : [{ meetingId: item.meetingId, versionNumber: item._max.versionNumber }]);
+    const published = keys.length ? await tx.enterpriseMeetingMinutesVersion.findMany({
+      where: { organizationId, status: "PUBLISHED", publishedAt: { not: null }, OR: keys },
+      select: { meetingId: true, content: true },
+      take: keys.length,
+    }) : [];
+    const minutesByMeeting = new Map(published.map((version) => [version.meetingId, version.content]));
+    const items = meetings.map(({ id, ...meeting }) => ({ ...meeting, minutes: minutesByMeeting.get(id) ?? null, ...followUpProjection(id) }));
+    const upcoming = await tx.enterpriseMeeting.count({ where: { ...visibility, status: "SCHEDULED", startAt: { gte: end } } });
+    return { items, upcoming, upcomingItems, followUpsTruncated: followUps.truncated };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  return output(toolName, items.length + upcomingItems.length, `${items.length} réunion(s) dans la période; ${upcoming} réunion(s) sont planifiées à venir.`, { upcoming, items, upcomingItems, upcomingItemsLimit: Math.min(limit, 10), upcomingItemsTruncated: upcoming > upcomingItems.length, followUpTasksAccess: Boolean(taskAccess), followUpsTruncated });
 }
 
 async function workflows(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {

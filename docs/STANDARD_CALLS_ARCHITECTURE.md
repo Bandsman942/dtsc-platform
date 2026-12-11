@@ -19,3 +19,48 @@ La topologie STUN/TURN est fournie par le déploiement LiveKit configuré. L’a
 ## Appels de groupe
 
 Ils utilisent la même salle et le même modèle de participants. Ils ne sont présentés que lorsque le fournisseur est configuré. La capacité maximale reste celle du plan et du fournisseur ; elle doit être surveillée en Production.
+
+## Candidat #1270 — garde de concurrence avant convergence ERP
+
+La connexion à un appel existant revendique atomiquement un état RINGING/ACTIVE avant d'inscrire la participation et d'émettre le token. Un appel passé à un état terminal entre la lecture et la mutation renvoie 409 sans réactivation. Le premier acceptedAt est conservé. Cette garde ne remplace pas les futurs contrôles d'invitation ERP, de révocation média et de fenêtre horaire. QA concurrence réelle et non-régression à exécuter ; aucun nouveau mode de réunion natif n'est encore activé.
+
+## #1270 — salles ERP candidates, non activées
+
+`CollaborationGroupCall.enterpriseMeetingId` identifie au plus une salle par occurrence ERP et ne coexiste pas avec le meetingId COO. La réservation interne sérialise les admissions par verrou de la réunion et vérifie contexte tenant, membre actif, droits module, abonnement, groupe, invitation personnelle non refusée, fenêtre [début, fin[ et hôte initial. Aucun participant n'est marqué présent lors de la réservation. Les flux Redis/DB, listes et routes historiques ignorent ces appels ERP ; aucun token n'est émis par ce service et aucune route native n'est activée. L'activation requiert encore le cycle de vie LiveKit, la révocation effective de média, l'interface persistante, et les tests réels.
+
+## #1270 — admission en salle d'attente
+
+Le modèle EnterpriseMeetingLobbyEntry conserve WAITING/ADMITTED/DENIED/CLOSED indépendamment de CollaborationGroupCallParticipant. L'admission est sérialisée sur la réunion et ne produit aucun token LiveKit ni présence effective. Hôte seul modère les demandes ; fermeture et retrait RSVP révoquent l'état applicatif. Pas de révocation fournisseur nécessaire tant que le média ERP reste désactivé. La future activation doit certifier la fermeture et la révocation réelle de chaque session média, y compris les changements de groupe et d'abonnement.
+
+## #1270 — délégation et limite de l'activation média
+
+Un coorganisateur accepté, admis, encore éligible et autorisé à soumettre peut modérer le lobby. La salle initiale reste ouverte par l'organisateur seul. L'admission et la modération applicatives ne sont pas une connexion média. Aucun token ERP émis. Avant activation, vérifier la révocation réelle des jetons renouvelés et des sessions côté fournisseur, y compris fermeture, suppression de membre et changement d'abonnement. LiveKit Cloud dispose d'une révocation de jeton que le self-hosted ne garantit pas ; ne pas considérer le TTL seul comme une déconnexion. Références : https://docs.livekit.io/frontends/reference/tokens-grants/ et https://docs.livekit.io/reference/other/roomservice-api/.
+
+
+## #1270 — brique de contrôle fournisseur
+
+controlLiveKitMeetingRoom effectue les appels RoomService Cloud RemoveParticipant (cutoff explicite) ou DeleteRoom avec JWT roomAdmin dédié, borné à la salle et 60 secondes. Échec HTTP, timeout ou origine non conforme = aucune confirmation de révocation. Le test utilise un transport synthétique sans réseau. Aucun client ni jeton ERP n'est activé à ce point ; l'intégration transactionnelle/outbox et la recette Cloud sont encore nécessaires. La documentation fournisseur distingue révocation des jetons et déconnexion active.
+
+
+### #1270 — contrat durable de révocation
+
+Le service interne prepareNativeMeetingMedia est non exposé ; son ledger ne contient pas le JWT et n'atteste aucune présence. L'enqueue de révocation est atomique avec les mutations canoniques. reconcileMeetingMedia reprend les lignes échues et les admissions devenues invalides, via lease et CAS, et ne confirme qu'après RemoveParticipant réussi. Cutoff recalculé à chaque retry conformément à https://docs.livekit.io/intro/basics/rooms-participants-tracks/participants/ ; LiveKit Cloud uniquement, TTL initial 120 secondes au plus. Transport interne explicite /api/internal/workflows/process?meetingMedia=1, MEETING_MEDIA_WORKER_SECRET et MEETING_MEDIA_WORKER_ENABLED distincts, sans cron automatique à ce point. Vérifier fin globale, rotation/reconnect, réadmission, supervision, cadence et vrais appels avant activation. Aucun changement des appels COO et classiques.
+
+
+### #1270 — présence observée par webhook
+
+Le transport ?meetingMediaWebhook=1 est désactivé tant que MEETING_MEDIA_WEBHOOK_ENABLED, MEETING_MEDIA_WEBHOOK_KEY et MEETING_MEDIA_WEBHOOK_SECRET (distincts du grant) ne sont pas configurés. Signature sur le corps exact selon https://docs.livekit.io/intro/basics/rooms-participants-tracks/webhooks-events/. Aucun payload brut, uniquement faits canoniquement rattachés au ledger. Les durées ne comptent que des paires joined/left fiables, jamais un RSVP ni une fin planifiée. Les rapports sont partiels en cas de faits incomplets ; la recette fournisseur et la réconciliation restent obligatoires avant activation.
+
+
+### #1270 — transport candidat et host de recette
+
+MEETING_MEDIA_ACCEPTANCE_ENABLED=true, MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID exact, worker et webhook activés (secrets distincts), VERCEL_ENV différent de production. Le gate retourne 503 par défaut, y compris en production. MEDIA_JOIN et MEDIA_CHECK sont sans cache ; le host persistant est monté sous PersistentCallHost, garde le token exclusivement en mémoire et vérifie le droit toutes les 20 secondes. Les erreurs ferment le client ; cela ne remplace pas la révocation fournisseur. Le token AUDIO n'autorise que microphone, VIDEO autorise caméra et partage. DeleteRoom utilise roomCreate selon https://docs.livekit.io/reference/other/roomservice-api/ ; la fermeture globale durable reste à intégrer. Aucun fournisseur, clé ou cron de production modifié.
+
+
+### #1270 — clôture du média
+
+EnterpriseMeetingMediaRoom persiste l'intention de fin au-delà de la suppression locale. reconcileClosedMediaRooms ne confirme pas une fermeture tant qu'un grant reste non révoqué ; DeleteRoom doit réussir ou ListRooms (filtré sur la seule salle) doit attester une réponse vide. Le worker conserve les échecs et reprend avec lease et CAS. L'échéance ferme le média, pas le workflow métier de la réunion. Aucun cron nouveau activé. Source : https://docs.livekit.io/reference/other/roomservice-api/.
+
+Le worker média de recette doit être déclenché périodiquement dans l'environnement isolé ; le transport refuse la production et filtre MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID. Aucun cron média de production ajouté. Le cron des rappels métier est indépendant de la maintenance média.
+
+Le host candidat #1270 conserve une seule LiveKitRoom montée et ouvre la coordination ERP à la demande, avec roster technique et chat éphémère. Voir https://docs.livekit.io/reference/components/react/hook/useparticipants/ et https://docs.livekit.io/reference/components/react/component/chat/. Ne pas confondre chat d'appel avec échanges écrits persistants ; aucun enregistrement. Recette réelle requise.
