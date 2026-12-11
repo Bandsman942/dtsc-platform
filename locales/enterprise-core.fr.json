@@ -476,5 +476,8 @@
   "meetings.workspace.lowerHand": "Baisser la main",
   "meetings.workspace.handRaised": "Main levée",
   "meetings.workspace.handHelp": "Signal temporaire adressé aux participants connectés ; la réception n’est pas garantie en cas de coupure.",
-  "meetings.workspace.handError": "Le signal n’a pas pu être envoyé. Réessayez après reconnexion."
+  "meetings.workspace.handError": "Le signal n’a pas pu être envoyé. Réessayez après reconnexion.",
+  "meetings.documents.title": "Documents ERP liés",
+  "meetings.documents.help": "Jusqu’à 20 documents actifs auxquels vous avez accès. Liste non exhaustive ; ouvrez un document pour consulter ses versions ou les actions autorisées.",
+  "meetings.documents.empty": "Aucun document accessible dans cette sélection."
 }

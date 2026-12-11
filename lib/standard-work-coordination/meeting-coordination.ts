@@ -1,3 +1,4 @@
+import { enterpriseDocumentDetailVisibilityWhere } from "@/lib/enterprise/procurement/access";
 import { loadMeetingMediaAttendance } from "@/lib/enterprise/core-v2/meeting-media-attendance";
 import { loadVisibleMeetingFollowUps,loadVisibleMeetingRequestFollowUps } from "@/lib/enterprise/core-v2/meeting-follow-ups";
 import { Prisma } from "@prisma/client";
@@ -48,6 +49,31 @@ async function meetingCoordinationRights(db: Prisma.TransactionClient, meeting: 
   return { full: false, draft: Boolean(group) };
 }
 
+// Metadata only; no file paths, signed URLs, contents or link labels.
+export async function loadVisibleMeetingDocuments(db: Prisma.TransactionClient, scope: { organizationId: string; meetingId: string; userId: string; access: { canRead: boolean; canManage: boolean } }) {
+  if (!scope.access.canRead) return null;
+  const { organizationId, meetingId, userId } = scope;
+  const visibility = await enterpriseDocumentDetailVisibilityWhere({ organizationId, userId, canManage: scope.access.canManage, db });
+  const links = await db.enterpriseEntityLink.findMany({
+    where: { organizationId, OR: [
+      { sourceModule: "MEETINGS", sourceEntityType: "EnterpriseMeeting", sourceEntityId: meetingId, targetModule: "DOCUMENTS", targetEntityType: "EnterpriseDocument" },
+      { targetModule: "MEETINGS", targetEntityType: "EnterpriseMeeting", targetEntityId: meetingId, sourceModule: "DOCUMENTS", sourceEntityType: "EnterpriseDocument" },
+    ] },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 300,
+    select: { sourceEntityType: true, sourceEntityId: true, targetEntityId: true },
+  });
+  const ids = [...new Set(links.map(link => link.sourceEntityType === "EnterpriseMeeting" ? link.targetEntityId : link.sourceEntityId))];
+  const documents = await db.enterpriseDocument.findMany({
+    where: { AND: [visibility, { organizationId, status: "ACTIVE", currentVersion: { gt: 0 }, OR: [
+      { sourceModule: "MEETINGS", sourceEntityType: "EnterpriseMeeting", sourceEntityId: meetingId },
+      { id: { in: ids } },
+    ] }] },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: 21,
+    select: { id: true, title: true, currentVersion: true, updatedAt: true },
+  });
+  return { rows: documents.slice(0, 20), truncated: documents.length > 20 };
+}
+
 export async function loadMeetingCoordination(organizationId: string, meetingId: string, viewer: { userId: string; canSeeAll: boolean; includeDrafts: boolean }) {
   const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id: meetingId, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: viewer.userId, canSeeAll: viewer.canSeeAll }) }, include: { participants: true } });
   if (!meeting) throw new MeetingCoordinationError("NOT_FOUND", 404, "Réunion introuvable.");
@@ -56,8 +82,8 @@ export async function loadMeetingCoordination(organizationId: string, meetingId:
   const includeDrafts = Boolean(draftAccess && (await meetingCoordinationRights(prisma, meeting, viewer.userId, draftAccess)).draft);
   const userIds = [...new Set([meeting.organizerUserId, ...meeting.participants.map((participant) => participant.userId)])];
   const taskAccess = await resolveEnterpriseModuleCapabilities({ userId: viewer.userId, organizationId, moduleCode: "TASKS_OPERATIONS" });
-  const [requestAccess,approvalAccess]=await Promise.all([resolveEnterpriseModuleCapabilities({userId:viewer.userId,organizationId,moduleCode:"INTERNAL_REQUESTS"}),resolveEnterpriseModuleCapabilities({userId:viewer.userId,organizationId,moduleCode:"VALIDATIONS"})]);
-  const [agendaItems, minutesVersions, followUps, conflicts, mediaAttendance,requestFollowUps] = await Promise.all([
+  const [requestAccess,approvalAccess,documentAccess]=await Promise.all([resolveEnterpriseModuleCapabilities({userId:viewer.userId,organizationId,moduleCode:"INTERNAL_REQUESTS"}),resolveEnterpriseModuleCapabilities({userId:viewer.userId,organizationId,moduleCode:"VALIDATIONS"}),resolveEnterpriseModuleCapabilities({userId:viewer.userId,organizationId,moduleCode:"DOCUMENTS"})]);
+  const [agendaItems, minutesVersions, followUps, conflicts, mediaAttendance,requestFollowUps,meetingDocuments] = await Promise.all([
     prisma.enterpriseMeetingAgendaItem.findMany({ where: { organizationId, meetingId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 300 }),
     prisma.enterpriseMeetingMinutesVersion.findMany({ where: { organizationId, meetingId, ...(includeDrafts ? {} : { status: "PUBLISHED", publishedAt: { not: null } }) }, orderBy: { versionNumber: "desc" }, take: 100 }),
     loadVisibleMeetingFollowUps(prisma, { organizationId, userId: viewer.userId, meetingIds: [meetingId], access: { canRead: taskAccess.canRead, canSeeAll: taskAccess.canApprove || taskAccess.canManage } }),
@@ -77,8 +103,10 @@ export async function loadMeetingCoordination(organizationId: string, meetingId:
     }),
     loadMeetingMediaAttendance(prisma,{organizationId,meetingId,viewerUserId:viewer.userId,organizerUserId:meeting.organizerUserId,participantIds:meeting.participants.map(p=>p.userId)}),
     loadVisibleMeetingRequestFollowUps(prisma,{organizationId,meetingId,userId:viewer.userId,requestAccess:{canRead:requestAccess.canRead,canSeeAll:requestAccess.canApprove||requestAccess.canManage},approvalAccess:{canRead:approvalAccess.canRead,canSeeAll:approvalAccess.canApprove||approvalAccess.canManage}}),
+    loadVisibleMeetingDocuments(prisma,{organizationId,meetingId,userId:viewer.userId,access:documentAccess}),
   ]);
   return {
+    meetingDocuments,
     mediaAttendance,
     requestFollowUps,
     agendaItems,

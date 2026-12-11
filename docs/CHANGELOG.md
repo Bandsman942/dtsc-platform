@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 27 candidat)
+
+- Documents ERP contextuels, prédicat de détail partagé et ACL réunion lors de la création de lien ; QA de confidentialité, CI à certifier.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 26 candidat)
 
 - Main levée et synchronisation éphémère entre participants connectés, état du microphone audio issu du SDK, erreurs FR/EN, contrôles statiques et documentation ; aucune activation média production ni preuve Cloud réelle.

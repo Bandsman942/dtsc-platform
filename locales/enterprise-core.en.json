@@ -476,5 +476,8 @@
   "meetings.workspace.lowerHand": "Lower hand",
   "meetings.workspace.handRaised": "Hand raised",
   "meetings.workspace.handHelp": "Temporary signal for connected participants; delivery is not guaranteed during an interruption.",
-  "meetings.workspace.handError": "Unable to send the signal. Try again after reconnecting."
+  "meetings.workspace.handError": "Unable to send the signal. Try again after reconnecting.",
+  "meetings.documents.title": "Linked ERP documents",
+  "meetings.documents.help": "Up to 20 active documents you can access. This list is not exhaustive; open a document to view its versions or permitted actions.",
+  "meetings.documents.empty": "No accessible documents in this selection."
 }

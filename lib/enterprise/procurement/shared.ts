@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { enqueueWorkflowDomainEvent } from "@/lib/enterprise/workflows/domain-events";
+import { enterpriseMeetingVisibilityWhere } from "@/lib/enterprise/core-v2/access";
+import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 
 export type ProcurementTransaction = Prisma.TransactionClient;
 
@@ -86,6 +88,16 @@ export async function createEnterpriseLink(
     label?: string | null;
   }
 ) {
+  // Both document-link directions require personal meeting visibility, not merely tenant existence.
+  const meetingDocumentLink = (data.sourceEntityType === "EnterpriseMeeting" && data.targetEntityType === "EnterpriseDocument") || (data.targetEntityType === "EnterpriseMeeting" && data.sourceEntityType === "EnterpriseDocument");
+  if (meetingDocumentLink) {
+    const meetingIsSource = data.sourceEntityType === "EnterpriseMeeting";
+    const meetingId = meetingIsSource ? data.sourceEntityId : data.targetEntityId;
+    const meetingModule = meetingIsSource ? data.sourceModule : data.targetModule;
+    const documentModule = meetingIsSource ? data.targetModule : data.sourceModule;
+    const rights = await resolveEnterpriseModuleCapabilities({ userId: data.createdById, organizationId: data.organizationId, moduleCode: "MEETINGS", db: tx });
+    if (meetingModule !== "MEETINGS" || documentModule !== "DOCUMENTS" || !rights.canRead || !(await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, ...enterpriseMeetingVisibilityWhere({ organizationId: data.organizationId, userId: data.createdById, canSeeAll: rights.canManage || rights.canApprove }) }, select: { id: true } }))) throw new EnterpriseCoreV2Error("La réunion source n’est pas accessible.", 403, "MEETING_DOCUMENT_LINK_FORBIDDEN");
+  }
   if (!(await enterpriseSourceEntityExists(tx, data.organizationId, data.sourceEntityType, data.sourceEntityId))) throw new EnterpriseCoreV2Error("La source du lien n’appartient pas à cette entreprise.", 400, "CROSS_TENANT_LINK_DENIED");
   if (!(await enterpriseSourceEntityExists(tx, data.organizationId, data.targetEntityType, data.targetEntityId))) throw new EnterpriseCoreV2Error("La cible du lien n’appartient pas à cette entreprise.", 400, "CROSS_TENANT_LINK_DENIED");
   try {

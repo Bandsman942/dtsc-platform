@@ -124,6 +124,11 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("lib/standard-work-coordination/meeting-coordination.ts", ["loadVisibleMeetingDocuments", "enterpriseDocumentDetailVisibilityWhere", 'moduleCode:"DOCUMENTS"', 'status: "ACTIVE", currentVersion: { gt: 0 }', "take: 300", "take: 21"]);
+  requireText("lib/enterprise/procurement/access.ts", ["enterpriseDocumentDetailVisibilityWhere", 'visibility: "RESTRICTED"', "forDownload"]);
+  requireText("lib/enterprise/procurement/shared.ts", ["meetingDocumentLink", "MEETING_DOCUMENT_LINK_FORBIDDEN", "enterpriseMeetingVisibilityWhere"]);
+  requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["data-meeting-linked-documents", 'workCoordinationDeepLink("DOCUMENT",document.id)']);
+  requireText("scripts/qa-meetings-native-room-1270.mjs", ["Meeting document visible", "Meeting document restricted", "MEETING_DOCUMENT_LINK_FORBIDDEN"]);
   requireText("components/calls/persistent-erp-meeting.tsx", ["data-meeting-hand-signal", "HAND_TOPIC", "reliable:true", "destinationIdentities", "payload.length!==1", "room.remoteParticipants.get(sender.identity)?.sid!==sender.sid", "RoomEvent.ParticipantDisconnected", "RoomEvent.Reconnected", "useLocalParticipant", "localParticipant.isMicrophoneEnabled", "aria-pressed={isMicrophoneEnabled}"]);
   requireNoText("components/calls/persistent-erp-meeting.tsx", ["setMic(!mic)", "setAttributes(", "setMetadata(", "localStorage", "sessionStorage"]);
   for (const locale of ["fr", "en"]) requireText(`locales/enterprise-core.${locale}.json`, ["meetings.workspace.raiseHand", "meetings.workspace.lowerHand", "meetings.workspace.handError", "meetings.media.micError"]);

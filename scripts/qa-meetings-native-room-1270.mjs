@@ -26,7 +26,9 @@ const {processMeetingReminders}=load("@/lib/enterprise/core-v2/meeting-reminders
 const {operateMeetingDraft}=load("@/lib/enterprise/core-v2/meeting-drafts");
 const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting, createEnterpriseMeetingDecision, createTaskFromMeetingDecision,createRequestFromMeetingDecision } = load("@/lib/enterprise/core-v2/service");
 const { controlLiveKitMeetingRoom } = load("@/lib/livekit-service");
-const { applyMeetingCoordinationAction, loadMeetingCoordination,meetingCoordinationActionSchema } = load("@/lib/standard-work-coordination/meeting-coordination");
+const { applyMeetingCoordinationAction, loadMeetingCoordination,meetingCoordinationActionSchema,loadVisibleMeetingDocuments } = load("@/lib/standard-work-coordination/meeting-coordination");
+const { createEnterpriseLink } = load("@/lib/enterprise/procurement/shared");
+const { canAccessEnterpriseDocument } = load("@/lib/enterprise/procurement/access");
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
 const code = (expected) => (error) => error?.code === expected;
 const tag = randomUUID();
@@ -159,6 +161,24 @@ try {
   assert.ok(await prisma.collaborationGroup.findUnique({where:{id:replayGroupId}}));
   await assert.rejects(updateEnterpriseMeeting({ organizationId: org.id, meetingId: replayMeetingId, actorUserId: outsider.id, revision: reassigned.revision, data: { collaborationGroupId: replayGroupId } }), error=>error?.code==="MEETING_GROUP_CHANGE_FORBIDDEN");
   meeting = await prisma.enterpriseMeeting.create({ data: { organizationId: org.id, title: "QA native room", organizerUserId: host.id, collaborationGroupId: group.id, conferenceMode: "DTSC_VIDEO", locationMode: "ONLINE", ...interval, participants: { create: { organizationId: org.id, userId: guest.id, responseStatus: "ACCEPTED" } } } });
+  // Synthetic metadata only, no real storage or download.
+  const docBase={organizationId:org.id,documentType:"OTHER",status:"ACTIVE",currentVersion:1,createdByUserId:host.id};
+  const openDoc=await prisma.enterpriseDocument.create({data:{...docBase,title:"Meeting document visible",visibility:"ORGANIZATION",sourceModule:"MEETINGS",sourceEntityType:"EnterpriseMeeting",sourceEntityId:meeting.id}});
+  const restrictedDoc=await prisma.enterpriseDocument.create({data:{...docBase,title:"Meeting document restricted",visibility:"RESTRICTED"}});
+  await prisma.enterpriseDocument.create({data:{...docBase,title:"Meeting draft excluded",status:"DRAFT",visibility:"ORGANIZATION",sourceModule:"MEETINGS",sourceEntityType:"EnterpriseMeeting",sourceEntityId:meeting.id}});
+  const linkInput={organizationId:org.id,sourceModule:"DOCUMENTS",sourceEntityType:"EnterpriseDocument",sourceEntityId:restrictedDoc.id,targetModule:"MEETINGS",targetEntityType:"EnterpriseMeeting",targetEntityId:meeting.id,linkType:"DOCUMENT",createdById:host.id};
+  await assert.rejects(prisma.$transaction(tx=>createEnterpriseLink(tx,{...linkInput,createdById:outsider.id})),code("MEETING_DOCUMENT_LINK_FORBIDDEN"));
+  await prisma.$transaction(tx=>createEnterpriseLink(tx,linkInput));
+  const docScope={organizationId:org.id,meetingId:meeting.id,userId:guest.id,access:{canRead:true,canManage:false}};
+  assert.equal(await loadVisibleMeetingDocuments(prisma,{...docScope,access:{canRead:false,canManage:true}}),null);
+  assert.deepEqual((await loadVisibleMeetingDocuments(prisma,docScope)).rows.map(row=>row.id),[openDoc.id]);
+  assert.equal(await canAccessEnterpriseDocument({organizationId:org.id,userId:guest.id,canManage:false,documentId:restrictedDoc.id}),null);
+  await prisma.enterpriseDocumentAccess.create({data:{organizationId:org.id,documentId:restrictedDoc.id,userId:guest.id,accessLevel:"READ",grantedByUserId:host.id}});
+  assert.deepEqual(new Set((await loadVisibleMeetingDocuments(prisma,docScope)).rows.map(row=>row.id)),new Set([openDoc.id,restrictedDoc.id]));
+  assert.equal(await canAccessEnterpriseDocument({organizationId:org.id,userId:guest.id,canManage:false,documentId:restrictedDoc.id,forDownload:true}),null);
+  await prisma.enterpriseDocumentAccess.deleteMany({where:{organizationId:org.id,documentId:restrictedDoc.id,userId:guest.id}});
+  assert.deepEqual((await loadVisibleMeetingDocuments(prisma,docScope)).rows.map(row=>row.id),[openDoc.id]);
+  assert.equal((await loadMeetingCoordination(org.id,meeting.id,{userId:guest.id,canSeeAll:true,includeDrafts:false})).meetingDocuments,null);
   await assert.rejects(transitionEnterpriseMeeting({organizationId:org.id,meetingId:meeting.id,actorUserId:guest.id,revision:meeting.revision,action:"CANCEL"}),error=>error?.code==="MEETING_ORGANIZER_REQUIRED");
   await assert.rejects(updateEnterpriseMeeting({organizationId:org.id,meetingId:meeting.id,actorUserId:guest.id,revision:meeting.revision,data:{title:"Unauthorized"}}),error=>error?.code==="MEETING_ORGANIZER_REQUIRED");
   const unchanged = await updateEnterpriseMeeting({organizationId:org.id,meetingId:meeting.id,actorUserId:host.id,revision:meeting.revision,data:{participants:[{userId:guest.id,role:"PARTICIPANT",responseStatus:"DECLINED"}]}});
@@ -429,6 +449,7 @@ try {
     await prisma.collaboratorAvailability.deleteMany({ where: { organizationId: org.id } });
     await prisma.enterpriseMeetingAction.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseEntityLink.deleteMany({where:{organizationId:org.id}});
+    await prisma.enterpriseDocument.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseOperationalEvent.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseApproval.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseRequest.deleteMany({where:{organizationId:org.id}});

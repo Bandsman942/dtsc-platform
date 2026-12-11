@@ -22,6 +22,7 @@ type MeetingCoordination = {
   minutesVersions: Array<{ id: string; versionNumber: number; content: string; contentFormat?:MinutesFormat; status: string; createdAt: string; publishedAt: string | null; attendeeUserIds?: unknown; absentUserIds?: unknown }>;
   actions: Array<{ id: string; taskId: string; agendaItemId: string | null; createdAt: string; task: { title: string; status: string; priority: string; dueAt: string | null; completedAt: string | null } }>;
   actionsTruncated: boolean;
+  meetingDocuments?: { rows: Array<{ id: string; title: string; currentVersion: number; updatedAt: string }>; truncated: boolean } | null;
   requestFollowUps?:{rows:Array<{id:string;title:string;status:string;priority:string;dueAt:string|null;approvals:Array<{id:string;status:string;requestedAt:string;decidedAt:string|null}>|null}>;truncated:boolean;approvalsTruncated:boolean}|null;
   mediaAttendance?: { truncated: boolean; rows: Array<{ userId: string; confirmedSeconds: number; incomplete: boolean; unmatchedEvents: number; intervals: Array<{ joinedAt: string; leftAt: string | null; status: string }> }> };
   conflicts: Array<{ id: string; title: string; startAt: string; endAt: string; participantUserIds: string[] }>;
@@ -148,6 +149,12 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
       {data.coordination.mediaAttendance?.truncated ? <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{enterpriseCoreT(locale,"meetings.mediaAttendance.partial")}</p> : null}
       {!data.coordination.mediaAttendance?.rows.length ? <p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale,"meetings.mediaAttendance.empty")}</p> : data.coordination.mediaAttendance.rows.map(row=><details key={row.userId} className="rounded-lg border border-dtsc-border p-2"><summary className="cursor-pointer break-words text-sm font-semibold">{displayMembers.find(member=>member.id===row.userId)?.label||enterpriseCoreT(locale,"meetings.attendance.unknownMember")} · {Math.floor(row.confirmedSeconds/60)} min {row.confirmedSeconds%60} s {row.incomplete?enterpriseCoreT(locale,"meetings.mediaAttendance.partial"):""}</summary><div className="grid gap-1 pt-2 text-xs text-dtsc-muted">{row.intervals.map((interval,index)=><p key={index}>{coreFormatEnterpriseDate(interval.joinedAt,locale)} — {interval.leftAt?coreFormatEnterpriseDate(interval.leftAt,locale):enterpriseCoreT(locale,"meetings.mediaAttendance.unknownEnd")}</p>)}</div></details>)}
     </section>
+    {data.coordination.meetingDocuments?<section data-meeting-linked-documents className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 border-t border-dtsc-border pt-4">
+      <h4 className="flex items-center gap-2 font-semibold"><FileText aria-hidden="true" className="h-4 w-4"/>{enterpriseCoreT(locale,"meetings.documents.title")}</h4>
+      <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.documents.help")}</p>
+      {data.coordination.meetingDocuments.rows.length?data.coordination.meetingDocuments.rows.map(document=><Link key={document.id} href={workCoordinationDeepLink("DOCUMENT",document.id)} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-dtsc-border p-2 text-sm focus-visible:outline focus-visible:outline-2"><span className="min-w-0 flex-1 break-words font-semibold text-dtsc-blue">{document.title}</span><StatusBadge>v{document.currentVersion}</StatusBadge><span className="text-xs text-dtsc-muted">{coreFormatEnterpriseDate(document.updatedAt,locale)}</span></Link>):<p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale,"meetings.documents.empty")}</p>}
+      {data.coordination.meetingDocuments.truncated?<p role="status" className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.followUps.partial")}</p>:null}
+    </section>:null}
     <MeetingPrivateNotePanel key={JSON.stringify([organizationId, meetingId, groupId])} organizationId={organizationId} meetingId={meetingId} groupId={groupId} locale={locale} />
     <section className="grid gap-3">
       <h4 className="font-black text-dtsc-ink">{enterpriseCoreT(locale, "meetings.coordination.structured.agenda")}</h4>
