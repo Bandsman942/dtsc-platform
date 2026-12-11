@@ -102,6 +102,7 @@ model EnterpriseMeeting {
   locationMode     String                         @default("ONLINE")
   physicalLocation String?
   meetingLink      String?
+  collaborationGroupId String?
   minutes          String?
   departmentId     String?
   sourceModule     String?
@@ -116,6 +117,7 @@ model EnterpriseMeeting {
   participants     EnterpriseMeetingParticipant[]
   decisions        EnterpriseMeetingDecision[]
 
+  @@index([organizationId, collaborationGroupId, startAt])
   @@index([organizationId, startAt])
   @@index([organizationId, organizerUserId, startAt])
   @@index([organizationId, departmentId, startAt])

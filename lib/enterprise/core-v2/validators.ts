@@ -110,6 +110,8 @@ const meetingParticipantSchema = z.object({
 });
 
 const enterpriseMeetingCreateBase = z.object({
+  collaborationGroupId: optionalId,
+  newGroupName: optionalText(120),
   title: z.string().trim().min(3).max(180),
   agenda: optionalText(8000),
   startAt: z.coerce.date(),
@@ -123,6 +125,8 @@ const enterpriseMeetingCreateBase = z.object({
 });
 
 export const enterpriseMeetingCreateSchema = enterpriseMeetingCreateBase.superRefine((data, ctx) => {
+  if (data.collaborationGroupId && data.newGroupName) ctx.addIssue({ code: "custom", path: ["collaborationGroupId"], message: "Choisissez un seul groupe." });
+  if (data.newGroupName && data.newGroupName.length < 2) ctx.addIssue({ code: "custom", path: ["newGroupName"], message: "Le nom du groupe est trop court." });
   if (data.endAt <= data.startAt) {
     ctx.addIssue({ code: "custom", path: ["endAt"], message: "La fin de réunion doit être postérieure au début." });
   }
@@ -145,6 +149,12 @@ export const enterpriseMeetingUpdateSchema = z.object({
   meetingLink: optionalText(1000),
   departmentId: optionalId,
   participants: z.array(meetingParticipantSchema).max(100).optional(),
+});
+
+export const enterpriseMeetingResponseSchema = z.object({
+  action: z.literal("RESPOND"),
+  revision: z.coerce.number().int().min(1),
+  responseStatus: z.enum(["ACCEPTED", "DECLINED", "TENTATIVE"]),
 });
 
 export const enterpriseMeetingActionSchema = z.object({

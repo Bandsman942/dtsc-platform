@@ -10,6 +10,8 @@ import { createEnterpriseMeeting } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingCreateSchema } from "@/lib/enterprise/core-v2/validators";
 import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { canUseFeature } from "@/lib/billing/entitlements";
+import { eligibleMeetingGroupWhere } from "@/lib/enterprise/core-v2/meeting-group";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -23,6 +25,15 @@ export async function GET(req: Request, { params }: Params) {
   const access = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const url = new URL(req.url);
+  if (url.searchParams.get("groupOptions") === "1") {
+    const createAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
+    const feature = await canUseFeature(organizationId, "collaborators");
+    if (!createAccess?.canCreate || !feature.allowed) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    const query = (url.searchParams.get("groupSearch") || "").trim().slice(0, 120);
+    const groups = await prisma.collaborationGroup.findMany({ where: { ...eligibleMeetingGroupWhere(organizationId, session.userId), ...(query ? { name: { contains: query, mode: "insensitive" } } : {}) }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 50 });
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meeting-group-options" } });
+    return NextResponse.json({ groups });
+  }
   const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
   const pageSize = Math.min(50, Math.max(5, Number(url.searchParams.get("pageSize") || 20) || 20));
   const view = url.searchParams.get("view") || "upcoming";
@@ -73,8 +84,14 @@ export async function POST(req: Request, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Vérifiez les informations de la réunion." }, { status: 400 });
   try {
     const data = parsed.data;
+    if (data.collaborationGroupId || data.newGroupName) {
+      const feature = await canUseFeature(organizationId, "collaborators");
+      if (!feature.allowed) return NextResponse.json({ error: feature.code, message: feature.message }, { status: 403 });
+    }
     const meeting = await createEnterpriseMeeting(organizationId, session.userId, {
       title: data.title,
+      collaborationGroupId: data.collaborationGroupId,
+      newGroupName: data.newGroupName,
       agenda: data.agenda || undefined,
       startAt: data.startAt,
       endAt: data.endAt,
@@ -82,14 +99,14 @@ export async function POST(req: Request, { params }: Params) {
       physicalLocation: data.physicalLocation || undefined,
       meetingLink: data.meetingLink || undefined,
       departmentId: data.departmentId || undefined,
-      participants: data.participants,
+      participants: data.participants.map(({ userId, role }) => ({ userId, role, responseStatus: "INVITED" })),
       sourceModule: data.sourceModule || undefined,
       sourceEntityType: data.sourceEntityType || undefined,
       sourceEntityId: data.sourceEntityId || undefined,
     });
     const participantIds = meeting.participants.map((participantItem) => participantItem.userId).filter((userId) => userId !== session.userId);
     if (participantIds.length) {
-      await notifyUsers({ userIds: participantIds, organizationId, type: "ENTERPRISE_MEETING", title: "Invitation à une réunion", body: meeting.title, targetUrl: "/enterprise-modules/MEETINGS" });
+      await notifyUsers({ userIds: participantIds, organizationId, type: "ENTERPRISE_MEETING", title: "Invitation à une réunion", body: meeting.title, targetUrl: `/enterprise-modules/MEETINGS?meeting=${encodeURIComponent(meeting.id)}` });
     }
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_CREATED", entity: "EnterpriseMeeting", entityId: meeting.id, request: req, metadata: { organizationId, participants: participantIds.length, startAt: meeting.startAt.toISOString() } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings" } });

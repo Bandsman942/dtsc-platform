@@ -21,3 +21,10 @@ Cas DB obligatoires pour cette tranche : réunion avec uniquement brouillon, ré
 D2-01..06 : aucune surface UI ou export modifiée dans cette tranche. D2-07 : matrice de preuves requise ; QA et documentation mises à jour. Les lots UI appliqueront les primitives DTSC, responsive 320..1440, zoom 200%, FR/EN, clair/sombre, clavier et toasts.
 
 Rollback : revert de la tranche via PR traçable ; aucune migration. La réintroduction du champ de compatibilité dans une lecture IA serait un risque de confidentialité à traiter avant rollback. Aucune fusion sans validation propriétaire finale. Production depuis main uniquement.
+
+## Tranche 2A — convergence backend (candidat 1.29.0)
+
+- Correction du bump MINOR après refus SemVer de la CI initiale. Aucun tag/release.
+- Lien optionnel en base pour préserver l'historique ; groupe existant de même organisation géré par l'acteur ou groupe privé créé transactionnellement avec invitations PENDING. Contrôle des participants ; aucun ajout sans consentement. Le champ sera obligatoire pour tous les chemins après migration des appelants, notamment IA. Aucun backfill ni appel média ni publication de message à ce stade.
+- Réponses RSVP individuelles avec garde de révision, statut et identité, audit et deep links. UI et contrôles complémentaires à intégrer dans la tranche 2B.
+- Tests non exécutés à ce stade, pas de merge ou déploiement.

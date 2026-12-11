@@ -10,6 +10,7 @@ import {
 } from "@/lib/enterprise/core-v2/constants";
 import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { prisma } from "@/lib/prisma";
+import { resolveMeetingGroup, type MeetingGroupInput } from "@/lib/enterprise/core-v2/meeting-group";
 
 type TransactionClient = Prisma.TransactionClient;
 
@@ -42,7 +43,7 @@ export type CreateEnterpriseRequestInput = SourceReference & {
   initialStatus?: "DRAFT" | "SUBMITTED";
 };
 
-export type CreateEnterpriseMeetingInput = SourceReference & {
+export type CreateEnterpriseMeetingInput = SourceReference & MeetingGroupInput & {
   title: string;
   agenda?: string | null;
   startAt: Date;
@@ -422,12 +423,14 @@ export async function createEnterpriseMeetingInTransaction(
   }
   await requireActiveMembers(tx, organizationId, participants.map((participant) => participant.userId));
   const source = await requireSourceReference(tx, organizationId, input);
+  const collaborationGroupId = await resolveMeetingGroup(tx, organizationId, actorUserId, input, participants.map((participant) => participant.userId));
   const meeting = await tx.enterpriseMeeting.create({
     data: {
       organizationId,
       title: input.title,
       agenda: nullable(input.agenda),
       organizerUserId: actorUserId,
+      collaborationGroupId,
       startAt: input.startAt,
       endAt: input.endAt,
       status: "SCHEDULED",
@@ -473,6 +476,7 @@ export async function createEnterpriseMeetingInTransaction(
       createdById: actorUserId,
     });
   }
+  if (collaborationGroupId) await tx.collaborationGroupAuditLog.create({ data: { groupId: collaborationGroupId, actorId: actorUserId, action: "meeting.link", entityType: "EnterpriseMeeting", entityId: meeting.id } });
   return meeting;
 }
 
@@ -649,6 +653,20 @@ export async function decideEnterpriseApproval({
   });
 }
 
+export async function respondToEnterpriseMeeting({ organizationId, meetingId, actorUserId, revision, responseStatus }: { organizationId: string; meetingId: string; actorUserId: string; revision: number; responseStatus: "ACCEPTED" | "DECLINED" | "TENTATIVE" }) {
+  return prisma.$transaction(async (tx) => {
+    await requireActiveMember(tx, organizationId, actorUserId);
+    const invited = await tx.enterpriseMeetingParticipant.findFirst({ where: { organizationId, meetingId, userId: actorUserId }, select: { id: true } });
+    if (!invited) throw new EnterpriseCoreV2Error("Vous n’êtes pas invité à cette réunion.", 403, "MEETING_INVITATION_REQUIRED");
+    const updated = await tx.enterpriseMeeting.updateMany({ where: { id: meetingId, organizationId, revision, archivedAt: null, status: "SCHEDULED" }, data: { revision: { increment: 1 } } });
+    if (updated.count !== 1) throw new EnterpriseCoreV2Error("Cette invitation a changé ou la réunion n’est plus planifiée. Actualisez la page.", 409, "REVISION_CONFLICT");
+    const response = await tx.enterpriseMeetingParticipant.updateMany({ where: { id: invited.id, organizationId, meetingId, userId: actorUserId }, data: { responseStatus } });
+    if (response.count !== 1) throw new EnterpriseCoreV2Error("L’invitation a été retirée.", 409, "MEETING_INVITATION_REQUIRED");
+    await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, actorUserId, eventType: "ENTERPRISE_MEETING_RESPONSE", summary: "Réponse à l’invitation enregistrée." });
+    return { revision: revision + 1, responseStatus };
+  });
+}
+
 export async function transitionEnterpriseMeeting({
   organizationId,
   meetingId,
@@ -797,6 +815,12 @@ export async function updateEnterpriseMeeting({
     if (data.participants) {
       if (new Set(data.participants.map((participant) => participant.userId)).size !== data.participants.length) throw new EnterpriseCoreV2Error("Un participant ne peut être ajouté qu’une seule fois.", 400, "DUPLICATE_MEETING_PARTICIPANT");
       await requireActiveMembers(tx, organizationId, data.participants.map((participant) => participant.userId));
+    }
+    if (existing.collaborationGroupId && data.participants) {
+      const ids = [...new Set(data.participants.map((participant) => participant.userId))].filter((id) => id !== existing.organizerUserId);
+      const group = await tx.collaborationGroup.findFirst({ where: { id: existing.collaborationGroupId, organizationId, contextType: "ORGANIZATION", status: "ACTIVE", archived: false, archivedAt: null, closedAt: null, meetingId: null }, select: { members: { where: { userId: { in: ids }, status: "ACTIVE", leftAt: null }, select: { userId: true } }, invitations: { where: { invitedUserId: { in: ids }, status: "PENDING", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { invitedUserId: true } } } });
+      const permittedIds = new Set([...(group?.members.map((member) => member.userId) || []), ...(group?.invitations.map((invitation) => invitation.invitedUserId) || [])]);
+      if (!group || ids.some((id) => !permittedIds.has(id))) throw new EnterpriseCoreV2Error("Les participants doivent être membres du groupe ou disposer d’une invitation au groupe en cours.", 409, "MEETING_GROUP_MEMBERS_REQUIRED");
     }
     const nextStartAt = data.startAt === undefined || data.startAt === null ? existing.startAt : data.startAt;
     const nextEndAt = data.endAt === undefined || data.endAt === null ? existing.endAt : data.endAt;
