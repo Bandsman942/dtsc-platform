@@ -50,7 +50,8 @@ for (const entityType of entities) {
   const adapter = getWorkflowEntityAdapter(entityType);
   assert.ok(workflowSourceModule(entityType), `Canonical module for ${entityType}`);
   const result = readiness({ triggerEntityType: entityType, triggerEventType: null }, approvalGraph);
-  assert.equal(result.blockers.some((item) => item.code === "APPROVAL_TARGET_UNSUPPORTED"), !supported.includes(entityType), entityType);
+  assert.equal(result.blockers.some((item) => item.code === "APPROVAL_TARGET_UNSUPPORTED"), !supported.includes(entityType)&&entityType!=="EnterpriseMeetingMinutesVersion", entityType);
+  if(entityType==="EnterpriseMeetingMinutesVersion")assert.equal(result.ready,false,"Generic approval graph cannot review private minutes");
   assert.equal(typeof adapter.createApproval === "function", supported.includes(entityType));
   if (adapter.createApproval) {
     const before = calls.length;

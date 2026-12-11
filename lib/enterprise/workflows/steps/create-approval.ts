@@ -1,3 +1,6 @@
+import { createMinutesWorkflowApproval } from "@/lib/enterprise/core-v2/meeting-minutes-review-workflow";
+import { requireWorkflowExecution,workflowLeaseLost } from "@/lib/enterprise/workflows/execution-lease";
+import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { resolveWorkflowAssignment } from "@/lib/enterprise/workflows/adapters";
 import { beginWorkflowActionAttempt, completeWorkflowActionAttempt, failWorkflowActionAttempt } from "@/lib/enterprise/workflows/action-attempts";
 import { EnterpriseWorkflowError } from "@/lib/enterprise/workflows/errors";
@@ -15,6 +18,28 @@ export const executeCreateApprovalStep: WorkflowStepHandler = async ({ run, step
   if (alreadyLinked) {
     if (alreadyLinked.status === "PENDING") return { kind: "WAITING", runStatus: "WAITING_APPROVAL", assignedUserId: alreadyLinked.approverUserId, output: { approvalId: alreadyLinked.id } };
     return { kind: "SUCCEEDED", outcome: alreadyLinked.status, assignedUserId: alreadyLinked.approverUserId, actorUserId: alreadyLinked.status === "CANCELLED" ? null : alreadyLinked.approverUserId, output: { approvalId: alreadyLinked.id, decision: alreadyLinked.status } };
+  }
+
+  if(run.sourceEntityType==="EnterpriseMeetingMinutesVersion"){
+    const action=await beginWorkflowActionAttempt({organizationId:run.organizationId,runId:run.id,stepRunId:stepRun.id,stepId:step.id,executionToken:run.executionToken,actionType:"CREATE_APPROVAL",effectProtocol:"ATOMIC_MINUTES_REVIEW_V1"});
+    try{
+      const requesterId=await resolveWorkflowExecutionUser({organizationId:run.organizationId,startedByUserId:run.startedByUserId,adapter,entity,action:"submit"});
+      const assignment=parsed.configuration.assignment;
+      const meeting=await prisma.enterpriseMeeting.findFirst({where:{organizationId:run.organizationId,id:String(entity.meetingId),archivedAt:null},select:{departmentId:true}});
+      const approverId=await resolveWorkflowAssignment({organizationId:run.organizationId,strategy:assignment.strategy,entity:{...entity,departmentId:meeting?.departmentId},userId:assignment.userId,departmentId:assignment.departmentId,requiredApprovalModuleCode:"MEETINGS",excludeUserId:requesterId});
+      const approval=await prisma.$transaction(async tx=>{
+        if(!run.executionToken)throw workflowLeaseLost();
+        await requireWorkflowExecution(tx,run.id,run.organizationId,run.executionToken);
+        const created=await createMinutesWorkflowApproval(tx,{organizationId:run.organizationId,versionId:run.sourceEntityId,requesterId,approverId,runId:run.id,stepRunId:stepRun.id,definitionId:run.workflowDefinitionId,workflowVersionId:run.workflowVersionId});
+        if(!action.alreadySucceeded)await completeWorkflowActionAttempt(action.attempt,{entityType:"EnterpriseApproval",entityId:created.id},tx);
+        return created;
+      });
+      return {kind:"WAITING",runStatus:"WAITING_APPROVAL",assignedUserId:approval.approverUserId,output:{approvalId:approval.id}};
+    }catch(error){
+      const normalized=error instanceof EnterpriseCoreV2Error?new EnterpriseWorkflowError(error.message,error.status,error.code,"BUSINESS"):error;
+      await failWorkflowActionAttempt(action.attempt,normalized,true);
+      throw normalized;
+    }
   }
 
   // Finance steps only attach a PREEXISTING canonical decision. They cannot

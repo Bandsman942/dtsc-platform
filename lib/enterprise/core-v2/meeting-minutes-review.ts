@@ -9,7 +9,7 @@ type Draft=Pick<EnterpriseMeetingMinutesVersion,"id"|"organizationId"|"meetingId
 type Content={content:string;contentFormat:string;attendeeUserIds:string[];absentUserIds:string[]};
 const maxRequirements=10;
 function reviewError(code:string,message:string){return new EnterpriseCoreV2Error(message,409,code);}
-function parseRequirements(value:Prisma.JsonValue|null|undefined):Requirement[]{
+export function parseMinutesReviewRequirements(value:Prisma.JsonValue|null|undefined):Requirement[]{
   if(value==null)return [];
   if(!Array.isArray(value)||value.length>maxRequirements)throw reviewError("MEETING_MINUTES_REVIEW_POLICY_INVALID","La politique de revue du compte rendu est invalide.");
   const items:Requirement[]=[];
@@ -35,7 +35,7 @@ async function activeRequirements(db:Prisma.TransactionClient,organizationId:str
 /** Pin immutable workflow versions on each draft. Retiring or replacing a
  * definition must not remove a review obligation from an unpublished draft. */
 export async function pinMinutesReviewRequirements(db:Prisma.TransactionClient,organizationId:string,previous:Draft|null):Promise<Requirement[]>{
-  const prior=previous?.status==="DRAFT"?parseRequirements(previous.reviewRequirementsJson):[];
+  const prior=previous?.status==="DRAFT"?parseMinutesReviewRequirements(previous.reviewRequirementsJson):[];
   const current=await activeRequirements(db,organizationId);
   const merged=[...prior,...current.filter(item=>!prior.some(row=>row.definitionId===item.definitionId))];
   if(merged.length>maxRequirements)throw reviewError("MEETING_MINUTES_REVIEW_POLICY_INVALID","Trop de politiques de revue pour ce compte rendu.");
@@ -55,7 +55,7 @@ export async function verifyMinutesPublicationReview(db:Prisma.TransactionClient
   const required=await pinMinutesReviewRequirements(db,scope.organizationId,draft);
   if(!required.length)return {reviewedDraftVersionId:null,requirements:[] as Requirement[]};
   if(!draft||draft.organizationId!==scope.organizationId||draft.meetingId!==scope.meetingId||draft.status!=="DRAFT"||!matches(draft,content))throw reviewError("MEETING_MINUTES_REVIEW_EXACT_DRAFT_REQUIRED","Enregistrez le contenu exact, sa mise en forme et les présences comme brouillon avant de demander la revue.");
-  const pinned=parseRequirements(draft.reviewRequirementsJson);
+  const pinned=parseMinutesReviewRequirements(draft.reviewRequirementsJson);
   if(required.some(row=>!pinned.some(item=>item.definitionId===row.definitionId&&item.workflowVersionId===row.workflowVersionId)))throw reviewError("MEETING_MINUTES_REVIEW_POLICY_CHANGED","La politique de revue a changé. Enregistrez une nouvelle version avant la revue.");
   for(const requirement of required){
     const run=await db.enterpriseWorkflowRun.findFirst({where:{organizationId:scope.organizationId,workflowDefinitionId:requirement.definitionId,workflowVersionId:requirement.workflowVersionId,sourceEntityType:MINUTES_REVIEW_SOURCE,sourceEntityId:draft.id},orderBy:[{createdAt:"desc"},{id:"desc"}],select:{id:true,status:true,stepRuns:{where:{step:{stepType:"CREATE_APPROVAL"}},take:41,select:{id:true,status:true,outputJson:true,step:{select:{workflowVersionId:true}},approvals:{select:{organizationId:true,targetEntityType:true,targetEntityId:true,workflowRunId:true,workflowStepRunId:true,requestedByUserId:true,approverUserId:true,status:true,decidedAt:true,archivedAt:true},take:2}}}}});

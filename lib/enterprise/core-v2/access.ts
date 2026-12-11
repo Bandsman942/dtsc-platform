@@ -89,6 +89,7 @@ export function enterpriseApprovalVisibilityWhere({
   return {
     organizationId,
     archivedAt: null,
+    targetEntityType:{not:"EnterpriseMeetingMinutesVersion"}, // private dedicated review surface
     ...{ OR: [...(canSeeAll ? [{ targetEntityType: { notIn: ["EnterpriseSupplierReturnRequest","EnterpriseInventoryReturnRecoveryAssessment"] } }] : []), { requestedByUserId: userId }, { approverUserId: userId }] },
   };
 }

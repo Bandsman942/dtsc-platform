@@ -115,7 +115,7 @@ export async function POST(req: Request, { params }: Params) {
   const payload = await req.json().catch(() => null); const action = typeof payload?.action === "string" ? payload.action : ""; const prepareReview = action === "PREPARE_REVIEW"; const professional = ["REQUEST_CORRECTION", "RESUBMIT", "DELEGATE"].includes(action);
   const parsed = prepareReview ? prepareReviewSchema.safeParse(payload) : professional ? professionalApprovalActionSchema.safeParse(payload) : enterpriseApprovalActionSchema.safeParse(payload);
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message || "La décision demandée est invalide." }, { status: 400 });
-  const current = await prisma.enterpriseApproval.findFirst({ where: { id, organizationId, archivedAt: null } }); if (!current) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  const current = await prisma.enterpriseApproval.findFirst({ where: { id, organizationId, archivedAt: null } }); if (!current||current.targetEntityType==="EnterpriseMeetingMinutesVersion") return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
   try {
     if(current.targetEntityType==="EnterpriseMeeting"&&!await canReadMeetingSource({organizationId,userId:session.userId,meetingId:current.targetEntityId}))return NextResponse.json({error:"NOT_FOUND"},{status:404});

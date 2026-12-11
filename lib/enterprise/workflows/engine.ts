@@ -1,3 +1,4 @@
+import { MINUTES_REVIEW_SOURCE,MINUTES_REVIEW_EVENT,parseMinutesReviewRequirements } from "@/lib/enterprise/core-v2/meeting-minutes-review";
 import { acquireWorkflowExecution, releaseWorkflowExecution, requireWorkflowExecution, workflowLeaseLost } from "@/lib/enterprise/workflows/execution-lease";
 import { reconcileWorkflowActionAttempts, workflowReconciliationRequired } from "@/lib/enterprise/workflows/action-attempts";
 import { Prisma } from "@prisma/client";
@@ -143,11 +144,20 @@ export async function startWorkflowRun({
     const delivered = await prisma.enterpriseWorkflowRun.findFirst({ where: { organizationId, workflowDefinitionId, sourceEntityType, sourceEntityId, triggerEventId } });
     if (delivered) return advanceWorkflowRun(delivered.id);
   }
-  const definition = await prisma.enterpriseWorkflowDefinition.findFirst({ where: { id: workflowDefinitionId, organizationId, status: "ACTIVE", archivedAt: null } });
-  if (!definition || !definition.currentVersionId) throw new EnterpriseWorkflowError("Ce workflow ne possède aucune version publiée active.", 409, "WORKFLOW_NOT_PUBLISHED", "CONFIGURATION");
+  let pinnedReviewVersionId:string|null=null;
+  if(sourceEntityType===MINUTES_REVIEW_SOURCE){
+    const event=triggerEventId&&triggerType==="DOMAIN_EVENT"?await prisma.enterpriseDomainEvent.findFirst({where:{id:triggerEventId,organizationId,entityType:MINUTES_REVIEW_SOURCE,entityId:sourceEntityId,eventType:MINUTES_REVIEW_EVENT}}):null;
+    const draft=event?await prisma.enterpriseMeetingMinutesVersion.findFirst({where:{organizationId,id:sourceEntityId,status:"DRAFT"},select:{reviewRequirementsJson:true}}):null;
+    pinnedReviewVersionId=parseMinutesReviewRequirements(draft?.reviewRequirementsJson).find(pin=>pin.definitionId===workflowDefinitionId)?.workflowVersionId||null;
+    const actor=event?payloadObject(event.payloadJson).actorUserId:null;
+    if(!pinnedReviewVersionId||typeof actor!=="string"||!actor)throw new EnterpriseWorkflowError("La revue exige une soumission métier exacte.",403,"WORKFLOW_SOURCE_FORBIDDEN","SECURITY");
+    startedByUserId=actor;
+  }
+  const definition = await prisma.enterpriseWorkflowDefinition.findFirst({ where: { id: workflowDefinitionId, organizationId, ...(pinnedReviewVersionId?{}:{status:"ACTIVE",archivedAt:null}) } });
+  if (!definition || (!definition.currentVersionId&&!pinnedReviewVersionId)) throw new EnterpriseWorkflowError("Ce workflow ne possède aucune version publiée active.", 409, "WORKFLOW_NOT_PUBLISHED", "CONFIGURATION");
   if (definition.triggerEntityType && definition.triggerEntityType !== sourceEntityType) throw new EnterpriseWorkflowError("Le type de l’objet source ne correspond pas au workflow.", 400, "WORKFLOW_SOURCE_TYPE_MISMATCH", "SECURITY");
   if (triggerType === "MANUAL" && !definition.allowManualStart) throw new EnterpriseWorkflowError("Ce workflow n’autorise pas le lancement manuel.", 403, "WORKFLOW_MANUAL_START_DENIED", "SECURITY");
-  const version = await prisma.enterpriseWorkflowVersion.findFirst({ where: { id: definition.currentVersionId, organizationId, definitionId: definition.id, status: "PUBLISHED" }, include: { steps: true } });
+  const version = await prisma.enterpriseWorkflowVersion.findFirst({ where: { id: pinnedReviewVersionId||definition.currentVersionId!, organizationId, definitionId: definition.id, ...(pinnedReviewVersionId?{status:{in:["PUBLISHED","RETIRED"]},publishedAt:{not:null}}:{status:"PUBLISHED"}) }, include: { steps: true } });
   if (!version) throw new EnterpriseWorkflowError("La version publiée est introuvable.", 409, "WORKFLOW_PUBLISHED_VERSION_MISSING", "CONFIGURATION");
   const start = version.steps.find((step) => step.stepType === "START");
   if (!start) throw new EnterpriseWorkflowError("La version publiée ne possède pas d’étape de départ.", 409, "WORKFLOW_START_MISSING", "CONFIGURATION");
@@ -387,6 +397,16 @@ export async function processWorkflowDomainEvent(eventId: string) {
     return [];
   }
 
+  if(event.entityType===MINUTES_REVIEW_SOURCE){
+    if(event.eventType!==MINUTES_REVIEW_EVENT)return [];
+    const draft=await prisma.enterpriseMeetingMinutesVersion.findFirst({where:{organizationId:event.organizationId,id:event.entityId,status:"DRAFT"},select:{reviewRequirementsJson:true,meetingId:true}});
+    if(!draft)return [];
+    const latest=await prisma.enterpriseMeetingMinutesVersion.findFirst({where:{organizationId:event.organizationId,meetingId:draft.meetingId},orderBy:{versionNumber:"desc"},select:{id:true}});
+    if(latest?.id!==event.entityId)return [];
+    const reviewRuns=[];
+    for(const pin of parseMinutesReviewRequirements(draft.reviewRequirementsJson))reviewRuns.push(await startWorkflowRun({organizationId:event.organizationId,workflowDefinitionId:pin.definitionId,sourceEntityType:MINUTES_REVIEW_SOURCE,sourceEntityId:event.entityId,triggerType:"DOMAIN_EVENT",triggerEventId:event.id}));
+    return reviewRuns;
+  }
   const triggerFilters: Prisma.EnterpriseWorkflowDefinitionWhereInput[] = [{ triggerEventType: event.eventType }];
   if (event.eventType.endsWith("_CREATED")) triggerFilters.push({ triggerType: "ENTITY_CREATED", triggerEventType: null });
   const fromStatus = typeof payload.fromStatus === "string" ? payload.fromStatus : null;

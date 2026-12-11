@@ -207,10 +207,29 @@ const reportAdapter: WorkflowEntityAdapter = {
   },
 };
 
+// Exact private minutes revision. Deliberately no content, attendee IDs or
+// general-purpose domain actions in the Workflow Engine snapshot.
+const minutesReviewAdapter: WorkflowEntityAdapter = {
+  entityType:"EnterpriseMeetingMinutesVersion",
+  conditionFields:workflowConditionFields({status:"STRING",versionNumber:"NUMBER"}),
+  placeholders:new Set(["entity.id","entity.reference","entity.status","workflow.name"]),
+  triggerEvents:new Set(["ENTERPRISE_MEETING_MINUTES_SUBMITTED"]),
+  domainActions:new Set(),
+  async loadEntity(organizationId,entityId){
+    const item=await prisma.enterpriseMeetingMinutesVersion.findFirst({where:{organizationId,id:entityId,status:"DRAFT"},select:{id:true,organizationId:true,meetingId:true,versionNumber:true,status:true,createdByUserId:true}});
+    return snapshot(item,"EnterpriseMeetingMinutesVersion");
+  },
+  getConditionField:valueAt,
+  getTemplateValues:templateValues,
+  resolveEntityUser:entityUser,
+  async executeDomainAction(){throw new EnterpriseWorkflowError("La publication reste une action humaine de Réunions.",403,"WORKFLOW_DOMAIN_ACTION_DENIED","SECURITY");},
+};
+
 const ADAPTERS: Partial<Record<WorkflowEntityType, WorkflowEntityAdapter>> = {
   EnterpriseTask: taskAdapter,
   EnterpriseRequest: requestAdapter,
   EnterpriseMeeting: meetingAdapter,
+  EnterpriseMeetingMinutesVersion: minutesReviewAdapter,
   EnterprisePurchase: purchaseAdapter,
   EnterpriseBudget: budgetAdapter,
   EnterpriseExpense: expenseAdapter,
