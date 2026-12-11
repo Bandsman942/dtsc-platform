@@ -529,5 +529,6 @@
   "meetings.review.approve": "Approve this revision",
   "meetings.review.reject": "Reject this revision",
   "meetings.review.member": "Participant",
+  "meetings.review.retry": "Retry this review",
   "meetings.review.error": "Review unavailable. Refresh or verify permissions and revision."
 }

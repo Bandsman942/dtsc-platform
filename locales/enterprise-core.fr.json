@@ -529,5 +529,6 @@
   "meetings.review.approve": "Approuver cette version",
   "meetings.review.reject": "Rejeter cette version",
   "meetings.review.member": "Participant",
+  "meetings.review.retry": "Réessayer ce circuit",
   "meetings.review.error": "Revue indisponible. Actualisez ou vérifiez les droits et la version."
 }

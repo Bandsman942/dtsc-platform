@@ -6,6 +6,7 @@ import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { MINUTES_REVIEW_SOURCE,MINUTES_REVIEW_EVENT,parseMinutesReviewRequirements,pinMinutesReviewRequirements } from "@/lib/enterprise/core-v2/meeting-minutes-review";
 import { enqueueWorkflowDomainEvent,buildDomainEventIdempotencyKey } from "@/lib/enterprise/workflows/domain-events";
 import { EnterpriseWorkflowError } from "@/lib/enterprise/workflows/errors";
+import { retryWorkflowStep } from "@/lib/enterprise/workflows/engine";
 import { deterministicNotificationId } from "@/lib/notifications";
 import { buildWebPushDomainEventData } from "@/lib/push/queue";
 import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
@@ -13,6 +14,7 @@ import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-
 const id=z.string().min(1).max(191).regex(/^[A-Za-z0-9_-]+$/);
 export const minutesReviewActionSchema=z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("SUBMIT"),versionId:id}),
+  z.strictObject({action:z.literal("RETRY"),versionId:id,runId:id}),
   z.strictObject({action:z.enum(["APPROVE","REJECT"]),approvalId:id,versionId:id,revision:z.number().int().min(1),reason:z.string().trim().max(3000).optional()}),
 ]);
 type Input=z.infer<typeof minutesReviewActionSchema>;
@@ -76,7 +78,28 @@ export async function createMinutesWorkflowApproval(tx:Prisma.TransactionClient,
 
 /** Authoritative read and decision surface. No access through generic
  * Validations, manager-wide workflow queues, or group membership alone. */
+async function assertMinutesRetry(db:Prisma.TransactionClient,scope:Scope,input:Extract<Input,{action:"RETRY"}>,lock=false){
+  const meeting=await getMeeting(db,scope,lock);
+  const actor=await requireActor(db,meeting,scope.userId);
+  const draft=await latestDraft(db,scope);
+  if(!actor.organizer||!actor.rights.canWrite||!draft||draft.id!==input.versionId)throw denied();
+  const run=await db.enterpriseWorkflowRun.findFirst({where:{id:input.runId,organizationId:scope.organizationId,sourceEntityType:MINUTES_REVIEW_SOURCE,sourceEntityId:draft.id,status:{in:["BLOCKED","FAILED"]}},select:{workflowDefinitionId:true,workflowVersionId:true}});
+  if(!run||!parseMinutesReviewRequirements(draft.reviewRequirementsJson).some(pin=>pin.definitionId===run.workflowDefinitionId&&pin.workflowVersionId===run.workflowVersionId))throw denied();
+}
+
 export async function operateMinutesReview(scope:Scope,input?:Input){
+  if(input?.action==="RETRY"){
+    // Check scope before touching a run; repeat under the engine's run lock.
+    // The engine revalidates the live reviewer on every fresh approval attempt.
+    await prisma.$transaction(tx=>assertMinutesRetry(tx,scope,input));
+    try{
+      const run=await retryWorkflowStep(input.runId,scope.userId,"Nouvelle tentative de revue exacte du compte rendu.",tx=>assertMinutesRetry(tx,scope,input,true));
+      return {retried:true,status:run.status};
+    }catch(cause){
+      if(cause instanceof EnterpriseWorkflowError)throw error(cause.code,cause.message,cause.status);
+      throw cause;
+    }
+  }
   return prisma.$transaction(async tx=>{
     const meeting=await getMeeting(tx,scope,Boolean(input));
     const actor=await requireActor(tx,meeting,scope.userId);

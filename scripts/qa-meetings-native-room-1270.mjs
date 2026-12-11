@@ -21,7 +21,7 @@ const {loadMeetingMediaAttendance,projectMeetingMediaAttendance}=load("@/lib/ent
 const { canReadMeetingSource,visibleMeetingSourceIds,assertLinkedMeetingSourceAccess } = load("@/lib/enterprise/core-v2/meeting-source-access");
 const { findWorkflowManualSources } = load("@/lib/enterprise/workflows/manual-source-options");
 const { operateMinutesReview }=load("@/lib/enterprise/core-v2/meeting-minutes-review-workflow");
-const { processWorkflowDomainEvent }=load("@/lib/enterprise/workflows/engine");
+const { processWorkflowDomainEvent,reconcileSupersededMinutesReviews }=load("@/lib/enterprise/workflows/engine");
 const { createWorkflowFromTemplate,saveWorkflowVersion,publishWorkflowVersion }=load("@/lib/enterprise/workflows/definitions");
 const { getEnterpriseWorkflowTemplate }=load("@/lib/enterprise/workflows/templates");
 const { operateMeetingStudioReferences } = load("@/lib/enterprise/core-v2/meeting-studio-references");
@@ -569,7 +569,36 @@ try {
   const actualPublished=(await applyMeetingCoordinationAction({...actualDraftInput,payload:{...actualDraftInput.payload,publish:true,expectedVersion:actualDraft.versionNumber,requestKey:randomUUID()}})).version;
   assert.equal(actualPublished.reviewed,true);
   assert.equal(actualPublished.content,actualDraft.content);
-  console.log("QA #1270: native room scheduling, tenant/invite gates, host, concurrency, no synthetic attendance and publication replay passed.");
+  // An ineligible reviewer blocks the real engine. Only the organizer can
+  // retry the pinned run after restoring eligibility; no new receipt is minted.
+  const blockedInput={...actualDraftInput,payload:{...actualDraftInput.payload,content:"Recovery QA draft",expectedVersion:actualPublished.versionNumber,requestKey:randomUUID()}};
+  const blockedDraft=(await applyMeetingCoordinationAction(blockedInput)).version;
+  await prisma.collaborationGroupMember.updateMany({where:{groupId:group.id,userId:guest.id},data:{leftAt:new Date()}});
+  await operateMinutesReview(actualOwnerScope,{action:"SUBMIT",versionId:blockedDraft.id});
+  const blockedEvent=await prisma.enterpriseDomainEvent.findFirstOrThrow({where:{organizationId:org.id,entityType:reviewSource,entityId:blockedDraft.id,eventType:reviewEvent}});
+  await processWorkflowDomainEvent(blockedEvent.id);
+  const blockedRun=await prisma.enterpriseWorkflowRun.findFirstOrThrow({where:{organizationId:org.id,sourceEntityType:reviewSource,sourceEntityId:blockedDraft.id}});
+  assert.equal(blockedRun.status,"BLOCKED");
+  assert.equal(await prisma.enterpriseApproval.count({where:{organizationId:org.id,workflowRunId:blockedRun.id}}),0);
+  await prisma.collaborationGroupMember.updateMany({where:{groupId:group.id,userId:guest.id},data:{leftAt:null}});
+  const retry={action:"RETRY",versionId:blockedDraft.id,runId:blockedRun.id};
+  await assert.rejects(operateMinutesReview(actualReviewerScope,retry),code("MEETING_MINUTES_REVIEW_FORBIDDEN"));
+  assert.equal((await operateMinutesReview(actualOwnerScope,retry)).status,"WAITING_APPROVAL");
+  const oldApproval=await prisma.enterpriseApproval.findFirstOrThrow({where:{organizationId:org.id,workflowRunId:blockedRun.id}});
+  await assert.rejects(operateMinutesReview(actualOwnerScope,retry),code("MEETING_MINUTES_REVIEW_FORBIDDEN"));
+  const replacement=(await applyMeetingCoordinationAction({...blockedInput,payload:{...blockedInput.payload,content:"Replacement QA draft",expectedVersion:blockedDraft.versionNumber,requestKey:randomUUID()}})).version;
+  await assert.rejects(operateMinutesReview(actualReviewerScope,{action:"APPROVE",versionId:blockedDraft.id,approvalId:oldApproval.id,revision:oldApproval.revision}),code("MEETING_MINUTES_REVIEW_FORBIDDEN"));
+  const swept=await Promise.all([reconcileSupersededMinutesReviews(20,org.id),reconcileSupersededMinutesReviews(20,org.id)]);
+  assert.equal(swept.reduce((sum,n)=>sum+n,0),1);
+  assert.equal((await prisma.enterpriseWorkflowRun.findUniqueOrThrow({where:{id:blockedRun.id}})).status,"CANCELLED");
+  assert.equal((await prisma.enterpriseApproval.findUniqueOrThrow({where:{id:oldApproval.id}})).status,"CANCELLED");
+  assert.equal(await prisma.enterpriseWorkflowEvent.count({where:{organizationId:org.id,workflowRunId:blockedRun.id,eventType:"ENTERPRISE_WORKFLOW_RUN_CANCELLED"}}),1);
+  assert.equal(await reconcileSupersededMinutesReviews(20,org.id),0);
+  await processWorkflowDomainEvent(blockedEvent.id);
+  assert.equal(await prisma.enterpriseApproval.count({where:{organizationId:org.id,workflowRunId:blockedRun.id}}),1);
+  assert.equal((await prisma.enterpriseWorkflowRun.findUniqueOrThrow({where:{id:actualRun.id}})).status,"COMPLETED");
+  assert.equal((await operateMinutesReview(actualOwnerScope)).version.id,replacement.id);
+  console.log("QA #1270: native room scheduling, tenant/invite gates, host, concurrency, no synthetic attendance, publication replay and review recovery passed.");
 } finally {
   if (group) await prisma.collaborationGroup.deleteMany({ where: { id: group.id } });
   if (meeting) { await prisma.enterpriseOperationalComment.deleteMany({where:{entityType:"EnterpriseMeeting",entityId:meeting.id}}); await prisma.enterpriseMeetingMinutesVersion.deleteMany({ where: { meetingId: meeting.id } }); await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: meeting.id } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: meeting.id } }); }
