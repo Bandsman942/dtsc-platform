@@ -375,5 +375,9 @@
   "meetings.devices.check": "Test devices",
   "meetings.devices.stop": "Stop test",
   "meetings.devices.ready": "Device access granted. This does not certify audio quality.",
-  "meetings.devices.error": "Device access unavailable or denied."
+  "meetings.devices.error": "Device access unavailable or denied.",
+  "meetings.versions.conflict": "Another version was saved. Your text remains in the editor. Copy it if needed before reloading the latest version.",
+  "meetings.versions.reload": "Reload latest version (replaces local text)",
+  "meetings.versions.view": "View this version",
+  "meetings.versions.hide": "Hide this version"
 }

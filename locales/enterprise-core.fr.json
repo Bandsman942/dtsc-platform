@@ -375,5 +375,9 @@
   "meetings.devices.check": "Tester les périphériques",
   "meetings.devices.stop": "Arrêter le test",
   "meetings.devices.ready": "Accès aux périphériques autorisé. Cela ne certifie pas la qualité audio.",
-  "meetings.devices.error": "Accès aux périphériques impossible ou refusé."
+  "meetings.devices.error": "Accès aux périphériques impossible ou refusé.",
+  "meetings.versions.conflict": "Une autre version a été enregistrée. Votre texte reste dans l’éditeur. Copiez-le si nécessaire avant de recharger la dernière version.",
+  "meetings.versions.reload": "Recharger la dernière version (remplace le texte local)",
+  "meetings.versions.view": "Consulter cette version",
+  "meetings.versions.hide": "Masquer cette version"
 }

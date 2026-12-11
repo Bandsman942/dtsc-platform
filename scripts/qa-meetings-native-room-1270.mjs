@@ -98,6 +98,8 @@ try {
   assert.equal(publications[0].version.id, publications[1].version.id);
   assert.equal(publications.filter((result) => result.replayed).length, 1);
   await applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Unpublished QA revision", publish: false } });
+  await assert.rejects(applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Stale edit", publish: false, expectedVersion: 1 } }), error => error?.code === "MEETING_MINUTES_VERSION_CONFLICT");
+  assert.equal(await prisma.enterpriseMeetingMinutesVersion.count({where:{meetingId:meeting.id}}), 2);
   const participantView = await loadMeetingCoordination(org.id, meeting.id, { userId: guest.id, canSeeAll: false, includeDrafts: false });
   assert.equal(participantView.minutesVersions.length, 1);
   assert.equal(participantView.minutesVersions[0].content, publish.payload.content);
