@@ -28,6 +28,7 @@ const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpris
 const { controlLiveKitMeetingRoom } = load("@/lib/livekit-service");
 const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
+const code = (expected) => (error) => error?.code === expected;
 const tag = randomUUID();
 const users = [];
 let org, group, meeting, replayMeetingId, replayGroupId, recurrenceSeriesId, recurrenceGroupId;
@@ -171,7 +172,6 @@ try {
   assert.ok(adjacent.participants.every(row => row.status === "NOT_CONFIRMED"));
   await assert.rejects(checkMeetingPlanning({ ...planning, participantIds: ["foreign-member"] }), error => error?.code === "INVALID_ENTERPRISE_MEMBERS");
   const args = (userId) => ({ organizationId: org.id, meetingId: meeting.id, session: { activeContext: "ORGANIZATION", activeOrganizationId: org.id, userId } });
-  const code = (expected) => (error) => error?.code === expected;
   const guestNote = await operatePrivateMeetingNote(args(guest.id), {content:"Guest personal QA note", revision:0});
   assert.equal(guestNote.note.revision,1);
   assert.equal((await operatePrivateMeetingNote(args(host.id))).note.content,"");
