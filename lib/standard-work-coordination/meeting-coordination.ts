@@ -142,7 +142,7 @@ export async function applyMeetingCoordinationAction(args: { organizationId: str
     await tx.enterpriseMeetingAction.delete({ where: { id: action.id } });
     await addEvent(tx, organizationId, meetingId, actorUserId, "MEETING_FOLLOW_UP_TASK_UNLINKED", "Tâche de suivi déliée de la réunion.");
     return { deletedId: action.id };
-  });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
 function assertMeetingCoordinationState(status: string, payload: MeetingCoordinationPayload) {

@@ -333,5 +333,7 @@
   "meetings.conference.audio": "DTSC voice call",
   "meetings.conference.video": "DTSC video call",
   "meetings.conference.external": "External conference link",
-  "meetings.conference.pending": "Mode planned for this meeting. Native joining is not enabled in this candidate version."
+  "meetings.conference.pending": "Mode planned for this meeting. Native joining is not enabled in this candidate version.",
+  "meetings.view.inProgress": "In progress",
+  "meetings.view.invitations": "Invitations to answer"
 }

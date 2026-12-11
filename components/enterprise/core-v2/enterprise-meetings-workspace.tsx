@@ -153,13 +153,13 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
   return <div className="grid min-w-0 gap-5">
     <ModuleMetrics label={enterpriseCoreT(locale, "meetings.meeting.indicators")}>
       <ErpDesign2Metric tone="sky" label={enterpriseCoreT(locale, "tasks.visible")} value={collection.pagination.total} />
-      <ErpDesign2Metric tone="amber" label={enterpriseCoreT(locale, "meetings.scheduled.here")} value={collection.items.filter((item) => item.status === "SCHEDULED").length} />
-      <ErpDesign2Metric tone="emerald" label={enterpriseCoreT(locale, "meetings.completed.here")} value={collection.items.filter((item) => item.status === "COMPLETED").length} />
+      <ErpDesign2Metric tone="amber" label={enterpriseCoreT(locale, "meetings.scheduled.here")} value={collection.meta.metrics?.SCHEDULED ?? 0} />
+      <ErpDesign2Metric tone="emerald" label={enterpriseCoreT(locale, "meetings.completed.here")} value={collection.meta.metrics?.COMPLETED ?? 0} />
       <ErpDesign2Metric tone="violet" label={enterpriseCoreT(locale, "tasks.historicalMetric")} value={legacyRecords.length} />
     </ModuleMetrics>
     <ErpDesign2RegisterSection title={enterpriseCoreT(locale, "meetings.meetings.minutes")} description={enterpriseCoreT(locale, "meetings.meetings.own.their.agenda.participants.minutes.and.decisions")} count={`${collection.pagination.total}`} action={canCreate ? <Button onClick={() => setCreateOpen(true)} className="bg-dtsc-blue text-white"><Plus className="h-4 w-4" />{enterpriseCoreT(locale, "meetings.new.meeting")}</Button> : undefined}>
       <div className="grid gap-2 border-y border-dtsc-border py-3 md:grid-cols-3 xl:grid-cols-5">
-        <NativeSelect value={view} onChange={(value) => { setView(value || "upcoming"); setStatus(""); setPage(1); }} items={[{ id: "all", label: enterpriseCoreT(locale, "meetings.meetings") }, { id: "upcoming", label: enterpriseCoreT(locale, "meetings.upcoming") }, { id: "past", label: enterpriseCoreT(locale, "meetings.past") }, { id: "cancelled", label: enterpriseCoreT(locale, "meetings.cancelled") }]} />
+        <NativeSelect value={view} onChange={(value) => { setView(value || "upcoming"); setStatus(""); setPage(1); }} items={[{ id: "all", label: enterpriseCoreT(locale, "meetings.meetings") }, { id: "upcoming", label: enterpriseCoreT(locale, "meetings.upcoming") }, { id: "inProgress", label: enterpriseCoreT(locale, "meetings.view.inProgress") }, { id: "invitations", label: enterpriseCoreT(locale, "meetings.view.invitations") }, { id: "past", label: enterpriseCoreT(locale, "meetings.past") }, { id: "cancelled", label: enterpriseCoreT(locale, "meetings.cancelled") }]} />
         <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={enterpriseCoreT(locale, "meetings.search.meetings")} />
         <NativeSelect value={participant} onChange={(value) => { setParticipant(value); setPage(1); }} items={members} />
         <NativeSelect value={department} onChange={(value) => { setDepartment(value); setPage(1); }} items={departments} />

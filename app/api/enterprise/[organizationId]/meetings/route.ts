@@ -65,8 +65,8 @@ export async function GET(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "group-meetings", page } });
     return NextResponse.json({ meetings: meetings.map((meeting) => ({ ...meeting, publishedVersion: versions.get(meeting.id) ?? null })), page, pageCount: Math.max(1, Math.ceil(total / 10)), canSchedule });
   }
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
-  const pageSize = Math.min(50, Math.max(5, Number(url.searchParams.get("pageSize") || 20) || 20));
+  const page = Math.max(1, Math.min(10000, Math.floor(Number(url.searchParams.get("page")) || 1)));
+  const pageSize = Math.min(50, Math.max(5, Math.floor(Number(url.searchParams.get("pageSize")) || 20)));
   const view = url.searchParams.get("view") || "upcoming";
   const status = url.searchParams.get("status")?.trim() || "";
   if (status && !new Set<string>(MEETING_STATUSES).has(status)) return NextResponse.json({ error: "INVALID_STATUS", message: "Ce statut de réunion est inconnu." }, { status: 400 });
@@ -80,7 +80,9 @@ export async function GET(req: Request, { params }: Params) {
   if (!civilRange.ok) return civilRange.response;
   if (civilRange.from || civilRange.to) filters.push({ startAt: { gte: civilRange.from || undefined, lte: civilRange.to || undefined } });
 
-  if (view === "upcoming") filters.push({ startAt: { gte: now }, status: { not: "CANCELLED" } });
+  if (view === "upcoming") filters.push({ startAt: { gte: now }, status: "SCHEDULED" });
+  if (view === "inProgress") filters.push({ status: "IN_PROGRESS" });
+  if (view === "invitations") filters.push({ status: "SCHEDULED", participants: { some: { organizationId, userId: session.userId, responseStatus: { in: ["INVITED", "TENTATIVE"] } } } });
   if (view === "past") filters.push({ OR: [{ endAt: { lt: now } }, { status: "COMPLETED" }] });
   if (view === "cancelled") filters.push({ status: "CANCELLED" });
   if (status) filters.push({ status });
@@ -93,12 +95,14 @@ export async function GET(req: Request, { params }: Params) {
     filters.push({ startAt: { gte: start, lt: end } });
   }
   const where: Prisma.EnterpriseMeetingWhereInput = { AND: [enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }), ...filters] };
-  const [items, total] = await Promise.all([
+  const [items, total, statusCounts] = await Promise.all([
     prisma.enterpriseMeeting.findMany({ where, include: { participants: true, decisions: { orderBy: { decidedAt: "desc" }, take: 5 } }, orderBy: { startAt: view === "past" ? "desc" : "asc" }, skip: (page - 1) * pageSize, take: pageSize }),
     prisma.enterpriseMeeting.count({ where }),
+    prisma.enterpriseMeeting.groupBy({ by: ["status"], where, _count: { _all: true } }),
   ]);
+  const metrics = Object.fromEntries(statusCounts.map((row) => [row.status, row._count._all]));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", view, page, pageSize } });
-  return NextResponse.json({ items: await withPublishedMeetingMinutes(organizationId, items), pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canManage: access.canManage, currentUserId: session.userId });
+  return NextResponse.json({ items: await withPublishedMeetingMinutes(organizationId, items), metrics, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canManage: access.canManage, currentUserId: session.userId });
 }
 
 export async function POST(req: Request, { params }: Params) {

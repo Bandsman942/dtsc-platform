@@ -333,5 +333,7 @@
   "meetings.conference.audio": "Appel vocal DTSC",
   "meetings.conference.video": "Appel vidéo DTSC",
   "meetings.conference.external": "Lien de conférence externe",
-  "meetings.conference.pending": "Mode prévu pour cette réunion. La connexion native n’est pas encore activée dans cette version candidate."
+  "meetings.conference.pending": "Mode prévu pour cette réunion. La connexion native n’est pas encore activée dans cette version candidate.",
+  "meetings.view.inProgress": "En cours",
+  "meetings.view.invitations": "Invitations à traiter"
 }
