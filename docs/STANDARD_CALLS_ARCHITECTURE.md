@@ -19,3 +19,7 @@ La topologie STUN/TURN est fournie par le déploiement LiveKit configuré. L’a
 ## Appels de groupe
 
 Ils utilisent la même salle et le même modèle de participants. Ils ne sont présentés que lorsque le fournisseur est configuré. La capacité maximale reste celle du plan et du fournisseur ; elle doit être surveillée en Production.
+
+## Candidat #1270 — garde de concurrence avant convergence ERP
+
+La connexion à un appel existant revendique atomiquement un état RINGING/ACTIVE avant d'inscrire la participation et d'émettre le token. Un appel passé à un état terminal entre la lecture et la mutation renvoie 409 sans réactivation. Le premier acceptedAt est conservé. Cette garde ne remplace pas les futurs contrôles d'invitation ERP, de révocation média et de fenêtre horaire. QA concurrence réelle et non-régression à exécuter ; aucun nouveau mode de réunion natif n'est encore activé.

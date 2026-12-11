@@ -36,3 +36,10 @@ Formulaire de programmation principal : choix obligatoire d’un groupe existant
 ## Tranche 2C — lectures intermodules
 
 Liste des réunions et versions publiées dans les informations du groupe, paginée, chargée seulement à l'ouverture du panneau et limitée aux organisateurs/invités membres du groupe. Navigation vers la réunion canonique et retour au groupe ; pas de copie du texte du compte rendu dans la conversation. Projections ERP et coordination filtrent les brouillons, le champ de compatibilité ne reçoit plus les nouveaux brouillons. Tests DB et navigateur non exécutés ; il reste à contrôler les autres lectures, les droits spécifiques et les changements d'audience. Pas d'appel LiveKit ERP programmé à ce stade.
+
+## Tranche 2D — fondation appels et suivi
+
+Protection de la transition de connexion existante contre la réactivation d'un appel terminé entre lecture et mutation ; token seulement après revendication réussie. Contrat de QA renforcé, aucune nouvelle salle ERP ni mode audio/vidéo de programmation exposé. Préparation de L3 sans attribuer un état terminé.
+
+### État d'avancement indicatif (code candidat, non certifié)
+L1 45%, L2 25%, L3 5%, L4 25%, L5 10%, L6 25%, L7 10%, L8 15%. Pondération issue #1270 : 22% environ du développement, 0 lot certifié sur 8. Ce score est une estimation de couverture fonctionnelle et non une preuve. CI, tests DB et OWNER_E2E restent opposables. Objectif intermédiaire 50% non atteint. Toutes les fonctionnalités restantes restent dans la même PR.

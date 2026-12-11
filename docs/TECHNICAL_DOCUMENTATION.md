@@ -1,3 +1,5 @@
+> **#1270 — Meetings & Collaboration 2.0 (candidat 1.29.0)** : liaison ERP-groupe additive, sélection/création privée depuis le formulaire, invitations de groupe en attente, RSVP individuel avec révision et audit, présences manuelles explicites, registre de groupe autorisé et séparation des brouillons. Connexion aux appels existants protégée contre une réactivation terminale. Appels ERP programmés et diffusion dans le fil non encore activés. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
 > **#1270 — Meetings & Collaboration 2.0 (DRAFT)** : première tranche de séparation des brouillons et publications dans `ERP_MEETINGS_READ`. Dernière version publiée et datée, périmètre des réunions visibles, instantané RepeatableRead, aucun fallback sur le champ de compatibilité. Aucun changement UI, schéma, entitlement ou production. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
 
 > **#1268 — conversations directes de contacts (candidat)** : clé symétrique CONTACT_GLOBAL, scope privé exact, historique interne non élargi, ACK de livraison distinct de la lecture. Voir `docs/HOTFIX_1268_DIRECT_CONTACTS.md`.

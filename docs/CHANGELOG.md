@@ -1,3 +1,8 @@
+## 2026-12-11 — v1.29.0 — Meetings & Collaboration 2.0 #1270 (candidat)
+
+- Première intégration ERP/groupe : sélection des groupes internes gérés ou création privée avec invitations en attente ; migration additive. Réponse individuelle aux invitations, liens profonds, présences déclarées explicitement, registre de groupe et projection des comptes rendus publiés. Garde atomique de connexion aux appels existants.
+- Périmètre incomplet, aucune fusion ni release ; contrôles DB, CI, navigateur et OWNER_E2E requis. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
 ## 2026-12-11 — Meetings & Collaboration 2.0 #1270 (candidat non livré)
 
 - Première tranche : le lecteur IA ne restitue que le dernier compte rendu publié et daté, sans exposer le champ de compatibilité pouvant contenir un brouillon. Les anciennes réunions sans version publiée ne sont pas modifiées ; le compte rendu est indisponible à l'IA.

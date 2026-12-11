@@ -24,6 +24,9 @@ const presenceJournalRoute = read("app/api/collaborators/groups/[id]/presence-jo
 const meetingJoinRoute = read("app/api/collaborators/meeting-links/[id]/join/route.ts");
 const meetingMinutesRoute = read("app/api/collaborators/calls/[id]/minutes/route.ts");
 const callEndRoute = read("app/api/collaborators/calls/[id]/end/route.ts");
+const callJoinRoute1270 = read("app/api/collaborators/calls/[id]/join/route.ts");
+assert(callJoinRoute1270.includes('status: { in: ["RINGING", "ACTIVE"] }') && callJoinRoute1270.includes("claimed.count !== 1"), "Call join must atomically refuse terminal states");
+assert(callJoinRoute1270.indexOf("if (!eventId)") < callJoinRoute1270.indexOf("const token = generateLiveKitParticipantToken("), "No token may be generated for an unclaimed call");
 const readInfoRoute = read("app/api/collaborators/messages/[id]/reads/route.ts");
 const experienceRoute = read("app/api/collaborators/groups/experience/route.ts");
 const photoRoute = read("app/api/collaborators/groups/[id]/profile-photo/route.ts");

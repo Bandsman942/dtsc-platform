@@ -70,16 +70,12 @@ export async function POST(req: Request, { params }: Params) {
   const parsed = collaborationCallParticipantSchema.safeParse(await req.json().catch(() => ({})));
   const microphoneEnabled = parsed.success ? parsed.data.microphoneEnabled ?? true : true;
   const cameraEnabled = parsed.success ? parsed.data.cameraEnabled ?? call.callType === "VIDEO" : call.callType === "VIDEO";
-  const token = generateLiveKitParticipantToken({
-    roomName: call.roomName,
-    identity: session.userId,
-    name: session.name,
-    canPublish: true,
-    canSubscribe: true,
-  });
-
   const eventId = await prisma.$transaction(async (tx) => {
-    await tx.collaborationGroupCall.update({ where: { id: call.id }, data: { status: "ACTIVE", acceptedAt: call.acceptedAt || new Date() } });
+    // A call may have ended between the initial lookup and this transaction.
+    // Claim only an active/ringing call; never resurrect a terminal state.
+    const claimed = await tx.collaborationGroupCall.updateMany({ where: { id: call.id, status: { in: ["RINGING", "ACTIVE"] } }, data: { status: "ACTIVE" } });
+    if (claimed.count !== 1) return null;
+    await tx.collaborationGroupCall.updateMany({ where: { id: call.id, acceptedAt: null }, data: { acceptedAt: new Date() } });
     await tx.collaborationGroupCallParticipant.upsert({
       where: { callId_userId: { callId: call.id, userId: session.userId } },
       update: { status: "JOINED", joinedAt: new Date(), leftAt: null, microphoneEnabled, cameraEnabled },
@@ -98,6 +94,18 @@ export async function POST(req: Request, { params }: Params) {
     });
     return event.id;
   });
+  if (!eventId) {
+    await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt, metadata: { action: "collaboration_call_join_expired" } });
+    return NextResponse.json({ error: "CALL_EXPIRED", message: "Cet appel n’est plus disponible." }, { status: 409 });
+  }
+  const token = generateLiveKitParticipantToken({
+    roomName: call.roomName,
+    identity: session.userId,
+    name: session.name,
+    canPublish: true,
+    canSubscribe: true,
+  });
+
   await publishCollaborationCallEvent(eventId);
   await createGroupSystemMessage({ groupId: call.groupId, actorId: session.userId, content: `${session.name} a rejoint l'appel.` });
   await writeGroupAudit({ groupId: call.groupId, actorId: session.userId, action: "call.join", entityType: "CollaborationGroupCall", entityId: call.id });

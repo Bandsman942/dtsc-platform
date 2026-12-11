@@ -41,3 +41,9 @@ L'organisateur ou le gestionnaire autorisé modifie l'ordre du jour, le compte r
 ## Candidat #1270 — première tranche de confidentialité IA
 
 Le lecteur `ERP_MEETINGS_READ` sélectionne uniquement la dernière version `PUBLISHED` datée pour les réunions visibles de l’organisation, dans le même instantané que la liste. Il ne lit plus le champ de compatibilité `EnterpriseMeeting.minutes` : un brouillon ou une ancienne réunion sans version publiée vérifiable renvoie un compte rendu indisponible (`null`) à l'IA. Aucune donnée historique n'est modifiée. Cette tranche ne change pas encore les vues ERP ni les groupes ; leur politique de publication doit être achevée dans #1270 avant merge.
+
+## Candidat #1270 — convergence initiale
+
+`EnterpriseMeeting.collaborationGroupId` est nullable pour les historiques. Le formulaire principal exige le choix du groupe ; la création et les invitations en attente sont transactionnelles. Un groupe existant doit être interne à l'organisation et géré par l'organisateur. L'accès depuis le registre du groupe requiert le membership du groupe et une invitation à la réunion ou son organisation. Le lien seul ne confère aucun accès média.
+
+La réponse RSVP exige l'identité de session, une invitation personnelle, le statut SCHEDULED et la révision courante. Le compte rendu affiché en lecture générale est la dernière version PUBLISHED datée. Les brouillons sont accessibles dans la coordination aux gestionnaires autorisés ; ils ne remplacent plus le champ de compatibilité. Une présence n'est jamais déduite d'une simple invitation. Les créateurs API/IA historiques doivent encore être migrés avant certification.
