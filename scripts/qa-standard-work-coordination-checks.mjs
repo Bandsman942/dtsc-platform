@@ -124,6 +124,13 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  // UI contracts follow the shared components, not the retired inline ERP RSVP.
+  requireText("components/enterprise/core-v2/meeting-invitation-actions.tsx", ["data-meeting-rsvp", 'action: "RESPOND"', "revision", "aria-pressed", "ACCEPTED", "TENTATIVE", "DECLINED"]);
+  for (const surface of ["components/enterprise/core-v2/enterprise-meetings-workspace.tsx", "components/collaborators/group-meeting-register.tsx"]) requireText(surface, ["MeetingInvitationActions", "MeetingLobbyPanel"]);
+  requireText("components/enterprise/core-v2/meeting-lobby-panel.tsx", ["data-meeting-lobby", "OPEN_OR_REQUEST", "ADMIT", "DENY", "mediaPending"]);
+  requireText("lib/enterprise/core-v2/meeting-lobby.ts", ["reserveNativeMeetingRoomInTransaction", 'status: "WAITING"', "MEETING_LOBBY_FORBIDDEN", "mediaEnabled: false"]);
+  requireNoText("lib/enterprise/core-v2/meeting-lobby.ts", ["generateLiveKitParticipantToken"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["meetingLobbyCommandSchema", "operateMeetingLobby"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["authorizedGroupSurface", "assertGroupMemberForSession", "context.meeting.collaborationGroupId"]);
   requireText("components/collaborators/group-meeting-register.tsx", ["MeetingCoordinationPanel", "canCoordinate", "groupId={groupId}"]);
   requireText("lib/enterprise/core-v2/service.ts", ["creationRequestKey", "MEETING_REQUEST_CONFLICT", "FOR UPDATE"]);

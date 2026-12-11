@@ -112,7 +112,12 @@ assert(readInfoRoute.includes('orderBy: { readAt: "desc" }') && readInfoRoute.in
 assert(workspace.includes("readAt: string") && workspace.includes("formatUserDateTime(item.readAt"), "Message info UI must preserve and render readAt instead of dropping it");
 assert(workspace.includes("OnlineBadge") && workspace.includes("isOnline(item.user.lastSeenAt)"), "Message info UI must show online/offline state");
 
-// Scheduled COO meeting links and minutes must reuse the existing meeting/call/minutes sources.
+// Historical scheduled COO meetings retain their own messages and minutes. ERP meetings use separate canonical, private group panels.
+const erpMeetingRegister = read("components/collaborators/group-meeting-register.tsx");
+const erpLobby = read("lib/enterprise/core-v2/meeting-lobby.ts");
+assert(workspace.includes("GroupMeetingRegister") && erpMeetingRegister.includes("MeetingInvitationActions") && erpMeetingRegister.includes("MeetingLobbyPanel") && erpMeetingRegister.includes("MeetingCoordinationPanel"), "ERP meeting actions must be wired through the shared group register, not the COO-only message component");
+assert(erpLobby.includes("mediaEnabled: false") && !erpLobby.includes("generateLiveKitParticipantToken"), "Candidate ERP lobby must not bypass media activation gates");
+assert(callEndRoute.includes("call.enterpriseMeetingId") && meetingMinutesRoute.includes("call.enterpriseMeetingId") && callJoinRoute1270.includes("call.enterpriseMeetingId"), "Legacy COO endpoints must exclude private ERP calls");
 assert(meetingLinks.includes("CooMeetingLinkSource") && meetingLinks.includes('messageType: "MEETING_LINK"'), "Meeting helper must materialize a scheduled link as a real group message");
 assert(meetingLinks.includes("availableFrom") && meetingLinks.includes("meetingLinkCanJoin"), "Scheduled meeting links must be time-gated server-side");
 assert(messagesRoute.includes("syncCooMeetingLink") && messagesRoute.includes("meetingFollowUp"), "Conversation loading must self-heal scheduled meeting messages and expose follow-up metadata");
