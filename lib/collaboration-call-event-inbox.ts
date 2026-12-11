@@ -85,11 +85,11 @@ export async function publishCollaborationCallEvent(eventId: string): Promise<Re
     where: { id: eventId },
     include: {
       call: {
-        select: { id: true, groupId: true, meetingId: true, callType: true, status: true },
+        select: { id: true, groupId: true, meetingId: true, enterpriseMeetingId: true, callType: true, status: true },
       },
     },
   });
-  if (!event) return { mode: "REDIS", recipientCount: 0 };
+  if (!event || event.call.enterpriseMeetingId) return { mode: "REDIS", recipientCount: 0 };
 
   const [group, recipients] = await Promise.all([
     prisma.collaborationGroup.findUnique({ where: { id: event.groupId }, select: { name: true } }),

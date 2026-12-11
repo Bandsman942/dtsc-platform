@@ -78,7 +78,7 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   const existingCall = await prisma.collaborationGroupCall.findFirst({
-    where: { groupId: link.groupId, meetingId: link.meetingId, status: { in: ["RINGING", "ACTIVE"] } },
+    where: { groupId: link.groupId, meetingId: link.meetingId, enterpriseMeetingId: null, status: { in: ["RINGING", "ACTIVE"] } },
     orderBy: { startedAt: "desc" },
   });
   if (existingCall) {

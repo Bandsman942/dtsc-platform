@@ -60,6 +60,7 @@ export async function GET(req: Request) {
       const events = await prisma.collaborationGroupCallEvent.findMany({
         where: {
           groupId: { in: groupIds },
+          call: { enterpriseMeetingId: null },
           createdAt: { gt: since },
           OR: [{ userId: null }, { userId: { not: session.userId } }],
         },
