@@ -168,6 +168,8 @@ try {
   await prisma.enterpriseDocument.create({data:{...docBase,title:"Meeting draft excluded",status:"DRAFT",visibility:"ORGANIZATION",sourceModule:"MEETINGS",sourceEntityType:"EnterpriseMeeting",sourceEntityId:meeting.id}});
   const linkInput={organizationId:org.id,sourceModule:"DOCUMENTS",sourceEntityType:"EnterpriseDocument",sourceEntityId:restrictedDoc.id,targetModule:"MEETINGS",targetEntityType:"EnterpriseMeeting",targetEntityId:meeting.id,linkType:"DOCUMENT",createdById:host.id};
   await assert.rejects(prisma.$transaction(tx=>createEnterpriseLink(tx,{...linkInput,createdById:outsider.id})),code("MEETING_DOCUMENT_LINK_FORBIDDEN"));
+  // At this point outsider is a group member but has not been invited.
+  assert.equal((await readMeetingContext(prisma,{organizationId:org.id,userId:outsider.id,canSeeAll:true,meetingLink:"/enterprise-modules/MEETINGS?meeting="+meeting.id,includeWrittenExchanges:false,limit:5})).detail,null);
   await prisma.$transaction(tx=>createEnterpriseLink(tx,linkInput));
   const docScope={organizationId:org.id,meetingId:meeting.id,userId:guest.id,access:{canRead:true,canManage:false}};
   assert.equal(await loadVisibleMeetingDocuments(prisma,{...docScope,access:{canRead:false,canManage:true}}),null);
@@ -405,7 +407,11 @@ try {
   assert.equal((await readMeetingContext(prisma,{...searchScope,userId:"uninvited-qa-user"})).detail,null);
   const exactScope={...searchScope,search:undefined,meetingLink:context.detail.sourceLink,includeWrittenExchanges:false};
   assert.equal((await readMeetingContext(prisma,exactScope)).detail.publishedMinutes.content,publish.payload.content);
-  assert.equal((await readMeetingContext(prisma,{...exactScope,userId:outsider.id})).detail,null);
+  // This actor was explicitly invited in the lobby fixture above. Denied media
+  // admission is not deletion of the invitation or denial of published minutes.
+  assert.ok(await prisma.enterpriseMeetingParticipant.findFirst({where:{organizationId:org.id,meetingId:meeting.id,userId:outsider.id}}));
+  assert.equal((await readMeetingContext(prisma,{...exactScope,userId:outsider.id})).detail.publishedMinutes.content,publish.payload.content);
+  assert.equal((await readMeetingContext(prisma,{...exactScope,userId:"uninvited-qa-user"})).detail,null);
   assert.equal((await readMeetingContext(prisma,{...exactScope,organizationId:"different-tenant"})).detail,null);
   await assert.rejects(readMeetingContext(prisma,{...exactScope,meetingLink:"https://evil.example"+context.detail.sourceLink}),/MEETING_SEARCH_INVALID/);
   await assert.rejects(readMeetingContext(prisma,{...exactScope,meetingLink:context.detail.sourceLink+"\n"}),/MEETING_SEARCH_INVALID/);

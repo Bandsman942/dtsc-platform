@@ -1,3 +1,5 @@
+> **#1270 — point 29 candidat** : passerelle IA contextuelle contrôlée dans l'entreprise active, demandes explicites sans envoi automatique et Studio privé existant ; revalidation média au retour/reconnexion, correction du fixture d'invitation. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
 > **#1270 — point 28 candidat** : contexte IA par lien de réunion exact et documents liés sur demande avec ACL distincte ; lecture seule, pas de notes privées ou fichiers. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
 
 > **#1270 — point 27 candidat** : documents ERP actifs liés à la réunion, double contrôle de visibilité et liens profonds ; aucun contenu, stockage ou jeton exposé. Studio encore à intégrer. Voir `docs/MEETINGS_COLLABORATION_1270.md`.

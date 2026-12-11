@@ -17,26 +17,41 @@ export function PersistentErpMeeting({session,onClosed}:{session:ErpMediaSession
   const [surface,setSurface]=useState<"media"|"coordination">("media");
   const [coordinationOpened,setCoordinationOpened]=useState(false);
   const room=useMemo(()=>new Room({adaptiveStream:true,dynacast:true,disconnectOnPageLeave:true}),[]);
-  const close=useCallback(()=>{void room.disconnect();onClosed();},[room,onClosed]);
+  const closed=useRef(false);
+  const close=useCallback(()=>{if(closed.current)return;closed.current=true;void room.disconnect();onClosed();},[room,onClosed]);
   useEffect(()=>{
     let stopped=false;
     let timer:number|undefined;
+    let checking=false;
+    let checkedAt=0;
     const controller=new AbortController();
     const endpoint="/api/enterprise/"+encodeURIComponent(session.organizationId)+"/meetings/"+encodeURIComponent(session.meetingId)+"/actions";
     async function verify(){
+      if(stopped||closed.current||checking)return;
+      checking=true;
+      window.clearTimeout(timer);
       try{
         const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"MEDIA_CHECK"}),cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])});
         const result=await response.json();
-        if(!response.ok||result.allowed!==true||Date.parse(result.endsAt)<=Date.now())throw Error("MEETING_MEDIA_FORBIDDEN");
+        const end=Date.parse(result.endsAt);
+        if(!response.ok||result.allowed!==true||!Number.isFinite(end)||end<=Date.now())throw Error("MEETING_MEDIA_FORBIDDEN");
+        checkedAt=Date.now();
       }catch{if(!stopped)close();return;}
-      if(!stopped)timer=window.setTimeout(()=>void verify(),20000);
+      finally{checking=false;}
+      if(!stopped&&!closed.current)timer=window.setTimeout(()=>void verify(),20000);
     }
     timer=window.setTimeout(()=>void verify(),20000);
     const endTimer=window.setTimeout(close,Math.max(0,Math.min(2147483647,Date.parse(session.endsAt)-Date.now())));
-    const visibility=()=>{if(document.visibilityState==="visible"&&Date.parse(session.endsAt)<=Date.now())close();};
+    const verifyAfterReturn=()=>{
+      if(Date.parse(session.endsAt)<=Date.now()){close();return;}
+      // Reuse the existing single-flight check; no token refresh, no second poller.
+      if(Date.now()-checkedAt>=3000)void verify();
+    };
+    const visibility=()=>{if(document.visibilityState==="visible")verifyAfterReturn();};
+    room.on(RoomEvent.Reconnected,verifyAfterReturn);
     document.addEventListener("visibilitychange",visibility);
-    return()=>{stopped=true;controller.abort();window.clearTimeout(timer);window.clearTimeout(endTimer);document.removeEventListener("visibilitychange",visibility);};
-  },[close,session.organizationId,session.meetingId,session.endsAt]);
+    return()=>{stopped=true;controller.abort();window.clearTimeout(timer);window.clearTimeout(endTimer);document.removeEventListener("visibilitychange",visibility);room.off(RoomEvent.Reconnected,verifyAfterReturn);};
+  },[close,room,session.organizationId,session.meetingId,session.endsAt]);
   useEffect(()=>{
     const update=()=>setConnected(room.state===ConnectionState.Connected);
     room.on(RoomEvent.ConnectionStateChanged,update);

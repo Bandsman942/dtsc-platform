@@ -8,6 +8,7 @@ import { AssistantArtifactStudio, AssistantArtifactOpen } from "@/components/cha
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_EVENT_MEDIA_TYPE, readAssistantResponse } from "@/lib/ai/assistant-text-stream";
 import { translate } from "@/lib/i18n";
+import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyState, AssistantHistoryRecovery, AssistantMessage, AssistantReusePrompt, type AssistantPreferenceState } from "@/components/chat/assistant-conversation-ui";
@@ -38,7 +39,7 @@ type SettingsSection = "general" | "tools" | "privacy" | "radar";
 const DEFAULT_SETTINGS: SettingsState = { enabled: true, defaultLanguage: "fr", allowKnowledgeUpload: true, allowReadTools: true, allowActionDrafts: true, retentionDays: 365 };
 const EMPTY_PREFERENCE: Preference = { pinnedAt: null, modelOverride: null, responseStyle: "PROFESSIONAL", responseLength: "BALANCED", reasoningEffort: "AUTO", useKnowledge: true, useTools: false, customInstructions: null };
 
-export function EnterpriseAiWorkspace({ organizationId, organizationName, models }: { organizationId: string; organizationName: string; sectorCode: string | null; canManage: boolean; models: Array<{ id: string; label: string; reasoning?: boolean }> }) {
+export function EnterpriseAiWorkspace({ organizationId, organizationName, models, meetingContextLink }: { organizationId: string; organizationName: string; sectorCode: string | null; canManage: boolean; models: Array<{ id: string; label: string; reasoning?: boolean }>; meetingContextLink?: string | null }) {
   const locale = useAppLocale() || "fr";
   const en = locale === "en";
   const [activeTab, setActiveTab] = useState<Tab>("chat");
@@ -304,7 +305,17 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
   ] : [];
 
   const welcome = !messages.length && !loadingChat && !historyRecovery;
-  const composer = <AssistantComposer compact value={message} onChange={setMessage} onSubmit={sendMessage} placeholder={en ? "Ask the enterprise assistant" : "Interroger l’assistant entreprise"} disabled={!permissions.canChat || activeConversation?.status === "ARCHIVED" || Boolean(historyRecovery) || recoveringHistory} sending={loadingChat} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsDialogOpen(true)} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "knowledge", label: en ? "Internal sources" : "Sources internes", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }, { key: "tools", label: en ? "Business tools" : "Outils métier", active: settingsDraft.useTools ?? true, disabled: !permissions.canUseReadTools, onClick: () => void toggleContext("useTools") }]} helper={activeConversation?.status === "ARCHIVED" ? (en ? "Restore this conversation before continuing." : "Restaurez cette conversation pour continuer.") : (en ? "Critical business information should be human-verified." : "Vérifiez humainement les informations métier critiques.")} />;
+  const meetingPromptDisabled=Boolean(message.trim())||loadingData||loadingChat||Boolean(historyRecovery)||recoveringHistory||!permissions.canChat||!permissions.canUseReadTools||!settingsDraft.useTools||activeConversation?.status==="ARCHIVED";
+  const meetingContextPanel=meetingContextLink&&permissions.canUseReadTools?<details data-meeting-assistant-context className="mx-3 mb-2 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-2">
+    <summary className="cursor-pointer text-sm font-semibold">{enterpriseCoreT(locale,"meetings.ai.title")}</summary>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 pt-2">
+      <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.ai.promptHelp")}</p>
+      <Link href={meetingContextLink} className="w-fit max-w-full break-words text-xs font-semibold text-dtsc-blue underline">{enterpriseCoreT(locale,"meetings.ai.return")}</Link>
+      {!settingsDraft.useTools?<p role="status" className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.ai.enableTools")}</p>:null}
+      <div className="flex min-w-0 flex-wrap gap-2" data-responsive-actions>{(["agenda","minutes","followUp","exchanges"] as const).map(kind=><Button key={kind} type="button" size="sm" variant="outline" disabled={meetingPromptDisabled} onClick={()=>{if(!meetingPromptDisabled)setMessage(enterpriseCoreT(locale,`meetings.ai.prompt.${kind}`,{link:meetingContextLink}));}}>{enterpriseCoreT(locale,`meetings.ai.action.${kind}`)}</Button>)}</div>
+    </div>
+  </details>:null;
+  const composer = <>{meetingContextPanel}<AssistantComposer compact value={message} onChange={setMessage} onSubmit={sendMessage} placeholder={en ? "Ask the enterprise assistant" : "Interroger l’assistant entreprise"} disabled={!permissions.canChat || activeConversation?.status === "ARCHIVED" || Boolean(historyRecovery) || recoveringHistory} sending={loadingChat} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsDialogOpen(true)} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "knowledge", label: en ? "Internal sources" : "Sources internes", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }, { key: "tools", label: en ? "Business tools" : "Outils métier", active: settingsDraft.useTools ?? true, disabled: !permissions.canUseReadTools, onClick: () => void toggleContext("useTools") }]} helper={activeConversation?.status === "ARCHIVED" ? (en ? "Restore this conversation before continuing." : "Restaurez cette conversation pour continuer.") : (en ? "Critical business information should be human-verified." : "Vérifiez humainement les informations métier critiques.")} /></>;
   const dirty = JSON.stringify(settings) !== JSON.stringify(savedSettings);
   const readOnly = !settingsReady || !permissions.canManageSettings || savingPolicy;
   const canSeeRadar = permissions.canManageSettings || permissions.canUseReadTools;

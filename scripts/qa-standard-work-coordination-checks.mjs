@@ -124,6 +124,11 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("lib/enterprise/core-v2/meeting-assistant-context.ts", ["authorizedMeetingAssistantLink", "enterpriseMeetingVisibilityWhere", "enterpriseAiReadToolsEnabled", "allowReadTools", 'moduleCode:"MEETINGS"', 'moduleCode:"AI_ASSISTANT"']);
+  requireText("app/enterprise-modules/[moduleCode]/page.tsx", ["authorizedMeetingAssistantLink(session,organizationId,meetingContext)", "meetingContextLink={meetingContextLink}"]);
+  requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["data-meeting-ai-context", "canUseMeetingAssistant", "meetingAssistantDeepLink(meetingId)"]);
+  requireText("components/enterprise/enterprise-ai-workspace.tsx", ["data-meeting-assistant-context", "meetingPromptDisabled", "settingsDraft.useTools", "setMessage(enterpriseCoreT", "AssistantArtifactStudio"]);
+  requireText("components/calls/persistent-erp-meeting.tsx", ["checking=true", "closed.current", "verifyAfterReturn", "room.on(RoomEvent.Reconnected,verifyAfterReturn)", "Number.isFinite(end)"]);
   requireText("lib/standard-work-coordination/meeting-coordination.ts", ["loadVisibleMeetingDocuments", "enterpriseDocumentDetailVisibilityWhere", 'moduleCode:"DOCUMENTS"', 'status: "ACTIVE", currentVersion: { gt: 0 }', "take: 300", "take: 21"]);
   requireText("lib/enterprise/procurement/access.ts", ["enterpriseDocumentDetailVisibilityWhere", 'visibility: "RESTRICTED"', "forDownload"]);
   requireText("lib/enterprise/procurement/shared.ts", ["meetingDocumentLink", "MEETING_DOCUMENT_LINK_FORBIDDEN", "enterpriseMeetingVisibilityWhere"]);

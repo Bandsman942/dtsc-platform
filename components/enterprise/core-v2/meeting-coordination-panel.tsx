@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import type { EnterpriseChoice } from "@/components/enterprise/core-v2/erp-v2-ui";
-import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
+import { meetingAssistantDeepLink, workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
 type MeetingCoordination = {
   agendaItems: Array<{ id: string; title: string; description: string | null; ownerUserId: string | null; durationMinutes: number | null; status: string; position: number }>;
@@ -40,6 +40,7 @@ type MeetingCoordinationResponse = {
     canPublishMinutes: boolean;
     canCreateFollowUpActions: boolean;
     canLinkTasks?: boolean;
+    canUseMeetingAssistant?: boolean;
   };
 };
 
@@ -149,6 +150,11 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
       {data.coordination.mediaAttendance?.truncated ? <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{enterpriseCoreT(locale,"meetings.mediaAttendance.partial")}</p> : null}
       {!data.coordination.mediaAttendance?.rows.length ? <p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale,"meetings.mediaAttendance.empty")}</p> : data.coordination.mediaAttendance.rows.map(row=><details key={row.userId} className="rounded-lg border border-dtsc-border p-2"><summary className="cursor-pointer break-words text-sm font-semibold">{displayMembers.find(member=>member.id===row.userId)?.label||enterpriseCoreT(locale,"meetings.attendance.unknownMember")} · {Math.floor(row.confirmedSeconds/60)} min {row.confirmedSeconds%60} s {row.incomplete?enterpriseCoreT(locale,"meetings.mediaAttendance.partial"):""}</summary><div className="grid gap-1 pt-2 text-xs text-dtsc-muted">{row.intervals.map((interval,index)=><p key={index}>{coreFormatEnterpriseDate(interval.joinedAt,locale)} — {interval.leftAt?coreFormatEnterpriseDate(interval.leftAt,locale):enterpriseCoreT(locale,"meetings.mediaAttendance.unknownEnd")}</p>)}</div></details>)}
     </section>
+    {data.capabilities.canUseMeetingAssistant?<section data-meeting-ai-context className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-xl border border-dtsc-border p-3">
+      <h4 className="font-semibold">{enterpriseCoreT(locale,"meetings.ai.title")}</h4>
+      <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.ai.help")}</p>
+      <Link href={meetingAssistantDeepLink(meetingId)} className="w-fit max-w-full break-words rounded-lg border border-dtsc-border px-3 py-2 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2">{enterpriseCoreT(locale,"meetings.ai.open")}</Link>
+    </section>:null}
     {data.coordination.meetingDocuments?<section data-meeting-linked-documents className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 border-t border-dtsc-border pt-4">
       <h4 className="flex items-center gap-2 font-semibold"><FileText aria-hidden="true" className="h-4 w-4"/>{enterpriseCoreT(locale,"meetings.documents.title")}</h4>
       <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.documents.help")}</p>

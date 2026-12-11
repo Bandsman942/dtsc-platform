@@ -1,3 +1,4 @@
+import { canOfferMeetingAssistant } from "@/lib/enterprise/core-v2/meeting-assistant-context";
 import { handlePrivateMeetingNote } from "@/lib/enterprise/core-v2/meeting-private-note-http";
 import { NextResponse } from "next/server";
 import { artifactDocxEntries } from "@/lib/ai/assistant-artifact-contract";
@@ -74,12 +75,13 @@ export async function GET(req: Request, { params }: Params) {
   const taskAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
   const viewer = { userId: session.userId, canSeeAll: context.access.canSeeAll, includeDrafts: context.canDraft };
   const meetingUserIds=[...new Set([context.meeting.organizerUserId,...context.meeting.participants.map(p=>p.userId)])];
-  const [coordination, tasks,meetingMembers] = await Promise.all([
+  const [coordination, tasks,meetingMembers,canUseMeetingAssistant] = await Promise.all([
     loadMeetingCoordination(organizationId, id, viewer),
     taskAccess ? prisma.enterpriseTask.findMany({ where: { ...enterpriseTaskVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: taskAccess.canSeeAll }), status: { in: ["TODO", "IN_PROGRESS", "BLOCKED"] } }, select: { id: true, title: true, status: true, assignedToUserId: true }, orderBy: { updatedAt: "desc" }, take: 300 }) : Promise.resolve([]),
     prisma.organizationMember.findMany({where:{organizationId,userId:{in:meetingUserIds},status:"ACTIVE",removedAt:null,user:{status:"ACTIVE"}},select:{userId:true,user:{select:{name:true}}},take:101}),
+    canOfferMeetingAssistant(session,organizationId).catch(()=>false),
   ]);
-  const capabilities = { ...meetingCoordinationCapabilities(context.meeting.status, context.canMutate, context.canDraft), canLinkTasks: Boolean(taskAccess && context.canMutate && ["IN_PROGRESS", "COMPLETED"].includes(context.meeting.status)) };
+  const capabilities = { ...meetingCoordinationCapabilities(context.meeting.status, context.canMutate, context.canDraft), canLinkTasks: Boolean(taskAccess && context.canMutate && ["IN_PROGRESS", "COMPLETED"].includes(context.meeting.status)), canUseMeetingAssistant };
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, meetingId: id, domain: "meeting-coordination" } });
   const [publishedMeeting] = await withPublishedMeetingMinutes(organizationId, [context.meeting]);
   return NextResponse.json({ meeting: publishedMeeting, coordination, tasks, capabilities,meetingMembers:meetingMembers.map(member=>({id:member.userId,label:member.user.name})) },{headers:{"Cache-Control":"private, no-store"}});

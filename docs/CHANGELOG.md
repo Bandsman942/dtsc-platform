@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 29 candidat)
+
+- Correction de la fixture CI d'invitation ; passerelle IA contextualisée avec droits et demandes explicites, contrôle média au retour/reconnexion. Aucun envoi ou publication automatique, aucune activation production ; CI et recette requises.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 28 candidat)
 
 - Contexte IA par lien exact, métadonnées de documents liées opt-in et confidentialité ; tests ciblés, CI requise.

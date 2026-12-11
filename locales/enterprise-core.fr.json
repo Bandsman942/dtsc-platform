@@ -479,5 +479,19 @@
   "meetings.workspace.handError": "Le signal n’a pas pu être envoyé. Réessayez après reconnexion.",
   "meetings.documents.title": "Documents ERP liés",
   "meetings.documents.help": "Jusqu’à 20 documents actifs auxquels vous avez accès. Liste non exhaustive ; ouvrez un document pour consulter ses versions ou les actions autorisées.",
-  "meetings.documents.empty": "Aucun document accessible dans cette sélection."
+  "meetings.documents.empty": "Aucun document accessible dans cette sélection.",
+  "meetings.ai.title": "Intelligence d’entreprise et Studio",
+  "meetings.ai.help": "Préparez l’ordre du jour ou un projet de compte rendu avec les données autorisées. L’assistant ne reçoit rien automatiquement ; son résultat reste à vérifier avant toute publication.",
+  "meetings.ai.open": "Ouvrir l’assistant de cette réunion",
+  "meetings.ai.promptHelp": "Choisissez une demande pour remplir le champ vide. Préférez une conversation dédiée ; relisez puis envoyez vous-même. Vous pourrez ouvrir une réponse dans le Studio privé, sans modifier le compte rendu officiel.",
+  "meetings.ai.return": "Retour à la réunion",
+  "meetings.ai.enableTools": "Activez les outils métier en lecture dans les réglages de conversation pour préparer une demande contextuelle.",
+  "meetings.ai.action.agenda": "Préparer l’ordre du jour",
+  "meetings.ai.action.minutes": "Projet de compte rendu",
+  "meetings.ai.action.followUp": "Suivre les actions",
+  "meetings.ai.action.exchanges": "Synthétiser les échanges",
+  "meetings.ai.prompt.agenda": "Utilise ERP_MEETINGS_READ avec meetingLink {{link}}. Propose un ordre du jour à partir des sources autorisées, distingue les faits des suggestions et cite les liens sources. Ne modifie rien.",
+  "meetings.ai.prompt.minutes": "Utilise ERP_MEETINGS_READ avec meetingLink {{link}}. Prépare un projet de compte rendu à partir de l’ordre du jour, des décisions et de la dernière version publiée autorisés ; signale les données manquantes. Ne lis pas de notes privées et ne publie rien.",
+  "meetings.ai.prompt.followUp": "Utilise ERP_MEETINGS_READ avec meetingLink {{link}}. Présente les actions, demandes et validations liées autorisées, les échéances et les points à vérifier. Distingue les données partielles et les suggestions. Ne crée ni ne modifie rien.",
+  "meetings.ai.prompt.exchanges": "Utilise ERP_MEETINGS_READ avec meetingLink {{link}} et includeWrittenExchanges=true. Synthétise les commentaires opérationnels écrits autorisés, distingue observations et décisions adoptées ; cite les sources. Ne lis pas le chat général ni les notes privées et ne modifie rien."
 }

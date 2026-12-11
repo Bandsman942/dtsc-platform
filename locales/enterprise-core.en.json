@@ -479,5 +479,19 @@
   "meetings.workspace.handError": "Unable to send the signal. Try again after reconnecting.",
   "meetings.documents.title": "Linked ERP documents",
   "meetings.documents.help": "Up to 20 active documents you can access. This list is not exhaustive; open a document to view its versions or permitted actions.",
-  "meetings.documents.empty": "No accessible documents in this selection."
+  "meetings.documents.empty": "No accessible documents in this selection.",
+  "meetings.ai.title": "Enterprise Intelligence and Studio",
+  "meetings.ai.help": "Prepare an agenda or draft minutes from authorized data. Nothing is automatically sent to the assistant; verify its output before publishing.",
+  "meetings.ai.open": "Open this meeting's assistant",
+  "meetings.ai.promptHelp": "Choose a request to fill the empty composer. Prefer a dedicated conversation; review and send it yourself. You can open a response in private Studio without changing official minutes.",
+  "meetings.ai.return": "Back to meeting",
+  "meetings.ai.enableTools": "Enable read-only business tools in conversation settings to prepare a contextual request.",
+  "meetings.ai.action.agenda": "Prepare agenda",
+  "meetings.ai.action.minutes": "Draft minutes",
+  "meetings.ai.action.followUp": "Follow up actions",
+  "meetings.ai.action.exchanges": "Summarize exchanges",
+  "meetings.ai.prompt.agenda": "Use ERP_MEETINGS_READ with meetingLink {{link}}. Propose an agenda based on authorized sources, distinguish facts from suggestions, and cite source links. Do not modify anything.",
+  "meetings.ai.prompt.minutes": "Use ERP_MEETINGS_READ with meetingLink {{link}}. Draft minutes from the authorized agenda, decisions and latest published version; identify missing information. Do not read private notes or publish anything.",
+  "meetings.ai.prompt.followUp": "Use ERP_MEETINGS_READ with meetingLink {{link}}. Present authorized linked tasks, requests and approvals, deadlines and items to verify. Distinguish partial data and suggestions. Do not create or modify anything.",
+  "meetings.ai.prompt.exchanges": "Use ERP_MEETINGS_READ with meetingLink {{link}} and includeWrittenExchanges=true. Summarize authorized written operational comments, distinguish observations from adopted decisions, and cite sources. Do not read general group chat or private notes or modify anything."
 }

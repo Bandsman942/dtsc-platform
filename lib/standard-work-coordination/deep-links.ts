@@ -28,6 +28,10 @@ export function workCoordinationDeepLink(type: WorkCoordinationEntityType, id: s
   return `/enterprise-modules/DOCUMENTS?document=${objectId}${version}`;
 }
 
+export function meetingAssistantDeepLink(meetingId: string) {
+  return "/enterprise-modules/AI_ASSISTANT?meetingContext="+encodeURIComponent(workCoordinationDeepLink("MEETING",meetingId));
+}
+
 export function isInternalWorkCoordinationLink(value: string) {
   if (!value.startsWith("/")) return false;
   try {
