@@ -39,7 +39,7 @@ export async function PATCH(req: Request, { params }: Params) {
     include: { group: { include: { members: { where: { userId: session.userId, status: "ACTIVE" } } } } },
   });
   const member = message?.group.members[0] || null;
-  if (!message || !(await canAccessGroupInSessionWithSubscription(message.group, session)) || (!canManageGroup(member, session.role) && message.authorId !== session.userId)) {
+  if (!message || !member || message.group.status !== "ACTIVE" || !(await canAccessGroupInSessionWithSubscription(message.group, session)) || (!canManageGroup(member, session.role) && message.authorId !== session.userId)) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -113,7 +113,7 @@ export async function DELETE(req: Request, { params }: Params) {
     include: { group: { include: { members: { where: { userId: session.userId, status: "ACTIVE" } } } } },
   });
   const member = message?.group.members[0] || null;
-  if (!message || !(await canAccessGroupInSessionWithSubscription(message.group, session)) || (!canManageGroup(member, session.role) && message.authorId !== session.userId)) {
+  if (!message || !member || message.group.status !== "ACTIVE" || !(await canAccessGroupInSessionWithSubscription(message.group, session)) || (!canManageGroup(member, session.role) && message.authorId !== session.userId)) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

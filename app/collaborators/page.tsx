@@ -4,7 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { CollaboratorsImmersiveConversationShell } from "@/components/collaborators/collaborators-immersive-conversation-shell";
 import { getSession, requireUser } from "@/lib/auth";
 import { canUseFeature, getOrganizationEntitlements } from "@/lib/billing/entitlements";
-import { collaborationGroupScopeWhere, touchUserPresence } from "@/lib/collaboration";
+import { assertGroupMemberForSession, collaborationGroupScopeWhere, touchUserPresence } from "@/lib/collaboration";
 import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { directConversationDisplayName, getAcceptedCollaborationContacts, getAuthorizedCollaborators, getCollaborationPresenceMap } from "@/lib/standard-collaboration";
@@ -47,7 +47,7 @@ export default async function CollaboratorsPage({ searchParams }: { searchParams
           where: { id: repair.canonicalGroupId, status: "ACTIVE", groupType: "DIRECT", contextType: "CONTACT_GLOBAL", organizationId: null, members: { some: { userId: user.id, status: "ACTIVE" } } },
           select: { id: true },
         });
-        if (target) {
+        if (target && await assertGroupMemberForSession(target.id, session)) {
           const query = new URLSearchParams({ groupId: target.id });
           if (params?.messageId) query.set("messageId", params.messageId);
           redirect(`/collaborators?${query.toString()}`);

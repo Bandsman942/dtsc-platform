@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { collaborationCallStartSchema } from "@/lib/validators";
-import { isCollaborationBlocked } from "@/lib/standard-collaboration";
+import { canSendDirectMessage } from "@/lib/collaboration";
 
 type Params = { params: Promise<{ id: string }> };
 type CallForClient = {
@@ -121,15 +121,9 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ message: "Le type d'appel demandé est invalide." }, { status: 400 });
   }
 
-  if (member.group.groupType === "DIRECT") {
-    const otherMember = await prisma.collaborationGroupMember.findFirst({
-      where: { groupId: id, userId: { not: session.userId }, status: "ACTIVE" },
-      select: { userId: true },
-    });
-    if (!otherMember || await isCollaborationBlocked(session.userId, otherMember.userId)) {
-      await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt, metadata: { action: "collaboration_call_blocked" } });
-      return NextResponse.json({ error: "BLOCKED", message: "Cet appel n’est pas autorisé." }, { status: 403 });
-    }
+  if (member.group.groupType === "DIRECT" && !(await canSendDirectMessage(id, session.userId))) {
+    await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt, metadata: { action: "collaboration_call_blocked" } });
+    return NextResponse.json({ error: "BLOCKED", message: "Cet appel n’est pas autorisé." }, { status: 403 });
   }
 
   const existingCall = await prisma.collaborationGroupCall.findFirst({

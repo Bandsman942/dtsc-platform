@@ -331,7 +331,7 @@ export async function POST(req: Request, { params }: Params) {
     if((artifactShare||isPoll)&&error instanceof Prisma.PrismaClientKnownRequestError&&["P2034","P2002"].includes(error.code))return null;
     throw error;
   });
-  if(!message)return NextResponse.json({error:isPoll?"POLL_CHANGED":"ARTIFACT_SHARE_CHANGED"},{status:409});
+  if(!message)return NextResponse.json({error:isPoll?"POLL_CHANGED":artifactShare?"ARTIFACT_SHARE_CHANGED":"CONVERSATION_CHANGED"},{status:409});
   await markGroupMessagesRead({ groupId: id, userId: session.userId, messageIds: [message.id] });
 
   const candidates = mentionedUserIds.length

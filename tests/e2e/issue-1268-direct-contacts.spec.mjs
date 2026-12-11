@@ -80,5 +80,15 @@ test("accepted contact shares one conversation across personal and enterprise co
     await db.collaborationUserBlock.create({data:{blockerId:bb.id,blockedId:aa.id}});
     expect((await a.request.post(route+"/messages",{headers,data:{content:"Blocked",messageType:"TEXT",clientMessageId:"qa1268-blocked"}})).status()).toBe(403);
     await db.collaborationUserBlock.delete({where:{blockerId_blockedId:{blockerId:bb.id,blockedId:aa.id}}});
+    // Distinct consented pair with no existing group: exercise concurrent first creation across contexts.
+    await db.collaborationContactRequest.create({data:{requesterId:third.id,targetUserId:aa.id,status:"ACCEPTED",respondedAt:new Date()}});
+    const concurrent=await Promise.all([
+      a.request.post(base+"/api/collaborators/direct",{headers,data:{targetUserId:third.id}}),
+      outsider.request.post(base+"/api/collaborators/direct",{headers,data:{targetUserId:aa.id}}),
+    ]);
+    expect(concurrent.map(r=>r.status()).sort()).toEqual([200,201]);
+    const created=await Promise.all(concurrent.map(r=>r.json()));
+    expect(created[0].group.id).toBe(created[1].group.id);
+    expect(await db.collaborationGroup.count({where:{directKey:created[0].group.directKey}})).toBe(1);
   } finally {await a.close();await b.close();await outsider.close();await db.$disconnect();}
 });

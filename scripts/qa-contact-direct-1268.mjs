@@ -8,6 +8,8 @@ assert.match(resolver,/accepted \? null : getActiveOrganizationId/);
 assert.match(identity,/\[left, right\]\.sort\(\)/);
 assert.match(scope,/contextType: CONTACT_DIRECT_CONTEXT, organizationId: null, visibility: "PRIVATE"/);
 assert.match(scope,/members.length !== 2/);
+assert.match(scope,/current.directKey !== contactDirectKey/);
+assert.match(scope,/current.members.some\(m => m.userId === session.userId && m.status === "ACTIVE"\)/);
 assert.match(read("app/api/collaborators/contact-requests/[id]/route.ts"),/collaboratorsNotificationTarget\(direct.group.id\)/);
 const msg=read("app/api/collaborators/groups/[id]/messages/route.ts");
 assert.match(msg,/message.deliveries/);

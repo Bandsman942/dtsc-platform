@@ -70,8 +70,10 @@ try {
       // Archive first; no message IDs/content/timestamps or receipts are regenerated.
       const archived=await tx.collaborationGroup.updateMany({where:{id:source.id,status:"ACTIVE",updatedAt:source.updatedAt},data:{status:"ARCHIVED",archivedAt:new Date(),rulesJson:{contactDirectRepair:{canonicalGroupId:canonical.id,approvedDigest:digest}}}});
       if(archived.count!==1) throw Error("Source changed");
-      const moved=await tx.collaborationGroupMessage.updateMany({where:{groupId:source.id,id:{in:ids}},data:{groupId:canonical.id}});
-      if(moved.count!==ids.length) throw Error("Message count mismatch");
+      for (const m of allMessages.filter(m=>m.groupId===source.id)) {
+        const moved=await tx.collaborationGroupMessage.updateMany({where:{groupId:source.id,id:m.id,updatedAt:m.updatedAt},data:{groupId:canonical.id,updatedAt:m.updatedAt}});
+        if(moved.count!==1) throw Error("Message changed during repair");
+      }
       await tx.collaborationGroupMessageRead.updateMany({where:{groupId:source.id,messageId:{in:ids}},data:{groupId:canonical.id}});
       await tx.collaborationMessageDelivery.updateMany({where:{groupId:source.id,messageId:{in:ids}},data:{groupId:canonical.id}});
       await tx.collaborationGroupAuditLog.create({data:{groupId:source.id,action:"direct.contact.repair.archive",entityType:"CollaborationGroup",entityId:canonical.id}});

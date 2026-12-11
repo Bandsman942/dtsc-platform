@@ -3,7 +3,7 @@ import { canUseFeature } from "@/lib/billing/entitlements";
 import type { SessionPayload } from "@/lib/session";
 import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
-import { CONTACT_DIRECT_CONTEXT, isContactDirectGroup } from "@/lib/collaboration-direct-identity";
+import { CONTACT_DIRECT_CONTEXT, contactDirectKey, isContactDirectGroup } from "@/lib/collaboration-direct-identity";
 
 export async function getActiveGroupMember(groupId: string, userId: string) {
   return prisma.collaborationGroupMember.findFirst({
@@ -68,11 +68,25 @@ export function canAccessGroupInSession(
 }
 
 export async function canAccessGroupInSessionWithSubscription(
-  group: { organizationId: string | null; groupType: string; contextType?: string | null },
-  session: Pick<SessionPayload, "activeContext" | "activeOrganizationId"> | null | undefined
+  group: { id: string; organizationId: string | null; groupType: string; contextType?: string | null },
+  session: Pick<SessionPayload, "activeContext" | "activeOrganizationId" | "userId"> | null | undefined
 ) {
   if (!canAccessGroupInSession(group, session)) {
     return false;
+  }
+  if (isContactDirectGroup(group)) {
+    if (!session?.userId) return false;
+    const current = await prisma.collaborationGroup.findFirst({
+      where: { id: group.id, status: "ACTIVE", groupType: "DIRECT", contextType: CONTACT_DIRECT_CONTEXT, organizationId: null, visibility: "PRIVATE" },
+      select: { directKey: true, members: { select: { userId: true, status: true }, take: 3 } },
+    });
+    if (!current || current.members.length !== 2 || !current.members.some(m => m.userId === session.userId && m.status === "ACTIVE")) return false;
+    const peer = current.members.find(m => m.userId !== session.userId);
+    if (!peer || current.directKey !== contactDirectKey(session.userId, peer.userId)) return false;
+    return Boolean(await prisma.collaborationContactRequest.findFirst({ where: { status: "ACCEPTED", OR: [
+      { requesterId: session.userId, targetUserId: peer.userId },
+      { requesterId: peer.userId, targetUserId: session.userId },
+    ] }, select: { id: true } }));
   }
   if (!group.organizationId || isCrossContextGroup(group) || isDtscInternalSession(session)) {
     return true;
