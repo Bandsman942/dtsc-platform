@@ -7,7 +7,8 @@ const url = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
 if (process.env.CI !== "true" || !["localhost", "127.0.0.1"].includes(url.hostname) || url.pathname !== "/dtsc_quality_test") throw Error("Disposable Quality PostgreSQL only");
 const prisma = new PrismaClient();
 const load = workflowTestLoader({ "@/lib/prisma": { prisma } });
-const { createEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
+const { createEnterpriseMeeting, createRecurringEnterpriseMeetings } = load("@/lib/enterprise/core-v2/service");
+const { expandMeetingRecurrence } = load("@/lib/enterprise/core-v2/meeting-recurrence");
 const { checkMeetingPlanning } = load("@/lib/enterprise/core-v2/meeting-planning");
 const { meetingCivilRange, declaredAvailabilityOverlaps } = load("@/lib/enterprise/core-v2/meeting-availability");
 const { checkDeclaredCalendarConflicts } = load("@/lib/enterprise/core-v2/meeting-calendar-planning");
@@ -24,7 +25,7 @@ const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
 const tag = randomUUID();
 const users = [];
-let org, group, meeting, replayMeetingId, replayGroupId;
+let org, group, meeting, replayMeetingId, replayGroupId, recurrenceSeriesId, recurrenceGroupId;
 try {
   const providerEnv = Object.fromEntries(["LIVEKIT_URL","LIVEKIT_API_KEY","LIVEKIT_API_SECRET"].map(key=>[key,process.env[key]]));
   try {
@@ -88,6 +89,20 @@ try {
   const outsiderContext = await getCalendarContext({id:outsider.id,role:"CLIENT"},{...calendarSession,activeOrganizationRole:"MEMBER"});
   assert.deepEqual([...(await checkAvailability(outsiderContext)).busyCollaboratorIds],[]);
   await prisma.organizationMember.updateMany({where:{organizationId:org.id,userId:outsider.id},data:{role:"OWNER"}});
+  const week=expandMeetingRecurrence(new Date("2026-03-01T14:00:00Z"),new Date("2026-03-01T15:00:00Z"),"America/New_York",{frequency:"WEEKLY",interval:1,count:3});
+  assert.equal(week[1].startAt.toISOString(),"2026-03-08T13:00:00.000Z");
+  assert.throws(()=>expandMeetingRecurrence(new Date("2026-03-01T07:30:00Z"),new Date("2026-03-01T08:00:00Z"),"America/New_York",{frequency:"WEEKLY",interval:1,count:2}),error=>error?.code==="MEETING_RECURRENCE_INVALID");
+  assert.throws(()=>expandMeetingRecurrence(new Date("2026-10-25T05:30:00Z"),new Date("2026-10-25T05:45:00Z"),"America/New_York",{frequency:"WEEKLY",interval:1,count:2}),error=>error?.code==="MEETING_RECURRENCE_INVALID");
+  const seriesInput={title:"QA recurring",startAt:new Date("2026-12-14T08:00:00Z"),endAt:new Date("2026-12-14T09:00:00Z"),locationMode:"PHYSICAL",physicalLocation:"QA room",newGroupName:"QA series group",participants:[{userId:guest.id,role:"PARTICIPANT",responseStatus:"ACCEPTED"}]};
+  const seriesKey=randomUUID(), rule={frequency:"WEEKLY",interval:1,count:3};
+  const series=await Promise.all([createRecurringEnterpriseMeetings(org.id,host.id,seriesInput,rule,seriesKey),createRecurringEnterpriseMeetings(org.id,host.id,seriesInput,rule,seriesKey)]);
+  recurrenceSeriesId=series[0].meeting.recurrenceSeriesId; recurrenceGroupId=series[0].meeting.collaborationGroupId;
+  assert.equal(series[0].meeting.id,series[1].meeting.id);assert.equal(series.filter(result=>result.replayed).length,1);
+  const occurrences=await prisma.enterpriseMeeting.findMany({where:{organizationId:org.id,recurrenceSeriesId},orderBy:{recurrenceIndex:"asc"},include:{participants:true}});
+  assert.deepEqual(occurrences.map(item=>item.recurrenceIndex),[1,2,3]);
+  assert.ok(occurrences.every(item=>item.collaborationGroupId===recurrenceGroupId&&item.participants[0].responseStatus==="INVITED"));
+  assert.equal(await prisma.collaborationGroupInvitation.count({where:{groupId:recurrenceGroupId}}),1);
+  await assert.rejects(createRecurringEnterpriseMeetings(org.id,host.id,seriesInput,{...rule,count:4},seriesKey),error=>error?.code==="MEETING_REQUEST_CONFLICT");
   const creationInput = { title: "QA creation replay", startAt: interval.startAt, endAt: interval.endAt, locationMode: "PHYSICAL", physicalLocation: "QA room", newGroupName: "QA replay group", participants: [] };
   const creationKey = randomUUID();
   const created = await Promise.all([createEnterpriseMeeting(org.id, host.id, creationInput, creationKey), createEnterpriseMeeting(org.id, host.id, creationInput, creationKey)]);
@@ -277,6 +292,8 @@ try {
   if (meeting) { await prisma.enterpriseOperationalComment.deleteMany({where:{entityType:"EnterpriseMeeting",entityId:meeting.id}}); await prisma.enterpriseMeetingMinutesVersion.deleteMany({ where: { meetingId: meeting.id } }); await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: meeting.id } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: meeting.id } }); }
   if (replayMeetingId) { await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: replayMeetingId } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: replayMeetingId } }); }
   if (replayGroupId) await prisma.collaborationGroup.deleteMany({ where: { id: replayGroupId } });
+  if(recurrenceSeriesId) await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,recurrenceSeriesId}});
+  if(recurrenceGroupId) await prisma.collaborationGroup.deleteMany({where:{id:recurrenceGroupId}});
   if (org) {
     await prisma.enterpriseDomainEvent.deleteMany({ where: { organizationId: org.id, eventType: "PLATFORM_WEB_PUSH_NOTIFICATION" } });
     await prisma.notification.deleteMany({ where: { organizationId: org.id } });

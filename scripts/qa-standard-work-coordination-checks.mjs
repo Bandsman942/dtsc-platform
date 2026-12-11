@@ -149,7 +149,9 @@ function meetingChecks() {
   requireText("components/enterprise/core-v2/meeting-device-preview.tsx", ["getUserMedia", "enumerateDevices", "track.stop()", "data-meeting-device-preview"]);
   requireNoText("components/enterprise/core-v2/meeting-device-preview.tsx", ["generateLiveKitParticipantToken", "fetch("]);
   requireText("lib/enterprise/core-v2/meeting-planning.ts", ["enterpriseMeetingVisibilityWhere", "VISIBLE_CONFLICT", "NOT_CONFIRMED", "INVALID_ENTERPRISE_MEMBERS"]);
-  requireText("components/enterprise/core-v2/meeting-form.tsx", ["MeetingPlanningPanel"]);
+  requireText("components/enterprise/core-v2/meeting-form.tsx", ["MeetingPlanningPanel","recurrenceFrequency","recurrenceCount"]);
+  requireText("lib/enterprise/core-v2/meeting-recurrence.ts",["instantFor","matches.length!==1","MEETING_RECURRENCE_INVALID"]);
+  requireText("lib/enterprise/core-v2/service.ts",["createRecurringEnterpriseMeetings","recurrenceSeriesId","expandMeetingRecurrence"]);
   requireText("components/enterprise/core-v2/meeting-planning-panel.tsx", ["data-meeting-planning", "AbortController", "toISOString()"]);
   requireText("lib/enterprise/core-v2/service.ts", ["scheduleChanged", 'responseStatus: "INVITED"', "MEETING_ROOM_ALREADY_OPEN", "enterpriseMeetingLobbyEntry.updateMany"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["participantRole:", "MEETING_PARTICIPANT_ROLES", "participantSearch"]);

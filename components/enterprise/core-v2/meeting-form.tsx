@@ -19,6 +19,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
   const [locationMode, setLocationMode] = useState(value?.locationMode || "ONLINE");
   const [conferenceMode, setConferenceMode] = useState(value?.conferenceMode || "EXTERNAL");
   const [groupMode, setGroupMode] = useState(value ? "keep" : initialGroupId ? "existing" : "");
+  const [recurrenceFrequency,setRecurrenceFrequency]=useState("");
   const [groups, setGroups] = useState<EnterpriseChoice[]>([]);
   const [groupSearch, setGroupSearch] = useState("");
   const [groupId, setGroupId] = useState(initialGroupId || "");
@@ -59,6 +60,10 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
       {needsPhysicalLocation ? <Field label={enterpriseCoreT(locale, "meetings.form.physical.location")}><Input name="physicalLocation" required aria-required="true" defaultValue={value?.physicalLocation || ""} /></Field> : null}
       {needsMeetingLink ? <Field label={enterpriseCoreT(locale, "meetings.form.meeting.link")}><Input name="meetingLink" type="url" required aria-required="true" defaultValue={value?.meetingLink || ""} /></Field> : null}
     </div>
+    {!value && organizationId ? <section className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-3">
+      <Field label={enterpriseCoreT(locale,"meetings.recurrence.frequency")} help={enterpriseCoreT(locale,"meetings.recurrence.help")}><NativeSelect name="recurrenceFrequency" value={recurrenceFrequency} onChange={setRecurrenceFrequency} items={[{id:"DAILY",label:enterpriseCoreT(locale,"meetings.recurrence.DAILY")},{id:"WEEKLY",label:enterpriseCoreT(locale,"meetings.recurrence.WEEKLY")},{id:"MONTHLY",label:enterpriseCoreT(locale,"meetings.recurrence.MONTHLY")}]} /></Field>
+      {recurrenceFrequency ? <div className="grid gap-2 sm:grid-cols-2"><Field label={enterpriseCoreT(locale,"meetings.recurrence.interval")}><Input name="recurrenceInterval" type="number" min={1} max={4} required defaultValue={1} /></Field><Field label={enterpriseCoreT(locale,"meetings.recurrence.count")}><Input name="recurrenceCount" type="number" min={2} max={8} required defaultValue={2} /></Field></div> : null}
+    </section> : null}
     {(!value || canChangeGroup) && organizationId ? <section className="grid min-w-0 gap-3 rounded-xl border border-dtsc-border p-3">
       <Field label={enterpriseCoreT(locale, "meetings.group.choice")} help={enterpriseCoreT(locale, "meetings.group.help")}>
         <NativeSelect required value={groupMode} onChange={(mode) => { setGroupMode(mode); setGroupId(""); setRequestedGroupId(""); setGroups([]); }} items={[...(value ? [{ id: "keep", label: enterpriseCoreT(locale, "meetings.group.keep") }] : []), { id: "existing", label: enterpriseCoreT(locale, "meetings.group.existing") }, { id: "new", label: enterpriseCoreT(locale, "meetings.group.new") }]} />

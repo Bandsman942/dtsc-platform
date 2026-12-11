@@ -402,5 +402,14 @@
   "meetings.templates.help": "Insérer un modèle de rubriques à la fin du texte, sans effacer votre rédaction. Vérifiez les décisions et actions avant publication.",
   "meetings.templates.STANDARD": "Compte rendu standard",
   "meetings.templates.DECISIONS": "Relevé de décisions",
-  "meetings.templates.FOLLOW_UP": "Suivi des actions"
+  "meetings.templates.FOLLOW_UP": "Suivi des actions",
+  "meetings.recurrence.frequency": "Répéter la réunion (facultatif)",
+  "meetings.recurrence.help": "Les occurrences conservent l’heure civile dans le fuseau de l’entreprise. Le contrôle des conflits ci-dessous porte sur le premier créneau uniquement. Modifiez ou annulez chaque occurrence séparément.",
+  "meetings.recurrence.DAILY": "Tous les jours",
+  "meetings.recurrence.WEEKLY": "Toutes les semaines",
+  "meetings.recurrence.MONTHLY": "Tous les mois",
+  "meetings.recurrence.interval": "Intervalle (1 à 4)",
+  "meetings.recurrence.count": "Nombre total d’occurrences (2 à 8)",
+  "meetings.recurrence.created": "{count} réunions programmées.",
+  "meetings.recurrence.occurrence": "Occurrence"
 }

@@ -106,6 +106,10 @@ model EnterpriseMeeting {
   conferenceMode String?
   creationRequestKey String?
   creationRequestHash String?
+  recurrenceSeriesId String?
+  recurrenceIndex Int?
+  recurrenceCount Int?
+  recurrenceTimezone String?
   minutes          String?
   departmentId     String?
   sourceModule     String?
@@ -123,6 +127,7 @@ model EnterpriseMeeting {
   privateNotes     EnterpriseMeetingPrivateNote[]
 
   @@unique([organizationId, organizerUserId, creationRequestKey], map: "EnterpriseMeeting_create_request_key")
+  @@unique([organizationId, recurrenceSeriesId, recurrenceIndex], map: "EnterpriseMeeting_series_occurrence_key")
   @@index([organizationId, collaborationGroupId, startAt])
   @@index([organizationId, startAt])
   @@index([organizationId, organizerUserId, startAt])

@@ -6,7 +6,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
-import { createEnterpriseMeeting } from "@/lib/enterprise/core-v2/service";
+import { createEnterpriseMeeting, createRecurringEnterpriseMeetings } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingCreateSchema } from "@/lib/enterprise/core-v2/validators";
 import { prisma } from "@/lib/prisma";
 import { checkVisibleCalendarConflicts } from "@/lib/enterprise/core-v2/meeting-calendar-planning";
@@ -141,7 +141,7 @@ export async function POST(req: Request, { params }: Params) {
       const feature = await canUseFeature(organizationId, "collaborators");
       if (!feature.allowed) return NextResponse.json({ error: feature.code, message: feature.message }, { status: 403 });
     }
-    const { meeting, replayed } = await createEnterpriseMeeting(organizationId, session.userId, {
+    const input = {
       title: data.title,
       collaborationGroupId: data.collaborationGroupId,
       newGroupName: data.newGroupName,
@@ -157,17 +157,18 @@ export async function POST(req: Request, { params }: Params) {
       sourceModule: data.sourceModule || undefined,
       sourceEntityType: data.sourceEntityType || undefined,
       sourceEntityId: data.sourceEntityId || undefined,
-    }, data.requestKey);
+    };
+    const {meeting,replayed,occurrenceCount} = data.recurrence && data.requestKey ? await createRecurringEnterpriseMeetings(organizationId,session.userId,input,data.recurrence,data.requestKey) : {...await createEnterpriseMeeting(organizationId,session.userId,input,data.requestKey),occurrenceCount:1};
     // A replay must not resend invitations or duplicate the creation audit.
     if (replayed) {
       const [publishedMeeting] = await withPublishedMeetingMinutes(organizationId, [meeting]);
       await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", replayed: true } });
-      return NextResponse.json({ ok: true, meeting: publishedMeeting, replayed: true });
+      return NextResponse.json({ ok: true, meeting: publishedMeeting, replayed: true, occurrenceCount });
     }
     const participantIds = meeting.participants.map((participantItem) => participantItem.userId).filter((userId) => userId !== session.userId);
-    await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_CREATED", entity: "EnterpriseMeeting", entityId: meeting.id, request: req, metadata: { organizationId, participants: participantIds.length, startAt: meeting.startAt.toISOString() } });
+    await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_CREATED", entity: "EnterpriseMeeting", entityId: meeting.id, request: req, metadata: { organizationId, participants: participantIds.length, startAt: meeting.startAt.toISOString(), occurrenceCount } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings" } });
-    return NextResponse.json({ ok: true, meeting }, { status: 201 });
+    return NextResponse.json({ ok: true, meeting, occurrenceCount }, { status: 201 });
   } catch (error) {
     const normalized = normalizeEnterpriseCoreV2Error(error);
     await writeApiLog({ request: req, statusCode: normalized.status, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", error: normalized.code } });

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { expandMeetingRecurrence, type MeetingRecurrence } from "@/lib/enterprise/core-v2/meeting-recurrence";
 import {
   APPROVAL_TARGET_TYPES,
   ENTERPRISE_CORE_V2_ENTITY_TYPES,
@@ -421,7 +422,7 @@ export async function createEnterpriseMeetingInTransaction(
   organizationId: string,
   actorUserId: string,
   input: CreateEnterpriseMeetingInput,
-  creation?: { key: string; hash: string },
+  creation?: { key?: string; hash?: string; series?: { id: string; index: number; count: number; timezone: string }; resolvedSeriesGroupId?: string },
 ) {
   await requireActiveMember(tx, organizationId, actorUserId);
   await requireDepartment(tx, organizationId, input.departmentId);
@@ -440,7 +441,9 @@ export async function createEnterpriseMeetingInTransaction(
     const feature = resolveFeatureAccessFromEntitlements(await getOrganizationEntitlements(organizationId, tx), "collaboration-calls");
     if (!feature.allowed) throw new EnterpriseCoreV2Error(feature.message, 403, feature.code);
   }
-  const collaborationGroupId = await resolveMeetingGroup(tx, organizationId, actorUserId, input, participants.map((participant) => participant.userId));
+  // Only the private series creator supplies a group already resolved in this
+  // same transaction. A new group may have pending invitations, not members.
+  const collaborationGroupId = creation?.resolvedSeriesGroupId && creation.series ? creation.resolvedSeriesGroupId : await resolveMeetingGroup(tx, organizationId, actorUserId, input, participants.map((participant) => participant.userId));
   const meeting = await tx.enterpriseMeeting.create({
     data: {
       organizationId,
@@ -450,6 +453,10 @@ export async function createEnterpriseMeetingInTransaction(
       collaborationGroupId,
       creationRequestKey: creation?.key,
       creationRequestHash: creation?.hash,
+      recurrenceSeriesId: creation?.series?.id,
+      recurrenceIndex: creation?.series?.index,
+      recurrenceCount: creation?.series?.count,
+      recurrenceTimezone: creation?.series?.timezone,
       startAt: input.startAt,
       endAt: input.endAt,
       status: "SCHEDULED",
@@ -517,6 +524,33 @@ export async function createEnterpriseMeeting(organizationId: string, actorUserI
     }
     return { meeting: await createEnterpriseMeetingInTransaction(tx, organizationId, actorUserId, input, { key: requestKey, hash }), replayed: false };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+/** Finite series, atomically materialized into independent canonical meetings.
+ * No scheduler, synthetic attendance or hidden participant acceptance. */
+export async function createRecurringEnterpriseMeetings(organizationId: string, actorUserId: string, input: CreateEnterpriseMeetingInput, recurrence: MeetingRecurrence, requestKey: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestKey) || (input.participants?.length || 0)*recurrence.count>200) throw new EnterpriseCoreV2Error("La série doit contenir au maximum 200 invitations et une référence valide.",400,"MEETING_RECURRENCE_LIMIT");
+  return prisma.$transaction(async tx => {
+    const members=await tx.$queryRaw<Array<{id:string}>>`SELECT "id" FROM "OrganizationMember" WHERE "organizationId" = ${organizationId} AND "userId" = ${actorUserId} AND "status" = 'ACTIVE' AND "removedAt" IS NULL FOR UPDATE`;
+    if (!members.length) throw new EnterpriseCoreV2Error("Votre accès à l’entreprise n’est plus actif.",403,"MEETING_GROUP_FORBIDDEN");
+    const access=await resolveEnterpriseModuleCapabilities({userId:actorUserId,organizationId,moduleCode:"MEETINGS",db:tx});
+    if (!access.canCreate) throw new EnterpriseCoreV2Error("Création de réunion non autorisée.",403,"MEETING_ORGANIZER_REQUIRED");
+    const hash=createHash("sha256").update(JSON.stringify({input,recurrence})).digest("hex");
+    const existing=await tx.enterpriseMeeting.findFirst({where:{organizationId,organizerUserId:actorUserId,creationRequestKey:requestKey},include:{participants:true,decisions:true}});
+    if(existing) {
+      if(existing.creationRequestHash!==hash||!existing.recurrenceSeriesId||existing.recurrenceCount!==recurrence.count) throw new EnterpriseCoreV2Error("Cette référence de création est déjà liée à une autre demande.",409,"MEETING_REQUEST_CONFLICT");
+      if(existing.archivedAt) throw new EnterpriseCoreV2Error("Cette réunion a été archivée.",409,"MEETING_NOT_EDITABLE");
+      return {meeting:existing,replayed:true,occurrenceCount:recurrence.count};
+    }
+    const organization=await tx.organization.findFirst({where:{id:organizationId,status:"ACTIVE",deletedAt:null,organizationType:"CLIENT"},select:{timezone:true}});
+    if(!organization)throw new EnterpriseCoreV2Error("Entreprise non disponible.",403,"MEETING_GROUP_FORBIDDEN");
+    const dates=expandMeetingRecurrence(input.startAt,input.endAt,organization.timezone,recurrence);
+    const id=randomUUID();
+    const first=await createEnterpriseMeetingInTransaction(tx,organizationId,actorUserId,{...input,...dates[0]},{key:requestKey,hash,series:{id,index:1,count:dates.length,timezone:organization.timezone}});
+    if(!first.collaborationGroupId)throw new EnterpriseCoreV2Error("Groupe de série introuvable.",409,"MEETING_GROUP_REQUIRED");
+    for(let index=1;index<dates.length;index++) await createEnterpriseMeetingInTransaction(tx,organizationId,actorUserId,{...input,...dates[index]},{series:{id,index:index+1,count:dates.length,timezone:organization.timezone},resolvedSeriesGroupId:first.collaborationGroupId});
+    return {meeting:first,replayed:false,occurrenceCount:dates.length};
+  },{isolationLevel:Prisma.TransactionIsolationLevel.ReadCommitted,timeout:30000});
 }
 
 export async function transitionEnterpriseTask({

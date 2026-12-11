@@ -402,5 +402,14 @@
   "meetings.templates.help": "Append template sections without erasing your draft. Review decisions and actions before publishing.",
   "meetings.templates.STANDARD": "Standard minutes",
   "meetings.templates.DECISIONS": "Decision record",
-  "meetings.templates.FOLLOW_UP": "Action follow-up"
+  "meetings.templates.FOLLOW_UP": "Action follow-up",
+  "meetings.recurrence.frequency": "Repeat meeting (optional)",
+  "meetings.recurrence.help": "Occurrences preserve wall-clock time in the organization’s timezone. The conflict check below covers only the first slot. Edit or cancel each occurrence separately.",
+  "meetings.recurrence.DAILY": "Daily",
+  "meetings.recurrence.WEEKLY": "Weekly",
+  "meetings.recurrence.MONTHLY": "Monthly",
+  "meetings.recurrence.interval": "Interval (1 to 4)",
+  "meetings.recurrence.count": "Total occurrences (2 to 8)",
+  "meetings.recurrence.created": "{count} meetings scheduled.",
+  "meetings.recurrence.occurrence": "Occurrence"
 }

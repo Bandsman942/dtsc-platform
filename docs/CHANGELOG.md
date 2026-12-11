@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 16 candidat)
+
+- Récurrence finie quotidienne, hebdomadaire ou mensuelle, transaction unique, idempotence et conversion de fuseau sans glissement silencieux. Migration additive et QA ciblée ; certification en attente.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 15 candidat)
 
 - Recherche IA littérale et contexte écrit explicitement demandé, sources et droits filtrés ; modèles textuels de compte rendu FR/EN, compteur et conservation du texte. QA DB et documentation ; certification du nouveau SHA en attente.

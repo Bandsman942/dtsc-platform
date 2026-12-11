@@ -112,6 +112,7 @@ const meetingParticipantSchema = z.object({
 
 const enterpriseMeetingCreateBase = z.object({
   requestKey: z.string().uuid().optional(),
+  recurrence: z.strictObject({ frequency: z.enum(["DAILY","WEEKLY","MONTHLY"]), interval: z.number().int().min(1).max(4), count: z.number().int().min(2).max(8) }).optional(),
   collaborationGroupId: optionalId,
   newGroupName: optionalText(120),
   title: z.string().trim().min(3).max(180),
@@ -128,6 +129,7 @@ const enterpriseMeetingCreateBase = z.object({
 });
 
 export const enterpriseMeetingCreateSchema = enterpriseMeetingCreateBase.superRefine((data, ctx) => {
+  if(data.recurrence && (!data.requestKey || data.participants.length*data.recurrence.count>200)) ctx.addIssue({code:"custom",path:["recurrence"],message:"La série nécessite une référence de création et au maximum 200 invitations."});
   if (!data.collaborationGroupId && !data.newGroupName) ctx.addIssue({ code: "custom", path: ["collaborationGroupId"], message: "Un groupe de collaboration est obligatoire." });
   if (data.collaborationGroupId && data.newGroupName) ctx.addIssue({ code: "custom", path: ["collaborationGroupId"], message: "Choisissez un seul groupe." });
   if (data.newGroupName && data.newGroupName.length < 2) ctx.addIssue({ code: "custom", path: ["newGroupName"], message: "Le nom du groupe est trop court." });

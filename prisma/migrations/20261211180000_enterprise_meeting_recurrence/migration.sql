@@ -1,0 +1,3 @@
+ALTER TABLE "EnterpriseMeeting" ADD COLUMN "recurrenceSeriesId" TEXT, ADD COLUMN "recurrenceIndex" INTEGER, ADD COLUMN "recurrenceCount" INTEGER, ADD COLUMN "recurrenceTimezone" TEXT;
+ALTER TABLE "EnterpriseMeeting" ADD CONSTRAINT "EnterpriseMeeting_series_check" CHECK (("recurrenceSeriesId" IS NULL AND "recurrenceIndex" IS NULL AND "recurrenceCount" IS NULL AND "recurrenceTimezone" IS NULL) OR ("recurrenceSeriesId" IS NOT NULL AND "recurrenceIndex" IS NOT NULL AND "recurrenceCount" IS NOT NULL AND "recurrenceTimezone" IS NOT NULL AND "recurrenceIndex" BETWEEN 1 AND "recurrenceCount" AND "recurrenceCount" BETWEEN 2 AND 8));
+CREATE UNIQUE INDEX "EnterpriseMeeting_series_occurrence_key" ON "EnterpriseMeeting"("organizationId","recurrenceSeriesId","recurrenceIndex");

@@ -69,3 +69,8 @@ Une note personnelle appartient exclusivement à son auteur autorisé pour une r
 ### Replay durable des comptes rendus (#1270 candidat)
 
 La clé optionnelle de sauvegarde UUID et la version de départ sont conservées dans la version canonique et liées à l'auteur et au tenant. Un retry strictement identique ne crée ni nouvelle version ni nouvelle notification, même après une rectification ; une collision de contenu est refusée. La clé ne sort pas dans les projections de coordination. Notes personnelles : transport coordination?privateNote=1, sans route supplémentaire, sans mélange avec le contenu officiel.
+
+
+### Récurrence finie (#1270 candidat)
+
+Une série matérialise 2–8 EnterpriseMeeting indépendantes dans une transaction, avec recurrenceSeriesId, recurrenceIndex, recurrenceCount et recurrenceTimezone. Groupe résolu une seule fois, aucun RSVP pré-accepté. Même heure civile du fuseau de l'entreprise, dates impossibles/ambiguës rejetées. Pas de scheduler, édition/annulation globale ou reconstruction historique. Contrôle des conflits initial uniquement, chaque occurrence reste modifiable selon ses droits et son état.
