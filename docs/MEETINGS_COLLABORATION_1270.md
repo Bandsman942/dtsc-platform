@@ -76,3 +76,12 @@ Cette section remplace les estimations et limites des tranches antérieures lors
 | L8 | 10 | 45% | audit transversal, administration, certification |
 
 Estimation de code candidat : 49,75%, proche de l'objectif de 50%. Aucun lot intégralement certifié. Les pondérations ne constituent pas une mesure instrumentée ni une preuve E2E. Pas de fusion, pas de déploiement. Aucun contournement des gates.
+
+## Point de contrôle 3 — salle d'attente et tests historiques
+
+- Admission persistée séparément de la présence média. Hôte ouvre explicitement dans la fenêtre horaire, invités éligibles demandent l'accès ; hôte admet/refuse, refus RSVP ferme l'admission, annulation/fin/archive clôturent la réservation et les demandes. Les modifications sont bloquées après réservation pour éviter une salle obsolète. Aucun jeton ERP ni appel média effectif. L'interface d'attente partagée utilise une actualisation manuelle bornée par le rate limit, sans polling agressif.
+- RSVP partagé ERP/groupe et choix des rôles existants obligatoire/facultatif/observateur avec recherche. Une modification matérielle de programmation impose une nouvelle réponse. Les rôles ne délèguent pas de droits de modération.
+- Contrats historiques de coordination et Collaboration actualisés pour les nouveaux composants partagés, tout en conservant les protections COO. La QA PostgreSQL étendue couvre concurrence, accès, lobby et invalidation RSVP ; recette navigateur isolée dédiée ajoutée au workflow sans désactiver les anciennes recettes.
+- CI du précédent HEAD 26ff735 : 16 workflows réussis, Quality/Migration et navigateur authentifié inclus (run 48782864615). Les nouvelles preuves restent à établir au HEAD courant ; aucun OWNER_E2E ni test média LiveKit déclaré réussi.
+
+Estimation pondérée de couverture du code candidat (non certifiée) : L1 80%, L2 60%, L3 45%, L4 65%, L5 35%, L6 65%, L7 25%, L8 55%, soit **57,50%**. Aucun lot complet certifié. Les principaux blocages restent le média effectif, la révocation côté fournisseur, la présence réelle, le calendrier avancé, les rôles de coordination, les workflows et l'IA.

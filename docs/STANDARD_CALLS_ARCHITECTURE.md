@@ -27,3 +27,7 @@ La connexion à un appel existant revendique atomiquement un état RINGING/ACTIV
 ## #1270 — salles ERP candidates, non activées
 
 `CollaborationGroupCall.enterpriseMeetingId` identifie au plus une salle par occurrence ERP et ne coexiste pas avec le meetingId COO. La réservation interne sérialise les admissions par verrou de la réunion et vérifie contexte tenant, membre actif, droits module, abonnement, groupe, invitation personnelle non refusée, fenêtre [début, fin[ et hôte initial. Aucun participant n'est marqué présent lors de la réservation. Les flux Redis/DB, listes et routes historiques ignorent ces appels ERP ; aucun token n'est émis par ce service et aucune route native n'est activée. L'activation requiert encore le cycle de vie LiveKit, la révocation effective de média, l'interface persistante, et les tests réels.
+
+## #1270 — admission en salle d'attente
+
+Le modèle EnterpriseMeetingLobbyEntry conserve WAITING/ADMITTED/DENIED/CLOSED indépendamment de CollaborationGroupCallParticipant. L'admission est sérialisée sur la réunion et ne produit aucun token LiveKit ni présence effective. Hôte seul modère les demandes ; fermeture et retrait RSVP révoquent l'état applicatif. Pas de révocation fournisseur nécessaire tant que le média ERP reste désactivé. La future activation doit certifier la fermeture et la révocation réelle de chaque session média, y compris les changements de groupe et d'abonnement.

@@ -51,3 +51,7 @@ La réponse RSVP exige l'identité de session, une invitation personnelle, le st
 ## #1270 — point 2 candidat
 
 Tous les créateurs ERP connus exigent désormais un groupe, y compris l'IA avec confirmation du nom du nouveau groupe. Le lien nullable préserve les historiques. Les nouvelles réunions liées requièrent une relation personnelle dans les vues principales ; l'adhésion au groupe n'est pas suffisante. Le même panneau de coordination est utilisé dans ERP et Collaboration, avec contrôle du groupe supplémentaire à chaque lecture/mutation depuis le groupe. Versions publiées canoniques, verrou de la réunion, replay de la dernière sauvegarde identique et notifications non redoublées. Le formulaire distingue localisation et type de conférence, les champs d'idempotence sont additifs. Aucun média ERP activé, autres projections et E2E à certifier.
+
+## #1270 — point 3 candidat
+
+Le composant MeetingInvitationActions mutualise les réponses RSVP ; MeetingLobbyPanel mutualise la salle d'attente. Les participants sont sélectionnables par recherche et rôle obligatoire/facultatif/observateur. Une reprogrammation matérielle réinitialise les réponses, la programmation est verrouillée après réservation. L'admission en salle d'attente n'est ni une présence ni une connexion LiveKit. Les tests COO historiques restent opposables et sont complétés par les contrats ERP et un E2E navigateur isolé.
