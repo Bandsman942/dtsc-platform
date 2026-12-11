@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 21 candidat)
+
+- Correction du contrat QA obsolète en conservant le refus d'émission média production ; rappels facultatifs dans EnterpriseWorkReminder et dispatch interne idempotent. Migration additive, tests ciblés et CI à certifier.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 20 candidat)
 
 - Fermeture globale durable du média après retrait attesté des identités ; vérification fournisseur de l'absence, reprise des échecs et migration additive. Aucun appel réel certifié ni activation production.

@@ -22,6 +22,7 @@ const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-pri
 const { loadVisibleMeetingFollowUps } = load("@/lib/enterprise/core-v2/meeting-follow-ups");
 const { readMeetingContext } = load("@/lib/enterprise/core-v2/meeting-ai-context");
 const { meetingMinutesTemplate } = load("@/lib/enterprise/core-v2/meeting-minutes-templates");
+const {processMeetingReminders}=load("@/lib/enterprise/core-v2/meeting-reminders");
 const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting, createEnterpriseMeetingDecision, createTaskFromMeetingDecision } = load("@/lib/enterprise/core-v2/service");
 const { controlLiveKitMeetingRoom } = load("@/lib/livekit-service");
 const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
@@ -110,6 +111,20 @@ try {
   assert.ok(occurrences.every(item=>item.collaborationGroupId===recurrenceGroupId&&item.participants[0].responseStatus==="INVITED"));
   assert.equal(await prisma.collaborationGroupInvitation.count({where:{groupId:recurrenceGroupId}}),1);
   await assert.rejects(createRecurringEnterpriseMeetings(org.id,host.id,seriesInput,{...rule,count:4},seriesKey),error=>error?.code==="MEETING_REQUEST_CONFLICT");
+  // Use a future fixture relative to runtime, not a fixed calendar date.
+  const reminderStart=new Date(Date.now()+4*3600000);
+  const reminderMeeting=(await createEnterpriseMeeting(org.id,host.id,{title:"QA reminder",startAt:reminderStart,endAt:new Date(reminderStart.getTime()+3600000),locationMode:"PHYSICAL",physicalLocation:"QA",collaborationGroupId:recurrenceGroupId,participants:[],reminderMinutes:30},randomUUID())).meeting;
+  const reminderScope={organizationId:org.id,entityId:reminderMeeting.id,reminderType:"MEETING_START_1270"};
+  assert.equal(await prisma.enterpriseWorkReminder.count({where:{...reminderScope,status:"SCHEDULED"}}),1);
+  const future=new Date(reminderStart.getTime()-20*60000);
+  const dispatches=await Promise.all([processMeetingReminders({organizationId:org.id,now:future}),processMeetingReminders({organizationId:org.id,now:future})]);
+  assert.equal(dispatches.reduce((n,item)=>n+item.sent,0),1);
+  assert.equal(await prisma.enterpriseWorkReminder.count({where:{...reminderScope,status:"SENT"}}),1);
+  const moved=await updateEnterpriseMeeting({organizationId:org.id,meetingId:reminderMeeting.id,actorUserId:host.id,revision:reminderMeeting.revision,data:{startAt:new Date(reminderStart.getTime()+7200000),endAt:new Date(reminderStart.getTime()+10800000)}});
+  assert.equal(await prisma.enterpriseWorkReminder.count({where:{...reminderScope,status:"SCHEDULED"}}),1);
+  await transitionEnterpriseMeeting({organizationId:org.id,meetingId:reminderMeeting.id,actorUserId:host.id,revision:moved.revision,action:"CANCEL"});
+  assert.equal(await prisma.enterpriseWorkReminder.count({where:{...reminderScope,status:"CANCELLED"}}),1);
+  await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,id:reminderMeeting.id}});
   const creationInput = { title: "QA creation replay", startAt: interval.startAt, endAt: interval.endAt, locationMode: "PHYSICAL", physicalLocation: "QA room", newGroupName: "QA replay group", participants: [] };
   const creationKey = randomUUID();
   const created = await Promise.all([createEnterpriseMeeting(org.id, host.id, creationInput, creationKey), createEnterpriseMeeting(org.id, host.id, creationInput, creationKey)]);
@@ -364,6 +379,8 @@ try {
   if(recurrenceSeriesId) await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,recurrenceSeriesId}});
   if(recurrenceGroupId) await prisma.collaborationGroup.deleteMany({where:{id:recurrenceGroupId}});
   if (org) {
+    await prisma.enterpriseWorkReminder.deleteMany({where:{organizationId:org.id,reminderType:"MEETING_START_1270"}});
+    await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,title:"QA reminder"}});
     await prisma.enterpriseMeetingMediaRoom.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseMeetingMediaFact.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseMeetingMediaGrant.deleteMany({where:{organizationId:org.id}});

@@ -63,6 +63,7 @@ export async function PATCH(req: Request, { params }: Params) {
       revision: data.revision,
       data: {
         title: data.title,
+        reminderMinutes:data.reminderMinutes,
         agenda: data.agenda === undefined ? undefined : data.agenda || null,
         startAt: data.startAt === undefined ? undefined : data.startAt instanceof Date ? data.startAt : null,
         endAt: data.endAt === undefined ? undefined : data.endAt instanceof Date ? data.endAt : null,

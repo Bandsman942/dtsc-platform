@@ -110,6 +110,7 @@ model EnterpriseMeeting {
   recurrenceIndex Int?
   recurrenceCount Int?
   recurrenceTimezone String?
+  reminderMinutes Int @default(0)
   minutes          String?
   departmentId     String?
   sourceModule     String?

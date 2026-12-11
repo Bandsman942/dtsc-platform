@@ -143,6 +143,7 @@ export async function POST(req: Request, { params }: Params) {
     }
     const input = {
       title: data.title,
+      reminderMinutes:data.reminderMinutes,
       collaborationGroupId: data.collaborationGroupId,
       newGroupName: data.newGroupName,
       agenda: data.agenda || undefined,

@@ -428,5 +428,12 @@
   "meetings.media.join": "Rejoindre l’appel",
   "meetings.media.unavailable": "Impossible de rejoindre. Quittez tout autre appel et vérifiez votre accès.",
   "meetings.media.admitted": "Admissions autorisées",
-  "meetings.media.revoke": "Révoquer l’accès"
+  "meetings.media.revoke": "Révoquer l’accès",
+  "meetings.reminder.0": "Aucun",
+  "meetings.reminder.15": "15 minutes",
+  "meetings.reminder.30": "30 minutes",
+  "meetings.reminder.60": "1 heure",
+  "meetings.reminder.1440": "24 heures",
+  "meetings.reminder.label": "Rappel avant la réunion",
+  "meetings.reminder.help": "Rappel interne facultatif, envoyé si le créneau est encore à venir et le destinataire autorisé. La réception Push dépend des préférences."
 }

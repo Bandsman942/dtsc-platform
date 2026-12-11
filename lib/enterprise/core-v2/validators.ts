@@ -113,6 +113,7 @@ const meetingParticipantSchema = z.object({
 const enterpriseMeetingCreateBase = z.object({
   requestKey: z.string().uuid().optional(),
   recurrence: z.strictObject({ frequency: z.enum(["DAILY","WEEKLY","MONTHLY"]), interval: z.number().int().min(1).max(4), count: z.number().int().min(2).max(8) }).optional(),
+  reminderMinutes:z.union([z.literal(0),z.literal(15),z.literal(30),z.literal(60),z.literal(1440)]).optional(),
   collaborationGroupId: optionalId,
   newGroupName: optionalText(120),
   title: z.string().trim().min(3).max(180),
@@ -145,6 +146,7 @@ export const enterpriseMeetingCreateSchema = enterpriseMeetingCreateBase.superRe
 });
 
 export const enterpriseMeetingUpdateSchema = z.object({
+  reminderMinutes:z.union([z.literal(0),z.literal(15),z.literal(30),z.literal(60),z.literal(1440)]).optional(),
   collaborationGroupId: optionalId,
   newGroupName: optionalText(120),
   revision: z.coerce.number().int().min(1),

@@ -30,7 +30,7 @@ import { enterpriseV2Mutation, useEnterpriseV2Collection } from "@/components/en
 
 type Participant = { id: string; userId: string; role: string; responseStatus: string };
 type Decision = { id: string; title: string; description: string | null; decidedAt: string; taskId: string | null };
-type Meeting = { id: string; recurrenceIndex?: number | null; recurrenceCount?: number | null; recurrenceTimezone?: string | null; title: string; agenda: string | null; organizerUserId: string; startAt: string; endAt: string; status: string; locationMode: string; conferenceMode?: string | null; physicalLocation: string | null; meetingLink: string | null; collaborationGroupId?: string | null; minutes: string | null; departmentId: string | null; revision: number; participants: Participant[]; decisions: Decision[] };
+type Meeting = { id: string; reminderMinutes?:number; recurrenceIndex?: number | null; recurrenceCount?: number | null; recurrenceTimezone?: string | null; title: string; agenda: string | null; organizerUserId: string; startAt: string; endAt: string; status: string; locationMode: string; conferenceMode?: string | null; physicalLocation: string | null; meetingLink: string | null; collaborationGroupId?: string | null; minutes: string | null; departmentId: string | null; revision: number; participants: Participant[]; decisions: Decision[] };
 type LegacyRecord = { id: string; recordType: string; title: string; description: string | null; status: string; updatedAt: string };
 
 export function EnterpriseMeetingsWorkspace({ organizationId, organizationName = "Entreprise", members, departments, canCreate, canManage, locale, legacyRecords = [] }: { organizationId: string; organizationName?: string; members: EnterpriseChoice[]; departments: EnterpriseChoice[]; canCreate: boolean; canManage: boolean; locale?: string | null; legacyRecords?: LegacyRecord[] }) {
@@ -96,6 +96,7 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
     const frequency=String(form.get("recurrenceFrequency")||"");
     const recurrence=frequency ? {frequency,interval:Number(form.get("recurrenceInterval")),count:Number(form.get("recurrenceCount"))} : undefined;
     delete payload.recurrenceFrequency; delete payload.recurrenceInterval; delete payload.recurrenceCount;
+    delete payload.reminderMinutes;
     for (const key of Object.keys(payload)) if (key.startsWith("participantRole:")) delete payload[key];
     const locationMode = String(payload.locationMode || "ONLINE");
     const start = new Date(String(form.get("startAt") || ""));
@@ -104,6 +105,7 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
     return {
       ...payload,
       ...(recurrence ? {recurrence} : {}),
+      reminderMinutes:Number(form.get("reminderMinutes")||0),
       startAt: start.toISOString(),
       endAt: end.toISOString(),
       physicalLocation: locationMode === "ONLINE" ? "" : String(form.get("physicalLocation") || ""),

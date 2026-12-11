@@ -17,6 +17,7 @@ import { nativeMeetingCallType, normalizeMeetingConferenceMode, isSafeExternalMe
 import { getOrganizationEntitlements, resolveFeatureAccessFromEntitlements } from "@/lib/billing/entitlements";
 import { resolveMeetingGroup, type MeetingGroupInput } from "@/lib/enterprise/core-v2/meeting-group";
 import { notifyMeetingParticipantsInTransaction } from "@/lib/enterprise/core-v2/meeting-notifications";
+import { syncMeetingReminders, validateMeetingReminder } from "@/lib/enterprise/core-v2/meeting-reminders";
 import { enqueueMeetingMediaRevocation } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 
@@ -53,6 +54,7 @@ export type CreateEnterpriseRequestInput = SourceReference & {
 
 export type CreateEnterpriseMeetingInput = SourceReference & MeetingGroupInput & {
   title: string;
+  reminderMinutes?: number;
   agenda?: string | null;
   startAt: Date;
   endAt: Date;
@@ -427,6 +429,7 @@ export async function createEnterpriseMeetingInTransaction(
 ) {
   await requireActiveMember(tx, organizationId, actorUserId);
   await requireDepartment(tx, organizationId, input.departmentId);
+  validateMeetingReminder(input.reminderMinutes);
   const participants = input.participants || [];
   if (new Set(participants.map((participant) => participant.userId)).size !== participants.length) {
     throw new EnterpriseCoreV2Error("Un participant ne peut être ajouté qu’une seule fois à la réunion.", 400, "DUPLICATE_MEETING_PARTICIPANT");
@@ -458,6 +461,7 @@ export async function createEnterpriseMeetingInTransaction(
       recurrenceIndex: creation?.series?.index,
       recurrenceCount: creation?.series?.count,
       recurrenceTimezone: creation?.series?.timezone,
+      reminderMinutes: input.reminderMinutes || 0,
       startAt: input.startAt,
       endAt: input.endAt,
       status: "SCHEDULED",
@@ -505,6 +509,7 @@ export async function createEnterpriseMeetingInTransaction(
     });
   }
   if (collaborationGroupId) await tx.collaborationGroupAuditLog.create({ data: { groupId: collaborationGroupId, actorId: actorUserId, action: "meeting.link", entityType: "EnterpriseMeeting", entityId: meeting.id } });
+  await syncMeetingReminders(tx,organizationId,meeting.id);
   await notifyMeetingParticipantsInTransaction(tx, { organizationId, meetingId: meeting.id, actorUserId, event: "INVITATION", version: meeting.revision });
   return meeting;
 }
@@ -736,6 +741,7 @@ export async function respondToEnterpriseMeeting({ organizationId, meetingId, ac
       await tx.enterpriseMeetingLobbyEntry.updateMany({ where: { organizationId, meetingId, userId: actorUserId, status: { in: ["WAITING", "ADMITTED"] } }, data: { status: "CLOSED", decidedAt: new Date(), decidedByUserId: actorUserId } });
       await enqueueMeetingMediaRevocation(tx,{organizationId,meetingId,userId:actorUserId});
     }
+    await syncMeetingReminders(tx,organizationId,meetingId);
     await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, actorUserId, eventType: "ENTERPRISE_MEETING_RESPONSE", summary: "Réponse à l’invitation enregistrée." });
     return { revision: revision + 1, responseStatus };
   });
@@ -790,6 +796,7 @@ export async function transitionEnterpriseMeeting({
       fromStatus: existing.status,
       toStatus: transition.to || existing.status,
     });
+    await syncMeetingReminders(tx,organizationId,meetingId);
     if (action === "CANCEL") await notifyMeetingParticipantsInTransaction(tx, { organizationId, meetingId, actorUserId, event: "CANCELLED", version: revision + 1 });
     return saved;
   });
@@ -883,6 +890,7 @@ export async function updateEnterpriseMeeting({
     endAt?: Date | null;
     locationMode?: string;
     conferenceMode?: MeetingConferenceMode;
+    reminderMinutes?: number;
     physicalLocation?: string | null;
     meetingLink?: string | null;
     minutes?: string | null;
@@ -924,6 +932,7 @@ export async function updateEnterpriseMeeting({
       const permittedIds = new Set([...(group?.members.map((member) => member.userId) || []), ...(group?.invitations.map((invitation) => invitation.invitedUserId) || [])]);
       if (!group || ids.some((id) => !permittedIds.has(id))) throw new EnterpriseCoreV2Error("Les participants doivent être membres du groupe ou disposer d’une invitation au groupe en cours.", 409, "MEETING_GROUP_MEMBERS_REQUIRED");
     }
+    validateMeetingReminder(data.reminderMinutes);
     const nextStartAt = data.startAt === undefined || data.startAt === null ? existing.startAt : data.startAt;
     const nextEndAt = data.endAt === undefined || data.endAt === null ? existing.endAt : data.endAt;
     if (nextEndAt <= nextStartAt) throw new EnterpriseCoreV2Error("La fin de réunion doit être postérieure au début.", 400, "INVALID_MEETING_RANGE");
@@ -949,6 +958,7 @@ export async function updateEnterpriseMeeting({
         ...(data.locationMode !== undefined ? { locationMode: data.locationMode } : {}),
         ...(data.physicalLocation !== undefined ? { physicalLocation: nullable(data.physicalLocation) } : {}),
         conferenceMode: nextConferenceMode,
+        ...(data.reminderMinutes!==undefined?{reminderMinutes:data.reminderMinutes}:{}),
         ...(groupChanged ? { collaborationGroupId: nextGroupId } : {}),
         meetingLink: nextConferenceMode === "EXTERNAL" ? nextMeetingLink : null,
         ...(data.minutes !== undefined ? { minutes: nullable(data.minutes) } : {}),
@@ -973,6 +983,7 @@ export async function updateEnterpriseMeeting({
     } else if (scheduleChanged) await tx.enterpriseMeetingParticipant.updateMany({ where: { organizationId, meetingId }, data: { responseStatus: "INVITED" } });
     if (groupChanged) await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, eventType: "ENTERPRISE_MEETING_GROUP_CHANGED", summary: "Groupe de collaboration de la réunion modifié.", actorUserId });
     await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING, entityId: meetingId, eventType: "ENTERPRISE_MEETING_UPDATED", summary: "Réunion mise à jour.", actorUserId });
+    await syncMeetingReminders(tx,organizationId,meetingId);
     await notifyMeetingParticipantsInTransaction(tx, { organizationId, meetingId, actorUserId, event: "UPDATED", version: revision + 1 });
     return tx.enterpriseMeeting.findUnique({ where: { id: meetingId }, include: { participants: true, decisions: true } });
   });

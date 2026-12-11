@@ -428,5 +428,12 @@
   "meetings.media.join": "Join call",
   "meetings.media.unavailable": "Unable to join. Leave any other call and check your access.",
   "meetings.media.admitted": "Admitted participants",
-  "meetings.media.revoke": "Revoke access"
+  "meetings.media.revoke": "Revoke access",
+  "meetings.reminder.0": "None",
+  "meetings.reminder.15": "15 minutes",
+  "meetings.reminder.30": "30 minutes",
+  "meetings.reminder.60": "1 hour",
+  "meetings.reminder.1440": "24 hours",
+  "meetings.reminder.label": "Reminder before meeting",
+  "meetings.reminder.help": "Optional in-app reminder while the meeting is still upcoming and the recipient remains authorized. Push depends on preferences."
 }

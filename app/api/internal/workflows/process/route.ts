@@ -4,6 +4,7 @@ import { WORKFLOW_LIMITS } from "@/lib/enterprise/workflows/constants";
 import { processPendingWorkflowEventsIsolated, getWorkflowQueueSnapshot } from "@/lib/enterprise/workflows/worker-isolated";
 import { workflowEventClaimCutover } from "@/lib/enterprise/workflows/event-recovery";
 import { reconcileMeetingMedia } from "@/lib/enterprise/core-v2/meeting-media-grants";
+import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
 import { readMeetingWebhookBody,verifyMeetingMediaWebhook,recordMeetingMediaFact } from "@/lib/enterprise/core-v2/meeting-media-webhook";
 
 export const runtime = "nodejs";
@@ -26,6 +27,13 @@ function authorize(request: NextRequest) {
 }
 
 async function handle(request: NextRequest) {
+  // Reminder dispatch is independent of workflow and media activation.
+  if(request.nextUrl.searchParams.get("meetingReminders")==="1"){
+    const secret=process.env.MEETING_REMINDER_WORKER_SECRET;
+    if(!secret||process.env.MEETING_REMINDER_WORKER_ENABLED!=="true")return NextResponse.json({error:"MEETING_REMINDER_WORKER_DISABLED"},{status:503});
+    if(!safeEqual(request.headers.get("authorization")||"","Bearer "+secret))return NextResponse.json({error:"Unauthorized."},{status:401});
+    return NextResponse.json({ok:true,reminders:await processMeetingReminders()},{headers:{"Cache-Control":"private, no-store"}});
+  }
   // Provider ingress is separately activated and authenticated over raw bytes.
   // No user or ordinary workflow secret can create provider attendance facts.
   if(request.nextUrl.searchParams.get("meetingMediaWebhook")==="1"){
