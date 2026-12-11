@@ -315,5 +315,13 @@
   "meetings.attendance.unknown": "Non renseigné",
   "meetings.attendance.present": "Présent",
   "meetings.attendance.absent": "Absent",
-  "meetings.attendance.unknownMember": "Collaborateur"
+  "meetings.attendance.unknownMember": "Collaborateur",
+  "meetings.group.register": "Réunions du groupe",
+  "meetings.group.refresh": "Actualiser les réunions",
+  "meetings.group.registerUnavailable": "Réunions indisponibles dans votre espace.",
+  "meetings.group.registerEmpty": "Aucune réunion à laquelle vous êtes invité dans ce groupe.",
+  "meetings.group.published": "Compte rendu publié",
+  "meetings.group.previous": "Précédent",
+  "meetings.group.next": "Suivant",
+  "meetings.group.open": "Ouvrir le groupe associé"
 }

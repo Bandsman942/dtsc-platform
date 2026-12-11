@@ -315,5 +315,13 @@
   "meetings.attendance.unknown": "Not recorded",
   "meetings.attendance.present": "Present",
   "meetings.attendance.absent": "Absent",
-  "meetings.attendance.unknownMember": "Collaborator"
+  "meetings.attendance.unknownMember": "Collaborator",
+  "meetings.group.register": "Group meetings",
+  "meetings.group.refresh": "Refresh meetings",
+  "meetings.group.registerUnavailable": "Meetings unavailable in your workspace.",
+  "meetings.group.registerEmpty": "No meetings you are invited to in this group.",
+  "meetings.group.published": "Published minutes",
+  "meetings.group.previous": "Previous",
+  "meetings.group.next": "Next",
+  "meetings.group.open": "Open linked group"
 }

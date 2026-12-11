@@ -32,3 +32,7 @@ Rollback : revert de la tranche via PR traçable ; aucune migration. La réintro
 ## Tranche 2B — interface et présence
 
 Formulaire de programmation principal : choix obligatoire d’un groupe existant ou nouveau, recherche bornée et autorisée, sélection FR/EN, prévention de soumission pendant chargement/enregistrement. RSVP sur la fiche ERP pour le participant lui-même. Saisie de présence explicite présent/absent/non renseigné ; aucune présence par défaut. Pas encore de refonte complète, d’onglet côté Collaboration, de média ou de workspace d’appel. Toutes les preuves navigateur restent à obtenir.
+
+## Tranche 2C — lectures intermodules
+
+Liste des réunions et versions publiées dans les informations du groupe, paginée, chargée seulement à l'ouverture du panneau et limitée aux organisateurs/invités membres du groupe. Navigation vers la réunion canonique et retour au groupe ; pas de copie du texte du compte rendu dans la conversation. Projections ERP et coordination filtrent les brouillons, le champ de compatibilité ne reçoit plus les nouveaux brouillons. Tests DB et navigateur non exécutés ; il reste à contrôler les autres lectures, les droits spécifiques et les changements d'audience. Pas d'appel LiveKit ERP programmé à ce stade.

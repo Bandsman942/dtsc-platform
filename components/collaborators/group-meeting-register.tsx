@@ -1,0 +1,41 @@
+"use client";
+
+import Link from "next/link";
+import { CalendarDays, FileCheck2, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/workspace/status-badge";
+import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
+import { formatEnterpriseDate, statusLabel, statusTone } from "@/components/enterprise/core-v2/erp-v2-ui";
+
+type Row = { id: string; title: string; startAt: string; endAt: string; status: string; publishedVersion: number | null };
+
+export function GroupMeetingRegister({ groupId, organizationId, locale }: { groupId: string; organizationId: string; locale?: string | null }) {
+  const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
+  const [data, setData] = useState<{ meetings: Row[]; pageCount: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(false);
+    setData(null);
+    const query = new URLSearchParams({ groupMeetings: groupId, page: String(page) });
+    void fetch(`/api/enterprise/${encodeURIComponent(organizationId)}/meetings?${query}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("MEETINGS_UNAVAILABLE");
+        const next = await response.json() as { meetings: Row[]; pageCount: number };
+        if (!controller.signal.aborted) setData(next);
+      }).catch(() => { if (!controller.signal.aborted) setError(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [groupId, organizationId, page, refresh]);
+  return <section className="grid min-w-0 gap-2 border-y border-dtsc-border py-3">
+    <div className="flex items-center justify-between gap-2"><h4 className="flex items-center gap-2 text-sm font-semibold"><CalendarDays className="h-4 w-4 text-dtsc-blue" />{enterpriseCoreT(locale, "meetings.group.register")}</h4><Button type="button" variant="outline" size="sm" disabled={loading} aria-label={enterpriseCoreT(locale, "meetings.group.refresh")} onClick={() => setRefresh((value) => value + 1)}><RefreshCw className="h-4 w-4" /></Button></div>
+    {loading ? <p role="status" className="text-xs text-dtsc-muted">{enterpriseCoreT(locale, "common.loading")}</p> : error ? <p role="alert" className="text-xs text-dtsc-muted">{enterpriseCoreT(locale, "meetings.group.registerUnavailable")}</p> : data?.meetings.length ? <div className="grid gap-1">{data.meetings.map((meeting) => <Link key={meeting.id} href={`/enterprise-modules/MEETINGS?meeting=${encodeURIComponent(meeting.id)}`} className="grid min-w-0 gap-1 rounded-lg border border-dtsc-border px-3 py-2 hover:bg-dtsc-soft focus-visible:ring-2">
+      <span className="break-words text-sm font-semibold">{meeting.title}</span><span className="text-xs text-dtsc-muted">{formatEnterpriseDate(meeting.startAt, locale)}</span><div className="flex flex-wrap items-center gap-2"><StatusBadge tone={statusTone(meeting.status)}>{statusLabel(locale, meeting.status)}</StatusBadge>{meeting.publishedVersion !== null ? <span className="inline-flex items-center gap-1 text-xs text-dtsc-muted"><FileCheck2 className="h-4 w-4 text-emerald-600" />{enterpriseCoreT(locale, "meetings.group.published")} v{meeting.publishedVersion}</span> : null}</div>
+    </Link>)}</div> : <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale, "meetings.group.registerEmpty")}</p>}
+    {data && data.pageCount > 1 ? <div className="flex items-center justify-between gap-2"><Button type="button" size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((value) => value - 1)}>{enterpriseCoreT(locale, "meetings.group.previous")}</Button><span className="text-xs text-dtsc-muted">{page} / {data.pageCount}</span><Button type="button" size="sm" variant="outline" disabled={page >= data.pageCount || loading} onClick={() => setPage((value) => value + 1)}>{enterpriseCoreT(locale, "meetings.group.next")}</Button></div> : null}
+  </section>;
+}
