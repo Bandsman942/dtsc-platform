@@ -108,7 +108,7 @@ export default async function ModulesHubPage({ searchParams }: { searchParams: P
     : null;
   const subgroups: HubSubgroup[] = group.subgroups.map((subgroup) => {
     const codes = subgroup.standardModuleCodes.filter(standardCodeAllowed);
-    const modules = listStandardNavigationItems({ includeCodes: codes, locale: user.locale }).map((item) => ({
+    const modules: HubModule[] = listStandardNavigationItems({ includeCodes: codes, locale: user.locale }).map((item) => ({
       code: item.code,
       label: item.label,
       description: item.description,
