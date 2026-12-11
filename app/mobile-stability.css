@@ -415,3 +415,54 @@
   .dtsc-private-main:has([data-contextual-module-back]) { padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px)); }
   [data-workspace-section-return-dock] { padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(1rem, env(safe-area-inset-right, 0px)); }
 }
+
+/* Navigation labels are canonical business words, never technical tokens.
+ * The flex line uses each label's intrinsic longest word as its minimum.
+ * Container-relative column counts avoid narrow tiles inside sidebars/zoom. */
+[data-module-navigation-variant="launcher"] {
+  container-type: inline-size;
+}
+[data-module-navigation-variant="launcher"] > [data-module-navigation-card] {
+  --launcher-tile-basis: calc((100% - 0.5rem) / 2);
+  flex: 0 0 var(--launcher-tile-basis);
+  min-width: min-content;
+  max-width: 100%;
+}
+[data-module-launcher-label] {
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+[data-module-launcher-word] {
+  display: inline-block;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+@container (min-width: 20rem) {
+  [data-module-navigation-variant="launcher"] > [data-module-navigation-card] {
+    --launcher-tile-basis: calc((100% - 1rem) / 3);
+  }
+}
+@container (min-width: 30rem) {
+  [data-module-navigation-variant="launcher"] > [data-module-navigation-card] {
+    --launcher-tile-basis: calc((100% - 1.5rem) / 4);
+  }
+}
+@container (min-width: 40rem) {
+  [data-module-navigation-variant="launcher"] > [data-module-navigation-card] {
+    --launcher-tile-basis: calc((100% - 2rem) / 5);
+  }
+}
+@container (min-width: 50rem) {
+  [data-module-navigation-variant="launcher"] > [data-module-navigation-card] {
+    --launcher-tile-basis: calc((100% - 2.5rem) / 6);
+  }
+}
+@container (min-width: 70rem) {
+  [data-module-navigation-variant="launcher"] > [data-module-navigation-card] {
+    --launcher-tile-basis: calc((100% - 3.5rem) / 8);
+  }
+}

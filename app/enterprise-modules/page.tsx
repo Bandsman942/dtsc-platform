@@ -1,18 +1,17 @@
 import Link from "next/link";
-import { ArrowRight, Layers3 } from "lucide-react";
+import { Layers3 } from "lucide-react";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { EnterpriseQuickAccess } from "@/components/enterprise/enterprise-quick-access";
 import { hasEnterpriseSelfHrModule } from "@/lib/enterprise/hr-payroll/self-service";
 import { ModuleNavigationGrid } from "@/components/workspace/module-navigation-grid";
 import { EmptyState } from "@/components/workspace/empty-state";
-import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { ModuleContent, ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { getSession, requireUser } from "@/lib/auth";
 import { getEnterpriseNavigationModules } from "@/lib/enterprise/enterprise-navigation";
 import {
   FINANCE_NAVIGATION_SECTIONS,
   getFinanceNavigationSectionCode,
-  getFinanceNavigationSectionDescription,
   getFinanceNavigationSectionLabel,
 } from "@/lib/enterprise/finance-navigation-sections";
 
@@ -30,15 +29,16 @@ export default async function EnterpriseModulesHubPage() {
     hasEnterpriseSelfHrModule(session, organizationId, "TIME_ATTENDANCE"),
   ]);
   const attendanceModule = modules.find((module) => module.code === "TIME_ATTENDANCE");
-  const groupedModules = new Map<string, typeof modules>();
+  const groupedModules = new Map<(typeof modules)[number]["navigationGroup"], typeof modules>();
   for (const enterpriseModule of modules) {
-    const groupModules = groupedModules.get(enterpriseModule.navigationGroupLabel) || [];
+    const groupModules = groupedModules.get(enterpriseModule.navigationGroup) || [];
     groupModules.push(enterpriseModule);
-    groupedModules.set(enterpriseModule.navigationGroupLabel, groupModules);
+    groupedModules.set(enterpriseModule.navigationGroup, groupModules);
   }
 
   const renderModuleList = (items: typeof modules, ariaLabel: string) => (
     <ModuleNavigationGrid
+      variant="launcher"
       ariaLabel={ariaLabel}
       locale={user.locale}
       items={[...items]
@@ -56,7 +56,7 @@ export default async function EnterpriseModulesHubPage() {
 
   return (
     <AppShell user={user}>
-      <ModuleWorkspace>
+      <ModuleWorkspace density="compact">
         <ModuleHeader
           eyebrow={user.locale === "en" ? "Enterprise workspace" : "Espace entreprise"}
           title={user.locale === "en" ? "ERP modules" : "Modules ERP"}
@@ -71,7 +71,7 @@ export default async function EnterpriseModulesHubPage() {
             </Link>
           )}
         />
-        <ModuleContent>
+        <ModuleContent density="compact">
           <EnterpriseQuickAccess
             organizationId={organizationId}
             userId={user.id}
@@ -79,64 +79,58 @@ export default async function EnterpriseModulesHubPage() {
             modules={modules}
             locale={user.locale}
           />
-          {(selfPayrollAccess || selfTimeAccess) ? <ModuleSection
-            title={user.locale === "en" ? "My HR space" : "Mon espace RH"}
-            description={user.locale === "en" ? "Private payslips, work clock and reports, with links to authorized modules." : "Bulletins privés, pointage et rapports, avec accès aux modules autorisés."}
-          >
-            <Link
-              href={attendanceModule ? `${attendanceModule.href}?tab=SELF_SERVICE` : "/enterprise-modules/my-hr"}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 py-3 text-sm font-bold text-dtsc-blue hover:border-dtsc-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue"
-            >
-              {user.locale === "en" ? "Open my HR space" : "Ouvrir mon espace RH"}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </ModuleSection> : null}
-          {Array.from(groupedModules.entries()).map(([groupLabel, groupModules]) => (
-            <ModuleSection
-              key={groupLabel}
-              title={groupLabel}
-              count={`${groupModules.length}`}
-              description={user.locale === "en" ? "Modules available in the active enterprise context." : "Modules disponibles dans le contexte de l’entreprise active."}
-            >
-              {groupModules[0]?.navigationGroup === "FINANCE" ? (
-                <div className="space-y-5">
-                  {FINANCE_NAVIGATION_SECTIONS.map((section) => {
-                    const sectionModules = groupModules.filter(
-                      (enterpriseModule) => getFinanceNavigationSectionCode(enterpriseModule.code) === section.code,
-                    );
-                    if (!sectionModules.length) return null;
-                    const sectionLabel = getFinanceNavigationSectionLabel(section, user.locale);
-                    return (
-                      <section key={section.code} className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface/60 p-4 sm:p-5">
-                        <div className="mb-4 min-w-0">
-                          <div className="flex min-w-0 items-center justify-between gap-3">
-                            <h3 className="min-w-0 break-words text-sm font-black text-dtsc-ink">{sectionLabel}</h3>
-                            <span className="shrink-0 rounded-full bg-dtsc-soft px-2.5 py-1 text-xs font-black text-dtsc-muted">
-                              {sectionModules.length}
-                            </span>
-                          </div>
-                          <p className="mt-1 break-words text-sm leading-6 text-dtsc-muted">
-                            {getFinanceNavigationSectionDescription(section, user.locale)}
-                          </p>
-                        </div>
-                        {renderModuleList(sectionModules, sectionLabel)}
-                      </section>
-                    );
-                  })}
-                </div>
-              ) : renderModuleList(groupModules, groupLabel)}
-            </ModuleSection>
-          ))}
+          <div data-erp-module-launcher className="w-full min-w-0 max-w-full divide-y divide-dtsc-border">
+            {(selfPayrollAccess || selfTimeAccess) ? (
+              <section data-erp-launcher-group="SELF_HR" aria-labelledby="erp-launcher-SELF_HR" className="min-w-0 space-y-2 py-4 first:pt-0 last:pb-0">
+                <h2 id="erp-launcher-SELF_HR" className="min-w-0 break-words text-sm font-bold text-dtsc-ink sm:text-base">{user.locale === "en" ? "My HR space" : "Mon espace RH"}</h2>
+                <ModuleNavigationGrid
+                  variant="launcher"
+                  ariaLabel={user.locale === "en" ? "Personal HR" : "Libre-service RH"}
+                  locale={user.locale}
+                  items={[{
+                    code: "MY_HR_SELF_SERVICE",
+                    label: user.locale === "en" ? "My HR space" : "Mon espace RH",
+                    description: user.locale === "en" ? "Private payslips, work clock and reports, with links to authorized modules." : "Bulletins privés, pointage et rapports, avec accès aux modules autorisés.",
+                    href: attendanceModule ? `${attendanceModule.href}?tab=SELF_SERVICE` : "/enterprise-modules/my-hr",
+                    icon: "user-round",
+                  }]}
+                />
+              </section>
+            ) : null}
+            {Array.from(groupedModules.entries()).map(([groupCode, groupModules]) => {
+              const groupLabel = groupModules[0].navigationGroupLabel;
+              return (
+                <section key={groupCode} data-erp-launcher-group={groupCode} aria-labelledby={`erp-launcher-${groupCode}`} className="min-w-0 space-y-3 py-4 first:pt-0 last:pb-0">
+                  <h2 id={`erp-launcher-${groupCode}`} className="min-w-0 break-words text-sm font-bold text-dtsc-ink sm:text-base">{groupLabel}</h2>
+                  {groupModules[0]?.navigationGroup === "FINANCE" ? (
+                    <div className="min-w-0 divide-y divide-dtsc-border/60">
+                      {FINANCE_NAVIGATION_SECTIONS.map((section) => {
+                        const sectionModules = groupModules.filter(
+                          (enterpriseModule) => getFinanceNavigationSectionCode(enterpriseModule.code) === section.code,
+                        );
+                        if (!sectionModules.length) return null;
+                        const sectionLabel = getFinanceNavigationSectionLabel(section, user.locale);
+                        return (
+                          <section key={section.code} data-erp-finance-launcher-group={section.code} aria-labelledby={`erp-launcher-${section.code}`} className="min-w-0 space-y-2 py-3 first:pt-0 last:pb-0">
+                            <h3 id={`erp-launcher-${section.code}`} className="min-w-0 break-words text-xs font-bold text-dtsc-muted sm:text-sm">{sectionLabel}</h3>
+                            {renderModuleList(sectionModules, sectionLabel)}
+                          </section>
+                        );
+                      })}
+                    </div>
+                  ) : renderModuleList(groupModules, groupLabel)}
+                </section>
+              );
+            })}
+          </div>
           {!modules.length ? (
-            <ModuleSection title={user.locale === "en" ? "No available module" : "Aucun module disponible"}>
-              <EmptyState
-                compact
-                title={user.locale === "en" ? "No authorized ERP module" : "Aucun module ERP autorisé"}
-                description={user.locale === "en"
-                  ? "Check the active organization, subscription, module configuration and position permissions."
-                  : "Vérifiez l’organisation active, l’abonnement, la configuration des modules et les permissions du poste."}
-              />
-            </ModuleSection>
+            <EmptyState
+              compact
+              title={user.locale === "en" ? "No authorized ERP module" : "Aucun module ERP autorisé"}
+              description={user.locale === "en"
+                ? "Check the active organization, subscription, module configuration and position permissions."
+                : "Vérifiez l’organisation active, l’abonnement, la configuration des modules et les permissions du poste."}
+            />
           ) : null}
         </ModuleContent>
       </ModuleWorkspace>

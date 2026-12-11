@@ -16,6 +16,7 @@ const erpDetailLoading = read("app/enterprise-modules/[moduleCode]/loading.tsx")
 // Both canonical hubs have the exact same presentation. Do not change business lists.
 for (const [name, source] of [["standard", standardHub], ["ERP", erpHub]]) {
   assert.match(source, /<ModuleNavigationGrid/, `${name}: shared cards missing`);
+  assert.match(source, /variant="launcher"/, `${name}: direct launcher missing`);
   assert.doesNotMatch(source, /<BusinessList/, `${name}: old vertical navigation list`);
 }
 assert.match(standardHub, /listStandardNavigationItems/);
@@ -42,4 +43,6 @@ assert.match(skeleton, /aria-busy="true"/);
 assert.match(standardLoading, /<ModuleNavigationLoading/);
 assert.match(erpLoading, /<ModuleNavigationLoading/);
 assert.match(erpDetailLoading, /<ModuleNavigationLoading/);
-console.log("PASS #1055: POS-style cards, canonical RBAC navigation, mobile accessibility and slow-route states");
+assert.match(erpHub, /data-erp-module-launcher/);
+assert.doesNotMatch(erpHub, /<ModuleSection/);
+console.log("PASS #1055: shared direct launcher, retained POS-style cards, canonical RBAC navigation, mobile accessibility and slow-route states");

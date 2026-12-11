@@ -1,3 +1,9 @@
+## 2026-12-11 — v1.28.2 — Hotfix #1266 (candidat)
+
+- Lanceur partagé : largeur adaptative au conteneur, mots indivisibles, libellés complets et couleurs existantes.
+- Catalogue ERP : accès direct aux modules autorisés, groupes et sous-groupes Finance visibles, accès RH canonique, recherche, favoris et retour préservés.
+- QA historique adaptée au nouveau DOM; tests Chromium/WebKit des mots entiers, destinations et débordements. Aucune migration ni modification de permission.
+
 ## 2026-12-11 — v1.28.1 — Hotfix #1264 (candidat)
 
 - Hub des modules : groupes autorisés directement visibles, icônes compactes multicolores, légendes et séparateurs; aucun accordéon ni emplacement fictif. Les liens, conditions d’accès et le registre restent canoniques.

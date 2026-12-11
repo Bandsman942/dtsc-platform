@@ -81,7 +81,7 @@ const workspace = read("components/workspace/module-workspace.tsx");
 const mobileStability = read("app/mobile-stability.css");
 expect(launcher.includes("data-module-launcher-group") && launcher.includes('variant="launcher"') && !launcher.includes("<Accordion"), "Module hub: authorized subgroups must be directly visible");
 expect(launcher.includes("standardCodeAllowed") && launcher.includes("resolveEnterpriseModuleAccess") && launcher.includes("enterpriseModules.find"), "Module hub: access resolution must stay server-side");
-expect(launcherGrid.includes("data-module-launcher-icon") && launcherGrid.includes("LAUNCHER_TONES") && launcherGrid.includes("grid-cols-3") && launcherGrid.includes("min-[360px]:grid-cols-4"), "Module hub: compact responsive color-coded launcher missing");
+expect(launcherGrid.includes("data-module-launcher-icon") && launcherGrid.includes("LAUNCHER_TONES") && launcherGrid.includes("flex flex-wrap items-start") && launcherGrid.includes("data-module-launcher-word") && mobileStability.includes("min-width: min-content") && mobileStability.includes("container-type: inline-size"), "Module hub: compact responsive color-coded launcher missing");
 expect(workspace.includes("data-workspace-section-return-dock") && workspace.includes("sticky bottom-0") && workspace.includes("safe-area-inset-bottom") && workspace.includes("data-workspace-section-back"), "Workspace: safe area return dock missing");
 expect(mobileStability.includes("data-contextual-module-back") && mobileStability.includes("safe-area-inset-left") && mobileStability.includes('data-dtsc-mobile-input="active"'), "Mobile contextual return: safe area or keyboard handling missing");
 
@@ -91,3 +91,9 @@ if (failures.length) {
 }
 
 console.log("Standard experience QA passed: standard workspaces, horizontal KPI rail, exact notification targets, collapsible comments and announcement media viewer are guarded.");
+
+// #1266: preserve the authorized ERP catalogue and its Finance subsections without disclosure.
+const erpLauncher = read("app/enterprise-modules/page.tsx");
+expect(erpLauncher.includes("data-erp-module-launcher") && erpLauncher.includes('variant="launcher"') && !erpLauncher.includes("<ModuleSection"), "ERP catalog must be directly visible");
+expect(erpLauncher.includes("getEnterpriseNavigationModules(organizationId, user.id, user.locale)") && erpLauncher.includes("hasEnterpriseSelfHrModule") && erpLauncher.includes("FINANCE_NAVIGATION_SECTIONS.map") && erpLauncher.includes("<EnterpriseQuickAccess"), "ERP catalog must preserve canonical authorization, HR, Finance and quick access");
+expect(mobileStability.includes("[data-module-launcher-word]") && mobileStability.includes("white-space: nowrap") && mobileStability.includes("hyphens: none"), "Launcher must not split words");

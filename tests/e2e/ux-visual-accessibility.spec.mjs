@@ -111,13 +111,10 @@ test.describe("UX-06 visual and accessible ERP acceptance", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
     await page.goto(`${baseUrl}/enterprise-modules`, { waitUntil: "domcontentloaded" });
-    const group = page.locator("[data-workspace-section-open=\"false\"]")
-      .getByRole("button", { name: /Modules disponibles dans le contexte|Modules available in the active enterprise context/i }).first();
-    await expect(group).toBeVisible();
-    await group.click();
-    const openGroup = page.locator('[data-workspace-section-open="true"]').and(page.getByRole("dialog"));
-    await expect(openGroup).toBeVisible();
-    const moduleLink = openGroup.getByRole("link", { name: /^(Ouvrir|Open) / }).first();
+    const catalog = page.locator("[data-erp-module-launcher]");
+    await expect(catalog).toBeVisible();
+    await expect(catalog.locator("details, [aria-expanded], [data-workspace-section]")).toHaveCount(0);
+    const moduleLink = catalog.locator('[data-erp-launcher-group]:not([data-erp-launcher-group="SELF_HR"])').getByRole("link", { name: /^(Ouvrir|Open) / }).first();
     await expect(moduleLink).toBeVisible();
     const destination = await moduleLink.getAttribute("href");
     expect(destination, "Authorized ERP cards must have a real destination").toBeTruthy();

@@ -172,7 +172,7 @@ export function ModuleNavigationGrid({
       data-module-navigation-grid
       data-module-navigation-variant={variant}
       aria-label={ariaLabel}
-      className={cn("grid min-w-0 max-w-full", variant === "launcher" ? "grid-cols-3 gap-x-2 gap-y-3 min-[360px]:grid-cols-4 sm:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8" : "grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3", className)}
+      className={cn("min-w-0 max-w-full", variant === "launcher" ? "flex flex-wrap items-start gap-x-2 gap-y-3" : "grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3", className)}
     >
       {items.map((item) => {
         const Icon = iconForCard(item);
@@ -192,7 +192,11 @@ export function ModuleNavigationGrid({
             <span data-module-launcher-icon className={cn("relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border sm:h-14 sm:w-14", launcherTone(item.code))}>
               {pending ? <LoaderCircle className="h-6 w-6 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Icon className="h-6 w-6" aria-hidden="true" />}
             </span>
-            <span className="w-full min-w-0 break-words [overflow-wrap:anywhere] text-xs font-semibold leading-4 text-dtsc-ink">{item.label}</span>
+            <span data-module-launcher-label className="w-full text-xs font-semibold leading-4 text-dtsc-ink">
+              {item.label.split(/(\s+)/).filter(Boolean).map((word, index) => /^\s+$/.test(word) ? word : (
+                <span key={index} data-module-launcher-word>{word}</span>
+              ))}
+            </span>
             {item.status === "BETA" ? <span className="text-[10px] font-semibold text-dtsc-muted">Beta</span> : null}
             {pending ? <span role="status" className="w-full min-w-0 break-words text-[10px] leading-4 text-dtsc-muted" aria-live="polite">{slow ? english ? "Still loading…" : "Chargement prolongé…" : english ? "Opening…" : "Ouverture…"}</span> : null}
           </Link>
