@@ -382,5 +382,8 @@
   "meetings.versions.hide": "Masquer cette version",
   "meetings.group.keep": "Conserver le groupe actuel / aucun changement",
   "meetings.role.SECRETARY": "Secrétaire — rédaction des brouillons",
-  "meetings.role.COORGANIZER": "Coorganisateur — modération de la salle"
+  "meetings.role.COORGANIZER": "Coorganisateur — modération de la salle",
+  "meetings.export.pdf": "PDF publié",
+  "meetings.export.docx": "Word publié",
+  "meetings.export.error": "Export indisponible. Pour un texte contenant des caractères non pris en charge par le PDF, essayez Word."
 }

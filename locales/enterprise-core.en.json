@@ -382,5 +382,8 @@
   "meetings.versions.hide": "Hide this version",
   "meetings.group.keep": "Keep current group / no change",
   "meetings.role.SECRETARY": "Secretary — draft minutes",
-  "meetings.role.COORGANIZER": "Co-organizer — lobby moderation"
+  "meetings.role.COORGANIZER": "Co-organizer — lobby moderation",
+  "meetings.export.pdf": "Published PDF",
+  "meetings.export.docx": "Published Word",
+  "meetings.export.error": "Export unavailable. If PDF does not support some characters, try Word."
 }

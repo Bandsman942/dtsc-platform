@@ -1,5 +1,7 @@
 "use client";
 
+import { MeetingMinutesExportActions } from "@/components/enterprise/core-v2/meeting-minutes-export-actions";
+
 import Link from "next/link";
 import { CalendarDays, FileCheck2, RefreshCw, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -74,7 +76,7 @@ function GroupPublishedMinutes({ organizationId, groupId, meetingId, locale }: {
   return <div className="grid gap-2">
     <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => { if (open) setState({ loading: true }); setOpen(!open); }} className="w-fit">{enterpriseCoreT(locale, open ? "meetings.group.closeMinutes" : "meetings.group.readMinutes")}</Button>
     {open ? <div className="grid min-w-0 gap-1 rounded-lg bg-dtsc-page p-3 text-sm">
-      {state.loading ? <p role="status">{enterpriseCoreT(locale, "common.loading")}</p> : state.error || !state.version ? <p role="alert">{enterpriseCoreT(locale, "meetings.group.minutesUnavailable")}</p> : <><p className="text-xs font-semibold text-dtsc-muted">v{state.version.versionNumber} · {formatEnterpriseDate(state.version.publishedAt, locale)}</p><p className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words">{state.version.content}</p></>}
+      {state.loading ? <p role="status">{enterpriseCoreT(locale, "common.loading")}</p> : state.error || !state.version ? <p role="alert">{enterpriseCoreT(locale, "meetings.group.minutesUnavailable")}</p> : <><p className="text-xs font-semibold text-dtsc-muted">v{state.version.versionNumber} · {formatEnterpriseDate(state.version.publishedAt, locale)}</p><p className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words">{state.version.content}</p><MeetingMinutesExportActions organizationId={organizationId} meetingId={meetingId} groupId={groupId} version={state.version.versionNumber} locale={locale} /></>}
     </div> : null}
   </div>;
 }

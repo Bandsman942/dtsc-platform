@@ -124,6 +124,9 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["MINUTES_EXPORT_UNSUPPORTED", "artifactDocxEntries", "renderArtifactPdfBytes", "versionNumber: Number(rawVersion)", 'status: "PUBLISHED"']);
+  requireText("components/enterprise/core-v2/meeting-minutes-export-actions.tsx", ["URL.createObjectURL", "URL.revokeObjectURL", "groupId"]);
+  for (const surface of ["components/enterprise/core-v2/meeting-coordination-panel.tsx","components/collaborators/group-meeting-register.tsx"]) requireText(surface, ["MeetingMinutesExportActions"]);
   requireText("lib/enterprise/core-v2/meeting-native-room.ts", ["delegatedModerator", 'p.role === "COORGANIZER"']);
   requireText("lib/enterprise/core-v2/meeting-lobby.ts", ["canModerate", 'ownAdmission?.status === "ADMITTED"']);
   requireText("lib/standard-work-coordination/meeting-coordination.ts", ["meetingCoordinationRights", "MEETING_COORDINATION_FORBIDDEN", 'p.role === "SECRETARY"', "canDraft"]);

@@ -57,8 +57,22 @@ test("ERP #1270 shared lobby and canonical meeting admission", async ({ browser 
     expect(cancelled.ok(),await cancelled.text()).toBeTruthy();
     expect((await db.collaborationGroupCall.findUniqueOrThrow({where:{id:room.id}})).status).toBe("ENDED");
     expect((await owner.request.post(action,{headers,data:{action:"LOBBY",command:{action:"STATUS"}}})).status()).toBe(409);
+    // A synthetic completed occurrence with one published and one draft version.
+    await db.enterpriseMeeting.update({where:{id:meetingId},data:{status:"COMPLETED"}});
+    await db.enterpriseMeetingMinutesVersion.createMany({data:[{organizationId,meetingId,versionNumber:1,content:"Published QA report",status:"PUBLISHED",createdByUserId:meeting.organizerUserId,publishedByUserId:meeting.organizerUserId,publishedAt:new Date()},{organizationId,meetingId,versionNumber:2,content:"Unpublished QA report",status:"DRAFT",createdByUserId:meeting.organizerUserId}]});
+    const exportEndpoint=endpoint+"/"+meetingId+"/coordination?";
+    for(const [format,signature] of [["pdf","%PDF"],["docx","PK"]]){
+      const url=exportEndpoint+new URLSearchParams({export:format,version:"1",groupId});
+      const result=await owner.request.get(url);
+      expect(result.status(),await result.text()).toBe(200);
+      expect(result.headers()["cache-control"]).toContain("no-store");
+      expect((await result.body()).subarray(0,signature.length).toString()).toBe(signature);
+      expect((await outside.request.get(url)).ok()).toBe(false);
+      expect((await owner.request.get(exportEndpoint+new URLSearchParams({export:format,version:"2",groupId}))).status()).toBe(404);
+    }
   } finally {
     if (meetingId) {
+      await db.enterpriseMeetingMinutesVersion.deleteMany({where:{organizationId,meetingId}});
       await db.enterpriseOperationalEvent.deleteMany({where:{organizationId,entityId:meetingId}});
       await db.enterpriseMeeting.deleteMany({where:{organizationId,id:meetingId}});
     }
