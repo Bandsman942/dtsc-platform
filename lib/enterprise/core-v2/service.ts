@@ -728,6 +728,10 @@ export async function transitionEnterpriseMeeting({
       },
     });
     if (updated.count !== 1) throw new EnterpriseCoreV2Error("La réunion a été modifiée par un autre utilisateur. Actualisez avant de réessayer.", 409, "REVISION_CONFLICT");
+    if (["COMPLETE", "CANCEL", "ARCHIVE"].includes(action)) {
+      await tx.collaborationGroupCall.updateMany({ where: { enterpriseMeetingId: meetingId, status: { in: ["RINGING", "ACTIVE"] } }, data: { status: "ENDED", endedAt: new Date() } });
+      await tx.enterpriseMeetingLobbyEntry.updateMany({ where: { organizationId, meetingId, status: { in: ["WAITING", "ADMITTED"] } }, data: { status: "CLOSED", decidedAt: new Date(), decidedByUserId: actorUserId } });
+    }
     const saved = await tx.enterpriseMeeting.findUnique({ where: { id: meetingId }, include: { participants: true, decisions: true } });
     await addEvent(tx, {
       organizationId,
@@ -841,7 +845,10 @@ export async function updateEnterpriseMeeting({
   return prisma.$transaction(async (tx) => {
     const existing = await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, revision, archivedAt: null } });
     if (!existing) throw new EnterpriseCoreV2Error("La réunion a changé ou est introuvable. Actualisez la page.", 409, "REVISION_CONFLICT");
-    if (existing.status === "CANCELLED") throw new EnterpriseCoreV2Error("Une réunion annulée ne peut plus être modifiée.", 409, "MEETING_NOT_EDITABLE");
+    if (["CANCELLED", "COMPLETED"].includes(existing.status)) throw new EnterpriseCoreV2Error("Une réunion annulée ou terminée ne peut plus être modifiée.", 409, "MEETING_NOT_EDITABLE");
+    await tx.$queryRaw`SELECT "id" FROM "EnterpriseMeeting" WHERE "id" = ${meetingId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+    const reserved = await tx.collaborationGroupCall.findUnique({ where: { enterpriseMeetingId: meetingId }, select: { id: true } });
+    if (reserved) throw new EnterpriseCoreV2Error("La salle a déjà été ouverte. Terminez ou annulez cette réunion avant de modifier sa programmation.", 409, "MEETING_ROOM_ALREADY_OPEN");
     if (data.departmentId) await requireDepartment(tx, organizationId, data.departmentId);
     if (data.participants) {
       if (new Set(data.participants.map((participant) => participant.userId)).size !== data.participants.length) throw new EnterpriseCoreV2Error("Un participant ne peut être ajouté qu’une seule fois.", 400, "DUPLICATE_MEETING_PARTICIPANT");

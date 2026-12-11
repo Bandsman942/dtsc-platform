@@ -7,13 +7,16 @@ import { nativeMeetingCallType, nativeMeetingWindowOpen } from "@/lib/enterprise
 import { buildLiveKitRoomName } from "@/lib/livekit-service";
 import type { SessionPayload } from "@/lib/session";
 
-type NativeRoomInput = { organizationId: string; meetingId: string; session: Pick<SessionPayload, "activeContext" | "activeOrganizationId" | "userId"> };
+export type NativeRoomInput = { organizationId: string; meetingId: string; session: Pick<SessionPayload, "activeContext" | "activeOrganizationId" | "userId"> };
 
 // Internal candidate only. No public route or token issuance until revocation,
 // moderation, media termination and authenticated browser acceptance are complete.
 export async function reserveNativeMeetingRoom({ organizationId, meetingId, session }: NativeRoomInput) {
+  return prisma.$transaction((tx) => reserveNativeMeetingRoomInTransaction(tx, { organizationId, meetingId, session }), { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+export async function reserveNativeMeetingRoomInTransaction(tx: Prisma.TransactionClient, { organizationId, meetingId, session }: NativeRoomInput) {
   if (session.activeContext !== "ORGANIZATION" || session.activeOrganizationId !== organizationId) throw denied();
-  return prisma.$transaction(async (tx) => {
     // All admissions for one occurrence serialize on the canonical meeting row.
     const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "EnterpriseMeeting" WHERE "id" = ${meetingId} AND "organizationId" = ${organizationId} FOR UPDATE`;
     if (!rows.length) throw denied();
@@ -40,6 +43,7 @@ export async function reserveNativeMeetingRoom({ organizationId, meetingId, sess
     if (!nativeMeetingWindowOpen(meeting)) throw new EnterpriseCoreV2Error("La réunion n’est pas ouverte à cette heure.", 409, "MEETING_NOT_OPEN");
     const existing = await tx.collaborationGroupCall.findUnique({ where: { enterpriseMeetingId: meetingId } });
     if (existing) {
+      if (host && !capabilities.canSubmit) throw denied();
       if (existing.groupId !== group.id || existing.meetingId || existing.callType !== callType || !["RINGING", "ACTIVE"].includes(existing.status)) throw new EnterpriseCoreV2Error("Cette salle n’est plus disponible.", 409, "MEETING_ROOM_CLOSED");
       return { callId: existing.id, roomName: existing.roomName, callType, host, created: false };
     }
@@ -51,7 +55,6 @@ export async function reserveNativeMeetingRoom({ organizationId, meetingId, sess
       select: { id: true, roomName: true },
     });
     return { callId: call.id, roomName: call.roomName, callType, host, created: true };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
 function denied() {

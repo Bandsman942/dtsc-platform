@@ -119,6 +119,7 @@ model EnterpriseMeeting {
   archivedAt       DateTime?
   participants     EnterpriseMeetingParticipant[]
   decisions        EnterpriseMeetingDecision[]
+  lobbyEntries     EnterpriseMeetingLobbyEntry[]
 
   @@unique([organizationId, organizerUserId, creationRequestKey], map: "EnterpriseMeeting_create_request_key")
   @@index([organizationId, collaborationGroupId, startAt])
@@ -196,4 +197,19 @@ model EnterpriseOperationalComment {
   @@index([organizationId, entityType, entityId, createdAt])
   @@index([authorUserId, createdAt])
   @@index([deletedAt])
+}
+
+// Lobby admission is not evidence of a LiveKit connection or actual attendance.
+model EnterpriseMeetingLobbyEntry {
+  id String @id @default(cuid())
+  organizationId String
+  meetingId String
+  userId String
+  status String @default("WAITING")
+  requestedAt DateTime @default(now())
+  decidedAt DateTime?
+  decidedByUserId String?
+  meeting EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade, map: "EnterpriseMeetingLobbyEntry_meeting_fkey")
+  @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingLobbyEntry_scope_key")
+  @@index([organizationId, meetingId, status, requestedAt], map: "EnterpriseMeetingLobbyEntry_queue_idx")
 }

@@ -1,0 +1,45 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
+import { reserveNativeMeetingRoomInTransaction, type NativeRoomInput } from "@/lib/enterprise/core-v2/meeting-native-room";
+
+type LobbyAction = { action: "OPEN_OR_REQUEST" | "STATUS" } | { action: "ADMIT" | "DENY"; targetUserId: string };
+
+export async function operateMeetingLobby(input: NativeRoomInput, command: LobbyAction) {
+  const { organizationId, meetingId, session } = input;
+  return prisma.$transaction(async (tx) => {
+    // STATUS must never reserve a room. A host must explicitly open it.
+    if (command.action === "STATUS") {
+      const existing = await tx.collaborationGroupCall.findFirst({ where: { enterpriseMeetingId: meetingId }, select: { id: true } });
+      if (!existing) throw new EnterpriseCoreV2Error("La salle n’est pas encore ouverte.", 409, "MEETING_HOST_REQUIRED");
+    }
+    const room = await reserveNativeMeetingRoomInTransaction(tx, input);
+    const scope = { organizationId, meetingId };
+    const key = { organizationId_meetingId_userId: { ...scope, userId: session.userId } };
+    if (command.action === "ADMIT" || command.action === "DENY") {
+      if (!room.host || command.targetUserId === session.userId) throw forbidden();
+      const target = await tx.enterpriseMeetingParticipant.findFirst({
+        where: { ...scope, userId: command.targetUserId, responseStatus: { not: "DECLINED" } }, select: { userId: true },
+      });
+      const call = await tx.collaborationGroupCall.findUniqueOrThrow({ where: { id: room.callId }, select: { groupId: true } });
+      const membership = await tx.organizationMember.findFirst({ where: { organizationId, userId: command.targetUserId, status: "ACTIVE", removedAt: null, user: { status: "ACTIVE" } }, select: { id: true } });
+      const groupMember = await tx.collaborationGroupMember.findFirst({ where: { groupId: call.groupId, userId: command.targetUserId, status: "ACTIVE", leftAt: null }, select: { id: true } });
+      if (!target || !membership || !groupMember) throw forbidden();
+      const changed = await tx.enterpriseMeetingLobbyEntry.updateMany({
+        where: { ...scope, userId: command.targetUserId, status: "WAITING" },
+        data: { status: command.action === "ADMIT" ? "ADMITTED" : "DENIED", decidedAt: new Date(), decidedByUserId: session.userId },
+      });
+      if (changed.count !== 1) throw new EnterpriseCoreV2Error("Cette demande n’est plus en attente.", 409, "MEETING_LOBBY_REQUEST_CHANGED");
+    } else if (command.action === "OPEN_OR_REQUEST") {
+      await tx.enterpriseMeetingLobbyEntry.upsert({ where: key, create: { ...scope, userId: session.userId, status: room.host ? "ADMITTED" : "WAITING" }, update: {} });
+    }
+    const self = await tx.enterpriseMeetingLobbyEntry.findUnique({ where: key, select: { status: true } });
+    const queue = room.host ? await tx.enterpriseMeetingLobbyEntry.findMany({
+      where: scope, select: { userId: true, status: true, requestedAt: true }, orderBy: { requestedAt: "asc" }, take: 101,
+    }) : [];
+    // Neither room name nor credentials are returned. Lobby approval is never attendance.
+    return { host: room.host, callType: room.callType, status: self?.status ?? "NOT_REQUESTED", queue, mediaEnabled: false as const };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+function forbidden() { return new EnterpriseCoreV2Error("Action de salle d’attente non autorisée.", 403, "MEETING_LOBBY_FORBIDDEN"); }
