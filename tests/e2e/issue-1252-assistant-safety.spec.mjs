@@ -117,7 +117,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   const requestReceipt=await owner.request.post(approvalUrl,{headers,data:{...requestAction,command:"execute",confirmationId:(await requestPending.json()).confirmationId}});
   expect(requestReceipt.status()).toBe(200);expect((await requestReceipt.json()).result.status).toBe("DRAFT");
   await db.enterpriseModule.upsert({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"MEETINGS"}},update:{isEnabled:true},create:{organizationId:org,moduleCode:"MEETINGS",labelFr:"Réunions QA",labelEn:"QA meetings",moduleCategory:"OPERATIONS",isEnabled:true,isCore:true,requiresPlanLevel:"BUSINESS"}});
-  const meetingAction={messageId:message.id,toolCode:"ERP_MEETING_CREATE",arguments:{title:"QA1252 meeting "+message.id,description:"Synthetic QA physical meeting",startAt:"2027-01-05T09:00:00+01:00",endAt:"2027-01-05T10:00:00+01:00",physicalLocation:"QA room"}};
+  const meetingAction={messageId:message.id,toolCode:"ERP_MEETING_CREATE",arguments:{title:"QA1252 meeting "+message.id,description:"Synthetic QA physical meeting",startAt:"2027-01-05T09:00:00+01:00",endAt:"2027-01-05T10:00:00+01:00",physicalLocation:"QA room",newGroupName:"QA1252 group "+message.id}};
   expect((await owner.request.post(approvalUrl,{headers,data:{...meetingAction,command:"prepare",arguments:{...meetingAction.arguments,participants:["outsider"]}}})).status()).toBe(400);
   const meetingPending=await owner.request.post(approvalUrl,{headers,data:{...meetingAction,command:"prepare"}});
   expect(meetingPending.status(),await meetingPending.text()).toBe(201);
@@ -128,7 +128,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   const createdMeeting=(await meetingResult.json()).result;
   expect(createdMeeting.status).toBe("SCHEDULED");
   const savedMeeting=await db.enterpriseMeeting.findUniqueOrThrow({where:{id:createdMeeting.entityId},include:{participants:true}});
-  expect(savedMeeting.participants).toEqual([]);expect(savedMeeting.physicalLocation).toBe("QA room");
+  expect(savedMeeting.participants).toEqual([]);expect(savedMeeting.physicalLocation).toBe("QA room");expect(savedMeeting.collaborationGroupId).toBeTruthy();
   expect((await (await owner.request.post(approvalUrl,{headers,data:{...meetingAction,command:"execute",confirmationId:meetingId}})).json()).replayed).toBe(true);
   const ownerUser=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
   qaSite=await db.enterpriseSite.create({data:{organizationId:org,code:"QA1252-"+message.id,name:"QA1252 Site",siteType:"SHOP",createdByUserId:ownerUser.id}});
@@ -281,7 +281,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
   if(qaCashChart)await db.enterpriseChartOfAccounts.deleteMany({where:{organizationId:org,id:qaCashChart.id}});
   if(qaSite){const where={organizationId_moduleCode:{organizationId:org,moduleCode:"FINANCE_CASH"}};if(priorCashModule)await db.enterpriseModule.update({where,data:{isEnabled:priorCashModule.isEnabled}});else if(priorCashModule===null)await db.enterpriseModule.deleteMany({where:{organizationId:org,moduleCode:"FINANCE_CASH"}});}
   if(qaSite)await db.enterpriseSite.deleteMany({where:{id:qaSite.id,organizationId:org}});
-  if(message){await db.enterpriseMeeting.deleteMany({where:{organizationId:org,title:"QA1252 meeting "+message.id}});await db.enterpriseTask.deleteMany({where:{organizationId:org,title:{in:["QA1252 approved "+message.id,"QA1252 UI "+message.id]}}});await db.enterpriseRequest.deleteMany({where:{organizationId:org,title:"QA1252 request "+message.id}});await db.aiToolExecution.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.aiToolConfirmation.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.enterpriseAiMessage.deleteMany({where:{id:message.id}});}
+  if(message){await db.enterpriseMeeting.deleteMany({where:{organizationId:org,title:"QA1252 meeting "+message.id}});await db.collaborationGroup.deleteMany({where:{organizationId:org,name:"QA1252 group "+message.id}});await db.enterpriseTask.deleteMany({where:{organizationId:org,title:{in:["QA1252 approved "+message.id,"QA1252 UI "+message.id]}}});await db.enterpriseRequest.deleteMany({where:{organizationId:org,title:"QA1252 request "+message.id}});await db.aiToolExecution.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.aiToolConfirmation.deleteMany({where:{organizationId:org,turnId:"artifact-action:"+message.id}});await db.enterpriseAiMessage.deleteMany({where:{id:message.id}});}
   if(conversation)await db.enterpriseAiConversation.deleteMany({where:{id:conversation.id}});
   await owner.close();await outsider.close();await db.$disconnect();
  }

@@ -125,6 +125,7 @@ const enterpriseMeetingCreateBase = z.object({
 });
 
 export const enterpriseMeetingCreateSchema = enterpriseMeetingCreateBase.superRefine((data, ctx) => {
+  if (!data.collaborationGroupId && !data.newGroupName) ctx.addIssue({ code: "custom", path: ["collaborationGroupId"], message: "Un groupe de collaboration est obligatoire." });
   if (data.collaborationGroupId && data.newGroupName) ctx.addIssue({ code: "custom", path: ["collaborationGroupId"], message: "Choisissez un seul groupe." });
   if (data.newGroupName && data.newGroupName.length < 2) ctx.addIssue({ code: "custom", path: ["newGroupName"], message: "Le nom du groupe est trop court." });
   if (data.endAt <= data.startAt) {

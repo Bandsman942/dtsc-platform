@@ -32,7 +32,7 @@ const req=await (await call({...payload,toolCode:"ERP_INTERNAL_REQUEST_DRAFT_CRE
 assert.equal(req.preview.intendedStatus,"DRAFT");assert.equal(req.preview.submitsForApproval,false);
 console.log("QA #1252 action preview handler: 16 assertions PASS (fixture authorization boundaries; no execution)");
 
-const meeting={title:"QA meeting",description:"Agenda",startAt:"2027-01-05T09:00:00+01:00",endAt:"2027-01-05T10:00:00+01:00",physicalLocation:"QA room"};
+const meeting={title:"QA meeting",description:"Agenda",startAt:"2027-01-05T09:00:00+01:00",endAt:"2027-01-05T10:00:00+01:00",physicalLocation:"QA room",newGroupName:"QA meeting group"};
 const meetingPreview=await call({...payload,toolCode:"ERP_MEETING_CREATE",arguments:meeting});
 assert.equal(meetingPreview.status,200);assert.equal((await meetingPreview.json()).preview.intendedStatus,"SCHEDULED");
 assert.equal((await call({...payload,toolCode:"ERP_MEETING_CREATE",arguments:{...meeting,endAt:meeting.startAt}})).status,400);

@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { getOrganizationEntitlements, resolveFeatureAccessFromEntitlements } from "@/lib/billing/entitlements";
 import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 
 export type MeetingGroupInput = { collaborationGroupId?: string | null; newGroupName?: string | null };
@@ -16,7 +17,11 @@ export async function resolveMeetingGroup(tx: Prisma.TransactionClient, organiza
   const groupId = input.collaborationGroupId?.trim();
   const name = input.newGroupName?.trim();
   if (groupId && name) throw new EnterpriseCoreV2Error("Choisissez un groupe existant ou créez-en un nouveau.", 400, "MEETING_GROUP_CHOICE_INVALID");
-  if (!groupId && !name) return null; // Compatibility until all entry points, including confirmed AI actions, are migrated.
+  if (!groupId && !name) throw new EnterpriseCoreV2Error("Un groupe de collaboration est obligatoire pour planifier une réunion.", 400, "MEETING_GROUP_REQUIRED");
+  const entitlement = resolveFeatureAccessFromEntitlements(await getOrganizationEntitlements(organizationId, tx), "collaborators");
+  if (!entitlement.allowed) throw new EnterpriseCoreV2Error(entitlement.message, 403, entitlement.code);
+  const actor = await tx.organizationMember.findFirst({ where: { organizationId, userId: actorUserId, status: "ACTIVE", removedAt: null, user: { status: "ACTIVE" }, organization: { status: "ACTIVE", deletedAt: null, organizationType: "CLIENT" } }, select: { id: true } });
+  if (!actor) throw new EnterpriseCoreV2Error("Vous devez appartenir à une entreprise cliente active.", 403, "MEETING_GROUP_FORBIDDEN");
   const ids = [...new Set(participantIds)].filter((id) => id !== actorUserId);
   if (groupId) {
     const group = await tx.collaborationGroup.findFirst({
