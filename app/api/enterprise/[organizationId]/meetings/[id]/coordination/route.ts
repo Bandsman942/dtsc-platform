@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { artifactDocxEntries } from "@/lib/ai/assistant-artifact-contract";
+import { zipStore } from "@/lib/reporting/professional-export";
+import { renderArtifactPdfBytes } from "@/lib/reporting/professional-pdf-v2";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { notifyUsers } from "@/lib/notifications";
@@ -36,6 +39,32 @@ export async function GET(req: Request, { params }: Params) {
   const context = await getMeetingCoordinationContext({ session, organizationId, meetingId: id, action: "read" });
   if (!context) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (!(await authorizedGroupSurface(req, session, organizationId, context.meeting.collaborationGroupId))) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  const query = new URL(req.url).searchParams;
+  const exportFormat = query.get("export");
+  if (exportFormat !== null) {
+    const rawVersion = query.get("version") || "";
+    if (!["pdf", "docx"].includes(exportFormat) || !/^[1-9]\d{0,8}$/.test(rawVersion)) return NextResponse.json({ error: "INVALID_MINUTES_EXPORT" }, { status: 400 });
+    const limited = await rateLimit(getRateLimitKey(req, `meeting-minutes-export:${session.userId}`), 30, 60 * 60 * 1000);
+    if (!limited.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+    // Only the requested immutable, published version is exportable. Never
+    // export a draft, the compatibility field or arbitrary client-supplied text.
+    const version = await prisma.enterpriseMeetingMinutesVersion.findFirst({ where: { organizationId, meetingId: id, versionNumber: Number(rawVersion), status: "PUBLISHED", publishedAt: { not: null } } });
+    if (!version?.publishedAt) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
+    const english = query.get("locale") === "en";
+    const heading = english ? "Published meeting minutes" : "Compte rendu publié";
+    const title = heading + " — " + context.meeting.title;
+    const content = [organization?.name || "DTSC Platform", (english ? "Published: " : "Publication : ") + version.publishedAt.toISOString(), "", version.content].join("\n");
+    try {
+      const document = { id: version.id, revision: version.versionNumber, title, content, createdAt: version.publishedAt.toISOString() };
+      const header = english ? "DTSC Platform · Meetings" : "DTSC Platform · Réunions";
+      const bytes = exportFormat === "pdf" ? renderArtifactPdfBytes({ ...document, header }) : zipStore(artifactDocxEntries(document, { literalText: true, header }));
+      await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, meetingId: id, domain: "meeting-minutes-export", version: version.versionNumber, format: exportFormat } });
+      return new NextResponse(new Uint8Array(bytes).buffer, { headers: { "Content-Type": exportFormat === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename="meeting-minutes-v${version.versionNumber}.${exportFormat}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    } catch {
+      return NextResponse.json({ error: "MINUTES_EXPORT_UNSUPPORTED" }, { status: 422 });
+    }
+  }
   const taskAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "read" });
   const viewer = { userId: session.userId, canSeeAll: context.access.canSeeAll, includeDrafts: context.canDraft };
   const [coordination, tasks] = await Promise.all([
