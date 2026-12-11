@@ -15,5 +15,8 @@ Base vérifiée : `2db57585d4f0b7d3083fdcb9cf5f3ccdffa6d10f`. Version candidate 
 ## Régression #783 et preuve navigateur
 La QA historique de découvrabilité contrôlait la forme de l'ancien bloc d'actions. Elle vérifie désormais l'insertion conditionnelle du raccourci résolu dans le sous-groupe COMPANY, sa transmission au launcher et le lien canonique responsive. Aucun contrôle d'autorisation supprimé. Le test navigateur utilise le propriétaire ERP synthétique (pas le compte personnel non membre) et est branché sur la gate authentifiée pour les PR area:mobile en Chromium et WebKit. Il vérifie la présence du raccourci canonique et la zone réellement cliquable du retour, avant et après scroll. La recette sur iPhone physique reste distincte.
 
+## Réconciliation de la recette #657
+Les scénarios mobile sombre FR et desktop clair EN de #657 vérifient désormais la grille ERP_ENTRY directement visible, l'absence d'accordéon, les trois sous-groupes canoniques et l'unique entrée catalogue ERP avec son libellé, son href et sa destination inchangés. Aucun contrôle de non-duplication du catalogue ni de débordement n'est supprimé. Sur 0710c76b, Quality et Migration réussies, la recette ciblée Chromium/WebKit réussie; l'ancien sélecteur summary de #657 échouait. La nouvelle CI doit confirmer les preuves sur le commit courant.
+
 ## Livraison / rollback
 Aucune preview ni déploiement feature; attendre CI verte et validation explicite du propriétaire. Revert de la PR si nécessaire, aucune migration ou donnée à restaurer. Recalculer SemVer si main avance.
