@@ -482,7 +482,7 @@ jobs:
 
   authenticated-browser-acceptance:
     name: Authenticated browser acceptance
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'area:collaboration') || contains(github.event.pull_request.labels.*.name, 'area:ai')))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'area:collaboration') || contains(github.event.pull_request.labels.*.name, 'area:ai') || contains(github.event.pull_request.labels.*.name, 'area:mobile')))
     needs: [quality, migration]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -590,6 +590,14 @@ jobs:
           done
           cat /tmp/dtsc-next.log
           exit 1
+      - name: Install WebKit for mobile navigation acceptance
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'area:mobile')
+        run: pnpm exec playwright install --with-deps webkit
+      - name: Mobile navigation authenticated Chromium and WebKit acceptance
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'area:mobile')
+        run: |
+          pnpm exec playwright test tests/e2e/issue-1264-mobile-navigation.spec.mjs --browser=chromium --workers=1
+          pnpm exec playwright test tests/e2e/issue-1264-mobile-navigation.spec.mjs --browser=webkit --workers=1
       - name: Rich Messenger authenticated browser acceptance
         run: pnpm exec playwright test tests/e2e/issue-1243-rich-messenger.spec.mjs tests/e2e/issue-1243-ai-runtime.spec.mjs
       - name: Hotfix 1245 artifact studio acceptance

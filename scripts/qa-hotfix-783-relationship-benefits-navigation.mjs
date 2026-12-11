@@ -14,6 +14,7 @@ const includesAll = (content, tokens, label) => {
 const registry = read("lib/enterprise/module-registry-common-domains.json");
 const enterpriseNavigation = read("lib/enterprise/enterprise-navigation.ts");
 const modulesHub = read("app/modules/page.tsx");
+const launcherGrid = read("components/workspace/module-navigation-grid.tsx");
 const adminPage = read("app/enterprise-admin/page.tsx");
 const adminModule = read("components/enterprise/enterprise-administration-module.tsx");
 const adminPanels = read("components/enterprise/enterprise-administration-panels-base.tsx");
@@ -46,7 +47,10 @@ includesAll(
     'item.code === "RELATIONSHIP_BENEFITS"',
     "relationshipBenefitsModule.href",
     "relationshipBenefitsModule.label",
-    "data-responsive-actions",
+    'subgroup.code === "COMPANY" && relationshipBenefitsModule',
+    "modules.push({",
+    'variant="launcher"',
+    "items={subgroup.modules}",
   ],
   "Company & ERP discoverability",
 );
@@ -54,6 +58,16 @@ check(
   !modulesHub.includes('href="/enterprise-relationship-benefits"'),
   "Company & ERP shortcut must consume the canonical href instead of hardcoding the dedicated route.",
 );
+
+includesAll(launcherGrid, [
+  'variant === "launcher"',
+  'href={item.href}',
+  'data-module-navigation-card={item.code}',
+  'grid-cols-3',
+  'min-[360px]:grid-cols-4',
+  'min-w-0',
+  '[overflow-wrap:anywhere]',
+], "Responsive direct launcher links");
 
 includesAll(
   adminPage,
