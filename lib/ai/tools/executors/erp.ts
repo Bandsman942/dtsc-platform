@@ -172,9 +172,11 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
       where: { organizationId, meetingId: meeting.id }, orderBy: [{ position: "asc" }, { id: "asc" }], take: 12,
       select: { title: true, description: true, status: true, durationMinutes: true },
     })));
-    const upcomingItems = future.map(({ id, participants, ...meeting }, index) => ({
-      ...meeting, structuredAgenda: futureAgenda[index], agendaLimit: 12,
-      responses: Object.fromEntries(["INVITED", "ACCEPTED", "DECLINED", "TENTATIVE"].map(status => [status, participants.filter(participant => participant.responseStatus === status).length])),
+    const upcomingItems = future.map((meeting, index) => ({
+      title: meeting.title, agenda: meeting.agenda, startAt: meeting.startAt, endAt: meeting.endAt,
+      status: meeting.status, locationMode: meeting.locationMode, physicalLocation: meeting.physicalLocation,
+      structuredAgenda: futureAgenda[index], agendaLimit: 12,
+      responses: Object.fromEntries(["INVITED", "ACCEPTED", "DECLINED", "TENTATIVE"].map(status => [status, meeting.participants.filter(participant => participant.responseStatus === status).length])),
     }));
     // The compatibility field on EnterpriseMeeting can contain an unpublished draft.
     // Resolve the latest published version only, within the visible meeting IDs.
