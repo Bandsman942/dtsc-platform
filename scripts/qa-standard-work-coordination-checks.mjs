@@ -124,6 +124,9 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("components/enterprise/core-v2/meeting-minutes-editor.tsx",["RichTextEditor","richClipboardToText(html,document,40000)","maxLength={40000}","CollaborationFormattedText","onInvalid"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts",["meetingUserIds","meetingMembers","private, no-store"]);
+  requireText("lib/standard-work-coordination/meeting-coordination.ts",["contentFormat","FORMATTED","saveRequestKey"]);
   requireText("lib/enterprise/core-v2/meeting-calendar-planning.ts", ["internalCalendarAccessWhere", "canUseInternalCalendarFeature", "busyUserIds", "context.organizationMember", "collaboratorAvailabilityWhere", "meetingCivilRange", "declaredAvailabilityOverlaps"]);
   requireText("lib/enterprise/core-v2/meeting-availability.ts", ["timeZone: timezone", "getUTCDay()", "recurrenceInterval", "declaredAvailabilityOverlaps"]);
   requireNoText("lib/enterprise/core-v2/meeting-calendar-planning.ts", ["title: true", "description: true", "notes: true"]);
@@ -306,6 +309,4 @@ if (failures.length) {
 
 console.log(`QA coordination du travail réussie (${scope}).`);
 
-requireText("components/enterprise/core-v2/meeting-minutes-editor.tsx",["RichTextEditor","richClipboardToText(html,document,40000)","maxLength={40000}","CollaborationFormattedText","onInvalid"]);
 
-requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts",["meetingUserIds","meetingMembers","private, no-store"]);

@@ -52,7 +52,7 @@ export function PersistentErpMeeting({session,onClosed}:{session:ErpMediaSession
     </div>:null}
     <LiveKitRoom room={room} token={session.token} serverUrl={session.livekitUrl} connect audio={false} video={false} onDisconnected={close} onError={close} data-lk-theme="default">
       {session.callType==="VIDEO"?<div className={compact||surface!=="media"?"hidden":"h-[min(45dvh,24rem)] overflow-hidden"}><VideoConference/></div>:<RoomAudioRenderer/>}
-      <div hidden={compact||surface!=="media"} className="grid gap-2 px-3 pb-2">
+      <div className={compact||surface!=="media"?"hidden":"grid gap-2 px-3 pb-2"}>
         <MeetingLiveRoster locale={session.locale}/>
         {session.callType==="AUDIO"?<details className="rounded-xl border border-dtsc-border p-2"><summary className="cursor-pointer text-sm font-semibold">{enterpriseCoreT(session.locale,"meetings.workspace.chat")}</summary><p className="py-2 text-xs text-dtsc-muted">{enterpriseCoreT(session.locale,"meetings.workspace.chatHelp")}</p><div className="h-52 overflow-hidden"><Chat/></div></details>:null}
       </div>
@@ -60,7 +60,7 @@ export function PersistentErpMeeting({session,onClosed}:{session:ErpMediaSession
     </LiveKitRoom>
     {/* Keep the same room and the same editor mounted across tab changes.
         Opening coordination uses the existing authorized HTTP surface. */}
-    {coordinationOpened?<div hidden={compact||surface!=="coordination"} data-meeting-call-coordination className="max-h-[min(52dvh,30rem)] min-w-0 overflow-y-auto overscroll-contain px-3 pb-3"><MeetingCoordinationPanel organizationId={session.organizationId} meetingId={session.meetingId} members={[]} locale={session.locale}/></div>:null}
+    {coordinationOpened?<div data-meeting-call-coordination className={compact||surface!=="coordination"?"hidden":"max-h-[min(52dvh,30rem)] min-w-0 overflow-y-auto overscroll-contain px-3 pb-3"}><MeetingCoordinationPanel organizationId={session.organizationId} meetingId={session.meetingId} members={[]} locale={session.locale}/></div>:null}
     <Link className="block px-3 pb-3 text-xs font-semibold text-dtsc-blue" href={"/enterprise-modules/MEETINGS?meeting="+encodeURIComponent(session.meetingId)} onClick={()=>setCompact(true)}>{enterpriseCoreT(session.locale,"meetings.lobby.title")}</Link>
   </div>;
 }
