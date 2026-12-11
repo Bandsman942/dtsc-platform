@@ -120,9 +120,9 @@ try {
   const dispatches=await Promise.all([processMeetingReminders({organizationId:org.id,now:future}),processMeetingReminders({organizationId:org.id,now:future})]);
   assert.equal(dispatches.reduce((n,item)=>n+item.sent,0),1);
   assert.equal(await prisma.enterpriseWorkReminder.count({where:{...reminderScope,status:"SENT"}}),1);
-  const moved=await updateEnterpriseMeeting({organizationId:org.id,meetingId:reminderMeeting.id,actorUserId:host.id,revision:reminderMeeting.revision,data:{startAt:new Date(reminderStart.getTime()+7200000),endAt:new Date(reminderStart.getTime()+10800000)}});
+  const movedReminder=await updateEnterpriseMeeting({organizationId:org.id,meetingId:reminderMeeting.id,actorUserId:host.id,revision:reminderMeeting.revision,data:{startAt:new Date(reminderStart.getTime()+7200000),endAt:new Date(reminderStart.getTime()+10800000)}});
   assert.equal(await prisma.enterpriseWorkReminder.count({where:{...reminderScope,status:"SCHEDULED"}}),1);
-  await transitionEnterpriseMeeting({organizationId:org.id,meetingId:reminderMeeting.id,actorUserId:host.id,revision:moved.revision,action:"CANCEL"});
+  await transitionEnterpriseMeeting({organizationId:org.id,meetingId:reminderMeeting.id,actorUserId:host.id,revision:movedReminder.revision,action:"CANCEL"});
   assert.equal(await prisma.enterpriseWorkReminder.count({where:{...reminderScope,status:"CANCELLED"}}),1);
   await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,id:reminderMeeting.id}});
   const creationInput = { title: "QA creation replay", startAt: interval.startAt, endAt: interval.endAt, locationMode: "PHYSICAL", physicalLocation: "QA room", newGroupName: "QA replay group", participants: [] };
