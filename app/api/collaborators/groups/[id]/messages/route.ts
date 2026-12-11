@@ -12,7 +12,8 @@ import { getActiveOrganizationId,requireActiveOrganizationMembership } from "@/l
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { isCollaborationBlocked } from "@/lib/standard-collaboration";
+import { isContactDirectGroup } from "@/lib/collaboration-direct-identity";
+import { canSendDirectMessage } from "@/lib/collaboration";
 import { collaborationMessageSchema } from "@/lib/validators";
 
 type Params = { params: Promise<{ id: string }> };
@@ -22,6 +23,7 @@ const messageInclude = {
   replyTo: { select: { id: true, content: true, author: { select: { id: true, name: true } }, createdAt: true, deletedAt: true } },
   mentions: { include: { mentionedUser: { select: { id: true, name: true, email: true, jobTitle: true } } } },
   reads: { select: { userId: true, readAt: true } },
+  deliveries: { select: { userId: true, deliveredAt: true } },
   reactions: { select: { id: true, userId: true, reactionType: true, createdAt: true } },
   attachments: { where: { status: "ACTIVE", deletedAt: null }, select: { id: true, originalName: true, mimeType: true, sizeBytes: true, status: true } },
   sharedChatbotConversation: { select: { id: true, title: true, updatedAt: true } },
@@ -127,6 +129,7 @@ export async function GET(req: Request, { params }: Params) {
   const manager = canManageGroup(member, session.role);
   const now = new Date();
 
+  const explicitReceipts = isContactDirectGroup(member.group);
   const messages = baseMessages.map((message) => {
     const link = meetingLinkByMessage.get(message.id);
     const publication = publicationByMessage.get(message.id);
@@ -134,10 +137,10 @@ export async function GET(req: Request, { params }: Params) {
     const reportOwnerUserId = linkedMeeting?.reportOwnerEmployeeId ? reportOwnerUserByEmployee.get(linkedMeeting.reportOwnerEmployeeId) : null;
     const recipients = receiptMembers.filter((receiptMember) => receiptMember.userId !== message.authorId);
     const readIds = new Set(message.reads.filter((read) => read.userId !== message.authorId).map((read) => read.userId));
-    // Delivery is never inferred from a session timestamp. Until a dedicated delivery ACK exists,
-    // only an explicit read receipt proves receipt of the message.
+    // Explicit client ACK or a canonical read proves delivery, never presence.
+    const deliveredIds = new Set([...readIds, ...message.deliveries.map(receipt => receipt.userId)]);
     const readCount = recipients.filter((recipient) => readIds.has(recipient.userId)).length;
-    const deliveredCount = readCount;
+    const deliveredCount = recipients.filter((recipient) => deliveredIds.has(recipient.userId)).length;
     return {
       ...message,
       receiptSummary: {
@@ -177,9 +180,9 @@ export async function GET(req: Request, { params }: Params) {
   });
 
   const nextCursor = hasMore ? records[limit - 1]?.createdAt.toISOString() : null;
-  await markGroupMessagesRead({ groupId: id, userId: session.userId, messageIds: messages.map((message) => message.id) });
+  if (!explicitReceipts) await markGroupMessagesRead({ groupId: id, userId: session.userId, messageIds: messages.map((message) => message.id) });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
-  return NextResponse.json({ messages, nextCursor, hasMore, firstUnreadMessageId: firstUnread?.id || null });
+  return NextResponse.json({ messages, nextCursor, hasMore, explicitReceipts, firstUnreadMessageId: firstUnread?.id || null });
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -232,14 +235,9 @@ export async function POST(req: Request, { params }: Params) {
       return NextResponse.json({ ok: true, message: existing, idempotent: true });
     }
   }
-  if (member.group.groupType === "DIRECT") {
-    const otherMember = await prisma.collaborationGroupMember.findFirst({
-      where: { groupId: id, userId: { not: session.userId }, status: "ACTIVE" },
-      select: { userId: true },
-    });
-    if (!otherMember || await isCollaborationBlocked(session.userId, otherMember.userId)) {
-      return NextResponse.json({ error: "BLOCKED", message: "Cette conversation n’accepte plus de nouveaux messages." }, { status: 403 });
-    }
+  if (member.group.groupType === "DIRECT" && !(await canSendDirectMessage(id, session.userId))) {
+    await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt, metadata: { code: "DIRECT_BLOCKED" } });
+    return NextResponse.json({ error: "BLOCKED", message: "Cette conversation n’accepte plus de nouveaux messages." }, { status: 403 });
   }
   if (parsed.data.replyToId) {
     const reply = await prisma.collaborationGroupMessage.findFirst({ where: { id: parsed.data.replyToId, groupId: id }, select: { id: true } });
@@ -280,6 +278,9 @@ export async function POST(req: Request, { params }: Params) {
     ? memberUserIds.filter((userId) => userId !== session.userId)
     : await parseMentionedUserIds(parsed.data.mentionedUserIds, memberUserIds);
   const message = await prisma.$transaction(async (tx) => {
+    // Recheck active state inside the write transaction; a repaired archived group cannot receive new text.
+    const writableGroup = await tx.collaborationGroup.findFirst({ where: { id, status: "ACTIVE", members: { some: { userId: session.userId, status: "ACTIVE" } } }, select: { id: true } });
+    if (!writableGroup) return null;
     if(isPoll){
       const current=await tx.collaborationGroupMember.findFirst({where:{id:member.id,groupId:id,userId:session.userId,status:"ACTIVE",user:{status:"ACTIVE"}},include:{group:true}});
       if(!current||!pollGroupAllowed(current.group)||current.group.organizationId!==organizationId||(organizationId&&!await tx.organizationMember.findFirst({where:{organizationId,userId:session.userId,status:"ACTIVE",removedAt:null},select:{id:true}})))return null;
@@ -330,7 +331,7 @@ export async function POST(req: Request, { params }: Params) {
     if((artifactShare||isPoll)&&error instanceof Prisma.PrismaClientKnownRequestError&&["P2034","P2002"].includes(error.code))return null;
     throw error;
   });
-  if(!message)return NextResponse.json({error:isPoll?"POLL_CHANGED":"ARTIFACT_SHARE_CHANGED"},{status:409});
+  if(!message)return NextResponse.json({error:isPoll?"POLL_CHANGED":artifactShare?"ARTIFACT_SHARE_CHANGED":"CONVERSATION_CHANGED"},{status:409});
   await markGroupMessagesRead({ groupId: id, userId: session.userId, messageIds: [message.id] });
 
   const candidates = mentionedUserIds.length

@@ -31,6 +31,9 @@ export async function PATCH(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Invalid group" }, { status: 400 });
   }
+  if (parsed.data.groupType === "DIRECT" || (member.group.groupType === "DIRECT" && (parsed.data.groupType || parsed.data.visibility || parsed.data.status))) {
+    return NextResponse.json({ error: "DIRECT_IDENTITY_IMMUTABLE" }, { status: 403 });
+  }
   const updated = await prisma.collaborationGroup.update({
     where: { id },
     data: {

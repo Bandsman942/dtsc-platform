@@ -10,7 +10,7 @@ Chaque groupe possède un `contextType` explicite et, lorsque nécessaire, un `o
 
 ## Conversation directe
 
-Une conversation directe est un `CollaborationGroup` de type `DIRECT`. Sa clé `directKey` est calculée côté serveur à partir du contexte et des deux utilisateurs triés. La contrainte unique garantit la résolution idempotente et empêche deux conversations concurrentes pour la même paire dans le même contexte.
+Une conversation directe est un `CollaborationGroup` de type `DIRECT`. Sa clé `directKey` est calculée côté serveur. Pour un contact mutuellement accepté, `CONTACT_GLOBAL` utilise uniquement la paire triée et une version de domaine, sans organisation. Pour les autres conversations DIRECT, la clé reste liée au contexte et à l’organisation. La contrainte unique garantit la résolution idempotente. Les groupes historiques ne sont jamais promus automatiquement; une réconciliation explicite est requise.
 
 ## Participants
 

@@ -612,6 +612,21 @@ jobs:
             -H "Content-Type: application/json" \
             --data '["FLUSHDB"]' \
             http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
+      - name: Direct contact cross-context acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1268-direct-contacts.spec.mjs --browser=chromium --workers=1
+      - name: Reset disposable Redis after direct-contact acceptance
+        run: |
+          test "$CI" = "true"
+          test "$E2E_BASE_URL" = "http://127.0.0.1:3000"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          test "$CI_REDIS_REST_TOKEN" = "$UPSTASH_REDIS_REST_TOKEN"
+          test "$CI_REDIS_REST_TOKEN" = "dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Rich Messenger authenticated browser acceptance
         run: pnpm exec playwright test tests/e2e/issue-1243-rich-messenger.spec.mjs tests/e2e/issue-1243-ai-runtime.spec.mjs
       - name: Hotfix 1245 artifact studio acceptance

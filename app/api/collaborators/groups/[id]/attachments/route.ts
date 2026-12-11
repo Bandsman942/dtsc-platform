@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
-import { assertGroupMemberForSession, groupMemberUserIds, writeGroupAudit } from "@/lib/collaboration";
+import { canSendDirectMessage, assertGroupMemberForSession, groupMemberUserIds, writeGroupAudit } from "@/lib/collaboration";
 import { removeCollaborationMedia, uploadMessageAttachment, validateCollaborationAttachment } from "@/lib/collaboration-media";
 import { collaboratorsNotificationTarget } from "@/lib/notification-targets";
 import { notifyUser } from "@/lib/notifications";
@@ -27,6 +27,7 @@ export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   const member = await assertGroupMemberForSession(id, session);
   if (!member || member.group.status !== "ACTIVE") return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  if (member.group.groupType === "DIRECT" && !(await canSendDirectMessage(id, session.userId))) return NextResponse.json({ error: "BLOCKED" }, { status: 403 });
   const limited = await rateLimit(getRateLimitKey(req, `collaboration-attachment:${session.userId}`), 80, 60 * 60 * 1000);
   if (!limited.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   const form = await req.formData();

@@ -1,14 +1,15 @@
+import { redirect } from "next/navigation";
 import { SaasAccessNotice } from "@/components/enterprise/saas-access-notice";
 import { AppShell } from "@/components/layout/app-shell";
 import { CollaboratorsImmersiveConversationShell } from "@/components/collaborators/collaborators-immersive-conversation-shell";
 import { getSession, requireUser } from "@/lib/auth";
 import { canUseFeature, getOrganizationEntitlements } from "@/lib/billing/entitlements";
-import { collaborationGroupScopeWhere, touchUserPresence } from "@/lib/collaboration";
+import { assertGroupMemberForSession, collaborationGroupScopeWhere, touchUserPresence } from "@/lib/collaboration";
 import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { directConversationDisplayName, getAcceptedCollaborationContacts, getAuthorizedCollaborators, getCollaborationPresenceMap } from "@/lib/standard-collaboration";
 
-export default async function CollaboratorsPage({ searchParams }: { searchParams?: Promise<{ groupId?: string; joinCall?: string; messageId?: string }> }) {
+export default async function CollaboratorsPage({ searchParams }: { searchParams?: Promise<{ groupId?: string; group?: string; joinCall?: string; messageId?: string }> }) {
   const user = await requireUser();
   const session = await getSession();
   const params = await searchParams;
@@ -29,6 +30,29 @@ export default async function CollaboratorsPage({ searchParams }: { searchParams
           />
         </AppShell>
       );
+    }
+  }
+  // Archived repair sources retain their original group IDs for old notifications.
+  const requestedGroup = params?.groupId || params?.group;
+  if (requestedGroup) {
+    const source = await prisma.collaborationGroup.findFirst({
+      where: { id: requestedGroup, groupType: "DIRECT", status: "ARCHIVED", members: { some: { userId: user.id, status: "ACTIVE" } } },
+      select: { rulesJson: true },
+    });
+    const rules = source?.rulesJson;
+    if (rules && typeof rules === "object" && !Array.isArray(rules)) {
+      const repair = rules.contactDirectRepair;
+      if (repair && typeof repair === "object" && !Array.isArray(repair) && typeof repair.canonicalGroupId === "string") {
+        const target = await prisma.collaborationGroup.findFirst({
+          where: { id: repair.canonicalGroupId, status: "ACTIVE", groupType: "DIRECT", contextType: "CONTACT_GLOBAL", organizationId: null, members: { some: { userId: user.id, status: "ACTIVE" } } },
+          select: { id: true },
+        });
+        if (target && await assertGroupMemberForSession(target.id, session)) {
+          const query = new URLSearchParams({ groupId: target.id });
+          if (params?.messageId) query.set("messageId", params.messageId);
+          redirect(`/collaborators?${query.toString()}`);
+        }
+      }
     }
   }
   const scopedGroupFilter = collaborationGroupScopeWhere(session);
@@ -166,7 +190,7 @@ export default async function CollaboratorsPage({ searchParams }: { searchParams
         <CollaboratorsImmersiveConversationShell
           currentUserId={user.id}
           currentUserRole={user.role}
-          initialActiveGroupId={params?.groupId || null}
+          initialActiveGroupId={params?.groupId || params?.group || null}
           initialJoinCallId={params?.joinCall || null}
           initialMessageId={params?.messageId || null}
           userPreferences={{ locale: user.locale, timezone: user.timezone, dateFormat: user.dateFormat }}

@@ -31,7 +31,7 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!invitation) {
     return NextResponse.json({ error: "Invitation not found" }, { status: 404 });
   }
-  if (!(await canAccessGroupInSessionWithSubscription(invitation.group, session))) {
+  if (invitation.group.groupType === "DIRECT" || !(await canAccessGroupInSessionWithSubscription(invitation.group, session))) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

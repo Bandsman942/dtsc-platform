@@ -1,3 +1,9 @@
+## 2026-12-11 — v1.28.3 — Hotfix #1268 (candidat)
+
+- Contacts acceptés : conversation directe privée canonique globale, sans modifier les groupes internes.
+- Accusés de livraison explicites et lecture des bulles visibles pour les conversations de contacts; liens profonds et garde des participants renforcés.
+- Migration additive, recette isolée à deux comptes, réconciliation historique contrôlée.
+
 ## 2026-12-11 — v1.28.2 — Hotfix #1266 (candidat)
 
 - Lanceur partagé : largeur adaptative au conteneur, mots indivisibles, libellés complets et couleurs existantes.

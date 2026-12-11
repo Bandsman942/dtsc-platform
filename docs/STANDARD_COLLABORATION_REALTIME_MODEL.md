@@ -23,3 +23,8 @@ L’ordre canonique utilise `createdAt` serveur et les curseurs d’identifiants
 ## Limitation documentée
 
 La synchronisation de secours reste un polling visible et borné. Une migration future vers un transport push unique devra conserver les mêmes contrôles d’accès, curseurs et clés d’idempotence.
+
+## Contacts acceptés (#1268)
+Le client confirme la livraison après réception de la réponse et la lecture quand une bulle entrante devient visible dans l'onglet actif. `CollaborationMessageDelivery` distingue réception et lecture; `CollaborationGroupMessageRead` reste la preuve de lecture. Ni polling ni présence ne prouvent seuls la lecture. L'ancien comportement des groupes professionnels reste inchangé.
+
+L'ACK utilise `POST /api/collaborators/groups/[id]/read?receipt=1` avec les listes `delivered` et/ou `read`. La lecture historique sans paramètre reste inchangée; les contacts globaux ne marquent pas tout l'historique lu à la fermeture. Ce choix conserve le budget de routes.

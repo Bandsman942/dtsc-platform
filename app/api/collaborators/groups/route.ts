@@ -184,6 +184,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid group" }, { status: 400 });
   }
 
+  if (parsed.data.groupType === "DIRECT") return NextResponse.json({ error: "USE_DIRECT_RESOLVER" }, { status: 400 });
   const activeOrganizationId = getActiveOrganizationId(session);
   const isCrossOrganizationGroup = parsed.data.groupType === "CROSS_ORGANIZATION" || parsed.data.groupType === "PRIVATE_NETWORK" || parsed.data.groupType === "DTSC_SUPPORT";
   if (activeOrganizationId && activeOrganizationId !== DTSC_INTERNAL_ORGANIZATION_ID && !isCrossOrganizationGroup) {

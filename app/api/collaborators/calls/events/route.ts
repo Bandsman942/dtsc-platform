@@ -45,7 +45,7 @@ export async function GET(req: Request) {
   if (shouldReadDatabase) {
     const groups = await prisma.collaborationGroup.findMany({
       where: { status: "ACTIVE", members: { some: { userId: session.userId, status: "ACTIVE" } } },
-      select: { id: true, name: true, organizationId: true, groupType: true },
+      select: { id: true, name: true, organizationId: true, groupType: true, contextType: true },
       take: 200,
     });
     const visibleGroupChecks = await Promise.all(groups.map(async (group) => ({
