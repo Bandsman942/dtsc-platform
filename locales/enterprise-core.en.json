@@ -468,5 +468,13 @@
   "meetings.workspace.roster": "Connected participants",
   "meetings.workspace.rosterHelp": "Live technical roster, separate from verified attendance reports.",
   "meetings.workspace.chat": "Call chat",
-  "meetings.workspace.chatHelp": "Ephemeral messages visible to connected participants, without persistent history or AI analysis."
+  "meetings.workspace.chatHelp": "Ephemeral messages visible to connected participants, without persistent history or AI analysis.",
+  "meetings.media.micOn": "Microphone on",
+  "meetings.media.micOff": "Microphone off",
+  "meetings.media.micError": "Unable to change microphone. Check permissions and try again.",
+  "meetings.workspace.raiseHand": "Raise hand",
+  "meetings.workspace.lowerHand": "Lower hand",
+  "meetings.workspace.handRaised": "Hand raised",
+  "meetings.workspace.handHelp": "Temporary signal for connected participants; delivery is not guaranteed during an interruption.",
+  "meetings.workspace.handError": "Unable to send the signal. Try again after reconnecting."
 }

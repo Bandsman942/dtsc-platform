@@ -468,5 +468,13 @@
   "meetings.workspace.roster": "Participants connectés",
   "meetings.workspace.rosterHelp": "Liste technique en direct, distincte du rapport de présence attesté.",
   "meetings.workspace.chat": "Chat de l'appel",
-  "meetings.workspace.chatHelp": "Messages éphémères visibles aux participants connectés, sans historique persistant ni analyse IA."
+  "meetings.workspace.chatHelp": "Messages éphémères visibles aux participants connectés, sans historique persistant ni analyse IA.",
+  "meetings.media.micOn": "Micro activé",
+  "meetings.media.micOff": "Micro coupé",
+  "meetings.media.micError": "Impossible de modifier le microphone. Vérifiez les autorisations et réessayez.",
+  "meetings.workspace.raiseHand": "Lever la main",
+  "meetings.workspace.lowerHand": "Baisser la main",
+  "meetings.workspace.handRaised": "Main levée",
+  "meetings.workspace.handHelp": "Signal temporaire adressé aux participants connectés ; la réception n’est pas garantie en cas de coupure.",
+  "meetings.workspace.handError": "Le signal n’a pas pu être envoyé. Réessayez après reconnexion."
 }

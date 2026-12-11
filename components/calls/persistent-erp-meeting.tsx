@@ -1,12 +1,12 @@
 "use client";
-import { useCallback,useEffect,useMemo,useState } from "react";
+import { useCallback,useEffect,useMemo,useRef,useState } from "react";
 import Link from "next/link";
-import { LiveKitRoom, RoomAudioRenderer, VideoConference,Chat,useParticipants } from "@livekit/components-react";
+import { LiveKitRoom, RoomAudioRenderer, VideoConference,Chat,useParticipants,useLocalParticipant } from "@livekit/components-react";
 import { MeetingCoordinationPanel } from "@/components/enterprise/core-v2/meeting-coordination-panel";
-import { Room, ConnectionState, RoomEvent } from "livekit-client";
+import { Room, ConnectionState, RoomEvent, type RemoteParticipant } from "livekit-client";
 import { Button } from "@/components/ui/button";
 import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
-import { Mic,MicOff,PhoneOff,Minimize2,Maximize2 } from "lucide-react";
+import { Mic,MicOff,PhoneOff,Minimize2,Maximize2,Hand } from "lucide-react";
 
 export type ErpMediaSession={organizationId:string;meetingId:string;token:string;livekitUrl:string;expiresAt:string;endsAt:string;callType:"AUDIO"|"VIDEO";locale?:string|null};
 /** One room mounted by the authenticated persistent call host, not the lobby.
@@ -14,7 +14,6 @@ export type ErpMediaSession={organizationId:string;meetingId:string;token:string
 export function PersistentErpMeeting({session,onClosed}:{session:ErpMediaSession;onClosed:()=>void}){
   const [compact,setCompact]=useState(false);
   const [connected,setConnected]=useState(false);
-  const [mic,setMic]=useState(false);
   const [surface,setSurface]=useState<"media"|"coordination">("media");
   const [coordinationOpened,setCoordinationOpened]=useState(false);
   const room=useMemo(()=>new Room({adaptiveStream:true,dynacast:true,disconnectOnPageLeave:true}),[]);
@@ -53,10 +52,10 @@ export function PersistentErpMeeting({session,onClosed}:{session:ErpMediaSession
     <LiveKitRoom room={room} token={session.token} serverUrl={session.livekitUrl} connect audio={false} video={false} onDisconnected={close} onError={close} data-lk-theme="default">
       {session.callType==="VIDEO"?<div className={compact||surface!=="media"?"hidden":"h-[min(45dvh,24rem)] overflow-hidden"}><VideoConference/></div>:<RoomAudioRenderer/>}
       <div className={compact||surface!=="media"?"hidden":"grid gap-2 px-3 pb-2"}>
-        <MeetingLiveRoster locale={session.locale}/>
+        <MeetingLiveRoster room={room} connected={connected} locale={session.locale}/>
         {session.callType==="AUDIO"?<details className="rounded-xl border border-dtsc-border p-2"><summary className="cursor-pointer text-sm font-semibold">{enterpriseCoreT(session.locale,"meetings.workspace.chat")}</summary><p className="py-2 text-xs text-dtsc-muted">{enterpriseCoreT(session.locale,"meetings.workspace.chatHelp")}</p><div className="h-52 overflow-hidden"><Chat/></div></details>:null}
       </div>
-      {session.callType==="AUDIO"?<Button type="button" variant="outline" className="m-2" aria-pressed={mic} onClick={()=>{void room.localParticipant.setMicrophoneEnabled(!mic).then(()=>setMic(!mic)).catch(()=>setMic(false));}}>{mic?<Mic className="h-4 w-4"/>:<MicOff className="h-4 w-4"/>}{t("microphone")}</Button>:null}
+      {session.callType==="AUDIO"?<MeetingAudioMicrophone connected={connected} locale={session.locale}/>:null}
     </LiveKitRoom>
     {/* Keep the same room and the same editor mounted across tab changes.
         Opening coordination uses the existing authorized HTTP surface. */}
@@ -65,7 +64,104 @@ export function PersistentErpMeeting({session,onClosed}:{session:ErpMediaSession
   </div>;
 }
 
-function MeetingLiveRoster({locale}:{locale?:string|null}){
+// No new privileges or provider metadata mutations. The signal belongs to the
+// connected sender, is transient and never counts as attendance or a decision.
+const HAND_TOPIC = "dtsc.meeting.hand.v1";
+const HAND_UP = 1;
+const HAND_DOWN = 0;
+const HAND_SYNC = 2;
+
+function MeetingAudioMicrophone({connected,locale}:{connected:boolean;locale?:string|null}) {
+  const {localParticipant,isMicrophoneEnabled}=useLocalParticipant();
+  const [busy,setBusy]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const pending=useRef(false);
+  async function toggle(){
+    if(!connected||pending.current)return;
+    pending.current=true;setBusy(true);setFailed(false);
+    try{await localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled);}
+    catch{setFailed(true);}
+    finally{pending.current=false;setBusy(false);}
+  }
+  return <div className="flex min-w-0 flex-wrap items-center gap-2 p-2" data-responsive-actions>
+    <Button type="button" variant="outline" disabled={!connected||busy} aria-busy={busy} aria-pressed={isMicrophoneEnabled} onClick={()=>void toggle()}>{isMicrophoneEnabled?<Mic aria-hidden="true" className="h-4 w-4"/>:<MicOff aria-hidden="true" className="h-4 w-4"/>}{enterpriseCoreT(locale,isMicrophoneEnabled?"meetings.media.micOn":"meetings.media.micOff")}</Button>
+    {failed?<span role="alert" className="text-xs text-red-600 dark:text-red-300">{enterpriseCoreT(locale,"meetings.media.micError")}</span>:null}
+  </div>;
+}
+
+function MeetingLiveRoster({room,connected,locale}:{room:Room;connected:boolean;locale?:string|null}){
   const participants=useParticipants();
-  return <details className="rounded-lg border border-dtsc-border p-2"><summary className="cursor-pointer text-sm font-semibold">{enterpriseCoreT(locale,"meetings.workspace.roster")} · {participants.length}</summary><p className="py-1 text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.workspace.rosterHelp")}</p><div className="grid max-h-32 gap-1 overflow-y-auto">{participants.slice(0,100).map(participant=><div key={participant.identity} className="flex items-center gap-2 text-xs"><span className="min-w-0 flex-1 break-words">{participant.name||enterpriseCoreT(locale,"meetings.attendance.unknownMember")}</span>{participant.isMicrophoneEnabled?<Mic aria-hidden="true" className="h-3 w-3"/>:<MicOff aria-hidden="true" className="h-3 w-3"/>}</div>)}</div>{participants.length>100?<p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.followUps.partial")}</p>:null}</details>;
+  const [raised,setRaised]=useState(false);
+  const [remoteRaised,setRemoteRaised]=useState<Set<string>>(()=>new Set());
+  const [busy,setBusy]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const own=useRef(false);
+  const pending=useRef(false);
+  const send=useCallback(async(value:number,destination?:string)=>{
+    if(room.state!==ConnectionState.Connected)throw Error("MEETING_SIGNAL_DISCONNECTED");
+    await room.localParticipant.publishData(Uint8Array.of(value),{topic:HAND_TOPIC,reliable:true,...(destination?{destinationIdentities:[destination]}:{})});
+  },[room]);
+  useEffect(()=>{
+    const lastSync=new Map<string,number>();
+    const receive=(payload:Uint8Array,sender?:RemoteParticipant,_kind?:unknown,topic?:string)=>{
+      if(topic!==HAND_TOPIC||payload.length!==1||!sender||room.remoteParticipants.get(sender.identity)?.sid!==sender.sid)return;
+      const value=payload[0];
+      if(value===HAND_SYNC){
+        // An admitted participant can ask for state, but cannot modify any
+        // other participant's hand. Bound replies to avoid request amplification.
+        const now=Date.now();
+        if(own.current&&now-(lastSync.get(sender.sid)??0)>3000){
+          lastSync.set(sender.sid,now);
+          void send(HAND_UP,sender.identity).catch(()=>{});
+        }
+        return;
+      }
+      if(value!==HAND_UP&&value!==HAND_DOWN)return;
+      setRemoteRaised(previous=>{
+        const next=new Set(previous);
+        if(value===HAND_UP)next.add(sender.sid);else next.delete(sender.sid);
+        return next;
+      });
+    };
+    const remove=(participant:RemoteParticipant)=>{
+      lastSync.delete(participant.sid);
+      setRemoteRaised(previous=>{const next=new Set(previous);next.delete(participant.sid);return next;});
+    };
+    const sync=()=>{
+      // Replay our current signal after reconnect and ask connected peers
+      // for theirs. No stored chat or identity from a packet is trusted.
+      void send(own.current?HAND_UP:HAND_DOWN).catch(()=>{});
+      void send(HAND_SYNC).catch(()=>{});
+    };
+    const reconnect=()=>{lastSync.clear();setRemoteRaised(new Set());sync();};
+    room.on(RoomEvent.DataReceived,receive);
+    room.on(RoomEvent.ParticipantDisconnected,remove);
+    room.on(RoomEvent.Connected,sync);
+    room.on(RoomEvent.Reconnected,reconnect);
+    if(room.state===ConnectionState.Connected)sync();
+    return()=>{room.off(RoomEvent.DataReceived,receive);room.off(RoomEvent.ParticipantDisconnected,remove);room.off(RoomEvent.Connected,sync);room.off(RoomEvent.Reconnected,reconnect);};
+  },[room,send]);
+  async function toggle(){
+    if(!connected||pending.current)return;
+    pending.current=true;setBusy(true);setFailed(false);
+    const next=!own.current;
+    // Update before sending so a simultaneous state request sees the intent.
+    own.current=next;
+    try{await send(next?HAND_UP:HAND_DOWN);setRaised(next);}
+    catch{own.current=!next;setFailed(true);}
+    finally{pending.current=false;setBusy(false);}
+  }
+  const isRaised=(participant:(typeof participants)[number])=>participant.isLocal?raised:remoteRaised.has(participant.sid);
+  const handCount=connected?participants.filter(isRaised).length:0;
+  const ordered=[...participants].sort((a,b)=>Number(isRaised(b))-Number(isRaised(a)));
+  const t=(key:"raiseHand"|"lowerHand"|"handRaised"|"handHelp"|"handError")=>enterpriseCoreT(locale,`meetings.workspace.${key}`);
+  return <div data-meeting-hand-signal className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+    <div data-responsive-actions className="flex min-w-0 flex-wrap items-center gap-2">
+      <Button type="button" variant="outline" disabled={!connected||busy} aria-busy={busy} aria-pressed={raised} onClick={()=>void toggle()}><Hand aria-hidden="true" className="h-4 w-4"/>{t(raised?"lowerHand":"raiseHand")}</Button>
+      <span role="status" className="text-xs text-dtsc-muted">{t("handRaised")} · {handCount}</span>
+    </div>
+    <p className="text-xs text-dtsc-muted">{t("handHelp")}</p>
+    {failed?<p role="alert" className="text-xs text-red-600 dark:text-red-300">{t("handError")}</p>:null}
+    <details className="min-w-0 rounded-lg border border-dtsc-border p-2"><summary className="cursor-pointer text-sm font-semibold">{enterpriseCoreT(locale,"meetings.workspace.roster")} · {participants.length}</summary><p className="py-1 text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.workspace.rosterHelp")}</p><div className="grid max-h-32 grid-cols-[minmax(0,1fr)] gap-1 overflow-y-auto">{ordered.slice(0,100).map(participant=><div key={participant.sid} className="flex min-w-0 flex-wrap items-center gap-2 text-xs"><span className="min-w-0 flex-1 break-words">{participant.name||enterpriseCoreT(locale,"meetings.attendance.unknownMember")}</span>{connected&&isRaised(participant)?<span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><Hand aria-hidden="true" className="h-3 w-3"/>{t("handRaised")}</span>:null}{participant.isMicrophoneEnabled?<Mic aria-hidden="true" className="h-3 w-3"/>:<MicOff aria-hidden="true" className="h-3 w-3"/>}</div>)}</div>{participants.length>100?<p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.followUps.partial")}</p>:null}</details>
+  </div>;
 }

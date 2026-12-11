@@ -124,6 +124,9 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("components/calls/persistent-erp-meeting.tsx", ["data-meeting-hand-signal", "HAND_TOPIC", "reliable:true", "destinationIdentities", "payload.length!==1", "room.remoteParticipants.get(sender.identity)?.sid!==sender.sid", "RoomEvent.ParticipantDisconnected", "RoomEvent.Reconnected", "useLocalParticipant", "localParticipant.isMicrophoneEnabled", "aria-pressed={isMicrophoneEnabled}"]);
+  requireNoText("components/calls/persistent-erp-meeting.tsx", ["setMic(!mic)", "setAttributes(", "setMetadata(", "localStorage", "sessionStorage"]);
+  for (const locale of ["fr", "en"]) requireText(`locales/enterprise-core.${locale}.json`, ["meetings.workspace.raiseHand", "meetings.workspace.lowerHand", "meetings.workspace.handError", "meetings.media.micError"]);
   requireText("components/enterprise/core-v2/meeting-minutes-editor.tsx",["RichTextEditor","richClipboardToText(html,document,40000)","maxLength={40000}","CollaborationFormattedText","onInvalid"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts",["meetingUserIds","meetingMembers","private, no-store"]);
   requireText("lib/standard-work-coordination/meeting-coordination.ts",["contentFormat","FORMATTED","saveRequestKey"]);

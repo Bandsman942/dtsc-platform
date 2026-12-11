@@ -1,3 +1,5 @@
+> **#1270 — point 26 candidat** : demande de parole éphémère dans la salle autorisée et microphone audio synchronisé sur la piste réelle. Aucun droit média supplémentaire, historique, IA ou activation production ; QA statique et recette fournisseur distinctes. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
 > **#1270 — point 7 candidat** : délégation secrétaire/coorganisateur bornée, contrôle transactionnel des droits, exports PDF/DOCX uniquement publiés, préparation IA des prochaines réunions visibles, conflits calendrier selon ACL. CI du dernier SHA à certifier ; média ERP non activé.
 
 > **#1270 — point 6 candidat** : réaffectation transactionnelle par organisateur avant réservation de salle ; groupe existant géré ou création privée, conservation de l'ancien groupe et réinitialisation RSVP. Test historique #1259 stabilisé, preuves intactes. CI du SHA courant à certifier.

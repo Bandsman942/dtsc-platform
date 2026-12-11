@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 26 candidat)
+
+- Main levée et synchronisation éphémère entre participants connectés, état du microphone audio issu du SDK, erreurs FR/EN, contrôles statiques et documentation ; aucune activation média production ni preuve Cloud réelle.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 24 complément)
 
 - Coordination ERP dans le host persistant, roster technique LiveKit, chat audio éphémère, noms invités scoped et réponses sans cache. Aucun média production activé, CI et recette requises.
