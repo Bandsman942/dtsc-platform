@@ -254,3 +254,18 @@ model EnterpriseMeetingMediaGrant {
   @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingMediaGrant_scope_key")
   @@index([status, nextCheckAt], map: "EnterpriseMeetingMediaGrant_queue_idx")
 }
+
+// Authenticated provider facts only. No payload, token or HR linkage.
+model EnterpriseMeetingMediaFact {
+  id String @id
+  organizationId String
+  meetingId String
+  callId String
+  roomSid String
+  userId String?
+  participantSid String?
+  eventType String
+  occurredAt DateTime
+  receivedAt DateTime @default(now())
+  @@index([organizationId, meetingId, userId, occurredAt], map: "EnterpriseMeetingMediaFact_scope_idx")
+}

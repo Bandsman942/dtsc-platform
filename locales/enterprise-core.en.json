@@ -411,5 +411,10 @@
   "meetings.recurrence.interval": "Interval (1 to 4)",
   "meetings.recurrence.count": "Total occurrences (2 to 8)",
   "meetings.recurrence.created": "{count} meetings scheduled.",
-  "meetings.recurrence.occurrence": "Occurrence"
+  "meetings.recurrence.occurrence": "Occurrence",
+  "meetings.mediaAttendance.title": "Technical attendance (media connection)",
+  "meetings.mediaAttendance.help": "Only provider-confirmed connections. Invitation or admission does not prove attendance. Durations do not represent worked time or pay.",
+  "meetings.mediaAttendance.partial": "Partial data",
+  "meetings.mediaAttendance.empty": "No provider-confirmed media interval in your scope.",
+  "meetings.mediaAttendance.unknownEnd": "End not confirmed"
 }

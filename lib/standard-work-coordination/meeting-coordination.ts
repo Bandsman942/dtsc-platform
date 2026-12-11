@@ -1,3 +1,4 @@
+import { loadMeetingMediaAttendance } from "@/lib/enterprise/core-v2/meeting-media-attendance";
 import { loadVisibleMeetingFollowUps } from "@/lib/enterprise/core-v2/meeting-follow-ups";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -55,7 +56,7 @@ export async function loadMeetingCoordination(organizationId: string, meetingId:
   const includeDrafts = Boolean(draftAccess && (await meetingCoordinationRights(prisma, meeting, viewer.userId, draftAccess)).draft);
   const userIds = [...new Set([meeting.organizerUserId, ...meeting.participants.map((participant) => participant.userId)])];
   const taskAccess = await resolveEnterpriseModuleCapabilities({ userId: viewer.userId, organizationId, moduleCode: "TASKS_OPERATIONS" });
-  const [agendaItems, minutesVersions, followUps, conflicts] = await Promise.all([
+  const [agendaItems, minutesVersions, followUps, conflicts, mediaAttendance] = await Promise.all([
     prisma.enterpriseMeetingAgendaItem.findMany({ where: { organizationId, meetingId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 300 }),
     prisma.enterpriseMeetingMinutesVersion.findMany({ where: { organizationId, meetingId, ...(includeDrafts ? {} : { status: "PUBLISHED", publishedAt: { not: null } }) }, orderBy: { versionNumber: "desc" }, take: 100 }),
     loadVisibleMeetingFollowUps(prisma, { organizationId, userId: viewer.userId, meetingIds: [meetingId], access: { canRead: taskAccess.canRead, canSeeAll: taskAccess.canApprove || taskAccess.canManage } }),
@@ -73,8 +74,10 @@ export async function loadMeetingCoordination(organizationId: string, meetingId:
       orderBy: { startAt: "asc" },
       take: 100,
     }),
+    loadMeetingMediaAttendance(prisma,{organizationId,meetingId,viewerUserId:viewer.userId,organizerUserId:meeting.organizerUserId,participantIds:meeting.participants.map(p=>p.userId)}),
   ]);
   return {
+    mediaAttendance,
     agendaItems,
     minutesVersions: minutesVersions.map(publicMinutesVersion),
     actions: followUps.actions,

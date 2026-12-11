@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomUUID,createHash,createHmac } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { workflowTestLoader } from "./lib/workflow-test-loader.mjs";
 
@@ -16,6 +16,8 @@ const { getCalendarContext } = load("@/lib/internal-calendar");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
 const { prepareNativeMeetingMedia,reconcileMeetingMedia }=load("@/lib/enterprise/core-v2/meeting-media-grants");
+const {verifyMeetingMediaWebhook,recordMeetingMediaFact}=load("@/lib/enterprise/core-v2/meeting-media-webhook");
+const {loadMeetingMediaAttendance,projectMeetingMediaAttendance}=load("@/lib/enterprise/core-v2/meeting-media-attendance");
 const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-private-note");
 const { loadVisibleMeetingFollowUps } = load("@/lib/enterprise/core-v2/meeting-follow-ups");
 const { readMeetingContext } = load("@/lib/enterprise/core-v2/meeting-ai-context");
@@ -205,6 +207,27 @@ try {
     await assert.rejects(prepareNativeMeetingMedia(args(outsider.id)),code("MEETING_MEDIA_FORBIDDEN"));
     assert.equal(await prisma.collaborationGroupCallParticipant.count({where:{callId:rooms[0].callId}}),0);
     assert.equal(JSON.stringify(await prisma.enterpriseMeetingMediaGrant.findMany({where:{organizationId:org.id}})).includes(grant.token),false);
+    const issued=Math.floor(Date.now()/1000),credentials={key:"qa-webhook-key",secret:"qa-webhook-secret"};
+    const signed=(event,at,sid="PA_qa")=>{
+      const body=Buffer.from(JSON.stringify({id:randomUUID(),event,createdAt:String(at),room:{name:claims.video.room,sid:"RM_qa"},participant:{identity:guest.id,sid}}));
+      const head=Buffer.from(JSON.stringify({alg:"HS256",typ:"JWT"})).toString("base64url"),payload=Buffer.from(JSON.stringify({iss:credentials.key,exp:issued+120,nbf:issued-10,sha256:createHash("sha256").update(body).digest("base64")})).toString("base64url");
+      const token=head+"."+payload+"."+createHmac("sha256",credentials.secret).update(head+"."+payload).digest("base64url");
+      return {body,token,fact:verifyMeetingMediaWebhook(body,token,credentials,issued)};
+    };
+    const joined=signed("participant_joined",issued),left=signed("participant_left",issued+2);
+    assert.throws(()=>verifyMeetingMediaWebhook(Buffer.concat([joined.body,Buffer.from(" ")]),joined.token,credentials,issued),/MEETING_WEBHOOK_INVALID/);
+    assert.throws(()=>verifyMeetingMediaWebhook(joined.body,joined.token,credentials,issued+121),/MEETING_WEBHOOK_INVALID/);
+    assert.equal((await recordMeetingMediaFact(left.fact)).recorded,true);
+    assert.equal((await recordMeetingMediaFact(joined.fact)).recorded,true);
+    assert.equal((await recordMeetingMediaFact(joined.fact)).recorded,false);
+    const attendanceScope={organizationId:org.id,meetingId:meeting.id,organizerUserId:host.id,participantIds:[guest.id,outsider.id]};
+    const hostReport=await loadMeetingMediaAttendance(prisma,{...attendanceScope,viewerUserId:host.id});
+    assert.equal(hostReport.rows[0].confirmedSeconds,2);assert.equal(hostReport.rows[0].incomplete,false);
+    assert.equal((await loadMeetingMediaAttendance(prisma,{...attendanceScope,viewerUserId:guest.id})).rows.length,1);
+    assert.equal((await loadMeetingMediaAttendance(prisma,{...attendanceScope,viewerUserId:outsider.id})).rows.length,0);
+    assert.equal((await loadMeetingMediaAttendance(prisma,{...attendanceScope,organizationId:"foreign-tenant",viewerUserId:host.id})).rows.length,0);
+    const partial=projectMeetingMediaAttendance([{userId:guest.id,roomSid:"RM_qa",participantSid:"PA_missing",eventType:"participant_joined",occurredAt:new Date()}]);
+    assert.equal(partial.rows[0].confirmedSeconds,0);assert.equal(partial.rows[0].incomplete,true);
   }finally{for(const [key,value] of Object.entries(savedEnv)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
   const declined = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: meeting.revision, responseStatus: "DECLINED" });
   meeting = await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
@@ -318,6 +341,7 @@ try {
   if(recurrenceSeriesId) await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,recurrenceSeriesId}});
   if(recurrenceGroupId) await prisma.collaborationGroup.deleteMany({where:{id:recurrenceGroupId}});
   if (org) {
+    await prisma.enterpriseMeetingMediaFact.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseMeetingMediaGrant.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseDomainEvent.deleteMany({ where: { organizationId: org.id, eventType: "PLATFORM_WEB_PUSH_NOTIFICATION" } });
     await prisma.notification.deleteMany({ where: { organizationId: org.id } });

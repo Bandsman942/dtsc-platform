@@ -411,5 +411,10 @@
   "meetings.recurrence.interval": "Intervalle (1 à 4)",
   "meetings.recurrence.count": "Nombre total d’occurrences (2 à 8)",
   "meetings.recurrence.created": "{count} réunions programmées.",
-  "meetings.recurrence.occurrence": "Occurrence"
+  "meetings.recurrence.occurrence": "Occurrence",
+  "meetings.mediaAttendance.title": "Présences techniques (connexion média)",
+  "meetings.mediaAttendance.help": "Uniquement les connexions attestées par le fournisseur. Une invitation ou une admission ne confirme pas la présence. Les durées ne représentent ni le travail ni la paie.",
+  "meetings.mediaAttendance.partial": "Données partielles",
+  "meetings.mediaAttendance.empty": "Aucun intervalle média attesté pour votre périmètre.",
+  "meetings.mediaAttendance.unknownEnd": "Fin non attestée"
 }

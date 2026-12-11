@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 18 candidat)
+
+- Faits techniques de connexion sur webhook signé, déduplication et projection d'intervalles sans présence synthétique. Rapport scoped organisateur/participant et locales FR/EN ; migration additive, aucune activation fournisseur.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 17 candidat)
 
 - Contrat interne de grant média court et révocation durable sous contrôle du tenant, retries fournisseur avec lease, préparation du worker interne distinct. Aucun média activé ; tests synthétiques et migration à certifier.

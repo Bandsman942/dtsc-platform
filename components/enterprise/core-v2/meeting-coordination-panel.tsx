@@ -20,6 +20,7 @@ type MeetingCoordination = {
   minutesVersions: Array<{ id: string; versionNumber: number; content: string; status: string; createdAt: string; publishedAt: string | null; attendeeUserIds?: unknown; absentUserIds?: unknown }>;
   actions: Array<{ id: string; taskId: string; agendaItemId: string | null; createdAt: string; task: { title: string; status: string; priority: string; dueAt: string | null; completedAt: string | null } }>;
   actionsTruncated: boolean;
+  mediaAttendance?: { truncated: boolean; rows: Array<{ userId: string; confirmedSeconds: number; incomplete: boolean; unmatchedEvents: number; intervals: Array<{ joinedAt: string; leftAt: string | null; status: string }> }> };
   conflicts: Array<{ id: string; title: string; startAt: string; endAt: string; participantUserIds: string[] }>;
 };
 
@@ -131,6 +132,12 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, groupId, m
     {message ? <p className="rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-muted" role="status">{message}</p> : null}
     {data.coordination.conflicts.length ? <section className="grid gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"><h4 className="flex items-center gap-2 font-black"><AlertTriangle className="h-4 w-4" />{enterpriseCoreT(locale, "meetings.coordination.scheduling.conflicts")}</h4>{data.coordination.conflicts.map((conflict) => <p key={conflict.id} className="text-sm">{conflict.title} · {coreFormatEnterpriseDate(conflict.startAt, locale)}</p>)}</section> : <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><Check className="h-4 w-4" />{enterpriseCoreT(locale, "meetings.coordination.no.participant.conflict.detected")}</p>}
 
+    <section data-meeting-media-attendance className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-3">
+      <h4 className="font-semibold">{enterpriseCoreT(locale,"meetings.mediaAttendance.title")}</h4>
+      <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.mediaAttendance.help")}</p>
+      {data.coordination.mediaAttendance?.truncated ? <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{enterpriseCoreT(locale,"meetings.mediaAttendance.partial")}</p> : null}
+      {!data.coordination.mediaAttendance?.rows.length ? <p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale,"meetings.mediaAttendance.empty")}</p> : data.coordination.mediaAttendance.rows.map(row=><details key={row.userId} className="rounded-lg border border-dtsc-border p-2"><summary className="cursor-pointer break-words text-sm font-semibold">{members.find(member=>member.id===row.userId)?.label||enterpriseCoreT(locale,"meetings.attendance.unknownMember")} · {Math.floor(row.confirmedSeconds/60)} min {row.confirmedSeconds%60} s {row.incomplete?enterpriseCoreT(locale,"meetings.mediaAttendance.partial"):""}</summary><div className="grid gap-1 pt-2 text-xs text-dtsc-muted">{row.intervals.map((interval,index)=><p key={index}>{coreFormatEnterpriseDate(interval.joinedAt,locale)} — {interval.leftAt?coreFormatEnterpriseDate(interval.leftAt,locale):enterpriseCoreT(locale,"meetings.mediaAttendance.unknownEnd")}</p>)}</div></details>)}
+    </section>
     <MeetingPrivateNotePanel key={JSON.stringify([organizationId, meetingId, groupId])} organizationId={organizationId} meetingId={meetingId} groupId={groupId} locale={locale} />
     <section className="grid gap-3">
       <h4 className="font-black text-dtsc-ink">{enterpriseCoreT(locale, "meetings.coordination.structured.agenda")}</h4>

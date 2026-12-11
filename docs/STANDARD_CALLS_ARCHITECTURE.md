@@ -45,3 +45,8 @@ controlLiveKitMeetingRoom effectue les appels RoomService Cloud RemoveParticipan
 ### #1270 — contrat durable de révocation
 
 Le service interne prepareNativeMeetingMedia est non exposé ; son ledger ne contient pas le JWT et n'atteste aucune présence. L'enqueue de révocation est atomique avec les mutations canoniques. reconcileMeetingMedia reprend les lignes échues et les admissions devenues invalides, via lease et CAS, et ne confirme qu'après RemoveParticipant réussi. Cutoff recalculé à chaque retry conformément à https://docs.livekit.io/intro/basics/rooms-participants-tracks/participants/ ; LiveKit Cloud uniquement, TTL initial 120 secondes au plus. Transport interne explicite /api/internal/workflows/process?meetingMedia=1, MEETING_MEDIA_WORKER_SECRET et MEETING_MEDIA_WORKER_ENABLED distincts, sans cron automatique à ce point. Vérifier fin globale, rotation/reconnect, réadmission, supervision, cadence et vrais appels avant activation. Aucun changement des appels COO et classiques.
+
+
+### #1270 — présence observée par webhook
+
+Le transport ?meetingMediaWebhook=1 est désactivé tant que MEETING_MEDIA_WEBHOOK_ENABLED, MEETING_MEDIA_WEBHOOK_KEY et MEETING_MEDIA_WEBHOOK_SECRET (distincts du grant) ne sont pas configurés. Signature sur le corps exact selon https://docs.livekit.io/intro/basics/rooms-participants-tracks/webhooks-events/. Aucun payload brut, uniquement faits canoniquement rattachés au ledger. Les durées ne comptent que des paires joined/left fiables, jamais un RSVP ni une fin planifiée. Les rapports sont partiels en cas de faits incomplets ; la recette fournisseur et la réconciliation restent obligatoires avant activation.

@@ -4,6 +4,7 @@ import { WORKFLOW_LIMITS } from "@/lib/enterprise/workflows/constants";
 import { processPendingWorkflowEventsIsolated, getWorkflowQueueSnapshot } from "@/lib/enterprise/workflows/worker-isolated";
 import { workflowEventClaimCutover } from "@/lib/enterprise/workflows/event-recovery";
 import { reconcileMeetingMedia } from "@/lib/enterprise/core-v2/meeting-media-grants";
+import { readMeetingWebhookBody,verifyMeetingMediaWebhook,recordMeetingMediaFact } from "@/lib/enterprise/core-v2/meeting-media-webhook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,18 @@ function authorize(request: NextRequest) {
 }
 
 async function handle(request: NextRequest) {
+  // Provider ingress is separately activated and authenticated over raw bytes.
+  // No user or ordinary workflow secret can create provider attendance facts.
+  if(request.nextUrl.searchParams.get("meetingMediaWebhook")==="1"){
+    if(request.method!=="POST")return NextResponse.json({error:"METHOD_NOT_ALLOWED"},{status:405});
+    const key=process.env.MEETING_MEDIA_WEBHOOK_KEY,secret=process.env.MEETING_MEDIA_WEBHOOK_SECRET;
+    if(process.env.MEETING_MEDIA_WEBHOOK_ENABLED!=="true"||!key||!secret||key===process.env.LIVEKIT_API_KEY||secret===process.env.LIVEKIT_API_SECRET)return NextResponse.json({error:"MEETING_WEBHOOK_DISABLED"},{status:503});
+    if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/webhook+json")return NextResponse.json({error:"UNSUPPORTED_MEDIA_TYPE"},{status:415});
+    let event;
+    try{event=verifyMeetingMediaWebhook(await readMeetingWebhookBody(request),request.headers.get("authorization")||"",{key,secret});}catch{return NextResponse.json({error:"MEETING_WEBHOOK_INVALID"},{status:401});}
+    if(event)await recordMeetingMediaFact(event);
+    return NextResponse.json({ok:true},{headers:{"Cache-Control":"private, no-store"}});
+  }
   // Distinct purpose, secret and activation; never dispatch ordinary workflows.
   if(request.nextUrl.searchParams.get("meetingMedia")==="1") {
     const secret=process.env.MEETING_MEDIA_WORKER_SECRET;
