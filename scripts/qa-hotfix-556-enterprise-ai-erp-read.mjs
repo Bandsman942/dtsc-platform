@@ -141,6 +141,11 @@ includesAll(meetingsReader, [
   "_max: { versionNumber: true }",
   "OR: keys",
   "minutesByMeeting.get(id) ?? null",
+  "upcomingItems",
+  "futureAgenda",
+  "structuredAgenda",
+  'status: "SCHEDULED"',
+  "upcomingItemsTruncated",
   "Prisma.TransactionIsolationLevel.RepeatableRead",
 ], "Meeting published minutes projection");
 check(!meetingsReader.includes("minutes: true"), "AI meetings reader must not read the draft-compatible EnterpriseMeeting.minutes field");

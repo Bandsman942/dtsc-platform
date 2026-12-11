@@ -143,7 +143,7 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
   if (!access) throw new Error("MEETINGS_ACCESS_DENIED");
   const visibility = enterpriseMeetingVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
   const { limit, start, end } = windowFor(args);
-  const { items, upcoming } = await prisma.$transaction(async (tx) => {
+  const { items, upcoming, upcomingItems } = await prisma.$transaction(async (tx) => {
     const meetings = await tx.enterpriseMeeting.findMany({
       where: { ...visibility, startAt: { gte: start, lte: end } },
       orderBy: [{ startAt: "desc" }, { id: "desc" }],
@@ -160,6 +160,22 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
         decisions: { where: { organizationId }, orderBy: { decidedAt: "desc" }, take: 8, select: { title: true, description: true, decidedAt: true } },
       },
     });
+    // Upcoming preparation must contain actual authorized meetings, not just
+    // a count. Keep historical results and future results separately bounded.
+    const future = await tx.enterpriseMeeting.findMany({
+      where: { ...visibility, status: "SCHEDULED", startAt: { gte: end } },
+      orderBy: [{ startAt: "asc" }, { id: "asc" }],
+      take: Math.min(limit, 10),
+      select: { id: true, title: true, agenda: true, startAt: true, endAt: true, status: true, locationMode: true, physicalLocation: true, participants: { where: { organizationId }, select: { responseStatus: true } } },
+    });
+    const futureAgenda = await Promise.all(future.map(meeting => tx.enterpriseMeetingAgendaItem.findMany({
+      where: { organizationId, meetingId: meeting.id }, orderBy: [{ position: "asc" }, { id: "asc" }], take: 12,
+      select: { title: true, description: true, status: true, durationMinutes: true },
+    })));
+    const upcomingItems = future.map(({ id, participants, ...meeting }, index) => ({
+      ...meeting, structuredAgenda: futureAgenda[index], agendaLimit: 12,
+      responses: Object.fromEntries(["INVITED", "ACCEPTED", "DECLINED", "TENTATIVE"].map(status => [status, participants.filter(participant => participant.responseStatus === status).length])),
+    }));
     // The compatibility field on EnterpriseMeeting can contain an unpublished draft.
     // Resolve the latest published version only, within the visible meeting IDs.
     const latest = meetings.length ? await tx.enterpriseMeetingMinutesVersion.groupBy({
@@ -178,9 +194,9 @@ async function meetings(context: AiToolRuntimeContext, organizationId: string, t
     const minutesByMeeting = new Map(published.map((version) => [version.meetingId, version.content]));
     const items = meetings.map(({ id, ...meeting }) => ({ ...meeting, minutes: minutesByMeeting.get(id) ?? null }));
     const upcoming = await tx.enterpriseMeeting.count({ where: { ...visibility, status: "SCHEDULED", startAt: { gte: end } } });
-    return { items, upcoming };
+    return { items, upcoming, upcomingItems };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-  return output(toolName, items.length, `${items.length} réunion(s) dans la période; ${upcoming} réunion(s) sont planifiées à venir.`, { upcoming, items });
+  return output(toolName, items.length + upcomingItems.length, `${items.length} réunion(s) dans la période; ${upcoming} réunion(s) sont planifiées à venir.`, { upcoming, items, upcomingItems, upcomingItemsLimit: Math.min(limit, 10), upcomingItemsTruncated: upcoming > upcomingItems.length });
 }
 
 async function workflows(context: AiToolRuntimeContext, organizationId: string, toolName: ErpAiReadToolCode, args: ErpReadArgs) {
