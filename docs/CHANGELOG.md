@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 22 complément)
+
+- Demande interne de suivi en brouillon à partir d'une décision, contrôle transactionnel des droits et protection des doublons sur le parcours dédié. CI à certifier.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 22 candidat)
 
 - Correction i18n TypeScript des délais de rappel, programmation rapide et duplication de préparation sans invitations copiées. CI à certifier.

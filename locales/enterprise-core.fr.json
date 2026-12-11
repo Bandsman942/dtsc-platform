@@ -438,5 +438,8 @@
   "meetings.reminder.help": "Rappel interne facultatif, envoyé si le créneau est encore à venir et le destinataire autorisé. La réception Push dépend des préférences.",
   "meetings.quick.now": "Programmer maintenant",
   "meetings.quick.help": "Préremplit le créneau d’une heure à partir de maintenant. Vérifiez les invités et confirmez la programmation.",
-  "meetings.duplicate.title": "Dupliquer la préparation"
+  "meetings.duplicate.title": "Dupliquer la préparation",
+  "meetings.request.create": "Créer une demande",
+  "meetings.request.help": "Crée un brouillon dans Demandes internes. Relisez le contenu et choisissez les destinataires autorisés ; soumettez ensuite la demande dans son module pour validation si nécessaire.",
+  "meetings.request.created": "Demande de suivi créée en brouillon dans Demandes internes."
 }

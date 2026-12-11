@@ -438,5 +438,8 @@
   "meetings.reminder.help": "Optional in-app reminder while the meeting is still upcoming and the recipient remains authorized. Push depends on preferences.",
   "meetings.quick.now": "Schedule now",
   "meetings.quick.help": "Prefills a one-hour slot starting now. Review invitees and confirm scheduling.",
-  "meetings.duplicate.title": "Duplicate preparation"
+  "meetings.duplicate.title": "Duplicate preparation",
+  "meetings.request.create": "Create request",
+  "meetings.request.help": "Creates a draft in Internal Requests. Review content and authorized recipients, then submit it in its module for approval if needed.",
+  "meetings.request.created": "Follow-up request created as a draft in Internal Requests."
 }

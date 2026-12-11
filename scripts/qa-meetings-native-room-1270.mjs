@@ -23,7 +23,7 @@ const { loadVisibleMeetingFollowUps } = load("@/lib/enterprise/core-v2/meeting-f
 const { readMeetingContext } = load("@/lib/enterprise/core-v2/meeting-ai-context");
 const { meetingMinutesTemplate } = load("@/lib/enterprise/core-v2/meeting-minutes-templates");
 const {processMeetingReminders}=load("@/lib/enterprise/core-v2/meeting-reminders");
-const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting, createEnterpriseMeetingDecision, createTaskFromMeetingDecision } = load("@/lib/enterprise/core-v2/service");
+const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting, createEnterpriseMeetingDecision, createTaskFromMeetingDecision,createRequestFromMeetingDecision } = load("@/lib/enterprise/core-v2/service");
 const { controlLiveKitMeetingRoom } = load("@/lib/livekit-service");
 const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
@@ -322,6 +322,15 @@ try {
   await prisma.enterpriseModule.create({data:{organizationId:org.id,moduleCode:"TASKS_OPERATIONS",labelFr:"Tâches",labelEn:"Tasks",moduleCategory:"QA",isEnabled:true,requiresPlanLevel:"BUSINESS"}});
   await assert.rejects(createEnterpriseMeetingDecision({organizationId:org.id,meetingId:meeting.id,actorUserId:guest.id,title:"Unauthorized decision"}),code("MEETING_ORGANIZER_REQUIRED"));
   const decision=await createEnterpriseMeetingDecision({organizationId:org.id,meetingId:meeting.id,actorUserId:host.id,title:"Canonical decision"});
+  const requestScope={organizationId:org.id,meetingId:meeting.id,decisionId:decision.id,actorUserId:host.id,input:{requestType:"FOLLOW_UP",title:"QA request from decision",description:"QA explicit follow-up"}};
+  await assert.rejects(createRequestFromMeetingDecision(requestScope),code("REQUEST_ACCESS_DENIED"));
+  await prisma.enterpriseModule.create({data:{organizationId:org.id,moduleCode:"INTERNAL_REQUESTS",labelFr:"Demandes",labelEn:"Requests",moduleCategory:"QA",isEnabled:true,requiresPlanLevel:"BUSINESS"}});
+  await assert.rejects(createRequestFromMeetingDecision({...requestScope,actorUserId:guest.id}),code("MEETING_ORGANIZER_REQUIRED"));
+  const requestRace=await Promise.allSettled([createRequestFromMeetingDecision(requestScope),createRequestFromMeetingDecision(requestScope)]);
+  assert.equal(requestRace.filter(result=>result.status==="fulfilled").length,1);
+  assert.equal(requestRace.find(result=>result.status==="rejected").reason.code,"DECISION_REQUEST_ALREADY_EXISTS");
+  const decisionRequest=requestRace.find(result=>result.status==="fulfilled").value;
+  assert.equal(decisionRequest.status,"DRAFT");assert.equal(decisionRequest.sourceEntityId,decision.id);assert.equal(await prisma.enterpriseRequest.count({where:{organizationId:org.id,sourceEntityType:"EnterpriseMeetingDecision",sourceEntityId:decision.id}}),1);
   const generated=await createTaskFromMeetingDecision({organizationId:org.id,meetingId:meeting.id,decisionId:decision.id,actorUserId:host.id,input:{title:"Generated follow-up"}});
   assert.equal(await prisma.enterpriseMeetingAction.count({where:{organizationId:org.id,meetingId:meeting.id,taskId:generated.id}}),1);
   await assert.rejects(createTaskFromMeetingDecision({organizationId:org.id,meetingId:meeting.id,decisionId:decision.id,actorUserId:host.id,input:{title:"Retry"}}),code("DECISION_TASK_ALREADY_EXISTS"));
@@ -390,6 +399,7 @@ try {
     await prisma.enterpriseMeetingAction.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseEntityLink.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseOperationalEvent.deleteMany({where:{organizationId:org.id}});
+    await prisma.enterpriseRequest.deleteMany({where:{organizationId:org.id}});
     await prisma.enterpriseTask.deleteMany({where:{organizationId:org.id}});
     await prisma.organization.deleteMany({ where: { id: org.id } });
   }

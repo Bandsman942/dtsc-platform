@@ -188,6 +188,8 @@ export const enterpriseMeetingDecisionTaskSchema = z.object({
   dueAt: optionalDate,
 });
 
+export const enterpriseMeetingDecisionRequestSchema=enterpriseRequestCreateSchema.omit({sourceModule:true,sourceEntityType:true,sourceEntityId:true}).strict();
+
 export const enterpriseOperationalCommentSchema = z.object({
   entityType: z.enum(["EnterpriseTask", "EnterpriseRequest", "EnterpriseApproval", "EnterpriseMeeting"]),
   entityId: z.string().trim().min(1).max(160),

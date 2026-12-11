@@ -1087,6 +1087,28 @@ export async function createTaskFromMeetingDecision({
   });
 }
 
+/** Canonical follow-up draft. Its ordinary submission and approval remain
+ * separate human-authorized operations in Internal Requests. */
+export async function createRequestFromMeetingDecision({organizationId,meetingId,decisionId,actorUserId,input}:{organizationId:string;meetingId:string;decisionId:string;actorUserId:string;input:Omit<CreateEnterpriseRequestInput,"sourceModule"|"sourceEntityType"|"sourceEntityId"|"initialStatus">}){
+  return prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT "id" FROM "EnterpriseMeeting" WHERE "id"=${meetingId} AND "organizationId"=${organizationId} FOR UPDATE`;
+    const meeting=await tx.enterpriseMeeting.findFirst({where:{organizationId,id:meetingId,archivedAt:null},select:{id:true,status:true,organizerUserId:true,collaborationGroupId:true}});
+    if(!meeting)throw new EnterpriseCoreV2Error("Réunion introuvable.",404,"MEETING_NOT_FOUND");
+    if(meeting.organizerUserId!==actorUserId)throw new EnterpriseCoreV2Error("Seul l’organisateur peut réaliser cette action.",403,"MEETING_ORGANIZER_REQUIRED");
+    const meetingAccess=await resolveEnterpriseModuleCapabilities({userId:actorUserId,organizationId,moduleCode:"MEETINGS",db:tx});
+    const requestAccess=await resolveEnterpriseModuleCapabilities({userId:actorUserId,organizationId,moduleCode:"INTERNAL_REQUESTS",db:tx});
+    if(!meetingAccess.canSubmit||!requestAccess.canCreate)throw new EnterpriseCoreV2Error("Création de demande non autorisée.",403,"REQUEST_ACCESS_DENIED");
+    if(!["IN_PROGRESS","COMPLETED"].includes(meeting.status))throw new EnterpriseCoreV2Error("Le suivi est disponible pendant ou après la réunion.",409,"MEETING_DECISION_NOT_AVAILABLE");
+    const decision=await tx.enterpriseMeetingDecision.findFirst({where:{organizationId,meetingId,id:decisionId},select:{id:true}});
+    if(!decision)throw new EnterpriseCoreV2Error("Décision introuvable.",404,"MEETING_DECISION_NOT_FOUND");
+    const existing=await tx.enterpriseRequest.findFirst({where:{organizationId,sourceEntityType:"EnterpriseMeetingDecision",sourceEntityId:decision.id},select:{id:true}});
+    if(existing)throw new EnterpriseCoreV2Error("Cette décision possède déjà une demande. Consultez Demandes internes.",409,"DECISION_REQUEST_ALREADY_EXISTS");
+    const request=await createEnterpriseRequestInTransaction(tx,organizationId,actorUserId,{...input,initialStatus:"DRAFT",sourceModule:ENTERPRISE_CORE_V2_MODULES.MEETING,sourceEntityType:ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING_DECISION,sourceEntityId:decision.id});
+    await addEvent(tx,{organizationId,entityType:ENTERPRISE_CORE_V2_ENTITY_TYPES.MEETING,entityId:meetingId,eventType:"MEETING_DECISION_REQUEST_CREATED",summary:"Une demande de suivi a été créée en brouillon.",actorUserId});
+    return request;
+  },{isolationLevel:Prisma.TransactionIsolationLevel.ReadCommitted});
+}
+
 export async function addEnterpriseOperationalComment({
   organizationId,
   entityType,
