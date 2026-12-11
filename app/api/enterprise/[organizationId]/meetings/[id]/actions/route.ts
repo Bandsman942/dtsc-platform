@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
-import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
+import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { respondToEnterpriseMeeting, transitionEnterpriseMeeting } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingActionSchema, enterpriseMeetingResponseSchema } from "@/lib/enterprise/core-v2/validators";
@@ -40,7 +40,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = enterpriseMeetingActionSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: "L’action demandée est invalide." }, { status: 400 });
-  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, organizationId, archivedAt: null }, include: { participants: true } });
+  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }) }, include: { participants: true } });
   if (!meeting) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!access.canManage && meeting.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut changer l’état de la réunion." }, { status: 403 });
   const data = parsed.data;

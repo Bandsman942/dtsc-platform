@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { enterpriseMeetingVisibilityWhere } from "@/lib/enterprise/core-v2/access";
 import { enterpriseApprovalTargetLabel } from "@/lib/enterprise/approval-targets";
 import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
@@ -64,9 +65,7 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
   const approvalVisibility = input.canSeeAll
     ? {}
     : { OR: [{ requestedByUserId: input.userId }, { approverUserId: input.userId }] };
-  const meetingVisibility = input.canSeeAll
-    ? {}
-    : { OR: [{ organizerUserId: input.userId }, { participants: { some: { userId: input.userId } } }] };
+  const meetingVisibility = enterpriseMeetingVisibilityWhere({ organizationId: input.organizationId, userId: input.userId, canSeeAll: input.canSeeAll });
 
   const [calendarEvents, tasks, requests, approvals, meetings, workflowRuns, documents] = await Promise.all([
     requested.has("calendar")

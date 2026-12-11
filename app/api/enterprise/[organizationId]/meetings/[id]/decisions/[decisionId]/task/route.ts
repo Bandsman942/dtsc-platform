@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
-import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
+import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { createTaskFromMeetingDecision } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingDecisionTaskSchema } from "@/lib/enterprise/core-v2/validators";
@@ -24,7 +24,7 @@ export async function POST(req: Request, { params }: Params) {
   const meetingAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
   const taskAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "TASKS_OPERATIONS", action: "submit" });
   if (!meetingAccess || !taskAccess?.canCreate) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, organizationId, archivedAt: null }, select: { organizerUserId: true } });
+  const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id, ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: meetingAccess.canSeeAll }) }, select: { organizerUserId: true } });
   if (!meeting) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!meetingAccess.canManage && meeting.organizerUserId !== session.userId) return NextResponse.json({ error: "Forbidden", message: "Seul l’organisateur ou un responsable peut créer une tâche depuis une décision." }, { status: 403 });
   const parsed = enterpriseMeetingDecisionTaskSchema.safeParse(await req.json().catch(() => null));
