@@ -124,7 +124,7 @@ function validationChecks() {
 }
 
 function meetingChecks() {
-  requireText("lib/enterprise/core-v2/meeting-assistant-context.ts", ["authorizedMeetingAssistantLink", "enterpriseMeetingVisibilityWhere", "enterpriseAiReadToolsEnabled", "allowReadTools", 'moduleCode:"MEETINGS"', 'moduleCode:"AI_ASSISTANT"']);
+  requireText("lib/enterprise/meeting-assistant-context.ts", ["authorizedMeetingAssistantLink", "enterpriseMeetingVisibilityWhere", "enterpriseAiReadToolsEnabled", "allowReadTools", 'moduleCode:"MEETINGS"', 'moduleCode:"AI_ASSISTANT"']);
   requireText("app/enterprise-modules/[moduleCode]/page.tsx", ["authorizedMeetingAssistantLink(session,organizationId,meetingContext)", "meetingContextLink={meetingContextLink}"]);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["data-meeting-ai-context", "canUseMeetingAssistant", "meetingAssistantDeepLink(meetingId)"]);
   requireText("components/enterprise/enterprise-ai-workspace.tsx", ["data-meeting-assistant-context", "meetingPromptDisabled", "settingsDraft.useTools", "setMessage(enterpriseCoreT", "AssistantArtifactStudio"]);

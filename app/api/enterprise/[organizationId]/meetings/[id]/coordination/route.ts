@@ -1,4 +1,4 @@
-import { canOfferMeetingAssistant } from "@/lib/enterprise/core-v2/meeting-assistant-context";
+import { canOfferMeetingAssistant } from "@/lib/enterprise/meeting-assistant-context";
 import { handlePrivateMeetingNote } from "@/lib/enterprise/core-v2/meeting-private-note-http";
 import { NextResponse } from "next/server";
 import { artifactDocxEntries } from "@/lib/ai/assistant-artifact-contract";

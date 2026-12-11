@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { authorizedMeetingAssistantLink } from "@/lib/enterprise/core-v2/meeting-assistant-context";
+import { authorizedMeetingAssistantLink } from "@/lib/enterprise/meeting-assistant-context";
 import { AssistantImmersiveWorkspaceShell } from "@/components/chat/assistant-immersive-workspace-shell";
 import { EnterpriseAiWorkspace } from "@/components/enterprise/enterprise-ai-workspace";
 import { EnterpriseManufacturingWorkspace } from "@/components/enterprise/manufacturing/enterprise-manufacturing-workspace";
