@@ -39,7 +39,7 @@ export async function GET(req: Request, { params }: Params) {
       const result = await checkMeetingPlanning({ ...input.data, organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
       await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meeting-planning" } });
       const calendar = await checkVisibleCalendarConflicts({ session, organizationId, userIds: result.participants.map(row => row.userId), startAt: input.data.startAt, endAt: input.data.endAt });
-      return NextResponse.json({ ...result, participants: result.participants.map(row => ({ ...row, status: calendar.busyUserIds.has(row.userId) ? "VISIBLE_CONFLICT" : row.status })), calendarChecked: calendar.checked, truncated: result.truncated || calendar.truncated }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ ...result, participants: result.participants.map(row => ({ ...row, status: calendar.busyUserIds.has(row.userId) ? "VISIBLE_CONFLICT" : row.status })), calendarChecked: calendar.checked, availabilityChecked: calendar.availabilityChecked, truncated: result.truncated || calendar.truncated }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       const normalized = normalizeEnterpriseCoreV2Error(error);
       return NextResponse.json({ error: normalized.code }, { status: normalized.status });

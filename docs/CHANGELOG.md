@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 10 candidat)
+
+- Assistant de créneaux : indisponibilités déclarées visibles, ACL calendrier, fuseau de l'entreprise, récurrence bornée, statut prudent et interface FR/EN. QA renforcée. Certification en attente.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 9 candidat)
 
 - Notifications de réunion neutres et bilingues, destinataires actifs invités, persistance transactionnelle avec l'outbox Push et clés déterministes. Aucun envoi de brouillon. Audit des exports publiés. QA PostgreSQL renforcée ; certification et média effectif toujours en attente.

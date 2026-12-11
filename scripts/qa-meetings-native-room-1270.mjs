@@ -9,6 +9,9 @@ const prisma = new PrismaClient();
 const load = workflowTestLoader({ "@/lib/prisma": { prisma } });
 const { createEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
 const { checkMeetingPlanning } = load("@/lib/enterprise/core-v2/meeting-planning");
+const { meetingCivilRange, declaredAvailabilityOverlaps } = load("@/lib/enterprise/core-v2/meeting-availability");
+const { checkDeclaredCalendarConflicts } = load("@/lib/enterprise/core-v2/meeting-calendar-planning");
+const { getCalendarContext } = load("@/lib/internal-calendar");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
 const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
@@ -38,6 +41,28 @@ try {
     await prisma.organizationMember.create({ data: { organizationId: org.id, userId: user.id, role: "OWNER", status: "ACTIVE" } });
   }
   const [host, guest, outsider] = users;
+  const slotStart = new Date("2026-12-14T08:00:00Z"), slotEnd = new Date("2026-12-14T09:00:00Z");
+  const civil = meetingCivilRange(slotStart, slotEnd, "Africa/Kinshasa");
+  assert.ok(civil);
+  const weekly = { dayOfWeek: 1, specificDate: null, recurrenceType: "Hebdomadaire", recurrenceStart: new Date("2026-12-14"), recurrenceUntil: null, recurrenceInterval: 2, startTime: "09:00", endTime: "10:00" };
+  assert.equal(declaredAvailabilityOverlaps(weekly, civil), true);
+  assert.equal(declaredAvailabilityOverlaps({...weekly,startTime:"10:00",endTime:"11:00"}, civil), false);
+  assert.equal(declaredAvailabilityOverlaps(weekly, meetingCivilRange(new Date("2026-12-21T08:00:00Z"),new Date("2026-12-21T09:00:00Z"),"Africa/Kinshasa")), false);
+  assert.equal(declaredAvailabilityOverlaps({...weekly,recurrenceUntil:new Date("2026-12-13")},civil),false);
+  assert.equal(meetingCivilRange(slotStart,slotEnd,"invalid/timezone"),null);
+  assert.equal(meetingCivilRange(new Date("2026-11-01T05:30:00Z"),new Date("2026-11-01T07:30:00Z"),"America/New_York"),null);
+  const members = await prisma.organizationMember.findMany({where:{organizationId:org.id},select:{id:true,userId:true}});
+  const guestMember = members.find(row=>row.userId===guest.id);
+  await prisma.collaboratorAvailability.create({data:{organizationId:org.id,collaboratorId:guestMember.id,...weekly,availabilityStatus:"Indisponible",notes:"private reason"}});
+  const calendarSession = {activeContext:"ORGANIZATION",activeOrganizationId:org.id,activeOrganizationRole:"OWNER"};
+  const hostContext = await getCalendarContext({id:host.id,role:"CLIENT"},calendarSession);
+  const checkAvailability = context => checkDeclaredCalendarConflicts({context,organizationId:org.id,members,startAt:slotStart,endAt:slotEnd});
+  assert.deepEqual([...(await checkAvailability(hostContext)).busyCollaboratorIds],[guestMember.id]);
+  // A member with only their personal availability rights cannot infer another member's absence.
+  await prisma.organizationMember.updateMany({where:{organizationId:org.id,userId:outsider.id},data:{role:"MEMBER"}});
+  const outsiderContext = await getCalendarContext({id:outsider.id,role:"CLIENT"},{...calendarSession,activeOrganizationRole:"MEMBER"});
+  assert.deepEqual([...(await checkAvailability(outsiderContext)).busyCollaboratorIds],[]);
+  await prisma.organizationMember.updateMany({where:{organizationId:org.id,userId:outsider.id},data:{role:"OWNER"}});
   const creationInput = { title: "QA creation replay", startAt: interval.startAt, endAt: interval.endAt, locationMode: "PHYSICAL", physicalLocation: "QA room", newGroupName: "QA replay group", participants: [] };
   const creationKey = randomUUID();
   const created = await Promise.all([createEnterpriseMeeting(org.id, host.id, creationInput, creationKey), createEnterpriseMeeting(org.id, host.id, creationInput, creationKey)]);
@@ -168,6 +193,7 @@ try {
   if (org) {
     await prisma.enterpriseDomainEvent.deleteMany({ where: { organizationId: org.id, eventType: "PLATFORM_WEB_PUSH_NOTIFICATION" } });
     await prisma.notification.deleteMany({ where: { organizationId: org.id } });
+    await prisma.collaboratorAvailability.deleteMany({ where: { organizationId: org.id } });
     await prisma.organization.deleteMany({ where: { id: org.id } });
   }
   if (users.length) await prisma.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } });

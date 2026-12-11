@@ -7,6 +7,8 @@ import { translateEnterpriseCore, type EnterpriseCoreKey as BaseEnterpriseCoreKe
 type EnterpriseProcurementCoreKey = keyof typeof enterpriseProcurementFr;
 type EnterpriseSupplierOnboardingKey = keyof typeof enterpriseSupplierOnboardingFr;
 type EnterpriseCoordinationSupplementKey =
+  | "meetings.planning.availabilityChecked"
+  | "meetings.planning.availabilityUnavailable"
   | "meetings.action.reason"
   | "meetings.action.reason.required"
   | "common.save"
@@ -98,6 +100,8 @@ const supplierOnboardingFragments = { fr: enterpriseSupplierOnboardingFr, en: en
 
 const coordinationSupplements: Record<"fr" | "en", Record<EnterpriseCoordinationSupplementKey, string>> = {
   fr: {
+    "meetings.planning.availabilityChecked": "Indisponibilités déclarées et autorisées vérifiées. L’absence de conflit ne confirme pas une disponibilité.",
+    "meetings.planning.availabilityUnavailable": "Les indisponibilités déclarées n’ont pas pu être vérifiées pour ce créneau.",
     "meetings.action.reason": "Motif professionnel",
     "meetings.action.reason.required": "Un motif professionnel d’au moins 3 caractères est obligatoire.",
     "common.save": "Enregistrer",
@@ -184,6 +188,8 @@ const coordinationSupplements: Record<"fr" | "en", Record<EnterpriseCoordination
     "reports.schedule.deliveryStatus.FAILED": "Livraison échouée",
   },
   en: {
+    "meetings.planning.availabilityChecked": "Authorized declared unavailability checked. No conflict does not confirm availability.",
+    "meetings.planning.availabilityUnavailable": "Declared unavailability could not be checked for this time slot.",
     "meetings.action.reason": "Professional reason",
     "meetings.action.reason.required": "A professional reason of at least 3 characters is required.",
     "common.save": "Save",
