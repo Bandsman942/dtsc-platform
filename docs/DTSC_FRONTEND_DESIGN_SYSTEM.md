@@ -78,3 +78,6 @@ Toute évolution concernée doit documenter les primitives/sources réutilisées
 
 ### Navigation par icônes (#1264)
 Le lanceur des modules autorisés peut utiliser des accents chromatiques décoratifs stables sur les icônes uniquement, avec libellé explicite et contraste clair/sombre. Ces accents ne représentent ni statut, ni permission, ni priorité; les surfaces de sections restent neutres. Les panneaux métier RH gardent leurs règles propres. Les sous-groupes du hub sont toujours visibles, séparés par des lignes; aucune case vide ni accordéon. Les sections plein écran disposent d'une action Retour locale accessible dans un dock inférieur mobile avec safe area, sans modifier l'autorité de la navigation ni les actions métier.
+
+### Libellés de navigation et catalogue ERP (#1266)
+La variante launcher s'applique aux deux hubs et conserve les mots entiers : retour à la ligne entre mots uniquement, largeur adaptative au conteneur et au mot le plus long, sans troncature ni réduction automatique du texte. Le catalogue ERP garde les groupes du registre et les sous-groupes Finance; le libre-service RH conserve son unique destination réelle. Les autres cartes métier, accès rapide, permissions et états BETA restent inchangés. La QA rendue contrôle la géométrie des mots, les liens et l'absence de débordement.

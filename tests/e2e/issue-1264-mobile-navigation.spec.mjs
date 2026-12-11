@@ -6,6 +6,31 @@ const email = process.env.E2E_ADMIN_EMAIL;
 const password = process.env.E2E_ADMIN_PASSWORD;
 let storageState;
 
+async function assertWholeWords(launcher) {
+  const failures = await launcher.locator("[data-module-launcher-label]").evaluateAll(labels =>
+    labels.flatMap(label => {
+      const tile = label.closest("[data-module-navigation-card]");
+      const bounds = tile.getBoundingClientRect();
+      const text = label.textContent.trim().replace(/\s+/g, " ");
+      const words = [...label.querySelectorAll("[data-module-launcher-word]")];
+      const problems = [];
+      if (words.map(w => w.textContent).join(" ") !== text || !tile.getAttribute("aria-label").endsWith(" " + text)) problems.push("label changed: " + text);
+      for (const word of words) {
+        const range = document.createRange();
+        range.selectNodeContents(word);
+        const rects = [...range.getClientRects()];
+        const style = getComputedStyle(word);
+        if (rects.length !== 1 || style.whiteSpace !== "nowrap" ||
+            rects.some(r => r.left < bounds.left - 1 || r.right > bounds.right + 1)) {
+          problems.push(text + ": " + word.textContent);
+        }
+      }
+      return problems;
+    })
+  );
+  expect(failures, "Words must remain whole and inside their tiles").toEqual([]);
+}
+
 test.describe("#1264 module launcher and safe return", () => {
   test.beforeAll(async ({ browser }) => {
     if (!email || !password) throw new Error("#1264 requires the authorized isolated ERP owner fixture");
@@ -44,8 +69,13 @@ test.describe("#1264 module launcher and safe return", () => {
             await expect(link.locator("[data-module-launcher-icon]")).toBeVisible();
           }
           await expect(launcher.locator("details, [aria-expanded]")).toHaveCount(0);
+          await assertWholeWords(launcher);
           expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
           if (group === "ORGANIZATION_ERP") {
+            const subscription = launcher.locator('[data-module-navigation-card="SUBSCRIPTION"] [data-module-launcher-word]');
+            await expect(subscription).toHaveText("Abonnement");
+            const administration = launcher.locator('[data-module-navigation-card="ENTERPRISE_ADMINISTRATION"] [data-module-launcher-word]');
+            await expect(administration).toHaveText(["Administration", "entreprise"]);
             const benefits = launcher.locator('[data-module-navigation-card="RELATIONSHIP_BENEFITS"]');
             await expect(benefits).toHaveCount(1);
             await expect(benefits).toBeVisible();
@@ -53,6 +83,30 @@ test.describe("#1264 module launcher and safe return", () => {
             if (width === 390) await page.screenshot({ path: testInfo.outputPath("enterprise-launcher.png"), fullPage: true });
           }
         }
+        await page.goto(`${baseUrl}/enterprise-modules`, { waitUntil: "domcontentloaded" });
+        const erp = page.locator("[data-erp-module-launcher]");
+        await expect(erp).toBeVisible();
+        await expect(erp.locator("details, [aria-expanded], [data-workspace-section]")).toHaveCount(0);
+        const erpLinks = erp.locator("[data-module-navigation-card]");
+        expect(await erpLinks.count()).toBeGreaterThan(0);
+        const codes = await erpLinks.evaluateAll(links => links.map(link => link.getAttribute("data-module-navigation-card")));
+        expect(new Set(codes).size).toBe(codes.length);
+        for (const link of await erpLinks.all()) {
+          await expect(link).toBeVisible();
+          await expect(link.locator("[data-module-launcher-icon]")).toBeVisible();
+          expect(await link.getAttribute("href")).toMatch(/^\/(?!\/)/);
+        }
+        await expect(erp.locator("[data-erp-launcher-group]")).not.toHaveCount(0);
+        await assertWholeWords(erp);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+        if (width === 390) await page.screenshot({ path: testInfo.outputPath("erp-icon-catalog.png"), fullPage: true });
+        await page.goto(`${baseUrl}/enterprise-links`, { waitUntil: "domcontentloaded" });
+        const relationHeader = page.locator("[data-workspace-module-header]");
+        await expect(relationHeader).toHaveCount(1);
+        await expect(page.getByRole("heading", { level: 1, name: "Relations avec les entreprises", exact: true })).toHaveCount(1);
+        await expect(relationHeader.getByRole("link", { name: "Guide des Relations", exact: true })).toHaveAttribute("href", "/help/standard?guide=company-relationships");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+        if (width === 390) await page.screenshot({ path: testInfo.outputPath("relationships-single-header.png"), fullPage: true });
       } finally { await context.close(); }
     });
   }

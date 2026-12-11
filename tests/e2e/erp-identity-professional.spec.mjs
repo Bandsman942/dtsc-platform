@@ -453,7 +453,9 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     // The worker erases the private token digest. The old token must not open
     // a consent dialog, and the account's retained historical record must
     // explicitly show EXPIRED with no acceptance action.
-    await expect(user.getByRole("heading", { name: "Relations avec les entreprises" }).first()).toBeVisible();
+    await expect(user.getByRole("heading", { level: 1, name: "Relations avec les entreprises", exact: true })).toHaveCount(1);
+    await expect(user.getByRole("heading", { level: 1, name: "Relations avec les entreprises", exact: true })).toBeVisible();
+    await expect(user.locator("[data-workspace-module-header]").getByRole("link", { name: "Guide des Relations", exact: true })).toBeVisible();
     await expect(relationshipDetail(user)).toHaveCount(0);
     await expect(user.getByRole("button", { name: "Actions de la relation", exact: true })).toHaveCount(0);
     await expect(user.getByRole("menuitem", { name: "Accepter la relation", exact: true })).toHaveCount(0);

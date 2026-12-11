@@ -15,6 +15,7 @@ const registry = read("lib/enterprise/module-registry-common-domains.json");
 const enterpriseNavigation = read("lib/enterprise/enterprise-navigation.ts");
 const modulesHub = read("app/modules/page.tsx");
 const launcherGrid = read("components/workspace/module-navigation-grid.tsx");
+const launcherStyles = read("app/mobile-stability.css");
 const adminPage = read("app/enterprise-admin/page.tsx");
 const adminModule = read("components/enterprise/enterprise-administration-module.tsx");
 const adminPanels = read("components/enterprise/enterprise-administration-panels-base.tsx");
@@ -63,11 +64,19 @@ includesAll(launcherGrid, [
   'variant === "launcher"',
   'href={item.href}',
   'data-module-navigation-card={item.code}',
-  'grid-cols-3',
-  'min-[360px]:grid-cols-4',
+  'flex flex-wrap items-start',
+  'data-module-launcher-label',
+  'data-module-launcher-word',
   'min-w-0',
-  '[overflow-wrap:anywhere]',
 ], "Responsive direct launcher links");
+includesAll(launcherStyles, [
+  'min-width: min-content',
+  'container-type: inline-size',
+  '[data-module-launcher-word]',
+  'white-space: nowrap',
+  'overflow-wrap: normal',
+  'hyphens: none',
+], "Whole-word responsive launcher");
 
 includesAll(
   adminPage,
