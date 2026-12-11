@@ -137,6 +137,11 @@ function meetingChecks() {
   requireText("lib/enterprise/core-v2/service.ts", ["MEETING_GROUP_CHANGE_FORBIDDEN", "ENTERPRISE_MEETING_GROUP_CHANGED", "groupChanged"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["canChangeGroup", "meetings.group.keep"]);
   requireText("lib/standard-work-coordination/meeting-coordination.ts", ["expectedVersion", "MEETING_MINUTES_VERSION_CONFLICT"]);
+  requireText("lib/enterprise/core-v2/meeting-private-note.ts", ["FOR UPDATE", "session.userId", "MEETING_NOTE_CONFLICT", "enterpriseMeetingPrivateNote", "canRead"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/[id]/private-note/route.ts", ["private, no-store", "isSameOriginRequest", "privateMeetingNoteSchema"]);
+  requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["MeetingPrivateNotePanel"]);
+  requireNoText("lib/standard-work-coordination/meeting-coordination.ts", ["enterpriseMeetingPrivateNote"]);
+  requireNoText("lib/ai/tools/executors/erp.ts", ["enterpriseMeetingPrivateNote"]);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["selectedVersionId", "versionConflict", "expectedVersion", "body.result?.version?.versionNumber"]);
   requireText("components/enterprise/core-v2/meeting-lobby-panel.tsx", ["MeetingDevicePreview"]);
   requireText("components/enterprise/core-v2/meeting-device-preview.tsx", ["getUserMedia", "enumerateDevices", "track.stop()", "data-meeting-device-preview"]);

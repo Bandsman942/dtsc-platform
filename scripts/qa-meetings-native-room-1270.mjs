@@ -14,6 +14,7 @@ const { checkDeclaredCalendarConflicts } = load("@/lib/enterprise/core-v2/meetin
 const { getCalendarContext } = load("@/lib/internal-calendar");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
+const { operatePrivateMeetingNote } = load("@/lib/enterprise/core-v2/meeting-private-note");
 const { transitionEnterpriseMeeting, respondToEnterpriseMeeting, updateEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
 const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
@@ -87,6 +88,18 @@ try {
   await assert.rejects(checkMeetingPlanning({ ...planning, participantIds: ["foreign-member"] }), error => error?.code === "INVALID_ENTERPRISE_MEMBERS");
   const args = (userId) => ({ organizationId: org.id, meetingId: meeting.id, session: { activeContext: "ORGANIZATION", activeOrganizationId: org.id, userId } });
   const code = (expected) => (error) => error?.code === expected;
+  const guestNote = await operatePrivateMeetingNote(args(guest.id), {content:"Guest personal QA note", revision:0});
+  assert.equal(guestNote.note.revision,1);
+  assert.equal((await operatePrivateMeetingNote(args(host.id))).note.content,"");
+  await assert.rejects(operatePrivateMeetingNote(args(outsider.id)),code("MEETING_NOTE_FORBIDDEN"));
+  await assert.rejects(operatePrivateMeetingNote({...args(guest.id),groupId:"other-group"}),code("MEETING_NOTE_FORBIDDEN"));
+  const competing = await Promise.allSettled(["Edit A","Edit B"].map(content=>operatePrivateMeetingNote(args(guest.id),{content,revision:1})));
+  assert.equal(competing.filter(row=>row.status==="fulfilled").length,1);
+  assert.equal(competing.filter(row=>row.status==="rejected"&&row.reason?.code==="MEETING_NOTE_CONFLICT").length,1);
+  await prisma.collaborationGroupMember.updateMany({where:{groupId:group.id,userId:guest.id},data:{leftAt:new Date()}});
+  await assert.rejects(operatePrivateMeetingNote(args(guest.id)),code("MEETING_NOTE_FORBIDDEN"));
+  await prisma.collaborationGroupMember.updateMany({where:{groupId:group.id,userId:guest.id},data:{leftAt:null}});
+  assert.equal((await operatePrivateMeetingNote(args(guest.id))).note.revision,2);
   await assert.rejects(reserve(args(outsider.id)), code("MEETING_ROOM_FORBIDDEN"));
   await assert.rejects(reserve(args(guest.id)), code("MEETING_HOST_REQUIRED"));
   await assert.rejects(reserve({ ...args(host.id), session: { ...args(host.id).session, activeOrganizationId: "other-tenant" } }), code("MEETING_ROOM_FORBIDDEN"));
@@ -110,11 +123,17 @@ try {
   assert.equal(opened.status, "ADMITTED"); assert.equal(opened.mediaEnabled, false);
   const pending = await operateMeetingLobby(args(guest.id), { action: "OPEN_OR_REQUEST" });
   assert.equal(pending.status, "WAITING"); assert.deepEqual(pending.queue, []);
+  assert.equal((await operateMeetingLobby(args(guest.id), {action:"WITHDRAW"})).status,"CLOSED");
+  assert.equal((await operateMeetingLobby(args(guest.id), {action:"WITHDRAW"})).status,"CLOSED");
+  assert.deepEqual((await operateMeetingLobby(args(host.id), {action:"STATUS"})).queue,[]);
+  await assert.rejects(operateMeetingLobby(args(host.id), {action:"WITHDRAW"}),code("MEETING_LOBBY_FORBIDDEN"));
+  assert.equal((await operateMeetingLobby(args(guest.id), {action:"OPEN_OR_REQUEST"})).status,"WAITING");
   assert.deepEqual((await operateMeetingLobby(args(host.id), { action: "STATUS" })).queue.map(entry => [entry.userId, entry.status]), [[guest.id, "WAITING"]]);
   await assert.rejects(operateMeetingLobby(args(guest.id), { action: "ADMIT", targetUserId: host.id }), code("MEETING_LOBBY_FORBIDDEN"));
   await assert.rejects(operateMeetingLobby(args(outsider.id), { action: "OPEN_OR_REQUEST" }), code("MEETING_ROOM_FORBIDDEN"));
   await operateMeetingLobby(args(host.id), { action: "ADMIT", targetUserId: guest.id });
   assert.equal((await operateMeetingLobby(args(guest.id), { action: "STATUS" })).status, "ADMITTED");
+  await assert.rejects(operateMeetingLobby(args(guest.id), {action:"WITHDRAW"}),code("MEETING_LOBBY_REQUEST_CHANGED"));
   assert.deepEqual((await operateMeetingLobby(args(host.id), { action: "STATUS" })).queue, []);
   assert.equal(await prisma.collaborationGroupCallParticipant.count({ where: { callId: rooms[0].callId } }), 0);
   await assert.rejects(updateEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, revision: meeting.revision, data: { title: "Changed after opening" } }), code("MEETING_ROOM_ALREADY_OPEN"));
@@ -168,6 +187,8 @@ try {
   const participantView = await loadMeetingCoordination(org.id, meeting.id, { userId: guest.id, canSeeAll: false, includeDrafts: false });
   assert.equal(participantView.minutesVersions.length, 1);
   assert.equal(participantView.minutesVersions[0].content, publish.payload.content);
+  assert.ok(!JSON.stringify(participantView).includes("Guest personal QA note"));
+  assert.ok(!JSON.stringify(participantView).includes("Edit A") && !JSON.stringify(participantView).includes("Edit B"));
   assert.equal((await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).minutes, publish.payload.content);
   // Delegated secretary can draft after acceptance, but cannot publish even if
   // the test account holds broad organization management rights.

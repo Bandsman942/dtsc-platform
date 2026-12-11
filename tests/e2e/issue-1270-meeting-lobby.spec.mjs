@@ -33,6 +33,13 @@ test("ERP #1270 shared lobby and canonical meeting admission", async ({ browser 
     const replay = await owner.request.post(endpoint, { headers, data: payload });
     expect(replay.status()).toBe(200);
     expect((await replay.json()).meeting.id).toBe(meetingId);
+    const notes = endpoint + "/" + meetingId + "/private-note";
+    const ownNote = await owner.request.post(notes,{headers,data:{content:"Personal QA only",revision:0}});
+    expect(ownNote.status(),await ownNote.text()).toBe(200);
+    expect((await ownNote.json()).note.revision).toBe(1);
+    expect((await owner.request.get(notes)).headers()["cache-control"]).toContain("no-store");
+    expect((await outside.request.get(notes)).ok()).toBe(false);
+    expect((await owner.request.post(notes,{headers,data:{content:"Stale",revision:0}})).status()).toBe(409);
     const action = endpoint + "/" + meetingId + "/actions";
     const status = await owner.request.post(action,{ headers, data:{action:"LOBBY",command:{action:"STATUS"}} });
     expect(status.status()).toBe(409);

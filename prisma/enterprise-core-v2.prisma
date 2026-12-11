@@ -120,6 +120,7 @@ model EnterpriseMeeting {
   participants     EnterpriseMeetingParticipant[]
   decisions        EnterpriseMeetingDecision[]
   lobbyEntries     EnterpriseMeetingLobbyEntry[]
+  privateNotes     EnterpriseMeetingPrivateNote[]
 
   @@unique([organizationId, organizerUserId, creationRequestKey], map: "EnterpriseMeeting_create_request_key")
   @@index([organizationId, collaborationGroupId, startAt])
@@ -212,4 +213,18 @@ model EnterpriseMeetingLobbyEntry {
   meeting EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade, map: "EnterpriseMeetingLobbyEntry_meeting_fkey")
   @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingLobbyEntry_scope_key")
   @@index([organizationId, meetingId, status, requestedAt], map: "EnterpriseMeetingLobbyEntry_queue_idx")
+}
+
+// Personal notes are not minutes, group messages, operational comments or AI sources.
+model EnterpriseMeetingPrivateNote {
+  id String @id @default(cuid())
+  organizationId String
+  meetingId String
+  userId String
+  content String
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  meeting EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade, map: "EnterpriseMeetingPrivateNote_meeting_fkey")
+  @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingPrivateNote_scope_key")
 }

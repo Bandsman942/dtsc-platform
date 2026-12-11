@@ -6,7 +6,7 @@ import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { reserveNativeMeetingRoomInTransaction, type NativeRoomInput } from "@/lib/enterprise/core-v2/meeting-native-room";
 
 export const meetingLobbyCommandSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("OPEN_OR_REQUEST") }), z.strictObject({ action: z.literal("STATUS") }),
+  z.strictObject({ action: z.literal("OPEN_OR_REQUEST") }), z.strictObject({ action: z.literal("STATUS") }), z.strictObject({ action: z.literal("WITHDRAW") }),
   z.strictObject({ action: z.literal("ADMIT"), targetUserId: z.string().trim().min(1).max(160) }),
   z.strictObject({ action: z.literal("DENY"), targetUserId: z.string().trim().min(1).max(160) }),
 ]);
@@ -37,6 +37,12 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
         data: { status: command.action === "ADMIT" ? "ADMITTED" : "DENIED", decidedAt: new Date(), decidedByUserId: session.userId },
       });
       if (changed.count !== 1) throw new EnterpriseCoreV2Error("Cette demande n’est plus en attente.", 409, "MEETING_LOBBY_REQUEST_CHANGED");
+    } else if (command.action === "WITHDRAW") {
+      if (room.host) throw forbidden();
+      // Withdrawal is idempotent and affects only the caller's pending request.
+      // Admission or rejection that won the race is not silently overwritten.
+      const changed = await tx.enterpriseMeetingLobbyEntry.updateMany({ where: { ...scope, userId: session.userId, status: "WAITING" }, data: { status: "CLOSED", decidedAt: new Date(), decidedByUserId: session.userId } });
+      if (changed.count !== 1 && ownAdmission?.status !== "CLOSED") throw new EnterpriseCoreV2Error("Cette demande n’est plus en attente.", 409, "MEETING_LOBBY_REQUEST_CHANGED");
     } else if (command.action === "OPEN_OR_REQUEST") {
       await tx.enterpriseMeetingLobbyEntry.upsert({ where: key, create: { ...scope, userId: session.userId, status: room.host ? "ADMITTED" : "WAITING" }, update: {} });
       // A previously withdrawn request can be reopened only by a fresh explicit request after eligibility is rechecked.

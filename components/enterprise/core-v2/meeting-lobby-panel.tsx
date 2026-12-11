@@ -7,12 +7,12 @@ import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
 import type { EnterpriseChoice } from "@/components/enterprise/core-v2/erp-v2-ui";
 
 type Lobby = { host: boolean; canModerate: boolean; status: "WAITING" | "ADMITTED" | "DENIED" | "CLOSED" | "NOT_REQUESTED"; queue: Array<{ userId: string; status: string; requestedAt: string }>; mediaEnabled: false };
-type Command = { action: "OPEN_OR_REQUEST" | "STATUS" } | { action: "ADMIT" | "DENY"; targetUserId: string };
+type Command = { action: "OPEN_OR_REQUEST" | "STATUS" | "WITHDRAW" } | { action: "ADMIT" | "DENY"; targetUserId: string };
 export function MeetingLobbyPanel({ organizationId, meetingId, conferenceMode, members, locale }: { organizationId: string; meetingId: string; conferenceMode: string; members: EnterpriseChoice[]; locale?: string | null }) {
   const [lobby, setLobby] = useState<Lobby | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const t = (key: "title" | "mediaPending" | "error" | "request" | "refresh" | "queue" | "empty" | "participant" | "admit" | "deny" | `status.${Lobby["status"]}`) => enterpriseCoreT(locale, `meetings.lobby.${key}`);
+  const t = (key: "title" | "mediaPending" | "error" | "request" | "refresh" | "queue" | "empty" | "participant" | "admit" | "deny" | "withdraw" | `status.${Lobby["status"]}`) => enterpriseCoreT(locale, `meetings.lobby.${key}`);
   async function command(value: Command) {
     if (busy) return;
     setBusy(true); setMessage("");
@@ -32,6 +32,7 @@ export function MeetingLobbyPanel({ organizationId, meetingId, conferenceMode, m
     {lobby ? <p role="status" className="flex items-center gap-2 text-sm font-medium"><Clock3 className="h-4 w-4 text-amber-600" />{t(`status.${lobby.status}`)}</p> : null}
     <div className="flex flex-wrap gap-2">
       {!lobby || lobby.status === "NOT_REQUESTED" || lobby.status === "CLOSED" ? <Button disabled={busy} type="button" onClick={() => void command({ action: "OPEN_OR_REQUEST" })}>{t("request")}</Button> : null}
+      {!lobby?.host && lobby?.status === "WAITING" ? <Button disabled={busy} type="button" variant="outline" onClick={() => void command({ action: "WITHDRAW" })}>{t("withdraw")}</Button> : null}
       <Button disabled={busy} type="button" variant="outline" onClick={() => void command({ action: "STATUS" })}><RefreshCw className="h-4 w-4" />{t("refresh")}</Button>
     </div>
     <MeetingDevicePreview key={conferenceMode} videoMode={conferenceMode === "DTSC_VIDEO"} locale={locale} />

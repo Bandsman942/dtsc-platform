@@ -59,3 +59,8 @@ Le composant MeetingInvitationActions mutualise les réponses RSVP ; MeetingLobb
 ## #1270 — point 7 candidat
 
 SECRETARY accepté et membre actif du groupe : brouillon seulement si droit module d'écriture. COORGANIZER accepté et admis : modération de la salle déjà réservée avec droit de soumission. L'organisateur reste seul habilité à déléguer et publier les comptes rendus des réunions liées ; compatibilité manager des historiques non liés conservée. Export PDF/DOCX de la version publiée explicite, aucune exportation de brouillon. Préparation par ERP_MEETINGS_READ et calendrier interne selon ACL. Média et validation avancée restent ouverts.
+
+
+### Notes personnelles (#1270 candidat)
+
+Une note personnelle appartient exclusivement à son auteur autorisé pour une réunion de son organisation ; ce modèle ne remplace ni EnterpriseMeetingMinutesVersion ni les commentaires officiels. Révision individuelle, API sans cache, pas de projection IA/rapport/notification, pas de backfill. La suppression effective de la réunion entraîne la suppression de ses notes. Voir MEETINGS_COLLABORATION_1270.md.

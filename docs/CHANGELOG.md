@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 11 candidat)
+
+- Notes personnelles séparées des comptes rendus, privées par auteur, garde de révision et accès ERP/groupe. Retrait explicite de demande d'admission en attente. Migration additive, QA PostgreSQL et navigateur renforcées ; certification en attente.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 10 candidat)
 
 - Assistant de créneaux : indisponibilités déclarées visibles, ACL calendrier, fuseau de l'entreprise, récurrence bornée, statut prudent et interface FR/EN. QA renforcée. Certification en attente.
