@@ -13,7 +13,7 @@ import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-
 
 type MeetingCoordination = {
   agendaItems: Array<{ id: string; title: string; description: string | null; ownerUserId: string | null; durationMinutes: number | null; status: string; position: number }>;
-  minutesVersions: Array<{ id: string; versionNumber: number; content: string; status: string; createdAt: string; publishedAt: string | null }>;
+  minutesVersions: Array<{ id: string; versionNumber: number; content: string; status: string; createdAt: string; publishedAt: string | null; attendeeUserIds?: unknown; absentUserIds?: unknown }>;
   actions: Array<{ id: string; taskId: string; agendaItemId: string | null; createdAt: string }>;
   conflicts: Array<{ id: string; title: string; startAt: string; endAt: string; participantUserIds: string[] }>;
 };
@@ -34,6 +34,7 @@ type MeetingCoordinationResponse = {
 export function MeetingCoordinationPanel({ organizationId, meetingId, members, locale, onChanged }: { organizationId: string; meetingId: string; members: EnterpriseChoice[]; locale?: string | null; onChanged?: () => void }) {
   const [data, setData] = useState<MeetingCoordinationResponse | null>(null);
   const [minutes, setMinutes] = useState("");
+  const [attendance, setAttendance] = useState<Record<string, "PRESENT" | "ABSENT">>({});
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -46,7 +47,12 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, members, l
     if (!response.ok || !body?.coordination) setMessage(body?.message || enterpriseCoreT(locale, "meetings.coordination.unable.to.load.meeting.coordination"));
     else {
       setData(body);
-      setMinutes(body.coordination.minutesVersions[0]?.content || "");
+      const latest = body.coordination.minutesVersions[0];
+      setMinutes(latest?.content || "");
+      const values: Record<string, "PRESENT" | "ABSENT"> = {};
+      if (Array.isArray(latest?.attendeeUserIds)) for (const id of latest.attendeeUserIds) if (typeof id === "string") values[id] = "PRESENT";
+      if (Array.isArray(latest?.absentUserIds)) for (const id of latest.absentUserIds) if (typeof id === "string") values[id] = "ABSENT";
+      setAttendance(values);
       setMessage("");
     }
     setLoading(false);
@@ -81,7 +87,7 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, members, l
   async function saveMinutes(publish: boolean) {
     if (!data || !minutes.trim()) return;
     const participantIds = [...new Set([data.meeting.organizerUserId, ...data.meeting.participants.map((participant) => participant.userId)])];
-    await mutate({ action: "SAVE_MINUTES", content: minutes, attendeeUserIds: participantIds, absentUserIds: [], publish });
+    await mutate({ action: "SAVE_MINUTES", content: minutes, attendeeUserIds: participantIds.filter((id) => attendance[id] === "PRESENT"), absentUserIds: participantIds.filter((id) => attendance[id] === "ABSENT"), publish });
   }
 
   if (loading) return <p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "meetings.coordination.loading.agenda.and.minutes")}</p>;
@@ -101,6 +107,10 @@ export function MeetingCoordinationPanel({ organizationId, meetingId, members, l
     <section className="grid gap-3 border-t border-dtsc-border pt-4">
       <h4 className="flex items-center gap-2 font-black text-dtsc-ink"><FileText className="h-4 w-4" />{enterpriseCoreT(locale, "meetings.coordination.versioned.minutes")}</h4>
       <textarea value={minutes} onChange={(event) => setMinutes(event.target.value)} disabled={!data.capabilities.canSaveMinutes || submitting} aria-invalid={data.capabilities.canSaveMinutes && !minutes.trim()} className="min-h-44 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm disabled:opacity-60" placeholder={enterpriseCoreT(locale, "meetings.coordination.meeting.minutes.decisions.and.context")} />
+      {data.capabilities.canSaveMinutes ? <div className="grid gap-2">
+        <h5 className="font-semibold">{enterpriseCoreT(locale, "meetings.attendance.title")}</h5>
+        {[...new Set([data.meeting.organizerUserId, ...data.meeting.participants.map((participant) => participant.userId)])].map((id) => <label key={id} className="grid min-w-0 gap-1 sm:grid-cols-2 sm:items-center"><span className="break-words">{members.find((member) => member.id === id)?.label || enterpriseCoreT(locale, "meetings.attendance.unknownMember")}</span><select value={attendance[id] || ""} disabled={submitting} onChange={(event) => { const next = event.target.value; setAttendance((current) => { const copy = { ...current }; if (next === "PRESENT" || next === "ABSENT") copy[id] = next; else delete copy[id]; return copy; }); }} className="h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm"><option value="">{enterpriseCoreT(locale, "meetings.attendance.unknown")}</option><option value="PRESENT">{enterpriseCoreT(locale, "meetings.attendance.present")}</option><option value="ABSENT">{enterpriseCoreT(locale, "meetings.attendance.absent")}</option></select></label>)}
+      </div> : null}
       {data.capabilities.canSaveMinutes ? <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={submitting || !minutes.trim()} onClick={() => void saveMinutes(false)}>{enterpriseCoreT(locale, "meetings.coordination.save.draft.version")}</Button>{data.capabilities.canPublishMinutes ? <Button type="button" disabled={submitting || !minutes.trim()} onClick={() => void saveMinutes(true)} className="bg-dtsc-blue text-white">{enterpriseCoreT(locale, "meetings.coordination.publish.minutes")}</Button> : null}</div> : null}
       <div className="grid gap-2">{data.coordination.minutesVersions.map((version) => <div key={version.id} className="rounded-xl border border-dtsc-border p-3 text-sm"><div className="flex flex-wrap items-center gap-2"><StatusBadge>v{version.versionNumber}</StatusBadge><StatusBadge>{coreStatusLabel(locale, version.status)}</StatusBadge><span className="text-dtsc-muted">{coreFormatEnterpriseDate(version.createdAt, locale)}</span></div></div>)}</div>
     </section>

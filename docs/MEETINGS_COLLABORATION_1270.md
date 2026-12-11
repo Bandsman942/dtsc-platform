@@ -28,3 +28,7 @@ Rollback : revert de la tranche via PR traçable ; aucune migration. La réintro
 - Lien optionnel en base pour préserver l'historique ; groupe existant de même organisation géré par l'acteur ou groupe privé créé transactionnellement avec invitations PENDING. Contrôle des participants ; aucun ajout sans consentement. Le champ sera obligatoire pour tous les chemins après migration des appelants, notamment IA. Aucun backfill ni appel média ni publication de message à ce stade.
 - Réponses RSVP individuelles avec garde de révision, statut et identité, audit et deep links. UI et contrôles complémentaires à intégrer dans la tranche 2B.
 - Tests non exécutés à ce stade, pas de merge ou déploiement.
+
+## Tranche 2B — interface et présence
+
+Formulaire de programmation principal : choix obligatoire d’un groupe existant ou nouveau, recherche bornée et autorisée, sélection FR/EN, prévention de soumission pendant chargement/enregistrement. RSVP sur la fiche ERP pour le participant lui-même. Saisie de présence explicite présent/absent/non renseigné ; aucune présence par défaut. Pas encore de refonte complète, d’onglet côté Collaboration, de média ou de workspace d’appel. Toutes les preuves navigateur restent à obtenir.
