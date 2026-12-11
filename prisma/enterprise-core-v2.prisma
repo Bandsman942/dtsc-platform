@@ -104,6 +104,8 @@ model EnterpriseMeeting {
   meetingLink      String?
   collaborationGroupId String?
   conferenceMode String?
+  creationRequestKey String?
+  creationRequestHash String?
   minutes          String?
   departmentId     String?
   sourceModule     String?
@@ -118,6 +120,7 @@ model EnterpriseMeeting {
   participants     EnterpriseMeetingParticipant[]
   decisions        EnterpriseMeetingDecision[]
 
+  @@unique([organizationId, organizerUserId, creationRequestKey], map: "EnterpriseMeeting_create_request_key")
   @@index([organizationId, collaborationGroupId, startAt])
   @@index([organizationId, startAt])
   @@index([organizationId, organizerUserId, startAt])

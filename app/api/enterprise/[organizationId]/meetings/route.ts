@@ -123,7 +123,7 @@ export async function POST(req: Request, { params }: Params) {
       const feature = await canUseFeature(organizationId, "collaborators");
       if (!feature.allowed) return NextResponse.json({ error: feature.code, message: feature.message }, { status: 403 });
     }
-    const meeting = await createEnterpriseMeeting(organizationId, session.userId, {
+    const { meeting, replayed } = await createEnterpriseMeeting(organizationId, session.userId, {
       title: data.title,
       collaborationGroupId: data.collaborationGroupId,
       newGroupName: data.newGroupName,
@@ -139,7 +139,13 @@ export async function POST(req: Request, { params }: Params) {
       sourceModule: data.sourceModule || undefined,
       sourceEntityType: data.sourceEntityType || undefined,
       sourceEntityId: data.sourceEntityId || undefined,
-    });
+    }, data.requestKey);
+    // A replay must not resend invitations or duplicate the creation audit.
+    if (replayed) {
+      const [publishedMeeting] = await withPublishedMeetingMinutes(organizationId, [meeting]);
+      await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", replayed: true } });
+      return NextResponse.json({ ok: true, meeting: publishedMeeting, replayed: true });
+    }
     const participantIds = meeting.participants.map((participantItem) => participantItem.userId).filter((userId) => userId !== session.userId);
     if (participantIds.length) {
       await notifyUsers({ userIds: participantIds, organizationId, type: "ENTERPRISE_MEETING", title: "Invitation à une réunion", body: meeting.title, targetUrl: `/enterprise-modules/MEETINGS?meeting=${encodeURIComponent(meeting.id)}` });

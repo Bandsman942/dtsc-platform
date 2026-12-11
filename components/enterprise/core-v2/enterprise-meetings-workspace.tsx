@@ -9,7 +9,7 @@ import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
 import { Archive, CheckCircle2, Eye, FileCheck2, Pencil, Play, Plus, SquareCheckBig, XCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
@@ -46,6 +46,7 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
   const [refreshKey, setRefreshKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(Boolean(canCreate && schedulingGroupId));
   const [saving, setSaving] = useState(false);
+  const creationRef = useRef<{ payload: string; key: string } | null>(null);
   const [detail, setDetail] = useState<Meeting | null>(null);
   const [deepLinkResolved, setDeepLinkResolved] = useState(false);
   const [edit, setEdit] = useState<Meeting | null>(null);
@@ -108,7 +109,13 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
     event.preventDefault();
     if (saving) return;
     setSaving(true);
-    try { await enterpriseV2Mutation(`/api/enterprise/${organizationId}/meetings`, "POST", meetingPayload(new FormData(event.currentTarget))); setCreateOpen(false); setPage(1); setRefreshKey((value) => value + 1); setMessage(enterpriseCoreT(locale, "meetings.meeting.scheduled")); }
+    try {
+      const payload = meetingPayload(new FormData(event.currentTarget));
+      const serialized = JSON.stringify(payload);
+      if (!creationRef.current || creationRef.current.payload !== serialized) creationRef.current = { payload: serialized, key: crypto.randomUUID() };
+      await enterpriseV2Mutation(`/api/enterprise/${organizationId}/meetings`, "POST", { ...payload, requestKey: creationRef.current.key });
+      creationRef.current = null;
+      setCreateOpen(false); setPage(1); setRefreshKey((value) => value + 1); setMessage(enterpriseCoreT(locale, "meetings.meeting.scheduled")); }
     catch (error) { setMessage(error instanceof Error ? error.message : "ACTION_FAILED"); }
     finally { setSaving(false); }
   }
@@ -174,7 +181,7 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
       <div className="mt-3 flex items-center justify-between border-t border-dtsc-border pt-3 text-sm text-dtsc-muted"><span>{enterpriseCoreT(locale, "common.page", { current: collection.pagination.page, total: collection.pagination.pageCount })}</span><div className="flex gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{enterpriseCoreT(locale, "common.previous")}</Button><Button variant="outline" disabled={page >= collection.pagination.pageCount} onClick={() => setPage((value) => value + 1)}>{enterpriseCoreT(locale, "common.next")}</Button></div></div>
     </ErpDesign2RegisterSection>
     {legacyRecords.length ? <ModuleSection title={enterpriseCoreT(locale, "meetings.historical.meetings")} description={enterpriseCoreT(locale, "meetings.legacy.meetings.and.minutes.records.remain.read.only")}><BusinessList ariaLabel={enterpriseCoreT(locale, "meetings.legacy.aria")}>{legacyRecords.map((record) => <BusinessListItem key={record.id} title={record.title} status={<StatusBadge>{enterpriseCoreT(locale, "tasks.historyBadge")}</StatusBadge>} meta={`${record.recordType} · ${statusLabel(locale, record.status)}`} description={record.description || formatEnterpriseDate(record.updatedAt, locale)} />)}</BusinessList></ModuleSection> : null}
-    <Dialog open={createOpen} onClose={() => setCreateOpen(false)} title={enterpriseCoreT(locale, "meetings.new.meeting")} presentation="editor" className="h-[94dvh] max-w-4xl"><EnterpriseMeetingForm locale={locale} members={members} departments={departments} organizationId={organizationId} initialGroupId={schedulingGroupId} submitting={saving} onSubmit={createMeeting} /></Dialog>
+    <Dialog open={createOpen} onClose={() => { if (!saving) { setCreateOpen(false); creationRef.current = null; } }} title={enterpriseCoreT(locale, "meetings.new.meeting")} presentation="editor" className="h-[94dvh] max-w-4xl"><EnterpriseMeetingForm locale={locale} members={members} departments={departments} organizationId={organizationId} initialGroupId={schedulingGroupId} submitting={saving} onSubmit={createMeeting} /></Dialog>
     <Dialog open={Boolean(edit)} onClose={() => setEdit(null)} title={enterpriseCoreT(locale, "meetings.edit.meeting")} presentation="editor" className="h-[94dvh] max-w-4xl">{edit ? <EnterpriseMeetingForm locale={locale} members={members} departments={departments} value={{ ...edit, participantIds: edit.participants.map((item) => item.userId) }} onSubmit={updateMeeting} /> : null}</Dialog>
     <Dialog open={Boolean(detail)} onClose={() => setDetail(null)} title={detail?.title || ""} presentation="editor" className="h-[94dvh] max-w-5xl">{detail ? <MeetingDetail organizationId={organizationId} currentUserId={currentUserId} meeting={detail} members={members} locale={locale} onDecision={() => setDecisionMeeting(detail)} onTask={(decision) => setTaskDecision({ meeting: detail, decision })} onChanged={() => setRefreshKey((value) => value + 1)} onResponse={(responseStatus, revision) => { setDetail((current) => current ? { ...current, revision, participants: current.participants.map((participant) => participant.userId === currentUserId ? { ...participant, responseStatus } : participant) } : current); setRefreshKey((value) => value + 1); }} /> : null}</Dialog>
     <Dialog open={Boolean(pendingAction)} onClose={() => { setPendingAction(null); setActionComment(""); setActionError(""); }} title={enterpriseCoreT(locale, "meetings.confirm.meeting.action")} presentation="editor" className="h-[94dvh] max-w-3xl"><div className="grid gap-4"><p className="text-sm text-dtsc-muted">{pendingAction ? meetingActionLabel(locale, pendingAction.action) : ""} · {pendingAction?.meeting.title}</p>{pendingAction && ["CANCEL", "ARCHIVE"].includes(pendingAction.action) ? <Field label={enterpriseCoreT(locale, "meetings.action.reason")}><textarea value={actionComment} onChange={(event) => { setActionComment(event.target.value); setActionError(""); }} minLength={3} required aria-invalid={Boolean(actionError)} className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm" /></Field> : null}{actionError ? <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">{actionError}</p> : null}<Button onClick={() => void runAction()} className="bg-dtsc-blue text-white">{enterpriseCoreT(locale, "common.confirm")}</Button></div></Dialog>

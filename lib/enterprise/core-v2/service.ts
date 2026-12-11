@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { createHash } from "node:crypto";
 import {
   APPROVAL_TARGET_TYPES,
   ENTERPRISE_CORE_V2_ENTITY_TYPES,
@@ -416,7 +417,8 @@ export async function createEnterpriseMeetingInTransaction(
   tx: TransactionClient,
   organizationId: string,
   actorUserId: string,
-  input: CreateEnterpriseMeetingInput
+  input: CreateEnterpriseMeetingInput,
+  creation?: { key: string; hash: string },
 ) {
   await requireActiveMember(tx, organizationId, actorUserId);
   await requireDepartment(tx, organizationId, input.departmentId);
@@ -442,6 +444,8 @@ export async function createEnterpriseMeetingInTransaction(
       agenda: nullable(input.agenda),
       organizerUserId: actorUserId,
       collaborationGroupId,
+      creationRequestKey: creation?.key,
+      creationRequestHash: creation?.hash,
       startAt: input.startAt,
       endAt: input.endAt,
       status: "SCHEDULED",
@@ -492,8 +496,22 @@ export async function createEnterpriseMeetingInTransaction(
   return meeting;
 }
 
-export async function createEnterpriseMeeting(organizationId: string, actorUserId: string, input: CreateEnterpriseMeetingInput) {
-  return prisma.$transaction((tx) => createEnterpriseMeetingInTransaction(tx, organizationId, actorUserId, input));
+export async function createEnterpriseMeeting(organizationId: string, actorUserId: string, input: CreateEnterpriseMeetingInput, requestKey?: string) {
+  return prisma.$transaction(async (tx) => {
+    if (!requestKey) return { meeting: await createEnterpriseMeetingInTransaction(tx, organizationId, actorUserId, input), replayed: false };
+    // Serialize same-actor creation retries on the active organization membership.
+    // A request key is scoped to tenant and actor, and bound to the exact input.
+    const members = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "OrganizationMember" WHERE "organizationId" = ${organizationId} AND "userId" = ${actorUserId} AND "status" = 'ACTIVE' AND "removedAt" IS NULL FOR UPDATE`;
+    if (!members.length) throw new EnterpriseCoreV2Error("Votre accès à l’entreprise n’est plus actif.", 403, "MEETING_GROUP_FORBIDDEN");
+    const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+    const existing = await tx.enterpriseMeeting.findFirst({ where: { organizationId, organizerUserId: actorUserId, creationRequestKey: requestKey }, include: { participants: true, decisions: true } });
+    if (existing) {
+      if (existing.creationRequestHash !== hash) throw new EnterpriseCoreV2Error("Cette référence de création est déjà liée à une autre demande.", 409, "MEETING_REQUEST_CONFLICT");
+      if (existing.archivedAt) throw new EnterpriseCoreV2Error("Cette réunion a été archivée.", 409, "MEETING_NOT_EDITABLE");
+      return { meeting: existing, replayed: true };
+    }
+    return { meeting: await createEnterpriseMeetingInTransaction(tx, organizationId, actorUserId, input, { key: requestKey, hash }), replayed: false };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
 export async function transitionEnterpriseTask({

@@ -7,12 +7,13 @@ const url = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
 if (process.env.CI !== "true" || !["localhost", "127.0.0.1"].includes(url.hostname) || url.pathname !== "/dtsc_quality_test") throw Error("Disposable Quality PostgreSQL only");
 const prisma = new PrismaClient();
 const load = workflowTestLoader({ "@/lib/prisma": { prisma } });
+const { createEnterpriseMeeting } = load("@/lib/enterprise/core-v2/service");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
 const tag = randomUUID();
 const users = [];
-let org, group, meeting;
+let org, group, meeting, replayMeetingId, replayGroupId;
 try {
   const now = new Date();
   const interval = { startAt: new Date(now.getTime() - 1000), endAt: new Date(now.getTime() + 600000), status: "SCHEDULED", archivedAt: null };
@@ -34,6 +35,14 @@ try {
     await prisma.organizationMember.create({ data: { organizationId: org.id, userId: user.id, role: "OWNER", status: "ACTIVE" } });
   }
   const [host, guest, outsider] = users;
+  const creationInput = { title: "QA creation replay", startAt: interval.startAt, endAt: interval.endAt, locationMode: "PHYSICAL", physicalLocation: "QA room", newGroupName: "QA replay group", participants: [] };
+  const creationKey = randomUUID();
+  const created = await Promise.all([createEnterpriseMeeting(org.id, host.id, creationInput, creationKey), createEnterpriseMeeting(org.id, host.id, creationInput, creationKey)]);
+  replayMeetingId = created[0].meeting.id; replayGroupId = created[0].meeting.collaborationGroupId;
+  assert.equal(created[0].meeting.id, created[1].meeting.id);
+  assert.equal(created.filter((row) => row.replayed).length, 1);
+  assert.equal(await prisma.collaborationGroup.count({ where: { organizationId: org.id, name: creationInput.newGroupName } }), 1);
+  await assert.rejects(createEnterpriseMeeting(org.id, host.id, { ...creationInput, title: "Changed input" }, creationKey), (error) => error?.code === "MEETING_REQUEST_CONFLICT");
   group = await prisma.collaborationGroup.create({ data: { name: "QA room", ownerId: host.id, organizationId: org.id, contextType: "ORGANIZATION", groupType: "PROJECT", members: { create: users.map((user, i) => ({ userId: user.id, role: i === 0 ? "OWNER" : "MEMBER", status: "ACTIVE" })) } } });
   meeting = await prisma.enterpriseMeeting.create({ data: { organizationId: org.id, title: "QA native room", organizerUserId: host.id, collaborationGroupId: group.id, conferenceMode: "DTSC_VIDEO", locationMode: "ONLINE", ...interval, participants: { create: { organizationId: org.id, userId: guest.id, responseStatus: "ACCEPTED" } } } });
   const args = (userId) => ({ organizationId: org.id, meetingId: meeting.id, session: { activeContext: "ORGANIZATION", activeOrganizationId: org.id, userId } });
@@ -65,6 +74,8 @@ try {
 } finally {
   if (group) await prisma.collaborationGroup.deleteMany({ where: { id: group.id } });
   if (meeting) { await prisma.enterpriseMeetingMinutesVersion.deleteMany({ where: { meetingId: meeting.id } }); await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: meeting.id } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: meeting.id } }); }
+  if (replayMeetingId) { await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: replayMeetingId } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: replayMeetingId } }); }
+  if (replayGroupId) await prisma.collaborationGroup.deleteMany({ where: { id: replayGroupId } });
   if (org) await prisma.organization.deleteMany({ where: { id: org.id } });
   if (users.length) await prisma.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } });
   await prisma.$disconnect();

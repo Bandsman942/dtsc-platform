@@ -111,6 +111,7 @@ const meetingParticipantSchema = z.object({
 });
 
 const enterpriseMeetingCreateBase = z.object({
+  requestKey: z.string().uuid().optional(),
   collaborationGroupId: optionalId,
   newGroupName: optionalText(120),
   title: z.string().trim().min(3).max(180),
