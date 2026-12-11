@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 28 candidat)
+
+- Contexte IA par lien exact, métadonnées de documents liées opt-in et confidentialité ; tests ciblés, CI requise.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 27 candidat)
 
 - Documents ERP contextuels, prédicat de détail partagé et ACL réunion lors de la création de lien ; QA de confidentialité, CI à certifier.

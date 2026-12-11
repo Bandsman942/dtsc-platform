@@ -142,3 +142,7 @@ ERP_MEETINGS_READ inclut les tâches de suivi liées à une réunion visible uni
 ### #1270 — recherche contextuelle explicite
 
 search (3–160 caractères) filtre littéralement le titre des réunions autorisées, sans filtrer sur la période glissante. En cas d'ambiguïté, les détails ne sont pas collectés. includeWrittenExchanges exige search et une seule correspondance ; au plus huit commentaires opérationnels INTERNAL non supprimés, et aucune conversation générale du groupe, note privée ou brouillon. Provenance et liens du registre autorisé ; le modèle ne doit pas assimiler un commentaire à une décision adoptée. Pas de mutation ou nouvel entitlement.
+
+### #1270 — accès contextuel par lien exact (candidat)
+
+ERP_MEETINGS_READ : choisir search ou meetingLink (lien relatif canonique retourné par le registre). includeWrittenExchanges et includeLinkedDocuments exigent un contexte explicite ; si plusieurs titres, aucune collecte de détail avant sélection. Documents : métadonnées de huit documents actifs accessibles au plus, ACL de détail et droit DOCUMENTS, liens sources, liste non exhaustive. Aucune lecture de fichier, aucun stockage signé, aucune mutation. QA isolée et CI requises.

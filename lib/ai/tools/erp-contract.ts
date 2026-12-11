@@ -1,3 +1,4 @@
+import { MEETING_SOURCE_LINK_PATTERN, meetingIdFromCoordinationLink } from "@/lib/standard-work-coordination/deep-links";
 import { z } from "zod";
 import type { AiToolDefinition } from "@/lib/ai/tool-registry";
 import { assistantCodesForErpModule } from "@/lib/ai/tools/erp-assistant-policy";
@@ -11,7 +12,7 @@ export const ERP_AI_READ_SPECS = [
   { code: "ERP_TASKS_READ", moduleCode: "TASKS_OPERATIONS", label: "Tâches & opérations", description: "Lire les tâches et opérations récentes autorisées de l’entreprise." },
   { code: "ERP_REQUESTS_READ", moduleCode: "INTERNAL_REQUESTS", label: "Demandes internes", description: "Lire les demandes internes récentes et leurs statuts." },
   { code: "ERP_APPROVALS_READ", moduleCode: "VALIDATIONS", label: "Validations", description: "Lire les validations et décisions récentes autorisées." },
-  { code: "ERP_MEETINGS_READ", moduleCode: "MEETINGS", label: "Réunions", description: "Lire les réunions récentes, les comptes rendus publiés et les prochaines réunions autorisées avec ordre du jour et état agrégé des invitations. Aide à préparer une réunion et suivre les tâches liées autorisées par le module Tâches, avec leur état et échéance ; un résultat partiel ou non autorisé ne prouve pas l’absence de tâches. Pour une réunion précise, utiliser search (titre littéral, hors période glissante) ; includeWrittenExchanges uniquement sur demande explicite de synthèse des commentaires opérationnels, jamais le chat général, ni les notes privées. Si plusieurs résultats, demander de préciser. Pour une réunion unique, lire aussi les demandes et validations liées seulement si les droits de leurs modules et objets le permettent ; une liste partielle ne prouve pas l’absence de validation. Les suggestions de compte rendu et décisions ne sont pas des décisions adoptées. Aucune modification de données." },
+  { code: "ERP_MEETINGS_READ", moduleCode: "MEETINGS", label: "Réunions", description: "Lire les réunions récentes, les comptes rendus publiés et les prochaines réunions autorisées avec ordre du jour et état agrégé des invitations. Aide à préparer une réunion et suivre les tâches liées autorisées par le module Tâches, avec leur état et échéance ; un résultat partiel ou non autorisé ne prouve pas l’absence de tâches. Pour une réunion précise, utiliser search (titre littéral, hors période glissante) ou meetingLink (lien interne exact retourné par une recherche précédente ou fourni par l’utilisateur, jamais inventé), sans les combiner ; includeWrittenExchanges uniquement sur demande explicite de synthèse des commentaires opérationnels, jamais le chat général, ni les notes privées. Si plusieurs résultats, demander de choisir le lien exact. includeLinkedDocuments uniquement sur demande explicite : métadonnées autorisées et liens vers Documents, jamais contenu de fichier ni chemin de stockage ; liste non exhaustive. Pour une réunion unique, lire aussi les demandes et validations liées seulement si les droits de leurs modules et objets le permettent ; une liste partielle ne prouve pas l’absence de validation. Les suggestions de compte rendu et décisions ne sont pas des décisions adoptées. Aucune modification de données." },
   { code: "ERP_WORKFLOWS_READ", moduleCode: "WORKFLOWS", label: "Workflows", description: "Lire les workflows actifs et leurs exécutions récentes." },
   { code: "ERP_PROCUREMENT_READ", moduleCode: "SUPPLIERS_PURCHASES", label: "Fournisseurs & achats", description: "Lire les fournisseurs et achats autorisés, avec montants, devises et statuts utiles." },
   { code: "ERP_DOCUMENTS_READ", moduleCode: "DOCUMENTS", label: "Documents", description: "Lire les métadonnées métier des documents autorisés, sans exposer les chemins de stockage." },
@@ -45,7 +46,13 @@ const inputSchema = z.object({
   limit: z.number().int().min(1).max(25).optional(),
 }).strict();
 
-const meetingReadInputSchema = inputSchema.extend({ search: z.string().trim().min(3).max(160).optional(), includeWrittenExchanges: z.boolean().optional() }).refine(value => !value.includeWrittenExchanges || Boolean(value.search), "Written exchanges require an explicit meeting search.");
+const meetingReadInputSchema = inputSchema.extend({
+  search: z.string().trim().min(3).max(160).optional(),
+  meetingLink: z.string().max(200).refine(value => Boolean(meetingIdFromCoordinationLink(value)), "Invalid canonical meeting link.").optional(),
+  includeWrittenExchanges: z.boolean().optional(),
+  includeLinkedDocuments: z.boolean().optional(),
+}).refine(value => !(value.search && value.meetingLink), "Choose a title or an exact meeting link, not both.")
+  .refine(value => !(value.includeWrittenExchanges || value.includeLinkedDocuments) || Boolean(value.search || value.meetingLink), "Written exchanges require an explicit meeting search or link; linked documents require the same context.");
 const hrAggregateInputSchema = z.object({}).strict();
 const analyticsInputSchema = inputSchema.extend({
   currencyCode: z.string().regex(/^[A-Z]{3}$/).optional(),
@@ -95,7 +102,7 @@ const INPUT_JSON_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-const MEETING_INPUT_JSON_SCHEMA = { ...INPUT_JSON_SCHEMA, properties: { ...INPUT_JSON_SCHEMA.properties, search: { type: "string", minLength: 3, maxLength: 160, description: "Literal meeting title, across the authorized register. Narrow to one result before requesting written exchanges." }, includeWrittenExchanges: { type: "boolean", description: "Explicitly request written operational comments for a single matching meeting; requires search. No group chat or personal notes." } } } as const;
+const MEETING_INPUT_JSON_SCHEMA = { ...INPUT_JSON_SCHEMA, properties: { ...INPUT_JSON_SCHEMA.properties, search: { type: "string", minLength: 3, maxLength: 160, description: "Literal meeting title, across the authorized register. Narrow to one result before requesting written exchanges." }, meetingLink: { type: "string", pattern: MEETING_SOURCE_LINK_PATTERN.source, maxLength: 200, description: "Exact canonical relative link from an authorized source; mutually exclusive with search." }, includeWrittenExchanges: { type: "boolean", description: "Explicitly request written operational comments for a single matching meeting; requires search or meetingLink. No group chat or personal notes." }, includeLinkedDocuments: { type: "boolean", description: "Explicitly request authorized linked document metadata only, never file contents. Requires search or meetingLink; results are not exhaustive." } } } as const;
 
 const ANALYTICS_INPUT_JSON_SCHEMA = {
   ...INPUT_JSON_SCHEMA,

@@ -1,3 +1,5 @@
+> **#1270 — point 28 candidat** : contexte IA par lien de réunion exact et documents liés sur demande avec ACL distincte ; lecture seule, pas de notes privées ou fichiers. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
+
 > **#1270 — point 27 candidat** : documents ERP actifs liés à la réunion, double contrôle de visibilité et liens profonds ; aucun contenu, stockage ou jeton exposé. Studio encore à intégrer. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
 
 > **#1270 — point 26 candidat** : demande de parole éphémère dans la salle autorisée et microphone audio synchronisé sur la piste réelle. Aucun droit média supplémentaire, historique, IA ou activation production ; QA statique et recette fournisseur distinctes. Voir `docs/MEETINGS_COLLABORATION_1270.md`.

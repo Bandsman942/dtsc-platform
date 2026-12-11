@@ -162,7 +162,9 @@ check(!meetingsReader.includes("map(action => action.taskId)"), "AI meeting read
 const meetingContext = read("lib/enterprise/core-v2/meeting-ai-context.ts");
 includesAll(meetingContext, ["enterpriseMeetingVisibilityWhere", "rows.length !== 1", 'entityType: "EnterpriseMeeting"', 'visibility: "INTERNAL"', "deletedAt: null", 'status: "PUBLISHED"', "sourceLink", "draftSuggestionsOnly"], "Explicit meeting context");
 check(!meetingContext.includes("enterpriseMeetingPrivateNote") && !meetingContext.includes("collaborationGroupMessage") && !meetingContext.includes("minutes: true"), "Meeting context must not project private notes, broad group chat or legacy draft content");
-includesAll(contract, ["meetingReadInputSchema", "MEETING_INPUT_JSON_SCHEMA", "Written exchanges require an explicit meeting search"], "Meeting search schema");
+includesAll(contract, ["meetingReadInputSchema", "MEETING_INPUT_JSON_SCHEMA", "Written exchanges require an explicit meeting search", "meetingLink", "meetingIdFromCoordinationLink", "includeLinkedDocuments"], "Meeting search schema");
+includesAll(meetingContext, ["meetingIdFromCoordinationLink", "loadVisibleMeetingDocuments", "scope.documentAccess?.canRead", "linkedDocumentsNonExhaustive"], "Meeting exact link and document ACL");
+includesAll(meetingsReader, ["args.meetingLink", "getEnterpriseProcurementAccess", "documentAccess?.canManage"], "Meeting document context authorization");
 
 if (failures.length) {
   console.error("[hotfix-556] FAILED");
