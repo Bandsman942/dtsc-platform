@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { canMutateOwnedObject, enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
+import { canMutateOwnedObject, enterpriseMeetingVisibilityWhere, enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 
@@ -29,17 +29,17 @@ export async function getMeetingCoordinationContext(args: { session: SessionPayl
     include: { participants: true },
   });
   if (!meeting) return null;
-  const canMutate = canMutateOwnedObject({ canManage: access.canManage, userId: args.session.userId, relatedUserIds: [meeting.organizerUserId] });
+  const canMutate = access.canWrite && canMutateOwnedObject({ canManage: access.canManage, userId: args.session.userId, relatedUserIds: [meeting.organizerUserId] });
   return { access, meeting, canMutate };
 }
 
-export async function loadMeetingCoordination(organizationId: string, meetingId: string, includeDrafts = false) {
+export async function loadMeetingCoordination(organizationId: string, meetingId: string, viewer: { userId: string; canSeeAll: boolean; includeDrafts: boolean }) {
   const meeting = await prisma.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, archivedAt: null }, include: { participants: true } });
   if (!meeting) throw new MeetingCoordinationError("NOT_FOUND", 404, "Réunion introuvable.");
   const userIds = [...new Set([meeting.organizerUserId, ...meeting.participants.map((participant) => participant.userId)])];
   const [agendaItems, minutesVersions, actions, conflicts] = await Promise.all([
     prisma.enterpriseMeetingAgendaItem.findMany({ where: { organizationId, meetingId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 300 }),
-    prisma.enterpriseMeetingMinutesVersion.findMany({ where: { organizationId, meetingId, ...(includeDrafts ? {} : { status: "PUBLISHED", publishedAt: { not: null } }) }, orderBy: { versionNumber: "desc" }, take: 100 }),
+    prisma.enterpriseMeetingMinutesVersion.findMany({ where: { organizationId, meetingId, ...(viewer.includeDrafts ? {} : { status: "PUBLISHED", publishedAt: { not: null } }) }, orderBy: { versionNumber: "desc" }, take: 100 }),
     prisma.enterpriseMeetingAction.findMany({ where: { organizationId, meetingId }, orderBy: { createdAt: "desc" }, take: 300 }),
     prisma.enterpriseMeeting.findMany({
       where: {
@@ -49,7 +49,7 @@ export async function loadMeetingCoordination(organizationId: string, meetingId:
         status: { not: "CANCELLED" },
         startAt: { lt: meeting.endAt },
         endAt: { gt: meeting.startAt },
-        OR: [{ organizerUserId: { in: userIds } }, { participants: { some: { userId: { in: userIds }, responseStatus: { not: "DECLINED" } } } }],
+        AND: [enterpriseMeetingVisibilityWhere({ organizationId, userId: viewer.userId, canSeeAll: viewer.canSeeAll }), { OR: [{ organizerUserId: { in: userIds } }, { participants: { some: { userId: { in: userIds }, responseStatus: { not: "DECLINED" } } } }] }],
       },
       select: { id: true, title: true, startAt: true, endAt: true, organizerUserId: true, participants: { select: { userId: true } } },
       orderBy: { startAt: "asc" },
@@ -80,9 +80,11 @@ export function meetingCoordinationCapabilities(status: string, canMutate: boole
   };
 }
 
-export async function applyMeetingCoordinationAction(args: { organizationId: string; meetingId: string; actorUserId: string; payload: MeetingCoordinationPayload }) {
+export async function applyMeetingCoordinationAction(args: { organizationId: string; meetingId: string; actorUserId: string; payload: MeetingCoordinationPayload; taskCanSeeAll?: boolean; allowTaskLink?: boolean }) {
   const { organizationId, meetingId, actorUserId, payload } = args;
   return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "EnterpriseMeeting" WHERE "organizationId" = ${organizationId} AND "id" = ${meetingId} FOR UPDATE`;
+    if (!locked.length) throw new MeetingCoordinationError("NOT_FOUND", 404, "Réunion introuvable.");
     const meeting = await tx.enterpriseMeeting.findFirst({ where: { id: meetingId, organizationId, archivedAt: null }, include: { participants: true } });
     if (!meeting) throw new MeetingCoordinationError("NOT_FOUND", 404, "Réunion introuvable.");
     assertMeetingCoordinationState(meeting.status, payload);
@@ -111,18 +113,21 @@ export async function applyMeetingCoordinationAction(args: { organizationId: str
     }
     if (payload.action === "SAVE_MINUTES") {
       const participants = new Set([meeting.organizerUserId, ...meeting.participants.map((participant) => participant.userId)]);
-      const attendeeIds = [...new Set(payload.attendeeUserIds)];
-      const absentIds = [...new Set(payload.absentUserIds)];
+      const attendeeIds = [...new Set(payload.attendeeUserIds)].sort();
+      const absentIds = [...new Set(payload.absentUserIds)].sort();
       if (attendeeIds.some((id) => !participants.has(id)) || absentIds.some((id) => !participants.has(id))) throw new MeetingCoordinationError("INVALID_ATTENDEE", 400, "Les présences doivent correspondre aux participants de la réunion.");
       if (attendeeIds.some((id) => absentIds.includes(id))) throw new MeetingCoordinationError("ATTENDANCE_CONFLICT", 400, "Un participant ne peut pas être présent et absent simultanément.");
       const latest = await tx.enterpriseMeetingMinutesVersion.findFirst({ where: { organizationId, meetingId }, orderBy: { versionNumber: "desc" } });
+      const sameIds = (stored: Prisma.JsonValue | null, ids: string[]) => Array.isArray(stored) && JSON.stringify([...stored].sort()) === JSON.stringify(ids);
+      if (latest && latest.createdByUserId === actorUserId && latest.status === (payload.publish ? "PUBLISHED" : "DRAFT") && (!payload.publish || latest.publishedAt) && latest.content === payload.content && sameIds(latest.attendeeUserIds, attendeeIds) && sameIds(latest.absentUserIds, absentIds)) return { version: latest, replayed: true };
       const version = await tx.enterpriseMeetingMinutesVersion.create({ data: { organizationId, meetingId, versionNumber: (latest?.versionNumber || 0) + 1, content: payload.content, attendeeUserIds: attendeeIds, absentUserIds: absentIds, status: payload.publish ? "PUBLISHED" : "DRAFT", createdByUserId: actorUserId, publishedByUserId: payload.publish ? actorUserId : null, publishedAt: payload.publish ? new Date() : null } });
       await tx.enterpriseMeeting.update({ where: { id: meetingId }, data: { ...(payload.publish ? { minutes: payload.content } : {}), revision: { increment: 1 } } });
       await addEvent(tx, organizationId, meetingId, actorUserId, payload.publish ? "MEETING_MINUTES_PUBLISHED" : "MEETING_MINUTES_VERSION_SAVED", payload.publish ? `Compte rendu publié en version ${version.versionNumber}.` : `Brouillon du compte rendu enregistré en version ${version.versionNumber}.`);
-      return { version };
+      return { version, replayed: false };
     }
     if (payload.action === "LINK_TASK") {
-      const task = await tx.enterpriseTask.findFirst({ where: { id: payload.taskId, organizationId, archivedAt: null }, select: { id: true, title: true } });
+      if (!args.allowTaskLink) throw new MeetingCoordinationError("TASK_ACCESS_DENIED", 403, "Accès aux tâches requis.");
+      const task = await tx.enterpriseTask.findFirst({ where: { id: payload.taskId, ...enterpriseTaskVisibilityWhere({ organizationId, userId: actorUserId, canSeeAll: args.taskCanSeeAll === true }) }, select: { id: true, title: true } });
       if (!task) throw new MeetingCoordinationError("TASK_NOT_FOUND", 404, "Tâche de suivi introuvable.");
       if (payload.agendaItemId) {
         const agenda = await tx.enterpriseMeetingAgendaItem.findFirst({ where: { id: payload.agendaItemId, organizationId, meetingId }, select: { id: true } });

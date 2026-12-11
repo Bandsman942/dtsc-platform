@@ -8,6 +8,7 @@ if (process.env.CI !== "true" || !["localhost", "127.0.0.1"].includes(url.hostna
 const prisma = new PrismaClient();
 const load = workflowTestLoader({ "@/lib/prisma": { prisma } });
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
+const { applyMeetingCoordinationAction, loadMeetingCoordination } = load("@/lib/standard-work-coordination/meeting-coordination");
 const { nativeMeetingWindowOpen, nativeMeetingCallType, isSafeExternalMeetingLink } = load("@/lib/enterprise/core-v2/meeting-conference");
 const tag = randomUUID();
 const users = [];
@@ -50,10 +51,20 @@ try {
   await assert.rejects(reserve(args(guest.id)), code("MEETING_ROOM_FORBIDDEN"));
   await prisma.enterpriseMeeting.update({ where: { id: meeting.id }, data: { status: "CANCELLED" } });
   await assert.rejects(reserve(args(host.id)), code("MEETING_NOT_OPEN"));
-  console.log("QA #1270: native room scheduling, tenant/invite gates, host, concurrency and no synthetic attendance passed.");
+  await prisma.enterpriseMeeting.update({ where: { id: meeting.id }, data: { status: "COMPLETED" } });
+  const publish = { organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, payload: { action: "SAVE_MINUTES", content: "Published QA meeting report", attendeeUserIds: [host.id], absentUserIds: [], publish: true } };
+  const publications = await Promise.all([applyMeetingCoordinationAction(publish), applyMeetingCoordinationAction(publish)]);
+  assert.equal(publications[0].version.id, publications[1].version.id);
+  assert.equal(publications.filter((result) => result.replayed).length, 1);
+  await applyMeetingCoordinationAction({ ...publish, payload: { ...publish.payload, content: "Unpublished QA revision", publish: false } });
+  const participantView = await loadMeetingCoordination(org.id, meeting.id, { userId: guest.id, canSeeAll: false, includeDrafts: false });
+  assert.equal(participantView.minutesVersions.length, 1);
+  assert.equal(participantView.minutesVersions[0].content, publish.payload.content);
+  assert.equal((await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).minutes, publish.payload.content);
+  console.log("QA #1270: native room scheduling, tenant/invite gates, host, concurrency, no synthetic attendance and publication replay passed.");
 } finally {
   if (group) await prisma.collaborationGroup.deleteMany({ where: { id: group.id } });
-  if (meeting) await prisma.enterpriseMeeting.deleteMany({ where: { id: meeting.id } });
+  if (meeting) { await prisma.enterpriseMeetingMinutesVersion.deleteMany({ where: { meetingId: meeting.id } }); await prisma.enterpriseOperationalEvent.deleteMany({ where: { organizationId: org.id, entityId: meeting.id } }); await prisma.enterpriseMeeting.deleteMany({ where: { id: meeting.id } }); }
   if (org) await prisma.organization.deleteMany({ where: { id: org.id } });
   if (users.length) await prisma.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } });
   await prisma.$disconnect();
