@@ -493,5 +493,18 @@
   "meetings.ai.prompt.agenda": "Utilise ERP_MEETINGS_READ avec meetingLink {{link}}. Propose un ordre du jour à partir des sources autorisées, distingue les faits des suggestions et cite les liens sources. Ne modifie rien.",
   "meetings.ai.prompt.minutes": "Utilise ERP_MEETINGS_READ avec meetingLink {{link}}. Prépare un projet de compte rendu à partir de l’ordre du jour, des décisions et de la dernière version publiée autorisés ; signale les données manquantes. Ne lis pas de notes privées et ne publie rien.",
   "meetings.ai.prompt.followUp": "Utilise ERP_MEETINGS_READ avec meetingLink {{link}}. Présente les actions, demandes et validations liées autorisées, les échéances et les points à vérifier. Distingue les données partielles et les suggestions. Ne crée ni ne modifie rien.",
-  "meetings.ai.prompt.exchanges": "Utilise ERP_MEETINGS_READ avec meetingLink {{link}} et includeWrittenExchanges=true. Synthétise les commentaires opérationnels écrits autorisés, distingue observations et décisions adoptées ; cite les sources. Ne lis pas le chat général ni les notes privées et ne modifie rien."
+  "meetings.ai.prompt.exchanges": "Utilise ERP_MEETINGS_READ avec meetingLink {{link}} et includeWrittenExchanges=true. Synthétise les commentaires opérationnels écrits autorisés, distingue observations et décisions adoptées ; cite les sources. Ne lis pas le chat général ni les notes privées et ne modifie rien.",
+  "meetings.studio.title": "Références Studio personnelles",
+  "meetings.studio.help": "Associez une version enregistrée de votre Studio privé. Le lien ne donne aucun accès aux autres participants et ne publie rien. L’accès est revérifié à chaque ouverture.",
+  "meetings.studio.open": "Afficher mes références",
+  "meetings.studio.close": "Masquer mes références",
+  "meetings.studio.refresh": "Actualiser",
+  "meetings.studio.choose": "Choisir une version enregistrée",
+  "meetings.studio.link": "Associer cette version",
+  "meetings.studio.unlink": "Retirer le lien",
+  "meetings.studio.preview": "Lire cette version",
+  "meetings.studio.empty": "Aucune référence personnelle.",
+  "meetings.studio.partial": "Les 50 versions récentes sont proposées.",
+  "meetings.studio.error": "Références indisponibles. Actualisez pour vérifier les droits et les sources.",
+  "meetings.studio.loading": "Chargement des références…"
 }

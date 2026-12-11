@@ -124,6 +124,10 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("lib/enterprise/core-v2/meeting-studio-references.ts", ["FOR UPDATE","personalMessageId:null","conversation:{organizationId,userId,deletedAt:null","artifactVersion:source","MEETING_STUDIO_VERSION_NOT_FOUND","take:51"]);
+  requireText("lib/enterprise/core-v2/meeting-studio-http.ts",["isSameOriginRequest","rateLimit","private, no-store"]);
+  requireText("components/enterprise/core-v2/meeting-studio-references-panel.tsx",["data-meeting-studio-references","artifactVersionId","preview.content","AbortController"]);
+  requireText("scripts/qa-meetings-native-room-1270.mjs",["Private studio v1","Exact first revision","MEETING_STUDIO_VERSION_NOT_FOUND"]);
   requireText("lib/enterprise/meeting-assistant-context.ts", ["authorizedMeetingAssistantLink", "enterpriseMeetingVisibilityWhere", "enterpriseAiReadToolsEnabled", "allowReadTools", 'moduleCode:"MEETINGS"', 'moduleCode:"AI_ASSISTANT"']);
   requireText("app/enterprise-modules/[moduleCode]/page.tsx", ["authorizedMeetingAssistantLink(session,organizationId,meetingContext)", "meetingContextLink={meetingContextLink}"]);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ["data-meeting-ai-context", "canUseMeetingAssistant", "meetingAssistantDeepLink(meetingId)"]);

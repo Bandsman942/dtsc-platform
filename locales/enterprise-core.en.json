@@ -493,5 +493,18 @@
   "meetings.ai.prompt.agenda": "Use ERP_MEETINGS_READ with meetingLink {{link}}. Propose an agenda based on authorized sources, distinguish facts from suggestions, and cite source links. Do not modify anything.",
   "meetings.ai.prompt.minutes": "Use ERP_MEETINGS_READ with meetingLink {{link}}. Draft minutes from the authorized agenda, decisions and latest published version; identify missing information. Do not read private notes or publish anything.",
   "meetings.ai.prompt.followUp": "Use ERP_MEETINGS_READ with meetingLink {{link}}. Present authorized linked tasks, requests and approvals, deadlines and items to verify. Distinguish partial data and suggestions. Do not create or modify anything.",
-  "meetings.ai.prompt.exchanges": "Use ERP_MEETINGS_READ with meetingLink {{link}} and includeWrittenExchanges=true. Summarize authorized written operational comments, distinguish observations from adopted decisions, and cite sources. Do not read general group chat or private notes or modify anything."
+  "meetings.ai.prompt.exchanges": "Use ERP_MEETINGS_READ with meetingLink {{link}} and includeWrittenExchanges=true. Summarize authorized written operational comments, distinguish observations from adopted decisions, and cite sources. Do not read general group chat or private notes or modify anything.",
+  "meetings.studio.title": "Private Studio references",
+  "meetings.studio.help": "Link a saved revision from your private Studio. This grants no access to other attendees and publishes nothing. Access is rechecked on every opening.",
+  "meetings.studio.open": "Show my references",
+  "meetings.studio.close": "Hide my references",
+  "meetings.studio.refresh": "Refresh",
+  "meetings.studio.choose": "Choose a saved revision",
+  "meetings.studio.link": "Link this revision",
+  "meetings.studio.unlink": "Remove reference",
+  "meetings.studio.preview": "Read this revision",
+  "meetings.studio.empty": "No private references.",
+  "meetings.studio.partial": "Showing the 50 most recent revisions.",
+  "meetings.studio.error": "References unavailable. Refresh to check access and sources.",
+  "meetings.studio.loading": "Loading references…"
 }

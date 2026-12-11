@@ -126,6 +126,7 @@ model EnterpriseMeeting {
   decisions        EnterpriseMeetingDecision[]
   lobbyEntries     EnterpriseMeetingLobbyEntry[]
   privateNotes     EnterpriseMeetingPrivateNote[]
+  studioReferences EnterpriseMeetingStudioReference[]
 
   @@unique([organizationId, organizerUserId, creationRequestKey], map: "EnterpriseMeeting_create_request_key")
   @@unique([organizationId, recurrenceSeriesId, recurrenceIndex], map: "EnterpriseMeeting_series_occurrence_key")

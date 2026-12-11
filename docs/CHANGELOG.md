@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 30 candidat)
+
+- Références privées Studio à une version enregistrée, accès revérifié et aperçu explicite sans copie ou partage ; migration additive, QA et recette requises.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 29 candidat)
 
 - Correction de la fixture CI d'invitation ; passerelle IA contextualisée avec droits et demandes explicites, contrôle média au retour/reconnexion. Aucun envoi ou publication automatique, aucune activation production ; CI et recette requises.

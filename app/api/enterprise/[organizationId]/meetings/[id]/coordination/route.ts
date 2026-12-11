@@ -1,4 +1,5 @@
 import { canOfferMeetingAssistant } from "@/lib/enterprise/meeting-assistant-context";
+import { handleMeetingStudio } from "@/lib/enterprise/core-v2/meeting-studio-http";
 import { handlePrivateMeetingNote } from "@/lib/enterprise/core-v2/meeting-private-note-http";
 import { NextResponse } from "next/server";
 import { artifactDocxEntries } from "@/lib/ai/assistant-artifact-contract";
@@ -34,6 +35,7 @@ async function authorizedGroupSurface(req: Request, session: SessionPayload, org
 
 export async function GET(req: Request, { params }: Params) {
   const surface = new URL(req.url).searchParams;
+  if (surface.has("studio")) return handleMeetingStudio(req,{params},false);
   if (surface.has("privateNote")) {
     if (surface.get("privateNote") !== "1" || surface.has("export")) return NextResponse.json({ error: "INVALID_NOTE" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
     return handlePrivateMeetingNote(req, { params }, false);
@@ -89,6 +91,7 @@ export async function GET(req: Request, { params }: Params) {
 
 export async function POST(req: Request, { params }: Params) {
   const surface = new URL(req.url).searchParams;
+  if (surface.has("studio")) return handleMeetingStudio(req,{params},true);
   if (surface.has("privateNote")) {
     if (surface.get("privateNote") !== "1" || surface.has("export")) return NextResponse.json({ error: "INVALID_NOTE" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
     return handlePrivateMeetingNote(req, { params }, true);
