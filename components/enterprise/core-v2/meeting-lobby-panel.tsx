@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
 import type { EnterpriseChoice } from "@/components/enterprise/core-v2/erp-v2-ui";
 
-type Lobby = { host: boolean; status: "WAITING" | "ADMITTED" | "DENIED" | "CLOSED" | "NOT_REQUESTED"; queue: Array<{ userId: string; status: string; requestedAt: string }>; mediaEnabled: false };
+type Lobby = { host: boolean; canModerate: boolean; status: "WAITING" | "ADMITTED" | "DENIED" | "CLOSED" | "NOT_REQUESTED"; queue: Array<{ userId: string; status: string; requestedAt: string }>; mediaEnabled: false };
 type Command = { action: "OPEN_OR_REQUEST" | "STATUS" } | { action: "ADMIT" | "DENY"; targetUserId: string };
 export function MeetingLobbyPanel({ organizationId, meetingId, conferenceMode, members, locale }: { organizationId: string; meetingId: string; conferenceMode: string; members: EnterpriseChoice[]; locale?: string | null }) {
   const [lobby, setLobby] = useState<Lobby | null>(null);
@@ -35,7 +35,7 @@ export function MeetingLobbyPanel({ organizationId, meetingId, conferenceMode, m
       <Button disabled={busy} type="button" variant="outline" onClick={() => void command({ action: "STATUS" })}><RefreshCw className="h-4 w-4" />{t("refresh")}</Button>
     </div>
     <MeetingDevicePreview key={conferenceMode} videoMode={conferenceMode === "DTSC_VIDEO"} locale={locale} />
-    {lobby?.host ? <div className="grid gap-2 border-t border-dtsc-border pt-3"><h5 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-emerald-600" />{t("queue")}</h5>
+    {lobby?.canModerate ? <div className="grid gap-2 border-t border-dtsc-border pt-3"><h5 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-emerald-600" />{t("queue")}</h5>
       {!lobby.queue.some((entry) => entry.status === "WAITING") ? <p className="text-xs text-dtsc-muted">{t("empty")}</p> : null}
       {lobby.queue.filter((entry) => entry.status === "WAITING").map((entry) => <div key={entry.userId} className="flex flex-wrap items-center gap-2 rounded-lg border border-dtsc-border p-2"><span className="min-w-0 flex-1 break-words text-sm">{members.find((member) => member.id === entry.userId)?.label || t("participant")}</span><Button type="button" size="sm" disabled={busy} onClick={() => void command({ action: "ADMIT", targetUserId: entry.userId })}>{t("admit")}</Button><Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void command({ action: "DENY", targetUserId: entry.userId })}>{t("deny")}</Button></div>)}
     </div> : null}

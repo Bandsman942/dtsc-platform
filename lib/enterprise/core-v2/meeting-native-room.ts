@@ -22,12 +22,13 @@ export async function reserveNativeMeetingRoomInTransaction(tx: Prisma.Transacti
     if (!rows.length) throw denied();
     const meeting = await tx.enterpriseMeeting.findFirst({
       where: { id: meetingId, organizationId, archivedAt: null },
-      select: { id: true, collaborationGroupId: true, conferenceMode: true, organizerUserId: true, startAt: true, endAt: true, status: true, archivedAt: true, participants: { where: { organizationId, userId: session.userId }, select: { responseStatus: true } } },
+      select: { id: true, collaborationGroupId: true, conferenceMode: true, organizerUserId: true, startAt: true, endAt: true, status: true, archivedAt: true, participants: { where: { organizationId, userId: session.userId }, select: { responseStatus: true, role: true } } },
     });
     if (!meeting?.collaborationGroupId) throw denied();
     const callType = nativeMeetingCallType(meeting.conferenceMode);
     if (!callType) throw new EnterpriseCoreV2Error("Cette réunion ne prévoit pas d’appel natif.", 409, "MEETING_NATIVE_MODE_REQUIRED");
     const host = meeting.organizerUserId === session.userId;
+    const delegated = meeting.participants.some(p => p.role === "COORGANIZER" && p.responseStatus === "ACCEPTED");
     if (!host && (!meeting.participants.length || meeting.participants[0].responseStatus === "DECLINED")) throw denied();
     const membership = await tx.organizationMember.findFirst({
       where: { organizationId, userId: session.userId, status: "ACTIVE", removedAt: null, user: { status: "ACTIVE" }, organization: { status: "ACTIVE", deletedAt: null, organizationType: "CLIENT" } }, select: { id: true },
@@ -45,7 +46,7 @@ export async function reserveNativeMeetingRoomInTransaction(tx: Prisma.Transacti
     if (existing) {
       if (host && !capabilities.canSubmit) throw denied();
       if (existing.groupId !== group.id || existing.meetingId || existing.callType !== callType || !["RINGING", "ACTIVE"].includes(existing.status)) throw new EnterpriseCoreV2Error("Cette salle n’est plus disponible.", 409, "MEETING_ROOM_CLOSED");
-      return { callId: existing.id, roomName: existing.roomName, callType, host, created: false };
+      return { callId: existing.id, roomName: existing.roomName, callType, host, delegatedModerator: delegated && capabilities.canSubmit, created: false };
     }
     if (!allowCreate || !host || !capabilities.canSubmit) throw new EnterpriseCoreV2Error("L’organisateur doit ouvrir la salle.", 409, "MEETING_HOST_REQUIRED");
     // One room per occurrence, enforced by a unique database constraint.
@@ -54,7 +55,7 @@ export async function reserveNativeMeetingRoomInTransaction(tx: Prisma.Transacti
       data: { enterpriseMeetingId: meetingId, meetingId: null, groupId: group.id, callType, provider: "LIVEKIT", roomName: buildLiveKitRoomName({ groupId: group.id, meetingId, callType }), status: "RINGING", startedById: session.userId },
       select: { id: true, roomName: true },
     });
-    return { callId: call.id, roomName: call.roomName, callType, host, created: true };
+    return { callId: call.id, roomName: call.roomName, callType, host, delegatedModerator: false, created: true };
 }
 
 function denied() {

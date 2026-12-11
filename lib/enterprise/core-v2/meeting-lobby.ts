@@ -19,8 +19,10 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
     const room = await reserveNativeMeetingRoomInTransaction(tx, input, command.action === "OPEN_OR_REQUEST");
     const scope = { organizationId, meetingId };
     const key = { organizationId_meetingId_userId: { ...scope, userId: session.userId } };
+    const ownAdmission = await tx.enterpriseMeetingLobbyEntry.findUnique({ where: key, select: { status: true } });
+    const canModerate = room.host || (room.delegatedModerator && ownAdmission?.status === "ADMITTED");
     if (command.action === "ADMIT" || command.action === "DENY") {
-      if (!room.host || command.targetUserId === session.userId) throw forbidden();
+      if (!canModerate || command.targetUserId === session.userId) throw forbidden();
       const target = await tx.enterpriseMeetingParticipant.findFirst({
         where: { ...scope, userId: command.targetUserId, responseStatus: { not: "DECLINED" } }, select: { userId: true },
       });
@@ -41,11 +43,11 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
       await tx.enterpriseMeetingLobbyEntry.updateMany({ where: { ...scope, userId: session.userId, status: "CLOSED" }, data: { status: room.host ? "ADMITTED" : "WAITING", requestedAt: new Date(), decidedAt: null, decidedByUserId: null } });
     }
     const self = await tx.enterpriseMeetingLobbyEntry.findUnique({ where: key, select: { status: true } });
-    const queue = room.host ? await tx.enterpriseMeetingLobbyEntry.findMany({
+    const queue = canModerate ? await tx.enterpriseMeetingLobbyEntry.findMany({
       where: scope, select: { userId: true, status: true, requestedAt: true }, orderBy: { requestedAt: "asc" }, take: 101,
     }) : [];
     // Neither room name nor credentials are returned. Lobby approval is never attendance.
-    return { host: room.host, callType: room.callType, status: self?.status ?? "NOT_REQUESTED", queue, mediaEnabled: false as const };
+    return { host: room.host, canModerate, callType: room.callType, status: self?.status ?? "NOT_REQUESTED", queue, mediaEnabled: false as const };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 

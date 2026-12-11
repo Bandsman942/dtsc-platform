@@ -87,6 +87,10 @@ try {
   assert.equal((await operateMeetingLobby(args(guest.id), { action: "STATUS" })).status, "ADMITTED");
   assert.equal(await prisma.collaborationGroupCallParticipant.count({ where: { callId: rooms[0].callId } }), 0);
   await assert.rejects(updateEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, revision: meeting.revision, data: { title: "Changed after opening" } }), code("MEETING_ROOM_ALREADY_OPEN"));
+  await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{role:"COORGANIZER"}});
+  assert.equal((await operateMeetingLobby(args(guest.id), {action:"STATUS"})).canModerate,true);
+  await prisma.enterpriseMeetingParticipant.updateMany({where:{meetingId:meeting.id,userId:guest.id},data:{role:"PARTICIPANT"}});
+  assert.equal((await operateMeetingLobby(args(guest.id), {action:"STATUS"})).canModerate,false);
   const declined = await respondToEnterpriseMeeting({ organizationId: org.id, meetingId: meeting.id, actorUserId: guest.id, revision: meeting.revision, responseStatus: "DECLINED" });
   meeting = await prisma.enterpriseMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
   assert.equal(meeting.revision, declined.revision);
