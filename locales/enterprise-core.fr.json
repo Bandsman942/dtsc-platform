@@ -360,7 +360,7 @@
   "meetings.role.OPTIONAL": "Facultatif",
   "meetings.role.OBSERVER": "Observateur",
   "meetings.planning.title": "Vérifier le créneau",
-  "meetings.planning.scope": "Contrôle des réunions ERP visibles uniquement. L’absence de conflit visible ne garantit pas la disponibilité. Les autres agendas et absences ne sont pas vérifiés.",
+  "meetings.planning.scope": "Contrôle des réunions ERP et, si autorisés, des événements du calendrier interne visibles. Aucun conflit visible ne garantit la disponibilité. Les absences non inscrites au calendrier et les horaires déclarés ne sont pas vérifiés.",
   "meetings.planning.check": "Vérifier les conflits",
   "meetings.planning.error": "Vérification indisponible. Vérifiez les dates et vos droits.",
   "meetings.planning.conflict": "Conflit visible",
@@ -385,5 +385,7 @@
   "meetings.role.COORGANIZER": "Coorganisateur — modération de la salle",
   "meetings.export.pdf": "PDF publié",
   "meetings.export.docx": "Word publié",
-  "meetings.export.error": "Export indisponible. Pour un texte contenant des caractères non pris en charge par le PDF, essayez Word."
+  "meetings.export.error": "Export indisponible. Pour un texte contenant des caractères non pris en charge par le PDF, essayez Word.",
+  "meetings.planning.calendarChecked": "Calendrier interne visible inclus ; les événements privés non autorisés sont exclus.",
+  "meetings.planning.calendarUnavailable": "Calendrier interne non vérifié : accès ou abonnement indisponible."
 }

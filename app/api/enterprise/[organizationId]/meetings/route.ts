@@ -10,6 +10,7 @@ import { createEnterpriseMeeting } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingCreateSchema } from "@/lib/enterprise/core-v2/validators";
 import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { checkVisibleCalendarConflicts } from "@/lib/enterprise/core-v2/meeting-calendar-planning";
 import { checkMeetingPlanning, meetingPlanningSchema } from "@/lib/enterprise/core-v2/meeting-planning";
 import { withPublishedMeetingMinutes } from "@/lib/enterprise/core-v2/meeting-publication";
 import { assertGroupMemberForSession } from "@/lib/collaboration";
@@ -38,7 +39,8 @@ export async function GET(req: Request, { params }: Params) {
     try {
       const result = await checkMeetingPlanning({ ...input.data, organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
       await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meeting-planning" } });
-      return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+      const calendar = await checkVisibleCalendarConflicts({ session, organizationId, userIds: result.participants.map(row => row.userId), startAt: input.data.startAt, endAt: input.data.endAt });
+      return NextResponse.json({ ...result, participants: result.participants.map(row => ({ ...row, status: calendar.busyUserIds.has(row.userId) ? "VISIBLE_CONFLICT" : row.status })), calendarChecked: calendar.checked, truncated: result.truncated || calendar.truncated }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       const normalized = normalizeEnterpriseCoreV2Error(error);
       return NextResponse.json({ error: normalized.code }, { status: normalized.status });

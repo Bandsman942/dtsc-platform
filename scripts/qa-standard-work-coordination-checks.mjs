@@ -124,6 +124,8 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  requireText("lib/enterprise/core-v2/meeting-calendar-planning.ts", ["internalCalendarAccessWhere", "canUseInternalCalendarFeature", "busyUserIds", "context.organizationMember"]);
+  requireNoText("lib/enterprise/core-v2/meeting-calendar-planning.ts", ["title: true", "description: true", "notes: true"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["MINUTES_EXPORT_UNSUPPORTED", "artifactDocxEntries", "renderArtifactPdfBytes", "versionNumber: Number(rawVersion)", 'status: "PUBLISHED"']);
   requireText("components/enterprise/core-v2/meeting-minutes-export-actions.tsx", ["URL.createObjectURL", "URL.revokeObjectURL", "groupId"]);
   for (const surface of ["components/enterprise/core-v2/meeting-coordination-panel.tsx","components/collaborators/group-meeting-register.tsx"]) requireText(surface, ["MeetingMinutesExportActions"]);

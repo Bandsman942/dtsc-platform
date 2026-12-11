@@ -360,7 +360,7 @@
   "meetings.role.OPTIONAL": "Optional",
   "meetings.role.OBSERVER": "Observer",
   "meetings.planning.title": "Check time slot",
-  "meetings.planning.scope": "Checks visible ERP meetings only. No visible conflict does not guarantee availability. Other calendars and absences are not checked.",
+  "meetings.planning.scope": "Checks visible ERP meetings and, if authorized, visible internal calendar events. No visible conflict does not guarantee availability. Absences not entered in the calendar and declared work schedules are not checked.",
   "meetings.planning.check": "Check conflicts",
   "meetings.planning.error": "Check unavailable. Verify dates and permissions.",
   "meetings.planning.conflict": "Visible conflict",
@@ -385,5 +385,7 @@
   "meetings.role.COORGANIZER": "Co-organizer — lobby moderation",
   "meetings.export.pdf": "Published PDF",
   "meetings.export.docx": "Published Word",
-  "meetings.export.error": "Export unavailable. If PDF does not support some characters, try Word."
+  "meetings.export.error": "Export unavailable. If PDF does not support some characters, try Word.",
+  "meetings.planning.calendarChecked": "Visible internal calendar included; unauthorized private events are excluded.",
+  "meetings.planning.calendarUnavailable": "Internal calendar not checked: access or subscription unavailable."
 }

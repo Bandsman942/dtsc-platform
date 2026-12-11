@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
 import type { EnterpriseChoice } from "@/components/enterprise/core-v2/erp-v2-ui";
 
-type Result = { participants: Array<{ userId: string; status: "VISIBLE_CONFLICT" | "NOT_CONFIRMED" }>; truncated: boolean };
+type Result = { participants: Array<{ userId: string; status: "VISIBLE_CONFLICT" | "NOT_CONFIRMED" }>; truncated: boolean; calendarChecked?: boolean };
 export function MeetingPlanningPanel({ organizationId, startAt, endAt, participantIds, members, locale }: { organizationId: string; startAt: string; endAt: string; participantIds: string[]; members: EnterpriseChoice[]; locale?: string | null }) {
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,6 +35,6 @@ export function MeetingPlanningPanel({ organizationId, startAt, endAt, participa
     <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.planning.scope")}</p>
     <Button type="button" variant="outline" disabled={!valid || busy} className="w-fit" onClick={() => void check()}>{enterpriseCoreT(locale, busy ? "common.loading" : "meetings.planning.check")}</Button>
     {error ? <p role="alert" className="text-sm text-red-600">{enterpriseCoreT(locale,"meetings.planning.error")}</p> : null}
-    {result ? <div aria-live="polite" className="grid gap-1">{result.participants.map((row) => <div key={row.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dtsc-border px-2 py-1 text-xs"><span>{members.find((member) => member.id === row.userId)?.label || enterpriseCoreT(locale,"meetings.planning.organizer")}</span><span className={row.status === "VISIBLE_CONFLICT" ? "flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400" : "text-dtsc-muted"}>{row.status === "VISIBLE_CONFLICT" ? <AlertTriangle className="h-3.5 w-3.5" /> : null}{enterpriseCoreT(locale,row.status === "VISIBLE_CONFLICT" ? "meetings.planning.conflict" : "meetings.planning.unknown")}</span></div>)}{result.truncated ? <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.planning.truncated")}</p> : null}</div> : null}
+    {result ? <div aria-live="polite" className="grid gap-1"><p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,result.calendarChecked ? "meetings.planning.calendarChecked" : "meetings.planning.calendarUnavailable")}</p>{result.participants.map((row) => <div key={row.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dtsc-border px-2 py-1 text-xs"><span>{members.find((member) => member.id === row.userId)?.label || enterpriseCoreT(locale,"meetings.planning.organizer")}</span><span className={row.status === "VISIBLE_CONFLICT" ? "flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400" : "text-dtsc-muted"}>{row.status === "VISIBLE_CONFLICT" ? <AlertTriangle className="h-3.5 w-3.5" /> : null}{enterpriseCoreT(locale,row.status === "VISIBLE_CONFLICT" ? "meetings.planning.conflict" : "meetings.planning.unknown")}</span></div>)}{result.truncated ? <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.planning.truncated")}</p> : null}</div> : null}
   </section>;
 }
