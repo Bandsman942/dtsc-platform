@@ -8,7 +8,7 @@ import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId } from "@/lib/or
 import { prisma } from "@/lib/prisma";
 import { directConversationDisplayName, getAcceptedCollaborationContacts, getAuthorizedCollaborators, getCollaborationPresenceMap } from "@/lib/standard-collaboration";
 
-export default async function CollaboratorsPage({ searchParams }: { searchParams?: Promise<{ groupId?: string; joinCall?: string; messageId?: string }> }) {
+export default async function CollaboratorsPage({ searchParams }: { searchParams?: Promise<{ groupId?: string; group?: string; joinCall?: string; messageId?: string }> }) {
   const user = await requireUser();
   const session = await getSession();
   const params = await searchParams;
@@ -166,7 +166,7 @@ export default async function CollaboratorsPage({ searchParams }: { searchParams
         <CollaboratorsImmersiveConversationShell
           currentUserId={user.id}
           currentUserRole={user.role}
-          initialActiveGroupId={params?.groupId || null}
+          initialActiveGroupId={params?.groupId || params?.group || null}
           initialJoinCallId={params?.joinCall || null}
           initialMessageId={params?.messageId || null}
           userPreferences={{ locale: user.locale, timezone: user.timezone, dateFormat: user.dateFormat }}

@@ -17,7 +17,7 @@ export async function POST(req: Request, { params }: Params) {
   }
   const { id } = await params;
   const member = await assertGroupMemberForSession(id, session);
-  if (!canManageGroup(member, session.role)) {
+  if (!member || member.group.groupType === "DIRECT" || !canManageGroup(member, session.role)) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

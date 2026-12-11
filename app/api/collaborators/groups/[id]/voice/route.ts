@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
-import { assertGroupMemberForSession, groupMemberUserIds, markGroupMessagesRead, writeGroupAudit } from "@/lib/collaboration";
+import { canSendDirectMessage, assertGroupMemberForSession, groupMemberUserIds, markGroupMessagesRead, writeGroupAudit } from "@/lib/collaboration";
 import { collaborationVoiceMetadataSchema } from "@/lib/collaboration-experience-validators";
 import { getCollaborationVoiceSettings } from "@/lib/collaboration-voice-settings";
 import { createCollaborationMediaSignedUrl, removeCollaborationMedia, uploadVoiceMessage, validateCollaborationAudio } from "@/lib/collaboration-media";
@@ -61,6 +61,7 @@ export async function POST(req: Request, { params }: Params) {
   const member = await assertGroupMemberForSession(id, session);
   if (!member || member.group.status !== "ACTIVE") return NextResponse.json({ error: "Forbidden", message: "Vous ne pouvez pas envoyer de message dans ce groupe." }, { status: 403 });
 
+  if (member.group.groupType === "DIRECT" && !(await canSendDirectMessage(id, session.userId))) return NextResponse.json({ error: "BLOCKED" }, { status: 403 });
   const form = await req.formData();
   const file = form.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "Audio required", message: "Aucun fichier audio n’a été reçu." }, { status: 400 });

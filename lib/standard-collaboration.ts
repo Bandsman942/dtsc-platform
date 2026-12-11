@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Prisma, UserStatus, type UserRole } from "@prisma/client";
+import { CONTACT_DIRECT_CONTEXT, contactDirectKey } from "@/lib/collaboration-direct-identity";
 import { collaborationGroupScopeWhere } from "@/lib/collaboration";
 import { getCollaborationPresenceRedisMap } from "@/lib/collaboration-presence-redis";
 import { collaboratorsNotificationTarget } from "@/lib/notification-targets";
@@ -221,11 +222,30 @@ export async function resolveDirectConversation(session: SessionPayload, targetU
   });
   if (!target) throw new Error("DIRECT_CONVERSATION_NOT_FOUND");
 
-  const directKey = directConversationKey(session, session.userId, targetUserId);
-  const existing = await prisma.collaborationGroup.findUnique({ where: { directKey } });
-  if (existing) return { group: existing, created: false };
-
-  const organizationId = getActiveOrganizationId(session);
+  const accepted = await prisma.collaborationContactRequest.findFirst({
+    where: { status: "ACCEPTED", OR: [
+      { requesterId: session.userId, targetUserId },
+      { requesterId: targetUserId, targetUserId: session.userId },
+    ] },
+    select: { id: true },
+  });
+  const directKey = accepted ? contactDirectKey(session.userId, targetUserId) : directConversationKey(session, session.userId, targetUserId);
+  const organizationId = accepted ? null : getActiveOrganizationId(session);
+  const contextType = accepted ? CONTACT_DIRECT_CONTEXT : collaborationContextType(session);
+  const reuse = async () => {
+    const group = await prisma.collaborationGroup.findUnique({ where: { directKey }, include: { members: true } });
+    if (!group) return null;
+    if (group.groupType !== "DIRECT" || group.status !== "ACTIVE" || group.contextType !== contextType ||
+        group.organizationId !== organizationId || group.members.length !== 2 ||
+        !group.members.some(m => m.userId === session.userId) || !group.members.some(m => m.userId === targetUserId)) {
+      throw new Error("DIRECT_CONVERSATION_NOT_ALLOWED");
+    }
+    const own = group.members.find(m => m.userId === session.userId)!;
+    if (own.status !== "ACTIVE") throw new Error("DIRECT_CONVERSATION_NOT_ALLOWED");
+    return { group, created: false };
+  };
+  const existing = await reuse();
+  if (existing) return existing;
   try {
     const group = await prisma.$transaction(async (tx) => {
       const created = await tx.collaborationGroup.create({
@@ -233,7 +253,7 @@ export async function resolveDirectConversation(session: SessionPayload, targetU
           name: target.name,
           description: target.jobTitle || "Conversation directe",
           groupType: "DIRECT",
-          contextType: collaborationContextType(session),
+          contextType,
           directKey,
           ownerId: session.userId,
           organizationId,
@@ -264,8 +284,8 @@ export async function resolveDirectConversation(session: SessionPayload, targetU
     return { group, created: true };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      const group = await prisma.collaborationGroup.findUnique({ where: { directKey } });
-      if (group) return { group, created: false };
+      const existing = await reuse();
+      if (existing) return existing;
     }
     throw error;
   }

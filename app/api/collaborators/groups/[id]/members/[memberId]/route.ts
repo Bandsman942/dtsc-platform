@@ -22,7 +22,7 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!limited.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   const { id, memberId } = await params;
   const actorMember = await assertGroupMemberForSession(id, session);
-  if (!actorMember || actorMember.role !== "OWNER") {
+  if (!actorMember || actorMember.group.groupType === "DIRECT" || actorMember.role !== "OWNER") {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
     return NextResponse.json({ message: "Seul le propriétaire peut gérer les rôles du groupe." }, { status: 403 });
   }

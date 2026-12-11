@@ -3,6 +3,7 @@ import { canUseFeature } from "@/lib/billing/entitlements";
 import type { SessionPayload } from "@/lib/session";
 import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { CONTACT_DIRECT_CONTEXT, isContactDirectGroup } from "@/lib/collaboration-direct-identity";
 
 export async function getActiveGroupMember(groupId: string, userId: string) {
   return prisma.collaborationGroupMember.findFirst({
@@ -33,7 +34,8 @@ export function collaborationGroupScopeWhere(
   session: Pick<SessionPayload, "activeContext" | "activeOrganizationId"> | null | undefined
 ): Prisma.CollaborationGroupWhereInput {
   const crossContextGroups: Prisma.CollaborationGroupWhereInput = {
-    groupType: { in: ["CROSS_ORGANIZATION", "PRIVATE_NETWORK", "DTSC_SUPPORT"] },
+    OR: [{ groupType: { in: ["CROSS_ORGANIZATION", "PRIVATE_NETWORK", "DTSC_SUPPORT"] } },
+      { groupType: "DIRECT", contextType: CONTACT_DIRECT_CONTEXT, organizationId: null, visibility: "PRIVATE" }],
   };
 
   if (isDtscInternalSession(session)) {
@@ -49,9 +51,10 @@ export function collaborationGroupScopeWhere(
 }
 
 export function canAccessGroupInSession(
-  group: { organizationId: string | null; groupType: string },
+  group: { organizationId: string | null; groupType: string; contextType?: string | null },
   session: Pick<SessionPayload, "activeContext" | "activeOrganizationId"> | null | undefined
 ) {
+  if (isContactDirectGroup(group)) return Boolean(session);
   if (isDtscInternalSession(session)) {
     return group.organizationId === DTSC_INTERNAL_ORGANIZATION_ID || group.organizationId === null || isCrossContextGroup(group);
   }
@@ -65,7 +68,7 @@ export function canAccessGroupInSession(
 }
 
 export async function canAccessGroupInSessionWithSubscription(
-  group: { organizationId: string | null; groupType: string },
+  group: { organizationId: string | null; groupType: string; contextType?: string | null },
   session: Pick<SessionPayload, "activeContext" | "activeOrganizationId"> | null | undefined
 ) {
   if (!canAccessGroupInSession(group, session)) {
@@ -86,6 +89,13 @@ export async function assertGroupMemberForSession(groupId: string, session: Sess
   return member;
 }
 
+/** New sends to a direct peer require exactly two active members and no block. */
+export async function canSendDirectMessage(groupId: string, userId: string) {
+  const members = await prisma.collaborationGroupMember.findMany({ where: { groupId, status: "ACTIVE", user: { status: "ACTIVE" } }, select: { userId: true }, take: 3 });
+  const peer = members.find(m => m.userId !== userId);
+  if (members.length !== 2 || !peer || !members.some(m => m.userId === userId)) return false;
+  return !(await prisma.collaborationUserBlock.findFirst({ where: { revokedAt: null, OR: [{ blockerId: userId, blockedId: peer.userId }, { blockerId: peer.userId, blockedId: userId }] }, select: { id: true } }));
+}
 
 export function containsCollaborationMentionAll(content: string) {
   return /(^|\s)@(tous|all)(?=\s|[.,;:!?…]|$)/iu.test(content);

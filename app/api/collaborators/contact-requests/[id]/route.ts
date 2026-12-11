@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { collaboratorsNotificationTarget } from "@/lib/notification-targets";
 import { notifyUser } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -36,9 +37,14 @@ export async function PATCH(req: Request, { params }: Params) {
       : (await prisma.collaborationContactRequest.updateMany({ where: { id, status: "PENDING" }, data: { status: "ACCEPTED", respondedAt: new Date() } })).count;
     const latest = updated === 0 ? await prisma.collaborationContactRequest.findUnique({ where: { id }, select: { status: true } }) : { status: "ACCEPTED" };
     if (latest?.status !== "ACCEPTED") return NextResponse.json({ error: "CONCURRENT_UPDATE", message: "L’invitation a changé entre-temps." }, { status: 409 });
-    const direct = await resolveDirectConversation(session, contactRequest.requesterId);
+    const direct = await resolveDirectConversation(session, contactRequest.requesterId).catch(() => null);
+    if (!direct) {
+      await writeApiLog({ request: req, statusCode: 503, userId: session.userId, startedAt, metadata: { code: "CONTACT_DIRECT_RETRY" } });
+      return NextResponse.json({ error: "CONTACT_DIRECT_RETRY", message: "Invitation acceptée. Réessayez d’ouvrir la conversation." }, { status: 503 });
+    }
+    // Retry the idempotent notification even if the first attempt committed acceptance before resolving the chat.
+    await notifyUser({ userId: contactRequest.requesterId, title: "Invitation acceptée", body: `${session.name} a accepté votre invitation.`, type: "COLLABORATION", targetUrl: collaboratorsNotificationTarget(direct.group.id), idempotencyKey: `collaboration:contact-accepted:${id}` });
     if (updated > 0) {
-      await notifyUser({ userId: contactRequest.requesterId, title: "Invitation acceptée", body: `${session.name} a accepté votre invitation.`, type: "COLLABORATION", targetUrl: `/collaborators?group=${encodeURIComponent(direct.group.id)}`, idempotencyKey: `collaboration:contact-accepted:${id}` });
       await writeAuditLog({ userId: session.userId, action: "COLLABORATION_CONTACT_REQUEST_ACCEPTED", entity: "CollaborationContactRequest", entityId: id, request: req });
     }
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { idempotent: updated === 0 } });

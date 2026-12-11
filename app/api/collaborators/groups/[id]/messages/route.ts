@@ -12,7 +12,7 @@ import { getActiveOrganizationId,requireActiveOrganizationMembership } from "@/l
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { isCollaborationBlocked } from "@/lib/standard-collaboration";
+import { canSendDirectMessage } from "@/lib/collaboration";
 import { collaborationMessageSchema } from "@/lib/validators";
 
 type Params = { params: Promise<{ id: string }> };
@@ -232,14 +232,9 @@ export async function POST(req: Request, { params }: Params) {
       return NextResponse.json({ ok: true, message: existing, idempotent: true });
     }
   }
-  if (member.group.groupType === "DIRECT") {
-    const otherMember = await prisma.collaborationGroupMember.findFirst({
-      where: { groupId: id, userId: { not: session.userId }, status: "ACTIVE" },
-      select: { userId: true },
-    });
-    if (!otherMember || await isCollaborationBlocked(session.userId, otherMember.userId)) {
-      return NextResponse.json({ error: "BLOCKED", message: "Cette conversation n’accepte plus de nouveaux messages." }, { status: 403 });
-    }
+  if (member.group.groupType === "DIRECT" && !(await canSendDirectMessage(id, session.userId))) {
+    await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt, metadata: { code: "DIRECT_BLOCKED" } });
+    return NextResponse.json({ error: "BLOCKED", message: "Cette conversation n’accepte plus de nouveaux messages." }, { status: 403 });
   }
   if (parsed.data.replyToId) {
     const reply = await prisma.collaborationGroupMessage.findFirst({ where: { id: parsed.data.replyToId, groupId: id }, select: { id: true } });
