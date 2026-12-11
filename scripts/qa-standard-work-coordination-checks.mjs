@@ -308,5 +308,3 @@ if (failures.length) {
 }
 
 console.log(`QA coordination du travail réussie (${scope}).`);
-
-
