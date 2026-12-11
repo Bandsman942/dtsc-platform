@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/button";
 import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
 import type { EnterpriseChoice } from "@/components/enterprise/core-v2/erp-v2-ui";
 
-type Lobby = { host: boolean; status: string; queue: Array<{ userId: string; status: string; requestedAt: string }>; mediaEnabled: false };
+type Lobby = { host: boolean; status: "WAITING" | "ADMITTED" | "DENIED" | "CLOSED" | "NOT_REQUESTED"; queue: Array<{ userId: string; status: string; requestedAt: string }>; mediaEnabled: false };
 type Command = { action: "OPEN_OR_REQUEST" | "STATUS" } | { action: "ADMIT" | "DENY"; targetUserId: string };
 export function MeetingLobbyPanel({ organizationId, meetingId, conferenceMode, members, locale }: { organizationId: string; meetingId: string; conferenceMode: string; members: EnterpriseChoice[]; locale?: string | null }) {
   const [lobby, setLobby] = useState<Lobby | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const t = (key: string) => enterpriseCoreT(locale, "meetings.lobby." + key);
+  const t = (key: "title" | "mediaPending" | "error" | "request" | "refresh" | "queue" | "empty" | "participant" | "admit" | "deny" | `status.${Lobby["status"]}`) => enterpriseCoreT(locale, `meetings.lobby.${key}`);
   async function command(value: Command) {
     if (busy) return;
     setBusy(true); setMessage("");
@@ -28,7 +28,7 @@ export function MeetingLobbyPanel({ organizationId, meetingId, conferenceMode, m
     <h4 className="flex items-center gap-2 font-semibold"><Icon className="h-5 w-5 text-dtsc-blue" />{t("title")}</h4>
     <p className="text-xs text-dtsc-muted">{t("mediaPending")}</p>
     {message ? <p role="alert" className="text-sm text-red-600">{message}</p> : null}
-    {lobby ? <p role="status" className="flex items-center gap-2 text-sm font-medium"><Clock3 className="h-4 w-4 text-amber-600" />{t("status." + lobby.status)}</p> : null}
+    {lobby ? <p role="status" className="flex items-center gap-2 text-sm font-medium"><Clock3 className="h-4 w-4 text-amber-600" />{t(`status.${lobby.status}`)}</p> : null}
     <div className="flex flex-wrap gap-2">
       {!lobby || lobby.status === "NOT_REQUESTED" ? <Button disabled={busy} type="button" onClick={() => void command({ action: "OPEN_OR_REQUEST" })}>{t("request")}</Button> : null}
       <Button disabled={busy} type="button" variant="outline" onClick={() => void command({ action: "STATUS" })}><RefreshCw className="h-4 w-4" />{t("refresh")}</Button>
