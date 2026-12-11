@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 import { statusLabel,type EnterpriseChoice } from "@/components/enterprise/core-v2/erp-v2-ui";
-import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
+import { enterpriseCoreT, type EnterpriseCoreKey } from "@/lib/enterprise-core-i18n";
+type ReviewCopyKey = Extract<EnterpriseCoreKey, `meetings.review.${string}`> extends infer Key ? Key extends `meetings.review.${infer Suffix}` ? Suffix : never : never;
 type Review={id:string;revision:number;status:string;decisionComment?:string|null;approverUserId?:string};
 type Data={required:boolean;canSubmit:boolean;submitted?:boolean;eventStatus?:string|null;version:{id:string;versionNumber:number;content?:string;contentFormat?:string;attendeeUserIds?:unknown;absentUserIds?:unknown}|null;runs:{id:string;status:string}[];requiredCount?:number;reviews:Review[];ownerReviews?:Review[]};
 type Action={action:"SUBMIT";versionId:string}|{action:"RETRY";versionId:string;runId:string}|{action:"APPROVE"|"REJECT";versionId:string;approvalId:string;revision:number;reason?:string};
@@ -17,7 +18,7 @@ export function MeetingMinutesReviewPanel({endpoint,locale,members,draftKey}:{en
   const [reason,setReason]=useState("");
   const [confirmed,setConfirmed]=useState(false);
   const flight=useRef<AbortController|null>(null);
-  const t=(key:string)=>enterpriseCoreT(locale,"meetings.review."+key);
+  const t=(key:ReviewCopyKey)=>enterpriseCoreT(locale,`meetings.review.${key}`);
   const load=useCallback(async(action?:Action)=>{
     if(flight.current)return;
     const controller=new AbortController();flight.current=controller;
