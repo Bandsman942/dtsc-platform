@@ -379,5 +379,6 @@
   "meetings.versions.conflict": "Une autre version a été enregistrée. Votre texte reste dans l’éditeur. Copiez-le si nécessaire avant de recharger la dernière version.",
   "meetings.versions.reload": "Recharger la dernière version (remplace le texte local)",
   "meetings.versions.view": "Consulter cette version",
-  "meetings.versions.hide": "Masquer cette version"
+  "meetings.versions.hide": "Masquer cette version",
+  "meetings.group.keep": "Conserver le groupe actuel / aucun changement"
 }

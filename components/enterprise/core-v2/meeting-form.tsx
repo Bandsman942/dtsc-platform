@@ -11,14 +11,14 @@ import { MEETING_CONFERENCE_MODES, nativeMeetingCallType } from "@/lib/enterpris
 
 export type MeetingFormValue = { title?: string; agenda?: string | null; startAt?: string | null; endAt?: string | null; locationMode?: string; conferenceMode?: string | null; physicalLocation?: string | null; meetingLink?: string | null; departmentId?: string | null; participantIds?: string[]; participantRoles?: Record<string, string> };
 
-export function EnterpriseMeetingForm({ locale, members, departments, value, onSubmit, organizationId, initialGroupId, submitting = false }: { locale?: string | null; members: EnterpriseChoice[]; departments: EnterpriseChoice[]; value?: MeetingFormValue; onSubmit: (event: FormEvent<HTMLFormElement>) => void; organizationId?: string; initialGroupId?: string | null; submitting?: boolean }) {
+export function EnterpriseMeetingForm({ locale, members, departments, value, onSubmit, organizationId, initialGroupId, canChangeGroup = false, submitting = false }: { locale?: string | null; members: EnterpriseChoice[]; departments: EnterpriseChoice[]; value?: MeetingFormValue; canChangeGroup?: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void; organizationId?: string; initialGroupId?: string | null; submitting?: boolean }) {
   const [selected, setSelected] = useState(() => new Set(value?.participantIds || []));
   const [participantSearch, setParticipantSearch] = useState("");
   const [startAt, setStartAt] = useState(toLocalInput(value?.startAt));
   const [endAt, setEndAt] = useState(toLocalInput(value?.endAt));
   const [locationMode, setLocationMode] = useState(value?.locationMode || "ONLINE");
   const [conferenceMode, setConferenceMode] = useState(value?.conferenceMode || "EXTERNAL");
-  const [groupMode, setGroupMode] = useState(initialGroupId ? "existing" : "");
+  const [groupMode, setGroupMode] = useState(value ? "keep" : initialGroupId ? "existing" : "");
   const [groups, setGroups] = useState<EnterpriseChoice[]>([]);
   const [groupSearch, setGroupSearch] = useState("");
   const [groupId, setGroupId] = useState(initialGroupId || "");
@@ -26,7 +26,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
   const [groupLoading, setGroupLoading] = useState(false);
   const [groupError, setGroupError] = useState(false);
   useEffect(() => {
-    if (!organizationId || value || groupMode !== "existing") return;
+    if (!organizationId || (value && !canChangeGroup) || groupMode !== "existing") return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setGroupLoading(true);
@@ -42,7 +42,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
         .finally(() => { if (!controller.signal.aborted) setGroupLoading(false); });
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [organizationId, value, groupMode, groupSearch, requestedGroupId]);
+  }, [organizationId, value, canChangeGroup, groupMode, groupSearch, requestedGroupId]);
   function changeStart(event: ChangeEvent<HTMLInputElement>) { setStartAt(event.target.value); }
   function changeEnd(event: ChangeEvent<HTMLInputElement>) { setEndAt(event.target.value); }
   const needsPhysicalLocation = locationMode === "PHYSICAL" || locationMode === "HYBRID";
@@ -59,9 +59,9 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
       {needsPhysicalLocation ? <Field label={enterpriseCoreT(locale, "meetings.form.physical.location")}><Input name="physicalLocation" required aria-required="true" defaultValue={value?.physicalLocation || ""} /></Field> : null}
       {needsMeetingLink ? <Field label={enterpriseCoreT(locale, "meetings.form.meeting.link")}><Input name="meetingLink" type="url" required aria-required="true" defaultValue={value?.meetingLink || ""} /></Field> : null}
     </div>
-    {!value && organizationId ? <section className="grid min-w-0 gap-3 rounded-xl border border-dtsc-border p-3">
+    {(!value || canChangeGroup) && organizationId ? <section className="grid min-w-0 gap-3 rounded-xl border border-dtsc-border p-3">
       <Field label={enterpriseCoreT(locale, "meetings.group.choice")} help={enterpriseCoreT(locale, "meetings.group.help")}>
-        <NativeSelect required value={groupMode} onChange={(mode) => { setGroupMode(mode); setGroupId(""); setRequestedGroupId(""); setGroups([]); }} items={[{ id: "existing", label: enterpriseCoreT(locale, "meetings.group.existing") }, { id: "new", label: enterpriseCoreT(locale, "meetings.group.new") }]} />
+        <NativeSelect required value={groupMode} onChange={(mode) => { setGroupMode(mode); setGroupId(""); setRequestedGroupId(""); setGroups([]); }} items={[...(value ? [{ id: "keep", label: enterpriseCoreT(locale, "meetings.group.keep") }] : []), { id: "existing", label: enterpriseCoreT(locale, "meetings.group.existing") }, { id: "new", label: enterpriseCoreT(locale, "meetings.group.new") }]} />
       </Field>
       {groupMode === "existing" ? <>
         <Field label={enterpriseCoreT(locale, "meetings.group.search")}><Input value={groupSearch} onChange={(event) => { setGroupSearch(event.target.value); setGroupId(""); setRequestedGroupId(""); setGroups([]); }} maxLength={120} /></Field>
@@ -82,7 +82,7 @@ export function EnterpriseMeetingForm({ locale, members, departments, value, onS
       </div>
     </Field>
     {!value && organizationId ? <MeetingPlanningPanel organizationId={organizationId} startAt={startAt} endAt={endAt} participantIds={[...selected]} members={members} locale={locale} /> : null}
-    <Button disabled={submitting || (!value && Boolean(organizationId) && (!groupMode || (groupMode === "existing" && (groupLoading || groupError || !groups.some((group) => group.id === groupId)))))} className="w-full bg-dtsc-blue text-white sm:w-fit">{value ? enterpriseCoreT(locale, "meetings.form.save.meeting") : enterpriseCoreT(locale, "meetings.form.schedule.meeting")}</Button>
+    <Button disabled={submitting || ((!value || canChangeGroup) && Boolean(organizationId) && (!groupMode || (groupMode === "existing" && (groupLoading || groupError || !groups.some((group) => group.id === groupId)))))} className="w-full bg-dtsc-blue text-white sm:w-fit">{value ? enterpriseCoreT(locale, "meetings.form.save.meeting") : enterpriseCoreT(locale, "meetings.form.schedule.meeting")}</Button>
   </form>;
 }
 
