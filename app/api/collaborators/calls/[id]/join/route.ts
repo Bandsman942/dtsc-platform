@@ -36,7 +36,7 @@ export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   await expireMissedCollaborationCalls();
   const call = await prisma.collaborationGroupCall.findUnique({ where: { id } });
-  if (!call || (call.status !== "RINGING" && call.status !== "ACTIVE")) {
+  if (!call || call.enterpriseMeetingId || (call.status !== "RINGING" && call.status !== "ACTIVE")) {
     await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
     return NextResponse.json({ message: "Aucun appel actif n'a été trouvé." }, { status: 404 });
   }
