@@ -1,3 +1,7 @@
+## 2026-12-11 — v1.29.0 — Meetings #1270 (point 22 candidat)
+
+- Correction i18n TypeScript des délais de rappel, programmation rapide et duplication de préparation sans invitations copiées. CI à certifier.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 21 complément)
 
 - Cron des rappels explicitement opt-in, correction de la fenêtre de rappel dû et confinement du worker média au tenant de recette ; aucun changement de configuration en production.

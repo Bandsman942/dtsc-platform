@@ -435,5 +435,8 @@
   "meetings.reminder.60": "1 heure",
   "meetings.reminder.1440": "24 heures",
   "meetings.reminder.label": "Rappel avant la réunion",
-  "meetings.reminder.help": "Rappel interne facultatif, envoyé si le créneau est encore à venir et le destinataire autorisé. La réception Push dépend des préférences."
+  "meetings.reminder.help": "Rappel interne facultatif, envoyé si le créneau est encore à venir et le destinataire autorisé. La réception Push dépend des préférences.",
+  "meetings.quick.now": "Programmer maintenant",
+  "meetings.quick.help": "Préremplit le créneau d’une heure à partir de maintenant. Vérifiez les invités et confirmez la programmation.",
+  "meetings.duplicate.title": "Dupliquer la préparation"
 }

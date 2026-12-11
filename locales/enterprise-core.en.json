@@ -435,5 +435,8 @@
   "meetings.reminder.60": "1 hour",
   "meetings.reminder.1440": "24 hours",
   "meetings.reminder.label": "Reminder before meeting",
-  "meetings.reminder.help": "Optional in-app reminder while the meeting is still upcoming and the recipient remains authorized. Push depends on preferences."
+  "meetings.reminder.help": "Optional in-app reminder while the meeting is still upcoming and the recipient remains authorized. Push depends on preferences.",
+  "meetings.quick.now": "Schedule now",
+  "meetings.quick.help": "Prefills a one-hour slot starting now. Review invitees and confirm scheduling.",
+  "meetings.duplicate.title": "Duplicate preparation"
 }
