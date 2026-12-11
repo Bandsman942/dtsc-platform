@@ -337,5 +337,20 @@
   "meetings.view.inProgress": "In progress",
   "meetings.view.invitations": "Invitations to answer",
   "meetings.group.coordinate": "Prepare / edit minutes",
-  "meetings.group.closeCoordination": "Close coordination workspace"
+  "meetings.group.closeCoordination": "Close coordination workspace",
+  "meetings.lobby.title": "Meeting lobby",
+  "meetings.lobby.mediaPending": "Lobby admission only. LiveKit media remains disabled in this candidate.",
+  "meetings.lobby.error": "Unable to access the meeting lobby.",
+  "meetings.lobby.request": "Open / request access",
+  "meetings.lobby.refresh": "Refresh",
+  "meetings.lobby.queue": "Admission requests",
+  "meetings.lobby.empty": "No pending requests.",
+  "meetings.lobby.participant": "Invited participant",
+  "meetings.lobby.admit": "Admit",
+  "meetings.lobby.deny": "Deny",
+  "meetings.lobby.status.WAITING": "Waiting for organizer",
+  "meetings.lobby.status.ADMITTED": "Admitted — media not connected",
+  "meetings.lobby.status.DENIED": "Admission denied",
+  "meetings.lobby.status.CLOSED": "Lobby closed",
+  "meetings.lobby.status.NOT_REQUESTED": "Access not requested"
 }

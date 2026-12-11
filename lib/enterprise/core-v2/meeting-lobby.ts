@@ -1,19 +1,21 @@
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { reserveNativeMeetingRoomInTransaction, type NativeRoomInput } from "@/lib/enterprise/core-v2/meeting-native-room";
 
-type LobbyAction = { action: "OPEN_OR_REQUEST" | "STATUS" } | { action: "ADMIT" | "DENY"; targetUserId: string };
+export const meetingLobbyCommandSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("OPEN_OR_REQUEST") }), z.strictObject({ action: z.literal("STATUS") }),
+  z.strictObject({ action: z.literal("ADMIT"), targetUserId: z.string().trim().min(1).max(160) }),
+  z.strictObject({ action: z.literal("DENY"), targetUserId: z.string().trim().min(1).max(160) }),
+]);
+type LobbyAction = z.infer<typeof meetingLobbyCommandSchema>;
 
 export async function operateMeetingLobby(input: NativeRoomInput, command: LobbyAction) {
   const { organizationId, meetingId, session } = input;
   return prisma.$transaction(async (tx) => {
-    // STATUS must never reserve a room. A host must explicitly open it.
-    if (command.action === "STATUS") {
-      const existing = await tx.collaborationGroupCall.findFirst({ where: { enterpriseMeetingId: meetingId }, select: { id: true } });
-      if (!existing) throw new EnterpriseCoreV2Error("La salle n’est pas encore ouverte.", 409, "MEETING_HOST_REQUIRED");
-    }
-    const room = await reserveNativeMeetingRoomInTransaction(tx, input);
+    // Only an explicit open request may reserve a room, inside the row lock.
+    const room = await reserveNativeMeetingRoomInTransaction(tx, input, command.action === "OPEN_OR_REQUEST");
     const scope = { organizationId, meetingId };
     const key = { organizationId_meetingId_userId: { ...scope, userId: session.userId } };
     if (command.action === "ADMIT" || command.action === "DENY") {

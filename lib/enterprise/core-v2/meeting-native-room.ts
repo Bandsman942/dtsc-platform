@@ -15,7 +15,7 @@ export async function reserveNativeMeetingRoom({ organizationId, meetingId, sess
   return prisma.$transaction((tx) => reserveNativeMeetingRoomInTransaction(tx, { organizationId, meetingId, session }), { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
-export async function reserveNativeMeetingRoomInTransaction(tx: Prisma.TransactionClient, { organizationId, meetingId, session }: NativeRoomInput) {
+export async function reserveNativeMeetingRoomInTransaction(tx: Prisma.TransactionClient, { organizationId, meetingId, session }: NativeRoomInput, allowCreate = true) {
   if (session.activeContext !== "ORGANIZATION" || session.activeOrganizationId !== organizationId) throw denied();
     // All admissions for one occurrence serialize on the canonical meeting row.
     const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "EnterpriseMeeting" WHERE "id" = ${meetingId} AND "organizationId" = ${organizationId} FOR UPDATE`;
@@ -47,7 +47,7 @@ export async function reserveNativeMeetingRoomInTransaction(tx: Prisma.Transacti
       if (existing.groupId !== group.id || existing.meetingId || existing.callType !== callType || !["RINGING", "ACTIVE"].includes(existing.status)) throw new EnterpriseCoreV2Error("Cette salle n’est plus disponible.", 409, "MEETING_ROOM_CLOSED");
       return { callId: existing.id, roomName: existing.roomName, callType, host, created: false };
     }
-    if (!host || !capabilities.canSubmit) throw new EnterpriseCoreV2Error("L’organisateur doit ouvrir la salle.", 409, "MEETING_HOST_REQUIRED");
+    if (!allowCreate || !host || !capabilities.canSubmit) throw new EnterpriseCoreV2Error("L’organisateur doit ouvrir la salle.", 409, "MEETING_HOST_REQUIRED");
     // One room per occurrence, enforced by a unique database constraint.
     // Reserving does not assert anyone actually joined, nor broadcast to the group.
     const call = await tx.collaborationGroupCall.create({

@@ -337,5 +337,20 @@
   "meetings.view.inProgress": "En cours",
   "meetings.view.invitations": "Invitations à traiter",
   "meetings.group.coordinate": "Préparer / rédiger le compte rendu",
-  "meetings.group.closeCoordination": "Fermer l’espace de coordination"
+  "meetings.group.closeCoordination": "Fermer l’espace de coordination",
+  "meetings.lobby.title": "Salle d’attente",
+  "meetings.lobby.mediaPending": "Admission à la salle uniquement. Le média LiveKit reste désactivé dans cette version candidate.",
+  "meetings.lobby.error": "Impossible d’accéder à la salle d’attente.",
+  "meetings.lobby.request": "Ouvrir / demander l’accès",
+  "meetings.lobby.refresh": "Actualiser",
+  "meetings.lobby.queue": "Demandes d’admission",
+  "meetings.lobby.empty": "Aucune demande en attente.",
+  "meetings.lobby.participant": "Participant invité",
+  "meetings.lobby.admit": "Admettre",
+  "meetings.lobby.deny": "Refuser",
+  "meetings.lobby.status.WAITING": "En attente de l’organisateur",
+  "meetings.lobby.status.ADMITTED": "Admission autorisée — média non connecté",
+  "meetings.lobby.status.DENIED": "Admission refusée",
+  "meetings.lobby.status.CLOSED": "Salle fermée",
+  "meetings.lobby.status.NOT_REQUESTED": "Accès non demandé"
 }

@@ -7,6 +7,7 @@ import { respondToEnterpriseMeeting, transitionEnterpriseMeeting } from "@/lib/e
 import { enterpriseMeetingActionSchema, enterpriseMeetingResponseSchema } from "@/lib/enterprise/core-v2/validators";
 import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { meetingLobbyCommandSchema, operateMeetingLobby } from "@/lib/enterprise/core-v2/meeting-lobby";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -21,6 +22,19 @@ export async function POST(req: Request, { params }: Params) {
   if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const { organizationId, id } = await params;
   const body = await req.json().catch(() => null);
+  if (body?.action === "LOBBY") {
+    const command = meetingLobbyCommandSchema.safeParse(body.command);
+    if (!command.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID" }, { status: 400 });
+    try {
+      const lobby = await operateMeetingLobby({ organizationId, meetingId: id, session }, command.data);
+      if (command.data.action !== "STATUS") await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_LOBBY_" + command.data.action, entity: "EnterpriseMeeting", entityId: id, request: req, metadata: { organizationId, ...("targetUserId" in command.data ? { targetUserId: command.data.targetUserId } : {}) } });
+      await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, meetingId: id, action: "LOBBY" } });
+      return NextResponse.json({ lobby }, { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      const normalized = normalizeEnterpriseCoreV2Error(error);
+      return NextResponse.json({ error: normalized.code, message: normalized.message }, { status: normalized.status });
+    }
+  }
   const rsvp = enterpriseMeetingResponseSchema.safeParse(body);
   if (rsvp.success) {
     const readAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "read" });
