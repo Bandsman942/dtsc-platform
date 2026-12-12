@@ -386,6 +386,9 @@ model EnterpriseNgoBeneficiaryEnrollment {
   beneficiary     EnterpriseNgoBeneficiaryProfile @relation(fields: [organizationId, beneficiaryId], references: [organizationId, id], onDelete: Restrict, map: "NgoEnrollment_beneficiary_fkey")
   project         EnterpriseProject @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, map: "NgoEnrollment_project_fkey")
 
+  interventions EnterpriseNgoFieldIntervention[]
+
+  @@unique([organizationId, id], map: "NgoEnrollment_tenant_id_key")
   @@unique([organizationId, beneficiaryId, projectId], map: "NgoEnrollment_scope_key")
   @@index([organizationId, projectId, status], map: "NgoEnrollment_project_status_idx")
   @@index([organizationId, beneficiaryId, status], map: "NgoEnrollment_beneficiary_status_idx")
@@ -504,4 +507,30 @@ model EnterpriseNgoAssociationAffiliation {
   @@unique([organizationId,businessPartyId,kind],map:"NgoAffiliation_party_kind_key")
   @@unique([organizationId,reference],map:"NgoAffiliation_ref_key")
   @@index([organizationId,kind,status],map:"NgoAffiliation_kind_status_idx")
+}
+
+model EnterpriseNgoFieldIntervention {
+  id               String @id @default(cuid())
+  organizationId   String
+  enrollmentId     String
+  reference        String
+  idempotencyKey   String
+  kind             String
+  occurredOn       DateTime @db.Date
+  status           String @default("REPORTED")
+  revision         Int @default(1)
+  createdByUserId  String
+  verifiedAt       DateTime?
+  verifiedByUserId String?
+  voidedAt         DateTime?
+  voidedByUserId   String?
+  voidReason       String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  enrollment       EnterpriseNgoBeneficiaryEnrollment @relation(fields: [organizationId, enrollmentId], references: [organizationId, id], onDelete: Restrict, map: "NgoIntervention_enrollment_fkey")
+
+  @@unique([organizationId, reference], map: "NgoIntervention_reference_key")
+  @@unique([organizationId, idempotencyKey], map: "NgoIntervention_idempotency_key")
+  @@index([organizationId, enrollmentId, occurredOn], map: "NgoIntervention_enrollment_date_idx")
+  @@index([organizationId, status, occurredOn], map: "NgoIntervention_status_date_idx")
 }

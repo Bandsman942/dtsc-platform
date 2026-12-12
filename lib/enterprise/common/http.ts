@@ -4,6 +4,11 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_INTERVENTION_ENROLLMENT_INVALID: { fr: "Inscription ou projet non admissible pour cette intervention.", en: "Enrollment or project ineligible for this intervention." },
+  NGO_INTERVENTION_DATE_INVALID: { fr: "La date doit être comprise entre l’inscription et la date métier actuelle.", en: "Date must be between enrollment and the current business date." },
+  NGO_INTERVENTION_NOT_FOUND: { fr: "Intervention introuvable.", en: "Intervention not found." },
+  NGO_INTERVENTION_STATE_INVALID: { fr: "Cette intervention ne peut pas faire l’objet de cette décision.", en: "This intervention cannot be reviewed in this state." },
+  NGO_INTERVENTION_REASON_INVALID: { fr: "Sélectionnez le motif d’annulation.", en: "Select a void reason." },
   NGO_AFFILIATION_ACTIVE: { fr:"Terminez les affiliations associatives actives avant de désactiver ce tiers.", en:"End active association affiliations before deactivating this party." },
   NGO_ASSOCIATION_ACCESS_DENIED: { fr:"Droits Tiers et Administration requis pour le registre associatif.", en:"Parties and Administration permissions required for the association roster." },
   NGO_AFFILIATION_PARTY_INVALID: {fr:"Personne du référentiel non admissible à cette affiliation.",en:"Directory person is not eligible for this affiliation."},
