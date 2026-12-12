@@ -66,7 +66,7 @@ async function journalSummary(organizationId: string, periodStart: Date, periodE
   `);
 }
 
-async function incomeStatement(organizationId: string, periodStart: Date, periodEnd: Date) {
+export async function incomeStatement(organizationId: string, periodStart: Date, periodEnd: Date) {
   const rows = await trialBalance(organizationId, periodStart, periodEnd);
   const revenueTypes = new Set(["REVENUE", "OTHER_INCOME"]);
   const expenseTypes = new Set(["EXPENSE", "OTHER_EXPENSE"]);

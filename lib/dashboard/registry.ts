@@ -1,0 +1,114 @@
+export const dashboardPeriods = ["today", "yesterday", "week", "month", "quarter", "year", "date", "custom"] as const;
+export type DashboardPeriod = (typeof dashboardPeriods)[number];
+
+export const dashboardZones = ["actions", "performance", "applications", "agenda", "account"] as const;
+export type DashboardZone = (typeof dashboardZones)[number];
+
+export const dashboardWidgets = {
+  tasks: { code: "TASKS_OPERATIONS", domain: "operations", order: 10, period: true },
+  approvals: { code: "VALIDATIONS", domain: "operations", order: 11, period: false },
+  requests: { code: "INTERNAL_REQUESTS", domain: "operations", order: 12, period: true },
+  meetings: { code: "MEETINGS", domain: "collaboration", order: 13, period: true },
+  finance: { code: "FINANCE_OVERVIEW", domain: "finance", order: 20, period: false },
+  income: { code: "FINANCE_STATEMENTS", domain: "finance", order: 21, period: true },
+  receivables: { code: "FINANCE_RECEIVABLES", domain: "finance", order: 22, period: false },
+  payables: { code: "FINANCE_PAYABLES", domain: "finance", order: 23, period: false },
+  payments: { code: "FINANCE_PAYMENTS", domain: "finance", order: 24, period: false },
+  treasury: { code: "FINANCE_TREASURY", domain: "finance", order: 25, period: false },
+  budgets: { code: "FINANCE_BUDGETS", domain: "finance", order: 26, period: true },
+  workforce: { code: "HUMAN_RESOURCES", domain: "people", order: 30, period: false },
+  pipeline: { code: "CRM_PIPELINE", domain: "commerce", order: 35, period: false },
+  salesOrders: { code: "SALES_QUOTES_ORDERS", domain: "commerce", order: 36, period: true },
+  procurement: { code: "SUPPLIERS_PURCHASES", domain: "commerce", order: 37, period: true },
+  reports: { code: "REPORTS", domain: "operations", order: 55, period: true },
+  stock: { code: "INVENTORY_LOGISTICS", domain: "stock", order: 40, period: false },
+  projects: { code: "PROJECTS_SERVICES", domain: "projects", order: 50, period: false },
+  maintenance: { code: "ASSETS_MAINTENANCE", domain: "projects", order: 51, period: true },
+  pos: { code: "RETAIL_POS", domain: "commerce", order: 1, period: true },
+  mobileMoney: { code: "MOBILE_MONEY_AGENCY", domain: "finance", order: 2, period: true },
+  telco: { code: "TELCO_TOPUPS", domain: "commerce", order: 3, period: true },
+  shopClose: { code: "RETAIL_DAILY_CLOSE", domain: "commerce", order: 4, period: true },
+  appointments: { code: "APPOINTMENTS", domain: "health", order: 1, period: true },
+  clinical: { code: "CONSULTATIONS", domain: "health", order: 2, period: true },
+  pharmacy: { code: "BATCH_EXPIRY", domain: "health", order: 2, period: false },
+  production: { code: "PRODUCTION_ORDERS", domain: "stock", order: 1, period: true },
+  tailoring: { code: "TAILORING_GARMENT_TRACKING", domain: "stock", order: 2, period: true },
+  gaming: { code: "GAMING_DASHBOARD", domain: "commerce", order: 1, period: false },
+  education: { code: "ADMISSIONS", domain: "people", order: 1, period: true },
+} as const;
+
+export type DashboardWidgetId = keyof typeof dashboardWidgets;
+export type DashboardDomain = (typeof dashboardWidgets)[DashboardWidgetId]["domain"];
+export const dashboardWidgetIds = Object.keys(dashboardWidgets) as DashboardWidgetId[];
+
+export type DashboardWidget = {
+  id: DashboardWidgetId;
+  href: string;
+};
+
+export type DashboardPreferences = {
+  version: 1;
+  order: DashboardWidgetId[];
+  hidden: DashboardWidgetId[];
+  wide: DashboardWidgetId[];
+  zones: DashboardZone[];
+  favorites: string[];
+  density: "comfortable" | "compact";
+  period: DashboardPeriod;
+};
+
+export const defaultDashboardPreferences: DashboardPreferences = {
+  version: 1,
+  order: [],
+  hidden: [],
+  wide: [],
+  zones: [...dashboardZones],
+  favorites: [],
+  density: "comfortable",
+  period: "today",
+};
+
+function unique<T>(items: T[]) {
+  return [...new Set(items)];
+}
+
+export function reconcileDashboardPreferences(
+  preferences: DashboardPreferences,
+  widgetIds: DashboardWidgetId[],
+  moduleCodes: string[],
+): DashboardPreferences {
+  const allowed = new Set(widgetIds);
+  const modules = new Set(moduleCodes);
+  return {
+    ...preferences,
+    order: unique([...preferences.order.filter((id) => allowed.has(id)), ...widgetIds]),
+    hidden: unique(preferences.hidden.filter((id) => allowed.has(id))),
+    wide: unique(preferences.wide.filter((id) => allowed.has(id))),
+    zones: unique([...preferences.zones, ...dashboardZones]),
+    favorites: unique(preferences.favorites.filter((code) => modules.has(code))),
+    period: preferences.period === "date" || preferences.period === "custom" ? "today" : preferences.period,
+  };
+}
+
+export function listDashboardWidgets(
+  modules: ReadonlyArray<{ code: string; href: string }>,
+  subtype: string | null,
+): DashboardWidget[] {
+  const accessible = new Map(modules.map((entry) => [entry.code, entry.href]));
+  return dashboardWidgetIds
+    .slice()
+    .sort((left, right) => dashboardWidgets[left].order - dashboardWidgets[right].order)
+    .flatMap((id) => {
+      if ((id === "mobileMoney" || id === "telco") && subtype !== "SHOP") return [];
+      if (id === "tailoring" && subtype !== "TAILORING_APPAREL") return [];
+      if (id === "gaming" && subtype !== "GAMING_LOUNGE") return [];
+      const href = accessible.get(dashboardWidgets[id].code);
+      return href ? [{ id, href }] : [];
+    });
+}
+
+export type DashboardMetrics = {
+  state: "ready" | "empty" | "unconfigured" | "forbidden" | "unavailable";
+  updatedAt: string;
+  metrics: Array<{ key: string; value: string | number; currency?: string; previous?: string | number }>;
+};

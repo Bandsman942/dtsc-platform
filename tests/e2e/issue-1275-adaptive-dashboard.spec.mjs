@@ -1,0 +1,64 @@
+import { expect, test } from "@playwright/test";
+
+test("authenticated retail dashboard fits desktop and mobile and persists a keyboard layout", async ({ page, request }, info) => {
+  const baseURL = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
+  const { E2E_ORGANIZATION_ID, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } = process.env;
+  expect(E2E_ORGANIZATION_ID && E2E_ADMIN_EMAIL && E2E_ADMIN_PASSWORD, "Isolated Retail fixture is required").toBeTruthy();
+  const browserRequest = page.context().request;
+  const signin = await browserRequest.post(`${baseURL}/api/auth/sign-in`, {
+    data: { email: E2E_ADMIN_EMAIL, password: E2E_ADMIN_PASSWORD, organizationId: E2E_ORGANIZATION_ID, next: "/dashboard" },
+    headers: { origin: baseURL, referer: `${baseURL}/auth/sign-in` },
+  });
+  expect(signin.ok(), `Retail sign-in status ${signin.status()}`).toBeTruthy();
+
+  const scope = `organization:${E2E_ORGANIZATION_ID}`;
+  const widgetPath = `${baseURL}/api/dashboard/widgets/pos?${new URLSearchParams({ scope, period: "today" })}`;
+  const unauthenticated = await request.get(widgetPath);
+  expect(unauthenticated.status()).toBe(401);
+  const foreign = await browserRequest.get(`${baseURL}/api/dashboard/widgets/pos?scope=organization%3Aoutside-fixture`);
+  expect(foreign.status()).toBe(403);
+  const foreignSite = await browserRequest.get(`${widgetPath}&site=outside-fixture`);
+  expect(foreignSite.status()).toBe(403);
+  const scoped = await browserRequest.get(widgetPath);
+  expect(scoped.ok(), `Shop dashboard projection status ${scoped.status()}`).toBeTruthy();
+  expect(scoped.headers()["cache-control"]).toContain("no-store");
+  expect(["ready", "empty"]).toContain((await scoped.json()).state);
+
+  await page.goto(`${baseURL}/dashboard`);
+  const customize = page.getByRole("button", { name: /personnaliser|customize/i });
+  await expect(customize).toBeVisible();
+  const pos = page.locator('[data-dashboard-widget="pos"]');
+  await pos.scrollIntoViewIfNeeded();
+  await expect(pos).toHaveAttribute("aria-busy", "false");
+  for (const width of [320, 360, 375, 390, 414, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 920 });
+    const viewport = await page.evaluate(() => ({
+      width: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(viewport.scrollWidth, `document overflow at ${width}px`).toBeLessThanOrEqual(viewport.width + 1);
+    if (width === 390 || width === 1440) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: info.outputPath(`1275-retail-${width}.png`), animations: "disabled" });
+    }
+  }
+
+  await customize.focus();
+  await customize.press("Enter");
+  const dialog = page.getByRole("dialog");
+  const hide = dialog.getByRole("button", { name: /masquer ventes au comptoir|hide point-of-sale activity/i });
+  await hide.focus();
+  await hide.press("Enter");
+  await dialog.getByRole("button", { name: /^(enregistrer|save)$/i }).click();
+  await expect(dialog).toBeHidden();
+  await expect(pos).toHaveCount(0);
+  await page.reload();
+  await expect(customize).toBeVisible();
+  await expect(pos).toHaveCount(0);
+
+  await customize.click();
+  await dialog.getByRole("button", { name: /configuration initiale|restore defaults/i }).click();
+  await dialog.getByRole("button", { name: /^(enregistrer|save)$/i }).click();
+  await expect(dialog).toBeHidden();
+  await expect(pos).toHaveCount(1);
+});

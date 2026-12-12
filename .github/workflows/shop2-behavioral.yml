@@ -5,6 +5,11 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "app/dashboard/**"
+      - "app/api/dashboard/**"
+      - "components/dashboard/**"
+      - "lib/dashboard/**"
+      - "tests/e2e/issue-1275-adaptive-dashboard.spec.mjs"
       - "app/api/enterprise/**/retail/**"
       - "app/api/enterprise/**/sales-orders/**"
       - "app/enterprise-modules/retail-page.tsx"
@@ -255,6 +260,23 @@ jobs:
           if-no-files-found: warn
           path: artifacts/routing/retail-http-1145.json
       - name: Reset isolated Redis after Retail HTTP acceptance
+        run: |
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ >/dev/null
+      - name: Adaptive dashboard authenticated Retail browser acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1275-adaptive-dashboard.spec.mjs
+      - name: Preserve adaptive dashboard desktop and mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: adaptive-dashboard-1275-${{ github.event.pull_request.head.sha || github.sha }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: test-results/**/1275-*.png
+      - name: Reset isolated Redis before POS behavioral acceptance
         run: |
           curl --fail --silent --show-error \
             -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \

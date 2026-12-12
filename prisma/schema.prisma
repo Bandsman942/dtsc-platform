@@ -70,6 +70,7 @@ enum DocumentStatus {
 }
 
 model User {
+  dashboardPreferences DashboardPreference[]
   id                                    String                            @id @default(cuid())
   name                                  String
   email                                 String                            @unique

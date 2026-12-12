@@ -76,6 +76,8 @@ requireToken(shop2Workflow, "run: pnpm qa:routing-retail-http", "Retail HTTP acc
 const shop2Stages = [
   "ROUTES-05A Retail HTTP acceptance without a browser",
   "Reset isolated Redis after Retail HTTP acceptance",
+  "Adaptive dashboard authenticated Retail browser acceptance",
+  "Reset isolated Redis before POS behavioral acceptance",
   "Shop 2 POS behavioral acceptance - finance and relationships",
   "Reset isolated Redis state before Shop 2 retail experience acceptance",
   "Shop 2 retail experience acceptance",
@@ -121,6 +123,7 @@ const shop2Specs = [
   "shop2-daily-close-ui", "shop2-final-coherence-ui", "shop2-retail", "shop2-z-global",
   "shop2-invoice-finance-lifecycle", "retail-offline-finance-1116", "retail-financial-kpi-1117",
   "inventory-1212-sector-common",
+  "issue-1275-adaptive-dashboard",
 ];
 const acceptanceRuns = shop2Workflow.split("\n").filter((line) =>
   line.includes("run: pnpm exec playwright test tests/e2e/"),
