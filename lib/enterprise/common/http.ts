@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_ADMISSION_PAYMENT_REVIEW_INVALID: { fr: "Contrôle financier impossible dans cet état. Vérifiez le justificatif, la décision et le motif.", en: "Payment review unavailable in this state. Check the receipt, decision and reason." },
   NGO_INDICATOR_PROJECT_INVALID: { fr: "Projet non lucratif introuvable ou archivé.", en: "Nonprofit project not found or archived." },
   NGO_INDICATOR_NOT_FOUND: { fr: "Indicateur introuvable.", en: "Indicator not found." },
   NGO_INDICATOR_PERIOD_IMMUTABLE: { fr: "Le type et la période d’un indicateur sont immuables. Créez un nouvel objectif.", en: "Indicator type and period are immutable. Create a new target." },

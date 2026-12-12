@@ -19,6 +19,7 @@ export const admissionOfferSchema=z.object({action:z.literal("SET_ADMISSION_OFFE
   if(paid?(!v.mobileProvider||!v.mobileNumber||!v.recipientName):(v.mobileProvider!==null||v.mobileNumber!==null||v.recipientName!==null))ctx.addIssue({code:z.ZodIssueCode.custom,path:["mobileNumber"],message:"NGO_ADMISSION_PAYMENT_CONFIG"});
 });
 export const admissionApplySchema=z.object({organizationCode:z.string().trim().toLowerCase().min(2).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),offerId:id,offerRevision:z.number().int().positive(),consent:z.literal(true),contactConfirmed:z.boolean(),transactionReference:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._-]{3,79}$/).nullable()}).strict();
+export const admissionPaymentReviewSchema=z.object({action:z.literal("REVIEW_ADMISSION_PAYMENT"),requestId:id,revision:z.number().int().positive(),decision:z.enum(["VERIFY","RESET"]),actualReceiptConfirmed:z.boolean(),reason:z.enum(["ENTRY_ERROR","PAYMENT_REVERSED","REFERENCE_MISMATCH","OTHER"]).nullable()}).strict().superRefine((v,ctx)=>{if(v.decision==="VERIFY"?(!v.actualReceiptConfirmed||v.reason!==null):(v.actualReceiptConfirmed||!v.reason))ctx.addIssue({code:z.ZodIssueCode.custom,path:["reason"],message:"NGO_ADMISSION_PAYMENT_REVIEW_INVALID"});});
 export const admissionDecisionSchema=z.object({action:z.literal("DECIDE_ADMISSION"),requestId:id,revision:z.number().int().positive(),decision:z.enum(["APPROVE","REJECT"]),paymentVerified:z.boolean(),reason:z.enum(["NO_CAPACITY","NOT_ELIGIBLE","PAYMENT_NOT_VERIFIED","OTHER"]).nullable()}).strict().superRefine((v,ctx)=>{
   if(v.decision==="REJECT"?(!v.reason||v.paymentVerified):v.reason!==null)ctx.addIssue({code:z.ZodIssueCode.custom,path:["reason"],message:"NGO_ADMISSION_DECISION_INVALID"});
 });
@@ -140,7 +141,7 @@ export async function orgAdmissions(tx:Prisma.TransactionClient,organizationId:s
   const users=await tx.user.findMany({where:{id:{in:[...new Set(items.map(item=>item.userId))]}},select:{id:true,name:true}});
   const names=new Map(users.map(u=>[u.id,u.name]));
   const finance=await resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BUDGETS"});
-  return {items:items.map(item=>({...item,applicantName:names.get(item.userId)??"—",userId:undefined,receiptDigest:undefined,transactionReference:finance.canManage?item.transactionReference:null,mobileNumber:finance.canManage?item.mobileNumber:null,recipientName:finance.canManage?item.recipientName:null,hasReceipt:!!item.receiptDigest,canDecide:!item.feeAmount.gt(0)||finance.canManage,canReadReceipt:!!item.receiptDigest&&finance.canManage})),pagination:pagination(page,total),...access};
+  return {items:items.map(item=>({...item,applicantName:names.get(item.userId)??"—",userId:undefined,receiptDigest:undefined,transactionReference:finance.canManage?item.transactionReference:null,mobileNumber:finance.canManage?item.mobileNumber:null,recipientName:finance.canManage?item.recipientName:null,hasReceipt:!!item.receiptDigest,canDecide:!item.feeAmount.gt(0)||finance.canManage,canReadReceipt:!!item.receiptDigest&&finance.canManage,canReviewPayment:item.feeAmount.gt(0)&&finance.canManage&&item.status!=="APPROVED"&&item.userId!==userId,canApprove:item.status==="PENDING"&&item.userId!==userId&&(!item.feeAmount.gt(0)||(finance.canManage&&!!item.paymentVerifiedAt))})),pagination:pagination(page,total),...access};
 }
 export async function admissionReceipt(tx:Prisma.TransactionClient,organizationId:string,userId:string,requestId:string){
   await assertBeneficiaryAccess(tx,organizationId,userId,"manage");
@@ -151,15 +152,33 @@ export async function admissionReceipt(tx:Prisma.TransactionClient,organizationI
   await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_ADMISSION_RECEIPT_ACCESSED",entity:"EnterpriseNgoAdmissionRequest",entityId:requestId}});
   return {bytes:item.receiptBytes,mime:item.receiptMime};
 }
+export async function reviewAdmissionPayment(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof admissionPaymentReviewSchema>){
+  await assertBeneficiaryAccess(tx,organizationId,userId,"manage");
+  await financeAccess(tx,organizationId,userId);
+  const item=await tx.enterpriseNgoAdmissionRequest.findFirst({where:{organizationId,id:input.requestId},select:{id:true,userId:true,status:true,revision:true,feeAmount:true,receiptDigest:true,transactionReference:true,paymentVerifiedAt:true,paymentVerifiedByUserId:true}});
+  if(!item)throw new EnterpriseDomainError("NGO_ADMISSION_NOT_FOUND",404);
+  if(item.userId===userId)throw new EnterpriseDomainError("SELF_APPROVAL_FORBIDDEN",403);
+  if(item.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+  if(item.status==="APPROVED"||!item.feeAmount.gt(0)||!item.receiptDigest||!item.transactionReference)throw new EnterpriseDomainError("NGO_ADMISSION_PAYMENT_REVIEW_INVALID",409);
+  const verified=input.decision==="VERIFY";
+  if(verified===!!item.paymentVerifiedAt)throw new EnterpriseDomainError("NGO_ADMISSION_PAYMENT_REVIEW_INVALID",409);
+  const now=new Date();
+  const changed=await tx.enterpriseNgoAdmissionRequest.updateMany({where:{organizationId,id:item.id,revision:input.revision,status:item.status},data:{paymentVerifiedAt:verified?now:null,paymentVerifiedByUserId:verified?userId:null,revision:{increment:1}}});
+  if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+  await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_ADMISSION_PAYMENT_REVIEWED",entity:"EnterpriseNgoAdmissionRequest",entityId:item.id,beforeJson:{verified:!!item.paymentVerifiedAt,verifiedByUserId:item.paymentVerifiedByUserId},afterJson:{verified,reason:input.reason,admissionStatus:item.status,revision:input.revision+1}}});
+  return {verified,revision:input.revision+1};
+}
+
 export async function decideAdmission(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof admissionDecisionSchema>){
   await assertBeneficiaryAccess(tx,organizationId,userId,"manage");
-  const item=await tx.enterpriseNgoAdmissionRequest.findFirst({where:{organizationId,id:input.requestId},select:{id:true,userId:true,status:true,revision:true,feeAmount:true,receiptDigest:true,transactionReference:true,offer:{select:{projectId:true,programId:true}}}});
+  const item=await tx.enterpriseNgoAdmissionRequest.findFirst({where:{organizationId,id:input.requestId},select:{id:true,userId:true,status:true,revision:true,feeAmount:true,receiptDigest:true,transactionReference:true,paymentVerifiedAt:true,paymentVerifiedByUserId:true,offer:{select:{projectId:true,programId:true}}}});
   if(!item)throw new EnterpriseDomainError("NGO_ADMISSION_NOT_FOUND",404);
   if(item.userId===userId)throw new EnterpriseDomainError("SELF_APPROVAL_FORBIDDEN",403);
   if(item.status!=="PENDING"||item.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   const paid=item.feeAmount.gt(0),approved=input.decision==="APPROVE";
   if(paid)await financeAccess(tx,organizationId,userId);
-  if(approved&&paid&&(!input.paymentVerified||!item.receiptDigest||!item.transactionReference))throw new EnterpriseDomainError("NGO_ADMISSION_VERIFY_PAYMENT",409);
+  if(approved&&paid&&(!input.paymentVerified||!item.paymentVerifiedAt||!item.paymentVerifiedByUserId||!item.receiptDigest||!item.transactionReference))throw new EnterpriseDomainError("NGO_ADMISSION_VERIFY_PAYMENT",409);
+  if(!approved&&input.reason==="PAYMENT_NOT_VERIFIED"&&item.paymentVerifiedAt)throw new EnterpriseDomainError("NGO_ADMISSION_PAYMENT_REVIEW_INVALID",409);
   if(input.paymentVerified&&(!paid||!approved))throw new EnterpriseDomainError("NGO_ADMISSION_DECISION_INVALID",409);
   if(approved){
     await validateTarget(tx,organizationId,item.offer);
@@ -177,8 +196,8 @@ export async function decideAdmission(tx:Prisma.TransactionClient,organizationId
     }else throw new EnterpriseDomainError("NGO_ADMISSION_INPUT_INVALID",400);
   }
   const now=new Date(),status=approved?"APPROVED":"REJECTED";
-  const changed=await tx.enterpriseNgoAdmissionRequest.updateMany({where:{organizationId,id:item.id,revision:input.revision,status:"PENDING"},data:{status,decidedAt:now,decidedByUserId:userId,decisionReason:input.reason,paymentVerifiedAt:approved&&paid?now:null,paymentVerifiedByUserId:approved&&paid?userId:null,revision:{increment:1}}});
+  const changed=await tx.enterpriseNgoAdmissionRequest.updateMany({where:{organizationId,id:item.id,revision:input.revision,status:"PENDING"},data:{status,decidedAt:now,decidedByUserId:userId,decisionReason:input.reason,revision:{increment:1}}});
   if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
-  await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_ADMISSION_DECIDED",entity:"EnterpriseNgoAdmissionRequest",entityId:item.id,beforeJson:{status:"PENDING"},afterJson:{status,reason:input.reason,paymentVerified:approved&&paid}}});
+  await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_ADMISSION_DECIDED",entity:"EnterpriseNgoAdmissionRequest",entityId:item.id,beforeJson:{status:"PENDING"},afterJson:{status,reason:input.reason,paymentVerified:!!item.paymentVerifiedAt}}});
   return {status,userId:item.userId};
 }

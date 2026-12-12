@@ -170,4 +170,9 @@ for(const token of ["status:\"VERIFIED\"","enterpriseNgoBeneficiaryProfile.count
 assert.ok(read("prisma/migrations/20261213001200_ngo_meal_project_indicators/migration.sql").includes("NgoIndicator_project_fkey"));
 assert.ok(read("app/api/enterprise/[organizationId]/projects/[projectId]/overview/route.ts").includes('==="indicators"'));
 assert.ok(read("components/enterprise/professional/ngo-project-indicators-panel.tsx").includes("No automatic impact measurement"));
+assert.ok(admissions.includes("reviewAdmissionPayment"));
+assert.ok(admissions.includes("!item.paymentVerifiedAt"));
+assert.ok(read("prisma/migrations/20261213001300_ngo_admission_separate_payment_verification/migration.sql").includes("NgoAdmissionRequest_payment_review_check"));
+assert.ok(read("components/enterprise/professional/ngo-admissions-admin-panel.tsx").includes("Payment review separate from admission"));
+assert.ok(read("lib/enterprise/ngo/http/beneficiaries.ts").includes("REVIEW_ADMISSION_PAYMENT"));
 console.log("PASS: NGO sector experience contract");

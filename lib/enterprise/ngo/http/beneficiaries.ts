@@ -6,7 +6,7 @@ import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from
 import { createBeneficiary,listBeneficiaries,ngoBeneficiaryCreateSchema,ngoBeneficiaryStatusSchema,setBeneficiaryStatus } from "@/lib/enterprise/ngo/beneficiaries";
 import { listProgramEnrollments,ngoProgramEnrollmentSchema,setProgramEnrollment } from "@/lib/enterprise/ngo/program-enrollments";
 import { listEnrollments,ngoEnrollmentSchema,setEnrollment } from "@/lib/enterprise/ngo/beneficiary-enrollments";
-import { admissionOfferSchema,admissionDecisionSchema,setAdmissionOffer,decideAdmission,orgAdmissions,admissionReceipt } from "@/lib/enterprise/ngo/admissions";
+import { admissionOfferSchema,admissionDecisionSchema,admissionPaymentReviewSchema,setAdmissionOffer,decideAdmission,reviewAdmissionPayment,orgAdmissions,admissionReceipt } from "@/lib/enterprise/ngo/admissions";
 import {fieldInterventionCreateSchema,fieldInterventionDecisionSchema,listFieldInterventions,reportFieldIntervention,reviewFieldIntervention} from "@/lib/enterprise/ngo/field-interventions";
 import {notifyUsers} from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -80,6 +80,9 @@ async function mutate(req:Request,{params}:Params,changeStatus:boolean){
     }else if(changeStatus&&body&&typeof body==="object"&&body.action==="SET_ADMISSION_OFFER"){
       const parsed=admissionOfferSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ADMISSION_INPUT_INVALID",req);
       result=await prisma.$transaction(tx=>setAdmissionOffer(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(changeStatus&&body&&typeof body==="object"&&body.action==="REVIEW_ADMISSION_PAYMENT"){
+      const parsed=admissionPaymentReviewSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ADMISSION_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>reviewAdmissionPayment(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     }else if(changeStatus&&body&&typeof body==="object"&&body.action==="DECIDE_ADMISSION"){
       const parsed=admissionDecisionSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ADMISSION_INPUT_INVALID",req);
       const decided=await prisma.$transaction(tx=>decideAdmission(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
