@@ -124,3 +124,5 @@ Les cases ne sont cochées qu'avec preuves code + tests. Aucun pourcentage de d�
 
 ## Tranche 16 — identification comptable sectorielle
 - Lot 7 engagé : référentiel OHADA_SYCEBNL identifié dans le registre officiel, source OHADA et avertissement FR/EN dans la configuration comptable ONG. Acte uniforme adopté le 22 décembre 2022, entré en vigueur le 1er janvier 2024. Pas de plan de comptes ni états SYCEBNL inventés, pas d'adoption ou modification automatique, pas de posting; modèle et règles de reconnaissance, fonds affectés, états, contrôles et migration à certifier. Le SYSCOHADA demeure le défaut générique historique et ne vaut pas certification SYCEBNL. QA contractuelle enrichie. Les sept lots sont désormais engagés, aucun lot déclaré certifié ou complet. 
+
+- Régression #670 sur SHA 3e3d47d : défaut USD arbitraire détecté dans formulaire admission. Suppression du fallback, sélection explicite CDF/USD obligatoire, validation serveur conservée et QA renforcée. Aucune désactivation de contrôle CI. 

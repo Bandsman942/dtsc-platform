@@ -146,4 +146,6 @@ assert.ok(accountingRegistry.includes('sectorCode !== "NGO_ASBL"'));
 assert.ok(!accountingRegistry.split("export const CHART_TEMPLATES =")[1].split("]);")[0].includes("SYCEBNL"));
 assert.ok(read("app/api/enterprise/[organizationId]/accounting-setup/route.ts").includes("getSectorAccountingGuidance(organization?.sectorCode)"));
 assert.ok(read("components/enterprise/professional/enterprise-accounting-onboarding-panel.tsx").includes("modèle en attente de certification"));
+assert.ok(read("components/enterprise/professional/ngo-admissions-admin-panel.tsx").includes('name="currency" required defaultValue={target.offer?.currency??""}'));
+assert.ok(!read("components/enterprise/professional/ngo-admissions-admin-panel.tsx").includes('form.get("currency")||"USD"'));
 console.log("PASS: NGO sector experience contract");
