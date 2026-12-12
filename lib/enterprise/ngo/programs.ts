@@ -58,19 +58,30 @@ export async function assignNgoProgram(tx: Prisma.TransactionClient, organizatio
   return { revision: input.revision + 1 };
 }
 
+async function programClosureCounts(tx:Prisma.TransactionClient,organizationId:string,programId:string){
+ const [projects,enrollments,offers,pending]=await Promise.all([
+  tx.enterpriseProject.count({where:{organizationId,programId,status:{notIn:["COMPLETED","CLOSED","CANCELLED"]},archivedAt:null}}),
+  tx.enterpriseNgoProgramEnrollment.count({where:{organizationId,programId,status:"ACTIVE"}}),
+  tx.enterpriseNgoAdmissionOffer.count({where:{organizationId,OR:[{programId},{project:{programId}}],isOpen:true}}),
+  tx.enterpriseNgoAdmissionRequest.count({where:{organizationId,status:"PENDING",offer:{OR:[{programId},{project:{programId}}]}}}),
+ ]);
+ return {projects,enrollments,offers,pending,clear:!(projects||enrollments||offers||pending)};
+}
+export async function getNgoProgramClosureReadiness(tx:Prisma.TransactionClient,organizationId:string,userId:string,programId:string){
+ await assertNgoProgramAccess(tx,organizationId,userId,"manage");
+ const directory=await resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"CRM_CUSTOMERS"});
+ if(!directory.canRead)throw new EnterpriseDomainError("NGO_BENEFICIARY_ACCESS_DENIED",403);
+ const row=await tx.enterpriseNgoProgram.findFirst({where:{organizationId,id:programId},select:{status:true,revision:true}});
+ if(!row)throw new EnterpriseDomainError("NGO_PROGRAM_NOT_FOUND",404);
+ return {...await programClosureCounts(tx,organizationId,programId),...row};
+}
 export async function updateNgoProgram(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof ngoProgramUpdateSchema>){
  await assertNgoProgramAccess(tx,organizationId,userId,"manage");
  const row=await tx.enterpriseNgoProgram.findFirst({where:{organizationId,id:input.programId},select:{id:true,name:true,description:true,status:true,revision:true}});
  if(!row)throw new EnterpriseDomainError("NGO_PROGRAM_NOT_FOUND",404);
  if(row.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  if(row.status==="ACTIVE"&&input.status==="CLOSED"){
-  const [projects,enrollments,offers,pending]=await Promise.all([
-   tx.enterpriseProject.count({where:{organizationId,programId:row.id,status:{notIn:["COMPLETED","CLOSED","CANCELLED"]},archivedAt:null}}),
-   tx.enterpriseNgoProgramEnrollment.count({where:{organizationId,programId:row.id,status:"ACTIVE"}}),
-   tx.enterpriseNgoAdmissionOffer.count({where:{organizationId,OR:[{programId:row.id},{project:{programId:row.id}}],isOpen:true}}),
-   tx.enterpriseNgoAdmissionRequest.count({where:{organizationId,status:"PENDING",offer:{OR:[{programId:row.id},{project:{programId:row.id}}]}}}),
-  ]);
-  if(projects||enrollments||offers||pending)throw new EnterpriseDomainError("NGO_PROGRAM_DEPENDENCIES_ACTIVE",409);
+  if(!(await programClosureCounts(tx,organizationId,row.id)).clear)throw new EnterpriseDomainError("NGO_PROGRAM_DEPENDENCIES_ACTIVE",409);
  }
  if(row.name===input.name&&row.description===input.description&&row.status===input.status)return {revision:row.revision};
  const changed=await tx.enterpriseNgoProgram.updateMany({where:{organizationId,id:row.id,revision:input.revision},data:{name:input.name,description:input.description,status:input.status,revision:{increment:1},updatedByUserId:userId}});

@@ -1,10 +1,14 @@
 import {Prisma} from "@prisma/client";
 import {z} from "zod";
+import {formatEnterpriseBusinessDate} from "@/lib/enterprise/business-context";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
 import {assertFundingScheduleAccess,scheduleWritable,scheduledTotal} from "@/lib/enterprise/ngo/funding-tranches";
 import {allocatedTotal} from "@/lib/enterprise/ngo/project-funding-allocations";
 const id=z.string().trim().min(1).max(191);
+const civilDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{const d=new Date(value+"T00:00:00.000Z");return Number.isFinite(d.getTime())&&value>="1900-01-01"&&value<="9999-12-31"&&formatEnterpriseBusinessDate(d,"UTC")===value;});
+export const ngoBankCreditFilterSchema=z.object({status:z.enum(["","LINKED","RELEASED"]),from:civilDate.optional(),to:civilDate.optional()}).strict().refine(v=>(!v.from&&!v.to)||!!(v.from&&v.to&&v.from<=v.to));
+type CreditFilter=z.infer<typeof ngoBankCreditFilterSchema>;
 export const ngoBankCreditSchema=z.object({action:z.literal("SET_BANK_CREDIT_LINK"),bankStatementLineId:id,revision:z.number().int().nonnegative(),status:z.enum(["LINKED","RELEASED"]),justification:z.string().trim().min(3).max(2000)}).strict();
 async function access(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,write:boolean){
  const result=await assertFundingScheduleAccess(tx,organizationId,userId,contractId,write);
@@ -47,17 +51,34 @@ export async function fundingAgreementSummary(tx:Prisma.TransactionClient,organi
   bankLinkedAmount:bank.linked.toFixed(6),bankMatchedAmount:bank.matched.toFixed(6),bankNotMarkedMatchedAmount:bank.linked.minus(bank.matched).toFixed(6),
   contractNotAttributedAmount:envelope?.minus(bank.linked).toFixed(6)??null};
 }
-export async function listBankCreditLinks(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,page:number,search:string,candidates:boolean){
+// Fixed fields, exact decimals, no donor names or user-provided descriptions in CSV.
+export function fundingSummaryCsv(summary:Awaited<ReturnType<typeof fundingAgreementSummary>>,locale:"fr"|"en"){
+ const tr=(fr:string,en:string)=>locale==="en"?en:fr;
+ const currency=/^[A-Z]{3}$/.test(summary.currency??"")?summary.currency!:"";
+ const rows=[
+  [tr("Indicateur","Metric"),tr("Montant","Amount"),tr("Devise","Currency")],
+  [tr("Nature du financement","Funding restriction"),summary.restrictionType==="RESTRICTED"?tr("Affecté","Restricted"):summary.restrictionType==="UNRESTRICTED"?tr("Non affecté","Unrestricted"):tr("Non qualifié","Unclassified"),""],
+  ...([
+    [tr("Montant contractuel","Contract amount"),summary.contractualAmount],[tr("Planifié","Scheduled"),summary.scheduledAmount],[tr("Non planifié","Unscheduled"),summary.unscheduledAmount],
+    [tr("Ventilé aux projets","Allocated to projects"),summary.projectAllocatedAmount],[tr("Non ventilé aux projets","Not allocated to projects"),summary.projectUnallocatedAmount],[tr("Ventilé aux lignes budgétaires","Allocated to budget lines"),summary.budgetAllocatedAmount],[tr("Enveloppes projets non ventilées aux lignes","Project envelopes not allocated to lines"),summary.projectNotAssignedToLines],
+    [tr("Crédits attribués","Attributed credits"),summary.bankLinkedAmount],[tr("Signalés rapprochés","Marked reconciled"),summary.bankMatchedAmount],[tr("Non signalés rapprochés","Not marked reconciled"),summary.bankNotMarkedMatchedAmount],[tr("Montant contractuel non attribué","Contract amount not attributed"),summary.contractNotAttributedAmount],
+  ] as const).map(([label,value])=>[label,value&&/^-?\d+(?:\.\d+)?$/.test(value)?value:"",currency]),
+  [tr("Les dimensions ne s’additionnent pas. Aucun solde de fonds ni produit comptable.","Do not add dimensions. No fund balance or accounting revenue."),"",""]
+ ];
+ return "\uFEFF"+rows.map(row=>row.map(value=>'"'+value.replace(/"/g,'""')+'"').join(";")).join("\r\n")+"\r\n";
+}
+export async function listBankCreditLinks(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,page:number,search:string,candidates:boolean,filter:CreditFilter={status:""}){
+ const f=ngoBankCreditFilterSchema.parse(filter);
  const {contract,canManage}=await access(tx,organizationId,userId,contractId,false);
- const query:Prisma.EnterpriseBankStatementLineWhereInput=search?{OR:[{reference:{contains:search,mode:"insensitive"}},{bankStatement:{reference:{contains:search,mode:"insensitive"}}}]}:{};
+ const query:Prisma.EnterpriseBankStatementLineWhereInput={...(search?{OR:[{reference:{contains:search,mode:"insensitive"}},{bankStatement:{reference:{contains:search,mode:"insensitive"}}}]}:{}),...(f.from&&f.to?{transactionDate:{gte:new Date(f.from+"T00:00:00.000Z"),lte:new Date(f.to+"T23:59:59.999Z")}}:{})};
  if(candidates){
   const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,credit:{gt:0},debit:0,currencyCode:contract.currency??"",ngoCreditLink:{is:null},...query};
   const [items,total]=await Promise.all([tx.enterpriseBankStatementLine.findMany({where,select:lineSelect,orderBy:[{transactionDate:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseBankStatementLine.count({where})]);
   return {items,pagination:pagination(page,total)};
  }
- const where:Prisma.EnterpriseNgoBankCreditLinkWhereInput={organizationId,contractId,bankLine:query};
- const [items,total,totals]=await Promise.all([tx.enterpriseNgoBankCreditLink.findMany({where,select:{id:true,status:true,revision:true,justification:true,bankLine: {select:lineSelect}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoBankCreditLink.count({where}),bankCreditTotals(tx,organizationId,contractId)]);
- return {items,pagination:pagination(page,total),currency:contract.currency,contractualAmount:contract.indicativeAmount?.toFixed(2)??null,linkedAmount:totals.linked.toFixed(6),matchedAmount:totals.matched.toFixed(6),unattributedContractAmount:contract.indicativeAmount?.minus(totals.linked).toFixed(6)??null,canWrite:canManage&&scheduleWritable(contract.status)&&!!contract.ngoRestrictionType,canManage};
+ const where:Prisma.EnterpriseNgoBankCreditLinkWhereInput={organizationId,contractId,...(f.status?{status:f.status}:{}),bankLine:query};
+ const [items,total,totals,filtered]=await Promise.all([tx.enterpriseNgoBankCreditLink.findMany({where,select:{id:true,status:true,revision:true,justification:true,bankLine: {select:lineSelect}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoBankCreditLink.count({where}),bankCreditTotals(tx,organizationId,contractId),tx.enterpriseBankStatementLine.aggregate({where:{organizationId,...query,ngoCreditLink:{is:{...scopeWhere(organizationId,contractId),...(f.status==="RELEASED"?{status:{in:[]}}:{})}}},_sum:{credit:true}})]);
+ return {items,pagination:pagination(page,total),currency:contract.currency,contractualAmount:contract.indicativeAmount?.toFixed(2)??null,filteredLinkedAmount:(filtered._sum.credit??new Prisma.Decimal(0)).toFixed(6),linkedAmount:totals.linked.toFixed(6),matchedAmount:totals.matched.toFixed(6),unattributedContractAmount:contract.indicativeAmount?.minus(totals.linked).toFixed(6)??null,canWrite:canManage&&scheduleWritable(contract.status)&&!!contract.ngoRestrictionType,canManage};
 }
 export async function setBankCreditLink(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,input:z.infer<typeof ngoBankCreditSchema>){
  const {contract}=await access(tx,organizationId,userId,contractId,true);

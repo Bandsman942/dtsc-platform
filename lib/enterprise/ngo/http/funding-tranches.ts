@@ -7,7 +7,7 @@ import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from
 import { assertFundingScheduleAccess, cancelFundingTranche, createFundingTranche, ngoTrancheCancelSchema, ngoTrancheCreateSchema, scheduledTotal, scheduleWritable, ngoRestrictionSchema, setFundingRestriction } from "@/lib/enterprise/ngo/funding-tranches";
 import { listProjectAllocationView, ngoProjectAllocationSchema, setProjectAllocation } from "@/lib/enterprise/ngo/project-funding-allocations";
 import { listBudgetAllocationView, ngoBudgetAllocationSchema, setBudgetAllocation } from "@/lib/enterprise/ngo/budget-funding-allocations";
-import {fundingAgreementSummary,listBankCreditLinks,ngoBankCreditSchema,setBankCreditLink} from "@/lib/enterprise/ngo/bank-credit-links";
+import {fundingAgreementSummary,fundingSummaryCsv,listBankCreditLinks,ngoBankCreditSchema,ngoBankCreditFilterSchema,setBankCreditLink} from "@/lib/enterprise/ngo/bank-credit-links";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -41,12 +41,17 @@ export async function GET(req: Request, { params }: Params) {
       if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
       const summary=await prisma.$transaction(tx=>fundingAgreementSummary(tx,organizationId,session.userId,contractId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
       await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,contractId,domain:"ngo-funding-summary"}})]);
+      const format=url.searchParams.get("format")||"json",locale=url.searchParams.get("locale")||"fr";
+      if(!["json","csv"].includes(format)||!(locale==="fr"||locale==="en"))return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
+      if(format==="csv")return new Response(fundingSummaryCsv(summary,locale),{headers:{...headers,"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="dtsc-funding-summary.csv"',"X-Content-Type-Options":"nosniff"}});
       return NextResponse.json({items:[summary],pagination:{page:1,pageSize:1,total:1,pageCount:1},canManage:false,canWrite:false},{headers});
     }
     if(view==="bank-credits"||view==="bank-credit-candidates"){
       const search=url.searchParams.get("search")?.trim()||"";
       if(search.length>120)return NextResponse.json({error:"SEARCH_TOO_LONG"},{status:400,headers});
-      return NextResponse.json(await prisma.$transaction(tx=>listBankCreditLinks(tx,organizationId,session.userId,contractId,page,search,view==="bank-credit-candidates"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}),{headers});
+      const filter=ngoBankCreditFilterSchema.safeParse({status:url.searchParams.get("linkStatus")||"",from:url.searchParams.get("from")??undefined,to:url.searchParams.get("to")??undefined});
+      if(!filter.success)return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
+      return NextResponse.json(await prisma.$transaction(tx=>listBankCreditLinks(tx,organizationId,session.userId,contractId,page,search,view==="bank-credit-candidates",filter.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}),{headers});
     }
     if (view === "budget-allocations" || view === "allocation-budget-lines") {
       const search=url.searchParams.get("search")?.trim()||"";

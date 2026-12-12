@@ -88,8 +88,15 @@ export function NgoFundingSchedulePanel({ organizationId, contractId, locale, on
 type FundingSummaryRow={currency:string|null;restrictionType:string|null;contractualAmount:string|null;scheduledAmount:string;unscheduledAmount:string|null;projectAllocatedAmount:string;projectUnallocatedAmount:string|null;budgetAllocatedAmount:string;projectNotAssignedToLines:string;bankLinkedAmount:string;bankMatchedAmount:string;bankNotMarkedMatchedAmount:string;contractNotAttributedAmount:string|null};
 function FundingSummary({organizationId,contractId,locale,parentRefresh}:{organizationId:string;contractId:string;locale:"fr"|"en";parentRefresh:number}){
   const tr=(fr:string,en:string)=>locale==="en"?en:fr;
-  const [refresh,setRefresh]=useState(0);
+  const [refresh,setRefresh]=useState(0),[exporting,setExporting]=useState(false);
   const params=useMemo(()=>new URLSearchParams({ngoOperation:"funding-tranches",contractId,view:"funding-summary"}),[contractId]);
+  async function exportCsv(){
+    if(exporting)return;setExporting(true);
+    try{const response=await fetch(`/api/enterprise/${organizationId}/contracts?`+new URLSearchParams({ngoOperation:"funding-tranches",contractId,view:"funding-summary",format:"csv",locale}),{cache:"no-store"});
+      if(!response.ok||!response.headers.get("content-type")?.includes("text/csv"))throw new Error(tr("Export indisponible.","Export unavailable."));
+      const url=URL.createObjectURL(await response.blob());try{const link=document.createElement("a");link.href=url;link.download="dtsc-funding-summary.csv";document.body.appendChild(link);link.click();link.remove();}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    }catch(error){toastError(error instanceof Error?error.message:tr("Export impossible.","Unable to export."));}finally{setExporting(false);}
+  }
   const result=useProfessionalCollection<FundingSummaryRow>({endpoint:`/api/enterprise/${organizationId}/contracts`,params,refreshKey:refresh+parentRefresh});
   const row=result.items[0];
   const groups=row?[
@@ -98,7 +105,7 @@ function FundingSummary({organizationId,contractId,locale,parentRefresh}:{organi
     {title:tr("Attributions bancaires","Bank attributions"),entries:[[tr("Crédits attribués","Attributed credits"),row.bankLinkedAmount],[tr("Signalés rapprochés","Marked reconciled"),row.bankMatchedAmount],[tr("Non signalés rapprochés","Not marked reconciled"),row.bankNotMarkedMatchedAmount],[tr("Montant contractuel non attribué","Contract amount not attributed"),row.contractNotAttributedAmount]]},
   ]:[];
   return <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border border-dtsc-border p-3">
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{tr("Synthèse de la convention","Agreement summary")}</h4><Button type="button" variant="outline" disabled={result.loading} onClick={()=>setRefresh(v=>v+1)}>{tr("Actualiser","Refresh")}</Button></div>
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{tr("Synthèse de la convention","Agreement summary")}</h4><Button type="button" variant="outline" disabled={result.loading} onClick={()=>setRefresh(v=>v+1)}>{tr("Actualiser","Refresh")}</Button>{row&&!result.loading&&!result.error?<Button type="button" variant="outline" disabled={exporting} onClick={()=>void exportCsv()}>{exporting?tr("Export…","Exporting…"):tr("Exporter CSV","Export CSV")}</Button>:null}</div>
     <p className="text-xs text-dtsc-muted">{tr("Lecture consolidée en une seule devise. Actualisez après une modification des ventilations ou des attributions bancaires. Les dimensions ne s’additionnent pas : aucun solde disponible, montant acquis à recevoir ou produit comptable n’est calculé.","Consolidated read in one currency. Refresh after changing allocations or bank attributions. Do not add dimensions together: no available balance, accrued receivable or accounting revenue is calculated.")}</p>
     {result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:row?<><p className="text-sm">{row.currency??"—"} · {row.restrictionType==="RESTRICTED"?tr("Affecté","Restricted"):row.restrictionType==="UNRESTRICTED"?tr("Non affecté","Unrestricted"):tr("Non qualifié","Unclassified")}</p>{groups.map(group=><div key={group.title} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2"><p className="font-medium">{group.title}</p><div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-3">{group.entries.map(([label,value])=><div key={label} className="min-w-0 rounded-xl border border-dtsc-border p-2"><p className="break-words text-xs text-dtsc-muted">{label}</p><p className="break-words font-semibold tabular-nums">{value==null?"—":value+" "+(row.currency??"")}</p></div>)}</div></div>)}</>:<p className="text-sm text-dtsc-muted">{tr("Aucune synthèse disponible.","No summary available.")}</p>}
   </section>;

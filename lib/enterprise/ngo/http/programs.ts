@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
-import { assertNgoProgramAccess, createNgoProgram, ngoProgramCreateSchema,ngoProgramUpdateSchema,updateNgoProgram } from "@/lib/enterprise/ngo/programs";
+import { assertNgoProgramAccess, createNgoProgram, ngoProgramCreateSchema,ngoProgramUpdateSchema,updateNgoProgram,getNgoProgramClosureReadiness } from "@/lib/enterprise/ngo/programs";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -24,6 +24,17 @@ export async function GET(req: Request, { params }: Params) {
   const page = Math.max(1, Math.min(10000, Math.trunc(Number(url.searchParams.get("page"))) || 1));
   const pageSize = Math.min(50, Math.max(5, Math.trunc(Number(url.searchParams.get("pageSize"))) || 20));
   try {
+    const view=url.searchParams.get("view")||"";
+    if(view==="closure-readiness"){
+      const programId=url.searchParams.get("programId")?.trim()||"";
+      if(!programId||programId.length>191)return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-program-readiness:${session.userId}:${organizationId}`),120,60000);
+      if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
+      const readiness=await prisma.$transaction(tx=>getNgoProgramClosureReadiness(tx,organizationId,session.userId,programId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-program-readiness"}})]);
+      return NextResponse.json({items:[readiness],pagination:{page:1,pageSize:1,total:1,pageCount:1},canWrite:false,canManage:false},{headers});
+    }
+    if(view)return NextResponse.json({error:"INVALID_VIEW"},{status:400,headers});
     const result = await prisma.$transaction(async tx => {
       const access = await assertNgoProgramAccess(tx, organizationId, session.userId, "read");
       const where: Prisma.EnterpriseNgoProgramWhereInput = { organizationId, ...(status?{status}:{}), ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { reference: { contains: search, mode: "insensitive" } }] } : {}) };
@@ -35,7 +46,7 @@ export async function GET(req: Request, { params }: Params) {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "ngo-programs" } });
     return NextResponse.json(result, { headers });
-  } catch (error) { return enterpriseDomainErrorResponse(error, "NGO_PROGRAM_READ_FAILED", req); }
+  } catch (error) { const response=enterpriseDomainErrorResponse(error, "NGO_PROGRAM_READ_FAILED", req);response.headers.set("Cache-Control","private, no-store");return response; }
 }
 export async function POST(req: Request, { params }: Params) {
   const startedAt = Date.now();
