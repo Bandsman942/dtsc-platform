@@ -15,12 +15,13 @@ let read = true;
 // SQL transactions, audit records and foreign keys execute against PostgreSQL.
 const load = workflowTestLoader({
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.equal(moduleCode, "CONTRACTS");
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES"].includes(moduleCode));
     return { canRead: read, canManage: manage };
   }},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
 });
 const { ngoTrancheCreateSchema, createFundingTranche, cancelFundingTranche, scheduledTotal, assertFundingScheduleAccess, ngoRestrictionSchema, setFundingRestriction } = load("@/lib/enterprise/ngo/funding-tranches");
+const { ngoProjectAllocationSchema, setProjectAllocation, allocatedTotal, listProjectAllocationView } = load("@/lib/enterprise/ngo/project-funding-allocations");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
@@ -94,7 +95,24 @@ try {
   const program = await prisma.enterpriseNgoProgram.create({data:{organizationId:a,reference:"PGM-"+seed,name:"Fixture program",createdByUserId:user.id}});
   const projectData = {organizationId:b,reference:"PRJ-"+seed,name:"Fixture project",projectType:"NONPROFIT_SOCIAL",createdByUserId:user.id,programId:program.id};
   await assert.rejects(prisma.enterpriseProject.create({data:projectData}), code("P2003"));
-  await prisma.enterpriseProject.create({data:{...projectData,organizationId:a}});
+  const pa = await prisma.enterpriseProject.create({data:{...projectData,organizationId:a,currency:"USD"}});
+  const pb = await prisma.enterpriseProject.create({data:{...projectData,organizationId:a,reference:"PRJ2-"+seed,currency:"USD"}});
+  const foreign = await prisma.enterpriseProject.create({data:{...projectData,organizationId:b,programId:null}});
+  const allocate = (projectId,amount,revision=0) => tx(t=>setProjectAllocation(t,a,user.id,ca.id,ngoProjectAllocationSchema.parse({action:"SET_PROJECT_ALLOCATION",projectId,amount,revision,justification:"Education planning"})));
+  await assert.rejects(allocate(foreign.id,"10"),code("NGO_ALLOCATION_PROJECT_INVALID"));
+  await allocate(pa.id,"60");
+  await assert.rejects(allocate(pb.id,"40.01"),code("NGO_ALLOCATION_LIMIT_EXCEEDED"));
+  await assert.rejects(allocate(pa.id,"50"),code("REVISION_CONFLICT"));
+  assert.equal((await tx(t=>allocatedTotal(t,a,ca.id))).toFixed(2),"60.00");
+  const allocationView=await tx(t=>listProjectAllocationView(t,a,user.id,ca.id,1,"",false));
+  assert.equal(allocationView.unallocatedAmount,"40.00");
+  await assert.rejects(classify({...restriction,revision:2,restrictionType:"UNRESTRICTED",restrictionNote:null}),code("NGO_RESTRICTION_ALLOCATED"));
+  await allocate(pa.id,"0",1);
+  const allocationRace=await Promise.allSettled([allocate(pa.id,"70",2),allocate(pb.id,"70")]);
+  assert.equal(allocationRace.filter(x=>x.status==="fulfilled").length,1);
+  assert.ok(["P2034","NGO_ALLOCATION_LIMIT_EXCEEDED"].includes(allocationRace.find(x=>x.status==="rejected").reason?.code));
+  assert.equal((await tx(t=>allocatedTotal(t,a,ca.id))).toFixed(2),"70.00");
+  await assert.rejects(prisma.enterpriseNgoProjectAllocation.create({data:{organizationId:a,contractId:ca.id,projectId:foreign.id,amount:"1",justification:"Invalid tenant",createdByUserId:user.id}}),code("P2003"));
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);
@@ -104,6 +122,7 @@ try {
 } finally {
   const where = {organizationId:{in:tenants}};
   try {
+    await prisma.enterpriseNgoProjectAllocation.deleteMany({where});
     await prisma.enterpriseNgoFundingTranche.deleteMany({where});
     await prisma.enterpriseProject.deleteMany({where});
     await prisma.enterpriseNgoProgram.deleteMany({where});

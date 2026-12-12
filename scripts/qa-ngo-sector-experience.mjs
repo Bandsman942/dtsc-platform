@@ -96,4 +96,9 @@ assert.ok(trancheService.includes("setFundingRestriction") && trancheService.inc
 assert.ok(read("prisma/migrations/20261213000200_ngo_funding_restriction/migration.sql").includes("EnterpriseContract_ngo_restriction_check"));
 assert.ok(read("scripts/qa-ngo-funding-postgres-1273.mjs").includes("PrismaClient, Prisma"));
 assert.ok(read("components/enterprise/professional/ngo-funding-schedule-panel.tsx").includes("Unclassified does not mean unrestricted"));
+const allocation = read("lib/enterprise/ngo/project-funding-allocations.ts");
+for(const token of ['moduleCode: "PROJECTS_SERVICES"','total.minus(existing?.amount ?? 0).plus(amount).gt(contract.indicativeAmount)','revision:input.revision','tx.auditLog.create','NGO_ALLOCATION_CURRENCY_INVALID']) assert.ok(allocation.includes(token),token);
+assert.ok(read("prisma/migrations/20261213000300_ngo_project_funding_allocations/migration.sql").includes('FOREIGN KEY ("organizationId","projectId")'));
+assert.ok(read("components/enterprise/professional/ngo-project-funding-allocations-panel.tsx").includes("SET_PROJECT_ALLOCATION"));
+assert.ok(!/tx\.(enterpriseFundingOperation|enterpriseTreasuryTransaction|enterpriseJournalEntry)\.(create|update)/.test(allocation));
 console.log("PASS: NGO sector experience contract");

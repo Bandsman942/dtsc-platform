@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { assertFundingScheduleAccess, cancelFundingTranche, createFundingTranche, ngoTrancheCancelSchema, ngoTrancheCreateSchema, scheduledTotal, scheduleWritable, ngoRestrictionSchema, setFundingRestriction } from "@/lib/enterprise/ngo/funding-tranches";
+import { listProjectAllocationView, ngoProjectAllocationSchema, setProjectAllocation } from "@/lib/enterprise/ngo/project-funding-allocations";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -32,6 +33,14 @@ export async function GET(req: Request, { params }: Params) {
   if (due && due !== "PAST") return NextResponse.json({ error: "INVALID_DUE_FILTER" }, { status: 400, headers });
   if (status && !["PLANNED", "CANCELLED"].includes(status)) return NextResponse.json({ error: "INVALID_STATUS" }, { status: 400, headers });
   try {
+    const view = url.searchParams.get("view") || "";
+    if (view === "allocations" || view === "allocation-projects") {
+      const search = url.searchParams.get("search")?.trim() || "";
+      if (search.length > 120) return NextResponse.json({error:"SEARCH_TOO_LONG"},{status:400,headers});
+      const result = await prisma.$transaction(tx => listProjectAllocationView(tx,organizationId,session.userId,contractId,page,search,view === "allocation-projects"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      return NextResponse.json(result,{headers});
+    }
+    if (view) return NextResponse.json({error:"INVALID_VIEW"},{status:400,headers});
     const result = await prisma.$transaction(async tx => {
       const { contract, canManage } = await assertFundingScheduleAccess(tx, organizationId, session.userId, contractId, false);
       const businessDate = await resolveEnterpriseBusinessDate(tx, organizationId);
@@ -62,7 +71,11 @@ async function mutate(req: Request, params: Params["params"], cancel: boolean) {
   const body = await req.json().catch(() => null);
   try {
     let result;
-    if (cancel && body && typeof body === "object" && body.action === "SET_RESTRICTION") {
+    if (cancel && body && typeof body === "object" && body.action === "SET_PROJECT_ALLOCATION") {
+      const parsed = ngoProjectAllocationSchema.safeParse(body);
+      if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error,"NGO_ALLOCATION_INPUT_INVALID",req);
+      result = await prisma.$transaction(tx => setProjectAllocation(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    } else if (cancel && body && typeof body === "object" && body.action === "SET_RESTRICTION") {
       const parsed = ngoRestrictionSchema.safeParse(body);
       if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "NGO_RESTRICTION_INPUT_INVALID", req);
       result = await prisma.$transaction(tx => setFundingRestriction(tx, organizationId, session.userId, contractId, parsed.data), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

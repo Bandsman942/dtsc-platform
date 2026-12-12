@@ -196,6 +196,7 @@ model EnterpriseContract {
   salesOrders           EnterpriseSalesOrder[]
   projects              EnterpriseProject[]
   ngoFundingTranches    EnterpriseNgoFundingTranche[]
+  ngoProjectAllocations EnterpriseNgoProjectAllocation[]
   ngoRestrictionType    String?
   ngoRestrictionNote    String?
 
@@ -353,4 +354,23 @@ model EnterpriseNgoFundingTranche {
   @@unique([organizationId, reference])
   @@unique([organizationId, contractId, idempotencyKey], map: "NgoFundingTranche_idempotency_key")
   @@index([organizationId, contractId, status, dueDate], map: "NgoFundingTranche_contract_status_due_idx")
+}
+
+model EnterpriseNgoProjectAllocation {
+  id              String @id @default(cuid())
+  organizationId  String
+  contractId      String
+  projectId       String
+  amount          Decimal @db.Decimal(18, 2)
+  justification   String
+  revision        Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  contract        EnterpriseContract @relation(fields: [organizationId, contractId], references: [organizationId, id], onDelete: Restrict)
+  project         EnterpriseProject @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, contractId, projectId], map: "NgoProjectAllocation_contract_project_key")
+  @@index([organizationId, projectId], map: "NgoProjectAllocation_project_idx")
 }
