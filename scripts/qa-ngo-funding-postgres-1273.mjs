@@ -34,7 +34,7 @@ const {readAdmissionForm,MAX_ADMISSION_BODY_BYTES}=load("@/lib/enterprise/ngo/ad
 const {fieldInterventionCreateSchema,fieldInterventionDecisionSchema,listFieldInterventions,reportFieldIntervention,reviewFieldIntervention}=load("@/lib/enterprise/ngo/field-interventions");
 const {resolveEnterpriseBusinessDate}=load("@/lib/enterprise/business-context");
 const {mandateCreateSchema,mandateRevokeSchema,listMandates,createMandate,revokeMandate}=load("@/lib/enterprise/ngo/association-mandates");
-const {ngoIndicatorSchema,listProjectIndicators,setProjectIndicator}=load("@/lib/enterprise/ngo/project-indicators");
+const {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator}=load("@/lib/enterprise/ngo/project-indicators");
 const {groupCreateSchema,groupStatusSchema,groupMembershipSchema,createBeneficiaryGroup,setBeneficiaryGroupStatus,setGroupMembership,listBeneficiaryGroups,listGroupMemberships}=load("@/lib/enterprise/ngo/beneficiary-groups");
 const {volunteerAssignmentSchema,listVolunteerAssignments,setVolunteerAssignment}=load("@/lib/enterprise/ngo/volunteer-assignments");
 const {ngoBankCreditSchema,listBankCreditLinks,setBankCreditLink,bankCreditTotals}=load("@/lib/enterprise/ngo/bank-credit-links");
@@ -320,6 +320,19 @@ try {
   assert.equal(indicators.items.find(x=>x.id===target.id).actual,1);
   assert.equal(indicators.items.find(x=>x.id===target.id).progressPercent,50);
   assert.equal(indicators.items.find(x=>x.id===reach.id).actual,1);
+  assert.deepEqual(indicators.metrics,{reported:0,verified:1,voided:1,distinctServedProfiles:1});
+  assert.equal(ngoIndicatorSummaryPeriodSchema.safeParse({periodStart:occurredOn}).success,false);
+  assert.equal(ngoIndicatorSummaryPeriodSchema.safeParse({periodStart:"2027-02-30",periodEnd:"2027-03-01"}).success,false);
+  assert.equal(ngoIndicatorSummaryPeriodSchema.safeParse({periodStart:"9999-01-02",periodEnd:"9999-01-01"}).success,false);
+  const periodSummary=await tx(t=>listProjectIndicators(t,a,user.id,pa.id,2,"ARCHIVED",{periodStart:occurredOn,periodEnd:occurredOn}));
+  assert.deepEqual(periodSummary.metrics,indicators.metrics);
+  assert.deepEqual(periodSummary.summaryPeriod,{periodStart:occurredOn,periodEnd:occurredOn});
+  const futureSummary=await tx(t=>listProjectIndicators(t,a,user.id,pa.id,1,"ACTIVE",{periodStart:"9999-01-01",periodEnd:"9999-01-02"}));
+  assert.deepEqual(futureSummary.metrics,{reported:0,verified:0,voided:0,distinctServedProfiles:0});
+  assert.equal(futureSummary.items.find(x=>x.id===target.id).actual,1);
+  assert.deepEqual((await tx(t=>listProjectIndicators(t,a,user.id,pb.id,1,"ACTIVE"))).metrics,{reported:0,verified:0,voided:0,distinctServedProfiles:0});
+  await assert.rejects(tx(t=>listProjectIndicators(t,b,user.id,pa.id,1,"ACTIVE")),code("NGO_INDICATOR_PROJECT_INVALID"));
+  read=false;await assert.rejects(tx(t=>listProjectIndicators(t,a,user.id,pa.id,1,"ACTIVE")),code("NGO_BENEFICIARY_ACCESS_DENIED"));read=true;
   await assert.rejects(indicator({...indicatorInput,indicatorId:target.id,revision:1,metric:"DISTINCT_SERVED_PROFILES"}),code("NGO_INDICATOR_PERIOD_IMMUTABLE"));
   await indicator({...indicatorInput,indicatorId:target.id,revision:1,target:4});
   await assert.rejects(indicator({...indicatorInput,indicatorId:target.id,revision:1,target:3}),code("REVISION_CONFLICT"));
@@ -462,6 +475,14 @@ try {
   await linkCredit({...creditInput,bankStatementLineId:credit2.id});
   assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).linked.toFixed(2),"55.00");
   await assert.rejects(prisma.enterpriseNgoBankCreditLink.create({data:{organizationId:b,contractId:cb.id,bankStatementLineId:credit1.id,justification:"Wrong tenant",createdByUserId:user.id}}),code("P2003"));
+  const separateAgreement=await prisma.enterpriseContract.create({data:{organizationId:a,businessPartyId:ca.businessPartyId,reference:"CTR-BANK-"+seed,title:"Separate fixture funding",contractType:"NGO_GRANT_AGREEMENT",status:"ACTIVE",indicativeAmount:"100.00",currency:"USD",createdByUserId:user.id}});
+  await classify(restriction,a,separateAgreement.id);
+  const credit3=await credit(4,"5");
+  await linkCredit({...creditInput,bankStatementLineId:credit3.id},a,separateAgreement.id);
+  const reclassify={...restriction,revision:2,restrictionType:"UNRESTRICTED",restrictionNote:null};
+  await assert.rejects(classify(reclassify,a,separateAgreement.id),code("NGO_RESTRICTION_ALLOCATED"));
+  await linkCredit({...creditInput,bankStatementLineId:credit3.id,revision:1,status:"RELEASED",justification:"Reviewed funding restriction"},a,separateAgreement.id);
+  assert.equal((await classify(reclassify,a,separateAgreement.id)).revision,3);
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);

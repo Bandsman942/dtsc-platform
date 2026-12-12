@@ -17,8 +17,15 @@ function Indicators({endpoint,locale}:{endpoint:string;locale:"fr"|"en"}){
   const tr=(fr:string,en:string)=>locale==="en"?en:fr;
   const [page,setPage]=useState(1),[status,setStatus]=useState("ACTIVE"),[refreshKey,setRefresh]=useState(0),[busy,setBusy]=useState(false),[editing,setEditing]=useState<Indicator|null|false>(false);
   const guard=useRef(false);
-  const params=useMemo(()=>new URLSearchParams({ngoOperation:"indicators",status,page:String(page)}),[status,page]);
-  const result=useProfessionalCollection<Indicator>({endpoint,params,refreshKey});
+  const [start,setStart]=useState(""),[end,setEnd]=useState("");
+  const [summaryPeriod,setSummaryPeriod]=useState({start:"",end:""});
+  const params=useMemo(()=>new URLSearchParams({ngoOperation:"indicators",status,page:String(page),...(summaryPeriod.start&&summaryPeriod.end?{summaryStart:summaryPeriod.start,summaryEnd:summaryPeriod.end}:{})}),[status,page,summaryPeriod]);
+  const result=useProfessionalCollection<Indicator,{summaryPeriod:{periodStart:string|null;periodEnd:string|null}}>({endpoint,params,refreshKey});
+  function filterSummary(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(!start||!end||start>end){toastError(tr("Choisissez une période valide.","Choose a valid date range."));return;}
+    setSummaryPeriod({start,end});
+  }
   const metricLabel=(metric:string)=>metric==="VERIFIED_INTERVENTIONS"?tr("Interventions vérifiées","Verified interventions"):tr("Dossiers distincts accompagnés","Distinct records with verified service");
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(guard.current)return;
@@ -30,8 +37,19 @@ function Indicators({endpoint,locale}:{endpoint:string;locale:"fr"|"en"}){
     }catch(error){toastError(error instanceof Error?error.message:tr("Enregistrement impossible.","Unable to save."));setRefresh(v=>v+1);}
     finally{guard.current=false;setBusy(false);}
   }
-  return <div className="grid gap-3 pt-2">
+  return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 pt-2">
+    <form onSubmit={filterSummary} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-xl border border-dtsc-border p-3">
+      <p className="font-semibold">{tr("Bilan des interventions du projet","Project intervention summary")}</p>
+      <p className="text-xs text-dtsc-muted">{tr("Période du bilan uniquement, indépendante du filtre et des périodes des objectifs ci-dessous.","Summary period only, independent of the target filter and target periods below.")}</p>
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2"><label className="grid min-w-0 gap-1 text-sm">{tr("Début","Start")}<Input type="date" required value={start} max={end||undefined} onChange={e=>setStart(e.target.value)}/></label><label className="grid min-w-0 gap-1 text-sm">{tr("Fin","End")}<Input type="date" required value={end} min={start||undefined} onChange={e=>setEnd(e.target.value)}/></label></div>
+      <div className="flex flex-wrap gap-2" data-responsive-actions><Button type="submit" disabled={result.loading}>{tr("Appliquer","Apply")}</Button><Button type="button" variant="outline" disabled={result.loading} onClick={()=>{setStart("");setEnd("");setSummaryPeriod({start:"",end:""});}}>{tr("Tout l’historique","All history")}</Button></div>
+    </form>
     {result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:<>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2" aria-live="polite">
+        <p className="text-xs text-dtsc-muted">{result.extra.summaryPeriod?.periodStart?result.extra.summaryPeriod.periodStart+" — "+result.extra.summaryPeriod.periodEnd:tr("Tout l’historique du projet","Entire project history")}</p>
+        <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">{[[tr("À vérifier","Awaiting verification"),result.metrics.reported],[tr("Vérifiées","Verified"),result.metrics.verified],[tr("Annulées","Voided"),result.metrics.voided],[tr("Dossiers distincts accompagnés","Distinct served records"),result.metrics.distinctServedProfiles]].map(([label,value])=><div key={label} className="min-w-0 rounded-xl border border-dtsc-border p-3"><p className="break-words text-xs text-dtsc-muted">{label}</p><p className="break-words font-semibold tabular-nums">{typeof value==="number"?value.toLocaleString(locale==="fr"?"fr-FR":"en-US"):"—"}</p></div>)}</div>
+        <p className="text-xs text-dtsc-muted">{tr("Interventions selon leur statut actuel et leur date de réalisation. Les dossiers distincts ne représentent pas des identités uniques vérifiées ni une mesure d’impact.","Interventions by current status and occurrence date. Distinct records do not represent verified unique identities or an impact measure.")}</p>
+      </div>
       <p className="text-xs text-dtsc-muted">{tr("Les résultats sont recalculés, y compris après annulation. Les périodes sont inclusives. Les dossiers sont dédupliqués par identifiant dans la période, pas par identité réelle. Ne pas additionner les périodes qui se chevauchent.","Actuals are recalculated, including after voiding. Dates are inclusive. Records are deduplicated by ID within a period, not real identity. Do not sum overlapping periods.")}</p>
       <div className="flex flex-wrap gap-2"><select aria-label={tr("Statut","Status")} value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}} className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-2"><option value="ACTIVE">{tr("Actifs","Active")}</option><option value="ARCHIVED">{tr("Archivés","Archived")}</option><option value="">{tr("Tous","All")}</option></select>{result.canWrite?<Button type="button" disabled={busy} onClick={()=>setEditing(null)}>{tr("Nouvel objectif","New target")}</Button>:null}</div>
       {result.items.map(row=><div key={row.id} className="grid gap-2 rounded-xl border border-dtsc-border p-3"><p className="font-semibold">{metricLabel(row.metric)}</p><p className="text-xs text-dtsc-muted">{row.periodStart} — {row.periodEnd} · {row.status==="ACTIVE"?tr("Actif","Active"):tr("Archivé","Archived")}</p><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{tr("Réalisé / objectif","Actual / target")} : {row.actual} / {row.target}</span><strong>{row.progressPercent.toLocaleString(locale==="fr"?"fr-FR":"en-US")}%</strong></div><progress className="w-full" max={100} value={Math.min(100,row.progressPercent)} aria-label={tr("Progression","Progress")}/>{result.canManage?<Button type="button" variant="outline" disabled={busy} onClick={()=>setEditing(row)}>{tr("Modifier l’objectif / archiver","Edit target / archive")}</Button>:null}</div>)}

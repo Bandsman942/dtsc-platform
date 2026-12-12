@@ -5,7 +5,7 @@ import {prisma} from "@/lib/prisma";
 import {getRateLimitKey,rateLimit} from "@/lib/rate-limit";
 import {isSameOriginRequest} from "@/lib/request-security";
 import {enterpriseDomainErrorResponse,enterpriseValidationErrorResponse} from "@/lib/enterprise/common/http";
-import {ngoIndicatorSchema,listProjectIndicators,setProjectIndicator} from "@/lib/enterprise/ngo/project-indicators";
+import {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator} from "@/lib/enterprise/ngo/project-indicators";
 type Params={params:Promise<{organizationId:string;projectId:string}>};
 const headers={"Cache-Control":"private, no-store"};
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers});
@@ -19,7 +19,9 @@ export async function GET(req:Request,{params}:Params){
   if(session.activeContext!=="ORGANIZATION"||session.activeOrganizationId!==organizationId)return json({error:"Forbidden"},403);
   const url=new URL(req.url),status=url.searchParams.get("status")||"",page=Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1));
   if(!["","ACTIVE","ARCHIVED"].includes(status))return json({error:"INVALID_INPUT"},400);
-  try{return json(await prisma.$transaction(tx=>listProjectIndicators(tx,organizationId,session.userId,projectId,page,status),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));}catch(error){return failure(error,req);}
+  const period=ngoIndicatorSummaryPeriodSchema.safeParse({periodStart:url.searchParams.get("summaryStart")??undefined,periodEnd:url.searchParams.get("summaryEnd")??undefined});
+  if(!period.success){const res=enterpriseValidationErrorResponse(period.error,"NGO_INDICATOR_INPUT_INVALID",req);res.headers.set("Cache-Control","private, no-store");return res;}
+  try{return json(await prisma.$transaction(tx=>listProjectIndicators(tx,organizationId,session.userId,projectId,page,status,period.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));}catch(error){return failure(error,req);}
 }
 export async function PATCH(req:Request,{params}:Params){
   if(!isSameOriginRequest(req))return json({error:"Forbidden"},403);

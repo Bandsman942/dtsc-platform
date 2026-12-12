@@ -11,6 +11,8 @@ const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
   const parsed=new Date(value+"T00:00:00.000Z");
   return Number.isFinite(parsed.getTime())&&value>="1900-01-01"&&value<="9999-12-31"&&formatEnterpriseBusinessDate(parsed,"UTC")===value;
 });
+export const ngoIndicatorSummaryPeriodSchema=z.object({periodStart:date.optional(),periodEnd:date.optional()}).strict().refine(v=>(!v.periodStart&&!v.periodEnd)||!!(v.periodStart&&v.periodEnd&&v.periodStart<=v.periodEnd),{message:"NGO_INDICATOR_INPUT_INVALID"});
+type SummaryPeriod=z.infer<typeof ngoIndicatorSummaryPeriodSchema>;
 export const ngoIndicatorSchema=z.object({
   action:z.literal("SET_PROJECT_INDICATOR"),indicatorId:id.nullable(),revision:z.number().int().nonnegative(),
   metric:z.enum(["VERIFIED_INTERVENTIONS","DISTINCT_SERVED_PROFILES"]),periodStart:date,periodEnd:date,
@@ -24,7 +26,9 @@ async function projectContext(tx:Prisma.TransactionClient,organizationId:string,
   if(!project||!isNonprofitProjectType(project.projectType))throw new EnterpriseDomainError("NGO_INDICATOR_PROJECT_INVALID",404);
   return {access,project};
 }
-export async function listProjectIndicators(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,page:number,status:string){
+// Project-wide, non-nominative output counts. Independent of objective pagination/status.
+export async function listProjectIndicators(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,page:number,status:string,period:SummaryPeriod={}){
+  const summaryPeriod=ngoIndicatorSummaryPeriodSchema.parse(period);
   const {access,project}=await projectContext(tx,organizationId,userId,projectId,false);
   const where={organizationId,projectId,...(status?{status}:{})};
   const [rows,total]=await Promise.all([tx.enterpriseNgoProjectIndicator.findMany({where,orderBy:[{periodStart:"desc"},{id:"asc"}],skip:(page-1)*20,take:20,select:{id:true,reference:true,metric:true,periodStart:true,periodEnd:true,target:true,status:true,revision:true}}),tx.enterpriseNgoProjectIndicator.count({where})]);
@@ -33,7 +37,15 @@ export async function listProjectIndicators(tx:Prisma.TransactionClient,organiza
     const actual=row.metric==="VERIFIED_INTERVENTIONS"?await tx.enterpriseNgoFieldIntervention.count({where:{...intervention,enrollment:{organizationId,projectId}}}):await tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,enrollments:{some:{organizationId,projectId,interventions:{some:intervention}}}}});
     return {...row,periodStart:formatEnterpriseBusinessDate(row.periodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.periodEnd,"UTC"),actual,progressPercent:Math.round(actual/row.target*10000)/100};
   }));
-  return {items,pagination:{page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))},canWrite:access.canManage&&!project.archivedAt,canManage:access.canManage&&!project.archivedAt};
+  const range=summaryPeriod.periodStart&&summaryPeriod.periodEnd?{occurredOn:{gte:new Date(summaryPeriod.periodStart+"T00:00:00.000Z"),lte:new Date(summaryPeriod.periodEnd+"T00:00:00.000Z")}}:{};
+  const scope={organizationId,...range,enrollment:{organizationId,projectId}};
+  const [reported,verified,voided,distinctServedProfiles]=await Promise.all([
+    tx.enterpriseNgoFieldIntervention.count({where:{...scope,status:"REPORTED"}}),
+    tx.enterpriseNgoFieldIntervention.count({where:{...scope,status:"VERIFIED"}}),
+    tx.enterpriseNgoFieldIntervention.count({where:{...scope,status:"VOIDED"}}),
+    tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,enrollments:{some:{organizationId,projectId,interventions:{some:{organizationId,...range,status:"VERIFIED"}}}}}}),
+  ]);
+  return {items,pagination:{page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))},metrics:{reported,verified,voided,distinctServedProfiles},summaryPeriod:{periodStart:summaryPeriod.periodStart??null,periodEnd:summaryPeriod.periodEnd??null},canWrite:access.canManage&&!project.archivedAt,canManage:access.canManage&&!project.archivedAt};
 }
 export async function setProjectIndicator(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,input:z.infer<typeof ngoIndicatorSchema>){
   const {project}=await projectContext(tx,organizationId,userId,projectId,true);

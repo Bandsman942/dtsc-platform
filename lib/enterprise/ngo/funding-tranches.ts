@@ -82,8 +82,11 @@ export async function setFundingRestriction(tx: Prisma.TransactionClient, organi
   if (contract.revision !== input.revision) throw new EnterpriseDomainError("REVISION_CONFLICT", 409);
   if (contract.ngoRestrictionType === input.restrictionType && contract.ngoRestrictionNote === input.restrictionNote) return { revision: contract.revision };
   // Changing the nature or restrictions of a funded envelope requires clearing existing allocations first.
-  const allocated = await tx.enterpriseNgoProjectAllocation.count({ where: { organizationId, contractId, amount: { gt: 0 } } });
-  if (allocated) throw new EnterpriseDomainError("NGO_RESTRICTION_ALLOCATED", 409);
+  const [allocated, linkedCredits] = await Promise.all([
+    tx.enterpriseNgoProjectAllocation.count({ where: { organizationId, contractId, amount: { gt: 0 } } }),
+    tx.enterpriseNgoBankCreditLink.count({ where: { organizationId, contractId, status: "LINKED" } }),
+  ]);
+  if (allocated || linkedCredits) throw new EnterpriseDomainError("NGO_RESTRICTION_ALLOCATED", 409);
   const updated = await tx.enterpriseContract.updateMany({
     where: { organizationId, id: contractId, revision: input.revision, status: contract.status, archivedAt: null },
     data: { ngoRestrictionType: input.restrictionType, ngoRestrictionNote: input.restrictionNote, revision: { increment: 1 }, updatedByUserId: userId },

@@ -68,7 +68,7 @@ const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
   NGO_ALLOCATION_PROJECT_INVALID: { fr: "Projet non lucratif non admissible.", en: "Ineligible nonprofit project." },
   NGO_ALLOCATION_CURRENCY_INVALID: { fr: "Devise du projet incompatible avec la convention.", en: "Project currency differs from the agreement." },
   NGO_ALLOCATION_LIMIT_EXCEEDED: { fr: "La ventilation dépasserait le montant contractuel.", en: "Allocation would exceed the contractual envelope." },
-  NGO_RESTRICTION_ALLOCATED: { fr: "Libérez les ventilations existantes avant de modifier les restrictions.", en: "Release existing allocations before changing restrictions." },
+  NGO_RESTRICTION_ALLOCATED: { fr: "Libérez les ventilations et les attributions bancaires actives avant de modifier les restrictions.", en: "Release active allocations and bank credit links before changing restrictions." },
   NGO_RESTRICTION_NOTE_INVALID: { fr: "Décrivez les restrictions du financement affecté, ou laissez la note vide pour un financement non affecté.", en: "Describe the restrictions for restricted funding, or leave the note empty for unrestricted funding." },
   NGO_TRANCHE_ACCESS_DENIED: { fr: "Accès à l’échéancier refusé.", en: "Schedule access denied." },
   NGO_TRANCHE_CONTRACT_INVALID: { fr: "Convention de financement introuvable ou non admissible à cette opération.", en: "Funding agreement not found or ineligible for this operation." },
