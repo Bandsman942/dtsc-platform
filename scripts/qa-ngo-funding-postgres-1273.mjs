@@ -11,13 +11,14 @@ const tenants = ["a","b","c"].map(x => "ngo-1273-" + seed + "-" + x);
 let user;
 const extraUsers=[];
 let manage = true;
+let financeManage = true;
 let read = true;
 // Only permission boundary and reference generation are injected. Actual service, schemas,
 // SQL transactions, audit records and foreign keys execute against PostgreSQL.
 const load = workflowTestLoader({
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
     assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK"].includes(moduleCode));
-    return { canRead: read, canManage: manage, canWrite: manage };
+    return { canRead: read, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
   }},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
 });
@@ -416,6 +417,26 @@ try {
   await assert.rejects(updateProgram(programUpdate),code("REVISION_CONFLICT"));
   await updateProgram({...programUpdate,revision:2,status:"ACTIVE"});
   await tx(t=>assertNgoProgramReference(t,a,emptyProgram.id));
+  // A terminal project must not strand its admission offer or block its parent program forever.
+  const terminalProject=await prisma.enterpriseProject.create({data:{...projectData,organizationId:a,reference:"PRJ-TERMINAL-"+seed,programId:emptyProgram.id,currency:"USD",status:"ACTIVE"}});
+  const terminalConfig={...config,projectId:terminalProject.id,programId:null};
+  const setTerminalOffer=(input,org=a)=>tx(t=>setAdmissionOffer(t,org,user.id,admissionOfferSchema.parse(input)));
+  await setTerminalOffer(terminalConfig);
+  const terminalOffer=await prisma.enterpriseNgoAdmissionOffer.findFirstOrThrow({where:{organizationId:a,projectId:terminalProject.id}});
+  await prisma.enterpriseProject.update({where:{id:terminalProject.id},data:{status:"COMPLETED"}});
+  const closeOffer={...terminalConfig,revision:1,isOpen:false};
+  await assert.rejects(updateProgram({...programUpdate,revision:3}),code("NGO_PROGRAM_DEPENDENCIES_ACTIVE"));
+  await assert.rejects(setTerminalOffer({...closeOffer,revision:0}),code("REVISION_CONFLICT"));
+  await assert.rejects(setTerminalOffer({...closeOffer,feeAmount:"11.00"}),code("NGO_ENROLLMENT_PROJECT_INVALID"));
+  await assert.rejects(setTerminalOffer(closeOffer,b),code("NGO_ENROLLMENT_PROJECT_INVALID"));
+  financeManage=false;await assert.rejects(setTerminalOffer(closeOffer),code("NGO_ADMISSION_FINANCE_REQUIRED"));financeManage=true;
+  manage=false;await assert.rejects(setTerminalOffer(closeOffer),code("NGO_BENEFICIARY_ACCESS_DENIED"));manage=true;
+  assert.equal((await setTerminalOffer(closeOffer)).revision,2);
+  const closedOffer=await prisma.enterpriseNgoAdmissionOffer.findUniqueOrThrow({where:{id:terminalOffer.id}});
+  assert.equal(closedOffer.isOpen,false);assert.equal(closedOffer.feeAmount.toFixed(2),"10.00");assert.equal(closedOffer.revision,2);
+  await assert.rejects(setTerminalOffer({...terminalConfig,revision:2}),code("NGO_ENROLLMENT_PROJECT_INVALID"));
+  assert.equal(await prisma.auditLog.count({where:{organizationId:a,action:"ENTERPRISE_NGO_ADMISSION_OFFER_SET",entityId:terminalProject.id}}),2);
+  await updateProgram({...programUpdate,revision:3});
   const chart=await prisma.enterpriseChartOfAccounts.create({data:{organizationId:a,code:"BANK-"+seed,nameFr:"Banque test",nameEn:"Test bank",createdByUserId:user.id}});
   const ledger=await prisma.enterpriseLedgerAccount.create({data:{organizationId:a,chartId:chart.id,code:"BANK-"+seed,nameFr:"Banque",nameEn:"Bank",accountType:"ASSET"}});
   const bank=await prisma.enterpriseFinancialAccount.create({data:{organizationId:a,code:"BANK-"+seed,name:"Bank fixture",accountType:"BANK",currencyCode:"USD",ledgerAccountId:ledger.id}});

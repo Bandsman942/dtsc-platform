@@ -61,11 +61,22 @@ export async function setAdmissionOffer(tx:Prisma.TransactionClient,organization
   await assertBeneficiaryAccess(tx,organizationId,userId,"manage");
   const target={projectId:input.projectId??null,programId:input.programId??null};
   if(Boolean(target.projectId)===Boolean(target.programId))throw new EnterpriseDomainError("NGO_ADMISSION_INPUT_INVALID",400);
-  const entity=await validateTarget(tx,organizationId,target);
   const scope={organizationId,...target};
   const existing=await tx.enterpriseNgoAdmissionOffer.findUnique({where:target.projectId?{organizationId_projectId:{organizationId,projectId:target.projectId}}:{organizationId_programId:{organizationId,programId:target.programId!}},select:offerSelect});
-  if((existing?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   const amount=new Prisma.Decimal(input.feeAmount);
+  // Closing an existing offer without changing its terms is safe even after
+  // its target stops accepting applications. Never bypass eligibility for opening or edits.
+  const closeOnly=existing?.isOpen&&!input.isOpen&&existing.capacity===input.capacity&&existing.contactPhone===input.contactPhone&&existing.feeAmount.eq(amount)&&existing.currency===input.currency&&existing.mobileProvider===input.mobileProvider&&existing.mobileNumber===input.mobileNumber&&existing.recipientName===input.recipientName;
+  if(existing&&closeOnly){
+    if(existing.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+    if(existing.feeAmount.gt(0))await financeAccess(tx,organizationId,userId);
+    const changed=await tx.enterpriseNgoAdmissionOffer.updateMany({where:{organizationId,id:existing.id,revision:input.revision,isOpen:true},data:{isOpen:false,updatedByUserId:userId,revision:{increment:1}}});
+    if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+    await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_ADMISSION_OFFER_SET",entity:target.projectId?"EnterpriseProject":"EnterpriseNgoProgram",entityId:target.projectId??target.programId!,beforeJson:{isOpen:true,revision:input.revision},afterJson:{isOpen:false,capacity:existing.capacity,feeAmount:existing.feeAmount.toFixed(2),currency:existing.currency,revision:input.revision+1}}});
+    return {revision:input.revision+1};
+  }
+  const entity=await validateTarget(tx,organizationId,target);
+  if((existing?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   if(amount.gt(0)||existing?.feeAmount.gt(0))await financeAccess(tx,organizationId,userId);
   const active=await targetCount(tx,organizationId,target);
   if(input.capacity<active)throw new EnterpriseDomainError("NGO_ADMISSION_CAPACITY",409);
