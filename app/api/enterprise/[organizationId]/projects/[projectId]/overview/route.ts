@@ -16,6 +16,7 @@ export async function GET(req: Request, { params }: Params) {
   const project = await prisma.enterpriseProject.findFirst({
     where: { id: projectId, organizationId, archivedAt: null },
     include: {
+      program: { select: { id: true, reference: true, name: true } },
       contract: { select: { id: true, reference: true, title: true, status: true } },
       members: { where: { status: "ACTIVE" }, orderBy: { createdAt: "asc" }, include: { employee: { select: { id: true, employeeNumber: true, displayName: true, workEmail: true } } } },
       milestones: { orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }] },

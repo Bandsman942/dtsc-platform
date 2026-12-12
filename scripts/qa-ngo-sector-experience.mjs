@@ -45,4 +45,15 @@ assert.ok(projectRoute.includes('...(projectType ? { projectType } : {})'));
 const projectUi = read("components/enterprise/professional/enterprise-projects-services-workspace.tsx");
 assert.ok(projectUi.includes('value.set("projectType", projectTypeFilter)') && projectUi.includes('projectType: projectTypeFilter'));
 assert.ok(read("lib/enterprise/projects-assets/helpers.ts").includes("input.nonprofit && contract?.businessPartyId && !input.businessPartyId"));
+const programModel = read("prisma/enterprise-projects-assets.prisma");
+assert.ok(programModel.includes("model EnterpriseNgoProgram") && programModel.includes("@relation(fields: [organizationId, programId], references: [organizationId, id], onDelete: Restrict)"));
+const migration = read("prisma/migrations/20261212235900_ngo_program_portfolio/migration.sql");
+assert.ok(migration.includes('FOREIGN KEY ("organizationId", "programId")') && !/DROP\s+(TABLE|COLUMN)/i.test(migration));
+const programService = read("lib/enterprise/ngo/programs.ts");
+for (const token of ['sectorCode: "NGO_ASBL"', 'moduleCode: "PROJECTS_SERVICES"', 'access.canManage', 'organizationId, id: programId', 'revision: input.revision', 'tx.auditLog.create', 'isNonprofitProjectType(project.projectType)']) assert.ok(programService.includes(token),token);
+for (const routePath of ["app/api/enterprise/[organizationId]/ngo/programs/route.ts","app/api/enterprise/[organizationId]/projects/[projectId]/program/route.ts"]) {
+ const code=read(routePath);for (const token of ["session.activeOrganizationId !== organizationId","isSameOriginRequest(req)","Serializable","private, no-store"]) assert.ok(code.includes(token),token);
+}
+assert.ok(projectRoute.includes('...(programId ? { programId } : {})'));
+assert.ok(projectUi.includes('NgoProgramPicker') && projectUi.includes('NgoProgramPanel') && projectUi.includes('programId: assignedProgram?.id'));
 console.log("PASS: NGO sector experience contract");

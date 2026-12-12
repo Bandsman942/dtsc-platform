@@ -3,7 +3,7 @@ type Copy = { fr: string; en: string };
 const labels: Readonly<Record<string, Copy>> = {
   CRM_CUSTOMERS: { fr: "Tiers & partenaires", en: "Parties & partners" },
   CATALOG: { fr: "Catalogue des biens & prestations", en: "Goods & services catalogue" },
-  PROJECTS_SERVICES: { fr: "Projets", en: "Projects" },
+  PROJECTS_SERVICES: { fr: "Programmes & projets", en: "Programs & projects" },
   SITES_WAREHOUSES: { fr: "Sites, antennes & entrepôts", en: "Sites, branches & warehouses" },
   ASSETS_MAINTENANCE: { fr: "Patrimoine & maintenance", en: "Assets & maintenance" },
   FINANCE_BUDGETS: { fr: "Budgets & dépenses", en: "Budgets & expenses" },

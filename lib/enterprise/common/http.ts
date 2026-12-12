@@ -4,6 +4,9 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_PROGRAM_ACCESS_DENIED: { fr: "Accès au programme refusé.", en: "Program access denied." },
+  NGO_PROGRAM_NOT_FOUND: { fr: "Programme introuvable dans cette organisation.", en: "Program not found in this organization." },
+  NGO_PROGRAM_PROJECT_TYPE_INVALID: { fr: "Seuls les projets non lucratifs peuvent être rattachés à un programme ONG.", en: "Only nonprofit projects can be assigned to an NGO program." },
   PROJECT_TYPE_SECTOR_INCOMPATIBLE: { fr: "Ce type de projet est réservé aux organisations ONG/ASBL.", en: "This project type is reserved for NGO/nonprofit organizations." },
   INVENTORY_PHYSICAL_QUANTITY_PRECISION: { fr: "La quantité dépasse la capacité du stock ou ses six décimales maximales. Corrigez la quantité sans l’arrondir.", en: "The quantity exceeds stock capacity or its maximum of six decimal places. Correct the quantity without rounding it." },
   INVENTORY_UNIT_QUANTITY_PRECISION: { fr: "La quantité ne respecte pas la précision de l’unité du catalogue. Utilisez une quantité compatible avec cette unité.", en: "The quantity does not match the catalog unit precision. Use a quantity compatible with this unit." },

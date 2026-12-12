@@ -1,3 +1,4 @@
+import { assertNgoProgramReference, assertNgoProgramAccess } from "@/lib/enterprise/ngo/programs";
 import { isNonprofitProjectType } from "@/lib/enterprise/sector-experience";
 import type { z } from "zod";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
@@ -60,6 +61,11 @@ export async function createEnterpriseProject(
       const organization = await tx.organization.findFirst({ where: { id: organizationId, sectorCode: "NGO_ASBL", status: "ACTIVE", deletedAt: null }, select: { id: true } });
       if (!organization) throw new EnterpriseDomainError("PROJECT_TYPE_SECTOR_INCOMPATIBLE", 403);
     }
+    if (input.programId) {
+      if (!nonprofit) throw new EnterpriseDomainError("NGO_PROGRAM_PROJECT_TYPE_INVALID", 409);
+      await assertNgoProgramAccess(tx, organizationId, actorUserId, "write");
+      await assertNgoProgramReference(tx, organizationId, input.programId);
+    }
     const relations = await assertProjectRelations(tx, organizationId, {
       nonprofit,
       businessPartyId: input.businessPartyId,
@@ -81,6 +87,7 @@ export async function createEnterpriseProject(
         name: input.name,
         description: input.description || null,
         projectType: input.projectType,
+        programId: input.programId || null,
         status: "DRAFT",
         businessPartyId,
         contractId: input.contractId || null,
@@ -114,9 +121,7 @@ export async function createEnterpriseProject(
       summary: `Projet ${project.reference} créé`,
       actorUserId,
       toStatus: "DRAFT",
-      metadataJson: input.contractId && !input.businessPartyId && businessPartyId
-        ? { businessPartyDerivedFromContract: true }
-        : undefined,
+      metadataJson: { ...(input.contractId && !input.businessPartyId && businessPartyId ? { businessPartyDerivedFromContract: true } : {}), ...(input.programId ? { programId: input.programId } : {}) },
     });
     return project;
   });

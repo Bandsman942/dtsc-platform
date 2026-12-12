@@ -33,7 +33,8 @@ import { FinanceAmountScopes, formatAnalyticsAmount } from "@/components/enterpr
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { useEnterpriseBusinessContext } from "@/components/enterprise/use-enterprise-business-context";
-import { NONPROFIT_PROJECT_TYPES } from "@/lib/enterprise/sector-experience";
+import { NgoProgramPanel, NgoProgramPicker, type NgoProgramOption } from "@/components/enterprise/professional/ngo-program-panel";
+import { isNonprofitProjectType, NONPROFIT_PROJECT_TYPES } from "@/lib/enterprise/sector-experience";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
 import type { MonetaryScopes } from "@/lib/enterprise/common/analytics";
 import { inventoryQuantityExportValue as exactDecimalExportValue } from "@/lib/enterprise/inventory/quantity-display";
@@ -47,7 +48,7 @@ type Contract = { id: string; reference: string; title: string; businessPartyId:
 type Budget = { id: string; reference: string; title: string; status: string; currency: string };
 type Document = { id: string; title: string; documentType: string; status: string };
 type Lookups = { employees: Employee[]; members: Member[]; parties: Party[]; departments: Department[]; sites: Site[]; contracts: Contract[]; budgets: Budget[]; documents: Document[]; canReadBudgets: boolean; canReadDocuments: boolean };
-type ProjectListItem = { id: string; reference: string; name: string; description: string | null; projectType: string; status: string; currency: string | null; indicativeBudget: string | number | null; startDate: string | null; targetEndDate: string | null; progressPercent: number; revision: number; _count: { members: number; milestones: number; deliverables: number; risks: number; issues: number } };
+type ProjectListItem = { id: string; reference: string; name: string; description: string | null; projectType: string; programId?: string | null; program?: NgoProgramOption | null; status: string; currency: string | null; indicativeBudget: string | number | null; startDate: string | null; targetEndDate: string | null; progressPercent: number; revision: number; _count: { members: number; milestones: number; deliverables: number; risks: number; issues: number } };
 type ProjectOverview = ProjectListItem & {
   contract: { id: string; reference: string; title: string; status: string } | null;
   members: Array<{ id: string; role: string; allocationPercent: number | null; employee: Employee }>;
@@ -99,6 +100,9 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [projectTypeFilter, setProjectTypeFilter] = useState("");
+  const [programFilter, setProgramFilter] = useState<NgoProgramOption | null>(null);
+  const [createProgram, setCreateProgram] = useState<NgoProgramOption | null>(null);
+  const [assignedProgram, setAssignedProgram] = useState<NgoProgramOption | null>(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
@@ -135,10 +139,11 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
     if (search.trim()) value.set("search", search.trim());
     if (status) value.set("status", status);
     if (nonprofit && projectTypeFilter) value.set("projectType", projectTypeFilter);
+    if (nonprofit && programFilter) value.set("programId", programFilter.id);
     if (dateFrom) value.set("dateFrom", dateFrom);
     if (dateTo) value.set("dateTo", dateTo);
     return value;
-  }, [page, search, status, dateFrom, dateTo, nonprofit, projectTypeFilter]);
+  }, [page, search, status, dateFrom, dateTo, nonprofit, projectTypeFilter, programFilter]);
   const projects = useProfessionalCollection<ProjectListItem, ProjectAnalytics>({ endpoint: `/api/enterprise/${organizationId}/projects`, params, refreshKey });
   const metricsReady = !projects.loading && !projects.error;
   const metricHint = (metric: ProjectMetric) => {
@@ -159,6 +164,7 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
       const body = await response.json().catch(() => null) as { project?: ProjectOverview; message?: string } | null;
       if (!response.ok || !body?.project) throw new Error(body?.message || t("projects.openFailed"));
       setOverview(body.project);
+      setAssignedProgram(body.project.program ?? null);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("projects.openFailed"));
     } finally {
@@ -170,7 +176,7 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
     if (!overview) return;
     const response = await fetch(`/api/enterprise/${organizationId}/projects/${overview.id}/overview`, { cache: "no-store" });
     const body = await response.json().catch(() => null) as { project?: ProjectOverview } | null;
-    if (response.ok && body?.project) setOverview(body.project);
+    if (response.ok && body?.project) { setOverview(body.project); setAssignedProgram(body.project.program ?? null); }
     setRefreshKey((value) => value + 1);
   }
 
@@ -183,6 +189,7 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
       await professionalMutation(`/api/enterprise/${organizationId}/projects`, {
         name: String(form.get("name") || ""), description: String(form.get("description") || "") || null,
         projectType: String(form.get("projectType") || defaultProjectType), businessPartyId: selectedPartyId || null,
+        ...(nonprofit && createProgram ? { programId: createProgram.id } : {}),
         contractId: String(form.get("contractId") || "") || null, ownerUserId: String(form.get("ownerUserId") || "") || null,
         departmentId: String(form.get("departmentId") || "") || null, siteId: String(form.get("siteId") || "") || null,
         budgetId: String(form.get("budgetId") || "") || null, currency: String(form.get("currency") || "") || null,
@@ -190,12 +197,23 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
         startDate: String(form.get("startDate") || "") || null, targetEndDate: String(form.get("targetEndDate") || "") || null,
         members: selectedMembers.map((employeeId) => ({ employeeId, role: "MEMBER", allocationPercent: 100 })),
       });
-      setProjectOpen(false); setSelectedPartyId(""); setSelectedMembers([]); setRefreshKey((value) => value + 1); setMessage(t("projects.created"));
+      setProjectOpen(false); setCreateProgram(null); setSelectedPartyId(""); setSelectedMembers([]); setRefreshKey((value) => value + 1); setMessage(t("projects.created"));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("projects.createFailed"));
     } finally {
       setBusyAction("");
     }
+  }
+
+  async function saveProgramAssignment() {
+    if (!overview || busyAction || !projects.canManage) return;
+    setBusyAction("assign-program");
+    try {
+      const response = await fetch(`/api/enterprise/${organizationId}/projects/${overview.id}/program`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ programId: assignedProgram?.id ?? null, revision: overview.revision }) });
+      if (!response.ok) throw new Error(response.status === 409 ? tr("Projet modifié. Actualisez et vérifiez son statut.", "Project changed. Refresh and check its status.") : tr("Rattachement impossible.", "Unable to assign program."));
+      await reloadOverview(); setMessage(tr("Programme actualisé.", "Program updated."));
+    } catch (error) { setMessage(error instanceof Error ? error.message : tr("Rattachement impossible.", "Unable to assign program.")); }
+    finally { setBusyAction(""); }
   }
 
   async function createSubrecord(event: FormEvent<HTMLFormElement>) {
@@ -260,14 +278,17 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
     <ModuleToolbar search={<ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder={t("projects.search")} />} summary={tr("Portefeuille, équipe, jalons, risques, incidents et livrables avec cycle de vie versionné.", "Portfolio, team, milestones, risks, issues and deliverables with a versioned lifecycle.")} />
     <ModuleContent density="compact">
       {message ? <div role="status" className="rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3 text-sm font-semibold">{message}</div> : null}
+      {nonprofit ? <NgoProgramPanel organizationId={organizationId} locale={locale} onFilter={program => { setProgramFilter(program); setPage(1); }} /> : null}
       <ErpDesign2RegisterSection title={t("projects.portfolio")} description={t("projects.portfolioDescription")} count={projects.pagination.total}>
+        {nonprofit && programFilter ? <div className="flex flex-wrap items-center gap-2 text-sm"><span>{tr("Programme :", "Program:")} {programFilter.name}</span><Button type="button" variant="outline" onClick={() => { setProgramFilter(null); setPage(1); }}>{tr("Retirer le filtre", "Clear filter")}</Button></div> : null}
         {nonprofit ? <Field label={t("projects.type")}><NativeSelect value={projectTypeFilter} onChange={value => { setProjectTypeFilter(value); setPage(1); }} items={[{ id: "", label: tr("Tous les types", "All types") }, ...projectTypeItems]} /></Field> : null}
         <ErpDesign2RegisterTools locale={locale} organizationName={organizationName} title={t("projects.portfolio")}
-          endpoint={`/api/enterprise/${organizationId}/projects`} filters={{ search, status, dateFrom, dateTo, ...(nonprofit ? { projectType: projectTypeFilter } : {}) }}
+          endpoint={`/api/enterprise/${organizationId}/projects`} filters={{ search, status, dateFrom, dateTo, ...(nonprofit ? { projectType: projectTypeFilter, programId: programFilter?.id ?? "" } : {}) }}
           reportFilters={[
             { label: t("projects.search"), value: search.trim() },
             { label: tr("Statut", "Status"), value: statusItems.find(item => item.id === status)?.label ?? "" },
             { label: t("projects.type"), value: nonprofit ? projectTypeItems.find(item => item.id === projectTypeFilter)?.label ?? "" : "" },
+            { label: tr("Programme", "Program"), value: programFilter?.name ?? "" },
             { label: tr("Date de création à partir du", "Created on or after"), value: dateFrom },
             { label: tr("Date de création jusqu’au", "Created on or before"), value: dateTo },
           ].filter(filter => filter.value)}
@@ -276,6 +297,7 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
           columns={[
             { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => String(row.reference || "") },
             { key: "name", labelFr: "Projet", labelEn: "Project", get: (row) => String(row.name || "") },
+            ...(nonprofit ? [{ key: "program", labelFr: "Programme", labelEn: "Program", get: (row: Record<string, unknown>) => (row.program as NgoProgramOption | null)?.name ?? "" }] : []),
             { key: "type", labelFr: "Type", labelEn: "Type", get: (row) => professionalErpEnumLabel(locale, "projectType", String(row.projectType || "")) },
             { key: "status", labelFr: "Statut", labelEn: "Status", get: (row) => professionalErpEnumLabel(locale, "projectStatus", String(row.status || "")) },
             { key: "progress", labelFr: "Avancement (%)", labelEn: "Progress (%)", get: (row) => Number(row.progressPercent || 0) },
@@ -294,6 +316,7 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
 
     <Dialog open={projectOpen} onClose={() => { if (!busyAction) setProjectOpen(false); }} title={t("projects.newProjectTitle")} presentation="editor" className="max-w-5xl">
       <form onSubmit={createProject} className="grid gap-5 p-4 sm:p-5">
+        {nonprofit ? <NgoProgramPicker organizationId={organizationId} locale={locale} value={createProgram} onChange={setCreateProgram} /> : null}
         <ProfessionalFormSection title={t("projects.contextResponsibility")}><Field label={t("projects.name")}><Input name="name" required /></Field><Field label={t("projects.type")}><NativeSelect name="projectType" defaultValue={defaultProjectType} items={projectTypeItems} /></Field><Field label={nonprofit ? t("projects.associatedParty") : t("projects.client")}><NativeSelect value={selectedPartyId} onChange={setSelectedPartyId} items={[{ id: "", label: nonprofit ? t("projects.noAssociatedParty") : t("projects.noClient") }, ...lookups.parties.map((party) => ({ id: party.id, label: `${party.code} · ${party.displayName || party.legalName}` }))]} /></Field><Field label={tr("Contrat", "Contract")}><NativeSelect name="contractId" items={[{ id: "", label: tr("Aucun contrat", "No contract") }, ...filteredContracts.map((contract) => ({ id: contract.id, label: `${contract.reference} · ${contract.title}` }))]} /></Field><Field label={t("projects.projectManager")}><NativeSelect name="ownerUserId" items={[{ id: "", label: t("projects.unassigned") }, ...lookups.members.map((member) => ({ id: member.id, label: `${member.label}${member.positionTitle ? ` · ${member.positionTitle}` : ""}` }))]} /></Field><Field label={t("projects.department")}><NativeSelect name="departmentId" items={[{ id: "", label: t("projects.none") }, ...lookups.departments.map((department) => ({ id: department.id, label: locale === "en" && department.labelEn ? department.labelEn : department.labelFr }))]} /></Field><Field label={t("projects.site")}><NativeSelect name="siteId" items={[{ id: "", label: t("projects.none") }, ...lookups.sites.map((site) => ({ id: site.id, label: `${site.code} · ${site.name}` }))]} /></Field>{lookups.canReadBudgets ? <Field label={tr("Budget lié", "Linked budget")}><NativeSelect name="budgetId" items={[{ id: "", label: tr("Aucun budget", "No budget") }, ...lookups.budgets.map((budget) => ({ id: budget.id, label: `${budget.reference} · ${budget.title} · ${budget.currency}` }))]} /></Field> : null}<Field label={t("projects.description")}><textarea name="description" rows={4} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base" /></Field></ProfessionalFormSection>
         <ProfessionalFormSection title={t("projects.periodBudget")}><Field label={t("projects.start")}><Input name="startDate" type="date" /></Field><Field label={t("projects.targetEnd")}><Input name="targetEndDate" type="date" /></Field><Field label={t("projects.indicativeBudget")}><Input name="indicativeBudget" type="number" min="0" step="0.01" /></Field><Field label={t("projects.currency")}><Input name="currency" maxLength={3} defaultValue={businessContext?.functionalCurrencyCode || ""} /></Field></ProfessionalFormSection>
         <ProfessionalFormSection title={t("projects.initialTeam")}><div className="md:col-span-2 grid gap-2">{lookups.employees.length ? lookups.employees.map((employee) => <label key={employee.id} className="flex min-h-11 items-center gap-3 rounded-xl border border-dtsc-border px-3"><input type="checkbox" checked={selectedMembers.includes(employee.id)} onChange={(event) => setSelectedMembers((current) => event.target.checked ? [...current, employee.id] : current.filter((id) => id !== employee.id))} />{employee.employeeNumber} · {employee.displayName}</label>) : <p className="text-sm text-dtsc-muted">{tr("Aucun collaborateur actif disponible.", "No active employee available.")}</p>}</div></ProfessionalFormSection>
@@ -305,6 +328,7 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
       {overviewLoading ? <div className="p-5"><ProfessionalLoading /></div> : overview ? <div className="grid gap-6 p-4 sm:p-5">
         <div className="flex flex-wrap gap-2"><StatusBadge tone={statusTone(overview.status)}>{professionalErpEnumLabel(locale, "projectStatus", overview.status)}</StatusBadge><StatusBadge>{overview.progressPercent}%</StatusBadge><StatusBadge>{budgetLabel(overview)}</StatusBadge></div>
         <div data-responsive-actions className="flex flex-wrap gap-2">{projects.canWrite && isProjectEditableStatus(overview.status) ? <><Button variant="outline" disabled={Boolean(busyAction)} onClick={() => setSubform("MEMBER")}><UserPlus className="h-4 w-4" />{t("projects.addMember")}</Button><Button variant="outline" disabled={Boolean(busyAction)} onClick={() => setSubform("MILESTONE")}><Flag className="h-4 w-4" />{t("projects.addMilestone")}</Button><Button variant="outline" disabled={Boolean(busyAction)} onClick={() => setSubform("RISK")}><ShieldAlert className="h-4 w-4" />{t("projects.addRisk")}</Button><Button variant="outline" disabled={Boolean(busyAction)} onClick={() => setSubform("ISSUE")}><AlertTriangle className="h-4 w-4" />{tr("Ajouter un incident", "Add issue")}</Button><Button disabled={Boolean(busyAction)} onClick={() => setSubform("DELIVERABLE")}><Plus className="h-4 w-4" />{t("projects.addDeliverable")}</Button></> : null}{projects.canManage && lifecycleActions(overview).length ? <ContextActions label={tr("Cycle de vie du projet", "Project lifecycle")} actions={lifecycleActions(overview)} /> : null}</div>
+        {nonprofit && isNonprofitProjectType(overview.projectType) ? <ModuleSection title={tr("Programme", "Program")}><p className="text-sm">{overview.program?.name ?? tr("Aucun programme associé", "No linked program")}</p>{projects.canManage && isProjectEditableStatus(overview.status) ? <div className="grid gap-2"><NgoProgramPicker organizationId={organizationId} locale={locale} value={assignedProgram} onChange={setAssignedProgram} /><div><Button type="button" disabled={Boolean(busyAction) || (assignedProgram?.id ?? null) === (overview.programId ?? null)} onClick={() => void saveProgramAssignment()}>{tr("Enregistrer le rattachement", "Save assignment")}</Button></div></div> : null}</ModuleSection> : null}
         <ModuleSection title={t("projects.team")}><BusinessList ariaLabel={t("projects.teamAria")}>{overview.members.map((member) => <BusinessListItem key={member.id} title={`${member.employee.employeeNumber} · ${member.employee.displayName}`} status={<StatusBadge>{member.allocationPercent || 100}%</StatusBadge>} meta={member.role} description={member.employee.workEmail || t("projects.noWorkEmail")} />)}</BusinessList></ModuleSection>
         <EnterpriseProjectControlActions organizationId={organizationId} projectId={overview.id} locale={locale} milestones={overview.milestones} risks={overview.risks} issues={overview.issues} canWrite={projects.canWrite && isProjectEditableStatus(overview.status)} disabled={Boolean(busyAction)} onChanged={reloadOverview} onMessage={setMessage} />
         <ModuleSection title={t("projects.tabDeliverables")}><BusinessList ariaLabel={t("projects.deliverablesAria")}>{overview.deliverables.map((item) => <BusinessListItem key={item.id} title={`${item.reference} · ${item.name}`} status={<StatusBadge tone={statusTone(item.status)}>{professionalErpEnumLabel(locale, "projectStatus", item.status)}</StatusBadge>} meta={item.dueDate ? professionalErpDate(item.dueDate, locale) : t("projects.noDueDate")} description={item.reviewComment || item.description || t("projects.noDescription")} />)}</BusinessList></ModuleSection>

@@ -56,6 +56,7 @@ export async function GET(req: Request, { params }: Params) {
   const search = url.searchParams.get("search")?.trim() || "";
   const status = url.searchParams.get("status")?.trim() || "";
   const projectType = url.searchParams.get("projectType")?.trim() || "";
+  const programId = url.searchParams.get("programId")?.trim() || "";
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const generalWhere = { organizationId, archivedAt: null };
@@ -64,9 +65,10 @@ export async function GET(req: Request, { params }: Params) {
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(status ? { status } : {}),
     ...(projectType ? { projectType } : {}),
+    ...(programId ? { programId } : {}),
     ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } : {}),
   };
-  const filtered = Boolean(dates.from || dates.to || status || search || projectType);
+  const filtered = Boolean(dates.from || dates.to || status || search || projectType || programId);
   const result = await prisma.$transaction(async (tx) => {
     const today = new Date(`${await resolveEnterpriseBusinessDate(tx, organizationId)}T00:00:00.000Z`);
     const [rawItems, total, metrics, filteredTotals, generalMetrics, generalTotals] = await Promise.all([
@@ -75,7 +77,7 @@ export async function GET(req: Request, { params }: Params) {
         orderBy: [{ status: "asc" }, { targetEndDate: "asc" }, { updatedAt: "desc" }, { id: "asc" }],
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { _count: { select: { members: true, milestones: true, deliverables: true, risks: true, issues: true } } },
+        include: { program: { select: { id: true, reference: true, name: true } }, _count: { select: { members: true, milestones: true, deliverables: true, risks: true, issues: true } } },
       }),
       tx.enterpriseProject.count({ where }),
       projectMetrics(tx, organizationId, where, today),
@@ -127,6 +129,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = enterpriseProjectCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "PROJECT_INPUT_INVALID", req);
+  if (parsed.data.programId && (session.activeContext !== "ORGANIZATION" || session.activeOrganizationId !== organizationId)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     const project = await createEnterpriseProject(organizationId, session.userId, parsed.data);
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_PROJECT_CREATED", entity: "EnterpriseProject", entityId: project.id, request: req, metadata: { organizationId } });
