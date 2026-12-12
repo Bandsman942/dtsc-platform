@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, Prisma } from "@prisma/client";
 import { workflowTestLoader } from "./lib/workflow-test-loader.mjs";
 
 const url = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
@@ -20,7 +20,7 @@ const load = workflowTestLoader({
   }},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
 });
-const { ngoTrancheCreateSchema, createFundingTranche, cancelFundingTranche, scheduledTotal, assertFundingScheduleAccess } = load("@/lib/enterprise/ngo/funding-tranches");
+const { ngoTrancheCreateSchema, createFundingTranche, cancelFundingTranche, scheduledTotal, assertFundingScheduleAccess, ngoRestrictionSchema, setFundingRestriction } = load("@/lib/enterprise/ngo/funding-tranches");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
@@ -47,6 +47,18 @@ try {
   read = false;
   await assert.rejects(tx(t => assertFundingScheduleAccess(t,a,user.id,ca.id,false)), code("NGO_TRANCHE_ACCESS_DENIED"));
   read = true; manage = true;
+  assert.equal(ngoRestrictionSchema.safeParse({action:"SET_RESTRICTION",revision:1,restrictionType:"RESTRICTED",restrictionNote:null}).success,false);
+  assert.equal(ngoRestrictionSchema.safeParse({action:"SET_RESTRICTION",revision:1,restrictionType:"UNRESTRICTED",restrictionNote:"not allowed"}).success,false);
+  const classify = (input, org=a, contract=ca.id) => tx(t => setFundingRestriction(t,org,user.id,contract,ngoRestrictionSchema.parse(input)));
+  const restriction = {action:"SET_RESTRICTION",revision:1,restrictionType:"RESTRICTED",restrictionNote:"Education only"};
+  await assert.rejects(classify(restriction,a,cb.id),code("NGO_TRANCHE_CONTRACT_INVALID"));
+  manage=false; await assert.rejects(classify(restriction),code("NGO_TRANCHE_ACCESS_DENIED")); manage=true;
+  assert.equal((await classify(restriction)).revision,2);
+  await assert.rejects(classify(restriction),code("REVISION_CONFLICT"));
+  const classified = await prisma.enterpriseContract.findUniqueOrThrow({where:{id:ca.id}});
+  assert.equal(classified.ngoRestrictionType,"RESTRICTED"); assert.equal(classified.ngoRestrictionNote,"Education only");
+  await assert.rejects(prisma.enterpriseContract.update({where:{id:ca.id},data:{ngoRestrictionType:"UNRESTRICTED"}}));
+  assert.equal(await prisma.auditLog.count({where:{organizationId:a,action:"ENTERPRISE_NGO_FUNDING_RESTRICTION_SET"}}),1);
   const payload = make();
   const first = await create(payload);
   assert.equal(first.idempotent, false);

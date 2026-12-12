@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_RESTRICTION_NOTE_INVALID: { fr: "Décrivez les restrictions du financement affecté, ou laissez la note vide pour un financement non affecté.", en: "Describe the restrictions for restricted funding, or leave the note empty for unrestricted funding." },
   NGO_TRANCHE_ACCESS_DENIED: { fr: "Accès à l’échéancier refusé.", en: "Schedule access denied." },
   NGO_TRANCHE_CONTRACT_INVALID: { fr: "Convention de financement introuvable ou non admissible à cette opération.", en: "Funding agreement not found or ineligible for this operation." },
   NGO_TRANCHE_DATE_OUTSIDE_AGREEMENT: { fr: "La date de la tranche doit se situer dans la période contractuelle.", en: "Tranche due date must be inside the agreement period." },

@@ -8,8 +8,8 @@ import { ProfessionalPager } from "@/components/enterprise/professional/professi
 import { toastSuccess, toastError } from "@/lib/client-toast";
 
 type Tranche = { id: string; reference: string; amount: string; dueDate: string; conditionNote: string | null; status: string; cancellationReason: string | null; revision: number };
-type Totals = { businessDate: string; pastScheduledCount: number; pastScheduledAmount: string; currency: string | null; contractualAmount: string | null; scheduledAmount: string; unscheduledAmount: string | null };
-export function NgoFundingSchedulePanel({ organizationId, contractId, locale }: { organizationId: string; contractId: string; locale: "fr" | "en" }) {
+type Totals = { restrictionType: string | null; restrictionNote: string | null; contractRevision: number; businessDate: string; pastScheduledCount: number; pastScheduledAmount: string; currency: string | null; contractualAmount: string | null; scheduledAmount: string; unscheduledAmount: string | null };
+export function NgoFundingSchedulePanel({ organizationId, contractId, locale, onContractChanged }: { organizationId: string; contractId: string; locale: "fr" | "en"; onContractChanged: () => void }) {
   const tr = (fr: string, en: string) => locale === "en" ? en : fr;
   const endpoint = `/api/enterprise/${organizationId}/contracts`;
   const mutationEndpoint = `${endpoint}?${new URLSearchParams({ ngoOperation: "funding-tranches", contractId })}`;
@@ -18,6 +18,10 @@ export function NgoFundingSchedulePanel({ organizationId, contractId, locale }: 
   const [pastOnly, setPastOnly] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [creating, setCreating] = useState(false);
+  const [classifying, setClassifying] = useState(false);
+  const [restrictionType, setRestrictionType] = useState("RESTRICTED");
+  const [restrictionNote, setRestrictionNote] = useState("");
+  const [classificationRevision, setClassificationRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -48,9 +52,20 @@ export function NgoFundingSchedulePanel({ organizationId, contractId, locale }: 
     } catch (error) { toastError(error instanceof Error ? error.message : tr("Annulation impossible.", "Unable to cancel.")); changed(); }
     finally { busyRef.current = false; setBusy(false); }
   }
+  async function classify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (busyRef.current) return;
+    busyRef.current = true; setBusy(true);
+    try {
+      await professionalMutation(mutationEndpoint, { action: "SET_RESTRICTION", revision: classificationRevision, restrictionType, restrictionNote: restrictionType === "RESTRICTED" ? restrictionNote.trim() : null }, "PATCH");
+      setClassifying(false); changed(); onContractChanged(); toastSuccess(tr("Affectation contractuelle enregistrée.", "Contractual restriction saved."));
+    } catch (error) { toastError(error instanceof Error ? error.message : tr("Enregistrement impossible.", "Unable to save.")); changed(); }
+    finally { busyRef.current = false; setBusy(false); }
+  }
+  const restrictionLabel = result.extra.restrictionType === "RESTRICTED" ? tr("Affecté", "Restricted") : result.extra.restrictionType === "UNRESTRICTED" ? tr("Non affecté", "Unrestricted") : tr("Non qualifié", "Unclassified");
   const money = (amount: string | null | undefined) => amount == null ? "—" : `${amount} ${result.extra.currency ?? ""}`;
   return <ModuleSection title={tr("Échéancier de financement", "Funding schedule")} description={tr("Planification contractuelle uniquement. Aucun encaissement, solde bancaire, produit ou créance comptable n’est généré.", "Contractual planning only. No receipt, bank balance, revenue or receivable is generated.")}>
     <div className="grid min-w-0 gap-3">
+      {!result.loading && !result.error ? <div className="grid gap-2 rounded-xl border border-dtsc-border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{tr("Nature contractuelle du financement", "Contractual funding restriction")} · {restrictionLabel}</p>{result.canWrite ? <Button type="button" variant="outline" disabled={busy} onClick={() => { setRestrictionType(result.extra.restrictionType === "UNRESTRICTED" ? "UNRESTRICTED" : "RESTRICTED"); setRestrictionNote(result.extra.restrictionNote || ""); setClassificationRevision(result.extra.contractRevision); setClassifying(true); }}>{tr("Qualifier", "Classify")}</Button> : null}</div>{result.extra.restrictionNote ? <p className="whitespace-pre-wrap break-words text-sm">{result.extra.restrictionNote}</p> : null}<p className="text-xs text-dtsc-muted">{tr("Qualification déclarative selon la convention, sans solde de fonds, allocation ou comptabilisation. Non qualifié ne signifie pas non affecté.", "Classification from the agreement only, without fund balances, allocations or posting. Unclassified does not mean unrestricted.")}</p>{classifying && result.canWrite ? <form onSubmit={classify} className="grid gap-2"><label className="grid gap-1 text-sm">{tr("Affectation", "Restriction")}<select className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3" value={restrictionType} onChange={event => setRestrictionType(event.target.value)}><option value="RESTRICTED">{tr("Affecté", "Restricted")}</option><option value="UNRESTRICTED">{tr("Non affecté", "Unrestricted")}</option></select></label>{restrictionType === "RESTRICTED" ? <label className="grid gap-1 text-sm">{tr("Restrictions contractuelles (obligatoire)", "Contractual restrictions (required)")}<textarea className="rounded-xl border border-dtsc-border bg-dtsc-surface p-2" required minLength={3} maxLength={4000} value={restrictionNote} onChange={event => setRestrictionNote(event.target.value)} /></label> : null}<div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>{tr("Enregistrer", "Save")}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => setClassifying(false)}>{tr("Retour", "Back")}</Button></div></form> : null}</div> : null}
       {!result.loading && !result.error ? <div className="grid gap-2 sm:grid-cols-3">{[[tr("Montant contractuel", "Contract amount"), result.extra.contractualAmount],[tr("Total planifié", "Scheduled total"), result.extra.scheduledAmount],[tr("Non planifié", "Unscheduled"), result.extra.unscheduledAmount]].map(([title, value]) => <div key={title} className="min-w-0 rounded-xl border border-dtsc-border p-3"><p className="text-xs text-dtsc-muted">{title}</p><p className="break-words font-semibold tabular-nums">{money(value)}</p></div>)}</div> : null}
       {!result.loading && !result.error ? <div className="rounded-xl border border-dtsc-border p-3 text-sm"><p className="font-semibold">{tr("Échéances planifiées dépassées", "Past scheduled dates")} : {result.extra.pastScheduledCount} · {money(result.extra.pastScheduledAmount)}</p><p className="text-xs text-dtsc-muted">{tr("Date métier :", "Business date:")} {result.extra.businessDate} · {tr("Ne prouve pas un impayé : les encaissements ne sont pas encore rapprochés.", "Not evidence of unpaid funding: receipts are not yet reconciled.")}</p></div> : null}
       <div className="flex flex-wrap gap-2"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={pastOnly} onChange={event => { setPastOnly(event.target.checked); if(event.target.checked) setStatus("PLANNED"); setPage(1); }} />{tr("Dates dépassées uniquement", "Past dates only")}</label><select aria-label={tr("Statut des tranches", "Tranche status")} className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm" value={status} onChange={event => { setStatus(event.target.value); if(event.target.value !== "PLANNED") setPastOnly(false); setPage(1); }}><option value="">{tr("Tous les statuts", "All statuses")}</option><option value="PLANNED">{tr("Planifiées", "Scheduled")}</option><option value="CANCELLED">{tr("Annulées", "Cancelled")}</option></select>{result.canWrite ? <Button type="button" disabled={busy} onClick={() => setCreating(value => !value)}>{tr("Planifier une tranche", "Schedule tranche")}</Button> : null}</div>

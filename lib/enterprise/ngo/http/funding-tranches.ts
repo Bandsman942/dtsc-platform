@@ -4,7 +4,7 @@ import { resolveEnterpriseBusinessDate } from "@/lib/enterprise/business-context
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
-import { assertFundingScheduleAccess, cancelFundingTranche, createFundingTranche, ngoTrancheCancelSchema, ngoTrancheCreateSchema, scheduledTotal, scheduleWritable } from "@/lib/enterprise/ngo/funding-tranches";
+import { assertFundingScheduleAccess, cancelFundingTranche, createFundingTranche, ngoTrancheCancelSchema, ngoTrancheCreateSchema, scheduledTotal, scheduleWritable, ngoRestrictionSchema, setFundingRestriction } from "@/lib/enterprise/ngo/funding-tranches";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -43,7 +43,7 @@ export async function GET(req: Request, { params }: Params) {
         tx.enterpriseNgoFundingTranche.count({ where }), scheduledTotal(tx, organizationId, contractId),
         tx.enterpriseNgoFundingTranche.aggregate({ where: pastWhere, _count: { _all: true }, _sum: { amount: true } }),
       ]);
-      return { items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canWrite: canManage && scheduleWritable(contract.status), canManage: canManage && ["APPROVED", "ACTIVE", "SUSPENDED", "TERMINATED", "EXPIRED"].includes(contract.status), businessDate, pastScheduledCount: past._count._all, pastScheduledAmount: (past._sum.amount ?? new Prisma.Decimal(0)).toFixed(2), currency: contract.currency, contractualAmount: contract.indicativeAmount?.toFixed(2) ?? null, scheduledAmount: planned.toFixed(2), unscheduledAmount: contract.indicativeAmount?.minus(planned).toFixed(2) ?? null };
+      return { items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canWrite: canManage && scheduleWritable(contract.status), canManage: canManage && ["APPROVED", "ACTIVE", "SUSPENDED", "TERMINATED", "EXPIRED"].includes(contract.status), restrictionType: contract.ngoRestrictionType, restrictionNote: contract.ngoRestrictionNote, contractRevision: contract.revision, businessDate, pastScheduledCount: past._count._all, pastScheduledAmount: (past._sum.amount ?? new Prisma.Decimal(0)).toFixed(2), currency: contract.currency, contractualAmount: contract.indicativeAmount?.toFixed(2) ?? null, scheduledAmount: planned.toFixed(2), unscheduledAmount: contract.indicativeAmount?.minus(planned).toFixed(2) ?? null };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, contractId, domain: "ngo-tranches" } });
     return NextResponse.json(result, { headers });
@@ -62,7 +62,11 @@ async function mutate(req: Request, params: Params["params"], cancel: boolean) {
   const body = await req.json().catch(() => null);
   try {
     let result;
-    if (cancel) {
+    if (cancel && body && typeof body === "object" && body.action === "SET_RESTRICTION") {
+      const parsed = ngoRestrictionSchema.safeParse(body);
+      if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "NGO_RESTRICTION_INPUT_INVALID", req);
+      result = await prisma.$transaction(tx => setFundingRestriction(tx, organizationId, session.userId, contractId, parsed.data), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } else if (cancel) {
       const parsed = ngoTrancheCancelSchema.safeParse(body);
       if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "NGO_TRANCHE_INPUT_INVALID", req);
       result = await prisma.$transaction(tx => cancelFundingTranche(tx, organizationId, session.userId, contractId, parsed.data), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import { operationsReference } from "@/lib/enterprise/projects-assets/helpers";
@@ -9,11 +10,15 @@ export const ngoTrancheCreateSchema = z.object({
   amount: z.string().regex(/^(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/).refine(value => /^(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/.test(value) && new Prisma.Decimal(value).gt(0)),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
     const date = new Date(value + "T00:00:00.000Z");
-    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value && value >= "1900-01-01" && value <= "9999-12-31";
+    // A PostgreSQL DATE is a civil date encoded at UTC midnight, not a business instant.
+    return Number.isFinite(date.getTime()) && value >= "1900-01-01" && value <= "9999-12-31" && formatEnterpriseBusinessDate(date, "UTC") === value;
   }),
   conditionNote: z.string().trim().max(2000).optional().nullable(),
   idempotencyKey: z.string().uuid(),
 }).strict();
+export const ngoRestrictionSchema = z.object({ action: z.literal("SET_RESTRICTION"), revision: z.number().int().positive(), restrictionType: z.enum(["RESTRICTED", "UNRESTRICTED"]), restrictionNote: z.string().trim().max(4000).nullable() }).strict().superRefine((value, ctx) => {
+  if (value.restrictionType === "RESTRICTED" ? !value.restrictionNote || value.restrictionNote.length < 3 : value.restrictionNote !== null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["restrictionNote"], message: "NGO_RESTRICTION_NOTE_INVALID" });
+});
 export const ngoTrancheCancelSchema = z.object({
   trancheId: z.string().trim().min(1).max(191),
   revision: z.number().int().positive(),
@@ -27,7 +32,7 @@ export async function assertFundingScheduleAccess(tx: Prisma.TransactionClient, 
   if (!access.canRead || (manage && !access.canManage)) throw new EnterpriseDomainError("NGO_TRANCHE_ACCESS_DENIED", 403);
   const contract = await tx.enterpriseContract.findFirst({
     where: { id: contractId, organizationId, archivedAt: null, contractType: { in: [...NGO_FUNDING_AGREEMENT_TYPES] } },
-    select: { id: true, status: true, indicativeAmount: true, currency: true, startDate: true, endDate: true },
+    select: { id: true, status: true, indicativeAmount: true, currency: true, startDate: true, endDate: true, revision: true, ngoRestrictionType: true, ngoRestrictionNote: true },
   });
   if (!contract) throw new EnterpriseDomainError("NGO_TRANCHE_CONTRACT_INVALID", 404);
   return { contract, canManage: access.canManage };
@@ -49,7 +54,8 @@ export async function createFundingTranche(tx: Prisma.TransactionClient, organiz
   }
   if (!scheduleWritable(contract.status) || !contract.indicativeAmount?.gt(0) || !/^[A-Z]{3}$/.test(contract.currency || "")) throw new EnterpriseDomainError("NGO_TRANCHE_CONTRACT_INVALID", 409);
   const due = input.dueDate;
-  if ((contract.startDate && due < contract.startDate.toISOString().slice(0, 10)) || (contract.endDate && due > contract.endDate.toISOString().slice(0, 10))) throw new EnterpriseDomainError("NGO_TRANCHE_DATE_OUTSIDE_AGREEMENT", 409);
+  // Contract date-only values are encoded by the existing contract form at UTC midnight.
+  if ((contract.startDate && due < formatEnterpriseBusinessDate(contract.startDate, "UTC")) || (contract.endDate && due > formatEnterpriseBusinessDate(contract.endDate, "UTC"))) throw new EnterpriseDomainError("NGO_TRANCHE_DATE_OUTSIDE_AGREEMENT", 409);
   // SERIALIZABLE caller: read predicate + insert protects concurrent schedule totals.
   const planned = await scheduledTotal(tx, organizationId, contractId);
   if (planned.plus(amount).gt(contract.indicativeAmount)) throw new EnterpriseDomainError("NGO_TRANCHE_LIMIT_EXCEEDED", 409);
@@ -68,4 +74,18 @@ export async function cancelFundingTranche(tx: Prisma.TransactionClient, organiz
   if (updated.count !== 1) throw new EnterpriseDomainError("REVISION_CONFLICT", 409);
   await tx.auditLog.create({ data: { organizationId, userId, action: "ENTERPRISE_NGO_TRANCHE_CANCELLED", entity: "EnterpriseNgoFundingTranche", entityId: tranche.id, beforeJson: { status: "PLANNED" }, afterJson: { status: "CANCELLED", contractId, reason: input.reason } } });
   return { ok: true };
+}
+
+export async function setFundingRestriction(tx: Prisma.TransactionClient, organizationId: string, userId: string, contractId: string, input: z.infer<typeof ngoRestrictionSchema>) {
+  const { contract } = await assertFundingScheduleAccess(tx, organizationId, userId, contractId, true);
+  if (!scheduleWritable(contract.status)) throw new EnterpriseDomainError("NGO_TRANCHE_CONTRACT_INVALID", 409);
+  if (contract.revision !== input.revision) throw new EnterpriseDomainError("REVISION_CONFLICT", 409);
+  if (contract.ngoRestrictionType === input.restrictionType && contract.ngoRestrictionNote === input.restrictionNote) return { revision: contract.revision };
+  const updated = await tx.enterpriseContract.updateMany({
+    where: { organizationId, id: contractId, revision: input.revision, status: contract.status, archivedAt: null },
+    data: { ngoRestrictionType: input.restrictionType, ngoRestrictionNote: input.restrictionNote, revision: { increment: 1 }, updatedByUserId: userId },
+  });
+  if (updated.count !== 1) throw new EnterpriseDomainError("REVISION_CONFLICT", 409);
+  await tx.auditLog.create({ data: { organizationId, userId, action: "ENTERPRISE_NGO_FUNDING_RESTRICTION_SET", entity: "EnterpriseContract", entityId: contractId, beforeJson: { restrictionType: contract.ngoRestrictionType, restrictionNote: contract.ngoRestrictionNote }, afterJson: { restrictionType: input.restrictionType, restrictionNote: input.restrictionNote, revision: input.revision + 1 } } });
+  return { revision: input.revision + 1 };
 }

@@ -196,6 +196,8 @@ model EnterpriseContract {
   salesOrders           EnterpriseSalesOrder[]
   projects              EnterpriseProject[]
   ngoFundingTranches    EnterpriseNgoFundingTranche[]
+  ngoRestrictionType    String?
+  ngoRestrictionNote    String?
 
   @@unique([organizationId, id])
   @@unique([organizationId, reference])

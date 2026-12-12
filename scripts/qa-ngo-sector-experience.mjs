@@ -90,4 +90,10 @@ for(const [path, operation, uiPath] of routeContracts) {
  assert.ok(read(path).includes('searchParams.get("ngoOperation") === "'+operation+'"'));
  assert.ok(read(uiPath).includes(operation));
 }
+assert.ok(trancheService.includes('formatEnterpriseBusinessDate(date, "UTC")'));
+assert.ok(!/toISOString\(\)\s*\.\s*slice\(0, 10\)/.test(trancheService));
+assert.ok(trancheService.includes("setFundingRestriction") && trancheService.includes("revision: input.revision"));
+assert.ok(read("prisma/migrations/20261213000200_ngo_funding_restriction/migration.sql").includes("EnterpriseContract_ngo_restriction_check"));
+assert.ok(read("scripts/qa-ngo-funding-postgres-1273.mjs").includes("PrismaClient, Prisma"));
+assert.ok(read("components/enterprise/professional/ngo-funding-schedule-panel.tsx").includes("Unclassified does not mean unrestricted"));
 console.log("PASS: NGO sector experience contract");
