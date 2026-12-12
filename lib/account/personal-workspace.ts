@@ -261,7 +261,7 @@ export async function getPersonalWorkspaceSummary({
   ] as const);
 
   const membershipRows = await membershipRowsPromise;
-  const memberships = membershipRows.filter((membership) => membership.status === "ACTIVE").slice(0, 20);
+  const memberships = membershipRows.filter((membership) => membership.status === "ACTIVE");
   const pendingInvitations = membershipRows
     .filter((membership) => membership.status === "INVITED" && membership.organization.organizationType === "CLIENT")
     .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
