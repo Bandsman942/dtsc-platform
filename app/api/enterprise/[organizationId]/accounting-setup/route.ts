@@ -11,7 +11,7 @@ import {
   previewChartTemplateAdoption,
 } from "@/lib/enterprise/accounting/chart-lifecycle-service";
 import { adoptDraftChartTemplate } from "@/lib/enterprise/accounting/chart-template-application-service";
-import { chartTemplateReference, DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE, listAccountingFrameworks, listChartTemplates } from "@/lib/enterprise/accounting/chart-template-registry";
+import { chartTemplateReference, DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE, listAccountingFrameworks, listChartTemplates, getSectorAccountingGuidance } from "@/lib/enterprise/accounting/chart-template-registry";
 import { applyRecommendedJournals } from "@/lib/enterprise/accounting/journal-template-registry";
 import { COUNTRY_ACCOUNTING_OVERLAYS } from "@/lib/enterprise/accounting/country-accounting-overlays";
 import { accountingTemplateProductionReadiness, applySafeChartTemplateUpgrade, previewChartTemplateUpgrade, previewSyscohadaMerchandisePolicy } from "@/lib/enterprise/accounting/chart-version-migration-service";
@@ -44,9 +44,10 @@ export async function GET(req: Request, { params }: Params) {
     }
     const previewTemplate = url.searchParams.get("previewTemplate");
     const upgradeTo = url.searchParams.get("upgradeTo");
-    const [charts, regulatorySupport] = await Promise.all([
+    const [charts, regulatorySupport, organization] = await Promise.all([
       prisma.enterpriseChartOfAccounts.findMany({ where: { organizationId }, orderBy: [{ status: "asc" }, { updatedAt: "desc" }], include: { _count: { select: { accounts: true, groups: true } } } }),
       getRegulatoryStatementSupport(organizationId),
+      prisma.organization.findUnique({ where: { id: organizationId }, select: { sectorCode: true } }),
     ]);
     const selectedChartId = chartId || charts.find((chart) => chart.status === "ACTIVE")?.id || charts[0]?.id || null;
     const [readiness, organizationDiff, adoptionPreview, upgradePreview] = await Promise.all([
@@ -55,6 +56,7 @@ export async function GET(req: Request, { params }: Params) {
       previewTemplate ? previewChartTemplateAdoption(organizationId, previewTemplate) : null,
       selectedChartId && upgradeTo ? previewChartTemplateUpgrade(organizationId, selectedChartId, upgradeTo) : null,
     ]);
+    const sectorAccountingGuidance = getSectorAccountingGuidance(organization?.sectorCode);
     const templates = listChartTemplates({ status: "PUBLISHED" }).map((template) => ({
       code: template.code,
       version: template.version,
@@ -91,13 +93,14 @@ export async function GET(req: Request, { params }: Params) {
       adoptionPreview,
       upgradePreview,
       regulatorySupport,
+      sectorAccountingGuidance,
       countryOverlays: COUNTRY_ACCOUNTING_OVERLAYS,
       governance: {
         bootstrapWarning: false,
         officialDefaultReference: DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE,
         futureVersionsRequireControlledMigration: true,
-        messageFr: "SYSCOHADA révisé 2017 v0.1.0 est le plan comptable officiel par défaut de DTSC Platform. Toute nouvelle version est importée séparément, comparée puis migrée de manière contrôlée.",
-        messageEn: "Revised SYSCOHADA 2017 v0.1.0 is the official default chart of accounts in DTSC Platform. Every new version is imported separately, compared, then migrated through a controlled process.",
+        messageFr: sectorAccountingGuidance?.messageFr || "SYSCOHADA révisé 2017 v0.1.0 est le plan comptable officiel par défaut de DTSC Platform. Toute nouvelle version est importée séparément, comparée puis migrée de manière contrôlée.",
+        messageEn: sectorAccountingGuidance?.messageEn || "Revised SYSCOHADA 2017 v0.1.0 is the official default chart of accounts in DTSC Platform. Every new version is imported separately, compared, then migrated through a controlled process.",
       },
     });
   } catch (error) {

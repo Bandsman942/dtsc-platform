@@ -55,6 +55,21 @@ export const ACCOUNTING_FRAMEWORKS = deepFreeze([
       verifiedAt: "2026-08-09",
     },
   },
+  {
+    code: "OHADA_SYCEBNL",
+    nameFr: "Système comptable des entités à but non lucratif — SYCEBNL",
+    nameEn: "OHADA accounting system for nonprofit entities — SYCEBNL",
+    kind: "REGULATORY",
+    jurisdictions: ["OHADA"],
+    entityTypes: ["NON_PROFIT"],
+    source: {
+      kind: "OFFICIAL",
+      authority: "OHADA",
+      reference: "Acte uniforme relatif au système comptable des entités à but non lucratif, adopté le 22 décembre 2022, entré en vigueur le 1er janvier 2024",
+      uri: "https://www.ohada.org/acte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/",
+      verifiedAt: "2026-12-12",
+    },
+  },
 ] satisfies AccountingFrameworkDefinition[]);
 
 export const CHART_TEMPLATES = deepFreeze([
@@ -83,6 +98,19 @@ export function listChartTemplates(input?: {
     if (input?.status && template.status !== input.status) return false;
     return true;
   });
+}
+
+// Framework identification is not a certified chart, adoption or posting rule.
+export function getSectorAccountingGuidance(sectorCode: string | null | undefined) {
+  if (sectorCode !== "NGO_ASBL") return null;
+  const framework = getAccountingFramework("OHADA_SYCEBNL");
+  return {
+    frameworkCode: "OHADA_SYCEBNL",
+    status: "FRAMEWORK_REGISTERED_TEMPLATE_PENDING" as const,
+    sourceUri: framework?.source.uri || null,
+    messageFr: "Pour les entités à but non lucratif relevant du champ OHADA, le référentiel spécifique SYCEBNL doit être examiné selon leur situation. Son plan de comptes et ses états réglementaires DTSC ne sont pas encore certifiés. Les modèles actuellement disponibles ne constituent pas une certification SYCEBNL. Aucun plan existant n'est modifié automatiquement.",
+    messageEn: "For nonprofit entities within OHADA scope, assess the applicable SYCEBNL framework. Its DTSC chart and statutory statements are not yet certified. Available templates do not constitute SYCEBNL certification. Existing charts are not changed automatically.",
+  };
 }
 
 function versionParts(version: string) {

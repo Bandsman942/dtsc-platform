@@ -139,4 +139,11 @@ for(const token of ['moduleCode:"ADMIN_DASHBOARD"','moduleCode:"CRM_CUSTOMERS"',
 assert.ok(read("prisma/migrations/20261213000900_ngo_association_roster/migration.sql").includes("NgoAffiliation_party_fkey"));
 assert.ok(read("components/enterprise/professional/ngo-association-roster-panel.tsx").includes("no employment, salary"));
 assert.ok(!/tx\.(enterpriseEmployee|organizationMember)\.(create|update)/.test(affiliationService));
+const accountingRegistry=read("lib/enterprise/accounting/chart-template-registry.ts");
+assert.ok(accountingRegistry.includes('code: "OHADA_SYCEBNL"'));
+assert.ok(accountingRegistry.includes('status: "FRAMEWORK_REGISTERED_TEMPLATE_PENDING"'));
+assert.ok(accountingRegistry.includes('sectorCode !== "NGO_ASBL"'));
+assert.ok(!accountingRegistry.split("export const CHART_TEMPLATES =")[1].split("]);")[0].includes("SYCEBNL"));
+assert.ok(read("app/api/enterprise/[organizationId]/accounting-setup/route.ts").includes("getSectorAccountingGuidance(organization?.sectorCode)"));
+assert.ok(read("components/enterprise/professional/enterprise-accounting-onboarding-panel.tsx").includes("modèle en attente de certification"));
 console.log("PASS: NGO sector experience contract");

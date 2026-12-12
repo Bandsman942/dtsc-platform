@@ -54,6 +54,7 @@ type SetupPayload = {
   readiness: { ready: boolean; diagnostics: Diagnostic[]; blockers: Diagnostic[]; warnings: Diagnostic[] } | null;
   regulatorySupport: { supported: boolean; reasonCode: string | null; messageFr: string; messageEn: string; templateReference: string | null; statementTypes: string[] };
   countryOverlays: unknown[];
+  sectorAccountingGuidance?: { frameworkCode: string; status: string; sourceUri: string | null; messageFr: string; messageEn: string } | null;
   governance: { bootstrapWarning: boolean; officialDefaultReference: string; futureVersionsRequireControlledMigration: boolean; messageFr: string; messageEn: string };
 };
 type Props = { organizationId: string; locale?: string | null; canManage: boolean };
@@ -153,6 +154,13 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
       <ForegroundToast open={Boolean(toast)} tone={toast?.tone || "success"} title={toast?.title || ""} message={toast?.message || ""} closeLabel={copy.closeToast} onClose={() => setToast(null)} />
 
       <ModuleSection title={t("accountingOnboarding")} description={`${t("accountingOnboardingDescription")} ${copy.setupDescription}`} defaultOpen>
+        {payload?.sectorAccountingGuidance ? (
+          <div role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+            <p className="font-bold text-dtsc-ink">{en ? "SYCEBNL — template pending certification" : "SYCEBNL — modèle en attente de certification"}</p>
+            <p className="mt-1 text-sm leading-6 text-dtsc-muted">{en ? payload.sectorAccountingGuidance.messageEn : payload.sectorAccountingGuidance.messageFr}</p>
+            {payload.sectorAccountingGuidance.sourceUri ? <a className="mt-2 inline-block text-sm underline" href={payload.sectorAccountingGuidance.sourceUri} target="_blank" rel="noopener noreferrer">{en ? "Official OHADA source" : "Source officielle OHADA"}</a> : null}
+          </div>
+        ) : null}
         <div className="mb-4 flex min-w-0 justify-end">
           <ContextualUserGuide guide={getAccountingOnboardingGuide(financeLocale)} compact />
         </div>
