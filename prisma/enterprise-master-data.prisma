@@ -506,6 +506,7 @@ model EnterpriseNgoAssociationAffiliation {
   updatedAt DateTime @updatedAt
   party EnterpriseBusinessParty @relation(fields:[organizationId,businessPartyId],references:[organizationId,id],onDelete:Restrict,map:"NgoAffiliation_party_fkey")
   mandates EnterpriseNgoAssociationMandate[]
+  dues EnterpriseNgoMembershipDue[]
   volunteerAssignments EnterpriseNgoVolunteerAssignment[]
   @@unique([organizationId,id],map:"NgoAffiliation_tenant_id_key")
   @@unique([organizationId,businessPartyId,kind],map:"NgoAffiliation_party_kind_key")
@@ -624,4 +625,30 @@ model EnterpriseNgoVolunteerAssignment {
   @@unique([organizationId,reference],map:"NgoVolunteer_assignment_reference_key")
   @@index([organizationId,affiliationId,status],map:"NgoVolunteer_assignment_member_idx")
   @@index([organizationId,projectId,status],map:"NgoVolunteer_assignment_project_idx")
+}
+
+model EnterpriseNgoMembershipDue {
+  id String @id @default(cuid())
+  organizationId String
+  affiliationId String
+  reference String
+  idempotencyKey String
+  periodStart DateTime @db.Date
+  periodEnd DateTime @db.Date
+  dueDate DateTime @db.Date
+  currencyCode String
+  amount Decimal @db.Decimal(18,2)
+  status String @default("PLANNED")
+  revision Int @default(1)
+  createdByUserId String
+  cancelledAt DateTime?
+  cancelledByUserId String?
+  cancellationReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  affiliation EnterpriseNgoAssociationAffiliation @relation(fields:[organizationId,affiliationId],references:[organizationId,id],onDelete:Restrict,map:"NgoDue_affiliation_fkey")
+  @@unique([organizationId,reference],map:"NgoDue_reference_key")
+  @@unique([organizationId,idempotencyKey],map:"NgoDue_idempotency_key")
+  @@index([organizationId,affiliationId,status,periodStart,periodEnd],map:"NgoDue_member_period_idx")
+  @@index([organizationId,status,currencyCode,dueDate],map:"NgoDue_status_currency_date_idx")
 }
