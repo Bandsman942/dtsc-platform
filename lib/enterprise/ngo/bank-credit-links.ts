@@ -16,7 +16,7 @@ async function access(tx:Prisma.TransactionClient,organizationId:string,userId:s
  if(!bank.canRead||(write&&!bank.canManage))throw new EnterpriseDomainError("NGO_BANK_CREDIT_ACCESS_DENIED",403);
  return {...result,canManage:result.canManage&&bank.canManage};
 }
-const lineSelect={id:true,reference:true,credit:true,debit:true,currencyCode:true,transactionDate:true,reconciliationStatus:true,bankStatement:{select:{reference:true,status:true,financialAccount:{select:{code:true,name:true}}}}} satisfies Prisma.EnterpriseBankStatementLineSelect;
+export const ngoBankCreditLineSelect={id:true,reference:true,credit:true,debit:true,currencyCode:true,transactionDate:true,reconciliationStatus:true,bankStatement:{select:{reference:true,status:true,financialAccount:{select:{code:true,name:true}}}}} satisfies Prisma.EnterpriseBankStatementLineSelect;
 const pagination=(page:number,total:number)=>({page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))});
 const scopeWhere=(organizationId:string,contractId:string):Prisma.EnterpriseNgoBankCreditLinkWhereInput=>({organizationId,contractId,status:"LINKED"});
 // Read canonical credit amounts at query time; do not maintain a second cash balance.
@@ -72,24 +72,26 @@ export async function listBankCreditLinks(tx:Prisma.TransactionClient,organizati
  const {contract,canManage}=await access(tx,organizationId,userId,contractId,false);
  const query:Prisma.EnterpriseBankStatementLineWhereInput={...(search?{OR:[{reference:{contains:search,mode:"insensitive"}},{bankStatement:{reference:{contains:search,mode:"insensitive"}}}]}:{}),...(f.from&&f.to?{transactionDate:{gte:new Date(f.from+"T00:00:00.000Z"),lte:new Date(f.to+"T23:59:59.999Z")}}:{})};
  if(candidates){
-  const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,credit:{gt:0},debit:0,currencyCode:contract.currency??"",AND:[query,{OR:[{ngoCreditLink:{is:null}},{ngoCreditLink:{is:{organizationId,status:"RELEASED"}}}]}]};
-  const [rows,total]=await Promise.all([tx.enterpriseBankStatementLine.findMany({where,select:{...lineSelect,ngoCreditLink:{select:{revision:true,status:true}}},orderBy:[{transactionDate:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseBankStatementLine.count({where})]);
+  const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,credit:{gt:0},debit:0,currencyCode:contract.currency??"",AND:[query,{OR:[{ngoCreditLink:{is:null}},{ngoCreditLink:{is:{organizationId,status:"RELEASED",membershipDueId:null}}}]}]};
+  const [rows,total]=await Promise.all([tx.enterpriseBankStatementLine.findMany({where,select:{...ngoBankCreditLineSelect,ngoCreditLink:{select:{revision:true,status:true}}},orderBy:[{transactionDate:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseBankStatementLine.count({where})]);
   return {items:rows.map(({ngoCreditLink,...line})=>({...line,attributionRevision:ngoCreditLink?.revision??0,previouslyReleased:ngoCreditLink?.status==="RELEASED"})),pagination:pagination(page,total)};
  }
  const where:Prisma.EnterpriseNgoBankCreditLinkWhereInput={organizationId,contractId,...(f.status?{status:f.status}:{}),bankLine:query};
- const [items,total,totals,filtered]=await Promise.all([tx.enterpriseNgoBankCreditLink.findMany({where,select:{id:true,status:true,revision:true,justification:true,bankLine: {select:lineSelect}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoBankCreditLink.count({where}),bankCreditTotals(tx,organizationId,contractId),tx.enterpriseBankStatementLine.aggregate({where:{organizationId,...query,ngoCreditLink:{is:{...scopeWhere(organizationId,contractId),...(f.status==="RELEASED"?{status:{in:[]}}:{})}}},_sum:{credit:true}})]);
+ const [items,total,totals,filtered]=await Promise.all([tx.enterpriseNgoBankCreditLink.findMany({where,select:{id:true,status:true,revision:true,justification:true,bankLine: {select:ngoBankCreditLineSelect}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoBankCreditLink.count({where}),bankCreditTotals(tx,organizationId,contractId),tx.enterpriseBankStatementLine.aggregate({where:{organizationId,...query,ngoCreditLink:{is:{...scopeWhere(organizationId,contractId),...(f.status==="RELEASED"?{status:{in:[]}}:{})}}},_sum:{credit:true}})]);
  return {items,pagination:pagination(page,total),currency:contract.currency,contractualAmount:contract.indicativeAmount?.toFixed(2)??null,filteredLinkedAmount:(filtered._sum.credit??new Prisma.Decimal(0)).toFixed(6),linkedAmount:totals.linked.toFixed(6),matchedAmount:totals.matched.toFixed(6),unattributedContractAmount:contract.indicativeAmount?.minus(totals.linked).toFixed(6)??null,canWrite:canManage&&scheduleWritable(contract.status)&&!!contract.ngoRestrictionType,canManage};
 }
 export async function setBankCreditLink(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,input:z.infer<typeof ngoBankCreditSchema>){
  const {contract}=await access(tx,organizationId,userId,contractId,true);
- const line=await tx.enterpriseBankStatementLine.findFirst({where:{organizationId,id:input.bankStatementLineId},select:lineSelect});
+ const line=await tx.enterpriseBankStatementLine.findFirst({where:{organizationId,id:input.bankStatementLineId},select:ngoBankCreditLineSelect});
  if(!line)throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",404);
  const key={organizationId,bankStatementLineId:line.id};
  const prior=await tx.enterpriseNgoBankCreditLink.findUnique({where:{organizationId_bankStatementLineId:key}});
+ if(prior&&!prior.contractId)throw new EnterpriseDomainError("NGO_BANK_CREDIT_ALREADY_LINKED",409);
  const transferring=!!prior&&prior.contractId!==contractId;
  if(transferring){
   if(prior.status!=="RELEASED"||input.status!=="LINKED")throw new EnterpriseDomainError("NGO_BANK_CREDIT_ALREADY_LINKED",409);
   // Both conventions must be accessible; no reassignment of a live attribution.
+  if(!prior.contractId)throw new EnterpriseDomainError("NGO_BANK_CREDIT_ALREADY_LINKED",409);
   await access(tx,organizationId,userId,prior.contractId,true);
  }
  if((prior?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);

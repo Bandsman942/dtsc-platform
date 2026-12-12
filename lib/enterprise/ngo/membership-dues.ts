@@ -14,7 +14,7 @@ export const membershipDueFilterSchema=z.object({affiliationId:id.optional(),sta
 type Filter=z.infer<typeof membershipDueFilterSchema>;
 const day=(value:string)=>new Date(value+"T00:00:00.000Z");
 const dateString=(value:Date)=>formatEnterpriseBusinessDate(value,"UTC");
-async function access(tx:Prisma.TransactionClient,organizationId:string,userId:string,write:boolean){
+export async function assertMembershipDueAccess(tx:Prisma.TransactionClient,organizationId:string,userId:string,write:boolean){
  const association=await assertAssociationAccess(tx,organizationId,userId,write);
  const finance=await resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BUDGETS"});
  if(!finance.canRead||(write&&!finance.canManage))throw new EnterpriseDomainError("NGO_ADMISSION_FINANCE_REQUIRED",403);
@@ -27,7 +27,7 @@ async function member(tx:Prisma.TransactionClient,organizationId:string,affiliat
 }
 const active=(row:Awaited<ReturnType<typeof member>>)=>row.status==="ACTIVE"&&row.party.status==="ACTIVE"&&!row.party.archivedAt;
 export async function listMembershipDues(tx:Prisma.TransactionClient,organizationId:string,userId:string,page:number,input:Filter){
- const permissions=await access(tx,organizationId,userId,false),filter=membershipDueFilterSchema.parse(input);
+ const permissions=await assertMembershipDueAccess(tx,organizationId,userId,false),filter=membershipDueFilterSchema.parse(input);
  const affiliation=filter.affiliationId?await member(tx,organizationId,filter.affiliationId):null;
  const {timezone}=await getEnterpriseBusinessContext(tx,organizationId),businessDate=formatEnterpriseBusinessDate(new Date(),timezone);
  const base:Prisma.EnterpriseNgoMembershipDueWhereInput={organizationId,affiliation:{organizationId,kind:"MEMBER"},...(affiliation?{affiliationId:affiliation.id}:{}),...(filter.currency?{currencyCode:filter.currency}:{})};
@@ -43,7 +43,7 @@ export async function listMembershipDues(tx:Prisma.TransactionClient,organizatio
  return {items:rows.map(row=>({...row,amount:row.amount.toFixed(2),periodStart:dateString(row.periodStart),periodEnd:dateString(row.periodEnd),dueDate:dateString(row.dueDate)})),pagination:{page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))},totals,businessDate,firstDate:affiliation?formatEnterpriseBusinessDate(affiliation.joinedAt,timezone):null,canManage:permissions.canManage,canWrite:permissions.canManage&&!!affiliation&&active(affiliation)};
 }
 export async function planMembershipDue(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof membershipDueCreateSchema>){
- await access(tx,organizationId,userId,true);
+ await assertMembershipDueAccess(tx,organizationId,userId,true);
  const affiliation=await member(tx,organizationId,input.affiliationId);
  const prior=await tx.enterpriseNgoMembershipDue.findUnique({where:{organizationId_idempotencyKey:{organizationId,idempotencyKey:input.idempotencyKey}}});
  const amount=new Prisma.Decimal(input.amount);
@@ -62,10 +62,11 @@ export async function planMembershipDue(tx:Prisma.TransactionClient,organization
  return {id:row.id,idempotent:false};
 }
 export async function cancelMembershipDue(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof membershipDueCancelSchema>){
- await access(tx,organizationId,userId,true);
+ await assertMembershipDueAccess(tx,organizationId,userId,true);
  const row=await tx.enterpriseNgoMembershipDue.findFirst({where:{organizationId,id:input.dueId,affiliation:{organizationId,kind:"MEMBER"}},select:{id:true,status:true,revision:true}});
  if(!row)throw new EnterpriseDomainError("NGO_MEMBERSHIP_DUE_NOT_FOUND",404);
  if(row.status!=="PLANNED"||row.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ if(await tx.enterpriseNgoBankCreditLink.count({where:{organizationId,membershipDueId:row.id,status:"LINKED"}}))throw new EnterpriseDomainError("NGO_MEMBERSHIP_DUE_CREDITS_ACTIVE",409);
  const changed=await tx.enterpriseNgoMembershipDue.updateMany({where:{organizationId,id:row.id,status:"PLANNED",revision:input.revision},data:{status:"CANCELLED",cancelledAt:new Date(),cancelledByUserId:userId,cancellationReason:input.reason,revision:{increment:1}}});
  if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_MEMBERSHIP_DUE_CANCELLED",entity:"EnterpriseNgoMembershipDue",entityId:row.id,beforeJson:{status:row.status,revision:row.revision},afterJson:{status:"CANCELLED",revision:input.revision+1,reason:input.reason}}});

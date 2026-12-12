@@ -401,7 +401,8 @@ model EnterpriseNgoBudgetAllocation {
 model EnterpriseNgoBankCreditLink {
   id String @id @default(cuid())
   organizationId String
-  contractId String
+  contractId String?
+  membershipDueId String?
   bankStatementLineId String
   status String @default("LINKED")
   revision Int @default(1)
@@ -410,8 +411,10 @@ model EnterpriseNgoBankCreditLink {
   updatedByUserId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  contract EnterpriseContract @relation(fields:[organizationId,contractId],references:[organizationId,id],onDelete:Restrict,map:"NgoCredit_contract_fkey")
+  contract EnterpriseContract? @relation(fields:[organizationId,contractId],references:[organizationId,id],onDelete:Restrict,map:"NgoCredit_contract_fkey")
+  membershipDue EnterpriseNgoMembershipDue? @relation(fields:[organizationId,membershipDueId],references:[organizationId,id],onDelete:Restrict,map:"NgoCredit_due_fkey")
   bankLine EnterpriseBankStatementLine @relation(fields:[organizationId,bankStatementLineId],references:[organizationId,id],onDelete:Restrict,map:"NgoCredit_bank_line_fkey")
   @@unique([organizationId,bankStatementLineId],map:"NgoCredit_bank_line_key")
   @@index([organizationId,contractId,status],map:"NgoCredit_contract_idx")
+  @@index([organizationId,membershipDueId,status],map:"NgoCredit_due_idx")
 }

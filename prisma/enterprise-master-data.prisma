@@ -647,6 +647,8 @@ model EnterpriseNgoMembershipDue {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   affiliation EnterpriseNgoAssociationAffiliation @relation(fields:[organizationId,affiliationId],references:[organizationId,id],onDelete:Restrict,map:"NgoDue_affiliation_fkey")
+  bankCredits EnterpriseNgoBankCreditLink[]
+  @@unique([organizationId,id],map:"NgoDue_tenant_id_key")
   @@unique([organizationId,reference],map:"NgoDue_reference_key")
   @@unique([organizationId,idempotencyKey],map:"NgoDue_idempotency_key")
   @@index([organizationId,affiliationId,status,periodStart,periodEnd],map:"NgoDue_member_period_idx")

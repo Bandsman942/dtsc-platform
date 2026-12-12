@@ -32,6 +32,7 @@ const {admissionOfferSchema,admissionApplySchema,admissionDecisionSchema,admissi
 const {setProgramEnrollment,ngoProgramEnrollmentSchema,listProgramEnrollments}=load("@/lib/enterprise/ngo/program-enrollments");
 const {affiliationSchema,setAssociationAffiliation,listAssociationRoster}=load("@/lib/enterprise/ngo/association-roster");
 const {membershipDueCreateSchema,membershipDueCancelSchema,membershipDueFilterSchema,listMembershipDues,planMembershipDue,cancelMembershipDue}=load("@/lib/enterprise/ngo/membership-dues");
+const {dueCreditSchema,listDueCredits,setDueCredit}=load("@/lib/enterprise/ngo/membership-due-credits");
 const {readAdmissionForm,MAX_ADMISSION_BODY_BYTES}=load("@/lib/enterprise/ngo/admission-upload");
 const {fieldInterventionCreateSchema,fieldInterventionDecisionSchema,listFieldInterventions,reportFieldIntervention,reviewFieldIntervention}=load("@/lib/enterprise/ngo/field-interventions");
 const {resolveEnterpriseBusinessDate}=load("@/lib/enterprise/business-context");
@@ -426,6 +427,7 @@ try {
   assert.equal(dueRace.filter(x=>x.status==="fulfilled").length,1);
   assert.ok(["P2034","NGO_MEMBERSHIP_DUE_OVERLAP"].includes(dueRace.find(x=>x.status==="rejected").reason.code));
   assert.equal((await dueView()).totals[0].plannedAmount,"50000.00");
+  const bankDue=await planDue({...dueInput,idempotencyKey:randomUUID(),periodStart:"9999-12-30",periodEnd:"9999-12-30",dueDate:"9999-12-30"});
   await assert.rejects(prisma.enterpriseNgoMembershipDue.create({data:{organizationId:b,affiliationId:memberAff.id,reference:"BAD-DUE-"+seed,idempotencyKey:randomUUID(),periodStart:new Date(mandateDate+"T00:00:00.000Z"),periodEnd:new Date(mandateDate+"T00:00:00.000Z"),dueDate:new Date(mandateDate+"T00:00:00.000Z"),currencyCode:"USD",amount:"25",createdByUserId:user.id}}),code("P2003"));
   const mandateInput={action:"CREATE_MANDATE",affiliationId:memberAff.id,idempotencyKey:randomUUID(),role:"PRESIDENT",validFrom:mandateDate,validUntil:"9999-12-31"};
   const mandate=(input,org=a)=>tx(t=>createMandate(t,org,user.id,mandateCreateSchema.parse(input)));
@@ -613,6 +615,28 @@ try {
   await separateLine("0",1);await separateProject("0",1);
   assert.equal((await tx(t=>allocatedTotal(t,a,separateAgreement.id))).toFixed(2),"0.00");
   assert.equal((await tx(t=>budgetAllocationTotal(t,a,separateAgreement.id,winner.projectId))).toFixed(2),"0.00");
+  const dueCreditA=await credit(5,"10"),dueCreditB=await credit(6,"15.50"),dueCreditC=await credit(7,"1");
+  const dueCreditInput={action:"SET_MEMBERSHIP_DUE_CREDIT",dueId:bankDue.id,bankStatementLineId:dueCreditA.id,revision:0,status:"LINKED",justification:"Verified bank evidence"};
+  const attachDueCredit=(input,org=a)=>tx(t=>setDueCredit(t,org,user.id,dueCreditSchema.parse(input)));
+  const viewDueCredits=(org=a,candidates=false)=>tx(t=>listDueCredits(t,org,user.id,bankDue.id,1,"",candidates));
+  await assert.rejects(attachDueCredit(dueCreditInput,b),code("NGO_MEMBERSHIP_DUE_NOT_FOUND"));
+  await assert.rejects(attachDueCredit({...dueCreditInput,bankStatementLineId:credit2.id,revision:1}),code("NGO_BANK_CREDIT_ALREADY_LINKED"));
+  deniedReadModule="FINANCE_BANK";await assert.rejects(viewDueCredits(),code("NGO_BANK_CREDIT_ACCESS_DENIED"));deniedReadModule=null;
+  assert.ok((await viewDueCredits(a,true)).items.some(x=>x.id===dueCreditA.id));
+  await attachDueCredit(dueCreditInput);
+  await attachDueCredit({...dueCreditInput,bankStatementLineId:dueCreditB.id});
+  assert.equal((await viewDueCredits()).linkedAmount,"25.500000");
+  assert.equal((await viewDueCredits()).unattributedAmount,"0.000000");
+  await assert.rejects(attachDueCredit({...dueCreditInput,bankStatementLineId:dueCreditC.id}),code("NGO_BANK_CREDIT_LIMIT"));
+  await assert.rejects(cancelDue({...dueCancelInput,dueId:bankDue.id}),code("NGO_MEMBERSHIP_DUE_CREDITS_ACTIVE"));
+  await assert.rejects(linkCredit({...creditInput,bankStatementLineId:dueCreditA.id,revision:1}),code("NGO_BANK_CREDIT_ALREADY_LINKED"));
+  await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditA.id},data:{reconciliationStatus:"MATCHED"}});
+  assert.equal((await viewDueCredits()).matchedAmount,"10.000000");
+  await attachDueCredit({...dueCreditInput,revision:1,status:"RELEASED"});
+  await attachDueCredit({...dueCreditInput,bankStatementLineId:dueCreditB.id,revision:1,status:"RELEASED"});
+  await cancelDue({...dueCancelInput,dueId:bankDue.id});
+  await assert.rejects(attachDueCredit({...dueCreditInput,revision:2}),code("NGO_BANK_CREDIT_INVALID"));
+  await assert.rejects(prisma.enterpriseNgoBankCreditLink.create({data:{organizationId:a,bankStatementLineId:dueCreditC.id,contractId:ca.id,membershipDueId:bankDue.id,justification:"Invalid dual target",createdByUserId:user.id}}));
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);
