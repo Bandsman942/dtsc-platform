@@ -1,0 +1,53 @@
+"use client";
+import {useMemo,useRef,useState} from "react";
+import {Button} from "@/components/ui/button";
+import {ModuleSection} from "@/components/workspace/module-workspace";
+import {ProfessionalError,ProfessionalLoading,ProfessionalSearch,professionalMutation,useProfessionalCollection} from "@/components/enterprise/professional/professional-erp-ui";
+import {ProfessionalPager} from "@/components/enterprise/professional/professional-pager";
+import {toastError,toastSuccess} from "@/lib/client-toast";
+type Kind="MEMBER"|"VOLUNTEER";
+type Party={id:string;code:string;legalName:string;displayName:string|null;status:string;archivedAt:string|null};
+type Affiliation={id:string;businessPartyId:string;kind:Kind;reference:string;status:"ACTIVE"|"INACTIVE";revision:number;endReason:string|null;party:Party};
+type Props={organizationId:string;locale:"fr"|"en"};
+const reasons=[{id:"RESIGNED",fr:"Retrait / démission",en:"Withdrawal / resignation"},{id:"TERM_ENDED",fr:"Fin de mandat ou mission",en:"Term or mission ended"},{id:"SUSPENDED",fr:"Suspension",en:"Suspension"},{id:"OTHER",fr:"Autre motif",en:"Other reason"}];
+export function NgoAssociationRosterPanel({organizationId,locale}:Props){
+  const tr=(fr:string,en:string)=>locale==="en"?en:fr;
+  const [open,setOpen]=useState(false);
+  return <ModuleSection title={tr("Membres et bénévoles","Members and volunteers")} description={tr("Registre associatif à partir des personnes du référentiel des tiers. Une affiliation ne crée ni emploi, ni salaire, ni compte DTSC, ni droit d’administration.","Association roster from existing individual business parties. Affiliation creates no employment, salary, DTSC account or administrative rights.")}><Button type="button" variant="outline" onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer","Close"):tr("Ouvrir le registre associatif","Open association roster")}</Button>{open?<Roster organizationId={organizationId} locale={locale}/>:null}</ModuleSection>;
+}
+function Roster({organizationId,locale}:Props){
+  const tr=(fr:string,en:string)=>locale==="en"?en:fr;
+  const endpoint=`/api/enterprise/${organizationId}/business-parties`;
+  const [kind,setKind]=useState<Kind>("MEMBER"),[page,setPage]=useState(1),[status,setStatus]=useState(""),[search,setSearch]=useState(""),[refreshKey,setRefresh]=useState(0),[choosing,setChoosing]=useState(false),[busy,setBusy]=useState(false),[reason,setReason]=useState("");
+  const [target,setTarget]=useState<{party:Party;revision:number;status:"ACTIVE"|"INACTIVE"}|null>(null);
+  const guard=useRef(false);
+  const params=useMemo(()=>new URLSearchParams({ngoOperation:"association",kind,page:String(page),search,status}),[kind,page,search,status]);
+  const result=useProfessionalCollection<Affiliation>({endpoint,params,refreshKey});
+  async function save(){
+    if(!target||guard.current||(target.status==="INACTIVE"&&!reason))return;
+    guard.current=true;setBusy(true);
+    try{
+      await professionalMutation(endpoint+"?ngoOperation=association",{businessPartyId:target.party.id,kind,revision:target.revision,status:target.status,endReason:target.status==="INACTIVE"?reason:null},"PATCH");
+      setTarget(null);setChoosing(false);setPage(1);setRefresh(v=>v+1);toastSuccess(tr("Affiliation enregistrée.","Affiliation saved."));
+    }catch(error){toastError(error instanceof Error?error.message:tr("Opération impossible.","Unable to update."));setRefresh(v=>v+1);}
+    finally{guard.current=false;setBusy(false);}
+  }
+  function switchKind(value:Kind){setKind(value);setPage(1);setSearch("");setStatus("");setChoosing(false);setTarget(null);}
+  return <div className="grid gap-3 pt-3"><div className="flex flex-wrap gap-2"><Button type="button" disabled={busy} variant={kind==="MEMBER"?"default":"outline"} onClick={()=>switchKind("MEMBER")}>{tr("Membres statutaires","Statutory members")}</Button><Button type="button" disabled={busy} variant={kind==="VOLUNTEER"?"default":"outline"} onClick={()=>switchKind("VOLUNTEER")}>{tr("Bénévoles","Volunteers")}</Button></div>
+    {result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:<>
+      <div className="grid grid-cols-2 gap-2"><div className="rounded-xl border border-dtsc-border p-3"><p className="text-xs text-dtsc-muted">{tr("Membres actifs","Active members")}</p><p className="font-semibold">{result.metrics.members??0}</p></div><div className="rounded-xl border border-dtsc-border p-3"><p className="text-xs text-dtsc-muted">{tr("Bénévoles actifs","Active volunteers")}</p><p className="font-semibold">{result.metrics.volunteers??0}</p></div></div>
+      <ProfessionalSearch value={search} onChange={v=>{setSearch(v);setPage(1);}} placeholder={tr("Rechercher une personne","Search people")}/>
+      <div className="flex flex-wrap gap-2"><select aria-label={tr("Statut","Status")} className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3" value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}}><option value="">{tr("Tous","All")}</option><option value="ACTIVE">{tr("Actifs","Active")}</option><option value="INACTIVE">{tr("Inactifs","Inactive")}</option></select>{result.canManage?<Button type="button" disabled={busy} onClick={()=>{setChoosing(v=>!v);setTarget(null);}}>{tr("Ajouter depuis les tiers","Add from parties")}</Button>:null}</div>
+      {result.items.map(item=><div key={item.id} className="grid gap-2 rounded-xl border border-dtsc-border p-3"><p className="font-semibold break-words">{item.party.displayName||item.party.legalName}</p><p className="text-xs break-all text-dtsc-muted">{item.reference}</p><p className="text-sm">{item.status==="ACTIVE"?tr("Actif","Active"):tr("Inactif","Inactive")}{item.endReason?" · "+(reasons.find(r=>r.id===item.endReason)?.[locale]??""):""}</p>{result.canManage&&(item.status==="ACTIVE"||(item.party.status==="ACTIVE"&&!item.party.archivedAt))?<Button type="button" variant="outline" disabled={busy} onClick={()=>{setChoosing(false);setReason("");setTarget({party:item.party,revision:item.revision,status:item.status==="ACTIVE"?"INACTIVE":"ACTIVE"});}}>{item.status==="ACTIVE"?tr("Terminer / suspendre","End / suspend"):tr("Réactiver","Reactivate")}</Button>:null}</div>)}
+      {!result.items.length?<p className="text-sm text-dtsc-muted">{tr("Aucune affiliation.","No affiliations.")}</p>:null}<ProfessionalPager pagination={result.pagination} onPageChange={setPage} locale={locale}/>
+      {choosing&&result.canManage?<PartyPicker key={kind} organizationId={organizationId} locale={locale} kind={kind} onPick={party=>{setTarget({party,revision:0,status:"ACTIVE"});setChoosing(false);setReason("");}}/>:null}
+      {target&&result.canManage?<div className="grid gap-2 rounded-xl border border-dtsc-border p-3"><p className="font-medium">{target.party.displayName||target.party.legalName}</p>{target.status==="INACTIVE"?<label className="grid gap-1 text-sm">{tr("Motif obligatoire","Required reason")}<select className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface" value={reason} onChange={e=>setReason(e.target.value)}><option value="">{tr("Sélectionner","Select")}</option>{reasons.map(r=><option key={r.id} value={r.id}>{r[locale]}</option>)}</select></label>:null}<div className="flex flex-wrap gap-2"><Button type="button" disabled={busy||(target.status==="INACTIVE"&&!reason)} onClick={()=>void save()}>{tr("Confirmer","Confirm")}</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>setTarget(null)}>{tr("Retour","Back")}</Button></div></div>:null}
+    </>}
+  </div>;
+}
+function PartyPicker({organizationId,locale,kind,onPick}:Props&{kind:Kind;onPick:(party:Party)=>void}){
+  const [page,setPage]=useState(1),[search,setSearch]=useState("");
+  const params=useMemo(()=>new URLSearchParams({ngoOperation:"association",view:"candidates",kind,page:String(page),search}),[kind,page,search]);
+  const result=useProfessionalCollection<Party>({endpoint:`/api/enterprise/${organizationId}/business-parties`,params});
+  return <div className="grid gap-2"><p className="text-xs text-dtsc-muted">{locale==="en"?"Create an individual party in the directory first if needed, then select it here.":"Créez d’abord une personne dans le référentiel des tiers si nécessaire, puis sélectionnez-la ici."}</p><ProfessionalSearch value={search} onChange={v=>{setSearch(v);setPage(1);}} placeholder={locale==="en"?"Search eligible people":"Rechercher les personnes admissibles"}/>{result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:result.items.length?result.items.map(p=><Button type="button" key={p.id} variant="outline" onClick={()=>onPick(p)}>{p.code} · {p.displayName||p.legalName}</Button>):<p className="text-sm text-dtsc-muted">{locale==="en"?"No eligible person.":"Aucune personne admissible."}</p>}<ProfessionalPager pagination={result.pagination} onPageChange={setPage} locale={locale}/></div>;
+}

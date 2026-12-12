@@ -1,3 +1,4 @@
+import {GET as readNgoAssociation,PATCH as updateNgoAssociation} from "@/lib/enterprise/ngo/http/association-roster";
 import { GET as readNgoBeneficiaries,POST as createNgoBeneficiary,PATCH as updateNgoBeneficiary } from "@/lib/enterprise/ngo/http/beneficiaries";
 import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -16,6 +17,7 @@ import { isSameOriginRequest } from "@/lib/request-security";
 type Params = { params: Promise<{ organizationId: string }> };
 
 export async function GET(req: Request, { params }: Params) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="association")return readNgoAssociation(req,{params});
   if(new URL(req.url).searchParams.get("ngoOperation")==="beneficiaries")return readNgoBeneficiaries(req,{params});
   const startedAt = Date.now();
   const session = await getSession();
@@ -119,6 +121,7 @@ export async function POST(req: Request, { params }: Params) {
 }
 
 export async function PATCH(req: Request, { params }: Params) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="association")return updateNgoAssociation(req,{params});
   if(new URL(req.url).searchParams.get("ngoOperation")==="beneficiaries")return updateNgoBeneficiary(req,{params});
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });

@@ -298,5 +298,6 @@
   "crm.opportunityHistoryCreated": "Opportunity created",
   "crm.opportunityHistoryUpdated": "Sales information updated",
   "crm.opportunityHistoryNote": "Follow-up note added",
-  "crm.opportunityHistoryStage": "Opportunity stage changed"
+  "crm.opportunityHistoryStage": "Opportunity stage changed",
+  "role.OTHER": "Other party"
 }

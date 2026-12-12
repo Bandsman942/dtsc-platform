@@ -16,7 +16,7 @@ let read = true;
 // SQL transactions, audit records and foreign keys execute against PostgreSQL.
 const load = workflowTestLoader({
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS"].includes(moduleCode));
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD"].includes(moduleCode));
     return { canRead: read, canManage: manage, canWrite: manage };
   }},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
@@ -28,6 +28,7 @@ const { ngoBeneficiaryCreateSchema,createBeneficiary,listBeneficiaries,setBenefi
 const { ngoEnrollmentSchema,listEnrollments,setEnrollment }=load("@/lib/enterprise/ngo/beneficiary-enrollments");
 const {admissionOfferSchema,admissionApplySchema,admissionDecisionSchema,setAdmissionOffer,applyAdmission,decideAdmission,discoverAdmissionOffers,myAdmissions,admissionReceipt}=load("@/lib/enterprise/ngo/admissions");
 const {setProgramEnrollment,ngoProgramEnrollmentSchema,listProgramEnrollments}=load("@/lib/enterprise/ngo/program-enrollments");
+const {affiliationSchema,setAssociationAffiliation,listAssociationRoster}=load("@/lib/enterprise/ngo/association-roster");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
@@ -233,6 +234,22 @@ try {
   await assert.rejects(tx(t=>setBeneficiaryStatus(t,a,user.id,{beneficiaryId:directProfile.beneficiary.id,revision:1,status:"INACTIVE"})),code("NGO_BENEFICIARY_ACTIVE_ENROLLMENTS"));
   await tx(t=>setProgramEnrollment(t,a,user.id,ngoProgramEnrollmentSchema.parse({...programInput,revision:1,status:"CLOSED",closureReason:"WITHDRAWN"})));
   await tx(t=>setBeneficiaryStatus(t,a,user.id,{beneficiaryId:directProfile.beneficiary.id,revision:1,status:"INACTIVE"}));
+  const memberParty=await prisma.enterpriseBusinessParty.create({data:{organizationId:a,partyType:"PERSON",legalName:"Association fixture",normalizedName:"association fixture",code:"AFF-"+seed,createdByUserId:user.id}});
+  const affiliation={businessPartyId:memberParty.id,kind:"MEMBER",revision:0,status:"ACTIVE",endReason:null};
+  const affiliate=(input,org=a)=>tx(t=>setAssociationAffiliation(t,org,user.id,affiliationSchema.parse(input)));
+  await assert.rejects(affiliate(affiliation,b),code("NGO_AFFILIATION_PARTY_INVALID"));
+  await assert.rejects(affiliate(affiliation,c),code("NGO_ASSOCIATION_ACCESS_DENIED"));
+  await assert.rejects(affiliate({...affiliation,businessPartyId:profile.businessPartyId}),code("NGO_AFFILIATION_PARTY_INVALID"));
+  manage=false;await assert.rejects(affiliate(affiliation),code("NGO_ASSOCIATION_ACCESS_DENIED"));manage=true;
+  await affiliate(affiliation);await affiliate({...affiliation,kind:"VOLUNTEER"});
+  await assert.rejects(affiliate(affiliation),code("REVISION_CONFLICT"));
+  const association=await tx(t=>listAssociationRoster(t,a,user.id,1,"MEMBER","","",false));
+  assert.equal(association.metrics.members,1);assert.equal(association.metrics.volunteers,1);
+  await affiliate({...affiliation,revision:1,status:"INACTIVE",endReason:"RESIGNED"});
+  assert.equal((await tx(t=>listAssociationRoster(t,a,user.id,1,"MEMBER","","",false))).metrics.members,0);
+  assert.equal(await prisma.enterpriseEmployee.count({where:{organizationId:a}}),0);
+  assert.equal(await prisma.organizationMember.count({where:{organizationId:a}}),0);
+  await assert.rejects(prisma.enterpriseNgoAssociationAffiliation.create({data:{organizationId:b,businessPartyId:memberParty.id,kind:"MEMBER",reference:"MEM-"+seed,createdByUserId:user.id}}),code("P2003"));
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);
@@ -257,6 +274,7 @@ try {
     await prisma.enterpriseContract.deleteMany({where});
     await prisma.enterpriseNgoBeneficiaryProfile.deleteMany({where});
     await prisma.enterpriseOperationalEvent.deleteMany({where});
+    await prisma.enterpriseNgoAssociationAffiliation.deleteMany({where});
     await prisma.enterpriseBusinessParty.deleteMany({where});
     await prisma.auditLog.deleteMany({where});
     await prisma.organization.deleteMany({where:{id:{in:tenants}}});

@@ -298,5 +298,6 @@
   "crm.opportunityHistoryCreated": "Opportunité créée",
   "crm.opportunityHistoryUpdated": "Informations commerciales modifiées",
   "crm.opportunityHistoryNote": "Note de suivi ajoutée",
-  "crm.opportunityHistoryStage": "Étape de l'opportunité modifiée"
+  "crm.opportunityHistoryStage": "Étape de l'opportunité modifiée",
+  "role.OTHER": "Autre tiers"
 }

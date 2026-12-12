@@ -24,6 +24,7 @@ model EnterpriseBusinessParty {
   addresses          EnterpriseBusinessPartyAddress[]
   leads              EnterpriseLead[]
   ngoBeneficiary     EnterpriseNgoBeneficiaryProfile?
+  ngoAssociationAffiliations EnterpriseNgoAssociationAffiliation[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
@@ -482,4 +483,25 @@ model EnterpriseNgoProgramEnrollment {
   @@unique([organizationId,beneficiaryId,programId],map:"NgoProgramEnrollment_scope_key")
   @@index([organizationId,programId,status],map:"NgoProgramEnrollment_program_idx")
   @@index([organizationId,beneficiaryId,status],map:"NgoProgramEnrollment_profile_idx")
+}
+
+model EnterpriseNgoAssociationAffiliation {
+  id String @id @default(cuid())
+  organizationId String
+  businessPartyId String
+  kind String
+  reference String
+  status String @default("ACTIVE")
+  joinedAt DateTime @default(now())
+  endedAt DateTime?
+  endReason String?
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  party EnterpriseBusinessParty @relation(fields:[organizationId,businessPartyId],references:[organizationId,id],onDelete:Restrict,map:"NgoAffiliation_party_fkey")
+  @@unique([organizationId,businessPartyId,kind],map:"NgoAffiliation_party_kind_key")
+  @@unique([organizationId,reference],map:"NgoAffiliation_ref_key")
+  @@index([organizationId,kind,status],map:"NgoAffiliation_kind_status_idx")
 }

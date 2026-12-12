@@ -134,4 +134,9 @@ assert.ok(read("components/enterprise/professional/ngo-program-enrollments-panel
 assert.ok(read("lib/enterprise/ngo/http/beneficiaries.ts").includes("program-enrollments"));
 assert.ok(read("lib/enterprise/ngo/beneficiaries.ts").includes("distinctEnrolledProfiles"));
 assert.ok(read("lib/enterprise/ngo/beneficiaries.ts").includes("UNION SELECT"));
+const affiliationService=read("lib/enterprise/ngo/association-roster.ts");
+for(const token of ['moduleCode:"ADMIN_DASHBOARD"','moduleCode:"CRM_CUSTOMERS"','organizationId_businessPartyId_kind','ngoBeneficiary:{is:null}','tx.auditLog.create'])assert.ok(affiliationService.includes(token),token);
+assert.ok(read("prisma/migrations/20261213000900_ngo_association_roster/migration.sql").includes("NgoAffiliation_party_fkey"));
+assert.ok(read("components/enterprise/professional/ngo-association-roster-panel.tsx").includes("no employment, salary"));
+assert.ok(!/tx\.(enterpriseEmployee|organizationMember)\.(create|update)/.test(affiliationService));
 console.log("PASS: NGO sector experience contract");

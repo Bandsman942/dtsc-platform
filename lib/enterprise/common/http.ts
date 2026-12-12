@@ -4,6 +4,10 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_AFFILIATION_ACTIVE: { fr:"Terminez les affiliations associatives actives avant de désactiver ce tiers.", en:"End active association affiliations before deactivating this party." },
+  NGO_ASSOCIATION_ACCESS_DENIED: { fr:"Droits Tiers et Administration requis pour le registre associatif.", en:"Parties and Administration permissions required for the association roster." },
+  NGO_AFFILIATION_PARTY_INVALID: {fr:"Personne du référentiel non admissible à cette affiliation.",en:"Directory person is not eligible for this affiliation."},
+  NGO_AFFILIATION_STATE_INVALID: {fr:"Statut ou motif d’affiliation invalide.",en:"Invalid affiliation status or reason."},
   NGO_ADMISSION_ORG_NOT_FOUND: {fr:"Aucune ONG/ASBL active ne correspond à ce code.",en:"No active NGO matches that code."},
   NGO_ADMISSION_CLOSED: {fr:"Les inscriptions ne sont plus ouvertes.",en:"Admissions are closed."},
   NGO_ADMISSION_CAPACITY: {fr:"Capacité atteinte ou inférieure aux inscriptions actives.",en:"Capacity reached or below active enrollments."},
