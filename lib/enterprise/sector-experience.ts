@@ -21,13 +21,21 @@ export function sectorGroupLabel(sectorCode: string | null, group: string, local
   if (sectorCode === "NGO_ASBL" && group === "COMMERCIAL") return locale === "en" ? "Parties & commercial activities" : "Tiers & activités commerciales";
   return fallback;
 }
+export type NgoNavigationPreferences = { commercialActivities: boolean; memberBenefits: boolean };
+export function readNgoNavigationPreferences(settings: unknown): NgoNavigationPreferences | null {
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null;
+  const profile = (settings as Record<string, unknown>).ngoExperience;
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) return null;
+  const p = profile as Record<string, unknown>;
+  if (typeof p.commercialActivities !== "boolean" || typeof p.memberBenefits !== "boolean") return null;
+  return { commercialActivities: p.commercialActivities, memberBenefits: p.memberBenefits };
+}
 // Default policy is a navigation preference, not an authorization rule.
 // Until onboarding persists an explicit profile, retain all authorized destinations.
 export function sectorNavigationVisible(sectorCode: string | null, code: string, settings: unknown): boolean {
-  if (sectorCode !== "NGO_ASBL" || !settings || typeof settings !== "object" || Array.isArray(settings)) return true;
-  const profile = (settings as Record<string, unknown>).ngoExperience;
-  if (!profile || typeof profile !== "object" || Array.isArray(profile)) return true;
-  const p = profile as Record<string, unknown>;
+  if (sectorCode !== "NGO_ASBL") return true;
+  const p = readNgoNavigationPreferences(settings);
+  if (!p) return true;
   if (p.commercialActivities === false && (code === "CRM_PIPELINE" || code === "SALES_QUOTES_ORDERS")) return false;
   if (p.memberBenefits === false && code === "RELATIONSHIP_BENEFITS") return false;
   return true;

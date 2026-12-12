@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  PROJECT_TYPE_SECTOR_INCOMPATIBLE: { fr: "Ce type de projet est réservé aux organisations ONG/ASBL.", en: "This project type is reserved for NGO/nonprofit organizations." },
   INVENTORY_PHYSICAL_QUANTITY_PRECISION: { fr: "La quantité dépasse la capacité du stock ou ses six décimales maximales. Corrigez la quantité sans l’arrondir.", en: "The quantity exceeds stock capacity or its maximum of six decimal places. Correct the quantity without rounding it." },
   INVENTORY_UNIT_QUANTITY_PRECISION: { fr: "La quantité ne respecte pas la précision de l’unité du catalogue. Utilisez une quantité compatible avec cette unité.", en: "The quantity does not match the catalog unit precision. Use a quantity compatible with this unit." },
   INVENTORY_UNIT_CONVERSION_REQUIRED: { fr: "L’unité du document diffère du catalogue ou n’est pas prouvée. Vérifiez l’unité historique et la conversion avant de continuer.", en: "The document unit differs from the catalog or is unproven. Verify the historical unit and conversion before continuing." },

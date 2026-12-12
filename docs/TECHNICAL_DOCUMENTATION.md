@@ -1194,3 +1194,6 @@ La recherche contextuelle ERP_MEETINGS_READ reste dans le périmètre du registr
 ### Meetings #1270 — registre de grants et révocation (candidat)
 
 Migration additive EnterpriseMeetingMediaGrant, contrôle d'admission/TTL et journal durable de retrait, worker borné et secret distinct. Aucun token ERP retourné par une route, aucun fournisseur réellement appelé dans les tests Quality, aucune présence inférée. Voir STANDARD_CALLS_ARCHITECTURE.md et MEETINGS_COLLABORATION_1270.md ; le chemin média effectif reste fermé.
+
+### ONG/ASBL #1273 — candidat 1.30.0
+Le socle d'expérience sectorielle réutilise les décisions d'accès ERP et les projets/tiers canoniques. Les préférences de navigation ONG sont modifiables par un administrateur du tenant actif dans Administration > Paramètres, via GET/PUT ngo/navigation-preferences (version updatedAt, commercialActivities et memberBenefits booléens, conflit 409; audit, no-store). Il ne s'agit pas d'une désactivation d'entitlement ni d'un changement de rôle. Voir [cahier des charges et preuves](NGO_ASBL_SECTOR_CONVERGENCE_1_0.md). Les modules métier planifiés, SYCEBNL et autres lots restent non certifiés; aucun déploiement depuis la branche.

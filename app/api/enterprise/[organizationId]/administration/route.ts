@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
@@ -246,7 +247,8 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ ok: true, position });
   }
 
-  const previous = await prisma.organization.findUnique({ where: { id: organizationId }, select: { sectorCode: true, settingsJson: true, brandingJson: true } });
+  const previous = await prisma.organization.findUnique({ where: { id: organizationId }, select: { sectorCode: true, settingsJson: true, brandingJson: true, updatedAt: true } });
+  if (!previous) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const previousSettings = jsonObject(previous?.settingsJson);
   const settingsJson = {
     ...previousSettings,
@@ -284,7 +286,7 @@ export async function POST(req: Request, { params }: Params) {
   };
   const brandingJson = { ...jsonObject(previous?.brandingJson), primaryColor: data.primaryColor || null };
   const organization = await prisma.organization.update({
-    where: { id: organizationId },
+    where: { id: organizationId, updatedAt: previous.updatedAt },
     data: {
       name: data.displayName,
       logoUrl: data.logoUrl || null,
@@ -297,7 +299,14 @@ export async function POST(req: Request, { params }: Params) {
       settingsJson,
       brandingJson,
     },
+  }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return null;
+    throw error;
   });
+  if (!organization) {
+    await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt });
+    return NextResponse.json({ error: "ENTERPRISE_SETTINGS_CONFLICT", message: "Les paramètres ont changé. Actualisez la page avant de réessayer." }, { status: 409 });
+  }
   await writeAuditLog({ userId: session.userId, organizationId, action: "ENTERPRISE_SETTINGS_UPDATED", entity: "Organization", entityId: organization.id, request: req, metadata: { organizationId, sector: organization.sectorCode } });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({ ok: true, organization });

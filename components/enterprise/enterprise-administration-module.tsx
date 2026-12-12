@@ -10,6 +10,7 @@ import { EnterpriseAdministrationSummary } from "@/components/enterprise/enterpr
 import { EnterpriseRelationshipCodePanel } from "@/components/enterprise/identity-links/enterprise-relationship-code-panel";
 import { EnterprisePositionsGuidedPanel } from "@/components/enterprise/enterprise-positions-guided-panel";
 import { EnterpriseFiscalSettingsPanel } from "@/components/enterprise/professional/enterprise-fiscal-settings-panel";
+import { NgoNavigationPreferencesPanel } from "@/components/enterprise/professional/ngo-navigation-preferences-panel";
 import { RetailOperatingSettingsPanel } from "@/components/enterprise/professional/retail-operating-settings-panel";
 import { RetailInvoiceReturnPolicyPanel } from "@/components/enterprise/professional/retail-invoice-return-policy-panel";
 import {
@@ -280,6 +281,7 @@ export function EnterpriseAdministrationModule(
             ) : null}
             <EnterpriseAdministrationBrandingPanel organization={organization} locale={locale} />
             <EnterpriseFiscalSettingsPanel organizationId={organization.id} country={organization.country} locale={locale} />
+            {organization.sectorCode === "NGO_ASBL" ? <NgoNavigationPreferencesPanel key={organization.id} organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} /> : null}
             {organization.sectorCode === "COMMERCE_RETAIL" ? <RetailOperatingSettingsPanel organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} /> : null}
             {organization.sectorCode === "COMMERCE_RETAIL" ? <RetailInvoiceReturnPolicyPanel organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} /> : null}
             {(organization.sectorCode === "HEALTH_CARE" || organization.sectorCode === "PHARMACY") ? (
