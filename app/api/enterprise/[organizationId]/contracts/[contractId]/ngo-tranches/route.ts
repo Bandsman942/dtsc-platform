@@ -1,0 +1,72 @@
+import { Prisma } from "@prisma/client";
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { writeApiLog } from "@/lib/audit";
+import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
+import { assertFundingScheduleAccess, cancelFundingTranche, createFundingTranche, ngoTrancheCancelSchema, ngoTrancheCreateSchema, scheduledTotal, scheduleWritable } from "@/lib/enterprise/ngo/funding-tranches";
+import { prisma } from "@/lib/prisma";
+import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
+import { isSameOriginRequest } from "@/lib/request-security";
+
+type Params = { params: Promise<{ organizationId: string; contractId: string }> };
+const headers = { "Cache-Control": "private, no-store" };
+function responseError(error: unknown, req: Request) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2034", "P2002"].includes(error.code)) return NextResponse.json({ error: "REVISION_CONFLICT" }, { status: 409, headers });
+  const response = enterpriseDomainErrorResponse(error, "NGO_TRANCHE_OPERATION_FAILED", req);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
+
+export async function GET(req: Request, { params }: Params) {
+  const startedAt = Date.now();
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
+  const { organizationId, contractId } = await params;
+  if (session.activeContext !== "ORGANIZATION" || session.activeOrganizationId !== organizationId) return NextResponse.json({ error: "Forbidden" }, { status: 403, headers });
+  const url = new URL(req.url);
+  const page = Math.max(1, Math.min(10000, Math.trunc(Number(url.searchParams.get("page"))) || 1));
+  const pageSize = 20;
+  const status = url.searchParams.get("status") || "";
+  if (status && !["PLANNED", "CANCELLED"].includes(status)) return NextResponse.json({ error: "INVALID_STATUS" }, { status: 400, headers });
+  try {
+    const result = await prisma.$transaction(async tx => {
+      const { contract, canManage } = await assertFundingScheduleAccess(tx, organizationId, session.userId, contractId, false);
+      const where = { organizationId, contractId, ...(status ? { status } : {}) };
+      const [items, total, planned] = await Promise.all([
+        tx.enterpriseNgoFundingTranche.findMany({ where, orderBy: [{ dueDate: "asc" }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize, select: { id: true, reference: true, amount: true, dueDate: true, conditionNote: true, status: true, cancellationReason: true, revision: true } }),
+        tx.enterpriseNgoFundingTranche.count({ where }), scheduledTotal(tx, organizationId, contractId),
+      ]);
+      return { items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canWrite: canManage && scheduleWritable(contract.status), canManage: canManage && ["APPROVED", "ACTIVE", "SUSPENDED", "TERMINATED", "EXPIRED"].includes(contract.status), currency: contract.currency, contractualAmount: contract.indicativeAmount?.toFixed(2) ?? null, scheduledAmount: planned.toFixed(2), unscheduledAmount: contract.indicativeAmount?.minus(planned).toFixed(2) ?? null };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, contractId, domain: "ngo-tranches" } });
+    return NextResponse.json(result, { headers });
+  } catch (error) { return responseError(error, req); }
+}
+
+async function mutate(req: Request, params: Params["params"], cancel: boolean) {
+  const startedAt = Date.now();
+  if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403, headers });
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
+  const { organizationId, contractId } = await params;
+  if (session.activeContext !== "ORGANIZATION" || session.activeOrganizationId !== organizationId) return NextResponse.json({ error: "Forbidden" }, { status: 403, headers });
+  const limited = await rateLimit(getRateLimitKey(req, `ngo-tranche:${session.userId}:${organizationId}`), 60, 60 * 60 * 1000);
+  if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429, headers });
+  const body = await req.json().catch(() => null);
+  try {
+    let result;
+    if (cancel) {
+      const parsed = ngoTrancheCancelSchema.safeParse(body);
+      if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "NGO_TRANCHE_INPUT_INVALID", req);
+      result = await prisma.$transaction(tx => cancelFundingTranche(tx, organizationId, session.userId, contractId, parsed.data), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } else {
+      const parsed = ngoTrancheCreateSchema.safeParse(body);
+      if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "NGO_TRANCHE_INPUT_INVALID", req);
+      result = await prisma.$transaction(tx => createFundingTranche(tx, organizationId, session.userId, contractId, parsed.data), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }
+    await Promise.allSettled([writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, contractId, domain: "ngo-tranches" } })]);
+    return NextResponse.json(result, { headers });
+  } catch (error) { return responseError(error, req); }
+}
+export async function POST(req: Request, { params }: Params) { return mutate(req, params, false); }
+export async function PATCH(req: Request, { params }: Params) { return mutate(req, params, true); }

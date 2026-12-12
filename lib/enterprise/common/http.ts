@@ -4,6 +4,12 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_TRANCHE_ACCESS_DENIED: { fr: "Accès à l’échéancier refusé.", en: "Schedule access denied." },
+  NGO_TRANCHE_CONTRACT_INVALID: { fr: "Convention de financement introuvable ou non admissible à cette opération.", en: "Funding agreement not found or ineligible for this operation." },
+  NGO_TRANCHE_DATE_OUTSIDE_AGREEMENT: { fr: "La date de la tranche doit se situer dans la période contractuelle.", en: "Tranche due date must be inside the agreement period." },
+  NGO_TRANCHE_LIMIT_EXCEEDED: { fr: "Le total planifié dépasserait le montant de la convention.", en: "Scheduled total would exceed the agreement amount." },
+  NGO_TRANCHE_IDEMPOTENCY_CONFLICT: { fr: "Cette tentative a déjà été utilisée avec des données différentes.", en: "This request key was already used with different data." },
+  NGO_TRANCHE_NOT_FOUND: { fr: "Tranche introuvable.", en: "Tranche not found." },
   NGO_AGREEMENT_SECTOR_INVALID: { fr: "Convention réservée aux ONG/ASBL.", en: "Agreement restricted to NGOs/nonprofits." },
   NGO_AGREEMENT_COMMERCIAL_SOURCE_INVALID: { fr: "Une convention ONG ne peut provenir d'un devis ou d'une opportunité commerciale.", en: "An NGO agreement cannot originate from a commercial quote or opportunity." },
   NGO_AGREEMENT_PARTY_INVALID: { fr: "Sélectionnez un bailleur actif (ou un partenaire pour une convention de partenariat).", en: "Select an active donor (or a partner for a partnership agreement)." },

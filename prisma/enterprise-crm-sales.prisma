@@ -195,6 +195,7 @@ model EnterpriseContract {
   opportunity           EnterpriseOpportunity? @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: SetNull)
   salesOrders           EnterpriseSalesOrder[]
   projects              EnterpriseProject[]
+  ngoFundingTranches    EnterpriseNgoFundingTranche[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, reference])
@@ -325,4 +326,29 @@ model EnterpriseFulfillmentItem {
 
   @@unique([organizationId, fulfillmentId, salesOrderItemId])
   @@index([organizationId, salesOrderItemId])
+}
+
+model EnterpriseNgoFundingTranche {
+  id              String             @id @default(cuid())
+  organizationId  String
+  contractId      String
+  reference       String
+  amount          Decimal            @db.Decimal(18, 2)
+  dueDate         DateTime           @db.Date
+  conditionNote   String?
+  status          String             @default("PLANNED")
+  cancellationReason String?
+  cancelledAt     DateTime?
+  createdByUserId String
+  cancelledByUserId String?
+  idempotencyKey  String
+  revision        Int                @default(1)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  contract        EnterpriseContract @relation(fields: [organizationId, contractId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, reference])
+  @@unique([organizationId, contractId, idempotencyKey], map: "NgoFundingTranche_idempotency_key")
+  @@index([organizationId, contractId, status, dueDate], map: "NgoFundingTranche_contract_status_due_idx")
 }
