@@ -39,7 +39,7 @@ export async function listBeneficiaries(tx:Prisma.TransactionClient,organization
     tx.enterpriseNgoProgramEnrollment.count({where:{organizationId,status:"ACTIVE"}}),
     tx.$queryRaw<{count:bigint}[]>(Prisma.sql`SELECT COUNT(*)::bigint AS count FROM (SELECT "beneficiaryId" FROM "EnterpriseNgoBeneficiaryEnrollment" WHERE "organizationId" = ${organizationId} AND "status" = 'ACTIVE' UNION SELECT "beneficiaryId" FROM "EnterpriseNgoProgramEnrollment" WHERE "organizationId" = ${organizationId} AND "status" = 'ACTIVE') AS distinct_profiles`),
   ]);
-  return {items,pagination:{page,pageSize,total,pageCount:Math.max(1,Math.ceil(total/pageSize))},metrics:{active,inactive,projectEnrollments,programEnrollments,distinctEnrolledProfiles:Number(distinctRows[0]?.count??0n)},...access};
+  return {items,pagination:{page,pageSize,total,pageCount:Math.max(1,Math.ceil(total/pageSize))},metrics:{active,inactive,projectEnrollments,programEnrollments,distinctEnrolledProfiles:Number(distinctRows[0]?.count??0)},...access};
 }
 export async function createBeneficiary(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof ngoBeneficiaryCreateSchema>){
   await assertBeneficiaryAccess(tx,organizationId,userId,"write");

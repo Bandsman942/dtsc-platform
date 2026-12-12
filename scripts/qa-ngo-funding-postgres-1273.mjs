@@ -29,6 +29,7 @@ const { ngoEnrollmentSchema,listEnrollments,setEnrollment }=load("@/lib/enterpri
 const {admissionOfferSchema,admissionApplySchema,admissionDecisionSchema,setAdmissionOffer,applyAdmission,decideAdmission,discoverAdmissionOffers,myAdmissions,admissionReceipt}=load("@/lib/enterprise/ngo/admissions");
 const {setProgramEnrollment,ngoProgramEnrollmentSchema,listProgramEnrollments}=load("@/lib/enterprise/ngo/program-enrollments");
 const {affiliationSchema,setAssociationAffiliation,listAssociationRoster}=load("@/lib/enterprise/ngo/association-roster");
+const {readAdmissionForm,MAX_ADMISSION_BODY_BYTES}=load("@/lib/enterprise/ngo/admission-upload");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
@@ -189,6 +190,15 @@ try {
   const offer=await prisma.enterpriseNgoAdmissionOffer.findFirstOrThrow({where:{organizationId:a,projectId:pa.id}});
   const input={organizationCode:"ngo-"+seed,offerId:offer.id,offerRevision:1,consent:true,contactConfirmed:true,transactionReference:"TEST-"+seed};
   const receipt={bytes:new Uint8Array([255,216,255,1,2,3,255,217]),mime:"image/jpeg"};
+  const form=new FormData();form.set("organizationCode",input.organizationCode);form.set("offerId",offer.id);form.set("receipt",new Blob([receipt.bytes],{type:receipt.mime}),"receipt.jpg");
+  const uploadRequest=(body)=>new Request("http://localhost/ngo",{method:"POST",body});
+  const parsedUpload=await readAdmissionForm(uploadRequest(form));assert.equal(parsedUpload.ok,true);assert.equal(parsedUpload.form.get("receipt").size,receipt.bytes.length);
+  form.append("organizationCode","duplicate");assert.equal((await readAdmissionForm(uploadRequest(form))).status,400);
+  form.delete("organizationCode");form.set("unexpected","field");assert.equal((await readAdmissionForm(uploadRequest(form))).status,400);
+  const oversized=new FormData();oversized.set("receipt",new Blob([new Uint8Array(MAX_ADMISSION_BODY_BYTES)],{type:"image/png"}),"oversized.png");
+  const chunked=uploadRequest(oversized);assert.equal(chunked.headers.get("content-length"),null);assert.equal((await readAdmissionForm(chunked)).status,413);
+  const wrongLength=new Request("http://localhost/ngo",{method:"POST",body:new Uint8Array(4),headers:{"Content-Type":"multipart/form-data; boundary=sample","Content-Length":"1"}});assert.equal((await readAdmissionForm(wrongLength)).status,400);
+  assert.equal((await readAdmissionForm(uploadRequest("not multipart"))).status,415);
   assert.equal((await tx(t=>discoverAdmissionOffers(t,applicant.id,input.organizationCode,1))).items.length,1);
   await assert.rejects(tx(t=>applyAdmission(t,applicant.id,admissionApplySchema.parse({...input,contactConfirmed:false}),receipt)),code("NGO_ADMISSION_PROOF_REQUIRED"));
   await assert.rejects(tx(t=>applyAdmission(t,applicant.id,admissionApplySchema.parse(input),null)),code("NGO_ADMISSION_PROOF_REQUIRED"));
@@ -198,6 +208,7 @@ try {
   assert.equal(await prisma.enterpriseNgoBeneficiaryAccount.count({where:{organizationId:a,userId:applicant.id}}),0);
   await assert.rejects(tx(t=>admissionReceipt(t,b,user.id,request.id)),code("NGO_ADMISSION_PROOF_REQUIRED"));
   assert.deepEqual(Array.from((await tx(t=>admissionReceipt(t,a,user.id,request.id))).bytes),Array.from(receipt.bytes));
+  assert.equal(await prisma.auditLog.count({where:{organizationId:a,entityId:request.id,action:"ENTERPRISE_NGO_ADMISSION_RECEIPT_ACCESSED"}}),1);
   await assert.rejects(tx(t=>applyAdmission(t,applicant2.id,admissionApplySchema.parse(input),receipt)),code("P2002"));
   const decision={action:"DECIDE_ADMISSION",requestId:request.id,revision:1,decision:"APPROVE",paymentVerified:false,reason:null};
   await assert.rejects(tx(t=>decideAdmission(t,a,user.id,admissionDecisionSchema.parse(decision))),code("NGO_ADMISSION_VERIFY_PAYMENT"));

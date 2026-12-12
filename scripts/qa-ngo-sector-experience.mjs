@@ -148,4 +148,9 @@ assert.ok(read("app/api/enterprise/[organizationId]/accounting-setup/route.ts").
 assert.ok(read("components/enterprise/professional/enterprise-accounting-onboarding-panel.tsx").includes("modèle en attente de certification"));
 assert.ok(read("components/enterprise/professional/ngo-admissions-admin-panel.tsx").includes('name="currency" required defaultValue={target.offer?.currency??""}'));
 assert.ok(!read("components/enterprise/professional/ngo-admissions-admin-panel.tsx").includes('form.get("currency")||"USD"'));
+assert.ok(!/\b\d+n\b/.test(beneficiaryService),"ES2017 compilation must not use BigInt literals");
+const upload=read("lib/enterprise/ngo/admission-upload.ts");
+for(const token of ["MAX_ADMISSION_BODY_BYTES","reader.read()","reader.cancel()","seen.has(name)","new Response(bytes.buffer"])assert.ok(upload.includes(token),token);
+assert.ok(read("lib/enterprise/ngo/http/account-admissions.ts").includes("await readAdmissionForm(req)"));
+assert.ok(admissions.includes("ENTERPRISE_NGO_ADMISSION_RECEIPT_ACCESSED"));
 console.log("PASS: NGO sector experience contract");

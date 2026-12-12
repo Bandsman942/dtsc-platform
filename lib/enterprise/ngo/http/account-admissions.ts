@@ -7,6 +7,7 @@ import {prisma} from "@/lib/prisma";
 import {notifyUsers} from "@/lib/notifications";
 import {enterpriseDomainErrorResponse,enterpriseValidationErrorResponse} from "@/lib/enterprise/common/http";
 import {admissionApplySchema,applyAdmission,discoverAdmissionOffers,myAdmissions} from "@/lib/enterprise/ngo/admissions";
+import {readAdmissionForm} from "@/lib/enterprise/ngo/admission-upload";
 const headers={"Cache-Control":"private, no-store"};
 const json=(value:unknown,status=200)=>NextResponse.json(value,{status,headers});
 function fail(error:unknown,req:Request){
@@ -34,9 +35,9 @@ export async function POST(req:Request){
   if(!["GLOBAL_CLIENT","COMMUNITY"].includes(session.activeContext||""))return json({error:"Forbidden"},403);
   const limited=await rateLimit(getRateLimitKey(req,`ngo-admission-submit:${session.userId}`),10,60*60*1000);
   if(!limited.ok)return json({error:"Too many requests"},429);
-  if(Number(req.headers.get("content-length")||0)>1200000)return json({error:"FILE_TOO_LARGE"},413);
-  const form=await req.formData().catch(()=>null);
-  if(!form)return json({error:"INVALID_INPUT"},400);
+  const upload=await readAdmissionForm(req);
+  if(!upload.ok)return json({error:upload.error},upload.status);
+  const form=upload.form;
   const parsed=admissionApplySchema.safeParse({organizationCode:form.get("organizationCode"),offerId:form.get("offerId"),offerRevision:Number(form.get("offerRevision")),consent:form.get("consent")==="true",contactConfirmed:form.get("contactConfirmed")==="true",transactionReference:String(form.get("transactionReference")||"").trim()||null});
   if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ADMISSION_INPUT_INVALID",req);
   const file=form.get("receipt");

@@ -147,6 +147,8 @@ export async function admissionReceipt(tx:Prisma.TransactionClient,organizationI
   await financeAccess(tx,organizationId,userId);
   const item=await tx.enterpriseNgoAdmissionRequest.findFirst({where:{organizationId,id:requestId},select:{receiptBytes:true,receiptMime:true}});
   if(!item?.receiptBytes||!item.receiptMime)throw new EnterpriseDomainError("NGO_ADMISSION_PROOF_REQUIRED",404);
+  // Commit a minimal access audit before returning the private attachment. Never log its contents or reference.
+  await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_ADMISSION_RECEIPT_ACCESSED",entity:"EnterpriseNgoAdmissionRequest",entityId:requestId}});
   return {bytes:item.receiptBytes,mime:item.receiptMime};
 }
 export async function decideAdmission(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof admissionDecisionSchema>){
