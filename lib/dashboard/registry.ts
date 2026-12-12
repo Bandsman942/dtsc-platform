@@ -55,6 +55,8 @@ export type DashboardPreferences = {
   favorites: string[];
   density: "comfortable" | "compact";
   period: DashboardPeriod;
+  site?: string;
+  department?: string;
 };
 
 export const defaultDashboardPreferences: DashboardPreferences = {
@@ -76,6 +78,8 @@ export function reconcileDashboardPreferences(
   preferences: DashboardPreferences,
   widgetIds: DashboardWidgetId[],
   moduleCodes: string[],
+  siteIds: string[] = [],
+  departmentIds: string[] = [],
 ): DashboardPreferences {
   const allowed = new Set(widgetIds);
   const modules = new Set(moduleCodes);
@@ -87,6 +91,8 @@ export function reconcileDashboardPreferences(
     zones: unique([...preferences.zones, ...dashboardZones]),
     favorites: unique(preferences.favorites.filter((code) => modules.has(code))),
     period: preferences.period === "date" || preferences.period === "custom" ? "today" : preferences.period,
+    site: preferences.site && siteIds.includes(preferences.site) ? preferences.site : undefined,
+    department: preferences.department && departmentIds.includes(preferences.department) ? preferences.department : undefined,
   };
 }
 

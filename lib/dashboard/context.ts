@@ -1,6 +1,6 @@
 import { getEnterpriseShellNavigation } from "@/lib/enterprise/enterprise-navigation";
 import { getBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-selection";
-import { getActiveOrganizationId, isDtscInternalSession, requireActiveOrganizationMembership } from "@/lib/organizations";
+import { canAccessOrganizationAdministration, getActiveOrganizationId, isDtscInternalSession, requireActiveOrganizationMembership } from "@/lib/organizations";
 import { retailPosDashboardSiteScope } from "@/lib/enterprise/retail/site-access";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
@@ -20,7 +20,7 @@ export async function resolveDashboardContext(session: SessionPayload) {
 export async function getDashboardComposition(session: SessionPayload, context: NonNullable<Awaited<ReturnType<typeof resolveDashboardContext>>>, locale: string | null) {
   const organization = context.membership?.organization;
   if (!organization || !context.client) {
-    return { shell: { modules: [], adminDecision: null }, widgets: [], subtype: null, sites: [] };
+    return { shell: { modules: [], adminDecision: null }, widgets: [], subtype: null, sites: [], departments: [] };
   }
 
   const [shell, selection] = await Promise.all([
@@ -35,20 +35,39 @@ export async function getDashboardComposition(session: SessionPayload, context: 
   if (preferredDomain) {
     widgets.sort((left, right) => Number(dashboardWidgets[right.id].domain === preferredDomain) - Number(dashboardWidgets[left.id].domain === preferredDomain));
   }
-  let sites: Array<{ id: string; name: string }> = [];
-  if (widgets.some((widget) => widget.id === "pos")) {
-    const scope = await retailPosDashboardSiteScope(organization.id, session.userId);
-    sites = await prisma.enterpriseSite.findMany({
-      where: {
-        organizationId: organization.id,
-        status: "ACTIVE",
-        archivedAt: null,
-        ...(scope.isolationEnabled ? { id: { in: scope.salesSiteIds } } : {}),
-      },
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-      take: 100,
-    });
-  }
-  return { shell, widgets, subtype, sites };
+  const canManage = canAccessOrganizationAdministration(context.membership?.role);
+  const hasDepartmentWidgets = widgets.some((widget) => widget.id === "tasks" || widget.id === "requests" || widget.id === "meetings");
+  const departmentsPromise = hasDepartmentWidgets
+    ? (async () => {
+      const memberDepartment = !canManage && context.membership
+        ? await prisma.enterpriseEmployee.findFirst({
+          where: { organizationId: organization.id, organizationMemberId: context.membership.id, archivedAt: null },
+          select: { departmentId: true },
+        }) : null;
+      if (!canManage && !memberDepartment?.departmentId) return [];
+      const departments = await prisma.enterpriseDepartment.findMany({
+        where: { organizationId: organization.id, isActive: true, ...(canManage ? {} : { id: memberDepartment?.departmentId ?? "" }) },
+        select: { id: true, labelFr: true, labelEn: true },
+        orderBy: locale === "en" ? { labelEn: "asc" } : { labelFr: "asc" },
+        take: 100,
+      });
+      return departments.map((entry) => ({ id: entry.id, name: locale === "en" ? entry.labelEn : entry.labelFr }));
+    })() : [];
+  const sitesPromise = widgets.some((widget) => widget.id === "pos")
+    ? (async () => {
+      const scope = await retailPosDashboardSiteScope(organization.id, session.userId);
+      return prisma.enterpriseSite.findMany({
+        where: {
+          organizationId: organization.id,
+          status: "ACTIVE",
+          archivedAt: null,
+          ...(scope.isolationEnabled ? { id: { in: scope.salesSiteIds } } : {}),
+        },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+        take: 100,
+      });
+    })() : [];
+  const [sites, departments] = await Promise.all([sitesPromise, departmentsPromise]);
+  return { shell, widgets, subtype, sites, departments };
 }

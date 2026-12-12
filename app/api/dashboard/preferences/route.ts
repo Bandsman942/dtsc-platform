@@ -28,18 +28,26 @@ export async function PATCH(request: Request) {
 
   const context = await resolveDashboardContext(session);
   if (!context || input.data.scope !== context.scope) return NextResponse.json({ code: "FORBIDDEN" }, { status: 403, headers });
-  const { shell, widgets } = await getDashboardComposition(session, context, null);
+  const { shell, widgets, sites, departments } = await getDashboardComposition(session, context, null);
   const { revision } = input.data;
-  const layout = reconcileDashboardPreferences(input.data.layout, widgets.map((widget) => widget.id), shell.modules.map((entry) => entry.code));
+  const layout = reconcileDashboardPreferences(
+    input.data.layout,
+    widgets.map((widget) => widget.id),
+    shell.modules.map((entry) => entry.code),
+    sites.map((site) => site.id),
+    departments.map((department) => department.id),
+  );
+  const { site, department, ...preferences } = layout;
+  const savedLayout = { ...preferences, ...(site ? { site } : {}), ...(department ? { department } : {}) };
   const nextRevision = revision + 1;
   const written = revision === 0
     ? await prisma.dashboardPreference.createMany({
-      data: { userId: session.userId, scope: context.scope, revision: nextRevision, layout },
+      data: { userId: session.userId, scope: context.scope, revision: nextRevision, layout: savedLayout },
       skipDuplicates: true,
     })
     : await prisma.dashboardPreference.updateMany({
       where: { userId: session.userId, scope: context.scope, revision },
-      data: { revision: nextRevision, layout },
+      data: { revision: nextRevision, layout: savedLayout },
     });
   if (written.count !== 1) return NextResponse.json({ code: "REVISION_CONFLICT" }, { status: 409, headers });
 
@@ -53,5 +61,5 @@ export async function PATCH(request: Request) {
     metadata: { revision: nextRevision },
   });
   await writeApiLog({ request, userId: session.userId, startedAt, statusCode: 200 });
-  return NextResponse.json({ layout, revision: nextRevision }, { headers });
+  return NextResponse.json({ layout: savedLayout, revision: nextRevision }, { headers });
 }

@@ -27,10 +27,10 @@ const visuals: Record<DashboardDomain, { Icon: LucideIcon; color: string }> = {
 export const dashboardControl = "min-h-11 min-w-0 max-w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500";
 
 type Copy = ReturnType<typeof getDashboardCopy>;
-type Filters = { period: DashboardPeriod; start: string; end: string; site: string; compare: boolean };
+type Filters = { period: DashboardPeriod; start: string; end: string; site: string; department: string; compare: boolean };
 
-function getFilters(period: DashboardPeriod): Filters {
-  return { period, start: "", end: "", site: "", compare: false };
+function getFilters(layout: Pick<DashboardPreferences, "period" | "site" | "department">): Filters {
+  return { period: layout.period, start: "", end: "", site: layout.site ?? "", department: layout.department ?? "", compare: false };
 }
 
 function moveTo<T,>(items: T[], from: number, to: number) {
@@ -147,13 +147,14 @@ function WidgetCard({ widget, copy, locale, timezone, scope, query, refresh, wid
   );
 }
 
-export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, sites, initial, warning, actions, agenda, account }: {
+export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, sites, departments, initial, warning, actions, agenda, account }: {
   scope: string;
   locale: string;
   timezone: string;
   widgets: DashboardWidget[];
   modules: EnterpriseNavigationModule[];
   sites: Array<{ id: string; name: string }>;
+  departments: Array<{ id: string; name: string }>;
   initial: { layout: DashboardPreferences; revision: number };
   warning: boolean;
   actions: ReactNode;
@@ -164,14 +165,20 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
   const copy = getDashboardCopy(locale);
   const intlLocale = getIntlLocale(locale);
   const [saved, setSaved] = useState(initial);
-  const [filters, setFilters] = useState(() => getFilters(initial.layout.period));
+  const [filters, setFilters] = useState(() => getFilters(initial.layout));
   const [draft, setDraft] = useState<DashboardPreferences | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState(0);
   const dragged = useRef<DashboardWidgetId | null>(null);
-  const reconcile = (p: DashboardPreferences) => reconcileDashboardPreferences(p, widgets.map((widget) => widget.id), modules.map((entry) => entry.code));
+  const reconcile = (p: DashboardPreferences) => reconcileDashboardPreferences(
+    p,
+    widgets.map((widget) => widget.id),
+    modules.map((entry) => entry.code),
+    sites.map((site) => site.id),
+    departments.map((department) => department.id),
+  );
   const layout = reconcile(saved.layout);
   const byId = new Map(widgets.map((widget) => [widget.id, widget]));
   const custom = filters.period === "date" || filters.period === "custom";
@@ -220,7 +227,12 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
         {layout.order.filter((id) => !layout.hidden.includes(id)).map((id) => {
           const widget = byId.get(id);
           if (!widget) return null;
-          const widgetQuery = !dashboardWidgets[id].period ? "period=today" : query && id === "pos" && filters.site ? `${query}&${new URLSearchParams({ site: filters.site })}` : query?.toString() ?? null;
+          const serverQuery = dashboardWidgets[id].period ? query && new URLSearchParams(query) : new URLSearchParams({ period: "today" });
+          if (serverQuery && id === "pos" && sites.some((site) => site.id === filters.site)) serverQuery.set("site", filters.site);
+          if (serverQuery && (id === "tasks" || id === "requests" || id === "meetings") && departments.some((department) => department.id === filters.department)) {
+            serverQuery.set("department", filters.department);
+          }
+          const widgetQuery = serverQuery?.toString() ?? null;
           return <WidgetCard key={id} widget={widget} copy={copy} locale={intlLocale} timezone={timezone} scope={scope} query={widgetQuery} refresh={refresh} wide={layout.wide.includes(id)} />;
         })}
       </div>
@@ -262,8 +274,14 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
               {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
             </select>
           </label> : null}
+          {departments.length ? <label className="grid min-w-0 gap-1 text-xs font-semibold text-dtsc-muted">{copy.department}
+            <select className={dashboardControl} value={filters.department} onChange={(event) => setFilters({ ...filters, department: event.target.value })}>
+              <option value="">{copy.allDepartments}</option>
+              {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+            </select>
+          </label> : null}
           <label className="flex min-h-11 min-w-0 items-center gap-2 text-sm text-dtsc-ink"><input type="checkbox" checked={filters.compare} onChange={(event) => setFilters({ ...filters, compare: event.target.checked })} />{copy.compare}</label>
-          <Button type="button" variant="ghost" className="min-h-11 whitespace-normal" onClick={() => setFilters(getFilters(layout.period))}>{copy.reset}</Button>
+          <Button type="button" variant="ghost" className="min-h-11 whitespace-normal" onClick={() => setFilters(getFilters(layout))}>{copy.reset}</Button>
         </> : null}
         <Button type="button" variant="outline" className="min-h-11 whitespace-normal" onClick={() => { setRefresh((value) => value + 1); router.refresh(); }}><RefreshCw aria-hidden="true" className="size-4" />{copy.refresh}</Button>
         <Button type="button" variant="outline" disabled={warning} className="min-h-11 whitespace-normal" onClick={() => { setMessage(""); setDraft(layout); }}><Settings2 aria-hidden="true" className="size-4" />{copy.customize}</Button>
@@ -278,6 +296,18 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
           {widgets.length ? <label className="grid gap-1 text-sm text-dtsc-ink">{copy.period}<select className={dashboardControl} value={draft.period} onChange={(event) => setDraft({ ...draft, period: event.target.value as DashboardPeriod })}>
             {dashboardPeriods.filter((period) => period !== "date" && period !== "custom").map((period) => <option key={period} value={period}>{copy[period]}</option>)}
           </select></label> : null}
+          {sites.length ? <label className="grid gap-1 text-sm text-dtsc-ink">{copy.site}
+            <select className={dashboardControl} value={draft.site ?? ""} onChange={(event) => setDraft({ ...draft, site: event.target.value || undefined })}>
+              <option value="">{copy.allSites}</option>
+              {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
+            </select>
+          </label> : null}
+          {departments.length ? <label className="grid gap-1 text-sm text-dtsc-ink">{copy.department}
+            <select className={dashboardControl} value={draft.department ?? ""} onChange={(event) => setDraft({ ...draft, department: event.target.value || undefined })}>
+              <option value="">{copy.allDepartments}</option>
+              {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+            </select>
+          </label> : null}
           <fieldset className="min-w-0 space-y-2">
             <legend className="font-semibold text-dtsc-ink">{copy.zones}</legend>
             {draft.zones.filter((zone) => Boolean(zones[zone])).map((zone) => {
@@ -303,7 +333,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
           </fieldset> : null}
           {message ? <p role="status" className="text-sm text-dtsc-ink">{message}</p> : null}
           <div data-responsive-actions className="flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
-            <Button className="min-h-11" disabled={saving} onClick={async () => { if (await persist(draft)) { setDraft(null); setFilters(getFilters(draft.period)); } }}>{saving ? copy.saving : copy.save}</Button>
+            <Button className="min-h-11" disabled={saving} onClick={async () => { if (await persist(draft)) { setDraft(null); setFilters(getFilters(draft)); } }}>{saving ? copy.saving : copy.save}</Button>
             <Button className="min-h-11 whitespace-normal" variant="outline" disabled={saving} onClick={() => setDraft(reconcile(defaultDashboardPreferences))}>{copy.restore}</Button>
           </div>
         </div> : null}

@@ -1,4 +1,6 @@
 {
+  "department": "Département",
+  "allDepartments": "Tous les départements accessibles",
   "treasury": "Trésorerie",
   "treasuryBalance": "Soldes opérationnels",
   "budgets": "Budgets",

@@ -1,4 +1,6 @@
 {
+  "department": "Department",
+  "allDepartments": "All available departments",
   "treasury": "Treasury",
   "treasuryBalance": "Operational balances",
   "budgets": "Budgets",

@@ -25,11 +25,11 @@ Le tableau de bord ouvre l’espace actif et affiche les indicateurs, actions et
 | Industrie, couture, gaming, éducation | Ordres créés, lots de vêtements mis à jour, capacité et sessions actives gaming, candidatures soumises. Les applications complémentaires viennent du registre actif. |
 | ONG/ASBL | Socle ERP accessible dans `main`. Les codes supplémentaires proposés par #1274 restent liés à cette PR. |
 
-Une période est un intervalle semi-ouvert fondé sur les dates civiles de l’organisation. Les écritures comptables et les clôtures sont converties en dates métier. Le filtre boutique cible les ventes au comptoir. La comparaison utilise la même durée en jours civils avant la période sélectionnée. Les montants de devises différentes restent distincts.
+Une période est un intervalle semi-ouvert fondé sur les dates civiles de l’organisation. Les écritures comptables et les clôtures sont converties en dates métier. Le filtre boutique cible les ventes au comptoir. Le filtre département s’applique aux tâches, demandes et réunions et conserve leur visibilité métier. La comparaison utilise la même durée en jours civils avant la période sélectionnée. Les montants de devises différentes restent distincts.
 
 ## Guide utilisateur
 
-1. Choisir une période ou saisir les dates. Pour les ventes au comptoir, sélectionner une boutique disponible. Les cartes qui affichent la situation actuelle gardent leur périmètre.
+1. Choisir une période ou saisir les dates. Pour les ventes au comptoir, sélectionner une boutique disponible. Pour les tâches, demandes et réunions, sélectionner un département disponible. Les cartes qui affichent la situation actuelle gardent leur périmètre.
 2. Utiliser la flèche d’une carte pour consulter le détail dans son module. La file de travail ouvre chaque tâche, demande ou validation concernée.
 3. Chercher une application par son nom ou son groupe. L’étoile place le module dans les favoris. Les préférences suivent le compte et l’espace.
 4. Dans **Personnaliser**, déplacer une carte ou utiliser les flèches pour modifier son ordre au clavier et sur mobile. Masquer les cartes facultatives, choisir leur largeur ou restaurer les réglages. Sélectionner **Enregistrer** pour appliquer la disposition.
@@ -59,7 +59,7 @@ Le scénario E2E authentifié doit tourner sur une instance de test et une base 
 
 ## Couverture à compléter
 
-La couverture des agrégats spécialisés reste partielle, notamment trésorerie et budgets, achats, temps et paie, certains métiers santé et pharmacie, et services collaboratifs avancés. La file ERP ne regroupe actuellement que tâches, demandes et validations, avec les actions du compte à côté. Le détail métier s’ouvre dans le module canonique. Le filtrage départemental, les graphiques avancés et les mesures comparatives de performance restent à qualifier.
+La couverture des agrégats spécialisés reste partielle, notamment les flux de trésorerie et la consommation des budgets, le temps et la paie, certains métiers santé et pharmacie, et les services collaboratifs avancés. La file ERP regroupe les tâches, demandes et validations, avec les actions du compte à côté. Le détail métier s’ouvre dans le module canonique. Les graphiques avancés et les mesures comparatives de performance restent à qualifier.
 
 ## Retour arrière et ONG/ASBL
 

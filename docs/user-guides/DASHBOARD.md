@@ -7,7 +7,7 @@ Ce guide explique l’utilisation opérationnelle de **Dashboard** dans DTSC Pla
 
 Le Dashboard est le point d’entrée de l’espace personnel DTSC.
 
-Dans une organisation, il affiche les indicateurs et applications accessibles avec vos droits. Le filtre de période agit sur les cartes datées. Le filtre boutique agit sur les ventes au comptoir lorsque cette option est disponible.
+Dans une organisation, il affiche les indicateurs et applications accessibles avec vos droits. Le filtre de période agit sur les cartes datées. Le filtre boutique agit sur les ventes au comptoir. Le filtre département cible les tâches, demandes et réunions lorsque cette option est disponible.
 
 ## Personnaliser
 

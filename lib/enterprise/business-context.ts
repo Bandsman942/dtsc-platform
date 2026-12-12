@@ -42,9 +42,7 @@ export function formatEnterpriseBusinessDate(at: Date, timezone: string) {
   return `${year}-${month}-${day}`;
 }
 
-export function enterpriseBusinessDateStart(date: string, timezone: string) {
-  const safeTimezone = assertEnterpriseTimezone(timezone);
-  const [yearValue, monthValue, dayValue] = date.split("-").map(Number);
+function utcForLocalMidnight(yearValue: number, monthValue: number, dayValue: number, safeTimezone: string) {
   const desiredUtc = Date.UTC(yearValue, monthValue - 1, dayValue);
   let candidate = desiredUtc;
   const formatter = new Intl.DateTimeFormat("en-US", {
@@ -74,6 +72,11 @@ export function enterpriseBusinessDateStart(date: string, timezone: string) {
   throw new EnterpriseDomainError("ORGANIZATION_TIMEZONE_INVALID", 409);
 }
 
+export function enterpriseBusinessDateStart(date: string, timezone: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  return utcForLocalMidnight(year, month, day, assertEnterpriseTimezone(timezone));
+}
+
 /**
  * UTC half-open windows for an organization's local calendar day and month.
  * Resolve both endpoints independently: a day spanning a DST transition
@@ -90,12 +93,12 @@ export function enterpriseBusinessCalendarWindows(at: Date, timezone: string) {
     businessDate,
     timezone: safeTimezone,
     day: {
-      gte: enterpriseBusinessDateStart(businessDate, safeTimezone),
-      lt: enterpriseBusinessDateStart(tomorrow.toISOString().slice(0, 10), safeTimezone),
+      gte: utcForLocalMidnight(year, month, day, safeTimezone),
+      lt: utcForLocalMidnight(tomorrow.getUTCFullYear(), tomorrow.getUTCMonth() + 1, tomorrow.getUTCDate(), safeTimezone),
     },
     month: {
-      gte: enterpriseBusinessDateStart(businessDate.slice(0, 7) + "-01", safeTimezone),
-      lt: enterpriseBusinessDateStart(nextMonth.toISOString().slice(0, 10), safeTimezone),
+      gte: utcForLocalMidnight(year, month, 1, safeTimezone),
+      lt: utcForLocalMidnight(nextMonth.getUTCFullYear(), nextMonth.getUTCMonth() + 1, 1, safeTimezone),
     },
   };
 }

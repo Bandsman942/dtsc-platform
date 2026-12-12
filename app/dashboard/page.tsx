@@ -187,7 +187,16 @@ export default async function DashboardPage() {
   const modules = composition.shell.modules;
   const moduleCodes = modules.map((entry) => entry.code);
   const assistant = modules.find((entry) => entry.code === "AI_ASSISTANT");
-  const initial = { revision: stored?.revision ?? 0, layout: reconcileDashboardPreferences(stored?.layout ?? defaultDashboardPreferences, composition.widgets.map((widget) => widget.id), moduleCodes) };
+  const initial = {
+    revision: stored?.revision ?? 0,
+    layout: reconcileDashboardPreferences(
+      stored?.layout ?? defaultDashboardPreferences,
+      composition.widgets.map((widget) => widget.id),
+      moduleCodes,
+      composition.sites.map((site) => site.id),
+      composition.departments.map((department) => department.id),
+    ),
+  };
   const subscription = workspace.subscription;
   const subscriptionRemainingDays = subscription.periodEnd ? Math.ceil((new Date(subscription.periodEnd).getTime() - Date.now()) / 86_400_000) : null;
   const renewalExpired = !subscription.active || (subscriptionRemainingDays !== null && subscriptionRemainingDays <= 0);
@@ -225,7 +234,7 @@ export default async function DashboardPage() {
           <p className="min-w-0 break-words font-semibold text-dtsc-ink">{renewalExpired ? copy.renewalExpiredTitle : copy.renewalNoticeTitle}</p>
           <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href="/billing#renouvellement-entreprise">{canManageOrganizationSubscription ? copy.renewalOpen : copy.renewalReadOnly}</Link></Button>
         </section> : null}
-        <AdaptiveDashboard key={`${context.scope}:${initial.revision}`} scope={context.scope} locale={user.locale} timezone={timezone} widgets={composition.widgets} modules={modules} sites={composition.sites} initial={initial} warning={!stored}
+        <AdaptiveDashboard key={`${context.scope}:${initial.revision}`} scope={context.scope} locale={user.locale} timezone={timezone} widgets={composition.widgets} modules={modules} sites={composition.sites} departments={composition.departments} initial={initial} warning={!stored}
           actions={<Suspense fallback={fallback}><ActionSections workspace={workspace} session={session} locale={user.locale} modules={moduleCodes} timezone={timezone} organizationId={context.client ? organization?.id || null : null} /></Suspense>}
           agenda={<Suspense fallback={fallback}><AgendaSections workspace={workspace} session={session} user={user} timezone={timezone} /></Suspense>}
           account={<AccountSections workspace={workspace} locale={user.locale} timezone={timezone} />}

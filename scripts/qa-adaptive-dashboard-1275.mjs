@@ -49,12 +49,16 @@ const revoked = reconcileDashboardPreferences({
   wide: ["income", "tasks"],
   favorites: ["FINANCE_STATEMENTS", "TASKS_OPERATIONS"],
   period: "custom",
-}, ["tasks", "pos"], ["TASKS_OPERATIONS"]);
+  site: "revoked-shop",
+  department: "my-department",
+}, ["tasks", "pos"], ["TASKS_OPERATIONS"], ["another-shop"], ["my-department"]);
 assert.deepEqual(revoked.order, ["tasks", "pos"]);
 assert.deepEqual(revoked.hidden, []);
 assert.deepEqual(revoked.wide, ["tasks"]);
 assert.deepEqual(revoked.favorites, ["TASKS_OPERATIONS"]);
 assert.equal(revoked.period, "today");
+assert.equal(revoked.site, undefined);
+assert.equal(revoked.department, "my-department");
 
 const clock = new Date("2026-03-08T17:00:00.000Z");
 const dst = resolveDashboardPeriod({ period: "today", compare: "1" }, "America/New_York", clock);

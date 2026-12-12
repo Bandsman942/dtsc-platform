@@ -59,8 +59,12 @@ async function operations(id: "tasks" | "requests" | "approvals" | "meetings", c
   if (!access) return null;
   const scope = { organizationId, userId: session.userId, canSeeAll: access.canSeeAll };
   const range = { gte: window.from, lt: window.until };
+  const department = context.filters.department;
+  if (department && !await prisma.enterpriseDepartment.findFirst({
+    where: { id: department, organizationId, isActive: true }, select: { id: true },
+  })) return null;
   if (id === "tasks") {
-    const base = { ...enterpriseTaskVisibilityWhere(scope), status: { in: openTaskStatuses } };
+    const base = { ...enterpriseTaskVisibilityWhere(scope), departmentId: department, status: { in: openTaskStatuses } };
     const [open, blocked, overdue, due] = await Promise.all([
       prisma.enterpriseTask.count({ where: base }),
       prisma.enterpriseTask.count({ where: { ...base, status: "BLOCKED" } }),
@@ -70,7 +74,7 @@ async function operations(id: "tasks" | "requests" | "approvals" | "meetings", c
     return values({ openTasks: open, blockedTasks: blocked, overdueTasks: overdue, dueTasks: due });
   }
   if (id === "requests") {
-    const where = { ...enterpriseRequestVisibilityWhere(scope), status: { in: openRequestStatuses } };
+    const where = { ...enterpriseRequestVisibilityWhere(scope), departmentId: department, status: { in: openRequestStatuses } };
     const [open, due] = await Promise.all([
       prisma.enterpriseRequest.count({ where }),
       prisma.enterpriseRequest.count({ where: { ...where, dueAt: range } }),
@@ -84,7 +88,7 @@ async function operations(id: "tasks" | "requests" | "approvals" | "meetings", c
     return values({ myApprovals: pending });
   }
   const meetings = await prisma.enterpriseMeeting.count({
-    where: { ...enterpriseMeetingVisibilityWhere(scope), startAt: range, status: { notIn: ["CANCELLED", "DRAFT"] } },
+    where: { ...enterpriseMeetingVisibilityWhere(scope), departmentId: department, startAt: range, status: { notIn: ["CANCELLED", "DRAFT"] } },
   });
   return values({ meetings });
 }

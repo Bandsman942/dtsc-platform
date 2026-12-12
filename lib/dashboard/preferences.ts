@@ -11,6 +11,8 @@ export const dashboardPreferencesSchema = z.object({
   favorites: z.array(z.string().max(80)).max(12),
   density: z.enum(["comfortable", "compact"]),
   period: z.enum(dashboardPeriods),
+  site: z.string().trim().min(1).max(100).optional(),
+  department: z.string().trim().min(1).max(100).optional(),
 });
 
 export async function getDashboardPreferences(userId: string, scope: string) {
