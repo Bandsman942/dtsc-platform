@@ -72,9 +72,9 @@ export async function listBankCreditLinks(tx:Prisma.TransactionClient,organizati
  const {contract,canManage}=await access(tx,organizationId,userId,contractId,false);
  const query:Prisma.EnterpriseBankStatementLineWhereInput={...(search?{OR:[{reference:{contains:search,mode:"insensitive"}},{bankStatement:{reference:{contains:search,mode:"insensitive"}}}]}:{}),...(f.from&&f.to?{transactionDate:{gte:new Date(f.from+"T00:00:00.000Z"),lte:new Date(f.to+"T23:59:59.999Z")}}:{})};
  if(candidates){
-  const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,credit:{gt:0},debit:0,currencyCode:contract.currency??"",ngoCreditLink:{is:null},...query};
-  const [items,total]=await Promise.all([tx.enterpriseBankStatementLine.findMany({where,select:lineSelect,orderBy:[{transactionDate:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseBankStatementLine.count({where})]);
-  return {items,pagination:pagination(page,total)};
+  const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,credit:{gt:0},debit:0,currencyCode:contract.currency??"",AND:[query,{OR:[{ngoCreditLink:{is:null}},{ngoCreditLink:{is:{organizationId,status:"RELEASED"}}}]}]};
+  const [rows,total]=await Promise.all([tx.enterpriseBankStatementLine.findMany({where,select:{...lineSelect,ngoCreditLink:{select:{revision:true,status:true}}},orderBy:[{transactionDate:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseBankStatementLine.count({where})]);
+  return {items:rows.map(({ngoCreditLink,...line})=>({...line,attributionRevision:ngoCreditLink?.revision??0,previouslyReleased:ngoCreditLink?.status==="RELEASED"})),pagination:pagination(page,total)};
  }
  const where:Prisma.EnterpriseNgoBankCreditLinkWhereInput={organizationId,contractId,...(f.status?{status:f.status}:{}),bankLine:query};
  const [items,total,totals,filtered]=await Promise.all([tx.enterpriseNgoBankCreditLink.findMany({where,select:{id:true,status:true,revision:true,justification:true,bankLine: {select:lineSelect}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoBankCreditLink.count({where}),bankCreditTotals(tx,organizationId,contractId),tx.enterpriseBankStatementLine.aggregate({where:{organizationId,...query,ngoCreditLink:{is:{...scopeWhere(organizationId,contractId),...(f.status==="RELEASED"?{status:{in:[]}}:{})}}},_sum:{credit:true}})]);
@@ -86,7 +86,12 @@ export async function setBankCreditLink(tx:Prisma.TransactionClient,organization
  if(!line)throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",404);
  const key={organizationId,bankStatementLineId:line.id};
  const prior=await tx.enterpriseNgoBankCreditLink.findUnique({where:{organizationId_bankStatementLineId:key}});
- if(prior&&prior.contractId!==contractId)throw new EnterpriseDomainError("NGO_BANK_CREDIT_ALREADY_LINKED",409);
+ const transferring=!!prior&&prior.contractId!==contractId;
+ if(transferring){
+  if(prior.status!=="RELEASED"||input.status!=="LINKED")throw new EnterpriseDomainError("NGO_BANK_CREDIT_ALREADY_LINKED",409);
+  // Both conventions must be accessible; no reassignment of a live attribution.
+  await access(tx,organizationId,userId,prior.contractId,true);
+ }
  if((prior?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  if(!prior&&input.status!=="LINKED")throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",409);
  if(prior?.status===input.status&&prior.justification===input.justification)return {revision:prior.revision};
@@ -97,13 +102,13 @@ export async function setBankCreditLink(tx:Prisma.TransactionClient,organization
  }
  let entityId:string;
  if(prior){
-  const updated=await tx.enterpriseNgoBankCreditLink.updateMany({where:{...key,contractId,revision:input.revision},data:{status:input.status,justification:input.justification,updatedByUserId:userId,revision:{increment:1}}});
+  const updated=await tx.enterpriseNgoBankCreditLink.updateMany({where:{...key,contractId:prior.contractId,status:prior.status,revision:input.revision},data:{contractId,status:input.status,justification:input.justification,updatedByUserId:userId,revision:{increment:1}}});
   if(updated.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   entityId=prior.id;
  }else{
   const created=await tx.enterpriseNgoBankCreditLink.create({data:{...key,contractId,justification:input.justification,createdByUserId:userId},select:{id:true}});
   entityId=created.id;
  }
- await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_BANK_CREDIT_LINK_SET",entity:"EnterpriseNgoBankCreditLink",entityId,beforeJson:{status:prior?.status??null},afterJson:{contractId,bankStatementLineId:line.id,status:input.status,amount:line.credit.toFixed(6),currency:line.currencyCode,revision:input.revision+1,justification:input.justification}}});
+ await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_BANK_CREDIT_LINK_SET",entity:"EnterpriseNgoBankCreditLink",entityId,beforeJson:{contractId:prior?.contractId??null,status:prior?.status??null,revision:prior?.revision??0,justification:prior?.justification??null},afterJson:{contractId,bankStatementLineId:line.id,status:input.status,amount:line.credit.toFixed(6),currency:line.currencyCode,revision:input.revision+1,justification:input.justification,transferred:transferring}}});
  return {revision:input.revision+1};
 }

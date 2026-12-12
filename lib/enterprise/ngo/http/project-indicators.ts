@@ -1,11 +1,12 @@
 import {Prisma} from "@prisma/client";
 import {NextResponse} from "next/server";
 import {getSession} from "@/lib/auth";
+import {writeApiLog} from "@/lib/audit";
 import {prisma} from "@/lib/prisma";
 import {getRateLimitKey,rateLimit} from "@/lib/rate-limit";
 import {isSameOriginRequest} from "@/lib/request-security";
 import {enterpriseDomainErrorResponse,enterpriseValidationErrorResponse} from "@/lib/enterprise/common/http";
-import {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator} from "@/lib/enterprise/ngo/project-indicators";
+import {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator,getProjectOutputSummary,projectOutputCsv} from "@/lib/enterprise/ngo/project-indicators";
 type Params={params:Promise<{organizationId:string;projectId:string}>};
 const headers={"Cache-Control":"private, no-store"};
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers});
@@ -21,7 +22,19 @@ export async function GET(req:Request,{params}:Params){
   if(!["","ACTIVE","ARCHIVED"].includes(status))return json({error:"INVALID_INPUT"},400);
   const period=ngoIndicatorSummaryPeriodSchema.safeParse({periodStart:url.searchParams.get("summaryStart")??undefined,periodEnd:url.searchParams.get("summaryEnd")??undefined});
   if(!period.success){const res=enterpriseValidationErrorResponse(period.error,"NGO_INDICATOR_INPUT_INVALID",req);res.headers.set("Cache-Control","private, no-store");return res;}
-  try{return json(await prisma.$transaction(tx=>listProjectIndicators(tx,organizationId,session.userId,projectId,page,status,period.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));}catch(error){return failure(error,req);}
+  const format=url.searchParams.get("format")||"json",locale=url.searchParams.get("locale")||"fr";
+  if(!["json","csv"].includes(format)||!(locale==="fr"||locale==="en"))return json({error:"INVALID_INPUT"},400);
+  try{
+    if(format==="csv"){
+      const startedAt=Date.now();
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-output-export:${organizationId}:${session.userId}`),30,60000);
+      if(!limited.ok)return json({error:"Too many requests"},429);
+      const summary=await prisma.$transaction(tx=>getProjectOutputSummary(tx,organizationId,session.userId,projectId,period.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-project-output-export"}})]);
+      return new Response(projectOutputCsv(summary,locale),{headers:{...headers,"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="dtsc-project-output.csv"',"X-Content-Type-Options":"nosniff"}});
+    }
+    return json(await prisma.$transaction(tx=>listProjectIndicators(tx,organizationId,session.userId,projectId,page,status,period.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
+  }catch(error){return failure(error,req);}
 }
 export async function PATCH(req:Request,{params}:Params){
   if(!isSameOriginRequest(req))return json({error:"Forbidden"},403);

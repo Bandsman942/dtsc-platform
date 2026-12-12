@@ -6,6 +6,7 @@ import {ModuleSection} from "@/components/workspace/module-workspace";
 import {ProfessionalError,ProfessionalLoading,professionalMutation,useProfessionalCollection} from "@/components/enterprise/professional/professional-erp-ui";
 import {ProfessionalPager} from "@/components/enterprise/professional/professional-pager";
 import {toastError,toastSuccess} from "@/lib/client-toast";
+type OutputKind={kind:string;reported:number;verified:number;voided:number};
 type Indicator={id:string;reference:string;metric:string;periodStart:string;periodEnd:string;target:number;actual:number;progressPercent:number;status:"ACTIVE"|"ARCHIVED";revision:number};
 export function NgoProjectIndicatorsPanel({organizationId,projectId,locale}:{organizationId:string;projectId:string;locale:"fr"|"en"}){
   const tr=(fr:string,en:string)=>locale==="en"?en:fr;
@@ -19,8 +20,18 @@ function Indicators({endpoint,locale}:{endpoint:string;locale:"fr"|"en"}){
   const guard=useRef(false);
   const [start,setStart]=useState(""),[end,setEnd]=useState("");
   const [summaryPeriod,setSummaryPeriod]=useState({start:"",end:""});
+  const [exporting,setExporting]=useState(false);
   const params=useMemo(()=>new URLSearchParams({ngoOperation:"indicators",status,page:String(page),...(summaryPeriod.start&&summaryPeriod.end?{summaryStart:summaryPeriod.start,summaryEnd:summaryPeriod.end}:{})}),[status,page,summaryPeriod]);
-  const result=useProfessionalCollection<Indicator,{summaryPeriod:{periodStart:string|null;periodEnd:string|null}}>({endpoint,params,refreshKey});
+  const result=useProfessionalCollection<Indicator,{summaryPeriod:{periodStart:string|null;periodEnd:string|null};byKind:OutputKind[]}>({endpoint,params,refreshKey});
+  const kindLabels:Record<string,string>={AWARENESS:tr("Sensibilisation","Awareness"),TRAINING:tr("Formation","Training"),ACCOMPANIMENT:tr("Accompagnement","Accompaniment"),REFERRAL:tr("Orientation","Referral"),FOLLOW_UP:tr("Suivi","Follow-up")};
+  async function exportOutput(){
+    if(exporting)return;setExporting(true);
+    try{const query=new URLSearchParams(params);query.set("format","csv");query.set("locale",locale);
+      const response=await fetch(endpoint+"?"+query,{cache:"no-store"});
+      if(!response.ok||!response.headers.get("content-type")?.includes("text/csv"))throw new Error(tr("Export indisponible.","Export unavailable."));
+      const url=URL.createObjectURL(await response.blob());try{const link=document.createElement("a");link.href=url;link.download="dtsc-project-output.csv";document.body.appendChild(link);link.click();link.remove();}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    }catch(error){toastError(error instanceof Error?error.message:tr("Export impossible.","Unable to export."));}finally{setExporting(false);}
+  }
   function filterSummary(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(!start||!end||start>end){toastError(tr("Choisissez une période valide.","Choose a valid date range."));return;}
@@ -48,6 +59,8 @@ function Indicators({endpoint,locale}:{endpoint:string;locale:"fr"|"en"}){
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2" aria-live="polite">
         <p className="text-xs text-dtsc-muted">{result.extra.summaryPeriod?.periodStart?result.extra.summaryPeriod.periodStart+" — "+result.extra.summaryPeriod.periodEnd:tr("Tout l’historique du projet","Entire project history")}</p>
         <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">{[[tr("À vérifier","Awaiting verification"),result.metrics.reported],[tr("Vérifiées","Verified"),result.metrics.verified],[tr("Annulées","Voided"),result.metrics.voided],[tr("Dossiers distincts accompagnés","Distinct served records"),result.metrics.distinctServedProfiles]].map(([label,value])=><div key={label} className="min-w-0 rounded-xl border border-dtsc-border p-3"><p className="break-words text-xs text-dtsc-muted">{label}</p><p className="break-words font-semibold tabular-nums">{typeof value==="number"?value.toLocaleString(locale==="fr"?"fr-FR":"en-US"):"—"}</p></div>)}</div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{tr("Répartition par type d’intervention","Breakdown by intervention type")}</p><Button type="button" variant="outline" disabled={exporting||result.loading} onClick={()=>void exportOutput()}>{exporting?tr("Export…","Exporting…"):tr("Exporter le bilan CSV","Export summary CSV")}</Button></div>
+        {(result.extra.byKind??[]).map(row=><div key={row.kind} className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-2"><p className="break-words font-medium">{kindLabels[row.kind]??"—"}</p><div className="grid min-w-0 grid-cols-3 gap-2">{[[tr("À vérifier","Pending"),row.reported],[tr("Vérifiées","Verified"),row.verified],[tr("Annulées","Voided"),row.voided]].map(([label,count])=><div key={label} className="min-w-0"><p className="break-words text-xs text-dtsc-muted">{label}</p><p className="tabular-nums font-semibold">{count}</p></div>)}</div></div>)}
         <p className="text-xs text-dtsc-muted">{tr("Interventions selon leur statut actuel et leur date de réalisation. Les dossiers distincts ne représentent pas des identités uniques vérifiées ni une mesure d’impact.","Interventions by current status and occurrence date. Distinct records do not represent verified unique identities or an impact measure.")}</p>
       </div>
       <p className="text-xs text-dtsc-muted">{tr("Les résultats sont recalculés, y compris après annulation. Les périodes sont inclusives. Les dossiers sont dédupliqués par identifiant dans la période, pas par identité réelle. Ne pas additionner les périodes qui se chevauchent.","Actuals are recalculated, including after voiding. Dates are inclusive. Records are deduplicated by ID within a period, not real identity. Do not sum overlapping periods.")}</p>
