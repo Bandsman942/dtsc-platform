@@ -15,13 +15,14 @@ let read = true;
 // SQL transactions, audit records and foreign keys execute against PostgreSQL.
 const load = workflowTestLoader({
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES"].includes(moduleCode));
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS"].includes(moduleCode));
     return { canRead: read, canManage: manage };
   }},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
 });
 const { ngoTrancheCreateSchema, createFundingTranche, cancelFundingTranche, scheduledTotal, assertFundingScheduleAccess, ngoRestrictionSchema, setFundingRestriction } = load("@/lib/enterprise/ngo/funding-tranches");
 const { ngoProjectAllocationSchema, setProjectAllocation, allocatedTotal, listProjectAllocationView } = load("@/lib/enterprise/ngo/project-funding-allocations");
+const { ngoBudgetAllocationSchema, setBudgetAllocation, budgetAllocationTotal, listBudgetAllocationView } = load("@/lib/enterprise/ngo/budget-funding-allocations");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
@@ -113,6 +114,28 @@ try {
   assert.ok(["P2034","NGO_ALLOCATION_LIMIT_EXCEEDED"].includes(allocationRace.find(x=>x.status==="rejected").reason?.code));
   assert.equal((await tx(t=>allocatedTotal(t,a,ca.id))).toFixed(2),"70.00");
   await assert.rejects(prisma.enterpriseNgoProjectAllocation.create({data:{organizationId:a,contractId:ca.id,projectId:foreign.id,amount:"1",justification:"Invalid tenant",createdByUserId:user.id}}),code("P2003"));
+  const winner = await prisma.enterpriseNgoProjectAllocation.findFirstOrThrow({where:{organizationId:a,contractId:ca.id,amount:{gt:0}}});
+  const budget = await prisma.enterpriseBudget.create({data:{organizationId:a,reference:"BUD-"+seed,title:"Fixture budget",status:"ACTIVE",currency:"USD",periodStart:new Date("2027-01-01"),periodEnd:new Date("2027-12-31"),createdByUserId:user.id}});
+  const line = await prisma.enterpriseBudgetLine.create({data:{organizationId:a,budgetId:budget.id,name:"Education line",projectId:winner.projectId,plannedAmount:"50"}});
+  const line2 = await prisma.enterpriseBudgetLine.create({data:{organizationId:a,budgetId:budget.id,name:"Second line",projectId:winner.projectId,plannedAmount:"50"}});
+  const other = await prisma.enterpriseBudgetLine.create({data:{organizationId:a,budgetId:budget.id,name:"No project",plannedAmount:"50"}});
+  const budgetAllocate=(lineId,amount,revision=0)=>tx(t=>setBudgetAllocation(t,a,user.id,ca.id,ngoBudgetAllocationSchema.parse({action:"SET_BUDGET_ALLOCATION",projectId:winner.projectId,budgetLineId:lineId,amount,revision,justification:"Education financing"})));
+  await assert.rejects(budgetAllocate(other.id,"10"),code("NGO_BUDGET_LINE_INVALID"));
+  await assert.rejects(budgetAllocate(line.id,"51"),code("NGO_BUDGET_LINE_LIMIT"));
+  manage=false;await assert.rejects(budgetAllocate(line.id,"10"),code("NGO_TRANCHE_ACCESS_DENIED"));manage=true;
+  await budgetAllocate(line.id,"40");
+  await assert.rejects(budgetAllocate(line2.id,"31"),code("NGO_BUDGET_PARENT_LIMIT"));
+  await assert.rejects(allocate(winner.projectId,"39",winner.revision),code("NGO_BUDGET_ALLOCATIONS_EXIST"));
+  const budgetView=await tx(t=>listBudgetAllocationView(t,a,user.id,ca.id,winner.projectId,1,"",false));
+  assert.equal(budgetView.allocatedAmount,"40.00");assert.equal(budgetView.unallocatedAmount,"30.00");
+  await assert.rejects(budgetAllocate(line.id,"20"),code("REVISION_CONFLICT"));
+  await budgetAllocate(line.id,"0",1);
+  const budgetRace=await Promise.allSettled([budgetAllocate(line.id,"40",2),budgetAllocate(line2.id,"40")]);
+  assert.equal(budgetRace.filter(x=>x.status==="fulfilled").length,1);
+  assert.ok(["P2034","NGO_BUDGET_PARENT_LIMIT"].includes(budgetRace.find(x=>x.status==="rejected").reason?.code));
+  assert.equal((await tx(t=>budgetAllocationTotal(t,a,ca.id,winner.projectId))).toFixed(2),"40.00");
+  await assert.rejects(prisma.enterpriseNgoBudgetAllocation.create({data:{organizationId:b,contractId:ca.id,projectId:winner.projectId,budgetLineId:line.id,amount:"1",justification:"Invalid tenant",createdByUserId:user.id}}),code("P2003"));
+  assert.equal(await prisma.enterpriseBudgetCommitment.count({where:{organizationId:a}}),0);
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);
@@ -122,6 +145,9 @@ try {
 } finally {
   const where = {organizationId:{in:tenants}};
   try {
+    await prisma.enterpriseNgoBudgetAllocation.deleteMany({where});
+    await prisma.enterpriseBudgetLine.deleteMany({where});
+    await prisma.enterpriseBudget.deleteMany({where});
     await prisma.enterpriseNgoProjectAllocation.deleteMany({where});
     await prisma.enterpriseNgoFundingTranche.deleteMany({where});
     await prisma.enterpriseProject.deleteMany({where});

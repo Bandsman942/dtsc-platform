@@ -371,6 +371,28 @@ model EnterpriseNgoProjectAllocation {
   contract        EnterpriseContract @relation(fields: [organizationId, contractId], references: [organizationId, id], onDelete: Restrict)
   project         EnterpriseProject @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict)
 
+  budgetAllocations EnterpriseNgoBudgetAllocation[]
+
   @@unique([organizationId, contractId, projectId], map: "NgoProjectAllocation_contract_project_key")
   @@index([organizationId, projectId], map: "NgoProjectAllocation_project_idx")
+}
+
+model EnterpriseNgoBudgetAllocation {
+  id                String @id @default(cuid())
+  organizationId    String
+  contractId        String
+  projectId         String
+  budgetLineId      String
+  amount            Decimal @db.Decimal(18, 2)
+  justification     String
+  revision          Int @default(1)
+  createdByUserId   String
+  updatedByUserId   String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  projectAllocation EnterpriseNgoProjectAllocation @relation(fields: [organizationId, contractId, projectId], references: [organizationId, contractId, projectId], onDelete: Restrict, map: "NgoBudgetAlloc_parent_fkey")
+  budgetLine        EnterpriseBudgetLine @relation(fields: [organizationId, budgetLineId], references: [organizationId, id], onDelete: Restrict, map: "NgoBudgetAlloc_line_fkey")
+
+  @@unique([organizationId, contractId, projectId, budgetLineId], map: "NgoBudgetAlloc_scope_key")
+  @@index([organizationId, budgetLineId], map: "NgoBudgetAlloc_line_idx")
 }

@@ -1,0 +1,65 @@
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
+import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
+import { assertAllocationAccess, NGO_OPEN_PROJECT_STATUSES } from "@/lib/enterprise/ngo/project-funding-allocations";
+import { scheduleWritable } from "@/lib/enterprise/ngo/funding-tranches";
+import { isNonprofitProjectType } from "@/lib/enterprise/sector-experience";
+
+export const ngoBudgetAllocationSchema = z.object({
+  action: z.literal("SET_BUDGET_ALLOCATION"),
+  projectId: z.string().trim().min(1).max(191),
+  budgetLineId: z.string().trim().min(1).max(191),
+  amount: z.string().regex(/^(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/),
+  justification: z.string().trim().min(3).max(2000),
+  revision: z.number().int().nonnegative(),
+}).strict();
+async function assertBudgetAllocationAccess(tx: Prisma.TransactionClient, organizationId: string, userId: string, contractId: string, projectId: string, write: boolean) {
+  const { contract, canManage } = await assertAllocationAccess(tx,organizationId,userId,contractId,write);
+  const access = await resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BUDGETS"});
+  if (!access.canRead || (write && !access.canManage)) throw new EnterpriseDomainError("NGO_BUDGET_ALLOCATION_ACCESS_DENIED",403);
+  const parent = await tx.enterpriseNgoProjectAllocation.findUnique({where:{organizationId_contractId_projectId:{organizationId,contractId,projectId}},select:{amount:true,project:{select:{projectType:true,status:true,archivedAt:true,currency:true}}}});
+  if (!parent) throw new EnterpriseDomainError("NGO_BUDGET_ALLOCATION_PARENT_REQUIRED",409);
+  return { contract, parent, canManage:canManage&&access.canManage };
+}
+export async function budgetAllocationTotal(tx: Prisma.TransactionClient, organizationId: string, contractId: string, projectId: string) {
+  const sum = await tx.enterpriseNgoBudgetAllocation.aggregate({where:{organizationId,contractId,projectId},_sum:{amount:true}});
+  return sum._sum.amount??new Prisma.Decimal(0);
+}
+export async function listBudgetAllocationView(tx: Prisma.TransactionClient, organizationId: string,userId: string,contractId: string,projectId: string,page: number,search: string,candidates: boolean) {
+  const {contract,parent,canManage}=await assertBudgetAllocationAccess(tx,organizationId,userId,contractId,projectId,false);
+  const pageSize=20;
+  const pagination=(total:number)=>({page,pageSize,total,pageCount:Math.max(1,Math.ceil(total/pageSize))});
+  const scope={organizationId,contractId,projectId};
+  if(candidates){
+    const where:Prisma.EnterpriseBudgetLineWhereInput={organizationId,projectId,plannedAmount:{gt:0},budget:{organizationId,status:"ACTIVE",archivedAt:null,currency:contract.currency??""},ngoFundingAllocations:{none:scope},...(search?{OR:[{name:{contains:search,mode:"insensitive"}},{code:{contains:search,mode:"insensitive"}},{budget:{title:{contains:search,mode:"insensitive"}}}]}:{})};
+    const [items,total]=await Promise.all([tx.enterpriseBudgetLine.findMany({where,orderBy:[{name:"asc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,name:true,code:true,plannedAmount:true,budget:{select:{reference:true,title:true,status:true}}}}),tx.enterpriseBudgetLine.count({where})]);
+    return {items,pagination:pagination(total)};
+  }
+  const where:Prisma.EnterpriseNgoBudgetAllocationWhereInput={...scope,...(search?{budgetLine:{OR:[{name:{contains:search,mode:"insensitive"}},{code:{contains:search,mode:"insensitive"}}]}}:{})};
+  const [items,total,allocated]=await Promise.all([tx.enterpriseNgoBudgetAllocation.findMany({where,orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,budgetLineId:true,amount:true,revision:true,justification:true,budgetLine:{select:{name:true,code:true,plannedAmount:true,budget:{select:{reference:true,title:true,status:true}}}}}}),tx.enterpriseNgoBudgetAllocation.count({where}),budgetAllocationTotal(tx,organizationId,contractId,projectId)]);
+  return {items,pagination:pagination(total),canWrite:canManage&&scheduleWritable(contract.status)&&parent.amount.gt(0),currency:contract.currency,projectAmount:parent.amount.toFixed(2),allocatedAmount:allocated.toFixed(2),unallocatedAmount:parent.amount.minus(allocated).toFixed(2)};
+}
+export async function setBudgetAllocation(tx: Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,input:z.infer<typeof ngoBudgetAllocationSchema>){
+  const {contract,parent}=await assertBudgetAllocationAccess(tx,organizationId,userId,contractId,input.projectId,true);
+  if(!scheduleWritable(contract.status)||!["RESTRICTED","UNRESTRICTED"].includes(contract.ngoRestrictionType||"")||!contract.currency)throw new EnterpriseDomainError("NGO_TRANCHE_CONTRACT_INVALID",409);
+  const amount=new Prisma.Decimal(input.amount);
+  const line=await tx.enterpriseBudgetLine.findFirst({where:{organizationId,id:input.budgetLineId},select:{id:true,projectId:true,plannedAmount:true,budget:{select:{organizationId:true,status:true,archivedAt:true,currency:true}}}});
+  if(!line||line.projectId!==input.projectId||line.budget.organizationId!==organizationId)throw new EnterpriseDomainError("NGO_BUDGET_LINE_INVALID",409);
+  if(amount.gt(0)&&(!isNonprofitProjectType(parent.project.projectType)||parent.project.archivedAt||!NGO_OPEN_PROJECT_STATUSES.includes(parent.project.status)||line.budget.status!=="ACTIVE"||line.budget.archivedAt||line.budget.currency!==contract.currency||(parent.project.currency&&parent.project.currency!==contract.currency)))throw new EnterpriseDomainError("NGO_BUDGET_LINE_INVALID",409);
+  const key={organizationId,contractId,projectId:input.projectId,budgetLineId:line.id};
+  const existing=await tx.enterpriseNgoBudgetAllocation.findUnique({where:{organizationId_contractId_projectId_budgetLineId:key}});
+  if((existing?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+  if(!existing&&amount.eq(0))throw new EnterpriseDomainError("NGO_BUDGET_LINE_INVALID",409);
+  if(existing?.amount.eq(amount)&&existing.justification===input.justification)return {revision:existing.revision};
+  const [parentTotal,lineTotal]=await Promise.all([budgetAllocationTotal(tx,organizationId,contractId,input.projectId),tx.enterpriseNgoBudgetAllocation.aggregate({where:{organizationId,budgetLineId:line.id},_sum:{amount:true}})]);
+  const previous=existing?.amount??0;
+  if(parentTotal.minus(previous).plus(amount).gt(parent.amount))throw new EnterpriseDomainError("NGO_BUDGET_PARENT_LIMIT",409);
+  if((lineTotal._sum.amount??new Prisma.Decimal(0)).minus(previous).plus(amount).gt(line.plannedAmount))throw new EnterpriseDomainError("NGO_BUDGET_LINE_LIMIT",409);
+  if(existing){
+    const updated=await tx.enterpriseNgoBudgetAllocation.updateMany({where:{...key,revision:input.revision},data:{amount,justification:input.justification,updatedByUserId:userId,revision:{increment:1}}});
+    if(updated.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+  }else await tx.enterpriseNgoBudgetAllocation.create({data:{...key,amount,justification:input.justification,createdByUserId:userId}});
+  await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_BUDGET_ALLOCATION_SET",entity:"EnterpriseBudgetLine",entityId:line.id,beforeJson:{contractId,projectId:input.projectId,amount:existing?.amount.toFixed(2)??null},afterJson:{contractId,projectId:input.projectId,amount:amount.toFixed(2),currency:contract.currency,justification:input.justification,revision:input.revision+1}}});
+  return {revision:input.revision+1};
+}

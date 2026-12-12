@@ -101,4 +101,10 @@ for(const token of ['moduleCode: "PROJECTS_SERVICES"','total.minus(existing?.amo
 assert.ok(read("prisma/migrations/20261213000300_ngo_project_funding_allocations/migration.sql").includes('FOREIGN KEY ("organizationId","projectId")'));
 assert.ok(read("components/enterprise/professional/ngo-project-funding-allocations-panel.tsx").includes("SET_PROJECT_ALLOCATION"));
 assert.ok(!/tx\.(enterpriseFundingOperation|enterpriseTreasuryTransaction|enterpriseJournalEntry)\.(create|update)/.test(allocation));
+const budgetAllocation=read("lib/enterprise/ngo/budget-funding-allocations.ts");
+for(const token of ['moduleCode:"FINANCE_BUDGETS"','parentTotal.minus(previous).plus(amount).gt(parent.amount)','gt(line.plannedAmount)','revision:input.revision','tx.auditLog.create'])assert.ok(budgetAllocation.includes(token),token);
+assert.ok(read("prisma/migrations/20261213000400_ngo_budget_funding_allocations/migration.sql").includes("NgoBudgetAlloc_parent_fkey"));
+assert.ok(read("lib/enterprise/ngo/project-funding-allocations.ts").includes("NGO_BUDGET_ALLOCATIONS_EXIST"));
+assert.ok(read("components/enterprise/professional/ngo-budget-funding-allocations-panel.tsx").includes("SET_BUDGET_ALLOCATION"));
+assert.ok(!/tx\.(enterpriseBudgetCommitment|enterpriseFundingOperation|enterpriseTreasuryTransaction|enterpriseJournalEntry)\.(create|update)/.test(budgetAllocation));
 console.log("PASS: NGO sector experience contract");

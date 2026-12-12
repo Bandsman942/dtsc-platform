@@ -72,6 +72,7 @@ model EnterpriseBudgetLine {
   updatedAt         DateTime                     @updatedAt
   budget            EnterpriseBudget             @relation(fields: [organizationId, budgetId], references: [organizationId, id], onDelete: Cascade)
   fundingFinancialAccount EnterpriseFinancialAccount? @relation("BudgetFundingAccount", fields: [organizationId, fundingFinancialAccountId], references: [organizationId, id], onDelete: Restrict, map: "EnterpriseBudgetLine_funding_financial_account_fkey")
+  ngoFundingAllocations EnterpriseNgoBudgetAllocation[]
   commitments       EnterpriseBudgetCommitment[]
   purchases         EnterprisePurchase[]
   expenses          EnterpriseExpense[]

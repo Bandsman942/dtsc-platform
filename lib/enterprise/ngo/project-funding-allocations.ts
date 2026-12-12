@@ -51,6 +51,8 @@ export async function setProjectAllocation(tx: Prisma.TransactionClient, organiz
   if ((existing?.revision ?? 0) !== input.revision) throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   if (!existing && amount.eq(0)) throw new EnterpriseDomainError("NGO_ALLOCATION_PROJECT_INVALID",409);
   if (existing?.amount.eq(amount) && existing.justification === input.justification) return { revision: existing.revision };
+  const children = await tx.enterpriseNgoBudgetAllocation.aggregate({where:{...key},_sum:{amount:true}});
+  if ((children._sum.amount ?? new Prisma.Decimal(0)).gt(amount)) throw new EnterpriseDomainError("NGO_BUDGET_ALLOCATIONS_EXIST",409);
   const total = await allocatedTotal(tx,organizationId,contractId);
   if (total.minus(existing?.amount ?? 0).plus(amount).gt(contract.indicativeAmount)) throw new EnterpriseDomainError("NGO_ALLOCATION_LIMIT_EXCEEDED",409);
   // Serializable read/aggregate/write prevents concurrent envelope over-allocation.

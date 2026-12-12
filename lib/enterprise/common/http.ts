@@ -4,6 +4,12 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_BUDGET_ALLOCATION_ACCESS_DENIED: { fr: "Droits Contrats, Projets et Budgets requis.", en: "Contracts, Projects and Budgets permissions required." },
+  NGO_BUDGET_ALLOCATION_PARENT_REQUIRED: { fr: "Ventilez d’abord le financement au projet.", en: "Allocate the funding to the project first." },
+  NGO_BUDGET_LINE_INVALID: { fr: "Ligne budgétaire non admissible : vérifiez le projet, le statut et la devise.", en: "Ineligible budget line: check project, status and currency." },
+  NGO_BUDGET_PARENT_LIMIT: { fr: "Le montant dépasse l’enveloppe du projet.", en: "Amount exceeds the project envelope." },
+  NGO_BUDGET_LINE_LIMIT: { fr: "Le financement cumulé dépasserait le montant prévu de la ligne.", en: "Combined funding would exceed the planned line amount." },
+  NGO_BUDGET_ALLOCATIONS_EXIST: { fr: "Libérez d’abord les ventilations budgétaires concernées.", en: "Release the affected budget allocations first." },
   NGO_ALLOCATION_ACCESS_DENIED: { fr: "Accès aux ventilations refusé : droits Contrats et Projets requis.", en: "Allocation access denied: Contracts and Projects permissions required." },
   NGO_ALLOCATION_UNCLASSIFIED: { fr: "Qualifiez d'abord le financement.", en: "Classify funding first." },
   NGO_ALLOCATION_PROJECT_INVALID: { fr: "Projet non lucratif non admissible.", en: "Ineligible nonprofit project." },
