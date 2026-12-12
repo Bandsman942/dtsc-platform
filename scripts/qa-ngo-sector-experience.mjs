@@ -27,8 +27,25 @@ assert.match(read("lib/enterprise/projects-assets/projects.ts"),/sectorCode: "NG
 assert.match(read("lib/enterprise/enterprise-navigation.ts"),/sectorModuleLabel\(sectorCode/);
 assert.equal(policy.readNgoNavigationPreferences({ngoExperience:{commercialActivities:false}}),null);
 assert.deepEqual(policy.readNgoNavigationPreferences(prefs),prefs.ngoExperience);
+assert.equal(policy.readNgoOrganizationProfile(prefs),null);
+assert.equal(policy.NGO_ORGANIZATION_SUBTYPES.length,7);
+for(const subtype of policy.NGO_ORGANIZATION_SUBTYPES){
+ const profile={subtype,hasEmployees:true,managesStock:false,hasMultipleSites:true};
+ const settings={ngoExperience:{...prefs.ngoExperience,profile}};
+ assert.deepEqual(policy.readNgoOrganizationProfile(settings),profile);
+ assert.deepEqual(policy.readNgoNavigationPreferences(settings),prefs.ngoExperience);
+ assert.equal(policy.sectorNavigationVisible("NGO_ASBL","FINANCE_RECEIVABLES",settings),true);
+ assert.equal(policy.sectorNavigationVisible("NGO_ASBL","SALES_QUOTES_ORDERS",settings),false);
+ assert.equal(policy.sectorNavigationVisible("COMMERCE_RETAIL","SALES_QUOTES_ORDERS",settings),true);
+}
+assert.equal(policy.readNgoOrganizationProfile({ngoExperience:{profile:{subtype:"constructor",hasEmployees:true,managesStock:false,hasMultipleSites:true}}}),null);
+assert.equal(policy.readNgoOrganizationProfile({ngoExperience:{profile:{subtype:"HEALTH",hasEmployees:true,managesStock:false}}}),null);
 const route = read("lib/enterprise/ngo/http/navigation-preferences.ts");
 for (const marker of ['session.activeOrganizationId !== organizationId', 'access.canManage', 'sectorCode: "NGO_ASBL"', 'isSameOriginRequest(req)', 'await rateLimit', 'updatedAt: organization.updatedAt', 'tx.auditLog.create', 'Serializable', 'private, no-store']) assert.ok(route.includes(marker),marker);
+assert.ok(route.includes("...experience, ...parsed.data.preferences")&&route.includes("profile:nextProfile")&&route.includes("z.enum(NGO_ORGANIZATION_SUBTYPES)"));
+const profileUi=read("components/enterprise/professional/ngo-navigation-preferences-panel.tsx");
+for(const subtype of policy.NGO_ORGANIZATION_SUBTYPES)assert.ok(profileUi.includes(subtype+":"));
+assert.ok(profileUi.includes("profileRequired")&&profileUi.includes("JSON.stringify({ version: data.version, preferences,profile })"));
 assert.match(read("components/enterprise/enterprise-administration-module.tsx"),/organization\.sectorCode === "NGO_ASBL" \? <NgoNavigationPreferencesPanel/);
 assert.match(read("app/api/enterprise/[organizationId]/administration/route.ts"),/updatedAt: previous\.updatedAt/);
 const partyRoute = read("app/api/enterprise/[organizationId]/business-parties/route.ts");

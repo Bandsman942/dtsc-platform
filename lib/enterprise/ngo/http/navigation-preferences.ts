@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
-import { readNgoNavigationPreferences } from "@/lib/enterprise/sector-experience";
+import { NGO_ORGANIZATION_SUBTYPES, readNgoNavigationPreferences, readNgoOrganizationProfile } from "@/lib/enterprise/sector-experience";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -13,6 +13,7 @@ type Params = { params: Promise<{ organizationId: string }> };
 const schema = z.object({
   version: z.string().datetime(),
   preferences: z.object({ commercialActivities: z.boolean(), memberBenefits: z.boolean() }).strict(),
+  profile: z.object({subtype:z.enum(NGO_ORGANIZATION_SUBTYPES),hasEmployees:z.boolean(),managesStock:z.boolean(),hasMultipleSites:z.boolean()}).strict().optional(),
 }).strict();
 const noStore = { "Cache-Control": "private, no-store" };
 const respond = (body: object, status = 200) => NextResponse.json(body, { status, headers: noStore });
@@ -32,7 +33,7 @@ export async function GET(req: Request, { params }: Params) {
   if (!access.canManage) return finish(403, { error: "Forbidden" });
   const organization = await prisma.organization.findFirst({ where: whereNgo(organizationId), select: { settingsJson: true, updatedAt: true } });
   if (!organization) return finish(404, { error: "Not found" });
-  return finish(200, { version: organization.updatedAt.toISOString(), preferences: readNgoNavigationPreferences(organization.settingsJson) });
+  return finish(200, { version: organization.updatedAt.toISOString(), preferences: readNgoNavigationPreferences(organization.settingsJson), profile:readNgoOrganizationProfile(organization.settingsJson) });
 }
 
 export async function PUT(req: Request, { params }: Params) {
@@ -59,18 +60,22 @@ export async function PUT(req: Request, { params }: Params) {
       if (organization.updatedAt.toISOString() !== parsed.data.version) return { status: 409, body: { error: "Conflict" } };
       const old = organization.settingsJson;
       const settings = old && typeof old === "object" && !Array.isArray(old) ? old : {};
+      const previousExperience = settings.ngoExperience;
+      const experience = previousExperience && typeof previousExperience === "object" && !Array.isArray(previousExperience) ? previousExperience : {};
+      const nextSettings = { ...settings, ngoExperience: { ...experience, ...parsed.data.preferences, ...(parsed.data.profile ? {profile:parsed.data.profile} : {}) } };
+      const nextProfile = readNgoOrganizationProfile(nextSettings);
       const updated = await tx.organization.updateMany({
         where: { ...whereNgo(organizationId), updatedAt: organization.updatedAt },
-        data: { settingsJson: { ...settings, ngoExperience: parsed.data.preferences } },
+        data: { settingsJson: nextSettings },
       });
       if (updated.count !== 1) return { status: 409, body: { error: "Conflict" } };
       await tx.auditLog.create({ data: {
         organizationId, userId: session.userId, action: "ENTERPRISE_NGO_NAVIGATION_UPDATED", entity: "Organization", entityId: organizationId,
-        beforeJson: readNgoNavigationPreferences(old) ?? Prisma.JsonNull, afterJson: parsed.data.preferences,
+        beforeJson: {preferences:readNgoNavigationPreferences(old),profile:readNgoOrganizationProfile(old)}, afterJson: {preferences:parsed.data.preferences,profile:nextProfile},
         metadata: { organizationId, presentationOnly: true },
       } });
       const saved = await tx.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { updatedAt: true } });
-      return { status: 200, body: { version: saved.updatedAt.toISOString(), preferences: parsed.data.preferences } };
+      return { status: 200, body: { version: saved.updatedAt.toISOString(), preferences: parsed.data.preferences, profile:nextProfile } };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return finish(result.status, result.body);
   } catch (error) {

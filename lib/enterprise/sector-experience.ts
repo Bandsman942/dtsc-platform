@@ -23,6 +23,21 @@ export function sectorGroupLabel(sectorCode: string | null, group: string, local
   return fallback;
 }
 export type NgoNavigationPreferences = { commercialActivities: boolean; memberBenefits: boolean };
+export const NGO_ORGANIZATION_SUBTYPES = ["GENERAL_NONPROFIT","HUMANITARIAN","DEVELOPMENT","HEALTH","FOUNDATION","PROFESSIONAL_ASSOCIATION","FAITH_BASED_CHARITY"] as const;
+export type NgoOrganizationSubtype = typeof NGO_ORGANIZATION_SUBTYPES[number];
+export type NgoOrganizationProfile = { subtype: NgoOrganizationSubtype; hasEmployees: boolean; managesStock: boolean; hasMultipleSites: boolean };
+// These are declared operating needs, not a module provisioning or permission contract.
+export function readNgoOrganizationProfile(settings: unknown): NgoOrganizationProfile | null {
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null;
+  const experience = (settings as Record<string, unknown>).ngoExperience;
+  if (!experience || typeof experience !== "object" || Array.isArray(experience)) return null;
+  const profile = (experience as Record<string, unknown>).profile;
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) return null;
+  const p = profile as Record<string, unknown>;
+  const subtype = NGO_ORGANIZATION_SUBTYPES.find(value => value === p.subtype);
+  if (!subtype || typeof p.hasEmployees !== "boolean" || typeof p.managesStock !== "boolean" || typeof p.hasMultipleSites !== "boolean") return null;
+  return {subtype,hasEmployees:p.hasEmployees,managesStock:p.managesStock,hasMultipleSites:p.hasMultipleSites};
+}
 export function readNgoNavigationPreferences(settings: unknown): NgoNavigationPreferences | null {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null;
   const profile = (settings as Record<string, unknown>).ngoExperience;
