@@ -358,6 +358,8 @@ model EnterpriseNgoProgram {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
   projects        EnterpriseProject[]
+  admissionOffer  EnterpriseNgoAdmissionOffer?
+  beneficiaryEnrollments EnterpriseNgoProgramEnrollment[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, reference])

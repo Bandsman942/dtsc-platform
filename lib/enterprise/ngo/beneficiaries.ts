@@ -30,13 +30,16 @@ export async function listBeneficiaries(tx:Prisma.TransactionClient,organization
   const access=await assertBeneficiaryAccess(tx,organizationId,userId,"read");
   const pageSize=20;
   const where:Prisma.EnterpriseNgoBeneficiaryProfileWhereInput={organizationId,...(status?{status}:{}),...(search?{party:{code:{contains:search,mode:"insensitive"}}}:{})};
-  const [items,total,active,inactive]=await Promise.all([
+  const [items,total,active,inactive,projectEnrollments,programEnrollments,distinctRows]=await Promise.all([
     tx.enterpriseNgoBeneficiaryProfile.findMany({where,orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:beneficiarySelect}),
     tx.enterpriseNgoBeneficiaryProfile.count({where}),
     tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,status:"ACTIVE"}}),
     tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,status:"INACTIVE"}}),
+    tx.enterpriseNgoBeneficiaryEnrollment.count({where:{organizationId,status:"ACTIVE"}}),
+    tx.enterpriseNgoProgramEnrollment.count({where:{organizationId,status:"ACTIVE"}}),
+    tx.$queryRaw<{count:bigint}[]>(Prisma.sql`SELECT COUNT(*)::bigint AS count FROM (SELECT "beneficiaryId" FROM "EnterpriseNgoBeneficiaryEnrollment" WHERE "organizationId" = ${organizationId} AND "status" = 'ACTIVE' UNION SELECT "beneficiaryId" FROM "EnterpriseNgoProgramEnrollment" WHERE "organizationId" = ${organizationId} AND "status" = 'ACTIVE') AS distinct_profiles`),
   ]);
-  return {items,pagination:{page,pageSize,total,pageCount:Math.max(1,Math.ceil(total/pageSize))},metrics:{active,inactive},...access};
+  return {items,pagination:{page,pageSize,total,pageCount:Math.max(1,Math.ceil(total/pageSize))},metrics:{active,inactive,projectEnrollments,programEnrollments,distinctEnrolledProfiles:Number(distinctRows[0]?.count??0n)},...access};
 }
 export async function createBeneficiary(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof ngoBeneficiaryCreateSchema>){
   await assertBeneficiaryAccess(tx,organizationId,userId,"write");
@@ -56,7 +59,11 @@ export async function setBeneficiaryStatus(tx:Prisma.TransactionClient,organizat
   if(!existing)throw new EnterpriseDomainError("NGO_BENEFICIARY_NOT_FOUND",404);
   if(existing.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   if(existing.status===input.status)return {revision:existing.revision};
-  if(input.status==="INACTIVE"&&await tx.enterpriseNgoBeneficiaryEnrollment.count({where:{organizationId,beneficiaryId:existing.id,status:"ACTIVE"}}))throw new EnterpriseDomainError("NGO_BENEFICIARY_ACTIVE_ENROLLMENTS",409);
+  if(input.status==="INACTIVE"){
+    const scope={organizationId,beneficiaryId:existing.id,status:"ACTIVE"};
+    const [projects,programs]=await Promise.all([tx.enterpriseNgoBeneficiaryEnrollment.count({where:scope}),tx.enterpriseNgoProgramEnrollment.count({where:scope})]);
+    if(projects+programs>0)throw new EnterpriseDomainError("NGO_BENEFICIARY_ACTIVE_ENROLLMENTS",409);
+  }
   const updated=await tx.enterpriseNgoBeneficiaryProfile.updateMany({where:{organizationId,id:existing.id,revision:input.revision},data:{status:input.status,revision:{increment:1},updatedByUserId:userId}});
   if(updated.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   const party=await tx.enterpriseBusinessParty.updateMany({where:{organizationId,id:existing.businessPartyId,archivedAt:null},data:{status:input.status,revision:{increment:1},updatedByUserId:userId}});

@@ -360,6 +360,7 @@ model EnterpriseNgoBeneficiaryProfile {
 
   enrollments EnterpriseNgoBeneficiaryEnrollment[]
   accountLink EnterpriseNgoBeneficiaryAccount?
+  programEnrollments EnterpriseNgoProgramEnrollment[]
 
   @@unique([organizationId, id], map: "NgoBeneficiary_tenant_id_key")
   @@unique([organizationId, businessPartyId], map: "NgoBeneficiary_party_key")
@@ -404,7 +405,8 @@ model EnterpriseNgoBeneficiaryAccount {
 model EnterpriseNgoAdmissionOffer {
   id String @id @default(cuid())
   organizationId String
-  projectId String
+  projectId String?
+  programId String?
   isOpen Boolean @default(false)
   capacity Int
   contactPhone String
@@ -417,10 +419,12 @@ model EnterpriseNgoAdmissionOffer {
   updatedByUserId String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  project EnterpriseProject @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoAdmissionOffer_project_fkey")
+  project EnterpriseProject? @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoAdmissionOffer_project_fkey")
+  program EnterpriseNgoProgram? @relation(fields:[organizationId,programId],references:[organizationId,id],onDelete:Restrict,map:"NgoAdmissionOffer_program_fkey")
   requests EnterpriseNgoAdmissionRequest[]
   @@unique([organizationId,id],map:"NgoAdmissionOffer_tenant_key")
   @@unique([organizationId,projectId],map:"NgoAdmissionOffer_project_key")
+  @@unique([organizationId,programId],map:"NgoAdmissionOffer_program_key")
   @@index([organizationId,isOpen],map:"NgoAdmissionOffer_open_idx")
 }
 
@@ -457,4 +461,25 @@ model EnterpriseNgoAdmissionRequest {
   @@unique([organizationId,receiptDigest],map:"NgoAdmissionRequest_receipt_key")
   @@index([organizationId,status,createdAt],map:"NgoAdmissionRequest_queue_idx")
   @@index([userId,createdAt],map:"NgoAdmissionRequest_user_idx")
+}
+
+model EnterpriseNgoProgramEnrollment {
+  id String @id @default(cuid())
+  organizationId String
+  beneficiaryId String
+  programId String
+  status String @default("ACTIVE")
+  enrolledAt DateTime @default(now())
+  closedAt DateTime?
+  closureReason String?
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  beneficiary EnterpriseNgoBeneficiaryProfile @relation(fields:[organizationId,beneficiaryId],references:[organizationId,id],onDelete:Restrict,map:"NgoProgramEnrollment_beneficiary_fkey")
+  program EnterpriseNgoProgram @relation(fields:[organizationId,programId],references:[organizationId,id],onDelete:Restrict,map:"NgoProgramEnrollment_program_fkey")
+  @@unique([organizationId,beneficiaryId,programId],map:"NgoProgramEnrollment_scope_key")
+  @@index([organizationId,programId,status],map:"NgoProgramEnrollment_program_idx")
+  @@index([organizationId,beneficiaryId,status],map:"NgoProgramEnrollment_profile_idx")
 }

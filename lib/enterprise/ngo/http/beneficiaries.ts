@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { createBeneficiary,listBeneficiaries,ngoBeneficiaryCreateSchema,ngoBeneficiaryStatusSchema,setBeneficiaryStatus } from "@/lib/enterprise/ngo/beneficiaries";
+import { listProgramEnrollments,ngoProgramEnrollmentSchema,setProgramEnrollment } from "@/lib/enterprise/ngo/program-enrollments";
 import { listEnrollments,ngoEnrollmentSchema,setEnrollment } from "@/lib/enterprise/ngo/beneficiary-enrollments";
 import { admissionOfferSchema,admissionDecisionSchema,setAdmissionOffer,decideAdmission,orgAdmissions,admissionReceipt } from "@/lib/enterprise/ngo/admissions";
 import {notifyUsers} from "@/lib/notifications";
@@ -33,8 +34,13 @@ export async function GET(req:Request,{params}:Params){
       const receipt=await prisma.$transaction(tx=>admissionReceipt(tx,organizationId,session.userId,requestId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
       return new Response(new Uint8Array(receipt.bytes).buffer,{headers:{...headers,"Content-Type":"application/octet-stream","Content-Disposition":`attachment; filename="mobile-money-receipt.${receipt.mime==="image/png"?"png":"jpg"}"`,"X-Content-Type-Options":"nosniff"}});
     }
-    if(["admission-offers","admission-projects","admission-requests"].includes(view)){
+    if(["admission-offers","admission-projects","admission-programs","admission-requests"].includes(view)){
       return json(await prisma.$transaction(tx=>orgAdmissions(tx,organizationId,session.userId,page,view,search),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
+    }
+    if(view==="program-enrollments"||view==="enrollment-programs"){
+      const beneficiaryId=url.searchParams.get("beneficiaryId")?.trim()||"";
+      if(!beneficiaryId||beneficiaryId.length>191)return json({error:"NGO_BENEFICIARY_INPUT_INVALID"},400);
+      return json(await prisma.$transaction(tx=>listProgramEnrollments(tx,organizationId,session.userId,beneficiaryId,page,search,view==="enrollment-programs"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
     }
     if(view==="enrollments"||view==="enrollment-projects"){
       const beneficiaryId=url.searchParams.get("beneficiaryId")?.trim()||"";
@@ -67,6 +73,9 @@ async function mutate(req:Request,{params}:Params,changeStatus:boolean){
       const decided=await prisma.$transaction(tx=>decideAdmission(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
       await Promise.allSettled([notifyUsers({userIds:[decided.userId],type:"ENTERPRISE_IDENTITY",title:"Décision concernant votre inscription",body:decided.status==="APPROVED"?"Votre inscription a été acceptée.":"Votre demande n’a pas été acceptée. Contactez l’organisation pour toute question relative au paiement.",targetUrl:"/enterprise-links"})]);
       result={status:decided.status};
+    }else if(changeStatus&&body&&typeof body==="object"&&body.action==="SET_PROGRAM_ENROLLMENT"){
+      const parsed=ngoProgramEnrollmentSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>setProgramEnrollment(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     }else if(changeStatus&&body&&typeof body==="object"&&body.action==="SET_ENROLLMENT"){
       const parsed=ngoEnrollmentSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
       result=await prisma.$transaction(tx=>setEnrollment(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
