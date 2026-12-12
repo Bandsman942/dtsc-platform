@@ -1,6 +1,7 @@
 import {randomUUID} from "node:crypto";
 import type {Prisma} from "@prisma/client";
 import {z} from "zod";
+import {resolveEnterpriseBusinessDate} from "@/lib/enterprise/business-context";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
 
@@ -42,6 +43,10 @@ export async function setAssociationAffiliation(tx:Prisma.TransactionClient,orga
   if(existing?.status===input.status){
     if(existing.endReason===input.endReason)return {revision:existing.revision};
     throw new EnterpriseDomainError("NGO_AFFILIATION_STATE_INVALID",409);
+  }
+  if(existing&&input.kind==="MEMBER"&&input.status==="INACTIVE"){
+    const today=await resolveEnterpriseBusinessDate(tx,organizationId);
+    if(await tx.enterpriseNgoAssociationMandate.count({where:{organizationId,affiliationId:existing.id,status:"RECORDED",validUntil:{gte:new Date(today+"T00:00:00.000Z")}}}))throw new EnterpriseDomainError("NGO_MANDATE_ACTIVE",409);
   }
   let affiliationId:string;
   if(existing){

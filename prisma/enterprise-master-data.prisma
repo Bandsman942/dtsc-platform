@@ -504,6 +504,8 @@ model EnterpriseNgoAssociationAffiliation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   party EnterpriseBusinessParty @relation(fields:[organizationId,businessPartyId],references:[organizationId,id],onDelete:Restrict,map:"NgoAffiliation_party_fkey")
+  mandates EnterpriseNgoAssociationMandate[]
+  @@unique([organizationId,id],map:"NgoAffiliation_tenant_id_key")
   @@unique([organizationId,businessPartyId,kind],map:"NgoAffiliation_party_kind_key")
   @@unique([organizationId,reference],map:"NgoAffiliation_ref_key")
   @@index([organizationId,kind,status],map:"NgoAffiliation_kind_status_idx")
@@ -533,4 +535,27 @@ model EnterpriseNgoFieldIntervention {
   @@unique([organizationId, idempotencyKey], map: "NgoIntervention_idempotency_key")
   @@index([organizationId, enrollmentId, occurredOn], map: "NgoIntervention_enrollment_date_idx")
   @@index([organizationId, status, occurredOn], map: "NgoIntervention_status_date_idx")
+}
+
+model EnterpriseNgoAssociationMandate {
+  id String @id @default(cuid())
+  organizationId String
+  affiliationId String
+  reference String
+  idempotencyKey String
+  role String
+  validFrom DateTime @db.Date
+  validUntil DateTime @db.Date
+  status String @default("RECORDED")
+  revision Int @default(1)
+  createdByUserId String
+  revokedAt DateTime?
+  revokedByUserId String?
+  revokeReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  affiliation EnterpriseNgoAssociationAffiliation @relation(fields:[organizationId,affiliationId],references:[organizationId,id],onDelete:Restrict,map:"NgoMandate_affiliation_fkey")
+  @@unique([organizationId,reference],map:"NgoMandate_reference_key")
+  @@unique([organizationId,idempotencyKey],map:"NgoMandate_idempotency_key")
+  @@index([organizationId,affiliationId,status,validUntil],map:"NgoMandate_affiliation_idx")
 }

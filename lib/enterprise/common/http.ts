@@ -4,6 +4,11 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_MANDATE_MEMBER_INVALID: { fr: "Un membre statutaire actif est requis.", en: "An active statutory member is required." },
+  NGO_MANDATE_DATE_INVALID: { fr: "Vérifiez les dates du mandat et de l’affiliation.", en: "Check the mandate and affiliation dates." },
+  NGO_MANDATE_OVERLAP: { fr: "Ce membre a déjà un mandat de même fonction sur cette période.", en: "This member already has a mandate for this role during the period." },
+  NGO_MANDATE_ACTIVE: { fr: "Révoquez d’abord les mandats en cours ou à venir avant de terminer l’affiliation.", en: "Revoke current or upcoming mandates before ending the affiliation." },
+  NGO_MANDATE_NOT_FOUND: { fr: "Mandat introuvable.", en: "Mandate not found." },
   NGO_INTERVENTION_ENROLLMENT_INVALID: { fr: "Inscription ou projet non admissible pour cette intervention.", en: "Enrollment or project ineligible for this intervention." },
   NGO_INTERVENTION_DATE_INVALID: { fr: "La date doit être comprise entre l’inscription et la date métier actuelle.", en: "Date must be between enrollment and the current business date." },
   NGO_INTERVENTION_NOT_FOUND: { fr: "Intervention introuvable.", en: "Intervention not found." },

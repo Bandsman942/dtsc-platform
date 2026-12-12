@@ -159,4 +159,10 @@ assert.ok(read("prisma/migrations/20261213001000_ngo_field_interventions/migrati
 assert.ok(read("components/enterprise/professional/ngo-field-interventions-panel.tsx").includes("does not measure impact"));
 assert.ok(beneficiaryService.includes("distinctServedProfiles"));
 assert.ok(!/tx\.(enterpriseStockMovement|enterpriseTreasuryTransaction|enterpriseJournalEntry)\.(create|update)/.test(fieldIntervention));
+const mandate=read("lib/enterprise/ngo/association-mandates.ts");
+for(const token of ["assertAssociationAccess","NGO_MANDATE_OVERLAP","organizationId_idempotencyKey","formatEnterpriseBusinessDate","tx.auditLog.create"])assert.ok(mandate.includes(token),token);
+assert.ok(read("prisma/migrations/20261213001100_ngo_association_mandates/migration.sql").includes("NgoMandate_affiliation_fkey"));
+assert.ok(read("lib/enterprise/ngo/association-roster.ts").includes("NGO_MANDATE_ACTIVE"));
+assert.ok(read("components/enterprise/professional/ngo-association-mandates-panel.tsx").includes("No automatic DTSC permissions"));
+assert.ok(!/tx\.(enterpriseEmployee|organizationMember|enterpriseFundingOperation)\.(create|update)/.test(mandate));
 console.log("PASS: NGO sector experience contract");
