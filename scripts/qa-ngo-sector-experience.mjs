@@ -191,4 +191,9 @@ for(const token of ['moduleCode:"FINANCE_BANK"',"NGO_BANK_CREDIT_ALREADY_LINKED"
 assert.ok(read("prisma/migrations/20261213001600_ngo_bank_credit_links/migration.sql").includes("NgoCredit_bank_line_fkey"));
 assert.ok(read("components/enterprise/professional/ngo-bank-credit-links-panel.tsx").includes("creates no receipt"));
 assert.ok(!/tx\.(enterpriseTreasuryTransaction|enterpriseFundingOperation|enterpriseJournalEntry|enterpriseBankStatementLine)\.(create|update)/.test(creditService));
+assert.ok(read("lib/enterprise/ngo/programs.ts").includes("NGO_PROGRAM_DEPENDENCIES_ACTIVE"));
+assert.ok(read("lib/enterprise/ngo/program-enrollments.ts").includes("NGO_PROGRAM_CLOSED"));
+assert.ok(read("lib/enterprise/ngo/admissions.ts").includes('{program:{status:"ACTIVE"}}'));
+assert.ok(read("prisma/migrations/20261213001700_ngo_program_lifecycle/migration.sql").includes("NgoProgram_lifecycle_check"));
+assert.ok(read("components/enterprise/professional/ngo-program-panel.tsx").includes("Edit / close"));
 console.log("PASS: NGO sector experience contract");

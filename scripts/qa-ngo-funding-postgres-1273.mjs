@@ -37,6 +37,7 @@ const {ngoIndicatorSchema,listProjectIndicators,setProjectIndicator}=load("@/lib
 const {groupCreateSchema,groupStatusSchema,groupMembershipSchema,createBeneficiaryGroup,setBeneficiaryGroupStatus,setGroupMembership,listBeneficiaryGroups,listGroupMemberships}=load("@/lib/enterprise/ngo/beneficiary-groups");
 const {volunteerAssignmentSchema,listVolunteerAssignments,setVolunteerAssignment}=load("@/lib/enterprise/ngo/volunteer-assignments");
 const {ngoBankCreditSchema,listBankCreditLinks,setBankCreditLink,bankCreditTotals}=load("@/lib/enterprise/ngo/bank-credit-links");
+const {ngoProgramUpdateSchema,updateNgoProgram,assertNgoProgramReference}=load("@/lib/enterprise/ngo/programs");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
@@ -402,6 +403,19 @@ try {
   assert.equal(await prisma.enterpriseEmployee.count({where:{organizationId:a}}),0);
   assert.equal(await prisma.organizationMember.count({where:{organizationId:a}}),0);
   await assert.rejects(prisma.enterpriseNgoAssociationAffiliation.create({data:{organizationId:b,businessPartyId:memberParty.id,kind:"MEMBER",reference:"MEM-"+seed,createdByUserId:user.id}}),code("P2003"));
+  const emptyProgram=await prisma.enterpriseNgoProgram.create({data:{organizationId:a,reference:"PGM-EMPTY-"+seed,name:"Empty program",createdByUserId:user.id}});
+  const programUpdate={action:"UPDATE_PROGRAM",programId:emptyProgram.id,revision:1,name:"Closed program",description:null,status:"CLOSED"};
+  const updateProgram=(input,org=a)=>tx(t=>updateNgoProgram(t,org,user.id,ngoProgramUpdateSchema.parse(input)));
+  await assert.rejects(updateProgram(programUpdate,b),code("NGO_PROGRAM_NOT_FOUND"));
+  await assert.rejects(updateProgram({...programUpdate,programId:program.id}),code("NGO_PROGRAM_DEPENDENCIES_ACTIVE"));
+  manage=false;await assert.rejects(updateProgram(programUpdate),code("NGO_PROGRAM_ACCESS_DENIED"));manage=true;
+  await updateProgram(programUpdate);
+  await assert.rejects(tx(t=>assertNgoProgramReference(t,a,emptyProgram.id)),code("NGO_PROGRAM_CLOSED"));
+  await assert.rejects(tx(t=>setProgramEnrollment(t,a,user.id,{...programInput,programId:emptyProgram.id})),code("NGO_PROGRAM_CLOSED"));
+  await assert.rejects(tx(t=>setAdmissionOffer(t,a,user.id,admissionOfferSchema.parse({...programConfig,programId:emptyProgram.id}))),code("NGO_PROGRAM_CLOSED"));
+  await assert.rejects(updateProgram(programUpdate),code("REVISION_CONFLICT"));
+  await updateProgram({...programUpdate,revision:2,status:"ACTIVE"});
+  await tx(t=>assertNgoProgramReference(t,a,emptyProgram.id));
   const chart=await prisma.enterpriseChartOfAccounts.create({data:{organizationId:a,code:"BANK-"+seed,nameFr:"Banque test",nameEn:"Test bank",createdByUserId:user.id}});
   const ledger=await prisma.enterpriseLedgerAccount.create({data:{organizationId:a,chartId:chart.id,code:"BANK-"+seed,nameFr:"Banque",nameEn:"Bank",accountType:"ASSET"}});
   const bank=await prisma.enterpriseFinancialAccount.create({data:{organizationId:a,code:"BANK-"+seed,name:"Bank fixture",accountType:"BANK",currencyCode:"USD",ledgerAccountId:ledger.id}});

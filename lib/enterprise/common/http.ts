@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_PROGRAM_CLOSED: {fr:"Ce programme est clôturé. Réactivez-le avant une nouvelle inscription ou affectation.",en:"This program is closed. Reopen it before a new enrollment or assignment."},
+  NGO_PROGRAM_DEPENDENCIES_ACTIVE: {fr:"Clôturez les projets, inscriptions et offres actives puis traitez les demandes en attente avant le programme.",en:"Close active projects, enrollments and offers and resolve pending requests before closing the program."},
   NGO_BANK_CREDIT_ACCESS_DENIED: { fr: "Droits Contrats et Banque requis.", en: "Contracts and Bank permissions required." },
   NGO_BANK_CREDIT_INVALID: { fr: "Crédit bancaire ou convention non admissible. Vérifiez montant, devise, statut et qualification.", en: "Ineligible credit or agreement. Check amount, currency, status and classification." },
   NGO_BANK_CREDIT_ALREADY_LINKED: { fr: "Cette ligne possède déjà un rattachement à une autre convention.", en: "This line already has an attribution to another agreement." },

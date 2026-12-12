@@ -360,6 +360,9 @@ model EnterpriseNgoProgram {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
   projects        EnterpriseProject[]
+  status          String @default("ACTIVE")
+  revision        Int @default(1)
+  updatedByUserId String?
   admissionOffer  EnterpriseNgoAdmissionOffer?
   beneficiaryEnrollments EnterpriseNgoProgramEnrollment[]
 

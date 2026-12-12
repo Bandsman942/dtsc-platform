@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { assertNgoProgramReference, assertNgoProgramAccess } from "@/lib/enterprise/ngo/programs";
 import { isNonprofitProjectType } from "@/lib/enterprise/sector-experience";
 import type { z } from "zod";
@@ -124,7 +125,7 @@ export async function createEnterpriseProject(
       metadataJson: { ...(input.contractId && !input.businessPartyId && businessPartyId ? { businessPartyDerivedFromContract: true } : {}), ...(input.programId ? { programId: input.programId } : {}) },
     });
     return project;
-  });
+  }, input.programId ? {isolationLevel:Prisma.TransactionIsolationLevel.Serializable}:undefined);
 }
 
 export async function createEnterpriseProjectMilestone(

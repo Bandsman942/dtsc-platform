@@ -23,7 +23,7 @@ export const admissionPaymentReviewSchema=z.object({action:z.literal("REVIEW_ADM
 export const admissionDecisionSchema=z.object({action:z.literal("DECIDE_ADMISSION"),requestId:id,revision:z.number().int().positive(),decision:z.enum(["APPROVE","REJECT"]),paymentVerified:z.boolean(),reason:z.enum(["NO_CAPACITY","NOT_ELIGIBLE","PAYMENT_NOT_VERIFIED","OTHER"]).nullable()}).strict().superRefine((v,ctx)=>{
   if(v.decision==="REJECT"?(!v.reason||v.paymentVerified):v.reason!==null)ctx.addIssue({code:z.ZodIssueCode.custom,path:["reason"],message:"NGO_ADMISSION_DECISION_INVALID"});
 });
-const projectSelect={id:true,reference:true,name:true,status:true,archivedAt:true,projectType:true,program:{select:{reference:true,name:true}}} satisfies Prisma.EnterpriseProjectSelect;
+const projectSelect={id:true,reference:true,name:true,status:true,archivedAt:true,projectType:true,program:{select:{reference:true,name:true,status:true}}} satisfies Prisma.EnterpriseProjectSelect;
 const offerSelect={id:true,projectId:true,programId:true,isOpen:true,capacity:true,contactPhone:true,feeAmount:true,currency:true,mobileProvider:true,mobileNumber:true,recipientName:true,revision:true,project:{select:projectSelect},program:{select:{id:true,reference:true,name:true}}} satisfies Prisma.EnterpriseNgoAdmissionOfferSelect;
 const requestSelect={id:true,status:true,revision:true,createdAt:true,feeAmount:true,currency:true,mobileProvider:true,mobileNumber:true,recipientName:true,transactionReference:true,receiptDigest:true,contactConfirmedAt:true,paymentVerifiedAt:true,decisionReason:true,decidedAt:true,offer:{select:{project:{select:{id:true,name:true,reference:true,program:{select:{name:true,reference:true}}}},program:{select:{id:true,name:true,reference:true}}}}} satisfies Prisma.EnterpriseNgoAdmissionRequestSelect;
 const pageSize=20;
@@ -44,7 +44,7 @@ async function financeAccess(tx:Prisma.TransactionClient,organizationId:string,u
 }
 async function eligibleProject(tx:Prisma.TransactionClient,organizationId:string,projectId:string){
   const p=await tx.enterpriseProject.findFirst({where:{organizationId,id:projectId,archivedAt:null},select:projectSelect});
-  if(!p||!isNonprofitProjectType(p.projectType)||!admissionOpenStatuses.includes(p.status))throw new EnterpriseDomainError("NGO_ENROLLMENT_PROJECT_INVALID",409);
+  if(!p||!isNonprofitProjectType(p.projectType)||!admissionOpenStatuses.includes(p.status)||p.program?.status==="CLOSED")throw new EnterpriseDomainError("NGO_ENROLLMENT_PROJECT_INVALID",409);
   return p;
 }
 type Target={projectId:string|null;programId:string|null};
@@ -82,7 +82,7 @@ export async function setAdmissionOffer(tx:Prisma.TransactionClient,organization
 }
 export async function discoverAdmissionOffers(tx:Prisma.TransactionClient,userId:string,code:string,page:number){
   const org=await admissionOrganization(tx,code);
-  const where:Prisma.EnterpriseNgoAdmissionOfferWhereInput={organizationId:org.id,isOpen:true,OR:[{project:{archivedAt:null,projectType:{in:[...NONPROFIT_PROJECT_TYPES]},status:{in:admissionOpenStatuses}}},{program:{isNot:null}}]};
+  const where:Prisma.EnterpriseNgoAdmissionOfferWhereInput={organizationId:org.id,isOpen:true,OR:[{project:{archivedAt:null,projectType:{in:[...NONPROFIT_PROJECT_TYPES]},status:{in:admissionOpenStatuses},OR:[{programId:null},{program:{status:"ACTIVE"}}]}},{program:{status:"ACTIVE"}}]};
   const [rows,total]=await Promise.all([tx.enterpriseNgoAdmissionOffer.findMany({where,select:offerSelect,orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),tx.enterpriseNgoAdmissionOffer.count({where})]);
   const items=await Promise.all(rows.map(async row=>{
     const active=await targetCount(tx,org.id,row);
@@ -120,12 +120,12 @@ export async function myAdmissions(tx:Prisma.TransactionClient,userId:string,pag
 export async function orgAdmissions(tx:Prisma.TransactionClient,organizationId:string,userId:string,page:number,view:string,search:string){
   const access=await assertBeneficiaryAccess(tx,organizationId,userId,"read");
   if(view==="admission-programs"){
-    const where:Prisma.EnterpriseNgoProgramWhereInput={organizationId,admissionOffer:{is:null},...(search?{OR:[{name:{contains:search,mode:"insensitive"}},{reference:{contains:search,mode:"insensitive"}}]}:{})};
+    const where:Prisma.EnterpriseNgoProgramWhereInput={organizationId,status:"ACTIVE",admissionOffer:{is:null},...(search?{OR:[{name:{contains:search,mode:"insensitive"}},{reference:{contains:search,mode:"insensitive"}}]}:{})};
     const [items,total]=await Promise.all([tx.enterpriseNgoProgram.findMany({where,select:{id:true,reference:true,name:true},orderBy:[{name:"asc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),tx.enterpriseNgoProgram.count({where})]);
     return {items,pagination:pagination(page,total),...access};
   }
   if(view==="admission-projects"){
-    const where:Prisma.EnterpriseProjectWhereInput={organizationId,archivedAt:null,projectType:{in:[...NONPROFIT_PROJECT_TYPES]},status:{in:admissionOpenStatuses},ngoAdmissionOffer:{is:null},...(search?{OR:[{name:{contains:search,mode:"insensitive"}},{reference:{contains:search,mode:"insensitive"}}]}:{})};
+    const where:Prisma.EnterpriseProjectWhereInput={organizationId,archivedAt:null,projectType:{in:[...NONPROFIT_PROJECT_TYPES]},status:{in:admissionOpenStatuses},ngoAdmissionOffer:{is:null},AND:[{OR:[{programId:null},{program:{status:"ACTIVE"}}]}],...(search?{OR:[{name:{contains:search,mode:"insensitive"}},{reference:{contains:search,mode:"insensitive"}}]}:{})};
     const [items,total]=await Promise.all([tx.enterpriseProject.findMany({where,select:projectSelect,orderBy:[{name:"asc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),tx.enterpriseProject.count({where})]);
     return {items,pagination:pagination(page,total),...access};
   }

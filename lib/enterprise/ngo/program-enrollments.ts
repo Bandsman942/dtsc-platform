@@ -4,9 +4,10 @@ import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {assertBeneficiaryAccess} from "@/lib/enterprise/ngo/beneficiaries";
 const id=z.string().trim().min(1).max(191);
 export const ngoProgramEnrollmentSchema=z.object({action:z.literal("SET_PROGRAM_ENROLLMENT"),beneficiaryId:id,programId:id,revision:z.number().int().nonnegative(),status:z.enum(["ACTIVE","CLOSED"]),closureReason:z.enum(["COMPLETED","WITHDRAWN","PROGRAM_CLOSED","OTHER"]).nullable()}).strict().superRefine((v,ctx)=>{if(v.status==="CLOSED"?!v.closureReason:v.closureReason!==null)ctx.addIssue({code:z.ZodIssueCode.custom,path:["closureReason"],message:"NGO_ENROLLMENT_REASON_INVALID"});});
-export async function eligibleProgram(tx:Prisma.TransactionClient,organizationId:string,programId:string){
-  const program=await tx.enterpriseNgoProgram.findFirst({where:{organizationId,id:programId},select:{id:true,reference:true,name:true}});
+export async function eligibleProgram(tx:Prisma.TransactionClient,organizationId:string,programId:string,requireActive=true){
+  const program=await tx.enterpriseNgoProgram.findFirst({where:{organizationId,id:programId},select:{id:true,reference:true,name:true,status:true}});
   if(!program)throw new EnterpriseDomainError("NGO_PROGRAM_NOT_FOUND",404);
+  if(requireActive&&program.status!=="ACTIVE")throw new EnterpriseDomainError("NGO_PROGRAM_CLOSED",409);
   return program;
 }
 async function beneficiaryRecord(tx:Prisma.TransactionClient,organizationId:string,beneficiaryId:string){
@@ -21,7 +22,7 @@ export async function listProgramEnrollments(tx:Prisma.TransactionClient,organiz
   const pagination=(total:number)=>({page,pageSize,total,pageCount:Math.max(1,Math.ceil(total/pageSize))});
   const query:Prisma.EnterpriseNgoProgramWhereInput=search?{OR:[{name:{contains:search,mode:"insensitive"}},{reference:{contains:search,mode:"insensitive"}}]}:{};
   if(candidates){
-    const where:Prisma.EnterpriseNgoProgramWhereInput={organizationId,beneficiaryEnrollments:{none:scope},...query};
+    const where:Prisma.EnterpriseNgoProgramWhereInput={organizationId,status:"ACTIVE",beneficiaryEnrollments:{none:scope},...query};
     const [items,total]=await Promise.all([tx.enterpriseNgoProgram.findMany({where,orderBy:[{name:"asc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,reference:true,name:true}}),tx.enterpriseNgoProgram.count({where})]);
     return {items,pagination:pagination(total)};
   }
@@ -35,7 +36,7 @@ export async function listProgramEnrollments(tx:Prisma.TransactionClient,organiz
 export async function setProgramEnrollment(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof ngoProgramEnrollmentSchema>){
   await assertBeneficiaryAccess(tx,organizationId,userId,input.revision===0?"write":"manage");
   const profile=await beneficiaryRecord(tx,organizationId,input.beneficiaryId);
-  const program=await eligibleProgram(tx,organizationId,input.programId);
+  const program=await eligibleProgram(tx,organizationId,input.programId,input.status==="ACTIVE");
   const key={organizationId,beneficiaryId:profile.id,programId:program.id};
   const existing=await tx.enterpriseNgoProgramEnrollment.findUnique({where:{organizationId_beneficiaryId_programId:key}});
   if((existing?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
