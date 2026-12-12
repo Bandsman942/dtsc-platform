@@ -394,6 +394,7 @@ model EnterpriseNgoBudgetAllocation {
   projectAllocation EnterpriseNgoProjectAllocation @relation(fields: [organizationId, contractId, projectId], references: [organizationId, contractId, projectId], onDelete: Restrict, map: "NgoBudgetAlloc_parent_fkey")
   budgetLine        EnterpriseBudgetLine @relation(fields: [organizationId, budgetLineId], references: [organizationId, id], onDelete: Restrict, map: "NgoBudgetAlloc_line_fkey")
 
+  expenseAttributions EnterpriseNgoExpenseAttribution[]
   @@unique([organizationId, contractId, projectId, budgetLineId], map: "NgoBudgetAlloc_scope_key")
   @@index([organizationId, budgetLineId], map: "NgoBudgetAlloc_line_idx")
 }
@@ -417,4 +418,26 @@ model EnterpriseNgoBankCreditLink {
   @@unique([organizationId,bankStatementLineId],map:"NgoCredit_bank_line_key")
   @@index([organizationId,contractId,status],map:"NgoCredit_contract_idx")
   @@index([organizationId,membershipDueId,status],map:"NgoCredit_due_idx")
+}
+
+model EnterpriseNgoExpenseAttribution {
+  id String @id @default(cuid())
+  organizationId String
+  contractId String
+  projectId String
+  budgetLineId String
+  expenseId String
+  amount Decimal @db.Decimal(18,2)
+  currencyCode String
+  status String @default("LINKED")
+  justification String
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  allocation EnterpriseNgoBudgetAllocation @relation(fields:[organizationId,contractId,projectId,budgetLineId],references:[organizationId,contractId,projectId,budgetLineId],onDelete:Restrict,map:"NgoExpenseAttr_alloc_fkey")
+  expense EnterpriseExpense @relation(fields:[organizationId,expenseId],references:[organizationId,id],onDelete:Restrict,map:"NgoExpenseAttr_expense_fkey")
+  @@unique([organizationId,expenseId],map:"NgoExpenseAttr_expense_key")
+  @@index([organizationId,contractId,projectId,budgetLineId,status],map:"NgoExpenseAttr_scope_idx")
 }

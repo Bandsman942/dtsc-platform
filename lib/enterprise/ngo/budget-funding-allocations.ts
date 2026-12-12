@@ -15,7 +15,7 @@ export const ngoBudgetAllocationSchema = z.object({
   justification: z.string().trim().min(3).max(2000),
   revision: z.number().int().nonnegative(),
 }).strict();
-async function assertBudgetAllocationAccess(tx: Prisma.TransactionClient, organizationId: string, userId: string, contractId: string, projectId: string, write: boolean) {
+export async function assertBudgetAllocationAccess(tx: Prisma.TransactionClient, organizationId: string, userId: string, contractId: string, projectId: string, write: boolean) {
   const { contract, canManage } = await assertAllocationAccess(tx,organizationId,userId,contractId,write);
   const access = await resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BUDGETS"});
   if (!access.canRead || (write && !access.canManage)) throw new EnterpriseDomainError("NGO_BUDGET_ALLOCATION_ACCESS_DENIED",403);
@@ -76,6 +76,8 @@ export async function setBudgetAllocation(tx: Prisma.TransactionClient,organizat
   if((existing?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   if(!existing&&amount.eq(0))throw new EnterpriseDomainError("NGO_BUDGET_LINE_INVALID",409);
   if(existing?.amount.eq(amount)&&existing.justification===input.justification)return {revision:existing.revision};
+  const attributed=await tx.enterpriseNgoExpenseAttribution.aggregate({where:{...key,status:"LINKED"},_sum:{amount:true}});
+  if((attributed._sum.amount??new Prisma.Decimal(0)).gt(amount))throw new EnterpriseDomainError("NGO_EXPENSE_ATTRIBUTIONS_EXIST",409);
   const [parentTotal,lineTotal]=await Promise.all([budgetAllocationTotal(tx,organizationId,contractId,input.projectId),tx.enterpriseNgoBudgetAllocation.aggregate({where:{organizationId,budgetLineId:line.id},_sum:{amount:true}})]);
   const previous=existing?.amount??0;
   if(parentTotal.minus(previous).plus(amount).gt(parent.amount))throw new EnterpriseDomainError("NGO_BUDGET_PARENT_LIMIT",409);

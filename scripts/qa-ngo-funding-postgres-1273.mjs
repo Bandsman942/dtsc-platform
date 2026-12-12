@@ -26,6 +26,7 @@ const load = workflowTestLoader({
 const { ngoTrancheCreateSchema, createFundingTranche, cancelFundingTranche, scheduledTotal, assertFundingScheduleAccess, ngoRestrictionSchema, setFundingRestriction } = load("@/lib/enterprise/ngo/funding-tranches");
 const { ngoProjectAllocationSchema, setProjectAllocation, allocatedTotal, listProjectAllocationView } = load("@/lib/enterprise/ngo/project-funding-allocations");
 const { ngoBudgetAllocationSchema, setBudgetAllocation, budgetAllocationTotal, listBudgetAllocationView } = load("@/lib/enterprise/ngo/budget-funding-allocations");
+const {expenseAttributionSchema,listExpenseAttributions,setExpenseAttribution}=load("@/lib/enterprise/ngo/expense-attributions");
 const { ngoBeneficiaryCreateSchema,createBeneficiary,listBeneficiaries,setBeneficiaryStatus }=load("@/lib/enterprise/ngo/beneficiaries");
 const { ngoEnrollmentSchema,listEnrollments,setEnrollment }=load("@/lib/enterprise/ngo/beneficiary-enrollments");
 const {admissionOfferSchema,admissionApplySchema,admissionDecisionSchema,admissionPaymentReviewSchema,setAdmissionOffer,applyAdmission,decideAdmission,reviewAdmissionPayment,discoverAdmissionOffers,myAdmissions,admissionReceipt}=load("@/lib/enterprise/ngo/admissions");
@@ -172,12 +173,33 @@ try {
   try{
     const position=(await positionView()).position;
     assert.equal(position.remainingCommitments,"25.00");assert.equal(position.approvedExpenses,"20.00");assert.equal(position.exposure,"45.00");assert.equal(position.budgetAvailable,"5.00");assert.equal(position.allocationCoverageGap,"5.00");assert.equal(position.unallocatedPlan,"10.00");
+    const attrInput={action:"SET_EXPENSE_ATTRIBUTION",projectId:winner.projectId,budgetLineId:allocatedLine.budgetLineId,expenseId:expenseFixture.id,status:"LINKED",revision:0,justification:"Approved analytical allocation"};
+    const attribute=(input,org=a)=>tx(t=>setExpenseAttribution(t,org,user.id,ca.id,expenseAttributionSchema.parse(input)));
+    const attrView=(candidates=false)=>tx(t=>listExpenseAttributions(t,a,user.id,ca.id,winner.projectId,allocatedLine.budgetLineId,1,"",candidates));
+    assert.ok((await attrView(true)).items.some(x=>x.id===expenseFixture.id));
+    financeManage=false;await assert.rejects(attrView(),code("NGO_EXPENSE_ATTRIBUTION_ACCESS_DENIED"));financeManage=true;
+    await attribute(attrInput);
+    assert.equal((await attrView()).attributedAmount,"20.00");
+    assert.equal((await attrView()).remainingAmount,"20.00");
+    await assert.rejects(attribute(attrInput),code("REVISION_CONFLICT"));
+    await assert.rejects(budgetAllocate(allocatedLine.budgetLineId,"19",allocatedLine.revision),code("NGO_EXPENSE_ATTRIBUTIONS_EXIST"));
+    assert.equal((await attrView(true)).items.length,0);
+    await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{currency:"CDF"}});
+    assert.equal((await attrView()).items[0].sourceChanged,true);
+    await attribute({...attrInput,status:"RELEASED",revision:1});
+    assert.equal((await attrView()).attributedAmount,"0.00");
+    await assert.rejects(attribute({...attrInput,revision:2}),code("NGO_EXPENSE_ATTRIBUTION_INVALID"));
+    await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{currency:"USD"}});
+    await attribute({...attrInput,revision:2});
+    assert.equal((await attrView()).attributedAmount,"20.00");
+    await attribute({...attrInput,status:"RELEASED",revision:3});
     await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{currency:"CDF"}});
     const mixedPosition=await positionView();assert.equal(mixedPosition.position,null);assert.equal(mixedPosition.positionUnavailable,"CURRENCY_MISMATCH");
     await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{currency:"USD",status:"DRAFT"}});
     assert.equal((await positionView()).position.approvedExpenses,"0.00");
     deniedReadModule="FINANCE_BUDGETS";await assert.rejects(positionView(),code("NGO_BUDGET_ALLOCATION_ACCESS_DENIED"));deniedReadModule=null;
   }finally{
+    await prisma.enterpriseNgoExpenseAttribution.deleteMany({where:{organizationId:a,expenseId:expenseFixture.id}});
     await prisma.enterpriseExpense.delete({where:{id:expenseFixture.id}});
     await prisma.enterpriseBudgetCommitment.delete({where:{id:commitmentFixture.id}});
   }
@@ -744,6 +766,7 @@ try {
 } finally {
   const where = {organizationId:{in:tenants}};
   try {
+    await prisma.enterpriseNgoExpenseAttribution.deleteMany({where});
     await prisma.enterpriseExpense.deleteMany({where});
     await prisma.enterpriseBudgetCommitment.deleteMany({where});
     await prisma.enterpriseNgoBudgetAllocation.deleteMany({where});

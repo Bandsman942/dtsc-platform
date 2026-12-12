@@ -6,6 +6,7 @@ import { writeApiLog } from "@/lib/audit";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { assertFundingScheduleAccess, cancelFundingTranche, createFundingTranche, ngoTrancheCancelSchema, ngoTrancheCreateSchema, scheduledTotal, scheduleWritable, ngoRestrictionSchema, setFundingRestriction } from "@/lib/enterprise/ngo/funding-tranches";
 import { listProjectAllocationView, ngoProjectAllocationSchema, setProjectAllocation } from "@/lib/enterprise/ngo/project-funding-allocations";
+import {expenseAttributionSchema,listExpenseAttributions,setExpenseAttribution} from "@/lib/enterprise/ngo/expense-attributions";
 import { listBudgetAllocationView, ngoBudgetAllocationSchema, setBudgetAllocation } from "@/lib/enterprise/ngo/budget-funding-allocations";
 import {fundingAgreementSummary,fundingSummaryCsv,listBankCreditLinks,ngoBankCreditSchema,ngoBankCreditFilterSchema,setBankCreditLink} from "@/lib/enterprise/ngo/bank-credit-links";
 import { prisma } from "@/lib/prisma";
@@ -52,6 +53,15 @@ export async function GET(req: Request, { params }: Params) {
       const filter=ngoBankCreditFilterSchema.safeParse({status:url.searchParams.get("linkStatus")||"",from:url.searchParams.get("from")??undefined,to:url.searchParams.get("to")??undefined});
       if(!filter.success)return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
       return NextResponse.json(await prisma.$transaction(tx=>listBankCreditLinks(tx,organizationId,session.userId,contractId,page,search,view==="bank-credit-candidates",filter.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}),{headers});
+    }
+    if(view==="expense-attributions"||view==="expense-attribution-candidates"){
+      const projectId=url.searchParams.get("projectId")?.trim()||"",budgetLineId=url.searchParams.get("budgetLineId")?.trim()||"",search=url.searchParams.get("search")?.trim()||"";
+      if(!projectId||projectId.length>191||!budgetLineId||budgetLineId.length>191||search.length>120)return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-expense-attributions:${session.userId}:${organizationId}`),120,60000);
+      if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
+      const result=await prisma.$transaction(tx=>listExpenseAttributions(tx,organizationId,session.userId,contractId,projectId,budgetLineId,page,search,view==="expense-attribution-candidates"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,contractId,domain:"ngo-expense-attributions"}})]);
+      return NextResponse.json(result,{headers});
     }
     if (view === "budget-allocations" || view === "allocation-budget-lines") {
       const search=url.searchParams.get("search")?.trim()||"";
@@ -100,7 +110,10 @@ async function mutate(req: Request, params: Params["params"], cancel: boolean) {
   const body = await req.json().catch(() => null);
   try {
     let result;
-    if(cancel&&body&&typeof body==="object"&&body.action==="SET_BANK_CREDIT_LINK"){
+    if(cancel&&body&&typeof body==="object"&&body.action==="SET_EXPENSE_ATTRIBUTION"){
+      const parsed=expenseAttributionSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ALLOCATION_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>setExpenseAttribution(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(cancel&&body&&typeof body==="object"&&body.action==="SET_BANK_CREDIT_LINK"){
       const parsed=ngoBankCreditSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BANK_CREDIT_INVALID",req);
       result=await prisma.$transaction(tx=>setBankCreditLink(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     }else if(cancel&&body&&typeof body==="object"&&body.action==="SET_BUDGET_ALLOCATION"){
