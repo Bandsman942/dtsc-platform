@@ -196,6 +196,7 @@ model EnterpriseContract {
   salesOrders           EnterpriseSalesOrder[]
   projects              EnterpriseProject[]
   ngoFundingTranches    EnterpriseNgoFundingTranche[]
+  ngoBankCreditLinks    EnterpriseNgoBankCreditLink[]
   ngoProjectAllocations EnterpriseNgoProjectAllocation[]
   ngoRestrictionType    String?
   ngoRestrictionNote    String?
@@ -395,4 +396,22 @@ model EnterpriseNgoBudgetAllocation {
 
   @@unique([organizationId, contractId, projectId, budgetLineId], map: "NgoBudgetAlloc_scope_key")
   @@index([organizationId, budgetLineId], map: "NgoBudgetAlloc_line_idx")
+}
+
+model EnterpriseNgoBankCreditLink {
+  id String @id @default(cuid())
+  organizationId String
+  contractId String
+  bankStatementLineId String
+  status String @default("LINKED")
+  revision Int @default(1)
+  justification String
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  contract EnterpriseContract @relation(fields:[organizationId,contractId],references:[organizationId,id],onDelete:Restrict,map:"NgoCredit_contract_fkey")
+  bankLine EnterpriseBankStatementLine @relation(fields:[organizationId,bankStatementLineId],references:[organizationId,id],onDelete:Restrict,map:"NgoCredit_bank_line_fkey")
+  @@unique([organizationId,bankStatementLineId],map:"NgoCredit_bank_line_key")
+  @@index([organizationId,contractId,status],map:"NgoCredit_contract_idx")
 }

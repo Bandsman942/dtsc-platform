@@ -1172,6 +1172,7 @@ model EnterpriseBankStatementLine {
   reconciliationStatus String                  @default("UNMATCHED")
   createdAt           DateTime                 @default(now())
   bankStatement       EnterpriseBankStatement  @relation(fields: [organizationId, bankStatementId], references: [organizationId, id], onDelete: Cascade)
+  ngoCreditLink EnterpriseNgoBankCreditLink?
 
   @@unique([organizationId, id])
   @@unique([organizationId, bankStatementId, lineNumber])

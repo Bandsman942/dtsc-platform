@@ -7,6 +7,7 @@ import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from
 import { assertFundingScheduleAccess, cancelFundingTranche, createFundingTranche, ngoTrancheCancelSchema, ngoTrancheCreateSchema, scheduledTotal, scheduleWritable, ngoRestrictionSchema, setFundingRestriction } from "@/lib/enterprise/ngo/funding-tranches";
 import { listProjectAllocationView, ngoProjectAllocationSchema, setProjectAllocation } from "@/lib/enterprise/ngo/project-funding-allocations";
 import { listBudgetAllocationView, ngoBudgetAllocationSchema, setBudgetAllocation } from "@/lib/enterprise/ngo/budget-funding-allocations";
+import {listBankCreditLinks,ngoBankCreditSchema,setBankCreditLink} from "@/lib/enterprise/ngo/bank-credit-links";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -35,6 +36,11 @@ export async function GET(req: Request, { params }: Params) {
   if (status && !["PLANNED", "CANCELLED"].includes(status)) return NextResponse.json({ error: "INVALID_STATUS" }, { status: 400, headers });
   try {
     const view = url.searchParams.get("view") || "";
+    if(view==="bank-credits"||view==="bank-credit-candidates"){
+      const search=url.searchParams.get("search")?.trim()||"";
+      if(search.length>120)return NextResponse.json({error:"SEARCH_TOO_LONG"},{status:400,headers});
+      return NextResponse.json(await prisma.$transaction(tx=>listBankCreditLinks(tx,organizationId,session.userId,contractId,page,search,view==="bank-credit-candidates"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}),{headers});
+    }
     if (view === "budget-allocations" || view === "allocation-budget-lines") {
       const search=url.searchParams.get("search")?.trim()||"";
       const projectId=url.searchParams.get("projectId")?.trim()||"";
@@ -79,7 +85,10 @@ async function mutate(req: Request, params: Params["params"], cancel: boolean) {
   const body = await req.json().catch(() => null);
   try {
     let result;
-    if(cancel&&body&&typeof body==="object"&&body.action==="SET_BUDGET_ALLOCATION"){
+    if(cancel&&body&&typeof body==="object"&&body.action==="SET_BANK_CREDIT_LINK"){
+      const parsed=ngoBankCreditSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BANK_CREDIT_INVALID",req);
+      result=await prisma.$transaction(tx=>setBankCreditLink(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(cancel&&body&&typeof body==="object"&&body.action==="SET_BUDGET_ALLOCATION"){
       const parsed=ngoBudgetAllocationSchema.safeParse(body);
       if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ALLOCATION_INPUT_INVALID",req);
       result=await prisma.$transaction(tx=>setBudgetAllocation(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});

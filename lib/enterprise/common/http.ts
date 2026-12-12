@@ -4,6 +4,10 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_BANK_CREDIT_ACCESS_DENIED: { fr: "Droits Contrats et Banque requis.", en: "Contracts and Bank permissions required." },
+  NGO_BANK_CREDIT_INVALID: { fr: "Crédit bancaire ou convention non admissible. Vérifiez montant, devise, statut et qualification.", en: "Ineligible credit or agreement. Check amount, currency, status and classification." },
+  NGO_BANK_CREDIT_ALREADY_LINKED: { fr: "Cette ligne possède déjà un rattachement à une autre convention.", en: "This line already has an attribution to another agreement." },
+  NGO_BANK_CREDIT_LIMIT: { fr: "Les crédits attribués dépasseraient le montant contractuel.", en: "Attributed credits would exceed the contractual amount." },
   NGO_VOLUNTEER_ASSIGNMENT_ACCESS_DENIED: { fr: "Droits de gestion Projets et Association requis.", en: "Project and association management permissions required." },
   NGO_VOLUNTEER_ASSIGNMENT_MEMBER_INVALID: { fr: "Une affiliation bénévole valide est requise.", en: "A valid volunteer affiliation is required." },
   NGO_VOLUNTEER_ASSIGNMENT_PROJECT_INVALID: { fr: "Projet non lucratif introuvable ou non admissible.", en: "Nonprofit project not found or ineligible." },

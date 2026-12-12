@@ -186,4 +186,9 @@ assert.ok(read("prisma/migrations/20261213001500_ngo_volunteer_assignments/migra
 assert.ok(read("lib/enterprise/ngo/association-roster.ts").includes("NGO_VOLUNTEER_ASSIGNMENTS_ACTIVE"));
 assert.ok(read("components/enterprise/professional/ngo-volunteer-assignments-panel.tsx").includes("No automatic salary or DTSC access"));
 assert.ok(!/tx\.(enterpriseEmployee|enterpriseProjectMember|organizationMember)\.(create|update)/.test(volunteerService));
+const creditService=read("lib/enterprise/ngo/bank-credit-links.ts");
+for(const token of ['moduleCode:"FINANCE_BANK"',"NGO_BANK_CREDIT_ALREADY_LINKED","NGO_BANK_CREDIT_LIMIT","bankCreditTotals","tx.auditLog.create"])assert.ok(creditService.includes(token),token);
+assert.ok(read("prisma/migrations/20261213001600_ngo_bank_credit_links/migration.sql").includes("NgoCredit_bank_line_fkey"));
+assert.ok(read("components/enterprise/professional/ngo-bank-credit-links-panel.tsx").includes("creates no receipt"));
+assert.ok(!/tx\.(enterpriseTreasuryTransaction|enterpriseFundingOperation|enterpriseJournalEntry|enterpriseBankStatementLine)\.(create|update)/.test(creditService));
 console.log("PASS: NGO sector experience contract");

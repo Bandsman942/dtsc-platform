@@ -16,7 +16,7 @@ let read = true;
 // SQL transactions, audit records and foreign keys execute against PostgreSQL.
 const load = workflowTestLoader({
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD"].includes(moduleCode));
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK"].includes(moduleCode));
     return { canRead: read, canManage: manage, canWrite: manage };
   }},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
@@ -36,6 +36,7 @@ const {mandateCreateSchema,mandateRevokeSchema,listMandates,createMandate,revoke
 const {ngoIndicatorSchema,listProjectIndicators,setProjectIndicator}=load("@/lib/enterprise/ngo/project-indicators");
 const {groupCreateSchema,groupStatusSchema,groupMembershipSchema,createBeneficiaryGroup,setBeneficiaryGroupStatus,setGroupMembership,listBeneficiaryGroups,listGroupMemberships}=load("@/lib/enterprise/ngo/beneficiary-groups");
 const {volunteerAssignmentSchema,listVolunteerAssignments,setVolunteerAssignment}=load("@/lib/enterprise/ngo/volunteer-assignments");
+const {ngoBankCreditSchema,listBankCreditLinks,setBankCreditLink,bankCreditTotals}=load("@/lib/enterprise/ngo/bank-credit-links");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
@@ -401,6 +402,31 @@ try {
   assert.equal(await prisma.enterpriseEmployee.count({where:{organizationId:a}}),0);
   assert.equal(await prisma.organizationMember.count({where:{organizationId:a}}),0);
   await assert.rejects(prisma.enterpriseNgoAssociationAffiliation.create({data:{organizationId:b,businessPartyId:memberParty.id,kind:"MEMBER",reference:"MEM-"+seed,createdByUserId:user.id}}),code("P2003"));
+  const chart=await prisma.enterpriseChartOfAccounts.create({data:{organizationId:a,code:"BANK-"+seed,nameFr:"Banque test",nameEn:"Test bank",createdByUserId:user.id}});
+  const ledger=await prisma.enterpriseLedgerAccount.create({data:{organizationId:a,chartId:chart.id,code:"BANK-"+seed,nameFr:"Banque",nameEn:"Bank",accountType:"ASSET"}});
+  const bank=await prisma.enterpriseFinancialAccount.create({data:{organizationId:a,code:"BANK-"+seed,name:"Bank fixture",accountType:"BANK",currencyCode:"USD",ledgerAccountId:ledger.id}});
+  const statement=await prisma.enterpriseBankStatement.create({data:{organizationId:a,financialAccountId:bank.id,reference:"BANK-"+seed,statementDate:new Date("2027-01-31"),periodStart:new Date("2027-01-01"),periodEnd:new Date("2027-01-31"),currencyCode:"USD",openingBalance:"0",closingBalance:"115",importedByUserId:user.id}});
+  const credit=(lineNumber,amount,debit="0")=>prisma.enterpriseBankStatementLine.create({data:{organizationId:a,bankStatementId:statement.id,lineNumber,transactionDate:new Date("2027-01-12"),description:"Fixture credit",reference:"CREDIT-"+lineNumber,credit:amount,debit,currencyCode:"USD"}});
+  const credit1=await credit(1,"60"),credit2=await credit(2,"55"),debit=await credit(3,"0","10");
+  const creditInput={action:"SET_BANK_CREDIT_LINK",bankStatementLineId:credit1.id,revision:0,status:"LINKED",justification:"Validated donor attribution"};
+  const linkCredit=(input,org=a,contract=ca.id)=>tx(t=>setBankCreditLink(t,org,user.id,contract,ngoBankCreditSchema.parse(input)));
+  await assert.rejects(linkCredit(creditInput,b,cb.id),code("NGO_BANK_CREDIT_INVALID"));
+  await assert.rejects(linkCredit({...creditInput,bankStatementLineId:debit.id}),code("NGO_BANK_CREDIT_INVALID"));
+  manage=false;await assert.rejects(linkCredit(creditInput),code("NGO_TRANCHE_ACCESS_DENIED"));manage=true;
+  await linkCredit(creditInput);
+  assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).linked.toFixed(2),"60.00");
+  assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).matched.toFixed(2),"0.00");
+  await assert.rejects(linkCredit({...creditInput,bankStatementLineId:credit2.id}),code("NGO_BANK_CREDIT_LIMIT"));
+  await assert.rejects(linkCredit(creditInput),code("REVISION_CONFLICT"));
+  assert.equal((await tx(t=>listBankCreditLinks(t,a,user.id,ca.id,1,"",false))).pagination.total,1);
+  await prisma.enterpriseBankStatement.update({where:{id:statement.id},data:{status:"RECONCILED"}});
+  await prisma.enterpriseBankStatementLine.update({where:{id:credit1.id},data:{reconciliationStatus:"MATCHED"}});
+  assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).matched.toFixed(2),"60.00");
+  await linkCredit({...creditInput,revision:1,status:"RELEASED",justification:"Correct attribution"});
+  assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).linked.toFixed(2),"0.00");
+  await linkCredit({...creditInput,bankStatementLineId:credit2.id});
+  assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).linked.toFixed(2),"55.00");
+  await assert.rejects(prisma.enterpriseNgoBankCreditLink.create({data:{organizationId:b,contractId:cb.id,bankStatementLineId:credit1.id,justification:"Wrong tenant",createdByUserId:user.id}}),code("P2003"));
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);
@@ -425,6 +451,12 @@ try {
     await prisma.enterpriseNgoVolunteerAssignment.deleteMany({where});
     await prisma.enterpriseProject.deleteMany({where});
     await prisma.enterpriseNgoProgram.deleteMany({where});
+    await prisma.enterpriseNgoBankCreditLink.deleteMany({where});
+    await prisma.enterpriseBankStatementLine.deleteMany({where});
+    await prisma.enterpriseBankStatement.deleteMany({where});
+    await prisma.enterpriseFinancialAccount.deleteMany({where});
+    await prisma.enterpriseLedgerAccount.deleteMany({where});
+    await prisma.enterpriseChartOfAccounts.deleteMany({where});
     await prisma.enterpriseContract.deleteMany({where});
     await prisma.enterpriseNgoGroupMembership.deleteMany({where});
     await prisma.enterpriseNgoBeneficiaryGroup.deleteMany({where});
