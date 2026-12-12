@@ -50,6 +50,7 @@ export async function getAccessibleOrganizationsForEmail(email: string) {
   return prisma.organizationMember.findMany({
     where: {
       status: "ACTIVE",
+      removedAt: null,
       user: { email: email.toLowerCase(), status: "ACTIVE" },
       organization: { status: "ACTIVE", deletedAt: null },
     },
@@ -59,8 +60,7 @@ export async function getAccessibleOrganizationsForEmail(email: string) {
         select: { id: true, name: true, slug: true, logoUrl: true, status: true, organizationType: true },
       },
     },
-    orderBy: { organization: { name: "asc" } },
-    take: 20,
+    orderBy: [{ organization: { name: "asc" } }, { organizationId: "asc" }],
   });
 }
 
