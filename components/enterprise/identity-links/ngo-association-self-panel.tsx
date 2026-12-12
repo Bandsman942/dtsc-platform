@@ -1,10 +1,10 @@
 "use client";
-import {useMemo,useState} from "react";
+import {useMemo,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {ModuleSection} from "@/components/workspace/module-workspace";
 import {ProfessionalPager} from "@/components/enterprise/professional/professional-pager";
-import {ProfessionalError,ProfessionalLoading,ProfessionalTabs,useProfessionalCollection} from "@/components/enterprise/professional/professional-erp-ui";
-type RecordRow={id:string;organizationName:string;partyName:string;partyEmail:string|null;partyPhone:string|null;partyStatus:string;affiliations:{kind:string;reference:string;status:string}[]};
+import {ProfessionalError,ProfessionalLoading,ProfessionalTabs,professionalMutation,useProfessionalCollection} from "@/components/enterprise/professional/professional-erp-ui";
+type RecordRow={id:string;revision:number;revokedAt:string|null;organizationName:string;partyName:string|null;partyEmail:string|null;partyPhone:string|null;partyStatus:string|null;affiliations:{kind:string;reference:string;status:string}[]};
 export function NgoAssociationSelfPanel({locale}:{locale:"fr"|"en"}){
  const tr=(fr:string,en:string)=>locale==="en"?en:fr;
  const [open,setOpen]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(""),[rows,setRows]=useState<RecordRow[]>([]);
@@ -14,7 +14,7 @@ export function NgoAssociationSelfPanel({locale}:{locale:"fr"|"en"}){
     const data=await response.json();setRows(Array.isArray(data.associationAccounts)?data.associationAccounts:[]);
   }catch(e){setError(e instanceof Error?e.message:tr("Lecture impossible.","Unable to load."));}finally{setLoading(false);}
  }
- return <ModuleSection title={tr("Mes affiliations ONG / ASBL","My NGO / association affiliations")} description={tr("Consultez les informations professionnelles de votre fiche associative, après acceptation de l’invitation à l’organisation. Les données personnelles du compte ne sont pas modifiées.","View your association record's professional information after accepting the organization invitation. Personal account data is not changed.")}><div className="grid gap-2"><Button type="button" variant="outline" aria-expanded={open} disabled={loading} onClick={()=>{if(open){setOpen(false);setRows([]);}else{setOpen(true);void load();}}}>{open?tr("Fermer","Close"):tr("Mes fiches associatives","My association records")}</Button>{open?<><Button type="button" variant="outline" disabled={loading} onClick={()=>void load()}>{tr("Actualiser","Refresh")}</Button>{error?<ProfessionalError message={error}/>:loading?<ProfessionalLoading/>:rows.length?rows.map(row=><div key={row.id} className="grid min-w-0 gap-1 rounded-xl border border-dtsc-border p-3"><p className="font-semibold break-words">{row.organizationName}</p><p className="break-words text-sm">{row.partyName}</p><p className="break-all text-xs text-dtsc-muted">{row.partyEmail??"—"}</p><p className="break-words text-xs text-dtsc-muted">{row.partyPhone??"—"}</p>{row.affiliations.map(a=><p key={a.reference} className="break-words text-sm">{a.kind==="MEMBER"?tr("Membre","Member"):tr("Bénévole","Volunteer")} · {a.status==="ACTIVE"?tr("Actif","Active"):tr("Inactif","Inactive")} · {a.reference}</p>)}<AssociationDetails key={row.id} row={row} locale={locale}/></div>):<p className="text-sm text-dtsc-muted">{tr("Aucune fiche associative liée à une invitation acceptée.","No association record linked to an accepted invitation.")}</p>}<p className="text-xs text-dtsc-muted">{tr("Demandez à l’administrateur de corriger ou délier la fiche. Les informations affichées proviennent du registre ERP.","Ask the administrator to correct or unlink the record. Displayed information comes from the ERP registry.")}</p></>:null}</div></ModuleSection>;
+ return <ModuleSection title={tr("Mes affiliations ONG / ASBL","My NGO / association affiliations")} description={tr("Consultez les informations professionnelles de votre fiche associative, après acceptation de l’invitation à l’organisation. Les données personnelles du compte ne sont pas modifiées.","View your association record's professional information after accepting the organization invitation. Personal account data is not changed.")}><div className="grid gap-2"><Button type="button" variant="outline" aria-expanded={open} disabled={loading} onClick={()=>{if(open){setOpen(false);setRows([]);}else{setOpen(true);void load();}}}>{open?tr("Fermer","Close"):tr("Mes fiches associatives","My association records")}</Button>{open?<><Button type="button" variant="outline" disabled={loading} onClick={()=>void load()}>{tr("Actualiser","Refresh")}</Button>{error?<ProfessionalError message={error}/>:loading?<ProfessionalLoading/>:rows.length?rows.map(row=><div key={row.id} className="grid min-w-0 gap-1 rounded-xl border border-dtsc-border p-3"><p className="font-semibold break-words">{row.organizationName}</p>{row.revokedAt?<p className="text-sm font-medium">{tr("Synchronisation révoquée","Synchronization withdrawn")}</p>:<><p className="break-words text-sm">{row.partyName}</p><p className="break-all text-xs text-dtsc-muted">{row.partyEmail??"—"}</p><p className="break-words text-xs text-dtsc-muted">{row.partyPhone??"—"}</p>{row.affiliations.map(a=><p key={a.reference} className="break-words text-sm">{a.kind==="MEMBER"?tr("Membre","Member"):tr("Bénévole","Volunteer")} · {a.status==="ACTIVE"?tr("Actif","Active"):tr("Inactif","Inactive")} · {a.reference}</p>)}<AssociationDetails key={row.id} row={row} locale={locale}/></>}<AssociationDecision row={row} locale={locale} onChanged={load}/></div>):<p className="text-sm text-dtsc-muted">{tr("Aucune fiche associative liée à une invitation acceptée.","No association record linked to an accepted invitation.")}</p>}<p className="text-xs text-dtsc-muted">{tr("Demandez à l’administrateur de corriger la fiche. Vous pouvez retirer ou rétablir vous-même la synchronisation. Les informations affichées proviennent du registre ERP.","Ask the administrator to correct the record. You may withdraw or restore synchronization yourself. Displayed information comes from the ERP registry.")}</p></>:null}</div></ModuleSection>;
 }
 
 type Section="dues"|"mandates"|"assignments";
@@ -44,4 +44,20 @@ function DetailList({linkId,section,locale}:{linkId:string;section:Section;local
  {!result.items.length?<p className="text-sm text-dtsc-muted">{tr("Aucun enregistrement dans cette section.","No records in this section.")}</p>:null}<ProfessionalPager pagination={result.pagination} onPageChange={setPage} locale={locale}/>
  </>}
  </section>;
+}
+
+function AssociationDecision({row,locale,onChanged}:{row:RecordRow;locale:"fr"|"en";onChanged:()=>Promise<void>}){
+ const tr=(fr:string,en:string)=>locale==="en"?en:fr;
+ const [confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const guard=useRef(false);
+ const withdrawn=!!row.revokedAt;
+ async function decide(){
+  if(!confirm||guard.current)return;guard.current=true;setBusy(true);setError("");
+  try{
+   await professionalMutation("/api/account/identity-links",{action:withdrawn?"RESTORE_ASSOCIATION_ACCOUNT":"REVOKE_ASSOCIATION_ACCOUNT",linkId:row.id,revision:row.revision,confirmed:true},"PATCH");
+   await onChanged();
+  }catch(e){setError(e instanceof Error?e.message:tr("Action impossible.","Unable to complete action."));}
+  finally{guard.current=false;setBusy(false);setConfirm(false);}
+ }
+ return <div className="grid gap-2"><Button type="button" variant="outline" disabled={busy} aria-expanded={confirm} onClick={()=>setConfirm(v=>!v)}>{withdrawn?tr("Rétablir la synchronisation","Restore synchronization"):tr("Retirer la synchronisation","Withdraw synchronization")}</Button>{error?<ProfessionalError message={error}/>:null}{confirm?<div className="grid gap-2 rounded-xl border border-dtsc-border p-2"><p className="text-sm">{withdrawn?tr("Je confirme que mon compte peut à nouveau être lié à ma fiche associative. La concordance des courriels sera vérifiée.","I confirm that my account may be linked to my association record again. Email matching will be checked."):tr("Je confirme le retrait de la synchronisation. Mon dossier ERP et mon accès à l’organisation ne seront pas supprimés. Seul mon compte pourra rétablir cette liaison.","I confirm withdrawal of synchronization. My ERP record and organization access will not be deleted. Only my account can restore this link.")}</p><div className="flex flex-wrap gap-2"><Button type="button" disabled={busy} onClick={()=>void decide()}>{tr("Confirmer","Confirm")}</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>setConfirm(false)}>{tr("Annuler","Cancel")}</Button></div></div>:null}</div>;
 }

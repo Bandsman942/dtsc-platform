@@ -35,7 +35,7 @@ function currentState(member:Member,hours:number){
 export async function listAssociationAccounts(tx:Prisma.TransactionClient,organizationId:string,userId:string,businessPartyId:string,page:number,search:string,candidates:boolean){
  await adminAccess(tx,organizationId,userId);
  const party=await partyContext(tx,organizationId,businessPartyId),hours=await invitationHours(tx,organizationId);
- const existing=await tx.enterpriseNgoAssociationAccount.findUnique({where:{organizationId_businessPartyId:{organizationId,businessPartyId}},select:{id:true,membership:{select:memberSelect}}});
+ const existing=await tx.enterpriseNgoAssociationAccount.findUnique({where:{organizationId_businessPartyId:{organizationId,businessPartyId}},select:{id:true,revokedAt:true,membership:{select:memberSelect}}});
  const pagination=(total:number)=>({page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))});
  if(candidates){
   if(existing||party.status!=="ACTIVE"||party.archivedAt||!emailKey(party.primaryEmail))return {items:[],pagination:pagination(0)};
@@ -43,8 +43,8 @@ export async function listAssociationAccounts(tx:Prisma.TransactionClient,organi
   const [rows,total]=await Promise.all([tx.organizationMember.findMany({where,select:memberSelect,orderBy:{id:"asc"},skip:(page-1)*20,take:20}),tx.organizationMember.count({where})]);
   return {items:rows.map(row=>({id:row.id,state:currentState(row,hours),name:row.user.name,email:row.user.email})),pagination:pagination(total)};
  }
- const state=existing?currentState(existing.membership,hours):"UNLINKED";
- return {items:[{revision:party.revision,state,party:{name:party.displayName||party.legalName,email:party.primaryEmail,phone:party.primaryPhone},account:existing&&state!=="UNAVAILABLE"?{name:existing.membership.user.name,email:existing.membership.user.email}:null,emailMatches:existing&&state!=="UNAVAILABLE"?emailKey(party.primaryEmail)===emailKey(existing.membership.user.email):null}],pagination:pagination(1),canManage:true,canWrite:!existing&&party.status==="ACTIVE"&&!party.archivedAt&&!!emailKey(party.primaryEmail)};
+ const state=existing?(existing.revokedAt?"REVOKED":currentState(existing.membership,hours)):"UNLINKED";
+ return {items:[{revision:party.revision,state,party:{name:party.displayName||party.legalName,email:party.primaryEmail,phone:party.primaryPhone},account:existing&&state!=="UNAVAILABLE"&&state!=="REVOKED"?{name:existing.membership.user.name,email:existing.membership.user.email}:null,emailMatches:existing&&state!=="UNAVAILABLE"&&state!=="REVOKED"?emailKey(party.primaryEmail)===emailKey(existing.membership.user.email):null}],pagination:pagination(1),canManage:state!=="REVOKED",canWrite:!existing&&party.status==="ACTIVE"&&!party.archivedAt&&!!emailKey(party.primaryEmail)};
 }
 export async function setAssociationAccount(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof associationAccountSchema>){
  await adminAccess(tx,organizationId,userId);
@@ -52,6 +52,7 @@ export async function setAssociationAccount(tx:Prisma.TransactionClient,organiza
  if(party.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  const key={organizationId,businessPartyId:party.id};
  const previous=await tx.enterpriseNgoAssociationAccount.findUnique({where:{organizationId_businessPartyId:key}});
+ if(previous?.revokedAt)throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_WITHDRAWN",409);
  if(input.organizationMemberId){
   if(previous)throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_ALREADY_LINKED",409);
   const member=await tx.organizationMember.findFirst({where:{organizationId,id:input.organizationMemberId},select:memberSelect});
@@ -70,15 +71,15 @@ export async function setAssociationAccount(tx:Prisma.TransactionClient,organiza
 // Account-side projection: only the authenticated user's own accepted organization memberships.
 function selfScope(userId:string):Prisma.EnterpriseNgoAssociationAccountWhereInput{return {membership:{userId,status:"ACTIVE",removedAt:null,invitedBy:{not:null},user:{status:"ACTIVE"},organization:{sectorCode:"NGO_ASBL",organizationType:"CLIENT",status:"ACTIVE",deletedAt:null}},party:{partyType:"PERSON",archivedAt:null,ngoBeneficiary:{is:null},ngoAssociationAffiliations:{some:{kind:{in:["MEMBER","VOLUNTEER"]}}}}};}
 export async function listMyAssociationAccounts(tx:Prisma.TransactionClient,userId:string){
- const rows=await tx.enterpriseNgoAssociationAccount.findMany({where:selfScope(userId),select:{id:true,membership:{select:{organization:{select:{name:true}}}},party:{select:{legalName:true,displayName:true,primaryEmail:true,primaryPhone:true,status:true,ngoAssociationAffiliations:{select:{kind:true,reference:true,status:true}}}}},orderBy:{id:"asc"},take:100});
- return rows.map(({id,membership,party})=>({id,organizationName:membership.organization.name,partyName:party.displayName||party.legalName,partyEmail:party.primaryEmail,partyPhone:party.primaryPhone,partyStatus:party.status,affiliations:party.ngoAssociationAffiliations}));
+ const rows=await tx.enterpriseNgoAssociationAccount.findMany({where:selfScope(userId),select:{id:true,revision:true,revokedAt:true,membership:{select:{organization:{select:{name:true}}}},party:{select:{legalName:true,displayName:true,primaryEmail:true,primaryPhone:true,status:true,ngoAssociationAffiliations:{select:{kind:true,reference:true,status:true}}}}},orderBy:{id:"asc"},take:100});
+ return rows.map(({id,revision,revokedAt,membership,party})=>({id,revision,revokedAt,organizationName:membership.organization.name,partyName:revokedAt?null:party.displayName||party.legalName,partyEmail:revokedAt?null:party.primaryEmail,partyPhone:revokedAt?null:party.primaryPhone,partyStatus:revokedAt?null:party.status,affiliations:revokedAt?[]:party.ngoAssociationAffiliations}));
 }
 
 export const associationSelfDetailSchema=z.object({linkId:id,section:z.enum(["dues","mandates","assignments"]),page:z.number().int().min(1).max(10000)}).strict();
 const dateOnly=(value:Date)=>formatEnterpriseBusinessDate(value,"UTC");
 export async function listMyAssociationDetail(tx:Prisma.TransactionClient,userId:string,input:z.infer<typeof associationSelfDetailSchema>){
  const {linkId,section,page}=associationSelfDetailSchema.parse(input);
- const link=await tx.enterpriseNgoAssociationAccount.findFirst({where:{id:linkId,...selfScope(userId)},select:{organizationId:true,businessPartyId:true}});
+ const link=await tx.enterpriseNgoAssociationAccount.findFirst({where:{id:linkId,...selfScope(userId),revokedAt:null},select:{organizationId:true,businessPartyId:true}});
  if(!link)throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_NOT_FOUND",404);
  const organizationId=link.organizationId;
  const scope={organizationId,affiliation:{organizationId,businessPartyId:link.businessPartyId,kind:section==="assignments"?"VOLUNTEER":"MEMBER"}};
@@ -118,4 +119,19 @@ export async function listMyAssociationDetail(tx:Prisma.TransactionClient,userId
   tx.enterpriseNgoVolunteerAssignment.count({where:{...scope,project:{organizationId}}}),
  ]);
  return {items:rows.map(({project,...row})=>({...row,project:{name:project.name,reference:project.reference,archived:!!project.archivedAt}})),pagination:pagination(total),canWrite:false,canManage:false};
+}
+
+export const associationSelfDecisionSchema=z.object({action:z.enum(["REVOKE_ASSOCIATION_ACCOUNT","RESTORE_ASSOCIATION_ACCOUNT"]),linkId:id,revision:z.number().int().positive(),confirmed:z.literal(true)}).strict();
+export async function decideMyAssociationAccount(tx:Prisma.TransactionClient,userId:string,input:z.infer<typeof associationSelfDecisionSchema>){
+ const link=await tx.enterpriseNgoAssociationAccount.findFirst({where:{id:input.linkId,...selfScope(userId)},select:{id:true,organizationId:true,businessPartyId:true,revision:true,revokedAt:true,party:{select:{revision:true,status:true,primaryEmail:true}},membership:{select:{user:{select:{email:true}}}}}});
+ if(!link)throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_NOT_FOUND",404);
+ const revoke=input.action==="REVOKE_ASSOCIATION_ACCOUNT";
+ if(link.revision!==input.revision||revoke===!!link.revokedAt)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ if(!revoke&&(link.party.status!=="ACTIVE"||!emailKey(link.party.primaryEmail)||emailKey(link.party.primaryEmail)!==emailKey(link.membership.user.email)))throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_EMAIL_MISMATCH",409);
+ const changedParty=await tx.enterpriseBusinessParty.updateMany({where:{organizationId:link.organizationId,id:link.businessPartyId,revision:link.party.revision},data:{revision:{increment:1}}});
+ if(changedParty.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ const changed=await tx.enterpriseNgoAssociationAccount.updateMany({where:{id:link.id,organizationId:link.organizationId,revision:input.revision,revokedAt:link.revokedAt},data:{revokedAt:revoke?new Date():null,revision:{increment:1}}});
+ if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ await tx.auditLog.create({data:{organizationId:link.organizationId,userId,action:revoke?"ENTERPRISE_NGO_ASSOCIATION_ACCOUNT_REVOKED":"ENTERPRISE_NGO_ASSOCIATION_ACCOUNT_RESTORED",entity:"EnterpriseNgoAssociationAccount",entityId:link.id,beforeJson:{revoked:!!link.revokedAt,revision:link.revision},afterJson:{revoked:revoke,revision:link.revision+1}}});
+ return {revision:link.revision+1,revoked:revoke};
 }

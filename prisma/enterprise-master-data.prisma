@@ -663,6 +663,8 @@ model EnterpriseNgoAssociationAccount {
   organizationMemberId String
   createdByUserId String
   createdAt DateTime @default(now())
+  revision Int @default(1)
+  revokedAt DateTime?
   party EnterpriseBusinessParty @relation(fields:[organizationId,businessPartyId],references:[organizationId,id],onDelete:Cascade,map:"NgoAssocAccount_party_fkey")
   membership OrganizationMember @relation(fields:[organizationId,organizationMemberId],references:[organizationId,id],onDelete:Cascade,map:"NgoAssocAccount_member_fkey")
   @@unique([organizationId,businessPartyId],map:"NgoAssocAccount_party_key")
