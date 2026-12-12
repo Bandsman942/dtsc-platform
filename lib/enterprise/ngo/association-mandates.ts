@@ -9,7 +9,9 @@ const civilDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
   const date=new Date(value+"T00:00:00.000Z");
   return Number.isFinite(date.getTime())&&value>="1900-01-01"&&value<="9999-12-31"&&formatEnterpriseBusinessDate(date,"UTC")===value;
 });
-export const mandateCreateSchema=z.object({action:z.literal("CREATE_MANDATE"),affiliationId:id,idempotencyKey:z.string().uuid(),role:z.enum(["PRESIDENT","VICE_PRESIDENT","SECRETARY","TREASURER","BOARD_MEMBER","OTHER"]),validFrom:civilDate,validUntil:civilDate}).strict().refine(v=>v.validUntil>=v.validFrom,{path:["validUntil"],message:"NGO_MANDATE_DATE_INVALID"});
+export const mandateRoles=["PRESIDENT","VICE_PRESIDENT","SECRETARY","TREASURER","BOARD_MEMBER","OTHER"] as const;
+export const mandateRegisterFilterSchema=z.object({role:z.enum(["",...mandateRoles]),effectiveStatus:z.enum(["","CURRENT","UPCOMING","EXPIRED","REVOKED"]),search:z.string().trim().max(120)}).strict();
+export const mandateCreateSchema=z.object({action:z.literal("CREATE_MANDATE"),affiliationId:id,idempotencyKey:z.string().uuid(),role:z.enum(mandateRoles),validFrom:civilDate,validUntil:civilDate}).strict().refine(v=>v.validUntil>=v.validFrom,{path:["validUntil"],message:"NGO_MANDATE_DATE_INVALID"});
 export const mandateRevokeSchema=z.object({action:z.literal("REVOKE_MANDATE"),mandateId:id,revision:z.number().int().positive(),reason:z.enum(["RESIGNED","REMOVED","ENTRY_ERROR","OTHER"])}).strict();
 async function member(tx:Prisma.TransactionClient,organizationId:string,affiliationId:string){
   const row=await tx.enterpriseNgoAssociationAffiliation.findFirst({where:{organizationId,id:affiliationId,kind:"MEMBER"},select:{id:true,status:true,joinedAt:true,party:{select:{status:true,archivedAt:true}}}});
@@ -29,6 +31,25 @@ export async function listMandates(tx:Prisma.TransactionClient,organizationId:st
     return {...row,validFrom,validUntil,effectiveStatus};
   });
   return {items,pagination:{page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))},...access,canWrite:access.canWrite&&affiliation.status==="ACTIVE"&&affiliation.party.status==="ACTIVE"&&!affiliation.party.archivedAt,businessDate,firstDate:formatEnterpriseBusinessDate(affiliation.joinedAt,timezone)};
+}
+// Organization-wide register: current recorded status, not a historical reconstruction.
+export async function listMandateRegister(tx:Prisma.TransactionClient,organizationId:string,userId:string,page:number,input:z.infer<typeof mandateRegisterFilterSchema>){
+  await assertAssociationAccess(tx,organizationId,userId,false);
+  const filter=mandateRegisterFilterSchema.parse(input);
+  const {timezone}=await getEnterpriseBusinessContext(tx,organizationId);
+  const businessDate=formatEnterpriseBusinessDate(new Date(),timezone),today=new Date(businessDate+"T00:00:00.000Z");
+  const base:Prisma.EnterpriseNgoAssociationMandateWhereInput={organizationId,affiliation:{organizationId,kind:"MEMBER"},...(filter.role?{role:filter.role}:{}),...(filter.search?{OR:[{reference:{contains:filter.search,mode:"insensitive"}},{affiliation:{party:{OR:[{legalName:{contains:filter.search,mode:"insensitive"}},{displayName:{contains:filter.search,mode:"insensitive"}},{code:{contains:filter.search,mode:"insensitive"}}]}}}]}:{})};
+  const states={CURRENT:{status:"RECORDED",validFrom:{lte:today},validUntil:{gte:today}},UPCOMING:{status:"RECORDED",validFrom:{gt:today}},EXPIRED:{status:"RECORDED",validUntil:{lt:today}},REVOKED:{status:"REVOKED"}} satisfies Record<string,Prisma.EnterpriseNgoAssociationMandateWhereInput>;
+  const where:Prisma.EnterpriseNgoAssociationMandateWhereInput={...base,...(filter.effectiveStatus?states[filter.effectiveStatus]:{})};
+  const [rows,total,current,upcoming,expired,revoked]=await Promise.all([
+    tx.enterpriseNgoAssociationMandate.findMany({where,select:{id:true,reference:true,role:true,validFrom:true,validUntil:true,status:true,affiliation:{select:{reference:true,status:true,party:{select:{legalName:true,displayName:true}}}}},orderBy:[{validUntil:"asc"},{id:"asc"}],skip:(page-1)*20,take:20}),
+    tx.enterpriseNgoAssociationMandate.count({where}),
+    tx.enterpriseNgoAssociationMandate.count({where:{...base,...states.CURRENT}}),
+    tx.enterpriseNgoAssociationMandate.count({where:{...base,...states.UPCOMING}}),
+    tx.enterpriseNgoAssociationMandate.count({where:{...base,...states.EXPIRED}}),
+    tx.enterpriseNgoAssociationMandate.count({where:{...base,...states.REVOKED}}),
+  ]);
+  return {items:rows.map(row=>{const validFrom=formatEnterpriseBusinessDate(row.validFrom,"UTC"),validUntil=formatEnterpriseBusinessDate(row.validUntil,"UTC");return {...row,validFrom,validUntil,effectiveStatus:row.status==="REVOKED"?"REVOKED":validFrom>businessDate?"UPCOMING":validUntil<businessDate?"EXPIRED":"CURRENT"};}),pagination:{page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))},metrics:{current,upcoming,expired,revoked},businessDate,canWrite:false,canManage:false};
 }
 export async function createMandate(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof mandateCreateSchema>){
   await assertAssociationAccess(tx,organizationId,userId,true);

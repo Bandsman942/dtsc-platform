@@ -5,7 +5,7 @@ import {prisma} from "@/lib/prisma";
 import {getRateLimitKey,rateLimit} from "@/lib/rate-limit";
 import {isSameOriginRequest} from "@/lib/request-security";
 import {enterpriseDomainErrorResponse,enterpriseValidationErrorResponse} from "@/lib/enterprise/common/http";
-import {mandateCreateSchema,mandateRevokeSchema,listMandates,createMandate,revokeMandate} from "@/lib/enterprise/ngo/association-mandates";
+import {mandateCreateSchema,mandateRevokeSchema,mandateRegisterFilterSchema,listMandates,listMandateRegister,createMandate,revokeMandate} from "@/lib/enterprise/ngo/association-mandates";
 import {volunteerAssignmentSchema,listVolunteerAssignments,setVolunteerAssignment} from "@/lib/enterprise/ngo/volunteer-assignments";
 import {affiliationSchema,listAssociationRoster,setAssociationAffiliation} from "@/lib/enterprise/ngo/association-roster";
 type Params={params:Promise<{organizationId:string}>};
@@ -20,13 +20,19 @@ export async function GET(req:Request,{params}:Params){
   const {organizationId}=await params;
   if(session.activeContext!=="ORGANIZATION"||session.activeOrganizationId!==organizationId)return json({error:"Forbidden"},403);
   const url=new URL(req.url),kind=url.searchParams.get("kind"),status=url.searchParams.get("status")||"",search=url.searchParams.get("search")?.trim()||"",view=url.searchParams.get("view")||"";
-  if((kind!=="MEMBER"&&kind!=="VOLUNTEER")||!["","ACTIVE","INACTIVE"].includes(status)||search.length>120||!["","candidates","mandates","volunteer-assignments","volunteer-projects"].includes(view))return json({error:"INVALID_INPUT"},400);
+  if((kind!=="MEMBER"&&kind!=="VOLUNTEER")||!["","ACTIVE","INACTIVE"].includes(status)||search.length>120||!["","candidates","mandates","mandate-register","volunteer-assignments","volunteer-projects"].includes(view))return json({error:"INVALID_INPUT"},400);
   const page=Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1));
   try{
     if(view==="volunteer-assignments"||view==="volunteer-projects"){
       const affiliationId=url.searchParams.get("affiliationId")?.trim()||"";
       if(kind!=="VOLUNTEER"||!affiliationId||affiliationId.length>191)return json({error:"INVALID_INPUT"},400);
       return json(await prisma.$transaction(tx=>listVolunteerAssignments(tx,organizationId,session.userId,affiliationId,page,search,view==="volunteer-projects"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
+    }
+    if(view==="mandate-register"){
+      if(kind!=="MEMBER")return json({error:"INVALID_INPUT"},400);
+      const filter=mandateRegisterFilterSchema.safeParse({role:url.searchParams.get("role")||"",effectiveStatus:url.searchParams.get("effectiveStatus")||"",search});
+      if(!filter.success)return json({error:"INVALID_INPUT"},400);
+      return json(await prisma.$transaction(tx=>listMandateRegister(tx,organizationId,session.userId,page,filter.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
     }
     if(view==="mandates"){
       const affiliationId=url.searchParams.get("affiliationId")?.trim()||"";
