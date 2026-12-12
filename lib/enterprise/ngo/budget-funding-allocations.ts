@@ -5,6 +5,7 @@ import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-acc
 import { assertAllocationAccess, allocationReleaseAllowed, NGO_OPEN_PROJECT_STATUSES } from "@/lib/enterprise/ngo/project-funding-allocations";
 import { scheduleWritable } from "@/lib/enterprise/ngo/funding-tranches";
 import { isNonprofitProjectType } from "@/lib/enterprise/sector-experience";
+import { calculateBudgetLinePosition } from "@/lib/enterprise/finance/commitments";
 
 export const ngoBudgetAllocationSchema = z.object({
   action: z.literal("SET_BUDGET_ALLOCATION"),
@@ -37,8 +38,31 @@ export async function listBudgetAllocationView(tx: Prisma.TransactionClient, org
     return {items,pagination:pagination(total)};
   }
   const where:Prisma.EnterpriseNgoBudgetAllocationWhereInput={...scope,...(search?{budgetLine:{OR:[{name:{contains:search,mode:"insensitive"}},{code:{contains:search,mode:"insensitive"}}]}}:{})};
-  const [items,total,allocated,filtered]=await Promise.all([tx.enterpriseNgoBudgetAllocation.findMany({where,orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,budgetLineId:true,amount:true,revision:true,justification:true,budgetLine:{select:{name:true,code:true,plannedAmount:true,budget:{select:{reference:true,title:true,status:true}}}}}}),tx.enterpriseNgoBudgetAllocation.count({where}),budgetAllocationTotal(tx,organizationId,contractId,projectId),tx.enterpriseNgoBudgetAllocation.aggregate({where,_sum:{amount:true}})]);
-  return {items,pagination:pagination(total),canManage:canManage&&allocationReleaseAllowed(contract.status),filteredAllocatedAmount:(filtered._sum.amount??new Prisma.Decimal(0)).toFixed(2),canWrite:canManage&&scheduleWritable(contract.status)&&parent.amount.gt(0),currency:contract.currency,projectAmount:parent.amount.toFixed(2),allocatedAmount:allocated.toFixed(2),unallocatedAmount:parent.amount.minus(allocated).toFixed(2)};
+  const [items,total,allocated,filtered]=await Promise.all([tx.enterpriseNgoBudgetAllocation.findMany({where,orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,budgetLineId:true,amount:true,revision:true,justification:true,budgetLine:{select:{name:true,code:true,plannedAmount:true,projectId:true,budget:{select:{reference:true,title:true,status:true,currency:true,archivedAt:true}}}}}}),tx.enterpriseNgoBudgetAllocation.count({where}),budgetAllocationTotal(tx,organizationId,contractId,projectId),tx.enterpriseNgoBudgetAllocation.aggregate({where,_sum:{amount:true}})]);
+  // Use the same canonical position formula as the common Budget module. These
+  // dimensions describe the whole line, not consumption of this particular grant.
+  const ids=items.map(row=>row.budgetLineId);
+  const lineScope={organizationId,budgetLineId:{in:ids}};
+  const [funds,commitments,actuals,mixedCurrencies]=ids.length?await Promise.all([
+    tx.enterpriseNgoBudgetAllocation.groupBy({by:["budgetLineId"],where:lineScope,_sum:{amount:true}}),
+    tx.enterpriseBudgetCommitment.groupBy({by:["budgetLineId"],where:lineScope,_sum:{committedAmount:true,realizedAmount:true,releasedAmount:true}}),
+    tx.enterpriseExpense.groupBy({by:["budgetLineId"],where:{...lineScope,status:"APPROVED",archivedAt:null},_sum:{amount:true}}),
+    tx.enterpriseExpense.findMany({where:{...lineScope,status:"APPROVED",archivedAt:null,NOT:{currency:contract.currency??""}},distinct:["budgetLineId"],select:{budgetLineId:true}}),
+  ]):[[],[],[],[]];
+  const fundMap=new Map(funds.map(row=>[row.budgetLineId,row._sum.amount??new Prisma.Decimal(0)]));
+  const commitmentMap=new Map(commitments.map(row=>[row.budgetLineId,row._sum]));
+  const actualMap=new Map(actuals.map(row=>[row.budgetLineId,row._sum.amount]));
+  const mixed=new Set(mixedCurrencies.map(row=>row.budgetLineId));
+  const projected=items.map(row=>{
+    const {budgetLineId,budgetLine}=row;
+    const reason=budgetLine.budget.archivedAt?"ARCHIVED_BUDGET":budgetLine.projectId!==projectId?"PROJECT_CHANGED":budgetLine.budget.currency!==contract.currency||mixed.has(budgetLineId)?"CURRENCY_MISMATCH":null;
+    if(reason)return {...row,position:null,positionUnavailable:reason};
+    const position=calculateBudgetLinePosition(budgetLine.plannedAmount,commitmentMap.get(budgetLineId),actualMap.get(budgetLineId));
+    const totalAllocated=fundMap.get(budgetLineId)??new Prisma.Decimal(0);
+    const exposure=position.remainingCommitment.plus(position.actual);
+    return {...row,positionUnavailable:null,position:{currency:budgetLine.budget.currency,allAllocated:totalAllocated.toFixed(2),unallocatedPlan:position.planned.minus(totalAllocated).toFixed(2),remainingCommitments:position.remainingCommitment.toFixed(2),approvedExpenses:position.actual.toFixed(2),budgetAvailable:position.available.toFixed(2),exposure:exposure.toFixed(2),allocationCoverageGap:Prisma.Decimal.max(exposure.minus(totalAllocated),0).toFixed(2)}};
+  });
+  return {items:projected,pagination:pagination(total),canManage:canManage&&allocationReleaseAllowed(contract.status),filteredAllocatedAmount:(filtered._sum.amount??new Prisma.Decimal(0)).toFixed(2),canWrite:canManage&&scheduleWritable(contract.status)&&parent.amount.gt(0),currency:contract.currency,projectAmount:parent.amount.toFixed(2),allocatedAmount:allocated.toFixed(2),unallocatedAmount:parent.amount.minus(allocated).toFixed(2)};
 }
 export async function setBudgetAllocation(tx: Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,input:z.infer<typeof ngoBudgetAllocationSchema>){
   const {contract,parent}=await assertBudgetAllocationAccess(tx,organizationId,userId,contractId,input.projectId,true);

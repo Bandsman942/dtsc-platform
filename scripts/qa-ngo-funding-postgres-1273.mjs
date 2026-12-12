@@ -161,6 +161,26 @@ try {
   assert.equal((await tx(t=>budgetAllocationTotal(t,a,ca.id,winner.projectId))).toFixed(2),"40.00");
   await assert.rejects(prisma.enterpriseNgoBudgetAllocation.create({data:{organizationId:b,contractId:ca.id,projectId:winner.projectId,budgetLineId:line.id,amount:"1",justification:"Invalid tenant",createdByUserId:user.id}}),code("P2003"));
   assert.equal(await prisma.enterpriseBudgetCommitment.count({where:{organizationId:a}}),0);
+  // Test positions against existing canonical budget/expense/commitment tables,
+  // not a second financial register. Delete fixtures before subsequent funding tests.
+  const allocatedLine=await prisma.enterpriseNgoBudgetAllocation.findFirstOrThrow({where:{organizationId:a,contractId:ca.id,projectId:winner.projectId,amount:{gt:0}}});
+  const positionView=async()=>{const result=await tx(t=>listBudgetAllocationView(t,a,user.id,ca.id,winner.projectId,1,"",false));return result.items.find(x=>x.budgetLineId===allocatedLine.budgetLineId);};
+  assert.equal((await positionView()).position.allAllocated,"40.00");
+  assert.equal((await positionView()).position.budgetAvailable,"50.00");
+  const commitmentFixture=await prisma.enterpriseBudgetCommitment.create({data:{organizationId:a,budgetLineId:allocatedLine.budgetLineId,sourceEntityType:"EnterprisePurchase",sourceEntityId:"ngo-budget-qa-"+seed,committedAmount:"35",realizedAmount:"5",releasedAmount:"5"}});
+  const expenseFixture=await prisma.enterpriseExpense.create({data:{organizationId:a,reference:"NGO-QA-EXP-"+seed,title:"Approved budget fixture",status:"APPROVED",expenseDate:new Date("2027-01-10"),currency:"USD",amount:"20",budgetLineId:allocatedLine.budgetLineId,requestedByUserId:user.id,createdByUserId:user.id}});
+  try{
+    const position=(await positionView()).position;
+    assert.equal(position.remainingCommitments,"25.00");assert.equal(position.approvedExpenses,"20.00");assert.equal(position.exposure,"45.00");assert.equal(position.budgetAvailable,"5.00");assert.equal(position.allocationCoverageGap,"5.00");assert.equal(position.unallocatedPlan,"10.00");
+    await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{currency:"CDF"}});
+    const mixedPosition=await positionView();assert.equal(mixedPosition.position,null);assert.equal(mixedPosition.positionUnavailable,"CURRENCY_MISMATCH");
+    await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{currency:"USD",status:"DRAFT"}});
+    assert.equal((await positionView()).position.approvedExpenses,"0.00");
+    deniedReadModule="FINANCE_BUDGETS";await assert.rejects(positionView(),code("NGO_BUDGET_ALLOCATION_ACCESS_DENIED"));deniedReadModule=null;
+  }finally{
+    await prisma.enterpriseExpense.delete({where:{id:expenseFixture.id}});
+    await prisma.enterpriseBudgetCommitment.delete({where:{id:commitmentFixture.id}});
+  }
   const registration={registrationKey:randomUUID()};
   assert.equal(ngoBeneficiaryCreateSchema.safeParse({...registration,legalName:"not allowed"}).success,false);
   const register=(org=a)=>tx(t=>createBeneficiary(t,org,user.id,registration));
@@ -724,6 +744,8 @@ try {
 } finally {
   const where = {organizationId:{in:tenants}};
   try {
+    await prisma.enterpriseExpense.deleteMany({where});
+    await prisma.enterpriseBudgetCommitment.deleteMany({where});
     await prisma.enterpriseNgoBudgetAllocation.deleteMany({where});
     await prisma.enterpriseBudgetLine.deleteMany({where});
     await prisma.enterpriseBudget.deleteMany({where});

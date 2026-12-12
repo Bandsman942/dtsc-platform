@@ -57,7 +57,10 @@ export async function GET(req: Request, { params }: Params) {
       const search=url.searchParams.get("search")?.trim()||"";
       const projectId=url.searchParams.get("projectId")?.trim()||"";
       if(!projectId||projectId.length>191||search.length>120)return NextResponse.json({error:"NGO_ALLOCATION_INPUT_INVALID"},{status:400,headers});
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-budget-allocations:${session.userId}:${organizationId}`),120,60000);
+      if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
       const result=await prisma.$transaction(tx=>listBudgetAllocationView(tx,organizationId,session.userId,contractId,projectId,page,search,view==="allocation-budget-lines"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,contractId,domain:"ngo-budget-allocations"}})]);
       return NextResponse.json(result,{headers});
     }
     if (view === "allocations" || view === "allocation-projects") {
