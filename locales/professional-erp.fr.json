@@ -1,4 +1,12 @@
 {
+  "role.DONOR": "Bailleur / donateur",
+  "role.BENEFICIARY": "Bénéficiaire",
+  "customers.ngoTitle": "Tiers, partenaires & bailleurs",
+  "customers.ngoEyebrow": "Référentiel de l’organisation · {{organization}}",
+  "customers.ngoDescription": "Gérez les coordonnées et les rôles des tiers, bailleurs et partenaires. Une fiche de bailleur ne constitue pas une convention de financement.",
+  "customers.tabDonors": "Bailleurs & donateurs",
+  "customers.metricActiveDonors": "Bailleurs et donateurs actifs",
+  "customers.metricActivePartners": "Partenaires actifs",
   "common.active": "Actif",
   "common.inactive": "Inactif",
   "common.none": "Aucun",

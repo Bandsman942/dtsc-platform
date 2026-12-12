@@ -40,7 +40,7 @@ export async function GET(req: Request, { params }: Params) {
     ...(status ? { status } : {}),
     ...(role ? { roles: { some: { roleCode: role, status: "ACTIVE", archivedAt: null } } } : {}),
   };
-  const [rawItems, total, customers, suppliers, prospects, persons, organizations, pendingIdentity] = await Promise.all([
+  const [rawItems, total, customers, suppliers, prospects, persons, organizations, pendingIdentity, donors, partners] = await Promise.all([
     prisma.enterpriseBusinessParty.findMany({
       where,
       orderBy: [{ legalName: "asc" }, { createdAt: "desc" }],
@@ -59,6 +59,8 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseBusinessParty.count({ where: { organizationId, partyType: "PERSON", status: "ACTIVE", archivedAt: null } }),
     prisma.enterpriseBusinessParty.count({ where: { organizationId, partyType: "ORGANIZATION", status: "ACTIVE", archivedAt: null } }),
     prisma.enterpriseIdentityLink.count({ where: { organizationId, status: { in: ["INVITATION_PENDING", "REQUEST_PENDING", "USER_CONSENT_REQUIRED", "ORGANIZATION_APPROVAL_REQUIRED"] } } }),
+    prisma.enterpriseBusinessParty.count({ where: { organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { roleCode: "DONOR", status: "ACTIVE", archivedAt: null } } } }),
+    prisma.enterpriseBusinessParty.count({ where: { organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { roleCode: "PARTNER", status: "ACTIVE", archivedAt: null } } } }),
   ]);
   const references = await prisma.enterprisePersonBusinessReference.findMany({
     where: { organizationId, businessPartyId: { in: rawItems.map((item) => item.id) }, archivedAt: null },
@@ -85,7 +87,7 @@ export async function GET(req: Request, { params }: Params) {
     return { ...item, identityLink: identityLinks[0] || null, identityLinks };
   });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "business-parties", page } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { total, customers, suppliers, prospects, persons, organizations, pendingIdentity }, canManage: access.canManage });
+  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { total, customers, suppliers, prospects, persons, organizations, pendingIdentity, donors, partners }, canManage: access.canManage });
 }
 
 export async function POST(req: Request, { params }: Params) {

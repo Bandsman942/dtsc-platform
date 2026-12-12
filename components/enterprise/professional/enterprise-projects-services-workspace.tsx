@@ -98,6 +98,7 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
   const { context: businessContext } = useEnterpriseBusinessContext(organizationId);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [projectTypeFilter, setProjectTypeFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
@@ -133,10 +134,11 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
     const value = new URLSearchParams({ page: String(page), pageSize: "25" });
     if (search.trim()) value.set("search", search.trim());
     if (status) value.set("status", status);
+    if (nonprofit && projectTypeFilter) value.set("projectType", projectTypeFilter);
     if (dateFrom) value.set("dateFrom", dateFrom);
     if (dateTo) value.set("dateTo", dateTo);
     return value;
-  }, [page, search, status, dateFrom, dateTo]);
+  }, [page, search, status, dateFrom, dateTo, nonprofit, projectTypeFilter]);
   const projects = useProfessionalCollection<ProjectListItem, ProjectAnalytics>({ endpoint: `/api/enterprise/${organizationId}/projects`, params, refreshKey });
   const metricsReady = !projects.loading && !projects.error;
   const metricHint = (metric: ProjectMetric) => {
@@ -259,11 +261,13 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
     <ModuleContent density="compact">
       {message ? <div role="status" className="rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3 text-sm font-semibold">{message}</div> : null}
       <ErpDesign2RegisterSection title={t("projects.portfolio")} description={t("projects.portfolioDescription")} count={projects.pagination.total}>
+        {nonprofit ? <Field label={t("projects.type")}><NativeSelect value={projectTypeFilter} onChange={value => { setProjectTypeFilter(value); setPage(1); }} items={[{ id: "", label: tr("Tous les types", "All types") }, ...projectTypeItems]} /></Field> : null}
         <ErpDesign2RegisterTools locale={locale} organizationName={organizationName} title={t("projects.portfolio")}
-          endpoint={`/api/enterprise/${organizationId}/projects`} filters={{ search, status, dateFrom, dateTo }}
+          endpoint={`/api/enterprise/${organizationId}/projects`} filters={{ search, status, dateFrom, dateTo, ...(nonprofit ? { projectType: projectTypeFilter } : {}) }}
           reportFilters={[
             { label: t("projects.search"), value: search.trim() },
             { label: tr("Statut", "Status"), value: statusItems.find(item => item.id === status)?.label ?? "" },
+            { label: t("projects.type"), value: nonprofit ? projectTypeItems.find(item => item.id === projectTypeFilter)?.label ?? "" : "" },
             { label: tr("Date de création à partir du", "Created on or after"), value: dateFrom },
             { label: tr("Date de création jusqu’au", "Created on or before"), value: dateTo },
           ].filter(filter => filter.value)}

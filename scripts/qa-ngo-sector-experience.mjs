@@ -31,4 +31,18 @@ const route = read("app/api/enterprise/[organizationId]/ngo/navigation-preferenc
 for (const marker of ['session.activeOrganizationId !== organizationId', 'access.canManage', 'sectorCode: "NGO_ASBL"', 'isSameOriginRequest(req)', 'await rateLimit', 'updatedAt: organization.updatedAt', 'tx.auditLog.create', 'Serializable', 'private, no-store']) assert.ok(route.includes(marker),marker);
 assert.match(read("components/enterprise/enterprise-administration-module.tsx"),/organization\.sectorCode === "NGO_ASBL" \? <NgoNavigationPreferencesPanel/);
 assert.match(read("app/api/enterprise/[organizationId]/administration/route.ts"),/updatedAt: previous\.updatedAt/);
+const partyRoute = read("app/api/enterprise/[organizationId]/business-parties/route.ts");
+for (const role of ["DONOR", "PARTNER"]) assert.ok(partyRoute.includes('roleCode: "' + role + '", status: "ACTIVE", archivedAt: null'));
+const customerUi = read("components/enterprise/professional/enterprise-customers-workspace.tsx");
+assert.ok(customerUi.includes('customers.tabDonors') && customerUi.includes('collection.metrics.donors') && customerUi.includes('collection.metrics.partners'));
+assert.ok(customerUi.includes('nonprofit ? "PARTNER" : "PROSPECT"'));
+for (const lang of ["fr","en"]) {
+ const dict=JSON.parse(read("locales/professional-erp."+lang+".json"));
+ for (const key of ["role.DONOR","customers.ngoTitle","customers.tabDonors","customers.metricActiveDonors","customers.metricActivePartners"]) assert.ok(dict[key],key);
+}
+const projectRoute = read("app/api/enterprise/[organizationId]/projects/route.ts");
+assert.ok(projectRoute.includes('...(projectType ? { projectType } : {})'));
+const projectUi = read("components/enterprise/professional/enterprise-projects-services-workspace.tsx");
+assert.ok(projectUi.includes('value.set("projectType", projectTypeFilter)') && projectUi.includes('projectType: projectTypeFilter'));
+assert.ok(read("lib/enterprise/projects-assets/helpers.ts").includes("input.nonprofit && contract?.businessPartyId && !input.businessPartyId"));
 console.log("PASS: NGO sector experience contract");

@@ -55,6 +55,7 @@ export async function GET(req: Request, { params }: Params) {
   const pageSize = Math.min(100, Math.max(5, Math.trunc(Number(url.searchParams.get("pageSize"))) || 25));
   const search = url.searchParams.get("search")?.trim() || "";
   const status = url.searchParams.get("status")?.trim() || "";
+  const projectType = url.searchParams.get("projectType")?.trim() || "";
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const generalWhere = { organizationId, archivedAt: null };
@@ -62,9 +63,10 @@ export async function GET(req: Request, { params }: Params) {
     ...generalWhere,
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(status ? { status } : {}),
+    ...(projectType ? { projectType } : {}),
     ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } : {}),
   };
-  const filtered = Boolean(dates.from || dates.to || status || search);
+  const filtered = Boolean(dates.from || dates.to || status || search || projectType);
   const result = await prisma.$transaction(async (tx) => {
     const today = new Date(`${await resolveEnterpriseBusinessDate(tx, organizationId)}T00:00:00.000Z`);
     const [rawItems, total, metrics, filteredTotals, generalMetrics, generalTotals] = await Promise.all([
@@ -131,6 +133,6 @@ export async function POST(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "projects" } });
     return NextResponse.json({ ok: true, project }, { status: 201 });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "PROJECT_CREATE_FAILED");
+    return enterpriseDomainErrorResponse(error, "PROJECT_CREATE_FAILED", req);
   }
 }

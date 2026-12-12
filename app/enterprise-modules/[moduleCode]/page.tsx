@@ -168,7 +168,7 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
   }
 
   if (definition.code === "CRM_CUSTOMERS") {
-    return <AppShell user={user}><EnterpriseCustomersWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;
+    return <AppShell user={user}><EnterpriseCustomersWorkspace key={organizationId} organizationId={organizationId} organizationName={organization.name} definition={definition} sectorCode={organization.sectorCode} /></AppShell>;
   }
   if (definition.code === "CATALOG") {
     return <AppShell user={user}><EnterpriseCatalogWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;

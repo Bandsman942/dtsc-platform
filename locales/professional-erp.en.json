@@ -1,4 +1,12 @@
 {
+  "role.DONOR": "Funder / donor",
+  "role.BENEFICIARY": "Beneficiary",
+  "customers.ngoTitle": "Parties, partners & funders",
+  "customers.ngoEyebrow": "Organization directory · {{organization}}",
+  "customers.ngoDescription": "Manage party, donor and partner contact details and roles. A donor record is not a funding agreement.",
+  "customers.tabDonors": "Funders & donors",
+  "customers.metricActiveDonors": "Active funders and donors",
+  "customers.metricActivePartners": "Active partners",
   "common.active": "Active",
   "common.inactive": "Inactive",
   "common.none": "None",

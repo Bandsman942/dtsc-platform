@@ -105,6 +105,13 @@ export async function assertProjectRelations(
   if (contract && input.businessPartyId && contract.businessPartyId !== input.businessPartyId) {
     throw new EnterpriseDomainError("PROJECT_CONTRACT_PARTY_MISMATCH", 409);
   }
+  if (input.nonprofit && contract?.businessPartyId && !input.businessPartyId) {
+    const contractParty = await tx.enterpriseBusinessParty.findFirst({
+      where: { id: contract.businessPartyId, organizationId, archivedAt: null, status: "ACTIVE", roles: { some: { status: "ACTIVE", archivedAt: null, roleCode: { in: projectPartyRoles(true) } } } },
+      select: { id: true },
+    });
+    if (!contractParty) throw new EnterpriseDomainError("BUSINESS_PARTY_NOT_FOUND", 404);
+  }
   if (input.departmentId && !department) throw new EnterpriseDomainError("DEPARTMENT_NOT_FOUND", 404);
   if (input.siteId && !site) throw new EnterpriseDomainError("SITE_NOT_FOUND", 404);
   if (input.budgetId && !budget) throw new EnterpriseDomainError("BUDGET_NOT_FOUND", 404);
