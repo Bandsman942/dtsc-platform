@@ -93,6 +93,8 @@ jobs:
         run: pnpm prisma:generate
       - name: Apply migrations for quality checks
         run: pnpm prisma:deploy
+      - name: "NGO #1273 migrated PostgreSQL funding and program safety"
+        run: node scripts/qa-ngo-funding-postgres-1273.mjs
       - name: "ERP #1198 PostgreSQL quote creation and conversion regression"
         run: pnpm qa:erp-quote-prisma-postgres-1198
       - name: "Data Intelligence #1228 quantity and conversion contracts"
@@ -348,6 +350,8 @@ jobs:
         run: pnpm prisma:generate
       - name: Apply migrations from scratch
         run: pnpm prisma:deploy
+      - name: "NGO #1273 migrated PostgreSQL funding and program safety"
+        run: node scripts/qa-ngo-funding-postgres-1273.mjs
       - name: Workflow ERP contracts on clean PostgreSQL
         run: node scripts/qa-workflow-814-postgres.mjs
       - name: Workflow crash recovery after clean migrations

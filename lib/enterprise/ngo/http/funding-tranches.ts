@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { resolveEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
@@ -27,16 +28,22 @@ export async function GET(req: Request, { params }: Params) {
   const page = Math.max(1, Math.min(10000, Math.trunc(Number(url.searchParams.get("page"))) || 1));
   const pageSize = 20;
   const status = url.searchParams.get("status") || "";
+  const due = url.searchParams.get("due") || "";
+  if (due && due !== "PAST") return NextResponse.json({ error: "INVALID_DUE_FILTER" }, { status: 400, headers });
   if (status && !["PLANNED", "CANCELLED"].includes(status)) return NextResponse.json({ error: "INVALID_STATUS" }, { status: 400, headers });
   try {
     const result = await prisma.$transaction(async tx => {
       const { contract, canManage } = await assertFundingScheduleAccess(tx, organizationId, session.userId, contractId, false);
-      const where = { organizationId, contractId, ...(status ? { status } : {}) };
-      const [items, total, planned] = await Promise.all([
+      const businessDate = await resolveEnterpriseBusinessDate(tx, organizationId);
+      const today = new Date(businessDate + "T00:00:00.000Z");
+      const pastWhere = { organizationId, contractId, status: "PLANNED", dueDate: { lt: today } };
+      const where = { organizationId, contractId, ...(status ? { status } : {}), ...(due === "PAST" ? { AND: [pastWhere] } : {}) };
+      const [items, total, planned, past] = await Promise.all([
         tx.enterpriseNgoFundingTranche.findMany({ where, orderBy: [{ dueDate: "asc" }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize, select: { id: true, reference: true, amount: true, dueDate: true, conditionNote: true, status: true, cancellationReason: true, revision: true } }),
         tx.enterpriseNgoFundingTranche.count({ where }), scheduledTotal(tx, organizationId, contractId),
+        tx.enterpriseNgoFundingTranche.aggregate({ where: pastWhere, _count: { _all: true }, _sum: { amount: true } }),
       ]);
-      return { items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canWrite: canManage && scheduleWritable(contract.status), canManage: canManage && ["APPROVED", "ACTIVE", "SUSPENDED", "TERMINATED", "EXPIRED"].includes(contract.status), currency: contract.currency, contractualAmount: contract.indicativeAmount?.toFixed(2) ?? null, scheduledAmount: planned.toFixed(2), unscheduledAmount: contract.indicativeAmount?.minus(planned).toFixed(2) ?? null };
+      return { items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canWrite: canManage && scheduleWritable(contract.status), canManage: canManage && ["APPROVED", "ACTIVE", "SUSPENDED", "TERMINATED", "EXPIRED"].includes(contract.status), businessDate, pastScheduledCount: past._count._all, pastScheduledAmount: (past._sum.amount ?? new Prisma.Decimal(0)).toFixed(2), currency: contract.currency, contractualAmount: contract.indicativeAmount?.toFixed(2) ?? null, scheduledAmount: planned.toFixed(2), unscheduledAmount: contract.indicativeAmount?.minus(planned).toFixed(2) ?? null };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, contractId, domain: "ngo-tranches" } });
     return NextResponse.json(result, { headers });

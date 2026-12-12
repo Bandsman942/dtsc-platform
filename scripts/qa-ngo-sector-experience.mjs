@@ -71,6 +71,7 @@ assert.ok(read("lib/enterprise/projects-assets/helpers.ts").includes("NGO_AGREEM
 const trancheModel = read("prisma/enterprise-crm-sales.prisma");
 assert.ok(trancheModel.includes("model EnterpriseNgoFundingTranche"));
 const trancheMigration = read("prisma/migrations/20261213000100_ngo_funding_tranche_schedule/migration.sql");
+assert.ok(trancheMigration.indexOf('CREATE UNIQUE INDEX IF NOT EXISTS "EnterpriseContract_organizationId_id_key"') >= 0 && trancheMigration.indexOf('CREATE UNIQUE INDEX IF NOT EXISTS "EnterpriseContract_organizationId_id_key"') < trancheMigration.indexOf('FOREIGN KEY ("organizationId", "contractId")'));
 assert.ok(trancheMigration.includes('FOREIGN KEY ("organizationId", "contractId")') && trancheMigration.includes('CHECK ("amount" > 0)') && !/DROP\s+(TABLE|COLUMN)/i.test(trancheMigration));
 const trancheService = read("lib/enterprise/ngo/funding-tranches.ts");
 for(const token of ['sectorCode: "NGO_ASBL"', 'moduleCode: "CONTRACTS"', 'access.canManage', 'organizationId, contractId, status: "PLANNED"', 'planned.plus(amount).gt(contract.indicativeAmount)', 'idempotencyKey: input.idempotencyKey', 'revision: input.revision', 'tx.auditLog.create']) assert.ok(trancheService.includes(token),token);

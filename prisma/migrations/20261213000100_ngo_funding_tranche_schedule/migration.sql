@@ -1,4 +1,7 @@
 -- Scheduled contractual commitments, not treasury receipts or ledger postings.
+-- Historical CRM SQL has only the id primary key, despite the Prisma compound unique declaration.
+-- id is already globally unique; this additive index cannot introduce duplicate tenant/id pairs.
+CREATE UNIQUE INDEX IF NOT EXISTS "EnterpriseContract_organizationId_id_key" ON "EnterpriseContract"("organizationId", "id");
 CREATE TABLE "EnterpriseNgoFundingTranche" (
   "id" TEXT NOT NULL,
   "organizationId" TEXT NOT NULL,

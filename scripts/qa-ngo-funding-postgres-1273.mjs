@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { PrismaClient } from "@prisma/client";
+import { workflowTestLoader } from "./lib/workflow-test-loader.mjs";
+
+const url = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
+assert.ok(process.env.CI === "true" && ["localhost","127.0.0.1"].includes(url.hostname) && ["/dtsc_quality_test","/dtsc_migration_test"].includes(url.pathname), "NGO #1273 needs a disposable CI PostgreSQL database");
+const prisma = new PrismaClient();
+const seed = randomUUID();
+const tenants = ["a","b","c"].map(x => "ngo-1273-" + seed + "-" + x);
+let user;
+let manage = true;
+let read = true;
+// Only permission boundary and reference generation are injected. Actual service, schemas,
+// SQL transactions, audit records and foreign keys execute against PostgreSQL.
+const load = workflowTestLoader({
+  "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
+    assert.equal(moduleCode, "CONTRACTS");
+    return { canRead: read, canManage: manage };
+  }},
+  "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
+});
+const { ngoTrancheCreateSchema, createFundingTranche, cancelFundingTranche, scheduledTotal, assertFundingScheduleAccess } = load("@/lib/enterprise/ngo/funding-tranches");
+const code = expected => error => error?.code === expected;
+const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
+const contracts = [];
+try {
+  user = await prisma.user.create({ data: { name: "NGO 1273 fixture", email: "ngo-1273-" + seed + "@example.test", passwordHash: "disabled-test-fixture" } });
+  for (const [i, organizationId] of tenants.entries()) {
+    await prisma.organization.create({ data: { id: organizationId, name: "NGO fixture", sectorCode: i === 2 ? "COMMERCE_RETAIL" : "NGO_ASBL", organizationType: "CLIENT", status: "ACTIVE" } });
+    const party = await prisma.enterpriseBusinessParty.create({ data: { organizationId, partyType: "ORGANIZATION", legalName: "Fixture donor", normalizedName: "fixture donor", code: "DON-" + seed, createdByUserId: user.id } });
+    contracts.push(await prisma.enterpriseContract.create({ data: { organizationId, businessPartyId: party.id, reference: "CTR-" + seed, title: "Fixture funding", contractType: "NGO_GRANT_AGREEMENT", status: "ACTIVE", indicativeAmount: "100.00", currency: "USD", startDate: new Date("2027-01-01"), endDate: new Date("2027-12-31"), createdByUserId: user.id } }));
+  }
+  const [a,b,c] = tenants;
+  const [ca,cb,cc] = contracts;
+  const create = (input, org = a, contract = ca.id) => tx(t => createFundingTranche(t, org, user.id, contract, ngoTrancheCreateSchema.parse(input)));
+  for (const invalid of ["0","-1","1.001","NaN","1e3",""]) assert.equal(ngoTrancheCreateSchema.safeParse(make(invalid)).success, false, invalid);
+  assert.equal(ngoTrancheCreateSchema.safeParse(make("10","2027-02-30")).success, false);
+  assert.equal(ngoTrancheCreateSchema.safeParse(make("10","2028-02-29")).success, true);
+  await assert.rejects(create(make("10","2028-01-01")), code("NGO_TRANCHE_DATE_OUTSIDE_AGREEMENT"));
+  await assert.rejects(create(make(), a, cb.id), code("NGO_TRANCHE_CONTRACT_INVALID"));
+  await assert.rejects(create(make(), c, cc.id), code("NGO_TRANCHE_ACCESS_DENIED"));
+  manage = false;
+  await assert.rejects(create(make()), code("NGO_TRANCHE_ACCESS_DENIED"));
+  await tx(t => assertFundingScheduleAccess(t,a,user.id,ca.id,false));
+  read = false;
+  await assert.rejects(tx(t => assertFundingScheduleAccess(t,a,user.id,ca.id,false)), code("NGO_TRANCHE_ACCESS_DENIED"));
+  read = true; manage = true;
+  const payload = make();
+  const first = await create(payload);
+  assert.equal(first.idempotent, false);
+  const replay = await create(payload);
+  assert.equal(replay.idempotent, true);
+  assert.equal(replay.tranche.id, first.tranche.id);
+  await assert.rejects(create({...payload, amount:"61.00"}), code("NGO_TRANCHE_IDEMPOTENCY_CONFLICT"));
+  await assert.rejects(create(make("40.01")), code("NGO_TRANCHE_LIMIT_EXCEEDED"));
+  // DB guard tests independent of the application code.
+  const direct = { organizationId:a, contractId:ca.id, reference:"TRN-" + randomUUID(), amount:"10.00", dueDate:new Date("2027-02-01"), idempotencyKey:randomUUID(), createdByUserId:user.id };
+  await assert.rejects(prisma.enterpriseNgoFundingTranche.create({data:{...direct,contractId:cb.id}}), code("P2003"));
+  await assert.rejects(prisma.enterpriseNgoFundingTranche.create({data:{...direct,amount:"0"}}));
+  await assert.rejects(prisma.enterpriseNgoFundingTranche.create({data:{...direct,status:"RECEIVED"}}));
+  await assert.rejects(prisma.enterpriseNgoFundingTranche.create({data:{...direct,status:"CANCELLED"}}));
+  await assert.rejects(prisma.enterpriseNgoFundingTranche.create({data:{...direct,idempotencyKey:payload.idempotencyKey}}), code("P2002"));
+  const cancel = input => tx(t => cancelFundingTranche(t,a,user.id,ca.id,input));
+  await assert.rejects(cancel({trancheId:first.tranche.id,revision:2,reason:"Wrong revision"}), code("REVISION_CONFLICT"));
+  await cancel({trancheId:first.tranche.id,revision:1,reason:"Rescheduled by fixture"});
+  const cancelled = await prisma.enterpriseNgoFundingTranche.findUniqueOrThrow({where:{id:first.tranche.id}});
+  assert.equal(cancelled.status,"CANCELLED");
+  assert.equal(cancelled.revision,2);
+  assert.equal(cancelled.cancelledByUserId,user.id);
+  assert.equal((await tx(t => scheduledTotal(t,a,ca.id))).toFixed(2),"0.00");
+  // Both requests compete for one contract cap; at most one can commit.
+  const race = await Promise.allSettled([create(make("70")),create(make("70"))]);
+  assert.equal(race.filter(x=>x.status==="fulfilled").length,1);
+  const rejected = race.find(x=>x.status==="rejected");
+  assert.ok(["P2034","NGO_TRANCHE_LIMIT_EXCEEDED"].includes(rejected.reason?.code), "Expected a serialization or cap conflict");
+  assert.equal((await tx(t => scheduledTotal(t,a,ca.id))).toFixed(2),"70.00");
+  assert.equal(await prisma.auditLog.count({where:{organizationId:a,action:"ENTERPRISE_NGO_TRANCHE_PLANNED"}}),2);
+  assert.equal(await prisma.auditLog.count({where:{organizationId:a,action:"ENTERPRISE_NGO_TRANCHE_CANCELLED"}}),1);
+  // Verify the program relation on migrated PostgreSQL, including wrong tenant.
+  const program = await prisma.enterpriseNgoProgram.create({data:{organizationId:a,reference:"PGM-"+seed,name:"Fixture program",createdByUserId:user.id}});
+  const projectData = {organizationId:b,reference:"PRJ-"+seed,name:"Fixture project",projectType:"NONPROFIT_SOCIAL",createdByUserId:user.id,programId:program.id};
+  await assert.rejects(prisma.enterpriseProject.create({data:projectData}), code("P2003"));
+  await prisma.enterpriseProject.create({data:{...projectData,organizationId:a}});
+  for(const organizationId of tenants) {
+    assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
+    assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);
+    assert.equal(await prisma.enterpriseJournalEntry.count({where:{organizationId}}),0);
+  }
+  console.log("PASS NGO #1273: actual migrated PostgreSQL FK, checks, idempotence, exact cap, serializable competition, cancellation, audit, no financial effects; permission boundary substituted");
+} finally {
+  const where = {organizationId:{in:tenants}};
+  try {
+    await prisma.enterpriseNgoFundingTranche.deleteMany({where});
+    await prisma.enterpriseProject.deleteMany({where});
+    await prisma.enterpriseNgoProgram.deleteMany({where});
+    await prisma.enterpriseContract.deleteMany({where});
+    await prisma.enterpriseBusinessParty.deleteMany({where});
+    await prisma.auditLog.deleteMany({where});
+    await prisma.organization.deleteMany({where:{id:{in:tenants}}});
+    if(user) await prisma.user.delete({where:{id:user.id}});
+  } finally { await prisma.$disconnect(); }
+}
