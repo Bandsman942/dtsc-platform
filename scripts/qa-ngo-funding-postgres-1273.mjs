@@ -123,6 +123,9 @@ try {
   assert.equal((await tx(t=>allocatedTotal(t,a,ca.id))).toFixed(2),"60.00");
   const allocationView=await tx(t=>listProjectAllocationView(t,a,user.id,ca.id,1,"",false));
   assert.equal(allocationView.unallocatedAmount,"40.00");
+  assert.equal(allocationView.filteredAllocatedAmount,"60.00");
+  const noProjectMatch=await tx(t=>listProjectAllocationView(t,a,user.id,ca.id,2,"no-match-"+seed,false));
+  assert.equal(noProjectMatch.filteredAllocatedAmount,"0.00");assert.equal(noProjectMatch.allocatedAmount,"60.00");
   await assert.rejects(classify({...restriction,revision:2,restrictionType:"UNRESTRICTED",restrictionNote:null}),code("NGO_RESTRICTION_ALLOCATED"));
   await allocate(pa.id,"0",1);
   const allocationRace=await Promise.allSettled([allocate(pa.id,"70",2),allocate(pb.id,"70")]);
@@ -144,6 +147,8 @@ try {
   await assert.rejects(allocate(winner.projectId,"39",winner.revision),code("NGO_BUDGET_ALLOCATIONS_EXIST"));
   const budgetView=await tx(t=>listBudgetAllocationView(t,a,user.id,ca.id,winner.projectId,1,"",false));
   assert.equal(budgetView.allocatedAmount,"40.00");assert.equal(budgetView.unallocatedAmount,"30.00");
+  assert.equal((await tx(t=>listBudgetAllocationView(t,a,user.id,ca.id,winner.projectId,2,"Education line",false))).filteredAllocatedAmount,"40.00");
+  assert.equal((await tx(t=>listBudgetAllocationView(t,a,user.id,ca.id,winner.projectId,1,"no-match-"+seed,false))).filteredAllocatedAmount,"0.00");
   await assert.rejects(budgetAllocate(line.id,"20"),code("REVISION_CONFLICT"));
   await budgetAllocate(line.id,"0",1);
   const budgetRace=await Promise.allSettled([budgetAllocate(line.id,"40",2),budgetAllocate(line2.id,"40")]);
@@ -483,6 +488,22 @@ try {
   await assert.rejects(classify(reclassify,a,separateAgreement.id),code("NGO_RESTRICTION_ALLOCATED"));
   await linkCredit({...creditInput,bankStatementLineId:credit3.id,revision:1,status:"RELEASED",justification:"Reviewed funding restriction"},a,separateAgreement.id);
   assert.equal((await classify(reclassify,a,separateAgreement.id)).revision,3);
+  const separateProject=(amount,revision)=>tx(t=>setProjectAllocation(t,a,user.id,separateAgreement.id,ngoProjectAllocationSchema.parse({action:"SET_PROJECT_ALLOCATION",projectId:winner.projectId,amount,revision,justification:"Close planned envelope"})));
+  const separateLine=(amount,revision)=>tx(t=>setBudgetAllocation(t,a,user.id,separateAgreement.id,ngoBudgetAllocationSchema.parse({action:"SET_BUDGET_ALLOCATION",projectId:winner.projectId,budgetLineId:line.id,amount,revision,justification:"Close planned line"})));
+  await separateProject("5",0);await separateLine("5",0);
+  await prisma.enterpriseContract.update({where:{id:separateAgreement.id},data:{status:"TERMINATED"}});
+  const closedProjectView=await tx(t=>listProjectAllocationView(t,a,user.id,separateAgreement.id,1,"",false));
+  assert.equal(closedProjectView.canWrite,false);assert.equal(closedProjectView.canManage,true);
+  const closedBudgetView=await tx(t=>listBudgetAllocationView(t,a,user.id,separateAgreement.id,winner.projectId,1,"",false));
+  assert.equal(closedBudgetView.canWrite,false);assert.equal(closedBudgetView.canManage,true);
+  await assert.rejects(separateProject("6",1),code("NGO_TRANCHE_CONTRACT_INVALID"));
+  await assert.rejects(separateLine("6",1),code("NGO_TRANCHE_CONTRACT_INVALID"));
+  await assert.rejects(separateProject("0",1),code("NGO_BUDGET_ALLOCATIONS_EXIST"));
+  manage=false;await assert.rejects(separateLine("0",1),code("NGO_TRANCHE_ACCESS_DENIED"));manage=true;
+  await assert.rejects(separateLine("0",0),code("REVISION_CONFLICT"));
+  await separateLine("0",1);await separateProject("0",1);
+  assert.equal((await tx(t=>allocatedTotal(t,a,separateAgreement.id))).toFixed(2),"0.00");
+  assert.equal((await tx(t=>budgetAllocationTotal(t,a,separateAgreement.id,winner.projectId))).toFixed(2),"0.00");
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);

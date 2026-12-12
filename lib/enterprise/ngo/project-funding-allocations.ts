@@ -12,6 +12,7 @@ export const ngoProjectAllocationSchema = z.object({
   justification: z.string().trim().min(3).max(2000),
   revision: z.number().int().nonnegative(),
 }).strict();
+export function allocationReleaseAllowed(status:string){return ["APPROVED","ACTIVE","SUSPENDED","TERMINATED","EXPIRED"].includes(status);}
 export const NGO_OPEN_PROJECT_STATUSES = ["DRAFT", "PLANNED", "ACTIVE", "IN_PROGRESS", "AT_RISK", "BLOCKED"];
 export async function assertAllocationAccess(tx: Prisma.TransactionClient, organizationId: string, userId: string, contractId: string, write: boolean) {
   const { contract, canManage } = await assertFundingScheduleAccess(tx, organizationId, userId, contractId, write);
@@ -33,17 +34,17 @@ export async function listProjectAllocationView(tx: Prisma.TransactionClient, or
     return { items, pagination: pagination(total) };
   }
   const where: Prisma.EnterpriseNgoProjectAllocationWhereInput = { organizationId, contractId, ...(search ? { project: { OR: [{ name: { contains: search, mode: "insensitive" } }, { reference: { contains: search, mode: "insensitive" } }] } } : {}) };
-  const [items,total,allocated] = await Promise.all([tx.enterpriseNgoProjectAllocation.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (page-1)*pageSize, take: pageSize, select: { id: true, projectId: true, amount: true, revision: true, justification: true, project: { select: { name: true, reference: true, status: true, archivedAt: true } } } }),tx.enterpriseNgoProjectAllocation.count({where}),allocatedTotal(tx,organizationId,contractId)]);
-  return { items, pagination: pagination(total), canWrite: canManage && scheduleWritable(contract.status) && ["RESTRICTED","UNRESTRICTED"].includes(contract.ngoRestrictionType || ""), currency: contract.currency, contractualAmount: contract.indicativeAmount?.toFixed(2) ?? null, allocatedAmount: allocated.toFixed(2), unallocatedAmount: contract.indicativeAmount?.minus(allocated).toFixed(2) ?? null, restrictionType: contract.ngoRestrictionType };
+  const [items,total,allocated,filtered] = await Promise.all([tx.enterpriseNgoProjectAllocation.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (page-1)*pageSize, take: pageSize, select: { id: true, projectId: true, amount: true, revision: true, justification: true, project: { select: { name: true, reference: true, status: true, archivedAt: true } } } }),tx.enterpriseNgoProjectAllocation.count({where}),allocatedTotal(tx,organizationId,contractId),tx.enterpriseNgoProjectAllocation.aggregate({where,_sum:{amount:true}})]);
+  return { items, pagination: pagination(total), canManage:canManage&&allocationReleaseAllowed(contract.status), filteredAllocatedAmount:(filtered._sum.amount??new Prisma.Decimal(0)).toFixed(2), canWrite: canManage && scheduleWritable(contract.status) && ["RESTRICTED","UNRESTRICTED"].includes(contract.ngoRestrictionType || ""), currency: contract.currency, contractualAmount: contract.indicativeAmount?.toFixed(2) ?? null, allocatedAmount: allocated.toFixed(2), unallocatedAmount: contract.indicativeAmount?.minus(allocated).toFixed(2) ?? null, restrictionType: contract.ngoRestrictionType };
 }
 
 export async function setProjectAllocation(tx: Prisma.TransactionClient, organizationId: string, userId: string, contractId: string, input: z.infer<typeof ngoProjectAllocationSchema>) {
   const { contract } = await assertAllocationAccess(tx, organizationId, userId, contractId, true);
-  if (!scheduleWritable(contract.status) || !contract.indicativeAmount?.gt(0) || !/^[A-Z]{3}$/.test(contract.currency || "")) throw new EnterpriseDomainError("NGO_TRANCHE_CONTRACT_INVALID",409);
+  const amount = new Prisma.Decimal(input.amount);
+  if (!(amount.eq(0)?allocationReleaseAllowed(contract.status):scheduleWritable(contract.status)) || !contract.indicativeAmount?.gt(0) || !/^[A-Z]{3}$/.test(contract.currency || "")) throw new EnterpriseDomainError("NGO_TRANCHE_CONTRACT_INVALID",409);
   if (!["RESTRICTED","UNRESTRICTED"].includes(contract.ngoRestrictionType || "")) throw new EnterpriseDomainError("NGO_ALLOCATION_UNCLASSIFIED",409);
   const project = await tx.enterpriseProject.findFirst({where:{organizationId,id:input.projectId},select:{id:true,projectType:true,status:true,archivedAt:true,currency:true}});
   if (!project || !isNonprofitProjectType(project.projectType)) throw new EnterpriseDomainError("NGO_ALLOCATION_PROJECT_INVALID",409);
-  const amount = new Prisma.Decimal(input.amount);
   if (amount.gt(0) && (project.archivedAt || !NGO_OPEN_PROJECT_STATUSES.includes(project.status))) throw new EnterpriseDomainError("NGO_ALLOCATION_PROJECT_INVALID",409);
   if (amount.gt(0) && project.currency && project.currency !== contract.currency) throw new EnterpriseDomainError("NGO_ALLOCATION_CURRENCY_INVALID",409);
   const key = { organizationId, contractId, projectId: project.id };
