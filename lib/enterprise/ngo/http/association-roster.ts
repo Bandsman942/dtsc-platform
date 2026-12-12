@@ -3,6 +3,7 @@ import {ZodError} from "zod";
 import {NextResponse} from "next/server";
 import {getSession} from "@/lib/auth";
 import {writeApiLog} from "@/lib/audit";
+import {associationAccountSchema,listAssociationAccounts,setAssociationAccount} from "@/lib/enterprise/ngo/association-accounts";
 import {dueCreditSchema,listDueCredits,setDueCredit} from "@/lib/enterprise/ngo/membership-due-credits";
 import {membershipDueCreateSchema,membershipDueCancelSchema,membershipDueFilterSchema,listMembershipDues,planMembershipDue,cancelMembershipDue} from "@/lib/enterprise/ngo/membership-dues";
 import {prisma} from "@/lib/prisma";
@@ -24,9 +25,18 @@ export async function GET(req:Request,{params}:Params){
   const {organizationId}=await params;
   if(session.activeContext!=="ORGANIZATION"||session.activeOrganizationId!==organizationId)return json({error:"Forbidden"},403);
   const url=new URL(req.url),kind=url.searchParams.get("kind"),status=url.searchParams.get("status")||"",search=url.searchParams.get("search")?.trim()||"",view=url.searchParams.get("view")||"";
-  if((kind!=="MEMBER"&&kind!=="VOLUNTEER")||!["","ACTIVE","INACTIVE"].includes(status)||search.length>120||!["","candidates","mandates","mandate-register","membership-dues","due-credits","due-credit-candidates","volunteer-assignments","volunteer-projects"].includes(view))return json({error:"INVALID_INPUT"},400);
+  if((kind!=="MEMBER"&&kind!=="VOLUNTEER")||!["","ACTIVE","INACTIVE"].includes(status)||search.length>120||!["","candidates","mandates","mandate-register","membership-dues","due-credits","due-credit-candidates","association-account","association-account-candidates","volunteer-assignments","volunteer-projects"].includes(view))return json({error:"INVALID_INPUT"},400);
   const page=Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1));
   try{
+    if(view==="association-account"||view==="association-account-candidates"){
+      const businessPartyId=url.searchParams.get("businessPartyId")?.trim()||"";
+      if(!businessPartyId||businessPartyId.length>191)return json({error:"INVALID_INPUT"},400);
+      const startedAt=Date.now(),limited=await rateLimit(getRateLimitKey(req,`ngo-association-account:${organizationId}:${session.userId}`),120,60000);
+      if(!limited.ok)return json({error:"Too many requests"},429);
+      const result=await prisma.$transaction(tx=>listAssociationAccounts(tx,organizationId,session.userId,businessPartyId,page,search,view==="association-account-candidates"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-association-account"}})]);
+      return json(result);
+    }
     if(view==="due-credits"||view==="due-credit-candidates"){
       const dueId=url.searchParams.get("dueId")?.trim()||"";
       if(kind!=="MEMBER"||!dueId||dueId.length>191)return json({error:"INVALID_INPUT"},400);
@@ -72,6 +82,13 @@ export async function PATCH(req:Request,{params}:Params){
   const limited=await rateLimit(getRateLimitKey(req,`ngo-association:${organizationId}:${session.userId}`),60,3600000);
   if(!limited.ok)return json({error:"Too many requests"},429);
   const body=await req.json().catch(()=>null);
+  if(body&&typeof body==="object"&&body.action==="SET_ASSOCIATION_ACCOUNT"){
+    const parsed=associationAccountSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ASSOCIATION_INPUT_INVALID",req);
+    const startedAt=Date.now();
+    try{const result=await prisma.$transaction(tx=>setAssociationAccount(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-association-account"}})]);return json(result);
+    }catch(error){return failure(error,req);}
+  }
   if(body&&typeof body==="object"&&body.action==="SET_MEMBERSHIP_DUE_CREDIT"){
     const parsed=dueCreditSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ASSOCIATION_INPUT_INVALID",req);
     const startedAt=Date.now();

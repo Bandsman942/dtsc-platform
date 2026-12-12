@@ -18,7 +18,7 @@ let deniedReadModule = null;
 // SQL transactions, audit records and foreign keys execute against PostgreSQL.
 const load = workflowTestLoader({
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK"].includes(moduleCode));
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS"].includes(moduleCode));
     return { canRead: read && moduleCode !== deniedReadModule, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
   }},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
@@ -31,6 +31,7 @@ const { ngoEnrollmentSchema,listEnrollments,setEnrollment }=load("@/lib/enterpri
 const {admissionOfferSchema,admissionApplySchema,admissionDecisionSchema,admissionPaymentReviewSchema,setAdmissionOffer,applyAdmission,decideAdmission,reviewAdmissionPayment,discoverAdmissionOffers,myAdmissions,admissionReceipt}=load("@/lib/enterprise/ngo/admissions");
 const {setProgramEnrollment,ngoProgramEnrollmentSchema,listProgramEnrollments}=load("@/lib/enterprise/ngo/program-enrollments");
 const {affiliationSchema,setAssociationAffiliation,listAssociationRoster}=load("@/lib/enterprise/ngo/association-roster");
+const {associationAccountSchema,listAssociationAccounts,setAssociationAccount,listMyAssociationAccounts}=load("@/lib/enterprise/ngo/association-accounts");
 const {membershipDueCreateSchema,membershipDueCancelSchema,membershipDueFilterSchema,listMembershipDues,planMembershipDue,cancelMembershipDue}=load("@/lib/enterprise/ngo/membership-dues");
 const {dueCreditSchema,listDueCredits,setDueCredit}=load("@/lib/enterprise/ngo/membership-due-credits");
 const {readAdmissionForm,MAX_ADMISSION_BODY_BYTES}=load("@/lib/enterprise/ngo/admission-upload");
@@ -637,6 +638,40 @@ try {
   await cancelDue({...dueCancelInput,dueId:bankDue.id});
   await assert.rejects(attachDueCredit({...dueCreditInput,revision:2}),code("NGO_BANK_CREDIT_INVALID"));
   await assert.rejects(prisma.enterpriseNgoBankCreditLink.create({data:{organizationId:a,bankStatementLineId:dueCreditC.id,contractId:ca.id,membershipDueId:bankDue.id,justification:"Invalid dual target",createdByUserId:user.id}}));
+  // Existing no-membership assertion above remains meaningful; account linkage starts here.
+  const linkedUser=await prisma.user.create({data:{name:"Association account fixture",email:"assoc-"+seed+"@example.test",passwordHash:"disabled-test-fixture"}});
+  extraUsers.push(linkedUser.id);
+  const adminMember=await prisma.organizationMember.create({data:{organizationId:a,userId:user.id,role:"ADMIN_ENTREPRISE",status:"ACTIVE",joinedAt:new Date()}});
+  const invitedMember=await prisma.organizationMember.create({data:{organizationId:a,userId:linkedUser.id,role:"MEMBER",status:"INVITED",invitedBy:user.id}});
+  const foreignMember=await prisma.organizationMember.create({data:{organizationId:b,userId:linkedUser.id,role:"MEMBER",status:"ACTIVE",invitedBy:user.id,joinedAt:new Date()}});
+  await prisma.enterpriseBusinessParty.update({where:{id:memberParty.id},data:{primaryEmail:linkedUser.email}});
+  const linkParty=await prisma.enterpriseBusinessParty.findUniqueOrThrow({where:{id:memberParty.id}});
+  const associationLinkInput={action:"SET_ASSOCIATION_ACCOUNT",businessPartyId:memberParty.id,organizationMemberId:invitedMember.id,revision:linkParty.revision,reason:"Match invited account"};
+  const connectAssociation=(input,actor=user.id)=>tx(t=>setAssociationAccount(t,a,actor,associationAccountSchema.parse(input)));
+  const associationAccountView=(candidates=false)=>tx(t=>listAssociationAccounts(t,a,user.id,memberParty.id,1,"",candidates));
+  const myAssociation=actor=>tx(t=>listMyAssociationAccounts(t,actor));
+  await assert.rejects(connectAssociation(associationLinkInput,linkedUser.id),code("NGO_ASSOCIATION_ACCOUNT_ADMIN_REQUIRED"));
+  await assert.rejects(connectAssociation({...associationLinkInput,organizationMemberId:foreignMember.id}),code("NGO_ASSOCIATION_ACCOUNT_INVALID"));
+  assert.equal((await associationAccountView(true)).items[0].id,invitedMember.id);
+  await connectAssociation(associationLinkInput);
+  assert.equal((await associationAccountView()).items[0].state,"PENDING");assert.equal((await myAssociation(linkedUser.id)).length,0);
+  await assert.rejects(connectAssociation(associationLinkInput),code("REVISION_CONFLICT"));
+  await prisma.organizationMember.update({where:{id:invitedMember.id},data:{status:"ACTIVE",joinedAt:new Date()}});
+  assert.equal((await associationAccountView()).items[0].state,"ACTIVE");
+  const personalAffiliations=await myAssociation(linkedUser.id);assert.equal(personalAffiliations.length,1);assert.equal(personalAffiliations[0].affiliations.length,2);
+  await prisma.enterpriseBusinessParty.update({where:{id:memberParty.id},data:{displayName:"Updated association name",primaryPhone:"+243000000000"}});
+  assert.equal((await myAssociation(linkedUser.id))[0].partyName,"Updated association name");
+  assert.equal((await prisma.user.findUniqueOrThrow({where:{id:linkedUser.id}})).name,"Association account fixture");
+  assert.equal((await myAssociation(user.id)).length,0);
+  await prisma.organizationMember.update({where:{id:invitedMember.id},data:{status:"SUSPENDED"}});
+  assert.equal((await associationAccountView()).items[0].state,"UNAVAILABLE");assert.equal((await myAssociation(linkedUser.id)).length,0);
+  await prisma.organizationMember.update({where:{id:adminMember.id},data:{role:"MEMBER"}});
+  await assert.rejects(associationAccountView(),code("NGO_ASSOCIATION_ACCOUNT_ADMIN_REQUIRED"));
+  await prisma.organizationMember.update({where:{id:adminMember.id},data:{role:"ADMIN_ENTREPRISE"}});
+  await connectAssociation({...associationLinkInput,revision:linkParty.revision+1,organizationMemberId:null,reason:"Unlink requested"});
+  assert.equal((await associationAccountView()).items[0].state,"UNLINKED");
+  assert.equal((await prisma.organizationMember.findUniqueOrThrow({where:{id:invitedMember.id}})).role,"MEMBER");
+  await assert.rejects(prisma.enterpriseNgoAssociationAccount.create({data:{organizationId:a,businessPartyId:memberParty.id,organizationMemberId:foreignMember.id,createdByUserId:user.id}}),code("P2003"));
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);
@@ -675,6 +710,8 @@ try {
     await prisma.enterpriseNgoMembershipDue.deleteMany({where});
     await prisma.enterpriseNgoAssociationMandate.deleteMany({where});
     await prisma.enterpriseNgoAssociationAffiliation.deleteMany({where});
+    await prisma.enterpriseNgoAssociationAccount.deleteMany({where});
+    await prisma.organizationMember.deleteMany({where});
     await prisma.enterpriseBusinessParty.deleteMany({where});
     await prisma.auditLog.deleteMany({where});
     await prisma.organization.deleteMany({where:{id:{in:tenants}}});

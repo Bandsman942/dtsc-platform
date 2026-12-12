@@ -1,0 +1,73 @@
+import type {Prisma} from "@prisma/client";
+import {z} from "zod";
+import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
+import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
+import {assertAssociationAccess} from "@/lib/enterprise/ngo/association-roster";
+const id=z.string().trim().min(1).max(191);
+export const associationAccountSchema=z.object({action:z.literal("SET_ASSOCIATION_ACCOUNT"),businessPartyId:id,organizationMemberId:id.nullable(),revision:z.number().int().positive(),reason:z.string().trim().min(3).max(1000)}).strict();
+async function adminAccess(tx:Prisma.TransactionClient,organizationId:string,userId:string){
+ await assertAssociationAccess(tx,organizationId,userId,true);
+ const [actor,permission]=await Promise.all([
+  tx.organizationMember.findFirst({where:{organizationId,userId,status:"ACTIVE",removedAt:null,user:{status:"ACTIVE"}},select:{role:true}}),
+  resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"COLLABORATORS_POSITIONS"}),
+ ]);
+ if(!actor||!["OWNER","ADMIN_ENTREPRISE","ADMIN_ENTERPRISE"].includes(actor.role)||!permission.canManage||!permission.canRead)throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_ADMIN_REQUIRED",403);
+}
+const partySelect={id:true,revision:true,legalName:true,displayName:true,primaryEmail:true,primaryPhone:true,status:true,archivedAt:true} satisfies Prisma.EnterpriseBusinessPartySelect;
+async function partyContext(tx:Prisma.TransactionClient,organizationId:string,businessPartyId:string){
+ const party=await tx.enterpriseBusinessParty.findFirst({where:{organizationId,id:businessPartyId,partyType:"PERSON",ngoBeneficiary:{is:null},ngoAssociationAffiliations:{some:{organizationId,kind:{in:["MEMBER","VOLUNTEER"]}}}},select:partySelect});
+ if(!party)throw new EnterpriseDomainError("NGO_AFFILIATION_PARTY_INVALID",404);
+ return party;
+}
+const memberSelect={id:true,status:true,removedAt:true,invitedBy:true,joinedAt:true,updatedAt:true,user:{select:{status:true,name:true,email:true}}} satisfies Prisma.OrganizationMemberSelect;
+type Member=Prisma.OrganizationMemberGetPayload<{select:typeof memberSelect}>;
+const emailKey=(email:string|null)=>email?.trim().toLowerCase()||"";
+function eligible(member:Member){return !member.removedAt&&member.user.status==="ACTIVE"&&!!member.invitedBy&&["INVITED","ACTIVE"].includes(member.status);}
+async function invitationHours(tx:Prisma.TransactionClient,organizationId:string){
+ return (await tx.enterpriseOrganizationSecurityPolicy.findUnique({where:{organizationId},select:{invitationExpiryHours:true}}))?.invitationExpiryHours??168;
+}
+function currentState(member:Member,hours:number){
+ if(!eligible(member))return "UNAVAILABLE";
+ if(member.status==="INVITED")return Date.now()>member.updatedAt.getTime()+hours*3600000?"UNAVAILABLE":"PENDING";
+ return "ACTIVE";
+}
+export async function listAssociationAccounts(tx:Prisma.TransactionClient,organizationId:string,userId:string,businessPartyId:string,page:number,search:string,candidates:boolean){
+ await adminAccess(tx,organizationId,userId);
+ const party=await partyContext(tx,organizationId,businessPartyId),hours=await invitationHours(tx,organizationId);
+ const existing=await tx.enterpriseNgoAssociationAccount.findUnique({where:{organizationId_businessPartyId:{organizationId,businessPartyId}},select:{id:true,membership:{select:memberSelect}}});
+ const pagination=(total:number)=>({page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))});
+ if(candidates){
+  if(existing||party.status!=="ACTIVE"||party.archivedAt||!emailKey(party.primaryEmail))return {items:[],pagination:pagination(0)};
+  const where:Prisma.OrganizationMemberWhereInput={organizationId,removedAt:null,invitedBy:{not:null},OR:[{status:"ACTIVE"},{status:"INVITED",updatedAt:{gte:new Date(Date.now()-hours*3600000)}}],ngoAssociationAccount:{is:null},user:{status:"ACTIVE",email:{equals:emailKey(party.primaryEmail),mode:"insensitive"},...(search?{OR:[{name:{contains:search,mode:"insensitive"}},{email:{contains:search,mode:"insensitive"}}]}:{})}};
+  const [rows,total]=await Promise.all([tx.organizationMember.findMany({where,select:memberSelect,orderBy:{id:"asc"},skip:(page-1)*20,take:20}),tx.organizationMember.count({where})]);
+  return {items:rows.map(row=>({id:row.id,state:currentState(row,hours),name:row.user.name,email:row.user.email})),pagination:pagination(total)};
+ }
+ const state=existing?currentState(existing.membership,hours):"UNLINKED";
+ return {items:[{revision:party.revision,state,party:{name:party.displayName||party.legalName,email:party.primaryEmail,phone:party.primaryPhone},account:existing&&state!=="UNAVAILABLE"?{name:existing.membership.user.name,email:existing.membership.user.email}:null,emailMatches:existing&&state!=="UNAVAILABLE"?emailKey(party.primaryEmail)===emailKey(existing.membership.user.email):null}],pagination:pagination(1),canManage:true,canWrite:!existing&&party.status==="ACTIVE"&&!party.archivedAt&&!!emailKey(party.primaryEmail)};
+}
+export async function setAssociationAccount(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof associationAccountSchema>){
+ await adminAccess(tx,organizationId,userId);
+ const party=await partyContext(tx,organizationId,input.businessPartyId);
+ if(party.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ const key={organizationId,businessPartyId:party.id};
+ const previous=await tx.enterpriseNgoAssociationAccount.findUnique({where:{organizationId_businessPartyId:key}});
+ if(input.organizationMemberId){
+  if(previous)throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_ALREADY_LINKED",409);
+  const member=await tx.organizationMember.findFirst({where:{organizationId,id:input.organizationMemberId},select:memberSelect});
+  if(!member||currentState(member,await invitationHours(tx,organizationId))==="UNAVAILABLE"||party.status!=="ACTIVE"||party.archivedAt)throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_INVALID",409);
+  if(!emailKey(party.primaryEmail)||emailKey(party.primaryEmail)!==emailKey(member.user.email))throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_EMAIL_MISMATCH",409);
+  if(await tx.enterpriseNgoAssociationAccount.findUnique({where:{organizationId_organizationMemberId:{organizationId,organizationMemberId:member.id}}}))throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_ALREADY_LINKED",409);
+ }else if(!previous)throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_INVALID",409);
+ // Party revision protects link/unlink/relink even if the old link was deleted.
+ const changed=await tx.enterpriseBusinessParty.updateMany({where:{organizationId,id:party.id,revision:input.revision},data:{revision:{increment:1},updatedByUserId:userId}});
+ if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ if(input.organizationMemberId)await tx.enterpriseNgoAssociationAccount.create({data:{...key,organizationMemberId:input.organizationMemberId,createdByUserId:userId}});
+ else await tx.enterpriseNgoAssociationAccount.delete({where:{organizationId_businessPartyId:key}});
+ await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_ASSOCIATION_ACCOUNT_SET",entity:"EnterpriseBusinessParty",entityId:party.id,beforeJson:{organizationMemberId:previous?.organizationMemberId??null},afterJson:{organizationMemberId:input.organizationMemberId,revision:input.revision+1,reason:input.reason}}});
+ return {revision:input.revision+1};
+}
+// Account-side projection: only the authenticated user's own accepted organization memberships.
+export async function listMyAssociationAccounts(tx:Prisma.TransactionClient,userId:string){
+ const rows=await tx.enterpriseNgoAssociationAccount.findMany({where:{membership:{userId,status:"ACTIVE",removedAt:null,invitedBy:{not:null},user:{status:"ACTIVE"},organization:{sectorCode:"NGO_ASBL",organizationType:"CLIENT",status:"ACTIVE",deletedAt:null}},party:{partyType:"PERSON",archivedAt:null,ngoBeneficiary:{is:null},ngoAssociationAffiliations:{some:{kind:{in:["MEMBER","VOLUNTEER"]}}}}},select:{id:true,membership:{select:{organization:{select:{name:true}}}},party:{select:{legalName:true,displayName:true,primaryEmail:true,primaryPhone:true,status:true,ngoAssociationAffiliations:{select:{kind:true,reference:true,status:true}}}}},orderBy:{id:"asc"},take:100});
+ return rows.map(({id,membership,party})=>({id,organizationName:membership.organization.name,partyName:party.displayName||party.legalName,partyEmail:party.primaryEmail,partyPhone:party.primaryPhone,partyStatus:party.status,affiliations:party.ngoAssociationAffiliations}));
+}

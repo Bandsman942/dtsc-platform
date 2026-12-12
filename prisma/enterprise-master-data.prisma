@@ -25,6 +25,7 @@ model EnterpriseBusinessParty {
   leads              EnterpriseLead[]
   ngoBeneficiary     EnterpriseNgoBeneficiaryProfile?
   ngoAssociationAffiliations EnterpriseNgoAssociationAffiliation[]
+  ngoAssociationAccount EnterpriseNgoAssociationAccount?
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
@@ -653,4 +654,17 @@ model EnterpriseNgoMembershipDue {
   @@unique([organizationId,idempotencyKey],map:"NgoDue_idempotency_key")
   @@index([organizationId,affiliationId,status,periodStart,periodEnd],map:"NgoDue_member_period_idx")
   @@index([organizationId,status,currencyCode,dueDate],map:"NgoDue_status_currency_date_idx")
+}
+
+model EnterpriseNgoAssociationAccount {
+  id String @id @default(cuid())
+  organizationId String
+  businessPartyId String
+  organizationMemberId String
+  createdByUserId String
+  createdAt DateTime @default(now())
+  party EnterpriseBusinessParty @relation(fields:[organizationId,businessPartyId],references:[organizationId,id],onDelete:Cascade,map:"NgoAssocAccount_party_fkey")
+  membership OrganizationMember @relation(fields:[organizationId,organizationMemberId],references:[organizationId,id],onDelete:Cascade,map:"NgoAssocAccount_member_fkey")
+  @@unique([organizationId,businessPartyId],map:"NgoAssocAccount_party_key")
+  @@unique([organizationId,organizationMemberId],map:"NgoAssocAccount_member_key")
 }
