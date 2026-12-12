@@ -56,4 +56,16 @@ for (const routePath of ["app/api/enterprise/[organizationId]/ngo/programs/route
 }
 assert.ok(projectRoute.includes('...(programId ? { programId } : {})'));
 assert.ok(projectUi.includes('NgoProgramPicker') && projectUi.includes('NgoProgramPanel') && projectUi.includes('programId: assignedProgram?.id'));
+assert.equal(policy.NGO_AGREEMENT_TYPES.length,3);
+for(const type of policy.NGO_AGREEMENT_TYPES) {
+ assert.equal(policy.isNgoAgreementType(type.toLowerCase()),true);
+ for(const lang of ["fr","en"]) assert.ok(JSON.parse(read("locales/professional-erp."+lang+".json"))["contractType."+type]);
+}
+assert.equal(policy.isNgoAgreementType("SALE"),false);
+assert.equal(policy.ngoAgreementRequiresDonor("NGO_GRANT_AGREEMENT"),true);
+assert.equal(policy.ngoAgreementRequiresDonor("NGO_PARTNERSHIP_AGREEMENT"),false);
+const contracts = read("lib/enterprise/crm-sales/contracts.ts");
+for(const token of ["assertNgoAgreement","NGO_AGREEMENT_SECTOR_INVALID","NGO_AGREEMENT_PARTY_INVALID","NGO_AGREEMENT_TYPE_CHANGE_INVALID","NGO_AGREEMENT_COMMERCIAL_SOURCE_INVALID","amount.decimalPlaces() > 2"]) assert.ok(contracts.includes(token),token);
+assert.ok(read("lib/enterprise/accounting/invoice-source-validation.ts").includes("contractType: { notIn: [...NGO_AGREEMENT_TYPES] }"));
+assert.ok(read("lib/enterprise/projects-assets/helpers.ts").includes("NGO_AGREEMENT_PROJECT_TYPE_INVALID"));
 console.log("PASS: NGO sector experience contract");

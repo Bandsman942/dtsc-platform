@@ -4,6 +4,13 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_AGREEMENT_SECTOR_INVALID: { fr: "Convention réservée aux ONG/ASBL.", en: "Agreement restricted to NGOs/nonprofits." },
+  NGO_AGREEMENT_COMMERCIAL_SOURCE_INVALID: { fr: "Une convention ONG ne peut provenir d'un devis ou d'une opportunité commerciale.", en: "An NGO agreement cannot originate from a commercial quote or opportunity." },
+  NGO_AGREEMENT_PARTY_INVALID: { fr: "Sélectionnez un bailleur actif (ou un partenaire pour une convention de partenariat).", en: "Select an active donor (or a partner for a partnership agreement)." },
+  NGO_AGREEMENT_DATES_INVALID: { fr: "La date de fin doit suivre la date de début.", en: "End date must follow start date." },
+  NGO_AGREEMENT_AMOUNT_REQUIRED: { fr: "Renseignez un montant contractuel valide, à deux décimales maximum, et sa devise. Un financement doit être positif.", en: "Enter a valid contractual amount, at most two decimal places, and its currency. Funding must be positive." },
+  NGO_AGREEMENT_TYPE_CHANGE_INVALID: { fr: "Une convention ONG ne peut être convertie en contrat commercial, ni l'inverse.", en: "An NGO agreement cannot be converted into a commercial contract or vice versa." },
+  NGO_AGREEMENT_PROJECT_TYPE_INVALID: { fr: "Cette convention doit être liée à un projet non lucratif.", en: "This agreement must be linked to a nonprofit project." },
   NGO_PROGRAM_ACCESS_DENIED: { fr: "Accès au programme refusé.", en: "Program access denied." },
   NGO_PROGRAM_NOT_FOUND: { fr: "Programme introuvable dans cette organisation.", en: "Program not found in this organization." },
   NGO_PROGRAM_PROJECT_TYPE_INVALID: { fr: "Seuls les projets non lucratifs peuvent être rattachés à un programme ONG.", en: "Only nonprofit projects can be assigned to an NGO program." },

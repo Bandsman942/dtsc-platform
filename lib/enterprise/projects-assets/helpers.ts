@@ -1,4 +1,4 @@
-import { projectPartyRoles } from "@/lib/enterprise/sector-experience";
+import { isNgoAgreementType, projectPartyRoles } from "@/lib/enterprise/sector-experience";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
@@ -78,7 +78,7 @@ export async function assertProjectRelations(
     input.contractId
       ? tx.enterpriseContract.findFirst({
           where: { id: input.contractId, organizationId, archivedAt: null, status: { in: ["APPROVED", "ACTIVE"] } },
-          select: { id: true, businessPartyId: true },
+          select: { id: true, businessPartyId: true, contractType: true },
         })
       : Promise.resolve(null),
     input.departmentId
@@ -102,6 +102,7 @@ export async function assertProjectRelations(
   ]);
   if (input.businessPartyId && !party) throw new EnterpriseDomainError("BUSINESS_PARTY_NOT_FOUND", 404);
   if (input.contractId && !contract) throw new EnterpriseDomainError("CONTRACT_NOT_FOUND", 404);
+  if (contract && isNgoAgreementType(contract.contractType) && !input.nonprofit) throw new EnterpriseDomainError("NGO_AGREEMENT_PROJECT_TYPE_INVALID", 409);
   if (contract && input.businessPartyId && contract.businessPartyId !== input.businessPartyId) {
     throw new EnterpriseDomainError("PROJECT_CONTRACT_PARTY_MISMATCH", 409);
   }

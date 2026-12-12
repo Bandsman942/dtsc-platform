@@ -1,4 +1,11 @@
 {
+  "contractType.NGO_GRANT_AGREEMENT": "Grant agreement",
+  "contractType.NGO_DONATION_AGREEMENT": "Donation agreement",
+  "contractType.NGO_PARTNERSHIP_AGREEMENT": "Partnership agreement",
+  "contracts.ngoTitle": "Contracts & agreements",
+  "contracts.ngoEyebrow": "Organization agreements · {{organization}}",
+  "contracts.ngoDescription": "Agreements document contractual commitments. Their indicative amount is neither a recognized receivable nor received funds.",
+  "contracts.ngoFormHelp": "Choose a party with the funder/donor role for grants or donations, or a partner for partnerships. Funding requires a contractual amount and currency. No receipt or accounting entry will be created.",
   "role.DONOR": "Funder / donor",
   "role.BENEFICIARY": "Beneficiary",
   "customers.ngoTitle": "Parties, partners & funders",

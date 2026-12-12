@@ -180,7 +180,7 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
     return <AppShell user={user}><EnterpriseCrmWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;
   }
   if (definition.code === "CONTRACTS") {
-    return <AppShell user={user}><EnterpriseContractsWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;
+    return <AppShell user={user}><EnterpriseContractsWorkspace key={organizationId} organizationId={organizationId} organizationName={organization.name} definition={definition} sectorCode={organization.sectorCode} /></AppShell>;
   }
   if (definition.code === "SALES_QUOTES_ORDERS") {
     return <AppShell user={user}><EnterpriseSalesOperationsWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;

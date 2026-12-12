@@ -1,3 +1,4 @@
+import { NGO_AGREEMENT_TYPES } from "@/lib/enterprise/sector-experience";
 import type { Prisma } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 
@@ -50,6 +51,7 @@ export async function assertSalesInvoiceSources(
         businessPartyId: input.businessPartyId,
         archivedAt: null,
         status: { in: ["APPROVED", "ACTIVE"] },
+        contractType: { notIn: [...NGO_AGREEMENT_TYPES] },
       },
       select: { id: true, currency: true },
     });

@@ -3,6 +3,7 @@ type Copy = { fr: string; en: string };
 const labels: Readonly<Record<string, Copy>> = {
   CRM_CUSTOMERS: { fr: "Tiers & partenaires", en: "Parties & partners" },
   CATALOG: { fr: "Catalogue des biens & prestations", en: "Goods & services catalogue" },
+  CONTRACTS: { fr: "Contrats & conventions", en: "Contracts & agreements" },
   PROJECTS_SERVICES: { fr: "Programmes & projets", en: "Programs & projects" },
   SITES_WAREHOUSES: { fr: "Sites, antennes & entrepôts", en: "Sites, branches & warehouses" },
   ASSETS_MAINTENANCE: { fr: "Patrimoine & maintenance", en: "Assets & maintenance" },
@@ -46,4 +47,12 @@ export function isNonprofitProjectType(type: string): boolean {
 }
 export function projectPartyRoles(nonprofit: boolean): string[] {
   return nonprofit ? ["CUSTOMER", "PROSPECT", "DONOR", "PARTNER"] : ["CUSTOMER", "PROSPECT"];
+}
+
+export const NGO_AGREEMENT_TYPES = ["NGO_GRANT_AGREEMENT", "NGO_DONATION_AGREEMENT", "NGO_PARTNERSHIP_AGREEMENT"] as const;
+export function isNgoAgreementType(type: string): boolean {
+  return NGO_AGREEMENT_TYPES.some(code => code === type.trim().toUpperCase());
+}
+export function ngoAgreementRequiresDonor(type: string): boolean {
+  return type.trim().toUpperCase() !== "NGO_PARTNERSHIP_AGREEMENT";
 }

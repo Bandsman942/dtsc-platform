@@ -29,6 +29,7 @@ export async function GET(req: Request, { params }: Params) {
   if (!dates.ok) return dates.response;
   if (search.length > 120) return NextResponse.json({ error: "SEARCH_TOO_LONG", message: "Limitez la recherche à 120 caractères." }, { status: 400 });
   const status = url.searchParams.get("status")?.trim().toUpperCase() || "";
+  const contractType = url.searchParams.get("contractType")?.trim().toUpperCase() || "";
   // Include matching canonical customer names without widening the tenant boundary.
   const customerMatches = search ? await prisma.enterpriseBusinessParty.findMany({
     where: { organizationId, archivedAt: null, OR: [
@@ -47,6 +48,7 @@ export async function GET(req: Request, { params }: Params) {
     archivedAt: null,
     ...(search ? { OR: [{ title: { contains: search, mode: "insensitive" } }, { reference: { contains: search, mode: "insensitive" } }, ...(customerIds.length ? [{ businessPartyId: { in: customerIds } }] : [])] } : {}),
     ...(status ? { status } : {}),
+    ...(contractType ? { contractType } : {}),
   };
   const [rawItems, total, draft, pendingApproval, approved, active, suspended, expiring, expired, terminated] = await Promise.all([
     prisma.enterpriseContract.findMany({ where, orderBy: [{ endDate: "asc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
@@ -140,6 +142,6 @@ export async function PATCH(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "contracts", action: "update" } });
     return NextResponse.json({ ok: true, contract });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "CONTRACT_UPDATE_FAILED");
+    return enterpriseDomainErrorResponse(error, "CONTRACT_UPDATE_FAILED", req);
   }
 }

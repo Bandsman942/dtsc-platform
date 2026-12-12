@@ -1,4 +1,11 @@
 {
+  "contractType.NGO_GRANT_AGREEMENT": "Convention de subvention",
+  "contractType.NGO_DONATION_AGREEMENT": "Convention de don",
+  "contractType.NGO_PARTNERSHIP_AGREEMENT": "Convention de partenariat",
+  "contracts.ngoTitle": "Contrats & conventions",
+  "contracts.ngoEyebrow": "Engagements de l’organisation · {{organization}}",
+  "contracts.ngoDescription": "Les conventions documentent des engagements contractuels. Leur montant indicatif ne représente ni une créance reconnue ni des fonds encaissés.",
+  "contracts.ngoFormHelp": "Choisissez un tiers ayant le rôle Bailleur / donateur pour une subvention ou un don, ou un partenaire pour un partenariat. Montant contractuel et devise requis pour les financements. Aucun encaissement ni écriture comptable ne sera créé.",
   "role.DONOR": "Bailleur / donateur",
   "role.BENEFICIARY": "Bénéficiaire",
   "customers.ngoTitle": "Tiers, partenaires & bailleurs",
