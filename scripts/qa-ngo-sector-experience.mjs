@@ -107,4 +107,11 @@ assert.ok(read("prisma/migrations/20261213000400_ngo_budget_funding_allocations/
 assert.ok(read("lib/enterprise/ngo/project-funding-allocations.ts").includes("NGO_BUDGET_ALLOCATIONS_EXIST"));
 assert.ok(read("components/enterprise/professional/ngo-budget-funding-allocations-panel.tsx").includes("SET_BUDGET_ALLOCATION"));
 assert.ok(!/tx\.(enterpriseBudgetCommitment|enterpriseFundingOperation|enterpriseTreasuryTransaction|enterpriseJournalEntry)\.(create|update)/.test(budgetAllocation));
+const beneficiaryService=read("lib/enterprise/ngo/beneficiaries.ts");
+for(const token of ['moduleCode:"CRM_CUSTOMERS"','moduleCode:"PROJECTS_SERVICES"','roleCode:"BENEFICIARY"','legalName:code','registrationKey:input.registrationKey','tx.auditLog.create'])assert.ok(beneficiaryService.includes(token),token);
+assert.ok(read("prisma/migrations/20261213000500_ngo_beneficiary_profiles/migration.sql").includes('FOREIGN KEY ("organizationId","businessPartyId")'));
+assert.ok(read("app/api/enterprise/[organizationId]/business-parties/route.ts").includes('ngoBeneficiary: { is: null }'));
+assert.ok(read("lib/enterprise/master-data/service.ts").includes("NGO_BENEFICIARY_MANAGED_SEPARATELY"));
+assert.ok(read("lib/enterprise/ngo/http/beneficiaries.ts").includes("private, no-store"));
+assert.ok(read("components/enterprise/professional/ngo-beneficiaries-panel.tsx").includes("not verified unique people"));
 console.log("PASS: NGO sector experience contract");

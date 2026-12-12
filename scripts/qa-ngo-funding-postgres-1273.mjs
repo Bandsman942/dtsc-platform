@@ -15,14 +15,15 @@ let read = true;
 // SQL transactions, audit records and foreign keys execute against PostgreSQL.
 const load = workflowTestLoader({
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS"].includes(moduleCode));
-    return { canRead: read, canManage: manage };
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS"].includes(moduleCode));
+    return { canRead: read, canManage: manage, canWrite: manage };
   }},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
 });
 const { ngoTrancheCreateSchema, createFundingTranche, cancelFundingTranche, scheduledTotal, assertFundingScheduleAccess, ngoRestrictionSchema, setFundingRestriction } = load("@/lib/enterprise/ngo/funding-tranches");
 const { ngoProjectAllocationSchema, setProjectAllocation, allocatedTotal, listProjectAllocationView } = load("@/lib/enterprise/ngo/project-funding-allocations");
 const { ngoBudgetAllocationSchema, setBudgetAllocation, budgetAllocationTotal, listBudgetAllocationView } = load("@/lib/enterprise/ngo/budget-funding-allocations");
+const { ngoBeneficiaryCreateSchema,createBeneficiary,listBeneficiaries,setBeneficiaryStatus }=load("@/lib/enterprise/ngo/beneficiaries");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
@@ -136,6 +137,25 @@ try {
   assert.equal((await tx(t=>budgetAllocationTotal(t,a,ca.id,winner.projectId))).toFixed(2),"40.00");
   await assert.rejects(prisma.enterpriseNgoBudgetAllocation.create({data:{organizationId:b,contractId:ca.id,projectId:winner.projectId,budgetLineId:line.id,amount:"1",justification:"Invalid tenant",createdByUserId:user.id}}),code("P2003"));
   assert.equal(await prisma.enterpriseBudgetCommitment.count({where:{organizationId:a}}),0);
+  const registration={registrationKey:randomUUID()};
+  assert.equal(ngoBeneficiaryCreateSchema.safeParse({...registration,legalName:"not allowed"}).success,false);
+  const register=(org=a)=>tx(t=>createBeneficiary(t,org,user.id,registration));
+  await assert.rejects(register(c),code("NGO_BENEFICIARY_ACCESS_DENIED"));
+  manage=false;await assert.rejects(register(),code("NGO_BENEFICIARY_ACCESS_DENIED"));manage=true;
+  const created=await register(),replayed=await register();
+  assert.equal(replayed.idempotent,true);assert.equal(replayed.beneficiary.id,created.beneficiary.id);
+  const profile=await prisma.enterpriseNgoBeneficiaryProfile.findUniqueOrThrow({where:{id:created.beneficiary.id},include:{party:{include:{roles:true}}}});
+  assert.match(profile.party.code,/^BEN-/);assert.equal(profile.party.legalName,profile.party.code);
+  assert.equal(profile.party.primaryEmail,null);assert.equal(profile.party.primaryPhone,null);
+  assert.deepEqual(profile.party.roles.map(x=>x.roleCode),["BENEFICIARY"]);
+  assert.equal((await tx(t=>listBeneficiaries(t,b,user.id,1,"",""))).pagination.total,0);
+  assert.equal((await tx(t=>listBeneficiaries(t,a,user.id,1,profile.party.code,"ACTIVE"))).pagination.total,1);
+  await assert.rejects(tx(t=>setBeneficiaryStatus(t,b,user.id,{beneficiaryId:profile.id,revision:1,status:"INACTIVE"})),code("NGO_BENEFICIARY_NOT_FOUND"));
+  await tx(t=>setBeneficiaryStatus(t,a,user.id,{beneficiaryId:profile.id,revision:1,status:"INACTIVE"}));
+  await assert.rejects(tx(t=>setBeneficiaryStatus(t,a,user.id,{beneficiaryId:profile.id,revision:1,status:"ACTIVE"})),code("REVISION_CONFLICT"));
+  assert.equal((await prisma.enterpriseBusinessParty.findUniqueOrThrow({where:{id:profile.businessPartyId}})).status,"INACTIVE");
+  await assert.rejects(prisma.enterpriseNgoBeneficiaryProfile.create({data:{organizationId:b,businessPartyId:profile.businessPartyId,registrationKey:randomUUID(),createdByUserId:user.id}}),code("P2003"));
+  assert.equal(await prisma.auditLog.count({where:{organizationId:a,action:"ENTERPRISE_NGO_BENEFICIARY_REGISTERED"}}),1);
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);
@@ -153,6 +173,8 @@ try {
     await prisma.enterpriseProject.deleteMany({where});
     await prisma.enterpriseNgoProgram.deleteMany({where});
     await prisma.enterpriseContract.deleteMany({where});
+    await prisma.enterpriseNgoBeneficiaryProfile.deleteMany({where});
+    await prisma.enterpriseOperationalEvent.deleteMany({where});
     await prisma.enterpriseBusinessParty.deleteMany({where});
     await prisma.auditLog.deleteMany({where});
     await prisma.organization.deleteMany({where:{id:{in:tenants}}});

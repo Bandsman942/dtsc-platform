@@ -23,6 +23,7 @@ model EnterpriseBusinessParty {
   contacts           EnterpriseBusinessPartyContact[]
   addresses          EnterpriseBusinessPartyAddress[]
   leads              EnterpriseLead[]
+  ngoBeneficiary     EnterpriseNgoBeneficiaryProfile?
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
@@ -342,4 +343,22 @@ model EnterpriseStorageLocation {
   @@index([organizationId, warehouseId, status])
   @@index([organizationId, parentLocationId, status])
   @@index([archivedAt])
+}
+
+model EnterpriseNgoBeneficiaryProfile {
+  id              String @id @default(cuid())
+  organizationId  String
+  businessPartyId String
+  registrationKey String
+  status          String @default("ACTIVE")
+  revision        Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  party           EnterpriseBusinessParty @relation(fields: [organizationId, businessPartyId], references: [organizationId, id], onDelete: Restrict, map: "NgoBeneficiary_party_fkey")
+
+  @@unique([organizationId, businessPartyId], map: "NgoBeneficiary_party_key")
+  @@unique([organizationId, registrationKey], map: "NgoBeneficiary_registration_key")
+  @@index([organizationId, status, createdAt], map: "NgoBeneficiary_status_idx")
 }

@@ -1,3 +1,4 @@
+import { GET as readNgoBeneficiaries,POST as createNgoBeneficiary,PATCH as updateNgoBeneficiary } from "@/lib/enterprise/ngo/http/beneficiaries";
 import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
@@ -15,6 +16,7 @@ import { isSameOriginRequest } from "@/lib/request-security";
 type Params = { params: Promise<{ organizationId: string }> };
 
 export async function GET(req: Request, { params }: Params) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="beneficiaries")return readNgoBeneficiaries(req,{params});
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -34,6 +36,7 @@ export async function GET(req: Request, { params }: Params) {
   const where: Prisma.EnterpriseBusinessPartyWhereInput = {
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     organizationId,
+    ngoBeneficiary: { is: null },
     archivedAt: null,
     ...(search ? { OR: [{ legalName: { contains: search, mode: "insensitive" } }, { displayName: { contains: search, mode: "insensitive" } }, { code: { contains: search, mode: "insensitive" } }, { primaryEmail: { contains: search, mode: "insensitive" } }] } : {}),
     ...(partyType ? { partyType } : {}),
@@ -56,8 +59,8 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseBusinessPartyRole.count({ where: { organizationId, roleCode: "CUSTOMER", status: "ACTIVE", archivedAt: null } }),
     prisma.enterpriseBusinessPartyRole.count({ where: { organizationId, roleCode: "SUPPLIER", status: "ACTIVE", archivedAt: null } }),
     prisma.enterpriseBusinessPartyRole.count({ where: { organizationId, roleCode: "PROSPECT", status: "ACTIVE", archivedAt: null } }),
-    prisma.enterpriseBusinessParty.count({ where: { organizationId, partyType: "PERSON", status: "ACTIVE", archivedAt: null } }),
-    prisma.enterpriseBusinessParty.count({ where: { organizationId, partyType: "ORGANIZATION", status: "ACTIVE", archivedAt: null } }),
+    prisma.enterpriseBusinessParty.count({ where: { organizationId, partyType: "PERSON", status: "ACTIVE", archivedAt: null, ngoBeneficiary: { is: null } } }),
+    prisma.enterpriseBusinessParty.count({ where: { organizationId, partyType: "ORGANIZATION", status: "ACTIVE", archivedAt: null, ngoBeneficiary: { is: null } } }),
     prisma.enterpriseIdentityLink.count({ where: { organizationId, status: { in: ["INVITATION_PENDING", "REQUEST_PENDING", "USER_CONSENT_REQUIRED", "ORGANIZATION_APPROVAL_REQUIRED"] } } }),
     prisma.enterpriseBusinessParty.count({ where: { organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { roleCode: "DONOR", status: "ACTIVE", archivedAt: null } } } }),
     prisma.enterpriseBusinessParty.count({ where: { organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { roleCode: "PARTNER", status: "ACTIVE", archivedAt: null } } } }),
@@ -91,6 +94,7 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 export async function POST(req: Request, { params }: Params) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="beneficiaries")return createNgoBeneficiary(req,{params});
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();
@@ -115,6 +119,7 @@ export async function POST(req: Request, { params }: Params) {
 }
 
 export async function PATCH(req: Request, { params }: Params) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="beneficiaries")return updateNgoBeneficiary(req,{params});
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();

@@ -4,6 +4,9 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_BENEFICIARY_ACCESS_DENIED: { fr: "Droits Tiers et Projets requis pour ce registre.", en: "Parties and Projects permissions required for this registry." },
+  NGO_BENEFICIARY_NOT_FOUND: { fr: "Dossier bénéficiaire introuvable.", en: "Beneficiary record not found." },
+  NGO_BENEFICIARY_MANAGED_SEPARATELY: { fr: "Ce dossier pseudonymisé doit être géré dans le registre des bénéficiaires.", en: "Manage this pseudonymous record in the beneficiary registry." },
   NGO_BUDGET_ALLOCATION_ACCESS_DENIED: { fr: "Droits Contrats, Projets et Budgets requis.", en: "Contracts, Projects and Budgets permissions required." },
   NGO_BUDGET_ALLOCATION_PARENT_REQUIRED: { fr: "Ventilez d’abord le financement au projet.", en: "Allocate the funding to the project first." },
   NGO_BUDGET_LINE_INVALID: { fr: "Ligne budgétaire non admissible : vérifiez le projet, le statut et la devise.", en: "Ineligible budget line: check project, status and currency." },

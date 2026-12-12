@@ -1,0 +1,54 @@
+import { Prisma } from "@prisma/client";
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { writeApiLog } from "@/lib/audit";
+import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
+import { createBeneficiary,listBeneficiaries,ngoBeneficiaryCreateSchema,ngoBeneficiaryStatusSchema,setBeneficiaryStatus } from "@/lib/enterprise/ngo/beneficiaries";
+import { prisma } from "@/lib/prisma";
+import { getRateLimitKey,rateLimit } from "@/lib/rate-limit";
+import { isSameOriginRequest } from "@/lib/request-security";
+type Params={params:Promise<{organizationId:string}>};
+const headers={"Cache-Control":"private, no-store"};
+const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers});
+function failure(error:unknown,req:Request){
+  if(error instanceof Prisma.PrismaClientKnownRequestError&&["P2034","P2002"].includes(error.code))return json({error:"REVISION_CONFLICT"},409);
+  const result=enterpriseDomainErrorResponse(error,"NGO_BENEFICIARY_OPERATION_FAILED",req);result.headers.set("Cache-Control","private, no-store");return result;
+}
+export async function GET(req:Request,{params}:Params){
+  const startedAt=Date.now(),session=await getSession();
+  if(!session)return json({error:"Unauthorized"},401);
+  const {organizationId}=await params;
+  if(session.activeContext!=="ORGANIZATION"||session.activeOrganizationId!==organizationId)return json({error:"Forbidden"},403);
+  const url=new URL(req.url),search=url.searchParams.get("search")?.trim()||"",status=url.searchParams.get("status")||"";
+  if(search.length>120||!["","ACTIVE","INACTIVE"].includes(status))return json({error:"NGO_BENEFICIARY_INPUT_INVALID"},400);
+  const page=Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1));
+  try{
+    const result=await prisma.$transaction(tx=>listBeneficiaries(tx,organizationId,session.userId,page,search,status),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+    await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-beneficiaries"}})]);
+    return json(result);
+  }catch(error){return failure(error,req);}
+}
+async function mutate(req:Request,{params}:Params,changeStatus:boolean){
+  const startedAt=Date.now();
+  if(!isSameOriginRequest(req))return json({error:"Forbidden"},403);
+  const session=await getSession();if(!session)return json({error:"Unauthorized"},401);
+  const {organizationId}=await params;
+  if(session.activeContext!=="ORGANIZATION"||session.activeOrganizationId!==organizationId)return json({error:"Forbidden"},403);
+  const limited=await rateLimit(getRateLimitKey(req,`ngo-beneficiary:${session.userId}:${organizationId}`),60,60*60*1000);
+  if(!limited.ok)return json({error:"Too many requests"},429);
+  const body=await req.json().catch(()=>null);
+  try{
+    let result;
+    if(changeStatus){
+      const parsed=ngoBeneficiaryStatusSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>setBeneficiaryStatus(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else{
+      const parsed=ngoBeneficiaryCreateSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>createBeneficiary(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }
+    await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-beneficiaries"}})]);
+    return json(result);
+  }catch(error){return failure(error,req);}
+}
+export async function POST(req:Request,params:Params){return mutate(req,params,false);}
+export async function PATCH(req:Request,params:Params){return mutate(req,params,true);}

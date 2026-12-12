@@ -501,6 +501,7 @@ export async function updateEnterpriseBusinessParty(organizationId: string, part
   return prisma.$transaction(async (tx) => {
     const existing = await tx.enterpriseBusinessParty.findFirst({ where: { id: partyId, organizationId, archivedAt: null } });
     if (!existing) throw new Error("BUSINESS_PARTY_NOT_FOUND");
+    if (await tx.enterpriseNgoBeneficiaryProfile.findUnique({where:{organizationId_businessPartyId:{organizationId,businessPartyId:partyId}},select:{id:true}})) throw new EnterpriseDomainError("NGO_BENEFICIARY_MANAGED_SEPARATELY",409);
     const updated = await tx.enterpriseBusinessParty.updateMany({
       where: { id: partyId, organizationId, revision: input.revision, archivedAt: null },
       data: {
