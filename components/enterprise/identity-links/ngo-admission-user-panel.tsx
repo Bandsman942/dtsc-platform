@@ -1,0 +1,49 @@
+"use client";
+import {useMemo,useRef,useState,type FormEvent} from "react";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {ModuleSection} from "@/components/workspace/module-workspace";
+import {ProfessionalError,ProfessionalLoading,useProfessionalCollection} from "@/components/enterprise/professional/professional-erp-ui";
+import {ProfessionalPager} from "@/components/enterprise/professional/professional-pager";
+import {toastError,toastSuccess} from "@/lib/client-toast";
+type Offer={id:string;revision:number;organizationName:string;organizationCode:string;available:number;requestStatus:string|null;feeAmount:string;currency:string;contactPhone:string;mobileProvider:string|null;mobileNumber:string|null;recipientName:string|null;project:{name:string;reference:string;program:{name:string;reference:string}|null}};
+type RequestRow={id:string;status:string;organizationName:string;feeAmount:string;currency:string;paymentVerifiedAt:string|null;decisionReason:string|null;offer:{project:Offer["project"]}};
+const endpoint="/api/account/identity-link-requests";
+export function NgoAdmissionUserPanel({locale,initialCode=""}:{locale:"fr"|"en";initialCode?:string}){
+  const tr=(fr:string,en:string)=>locale==="en"?en:fr;
+  const [open,setOpen]=useState(false),[input,setInput]=useState(initialCode),[code,setCode]=useState(""),[refresh,setRefresh]=useState(0);
+  return <ModuleSection title={tr("Inscription à un programme ONG/ASBL","Apply to an NGO program")} description={tr("Demandez à rejoindre un projet publié par une organisation. Un programme peut regrouper plusieurs projets.","Apply to a project published by an organization. A program can contain multiple projects.")}><Button type="button" variant="outline" onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer","Close"):tr("Ouvrir les inscriptions","Open admissions")}</Button>{open?<div className="grid gap-3 pt-3"><form onSubmit={event=>{event.preventDefault();setCode(input.trim().toLowerCase());setRefresh(v=>v+1);}} className="flex flex-wrap items-end gap-2"><label className="grid flex-1 gap-1 text-sm">{tr("Code de l’organisation (obligatoire)","Organization code (required)")}<Input required minLength={2} maxLength={120} pattern="[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*" value={input} onChange={e=>setInput(e.target.value)}/></label><Button type="submit">{tr("Rechercher","Search")}</Button></form>{code?<Offers key={code} code={code} locale={locale} refresh={refresh} onSubmitted={()=>setRefresh(v=>v+1)}/>:null}<MyRequests locale={locale} refresh={refresh}/></div>:null}</ModuleSection>;
+}
+function Offers({code,locale,refresh,onSubmitted}:{code:string;locale:"fr"|"en";refresh:number;onSubmitted:()=>void}){
+  const tr=(fr:string,en:string)=>locale==="en"?en:fr;
+  const [page,setPage]=useState(1),[selected,setSelected]=useState<Offer|null>(null),[busy,setBusy]=useState(false);
+  const guard=useRef(false);
+  const params=useMemo(()=>new URLSearchParams({ngoOperation:"admissions",view:"discover",organizationCode:code,page:String(page)}),[code,page]);
+  const result=useProfessionalCollection<Offer>({endpoint,params,refreshKey:refresh});
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();if(!selected||guard.current)return;
+    const form=new FormData(event.currentTarget);
+    form.set("organizationCode",code);form.set("offerId",selected.id);form.set("offerRevision",String(selected.revision));
+    form.set("consent",form.get("consent")==="on"?"true":"false");form.set("contactConfirmed",form.get("contactConfirmed")==="on"?"true":"false");
+    guard.current=true;setBusy(true);
+    try{
+      const response=await fetch(endpoint+"?ngoOperation=admissions",{method:"POST",body:form});
+      const data=await response.json().catch(()=>null);
+      if(!response.ok)throw new Error(data?.message||tr("Demande non enregistrée. Vérifiez les champs et vos demandes.","Request not saved. Check fields and your requests."));
+      setSelected(null);onSubmitted();toastSuccess(tr("Demande envoyée. En attente de validation interne.","Request submitted. Awaiting internal approval."));
+    }catch(error){toastError(error instanceof Error?error.message:tr("Envoi impossible.","Unable to submit."));}
+    finally{guard.current=false;setBusy(false);}
+  }
+  const paid=selected&&Number(selected.feeAmount)>0;
+  return <div className="grid gap-2">{result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:<>
+    {result.items.map(offer=><div key={offer.id} className="grid gap-2 rounded-xl border border-dtsc-border p-3"><p className="text-xs text-dtsc-muted">{offer.organizationName}{offer.project.program?" · "+offer.project.program.name:""}</p><p className="font-semibold">{offer.project.name}</p><p className="text-sm">{Number(offer.feeAmount)>0?offer.feeAmount+" "+offer.currency:tr("Gratuit","Free")} · {offer.available>0?tr("Places indicatives : ","Indicative places: ")+offer.available:tr("Complet","Full")}</p>{offer.requestStatus?<p className="text-sm">{tr("Demande existante","Existing request")}</p>:<Button type="button" variant="outline" disabled={offer.available===0||busy} onClick={()=>setSelected(offer)}>{tr("Demander une inscription","Apply")}</Button>}</div>)}
+    {!result.items.length?<p className="text-sm text-dtsc-muted">{tr("Aucun projet ouvert aux inscriptions.","No project open for applications.")}</p>:null}<ProfessionalPager pagination={result.pagination} onPageChange={setPage} locale={locale}/>
+    {selected?<form key={selected.id+":"+selected.revision} onSubmit={submit} className="grid gap-3 rounded-xl border border-dtsc-border p-3"><p className="font-semibold">{selected.organizationName} · {selected.project.name}</p><p className="text-sm">{tr("Contact de l’organisation :","Organization contact:")} <a className="underline" href={"tel:"+selected.contactPhone}>{selected.contactPhone}</a></p>{paid?<><p className="rounded-xl border border-amber-500 p-3 text-sm font-medium">{tr("AVANT DE PAYER : appelez l’organisation pour confirmer les places disponibles. Le paiement ne réserve pas une place et ne garantit pas l’inscription. Ne payez pas si l’organisation n’a pas confirmé la disponibilité.","BEFORE PAYING: call the organization to confirm available places. Payment does not reserve a place or guarantee admission. Do not pay unless the organization confirms availability.")}</p><p className="text-sm">{selected.feeAmount} {selected.currency} · {selected.mobileProvider} · {selected.mobileNumber} · {selected.recipientName}</p><label className="flex items-start gap-2 text-sm"><input required type="checkbox" name="contactConfirmed"/>{tr("J’ai appelé l’organisation avant de payer et elle a confirmé la disponibilité. Je comprends que l’inscription reste soumise à validation.","I called the organization before paying and it confirmed availability. I understand admission remains subject to approval.")}</label><label className="grid gap-1 text-sm">{tr("Référence de transaction (obligatoire)","Transaction reference (required)")}<Input name="transactionReference" required minLength={4} maxLength={80}/></label><label className="grid gap-1 text-sm">{tr("Preuve Mobile Money (JPEG/PNG, 1 Mo max.)","Mobile Money receipt (JPEG/PNG, max 1 MB)")}<input name="receipt" required type="file" accept="image/jpeg,image/png"/></label><p className="text-xs text-dtsc-muted">{tr("Masquez toute information sans rapport avec cette transaction. Ne communiquez jamais votre PIN ou code OTP.","Mask unrelated information. Never provide your PIN or OTP.")}</p></>:null}<label className="flex items-start gap-2 text-sm"><input name="consent" required type="checkbox"/>{tr("J’autorise l’organisation à examiner ma demande et, si acceptée, à relier mon compte à un dossier bénéficiaire. Je comprends que l’inscription n’est pas automatique.","I authorize the organization to review my application and, if approved, link my account to a beneficiary record. I understand admission is not automatic.")}</label><div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>{tr("Envoyer la demande","Submit application")}</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>setSelected(null)}>{tr("Retour","Back")}</Button></div></form>:null}
+  </>}</div>;
+}
+function MyRequests({locale,refresh}:{locale:"fr"|"en";refresh:number}){
+  const tr=(fr:string,en:string)=>locale==="en"?en:fr;const [page,setPage]=useState(1);
+  const params=useMemo(()=>new URLSearchParams({ngoOperation:"admissions",view:"mine",page:String(page)}),[page]);
+  const result=useProfessionalCollection<RequestRow>({endpoint,params,refreshKey:refresh});
+  return <section className="grid gap-2"><h3 className="font-semibold">{tr("Mes demandes ONG","My NGO applications")}</h3>{result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:result.items.length?result.items.map(item=><div key={item.id} className="rounded-xl border border-dtsc-border p-3"><p className="font-medium">{item.organizationName} · {item.offer.project.name}</p><p className="text-sm">{item.status==="PENDING"?tr("En attente","Pending"):item.status==="APPROVED"?tr("Acceptée","Approved"):tr("Refusée","Rejected")}</p>{Number(item.feeAmount)>0?<p className="text-xs text-dtsc-muted">{item.paymentVerifiedAt?tr("Transaction vérifiée par l’organisation","Transaction checked by organization"):tr("Preuve soumise, paiement non confirmé","Receipt submitted, payment not confirmed")}{item.status==="REJECTED"?" · "+tr("Contactez l’organisation pour le remboursement éventuel.","Contact the organization about a possible refund."):""}</p>:null}</div>):<p className="text-sm text-dtsc-muted">{tr("Aucune demande.","No applications.")}</p>}<ProfessionalPager pagination={result.pagination} onPageChange={setPage} locale={locale}/></section>;
+}

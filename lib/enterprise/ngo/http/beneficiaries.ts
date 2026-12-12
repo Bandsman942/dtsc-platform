@@ -5,6 +5,8 @@ import { writeApiLog } from "@/lib/audit";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { createBeneficiary,listBeneficiaries,ngoBeneficiaryCreateSchema,ngoBeneficiaryStatusSchema,setBeneficiaryStatus } from "@/lib/enterprise/ngo/beneficiaries";
 import { listEnrollments,ngoEnrollmentSchema,setEnrollment } from "@/lib/enterprise/ngo/beneficiary-enrollments";
+import { admissionOfferSchema,admissionDecisionSchema,setAdmissionOffer,decideAdmission,orgAdmissions,admissionReceipt } from "@/lib/enterprise/ngo/admissions";
+import {notifyUsers} from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey,rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -25,6 +27,15 @@ export async function GET(req:Request,{params}:Params){
   const page=Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1));
   try{
     const view=url.searchParams.get("view")||"";
+    if(view==="admission-receipt"){
+      const requestId=url.searchParams.get("requestId")?.trim()||"";
+      if(!requestId||requestId.length>191)return json({error:"INVALID_INPUT"},400);
+      const receipt=await prisma.$transaction(tx=>admissionReceipt(tx,organizationId,session.userId,requestId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      return new Response(new Uint8Array(receipt.bytes).buffer,{headers:{...headers,"Content-Type":"application/octet-stream","Content-Disposition":`attachment; filename="mobile-money-receipt.${receipt.mime==="image/png"?"png":"jpg"}"`,"X-Content-Type-Options":"nosniff"}});
+    }
+    if(["admission-offers","admission-projects","admission-requests"].includes(view)){
+      return json(await prisma.$transaction(tx=>orgAdmissions(tx,organizationId,session.userId,page,view,search),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
+    }
     if(view==="enrollments"||view==="enrollment-projects"){
       const beneficiaryId=url.searchParams.get("beneficiaryId")?.trim()||"";
       if(!beneficiaryId||beneficiaryId.length>191)return json({error:"NGO_BENEFICIARY_INPUT_INVALID"},400);
@@ -48,7 +59,15 @@ async function mutate(req:Request,{params}:Params,changeStatus:boolean){
   const body=await req.json().catch(()=>null);
   try{
     let result;
-    if(changeStatus&&body&&typeof body==="object"&&body.action==="SET_ENROLLMENT"){
+    if(changeStatus&&body&&typeof body==="object"&&body.action==="SET_ADMISSION_OFFER"){
+      const parsed=admissionOfferSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ADMISSION_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>setAdmissionOffer(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(changeStatus&&body&&typeof body==="object"&&body.action==="DECIDE_ADMISSION"){
+      const parsed=admissionDecisionSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ADMISSION_INPUT_INVALID",req);
+      const decided=await prisma.$transaction(tx=>decideAdmission(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+      await Promise.allSettled([notifyUsers({userIds:[decided.userId],type:"ENTERPRISE_IDENTITY",title:"Décision concernant votre inscription",body:decided.status==="APPROVED"?"Votre inscription a été acceptée.":"Votre demande n’a pas été acceptée. Contactez l’organisation pour toute question relative au paiement.",targetUrl:"/enterprise-links"})]);
+      result={status:decided.status};
+    }else if(changeStatus&&body&&typeof body==="object"&&body.action==="SET_ENROLLMENT"){
       const parsed=ngoEnrollmentSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
       result=await prisma.$transaction(tx=>setEnrollment(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     }else if(changeStatus){

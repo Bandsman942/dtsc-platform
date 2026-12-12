@@ -55,6 +55,11 @@ export async function setEnrollment(tx:Prisma.TransactionClient,organizationId:s
   if((existing?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   if(!existing&&input.status!=="ACTIVE")throw new EnterpriseDomainError("NGO_ENROLLMENT_STATE_INVALID",409);
   if(input.status==="ACTIVE"&&(beneficiary.status!=="ACTIVE"||beneficiary.party.status!=="ACTIVE"||beneficiary.party.archivedAt||project.archivedAt||!openStatuses.includes(project.status)))throw new EnterpriseDomainError("NGO_ENROLLMENT_STATE_INVALID",409);
+  // Capacity is shared with registrations created internally, including approved account requests.
+  if(input.status==="ACTIVE"&&existing?.status!=="ACTIVE"){
+    const offer=await tx.enterpriseNgoAdmissionOffer.findUnique({where:{organizationId_projectId:{organizationId,projectId:project.id}},select:{capacity:true}});
+    if(offer&&await tx.enterpriseNgoBeneficiaryEnrollment.count({where:{organizationId,projectId:project.id,status:"ACTIVE"}})>=offer.capacity)throw new EnterpriseDomainError("NGO_ADMISSION_CAPACITY",409);
+  }
   if(existing?.status===input.status){
     if(existing.closureReason===input.closureReason)return {revision:existing.revision};
     throw new EnterpriseDomainError("NGO_ENROLLMENT_STATE_INVALID",409);

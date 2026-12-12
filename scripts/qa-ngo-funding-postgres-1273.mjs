@@ -9,6 +9,7 @@ const prisma = new PrismaClient();
 const seed = randomUUID();
 const tenants = ["a","b","c"].map(x => "ngo-1273-" + seed + "-" + x);
 let user;
+const extraUsers=[];
 let manage = true;
 let read = true;
 // Only permission boundary and reference generation are injected. Actual service, schemas,
@@ -25,6 +26,7 @@ const { ngoProjectAllocationSchema, setProjectAllocation, allocatedTotal, listPr
 const { ngoBudgetAllocationSchema, setBudgetAllocation, budgetAllocationTotal, listBudgetAllocationView } = load("@/lib/enterprise/ngo/budget-funding-allocations");
 const { ngoBeneficiaryCreateSchema,createBeneficiary,listBeneficiaries,setBeneficiaryStatus }=load("@/lib/enterprise/ngo/beneficiaries");
 const { ngoEnrollmentSchema,listEnrollments,setEnrollment }=load("@/lib/enterprise/ngo/beneficiary-enrollments");
+const {admissionOfferSchema,admissionApplySchema,admissionDecisionSchema,setAdmissionOffer,applyAdmission,decideAdmission,discoverAdmissionOffers,myAdmissions,admissionReceipt}=load("@/lib/enterprise/ngo/admissions");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
@@ -176,6 +178,33 @@ try {
   assert.equal((await prisma.enterpriseBusinessParty.findUniqueOrThrow({where:{id:profile.businessPartyId}})).status,"INACTIVE");
   await assert.rejects(prisma.enterpriseNgoBeneficiaryProfile.create({data:{organizationId:b,businessPartyId:profile.businessPartyId,registrationKey:randomUUID(),createdByUserId:user.id}}),code("P2003"));
   assert.equal(await prisma.auditLog.count({where:{organizationId:a,action:"ENTERPRISE_NGO_BENEFICIARY_REGISTERED"}}),1);
+  await prisma.organization.update({where:{id:a},data:{slug:"ngo-"+seed}});
+  const applicant=await prisma.user.create({data:{name:"Applicant fixture",email:"applicant-"+seed+"@example.test",passwordHash:"disabled-fixture"}});
+  const applicant2=await prisma.user.create({data:{name:"Applicant two fixture",email:"applicant2-"+seed+"@example.test",passwordHash:"disabled-fixture"}});
+  extraUsers.push(applicant.id,applicant2.id);
+  const config={action:"SET_ADMISSION_OFFER",projectId:pa.id,revision:0,isOpen:true,capacity:1,contactPhone:"+243812345678",feeAmount:"10.00",currency:"USD",mobileProvider:"MPESA",mobileNumber:"+243812345678",recipientName:"Fixture NGO"};
+  await tx(t=>setAdmissionOffer(t,a,user.id,admissionOfferSchema.parse(config)));
+  const offer=await prisma.enterpriseNgoAdmissionOffer.findFirstOrThrow({where:{organizationId:a,projectId:pa.id}});
+  const input={organizationCode:"ngo-"+seed,offerId:offer.id,offerRevision:1,consent:true,contactConfirmed:true,transactionReference:"TEST-"+seed};
+  const receipt={bytes:new Uint8Array([255,216,255,1,2,3,255,217]),mime:"image/jpeg"};
+  assert.equal((await tx(t=>discoverAdmissionOffers(t,applicant.id,input.organizationCode,1))).items.length,1);
+  await assert.rejects(tx(t=>applyAdmission(t,applicant.id,admissionApplySchema.parse({...input,contactConfirmed:false}),receipt)),code("NGO_ADMISSION_PROOF_REQUIRED"));
+  await assert.rejects(tx(t=>applyAdmission(t,applicant.id,admissionApplySchema.parse(input),null)),code("NGO_ADMISSION_PROOF_REQUIRED"));
+  const request=await tx(t=>applyAdmission(t,applicant.id,admissionApplySchema.parse(input),receipt));
+  assert.equal(request.status,"PENDING");
+  assert.equal((await tx(t=>myAdmissions(t,applicant2.id,1))).items.length,0);
+  assert.equal(await prisma.enterpriseNgoBeneficiaryAccount.count({where:{organizationId:a,userId:applicant.id}}),0);
+  await assert.rejects(tx(t=>admissionReceipt(t,b,user.id,request.id)),code("NGO_ADMISSION_PROOF_REQUIRED"));
+  assert.deepEqual(Array.from((await tx(t=>admissionReceipt(t,a,user.id,request.id))).bytes),Array.from(receipt.bytes));
+  await assert.rejects(tx(t=>applyAdmission(t,applicant2.id,admissionApplySchema.parse(input),receipt)),code("P2002"));
+  const decision={action:"DECIDE_ADMISSION",requestId:request.id,revision:1,decision:"APPROVE",paymentVerified:false,reason:null};
+  await assert.rejects(tx(t=>decideAdmission(t,a,user.id,admissionDecisionSchema.parse(decision))),code("NGO_ADMISSION_VERIFY_PAYMENT"));
+  await assert.rejects(tx(t=>decideAdmission(t,a,applicant.id,admissionDecisionSchema.parse({...decision,paymentVerified:true}))),code("SELF_APPROVAL_FORBIDDEN"));
+  await tx(t=>decideAdmission(t,a,user.id,admissionDecisionSchema.parse({...decision,paymentVerified:true})));
+  const accountLink=await prisma.enterpriseNgoBeneficiaryAccount.findUniqueOrThrow({where:{organizationId_userId:{organizationId:a,userId:applicant.id}}});
+  assert.equal(await prisma.enterpriseNgoBeneficiaryEnrollment.count({where:{organizationId:a,beneficiaryId:accountLink.beneficiaryId,projectId:pa.id,status:"ACTIVE"}}),1);
+  assert.equal((await tx(t=>myAdmissions(t,applicant.id,1))).items[0].status,"APPROVED");
+  await assert.rejects(tx(t=>applyAdmission(t,applicant2.id,admissionApplySchema.parse({...input,transactionReference:"NEW-"+seed}),{bytes:new Uint8Array([255,216,255,4,5,6,255,217]),mime:"image/jpeg"})),code("NGO_ADMISSION_CAPACITY"));
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);
@@ -190,6 +219,9 @@ try {
     await prisma.enterpriseBudget.deleteMany({where});
     await prisma.enterpriseNgoProjectAllocation.deleteMany({where});
     await prisma.enterpriseNgoFundingTranche.deleteMany({where});
+    await prisma.enterpriseNgoAdmissionRequest.deleteMany({where});
+    await prisma.enterpriseNgoAdmissionOffer.deleteMany({where});
+    await prisma.enterpriseNgoBeneficiaryAccount.deleteMany({where});
     await prisma.enterpriseNgoBeneficiaryEnrollment.deleteMany({where});
     await prisma.enterpriseProject.deleteMany({where});
     await prisma.enterpriseNgoProgram.deleteMany({where});
@@ -199,6 +231,7 @@ try {
     await prisma.enterpriseBusinessParty.deleteMany({where});
     await prisma.auditLog.deleteMany({where});
     await prisma.organization.deleteMany({where:{id:{in:tenants}}});
+    if(extraUsers.length)await prisma.user.deleteMany({where:{id:{in:extraUsers}}});
     if(user) await prisma.user.delete({where:{id:user.id}});
   } finally { await prisma.$disconnect(); }
 }

@@ -192,7 +192,7 @@ jobs:
       - name: Type check
         run: pnpm type-check
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          NODE_OPTIONS: --max-old-space-size=8192
       - name: Regression QA
         run: node scripts/run-regression-qa-ci.mjs
       - name: Standard modules iteration 01 QA

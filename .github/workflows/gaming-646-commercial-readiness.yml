@@ -139,7 +139,7 @@ jobs:
       - name: Type-check
         run: pnpm type-check
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint before production build
         run: pnpm lint
       - name: Build production application

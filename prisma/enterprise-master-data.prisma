@@ -359,6 +359,7 @@ model EnterpriseNgoBeneficiaryProfile {
   party           EnterpriseBusinessParty @relation(fields: [organizationId, businessPartyId], references: [organizationId, id], onDelete: Restrict, map: "NgoBeneficiary_party_fkey")
 
   enrollments EnterpriseNgoBeneficiaryEnrollment[]
+  accountLink EnterpriseNgoBeneficiaryAccount?
 
   @@unique([organizationId, id], map: "NgoBeneficiary_tenant_id_key")
   @@unique([organizationId, businessPartyId], map: "NgoBeneficiary_party_key")
@@ -386,4 +387,74 @@ model EnterpriseNgoBeneficiaryEnrollment {
   @@unique([organizationId, beneficiaryId, projectId], map: "NgoEnrollment_scope_key")
   @@index([organizationId, projectId, status], map: "NgoEnrollment_project_status_idx")
   @@index([organizationId, beneficiaryId, status], map: "NgoEnrollment_beneficiary_status_idx")
+}
+
+model EnterpriseNgoBeneficiaryAccount {
+  id String @id @default(cuid())
+  organizationId String
+  userId String
+  beneficiaryId String
+  linkedAt DateTime @default(now())
+  linkedByUserId String
+  beneficiary EnterpriseNgoBeneficiaryProfile @relation(fields:[organizationId,beneficiaryId],references:[organizationId,id],onDelete:Restrict,map:"NgoBenefAccount_profile_fkey")
+  @@unique([organizationId,userId],map:"NgoBenefAccount_user_key")
+  @@unique([organizationId,beneficiaryId],map:"NgoBenefAccount_profile_key")
+}
+
+model EnterpriseNgoAdmissionOffer {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String
+  isOpen Boolean @default(false)
+  capacity Int
+  contactPhone String
+  feeAmount Decimal @default(0) @db.Decimal(18,2)
+  currency String
+  mobileProvider String?
+  mobileNumber String?
+  recipientName String?
+  revision Int @default(1)
+  updatedByUserId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project EnterpriseProject @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoAdmissionOffer_project_fkey")
+  requests EnterpriseNgoAdmissionRequest[]
+  @@unique([organizationId,id],map:"NgoAdmissionOffer_tenant_key")
+  @@unique([organizationId,projectId],map:"NgoAdmissionOffer_project_key")
+  @@index([organizationId,isOpen],map:"NgoAdmissionOffer_open_idx")
+}
+
+model EnterpriseNgoAdmissionRequest {
+  id String @id @default(cuid())
+  organizationId String
+  offerId String
+  userId String
+  status String @default("PENDING")
+  offerRevision Int
+  feeAmount Decimal @db.Decimal(18,2)
+  currency String
+  mobileProvider String?
+  mobileNumber String?
+  recipientName String?
+  transactionReference String?
+  receiptDigest String?
+  receiptMime String?
+  receiptBytes Bytes?
+  contactConfirmedAt DateTime?
+  consentAt DateTime
+  consentVersion String
+  paymentVerifiedAt DateTime?
+  paymentVerifiedByUserId String?
+  decisionReason String?
+  decidedAt DateTime?
+  decidedByUserId String?
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  offer EnterpriseNgoAdmissionOffer @relation(fields:[organizationId,offerId],references:[organizationId,id],onDelete:Restrict,map:"NgoAdmissionRequest_offer_fkey")
+  @@unique([organizationId,offerId,userId],map:"NgoAdmissionRequest_scope_key")
+  @@unique([organizationId,mobileProvider,transactionReference],map:"NgoAdmissionRequest_payment_key")
+  @@unique([organizationId,receiptDigest],map:"NgoAdmissionRequest_receipt_key")
+  @@index([organizationId,status,createdAt],map:"NgoAdmissionRequest_queue_idx")
+  @@index([userId,createdAt],map:"NgoAdmissionRequest_user_idx")
 }

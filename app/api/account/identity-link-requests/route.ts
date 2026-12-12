@@ -1,3 +1,4 @@
+import { GET as readNgoAdmissions,POST as submitNgoAdmission } from "@/lib/enterprise/ngo/http/account-admissions";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
@@ -21,7 +22,13 @@ const requestSchema = z.object({
   consentTextVersion: z.string().trim().min(1).max(80).default(ENTERPRISE_IDENTITY_CONSENT_VERSION),
 });
 
+export async function GET(req: Request) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="admissions")return readNgoAdmissions(req);
+  return new Response(null,{status:405,headers:{Allow:"POST","Cache-Control":"no-store"}});
+}
+
 export async function POST(req: Request) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="admissions")return submitNgoAdmission(req);
   const startedAt = Date.now();
   let userId: string | undefined;
   try {

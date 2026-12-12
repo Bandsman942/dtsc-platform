@@ -4,6 +4,17 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_ADMISSION_ORG_NOT_FOUND: {fr:"Aucune ONG/ASBL active ne correspond à ce code.",en:"No active NGO matches that code."},
+  NGO_ADMISSION_CLOSED: {fr:"Les inscriptions ne sont plus ouvertes.",en:"Admissions are closed."},
+  NGO_ADMISSION_CAPACITY: {fr:"Capacité atteinte ou inférieure aux inscriptions actives.",en:"Capacity reached or below active enrollments."},
+  NGO_ADMISSION_DUPLICATE: {fr:"Une demande ou inscription existe déjà pour ce projet.",en:"An application or enrollment already exists for this project."},
+  NGO_ADMISSION_PROOF_REQUIRED: {fr:"Confirmez l’appel préalable et joignez une preuve JPEG/PNG valide (1 Mo) avec la référence de paiement.",en:"Confirm the prior call and attach a valid JPEG/PNG receipt (1 MB) and transaction reference."},
+  NGO_ADMISSION_PAYMENT_CONFIG: {fr:"Renseignez le numéro autorisé, l’opérateur et le destinataire.",en:"Enter the authorized number, provider and recipient."},
+  NGO_ADMISSION_FINANCE_REQUIRED: {fr:"Droits de gestion Budgets/Finances requis pour les admissions payantes.",en:"Budget/Finance management rights required for paid admissions."},
+  NGO_ADMISSION_PENDING_TERMS: {fr:"Les modalités de paiement ne peuvent pas changer tant que des demandes sont en attente.",en:"Payment terms cannot change while applications are pending."},
+  NGO_ADMISSION_VERIFY_PAYMENT: {fr:"Vérifiez effectivement la transaction avant d’accepter cette inscription.",en:"Verify the actual transaction before approving admission."},
+  NGO_ADMISSION_DECISION_INVALID: {fr:"Décision ou motif invalide.",en:"Invalid decision or reason."},
+  NGO_ADMISSION_NOT_FOUND: {fr:"Demande introuvable.",en:"Application not found."},
   NGO_ENROLLMENT_PROJECT_INVALID: { fr: "Projet non lucratif introuvable ou non admissible.", en: "Nonprofit project not found or ineligible." },
   NGO_ENROLLMENT_STATE_INVALID: { fr: "Vérifiez le statut du bénéficiaire et du projet avant de modifier cette inscription.", en: "Check beneficiary and project status before changing this enrollment." },
   NGO_BENEFICIARY_ACTIVE_ENROLLMENTS: { fr: "Clôturez les inscriptions actives avant de désactiver ce dossier.", en: "Close active enrollments before deactivating this record." },

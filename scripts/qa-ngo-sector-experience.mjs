@@ -120,4 +120,11 @@ assert.ok(read("prisma/migrations/20261213000600_ngo_beneficiary_enrollments/mig
 assert.ok(read("lib/enterprise/ngo/beneficiaries.ts").includes("NGO_BENEFICIARY_ACTIVE_ENROLLMENTS"));
 assert.ok(read("components/enterprise/professional/ngo-beneficiary-enrollments-panel.tsx").includes("not proof of service delivery"));
 assert.ok(read("lib/enterprise/ngo/http/beneficiaries.ts").includes("SET_ENROLLMENT"));
+const admissions=read("lib/enterprise/ngo/admissions.ts");
+for(const token of ["contactConfirmed","paymentVerified","NGO_ADMISSION_CAPACITY","setEnrollment","receiptDigest","assertBeneficiaryAccess","SELF_APPROVAL_FORBIDDEN","consentVersion"])assert.ok(admissions.includes(token),token);
+assert.ok(read("prisma/migrations/20261213000700_ngo_account_admissions/migration.sql").includes('octet_length("receiptBytes") BETWEEN 1 AND 1048576'));
+assert.ok(read("components/enterprise/identity-links/ngo-admission-user-panel.tsx").includes("AVANT DE PAYER"));
+assert.ok(read("lib/enterprise/ngo/http/account-admissions.ts").includes("private, no-store"));
+assert.ok(read("lib/enterprise/ngo/http/beneficiaries.ts").includes("Content-Disposition"));
+assert.ok(read("lib/enterprise/ngo/beneficiary-enrollments.ts").includes("NGO_ADMISSION_CAPACITY"));
 console.log("PASS: NGO sector experience contract");
