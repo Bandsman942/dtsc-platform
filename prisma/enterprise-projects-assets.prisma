@@ -33,6 +33,7 @@ model EnterpriseProject {
   ngoBeneficiaryEnrollments EnterpriseNgoBeneficiaryEnrollment[]
   ngoAdmissionOffer EnterpriseNgoAdmissionOffer?
   ngoIndicators EnterpriseNgoProjectIndicator[]
+  ngoVolunteerAssignments EnterpriseNgoVolunteerAssignment[]
   program               EnterpriseNgoProgram?          @relation(fields: [organizationId, programId], references: [organizationId, id], onDelete: Restrict)
   members               EnterpriseProjectMember[]
   milestones            EnterpriseProjectMilestone[]

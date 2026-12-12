@@ -180,4 +180,10 @@ for(const token of ["assertBeneficiaryAccess","NGO_GROUP_ACTIVE_MEMBERSHIPS","or
 assert.ok(read("prisma/migrations/20261213001400_ngo_beneficiary_groups/migration.sql").includes("NgoGroupMember_profile_fkey"));
 assert.ok(read("lib/enterprise/ngo/beneficiaries.ts").includes("NGO_BENEFICIARY_ACTIVE_GROUPS"));
 assert.ok(read("components/enterprise/professional/ngo-beneficiary-groups-panel.tsx").includes("Membership does not prove collective service delivery"));
+const volunteerService=read("lib/enterprise/ngo/volunteer-assignments.ts");
+for(const token of ["assertAssociationAccess",'moduleCode:"PROJECTS_SERVICES"',"organizationId_affiliationId_projectId","tx.auditLog.create"])assert.ok(volunteerService.includes(token),token);
+assert.ok(read("prisma/migrations/20261213001500_ngo_volunteer_assignments/migration.sql").includes("NgoVolunteer_assignment_project_fkey"));
+assert.ok(read("lib/enterprise/ngo/association-roster.ts").includes("NGO_VOLUNTEER_ASSIGNMENTS_ACTIVE"));
+assert.ok(read("components/enterprise/professional/ngo-volunteer-assignments-panel.tsx").includes("No automatic salary or DTSC access"));
+assert.ok(!/tx\.(enterpriseEmployee|enterpriseProjectMember|organizationMember)\.(create|update)/.test(volunteerService));
 console.log("PASS: NGO sector experience contract");

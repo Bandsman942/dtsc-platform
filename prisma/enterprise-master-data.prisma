@@ -506,6 +506,7 @@ model EnterpriseNgoAssociationAffiliation {
   updatedAt DateTime @updatedAt
   party EnterpriseBusinessParty @relation(fields:[organizationId,businessPartyId],references:[organizationId,id],onDelete:Restrict,map:"NgoAffiliation_party_fkey")
   mandates EnterpriseNgoAssociationMandate[]
+  volunteerAssignments EnterpriseNgoVolunteerAssignment[]
   @@unique([organizationId,id],map:"NgoAffiliation_tenant_id_key")
   @@unique([organizationId,businessPartyId,kind],map:"NgoAffiliation_party_kind_key")
   @@unique([organizationId,reference],map:"NgoAffiliation_ref_key")
@@ -599,4 +600,28 @@ model EnterpriseNgoGroupMembership {
   @@unique([organizationId,groupId,beneficiaryId],map:"NgoGroupMember_scope_key")
   @@index([organizationId,beneficiaryId,status],map:"NgoGroupMember_profile_idx")
   @@index([organizationId,groupId,status],map:"NgoGroupMember_group_idx")
+}
+
+model EnterpriseNgoVolunteerAssignment {
+  id String @id @default(cuid())
+  organizationId String
+  affiliationId String
+  projectId String
+  reference String
+  role String
+  status String @default("ACTIVE")
+  assignedAt DateTime @default(now())
+  endedAt DateTime?
+  endReason String?
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  affiliation EnterpriseNgoAssociationAffiliation @relation(fields:[organizationId,affiliationId],references:[organizationId,id],onDelete:Restrict,map:"NgoVolunteer_assignment_affiliation_fkey")
+  project EnterpriseProject @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoVolunteer_assignment_project_fkey")
+  @@unique([organizationId,affiliationId,projectId],map:"NgoVolunteer_assignment_scope_key")
+  @@unique([organizationId,reference],map:"NgoVolunteer_assignment_reference_key")
+  @@index([organizationId,affiliationId,status],map:"NgoVolunteer_assignment_member_idx")
+  @@index([organizationId,projectId,status],map:"NgoVolunteer_assignment_project_idx")
 }

@@ -4,6 +4,11 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_VOLUNTEER_ASSIGNMENT_ACCESS_DENIED: { fr: "Droits de gestion Projets et Association requis.", en: "Project and association management permissions required." },
+  NGO_VOLUNTEER_ASSIGNMENT_MEMBER_INVALID: { fr: "Une affiliation bénévole valide est requise.", en: "A valid volunteer affiliation is required." },
+  NGO_VOLUNTEER_ASSIGNMENT_PROJECT_INVALID: { fr: "Projet non lucratif introuvable ou non admissible.", en: "Nonprofit project not found or ineligible." },
+  NGO_VOLUNTEER_ASSIGNMENT_INVALID: { fr: "Vérifiez les statuts et le motif de la mission bénévole.", en: "Check the volunteer assignment status and reason." },
+  NGO_VOLUNTEER_ASSIGNMENTS_ACTIVE: { fr: "Clôturez les affectations bénévoles actives avant de terminer l’affiliation.", en: "Close active volunteer assignments before ending the affiliation." },
   NGO_GROUP_NOT_FOUND: { fr: "Groupe introuvable.", en: "Group not found." },
   NGO_GROUP_MEMBERSHIP_INVALID: { fr: "Le statut du groupe ou du dossier est incompatible avec ce rattachement.", en: "Group or record status is incompatible with this membership." },
   NGO_GROUP_ACTIVE_MEMBERSHIPS: { fr: "Clôturez les rattachements actifs avant de désactiver le groupe.", en: "Close active memberships before deactivating the group." },

@@ -48,6 +48,7 @@ export async function setAssociationAffiliation(tx:Prisma.TransactionClient,orga
     const today=await resolveEnterpriseBusinessDate(tx,organizationId);
     if(await tx.enterpriseNgoAssociationMandate.count({where:{organizationId,affiliationId:existing.id,status:"RECORDED",validUntil:{gte:new Date(today+"T00:00:00.000Z")}}}))throw new EnterpriseDomainError("NGO_MANDATE_ACTIVE",409);
   }
+  if(existing&&input.kind==="VOLUNTEER"&&input.status==="INACTIVE"&&await tx.enterpriseNgoVolunteerAssignment.count({where:{organizationId,affiliationId:existing.id,status:"ACTIVE"}}))throw new EnterpriseDomainError("NGO_VOLUNTEER_ASSIGNMENTS_ACTIVE",409);
   let affiliationId:string;
   if(existing){
     const result=await tx.enterpriseNgoAssociationAffiliation.updateMany({where:{...scope,revision:input.revision,status:existing.status},data:{status:input.status,endedAt:input.status==="INACTIVE"?new Date():null,endReason:input.endReason,updatedByUserId:userId,revision:{increment:1}}});
