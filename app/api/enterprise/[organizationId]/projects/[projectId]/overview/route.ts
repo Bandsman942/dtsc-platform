@@ -1,3 +1,4 @@
+import { PATCH as assignNgoProgram } from "@/lib/enterprise/ngo/http/program-assignment";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
@@ -32,4 +33,9 @@ export async function GET(req: Request, { params }: Params) {
     : project.progressPercent;
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "project-overview", projectId } });
   return NextResponse.json({ project: { ...project, progressPercent }, canManage: access.canManage });
+}
+
+export async function PATCH(req: Request, { params }: Params) {
+  if (new URL(req.url).searchParams.get("ngoOperation") === "program-assignment") return assignNgoProgram(req, { params });
+  return new Response(null, { status: 405, headers: { Allow: "GET", "Cache-Control": "no-store" } });
 }

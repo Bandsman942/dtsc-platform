@@ -1,3 +1,4 @@
+import { GET as readNgoPrograms, POST as writeNgoPrograms } from "@/lib/enterprise/ngo/http/programs";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
@@ -40,6 +41,7 @@ async function projectBudgetTotals(tx: Prisma.TransactionClient, where: Prisma.E
 }
 
 export async function GET(req: Request, { params }: Params) {
+  if (new URL(req.url).searchParams.get("ngoOperation") === "programs") return readNgoPrograms(req, { params });
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -118,6 +120,7 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 export async function POST(req: Request, { params }: Params) {
+  if (new URL(req.url).searchParams.get("ngoOperation") === "programs") return writeNgoPrograms(req, { params });
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();

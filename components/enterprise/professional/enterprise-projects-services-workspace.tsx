@@ -209,7 +209,7 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
     if (!overview || busyAction || !projects.canManage) return;
     setBusyAction("assign-program");
     try {
-      const response = await fetch(`/api/enterprise/${organizationId}/projects/${overview.id}/program`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ programId: assignedProgram?.id ?? null, revision: overview.revision }) });
+      const response = await fetch(`/api/enterprise/${organizationId}/projects/${overview.id}/overview?ngoOperation=program-assignment`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ programId: assignedProgram?.id ?? null, revision: overview.revision }) });
       if (!response.ok) throw new Error(response.status === 409 ? tr("Projet modifié. Actualisez et vérifiez son statut.", "Project changed. Refresh and check its status.") : tr("Rattachement impossible.", "Unable to assign program."));
       await reloadOverview(); setMessage(tr("Programme actualisé.", "Program updated."));
     } catch (error) { setMessage(error instanceof Error ? error.message : tr("Rattachement impossible.", "Unable to assign program.")); }

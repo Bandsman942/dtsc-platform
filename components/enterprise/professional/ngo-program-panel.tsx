@@ -12,8 +12,8 @@ export type NgoProgramOption = { id: string; reference: string; name: string };
 type Program = NgoProgramOption & { description: string | null; _count: { projects: number } };
 type Props = { organizationId: string; locale: "fr" | "en" };
 function usePrograms(organizationId: string, search: string, page: number, refreshKey = 0) {
-  const params = useMemo(() => new URLSearchParams({ search: search.trim(), page: String(page), pageSize: "20" }), [search, page]);
-  return useProfessionalCollection<Program>({ endpoint: `/api/enterprise/${organizationId}/ngo/programs`, params, refreshKey });
+  const params = useMemo(() => new URLSearchParams({ ngoOperation: "programs", search: search.trim(), page: String(page), pageSize: "20" }), [search, page]);
+  return useProfessionalCollection<Program>({ endpoint: `/api/enterprise/${organizationId}/projects`, params, refreshKey });
 }
 const label = (program: NgoProgramOption) => `${program.reference} · ${program.name}`;
 
@@ -44,7 +44,7 @@ export function NgoProgramPanel({ organizationId, locale, onFilter, onChanged }:
     const form = new FormData(event.currentTarget);
     setSaving(true);
     try {
-      await professionalMutation(`/api/enterprise/${organizationId}/ngo/programs`, { name: String(form.get("name") || ""), description: String(form.get("description") || "") || null });
+      await professionalMutation(`/api/enterprise/${organizationId}/projects?ngoOperation=programs`, { name: String(form.get("name") || ""), description: String(form.get("description") || "") || null });
       setCreating(false); setRefreshKey(v => v + 1); setPage(1); setSearch(""); onChanged?.(); toastSuccess(tr("Programme créé.", "Program created."));
     } catch (error) { toastError(error instanceof Error ? error.message : tr("Création impossible.", "Unable to create.")); }
     finally { setSaving(false); }

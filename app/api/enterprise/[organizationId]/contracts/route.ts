@@ -1,3 +1,4 @@
+import { GET as readNgoTranches, POST as createNgoTranche, PATCH as cancelNgoTranche } from "@/lib/enterprise/ngo/http/funding-tranches";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
@@ -15,6 +16,13 @@ import { isSameOriginRequest } from "@/lib/request-security";
 type Params = { params: Promise<{ organizationId: string }> };
 
 export async function GET(req: Request, { params }: Params) {
+  const ngoUrl = new URL(req.url);
+  if (ngoUrl.searchParams.get("ngoOperation") === "funding-tranches") {
+    const contractId = ngoUrl.searchParams.get("contractId")?.trim() || "";
+    if (!contractId || contractId.length > 191) return NextResponse.json({ error: "CONTRACT_REFERENCE_REQUIRED" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+    const { organizationId } = await params;
+    return readNgoTranches(req, { params: Promise.resolve({ organizationId, contractId }) });
+  }
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -91,6 +99,13 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 export async function POST(req: Request, { params }: Params) {
+  const ngoUrl = new URL(req.url);
+  if (ngoUrl.searchParams.get("ngoOperation") === "funding-tranches") {
+    const contractId = ngoUrl.searchParams.get("contractId")?.trim() || "";
+    if (!contractId || contractId.length > 191) return NextResponse.json({ error: "CONTRACT_REFERENCE_REQUIRED" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+    const { organizationId } = await params;
+    return createNgoTranche(req, { params: Promise.resolve({ organizationId, contractId }) });
+  }
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();
@@ -124,6 +139,13 @@ export async function POST(req: Request, { params }: Params) {
 }
 
 export async function PATCH(req: Request, { params }: Params) {
+  const ngoUrl = new URL(req.url);
+  if (ngoUrl.searchParams.get("ngoOperation") === "funding-tranches") {
+    const contractId = ngoUrl.searchParams.get("contractId")?.trim() || "";
+    if (!contractId || contractId.length > 191) return NextResponse.json({ error: "CONTRACT_REFERENCE_REQUIRED" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+    const { organizationId } = await params;
+    return cancelNgoTranche(req, { params: Promise.resolve({ organizationId, contractId }) });
+  }
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();

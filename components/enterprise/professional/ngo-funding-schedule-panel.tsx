@@ -11,7 +11,8 @@ type Tranche = { id: string; reference: string; amount: string; dueDate: string;
 type Totals = { currency: string | null; contractualAmount: string | null; scheduledAmount: string; unscheduledAmount: string | null };
 export function NgoFundingSchedulePanel({ organizationId, contractId, locale }: { organizationId: string; contractId: string; locale: "fr" | "en" }) {
   const tr = (fr: string, en: string) => locale === "en" ? en : fr;
-  const endpoint = `/api/enterprise/${organizationId}/contracts/${contractId}/ngo-tranches`;
+  const endpoint = `/api/enterprise/${organizationId}/contracts`;
+  const mutationEndpoint = `${endpoint}?${new URLSearchParams({ ngoOperation: "funding-tranches", contractId })}`;
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -20,7 +21,7 @@ export function NgoFundingSchedulePanel({ organizationId, contractId, locale }: 
   const busyRef = useRef(false);
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Tranche | null>(null);
-  const params = useMemo(() => new URLSearchParams({ page: String(page), status }), [page, status]);
+  const params = useMemo(() => new URLSearchParams({ ngoOperation: "funding-tranches", contractId, page: String(page), status }), [contractId, page, status]);
   const result = useProfessionalCollection<Tranche, Totals>({ endpoint, params, refreshKey });
   function changed() { setRefreshKey(value => value + 1); }
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -31,7 +32,7 @@ export function NgoFundingSchedulePanel({ organizationId, contractId, locale }: 
     if (!attempt.current || attempt.current.fingerprint !== fingerprint) attempt.current = { fingerprint, key: crypto.randomUUID() };
     busyRef.current = true; setBusy(true);
     try {
-      await professionalMutation(endpoint, { ...payload, idempotencyKey: attempt.current.key });
+      await professionalMutation(mutationEndpoint, { ...payload, idempotencyKey: attempt.current.key });
       attempt.current = null; setCreating(false); setPage(1); setStatus(""); changed(); toastSuccess(tr("Tranche planifiée.", "Tranche scheduled."));
     } catch (error) { toastError(error instanceof Error ? error.message : tr("Enregistrement impossible.", "Unable to save.")); }
     finally { busyRef.current = false; setBusy(false); }
@@ -41,7 +42,7 @@ export function NgoFundingSchedulePanel({ organizationId, contractId, locale }: 
     const form = new FormData(event.currentTarget);
     busyRef.current = true; setBusy(true);
     try {
-      await professionalMutation(endpoint, { trancheId: cancelTarget.id, revision: cancelTarget.revision, reason: String(form.get("reason") || "") }, "PATCH");
+      await professionalMutation(mutationEndpoint, { trancheId: cancelTarget.id, revision: cancelTarget.revision, reason: String(form.get("reason") || "") }, "PATCH");
       setCancelTarget(null); changed(); toastSuccess(tr("Tranche annulée.", "Tranche cancelled."));
     } catch (error) { toastError(error instanceof Error ? error.message : tr("Annulation impossible.", "Unable to cancel.")); changed(); }
     finally { busyRef.current = false; setBusy(false); }

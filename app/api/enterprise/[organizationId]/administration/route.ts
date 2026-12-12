@@ -1,3 +1,4 @@
+import { GET as readNgoNavigation, PUT as writeNgoNavigation } from "@/lib/enterprise/ngo/http/navigation-preferences";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
@@ -25,6 +26,7 @@ async function canManageEnterpriseAdministration(userId: string, organizationId:
 }
 
 export async function GET(req: Request, { params }: Params) {
+  if (new URL(req.url).searchParams.get("ngoOperation") === "navigation-preferences") return readNgoNavigation(req, { params });
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) {
@@ -310,4 +312,9 @@ export async function POST(req: Request, { params }: Params) {
   await writeAuditLog({ userId: session.userId, organizationId, action: "ENTERPRISE_SETTINGS_UPDATED", entity: "Organization", entityId: organization.id, request: req, metadata: { organizationId, sector: organization.sectorCode } });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({ ok: true, organization });
+}
+
+export async function PUT(req: Request, { params }: Params) {
+  if (new URL(req.url).searchParams.get("ngoOperation") === "navigation-preferences") return writeNgoNavigation(req, { params });
+  return new Response(null, { status: 405, headers: { Allow: "GET, POST", "Cache-Control": "no-store" } });
 }

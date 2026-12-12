@@ -27,7 +27,7 @@ export function NgoNavigationPreferencesPanel({ organizationId, locale }: { orga
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [saving, setSaving] = useState(false);
-  const endpoint = `/api/enterprise/${encodeURIComponent(organizationId)}/ngo/navigation-preferences`;
+  const endpoint = `/api/enterprise/${encodeURIComponent(organizationId)}/administration?ngoOperation=navigation-preferences`;
   useEffect(() => {
     const controller = new AbortController();
     setData(null); setError("");

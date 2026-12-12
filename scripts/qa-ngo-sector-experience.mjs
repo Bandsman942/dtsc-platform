@@ -27,7 +27,7 @@ assert.match(read("lib/enterprise/projects-assets/projects.ts"),/sectorCode: "NG
 assert.match(read("lib/enterprise/enterprise-navigation.ts"),/sectorModuleLabel\(sectorCode/);
 assert.equal(policy.readNgoNavigationPreferences({ngoExperience:{commercialActivities:false}}),null);
 assert.deepEqual(policy.readNgoNavigationPreferences(prefs),prefs.ngoExperience);
-const route = read("app/api/enterprise/[organizationId]/ngo/navigation-preferences/route.ts");
+const route = read("lib/enterprise/ngo/http/navigation-preferences.ts");
 for (const marker of ['session.activeOrganizationId !== organizationId', 'access.canManage', 'sectorCode: "NGO_ASBL"', 'isSameOriginRequest(req)', 'await rateLimit', 'updatedAt: organization.updatedAt', 'tx.auditLog.create', 'Serializable', 'private, no-store']) assert.ok(route.includes(marker),marker);
 assert.match(read("components/enterprise/enterprise-administration-module.tsx"),/organization\.sectorCode === "NGO_ASBL" \? <NgoNavigationPreferencesPanel/);
 assert.match(read("app/api/enterprise/[organizationId]/administration/route.ts"),/updatedAt: previous\.updatedAt/);
@@ -51,7 +51,7 @@ const migration = read("prisma/migrations/20261212235900_ngo_program_portfolio/m
 assert.ok(migration.includes('FOREIGN KEY ("organizationId", "programId")') && !/DROP\s+(TABLE|COLUMN)/i.test(migration));
 const programService = read("lib/enterprise/ngo/programs.ts");
 for (const token of ['sectorCode: "NGO_ASBL"', 'moduleCode: "PROJECTS_SERVICES"', 'access.canManage', 'organizationId, id: programId', 'revision: input.revision', 'tx.auditLog.create', 'isNonprofitProjectType(project.projectType)']) assert.ok(programService.includes(token),token);
-for (const routePath of ["app/api/enterprise/[organizationId]/ngo/programs/route.ts","app/api/enterprise/[organizationId]/projects/[projectId]/program/route.ts"]) {
+for (const routePath of ["lib/enterprise/ngo/http/programs.ts","lib/enterprise/ngo/http/program-assignment.ts"]) {
  const code=read(routePath);for (const token of ["session.activeOrganizationId !== organizationId","isSameOriginRequest(req)","Serializable","private, no-store"]) assert.ok(code.includes(token),token);
 }
 assert.ok(projectRoute.includes('...(programId ? { programId } : {})'));
@@ -75,7 +75,18 @@ assert.ok(trancheMigration.includes('FOREIGN KEY ("organizationId", "contractId"
 const trancheService = read("lib/enterprise/ngo/funding-tranches.ts");
 for(const token of ['sectorCode: "NGO_ASBL"', 'moduleCode: "CONTRACTS"', 'access.canManage', 'organizationId, contractId, status: "PLANNED"', 'planned.plus(amount).gt(contract.indicativeAmount)', 'idempotencyKey: input.idempotencyKey', 'revision: input.revision', 'tx.auditLog.create']) assert.ok(trancheService.includes(token),token);
 assert.ok(!/tx\.(enterpriseFundingOperation|enterpriseTreasuryTransaction|enterpriseJournalEntry)\.(create|update)/.test(trancheService));
-const trancheRoute = read("app/api/enterprise/[organizationId]/contracts/[contractId]/ngo-tranches/route.ts");
+const trancheRoute = read("lib/enterprise/ngo/http/funding-tranches.ts");
 for(const token of ["session.activeOrganizationId !== organizationId","isSameOriginRequest(req)","Serializable","RepeatableRead","private, no-store"]) assert.ok(trancheRoute.includes(token),token);
 assert.ok(read("components/enterprise/professional/enterprise-contracts-workspace.tsx").includes("NgoFundingSchedulePanel"));
+// The new ONG operations must not consume additional Next.js route files.
+const routeContracts = [
+ ["app/api/enterprise/[organizationId]/administration/route.ts", "navigation-preferences", "components/enterprise/professional/ngo-navigation-preferences-panel.tsx"],
+ ["app/api/enterprise/[organizationId]/projects/route.ts", "programs", "components/enterprise/professional/ngo-program-panel.tsx"],
+ ["app/api/enterprise/[organizationId]/projects/[projectId]/overview/route.ts", "program-assignment", "components/enterprise/professional/enterprise-projects-services-workspace.tsx"],
+ ["app/api/enterprise/[organizationId]/contracts/route.ts", "funding-tranches", "components/enterprise/professional/ngo-funding-schedule-panel.tsx"],
+];
+for(const [path, operation, uiPath] of routeContracts) {
+ assert.ok(read(path).includes('searchParams.get("ngoOperation") === "'+operation+'"'));
+ assert.ok(read(uiPath).includes(operation));
+}
 console.log("PASS: NGO sector experience contract");
