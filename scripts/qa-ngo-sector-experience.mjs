@@ -114,4 +114,10 @@ assert.ok(read("app/api/enterprise/[organizationId]/business-parties/route.ts").
 assert.ok(read("lib/enterprise/master-data/service.ts").includes("NGO_BENEFICIARY_MANAGED_SEPARATELY"));
 assert.ok(read("lib/enterprise/ngo/http/beneficiaries.ts").includes("private, no-store"));
 assert.ok(read("components/enterprise/professional/ngo-beneficiaries-panel.tsx").includes("not verified unique people"));
+const enrollment=read("lib/enterprise/ngo/beneficiary-enrollments.ts");
+for(const token of ["assertBeneficiaryAccess","isNonprofitProjectType","organizationId_beneficiaryId_projectId","revision:input.revision","tx.auditLog.create"])assert.ok(enrollment.includes(token),token);
+assert.ok(read("prisma/migrations/20261213000600_ngo_beneficiary_enrollments/migration.sql").includes("NgoEnrollment_scope_key"));
+assert.ok(read("lib/enterprise/ngo/beneficiaries.ts").includes("NGO_BENEFICIARY_ACTIVE_ENROLLMENTS"));
+assert.ok(read("components/enterprise/professional/ngo-beneficiary-enrollments-panel.tsx").includes("not proof of service delivery"));
+assert.ok(read("lib/enterprise/ngo/http/beneficiaries.ts").includes("SET_ENROLLMENT"));
 console.log("PASS: NGO sector experience contract");

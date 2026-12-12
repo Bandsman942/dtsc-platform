@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { createBeneficiary,listBeneficiaries,ngoBeneficiaryCreateSchema,ngoBeneficiaryStatusSchema,setBeneficiaryStatus } from "@/lib/enterprise/ngo/beneficiaries";
+import { listEnrollments,ngoEnrollmentSchema,setEnrollment } from "@/lib/enterprise/ngo/beneficiary-enrollments";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey,rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -23,6 +24,14 @@ export async function GET(req:Request,{params}:Params){
   if(search.length>120||!["","ACTIVE","INACTIVE"].includes(status))return json({error:"NGO_BENEFICIARY_INPUT_INVALID"},400);
   const page=Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1));
   try{
+    const view=url.searchParams.get("view")||"";
+    if(view==="enrollments"||view==="enrollment-projects"){
+      const beneficiaryId=url.searchParams.get("beneficiaryId")?.trim()||"";
+      if(!beneficiaryId||beneficiaryId.length>191)return json({error:"NGO_BENEFICIARY_INPUT_INVALID"},400);
+      const result=await prisma.$transaction(tx=>listEnrollments(tx,organizationId,session.userId,beneficiaryId,page,search,view==="enrollment-projects"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      return json(result);
+    }
+    if(view)return json({error:"INVALID_VIEW"},400);
     const result=await prisma.$transaction(tx=>listBeneficiaries(tx,organizationId,session.userId,page,search,status),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
     await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-beneficiaries"}})]);
     return json(result);
@@ -39,7 +48,10 @@ async function mutate(req:Request,{params}:Params,changeStatus:boolean){
   const body=await req.json().catch(()=>null);
   try{
     let result;
-    if(changeStatus){
+    if(changeStatus&&body&&typeof body==="object"&&body.action==="SET_ENROLLMENT"){
+      const parsed=ngoEnrollmentSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>setEnrollment(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(changeStatus){
       const parsed=ngoBeneficiaryStatusSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
       result=await prisma.$transaction(tx=>setBeneficiaryStatus(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     }else{

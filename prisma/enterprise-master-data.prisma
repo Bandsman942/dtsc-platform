@@ -358,7 +358,32 @@ model EnterpriseNgoBeneficiaryProfile {
   updatedAt       DateTime @updatedAt
   party           EnterpriseBusinessParty @relation(fields: [organizationId, businessPartyId], references: [organizationId, id], onDelete: Restrict, map: "NgoBeneficiary_party_fkey")
 
+  enrollments EnterpriseNgoBeneficiaryEnrollment[]
+
+  @@unique([organizationId, id], map: "NgoBeneficiary_tenant_id_key")
   @@unique([organizationId, businessPartyId], map: "NgoBeneficiary_party_key")
   @@unique([organizationId, registrationKey], map: "NgoBeneficiary_registration_key")
   @@index([organizationId, status, createdAt], map: "NgoBeneficiary_status_idx")
+}
+
+model EnterpriseNgoBeneficiaryEnrollment {
+  id              String @id @default(cuid())
+  organizationId  String
+  beneficiaryId   String
+  projectId       String
+  status          String @default("ACTIVE")
+  enrolledAt      DateTime @default(now())
+  closedAt        DateTime?
+  closureReason   String?
+  revision        Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  beneficiary     EnterpriseNgoBeneficiaryProfile @relation(fields: [organizationId, beneficiaryId], references: [organizationId, id], onDelete: Restrict, map: "NgoEnrollment_beneficiary_fkey")
+  project         EnterpriseProject @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, map: "NgoEnrollment_project_fkey")
+
+  @@unique([organizationId, beneficiaryId, projectId], map: "NgoEnrollment_scope_key")
+  @@index([organizationId, projectId, status], map: "NgoEnrollment_project_status_idx")
+  @@index([organizationId, beneficiaryId, status], map: "NgoEnrollment_beneficiary_status_idx")
 }

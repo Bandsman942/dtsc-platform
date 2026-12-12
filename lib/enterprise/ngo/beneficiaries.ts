@@ -56,6 +56,7 @@ export async function setBeneficiaryStatus(tx:Prisma.TransactionClient,organizat
   if(!existing)throw new EnterpriseDomainError("NGO_BENEFICIARY_NOT_FOUND",404);
   if(existing.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   if(existing.status===input.status)return {revision:existing.revision};
+  if(input.status==="INACTIVE"&&await tx.enterpriseNgoBeneficiaryEnrollment.count({where:{organizationId,beneficiaryId:existing.id,status:"ACTIVE"}}))throw new EnterpriseDomainError("NGO_BENEFICIARY_ACTIVE_ENROLLMENTS",409);
   const updated=await tx.enterpriseNgoBeneficiaryProfile.updateMany({where:{organizationId,id:existing.id,revision:input.revision},data:{status:input.status,revision:{increment:1},updatedByUserId:userId}});
   if(updated.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   const party=await tx.enterpriseBusinessParty.updateMany({where:{organizationId,id:existing.businessPartyId,archivedAt:null},data:{status:input.status,revision:{increment:1},updatedByUserId:userId}});

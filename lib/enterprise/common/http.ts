@@ -4,6 +4,10 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_ENROLLMENT_PROJECT_INVALID: { fr: "Projet non lucratif introuvable ou non admissible.", en: "Nonprofit project not found or ineligible." },
+  NGO_ENROLLMENT_STATE_INVALID: { fr: "Vérifiez le statut du bénéficiaire et du projet avant de modifier cette inscription.", en: "Check beneficiary and project status before changing this enrollment." },
+  NGO_BENEFICIARY_ACTIVE_ENROLLMENTS: { fr: "Clôturez les inscriptions actives avant de désactiver ce dossier.", en: "Close active enrollments before deactivating this record." },
+  NGO_ENROLLMENT_REASON_INVALID: { fr: "Sélectionnez un motif de clôture.", en: "Select a closure reason." },
   NGO_BENEFICIARY_ACCESS_DENIED: { fr: "Droits Tiers et Projets requis pour ce registre.", en: "Parties and Projects permissions required for this registry." },
   NGO_BENEFICIARY_NOT_FOUND: { fr: "Dossier bénéficiaire introuvable.", en: "Beneficiary record not found." },
   NGO_BENEFICIARY_MANAGED_SEPARATELY: { fr: "Ce dossier pseudonymisé doit être géré dans le registre des bénéficiaires.", en: "Manage this pseudonymous record in the beneficiary registry." },

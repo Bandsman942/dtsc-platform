@@ -30,6 +30,7 @@ model EnterpriseProject {
   archivedAt            DateTime?
   contract              EnterpriseContract?            @relation(fields: [organizationId, contractId], references: [organizationId, id], onDelete: SetNull)
   ngoFundingAllocations EnterpriseNgoProjectAllocation[]
+  ngoBeneficiaryEnrollments EnterpriseNgoBeneficiaryEnrollment[]
   program               EnterpriseNgoProgram?          @relation(fields: [organizationId, programId], references: [organizationId, id], onDelete: Restrict)
   members               EnterpriseProjectMember[]
   milestones            EnterpriseProjectMilestone[]
