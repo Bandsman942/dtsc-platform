@@ -165,4 +165,9 @@ assert.ok(read("prisma/migrations/20261213001100_ngo_association_mandates/migrat
 assert.ok(read("lib/enterprise/ngo/association-roster.ts").includes("NGO_MANDATE_ACTIVE"));
 assert.ok(read("components/enterprise/professional/ngo-association-mandates-panel.tsx").includes("No automatic DTSC permissions"));
 assert.ok(!/tx\.(enterpriseEmployee|organizationMember|enterpriseFundingOperation)\.(create|update)/.test(mandate));
+const indicatorService=read("lib/enterprise/ngo/project-indicators.ts");
+for(const token of ["status:\"VERIFIED\"","enterpriseNgoBeneficiaryProfile.count","enterpriseNgoFieldIntervention.count","NGO_INDICATOR_PERIOD_IMMUTABLE","tx.auditLog.create"])assert.ok(indicatorService.includes(token),token);
+assert.ok(read("prisma/migrations/20261213001200_ngo_meal_project_indicators/migration.sql").includes("NgoIndicator_project_fkey"));
+assert.ok(read("app/api/enterprise/[organizationId]/projects/[projectId]/overview/route.ts").includes('==="indicators"'));
+assert.ok(read("components/enterprise/professional/ngo-project-indicators-panel.tsx").includes("No automatic impact measurement"));
 console.log("PASS: NGO sector experience contract");

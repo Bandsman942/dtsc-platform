@@ -32,6 +32,7 @@ model EnterpriseProject {
   ngoFundingAllocations EnterpriseNgoProjectAllocation[]
   ngoBeneficiaryEnrollments EnterpriseNgoBeneficiaryEnrollment[]
   ngoAdmissionOffer EnterpriseNgoAdmissionOffer?
+  ngoIndicators EnterpriseNgoProjectIndicator[]
   program               EnterpriseNgoProgram?          @relation(fields: [organizationId, programId], references: [organizationId, id], onDelete: Restrict)
   members               EnterpriseProjectMember[]
   milestones            EnterpriseProjectMilestone[]
@@ -364,4 +365,26 @@ model EnterpriseNgoProgram {
   @@unique([organizationId, id])
   @@unique([organizationId, reference])
   @@index([organizationId, name])
+}
+
+model EnterpriseNgoProjectIndicator {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String
+  reference String
+  metric String
+  periodStart DateTime @db.Date
+  periodEnd DateTime @db.Date
+  target Int
+  status String @default("ACTIVE")
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project EnterpriseProject @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoIndicator_project_fkey")
+
+  @@unique([organizationId,reference],map:"NgoIndicator_reference_key")
+  @@unique([organizationId,projectId,metric,periodStart,periodEnd],map:"NgoIndicator_scope_key")
+  @@index([organizationId,projectId,status,periodStart],map:"NgoIndicator_project_idx")
 }

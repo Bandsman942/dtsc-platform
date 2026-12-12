@@ -110,7 +110,7 @@ jobs:
       - name: TypeScript
         run: pnpm type-check
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint
         run: pnpm lint
       - name: Production build (no Vercel deployment)

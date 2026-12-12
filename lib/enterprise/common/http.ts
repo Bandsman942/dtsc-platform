@@ -4,6 +4,11 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_INDICATOR_PROJECT_INVALID: { fr: "Projet non lucratif introuvable ou archivé.", en: "Nonprofit project not found or archived." },
+  NGO_INDICATOR_NOT_FOUND: { fr: "Indicateur introuvable.", en: "Indicator not found." },
+  NGO_INDICATOR_PERIOD_IMMUTABLE: { fr: "Le type et la période d’un indicateur sont immuables. Créez un nouvel objectif.", en: "Indicator type and period are immutable. Create a new target." },
+  NGO_INDICATOR_DUPLICATE: { fr: "Un objectif existe déjà pour cet indicateur et cette période.", en: "A target already exists for this indicator and period." },
+  NGO_INDICATOR_INPUT_INVALID: { fr: "Vérifiez les dates et l’objectif.", en: "Check the dates and target." },
   NGO_MANDATE_MEMBER_INVALID: { fr: "Un membre statutaire actif est requis.", en: "An active statutory member is required." },
   NGO_MANDATE_DATE_INVALID: { fr: "Vérifiez les dates du mandat et de l’affiliation.", en: "Check the mandate and affiliation dates." },
   NGO_MANDATE_OVERLAP: { fr: "Ce membre a déjà un mandat de même fonction sur cette période.", en: "This member already has a mandate for this role during the period." },

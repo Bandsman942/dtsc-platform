@@ -1,3 +1,4 @@
+import { GET as readNgoIndicators, PATCH as writeNgoIndicators } from "@/lib/enterprise/ngo/http/project-indicators";
 import { PATCH as assignNgoProgram } from "@/lib/enterprise/ngo/http/program-assignment";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
@@ -8,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 type Params = { params: Promise<{ organizationId: string; projectId: string }> };
 
 export async function GET(req: Request, { params }: Params) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="indicators")return readNgoIndicators(req,{params});
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -36,6 +38,7 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 export async function PATCH(req: Request, { params }: Params) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="indicators")return writeNgoIndicators(req,{params});
   if (new URL(req.url).searchParams.get("ngoOperation") === "program-assignment") return assignNgoProgram(req, { params });
   return new Response(null, { status: 405, headers: { Allow: "GET", "Cache-Control": "no-store" } });
 }

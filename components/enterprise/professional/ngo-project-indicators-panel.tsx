@@ -1,0 +1,42 @@
+"use client";
+import {useMemo,useRef,useState,type FormEvent} from "react";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {ModuleSection} from "@/components/workspace/module-workspace";
+import {ProfessionalError,ProfessionalLoading,professionalMutation,useProfessionalCollection} from "@/components/enterprise/professional/professional-erp-ui";
+import {ProfessionalPager} from "@/components/enterprise/professional/professional-pager";
+import {toastError,toastSuccess} from "@/lib/client-toast";
+type Indicator={id:string;reference:string;metric:string;periodStart:string;periodEnd:string;target:number;actual:number;progressPercent:number;status:"ACTIVE"|"ARCHIVED";revision:number};
+export function NgoProjectIndicatorsPanel({organizationId,projectId,locale}:{organizationId:string;projectId:string;locale:"fr"|"en"}){
+  const tr=(fr:string,en:string)=>locale==="en"?en:fr;
+  const endpoint=`/api/enterprise/${organizationId}/projects/${projectId}/overview`;
+  const [open,setOpen]=useState(false);
+  return <ModuleSection title={tr("Suivi-évaluation — indicateurs de réalisation","Monitoring and evaluation — output indicators")} description={tr("Objectifs périodiques et résultats calculés à partir des interventions vérifiées. Pas de mesure d’impact automatique.","Periodic targets and actuals computed from verified interventions. No automatic impact measurement.")}><Button type="button" variant="outline" onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer","Close"):tr("Ouvrir les indicateurs","Open indicators")}</Button>{open?<Indicators endpoint={endpoint} locale={locale}/>:null}</ModuleSection>;
+}
+function Indicators({endpoint,locale}:{endpoint:string;locale:"fr"|"en"}){
+  const tr=(fr:string,en:string)=>locale==="en"?en:fr;
+  const [page,setPage]=useState(1),[status,setStatus]=useState("ACTIVE"),[refreshKey,setRefresh]=useState(0),[busy,setBusy]=useState(false),[editing,setEditing]=useState<Indicator|null|false>(false);
+  const guard=useRef(false);
+  const params=useMemo(()=>new URLSearchParams({ngoOperation:"indicators",status,page:String(page)}),[status,page]);
+  const result=useProfessionalCollection<Indicator>({endpoint,params,refreshKey});
+  const metricLabel=(metric:string)=>metric==="VERIFIED_INTERVENTIONS"?tr("Interventions vérifiées","Verified interventions"):tr("Dossiers distincts accompagnés","Distinct records with verified service");
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();if(guard.current)return;
+    const form=new FormData(event.currentTarget),row=editing||null;
+    guard.current=true;setBusy(true);
+    try{
+      await professionalMutation(endpoint+"?ngoOperation=indicators",{action:"SET_PROJECT_INDICATOR",indicatorId:row?.id??null,revision:row?.revision??0,metric:row?.metric??String(form.get("metric")||""),periodStart:row?.periodStart??String(form.get("periodStart")||""),periodEnd:row?.periodEnd??String(form.get("periodEnd")||""),target:Number(form.get("target")),status:String(form.get("status")||"ACTIVE")},"PATCH");
+      setEditing(false);setPage(1);setRefresh(v=>v+1);toastSuccess(tr("Objectif enregistré.","Target saved."));
+    }catch(error){toastError(error instanceof Error?error.message:tr("Enregistrement impossible.","Unable to save."));setRefresh(v=>v+1);}
+    finally{guard.current=false;setBusy(false);}
+  }
+  return <div className="grid gap-3 pt-2">
+    {result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:<>
+      <p className="text-xs text-dtsc-muted">{tr("Les résultats sont recalculés, y compris après annulation. Les périodes sont inclusives. Les dossiers sont dédupliqués par identifiant dans la période, pas par identité réelle. Ne pas additionner les périodes qui se chevauchent.","Actuals are recalculated, including after voiding. Dates are inclusive. Records are deduplicated by ID within a period, not real identity. Do not sum overlapping periods.")}</p>
+      <div className="flex flex-wrap gap-2"><select aria-label={tr("Statut","Status")} value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}} className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-2"><option value="ACTIVE">{tr("Actifs","Active")}</option><option value="ARCHIVED">{tr("Archivés","Archived")}</option><option value="">{tr("Tous","All")}</option></select>{result.canWrite?<Button type="button" disabled={busy} onClick={()=>setEditing(null)}>{tr("Nouvel objectif","New target")}</Button>:null}</div>
+      {result.items.map(row=><div key={row.id} className="grid gap-2 rounded-xl border border-dtsc-border p-3"><p className="font-semibold">{metricLabel(row.metric)}</p><p className="text-xs text-dtsc-muted">{row.periodStart} — {row.periodEnd} · {row.status==="ACTIVE"?tr("Actif","Active"):tr("Archivé","Archived")}</p><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{tr("Réalisé / objectif","Actual / target")} : {row.actual} / {row.target}</span><strong>{row.progressPercent.toLocaleString(locale==="fr"?"fr-FR":"en-US")}%</strong></div><progress className="w-full" max={100} value={Math.min(100,row.progressPercent)} aria-label={tr("Progression","Progress")}/>{result.canManage?<Button type="button" variant="outline" disabled={busy} onClick={()=>setEditing(row)}>{tr("Modifier l’objectif / archiver","Edit target / archive")}</Button>:null}</div>)}
+      {!result.items.length?<p className="text-sm text-dtsc-muted">{tr("Aucun objectif.","No targets.")}</p>:null}<ProfessionalPager pagination={result.pagination} onPageChange={setPage} locale={locale}/>
+      {editing!==false&&result.canManage?<form key={editing?.id??"new"} onSubmit={submit} className="grid gap-2 rounded-xl border border-dtsc-border p-3">{editing?<p className="text-sm">{metricLabel(editing.metric)} · {editing.periodStart} — {editing.periodEnd}</p>:<><label className="grid gap-1 text-sm">{tr("Indicateur","Indicator")}<select name="metric" required className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-2"><option value="VERIFIED_INTERVENTIONS">{metricLabel("VERIFIED_INTERVENTIONS")}</option><option value="DISTINCT_SERVED_PROFILES">{metricLabel("DISTINCT_SERVED_PROFILES")}</option></select></label><div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-sm">{tr("Début","Start")}<Input name="periodStart" type="date" required/></label><label className="grid gap-1 text-sm">{tr("Fin","End")}<Input name="periodEnd" type="date" required/></label></div></>}<label className="grid gap-1 text-sm">{tr("Objectif entier positif","Positive whole-number target")}<Input name="target" type="number" min={1} max={1000000000} step={1} required defaultValue={editing?.target}/></label>{editing?<label className="grid gap-1 text-sm">{tr("Statut","Status")}<select name="status" defaultValue={editing.status} className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-2"><option value="ACTIVE">{tr("Actif","Active")}</option><option value="ARCHIVED">{tr("Archivé","Archived")}</option></select></label>:null}<div className="flex gap-2"><Button type="submit" disabled={busy}>{tr("Enregistrer","Save")}</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>setEditing(false)}>{tr("Retour","Back")}</Button></div></form>:null}
+    </>}
+  </div>;
+}
