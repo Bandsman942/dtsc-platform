@@ -1,3 +1,4 @@
+import { sectorNavigationVisible } from "@/lib/enterprise/sector-experience";
 import type { Prisma } from "@prisma/client";
 import { getOrganizationEntitlements, type OrganizationEntitlements } from "@/lib/billing/entitlements";
 import { getActiveEnterpriseModuleRestriction } from "@/lib/enterprise/module-access-restrictions";
@@ -346,6 +347,7 @@ export async function resolveEnterpriseShellModuleAccess({
   const snapshot = await getEnterpriseAccessSnapshot(userId, organizationId);
   if (!snapshot) {
     return {
+      sectorCode: null as string | null,
       navigationDecisions: [] as EnterpriseModuleAccessDecision[],
       adminDecision: denied(
         "NO_ACTIVE_MEMBERSHIP",
@@ -355,7 +357,8 @@ export async function resolveEnterpriseShellModuleAccess({
     };
   }
   return {
-    navigationDecisions: listNavigableEnterpriseModulesFromSnapshot(snapshot, "read"),
+    sectorCode: snapshot.sectorCode,
+    navigationDecisions: listNavigableEnterpriseModulesFromSnapshot(snapshot, "read").filter(decision => sectorNavigationVisible(snapshot.sectorCode, decision.definition?.code ?? "", snapshot.organizationSettings)),
     adminDecision: resolveFromSnapshot(snapshot, "ADMIN_DASHBOARD", "manage"),
   };
 }

@@ -1,0 +1,41 @@
+// Pure presentation contract. This does not grant or revoke ERP access.
+type Copy = { fr: string; en: string };
+const labels: Readonly<Record<string, Copy>> = {
+  CRM_CUSTOMERS: { fr: "Tiers & partenaires", en: "Parties & partners" },
+  CATALOG: { fr: "Catalogue des biens & prestations", en: "Goods & services catalogue" },
+  PROJECTS_SERVICES: { fr: "Projets", en: "Projects" },
+  SITES_WAREHOUSES: { fr: "Sites, antennes & entrepôts", en: "Sites, branches & warehouses" },
+  ASSETS_MAINTENANCE: { fr: "Patrimoine & maintenance", en: "Assets & maintenance" },
+  FINANCE_BUDGETS: { fr: "Budgets & dépenses", en: "Budgets & expenses" },
+  FINANCE_RECEIVABLES: { fr: "Créances & facturation", en: "Receivables & invoicing" },
+  REPORTS: { fr: "Rapports & redevabilité", en: "Reports & accountability" },
+  AI_ASSISTANT: { fr: "Assistant IA de l’organisation", en: "Organization AI assistant" },
+  SETTINGS: { fr: "Paramètres de l’organisation", en: "Organization settings" },
+};
+export function sectorModuleLabel(sectorCode: string | null, code: string, locale: string | null | undefined, fallback: string): string {
+  if (sectorCode !== "NGO_ASBL") return fallback;
+  const copy = Object.prototype.hasOwnProperty.call(labels, code) ? labels[code] : undefined;
+  return copy ? (locale === "en" ? copy.en : copy.fr) : fallback;
+}
+export function sectorGroupLabel(sectorCode: string | null, group: string, locale: string | null | undefined, fallback: string): string {
+  if (sectorCode === "NGO_ASBL" && group === "COMMERCIAL") return locale === "en" ? "Parties & commercial activities" : "Tiers & activités commerciales";
+  return fallback;
+}
+// Default policy is a navigation preference, not an authorization rule.
+// Until onboarding persists an explicit profile, retain all authorized destinations.
+export function sectorNavigationVisible(sectorCode: string | null, code: string, settings: unknown): boolean {
+  if (sectorCode !== "NGO_ASBL" || !settings || typeof settings !== "object" || Array.isArray(settings)) return true;
+  const profile = (settings as Record<string, unknown>).ngoExperience;
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) return true;
+  const p = profile as Record<string, unknown>;
+  if (p.commercialActivities === false && (code === "CRM_PIPELINE" || code === "SALES_QUOTES_ORDERS")) return false;
+  if (p.memberBenefits === false && code === "RELATIONSHIP_BENEFITS") return false;
+  return true;
+}
+export const NONPROFIT_PROJECT_TYPES = ["NONPROFIT_SOCIAL", "NONPROFIT_HUMANITARIAN", "NONPROFIT_DEVELOPMENT"] as const;
+export function isNonprofitProjectType(type: string): boolean {
+  return NONPROFIT_PROJECT_TYPES.some(code => code === type);
+}
+export function projectPartyRoles(nonprofit: boolean): string[] {
+  return nonprofit ? ["CUSTOMER", "PROSPECT", "DONOR", "PARTNER"] : ["CUSTOMER", "PROSPECT"];
+}

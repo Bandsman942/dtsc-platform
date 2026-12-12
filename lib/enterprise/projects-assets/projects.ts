@@ -1,3 +1,4 @@
+import { isNonprofitProjectType } from "@/lib/enterprise/sector-experience";
 import type { z } from "zod";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { assertProjectRelations, operationsReference, publishOperationsEvent } from "@/lib/enterprise/projects-assets/helpers";
@@ -54,7 +55,13 @@ export async function createEnterpriseProject(
   }
 
   return prisma.$transaction(async (tx) => {
+    const nonprofit = isNonprofitProjectType(input.projectType);
+    if (nonprofit) {
+      const organization = await tx.organization.findFirst({ where: { id: organizationId, sectorCode: "NGO_ASBL", status: "ACTIVE", deletedAt: null }, select: { id: true } });
+      if (!organization) throw new EnterpriseDomainError("PROJECT_TYPE_SECTOR_INCOMPATIBLE", 403);
+    }
     const relations = await assertProjectRelations(tx, organizationId, {
+      nonprofit,
       businessPartyId: input.businessPartyId,
       contractId: input.contractId,
       ownerUserId: input.ownerUserId,

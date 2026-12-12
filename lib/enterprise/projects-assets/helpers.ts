@@ -1,3 +1,4 @@
+import { projectPartyRoles } from "@/lib/enterprise/sector-experience";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
@@ -50,6 +51,7 @@ export async function assertProjectRelations(
   tx: Prisma.TransactionClient,
   organizationId: string,
   input: {
+    nonprofit?: boolean;
     businessPartyId?: string | null;
     contractId?: string | null;
     ownerUserId?: string | null;
@@ -68,7 +70,7 @@ export async function assertProjectRelations(
             organizationId,
             archivedAt: null,
             status: "ACTIVE",
-            roles: { some: { status: "ACTIVE", archivedAt: null, roleCode: { in: ["CUSTOMER", "PROSPECT"] } } },
+            roles: { some: { status: "ACTIVE", archivedAt: null, roleCode: { in: projectPartyRoles(input.nonprofit === true) } } },
           },
           select: { id: true },
         })

@@ -220,7 +220,7 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
     return <AppShell user={user}><EnterprisePayrollOperationsWorkspace organizationId={organizationId} organizationName={organization.name} organizationLogoUrl={organization.logoUrl} locale={user.locale} definition={definition} /></AppShell>;
   }
   if (definition.code === "PROJECTS_SERVICES") {
-    return <AppShell user={user}><EnterpriseProjectsDeliverablesWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} initialFocus="PROJECTS" /></AppShell>;
+    return <AppShell user={user}><EnterpriseProjectsDeliverablesWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} sectorCode={organization.sectorCode} initialFocus="PROJECTS" /></AppShell>;
   }
   if (definition.code === "TIME_DELIVERABLES") {
     return <AppShell user={user}><EnterpriseProjectsDeliverablesWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} initialFocus="DELIVERABLES" /></AppShell>;

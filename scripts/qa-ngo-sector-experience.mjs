@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const {outputText} = ts.transpileModule(read("lib/enterprise/sector-experience.ts"), {compilerOptions: {module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022}});
+const policy = await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"));
+assert.equal(policy.sectorModuleLabel("NGO_ASBL","CRM_CUSTOMERS","fr","Generic"),"Tiers & partenaires");
+assert.equal(policy.sectorModuleLabel("COMMERCE_RETAIL","CRM_CUSTOMERS","fr","Generic"),"Generic");
+assert.equal(policy.sectorModuleLabel("NGO_ASBL","constructor","fr","Generic"),"Generic");
+assert.equal(policy.sectorNavigationVisible("NGO_ASBL","SALES_QUOTES_ORDERS",{}),true);
+const prefs={ngoExperience:{commercialActivities:false,memberBenefits:false}};
+for(const code of ["SALES_QUOTES_ORDERS","CRM_PIPELINE","RELATIONSHIP_BENEFITS"]) {
+ assert.equal(policy.sectorNavigationVisible("NGO_ASBL",code,prefs),false);
+ assert.equal(policy.sectorNavigationVisible("COMMERCE_RETAIL",code,prefs),true);
+}
+assert.equal(policy.sectorNavigationVisible("NGO_ASBL","FINANCE_RECEIVABLES",prefs),true);
+assert.equal(policy.sectorNavigationVisible("NGO_ASBL","SALES_QUOTES_ORDERS",{ngoExperience:{commercialActivities:true}}),true);
+for(const code of policy.NONPROFIT_PROJECT_TYPES) {
+ assert.equal(policy.isNonprofitProjectType(code),true);
+ for(const lang of ["en","fr"]) assert.ok(JSON.parse(read("locales/professional-erp-operations."+lang+".json"))["projectType."+code]);
+}
+assert.equal(policy.isNonprofitProjectType("CLIENT"),false);
+assert.ok(policy.projectPartyRoles(true).includes("DONOR"));
+assert.ok(!policy.projectPartyRoles(false).includes("DONOR"));
+assert.ok(!policy.projectPartyRoles(true).includes("BENEFICIARY"));
+assert.match(read("lib/enterprise/projects-assets/projects.ts"),/sectorCode: "NGO_ASBL"/);
+assert.match(read("lib/enterprise/enterprise-navigation.ts"),/sectorModuleLabel\(sectorCode/);
+console.log("PASS: NGO sector experience contract");

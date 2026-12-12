@@ -1,4 +1,9 @@
 {
+  "projectType.NONPROFIT_SOCIAL": "Social project",
+  "projectType.NONPROFIT_HUMANITARIAN": "Humanitarian project",
+  "projectType.NONPROFIT_DEVELOPMENT": "Development project",
+  "projects.associatedParty": "Associated party (client, partner or donor)",
+  "projects.noAssociatedParty": "No associated party",
   "inventoryStatus.DRAFT": "Draft",
   "inventoryStatus.PENDING_APPROVAL": "Pending approval",
   "inventoryStatus.APPROVED": "Approved",
