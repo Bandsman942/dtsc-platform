@@ -7,7 +7,7 @@ import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from
 import { assertFundingScheduleAccess, cancelFundingTranche, createFundingTranche, ngoTrancheCancelSchema, ngoTrancheCreateSchema, scheduledTotal, scheduleWritable, ngoRestrictionSchema, setFundingRestriction } from "@/lib/enterprise/ngo/funding-tranches";
 import { listProjectAllocationView, ngoProjectAllocationSchema, setProjectAllocation } from "@/lib/enterprise/ngo/project-funding-allocations";
 import { listBudgetAllocationView, ngoBudgetAllocationSchema, setBudgetAllocation } from "@/lib/enterprise/ngo/budget-funding-allocations";
-import {listBankCreditLinks,ngoBankCreditSchema,setBankCreditLink} from "@/lib/enterprise/ngo/bank-credit-links";
+import {fundingAgreementSummary,listBankCreditLinks,ngoBankCreditSchema,setBankCreditLink} from "@/lib/enterprise/ngo/bank-credit-links";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -36,6 +36,13 @@ export async function GET(req: Request, { params }: Params) {
   if (status && !["PLANNED", "CANCELLED"].includes(status)) return NextResponse.json({ error: "INVALID_STATUS" }, { status: 400, headers });
   try {
     const view = url.searchParams.get("view") || "";
+    if(view==="funding-summary"){
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-funding-summary:${session.userId}:${organizationId}`),120,60000);
+      if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
+      const summary=await prisma.$transaction(tx=>fundingAgreementSummary(tx,organizationId,session.userId,contractId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,contractId,domain:"ngo-funding-summary"}})]);
+      return NextResponse.json({items:[summary],pagination:{page:1,pageSize:1,total:1,pageCount:1},canManage:false,canWrite:false},{headers});
+    }
     if(view==="bank-credits"||view==="bank-credit-candidates"){
       const search=url.searchParams.get("search")?.trim()||"";
       if(search.length>120)return NextResponse.json({error:"SEARCH_TOO_LONG"},{status:400,headers});

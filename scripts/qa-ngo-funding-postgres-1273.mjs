@@ -13,12 +13,13 @@ const extraUsers=[];
 let manage = true;
 let financeManage = true;
 let read = true;
+let deniedReadModule = null;
 // Only permission boundary and reference generation are injected. Actual service, schemas,
 // SQL transactions, audit records and foreign keys execute against PostgreSQL.
 const load = workflowTestLoader({
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
     assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK"].includes(moduleCode));
-    return { canRead: read, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
+    return { canRead: read && moduleCode !== deniedReadModule, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
   }},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
 });
@@ -37,7 +38,7 @@ const {mandateCreateSchema,mandateRevokeSchema,mandateRegisterFilterSchema,listM
 const {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator}=load("@/lib/enterprise/ngo/project-indicators");
 const {groupCreateSchema,groupStatusSchema,groupMembershipSchema,createBeneficiaryGroup,setBeneficiaryGroupStatus,setGroupMembership,listBeneficiaryGroups,listGroupMemberships}=load("@/lib/enterprise/ngo/beneficiary-groups");
 const {volunteerAssignmentSchema,listVolunteerAssignments,setVolunteerAssignment}=load("@/lib/enterprise/ngo/volunteer-assignments");
-const {ngoBankCreditSchema,listBankCreditLinks,setBankCreditLink,bankCreditTotals}=load("@/lib/enterprise/ngo/bank-credit-links");
+const {ngoBankCreditSchema,listBankCreditLinks,setBankCreditLink,bankCreditTotals,fundingAgreementSummary}=load("@/lib/enterprise/ngo/bank-credit-links");
 const {ngoProgramUpdateSchema,updateNgoProgram,assertNgoProgramReference}=load("@/lib/enterprise/ngo/programs");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -486,14 +487,30 @@ try {
   await linkCredit(creditInput);
   assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).linked.toFixed(2),"60.00");
   assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).matched.toFixed(2),"0.00");
+  const summary=(org=a,contract=ca.id)=>tx(t=>fundingAgreementSummary(t,org,user.id,contract));
+  const financial=await summary();
+  assert.equal(financial.currency,"USD");assert.equal(financial.restrictionType,"RESTRICTED");
+  assert.equal(financial.contractualAmount,"100.00");assert.equal(financial.scheduledAmount,"70.00");assert.equal(financial.unscheduledAmount,"30.00");
+  assert.equal(financial.projectAllocatedAmount,"70.00");assert.equal(financial.projectUnallocatedAmount,"30.00");
+  assert.equal(financial.budgetAllocatedAmount,"40.00");assert.equal(financial.projectNotAssignedToLines,"30.00");
+  assert.equal(financial.bankLinkedAmount,"60.000000");assert.equal(financial.bankMatchedAmount,"0.000000");assert.equal(financial.bankNotMarkedMatchedAmount,"60.000000");assert.equal(financial.contractNotAttributedAmount,"40.000000");
+  assert.equal((await summary(b,cb.id)).bankLinkedAmount,"0.000000");
+  await assert.rejects(summary(b,ca.id),code("NGO_TRANCHE_CONTRACT_INVALID"));
+  await assert.rejects(summary(c,cc.id),code("NGO_TRANCHE_ACCESS_DENIED"));
+  for(const [module,error] of [["CONTRACTS","NGO_TRANCHE_ACCESS_DENIED"],["FINANCE_BANK","NGO_BANK_CREDIT_ACCESS_DENIED"],["PROJECTS_SERVICES","NGO_ALLOCATION_ACCESS_DENIED"],["FINANCE_BUDGETS","NGO_BUDGET_ALLOCATION_ACCESS_DENIED"]]){
+    deniedReadModule=module;await assert.rejects(summary(),code(error));
+  }
+  deniedReadModule=null;manage=false;assert.equal((await summary()).bankLinkedAmount,"60.000000");manage=true;
   await assert.rejects(linkCredit({...creditInput,bankStatementLineId:credit2.id}),code("NGO_BANK_CREDIT_LIMIT"));
   await assert.rejects(linkCredit(creditInput),code("REVISION_CONFLICT"));
   assert.equal((await tx(t=>listBankCreditLinks(t,a,user.id,ca.id,1,"",false))).pagination.total,1);
   await prisma.enterpriseBankStatement.update({where:{id:statement.id},data:{status:"RECONCILED"}});
   await prisma.enterpriseBankStatementLine.update({where:{id:credit1.id},data:{reconciliationStatus:"MATCHED"}});
   assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).matched.toFixed(2),"60.00");
+  assert.equal((await summary()).bankMatchedAmount,"60.000000");assert.equal((await summary()).bankNotMarkedMatchedAmount,"0.000000");
   await linkCredit({...creditInput,revision:1,status:"RELEASED",justification:"Correct attribution"});
   assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).linked.toFixed(2),"0.00");
+  assert.equal((await summary()).bankMatchedAmount,"0.000000");assert.equal((await summary()).contractNotAttributedAmount,"100.000000");
   await linkCredit({...creditInput,bankStatementLineId:credit2.id});
   assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).linked.toFixed(2),"55.00");
   await assert.rejects(prisma.enterpriseNgoBankCreditLink.create({data:{organizationId:b,contractId:cb.id,bankStatementLineId:credit1.id,justification:"Wrong tenant",createdByUserId:user.id}}),code("P2003"));
