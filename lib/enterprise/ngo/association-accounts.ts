@@ -1,4 +1,5 @@
-import type {Prisma} from "@prisma/client";
+import {Prisma} from "@prisma/client";
+import {formatEnterpriseBusinessDate,resolveEnterpriseBusinessDate} from "@/lib/enterprise/business-context";
 import {z} from "zod";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
@@ -67,7 +68,54 @@ export async function setAssociationAccount(tx:Prisma.TransactionClient,organiza
  return {revision:input.revision+1};
 }
 // Account-side projection: only the authenticated user's own accepted organization memberships.
+function selfScope(userId:string):Prisma.EnterpriseNgoAssociationAccountWhereInput{return {membership:{userId,status:"ACTIVE",removedAt:null,invitedBy:{not:null},user:{status:"ACTIVE"},organization:{sectorCode:"NGO_ASBL",organizationType:"CLIENT",status:"ACTIVE",deletedAt:null}},party:{partyType:"PERSON",archivedAt:null,ngoBeneficiary:{is:null},ngoAssociationAffiliations:{some:{kind:{in:["MEMBER","VOLUNTEER"]}}}}};}
 export async function listMyAssociationAccounts(tx:Prisma.TransactionClient,userId:string){
- const rows=await tx.enterpriseNgoAssociationAccount.findMany({where:{membership:{userId,status:"ACTIVE",removedAt:null,invitedBy:{not:null},user:{status:"ACTIVE"},organization:{sectorCode:"NGO_ASBL",organizationType:"CLIENT",status:"ACTIVE",deletedAt:null}},party:{partyType:"PERSON",archivedAt:null,ngoBeneficiary:{is:null},ngoAssociationAffiliations:{some:{kind:{in:["MEMBER","VOLUNTEER"]}}}}},select:{id:true,membership:{select:{organization:{select:{name:true}}}},party:{select:{legalName:true,displayName:true,primaryEmail:true,primaryPhone:true,status:true,ngoAssociationAffiliations:{select:{kind:true,reference:true,status:true}}}}},orderBy:{id:"asc"},take:100});
+ const rows=await tx.enterpriseNgoAssociationAccount.findMany({where:selfScope(userId),select:{id:true,membership:{select:{organization:{select:{name:true}}}},party:{select:{legalName:true,displayName:true,primaryEmail:true,primaryPhone:true,status:true,ngoAssociationAffiliations:{select:{kind:true,reference:true,status:true}}}}},orderBy:{id:"asc"},take:100});
  return rows.map(({id,membership,party})=>({id,organizationName:membership.organization.name,partyName:party.displayName||party.legalName,partyEmail:party.primaryEmail,partyPhone:party.primaryPhone,partyStatus:party.status,affiliations:party.ngoAssociationAffiliations}));
+}
+
+export const associationSelfDetailSchema=z.object({linkId:id,section:z.enum(["dues","mandates","assignments"]),page:z.number().int().min(1).max(10000)}).strict();
+const dateOnly=(value:Date)=>formatEnterpriseBusinessDate(value,"UTC");
+export async function listMyAssociationDetail(tx:Prisma.TransactionClient,userId:string,input:z.infer<typeof associationSelfDetailSchema>){
+ const {linkId,section,page}=associationSelfDetailSchema.parse(input);
+ const link=await tx.enterpriseNgoAssociationAccount.findFirst({where:{id:linkId,...selfScope(userId)},select:{organizationId:true,businessPartyId:true}});
+ if(!link)throw new EnterpriseDomainError("NGO_ASSOCIATION_ACCOUNT_NOT_FOUND",404);
+ const organizationId=link.organizationId;
+ const scope={organizationId,affiliation:{organizationId,businessPartyId:link.businessPartyId,kind:section==="assignments"?"VOLUNTEER":"MEMBER"}};
+ const pagination=(total:number)=>({page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))});
+ const window={skip:(page-1)*20,take:20};
+ if(section==="dues"){
+  const [rows,total]=await Promise.all([
+   tx.enterpriseNgoMembershipDue.findMany({where:scope,select:{id:true,reference:true,periodStart:true,periodEnd:true,dueDate:true,amount:true,currencyCode:true,status:true},orderBy:[{dueDate:"desc"},{id:"asc"}],...window}),
+   tx.enterpriseNgoMembershipDue.count({where:scope}),
+  ]);
+  const ids=rows.map(row=>row.id);
+  // Only authorized page IDs; no statement references, counterparties or internal notes.
+  const aggregates=ids.length?await tx.$queryRaw<{dueId:string;linked:Prisma.Decimal;matched:Prisma.Decimal}[]>(Prisma.sql`
+    SELECT l."membershipDueId" AS "dueId", COALESCE(SUM(b."credit"),0) AS linked,
+      COALESCE(SUM(CASE WHEN b."reconciliationStatus"='MATCHED' AND s."status"='RECONCILED' THEN b."credit" ELSE 0 END),0) AS matched
+    FROM "EnterpriseNgoBankCreditLink" l
+    JOIN "EnterpriseBankStatementLine" b ON b."organizationId"=l."organizationId" AND b."id"=l."bankStatementLineId"
+    JOIN "EnterpriseBankStatement" s ON s."organizationId"=b."organizationId" AND s."id"=b."bankStatementId"
+    WHERE l."organizationId"=${organizationId} AND l."status"='LINKED' AND l."membershipDueId" IN (${Prisma.join(ids)})
+    GROUP BY l."membershipDueId"`):[];
+  const byId=new Map(aggregates.map(row=>[row.dueId,row]));
+  return {items:rows.map(row=>{
+    const amounts=byId.get(row.id),linked=amounts?.linked??new Prisma.Decimal(0);
+    return {reference:row.reference,status:row.status,currencyCode:row.currencyCode,periodStart:dateOnly(row.periodStart),periodEnd:dateOnly(row.periodEnd),dueDate:dateOnly(row.dueDate),amount:row.amount.toFixed(2),attributedAmount:linked.toFixed(6),matchedAmount:(amounts?.matched??new Prisma.Decimal(0)).toFixed(6),unattributedAmount:row.status==="PLANNED"?row.amount.minus(linked).toFixed(6):null};
+  }),pagination:pagination(total),canWrite:false,canManage:false};
+ }
+ if(section==="mandates"){
+  const businessDate=await resolveEnterpriseBusinessDate(tx,organizationId);
+  const [rows,total]=await Promise.all([
+   tx.enterpriseNgoAssociationMandate.findMany({where:scope,select:{reference:true,role:true,validFrom:true,validUntil:true,status:true},orderBy:[{validFrom:"desc"},{id:"asc"}],...window}),
+   tx.enterpriseNgoAssociationMandate.count({where:scope}),
+  ]);
+  return {items:rows.map(row=>{const validFrom=dateOnly(row.validFrom),validUntil=dateOnly(row.validUntil);return {...row,validFrom,validUntil,effectiveStatus:row.status==="REVOKED"?"REVOKED":validFrom>businessDate?"UPCOMING":validUntil<businessDate?"EXPIRED":"CURRENT"};}),pagination:pagination(total),businessDate,canWrite:false,canManage:false};
+ }
+ const [rows,total]=await Promise.all([
+  tx.enterpriseNgoVolunteerAssignment.findMany({where:{...scope,project:{organizationId}},select:{reference:true,role:true,status:true,assignedAt:true,endedAt:true,project:{select:{name:true,reference:true,archivedAt:true}}},orderBy:[{assignedAt:"desc"},{id:"asc"}],...window}),
+  tx.enterpriseNgoVolunteerAssignment.count({where:{...scope,project:{organizationId}}}),
+ ]);
+ return {items:rows.map(({project,...row})=>({...row,project:{name:project.name,reference:project.reference,archived:!!project.archivedAt}})),pagination:pagination(total),canWrite:false,canManage:false};
 }

@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { writeApiLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { listMyAssociationAccounts } from "@/lib/enterprise/ngo/association-accounts";
+import { listMyAssociationAccounts, listMyAssociationDetail, associationSelfDetailSchema } from "@/lib/enterprise/ngo/association-accounts";
+import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
+import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import {
   identityLinkErrorResponse,
   requireIdentityLinkSession,
@@ -15,6 +17,22 @@ export async function GET(req: Request) {
   try {
     const session = await requireIdentityLinkSession(req);
     userId = session.userId;
+    const url=new URL(req.url);
+    if(url.searchParams.get("view")==="association-detail"){
+      const input=associationSelfDetailSchema.safeParse({linkId:url.searchParams.get("linkId"),section:url.searchParams.get("section"),page:Number(url.searchParams.get("page")||1)});
+      const headers={"Cache-Control":"private, no-store"};
+      if(!input.success)return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-self-detail:${session.userId}`),120,60000);
+      if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
+      try{
+        const detail=await prisma.$transaction(tx=>listMyAssociationDetail(tx,session.userId,input.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+        await writeApiLog({request:req,statusCode:200,userId,startedAt,metadata:{domain:"ngo-self-detail",section:input.data.section}});
+        return NextResponse.json(detail,{headers});
+      }catch(error){
+        if(error instanceof EnterpriseDomainError){await writeApiLog({request:req,statusCode:error.status,userId,startedAt,metadata:{domain:"ngo-self-detail"}});return NextResponse.json({error:error.code},{status:error.status,headers});}
+        throw error;
+      }
+    }
     const links = await listUserIdentityLinks(session.userId);
     const associationAccounts = await prisma.$transaction(tx=>listMyAssociationAccounts(tx,session.userId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
     await writeApiLog({ request: req, statusCode: 200, userId, startedAt });
