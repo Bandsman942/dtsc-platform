@@ -8,6 +8,7 @@ import { listProgramEnrollments,ngoProgramEnrollmentSchema,setProgramEnrollment 
 import { listEnrollments,ngoEnrollmentSchema,setEnrollment } from "@/lib/enterprise/ngo/beneficiary-enrollments";
 import { admissionOfferSchema,admissionDecisionSchema,admissionPaymentReviewSchema,setAdmissionOffer,decideAdmission,reviewAdmissionPayment,orgAdmissions,admissionReceipt } from "@/lib/enterprise/ngo/admissions";
 import {fieldInterventionCreateSchema,fieldInterventionDecisionSchema,listFieldInterventions,reportFieldIntervention,reviewFieldIntervention} from "@/lib/enterprise/ngo/field-interventions";
+import {groupCreateSchema,groupStatusSchema,groupMembershipSchema,listBeneficiaryGroups,createBeneficiaryGroup,setBeneficiaryGroupStatus,listGroupMemberships,setGroupMembership} from "@/lib/enterprise/ngo/beneficiary-groups";
 import {notifyUsers} from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey,rateLimit } from "@/lib/rate-limit";
@@ -29,6 +30,16 @@ export async function GET(req:Request,{params}:Params){
   const page=Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1));
   try{
     const view=url.searchParams.get("view")||"";
+    if(view==="groups"){
+      const kind=url.searchParams.get("kind")||"";
+      if(!["","HOUSEHOLD","COMMUNITY"].includes(kind))return json({error:"INVALID_INPUT"},400);
+      return json(await prisma.$transaction(tx=>listBeneficiaryGroups(tx,organizationId,session.userId,page,kind,status,search),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
+    }
+    if(view==="group-members"||view==="group-candidates"){
+      const groupId=url.searchParams.get("groupId")?.trim()||"";
+      if(!groupId||groupId.length>191)return json({error:"INVALID_INPUT"},400);
+      return json(await prisma.$transaction(tx=>listGroupMemberships(tx,organizationId,session.userId,groupId,page,search,view==="group-candidates"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
+    }
     if(view==="field-interventions"){
       const enrollmentId=url.searchParams.get("enrollmentId")?.trim()||"",filter=url.searchParams.get("interventionStatus")||"";
       if(!enrollmentId||enrollmentId.length>191||!["","REPORTED","VERIFIED","VOIDED"].includes(filter))return json({error:"INVALID_INPUT"},400);
@@ -71,7 +82,16 @@ async function mutate(req:Request,{params}:Params,changeStatus:boolean){
   const body=await req.json().catch(()=>null);
   try{
     let result;
-    if(changeStatus&&body&&typeof body==="object"&&body.action==="REPORT_FIELD_INTERVENTION"){
+    if(changeStatus&&body&&typeof body==="object"&&body.action==="CREATE_BENEFICIARY_GROUP"){
+      const parsed=groupCreateSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>createBeneficiaryGroup(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(changeStatus&&body&&typeof body==="object"&&body.action==="SET_BENEFICIARY_GROUP_STATUS"){
+      const parsed=groupStatusSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>setBeneficiaryGroupStatus(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(changeStatus&&body&&typeof body==="object"&&body.action==="SET_GROUP_MEMBERSHIP"){
+      const parsed=groupMembershipSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>setGroupMembership(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(changeStatus&&body&&typeof body==="object"&&body.action==="REPORT_FIELD_INTERVENTION"){
       const parsed=fieldInterventionCreateSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
       result=await prisma.$transaction(tx=>reportFieldIntervention(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     }else if(changeStatus&&body&&typeof body==="object"&&body.action==="REVIEW_FIELD_INTERVENTION"){

@@ -4,6 +4,10 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_GROUP_NOT_FOUND: { fr: "Groupe introuvable.", en: "Group not found." },
+  NGO_GROUP_MEMBERSHIP_INVALID: { fr: "Le statut du groupe ou du dossier est incompatible avec ce rattachement.", en: "Group or record status is incompatible with this membership." },
+  NGO_GROUP_ACTIVE_MEMBERSHIPS: { fr: "Clôturez les rattachements actifs avant de désactiver le groupe.", en: "Close active memberships before deactivating the group." },
+  NGO_BENEFICIARY_ACTIVE_GROUPS: { fr: "Clôturez les rattachements aux ménages ou communautés avant de désactiver ce dossier.", en: "Close household or community memberships before deactivating this record." },
   NGO_ADMISSION_PAYMENT_REVIEW_INVALID: { fr: "Contrôle financier impossible dans cet état. Vérifiez le justificatif, la décision et le motif.", en: "Payment review unavailable in this state. Check the receipt, decision and reason." },
   NGO_INDICATOR_PROJECT_INVALID: { fr: "Projet non lucratif introuvable ou archivé.", en: "Nonprofit project not found or archived." },
   NGO_INDICATOR_NOT_FOUND: { fr: "Indicateur introuvable.", en: "Indicator not found." },

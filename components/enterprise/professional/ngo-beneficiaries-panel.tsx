@@ -4,6 +4,7 @@ import {Button} from "@/components/ui/button";
 import {ModuleSection} from "@/components/workspace/module-workspace";
 import {ProfessionalError,ProfessionalLoading,ProfessionalSearch,professionalMutation,useProfessionalCollection} from "@/components/enterprise/professional/professional-erp-ui";
 import {ProfessionalPager} from "@/components/enterprise/professional/professional-pager";
+import {NgoBeneficiaryGroupsPanel} from "@/components/enterprise/professional/ngo-beneficiary-groups-panel";
 import {NgoAdmissionsAdminPanel} from "@/components/enterprise/professional/ngo-admissions-admin-panel";
 import {NgoProgramEnrollmentsPanel} from "@/components/enterprise/professional/ngo-program-enrollments-panel";
 import {NgoBeneficiaryEnrollmentsPanel} from "@/components/enterprise/professional/ngo-beneficiary-enrollments-panel";
@@ -12,7 +13,7 @@ type Beneficiary={id:string;status:"ACTIVE"|"INACTIVE";revision:number;createdAt
 export function NgoBeneficiariesPanel({organizationId,locale}:{organizationId:string;locale:"fr"|"en"}){
   const tr=(fr:string,en:string)=>locale==="en"?en:fr;
   const [expanded,setExpanded]=useState(false);
-  return <ModuleSection title={tr("Bénéficiaires — registre pseudonymisé","Beneficiaries — pseudonymous registry")} description={tr("Dossiers individuels sans coordonnées ni identité réelle. Ne renseignez aucune donnée personnelle dans le répertoire commercial.","Individual records without contact details or real identity. Do not enter personal data in the commercial directory.")}><Button type="button" variant="outline" onClick={()=>setExpanded(v=>!v)}>{expanded?tr("Fermer le registre","Close registry"):tr("Ouvrir le registre","Open registry")}</Button>{expanded?<><NgoAdmissionsAdminPanel organizationId={organizationId} locale={locale}/><Register organizationId={organizationId} locale={locale}/></>:null}</ModuleSection>;
+  return <ModuleSection title={tr("Bénéficiaires — registre pseudonymisé","Beneficiaries — pseudonymous registry")} description={tr("Dossiers individuels sans coordonnées ni identité réelle. Ne renseignez aucune donnée personnelle dans le répertoire commercial.","Individual records without contact details or real identity. Do not enter personal data in the commercial directory.")}><Button type="button" variant="outline" onClick={()=>setExpanded(v=>!v)}>{expanded?tr("Fermer le registre","Close registry"):tr("Ouvrir le registre","Open registry")}</Button>{expanded?<><NgoAdmissionsAdminPanel organizationId={organizationId} locale={locale}/><NgoBeneficiaryGroupsPanel organizationId={organizationId} locale={locale}/><Register organizationId={organizationId} locale={locale}/></>:null}</ModuleSection>;
 }
 function Register({organizationId,locale}:{organizationId:string;locale:"fr"|"en"}){
   const tr=(fr:string,en:string)=>locale==="en"?en:fr;

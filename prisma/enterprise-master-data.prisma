@@ -362,6 +362,7 @@ model EnterpriseNgoBeneficiaryProfile {
   enrollments EnterpriseNgoBeneficiaryEnrollment[]
   accountLink EnterpriseNgoBeneficiaryAccount?
   programEnrollments EnterpriseNgoProgramEnrollment[]
+  groupMemberships EnterpriseNgoGroupMembership[]
 
   @@unique([organizationId, id], map: "NgoBeneficiary_tenant_id_key")
   @@unique([organizationId, businessPartyId], map: "NgoBeneficiary_party_key")
@@ -558,4 +559,44 @@ model EnterpriseNgoAssociationMandate {
   @@unique([organizationId,reference],map:"NgoMandate_reference_key")
   @@unique([organizationId,idempotencyKey],map:"NgoMandate_idempotency_key")
   @@index([organizationId,affiliationId,status,validUntil],map:"NgoMandate_affiliation_idx")
+}
+
+model EnterpriseNgoBeneficiaryGroup {
+  id String @id @default(cuid())
+  organizationId String
+  reference String
+  registrationKey String
+  kind String
+  status String @default("ACTIVE")
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  memberships EnterpriseNgoGroupMembership[]
+  @@unique([organizationId,id],map:"NgoGroup_tenant_id_key")
+  @@unique([organizationId,reference],map:"NgoGroup_reference_key")
+  @@unique([organizationId,registrationKey],map:"NgoGroup_registration_key")
+  @@index([organizationId,kind,status,createdAt],map:"NgoGroup_kind_status_idx")
+}
+
+model EnterpriseNgoGroupMembership {
+  id String @id @default(cuid())
+  organizationId String
+  groupId String
+  beneficiaryId String
+  status String @default("ACTIVE")
+  revision Int @default(1)
+  joinedAt DateTime @default(now())
+  endedAt DateTime?
+  endReason String?
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  group EnterpriseNgoBeneficiaryGroup @relation(fields:[organizationId,groupId],references:[organizationId,id],onDelete:Restrict,map:"NgoGroupMember_group_fkey")
+  beneficiary EnterpriseNgoBeneficiaryProfile @relation(fields:[organizationId,beneficiaryId],references:[organizationId,id],onDelete:Restrict,map:"NgoGroupMember_profile_fkey")
+  @@unique([organizationId,groupId,beneficiaryId],map:"NgoGroupMember_scope_key")
+  @@index([organizationId,beneficiaryId,status],map:"NgoGroupMember_profile_idx")
+  @@index([organizationId,groupId,status],map:"NgoGroupMember_group_idx")
 }
