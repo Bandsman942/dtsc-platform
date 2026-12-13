@@ -50,3 +50,6 @@ Pages 87–91 : 202 libellés candidats supplémentaires, 885/1134 renseignés, 
 
 ## Tranche 146A — résolution des lignes restantes et contrôle page 91
 PDF propriétaire SHA-256 recalculé et concordant. Lecture visuelle à 220 dpi : 482 absent de la page 91 (ligne candidate retirée), 4853 corrigé en 4856, ancien 4856 corrigé en 4857 et libellé de retenues de garantie rétabli; 4881 transcrit; 499 complété. 1133/1133 libellés candidats renseignés, aucune valeur nulle, codes uniques, manifeste synchronisé (révision 8). Couverture des lignes recensées uniquement, audit exhaustif des autres pages et anomalie imprimée 842/841x encore à traiter. Aucun posting ni publication autorisée. CI à qualifier.
+
+## Tranche 147A — hiérarchie documentaire
+Structure décimale candidate et cinq familles de comptes dérivées des pages 71–75. Les trois codes imprimés 8411/8412/8415 sous 842 restent sans parent déduit et filtrables. Aucun compte imputable, aucun changement du registre adoptable ni de la gate. Audit 146B, classification débit/crédit, interface de revue, mappings, revue indépendante et CI restent à compléter.

@@ -31,4 +31,25 @@ assert.equal(searchSycebnlReference("4853","4",1).total,0);
 assert.equal(searchSycebnlReference("4856","4",1).items[0].labelFr,"Créances, immobilisations financières");
 assert.equal(searchSycebnlReference("4857","4",1).items[0].labelFr,"Créances, Retenues de garantie sur cession immobilisations");
 assert.equal(searchSycebnlReference("4881","4",1).items[0].labelFr,"Créditeurs, dons en nature HAO non consommés");
-console.log("SYCEBNL reference candidate browse: OK");
+assert.equal(SYCEBNL_REFERENCE_METADATA.hierarchyReviewCount,3);
+assert.equal(searchSycebnlReference("","",1,false,true).total,3);
+for(const code of ["8411","8412","8415"]){
+ const row=searchSycebnlReference(code,"8",1).items.find(item=>item.code===code);
+ assert.equal(row.parentCode,null);
+ assert.equal(row.hierarchyStatus,"SOURCE_ANOMALY");
+ assert.equal(row.postable,false);
+}
+const get=(code)=>searchSycebnlReference(code,"",1).items.find(item=>item.code===code);
+assert.equal(get("4011").parentCode,"401");
+assert.equal(get("4011").family,"BALANCE_SHEET");
+assert.equal(get("6317").family,"ORDINARY_ACTIVITY");
+assert.equal(get("914").family,"VOLUNTARY_IN_KIND");
+assert.equal(get("92").family,"ANALYTICAL");
+for(let page=1;page<=Math.ceil(SYCEBNL_REFERENCE_METADATA.count/20);page++){
+ for(const row of searchSycebnlReference("","",page).items){
+  assert.equal(row.postable,false);
+  assert.notEqual(row.family,"UNCLASSIFIED");
+  if(row.parentCode)assert.equal(row.parentCode,row.code.slice(0,-1));
+ }
+}
+console.log("SYCEBNL reference candidate browse and hierarchy: OK");
