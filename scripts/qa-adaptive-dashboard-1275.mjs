@@ -96,12 +96,14 @@ let clinicalReads = 0;
 let laboratoryPermission = false;
 let healthQualityPermission = false;
 let pharmacyStockPermission = false;
+let workflowPermission = false;
 let hrCapabilities = { canRead: true, canManage: false, canApprove: true };
 let selfEmployee;
 let budgetExpenseScope;
 let cashFlowScope;
 let accountingAllowed = false;
 let ledgerReads = 0;
+let workflowScope;
 const healthcareScopes = [];
 const incidentScopes = [];
 const attendanceScopes = [];
@@ -129,6 +131,12 @@ const checkoutDb = {
   enterpriseAttendance: { count: async ({ where }) => { attendanceScopes.push(where); return 2; } },
   enterpriseLeaveRequest: { count: async ({ where }) => { leaveScopes.push(where); return 4; } },
   enterpriseBudget: { count: async () => 2 },
+  enterpriseWorkflowRun: {
+    groupBy: async ({ where }) => {
+      workflowScope = where;
+      return [{ status: "RUNNING", _count: { _all: 2 } }];
+    },
+  },
   enterpriseExpense: {
     groupBy: async ({ where }) => {
       budgetExpenseScope = where;
@@ -184,6 +192,7 @@ const application = {
   "@/lib/pharmacy-stock": stockReader,
   "@/lib/pharmacy-stock-access": { canAccessPharmacyStock: async () => pharmacyStockPermission },
   "@/lib/enterprise/core-v2/access": validators,
+  "@/lib/enterprise/core-v2/meeting-source-access": { visibleMeetingSourceIds: async () => ["my-meeting"] },
   "@/lib/enterprise/finance/overview-summary-service": { getEnterpriseFinanceOverviewSummary: async () => { financeReads++; return {}; } },
   "@/lib/enterprise/finance/operational-summary-service": {},
   "@/lib/enterprise/finance/access": {
@@ -204,6 +213,14 @@ const application = {
       assert.deepEqual(scope, ["assigned-shop"]);
       assert.ok(to >= from);
       return { sales: [{ amount: "9.50", count: 2, currencyCode: "USD" }] };
+    },
+    countRetailSalesByBusinessDay: async (organizationId, from, until, timezone, scope) => {
+      assert.equal(organizationId, "retail-org");
+      assert.equal(timezone, "Africa/Kinshasa");
+      assert.deepEqual(scope, ["assigned-shop"]);
+      assert.equal(from.toISOString(), "2026-03-06T23:00:00.000Z");
+      assert.equal(until.toISOString(), "2026-03-08T23:00:00.000Z");
+      return [{ day: "2026-03-08", value: 2 }];
     },
   },
   "@/lib/enterprise/retail/mobile-money-dashboard-read": {},
@@ -226,6 +243,8 @@ const application = {
     resolveEnterpriseModuleAccess: async ({ moduleCode }) => ({ allowed: permitted && (moduleCode !== "FINANCE_ACCOUNTING" || accountingAllowed), definition: { routePath: `/enterprise-modules/${moduleCode}` } }),
     resolveEnterpriseModuleCapabilities: async () => hrCapabilities,
   },
+  "@/lib/enterprise/workflows/access": { getEnterpriseWorkflowAccess: async () => ({ canRead: workflowPermission, canViewAllRuns: false }) },
+  "@/lib/enterprise/workflows/source-access": { listReadableWorkflowEntityTypes: async () => ["EnterpriseTask", "EnterpriseMeeting"] },
   "@/lib/enterprise/business-subtype-selection": { getBusinessSubtypeSelection: async () => ({ sectorCode: "COMMERCE_RETAIL", businessSubtypeCode: "SHOP" }) },
   "./registry": registry,
   "./period": { resolveDashboardPeriod },
@@ -239,6 +258,36 @@ const context = {
   filters: { period: "today" },
   now: clock,
 };
+let taskWidgetReads = 0;
+const widgetReader = load("lib/dashboard/widget-http.ts", {
+  "@/lib/auth": { getSession: async () => context.session },
+  "@/lib/dashboard/context": {
+    resolveDashboardContext: async () => ({
+      client: true,
+      scope: "organization:retail-org",
+      membership: { organization: { id: "retail-org", sectorCode: "COMMERCE_RETAIL", timezone: context.timezone } },
+    }),
+    dashboardDepartmentScope: async () => ({ organizationId: "retail-org", isActive: true, id: "my-department" }),
+  },
+  "@/lib/dashboard/metrics": {
+    ...metrics,
+    getDashboardMetrics: async () => {
+      taskWidgetReads++;
+      return metrics.dashboardMetricState("ready");
+    },
+  },
+  "@/lib/dashboard/period": { dashboardFiltersSchema },
+  "@/lib/dashboard/registry": registry,
+  "@/lib/prisma": { prisma: { enterpriseDepartment: {
+    findFirst: async ({ where }) => where.AND.every((part) => part.id === "my-department") ? { id: "my-department" } : null,
+  } } },
+  "@/lib/rate-limit": { getRateLimitKey: () => "dashboard-qa", rateLimit: async () => ({ ok: true }) },
+});
+const scopedWidgetUrl = "https://example.test/api/account/preferences?widget=tasks&scope=organization%3Aretail-org";
+assert.equal((await widgetReader.readDashboardWidget(new Request(scopedWidgetUrl + "&department=other-department"))).status, 403);
+assert.equal(taskWidgetReads, 0);
+assert.equal((await widgetReader.readDashboardWidget(new Request(scopedWidgetUrl + "&department=my-department"))).status, 200);
+assert.equal(taskWidgetReads, 1);
 permitted = false;
 assert.equal((await metrics.getDashboardMetrics("pos", context)).state, "forbidden");
 permitted = true;
@@ -248,6 +297,11 @@ const pos = await metrics.getDashboardMetrics("pos", { ...context, filters: { ..
 assert.equal(pos.state, "ready");
 assert.deepEqual(pos.metrics.find(({ key }) => key === "averageBasket"), { key: "averageBasket", value: "4.75", currency: "USD", previous: undefined });
 assert.equal(salesReads, 1);
+const posTrend = await metrics.getDashboardMetrics("pos", {
+  ...context,
+  filters: { period: "custom", start: "2026-03-07", end: "2026-03-08", site: "assigned-shop" },
+});
+assert.deepEqual(posTrend.metrics.find(({ key }) => key === "posTransactions").daily, [{ day: "2026-03-07", value: 0 }, { day: "2026-03-08", value: 2 }]);
 const cashFlows = await metrics.getDashboardMetrics("cashFlows", context);
 assert.deepEqual(cashFlows.metrics.map(({ key, value, currency }) => [key, value, currency]), [
   ["confirmedInbound", "129.5", "CDF"], ["confirmedOutbound", "7.5", "USD"],
@@ -303,6 +357,15 @@ assert.deepEqual(incidentScopes[0].AND[1].OR[0], { confidentialityIncident: fals
 assert.equal((await metrics.getDashboardMetrics("pharmacyStock", { ...context, sector: "PHARMACY" })).state, "forbidden");
 pharmacyStockPermission = true;
 assert.deepEqual((await metrics.getDashboardMetrics("pharmacyStock", { ...context, sector: "PHARMACY" })).metrics.map(({ value }) => value), [3, 5]);
+assert.equal((await metrics.getDashboardMetrics("workflows", context)).state, "forbidden");
+assert.equal(workflowScope, undefined);
+workflowPermission = true;
+assert.deepEqual((await metrics.getDashboardMetrics("workflows", context)).metrics.map(({ value }) => value), [2, 0, 0]);
+assert.deepEqual(workflowScope.sourceEntityType.in, ["EnterpriseTask", "EnterpriseMeeting"]);
+assert.deepEqual(workflowScope.AND[0].OR[1].sourceEntityId.in, ["my-meeting"]);
+assert.deepEqual(workflowScope.OR, [
+  { startedByUserId: "current-actor" }, { stepRuns: { some: { assignedUserId: "current-actor" } } },
+]);
 
 let collaborationAllowed = false;
 let groupReads = 0;
@@ -332,6 +395,13 @@ const agenda = load("lib/dashboard/agenda.ts", {
         return [{ groupId: "allowed", _count: { _all: where.mentions ? 1 : 2 } }];
       },
     },
+    collaborationGroupCall: {
+      groupBy: async ({ where }) => {
+        collaborationReads.push(where);
+        assert.deepEqual(where.participants, { some: { userId: "current-actor", status: "JOINED", leftAt: null } });
+        return [{ groupId: "allowed" }];
+      },
+    },
   } },
   "@/lib/standard-collaboration": { directConversationDisplayName: (group) => group },
 });
@@ -339,8 +409,8 @@ const groupSession = { userId: "current-actor", activeOrganizationId: "current-o
 assert.equal(await agenda.getDashboardConversations(groupSession), undefined);
 assert.equal(groupReads, 0);
 collaborationAllowed = true;
-assert.deepEqual((await agenda.getDashboardConversations(groupSession)).map(({ title, href, unread, mentions }) => ({ title, href, unread, mentions })), [
-  { title: "Team", href: "/collaborators?groupId=allowed", unread: 2, mentions: 1 },
+assert.deepEqual((await agenda.getDashboardConversations(groupSession)).map(({ title, href, unread, mentions, inCall }) => ({ title, href, unread, mentions, inCall })), [
+  { title: "Team", href: "/collaborators?groupId=allowed", unread: 2, mentions: 1, inCall: true },
 ]);
 assert.ok(collaborationReads.every((where) => where.groupId.in.length === 1 && where.groupId.in[0] === "allowed"));
 

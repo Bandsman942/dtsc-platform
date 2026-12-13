@@ -50,7 +50,7 @@ export async function getDashboardConversations(session: SessionPayload) {
   const groupIds = groups.map((group) => group.id);
   if (!groupIds.length) return [];
 
-  const [messages, mentions] = await Promise.all([
+  const [messages, mentions, calls] = await Promise.all([
     prisma.collaborationGroupMessage.groupBy({
       by: ["groupId"],
       where: { groupId: { in: groupIds }, authorId: { not: userId }, deletedAt: null, messageType: { not: "SYSTEM" }, reads: { none: { userId } } },
@@ -61,15 +61,24 @@ export async function getDashboardConversations(session: SessionPayload) {
       where: { groupId: { in: groupIds }, deletedAt: null, mentions: { some: { mentionedUserId: userId, isRead: false } } },
       _count: { _all: true },
     }),
+    prisma.collaborationGroupCall.groupBy({
+      by: ["groupId"],
+      where: {
+        groupId: { in: groupIds }, status: "ACTIVE", endedAt: null, enterpriseMeetingId: null,
+        participants: { some: { userId, status: "JOINED", leftAt: null } },
+      },
+    }),
   ]);
   const unreadByGroup = new Map(messages.map((row) => [row.groupId, row._count._all]));
   const mentionsByGroup = new Map(mentions.map((row) => [row.groupId, row._count._all]));
+  const groupsInCall = new Set(calls.map((row) => row.groupId));
   return groups.map((group) => ({
     id: group.id,
     title: directConversationDisplayName(group, userId).name,
     activityAt: group.lastActivityAt,
     unread: unreadByGroup.get(group.id) ?? 0,
     mentions: mentionsByGroup.get(group.id) ?? 0,
+    inCall: groupsInCall.has(group.id),
     href: collaboratorsNotificationTarget(group.id),
   }));
 }

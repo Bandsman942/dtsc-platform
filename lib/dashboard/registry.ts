@@ -11,6 +11,7 @@ export const dashboardWidgets = {
   approvals: { code: "VALIDATIONS", domain: "operations", order: 11, period: false },
   requests: { code: "INTERNAL_REQUESTS", domain: "operations", order: 12, period: true },
   meetings: { code: "MEETINGS", domain: "collaboration", order: 13, period: true },
+  workflows: { code: "WORKFLOWS", domain: "operations", order: 14, period: true },
   finance: { code: "FINANCE_OVERVIEW", domain: "finance", order: 20, period: false },
   income: { code: "FINANCE_STATEMENTS", domain: "finance", order: 21, period: true },
   receivables: { code: "FINANCE_RECEIVABLES", domain: "finance", order: 22, period: false },
@@ -147,5 +148,12 @@ export function listDashboardWidgets(
 export type DashboardMetrics = {
   state: "ready" | "empty" | "unconfigured" | "forbidden" | "unavailable";
   updatedAt: string;
-  metrics: Array<{ key: string; value: string | number; currency?: string; previous?: string | number }>;
+  metrics: Array<{
+    key: string;
+    value: string | number;
+    currency?: string;
+    dimension?: string;
+    previous?: string | number;
+    daily?: Array<{ day: string; value: number }>;
+  }>;
 };

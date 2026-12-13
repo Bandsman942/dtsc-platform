@@ -944,11 +944,16 @@ async function verifyCashAnalytics(tenant, otherTenant, actor) {
     assert.equal(mobileDashboard.metrics.find(row => row.currencyCode === "USD").count, 1);
     assert.ok(mobileDashboard.items.every(row => !("customerPhone" in row) && row.customerPhoneMasked === "2438••••567"));
     assert.ok(mobileDashboard.items.every(row => !row.number.includes("OTHER-SHOP") && !row.number.includes("OTHER-TENANT")));
+    const aggregateOnly = await readMobileMoneyDashboardOperations(tx, { ...dashboardRange, includeItems: false });
+    assert.deepEqual(aggregateOnly.items, []);
+    assert.deepEqual(aggregateOnly.metrics, mobileDashboard.metrics);
+    assert.equal(aggregateOnly.providers.reduce((sum, provider) => sum + provider.count, 0), 58);
     assert.equal(maskMobileMoneyHistoryPhone("1234567"), "••••");
     cashFixture.dashboardSites = [];
     const noSites = await readMobileMoneyDashboardOperations(tx, dashboardRange);
     assert.deepEqual(noSites.items, []);
     assert.deepEqual(noSites.metrics, []);
+    assert.deepEqual(noSites.providers, []);
     cashFixture.dashboardSites = null;
     const globalDashboard = await readMobileMoneyDashboardOperations(tx, dashboardRange);
     assert.equal(globalDashboard.items.length, 60);

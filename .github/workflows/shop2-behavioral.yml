@@ -305,6 +305,14 @@ jobs:
             http://127.0.0.1:8079/ >/dev/null
       - name: Shop 2 invoice and global multistore acceptance
         run: pnpm exec playwright test tests/e2e/shop2-retail.spec.mjs tests/e2e/shop2-z-global.spec.mjs
+      - name: Preserve adaptive dashboard site-scoped staff screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: adaptive-dashboard-staff-1275-${{ github.event.pull_request.head.sha || github.sha }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: test-results/**/1275-retail-site-staff-390.png
       - name: Preserve Data Intelligence 1228 browser screenshots
         if: always()
         uses: actions/upload-artifact@v7

@@ -763,6 +763,28 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       expect(scoped.response.status(), JSON.stringify(scoped.body)).toBe(200);
       expect(scoped.body.items.every((row) => row.siteId === secondarySite.id)).toBe(true);
       expect(scoped.body.items.some((row) => row.invoice.id === primaryInvoice.body.invoice.id)).toBe(false);
+      const dashboardProjection = `/api/account/preferences?${new URLSearchParams({
+        widget: "pos", scope: `organization:${organizationId}`, period: "today",
+      })}`;
+      const dashboardOwn = await apiGet(page, dashboardProjection + "&site=" + encodeURIComponent(secondarySite.id));
+      expect(dashboardOwn.response.status()).toBe(200);
+      expect(["ready", "empty"]).toContain(dashboardOwn.body.state);
+      const dashboardForeign = await apiGet(page, dashboardProjection + "&site=" + encodeURIComponent(primarySite.siteId));
+      expect(dashboardForeign.response.status()).toBe(403);
+      expect(dashboardForeign.body.metrics).toEqual([]);
+      await page.setViewportSize({ width: 390, height: 920 });
+      await page.goto(`${baseUrl}/dashboard`);
+      const dashboardLocation = page.getByRole("combobox", { name: /boutique pour les ventes|sales location/i });
+      const dashboardPos = page.locator('[data-dashboard-widget="pos"]');
+      await expect(dashboardLocation.locator("option")).toHaveCount(2);
+      await expect(dashboardLocation.locator("option").last()).toHaveAttribute("value", secondarySite.id);
+      await dashboardLocation.selectOption(secondarySite.id);
+      await dashboardPos.scrollIntoViewIfNeeded();
+      await expect(dashboardPos).toHaveAttribute("aria-busy", "false");
+      const viewportFits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+      expect(viewportFits).toBe(true);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: test.info().outputPath("1275-retail-site-staff-390.png"), animations: "disabled" });
       const forbiddenFilteredList = await apiGet(page, endpoint + "?siteId=" + primarySite.siteId);
       expect(forbiddenFilteredList.response.status()).toBe(403);
       const forbiddenPaymentRead = await apiGet(page, endpoint + "/" + primaryInvoice.body.invoice.id + "/payments");
@@ -946,6 +968,9 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       });
       const revokedList = await apiGet(page, endpoint);
       expect(revokedList.response.status(), JSON.stringify(revokedList.body)).toBe(403);
+      const revokedDashboard = await apiGet(page, dashboardProjection);
+      expect(revokedDashboard.response.status()).toBe(403);
+      expect(revokedDashboard.body.metrics).toEqual([]);
       const revokedReplay = await apiPost(page, endpoint, secondaryPayload);
       expect(revokedReplay.response.status(), "Revoked staff must not replay an earlier valid invoice key").toBe(403);
       const revokedCreate = await apiPost(page, endpoint, {

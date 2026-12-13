@@ -208,6 +208,7 @@ async function AgendaSections({ workspace, session, user, timezone, hasMeetings 
               status={<div className="flex min-w-0 flex-wrap gap-1">
                 {group.unread ? <StatusBadge tone="info">{fillExperienceTemplate(dashboard.unreadMessages, { count: group.unread })}</StatusBadge> : null}
                 {group.mentions ? <StatusBadge tone="warning">{fillExperienceTemplate(dashboard.unreadMentions, { count: group.mentions })}</StatusBadge> : null}
+                {group.inCall ? <StatusBadge tone="success">{dashboard.activeCollaborationCall}</StatusBadge> : null}
               </div>}
               actions={<Button asChild variant="ghost" className="min-h-11"><Link href={group.href}>{copy.open}</Link></Button>} />)}
           </BusinessList> : <EmptyState compact title={conversations ? dashboard.noRecentConversations : dashboard.unavailable} />}
@@ -233,14 +234,14 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const copy = getExperienceCopy(user.locale).dashboard;
   const dashboard = getDashboardCopy(user.locale);
   const organization = context.membership?.organization;
+  const timezone = safeTimezone(organization?.timezone || user.timezone);
   const [workspace, composition, stored, sector, search] = await Promise.all([
-    getPersonalWorkspaceSummary({ user, session }),
+    getPersonalWorkspaceSummary({ user, session, timezone }),
     getDashboardComposition(session, context, user.locale),
     getDashboardPreferences(user.id, context.scope).catch(() => null),
     organization?.sectorId ? prisma.businessSector.findUnique({ where: { id: organization.sectorId }, select: { labelFr: true, labelEn: true } }) : null,
     searchParams ?? {},
   ]);
-  const timezone = safeTimezone(organization?.timezone || user.timezone);
   const language = user.locale === "en" ? "en" : "fr";
   const subtype = organization?.sectorCode && composition.subtype ? getBusinessSubtypeForSector(organization.sectorCode, composition.subtype) : null;
   const businessRole = context.membership?.positionTitle || (context.membership?.role ? formatEnumLabelForLocale(context.membership.role, user.locale) : null);

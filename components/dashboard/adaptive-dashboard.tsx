@@ -46,6 +46,10 @@ function toggle<T,>(values: T[], value: T) {
   return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
 }
 
+function normalizeSearch(value: string, locale: string) {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(locale);
+}
+
 function formatMetric(value: string | number, intlLocale: string, currency?: string) {
   const format = new Intl.NumberFormat(intlLocale, currency ? { style: "currency", currency } : {});
   if (typeof value === "number") return format.format(value);
@@ -63,6 +67,26 @@ function PeriodBars({ current, previous }: { current: string | number; previous:
       <div className={cn("h-full rounded-full", index === 0 ? "bg-dtsc-blue" : "bg-slate-400")} style={{ width: `${value / maximum * 100}%` }} />
     </div>)}
   </div>;
+}
+
+function DailyBars({ points, locale, label }: { points: NonNullable<DashboardMetrics["metrics"][number]["daily"]>; locale: string; label: string }) {
+  const maximum = Math.max(1, ...points.map((point) => point.value));
+  const displayDate = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+  return <figure className="mt-2 min-w-0">
+    <figcaption className="break-words text-xs text-dtsc-muted">{label}</figcaption>
+    <ol className="mt-2 flex min-w-0 items-end gap-1">
+      {points.map((point) => {
+        const title = `${displayDate.format(new Date(point.day + "T00:00:00Z"))} · ${formatMetric(point.value, locale)}`;
+        return <li key={point.day} title={title} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+          <span className="sr-only">{title}</span>
+          <span aria-hidden="true" className="flex h-10 w-full items-end rounded-sm bg-dtsc-soft">
+            <span className="w-full rounded-sm bg-amber-600 dark:bg-amber-400" style={{ height: `${100 * point.value / maximum}%` }} />
+          </span>
+          <span aria-hidden="true" className="text-[0.6rem] tabular-nums text-dtsc-muted">{point.day.slice(-2)}</span>
+        </li>;
+      })}
+    </ol>
+  </figure>;
 }
 
 function WidgetCard({ widget, copy, locale, timezone, scope, query, refresh, wide }: {
@@ -132,13 +156,14 @@ function WidgetCard({ widget, copy, locale, timezone, scope, query, refresh, wid
         <dl className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 border-t border-dtsc-border pt-3">
           {result.metrics.map((metric) => {
             const amount = formatMetric(metric.value, locale, metric.currency && typeof metric.value === "string" ? metric.currency : undefined);
-            return <div key={`${metric.key}/${metric.currency ?? ""}`} className="min-w-0">
-              <dt className="break-words text-xs text-dtsc-muted">{copy[metric.key as DashboardCopy]}{metric.currency && typeof metric.value === "number" ? ` · ${metric.currency}` : ""}</dt>
+            return <div key={JSON.stringify([metric.key, metric.currency, metric.dimension])} className="min-w-0">
+              <dt className="break-words text-xs text-dtsc-muted">{copy[metric.key as DashboardCopy]}{metric.dimension ? ` · ${metric.dimension}` : ""}{metric.currency && typeof metric.value === "number" ? ` · ${metric.currency}` : ""}</dt>
               <dd className="break-words text-lg font-bold tabular-nums text-dtsc-ink [overflow-wrap:anywhere]">{amount}</dd>
               {metric.previous !== undefined ? <dd className="break-words text-xs text-dtsc-muted">
                 {fillExperienceTemplate(copy.previous, { value: formatMetric(metric.previous, locale, typeof metric.previous === "string" ? metric.currency : undefined) })}
                 <PeriodBars current={metric.value} previous={metric.previous} />
               </dd> : null}
+              {metric.daily ? <dd><DailyBars points={metric.daily} locale={locale} label={copy.posDailyActivity} /></dd> : null}
             </div>;
           })}
         </dl>
@@ -192,8 +217,12 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
     ...(custom ? { start: filters.start } : {}),
     ...(filters.period === "custom" ? { end: filters.end } : {}),
   }) : null;
+  const searchTerms = normalizeSearch(search.trim(), intlLocale).split(/\s+/).filter(Boolean);
   const visibleApps = modules
-    .filter((entry) => `${entry.label} ${entry.navigationGroupLabel}`.toLocaleLowerCase(intlLocale).includes(search.trim().toLocaleLowerCase(intlLocale)))
+    .filter((entry) => {
+      const text = normalizeSearch(`${entry.label} ${entry.navigationGroupLabel}`, intlLocale);
+      return searchTerms.every((term) => text.includes(term));
+    })
     .sort((left, right) => Number(layout.favorites.includes(right.code)) - Number(layout.favorites.includes(left.code)));
 
   async function persist(next: DashboardPreferences) {

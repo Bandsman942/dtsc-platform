@@ -44,6 +44,14 @@ test("authenticated retail dashboard fits desktop and mobile and persists a keyb
       await pos.screenshot({ path: info.outputPath(`1275-retail-pos-${width}.png`), animations: "disabled" });
     }
   }
+  await page.evaluate(() => localStorage.setItem("theme", "system"));
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await expect(pos).toBeVisible();
+  await page.screenshot({ path: info.outputPath("1275-retail-dark-1440.png"), animations: "disabled" });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+  await expect(page.locator("html")).toHaveClass(/\blight\b/);
 
   await customize.focus();
   await customize.press("Enter");

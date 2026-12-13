@@ -28,14 +28,17 @@ import { enterprisePurchaseVisibilityWhere, getEnterpriseProcurementAccess } fro
 import { enterpriseAttendanceReadScope, enterpriseEmployeeApprovalReadScope, enterprisePayrollRunReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
 import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
 import { incomeStatement } from "@/lib/enterprise/accounting/statements-service";
-import { formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
+import { enterpriseBusinessDateStart, formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
+import { visibleMeetingSourceIds } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { getGamingDashboardSnapshot } from "@/lib/enterprise/gaming/analytics";
 import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
-import { getRetailMetricsByCurrency } from "@/lib/enterprise/retail/commercial-guardrails";
+import { countRetailSalesByBusinessDay, getRetailMetricsByCurrency } from "@/lib/enterprise/retail/commercial-guardrails";
 import { readMobileMoneyDashboardOperations } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
 import { retailFinanceReadSiteScope, retailPosDashboardSiteScope } from "@/lib/enterprise/retail/site-access";
 import { retailPostedSiteLedger } from "@/lib/enterprise/retail/site-financial-report";
 import { resolveEnterpriseModuleAccess, resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
+import { getEnterpriseWorkflowAccess } from "@/lib/enterprise/workflows/access";
+import { listReadableWorkflowEntityTypes } from "@/lib/enterprise/workflows/source-access";
 import type { SessionPayload } from "@/lib/session";
 import { dashboardWidgets, listDashboardWidgets, type DashboardMetrics, type DashboardWidgetId } from "./registry";
 import { getBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-selection";
@@ -76,9 +79,6 @@ async function operations(id: "tasks" | "requests" | "approvals" | "meetings", c
   const scope = { organizationId, userId: session.userId, canSeeAll: access.canSeeAll };
   const range = { gte: window.from, lt: window.until };
   const department = context.filters.department;
-  if (department && !await prisma.enterpriseDepartment.findFirst({
-    where: { id: department, organizationId, isActive: true }, select: { id: true },
-  })) return null;
   if (id === "tasks") {
     const base = { ...enterpriseTaskVisibilityWhere(scope), departmentId: department, status: { in: openTaskStatuses } };
     const [open, blocked, overdue, due] = await Promise.all([
@@ -118,7 +118,7 @@ async function projectMetrics(organizationId: string, today: Date) {
   return values({ activeProjects: active, overdueProjects: overdue });
 }
 
-async function retailMetrics(id: "pos" | "mobileMoney" | "telco" | "shopClose", context: WidgetContext, window: Window): Promise<Metric[] | null> {
+async function retailMetrics(id: "pos" | "mobileMoney" | "telco" | "shopClose", context: WidgetContext, window: Window, compare: boolean): Promise<Metric[] | null> {
   const { organizationId, session, filters, timezone } = context;
   const from = window.from;
   const to = new Date(window.until.getTime() - 1);
@@ -131,23 +131,41 @@ async function retailMetrics(id: "pos" | "mobileMoney" | "telco" | "shopClose", 
       where: { id: site, organizationId, status: "ACTIVE", archivedAt: null }, select: { id: true },
     }))) return null;
     if (permittedSites?.length === 0) return null;
-    const result = await getRetailMetricsByCurrency(organizationId, from, to, "RETAIL_POS", site ? [site] : permittedSites);
-    return result.sales.flatMap((entry) => [
+    const selectedSites = site ? [site] : permittedSites;
+    const result = await getRetailMetricsByCurrency(organizationId, from, to, "RETAIL_POS", selectedSites);
+    const metrics: Metric[] = result.sales.flatMap((entry) => [
       { key: "posSales", value: entry.amount, currency: entry.currencyCode },
-      { key: "posTransactions", value: entry.count, currency: entry.currencyCode },
       { key: "averageBasket", value: new Prisma.Decimal(entry.amount).dividedBy(entry.count).toFixed(), currency: entry.currencyCode },
     ]);
+    if (!result.sales.length) return metrics;
+    const count = result.sales.reduce((sum, entry) => sum + entry.count, 0);
+    const { gte: firstDate, lte: lastDate } = businessDateRange(window, timezone);
+    const dayMs = 86_400_000;
+    const days = Math.min(7, 1 + (lastDate.getTime() - firstDate.getTime()) / dayMs);
+    if (compare || days < 2) return [{ key: "posTransactions", value: count }, ...metrics];
+    const dates = Array.from({ length: days }, (_, index) => new Date(lastDate.getTime() - (days - 1 - index) * dayMs).toISOString().slice(0, 10));
+    const daily = await countRetailSalesByBusinessDay(organizationId, enterpriseBusinessDateStart(dates[0], timezone), window.until, timezone, selectedSites).catch(() => null);
+    const counts = new Map(daily?.map((day) => [day.day, day.value]));
+    return [{
+      key: "posTransactions", value: count,
+      ...(daily ? { daily: dates.map((day) => ({ day, value: counts.get(day) ?? 0 })) } : {}),
+    }, ...metrics];
   }
   if (id === "mobileMoney") {
-    const result = await prisma.$transaction((tx) => readMobileMoneyDashboardOperations(tx, { organizationId, userId, from, to }), {
+    const result = await prisma.$transaction((tx) => readMobileMoneyDashboardOperations(tx, { organizationId, userId, from, to, includeItems: false }), {
       isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
     if (result.visibleSites?.length === 0) return null;
-    return result.metrics.flatMap((entry) => [
-      { key: "deposits", value: entry.deposits, currency: entry.currencyCode },
-      { key: "withdrawals", value: entry.withdrawals, currency: entry.currencyCode },
-      { key: "commissions", value: entry.commission, currency: entry.currencyCode },
-    ]);
+    return [
+      ...result.metrics.flatMap((entry) => [
+        { key: "deposits", value: entry.deposits, currency: entry.currencyCode },
+        { key: "withdrawals", value: entry.withdrawals, currency: entry.currencyCode },
+        { key: "commissions", value: entry.commission, currency: entry.currencyCode },
+        { key: "mobileCashMovement", value: entry.cash, currency: entry.currencyCode },
+        { key: "mobileFloatMovement", value: entry.float, currency: entry.currencyCode },
+      ]),
+      ...result.providers.map((provider) => ({ key: "mobileProviderTransactions", value: provider.count, dimension: provider.code })),
+    ];
   }
   const permittedSites = await retailFinanceReadSiteScope(organizationId, userId, id === "telco" ? "VIEW_SALES" : "CLOSE_CASH");
   if (id === "telco") {
@@ -166,7 +184,7 @@ async function retailMetrics(id: "pos" | "mobileMoney" | "telco" | "shopClose", 
   return values({ pendingCloses: pending });
 }
 
-async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window: Window): Promise<Metric[] | null> {
+async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window: Window, compare = false): Promise<Metric[] | null> {
   const { session, organizationId, sector, now, timezone } = context;
   const range = { gte: window.from, lt: window.until };
   const businessRange = businessDateRange(window, timezone);
@@ -181,7 +199,7 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
     case "mobileMoney":
     case "telco":
     case "shopClose":
-      return retailMetrics(id, context, window);
+      return retailMetrics(id, context, window, compare);
     case "finance":
     case "income":
     case "receivables":
@@ -381,6 +399,23 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
         { generatedAt: range, ...(!accounting.allowed || !inventory.allowed ? { reportType: { not: "RETAIL_COGS_RECONCILIATION" } } : {}) },
       ] } });
       return values({ generatedReports: count });
+    }
+    case "workflows": {
+      const access = await getEnterpriseWorkflowAccess(session, organizationId);
+      if (!access?.canRead) return null;
+      const entityTypes = await listReadableWorkflowEntityTypes(session.userId, organizationId);
+      const meetingIds = entityTypes.includes("EnterpriseMeeting")
+        ? await visibleMeetingSourceIds(organizationId, session.userId) : [];
+      const where: Prisma.EnterpriseWorkflowRunWhereInput = {
+        organizationId, startedAt: range, sourceEntityType: { in: entityTypes },
+        ...(!access.canViewAllRuns ? { OR: [{ startedByUserId: session.userId }, { stepRuns: { some: { assignedUserId: session.userId } } }] } : {}),
+        AND: [{ OR: [{ sourceEntityType: { not: "EnterpriseMeeting" } }, { sourceEntityType: "EnterpriseMeeting", sourceEntityId: { in: meetingIds } }] }],
+      };
+      const statusGroups = await prisma.enterpriseWorkflowRun.groupBy({
+        by: ["status"], where, _count: { _all: true },
+      });
+      const summary = new Map(statusGroups.map((entry) => [entry.status, entry._count._all]));
+      return values({ activeWorkflowRuns: summary.get("RUNNING") ?? 0, blockedWorkflowRuns: summary.get("BLOCKED") ?? 0, failedWorkflowRuns: summary.get("FAILED") ?? 0 });
     }
     case "stock": {
       const sites = sector === RETAIL_SECTOR_CODE ? await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_STOCK") : null;
@@ -632,16 +667,17 @@ export async function getDashboardMetrics(id: DashboardWidgetId, context: Widget
     id === "quality" || id === "laboratory" || id === "medicalBilling" || id === "insurance" || id === "cashFlows" ||
     id === "retailLedger" || id === "prescriptions" || id === "productionScrap" || id === "fittings" ||
     id === "gamingBookings" || id === "gamingSessions" || id === "academicCalendar" ||
-    id === "employmentContracts" || id === "deliverables";
+    id === "employmentContracts" || id === "deliverables" || id === "workflows";
   const [metrics, previous] = await Promise.all([
     loadMetrics(id, context, window),
-    supportsComparison && window.previous ? loadMetrics(id, context, window.previous) : null,
+    supportsComparison && window.previous ? loadMetrics(id, context, window.previous, true) : null,
   ]);
   if (metrics === null) return dashboardMetricState("forbidden");
   if (!metrics.length) return dashboardMetricState(id === "income" ? "unconfigured" : "empty");
-  const compared = previous && new Map(previous.map((metric) => [`${metric.key}:${metric.currency ?? ""}`, metric.value]));
+  const metricKey = (metric: Metric) => JSON.stringify([metric.key, metric.currency, metric.dimension]);
+  const compared = previous && new Map(previous.map((metric) => [metricKey(metric), metric.value]));
   return dashboardMetricState("ready", metrics.map((metric) => ({
     ...metric,
-    previous: compared?.get(`${metric.key}:${metric.currency ?? ""}`),
+    previous: compared?.get(metricKey(metric)),
   })));
 }

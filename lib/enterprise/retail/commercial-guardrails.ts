@@ -10,6 +10,21 @@ type MobileMoneyInput = z.infer<typeof mobileMoneyCreateSchema>;
 type TelcoTopupInput = z.infer<typeof telcoTopupCreateSchema>;
 export type RetailProviderExecutionMode = "MANUAL" | "CONNECTED";
 
+export async function countRetailSalesByBusinessDay(
+  organizationId: string, from: Date, until: Date, timezone: string, siteIds?: string[],
+) {
+  if (siteIds?.length === 0) return [];
+  return prisma.$queryRaw<Array<{ day: string; value: number }>>(Prisma.sql`
+    SELECT TO_CHAR("soldAt" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}, 'YYYY-MM-DD') AS day,
+      COUNT(*)::int AS value
+    FROM "EnterpriseRetailSale"
+    WHERE "organizationId" = ${organizationId} AND status = 'COMPLETED' AND "soldAt" >= ${from} AND "soldAt" < ${until}
+      ${siteIds ? Prisma.sql`AND "siteId" IN (${Prisma.join(siteIds)})` : Prisma.empty}
+    GROUP BY 1
+    ORDER BY 1
+  `);
+}
+
 const DRC_COUNTRY_MARKERS = new Set(["CD", "COD", "RDC", "DRC", "CONGO RDC", "CONGO-KINSHASA", "DEMOCRATIC REPUBLIC OF THE CONGO"]);
 
 function normalizeCountry(value: string | null | undefined) {

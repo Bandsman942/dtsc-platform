@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 import { dashboardWidgets, listDashboardWidgets } from "./registry";
 
+type DashboardContext = NonNullable<Awaited<ReturnType<typeof resolveDashboardContext>>>;
+
 export async function resolveDashboardContext(session: SessionPayload) {
   const organizationId = getActiveOrganizationId(session);
   if (!organizationId) return { scope: "personal", membership: null, client: false };
@@ -18,7 +20,17 @@ export async function resolveDashboardContext(session: SessionPayload) {
   return { scope: `organization:${organizationId}`, membership, client: organizationType === "CLIENT" };
 }
 
-export async function getDashboardComposition(session: SessionPayload, context: NonNullable<Awaited<ReturnType<typeof resolveDashboardContext>>>, locale: string | null) {
+export async function dashboardDepartmentScope(organizationId: string, membership: DashboardContext["membership"]) {
+  if (canAccessOrganizationAdministration(membership?.role)) return { organizationId, isActive: true };
+  if (!membership) return null;
+  const employee = await prisma.enterpriseEmployee.findFirst({
+    where: { organizationId, organizationMemberId: membership.id, archivedAt: null },
+    select: { departmentId: true },
+  });
+  return employee?.departmentId ? { organizationId, isActive: true, id: employee.departmentId } : null;
+}
+
+export async function getDashboardComposition(session: SessionPayload, context: DashboardContext, locale: string | null) {
   const organization = context.membership?.organization;
   if (!organization || !context.client) {
     return { shell: { modules: [], adminDecision: null }, widgets: [], subtype: null, sites: [], departments: [] };
@@ -41,18 +53,13 @@ export async function getDashboardComposition(session: SessionPayload, context: 
   if (preferredDomain) {
     widgets.sort((left, right) => Number(dashboardWidgets[right.id].domain === preferredDomain) - Number(dashboardWidgets[left.id].domain === preferredDomain));
   }
-  const canManage = canAccessOrganizationAdministration(context.membership?.role);
   const hasDepartmentWidgets = widgets.some((widget) => widget.id === "tasks" || widget.id === "requests" || widget.id === "meetings");
   const departmentsPromise = hasDepartmentWidgets
     ? (async () => {
-      const memberDepartment = !canManage && context.membership
-        ? await prisma.enterpriseEmployee.findFirst({
-          where: { organizationId: organization.id, organizationMemberId: context.membership.id, archivedAt: null },
-          select: { departmentId: true },
-        }) : null;
-      if (!canManage && !memberDepartment?.departmentId) return [];
+      const where = await dashboardDepartmentScope(organization.id, context.membership);
+      if (!where) return [];
       const departments = await prisma.enterpriseDepartment.findMany({
-        where: { organizationId: organization.id, isActive: true, ...(canManage ? {} : { id: memberDepartment?.departmentId ?? "" }) },
+        where,
         select: { id: true, labelFr: true, labelEn: true },
         orderBy: locale === "en" ? { labelEn: "asc" } : { labelFr: "asc" },
         take: 100,
