@@ -20,6 +20,9 @@ const referenceRows = catalog.rows.map(row => {
   postable:false as const};
 });
 const referenceByCode = new Map(referenceRows.map(row => [row.code, row]));
+export function listSycebnlReferenceAccounts(){
+ return referenceRows.map(row=>({...row}));
+}
 export function getSycebnlReferenceAccount(code: string) {
  return referenceByCode.get(code);
 }
