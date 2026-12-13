@@ -44,7 +44,7 @@ const {dueCreditSchema,listDueCredits,setDueCredit}=load("@/lib/enterprise/ngo/m
 const {readAdmissionForm,MAX_ADMISSION_BODY_BYTES}=load("@/lib/enterprise/ngo/admission-upload");
 const {fieldInterventionCreateSchema,fieldInterventionDecisionSchema,listFieldInterventions,reportFieldIntervention,reviewFieldIntervention}=load("@/lib/enterprise/ngo/field-interventions");
 const {distributionCreateSchema,distributionDecisionSchema,listDistributions,requestDistribution,prepareDistributionDecision,finalizeDistributionDecision}=load("@/lib/enterprise/ngo/distributions");
-const {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,requestInKindReceipt,decideInKindReceipt}=load("@/lib/enterprise/ngo/in-kind-receipts");
+const {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,listFirstInKindLots,requestInKindReceipt,decideInKindReceipt}=load("@/lib/enterprise/ngo/in-kind-receipts");
 const {decideDistribution}=load("@/lib/enterprise/ngo/distribution-dispatch");
 const {applyStockMovementTx}=load("@/lib/enterprise/inventory/service");
 const {ensureDefaultSystemAccountingBaselineTx,adoptDraftChartTemplate,applyDraftChartTemplate}=load("@/lib/enterprise/accounting/chart-template-application-service");
@@ -424,6 +424,27 @@ try {
   await prisma.enterpriseNgoInKindReceipt.update({where:{id:gift.id},data:{currencyCode:"CDF"}});
   try{assert.equal((await giftView()).estimateSummary.otherCurrency,1);assert.equal((await giftView()).estimateSummary.estimateTotal,null);}
   finally{await prisma.enterpriseNgoInKindReceipt.update({where:{id:gift.id},data:{currencyCode:"USD"}});}
+  // A registered lot with no balance can enter stock through a genuine donation.
+  const initialLot=await prisma.enterpriseStockLot.create({data:{organizationId:a,inventoryItemId:ngoItem.id,warehouseId:ngoWarehouse.id,lotNumber:"NGO-FIRST-"+seed,createdByUserId:user.id,expiryDate:new Date("2099-01-01")}});
+  const lotView=()=>tx(t=>listFirstInKindLots(t,a,user.id,donationAgreement.id,1,"Kit"));
+  assert.equal((await lotView()).items[0].id,initialLot.id);
+  assert.equal((await tx(t=>listFirstInKindLots(t,a,user.id,donationAgreement.id,1,"missing"))).pagination.total,0);
+  assert.equal(inKindCreateSchema.safeParse({...giftInput,newLotId:initialLot.id}).success,false);
+  const firstInput={...giftInput,balanceId:undefined,newLotId:initialLot.id,quantity:"4",estimatedValue:null,valuationBasis:null,idempotencyKey:randomUUID()};
+  const firstGift=await requestGift(firstInput);assert.equal((await requestGift(firstInput)).idempotent,true);
+  assert.equal(await prisma.enterpriseInventoryBalance.count({where:{organizationId:a,stockLotId:initialLot.id}}),0);
+  const firstDecision=inKindDecisionSchema.parse({...giftDecision,receiptId:firstGift.id});
+  await prisma.enterpriseStockLot.update({where:{id:initialLot.id},data:{status:"BLOCKED"}});
+  await assert.rejects(tx(t=>decideInKindReceipt(t,a,stockReviewer.id,donationAgreement.id,firstDecision)),code("NGO_DISTRIBUTION_STOCK_INVALID"));
+  await prisma.enterpriseStockLot.update({where:{id:initialLot.id},data:{status:"AVAILABLE"}});
+  await assert.rejects(tx(async t=>{await decideInKindReceipt(t,a,stockReviewer.id,donationAgreement.id,firstDecision);throw Error("first-lot-rollback");}),/first-lot-rollback/);
+  assert.equal(await prisma.enterpriseInventoryBalance.count({where:{organizationId:a,stockLotId:initialLot.id}}),0);
+  assert.equal((await tx(t=>decideInKindReceipt(t,a,stockReviewer.id,donationAgreement.id,firstDecision))).status,"RECEIVED");
+  const lotBalance=await prisma.enterpriseInventoryBalance.findFirstOrThrow({where:{organizationId:a,stockLotId:initialLot.id}});
+  assert.equal(lotBalance.quantityOnHand.toFixed(),"4");assert.equal((await lotView()).pagination.total,0);
+  assert.equal((await requestGift(firstInput)).idempotent,true);
+  await assert.rejects(requestGift({...firstInput,idempotencyKey:randomUUID()}),code("NGO_IN_KIND_POSITION_ALREADY_EXISTS"));
+  assert.deepEqual((await giftView()).estimateSummary,{consistent:2,disputed:0,estimated:1,unestimated:1,otherCurrency:0,estimateTotal:"30.00"});
   assert.equal(await prisma.enterpriseInventoryCostLayer.count({where:{organizationId:a,inventoryItemId:ngoItem.id}}),0);
   assert.equal(await prisma.enterpriseInventoryAccountingEvent.count({where:{organizationId:a,inventoryItemId:ngoItem.id}}),0);
   }
@@ -964,7 +985,7 @@ try {
   assert.equal(listSectorChartTemplates("NGO_ASBL").length,0);
   assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0").includes("SYCEBNL_SOURCE_BYTES_REQUIRED"));
   const source={sha256:"a".repeat(64),sizeBytes:100,verifiedAt:"2026-12-13"};
-  const approved={frameworkCode:"OHADA_SYCEBNL",sourceFile:source,dataset:{...source,reference:"OHADA_SYCEBNL@1.0.0"},verificationStatus:"DATASET_VERIFIED",legalUseStatus:"AUTHORIZED_FOR_DTSC_IMPLEMENTATION",reviewStatus:"APPROVED",publicationAllowed:true};
+  const approved={frameworkCode:"OHADA_SYCEBNL",sourceFile:source,dataset:{...source,reference:"OHADA_SYCEBNL@1.0.0",sourceSha256:source.sha256,path:"lib/enterprise/accounting/templates/sycebnl/sycebnl.v1.0.0.json"},verificationStatus:"DATASET_VERIFIED",legalUseStatus:"AUTHORIZED_FOR_DTSC_IMPLEMENTATION",reviewStatus:"APPROVED",publicationAllowed:true};
   assert.deepEqual(sycebnlPublicationBlockers(approved,"OHADA_SYCEBNL@1.0.0"),[]);
   assert.ok(sycebnlPublicationBlockers(approved,"OHADA_SYCEBNL@2.0.0").includes("SYCEBNL_DATASET_REQUIRED"));
   const example=simulateSycebnlGuide({scenario:"RESTRICTED_GOODS_FOR_DISTRIBUTION",amount:"100.00",secondaryAmount:"20.00",currency:"USD"});
@@ -1013,6 +1034,7 @@ try {
     await prisma.enterpriseStockMovement.deleteMany({where});
     await prisma.enterpriseDomainEvent.deleteMany({where});
     await prisma.enterpriseInventoryBalance.deleteMany({where});
+    await prisma.enterpriseStockLot.deleteMany({where});
     await prisma.enterpriseInventoryItem.deleteMany({where});
     await prisma.enterpriseCatalogItem.deleteMany({where});
     await prisma.enterpriseUnitOfMeasure.deleteMany({where});

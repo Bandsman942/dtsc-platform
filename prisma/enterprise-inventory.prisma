@@ -538,7 +538,7 @@ model EnterpriseNgoInKindReceipt {
   storageLocationId String?
   stockLotId String?
   stockMovementId String?
-  balanceId String
+  balanceId String?
   unitOfMeasureId String
   quantity Decimal @db.Decimal(21,6)
   estimatedValue Decimal? @db.Decimal(18,2)

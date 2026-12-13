@@ -8,6 +8,7 @@ import "./qa-accounting-626-closing.mjs";
 import "./qa-scale4f-durable-bulk-finance.mjs";
 import "./qa-accounting-framework-registry.mjs";
 import "./qa-syscohada-source-provenance.mjs";
+import "./qa-sycebnl-source-provenance.mjs";
 import "./qa-syscohada-dataset-pipeline.mjs";
 import "./qa-accounting-program-150-155.mjs";
 import "./qa-accounting-acceptance-contract.mjs";

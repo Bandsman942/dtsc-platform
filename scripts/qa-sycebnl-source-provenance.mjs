@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+const directory="lib/enterprise/accounting/templates/sycebnl";
+const manifest=JSON.parse(fs.readFileSync(path.join(directory,"source-manifest.json"),"utf8"));
+const registry=fs.readFileSync("lib/enterprise/accounting/chart-template-registry.ts","utf8");
+assert.equal(manifest.frameworkCode,"OHADA_SYCEBNL");
+assert.ok(["SOURCE_FILE_REQUIRED","SOURCE_FILE_VERIFIED","DATASET_VERIFIED"].includes(manifest.verificationStatus));
+assert.ok(["REVIEW_REQUIRED","AUTHORIZED_FOR_DTSC_IMPLEMENTATION"].includes(manifest.legalUseStatus));
+assert.ok(["PENDING","APPROVED"].includes(manifest.reviewStatus));
+assert.ok(manifest.officialSources.some(x=>x.kind==="ACT"&&new URL(x.url).hostname==="www.ohada.org"));
+assert.ok(registry.includes("sycebnlPublicationBlockers(sycebnlSourceManifest,reference)"));
+function evidence(value){
+ assert.match(value?.sha256??"",/^[a-f0-9]{64}$/);
+ assert.ok(Number.isSafeInteger(value.sizeBytes)&&value.sizeBytes>0);
+ assert.match(value.verifiedAt,/^\d{4}-\d{2}-\d{2}$/);
+}
+if(manifest.verificationStatus!=="SOURCE_FILE_REQUIRED")evidence(manifest.sourceFile);
+if(manifest.verificationStatus==="DATASET_VERIFIED"){
+ evidence(manifest.dataset);
+ assert.equal(manifest.dataset.sourceSha256,manifest.sourceFile.sha256);
+ assert.match(manifest.dataset.path,/^lib\/enterprise\/accounting\/templates\/sycebnl\/[A-Za-z0-9._-]+\.json$/);
+ assert.ok(fs.statSync(manifest.dataset.path).isFile());
+ assert.equal(path.dirname(fs.realpathSync(manifest.dataset.path)),fs.realpathSync(directory));
+ const bytes=fs.readFileSync(manifest.dataset.path);
+ assert.equal(bytes.length,manifest.dataset.sizeBytes);
+ assert.equal(crypto.createHash("sha256").update(bytes).digest("hex"),manifest.dataset.sha256);
+ const dataset=JSON.parse(bytes);
+ assert.equal(dataset.frameworkCode,"OHADA_SYCEBNL");
+ assert.equal(dataset.code+"@"+dataset.version,manifest.dataset.reference);
+ assert.ok(Array.isArray(dataset.accounts)&&dataset.accounts.length>0);
+}
+for(const filename of fs.readdirSync(directory)){
+ if(!filename.endsWith(".json")||filename==="source-manifest.json")continue;
+ const file=path.join(directory,filename);
+ const candidate=JSON.parse(fs.readFileSync(file,"utf8"));
+ if(candidate.status!=="PUBLISHED")continue;
+ assert.equal(manifest.verificationStatus,"DATASET_VERIFIED");
+ assert.equal(manifest.legalUseStatus,"AUTHORIZED_FOR_DTSC_IMPLEMENTATION");
+ assert.equal(manifest.reviewStatus,"APPROVED");
+ assert.equal(manifest.publicationAllowed,true);
+ assert.equal(file,manifest.dataset.path);
+ assert.equal(candidate.frameworkCode,"OHADA_SYCEBNL");
+ assert.ok(["OFFICIAL","LICENSED"].includes(candidate.source?.kind));
+ assert.ok(candidate.semanticMappings?.length>0&&candidate.financialStatementMappings?.length>0);
+}
+if(manifest.publicationAllowed) {
+ assert.equal(manifest.verificationStatus,"DATASET_VERIFIED");
+ assert.equal(manifest.legalUseStatus,"AUTHORIZED_FOR_DTSC_IMPLEMENTATION");
+ assert.equal(manifest.reviewStatus,"APPROVED");
+}
+console.log("QA SYCEBNL source provenance: OK — no unverified publication, dataset byte fingerprint required");
