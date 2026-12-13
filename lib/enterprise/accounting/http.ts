@@ -186,6 +186,7 @@ const FINANCE_ERROR_MESSAGES: Record<string, string> = {
   RETAIL_INVOICE_PAYMENT_EXCEEDS_OUTSTANDING: "Le solde de la facture ou de la créance ne couvre plus le paiement. Actualisez la facture.",
   RETAIL_INVOICE_FINANCIAL_ACCOUNT_SITE_MISMATCH: "Le compte financier sélectionné ne correspond pas à la boutique de la facture.",
   INVENTORY_COST_LAYER_REQUIRED: "Ce stock n'est pas valorisé avec un coût d'acquisition disponible.",
+  NGO_ACCOUNTING_FRAMEWORK_REQUIRED: "Le référentiel SYCEBNL publié et applicable est requis. Aucun plan commercial ne sera installé automatiquement. Consultez la préparation comptable.",
   FINANCE_CONFIGURATION_NOT_READY: "Une configuration comptable nécessaire manque pour cette écriture. Vérifiez les comptes associés, le journal et la période.",
   POSTING_ACCOUNT_MAPPING_REQUIRED: "Une correspondance vers un compte comptable actif est nécessaire pour enregistrer l'écriture.",
   RETAIL_INVENTORY_VALUATION_CURRENCY_AMBIGUOUS: "La valorisation utilise plusieurs devises de coût incompatibles avec cette facture.",

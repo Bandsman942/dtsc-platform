@@ -4,6 +4,7 @@ import {
   chartTemplateReference,
   getChartTemplate,
   getDefaultChartTemplate,
+  isAccountingTemplateAllowedForSector,
 } from "@/lib/enterprise/accounting/chart-template-registry";
 import type { AccountingChartTemplateDefinition } from "@/lib/enterprise/accounting/chart-template-types";
 import { publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
@@ -156,6 +157,8 @@ async function populateDraftChartTemplate(
   template: AccountingChartTemplateDefinition,
   targetStatus: "DRAFT" | "ACTIVE",
 ) {
+  const organization=await tx.organization.findUnique({where:{id:organizationId},select:{sectorCode:true}});
+  if(!isAccountingTemplateAllowedForSector(organization?.sectorCode,template))throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",409);
   const reference = chartTemplateReference(template);
   const [chart, postedEntries, accounts] = await Promise.all([
     tx.enterpriseChartOfAccounts.findFirst({ where: { id: chartId, organizationId, status: "DRAFT" } }),
@@ -223,7 +226,9 @@ export async function ensureDefaultSystemAccountingBaselineTx(
     return { chart: charts[0] || null, provisioned: false };
   }
 
+  const organization=await tx.organization.findUnique({where:{id:organizationId},select:{sectorCode:true}});
   const template = getDefaultChartTemplate();
+  if(!isAccountingTemplateAllowedForSector(organization?.sectorCode,template))return {chart:null,provisioned:false};
   const reference = chartTemplateReference(template);
   const chart = await tx.enterpriseChartOfAccounts.create({
     data: {

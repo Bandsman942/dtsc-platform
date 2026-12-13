@@ -11,7 +11,7 @@ import {
   previewChartTemplateAdoption,
 } from "@/lib/enterprise/accounting/chart-lifecycle-service";
 import { adoptDraftChartTemplate } from "@/lib/enterprise/accounting/chart-template-application-service";
-import { chartTemplateReference, DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE, listAccountingFrameworks, listChartTemplates, getSectorAccountingGuidance } from "@/lib/enterprise/accounting/chart-template-registry";
+import { chartTemplateReference, DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE, listAccountingFrameworks, listSectorChartTemplates, getSectorAccountingGuidance } from "@/lib/enterprise/accounting/chart-template-registry";
 import { applyRecommendedJournals } from "@/lib/enterprise/accounting/journal-template-registry";
 import { COUNTRY_ACCOUNTING_OVERLAYS } from "@/lib/enterprise/accounting/country-accounting-overlays";
 import { accountingTemplateProductionReadiness, applySafeChartTemplateUpgrade, previewChartTemplateUpgrade, previewSyscohadaMerchandisePolicy } from "@/lib/enterprise/accounting/chart-version-migration-service";
@@ -50,14 +50,16 @@ export async function GET(req: Request, { params }: Params) {
       prisma.organization.findUnique({ where: { id: organizationId }, select: { sectorCode: true } }),
     ]);
     const selectedChartId = chartId || charts.find((chart) => chart.status === "ACTIVE")?.id || charts[0]?.id || null;
+    const availableTemplates=listSectorChartTemplates(organization?.sectorCode);
+    const defaultReference=availableTemplates.some(template=>chartTemplateReference(template)===DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE)?DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE:null;
     const [readiness, organizationDiff, adoptionPreview, upgradePreview] = await Promise.all([
       selectedChartId ? getAccountingChartReadiness(organizationId, selectedChartId) : null,
       selectedChartId && charts.find((chart) => chart.id === selectedChartId)?.templateCode ? diffOrganizationChartAgainstTemplate(organizationId, selectedChartId) : null,
-      previewTemplate ? previewChartTemplateAdoption(organizationId, previewTemplate) : null,
+      previewTemplate && availableTemplates.some(template=>chartTemplateReference(template)===previewTemplate||template.code===previewTemplate) ? previewChartTemplateAdoption(organizationId, previewTemplate) : null,
       selectedChartId && upgradeTo ? previewChartTemplateUpgrade(organizationId, selectedChartId, upgradeTo) : null,
     ]);
     const sectorAccountingGuidance = getSectorAccountingGuidance(organization?.sectorCode);
-    const templates = listChartTemplates({ status: "PUBLISHED" }).map((template) => ({
+    const templates = availableTemplates.map((template) => ({
       code: template.code,
       version: template.version,
       reference: chartTemplateReference(template),
@@ -74,7 +76,7 @@ export async function GET(req: Request, { params }: Params) {
       journalCount: template.journals.length,
       statementMappingCount: template.financialStatementMappings.length,
       productionReadiness: accountingTemplateProductionReadiness(chartTemplateReference(template)),
-      isDefault: chartTemplateReference(template) === DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE,
+      isDefault: chartTemplateReference(template) === defaultReference,
     }));
     const items = (readiness?.diagnostics || []).map((diagnostic) => ({ id: diagnostic.code, code: diagnostic.code, status: diagnostic.ready ? "READY" : diagnostic.severity, description: diagnostic.messageFr, messageEn: diagnostic.messageEn, actionFr: diagnostic.actionFr || null, actionEn: diagnostic.actionEn || null }));
     await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "accounting-setup", chartId: selectedChartId } });
@@ -85,7 +87,7 @@ export async function GET(req: Request, { params }: Params) {
       ready: readiness?.ready || false,
       frameworks: listAccountingFrameworks(),
       templates,
-      defaultTemplateReference: DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE,
+      defaultTemplateReference: defaultReference,
       charts,
       selectedChartId,
       readiness,
@@ -97,7 +99,7 @@ export async function GET(req: Request, { params }: Params) {
       countryOverlays: COUNTRY_ACCOUNTING_OVERLAYS,
       governance: {
         bootstrapWarning: false,
-        officialDefaultReference: DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE,
+        officialDefaultReference: defaultReference,
         futureVersionsRequireControlledMigration: true,
         messageFr: sectorAccountingGuidance?.messageFr || "SYSCOHADA révisé 2017 v0.1.0 est le plan comptable officiel par défaut de DTSC Platform. Toute nouvelle version est importée séparément, comparée puis migrée de manière contrôlée.",
         messageEn: sectorAccountingGuidance?.messageEn || "Revised SYSCOHADA 2017 v0.1.0 is the official default chart of accounts in DTSC Platform. Every new version is imported separately, compared, then migrated through a controlled process.",

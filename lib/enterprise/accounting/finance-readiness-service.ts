@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { getChartTemplate } from "@/lib/enterprise/accounting/chart-template-registry";
+import { getChartTemplate, isAccountingTemplateAllowedForSector } from "@/lib/enterprise/accounting/chart-template-registry";
 import { requiredJournalTypes } from "@/lib/enterprise/accounting/journal-template-registry";
 import { listRequiredPostingSemanticKeys, validateTemplateSemanticCoverage } from "@/lib/enterprise/accounting/semantic-account-registry";
 import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
@@ -129,6 +129,15 @@ export async function resolveEnterpriseFinanceReadiness(
   const retailFinanceRequired = organization?.sectorCode === RETAIL_SECTOR_CODE;
 
   const diagnostics: FinanceReadinessDiagnostic[] = [
+    ...(organization?.sectorCode==="NGO_ASBL"?[{
+      code:"NGO_ACCOUNTING_FRAMEWORK_REQUIRED",severity:"BLOCKER" as const,ready:isAccountingTemplateAllowedForSector(organization.sectorCode,template),
+      labelFr:"Référentiel des organisations non lucratives",labelEn:"Nonprofit accounting framework",
+      messageFr:"Un plan SYCEBNL publié et applicable est requis avant la comptabilisation automatique. Les données et écritures historiques restent conservées.",
+      messageEn:"An applicable published SYCEBNL chart is required before automatic business posting. Historical records and entries are preserved.",
+      actionFr:"Attendre la validation du référentiel et préparer la migration contrôlée du plan existant si nécessaire.",
+      actionEn:"Complete framework validation and prepare controlled migration of the existing chart if needed.",
+      actionKind:"LINK" as const,actionHref:"/enterprise-modules/FINANCE_ACCOUNTING?tab=overview",
+    }]:[]),
     {
       code: "FUNCTIONAL_CURRENCY_REQUIRED", severity: "BLOCKER", ready: Boolean(configuration?.functionalCurrencyCode),
       labelFr: "Devise fonctionnelle", labelEn: "Functional currency",

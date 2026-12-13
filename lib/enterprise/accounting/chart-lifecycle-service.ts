@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
-import { chartTemplateReference, getChartTemplate } from "@/lib/enterprise/accounting/chart-template-registry";
+import { chartTemplateReference, getChartTemplate, isAccountingTemplateAllowedForSector } from "@/lib/enterprise/accounting/chart-template-registry";
 import { validateTemplateSemanticCoverage } from "@/lib/enterprise/accounting/semantic-account-registry";
 import { resolveEnterpriseFinanceReadiness, type FinanceReadinessDiagnostic, type FinanceReadinessSeverity } from "@/lib/enterprise/accounting/finance-readiness-service";
 import { publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
@@ -12,6 +12,8 @@ export type AccountingReadinessDiagnostic = FinanceReadinessDiagnostic;
 export async function previewChartTemplateAdoption(organizationId: string, templateCodeOrReference: string) {
   const template = getChartTemplate(templateCodeOrReference);
   if (!template || template.status !== "PUBLISHED") throw new EnterpriseAccountingError("CHART_TEMPLATE_UNKNOWN", 409, { templateCode: templateCodeOrReference });
+  const organization=await prisma.organization.findUnique({where:{id:organizationId},select:{sectorCode:true}});
+  if(!isAccountingTemplateAllowedForSector(organization?.sectorCode,template))throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",409);
   const [existingCharts, postedEntries] = await Promise.all([
     prisma.enterpriseChartOfAccounts.findMany({ where: { organizationId }, select: { id: true, code: true, status: true, templateCode: true, revision: true } }),
     prisma.enterpriseJournalEntry.count({ where: { organizationId, status: "POSTED" } }),
@@ -64,6 +66,8 @@ export async function activateAccountingChart(
   return prisma.$transaction(async (tx) => {
     const chart = await tx.enterpriseChartOfAccounts.findFirst({ where: { id: chartId, organizationId } });
     if (!chart) throw new EnterpriseAccountingError("CHART_OF_ACCOUNTS_NOT_FOUND", 404);
+    const organization=await tx.organization.findUnique({where:{id:organizationId},select:{sectorCode:true}});
+    if(!isAccountingTemplateAllowedForSector(organization?.sectorCode,chart.templateCode?getChartTemplate(chart.templateCode):undefined))throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",409);
     if (chart.revision !== revision) throw new EnterpriseAccountingError("CHART_OF_ACCOUNTS_REVISION_CONFLICT", 409, { currentRevision: chart.revision });
     if (!["DRAFT", "READY", "ACTIVE"].includes(chart.status)) throw new EnterpriseAccountingError("CHART_OF_ACCOUNTS_NOT_ACTIVATABLE", 409, { status: chart.status });
     if (chart.status === "ACTIVE") return chart;

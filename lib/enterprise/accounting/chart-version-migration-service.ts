@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
-import { getChartTemplate, getDefaultChartTemplate, chartTemplateReference, DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE } from "@/lib/enterprise/accounting/chart-template-registry";
+import { isAccountingTemplateAllowedForSector, getChartTemplate, getDefaultChartTemplate, chartTemplateReference, DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE } from "@/lib/enterprise/accounting/chart-template-registry";
 import type { AccountingChartTemplateDefinition } from "@/lib/enterprise/accounting/chart-template-types";
 import { validateTemplateSemanticCoverage } from "@/lib/enterprise/accounting/semantic-account-registry";
 import { publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
@@ -171,6 +171,8 @@ export async function applySafeChartTemplateUpgrade(organizationId: string, char
   return prisma.$transaction(async (tx) => {
     const chart = await tx.enterpriseChartOfAccounts.findFirst({ where: { id: chartId, organizationId, revision } });
     if (!chart) throw new EnterpriseAccountingError("CHART_OF_ACCOUNTS_REVISION_CONFLICT", 409);
+    const organization=await tx.organization.findUnique({where:{id:organizationId},select:{sectorCode:true}});
+    if(!isAccountingTemplateAllowedForSector(organization?.sectorCode,target))throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",409);
     const {assertNoPendingHistoricalFxReconciliationTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
     await assertNoPendingHistoricalFxReconciliationTx(tx,organizationId);
     const existingByCode = new Map((await tx.enterpriseLedgerAccount.findMany({ where: { organizationId, chartId } })).map((account) => [account.code, account]));

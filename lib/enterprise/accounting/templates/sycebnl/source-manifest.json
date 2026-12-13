@@ -1,0 +1,27 @@
+{
+  "frameworkCode": "OHADA_SYCEBNL",
+  "verificationStatus": "SOURCE_FILE_REQUIRED",
+  "legalUseStatus": "REVIEW_REQUIRED",
+  "officialSources": [
+    {
+      "kind": "ACT",
+      "url": "https://www.ohada.org/acte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/"
+    },
+    {
+      "kind": "PUBLICATION_NOTICE",
+      "url": "https://www.ohada.org/disponibilite-de-lacte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/"
+    },
+    {
+      "kind": "GUIDE_NOTICE",
+      "url": "https://www.ohada.org/disponibilite-du-guide-dapplication-du-syscebnl/"
+    }
+  ],
+  "adoptedOn": "2022-12-22",
+  "publishedOn": "2023-02-22",
+  "effectiveFrom": "2024-01-01",
+  "institutionalPagesVerifiedOn": "2026-12-13",
+  "sourceFile": null,
+  "dataset": null,
+  "reviewStatus": "PENDING",
+  "publicationAllowed": false
+}

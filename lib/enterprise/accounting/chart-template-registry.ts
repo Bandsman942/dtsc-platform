@@ -100,6 +100,14 @@ export function listChartTemplates(input?: {
   });
 }
 
+// NGO sector is an operational signal, not a legal opinion on an entity.
+// Until the regulatory dataset is certified, do not silently adopt a commercial chart.
+export function isAccountingTemplateAllowedForSector(sectorCode:string|null|undefined,template:AccountingChartTemplateDefinition|undefined) {
+  return sectorCode !== "NGO_ASBL" || (template?.status === "PUBLISHED" && template.frameworkCode === "OHADA_SYCEBNL");
+}
+export function listSectorChartTemplates(sectorCode:string|null|undefined) {
+  return listChartTemplates({status:"PUBLISHED"}).filter(template=>isAccountingTemplateAllowedForSector(sectorCode,template));
+}
 // Framework identification is not a certified chart, adoption or posting rule.
 export function getSectorAccountingGuidance(sectorCode: string | null | undefined) {
   if (sectorCode !== "NGO_ASBL") return null;

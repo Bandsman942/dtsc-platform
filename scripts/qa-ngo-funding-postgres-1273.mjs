@@ -47,6 +47,11 @@ const {distributionCreateSchema,distributionDecisionSchema,listDistributions,req
 const {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,requestInKindReceipt,decideInKindReceipt}=load("@/lib/enterprise/ngo/in-kind-receipts");
 const {decideDistribution}=load("@/lib/enterprise/ngo/distribution-dispatch");
 const {applyStockMovementTx}=load("@/lib/enterprise/inventory/service");
+const {ensureDefaultSystemAccountingBaselineTx,adoptDraftChartTemplate,applyDraftChartTemplate}=load("@/lib/enterprise/accounting/chart-template-application-service");
+const {resolveEnterpriseFinanceReadiness}=load("@/lib/enterprise/accounting/finance-readiness-service");
+const {assertFinanceReady}=load("@/lib/enterprise/accounting/configuration-service");
+const {getRegulatoryStatementSupport,generateRegulatoryStatement}=load("@/lib/enterprise/accounting/regulatory-statements-service");
+const {listSectorChartTemplates}=load("@/lib/enterprise/accounting/chart-template-registry");
 const {resolveEnterpriseBusinessDate}=load("@/lib/enterprise/business-context");
 const {mandateCreateSchema,mandateRevokeSchema,mandateRegisterFilterSchema,listMandates,listMandateRegister,createMandate,revokeMandate}=load("@/lib/enterprise/ngo/association-mandates");
 const {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator,getProjectOutputSummary,projectOutputCsv}=load("@/lib/enterprise/ngo/project-indicators");
@@ -942,6 +947,24 @@ try {
   assert.equal((await associationAccountView()).items[0].state,"UNLINKED");
   assert.equal((await prisma.organizationMember.findUniqueOrThrow({where:{id:invitedMember.id}})).role,"MEMBER");
   await assert.rejects(prisma.enterpriseNgoAssociationAccount.create({data:{organizationId:a,businessPartyId:memberParty.id,organizationMemberId:foreignMember.id,createdByUserId:user.id}}),code("P2003"));
+  // Actual nonprofit tenant with no chart must not get a commercial system chart.
+  assert.deepEqual(await tx(t=>ensureDefaultSystemAccountingBaselineTx(t,b,user.id)),{chart:null,provisioned:false});
+  assert.equal(await prisma.enterpriseChartOfAccounts.count({where:{organizationId:b}}),0);
+  assert.equal(listSectorChartTemplates("NGO_ASBL").length,0);
+  assert.ok(listSectorChartTemplates("COMMERCE_RETAIL").some(row=>row.code==="OHADA_SYSCOHADA"));
+  const historical=await prisma.enterpriseChartOfAccounts.findFirstOrThrow({where:{organizationId:a}});
+  assert.equal((await tx(t=>ensureDefaultSystemAccountingBaselineTx(t,a,user.id))).chart.id,historical.id);
+  assert.equal((await tx(t=>ensureDefaultSystemAccountingBaselineTx(t,a,user.id))).provisioned,false);
+  await assert.rejects(adoptDraftChartTemplate(a,user.id,historical.id,"OHADA_SYSCOHADA@0.1.0"),code("NGO_ACCOUNTING_FRAMEWORK_REQUIRED"));
+  await assert.rejects(applyDraftChartTemplate(a,user.id,historical.id,"GENERIC_SMALL_BUSINESS"),code("NGO_ACCOUNTING_FRAMEWORK_REQUIRED"));
+  const noChart=await tx(t=>resolveEnterpriseFinanceReadiness(t,b,{mode:"POSTING"}));
+  assert.ok(noChart.blockers.some(row=>row.code==="NGO_ACCOUNTING_FRAMEWORK_REQUIRED"));
+  const legacy=await tx(t=>resolveEnterpriseFinanceReadiness(t,a,{chartId:historical.id,mode:"SETUP"}));
+  assert.ok(legacy.blockers.some(row=>row.code==="NGO_ACCOUNTING_FRAMEWORK_REQUIRED"));
+  await assert.rejects(tx(t=>assertFinanceReady(t,b)),error=>error.code==="FINANCE_CONFIGURATION_NOT_READY"&&error.details?.blockers?.includes("NGO_ACCOUNTING_FRAMEWORK_REQUIRED"));
+  assert.equal((await getRegulatoryStatementSupport(a)).reasonCode,"NGO_ACCOUNTING_FRAMEWORK_REQUIRED");
+  await assert.rejects(generateRegulatoryStatement(b,{statementType:"BALANCE_SHEET",periodStart:new Date("2026-01-01"),periodEnd:new Date("2026-12-31")}),code("NGO_ACCOUNTING_FRAMEWORK_REQUIRED"));
+  assert.equal((await prisma.enterpriseChartOfAccounts.findUniqueOrThrow({where:{id:historical.id}})).revision,historical.revision);
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);
