@@ -6,6 +6,7 @@ import { writeApiLog } from "@/lib/audit";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import { NGO_ORGANIZATION_SUBTYPES, readNgoNavigationPreferences, readNgoOrganizationProfile } from "@/lib/enterprise/sector-experience";
 import { prisma } from "@/lib/prisma";
+import {getNgoOnboardingReadiness} from "@/lib/enterprise/ngo/onboarding-readiness";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -29,11 +30,17 @@ export async function GET(req: Request, { params }: Params) {
   };
   if (!session) return finish(401, { error: "Unauthorized" });
   if (session.activeContext !== "ORGANIZATION" || session.activeOrganizationId !== organizationId) return finish(403, { error: "Forbidden" });
-  const access = await resolveEnterpriseModuleCapabilities({ userId: session.userId, organizationId, moduleCode: "ADMIN_DASHBOARD" });
-  if (!access.canManage) return finish(403, { error: "Forbidden" });
-  const organization = await prisma.organization.findFirst({ where: whereNgo(organizationId), select: { settingsJson: true, updatedAt: true } });
-  if (!organization) return finish(404, { error: "Not found" });
-  return finish(200, { version: organization.updatedAt.toISOString(), preferences: readNgoNavigationPreferences(organization.settingsJson), profile:readNgoOrganizationProfile(organization.settingsJson) });
+  const limited=await rateLimit(getRateLimitKey(req,`ngo-navigation-read:${session.userId}:${organizationId}`),60,60000);
+  if(!limited.ok)return finish(429,{error:"Too many requests"});
+  const result=await prisma.$transaction(async tx=>{
+    const access=await resolveEnterpriseModuleCapabilities({db:tx,userId:session.userId,organizationId,moduleCode:"ADMIN_DASHBOARD"});
+    if(!access.canManage)return {status:403,body:{error:"Forbidden"}};
+    const organization=await tx.organization.findFirst({where:whereNgo(organizationId),select:{settingsJson:true,updatedAt:true}});
+    if(!organization)return {status:404,body:{error:"Not found"}};
+    const readiness=await getNgoOnboardingReadiness(tx,organizationId,session.userId,organization.settingsJson);
+    return {status:200,body:{version:organization.updatedAt.toISOString(),preferences:readNgoNavigationPreferences(organization.settingsJson),profile:readNgoOrganizationProfile(organization.settingsJson),readiness}};
+  },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+  return finish(result.status,result.body);
 }
 
 export async function PUT(req: Request, { params }: Params) {
@@ -64,6 +71,10 @@ export async function PUT(req: Request, { params }: Params) {
       const experience = previousExperience && typeof previousExperience === "object" && !Array.isArray(previousExperience) ? previousExperience : {};
       const nextSettings = { ...settings, ngoExperience: { ...experience, ...parsed.data.preferences, ...(parsed.data.profile ? {profile:parsed.data.profile} : {}) } };
       const nextProfile = readNgoOrganizationProfile(nextSettings);
+      // An identical declaration is not a new configuration or audit event.
+      if(JSON.stringify(readNgoNavigationPreferences(old))===JSON.stringify(parsed.data.preferences)&&JSON.stringify(readNgoOrganizationProfile(old))===JSON.stringify(nextProfile)){
+        return {status:200,body:{version:organization.updatedAt.toISOString(),preferences:parsed.data.preferences,profile:nextProfile}};
+      }
       const updated = await tx.organization.updateMany({
         where: { ...whereNgo(organizationId), updatedAt: organization.updatedAt },
         data: { settingsJson: nextSettings },

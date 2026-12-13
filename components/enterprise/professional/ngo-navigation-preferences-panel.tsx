@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { toastError, toastSuccess } from "@/lib/client-toast";
+import {NgoOnboardingReadinessPanel,type NgoReadinessPayload} from "@/components/enterprise/professional/ngo-onboarding-readiness-panel";
 import { NGO_ORGANIZATION_SUBTYPES, type NgoNavigationPreferences, type NgoOrganizationProfile, type NgoOrganizationSubtype } from "@/lib/enterprise/sector-experience";
 
 const copy = {
@@ -22,7 +23,7 @@ const copy = {
     load: "Loading preferences…", failed: "Unable to load or save preferences.", conflict: "Settings changed. Reload before trying again.",
     retry: "Reload", save: "Save preferences", saving: "Saving…", success: "Navigation preferences saved." },
 };
-type Payload = { version: string; preferences: NgoNavigationPreferences | null; profile:NgoOrganizationProfile|null };
+type Payload = { version: string; preferences: NgoNavigationPreferences | null; profile:NgoOrganizationProfile|null;readiness?:NgoReadinessPayload };
 type ProfileDraft = Omit<NgoOrganizationProfile,"subtype"> & {subtype:NgoOrganizationSubtype|""};
 const emptyProfile:ProfileDraft={subtype:"",hasEmployees:false,managesStock:false,hasMultipleSites:false};
 export function NgoNavigationPreferencesPanel({ organizationId, locale }: { organizationId: string; locale: "fr" | "en" }) {
@@ -57,7 +58,7 @@ export function NgoNavigationPreferencesPanel({ organizationId, locale }: { orga
       const response = await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: data.version, preferences,profile }) });
       if (!response.ok) throw new Error(response.status === 409 ? t.conflict : t.failed);
       const saved: Payload = await response.json();
-      setData(saved); toastSuccess(t.success); router.refresh();
+      setData(saved); setReload(value=>value+1); toastSuccess(t.success); router.refresh();
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : t.failed;
       setError(message); toastError(message);
@@ -68,6 +69,7 @@ export function NgoNavigationPreferencesPanel({ organizationId, locale }: { orga
     <p className="text-sm text-dtsc-muted">{t.description}</p>
     {error ? <div role="alert" className="space-y-2 text-sm"><p>{error}</p><Button variant="outline" disabled={saving} onClick={() => setReload(value => value + 1)}>{t.retry}</Button></div> : null}
     {!data && !error ? <p role="status" className="text-sm text-dtsc-muted">{t.load}</p> : null}
+    {data?.readiness?<NgoOnboardingReadinessPanel data={data.readiness} locale={locale} onRefresh={()=>setReload(value=>value+1)} disabled={saving}/>:null}
     {data ? <form onSubmit={submit} className="grid gap-3">
       {!data.preferences ? <p className="text-sm text-dtsc-muted">{t.pending}</p> : null}
       <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={preferences.commercialActivities} disabled={saving} onChange={event => setPreferences(value => ({ ...value, commercialActivities: event.target.checked }))} />{t.commercial}</label>

@@ -303,6 +303,17 @@ export async function resolveEnterpriseModuleAccess({ userId, organizationId, mo
   return resolveFromSnapshot(snapshot, moduleCode, action);
 }
 
+/** Resolve a bounded set of canonical modules from one entitlement/RBAC snapshot.
+ * Intended for authenticated diagnostics, not a mutation authorization shortcut. */
+export async function resolveEnterpriseModuleReadiness({userId,organizationId,moduleCodes,db=prisma}:{userId:string;organizationId:string;moduleCodes:readonly string[];db?:Prisma.TransactionClient}){
+  const codes=[...new Set(moduleCodes)];
+  if(codes.length>32)throw new Error("MODULE_READINESS_LIMIT");
+  const snapshot=await getEnterpriseAccessSnapshot(userId,organizationId,db);
+  return codes.map(moduleCode=>{
+    const decision=snapshot?resolveFromSnapshot(snapshot,moduleCode,"read"):null;
+    return {moduleCode,code:decision?.code??"NO_ACTIVE_MEMBERSHIP",canRead:decision?.allowed??false,canWrite:snapshot?resolveFromSnapshot(snapshot,moduleCode,"write").allowed:false,canManage:snapshot?resolveFromSnapshot(snapshot,moduleCode,"manage").allowed:false};
+  });
+}
 export async function resolveEnterpriseModuleCapabilities({ userId, organizationId, moduleCode, db = prisma }: { userId: string; organizationId: string; moduleCode: string; db?: Prisma.TransactionClient }): Promise<EnterpriseModuleCapabilities> {
   const definition = getEnterpriseModuleDefinition(moduleCode);
   const snapshot = definition ? await getEnterpriseAccessSnapshot(userId, organizationId, db) : null;

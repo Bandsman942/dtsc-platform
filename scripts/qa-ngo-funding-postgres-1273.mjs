@@ -63,6 +63,7 @@ const {volunteerAssignmentSchema,listVolunteerAssignments,setVolunteerAssignment
 const {ngoBankCreditSchema,listBankCreditLinks,setBankCreditLink,bankCreditTotals,fundingAgreementSummary,fundingSummaryCsv,ngoBankCreditFilterSchema}=load("@/lib/enterprise/ngo/bank-credit-links");
 const {ngoProgramUpdateSchema,updateNgoProgram,assertNgoProgramReference,getNgoProgramClosureReadiness}=load("@/lib/enterprise/ngo/programs");
 const {getNgoProjectClosureReadiness}=load("@/lib/enterprise/ngo/project-closure");
+const {buildNgoOnboardingReadiness,ngoOnboardingNeeds}=load("@/lib/enterprise/ngo/onboarding-readiness");
 const {transitionEnterpriseProject}=load("@/lib/enterprise/projects-assets/project-lifecycle");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -76,6 +77,21 @@ try {
     contracts.push(await prisma.enterpriseContract.create({ data: { organizationId, businessPartyId: party.id, reference: "CTR-" + seed, title: "Fixture funding", contractType: "NGO_GRANT_AGREEMENT", status: "ACTIVE", indicativeAmount: "100.00", currency: "USD", startDate: new Date("2027-01-01"), endDate: new Date("2027-12-31"), createdByUserId: user.id } }));
   }
   const [a,b,c] = tenants;
+  const undeclared=buildNgoOnboardingReadiness(null,[]);
+  assert.equal(undeclared.profileComplete,false);
+  assert.equal(undeclared.metrics.required,8);
+  assert.equal(undeclared.metrics.unavailable,8);
+  assert.equal(undeclared.items.find(row=>row.code==="INVENTORY_LOGISTICS").status,"UNDECLARED");
+  const declared={ngoExperience:{commercialActivities:false,memberBenefits:true,profile:{subtype:"HUMANITARIAN",hasEmployees:false,managesStock:true,hasMultipleSites:false}}};
+  const decisions=ngoOnboardingNeeds(declared).filter(row=>row.needed===true).map(row=>({moduleCode:row.code,code:row.code==="INVENTORY_LOGISTICS"?"DEPENDENCY_INACTIVE":"OK",canRead:row.code!=="INVENTORY_LOGISTICS",canWrite:row.code!=="INVENTORY_LOGISTICS"&&row.code!=="FINANCE_ACCOUNTING",canManage:false}));
+  const advisory=buildNgoOnboardingReadiness(declared,decisions);
+  assert.equal(advisory.profileComplete,true);assert.equal(advisory.accountingCertificationIncluded,false);
+  assert.deepEqual(advisory.metrics,{required:12,available:10,readOnly:1,unavailable:1});
+  assert.equal(advisory.items.find(row=>row.code==="SITES_WAREHOUSES").needed,true);
+  assert.equal(advisory.items.find(row=>row.code==="INVENTORY_LOGISTICS").reason,"DEPENDENCY_INACTIVE");
+  assert.equal(advisory.items.find(row=>row.code==="CRM_PIPELINE").status,"NOT_REQUESTED");
+  assert.equal(advisory.items.find(row=>row.code==="HUMAN_RESOURCES").status,"NOT_REQUESTED");
+  assert.equal(buildNgoOnboardingReadiness(declared,[]).metrics.unavailable,12);
   const [ca,cb,cc] = contracts;
   const create = (input, org = a, contract = ca.id) => tx(t => createFundingTranche(t, org, user.id, contract, ngoTrancheCreateSchema.parse(input)));
   for (const invalid of ["0","-1","1.001","NaN","1e3",""]) assert.equal(ngoTrancheCreateSchema.safeParse(make(invalid)).success, false, invalid);
