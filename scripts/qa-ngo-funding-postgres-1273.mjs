@@ -940,7 +940,7 @@ try {
   const closingExpense=await prisma.enterpriseExpense.create({data:{organizationId:a,reference:"NGO-CLOSE-EXP-"+seed,title:"Closure diagnostic",status:"APPROVED",expenseDate:new Date("2027-01-10"),currency:"USD",amount:"5",budgetLineId:closingLine.id,requestedByUserId:user.id,createdByUserId:user.id}});
   try{
    const financeReview=(await projectChecks()).financialReview;
-   assert.deepEqual(financeReview,{budgetLines:1,remainingCommitmentLines:1,inconsistentCommitmentLines:0,approvedExpenses:1,otherExpenseRecords:0,financialClosureCertified:false});
+   assert.deepEqual(financeReview,{budgetLines:1,remainingCommitmentLines:1,inconsistentCommitmentLines:0,approvedExpenses:1,otherExpenseRecords:0,budgetCommitmentsClear:false,financialClosureCertified:false});
    deniedReadModule="FINANCE_BUDGETS";
    try{assert.equal((await projectChecks()).financialReview,null);}finally{deniedReadModule=null;}
   }finally{
@@ -1006,6 +1006,31 @@ try {
   await prisma.enterpriseProject.update({where:{id:terminalProject.id},data:{archivedAt:null}});
   assert.equal((await readiness()).clear,true);
   assert.equal((await projectChecks()).clear,true);
+  // Actual final-closure guard, not just an advisory counter.
+  const finalLine=await prisma.enterpriseBudgetLine.create({data:{organizationId:a,budgetId:budget.id,name:"Final closure guard",projectId:terminalProject.id,plannedAmount:"50"}});
+  const finalCommitment=await prisma.enterpriseBudgetCommitment.create({data:{organizationId:a,budgetLineId:finalLine.id,sourceEntityType:"EnterprisePurchase",sourceEntityId:"ngo-close-final-"+seed,committedAmount:"20",realizedAmount:"5",releasedAmount:"5"}});
+  try{
+   assert.equal((await projectChecks()).financialReview.budgetCommitmentsClear,false);
+   assert.equal((await readiness()).financialReview.budgetCommitmentsClear,false);
+   assert.equal((await readiness()).clear,false);
+   await assert.rejects(closeProgram(),code("NGO_PROGRAM_BUDGET_CLOSURE_REQUIRED"));
+   await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_BUDGET_CLOSURE_REQUIRED"));
+   assert.equal((await prisma.enterpriseProject.findUniqueOrThrow({where:{id:terminalProject.id}})).revision,terminalProject.revision);
+   deniedReadModule="FINANCE_BUDGETS";
+   try{
+    assert.equal((await projectChecks()).financialReview,null);
+    assert.equal((await readiness()).financialReview,null);
+    await assert.rejects(closeProgram(),code("NGO_PROGRAM_BUDGET_CLOSURE_REQUIRED"));
+    await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_BUDGET_CLOSURE_REQUIRED"));
+   }finally{deniedReadModule=null;}
+   await prisma.enterpriseBudgetCommitment.update({where:{id:finalCommitment.id},data:{releasedAmount:"15",status:"RELEASED"}});
+   assert.equal((await projectChecks()).financialReview.budgetCommitmentsClear,true);
+   assert.equal((await readiness()).financialReview.budgetCommitmentsClear,true);
+   assert.equal((await readiness()).clear,true);
+  }finally{
+   await prisma.enterpriseBudgetCommitment.delete({where:{id:finalCommitment.id}});
+   await prisma.enterpriseBudgetLine.delete({where:{id:finalLine.id}});
+  }
   const closedProject=await projectDecision("CLOSE");
   assert.equal(closedProject.status,"CLOSED");assert.equal(closedProject.revision,terminalProject.revision+1);
   assert.ok(closedProject.closedAt);

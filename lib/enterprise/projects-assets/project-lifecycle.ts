@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import {Prisma} from "@prisma/client";
 import {isNonprofitProjectType} from "@/lib/enterprise/sector-experience";
-import {assertNgoProjectOperationalClosure} from "@/lib/enterprise/ngo/project-closure";
+import {assertNgoProjectOperationalClosure,assertNgoProjectBudgetClosure} from "@/lib/enterprise/ngo/project-closure";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { publishOperationsEvent } from "@/lib/enterprise/projects-assets/helpers";
 import type { projectTransitionSchema } from "@/lib/enterprise/projects-assets/schemas";
@@ -46,6 +46,9 @@ export async function transitionEnterpriseProject(
     }
     if(isNonprofitProjectType(project.projectType)&&["COMPLETE","CLOSE","CANCEL"].includes(input.action)){
       await assertNgoProjectOperationalClosure(tx,organizationId,projectId);
+    }
+    if(isNonprofitProjectType(project.projectType)&&input.action==="CLOSE"){
+      await assertNgoProjectBudgetClosure(tx,organizationId,projectId);
     }
     if (input.action === "COMPLETE") {
       const [incompleteDeliverables, incompleteMilestones, openRisks, openIssues] = await Promise.all([

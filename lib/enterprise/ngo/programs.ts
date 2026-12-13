@@ -3,6 +3,7 @@ import { z } from "zod";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import { operationsReference } from "@/lib/enterprise/projects-assets/helpers";
+import {ngoFinancialClosureReview} from "@/lib/enterprise/ngo/financial-closure-review";
 import { isNonprofitProjectType } from "@/lib/enterprise/sector-experience";
 
 export const ngoProgramCreateSchema = z.object({
@@ -79,13 +80,15 @@ export async function getNgoProgramClosureReadiness(tx:Prisma.TransactionClient,
  if(!directory.canRead)throw new EnterpriseDomainError("NGO_BENEFICIARY_ACCESS_DENIED",403);
  const row=await tx.enterpriseNgoProgram.findFirst({where:{organizationId,id:programId},select:{status:true,revision:true}});
  if(!row)throw new EnterpriseDomainError("NGO_PROGRAM_NOT_FOUND",404);
- const [counts,stock,admin]=await Promise.all([
+ const [counts,stock,admin,finance,financialReview]=await Promise.all([
   programClosureCounts(tx,organizationId,programId),
   resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"INVENTORY_LOGISTICS"}),
   resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"ADMIN_DASHBOARD"}),
+  resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BUDGETS"}),
+  ngoFinancialClosureReview(tx,organizationId,{programId}),
  ]);
  // Redact restricted counts, never the underlying closure guard.
- return {...counts,distributions:stock.canRead?counts.distributions:null,volunteerAssignments:admin.canRead?counts.volunteerAssignments:null,...row};
+ return {...counts,clear:counts.clear&&financialReview.budgetCommitmentsClear,financialReview:finance.canRead?financialReview:null,distributions:stock.canRead?counts.distributions:null,volunteerAssignments:admin.canRead?counts.volunteerAssignments:null,...row};
 }
 export async function updateNgoProgram(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof ngoProgramUpdateSchema>){
  await assertNgoProgramAccess(tx,organizationId,userId,"manage");
@@ -94,6 +97,7 @@ export async function updateNgoProgram(tx:Prisma.TransactionClient,organizationI
  if(row.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  if(row.status==="ACTIVE"&&input.status==="CLOSED"){
   if(!(await programClosureCounts(tx,organizationId,row.id)).clear)throw new EnterpriseDomainError("NGO_PROGRAM_DEPENDENCIES_ACTIVE",409);
+  if(!(await ngoFinancialClosureReview(tx,organizationId,{programId:row.id})).budgetCommitmentsClear)throw new EnterpriseDomainError("NGO_PROGRAM_BUDGET_CLOSURE_REQUIRED",409);
  }
  if(row.name===input.name&&row.description===input.description&&row.status===input.status)return {revision:row.revision};
  const changed=await tx.enterpriseNgoProgram.updateMany({where:{organizationId,id:row.id,revision:input.revision},data:{name:input.name,description:input.description,status:input.status,revision:{increment:1},updatedByUserId:userId}});
