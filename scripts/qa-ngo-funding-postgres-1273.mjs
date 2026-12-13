@@ -27,7 +27,7 @@ const load = workflowTestLoader({
     assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS"].includes(moduleCode));
     return { canRead: read && moduleCode !== deniedReadModule, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
   }},
-  "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
+  "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID(), publishOperationsEvent:async()=>{} },
 });
 const { ngoTrancheCreateSchema, createFundingTranche, cancelFundingTranche, scheduledTotal, assertFundingScheduleAccess, ngoRestrictionSchema, setFundingRestriction } = load("@/lib/enterprise/ngo/funding-tranches");
 const { ngoProjectAllocationSchema, setProjectAllocation, allocatedTotal, listProjectAllocationView } = load("@/lib/enterprise/ngo/project-funding-allocations");
@@ -62,6 +62,8 @@ const {groupCreateSchema,groupStatusSchema,groupMembershipSchema,createBeneficia
 const {volunteerAssignmentSchema,listVolunteerAssignments,setVolunteerAssignment}=load("@/lib/enterprise/ngo/volunteer-assignments");
 const {ngoBankCreditSchema,listBankCreditLinks,setBankCreditLink,bankCreditTotals,fundingAgreementSummary,fundingSummaryCsv,ngoBankCreditFilterSchema}=load("@/lib/enterprise/ngo/bank-credit-links");
 const {ngoProgramUpdateSchema,updateNgoProgram,assertNgoProgramReference,getNgoProgramClosureReadiness}=load("@/lib/enterprise/ngo/programs");
+const {getNgoProjectClosureReadiness}=load("@/lib/enterprise/ngo/project-closure");
+const {transitionEnterpriseProject}=load("@/lib/enterprise/projects-assets/project-lifecycle");
 const code = expected => error => error?.code === expected;
 const tx = fn => prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 const make = (amount = "60.00", dueDate = "2027-02-01") => ({ amount, dueDate, idempotencyKey: randomUUID(), conditionNote: "Test" });
@@ -792,6 +794,14 @@ try {
   const setTerminalOffer=(input,org=a)=>tx(t=>setAdmissionOffer(t,org,user.id,admissionOfferSchema.parse(input)));
   await setTerminalOffer(terminalConfig);
   const terminalOffer=await prisma.enterpriseNgoAdmissionOffer.findFirstOrThrow({where:{organizationId:a,projectId:terminalProject.id}});
+  const projectChecks=(org=a)=>tx(t=>getNgoProjectClosureReadiness(t,org,user.id,terminalProject.id));
+  const projectDecision=(action,revision=terminalProject.revision)=>transitionEnterpriseProject(a,terminalProject.id,user.id,{action,revision,comment:"Operational review"});
+  assert.equal((await projectChecks()).offers,1);
+  await assert.rejects(projectChecks(b),code("PROJECT_NOT_FOUND"));
+  await assert.rejects(projectDecision("COMPLETE"),code("NGO_PROJECT_DEPENDENCIES_ACTIVE"));
+  await assert.rejects(projectDecision("CANCEL"),code("NGO_PROJECT_DEPENDENCIES_ACTIVE"));
+  assert.equal((await prisma.enterpriseProject.findUniqueOrThrow({where:{id:terminalProject.id}})).status,"ACTIVE");
+  // Inject historical terminal state to retain legacy cleanup coverage.
   await prisma.enterpriseProject.update({where:{id:terminalProject.id},data:{status:"COMPLETED"}});
   const closeOffer={...terminalConfig,revision:1,isOpen:false};
   const blocked=await readiness();assert.equal(blocked.projects,0);assert.equal(blocked.offers,1);assert.equal(blocked.clear,false);
@@ -812,21 +822,28 @@ try {
   const unresolvedEnrollment=await prisma.enterpriseNgoBeneficiaryEnrollment.create({data:{organizationId:a,beneficiaryId:profile.id,projectId:terminalProject.id,createdByUserId:user.id}});
   const closeProgram=()=>updateProgram({...programUpdate,revision:3});
   assert.equal((await readiness()).projectEnrollments,1);
+  assert.equal((await projectChecks()).enrollments,1);
+  await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_DEPENDENCIES_ACTIVE"));
+  deniedReadModule="CRM_CUSTOMERS";assert.equal((await projectChecks()).enrollments,null);assert.equal((await projectChecks()).clear,false);deniedReadModule=null;
   await assert.rejects(closeProgram(),code("NGO_PROGRAM_DEPENDENCIES_ACTIVE"));
   await prisma.enterpriseNgoBeneficiaryEnrollment.update({where:{id:unresolvedEnrollment.id},data:{status:"CLOSED",closedAt:new Date(),closureReason:"PROJECT_CLOSED"}});
   const unresolvedIntervention=await prisma.enterpriseNgoFieldIntervention.create({data:{organizationId:a,enrollmentId:unresolvedEnrollment.id,reference:"LEGACY-INT-"+seed,idempotencyKey:randomUUID(),kind:"TRAINING",occurredOn:new Date("2026-12-12"),createdByUserId:user.id}});
   assert.equal((await readiness()).projectEnrollments,0);
-  assert.equal((await readiness()).interventions,1);
+  assert.equal((await readiness()).interventions,1);assert.equal((await projectChecks()).interventions,1);
+  await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_DEPENDENCIES_ACTIVE"));
   await assert.rejects(closeProgram(),code("NGO_PROGRAM_DEPENDENCIES_ACTIVE"));
   await prisma.enterpriseNgoFieldIntervention.delete({where:{id:unresolvedIntervention.id}});
   const priorDistribution=await prisma.enterpriseNgoDistribution.findFirstOrThrow({where:{organizationId:a}});
   const unresolvedDistribution=await prisma.enterpriseNgoDistribution.create({data:{organizationId:a,enrollmentId:unresolvedEnrollment.id,inventoryItemId:priorDistribution.inventoryItemId,warehouseId:priorDistribution.warehouseId,stockLotId:priorDistribution.stockLotId,storageLocationId:priorDistribution.storageLocationId,balanceId:priorDistribution.balanceId,unitOfMeasureId:priorDistribution.unitOfMeasureId,quantity:"1",reference:"LEGACY-DST-"+seed,idempotencyKey:randomUUID(),createdByUserId:user.id}});
-  assert.equal((await readiness()).distributions,1);
-  deniedReadModule="INVENTORY_LOGISTICS";
+  assert.equal((await readiness()).distributions,1);assert.equal((await projectChecks()).distributions,1);
+  await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_DEPENDENCIES_ACTIVE"));
+  deniedReadModule="INVENTORY_LOGISTICS";assert.equal((await projectChecks()).distributions,null);
   assert.equal((await readiness()).distributions,null);assert.equal((await readiness()).clear,false);
   await assert.rejects(closeProgram(),code("NGO_PROGRAM_DEPENDENCIES_ACTIVE"));deniedReadModule=null;
   await prisma.enterpriseNgoDistribution.delete({where:{id:unresolvedDistribution.id}});
   const unresolvedVolunteer=await prisma.enterpriseNgoVolunteerAssignment.create({data:{organizationId:a,affiliationId:volunteerAff.id,projectId:terminalProject.id,reference:"LEGACY-VOL-"+seed,role:"FIELD_SUPPORT",createdByUserId:user.id}});
+  assert.equal((await projectChecks()).volunteers,1);
+  await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_DEPENDENCIES_ACTIVE"));
   await prisma.enterpriseProject.update({where:{id:terminalProject.id},data:{archivedAt:new Date()}});
   assert.equal((await readiness()).volunteerAssignments,1);
   deniedReadModule="ADMIN_DASHBOARD";assert.equal((await readiness()).volunteerAssignments,null);assert.equal((await readiness()).clear,false);
@@ -835,6 +852,10 @@ try {
   await prisma.enterpriseNgoBeneficiaryEnrollment.delete({where:{id:unresolvedEnrollment.id}});
   await prisma.enterpriseProject.update({where:{id:terminalProject.id},data:{archivedAt:null}});
   assert.equal((await readiness()).clear,true);
+  assert.equal((await projectChecks()).clear,true);
+  const closedProject=await projectDecision("CLOSE");
+  assert.equal(closedProject.status,"CLOSED");assert.equal(closedProject.revision,terminalProject.revision+1);
+  assert.ok(closedProject.closedAt);
   await closeProgram();
   const chart=await prisma.enterpriseChartOfAccounts.create({data:{organizationId:a,code:"BANK-"+seed,nameFr:"Banque test",nameEn:"Test bank",createdByUserId:user.id}});
   const ledger=await prisma.enterpriseLedgerAccount.create({data:{organizationId:a,chartId:chart.id,code:"BANK-"+seed,nameFr:"Banque",nameEn:"Bank",accountType:"ASSET"}});

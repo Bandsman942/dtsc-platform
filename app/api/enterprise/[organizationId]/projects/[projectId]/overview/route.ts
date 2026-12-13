@@ -1,3 +1,4 @@
+import {GET as readNgoProjectClosure} from "@/lib/enterprise/ngo/http/project-closure";
 import { GET as readNgoIndicators, PATCH as writeNgoIndicators } from "@/lib/enterprise/ngo/http/project-indicators";
 import { PATCH as assignNgoProgram } from "@/lib/enterprise/ngo/http/program-assignment";
 import { NextResponse } from "next/server";
@@ -10,6 +11,7 @@ type Params = { params: Promise<{ organizationId: string; projectId: string }> }
 
 export async function GET(req: Request, { params }: Params) {
   if(new URL(req.url).searchParams.get("ngoOperation")==="indicators")return readNgoIndicators(req,{params});
+  if(new URL(req.url).searchParams.get("ngoOperation")==="closure-readiness")return readNgoProjectClosure(req,{params});
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

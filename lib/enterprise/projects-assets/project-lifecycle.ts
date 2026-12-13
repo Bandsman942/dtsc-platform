@@ -1,4 +1,7 @@
 import type { z } from "zod";
+import {Prisma} from "@prisma/client";
+import {isNonprofitProjectType} from "@/lib/enterprise/sector-experience";
+import {assertNgoProjectOperationalClosure} from "@/lib/enterprise/ngo/project-closure";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { publishOperationsEvent } from "@/lib/enterprise/projects-assets/helpers";
 import type { projectTransitionSchema } from "@/lib/enterprise/projects-assets/schemas";
@@ -40,6 +43,9 @@ export async function transitionEnterpriseProject(
     if (!project) throw new EnterpriseDomainError("PROJECT_NOT_FOUND", 404);
     if (!(PROJECT_TRANSITIONS[project.status] || []).includes(input.action)) {
       throw new EnterpriseDomainError("PROJECT_TRANSITION_INVALID", 409);
+    }
+    if(isNonprofitProjectType(project.projectType)&&["COMPLETE","CLOSE","CANCEL"].includes(input.action)){
+      await assertNgoProjectOperationalClosure(tx,organizationId,projectId);
     }
     if (input.action === "COMPLETE") {
       const [incompleteDeliverables, incompleteMilestones, openRisks, openIssues] = await Promise.all([
@@ -89,5 +95,5 @@ export async function transitionEnterpriseProject(
       metadataJson: input.comment ? { comment: input.comment } : undefined,
     });
     return tx.enterpriseProject.findUniqueOrThrow({ where: { id: project.id } });
-  });
+  }, {isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
 }
