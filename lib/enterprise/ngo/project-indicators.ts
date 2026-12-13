@@ -5,7 +5,7 @@ import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {assertBeneficiaryAccess} from "@/lib/enterprise/ngo/beneficiaries";
 import {formatEnterpriseBusinessDate,getEnterpriseBusinessContext} from "@/lib/enterprise/business-context";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
-import {isNonprofitProjectType} from "@/lib/enterprise/sector-experience";
+import {isNonprofitProjectType,NONPROFIT_PROJECT_TYPES} from "@/lib/enterprise/sector-experience";
 
 const id=z.string().trim().min(1).max(191);
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
@@ -31,11 +31,16 @@ const interventionKinds=["AWARENESS","TRAINING","ACCOMPANIMENT","REFERRAL","FOLL
 // A distribution counts as delivered only if its immutable physical issue
 // matches its recorded coordinates, quantity and source. No names or item
 // quantities are exposed by the aggregate, and units are never added together.
-async function projectDistributionSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,period:SummaryPeriod){
+type OutputScope={projectId:string;programId?:never}|{programId:string;projectId?:never};
+function outputEnrollmentScope(organizationId:string,scope:OutputScope):Prisma.EnterpriseNgoBeneficiaryEnrollmentWhereInput {
+  return scope.projectId!==undefined?{organizationId,projectId:scope.projectId}:{organizationId,project:{organizationId,programId:scope.programId,projectType:{in:[...NONPROFIT_PROJECT_TYPES]}}};
+}
+async function distributionSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,scope:OutputScope,period:SummaryPeriod){
   const rights=await resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"INVENTORY_LOGISTICS"});
   if(!rights.canRead)return null;
   const {timezone}=await getEnterpriseBusinessContext(tx,organizationId);
   const range=period.periodStart&&period.periodEnd?Prisma.sql`AND (d."decidedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone})::date BETWEEN ${period.periodStart}::date AND ${period.periodEnd}::date`:Prisma.empty;
+  const projectFilter=scope.projectId!==undefined?Prisma.sql`e."projectId"=${scope.projectId}`:Prisma.sql`p."programId"=${scope.programId} AND p."projectType" IN (${Prisma.join([...NONPROFIT_PROJECT_TYPES])})`;
   const rows=await tx.$queryRaw<{confirmed:number;inconsistent:number;distinctProfiles:number}[]>(Prisma.sql`
     WITH scoped AS (
       SELECT e."beneficiaryId", (m."id" IS NOT NULL
@@ -48,8 +53,9 @@ async function projectDistributionSummary(tx:Prisma.TransactionClient,organizati
         AND m."quantity"=d."quantity" AND m."createdByUserId"=d."decidedByUserId") AS valid
       FROM "EnterpriseNgoDistribution" d
       JOIN "EnterpriseNgoBeneficiaryEnrollment" e ON e."organizationId"=d."organizationId" AND e."id"=d."enrollmentId"
+      JOIN "EnterpriseProject" p ON p."organizationId"=e."organizationId" AND p."id"=e."projectId"
       LEFT JOIN "EnterpriseStockMovement" m ON m."organizationId"=d."organizationId" AND m."id"=d."stockMovementId"
-      WHERE d."organizationId"=${organizationId} AND e."projectId"=${projectId}
+      WHERE d."organizationId"=${organizationId} AND ${projectFilter}
         AND d."status"='DISTRIBUTED' ${range}
     )
     SELECT COUNT(*) FILTER(WHERE valid IS TRUE)::int AS confirmed,
@@ -59,14 +65,15 @@ async function projectDistributionSummary(tx:Prisma.TransactionClient,organizati
   `);
   return rows[0];
 }
-// Project-wide, non-nominative output counts. Independent of objective pagination/status.
-async function projectOutputSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,summaryPeriod:SummaryPeriod){
+// Scope-wide, non-nominative counts; deduplicate profiles across projects in SQL.
+async function outputSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,outputScope:OutputScope,summaryPeriod:SummaryPeriod){
   const range=summaryPeriod.periodStart&&summaryPeriod.periodEnd?{occurredOn:{gte:new Date(summaryPeriod.periodStart+"T00:00:00.000Z"),lte:new Date(summaryPeriod.periodEnd+"T00:00:00.000Z")}}:{};
-  const scope={organizationId,...range,enrollment:{organizationId,projectId}};
+  const enrollment=outputEnrollmentScope(organizationId,outputScope);
+  const scope={organizationId,...range,enrollment};
   const [groups,distinctServedProfiles,distributions]=await Promise.all([
     tx.enterpriseNgoFieldIntervention.groupBy({by:["kind","status"],where:scope,_count:{_all:true}}),
-    tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,enrollments:{some:{organizationId,projectId,interventions:{some:{organizationId,...range,status:"VERIFIED"}}}}}}),
-    projectDistributionSummary(tx,organizationId,userId,projectId,summaryPeriod),
+    tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,enrollments:{some:{...enrollment,interventions:{some:{organizationId,...range,status:"VERIFIED"}}}}}}),
+    distributionSummary(tx,organizationId,userId,outputScope,summaryPeriod),
   ]);
   const count=(status:string,kind?:string)=>groups.filter(g=>g.status===status&&(!kind||g.kind===kind)).reduce((n,g)=>n+g._count._all,0);
   const byKind=interventionKinds.map(kind=>({kind,reported:count("REPORTED",kind),verified:count("VERIFIED",kind),voided:count("VOIDED",kind)}));
@@ -74,7 +81,32 @@ async function projectOutputSummary(tx:Prisma.TransactionClient,organizationId:s
 }
 export async function getProjectOutputSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,period:SummaryPeriod={}){
   await projectContext(tx,organizationId,userId,projectId,false);
-  return projectOutputSummary(tx,organizationId,userId,projectId,ngoIndicatorSummaryPeriodSchema.parse(period));
+  return outputSummary(tx,organizationId,userId,{projectId},ngoIndicatorSummaryPeriodSchema.parse(period));
+}
+/** Uses current program membership, includes archived projects for historical
+ * completeness, and excludes direct enrollments without a verified service.
+ * This is a live aggregate, not a frozen donor report or impact measurement. */
+export async function getProgramOutputSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,programId:string,period:SummaryPeriod={}){
+  await assertBeneficiaryAccess(tx,organizationId,userId,"read");
+  const program=await tx.enterpriseNgoProgram.findFirst({where:{organizationId,id:programId},select:{id:true}});
+  if(!program)throw new EnterpriseDomainError("NGO_PROGRAM_NOT_FOUND",404);
+  const where={organizationId,programId,projectType:{in:[...NONPROFIT_PROJECT_TYPES]}};
+  const [summary,projectCount,archivedProjectCount]=await Promise.all([
+    outputSummary(tx,organizationId,userId,{programId},ngoIndicatorSummaryPeriodSchema.parse(period)),
+    tx.enterpriseProject.count({where}),
+    tx.enterpriseProject.count({where:{...where,archivedAt:{not:null}}}),
+  ]);
+  return {...summary,projectCount,archivedProjectCount};
+}
+export function programOutputCsv(summary:Awaited<ReturnType<typeof getProgramOutputSummary>>,locale:"fr"|"en"){
+  const fr=locale==="fr";
+  const heading=[
+    [fr?"Bilan des réalisations du programme":"Program output summary"],
+    [fr?"Projets actuellement rattachés (archives incluses)":"Currently linked projects (including archived)",summary.projectCount],
+    [fr?"Projets archivés inclus":"Archived projects included",summary.archivedProjectCount],
+    [fr?"Périmètre actuel, non figé. Les inscriptions directes sans service vérifié ne sont pas des réalisations.":"Current scope, not frozen. Direct enrollments without verified service are not outputs."],
+  ];
+  return "\uFEFF"+heading.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(";")).join("\r\n")+"\r\n"+projectOutputCsv(summary,locale).slice(1);
 }
 export function projectOutputCsv(summary:Awaited<ReturnType<typeof getProjectOutputSummary>>,locale:"fr"|"en"){
   const tr=(fr:string,en:string)=>locale==="en"?en:fr;
@@ -109,7 +141,7 @@ export async function listProjectIndicators(tx:Prisma.TransactionClient,organiza
     const actual=row.metric==="VERIFIED_INTERVENTIONS"?await tx.enterpriseNgoFieldIntervention.count({where:{...intervention,enrollment:{organizationId,projectId}}}):await tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,enrollments:{some:{organizationId,projectId,interventions:{some:intervention}}}}});
     return {...row,periodStart:formatEnterpriseBusinessDate(row.periodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.periodEnd,"UTC"),actual,progressPercent:Math.round(actual/row.target*10000)/100};
   }));
-  const summary=await projectOutputSummary(tx,organizationId,userId,projectId,summaryPeriod);
+  const summary=await outputSummary(tx,organizationId,userId,{projectId},summaryPeriod);
   return {items,pagination:{page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))},...summary,canWrite:access.canManage&&!project.archivedAt,canManage:access.canManage&&!project.archivedAt};
 }
 export async function setProjectIndicator(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,input:z.infer<typeof ngoIndicatorSchema>){

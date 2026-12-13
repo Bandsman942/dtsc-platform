@@ -5,6 +5,7 @@ import { writeApiLog } from "@/lib/audit";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { assertNgoProgramAccess, createNgoProgram, ngoProgramCreateSchema,ngoProgramUpdateSchema,updateNgoProgram,getNgoProgramClosureReadiness } from "@/lib/enterprise/ngo/programs";
 import { prisma } from "@/lib/prisma";
+import {getProgramOutputSummary,programOutputCsv,ngoIndicatorSummaryPeriodSchema} from "@/lib/enterprise/ngo/project-indicators";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -25,6 +26,18 @@ export async function GET(req: Request, { params }: Params) {
   const pageSize = Math.min(50, Math.max(5, Math.trunc(Number(url.searchParams.get("pageSize"))) || 20));
   try {
     const view=url.searchParams.get("view")||"";
+    if(view==="output-summary"){
+      const programId=url.searchParams.get("programId")?.trim()||"",format=url.searchParams.get("format")||"json",locale=url.searchParams.get("locale")||"fr";
+      if(!programId||programId.length>191||!["json","csv"].includes(format)||!(locale==="fr"||locale==="en"))return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
+      const period=ngoIndicatorSummaryPeriodSchema.safeParse({periodStart:url.searchParams.get("summaryStart")??undefined,periodEnd:url.searchParams.get("summaryEnd")??undefined});
+      if(!period.success){const response=enterpriseValidationErrorResponse(period.error,"NGO_INDICATOR_INPUT_INVALID",req);response.headers.set("Cache-Control","private, no-store");return response;}
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-program-output:${format}:${session.userId}:${organizationId}`),format==="csv"?30:120,60000);
+      if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
+      const summary=await prisma.$transaction(tx=>getProgramOutputSummary(tx,organizationId,session.userId,programId,period.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,programId,domain:"ngo-program-output"}})]);
+      if(format==="csv")return new Response(programOutputCsv(summary,locale),{headers:{...headers,"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="dtsc-program-output.csv"',"X-Content-Type-Options":"nosniff"}});
+      return NextResponse.json({items:[summary],pagination:{page:1,pageSize:1,total:1,pageCount:1},canWrite:false,canManage:false},{headers});
+    }
     if(view==="closure-readiness"){
       const programId=url.searchParams.get("programId")?.trim()||"";
       if(!programId||programId.length>191)return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});

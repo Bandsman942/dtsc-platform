@@ -57,7 +57,7 @@ const {sycebnlPublicationBlockers}=load("@/lib/enterprise/accounting/sycebnl-pub
 const sycebnlManifest=load("@/lib/enterprise/accounting/templates/sycebnl/source-manifest.json");
 const {resolveEnterpriseBusinessDate}=load("@/lib/enterprise/business-context");
 const {mandateCreateSchema,mandateRevokeSchema,mandateRegisterFilterSchema,listMandates,listMandateRegister,createMandate,revokeMandate}=load("@/lib/enterprise/ngo/association-mandates");
-const {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator,getProjectOutputSummary,projectOutputCsv}=load("@/lib/enterprise/ngo/project-indicators");
+const {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator,getProjectOutputSummary,projectOutputCsv,getProgramOutputSummary,programOutputCsv}=load("@/lib/enterprise/ngo/project-indicators");
 const {groupCreateSchema,groupStatusSchema,groupMembershipSchema,createBeneficiaryGroup,setBeneficiaryGroupStatus,setGroupMembership,listBeneficiaryGroups,listGroupMemberships}=load("@/lib/enterprise/ngo/beneficiary-groups");
 const {volunteerAssignmentSchema,listVolunteerAssignments,setVolunteerAssignment}=load("@/lib/enterprise/ngo/volunteer-assignments");
 const {ngoBankCreditSchema,listBankCreditLinks,setBankCreditLink,bankCreditTotals,fundingAgreementSummary,fundingSummaryCsv,ngoBankCreditFilterSchema}=load("@/lib/enterprise/ngo/bank-credit-links");
@@ -388,6 +388,19 @@ try {
   assert.ok(!projectOutputCsv(report,"fr").includes(distributionEnrollment.id));
   const foreignReport=await tx(t=>getProjectOutputSummary(t,a,user.id,pb.id));
   assert.deepEqual(foreignReport.distributions,{confirmed:0,inconsistent:0,distinctProfiles:0});
+  const programDeliveryView=()=>tx(t=>getProgramOutputSummary(t,a,user.id,program.id,{periodStart:localDay,periodEnd:localDay}));
+  assert.deepEqual((await programDeliveryView()).distributions,{confirmed:2,inconsistent:0,distinctProfiles:1});
+  const siblingEnrollment=await prisma.enterpriseNgoBeneficiaryEnrollment.findFirstOrThrow({where:{organizationId:a,beneficiaryId:distributionEnrollment.beneficiaryId,projectId:pb.id}});
+  // Use the actual stock dispatch in a rolled-back transaction: the same
+  // beneficiary receives a third delivery in a second project.
+  await assert.rejects(tx(async t=>{
+    const extra=await requestDistribution(t,a,user.id,distributionCreateSchema.parse({...distInput,enrollmentId:siblingEnrollment.id,quantity:"1",idempotencyKey:randomUUID()}));
+    await decideDistribution(t,a,stockReviewer.id,distributionDecisionSchema.parse({...deliveryDecision,distributionId:extra.id}));
+    const aggregate=await getProgramOutputSummary(t,a,user.id,program.id,{periodStart:localDay,periodEnd:localDay});
+    assert.deepEqual(aggregate.distributions,{confirmed:3,inconsistent:0,distinctProfiles:1});
+    throw Error("program-distribution-fixture-rollback");
+  }),/program-distribution-fixture-rollback/);
+  assert.deepEqual((await programDeliveryView()).distributions,{confirmed:2,inconsistent:0,distinctProfiles:1});
   deniedReadModule="INVENTORY_LOGISTICS";
   assert.equal((await tx(t=>getProjectOutputSummary(t,a,user.id,pa.id))).distributions,null);
   deniedReadModule=null;
@@ -626,6 +639,30 @@ try {
   assert.ok(projectOutputCsv(outputReport,"fr").includes('"Suivi";"0";"1";"0"'));
   assert.ok(projectOutputCsv(outputReport,"en").includes('"Follow-up";"0";"1";"0"'));
   assert.ok(!projectOutputCsv(outputReport,"fr").includes(fieldEnrollment.id));
+  const programView=(org=a,id=program.id,period={periodStart:occurredOn,periodEnd:occurredOn})=>tx(t=>getProgramOutputSummary(t,org,user.id,id,period));
+  const aggregate=await programView();assert.equal(aggregate.projectCount,2);assert.equal(aggregate.archivedProjectCount,0);
+  assert.deepEqual(aggregate.metrics,outputReport.metrics);
+  await assert.rejects(programView(b),code("NGO_PROGRAM_NOT_FOUND"));
+  await assert.rejects(programView(c),code("NGO_BENEFICIARY_ACCESS_DENIED"));
+  deniedReadModule="CRM_CUSTOMERS";await assert.rejects(programView(),code("NGO_BENEFICIARY_ACCESS_DENIED"));deniedReadModule=null;
+  deniedReadModule="INVENTORY_LOGISTICS";assert.equal((await programView()).distributions,null);deniedReadModule=null;
+  assert.equal((await programView(a,program.id,{periodStart:"9999-01-01",periodEnd:"9999-01-02"})).metrics.verified,0);
+  // Verify cross-project deduplication and archive inclusion without
+  // changing the subsequent test fixtures or inflating project-only metrics.
+  await assert.rejects(tx(async t=>{
+    const sibling=await t.enterpriseNgoBeneficiaryEnrollment.create({data:{organizationId:a,beneficiaryId:fieldEnrollment.beneficiaryId,projectId:pb.id,createdByUserId:user.id}});
+    const extra=await reportFieldIntervention(t,a,user.id,fieldInterventionCreateSchema.parse({...reportInput,enrollmentId:sibling.id,idempotencyKey:randomUUID()}));
+    await reviewFieldIntervention(t,a,applicant2.id,fieldInterventionDecisionSchema.parse({...reviewInput,interventionId:extra.id}));
+    await t.enterpriseProject.update({where:{id:pb.id},data:{archivedAt:new Date()}});
+    const combined=await getProgramOutputSummary(t,a,user.id,program.id,{periodStart:occurredOn,periodEnd:occurredOn});
+    assert.deepEqual(combined.metrics,{reported:0,verified:2,voided:1,distinctServedProfiles:1});
+    assert.equal(combined.archivedProjectCount,1);
+    assert.equal((await getProjectOutputSummary(t,a,user.id,pa.id)).metrics.verified,1);
+    const csv=programOutputCsv(combined,"fr");assert.ok(csv.includes('"Dossiers distincts accompagnés";"1"'));assert.ok(csv.includes('"Projets archivés inclus";"1"'));assert.ok(!csv.includes(sibling.id)&&!csv.includes(fieldEnrollment.beneficiaryId));
+    assert.ok(programOutputCsv(combined,"en").includes('"Distinct served records";"1"'));
+    throw Error("program-output-fixture-rollback");
+  }),/program-output-fixture-rollback/);
+  assert.equal((await programView()).metrics.verified,1);
   await assert.rejects(tx(t=>getProjectOutputSummary(t,b,user.id,pa.id)),code("NGO_INDICATOR_PROJECT_INVALID"));
   read=false;await assert.rejects(tx(t=>getProjectOutputSummary(t,a,user.id,pa.id)),code("NGO_BENEFICIARY_ACCESS_DENIED"));read=true;
   assert.equal(ngoIndicatorSummaryPeriodSchema.safeParse({periodStart:occurredOn}).success,false);
