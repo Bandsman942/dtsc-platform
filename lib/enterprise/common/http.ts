@@ -4,6 +4,11 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_DISTRIBUTION_ACCESS_DENIED: {fr:"Droits Tiers, Projets et Stock requis.",en:"Parties, Projects and Inventory permissions required."},
+  NGO_DISTRIBUTION_NOT_FOUND: {fr:"Demande de distribution introuvable.",en:"Distribution request not found."},
+  NGO_DISTRIBUTION_STOCK_INVALID: {fr:"Stock ou unité non admissible. Actualisez la sélection avant de confirmer.",en:"Ineligible stock or unit. Refresh the selection before confirming."},
+  NGO_DISTRIBUTION_APPROVAL_REQUIRED: {fr:"Confirmez la remise via le dossier de distribution et un gestionnaire distinct.",en:"Confirm delivery through the distribution record with a different manager."},
+  NGO_DISTRIBUTION_VALUATION_REQUIRED: {fr:"Sortie bloquée : le traitement comptable ONG du stock valorisé doit être configuré et validé.",en:"Issue blocked: NGO accounting treatment of valued stock must be configured and validated."},
   NGO_PROGRAM_CLOSED: {fr:"Ce programme est clôturé. Réactivez-le avant une nouvelle inscription ou affectation.",en:"This program is closed. Reopen it before a new enrollment or assignment."},
   NGO_PROGRAM_DEPENDENCIES_ACTIVE: {fr:"Clôturez les projets, inscriptions et offres actives puis traitez les demandes en attente avant le programme.",en:"Close active projects, enrollments and offers and resolve pending requests before closing the program."},
   NGO_BANK_CREDIT_ACCESS_DENIED: { fr: "Droits Contrats et Banque requis.", en: "Contracts and Bank permissions required." },

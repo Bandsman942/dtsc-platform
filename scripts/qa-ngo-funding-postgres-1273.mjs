@@ -17,6 +17,12 @@ let deniedReadModule = null;
 // Only permission boundary and reference generation are injected. Actual service, schemas,
 // SQL transactions, audit records and foreign keys execute against PostgreSQL.
 const load = workflowTestLoader({
+  "@/lib/prisma": {prisma},
+  // Approval/transfer valuation functions are not used by this stock issue.
+  // Real stock service, balance, recall, events and database transactions remain exercised.
+  "@/lib/enterprise/inventory/approval": {},
+  "@/lib/enterprise/accounting/inventory-transfer-service": {},
+
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
     assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS"].includes(moduleCode));
     return { canRead: read && moduleCode !== deniedReadModule, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
@@ -38,6 +44,8 @@ const {dueCreditSchema,listDueCredits,setDueCredit}=load("@/lib/enterprise/ngo/m
 const {readAdmissionForm,MAX_ADMISSION_BODY_BYTES}=load("@/lib/enterprise/ngo/admission-upload");
 const {fieldInterventionCreateSchema,fieldInterventionDecisionSchema,listFieldInterventions,reportFieldIntervention,reviewFieldIntervention}=load("@/lib/enterprise/ngo/field-interventions");
 const {distributionCreateSchema,distributionDecisionSchema,listDistributions,requestDistribution,prepareDistributionDecision,finalizeDistributionDecision}=load("@/lib/enterprise/ngo/distributions");
+const {decideDistribution}=load("@/lib/enterprise/ngo/distribution-dispatch");
+const {applyStockMovementTx}=load("@/lib/enterprise/inventory/service");
 const {resolveEnterpriseBusinessDate}=load("@/lib/enterprise/business-context");
 const {mandateCreateSchema,mandateRevokeSchema,mandateRegisterFilterSchema,listMandates,listMandateRegister,createMandate,revokeMandate}=load("@/lib/enterprise/ngo/association-mandates");
 const {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator,getProjectOutputSummary,projectOutputCsv}=load("@/lib/enterprise/ngo/project-indicators");
@@ -311,6 +319,7 @@ try {
   await assert.rejects(enroll(pa.id),code("REVISION_CONFLICT"));
   const enrollments=await tx(t=>listEnrollments(t,a,user.id,profile.id,1,"",false));
   assert.equal(enrollments.metrics.active,2);
+  {
   const distributionEnrollment=await prisma.enterpriseNgoBeneficiaryEnrollment.findFirstOrThrow({where:{organizationId:a,beneficiaryId:profile.id,projectId:pa.id}});
   const ngoSite=await prisma.enterpriseSite.create({data:{organizationId:a,code:"NGO-STOCK",name:"NGO stock",siteType:"STORE",createdByUserId:user.id}});
   const ngoWarehouse=await prisma.enterpriseWarehouse.create({data:{organizationId:a,siteId:ngoSite.id,code:"NGO-STOCK",name:"NGO stock",createdByUserId:user.id}});
@@ -333,6 +342,33 @@ try {
   await tx(async t=>{const parsed=distributionDecisionSchema.parse(decision);await prepareDistributionDecision(t,a,stockReviewer.id,parsed);await finalizeDistributionDecision(t,a,stockReviewer.id,parsed,null);});
   assert.equal((await tx(t=>listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false))).metrics.rejected,1);
   assert.equal(await prisma.enterpriseStockMovement.count({where:{organizationId:a}}),0);
+  const dispatch=(distributionId,actor=stockReviewer.id,revision=1)=>tx(t=>decideDistribution(t,a,actor,distributionDecisionSchema.parse({action:"DECIDE_DISTRIBUTION",distributionId,revision,decision:"DISTRIBUTE",reason:"Confirmed delivery"})));
+  const delivery=await requestDist({...distInput,idempotencyKey:randomUUID()});
+  await assert.rejects(dispatch(delivery.id,user.id),code("SELF_APPROVAL_FORBIDDEN"));
+  const deliveryDecision=distributionDecisionSchema.parse({action:"DECIDE_DISTRIBUTION",distributionId:delivery.id,revision:1,decision:"DISTRIBUTE",reason:"Rollback test"});
+  await assert.rejects(tx(async t=>{await decideDistribution(t,a,stockReviewer.id,deliveryDecision);throw new Error("qa-rollback");}),/qa-rollback/);
+  assert.equal((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:ngoBalance.id}})).quantityOnHand.toFixed(),"10");
+  assert.equal((await prisma.enterpriseNgoDistribution.findUniqueOrThrow({where:{id:delivery.id}})).status,"REQUESTED");
+  assert.equal(await prisma.enterpriseStockMovement.count({where:{organizationId:a}}),0);
+  await assert.rejects(tx(t=>applyStockMovementTx(t,a,stockReviewer.id,{inventoryItemId:ngoItem.id,warehouseId:ngoWarehouse.id,quantity:"3",movementType:"NGO_DISTRIBUTION_OUT",direction:"OUT",sourceEntityType:"EnterpriseNgoDistribution",sourceEntityId:delivery.id,idempotencyKey:"ngo-distribution:"+delivery.id})),code("NGO_DISTRIBUTION_APPROVAL_REQUIRED"));
+  await assert.rejects(tx(t=>applyStockMovementTx(t,a,stockReviewer.id,{inventoryItemId:ngoItem.id,warehouseId:ngoWarehouse.id,quantity:"3",movementType:"OPENING_BALANCE",direction:"IN",sourceEntityType:"EnterpriseNgoDistribution",sourceEntityId:delivery.id,idempotencyKey:"ngo-distribution:"+delivery.id})),code("NGO_DISTRIBUTION_APPROVAL_REQUIRED"));
+  assert.equal((await dispatch(delivery.id)).status,"DISTRIBUTED");
+  const delivered=await prisma.enterpriseNgoDistribution.findUniqueOrThrow({where:{id:delivery.id},include:{stockMovement:true}});
+  assert.equal(delivered.stockMovement.movementType,"NGO_DISTRIBUTION_OUT");
+  assert.equal(delivered.stockMovement.sourceEntityId,delivery.id);
+  assert.equal(delivered.stockMovement.quantity.toFixed(),"3");
+  assert.equal(delivered.stockMovement.direction,"OUT");
+  assert.equal((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:ngoBalance.id}})).quantityOnHand.toFixed(),"7");
+  await assert.rejects(dispatch(delivery.id),code("REVISION_CONFLICT"));
+  assert.equal(await prisma.enterpriseStockMovement.count({where:{organizationId:a}}),1);
+  assert.equal((await tx(t=>listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false))).metrics.distributed,1);
+  const competition=await Promise.all([requestDist({...distInput,quantity:"4",idempotencyKey:randomUUID()}),requestDist({...distInput,quantity:"4",idempotencyKey:randomUUID()})]);
+  const stockRace=await Promise.allSettled(competition.map(row=>dispatch(row.id)));
+  assert.equal(stockRace.filter(row=>row.status==="fulfilled").length,1);
+  assert.ok(["P2034","NEGATIVE_STOCK_FORBIDDEN","INVENTORY_BALANCE_CONFLICT"].includes(stockRace.find(row=>row.status==="rejected").reason?.code));
+  assert.equal((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:ngoBalance.id}})).quantityOnHand.toFixed(),"3");
+  assert.equal(await prisma.enterpriseStockMovement.count({where:{organizationId:a}}),2);
+  }
   await assert.rejects(tx(t=>listEnrollments(t,b,user.id,profile.id,1,"",false)),code("NGO_BENEFICIARY_NOT_FOUND"));
   await assert.rejects(tx(t=>setBeneficiaryStatus(t,a,user.id,{beneficiaryId:profile.id,revision:1,status:"INACTIVE"})),code("NGO_BENEFICIARY_ACTIVE_ENROLLMENTS"));
   await assert.rejects(prisma.enterpriseNgoBeneficiaryEnrollment.create({data:{organizationId:a,beneficiaryId:profile.id,projectId:foreign.id,createdByUserId:user.id}}),code("P2003"));
@@ -886,6 +922,8 @@ try {
     await prisma.enterpriseNgoBeneficiaryAccount.deleteMany({where});
     await prisma.enterpriseNgoProgramEnrollment.deleteMany({where});
     await prisma.enterpriseNgoDistribution.deleteMany({where});
+    await prisma.enterpriseStockMovement.deleteMany({where});
+    await prisma.enterpriseDomainEvent.deleteMany({where});
     await prisma.enterpriseInventoryBalance.deleteMany({where});
     await prisma.enterpriseInventoryItem.deleteMany({where});
     await prisma.enterpriseCatalogItem.deleteMany({where});

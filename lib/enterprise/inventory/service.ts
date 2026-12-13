@@ -149,6 +149,7 @@ export async function applyStockMovementTx(
   internal?: { consumingRetailInvoiceId?: string; approvedLotWriteOffId?: string; quarantinedTransferReceiptId?: string; approvedSupplierReturnId?: string; approvedRecoveryAssessmentId?: string; ngoDistributionId?: string },
 ) {
   const distribution=input.movementType==="NGO_DISTRIBUTION_OUT";
+  if(!distribution&&(input.sourceEntityType==="EnterpriseNgoDistribution"||input.idempotencyKey.startsWith("ngo-distribution:")))throw new EnterpriseDomainError("NGO_DISTRIBUTION_APPROVAL_REQUIRED",403);
   if(distribution){
     const id=internal?.ngoDistributionId;
     if(!id||input.sourceEntityType!=="EnterpriseNgoDistribution"||input.sourceEntityId!==id||input.direction!=="OUT"||input.idempotencyKey!==`ngo-distribution:${id}`)throw new EnterpriseDomainError("NGO_DISTRIBUTION_APPROVAL_REQUIRED",403);
