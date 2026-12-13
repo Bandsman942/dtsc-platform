@@ -31,6 +31,7 @@ export async function listEnrollments(tx:Prisma.TransactionClient,organizationId
   const query:Prisma.EnterpriseProjectWhereInput=search?{OR:[{name:{contains:search,mode:"insensitive"}},{reference:{contains:search,mode:"insensitive"}}]}:{};
   const active=beneficiary.status==="ACTIVE"&&beneficiary.party.status==="ACTIVE"&&!beneficiary.party.archivedAt;
   if(candidates){
+    if(!access.canWrite||!active)return {items:[],pagination:pagination(0)};
     const where:Prisma.EnterpriseProjectWhereInput={organizationId,archivedAt:null,projectType:{in:[...NONPROFIT_PROJECT_TYPES]},status:{in:openStatuses},ngoBeneficiaryEnrollments:{none:scope},...query};
     const [items,total]=await Promise.all([tx.enterpriseProject.findMany({where,orderBy:[{name:"asc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,name:true,reference:true,status:true}}),tx.enterpriseProject.count({where})]);
     return {items,pagination:pagination(total)};

@@ -29,6 +29,8 @@ export async function listProjectAllocationView(tx: Prisma.TransactionClient, or
   const pageSize = 20;
   const pagination = (total: number) => ({ page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) });
   if (candidates) {
+    if(!canManage||!scheduleWritable(contract.status)||!["RESTRICTED","UNRESTRICTED"].includes(contract.ngoRestrictionType??"")||!contract.indicativeAmount?.gt(0)||!contract.currency)return {items:[],pagination:pagination(0)};
+    if((await allocatedTotal(tx,organizationId,contractId)).gte(contract.indicativeAmount))return {items:[],pagination:pagination(0)};
     const where: Prisma.EnterpriseProjectWhereInput = { organizationId, archivedAt: null, projectType: { in: [...NONPROFIT_PROJECT_TYPES] }, status: { in: NGO_OPEN_PROJECT_STATUSES }, ngoFundingAllocations: { none: { organizationId, contractId } }, OR: [{ currency: null }, { currency: contract.currency }], ...(search ? { AND: [{ OR: [{ name: { contains: search, mode: "insensitive" } }, { reference: { contains: search, mode: "insensitive" } }] }] } : {}) };
     const [items, total] = await Promise.all([tx.enterpriseProject.findMany({ where, orderBy: [{ name: "asc" }, { id: "asc" }], skip: (page - 1)*pageSize, take: pageSize, select: { id: true, name: true, reference: true, status: true, currency: true } }), tx.enterpriseProject.count({ where })]);
     return { items, pagination: pagination(total) };

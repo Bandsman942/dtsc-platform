@@ -22,6 +22,7 @@ export async function listProgramEnrollments(tx:Prisma.TransactionClient,organiz
   const pagination=(total:number)=>({page,pageSize,total,pageCount:Math.max(1,Math.ceil(total/pageSize))});
   const query:Prisma.EnterpriseNgoProgramWhereInput=search?{OR:[{name:{contains:search,mode:"insensitive"}},{reference:{contains:search,mode:"insensitive"}}]}:{};
   if(candidates){
+    if(!access.canWrite||profile.status!=="ACTIVE"||profile.party.status!=="ACTIVE"||profile.party.archivedAt)return {items:[],pagination:pagination(0)};
     const where:Prisma.EnterpriseNgoProgramWhereInput={organizationId,status:"ACTIVE",beneficiaryEnrollments:{none:scope},...query};
     const [items,total]=await Promise.all([tx.enterpriseNgoProgram.findMany({where,orderBy:[{name:"asc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,reference:true,name:true}}),tx.enterpriseNgoProgram.count({where})]);
     return {items,pagination:pagination(total)};

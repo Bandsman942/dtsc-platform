@@ -104,7 +104,7 @@ export async function listStatutoryMeetingDecisions(tx:Prisma.TransactionClient,
   tx.enterpriseMeetingDecision.findMany({where,select:{id:true,title:true,decidedAt:true,updatedAt:true,ngoVoteTally:{select:voteFields}},orderBy:[{decidedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),
   tx.enterpriseMeetingDecision.count({where}),
  ]);
- return {items:items.map(({ngoVoteTally,...decision})=>({...decision,tally:ngoVoteTally?{...ngoVoteTally,result:voteResult(ngoVoteTally),stale:ngoVoteTally.registrationRevision!==row.revision||ngoVoteTally.decisionUpdatedAt.getTime()!==decision.updatedAt.getTime()}:null})),pagination:pagination(page,total),registrationStatus:row.status,registrationRevision:row.revision,canWrite:ctx.canManage&&row.status==="RECORDED"&&row.meeting.status==="COMPLETED",canManage:false};
+ return {items:items.map(({ngoVoteTally,...decision})=>({...decision,tally:ngoVoteTally?{...ngoVoteTally,result:voteResult(ngoVoteTally),stale:row.status!=="RECORDED"||row.meeting.status!=="COMPLETED"||ngoVoteTally.registrationRevision!==row.revision||ngoVoteTally.decisionUpdatedAt.getTime()!==decision.updatedAt.getTime()}:null})),pagination:pagination(page,total),registrationStatus:row.status,registrationRevision:row.revision,canWrite:ctx.canManage&&row.status==="RECORDED"&&row.meeting.status==="COMPLETED",canManage:false};
 }
 
 /** Documentary aggregate, not a ballot or legal certification. */

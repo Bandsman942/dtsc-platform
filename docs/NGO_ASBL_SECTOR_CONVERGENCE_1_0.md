@@ -386,3 +386,12 @@ PDF propriétaire SHA-256 recalculé et concordant. Lecture visuelle à 220 dpi 
 ## Lot groupé — plafonds des financements et dépendances de comptabilisation (L3/L6/L7)
 - L3/L6 : les crédits déjà attribués ne peuvent plus produire un reste contractuel négatif après modification historique de la source; le dépassement est signalé, les totaux suspendus, la libération conservée. Le sélecteur ne propose que les lignes entières compatibles avec le montant restant, les droits de gestion et le statut de convention. Contrôle métier existant maintenu à la mutation, protection UI renforcée. Signalement FR/EN et CSV. QA PostgreSQL de dérive du crédit, isolement des montants et plafond ajoutée.
 - L7 : matrice de dépendances par événement tirée du registre sémantique canonique, clés présentes/manquantes, aucun événement qualifié. Consultation et export CSV distincts, pas de faux taux de couverture du moteur. Les branches conditionnelles et clés résolues directement par les builders restent à auditer. Aucune nouvelle proposition non justifiée. Pas de changement du registre adoptable, d'écritures, migration, activation ou certification. Tests ajoutés, CI et recette à confirmer.
+
+## Livraison groupée L1–L7 — contrôle de cohérence des parcours
+- L1 : filtre des besoins requis sans droit d’écriture et compteur incluant lecture seule.
+- L2/L4 : sélecteurs d’inscription programme/projet désactivés en absence de droit d’écriture ou si le profil/tiers n’est pas actif; historique toujours accessible selon droits.
+- L3 : sélection des projets finançables bornée par droits, statut, restriction, devise et disponibilité de l’enveloppe; mutations et libération inchangées.
+- L5 : décompte de vote signalé obsolète aussi si inscription retirée ou réunion non terminée.
+- L6 : part des interventions vérifiées parmi les non annulées dans le bilan programme et les exports projet/programme; sans données, pas de taux. Indicateur de traitement, pas d’impact.
+- L7 : inventaire complémentaire des événements du moteur sans clés déclarées; export les distingue comme NOT_ASSESSED, aucune qualification ni activation. Revue des branches des builders et certification encore requises.
+- Tests de taux et de couverture d’inventaire ajoutés. CI complète et recette à confirmer. Aucun nouveau schéma, écriture, merge ni déploiement.

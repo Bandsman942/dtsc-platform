@@ -136,5 +136,9 @@ for(const event of eventReview){
 }
 assert.ok(eventReview.find(row=>row.event==="CASH_VARIANCE_POSTED").missingKeys.includes("CASH_VARIANCE_EXPENSE"));
 assert.ok(eventReview.find(row=>row.event==="INVENTORY_ISSUE_VALUED").missingKeys.includes("COST_OF_SALES"));
-assert.equal(buildSycebnlPostingEventReviewCsv().trimEnd().split("\r\n").length,eventReview.length+1);
+const {POSTING_EVENTS}=load("@/lib/enterprise/accounting/constants");
+assert.deepEqual(coreReview.eventsWithoutDeclaredKeys,POSTING_EVENTS.filter(event=>!eventReview.some(row=>row.event===event)));
+assert.equal(new Set([...eventReview.map(row=>row.event),...coreReview.eventsWithoutDeclaredKeys]).size,new Set([...POSTING_EVENTS,...eventReview.map(row=>row.event)]).size);
+assert.equal(buildSycebnlPostingEventReviewCsv().trimEnd().split("\r\n").length,eventReview.length+coreReview.eventsWithoutDeclaredKeys.length+1);
+assert.ok(buildSycebnlPostingEventReviewCsv().includes('"NOT_ASSESSED",false')||buildSycebnlPostingEventReviewCsv().includes('"NOT_ASSESSED","false","false"'));
 console.log("SYCEBNL canonical posting dependencies review: OK");

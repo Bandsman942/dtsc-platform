@@ -2,6 +2,7 @@
 import {getSycebnlReferenceAccount, listSycebnlReferenceAccounts, SYCEBNL_REFERENCE_METADATA} from "@/lib/enterprise/accounting/sycebnl-reference";
 import {getSemanticAccountDefinition,listRequiredPostingSemanticKeys,SEMANTIC_ACCOUNT_REGISTRY} from "@/lib/enterprise/accounting/semantic-account-registry";
 import {listSycebnlGuideMappingReview} from "@/lib/enterprise/accounting/sycebnl-mapping-review";
+import {POSTING_EVENTS} from "@/lib/enterprise/accounting/constants";
 import type {ACCOUNT_TYPES,ACCOUNT_SUBTYPES} from "@/lib/enterprise/accounting/constants";
 
 type Candidate = {key:string;code:string;type:typeof ACCOUNT_TYPES[number];subtype?:typeof ACCOUNT_SUBTYPES[number];normalBalance:"DEBIT"|"CREDIT";labelEn:string;scope:"GENERAL"|"CONTEXT_REQUIRED"};
@@ -60,7 +61,8 @@ export function getSycebnlMappingReviewSummary(){
  const core=listSycebnlCoreMappingCandidates(),guide=listSycebnlGuideMappingReview();
  const required=listRequiredPostingSemanticKeys(),covered=new Set(core.map(row=>row.key));
  const eventReview=listSycebnlPostingEventMappingReview(covered);
- return {core,guide,eventReview,requiredCount:required.length,candidateRequiredCount:required.filter(key=>covered.has(key)).length,
+ const eventsWithoutDeclaredKeys=POSTING_EVENTS.filter(event=>!eventReview.some(row=>row.event===event));
+ return {core,guide,eventReview,eventsWithoutDeclaredKeys,requiredCount:required.length,candidateRequiredCount:required.filter(key=>covered.has(key)).length,
   missingRequiredKeys:required.filter(key=>!covered.has(key)),approvedCount:0,postable:false as const};
 }
 // The registry enumerates semantic dependencies, not all runtime builder branches.
@@ -80,8 +82,8 @@ function listSycebnlPostingEventMappingReview(covered:ReadonlySet<string>){
  });
 }
 export function buildSycebnlPostingEventReviewCsv(){
- const rows=getSycebnlMappingReviewSummary().eventReview;
- return "\uFEFF"+[["event","registry_keys","missing_proposals","all_listed_keys_proposed","qualified","postable"],...rows.map(row=>[row.event,row.requiredKeys.join("|"),row.missingKeys.join("|"),row.allListedKeysProposed,row.qualified,row.postable])].map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n";
+ const {eventReview:rows,eventsWithoutDeclaredKeys}=getSycebnlMappingReviewSummary();
+ return "\uFEFF"+[["event","registry_keys","missing_proposals","all_listed_keys_proposed","qualified","postable"],...rows.map(row=>[row.event,row.requiredKeys.join("|"),row.missingKeys.join("|"),row.allListedKeysProposed,row.qualified,row.postable]),...eventsWithoutDeclaredKeys.map(event=>[event,"","","NOT_ASSESSED",false,false])].map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n";
 }
 function csvCell(value:unknown){
  const raw=String(value??"");

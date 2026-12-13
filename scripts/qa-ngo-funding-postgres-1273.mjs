@@ -658,6 +658,7 @@ try {
   assert.deepEqual(outputReport.byKind,indicators.byKind);
   assert.ok(projectOutputCsv(outputReport,"fr").includes('"Suivi";"0";"1";"0"'));
   assert.ok(projectOutputCsv(outputReport,"en").includes('"Follow-up";"0";"1";"0"'));
+  assert.ok(projectOutputCsv(outputReport,"en").includes('"Verified share of non-voided interventions (%)";"100.00"'));
   assert.ok(!projectOutputCsv(outputReport,"fr").includes(fieldEnrollment.id));
   const programView=(org=a,id=program.id,period={periodStart:occurredOn,periodEnd:occurredOn})=>tx(t=>getProgramOutputSummary(t,org,user.id,id,period));
   const aggregate=await programView();assert.equal(aggregate.projectCount,2);assert.equal(aggregate.archivedProjectCount,0);
