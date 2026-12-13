@@ -9,7 +9,6 @@ const adminPassword = process.env.E2E_ADMIN_PASSWORD || "E2eAdmin2026!";
 const customerId = "e2e-baseline-business-party";
 const assetId = "e2e-gaming-asset-645";
 const stationId = "e2e-gaming-station-645";
-let adminUserId = "";
 let page;
 let context;
 
@@ -47,7 +46,6 @@ async function enableModule(moduleCode, index) {
 async function configureGamingTenant() {
   const admin = await prisma.user.findUnique({ where: { email: adminEmail } });
   if (!admin) throw new Error("Issue #645 OWNER_E2E requires the canonical ERP authenticated seed.");
-  adminUserId = admin.id;
 
   await prisma.organization.update({
     where: { id: organizationId },
@@ -220,5 +218,38 @@ test.describe.serial("Issue #645 Gaming OWNER_E2E", () => {
     await expectResponsiveModule("/enterprise-modules/GAMING_DASHBOARD");
     await expectResponsiveModule("/enterprise-modules/GAMING_TOURNAMENTS");
     await expectResponsiveModule("/enterprise-modules/GAMING_REPORTS");
+  });
+
+  test("#1275 adaptive dashboard projects real Gaming data in the active sector", async () => {
+    const info = test.info();
+    const scope = `organization:${organizationId}`;
+    const urlFor = (widget) => `${baseUrl}/api/account/preferences?${new URLSearchParams({ widget, scope, period: "today" })}`;
+    const source = await context.request.get(urlFor("gaming"));
+    expect(source.status()).toBe(200);
+    const result = await source.json();
+    expect(result.state).toBe("ready");
+    expect(result.metrics.find(({ key }) => key === "gamingStations")?.value).toBeGreaterThanOrEqual(1);
+    expect((await context.request.get(urlFor("pos"))).status()).toBe(403);
+    await page.goto(`${baseUrl}/dashboard`);
+    const card = page.locator('[data-dashboard-widget="gaming"]');
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toHaveAttribute("aria-busy", "false");
+    await expect(page.locator('[data-dashboard-widget="pos"]')).toHaveCount(0);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 920 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: info.outputPath(`1275-gaming-${width}.png`), animations: "disabled" });
+    }
+    const account = await prisma.user.findUniqueOrThrow({ where: { email: adminEmail }, select: { id: true, locale: true } });
+    try {
+      await prisma.user.update({ where: { id: account.id }, data: { locale: "en" } });
+      await page.reload();
+      await expect(page.getByRole("button", { name: "Customize", exact: true })).toBeVisible();
+      await expect(card).toBeVisible();
+      await page.screenshot({ path: info.outputPath("1275-gaming-en-1440.png"), animations: "disabled" });
+    } finally {
+      await prisma.user.update({ where: { id: account.id }, data: { locale: account.locale } });
+    }
   });
 });

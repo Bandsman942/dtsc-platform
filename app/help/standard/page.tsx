@@ -6,6 +6,7 @@ import { BusinessList, BusinessListItem } from "@/components/workspace/business-
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { requireUser } from "@/lib/auth";
 import { getStandardPersonalWorkspaceGuide, STANDARD_PERSONAL_WORKSPACE_GUIDES } from "@/lib/account/standard-guides";
+import { getDashboardCopy } from "@/lib/dashboard/i18n";
 
 export default async function StandardHelpPage({
   searchParams,
@@ -14,19 +15,20 @@ export default async function StandardHelpPage({
 }) {
   const user = await requireUser();
   const params = await searchParams;
-  const guide = getStandardPersonalWorkspaceGuide(params?.guide);
+  const guide = getStandardPersonalWorkspaceGuide(params?.guide, user.locale);
+  const dashboard = guide?.slug === "dashboard" ? getDashboardCopy(user.locale) : null;
 
   return (
     <AppShell user={user}>
       <ModuleWorkspace>
         <ModuleHeader
-          eyebrow="Aide DTSC"
+          eyebrow={dashboard?.guideHelp || "Aide DTSC"}
           title={guide?.title || "Guides de l’espace personnel"}
-          count={guide ? "Guide fonctionnel" : `${Object.keys(STANDARD_PERSONAL_WORKSPACE_GUIDES).length} guides`}
+          count={guide ? dashboard?.guideType || "Guide fonctionnel" : `${Object.keys(STANDARD_PERSONAL_WORKSPACE_GUIDES).length} guides`}
           description={guide?.summary || "Ces guides décrivent uniquement les fonctions réellement disponibles dans l’espace personnel, le compte et les services SaaS associés."}
           secondaryActions={guide ? (
             <Button asChild variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-              <Link href="/help/standard">Tous les guides</Link>
+              <Link href="/help/standard">{dashboard?.guideIndex || "Tous les guides"}</Link>
             </Button>
           ) : undefined}
         />
@@ -34,7 +36,7 @@ export default async function StandardHelpPage({
           {guide ? (
             <div className="min-w-0 space-y-5">
               {guide.sections.map((section, index) => (
-                <ModuleSection key={section.title} title={`${index + 1}. ${section.title}`} description="Procédure utilisateur">
+                <ModuleSection key={section.title} title={`${index + 1}. ${section.title}`} description={dashboard?.guideProcedure || "Procédure utilisateur"}>
                   <ol className="space-y-3">
                     {section.steps.map((step, stepIndex) => (
                       <li key={step} className="flex min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page/40 p-4 text-sm leading-7 text-dtsc-muted">

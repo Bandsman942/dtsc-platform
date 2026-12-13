@@ -9,7 +9,10 @@ assert.equal((source.match(/density = "comfortable"/g) || []).length, 4, "All fo
 assert.match(source, /data-workspace-toolbar\s+data-workspace-density=\{density\}/, "Toolbar density must be observable");
 assert.match(source, /density === "compact" \? "p-2\.5 sm:p-3" : "p-3\.5 sm:p-4"/, "Toolbar must preserve comfortable spacing");
 assert.match(source, /density === "compact" \? "gap-2 px-3 py-3 sm:px-4 sm:py-3" : "gap-4 px-4 py-4 sm:px-5 sm:py-5"/, "Section must preserve comfortable spacing");
-assert.equal((source.match(/data-workspace-density=\{density\}/g) || []).length, 5, "Workspace, content, toolbar and two section states must expose density");
+assert.equal((source.match(/data-workspace-density=\{density\}/g) || []).length, 6, "Workspace, content, toolbar and three section presentations must expose density");
+assert.match(source, /data-workspace-section\s+data-workspace-density=\{density\}\s+data-workspace-section-inline/, "Inline sections must expose the selected density");
+assert.match(source, /data-workspace-section\s+data-workspace-density=\{density\}\s+data-workspace-section-open="true"/, "Opened sections must expose the selected density");
+assert.match(source, /data-workspace-section\s+data-workspace-density=\{density\}\s+data-workspace-section-open="false"/, "Collapsed sections must expose the selected density");
 assert.match(source, /min-h-11 w-full min-w-0 max-w-full/, "Collapsed section remains touch-accessible");
 assert.equal((finance.match(/<ModuleSection density="compact"/g) || []).length, 3, "Finance section cards must opt in explicitly");
 assert.match(source, /role="dialog"\s+aria-modal="true"/, "Full-screen section must stay accessible");

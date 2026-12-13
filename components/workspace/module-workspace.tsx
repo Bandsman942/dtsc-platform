@@ -197,6 +197,7 @@ export function ModuleSection({
   className,
   defaultOpen = false,
   density = "comfortable",
+  presentation = "workspace",
 }: {
   id?: string;
   title: ReactNode;
@@ -207,6 +208,7 @@ export function ModuleSection({
   className?: string;
   defaultOpen?: boolean;
   density?: ModuleWorkspaceDensity;
+  presentation?: "workspace" | "inline";
 }) {
   const locale = useAppLocale();
   const copy = getExperienceCopy(locale).workspace;
@@ -216,7 +218,7 @@ export function ModuleSection({
   const openerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || presentation !== "workspace") return;
     const syncFromHash = () => {
       const target = decodeURIComponent(window.location.hash.replace(/^#/, ""));
       if (target === id) setOpen(true);
@@ -224,10 +226,10 @@ export function ModuleSection({
     syncFromHash();
     window.addEventListener("hashchange", syncFromHash);
     return () => window.removeEventListener("hashchange", syncFromHash);
-  }, [id]);
+  }, [id, presentation]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || presentation !== "workspace") return;
     const openerHandle = openerRef;
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
@@ -262,7 +264,7 @@ export function ModuleSection({
         if (target?.isConnected) target.focus({ preventScroll: true });
       });
     };
-  }, [id, open]);
+  }, [id, open, presentation]);
 
   function openWorkspace() {
     setOpen(true);
@@ -274,6 +276,29 @@ export function ModuleSection({
     if (id && decodeURIComponent(window.location.hash.replace(/^#/, "")) === id) {
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
     }
+  }
+
+  if (presentation === "inline") {
+    return (
+      <section
+        id={id}
+        data-workspace-section
+        data-workspace-density={density}
+        data-workspace-section-inline
+        aria-labelledby={titleId}
+        className={cn("w-full min-w-0 max-w-full scroll-mt-24 rounded-2xl border border-dtsc-border bg-dtsc-surface/72 p-3 sm:p-4", className)}
+      >
+        <div data-workspace-section-header className="mb-3 flex min-w-0 flex-wrap items-start justify-between gap-2 border-l-[3px] border-cyan-500 pl-3.5">
+          <div className="min-w-0">
+            <h2 id={titleId} className="min-w-0 break-words text-lg font-black tracking-[-0.015em] text-dtsc-ink">{title}</h2>
+            {description ? <div className="mt-1 break-words text-sm text-dtsc-muted">{description}</div> : null}
+          </div>
+          {count !== undefined ? <span className="shrink-0 rounded-full bg-dtsc-soft px-2 py-0.5 text-xs font-black text-dtsc-blue">{count}</span> : null}
+          {action ? <div data-responsive-actions>{action}</div> : null}
+        </div>
+        <div data-workspace-section-body className="w-full min-w-0 max-w-full">{children}</div>
+      </section>
+    );
   }
 
   if (open) {

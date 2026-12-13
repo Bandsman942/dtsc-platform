@@ -1,3 +1,8 @@
+## 2026-12-12 - v1.30.0 - Tableau de bord adaptatif (#1275)
+
+- Première composition Design 2.0 avec indicateurs métier, accès par module, filtres temporels, file de travail, agenda et disposition persistée par compte et espace. Voir [le contrat et la recette](ADAPTIVE_DASHBOARD_DESIGN_2.md).
+- Aperçus des réunions et conversations, nouveaux indicateurs RH et santé, flux des paiements par devise et marge brute comptabilisée Retail.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 36 candidat)
 
 - Reprise autorisée des revues exactes bloquées et clôture des circuits supplantés par le worker commun, reçus historiques préservés ; QA PostgreSQL renforcée et contrats historiques #814/#863 adaptés sans supprimer les neuf parcours manuels. Certification requise.

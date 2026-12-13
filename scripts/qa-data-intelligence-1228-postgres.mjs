@@ -293,8 +293,9 @@ async function verifyAssetRegisterAmounts(tenant, otherTenant, actor) {
       { id: otherTenant + "-foreign", organizationId: otherTenant, inServiceDate, code: "QA-ASSET-FOREIGN", originalCost: "100", currencyCode: "XAF", status: "ACTIVE" },
     ];
     await tx.enterpriseAsset.createMany({ data: records.map(({ id, code, organizationId }) => ({ id, organizationId, code, name: code, createdByUserId: actor })) });
-    await tx.enterpriseAssetAccountingProfile.createMany({ data: records.map(({ code: _code, id, ...row }) => ({
-      ...row, id: id + "-profile", assetId: id, capitalizationSourceType: "OPERATIONAL_ASSET", usefulLifeMonths: 12,
+    await tx.enterpriseAssetAccountingProfile.createMany({ data: records.map(({ id, organizationId, inServiceDate, originalCost, currencyCode, status }) => ({
+      organizationId, inServiceDate, originalCost, currencyCode, status,
+      id: id + "-profile", assetId: id, capitalizationSourceType: "OPERATIONAL_ASSET", usefulLifeMonths: 12,
       assetAccountId: "qa-cost", accumulatedDepreciationAccountId: "qa-accumulated", depreciationExpenseAccountId: "qa-expense",
     })) });
     await tx.enterpriseJournalEntry.createMany({ data: records.filter(row => row.organizationId === tenant && row.status === "ACTIVE").map(row => ({
@@ -944,11 +945,16 @@ async function verifyCashAnalytics(tenant, otherTenant, actor) {
     assert.equal(mobileDashboard.metrics.find(row => row.currencyCode === "USD").count, 1);
     assert.ok(mobileDashboard.items.every(row => !("customerPhone" in row) && row.customerPhoneMasked === "2438••••567"));
     assert.ok(mobileDashboard.items.every(row => !row.number.includes("OTHER-SHOP") && !row.number.includes("OTHER-TENANT")));
+    const aggregateOnly = await readMobileMoneyDashboardOperations(tx, { ...dashboardRange, includeItems: false });
+    assert.deepEqual(aggregateOnly.items, []);
+    assert.deepEqual(aggregateOnly.metrics, mobileDashboard.metrics);
+    assert.equal(aggregateOnly.providers.reduce((sum, provider) => sum + provider.count, 0), 58);
     assert.equal(maskMobileMoneyHistoryPhone("1234567"), "••••");
     cashFixture.dashboardSites = [];
     const noSites = await readMobileMoneyDashboardOperations(tx, dashboardRange);
     assert.deepEqual(noSites.items, []);
     assert.deepEqual(noSites.metrics, []);
+    assert.deepEqual(noSites.providers, []);
     cashFixture.dashboardSites = null;
     const globalDashboard = await readMobileMoneyDashboardOperations(tx, dashboardRange);
     assert.equal(globalDashboard.items.length, 60);

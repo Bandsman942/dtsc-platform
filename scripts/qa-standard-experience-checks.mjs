@@ -21,9 +21,11 @@ const standardPages = [
 
 for (const page of standardPages) {
   const content = read(page);
+  const dashboardBody = page === "app/dashboard/page.tsx" && content.includes("<AdaptiveDashboard")
+    ? read("components/dashboard/adaptive-dashboard.tsx") : "";
   expect(content.includes("ModuleWorkspace"), `${page}: ModuleWorkspace absent`);
   expect(content.includes("ModuleHeader"), `${page}: ModuleHeader absent`);
-  expect(content.includes("ModuleContent"), `${page}: ModuleContent absent`);
+  expect(content.includes("ModuleContent") || dashboardBody.includes("<ModuleContent"), `${page}: ModuleContent absent`);
   expect(content.includes("ModuleSection"), `${page}: ModuleSection absent`);
 }
 

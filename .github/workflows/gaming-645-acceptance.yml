@@ -151,6 +151,14 @@ jobs:
         run: |
           set -o pipefail
           pnpm exec playwright test tests/e2e/issue-645-gaming-owner.spec.mjs --workers=1 2>&1 | tee /tmp/dtsc-gaming-645-browser-playwright.log
+      - name: Preserve adaptive dashboard Gaming screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: adaptive-dashboard-gaming-1275-${{ github.event.pull_request.head.sha || github.sha }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: test-results/**/1275-gaming-*.png
       - name: Gaming DTSC AI Tool Gateway acceptance
         shell: bash
         env:

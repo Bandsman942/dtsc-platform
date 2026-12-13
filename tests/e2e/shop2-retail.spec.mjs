@@ -763,6 +763,36 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       expect(scoped.response.status(), JSON.stringify(scoped.body)).toBe(200);
       expect(scoped.body.items.every((row) => row.siteId === secondarySite.id)).toBe(true);
       expect(scoped.body.items.some((row) => row.invoice.id === primaryInvoice.body.invoice.id)).toBe(false);
+      const dashboardProjection = `/api/account/preferences?${new URLSearchParams({
+        widget: "pos", scope: `organization:${organizationId}`, period: "today",
+      })}`;
+      const dashboardOwn = await apiGet(page, dashboardProjection + "&site=" + encodeURIComponent(secondarySite.id));
+      expect(dashboardOwn.response.status()).toBe(200);
+      expect(["ready", "empty"]).toContain(dashboardOwn.body.state);
+      const dashboardForeign = await apiGet(page, dashboardProjection + "&site=" + encodeURIComponent(primarySite.siteId));
+      expect(dashboardForeign.response.status()).toBe(403);
+      expect(dashboardForeign.body.metrics).toEqual([]);
+      await page.setViewportSize({ width: 390, height: 920 });
+      await page.goto(`${baseUrl}/dashboard`);
+      const dashboardLocation = page.getByRole("combobox", { name: /boutique pour les ventes|sales location/i });
+      const dashboardPos = page.locator('[data-dashboard-widget="pos"]');
+      await expect(dashboardLocation.locator("option")).toHaveCount(2);
+      await expect(dashboardLocation.locator("option").last()).toHaveAttribute("value", secondarySite.id);
+      await dashboardLocation.selectOption(secondarySite.id);
+      const customizeDashboard = page.getByRole("button", { name: /personnaliser|customize/i });
+      await customizeDashboard.click();
+      const dashboardLayout = page.getByRole("dialog", { name: /personnaliser|customize/i });
+      await dashboardLayout.getByRole("combobox", { name: /boutique pour les ventes|sales location/i }).selectOption(secondarySite.id);
+      await dashboardLayout.getByRole("button", { name: /^(enregistrer|save)$/i }).click();
+      await expect(dashboardLayout).toBeHidden();
+      await page.reload();
+      await expect(dashboardLocation).toHaveValue(secondarySite.id);
+      await dashboardPos.scrollIntoViewIfNeeded();
+      await expect(dashboardPos).toHaveAttribute("aria-busy", "false");
+      const viewportFits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+      expect(viewportFits).toBe(true);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: test.info().outputPath("1275-retail-site-staff-390.png"), animations: "disabled" });
       const forbiddenFilteredList = await apiGet(page, endpoint + "?siteId=" + primarySite.siteId);
       expect(forbiddenFilteredList.response.status()).toBe(403);
       const forbiddenPaymentRead = await apiGet(page, endpoint + "/" + primaryInvoice.body.invoice.id + "/payments");
@@ -838,6 +868,31 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       expect(scopedAvailable.body.items[0].quantityOnHandExact).toBe("3");
       expect(scopedAvailable.body.items[0].quantityAvailable).toBe(0);
       expect(scopedAvailable.body.items[0].balances.every(row=>row.warehouseId===secondaryWarehouse.id)).toBe(true);
+      const dashboardInventory = await apiGet(page, dashboardProjection.replace("widget=pos", "widget=stock"));
+      expect(dashboardInventory.response.status()).toBe(200);
+      expect(dashboardInventory.body.metrics.find((metric) => metric.key === "itemsAtStockMinimum")?.value).toBeGreaterThanOrEqual(1);
+      const authorizedWarehouse = await apiGet(page, dashboardProjection.replace("widget=pos", "widget=stock") + "&warehouse=" + encodeURIComponent(secondaryWarehouse.id));
+      expect(authorizedWarehouse.response.status()).toBe(200);
+      const forbiddenWarehouseDashboard = await apiGet(page, dashboardProjection.replace("widget=pos", "widget=stock") + "&warehouse=" + encodeURIComponent(fixture.warehouseId));
+      expect(forbiddenWarehouseDashboard.response.status()).toBe(403);
+      const foreignLotDetail = await apiGet(page, scopedLotsPath + "?lotId=" + encodeURIComponent(lotA.id));
+      expect(foreignLotDetail.response.status()).toBe(200);
+      expect(foreignLotDetail.body.items).toEqual([]);
+      await page.goto(`${baseUrl}/dashboard?action=expiry&actionPage=1#dashboard-actions`);
+      const alertQueue = page.locator("#dashboard-actions");
+      const selectedLot = alertQueue.locator(`a[href="/enterprise-modules/INVENTORY_LOGISTICS?lotId=${lotB.id}"]`);
+      await expect(alertQueue.locator(`a[href="/enterprise-modules/INVENTORY_LOGISTICS?lotId=${lotA.id}"]`)).toHaveCount(0);
+      await expect(selectedLot).toBeVisible();
+      const selectedLotResponse = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === scopedLotsPath && url.searchParams.get("lotId") === lotB.id;
+      });
+      await selectedLot.click();
+      const lotResponse = await selectedLotResponse;
+      expect(lotResponse.ok()).toBeTruthy();
+      expect((await lotResponse.json()).items.map(({ id }) => id)).toEqual([lotB.id]);
+      await expect(page.getByRole("article").getByText(`${scopeProduct.name} · ${lotB.lotNumber}`, { exact: true })).toBeVisible();
+      await page.goto(`${baseUrl}/dashboard`);
       const forbiddenLotUpdate=await apiJson(await page.context().request.patch(scopedLotsPath,{data:{id:lotA.id,revision:lotA.revision,status:"QUARANTINED",qualityReason:"Forbidden cross-site quality mutation"},headers:{origin:baseUrl,referer:baseUrl+"/enterprise-modules/INVENTORY_LOGISTICS"}}));
       expect(forbiddenLotUpdate.response.status()).toBe(403);
 
@@ -946,6 +1001,13 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       });
       const revokedList = await apiGet(page, endpoint);
       expect(revokedList.response.status(), JSON.stringify(revokedList.body)).toBe(403);
+      const revokedDashboard = await apiGet(page, dashboardProjection);
+      expect(revokedDashboard.response.status()).toBe(403);
+      expect(revokedDashboard.body.metrics).toEqual([]);
+      await page.reload();
+      await expect(customizeDashboard).toBeVisible();
+      await expect(dashboardPos).toHaveCount(0);
+      await expect(dashboardLocation).toHaveCount(0);
       const revokedReplay = await apiPost(page, endpoint, secondaryPayload);
       expect(revokedReplay.response.status(), "Revoked staff must not replay an earlier valid invoice key").toBe(403);
       const revokedCreate = await apiPost(page, endpoint, {

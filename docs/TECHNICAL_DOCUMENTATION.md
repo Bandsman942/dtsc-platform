@@ -1,3 +1,5 @@
+> **Tableau de bord adaptatif (#1275)** - Le registre des widgets, les projections serveur par domaine, l'agenda et la collaboration, la persistance, les contrôles RBAC, la migration additive et le retour arrière sont décrits dans [le contrat Design 2.0](ADAPTIVE_DASHBOARD_DESIGN_2.md).
+
 > **#1270 — point 29 candidat** : passerelle IA contextuelle contrôlée dans l'entreprise active, demandes explicites sans envoi automatique et Studio privé existant ; revalidation média au retour/reconnexion, correction du fixture d'invitation. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
 
 > **#1270 — point 28 candidat** : contexte IA par lien de réunion exact et documents liés sur demande avec ACL distincte ; lecture seule, pas de notes privées ou fichiers. Voir `docs/MEETINGS_COLLABORATION_1270.md`.

@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { canAccessEnterpriseModule, ENTERPRISE_MANAGER_ROLES, requireEnterpriseMembership } from "@/lib/enterprise-sector-templates";
 import { getHealthStaffMedicalPermissions } from "@/lib/health-staff-access";
 import type { SessionPayload } from "@/lib/session";
@@ -25,4 +26,20 @@ export async function getHealthQualityAccess({ session, organizationId, action }
     canValidateActions: has("health.quality.validate_corrective_actions"),
     canViewReports: has("health.quality.view_reports"),
   };
+}
+
+export function healthQualityIncidentVisibilityWhere(
+  organizationId: string,
+  userId: string,
+  access: { canViewAll: boolean; canViewConfidential: boolean },
+): Prisma.HealthQualityIncidentWhereInput {
+  const related = [{ reportedById: userId }, { assignedToId: userId }];
+  const scope: Prisma.HealthQualityIncidentWhereInput[] = [];
+  if (!access.canViewAll) {
+    scope.push({ OR: [...related, { createdById: userId }, { correctiveActions: { some: { responsibleUserId: userId } } }] });
+  }
+  if (!access.canViewConfidential) {
+    scope.push({ OR: [{ confidentialityIncident: false, restrictedAccess: false }, ...related] });
+  }
+  return { organizationId, AND: scope };
 }
