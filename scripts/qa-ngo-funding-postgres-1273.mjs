@@ -1465,6 +1465,7 @@ try {
   // Exercise real posted ledger data in a transaction that is always rolled back.
   const rollback=new Error("ROLLBACK_LEDGER_REVIEW_FIXTURE");
   await assert.rejects(tx(async t=>{
+   const migrationReviewer=await t.user.create({data:{name:"Migration review fixture",email:"migration-review-"+seed+"@example.test",passwordHash:"disabled-test-fixture"}});
    const fy=await t.enterpriseFiscalYear.create({data:{organizationId:a,code:"REVIEW-"+seed,startDate:new Date("2026-01-01"),endDate:new Date("2026-12-31"),createdByUserId:user.id}});
    const fp=await t.enterpriseFiscalPeriod.create({data:{organizationId:a,fiscalYearId:fy.id,code:"REVIEW-"+seed,startDate:fy.startDate,endDate:fy.endDate,createdByUserId:user.id}});
    const journal=await t.enterpriseJournal.create({data:{organizationId:a,code:"REVIEW-"+seed,nameFr:"Revue",nameEn:"Review",journalType:"GENERAL",createdByUserId:user.id}});
@@ -1494,19 +1495,31 @@ try {
    const decision={action:"DECIDE_SYCEBNL_MIGRATION_REVIEW",id:dossier.id,revision:1,decision:"REVIEWED",reason:"Independent preparation review"};
    assert.equal((await listSycebnlMigrationReviews(t,a,user.id,review.dateFrom,review.dateTo,1)).items[0].canDecide,false);
    await assert.rejects(decideSycebnlMigrationReview(t,a,user.id,decision),code("SYCEBNL_MIGRATION_SELF_REVIEW_FORBIDDEN"));
-   await assert.rejects(getSycebnlMigrationReview(t,b,stockReviewer.id,dossier.id),code("SYCEBNL_MIGRATION_REVIEW_NOT_FOUND"));
-   assert.equal((await getSycebnlMigrationReview(t,a,stockReviewer.id,dossier.id)).stale,false);
+   await assert.rejects(getSycebnlMigrationReview(t,b,migrationReviewer.id,dossier.id),code("SYCEBNL_MIGRATION_REVIEW_NOT_FOUND"));
+   assert.equal((await getSycebnlMigrationReview(t,a,migrationReviewer.id,dossier.id)).stale,false);
    const second=await submitSycebnlMigrationReview(t,a,user.id,migrationInput);
-   const decided=await decideSycebnlMigrationReview(t,a,stockReviewer.id,decision);
+   const decided=await decideSycebnlMigrationReview(t,a,migrationReviewer.id,decision);
    assert.equal(decided.status,"REVIEWED");assert.equal(decided.postable,false);
-   await assert.rejects(decideSycebnlMigrationReview(t,a,stockReviewer.id,decision),code("SYCEBNL_MIGRATION_REVIEW_CONFLICT"));
+   const {getSycebnlCashFlowEvidence}=load("@/lib/enterprise/accounting/sycebnl-cash-flow-evidence");
+   const {buildAssociationCashFlowReview}=load("@/lib/enterprise/accounting/sycebnl-association-cash-flow-review");
+   const evidence=await getSycebnlCashFlowEvidence(t,a,migrationReviewer.id,dossier.id);
+   assert.equal(evidence.entries.length,3);
+   assert.deepEqual(evidence.positions.find(p=>p.currency==="USD"),{currency:"USD",opening:"10.000000",debit:"20.000000",credit:"20.000000",closing:"10.000000"});
+   const choices=evidence.entries.map(row=>({entryId:row.id,code:row.credit==="0.000000"?"FA":"FH",reason:"Fixture evidence classification"}));
+   const cash=buildAssociationCashFlowReview(evidence,choices);
+   assert.equal(cash.currencies.find(row=>row.currency==="USD").totals.ZG,"10.000000");
+   assert.equal(cash.currencies.find(row=>row.currency==="USD").reviewComplete,true);
+   assert.equal(cash.currencies.find(row=>row.currency==="CDF").totals.ZG,"50.000000");
+   await assert.rejects(getSycebnlCashFlowEvidence(t,b,migrationReviewer.id,dossier.id),code("SYCEBNL_MIGRATION_REVIEW_NOT_FOUND"));
+   await assert.rejects(decideSycebnlMigrationReview(t,a,migrationReviewer.id,decision),code("SYCEBNL_MIGRATION_REVIEW_CONFLICT"));
    const yearEnd=await add("5","2026-02-20","USD","7","REVERSED",null,"YEAR_END_CLOSED");
    await add("5R","2026-02-21","USD","7","POSTED",yearEnd.id);
    await add("6","2026-02-22","USD","3","POSTED",null,"OPENING_BALANCE_POSTED");
    const withExcluded=await getSycebnlLedgerReview(t,a,"2026-02-01","2026-02-28");
-   assert.equal((await getSycebnlMigrationReview(t,a,stockReviewer.id,second.id)).stale,true);
-   await assert.rejects(decideSycebnlMigrationReview(t,a,stockReviewer.id,{...decision,id:second.id}),code("SYCEBNL_MIGRATION_SOURCE_CHANGED"));
-   assert.equal((await decideSycebnlMigrationReview(t,a,stockReviewer.id,{...decision,id:second.id,decision:"RETURNED"})).status,"RETURNED");
+   assert.equal((await getSycebnlMigrationReview(t,a,migrationReviewer.id,second.id)).stale,true);
+   await assert.rejects(getSycebnlCashFlowEvidence(t,a,migrationReviewer.id,dossier.id),code("SYCEBNL_MIGRATION_SOURCE_CHANGED"));
+   await assert.rejects(decideSycebnlMigrationReview(t,a,migrationReviewer.id,{...decision,id:second.id}),code("SYCEBNL_MIGRATION_SOURCE_CHANGED"));
+   assert.equal((await decideSycebnlMigrationReview(t,a,migrationReviewer.id,{...decision,id:second.id,decision:"RETURNED"})).status,"RETURNED");
    const withExcludedBank=withExcluded.rows.find(row=>row.accountId===ledger.id&&row.currency==="USD");
    assert.equal(withExcludedBank.debit,"30.000000");assert.equal(withExcludedBank.credit,"27.000000");
    assert.equal(withExcludedBank.resultDebit,"20.000000");assert.equal(withExcludedBank.resultCredit,"20.000000");

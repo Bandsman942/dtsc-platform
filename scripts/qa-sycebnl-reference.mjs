@@ -224,3 +224,20 @@ assert.equal(cdfBalance.unclosedResult,"10.000001");assert.equal(cdfBalance.diff
 const partialBalance=buildAssociationBalanceReview(buildSycebnlReclassificationPreview({...input,rows:balanceRows,choices:balanceChoices.slice(1)})).currencies.find(row=>row.currency==="USD").closing;
 assert.equal(partialBalance.unresolved.length,1);assert.equal(partialBalance.unresolvedBalance,"100.000000");assert.equal(partialBalance.reconciliationDifference,"0.000000");assert.equal(partialBalance.balancedMapped,false);
 console.log("SYCEBNL association balance correspondence review: OK");
+
+const {buildAssociationCashFlowReview,ASSOCIATION_CASH_FLOW_ROWS}=load("@/lib/enterprise/accounting/sycebnl-association-cash-flow-review");
+assert.equal(ASSOCIATION_CASH_FLOW_ROWS.length,17);
+const cashEvidence={reviewId:"fixture",sourceFingerprint:"fixture",dateFrom:"2026-01-01",dateTo:"2026-12-31",positions:[{currency:"USD",opening:"10.000000",debit:"105.000000",credit:"35.000000",closing:"80.000000"}],entries:[
+ {id:"receipt",number:"1",date:"2026-01-02",currency:"USD",debit:"100.000000",credit:"0.000000",nonActivity:false,postingEvent:null,reversalOfEntryId:null},
+ {id:"expense",number:"2",date:"2026-01-03",currency:"USD",debit:"0.000000",credit:"30.000000",nonActivity:false,postingEvent:null,reversalOfEntryId:null},
+ {id:"transfer",number:"3",date:"2026-01-04",currency:"USD",debit:"5.000000",credit:"5.000000",nonActivity:false,postingEvent:null,reversalOfEntryId:null}
+]};
+const cashChoices=[{entryId:"receipt",code:"FB",reason:"Grant proof"},{entryId:"expense",code:"FF",reason:"Supplier proof"},{entryId:"transfer",code:"INTERNAL_TRANSFER",reason:"Transfer proof"}];
+const completeCash=buildAssociationCashFlowReview(cashEvidence,cashChoices).currencies[0];
+assert.equal(completeCash.totals.ZB,"70.000000");assert.equal(completeCash.totals.ZG,"80.000000");assert.equal(completeCash.reviewComplete,true);assert.equal(completeCash.transferGross,"5.000000");
+const partialCash=buildAssociationCashFlowReview(cashEvidence,cashChoices.slice(0,2)).currencies[0];
+assert.equal(partialCash.unresolvedCount,1);assert.equal(partialCash.reviewComplete,false);assert.equal(partialCash.reconciliationDifference,"0.000000");
+assert.equal(buildAssociationCashFlowReview(cashEvidence,[{...cashChoices[0],code:"FF"}]).currencies[0].unresolvedCount,3);
+const excludedCash=buildAssociationCashFlowReview({...cashEvidence,entries:cashEvidence.entries.map(row=>({...row,nonActivity:row.id==="receipt"}))},cashChoices).currencies[0];
+assert.equal(excludedCash.nonActivityNet,"100.000000");assert.equal(excludedCash.reviewComplete,false);assert.equal(excludedCash.reconciliationDifference,"0.000000");
+console.log("SYCEBNL association direct cash flow review: OK");

@@ -1,3 +1,4 @@
+import {getSycebnlCashFlowEvidence} from "@/lib/enterprise/accounting/sycebnl-cash-flow-evidence";
 import {Prisma} from "@prisma/client";
 import {migrationReviewSubmitSchema,migrationReviewDecisionSchema,submitSycebnlMigrationReview,decideSycebnlMigrationReview,listSycebnlMigrationReviews,getSycebnlMigrationReview} from "@/lib/enterprise/accounting/sycebnl-migration-review";
 import { NextResponse } from "next/server";
@@ -35,6 +36,12 @@ export async function GET(req: Request, { params }: Params) {
       if(!auth.access.canManage)throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",403);
       const reviewId=url.searchParams.get("reviewId");
       if(reviewId&&reviewId.length>191)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
+      if(url.searchParams.get("cashFlow")==="1"){
+        if(!reviewId)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
+        const evidence=await prisma.$transaction(tx=>getSycebnlCashFlowEvidence(tx,organizationId,auth.session.userId,reviewId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+        await writeApiLog({request:req,statusCode:200,userId:auth.session.userId,startedAt,metadata:{organizationId,domain:"accounting-setup",action:"sycebnl-cash-flow-evidence",reviewId}});
+        return NextResponse.json(evidence,{headers:{"Cache-Control":"private, no-store"}});
+      }
       const result=await prisma.$transaction(tx=>reviewId?getSycebnlMigrationReview(tx,organizationId,auth.session.userId,reviewId):listSycebnlMigrationReviews(tx,organizationId,auth.session.userId,url.searchParams.get("dateFrom")??"",url.searchParams.get("dateTo")??"",Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1))),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
       await writeApiLog({request:req,statusCode:200,userId:auth.session.userId,startedAt,metadata:{organizationId,domain:"accounting-setup",action:"sycebnl-migration-review",reviewId}});
       return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
