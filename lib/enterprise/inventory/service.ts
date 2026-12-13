@@ -145,9 +145,24 @@ export async function applyStockMovementTx(
   tx: Prisma.TransactionClient,
   organizationId: string,
   actorUserId: string,
-  input: Omit<StockMovementInput, "movementType" | "quantity"> & {quantity: Prisma.Decimal.Value; movementType: StockMovementInput["movementType"] | "LOT_WRITE_OFF" | "SUPPLIER_RETURN_OUT" | "CUSTODY_RECOVERY_IN" | "NGO_DISTRIBUTION_OUT"},
-  internal?: { consumingRetailInvoiceId?: string; approvedLotWriteOffId?: string; quarantinedTransferReceiptId?: string; approvedSupplierReturnId?: string; approvedRecoveryAssessmentId?: string; ngoDistributionId?: string },
+  input: Omit<StockMovementInput, "movementType" | "quantity"> & {quantity: Prisma.Decimal.Value; movementType: StockMovementInput["movementType"] | "LOT_WRITE_OFF" | "SUPPLIER_RETURN_OUT" | "CUSTODY_RECOVERY_IN" | "NGO_DISTRIBUTION_OUT" | "NGO_IN_KIND_RECEIPT"},
+  internal?: { consumingRetailInvoiceId?: string; approvedLotWriteOffId?: string; quarantinedTransferReceiptId?: string; approvedSupplierReturnId?: string; approvedRecoveryAssessmentId?: string; ngoDistributionId?: string; ngoInKindReceiptId?: string },
 ) {
+  const inKind=input.movementType==="NGO_IN_KIND_RECEIPT";
+  if(!inKind&&(input.sourceEntityType==="EnterpriseNgoInKindReceipt"||input.idempotencyKey.startsWith("ngo-in-kind:")))throw new EnterpriseDomainError("NGO_IN_KIND_APPROVAL_REQUIRED",403);
+  if(inKind){
+    const id=internal?.ngoInKindReceiptId;
+    if(!id||input.sourceEntityType!=="EnterpriseNgoInKindReceipt"||input.sourceEntityId!==id||input.direction!=="IN"||input.idempotencyKey!==`ngo-in-kind:${id}`)throw new EnterpriseDomainError("NGO_IN_KIND_APPROVAL_REQUIRED",403);
+    const row=await tx.enterpriseNgoInKindReceipt.findFirst({where:{organizationId,id,status:"REQUESTED"},include:{inventoryItem:{include:{catalogItem:{select:{unitOfMeasureId:true}}}}}});
+    if(!row||row.createdByUserId===actorUserId||row.inventoryItemId!==input.inventoryItemId||row.warehouseId!==input.warehouseId||row.stockLotId!==(input.stockLotId||null)||row.storageLocationId!==(input.storageLocationId||null)||row.unitOfMeasureId!==row.inventoryItem.catalogItem.unitOfMeasureId||!row.quantity.eq(input.quantity))throw new EnterpriseDomainError("NGO_IN_KIND_APPROVAL_REQUIRED",403);
+    const [config,layers,events]=await Promise.all([
+      tx.enterpriseFinanceConfiguration.findUnique({where:{organizationId},select:{automaticPostingEnabled:true}}),
+      tx.enterpriseInventoryCostLayer.count({where:{organizationId,inventoryItemId:input.inventoryItemId}}),
+      tx.enterpriseInventoryAccountingEvent.count({where:{organizationId,inventoryItemId:input.inventoryItemId}}),
+    ]);
+    if(config?.automaticPostingEnabled||layers||events)throw new EnterpriseDomainError("NGO_DISTRIBUTION_VALUATION_REQUIRED",409);
+    await requireInventoryStockAuthorityTx(tx,organizationId,actorUserId,input.warehouseId);
+  }
   const distribution=input.movementType==="NGO_DISTRIBUTION_OUT";
   if(!distribution&&(input.sourceEntityType==="EnterpriseNgoDistribution"||input.idempotencyKey.startsWith("ngo-distribution:")))throw new EnterpriseDomainError("NGO_DISTRIBUTION_APPROVAL_REQUIRED",403);
   if(distribution){
@@ -213,7 +228,7 @@ export async function applyStockMovementTx(
     stockLot: stockLot ? { lotNumber: stockLot.lotNumber, recallReference: stockLot.recallReference } : null,
     movementType: input.movementType,
   });
-  if (inventoryItem.expiryTracking && stockLot?.expiryDate && ["SALE_FULFILLMENT", "RETURN_IN", "PRODUCTION_CONSUMPTION", "CUSTODY_RECOVERY_IN", "NGO_DISTRIBUTION_OUT"].includes(input.movementType)) {
+  if (inventoryItem.expiryTracking && stockLot?.expiryDate && ["SALE_FULFILLMENT", "RETURN_IN", "PRODUCTION_CONSUMPTION", "CUSTODY_RECOVERY_IN", "NGO_DISTRIBUTION_OUT", "NGO_IN_KIND_RECEIPT"].includes(input.movementType)) {
     const organization = await tx.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { timezone: true } });
     const components = new Intl.DateTimeFormat("en-CA", { timeZone: organization.timezone || "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
     const today = ["year", "month", "day"].map(type => components.find(part => part.type === type)?.value).join("-");

@@ -9,6 +9,7 @@ import { listProjectAllocationView, ngoProjectAllocationSchema, setProjectAlloca
 import {expenseAttributionSchema,listExpenseAttributions,setExpenseAttribution} from "@/lib/enterprise/ngo/expense-attributions";
 import { listBudgetAllocationView, ngoBudgetAllocationSchema, setBudgetAllocation } from "@/lib/enterprise/ngo/budget-funding-allocations";
 import {fundingAgreementSummary,fundingSummaryCsv,listBankCreditLinks,ngoBankCreditSchema,ngoBankCreditFilterSchema,setBankCreditLink} from "@/lib/enterprise/ngo/bank-credit-links";
+import {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,requestInKindReceipt,decideInKindReceipt} from "@/lib/enterprise/ngo/in-kind-receipts";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -37,6 +38,15 @@ export async function GET(req: Request, { params }: Params) {
   if (status && !["PLANNED", "CANCELLED"].includes(status)) return NextResponse.json({ error: "INVALID_STATUS" }, { status: 400, headers });
   try {
     const view = url.searchParams.get("view") || "";
+    if(view==="in-kind-receipts"||view==="in-kind-positions"){
+      const search=url.searchParams.get("search")?.trim()||"";
+      if(search.length>120)return NextResponse.json({error:"SEARCH_TOO_LONG"},{status:400,headers});
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-in-kind-read:${session.userId}:${organizationId}`),120,60000);
+      if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
+      const result=await prisma.$transaction(tx=>listInKindReceipts(tx,organizationId,session.userId,contractId,page,search,view==="in-kind-positions"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,contractId,domain:"ngo-in-kind-receipts"}})]);
+      return NextResponse.json(result,{headers});
+    }
     if(view==="funding-summary"){
       const limited=await rateLimit(getRateLimitKey(req,`ngo-funding-summary:${session.userId}:${organizationId}`),120,60000);
       if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
@@ -110,7 +120,13 @@ async function mutate(req: Request, params: Params["params"], cancel: boolean) {
   const body = await req.json().catch(() => null);
   try {
     let result;
-    if(cancel&&body&&typeof body==="object"&&body.action==="SET_EXPENSE_ATTRIBUTION"){
+    if(cancel&&body&&typeof body==="object"&&body.action==="REQUEST_IN_KIND_RECEIPT"){
+      const parsed=inKindCreateSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_IN_KIND_ESTIMATE_INVALID",req);
+      result=await prisma.$transaction(tx=>requestInKindReceipt(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(cancel&&body&&typeof body==="object"&&body.action==="DECIDE_IN_KIND_RECEIPT"){
+      const parsed=inKindDecisionSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_IN_KIND_ESTIMATE_INVALID",req);
+      result=await prisma.$transaction(tx=>decideInKindReceipt(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(cancel&&body&&typeof body==="object"&&body.action==="SET_EXPENSE_ATTRIBUTION"){
       const parsed=expenseAttributionSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ALLOCATION_INPUT_INVALID",req);
       result=await prisma.$transaction(tx=>setExpenseAttribution(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     }else if(cancel&&body&&typeof body==="object"&&body.action==="SET_BANK_CREDIT_LINK"){

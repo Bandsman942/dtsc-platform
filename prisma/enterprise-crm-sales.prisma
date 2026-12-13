@@ -161,6 +161,7 @@ model EnterpriseQuoteItem {
 }
 
 model EnterpriseContract {
+  ngoInKindReceipts EnterpriseNgoInKindReceipt[]
   id                    String                 @id @default(cuid())
   organizationId        String
   reference             String

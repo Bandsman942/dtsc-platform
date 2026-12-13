@@ -44,6 +44,7 @@ const {dueCreditSchema,listDueCredits,setDueCredit}=load("@/lib/enterprise/ngo/m
 const {readAdmissionForm,MAX_ADMISSION_BODY_BYTES}=load("@/lib/enterprise/ngo/admission-upload");
 const {fieldInterventionCreateSchema,fieldInterventionDecisionSchema,listFieldInterventions,reportFieldIntervention,reviewFieldIntervention}=load("@/lib/enterprise/ngo/field-interventions");
 const {distributionCreateSchema,distributionDecisionSchema,listDistributions,requestDistribution,prepareDistributionDecision,finalizeDistributionDecision}=load("@/lib/enterprise/ngo/distributions");
+const {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,requestInKindReceipt,decideInKindReceipt}=load("@/lib/enterprise/ngo/in-kind-receipts");
 const {decideDistribution}=load("@/lib/enterprise/ngo/distribution-dispatch");
 const {applyStockMovementTx}=load("@/lib/enterprise/inventory/service");
 const {resolveEnterpriseBusinessDate}=load("@/lib/enterprise/business-context");
@@ -388,6 +389,27 @@ try {
     const inconsistent=(await tx(t=>getProjectOutputSummary(t,a,user.id,pa.id))).distributions;
     assert.deepEqual(inconsistent,{confirmed:1,inconsistent:1,distinctProfiles:1});
   }finally{await prisma.enterpriseStockMovement.update({where:{id:delivered.stockMovementId},data:{quantity:"3"}});}
+  const donationAgreement=await prisma.enterpriseContract.create({data:{organizationId:a,businessPartyId:ca.businessPartyId,reference:"DON-QA-"+seed,title:"In-kind donation fixture",contractType:"NGO_DONATION_AGREEMENT",status:"ACTIVE",currency:"USD",createdByUserId:user.id}});
+  const giftInput={action:"REQUEST_IN_KIND_RECEIPT",balanceId:ngoBalance.id,quantity:"6",deliveryReference:"QA delivery note",estimatedValue:"30",valuationBasis:"Donor invoice estimate",idempotencyKey:randomUUID()};
+  const requestGift=(input,org=a)=>tx(t=>requestInKindReceipt(t,org,user.id,donationAgreement.id,inKindCreateSchema.parse(input)));
+  assert.equal(inKindCreateSchema.safeParse({...giftInput,valuationBasis:null}).success,false);
+  deniedReadModule="INVENTORY_LOGISTICS";await assert.rejects(requestGift(giftInput),code("NGO_IN_KIND_ACCESS_DENIED"));deniedReadModule=null;
+  await assert.rejects(requestGift(giftInput,b),code("NGO_TRANCHE_CONTRACT_INVALID"));
+  const gift=await requestGift(giftInput);assert.equal((await requestGift(giftInput)).idempotent,true);
+  await assert.rejects(requestGift({...giftInput,quantity:"7"}),code("REVISION_CONFLICT"));
+  const giftDecision=inKindDecisionSchema.parse({action:"DECIDE_IN_KIND_RECEIPT",receiptId:gift.id,revision:1,decision:"RECEIVE",reason:"Physical delivery verified"});
+  const receiveGift=(actor=stockReviewer.id)=>tx(t=>decideInKindReceipt(t,a,actor,donationAgreement.id,giftDecision));
+  await assert.rejects(receiveGift(user.id),code("SELF_APPROVAL_FORBIDDEN"));
+  await assert.rejects(tx(async t=>{await decideInKindReceipt(t,a,stockReviewer.id,donationAgreement.id,giftDecision);throw Error("gift-rollback");}),/gift-rollback/);
+  assert.equal((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:ngoBalance.id}})).quantityOnHand.toFixed(),"3");
+  assert.equal((await receiveGift()).status,"RECEIVED");
+  await assert.rejects(receiveGift(),code("REVISION_CONFLICT"));
+  const giftRow=await prisma.enterpriseNgoInKindReceipt.findUniqueOrThrow({where:{id:gift.id},include:{stockMovement:true}});
+  assert.equal(giftRow.stockMovement.movementType,"NGO_IN_KIND_RECEIPT");assert.equal(giftRow.stockMovement.quantity.toFixed(),"6");assert.equal(giftRow.estimatedValue.toFixed(2),"30.00");
+  assert.equal((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:ngoBalance.id}})).quantityOnHand.toFixed(),"9");
+  assert.equal((await tx(t=>listInKindReceipts(t,a,user.id,donationAgreement.id,1,"",false))).metrics.received,1);
+  assert.equal(await prisma.enterpriseInventoryCostLayer.count({where:{organizationId:a,inventoryItemId:ngoItem.id}}),0);
+  assert.equal(await prisma.enterpriseInventoryAccountingEvent.count({where:{organizationId:a,inventoryItemId:ngoItem.id}}),0);
   }
   await assert.rejects(tx(t=>listEnrollments(t,b,user.id,profile.id,1,"",false)),code("NGO_BENEFICIARY_NOT_FOUND"));
   await assert.rejects(tx(t=>setBeneficiaryStatus(t,a,user.id,{beneficiaryId:profile.id,revision:1,status:"INACTIVE"})),code("NGO_BENEFICIARY_ACTIVE_ENROLLMENTS"));
@@ -941,6 +963,7 @@ try {
     await prisma.enterpriseNgoAdmissionOffer.deleteMany({where});
     await prisma.enterpriseNgoBeneficiaryAccount.deleteMany({where});
     await prisma.enterpriseNgoProgramEnrollment.deleteMany({where});
+    await prisma.enterpriseNgoInKindReceipt.deleteMany({where});
     await prisma.enterpriseNgoDistribution.deleteMany({where});
     await prisma.enterpriseStockMovement.deleteMany({where});
     await prisma.enterpriseDomainEvent.deleteMany({where});

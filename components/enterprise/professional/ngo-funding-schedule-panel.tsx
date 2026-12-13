@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { ModuleSection } from "@/components/workspace/module-workspace";
 import { ProfessionalError, ProfessionalLoading, professionalMutation, useProfessionalCollection } from "@/components/enterprise/professional/professional-erp-ui";
 import { ProfessionalPager } from "@/components/enterprise/professional/professional-pager";
+import {NgoInKindReceiptsPanel} from "@/components/enterprise/professional/ngo-in-kind-receipts-panel";
 import { NgoBankCreditLinksPanel } from "@/components/enterprise/professional/ngo-bank-credit-links-panel";
 import { NgoProjectFundingAllocationsPanel } from "@/components/enterprise/professional/ngo-project-funding-allocations-panel";
 import { toastSuccess, toastError } from "@/lib/client-toast";
@@ -80,6 +81,7 @@ export function NgoFundingSchedulePanel({ organizationId, contractId, locale, on
         {showSummary?<FundingSummary key={contractId} organizationId={organizationId} contractId={contractId} locale={locale} parentRefresh={refreshKey}/>:null}
       </div>
       <NgoBankCreditLinksPanel organizationId={organizationId} contractId={contractId} locale={locale} />
+      <NgoInKindReceiptsPanel organizationId={organizationId} contractId={contractId} locale={locale} />
       <NgoProjectFundingAllocationsPanel organizationId={organizationId} contractId={contractId} locale={locale} refreshKey={refreshKey} />
     </div>
   </ModuleSection>;

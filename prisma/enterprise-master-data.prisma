@@ -285,6 +285,7 @@ model EnterpriseSite {
 }
 
 model EnterpriseWarehouse {
+  ngoInKindReceipts EnterpriseNgoInKindReceipt[]
   ngoDistributions EnterpriseNgoDistribution[]
   id                   String                    @id @default(cuid())
   organizationId       String
