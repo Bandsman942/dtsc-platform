@@ -5,8 +5,12 @@ import {
   enterpriseTaskVisibilityWhere,
   getEnterpriseCoreV2Access,
 } from "@/lib/enterprise/core-v2/access";
+import { enterpriseBusinessDateStart, formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
+import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
+import { lotExpiryDateKey } from "@/lib/enterprise/inventory/lot-allocation";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
-import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
+import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
+import { retailFinanceReadSiteScope, retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
@@ -15,6 +19,7 @@ import { openRequestStatuses, openTaskStatuses } from "./metrics";
 export const dashboardActionModules = {
   task: "TASKS_OPERATIONS", request: "INTERNAL_REQUESTS", approval: "VALIDATIONS",
   meeting: "MEETINGS", invoice: "FINANCE_RECEIVABLES", payment: "FINANCE_PAYMENTS", cash: "FINANCE_CASH",
+  expiry: "INVENTORY_LOGISTICS",
 } as const;
 export type DashboardActionKind = keyof typeof dashboardActionModules;
 
@@ -28,6 +33,19 @@ export type DashboardAction = {
 };
 
 const previewSize = 12;
+
+async function inventoryExpiryScope(session: SessionPayload, organizationId: string) {
+  const access = await getEnterpriseCommonDomainAccess({
+    session, organizationId, moduleCode: dashboardActionModules.expiry, includeMutationCapabilities: false,
+  });
+  if (!access) return null;
+  try {
+    return await retailInventoryVisibleSites(organizationId, session.userId);
+  } catch (error) {
+    if (error instanceof EnterpriseRetailError && error.status === 403) return null;
+    throw error;
+  }
+}
 
 export function readDashboardActionPage(search: { action?: string | string[]; actionPage?: string | string[] }) {
   const kind = Object.keys(dashboardActionModules).find((value): value is DashboardActionKind => value === search.action);
@@ -44,6 +62,7 @@ export async function getDashboardActions(
   enabled: string[],
   selection: { kind?: DashboardActionKind; page: number } = { page: 1 },
   now = new Date(),
+  timezone = "UTC",
 ) {
   const allowed = new Set(enabled);
   const userId = session.userId;
@@ -54,7 +73,7 @@ export async function getDashboardActions(
   const financeAccess = (kind: "invoice" | "payment" | "cash") => allowed.has(dashboardActionModules[kind])
     ? resolveEnterpriseModuleCapabilities({ userId, organizationId, moduleCode: dashboardActionModules[kind] })
     : null;
-  const [tasks, requests, approvals, meetings, invoice, payment, cash] = await Promise.all([
+  const [tasks, requests, approvals, meetings, invoice, payment, cash, expiry] = await Promise.all([
     access("task"),
     access("request"),
     access("approval"),
@@ -62,6 +81,7 @@ export async function getDashboardActions(
     financeAccess("invoice"),
     financeAccess("payment"),
     financeAccess("cash"),
+    allowed.has(dashboardActionModules.expiry) ? inventoryExpiryScope(session, organizationId) : null,
   ]);
   const canIssueInvoice = invoice?.canRead && invoice.canManage;
   const canConfirmPayment = payment?.canRead && payment.canWrite;
@@ -79,6 +99,7 @@ export async function getDashboardActions(
     invoice: Boolean(canIssueInvoice && invoiceSites === null),
     payment: Boolean(canConfirmPayment && paymentSites === null),
     cash: Boolean(canCloseCash && (cashSites === null || cashSites.length > 0)),
+    expiry: Boolean(expiry),
   };
   const kinds = (Object.keys(permitted) as DashboardActionKind[]).filter((kind) => permitted[kind]);
   const selectedKind = selection.kind && permitted[selection.kind] ? selection.kind : undefined;
@@ -196,6 +217,32 @@ export async function getDashboardActions(
       const items: DashboardAction[] = rows.map((row) => ({
         href: `/enterprise-modules/FINANCE_CASH?${new URLSearchParams({ cashSessionId: row.id })}`,
         title: row.number, kind: "cash", dueAt: null,
+      }));
+      return { count, items };
+    })() : null,
+    expiry && includes("expiry") ? (async () => {
+      const warehouses = expiry.isolationEnabled ? await prisma.enterpriseWarehouse.findMany({
+        where: { organizationId, siteId: { in: expiry.siteIds } }, select: { id: true },
+      }) : null;
+      const today = new Date(`${formatEnterpriseBusinessDate(now, timezone)}T00:00:00.000Z`);
+      const horizon = new Date(today.getTime() + 31 * 86_400_000);
+      const where = {
+        organizationId, archivedAt: null, expiryDate: { lt: horizon },
+        balances: { some: { organizationId, quantityOnHand: { gt: 0 } } },
+        ...(warehouses ? { warehouseId: { in: warehouses.map(({ id }) => id) } } : {}),
+      };
+      const [count, rows] = await Promise.all([
+        prisma.enterpriseStockLot.count({ where }),
+        prisma.enterpriseStockLot.findMany({
+          where, skip, take: previewSize, orderBy: [{ expiryDate: "asc" }, { id: "asc" }],
+          select: { id: true, expiryDate: true, lotNumber: true, inventoryItem: { select: { catalogItem: { select: { name: true } } } } },
+        }),
+      ]);
+      const items: DashboardAction[] = rows.map((row) => ({
+        href: `/enterprise-modules/INVENTORY_LOGISTICS?${new URLSearchParams({ lotId: row.id })}`,
+        title: `${row.inventoryItem.catalogItem.name} · ${row.lotNumber}`,
+        kind: "expiry",
+        dueAt: row.expiryDate ? enterpriseBusinessDateStart(lotExpiryDateKey(row.expiryDate), timezone).toISOString() : null,
       }));
       return { count, items };
     })() : null,

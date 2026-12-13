@@ -218,6 +218,7 @@
   "invoice": "Factures à émettre",
   "community": "Communauté",
   "actionMeetings": "Réunions imminentes",
+  "expiryActions": "Alertes de péremption",
   "meetingInProgress": "En cours",
   "cashToClose": "Caisses à clôturer",
   "payment": "Paiements à confirmer",

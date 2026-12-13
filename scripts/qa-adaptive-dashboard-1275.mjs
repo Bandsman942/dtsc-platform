@@ -573,6 +573,10 @@ assert.equal((await agenda.getDashboardConversations({ userId: "current-actor", 
 assert.ok(collaborationReads.every((where) => where.groupId.in.length === 1 && where.groupId.in[0] === "allowed"));
 
 const actions = load("lib/dashboard/actions.ts", {
+  "@/lib/enterprise/business-context": business,
+  "@/lib/enterprise/common/access": { getEnterpriseCommonDomainAccess: async () => ({ decision: { allowed: true } }) },
+  "@/lib/enterprise/inventory/lot-allocation": { lotExpiryDateKey: (date) => date.toISOString().slice(0, 10) },
+  "@/lib/enterprise/retail/errors": { EnterpriseRetailError: Error },
   "@/lib/enterprise/core-v2/access": {
     ...validators,
     enterpriseMeetingVisibilityWhere: ({ organizationId, userId, canSeeAll }) => {
@@ -585,6 +589,7 @@ const actions = load("lib/dashboard/actions.ts", {
   },
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async () => ({ canRead: true, canManage: true, canWrite: true }) },
   "@/lib/enterprise/retail/site-access": {
+    retailInventoryVisibleSites: async () => ({ isolationEnabled: true, siteIds: ["assigned-shop"] }),
     retailFinanceReadSiteScope: async (_, __, capability) => {
       if (capability === "CLOSE_CASH") return ["assigned-shop"];
       assert.ok(["VIEW_SALES", "COLLECT_PAYMENT"].includes(capability));
@@ -594,6 +599,24 @@ const actions = load("lib/dashboard/actions.ts", {
   "@/lib/standard-work-coordination/deep-links": coordinationLinks,
   "@/lib/prisma": { prisma: {
     ...checkoutDb,
+    enterpriseWarehouse: { findMany: async ({ where }) => {
+      assert.deepEqual(where, { organizationId: "retail-org", siteId: { in: ["assigned-shop"] } });
+      return [{ id: "assigned-warehouse" }];
+    } },
+    enterpriseStockLot: {
+      count: async ({ where }) => {
+        assert.equal(where.organizationId, "retail-org");
+        assert.deepEqual(where.warehouseId.in, ["assigned-warehouse"]);
+        assert.deepEqual(where.balances.some, { organizationId: "retail-org", quantityOnHand: { gt: 0 } });
+        assert.equal(where.expiryDate.lt.toISOString(), "2026-04-08T00:00:00.000Z");
+        return 17;
+      },
+      findMany: async ({ skip, take }) => {
+        assert.equal(skip, 12);
+        assert.equal(take, 12);
+        return [{ id: "selected-lot", lotNumber: "LOT-15", expiryDate: new Date("2026-03-08T00:00:00Z"), inventoryItem: { catalogItem: { name: "Test item" } } }];
+      },
+    },
     enterpriseMeeting: {
       count: async ({ where }) => {
         assert.equal(where.organizationId, "retail-org");
@@ -664,6 +687,10 @@ assert.deepEqual(financeQueue.items.map(({ href }) => href), [
 const cashQueue = await actions.getDashboardActions(context.session, "retail-org", ["FINANCE_CASH"]);
 assert.equal(cashQueue.total, 1);
 assert.equal(cashQueue.items[0].href, "/enterprise-modules/FINANCE_CASH?cashSessionId=owned-session");
+const expiryQueue = await actions.getDashboardActions(context.session, "retail-org", ["INVENTORY_LOGISTICS"], { kind: "expiry", page: 2 }, clock, "America/New_York");
+assert.equal(expiryQueue.total, 17);
+assert.equal(expiryQueue.pageCount, 2);
+assert.deepEqual(expiryQueue.items, [{ href: "/enterprise-modules/INVENTORY_LOGISTICS?lotId=selected-lot", title: "Test item · LOT-15", kind: "expiry", dueAt: "2026-03-08T05:00:00.000Z" }]);
 assert.ok(readScopes.every((where) => where.organizationId === "retail-org" && where.assignedToUserId === "current-actor"));
 
 const dashboardSurface = read("app/dashboard/page.tsx") + read("components/dashboard/adaptive-dashboard.tsx");

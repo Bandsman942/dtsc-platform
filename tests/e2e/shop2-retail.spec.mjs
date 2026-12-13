@@ -875,6 +875,24 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       expect(authorizedWarehouse.response.status()).toBe(200);
       const forbiddenWarehouseDashboard = await apiGet(page, dashboardProjection.replace("widget=pos", "widget=stock") + "&warehouse=" + encodeURIComponent(fixture.warehouseId));
       expect(forbiddenWarehouseDashboard.response.status()).toBe(403);
+      const foreignLotDetail = await apiGet(page, scopedLotsPath + "?lotId=" + encodeURIComponent(lotA.id));
+      expect(foreignLotDetail.response.status()).toBe(200);
+      expect(foreignLotDetail.body.items).toEqual([]);
+      await page.goto(`${baseUrl}/dashboard?action=expiry&actionPage=1#dashboard-actions`);
+      const alertQueue = page.locator("#dashboard-actions");
+      const selectedLot = alertQueue.locator(`a[href="/enterprise-modules/INVENTORY_LOGISTICS?lotId=${lotB.id}"]`);
+      await expect(alertQueue.locator(`a[href="/enterprise-modules/INVENTORY_LOGISTICS?lotId=${lotA.id}"]`)).toHaveCount(0);
+      await expect(selectedLot).toBeVisible();
+      const selectedLotResponse = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === scopedLotsPath && url.searchParams.get("lotId") === lotB.id;
+      });
+      await selectedLot.click();
+      const lotResponse = await selectedLotResponse;
+      expect(lotResponse.ok()).toBeTruthy();
+      expect((await lotResponse.json()).items.map(({ id }) => id)).toEqual([lotB.id]);
+      await expect(page.getByText(`${scopeProduct.name} · ${lotB.lotNumber}`, { exact: true })).toBeVisible();
+      await page.goto(`${baseUrl}/dashboard`);
       const forbiddenLotUpdate=await apiJson(await page.context().request.patch(scopedLotsPath,{data:{id:lotA.id,revision:lotA.revision,status:"QUARANTINED",qualityReason:"Forbidden cross-site quality mutation"},headers:{origin:baseUrl,referer:baseUrl+"/enterprise-modules/INVENTORY_LOGISTICS"}}));
       expect(forbiddenLotUpdate.response.status()).toBe(403);
 

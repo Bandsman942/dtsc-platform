@@ -218,6 +218,7 @@
   "invoice": "Invoices to issue",
   "community": "Community",
   "actionMeetings": "Imminent meetings",
+  "expiryActions": "Batch expiry alerts",
   "meetingInProgress": "In progress",
   "cashToClose": "Cash sessions to close",
   "payment": "Payments to confirm",

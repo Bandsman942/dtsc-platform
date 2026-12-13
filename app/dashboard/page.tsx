@@ -100,10 +100,11 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
   const dashboard = getDashboardCopy(locale);
   const now = new Date();
   const business = organizationId
-    ? await getDashboardActions(session, organizationId, modules, readDashboardActionPage(search), now).catch(() => undefined) : null;
+    ? await getDashboardActions(session, organizationId, modules, readDashboardActionPage(search), now, timezone).catch(() => undefined) : null;
   const actionLabels = {
     task: dashboard.tasks, request: dashboard.requests, approval: dashboard.approvals,
     meeting: dashboard.actionMeetings, invoice: dashboard.invoice, payment: dashboard.payment, cash: dashboard.cashToClose,
+    expiry: dashboard.expiryActions,
   };
   const actionHref = (kind?: DashboardActionKind, page = 1) => {
     if (!kind) return "/dashboard#dashboard-actions";
@@ -111,7 +112,9 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
   };
   const related = new Set(business?.items.map((action) => action.href));
   const personal = workspace.actions.filter((action) => !related.has(action.href));
-  const date = (iso: string) => new Date(iso).toLocaleString(getIntlLocale(locale), { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
+  const date = (iso: string, dateOnly: boolean) => new Date(iso).toLocaleString(getIntlLocale(locale), {
+    timeZone: timezone, dateStyle: "medium", ...(dateOnly ? {} : { timeStyle: "short" }),
+  });
   const today = formatEnterpriseBusinessDate(now, timezone);
   return (
     <ModuleSection id="dashboard-actions" presentation="inline" title={copy.expectedActions}>
@@ -129,16 +132,17 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
           {business.items.length ? <BusinessList ariaLabel={dashboard.businessActions}>
             {business.items.map((item) => {
               const dueDate = item.dueAt ? new Date(item.dueAt) : null;
-              const overdue = item.kind !== "meeting" && dueDate && dueDate < now;
               const dueToday = dueDate && formatEnterpriseBusinessDate(dueDate, timezone) === today;
-              return <BusinessListItem key={item.href} title={item.title || actionLabels[item.kind]} meta={item.dueAt ? date(item.dueAt) : undefined}
+              const expiry = item.kind === "expiry";
+              const overdue = item.kind !== "meeting" && dueDate && dueDate < now && (!expiry || !dueToday);
+              return <BusinessListItem key={item.href} title={item.title || actionLabels[item.kind]} meta={item.dueAt ? date(item.dueAt, expiry) : undefined}
                 status={<div className="flex min-w-0 flex-wrap gap-1">
                   {item.priority === "CRITICAL" ? <StatusBadge tone="danger">{dashboard.urgentAction}</StatusBadge> : null}
                   {item.priority === "HIGH" ? <StatusBadge tone="warning">{dashboard.importantAction}</StatusBadge> : null}
-                  {item.kind === "invoice" || item.kind === "payment" || item.kind === "cash" ? <StatusBadge tone="info">{actionLabels[item.kind]}</StatusBadge> : null}
+                  {item.kind === "invoice" || item.kind === "payment" || item.kind === "cash" || expiry ? <StatusBadge tone="info">{actionLabels[item.kind]}</StatusBadge> : null}
                   <StatusBadge tone={overdue ? "danger" : dueToday ? "info" : "neutral"}>{item.inProgress ? dashboard.meetingInProgress : overdue ? dashboard.overdue : dueToday ? dashboard.today : dueDate ? dashboard.upcoming : dashboard.pending}</StatusBadge>
                 </div>}
-                actions={<Button asChild variant="ghost" className="min-h-11"><Link href={item.href}>{item.kind === "meeting" ? copy.open : copy.process}</Link></Button>} />;
+                actions={<Button asChild variant="ghost" className="min-h-11"><Link href={item.href}>{item.kind === "meeting" || expiry ? copy.open : copy.process}</Link></Button>} />;
             })}
           </BusinessList> : <EmptyState compact title={copy.noPriorityAction} />}
           {business.selectedKind && (business.page > 1 || business.pageCount > 1) ? <nav data-responsive-actions aria-label={dashboard.actionPagination} className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
