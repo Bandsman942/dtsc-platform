@@ -374,3 +374,6 @@ Pages 87–91 : 202 libellés candidats supplémentaires, 885/1134 renseignés, 
 
 ## Tranche 145B — charges ordinaires, pages 97–99
 117 libellés candidats supplémentaires; 1132/1134 renseignés, 2 manquants. Révision 7, manifeste et QA synchronisés. Corrections des codes candidats selon les pages imprimées : 6417→6416, 666→665, 6743→6744, 6744→6745. Classe 6 renseignée pour les lignes recensées; exhaustivité non certifiée. Aucun posting, migration ou autorisation de publication. CI à qualifier.
+
+## Tranche 146A — résolution des lignes restantes et contrôle page 91
+PDF propriétaire SHA-256 recalculé et concordant. Lecture visuelle à 220 dpi : 482 absent de la page 91 (ligne candidate retirée), 4853 corrigé en 4856, ancien 4856 corrigé en 4857 et libellé de retenues de garantie rétabli; 4881 transcrit; 499 complété. 1133/1133 libellés candidats renseignés, aucune valeur nulle, codes uniques, manifeste synchronisé (révision 8). Couverture des lignes recensées uniquement, audit exhaustif des autres pages et anomalie imprimée 842/841x encore à traiter. Aucun posting ni publication autorisée. CI à qualifier.

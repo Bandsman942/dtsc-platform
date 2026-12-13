@@ -3068,11 +3068,6 @@
       "labelFr": "Fournisseurs, factures non parvenues - immobilisations corporelles"
     },
     {
-      "code": "482",
-      "pdfPage": 91,
-      "labelFr": null
-    },
-    {
       "code": "484",
       "pdfPage": 91,
       "labelFr": "Autres dettes hors activités ordinaires (H.A.O.)"
@@ -3093,14 +3088,14 @@
       "labelFr": "Créances, en compte, immobilisations corporelles"
     },
     {
-      "code": "4853",
+      "code": "4856",
       "pdfPage": 91,
       "labelFr": "Créances, immobilisations financières"
     },
     {
-      "code": "4856",
+      "code": "4857",
       "pdfPage": 91,
-      "labelFr": "Créances, effets à recevoir sur cessions d'immobilisations"
+      "labelFr": "Créances, Retenues de garantie sur cession immobilisations"
     },
     {
       "code": "4858",
@@ -3130,7 +3125,7 @@
     {
       "code": "4881",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Créditeurs, dons en nature HAO non consommés"
     },
     {
       "code": "49",
@@ -3195,7 +3190,7 @@
     {
       "code": "499",
       "pdfPage": 91,
-      "labelFr": "Provisions pour risques à court terme"
+      "labelFr": "Provisions pour risques et charges à court terme"
     },
     {
       "code": "4991",
@@ -5683,7 +5678,7 @@
       "labelFr": "Comptes de liaisons internes"
     }
   ],
-  "transcriptionRevision": 7,
+  "transcriptionRevision": 8,
   "sourceAnomalies": [
     {
       "pdfPage": 104,

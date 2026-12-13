@@ -68,10 +68,10 @@
     "reference": "OHADA_SYCEBNL_REFERENCE@0.1.0",
     "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
     "status": "TRANSCRIPTION_CANDIDATE",
-    "codeCount": 1134,
-    "labelCount": 1132,
+    "codeCount": 1133,
+    "labelCount": 1133,
     "pages": 29,
-    "transcriptionRevision": 7,
+    "transcriptionRevision": 8,
     "coverageByClass": [
       {
         "classCode": "1",
@@ -90,8 +90,8 @@
       },
       {
         "classCode": "4",
-        "total": 225,
-        "labeled": 223
+        "total": 224,
+        "labeled": 224
       },
       {
         "classCode": "5",
