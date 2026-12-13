@@ -230,12 +230,27 @@ try {
     assert.equal((await attrView()).attributedAmount,"0.00");assert.equal((await destinationView()).attributedAmount,"20.00");
     assert.equal((await analyticSummary()).expenseMetrics.attributedAmount,"0.00");
     assert.equal((await tx(t=>fundingAgreementSummary(t,a,user.id,transferAgreement.id))).expenseMetrics.attributedAmount,"20.00");
-    const moved=await prisma.enterpriseNgoExpenseAttribution.findUniqueOrThrow({where:{organizationId_expenseId:{organizationId:a,expenseId:expenseFixture.id}}});
+    const moved=await prisma.enterpriseNgoExpenseAttribution.findUniqueOrThrow({where:{organizationId_expenseId_contractId:{organizationId:a,expenseId:expenseFixture.id,contractId:transferAgreement.id}}});
     const audit=await prisma.auditLog.findFirstOrThrow({where:{organizationId:a,entityId:moved.id,action:"ENTERPRISE_NGO_EXPENSE_ATTRIBUTION_SET",afterJson:{path:["transferred"],equals:true}}});
     assert.equal(audit.beforeJson.contractId,ca.id);assert.equal(audit.afterJson.contractId,transferAgreement.id);assert.equal(audit.beforeJson.status,"RELEASED");
     await move({...attrInput,status:"RELEASED",revision:5});
     await attribute({...attrInput,revision:6,transferFromContractId:transferAgreement.id,justification:"Return to original agreement"});
     await attribute({...attrInput,status:"RELEASED",revision:7});
+    // Split one approved expense into two analytical shares, not two expense rows.
+    await attribute({...attrInput,revision:8,amount:"12",justification:"Cofunding share A"});
+    const partialCandidate=(await destinationView(true)).items.find(x=>x.id===expenseFixture.id);
+    assert.equal(partialCandidate.availableAmount,"8.00");assert.equal(partialCandidate.maxAmount,"8.00");
+    assert.equal(partialCandidate.attributionRevision,0);
+    await assert.rejects(move({...attrInput,amount:"9",justification:"Excess share"}),code("NGO_EXPENSE_ATTRIBUTION_SOURCE_LIMIT"));
+    await move({...attrInput,amount:"8",justification:"Cofunding share B"});
+    assert.equal((await attrView()).attributedAmount,"12.00");assert.equal((await destinationView()).attributedAmount,"8.00");
+    assert.equal((await analyticSummary()).expenseMetrics.consistentAmount,"12.00");
+    assert.equal((await tx(t=>fundingAgreementSummary(t,a,user.id,transferAgreement.id))).expenseMetrics.consistentAmount,"8.00");
+    assert.equal(await prisma.enterpriseExpense.count({where:{organizationId:a,id:expenseFixture.id}}),1);
+    await assert.rejects(attribute({...attrInput,revision:9,amount:"13"}),code("NGO_EXPENSE_ATTRIBUTION_SOURCE_LIMIT"));
+    await move({...attrInput,status:"RELEASED",revision:1});
+    await attribute({...attrInput,revision:9,amount:"20",justification:"Restore full share"});
+    await attribute({...attrInput,status:"RELEASED",revision:10});
     await setDestination({...destinationLine,amount:"0",revision:2});
     await tx(t=>setProjectAllocation(t,a,user.id,transferAgreement.id,ngoProjectAllocationSchema.parse({...transferProject,amount:"0",revision:1})));
     await budgetAllocate(allocatedLine.budgetLineId,"40",allocatedLine.revision+1);

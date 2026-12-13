@@ -428,6 +428,7 @@ model EnterpriseNgoExpenseAttribution {
   budgetLineId String
   expenseId String
   amount Decimal @db.Decimal(18,2)
+  sourceAmount Decimal @db.Decimal(18,2)
   currencyCode String
   status String @default("LINKED")
   justification String
@@ -438,6 +439,6 @@ model EnterpriseNgoExpenseAttribution {
   updatedAt DateTime @updatedAt
   allocation EnterpriseNgoBudgetAllocation @relation(fields:[organizationId,contractId,projectId,budgetLineId],references:[organizationId,contractId,projectId,budgetLineId],onDelete:Restrict,map:"NgoExpenseAttr_alloc_fkey")
   expense EnterpriseExpense @relation(fields:[organizationId,expenseId],references:[organizationId,id],onDelete:Restrict,map:"NgoExpenseAttr_expense_fkey")
-  @@unique([organizationId,expenseId],map:"NgoExpenseAttr_expense_key")
+  @@unique([organizationId,expenseId,contractId],map:"NgoExpenseAttr_expense_contract_key")
   @@index([organizationId,contractId,projectId,budgetLineId,status],map:"NgoExpenseAttr_scope_idx")
 }

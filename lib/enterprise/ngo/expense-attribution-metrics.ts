@@ -7,7 +7,7 @@ export async function expenseAttributionMetrics(tx:Prisma.TransactionClient,orga
   SELECT a."amount",a."currencyCode",
    (e."status"='APPROVED' AND e."archivedAt" IS NULL
     AND e."budgetLineId" IS NOT DISTINCT FROM a."budgetLineId"
-    AND e."currency"=a."currencyCode" AND e."amount"=a."amount"
+    AND e."currency"=a."currencyCode" AND e."amount"=a."sourceAmount"
     AND l."projectId" IS NOT DISTINCT FROM a."projectId"
     AND b."currency"=a."currencyCode"
     AND e."expenseDate"::date BETWEEN b."periodStart"::date AND b."periodEnd"::date
