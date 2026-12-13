@@ -10,11 +10,12 @@ function referenceFamily(code: string) {
  if (/^9[2-9]/.test(code)) return "ANALYTICAL" as const;
  return "UNCLASSIFIED" as const;
 }
+const parentCandidates = new Set(catalog.rows.filter(row=>row.code.length>2&&!anomalies.has(row.code)).map(row=>row.code.slice(0,-1)));
 const referenceRows = catalog.rows.map(row => {
  const candidate = row.code.slice(0,-1);
  const anomaly = anomalies.has(row.code);
  const parentCode = !anomaly && row.code.length > 2 && codes.has(candidate) ? candidate : null;
- return {...row, parentCode, family:referenceFamily(row.code),
+ return {...row, parentCode, hasCandidateChildren:parentCandidates.has(row.code), family:referenceFamily(row.code),
   hierarchyStatus:anomaly?"SOURCE_ANOMALY":row.code.length===2?"ROOT":parentCode?"DECIMAL_PREFIX_CANDIDATE":"MISSING_PARENT",
   postable:false as const};
 });
