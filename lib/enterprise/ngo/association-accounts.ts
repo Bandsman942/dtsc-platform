@@ -3,6 +3,7 @@ import {formatEnterpriseBusinessDate,resolveEnterpriseBusinessDate} from "@/lib/
 import {z} from "zod";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
+import {getMembershipDueCreditMetrics,summarizeMembershipDueCredits} from "@/lib/enterprise/ngo/membership-due-credit-metrics";
 import {assertAssociationAccess} from "@/lib/enterprise/ngo/association-roster";
 const id=z.string().trim().min(1).max(191);
 export const associationAccountSchema=z.object({action:z.literal("SET_ASSOCIATION_ACCOUNT"),businessPartyId:id,organizationMemberId:id.nullable(),revision:z.number().int().positive(),reason:z.string().trim().min(3).max(1000)}).strict();
@@ -92,18 +93,10 @@ export async function listMyAssociationDetail(tx:Prisma.TransactionClient,userId
   ]);
   const ids=rows.map(row=>row.id);
   // Only authorized page IDs; no statement references, counterparties or internal notes.
-  const aggregates=ids.length?await tx.$queryRaw<{dueId:string;linked:Prisma.Decimal;matched:Prisma.Decimal}[]>(Prisma.sql`
-    SELECT l."membershipDueId" AS "dueId", COALESCE(SUM(b."credit"),0) AS linked,
-      COALESCE(SUM(CASE WHEN b."reconciliationStatus"='MATCHED' AND s."status"='RECONCILED' THEN b."credit" ELSE 0 END),0) AS matched
-    FROM "EnterpriseNgoBankCreditLink" l
-    JOIN "EnterpriseBankStatementLine" b ON b."organizationId"=l."organizationId" AND b."id"=l."bankStatementLineId"
-    JOIN "EnterpriseBankStatement" s ON s."organizationId"=b."organizationId" AND s."id"=b."bankStatementId"
-    WHERE l."organizationId"=${organizationId} AND l."status"='LINKED' AND l."membershipDueId" IN (${Prisma.join(ids)})
-    GROUP BY l."membershipDueId"`):[];
-  const byId=new Map(aggregates.map(row=>[row.dueId,row]));
+  const byId=await getMembershipDueCreditMetrics(tx,organizationId,ids);
   return {items:rows.map(row=>{
-    const amounts=byId.get(row.id),linked=amounts?.linked??new Prisma.Decimal(0);
-    return {reference:row.reference,status:row.status,currencyCode:row.currencyCode,periodStart:dateOnly(row.periodStart),periodEnd:dateOnly(row.periodEnd),dueDate:dateOnly(row.dueDate),amount:row.amount.toFixed(2),attributedAmount:linked.toFixed(6),matchedAmount:(amounts?.matched??new Prisma.Decimal(0)).toFixed(6),unattributedAmount:row.status==="PLANNED"?row.amount.minus(linked).toFixed(6):null};
+    const amounts=summarizeMembershipDueCredits(row,byId.get(row.id));
+    return {reference:row.reference,status:row.status,currencyCode:row.currencyCode,periodStart:dateOnly(row.periodStart),periodEnd:dateOnly(row.periodEnd),dueDate:dateOnly(row.dueDate),amount:row.amount.toFixed(2),attributedAmount:amounts.linkedAmount,matchedAmount:amounts.matchedAmount,unattributedAmount:amounts.unattributedAmount,creditReviewRequired:!amounts.comparable};
   }),pagination:pagination(total),canWrite:false,canManage:false};
  }
  if(section==="mandates"){

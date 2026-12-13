@@ -1111,6 +1111,17 @@ try {
   await attachDueCredit({...dueCreditInput,bankStatementLineId:dueCreditB.id});
   assert.equal((await viewDueCredits()).linkedAmount,"25.500000");
   assert.equal((await viewDueCredits()).unattributedAmount,"0.000000");
+  assert.equal((await viewDueCredits()).filteredLinkedAmount,"25.500000");
+  assert.equal((await viewDueCredits(a,true)).pagination.total,0);
+  await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditA.id},data:{currencyCode:"CDF"}});
+  try{
+   const badDue=await viewDueCredits();
+   assert.equal(badDue.anomalyCount,1);assert.equal(badDue.linkedAmount,null);assert.equal(badDue.filteredLinkedAmount,null);
+   assert.equal(badDue.canWrite,false);assert.equal(badDue.canManage,true);
+   assert.equal((await viewDueCredits(a,true)).pagination.total,0);
+   await assert.rejects(attachDueCredit({...dueCreditInput,bankStatementLineId:dueCreditC.id}),code("NGO_BANK_CREDIT_INVALID"));
+  }finally{await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditA.id},data:{currencyCode:"USD"}});}
+  assert.equal((await viewDueCredits()).linkedAmount,"25.500000");
   await assert.rejects(attachDueCredit({...dueCreditInput,bankStatementLineId:dueCreditC.id}),code("NGO_BANK_CREDIT_LIMIT"));
   await assert.rejects(cancelDue({...dueCancelInput,dueId:bankDue.id}),code("NGO_MEMBERSHIP_DUE_CREDITS_ACTIVE"));
   await assert.rejects(linkCredit({...creditInput,bankStatementLineId:dueCreditA.id,revision:1}),code("NGO_BANK_CREDIT_ALREADY_LINKED"));
@@ -1170,6 +1181,17 @@ try {
   await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditC.id},data:{reconciliationStatus:"MATCHED"}});
   const visibleAmount=(await personalDetail("dues")).items.find(x=>x.dueDate==="9999-12-31");
   assert.equal(visibleAmount.attributedAmount,"1.000000");assert.equal(visibleAmount.matchedAmount,"1.000000");assert.equal(visibleAmount.unattributedAmount,"24.500000");
+  await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditC.id},data:{currencyCode:"CDF"}});
+  try{
+   const memberView=(await personalDetail("dues")).items.find(x=>x.dueDate==="9999-12-31");
+   assert.equal(memberView.creditReviewRequired,true);assert.equal(memberView.attributedAmount,null);
+   assert.equal(memberView.matchedAmount,null);assert.equal(memberView.unattributedAmount,null);
+   const adminView=await tx(t=>listDueCredits(t,a,user.id,visibleDue.id,1,"",false));
+   assert.equal(adminView.linkedAmount,null);assert.equal(adminView.anomalyCount,1);
+   await attachDueCredit({...dueCreditInput,dueId:visibleDue.id,bankStatementLineId:dueCreditC.id,revision:1,status:"RELEASED",justification:"Release inconsistent historical credit"});
+   assert.equal((await tx(t=>listDueCredits(t,a,user.id,visibleDue.id,1,"",false))).linkedAmount,"0.000000");
+  }finally{await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditC.id},data:{currencyCode:"USD"}});}
+  await attachDueCredit({...dueCreditInput,dueId:visibleDue.id,bankStatementLineId:dueCreditC.id,revision:2,justification:"Revalidated credit"});
   const selfDecision={action:"REVOKE_ASSOCIATION_ACCOUNT",linkId:ownAssociationLink.id,revision:1,confirmed:true};
   const decideSelf=(input,actor=linkedUser.id)=>tx(t=>decideMyAssociationAccount(t,actor,associationSelfDecisionSchema.parse(input)));
   assert.equal(associationSelfDecisionSchema.safeParse({...selfDecision,confirmed:false}).success,false);
