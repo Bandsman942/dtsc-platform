@@ -35,7 +35,7 @@
     "prisma:studio": "prisma studio",
     "start": "next start",
     "lint": "next lint",
-    "type-check": "tsc --noEmit",
+    "type-check": "node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc --noEmit",
     "qa:console-saas-workspaces": "node scripts/qa-console-saas-workspaces.mjs",
     "qa:dtsc-payments-contract": "node scripts/qa-dtsc-payments-contract.mjs",
     "qa:hotfix-1001-renewal-journey": "node scripts/qa-hotfix-1001-renewal-journey.mjs",

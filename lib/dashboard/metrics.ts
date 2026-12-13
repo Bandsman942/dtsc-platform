@@ -6,8 +6,14 @@ import { getHealthConsultationAccess } from "@/lib/health-consultation-access";
 import { getHealthInsuranceAccess } from "@/lib/health-insurance-access";
 import { getHealthLaboratoryAccess } from "@/lib/health-laboratory-access";
 import { getHealthPatientAccess } from "@/lib/health-patient-access";
+import { getHealthQualityAccess, healthQualityIncidentVisibilityWhere } from "@/lib/health-quality-access";
 import { canAccessPharmacyBatches } from "@/lib/pharmacy-batch-access";
+import { canAccessPharmacyPrescriptions } from "@/lib/pharmacy-prescription-access";
+import { activePharmacyQualityStatuses } from "@/lib/pharmacy-quality";
+import { canAccessPharmacyQuality } from "@/lib/pharmacy-quality-access";
 import { canAccessPharmacySales } from "@/lib/pharmacy-sale-access";
+import { countPharmacyStockAlerts } from "@/lib/pharmacy-stock";
+import { canAccessPharmacyStock } from "@/lib/pharmacy-stock-access";
 import {
   enterpriseApprovalVisibilityWhere,
   enterpriseMeetingVisibilityWhere,
@@ -104,10 +110,10 @@ async function operations(id: "tasks" | "requests" | "approvals" | "meetings", c
 }
 
 async function projectMetrics(organizationId: string, today: Date) {
-  const where = { organizationId, archivedAt: null, status: { in: ["PLANNED", "ACTIVE", "ON_HOLD"] } };
+  const where = { organizationId, archivedAt: null };
   const [active, overdue] = await Promise.all([
-    prisma.enterpriseProject.count({ where: { ...where, status: "ACTIVE" } }),
-    prisma.enterpriseProject.count({ where: { ...where, targetEndDate: { lt: today } } }),
+    prisma.enterpriseProject.count({ where: { ...where, status: { in: ["ACTIVE", "IN_PROGRESS"] } } }),
+    prisma.enterpriseProject.count({ where: { ...where, status: { notIn: ["COMPLETED", "CLOSED", "CANCELLED"] }, targetEndDate: { lt: today } } }),
   ]);
   return values({ activeProjects: active, overdueProjects: overdue });
 }
@@ -216,6 +222,16 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
     case "workforce": {
       const active = await prisma.enterpriseEmployee.count({ where: { organizationId, employmentStatus: "ACTIVE", archivedAt: null } });
       return values({ activeEmployees: active });
+    }
+    case "employmentContracts": {
+      const [capabilities, employee] = await Promise.all([
+        resolveEnterpriseModuleCapabilities({ userId: session.userId, organizationId, moduleCode: "HUMAN_RESOURCES" }),
+        getActiveEnterpriseSelfEmployee(session, organizationId),
+      ]);
+      if (!capabilities.canRead || (!capabilities.canManage && !employee)) return null;
+      const where = { organizationId, archivedAt: null, status: "ACTIVE", ...(capabilities.canManage ? {} : { employeeId: employee?.id }) };
+      const expiring = await prisma.enterpriseEmploymentContract.count({ where: { ...where, endDate: businessRange } });
+      return values({ contractsEndingInPeriod: expiring });
     }
     case "timesheets":
     case "attendance":
@@ -392,6 +408,26 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       });
       return values({ scheduledMaintenance: count });
     }
+    case "deliverables": {
+      const base = { organizationId, project: { archivedAt: null } };
+      const [submitted, accepted, overdue] = await Promise.all([
+        prisma.enterpriseProjectDeliverable.count({ where: { ...base, status: "SUBMITTED", submittedAt: range } }),
+        prisma.enterpriseProjectDeliverable.count({ where: { ...base, status: "ACCEPTED", acceptedAt: range } }),
+        prisma.enterpriseProjectDeliverable.count({ where: {
+          ...base, dueDate: { lt: now, ...businessRange }, status: { notIn: ["ACCEPTED", "REJECTED"] },
+        } }),
+      ]);
+      return values({ deliverablesSubmitted: submitted, deliverablesAccepted: accepted, deliverablesOverdue: overdue });
+    }
+    case "assets": {
+      const [assets, incidents] = await Promise.all([
+        prisma.enterpriseAsset.count({ where: { organizationId, archivedAt: null } }),
+        prisma.enterpriseAssetIncident.count({ where: {
+          organizationId, archivedAt: null, status: { in: ["OPEN", "IN_PROGRESS"] }, asset: { archivedAt: null },
+        } }),
+      ]);
+      return values({ assetsInRegister: assets, openAssetIncidents: incidents });
+    }
     case "appointments": {
       const access = await getHealthAppointmentAccess({ session, organizationId, action: "read" });
       if (!access) return null;
@@ -445,6 +481,18 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       ]);
       return values({ pendingInsuranceRequests: pending, approvedInsuranceRequests: approved });
     }
+    case "healthQuality": {
+      const access = await getHealthQualityAccess({ session, organizationId, action: "read" });
+      if (!access) return null;
+      const where = healthQualityIncidentVisibilityWhere(organizationId, session.userId, access);
+      const [open, overdue] = await Promise.all([
+        prisma.healthQualityIncident.count({ where: { ...where, status: { notIn: ["CLOSED", "ARCHIVED", "CANCELLED", "REJECTED"] } } }),
+        prisma.healthQualityCorrectiveAction.count({
+          where: { organizationId, status: { in: ["TODO", "IN_PROGRESS", "WAITING_VALIDATION", "REJECTED"] }, dueDate: { lt: now }, incident: where },
+        }),
+      ]);
+      return values({ openHealthIncidents: open, overdueHealthCorrectiveActions: overdue });
+    }
     case "pharmacy": {
       if (!await canAccessPharmacyBatches(session.userId, organizationId, "view")) return null;
       const base = { organizationId, availableQuantity: { gt: 0 } };
@@ -463,6 +511,29 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       ]);
       return values({ stockDispensations: dispensed, pharmacistReviews: pending });
     }
+    case "pharmacyStock": {
+      if (!await canAccessPharmacyStock(session.userId, organizationId, "view")) return null;
+      const stock = await countPharmacyStockAlerts(organizationId);
+      return values({ pharmacyOutOfStock: stock.outOfStock, pharmacyLowStock: stock.lowStock });
+    }
+    case "prescriptions": {
+      if (!await canAccessPharmacyPrescriptions(session.userId, organizationId, "view")) return null;
+      const base = { organizationId, receivedAt: range, status: { not: "ARCHIVED" } };
+      const [received, pending] = await Promise.all([
+        prisma.pharmacyPrescription.count({ where: base }),
+        prisma.pharmacyPrescription.count({ where: { ...base, validationStatus: { in: ["PENDING", "MISSING_INFORMATION"] } } }),
+      ]);
+      return values({ prescriptionsReceived: received, prescriptionsToReview: pending });
+    }
+    case "pharmacyQuality": {
+      if (!await canAccessPharmacyQuality(session.userId, organizationId, "view")) return null;
+      const base = { organizationId, status: { in: activePharmacyQualityStatuses } };
+      const [open, critical] = await Promise.all([
+        prisma.pharmacyQualityIncident.count({ where: base }),
+        prisma.pharmacyQualityIncident.count({ where: { ...base, criticality: "CRITICAL" } }),
+      ]);
+      return values({ openPharmacyIncidents: open, criticalPharmacyIncidents: critical });
+    }
     case "production": {
       const created = await prisma.enterpriseProductionOrder.count({ where: { organizationId, archivedAt: null, createdAt: range } });
       return values({ productionOrders: created });
@@ -471,18 +542,50 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       const controls = await prisma.enterpriseProductionQualityCheck.count({ where: { organizationId, createdAt: range } });
       return values({ productionQualityChecks: controls });
     }
+    case "workCenters": {
+      const active = await prisma.enterpriseManufacturingWorkCenter.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } });
+      return values({ activeWorkCenters: active });
+    }
+    case "productionScrap": {
+      const reported = await prisma.enterpriseProductionScrap.count({ where: { organizationId, occurredAt: range } });
+      return values({ recordedProductionScrap: reported });
+    }
     case "tailoring": {
       const bundles = await prisma.enterpriseTailoringGarmentBundle.count({ where: { organizationId, updatedAt: range } });
       return values({ garmentBatches: bundles });
+    }
+    case "fittings": {
+      const [scheduled, completed] = await Promise.all([
+        prisma.enterpriseTailoringFitting.count({ where: { organizationId, scheduledAt: range, status: "SCHEDULED" } }),
+        prisma.enterpriseTailoringFitting.count({ where: { organizationId, completedAt: range, status: "COMPLETED" } }),
+      ]);
+      return values({ plannedFittings: scheduled, completedFittings: completed });
     }
     case "gaming": {
       const { operational } = await getGamingDashboardSnapshot(organizationId, { periodDays: 1 });
       return values({
         gamingStations: operational.stationCount,
         availableGamingStations: operational.stationStatus.AVAILABLE ?? 0,
+        occupiedGamingStations: operational.stationStatus.IN_USE ?? 0,
         activeGamingSessions: operational.activeSessions,
         unavailableGamingStations: (operational.stationStatus.MAINTENANCE ?? 0) + (operational.stationStatus.OUT_OF_SERVICE ?? 0),
       });
+    }
+    case "gamingBookings": {
+      const base = { organizationId, archivedAt: null, scheduledStartAt: range };
+      const [confirmed, missed] = await Promise.all([
+        prisma.enterpriseGamingBooking.count({ where: { ...base, status: { in: ["CONFIRMED", "CHECKED_IN", "CONVERTED"] } } }),
+        prisma.enterpriseGamingBooking.count({ where: { ...base, status: "NO_SHOW" } }),
+      ]);
+      return values({ confirmedGamingBookings: confirmed, missedGamingBookings: missed });
+    }
+    case "gamingSessions": {
+      const played = await prisma.enterpriseGamingSession.aggregate({
+        where: { organizationId, archivedAt: null, endedAt: range },
+        _count: { _all: true },
+        _sum: { billableSeconds: true },
+      });
+      return values({ endedGamingSessions: played._count._all, gamingBillableMinutes: Math.round((played._sum.billableSeconds ?? 0) / 60) });
     }
     case "education": {
       const applications = await prisma.enterpriseEducationAdmissionApplication.count({ where: { organizationId, archivedAt: null, submittedAt: range } });
@@ -491,6 +594,16 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
     case "students": {
       const active = await prisma.enterpriseEducationEnrollment.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } });
       return values({ activeEnrollments: active });
+    }
+    case "guardians": {
+      const active = await prisma.enterpriseEducationGuardian.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } });
+      return values({ activeGuardians: active });
+    }
+    case "academicCalendar": {
+      const scheduled = await prisma.enterpriseEducationCalendarEvent.count({
+        where: { organizationId, archivedAt: null, status: "ACTIVE", startsAt: range },
+      });
+      return values({ academicEventsInPeriod: scheduled });
     }
   }
 }
@@ -516,7 +629,10 @@ export async function getDashboardMetrics(id: DashboardWidgetId, context: Widget
     id === "production" || id === "tailoring" || id === "appointments" || id === "clinical" ||
     id === "education" || id === "salesOrders" || id === "maintenance" || id === "budgets" || id === "reports" ||
     id === "timesheets" || id === "attendance" || id === "leave" || id === "payroll" || id === "dispensing" ||
-    id === "quality" || id === "laboratory" || id === "medicalBilling" || id === "insurance" || id === "cashFlows" || id === "retailLedger";
+    id === "quality" || id === "laboratory" || id === "medicalBilling" || id === "insurance" || id === "cashFlows" ||
+    id === "retailLedger" || id === "prescriptions" || id === "productionScrap" || id === "fittings" ||
+    id === "gamingBookings" || id === "gamingSessions" || id === "academicCalendar" ||
+    id === "employmentContracts" || id === "deliverables";
   const [metrics, previous] = await Promise.all([
     loadMetrics(id, context, window),
     supportsComparison && window.previous ? loadMetrics(id, context, window.previous) : null,

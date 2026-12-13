@@ -25,6 +25,7 @@ export const dashboardWidgets = {
   payroll: { code: "PAYROLL_OPERATIONS", domain: "people", order: 32, period: true },
   attendance: { code: "TIME_ATTENDANCE", domain: "people", order: 33, period: true },
   leave: { code: "TIME_ATTENDANCE", domain: "people", order: 34, period: true },
+  employmentContracts: { code: "HUMAN_RESOURCES", domain: "people", order: 35, period: true },
   pipeline: { code: "CRM_PIPELINE", domain: "commerce", order: 35, period: false },
   salesOrders: { code: "SALES_QUOTES_ORDERS", domain: "commerce", order: 36, period: true },
   procurement: { code: "SUPPLIERS_PURCHASES", domain: "commerce", order: 37, period: true },
@@ -32,6 +33,8 @@ export const dashboardWidgets = {
   stock: { code: "INVENTORY_LOGISTICS", domain: "stock", order: 40, period: false },
   projects: { code: "PROJECTS_SERVICES", domain: "projects", order: 50, period: false },
   maintenance: { code: "ASSETS_MAINTENANCE", domain: "projects", order: 51, period: true },
+  deliverables: { code: "TIME_DELIVERABLES", domain: "projects", order: 52, period: true },
+  assets: { code: "ASSETS_MAINTENANCE", domain: "projects", order: 53, period: false },
   pos: { code: "RETAIL_POS", domain: "commerce", order: 1, period: true },
   mobileMoney: { code: "MOBILE_MONEY_AGENCY", domain: "finance", order: 2, period: true },
   telco: { code: "TELCO_TOPUPS", domain: "commerce", order: 3, period: true },
@@ -42,14 +45,25 @@ export const dashboardWidgets = {
   laboratory: { code: "LABORATORY", domain: "health", order: 4, period: true },
   medicalBilling: { code: "MEDICAL_BILLING", domain: "health", order: 5, period: true },
   insurance: { code: "INSURANCE_COVERAGE", domain: "health", order: 6, period: true },
+  healthQuality: { code: "QUALITY_INCIDENTS", domain: "health", order: 7, period: false },
   pharmacy: { code: "BATCH_EXPIRY", domain: "health", order: 2, period: false },
   dispensing: { code: "SALES_DISPENSATION", domain: "health", order: 3, period: true },
+  pharmacyStock: { code: "STOCK_INVENTORY", domain: "stock", order: 4, period: false },
+  prescriptions: { code: "PRESCRIPTIONS", domain: "health", order: 5, period: true },
+  pharmacyQuality: { code: "QUALITY_PHARMACOVIGILANCE", domain: "health", order: 6, period: false },
   production: { code: "PRODUCTION_ORDERS", domain: "stock", order: 1, period: true },
   quality: { code: "QUALITY_CONTROL", domain: "stock", order: 2, period: true },
+  workCenters: { code: "WORK_CENTERS", domain: "stock", order: 3, period: false },
+  productionScrap: { code: "SCRAP_WASTE", domain: "stock", order: 4, period: true },
   tailoring: { code: "TAILORING_GARMENT_TRACKING", domain: "stock", order: 2, period: true },
+  fittings: { code: "TAILORING_FITTINGS", domain: "stock", order: 3, period: true },
   gaming: { code: "GAMING_DASHBOARD", domain: "commerce", order: 1, period: false },
+  gamingBookings: { code: "GAMING_BOOKINGS", domain: "commerce", order: 2, period: true },
+  gamingSessions: { code: "GAMING_SESSIONS", domain: "commerce", order: 3, period: true },
   education: { code: "ADMISSIONS", domain: "people", order: 1, period: true },
   students: { code: "STUDENTS", domain: "people", order: 2, period: false },
+  guardians: { code: "GUARDIANS", domain: "people", order: 3, period: false },
+  academicCalendar: { code: "ACADEMIC_CALENDAR", domain: "collaboration", order: 4, period: true },
 } as const;
 
 export type DashboardWidgetId = keyof typeof dashboardWidgets;
@@ -122,8 +136,8 @@ export function listDashboardWidgets(
     .sort((left, right) => dashboardWidgets[left].order - dashboardWidgets[right].order)
     .flatMap((id) => {
       if ((id === "mobileMoney" || id === "telco") && subtype !== "SHOP") return [];
-      if (id === "tailoring" && subtype !== "TAILORING_APPAREL") return [];
-      if (id === "gaming" && subtype !== "GAMING_LOUNGE") return [];
+      if ((id === "tailoring" || id === "fittings") && subtype !== "TAILORING_APPAREL") return [];
+      if ((id === "gaming" || id === "gamingBookings" || id === "gamingSessions") && subtype !== "GAMING_LOUNGE") return [];
       if (id === "retailLedger" && (sector !== RETAIL_SECTOR_CODE || !accessible.has("FINANCE_ACCOUNTING"))) return [];
       const href = accessible.get(dashboardWidgets[id].code);
       return href ? [{ id, href }] : [];

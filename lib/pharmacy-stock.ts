@@ -11,6 +11,22 @@ export function calculateProductStockStatus(product: { stockTrackingEnabled: boo
   return "AVAILABLE";
 }
 
+export async function countPharmacyStockAlerts(organizationId: string) {
+  const [counts] = await prisma.$queryRaw<Array<{ outOfStock: number; lowStock: number }>>(Prisma.sql`
+    SELECT
+      COUNT(*) FILTER (WHERE stock.available <= 0)::int AS "outOfStock",
+      COUNT(*) FILTER (WHERE stock.available > 0 AND stock.available <= stock.minimum)::int AS "lowStock"
+    FROM (
+      SELECT product.id, product."minStock" AS minimum, COALESCE(SUM(batch."availableQuantity"), 0) AS available
+      FROM "PharmacyProduct" product
+      LEFT JOIN "PharmacyBatch" batch ON batch."organizationId" = product."organizationId" AND batch."productId" = product.id
+      WHERE product."organizationId" = ${organizationId} AND product.status = 'ACTIVE' AND product."stockTrackingEnabled"
+      GROUP BY product.id, product."minStock"
+    ) stock
+  `);
+  return counts;
+}
+
 export async function getPharmacyStockDataset(organizationId: string) {
   const [products, batches, movements, sessions, adjustments, locations, members, departments] = await Promise.all([
     prisma.pharmacyProduct.findMany({ where: { organizationId, status: { not: "ARCHIVED" } }, orderBy: { name: "asc" }, include: { batches: { orderBy: { expiryDate: "asc" } } } }),

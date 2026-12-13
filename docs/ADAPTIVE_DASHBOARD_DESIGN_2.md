@@ -15,17 +15,20 @@ Le tableau de bord ouvre l'espace actif et affiche les indicateurs, actions et a
 | Widgets | Source et unité |
 |---|---|
 | Tâches, demandes, validations, réunions | Modèles ERP Core v2 et filtres de visibilité du domaine. Compteurs d’objets. |
-| File ERP | Tâches et demandes actives assignées, validations attribuées. Nombre total calculé en base et aperçu limité à 12. Les destinations reprennent les liens profonds ERP. |
+| File ERP | Tâches et demandes actives assignées, validations attribuées. Nombre total calculé en base et aperçu limité à 12. Chaque type d'action est paginé côté serveur avec le même périmètre. Les badges indiquent la priorité, une échéance du jour ou une échéance dépassée. Les destinations reprennent les liens profonds ERP. |
 | Finance opérationnelle, créances, dettes, paiements | Projections existantes de Finance. Les objets ouverts et échéances restent des nombres d’objets. |
 | Flux des paiements | Mouvements confirmés liés à un paiement confirmé ou rapproché, groupés par sens et devise de transaction sur des comptes de caisse, banque ou Mobile Money. Les virements internes et financements en capital sont exclus. En Retail, le périmètre des comptes suit les boutiques habilitées pour l'encaissement. |
 | Compte de résultat | Service des états financiers, grand livre et devise fonctionnelle. Les produits, charges et résultat suivent le même calcul que le compte de résultat. |
 | Performance comptable Retail | Projection du grand livre Retail par devise historique. Les ventes et le coût des ventes utilisent les classifications du rapport Retail. La marge brute agrège les écritures affectées ou non à une boutique. La projection exige les droits de lecture des états financiers et de la comptabilité ainsi qu'une visibilité entreprise. |
 | Budgets | Budgets actifs sur la période et dépenses approuvées imputées sur ces budgets, par date de dépense et par devise. Les droits d'accès du registre budgétaire s'appliquent. |
-| Effectifs, temps, congés, paie, projets et maintenance | Modèles dédiés RH, projets et actifs. Les présences suivent le périmètre personnel ou gestionnaire. Les congés et relevés de temps suivent le périmètre personnel, gestionnaire ou approbateur. Les lots de paie suivent le périmètre RH canonique. |
+| Effectifs, temps, congés, contrats et paie | Modèles RH. Les présences et contrats arrivant à échéance suivent le périmètre personnel ou gestionnaire. Les congés et relevés de temps suivent le périmètre personnel, gestionnaire ou approbateur. Les lots de paie suivent le périmètre RH canonique. |
+| Projets, livrables, actifs et maintenance | Compteurs des projets actifs ou en cours, échéances dépassées, soumissions et acceptations de livrables, actifs du registre, maintenances et incidents ouverts. |
 | Pipeline, commandes et stock | Opportunités ouvertes, commandes confirmées dans la période et positions de stock à quantité physique nulle ou négative. Une position correspond au niveau d’agrégation du solde, avec entrepôt, emplacement ou lot selon la configuration. |
 | Retail | Ventes au comptoir finalisées par devise et boutique, panier moyen en décimal, Mobile Money selon le périmètre de la caisse, recharges dans le périmètre entreprise et clôtures soumises selon les droits de clôture. |
-| Santé et pharmacie | Rendez-vous, consultations du professionnel et patients actifs sous permission clinique. Les demandes de laboratoire suivent le périmètre du demandeur ou du technicien affecté. Le droit de rapport autorise les compteurs de prises en charge et le solde actuel par devise des factures de la période. Les lots expirés ou à échéance sous 30 jours sont comptés s'il reste du stock. Les dispensations suivent les droits du module. |
-| Industrie, couture, gaming, éducation | Ordres créés, contrôles enregistrés, lots de vêtements mis à jour, postes disponibles ou indisponibles et sessions actives gaming, candidatures soumises et inscriptions actives. Les applications complémentaires viennent du registre actif. |
+| Santé et pharmacie | Rendez-vous, consultations du professionnel et patients actifs sous permission clinique. Les demandes de laboratoire suivent le périmètre du demandeur ou du technicien affecté. La qualité des soins reprend les droits de lecture et de confidentialité du registre d'incidents. Le droit de rapport autorise les compteurs de prises en charge et le solde actuel par devise des factures de la période. Les droits de pharmacie s'appliquent aux dispensations, ordonnances et incidents. Les lots expirés ou à échéance sous 30 jours sont comptés s'il reste du stock. Les ruptures et seuils comparent le total des quantités disponibles au seuil du produit actif suivi dans le registre de stock. |
+| Industrie et couture | Ordres créés, centres actifs, contrôles et déclarations de rebuts. La couture ajoute les lots de vêtements mis à jour et les essayages planifiés ou réalisés. |
+| Gaming | Capacité des postes, disponibilité, occupation et sessions actives du tableau de bord Gaming. Les modules dédiés donnent les réservations honorées ou confirmées, les absences et les minutes facturables des sessions terminées. |
+| Éducation | Candidatures soumises, inscriptions actives, parents et tuteurs actifs et événements du calendrier académique qui commencent pendant la période. |
 | ONG/ASBL | Socle ERP accessible dans `main`. Les codes supplémentaires proposés par #1274 restent liés à cette PR. |
 
 Une période est un intervalle semi-ouvert fondé sur les dates civiles de l’organisation. Les écritures comptables et les clôtures sont converties en dates métier. Le filtre boutique cible les ventes au comptoir. Le filtre département s’applique aux tâches, demandes et réunions et conserve leur visibilité métier. La comparaison utilise la même durée en jours civils avant la période sélectionnée. Les montants de devises différentes restent distincts.
@@ -33,7 +36,7 @@ Une période est un intervalle semi-ouvert fondé sur les dates civiles de l’o
 ## Guide utilisateur
 
 1. Choisir une période ou saisir les dates. Pour les ventes au comptoir, sélectionner une boutique disponible. Pour les tâches, demandes et réunions, sélectionner un département disponible. Les cartes qui affichent la situation actuelle gardent leur périmètre.
-2. Utiliser la flèche d’une carte pour consulter le détail dans son module. La file de travail ouvre chaque tâche, demande ou validation concernée.
+2. Utiliser la flèche d'une carte pour consulter le détail dans son module. Dans les actions métier, choisir une catégorie pour parcourir ses pages et ouvrir chaque tâche, demande ou validation concernée.
 3. Chercher une application par son nom ou son groupe. L’étoile place le module dans les favoris. Les préférences suivent le compte et l’espace.
 4. Dans **Personnaliser**, déplacer une carte ou utiliser les flèches pour modifier son ordre au clavier et sur mobile. Masquer les cartes facultatives, choisir leur largeur ou restaurer les réglages. Sélectionner **Enregistrer** pour appliquer la disposition.
 
@@ -52,13 +55,15 @@ La migration additive crée `DashboardPreference`. La clé associe le compte et 
 | Parcours | Vérification |
 |---|---|
 | Personnel, DTSC interne et entreprise | Comparer la composition en changeant d’espace dans une session. Contrôler le contexte, les favoris et la disposition à la reconnexion. |
-| ERP par rôle | À partir de la source, comparer un total de file supérieur à 12, les accès profonds, les KPI Finance et la révocation d’un droit. |
+| ERP par rôle | À partir de la source, comparer un total de file supérieur à 12, parcourir deux pages de tâches ou demandes, vérifier les liens profonds, les KPI Finance et la révocation d'un droit. |
 | Retail avec deux boutiques | Vérifier les ventes et le panier moyen sur chaque boutique. Soumettre un filtre hors périmètre via le test de route. Révoquer la dernière affectation et répéter la lecture. |
 | Secteurs | Vérifier SHOP contre RETAIL général, santé clinique contre Finance, pharmacie, industrie, couture, gaming, éducation et ONG avec les modules réellement actifs. |
 | Mobile, tablette et desktop | Vérifier 320, 360, 375, 390, 414, 768, 1024, 1280 et 1440 px, FR/EN, clair/sombre, clavier, libellés longs et navigation PWA. |
 | Persistance | Enregistrer une disposition, vérifier la nouvelle révision, simuler deux fenêtres et vérifier le rejet de la version périmée. |
 
 Le scénario E2E authentifié doit tourner sur une instance de test et une base isolée préchargée. Le propriétaire donne la validation finale sur la PR. La migration et la CI doivent être prouvées sur le SHA proposé.
+
+La commande commune `pnpm type-check` réserve un plafond de 8 Gio au compilateur. Le scénario Playwright teste Retail et le passage à l'espace personnel sur la même session. La suite de régression conserve les tests historiques, y compris les modes de densité et de section du Design System.
 
 ## Couverture à compléter
 

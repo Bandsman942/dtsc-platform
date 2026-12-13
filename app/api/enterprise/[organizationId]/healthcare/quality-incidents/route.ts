@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
-import { getHealthQualityAccess } from "@/lib/health-quality-access";
+import { getHealthQualityAccess, healthQualityIncidentVisibilityWhere } from "@/lib/health-quality-access";
 import { createHealthQualityIncident } from "@/lib/health-quality";
 import { healthQualityIncidentCreateSchema } from "@/lib/health-quality-validators";
 import { prisma } from "@/lib/prisma";
@@ -20,10 +19,8 @@ export async function GET(_: Request, { params }: Params) {
   const { organizationId } = await params;
   const access = await getHealthQualityAccess({ session, organizationId, action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const scope: any[] = [];
-  if (!access.canViewAll) scope.push({ OR: [{ reportedById: session.userId }, { createdById: session.userId }, { assignedToId: session.userId }, { correctiveActions: { some: { responsibleUserId: session.userId } } }] });
-  if (!access.canViewConfidential) scope.push({ OR: [{ confidentialityIncident: false, restrictedAccess: false }, { reportedById: session.userId }, { assignedToId: session.userId }] });
-  const incidents = await prisma.healthQualityIncident.findMany({ where: { organizationId, AND: scope }, orderBy: { reportedAt: "desc" }, take: 500, include: { correctiveActions: { orderBy: { dueDate: "asc" } }, events: { orderBy: { createdAt: "desc" }, take: 40 } } });
+  const where = healthQualityIncidentVisibilityWhere(organizationId, session.userId, access);
+  const incidents = await prisma.healthQualityIncident.findMany({ where, orderBy: { reportedAt: "desc" }, take: 500, include: { correctiveActions: { orderBy: { dueDate: "asc" } }, events: { orderBy: { createdAt: "desc" }, take: 40 } } });
   const [patients, appointments, consultations, medicalRecords, labs, dispensations, movements, invoices, coverages, staff, departments, members] = await Promise.all([
     prisma.healthPatient.findMany({ where: { organizationId, status: "ACTIVE" }, select: { id: true, patientNumber: true, fullName: true } }),
     prisma.healthAppointment.findMany({ where: { organizationId, status: { not: "CANCELLED" } }, select: { id: true, patientId: true, appointmentNumber: true } }),
@@ -48,7 +45,6 @@ export async function GET(_: Request, { params }: Params) {
     select:{timezone:true},
   });
   const windows=enterpriseBusinessCalendarWindows(new Date(),organization?.timezone||"UTC");
-  const where={organizationId,AND:scope};
   const [totalCount,open,critical,month,patient,confidentiality,investigation,overdueActions,closedMonth]=await Promise.all([
     prisma.healthQualityIncident.count({where}),
     prisma.healthQualityIncident.count({where:{...where,status:{notIn:["CLOSED","ARCHIVED","CANCELLED","REJECTED"]}}}),

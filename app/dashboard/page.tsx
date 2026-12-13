@@ -14,7 +14,7 @@ import { StatusBadge } from "@/components/workspace/status-badge";
 import { getPersonalWorkspaceSummary, type PersonalWorkspaceSummary } from "@/lib/account/personal-workspace";
 import { getSession, requireUser } from "@/lib/auth";
 import { calendarOwnedOrAcceptedWhere } from "@/lib/calendar-participation";
-import { getDashboardActions } from "@/lib/dashboard/actions";
+import { dashboardActionModules, getDashboardActions, readDashboardActionPage, type DashboardActionKind } from "@/lib/dashboard/actions";
 import { getDashboardConversations, getDashboardMeetings } from "@/lib/dashboard/agenda";
 import { getDashboardComposition, resolveDashboardContext } from "@/lib/dashboard/context";
 import { getDashboardCopy } from "@/lib/dashboard/i18n";
@@ -23,6 +23,7 @@ import { defaultDashboardPreferences, reconcileDashboardPreferences } from "@/li
 import { getSupportUrl } from "@/lib/domains";
 import { getBusinessSubtypeForSector } from "@/lib/enterprise/business-subtype-registry";
 import { organizationLogoProxyUrl } from "@/lib/enterprise/organization-logo-storage";
+import { formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import { fillExperienceTemplate, getExperienceCopy, getIntlLocale } from "@/lib/experience-i18n";
 import { canAccessInternalCalendar, canUseInternalCalendarFeature, getCalendarContext } from "@/lib/internal-calendar";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
@@ -91,26 +92,59 @@ function AccountSections({ workspace, locale, timezone }: { workspace: PersonalW
   );
 }
 
-async function ActionSections({ workspace, session, locale, modules, organizationId, timezone }: {
+async function ActionSections({ workspace, session, locale, modules, organizationId, timezone, search }: {
   workspace: PersonalWorkspaceSummary; session: SessionPayload; locale: string; modules: string[]; organizationId: string | null; timezone: string;
+  search: { action?: string | string[]; actionPage?: string | string[] };
 }) {
   const copy = getExperienceCopy(locale).dashboard;
   const dashboard = getDashboardCopy(locale);
-  const business = organizationId ? await getDashboardActions(session, organizationId, modules).catch(() => undefined) : null;
+  const available = (Object.keys(dashboardActionModules) as DashboardActionKind[]).filter((kind) => modules.includes(dashboardActionModules[kind]));
+  const requested = readDashboardActionPage(search);
+  const selection = requested.kind && !available.includes(requested.kind) ? { kind: undefined, page: 1 } : requested;
+  const business = organizationId ? await getDashboardActions(session, organizationId, modules, selection).catch(() => undefined) : null;
+  const actionLabels = { task: dashboard.tasks, request: dashboard.requests, approval: dashboard.approvals };
+  const actionHref = (kind?: DashboardActionKind, page = 1) => {
+    if (!kind) return "/dashboard#dashboard-actions";
+    return `/dashboard?${new URLSearchParams({ action: kind, actionPage: String(page) })}#dashboard-actions`;
+  };
   const related = new Set(business?.items.map((action) => action.href));
   const personal = workspace.actions.filter((action) => !related.has(action.href));
   const date = (iso: string) => new Date(iso).toLocaleString(getIntlLocale(locale), { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
+  const now = new Date();
+  const today = formatEnterpriseBusinessDate(now, timezone);
   return (
-    <ModuleSection presentation="inline" title={copy.expectedActions}>
+    <ModuleSection id="dashboard-actions" presentation="inline" title={copy.expectedActions}>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
         {business ? <div className="min-w-0">
           <h3 className="mb-2 font-semibold text-dtsc-ink">{dashboard.businessActions} <StatusBadge>{business.total}</StatusBadge></h3>
+          {available.length ? <nav data-responsive-actions aria-label={dashboard.businessActions} className="mb-3 flex min-w-0 flex-wrap gap-2">
+            <Button asChild variant={selection.kind ? "outline" : "secondary"} className="min-h-11 whitespace-normal">
+              <Link href={actionHref()} prefetch={false} aria-current={selection.kind ? undefined : "page"}>{dashboard.actionOverview}</Link>
+            </Button>
+            {available.map((kind) => <Button key={kind} asChild variant={selection.kind === kind ? "secondary" : "outline"} className="min-h-11 whitespace-normal">
+              <Link href={actionHref(kind)} prefetch={false} aria-current={selection.kind === kind ? "page" : undefined}>{actionLabels[kind]}</Link>
+            </Button>)}
+          </nav> : null}
           {business.items.length ? <BusinessList ariaLabel={dashboard.businessActions}>
-            {business.items.map((item) => <BusinessListItem key={item.href} title={item.title || dashboard[item.kind]} meta={item.dueAt ? date(item.dueAt) : undefined}
-              status={<StatusBadge tone={item.dueAt && new Date(item.dueAt) < new Date() ? "danger" : "neutral"}>{item.dueAt ? (new Date(item.dueAt) < new Date() ? dashboard.overdue : dashboard.upcoming) : dashboard.pending}</StatusBadge>}
-              actions={<Button asChild variant="ghost" className="min-h-11"><Link href={item.href}>{copy.process}</Link></Button>} />)}
+            {business.items.map((item) => {
+              const dueDate = item.dueAt ? new Date(item.dueAt) : null;
+              const overdue = dueDate && dueDate < now;
+              const dueToday = dueDate && formatEnterpriseBusinessDate(dueDate, timezone) === today;
+              return <BusinessListItem key={item.href} title={item.title || dashboard[item.kind]} meta={item.dueAt ? date(item.dueAt) : undefined}
+                status={<div className="flex min-w-0 flex-wrap gap-1">
+                  {item.priority === "CRITICAL" ? <StatusBadge tone="danger">{dashboard.urgentAction}</StatusBadge> : null}
+                  {item.priority === "HIGH" ? <StatusBadge tone="warning">{dashboard.importantAction}</StatusBadge> : null}
+                  <StatusBadge tone={overdue ? "danger" : dueToday ? "info" : "neutral"}>{overdue ? dashboard.overdue : dueToday ? dashboard.today : dueDate ? dashboard.upcoming : dashboard.pending}</StatusBadge>
+                </div>}
+                actions={<Button asChild variant="ghost" className="min-h-11"><Link href={item.href}>{copy.process}</Link></Button>} />;
+            })}
           </BusinessList> : <EmptyState compact title={copy.noPriorityAction} />}
-          {business.total > business.items.length ? <p className="mt-2 text-xs text-dtsc-muted">{fillExperienceTemplate(dashboard.businessActionCount, { shown: business.items.length, total: business.total })}</p> : null}
+          {selection.kind && (business.page > 1 || business.pageCount > 1) ? <nav data-responsive-actions aria-label={dashboard.actionPagination} className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+            {business.page > 1 ? <Button asChild variant="outline" className="min-h-11"><Link href={actionHref(selection.kind, Math.min(business.page - 1, business.pageCount))} prefetch={false}>{dashboard.actionPreviousPage}</Link></Button> : null}
+            {business.page <= business.pageCount ? <span className="text-xs text-dtsc-muted">{fillExperienceTemplate(dashboard.actionPage, { page: business.page, total: business.pageCount })}</span> : null}
+            {business.page < business.pageCount ? <Button asChild variant="outline" className="min-h-11"><Link href={actionHref(selection.kind, business.page + 1)} prefetch={false}>{dashboard.actionNextPage}</Link></Button> : null}
+          </nav> : !selection.kind && business.total > business.items.length
+            ? <p className="mt-2 text-xs text-dtsc-muted">{fillExperienceTemplate(dashboard.businessActionCount, { shown: business.items.length, total: business.total })}</p> : null}
         </div> : null}
         {business === undefined ? <p role="status" className="text-sm text-dtsc-muted">{dashboard.dashboardActionError}</p> : null}
         <div className="min-w-0">
@@ -189,7 +223,7 @@ async function AgendaSections({ workspace, session, user, timezone, hasMeetings 
   );
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams?: Promise<{ action?: string | string[]; actionPage?: string | string[] }> }) {
   const session = await getSession();
   if (!session) redirect("/auth/sign-in");
   const user = await requireUser(session);
@@ -199,11 +233,12 @@ export default async function DashboardPage() {
   const copy = getExperienceCopy(user.locale).dashboard;
   const dashboard = getDashboardCopy(user.locale);
   const organization = context.membership?.organization;
-  const [workspace, composition, stored, sector] = await Promise.all([
+  const [workspace, composition, stored, sector, search] = await Promise.all([
     getPersonalWorkspaceSummary({ user, session }),
     getDashboardComposition(session, context, user.locale),
     getDashboardPreferences(user.id, context.scope).catch(() => null),
     organization?.sectorId ? prisma.businessSector.findUnique({ where: { id: organization.sectorId }, select: { labelFr: true, labelEn: true } }) : null,
+    searchParams ?? {},
   ]);
   const timezone = safeTimezone(organization?.timezone || user.timezone);
   const language = user.locale === "en" ? "en" : "fr";
@@ -266,7 +301,7 @@ export default async function DashboardPage() {
           <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href="/billing#renouvellement-entreprise">{canManageOrganizationSubscription ? copy.renewalOpen : copy.renewalReadOnly}</Link></Button>
         </section> : null}
         <AdaptiveDashboard key={`${context.scope}:${initial.revision}`} scope={context.scope} locale={user.locale} timezone={timezone} widgets={composition.widgets} modules={modules} sites={composition.sites} departments={composition.departments} initial={initial} warning={!stored}
-          actions={<Suspense fallback={fallback}><ActionSections workspace={workspace} session={session} locale={user.locale} modules={moduleCodes} timezone={timezone} organizationId={context.client ? organization?.id || null : null} /></Suspense>}
+          actions={<Suspense fallback={fallback}><ActionSections workspace={workspace} session={session} locale={user.locale} modules={moduleCodes} timezone={timezone} search={search} organizationId={context.client ? organization?.id || null : null} /></Suspense>}
           agenda={<Suspense fallback={fallback}><AgendaSections workspace={workspace} session={session} user={user} timezone={timezone} hasMeetings={moduleCodes.includes("MEETINGS")} /></Suspense>}
           account={<AccountSections workspace={workspace} locale={user.locale} timezone={timezone} />}
         />

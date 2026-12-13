@@ -34,14 +34,18 @@ const modules = [
   { code: "MOBILE_MONEY_AGENCY", href: "/mobile" },
   { code: "TELCO_TOPUPS", href: "/telco" },
   { code: "GAMING_DASHBOARD", href: "/gaming" },
+  { code: "GAMING_BOOKINGS", href: "/bookings" },
   { code: "TAILORING_GARMENT_TRACKING", href: "/tailoring" },
+  { code: "TAILORING_FITTINGS", href: "/fittings" },
   { code: "PLANNED_MODULE", href: "/planned" },
 ];
 
 assert.deepEqual(listDashboardWidgets(modules, null).map(({ id }) => id), ["pos", "tasks"]);
 assert.deepEqual(listDashboardWidgets(modules, "SHOP").map(({ id }) => id), ["pos", "mobileMoney", "telco", "tasks"]);
 assert.ok(listDashboardWidgets(modules, "GAMING_LOUNGE").some(({ id }) => id === "gaming"));
+assert.ok(listDashboardWidgets(modules, "GAMING_LOUNGE").some(({ id }) => id === "gamingBookings"));
 assert.ok(listDashboardWidgets(modules, "TAILORING_APPAREL").some(({ id }) => id === "tailoring"));
+assert.ok(listDashboardWidgets(modules, "TAILORING_APPAREL").some(({ id }) => id === "fittings"));
 assert.deepEqual(listDashboardWidgets([], "SHOP"), []);
 
 const revoked = reconcileDashboardPreferences({
@@ -90,6 +94,8 @@ let salesReads = 0;
 let financeReads = 0;
 let clinicalReads = 0;
 let laboratoryPermission = false;
+let healthQualityPermission = false;
+let pharmacyStockPermission = false;
 let hrCapabilities = { canRead: true, canManage: false, canApprove: true };
 let selfEmployee;
 let budgetExpenseScope;
@@ -97,6 +103,7 @@ let cashFlowScope;
 let accountingAllowed = false;
 let ledgerReads = 0;
 const healthcareScopes = [];
+const incidentScopes = [];
 const attendanceScopes = [];
 const leaveScopes = [];
 const readScopes = [];
@@ -108,13 +115,17 @@ const checkoutDb = {
   enterpriseSite: { findFirst: async ({ where }) => where.organizationId === "retail-org" && where.id === "assigned-shop" ? { id: where.id } : null },
   enterpriseTask: {
     count: async ({ where }) => { readScopes.push(where); return 17; },
-    findMany: async ({ where, take }) => {
+    findMany: async ({ where, take, skip }) => {
       readScopes.push(where);
-      return Array.from({ length: take }, (_, index) => ({ id: `task-${index}`, title: `Task ${index}`, dueAt: null }));
+      return Array.from({ length: Math.min(take, Math.max(0, 17 - skip)) }, (_, index) => (
+        { id: `task-${skip + index}`, title: `Task ${skip + index}`, dueAt: null, priority: "HIGH" }
+      ));
     },
   },
   healthConsultation: { count: async () => { clinicalReads++; return 0; } },
   healthLabRequest: { count: async ({ where }) => { healthcareScopes.push(where); return 3; } },
+  healthQualityIncident: { count: async ({ where }) => { incidentScopes.push(where); return 3; } },
+  healthQualityCorrectiveAction: { count: async ({ where }) => { incidentScopes.push(where.incident); return 2; } },
   enterpriseAttendance: { count: async ({ where }) => { attendanceScopes.push(where); return 2; } },
   enterpriseLeaveRequest: { count: async ({ where }) => { leaveScopes.push(where); return 4; } },
   enterpriseBudget: { count: async () => 2 },
@@ -137,6 +148,21 @@ const checkoutDb = {
     },
   },
 };
+const healthQualityAccess = load("lib/health-quality-access.ts", {
+  "@/lib/enterprise-sector-templates": {},
+  "@/lib/health-staff-access": {},
+});
+const stockReader = load("lib/pharmacy-stock.ts", {
+  "@/lib/pharmacy-batches": {},
+  "@/lib/prisma": { prisma: {
+    $queryRaw: async (query) => {
+      assert.deepEqual(query.values, ["retail-org"]);
+      assert.match(query.sql, /batch\."organizationId" = product\."organizationId"/);
+      assert.match(query.sql, /COALESCE\(SUM\(batch\."availableQuantity"\), 0\)/);
+      return [{ outOfStock: 3, lowStock: 5 }];
+    },
+  } },
+});
 const application = {
   "@/lib/prisma": { prisma: checkoutDb },
   "@/lib/enterprise/business-context": business,
@@ -146,8 +172,17 @@ const application = {
   "@/lib/health-insurance-access": {},
   "@/lib/health-laboratory-access": { getHealthLaboratoryAccess: async () => ({ canViewSensitive: laboratoryPermission }) },
   "@/lib/health-patient-access": {},
+  "@/lib/health-quality-access": {
+    healthQualityIncidentVisibilityWhere: healthQualityAccess.healthQualityIncidentVisibilityWhere,
+    getHealthQualityAccess: async () => healthQualityPermission ? { canViewAll: false, canViewConfidential: false } : null,
+  },
   "@/lib/pharmacy-batch-access": {},
+  "@/lib/pharmacy-prescription-access": {},
+  "@/lib/pharmacy-quality": {},
+  "@/lib/pharmacy-quality-access": {},
   "@/lib/pharmacy-sale-access": {},
+  "@/lib/pharmacy-stock": stockReader,
+  "@/lib/pharmacy-stock-access": { canAccessPharmacyStock: async () => pharmacyStockPermission },
   "@/lib/enterprise/core-v2/access": validators,
   "@/lib/enterprise/finance/overview-summary-service": { getEnterpriseFinanceOverviewSummary: async () => { financeReads++; return {}; } },
   "@/lib/enterprise/finance/operational-summary-service": {},
@@ -259,6 +294,15 @@ laboratoryPermission = true;
 assert.equal((await metrics.getDashboardMetrics("laboratory", { ...context, sector: "HEALTH_CARE" })).state, "ready");
 assert.ok(healthcareScopes.every((where) => where.organizationId === "retail-org"
   && where.OR.some((rule) => rule.assignedLabStaffId === "current-actor") && where.OR.some((rule) => rule.requestedById === "current-actor")));
+assert.equal((await metrics.getDashboardMetrics("healthQuality", { ...context, sector: "HEALTH_CARE" })).state, "forbidden");
+assert.equal(incidentScopes.length, 0);
+healthQualityPermission = true;
+assert.equal((await metrics.getDashboardMetrics("healthQuality", { ...context, sector: "HEALTH_CARE" })).state, "ready");
+assert.ok(incidentScopes.every((where) => where.organizationId === "retail-org" && where.AND.length === 2));
+assert.deepEqual(incidentScopes[0].AND[1].OR[0], { confidentialityIncident: false, restrictedAccess: false });
+assert.equal((await metrics.getDashboardMetrics("pharmacyStock", { ...context, sector: "PHARMACY" })).state, "forbidden");
+pharmacyStockPermission = true;
+assert.deepEqual((await metrics.getDashboardMetrics("pharmacyStock", { ...context, sector: "PHARMACY" })).metrics.map(({ value }) => value), [3, 5]);
 
 let collaborationAllowed = false;
 let groupReads = 0;
@@ -310,6 +354,14 @@ const queue = await actions.getDashboardActions(context.session, "retail-org", [
 assert.equal(queue.total, 17);
 assert.equal(queue.items.length, 12);
 assert.ok(queue.items[0].href.includes("focusId=task-0"));
+const nextPage = await actions.getDashboardActions(context.session, "retail-org", ["TASKS_OPERATIONS"], actions.readDashboardActionPage({ action: "task", actionPage: "2" }));
+assert.equal(nextPage.total, 17);
+assert.equal(nextPage.pageCount, 2);
+assert.equal(nextPage.items.length, 5);
+assert.ok(nextPage.items[0].href.includes("focusId=task-12"));
+assert.equal(nextPage.items[0].priority, "HIGH");
+assert.deepEqual(actions.readDashboardActionPage({ action: ["task"], actionPage: "2" }), { kind: undefined, page: 1 });
+assert.equal((await actions.getDashboardActions(context.session, "retail-org", [], { kind: "task", page: 2 })).total, 0);
 assert.ok(readScopes.every((where) => where.organizationId === "retail-org" && where.assignedToUserId === "current-actor"));
 
 const dashboardSurface = read("app/dashboard/page.tsx") + read("components/dashboard/adaptive-dashboard.tsx");
