@@ -56,3 +56,17 @@ for(let page=1;page<=Math.ceil(SYCEBNL_REFERENCE_METADATA.count/20);page++){
  }
 }
 console.log("SYCEBNL reference candidate browse and hierarchy: OK");
+
+const {assessSycebnlSmt}=load("@/lib/enterprise/accounting/sycebnl-smt-assessment");
+const resources=(amount="0")=>({GRANTS:amount,MEMBERSHIP_AND_OTHER_INCOME:"0",DONATIONS_AND_LEGACIES:"0",DEVELOPMENT_PROJECT_RESOURCES:"0",OTHER_RESOURCES:"0"});
+const base={current:{fiscalYear:2026,resourcesCfaEquivalent:resources("15000000")},previous:{fiscalYear:2025,resourcesCfaEquivalent:resources("15000000")},currencyEvidenceConfirmed:true,normalSystemOption:false};
+assert.equal(assessSycebnlSmt(base).status,"SMT_ELIGIBILITY_INDICATED");
+assert.equal(assessSycebnlSmt(base).activationAllowed,false);
+assert.equal(assessSycebnlSmt({...base,normalSystemOption:true}).status,"NORMAL_SYSTEM_OPTION");
+assert.equal(assessSycebnlSmt({...base,previous:null}).reason,"PREVIOUS_PERIOD_REQUIRED");
+assert.equal(assessSycebnlSmt({...base,currencyEvidenceConfirmed:false}).reason,"CURRENCY_EVIDENCE_REQUIRED");
+assert.equal(assessSycebnlSmt({...base,current:{fiscalYear:2026,resourcesCfaEquivalent:resources("30000000.01")}}).reason,"ANNUAL_CATEGORY_THRESHOLD");
+assert.equal(assessSycebnlSmt({...base,current:{fiscalYear:2026,resourcesCfaEquivalent:resources("15000000.01")}}).reason,"TWO_PERIOD_CUMULATIVE_THRESHOLD");
+assert.equal(assessSycebnlSmt({...base,previous:{...base.previous,fiscalYear:2024}}).reason,"INVALID_OR_NONCONSECUTIVE_PERIOD");
+assert.equal(assessSycebnlSmt({...base,current:{...base.current,resourcesCfaEquivalent:resources("-1")}}).reason,"INVALID_OR_NONCONSECUTIVE_PERIOD");
+console.log("SYCEBNL SMT diagnostic: OK");

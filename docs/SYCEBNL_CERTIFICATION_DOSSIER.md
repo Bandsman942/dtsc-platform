@@ -56,3 +56,6 @@ Structure décimale candidate et cinq familles de comptes dérivées des pages 7
 
 ## Tranche 147B — interface de revue et correction QA
 Le run 49062496516 échoue sur une recherche partielle paginée utilisée comme recherche exacte du compte 92. Ajout d'un accès exact par code, conservation de la recherche textuelle paginée et adaptation de l'assertion sans réduire la couverture. Le panneau documentaire expose les parents candidats et le filtre des anomalies en FR/EN. Aucun posting, changement de gate ou adoption. CI du nouveau SHA requise.
+
+## Tranche 148A — diagnostic SMT (art. 6, p.17)
+Calcul exact en centimes CFA avec BigInt, cinq catégories de ressources, seuil annuel strictement supérieur à 30 millions et cumul sur deux exercices consécutifs. Option du système normal, absence d'historique et absence de preuve de conversion traitées explicitement. Le cumul est interprété comme total des cinq catégories sur les deux exercices; revue comptable indépendante requise. Aucun taux de change inventé, aucune adoption automatique. Diagnostic backend seulement, tests de limites ajoutés, CI à vérifier. Ce diagnostic n'est pas un état financier SMT.
