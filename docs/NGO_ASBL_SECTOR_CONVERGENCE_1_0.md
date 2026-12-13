@@ -353,3 +353,9 @@ Les cases ne sont cochées qu'avec preuves code + tests. Aucun pourcentage de d�
 - 135 / L7 : transcription visuelle candidate de 1134 codes et 197 libellés, page source par ligne, classes 1–9, pas de classification comptable inférée, aucune publication du PDF. Libellés manquants nuls. Contrôle indépendant ligne à ligne encore nécessaire.
 - 136 / L7 : catalogue de référence consultable, filtres par classe, code et libellé français, pagination dans onboarding comptable ONG. FR/EN pour le chrome; libellés français sources seulement. Aucun modèle adoptable, aucun compte/écriture créé.
 - 137 : QA structure et navigation, preuve source mise à jour; gate reste fermée. Aucun test local d'intégration, aucune fusion ni déploiement. CI complète requise.
+
+## Tranches 138–141 — révision des libellés SYCEBNL
+- 138 : contrôle CI 49058663416, deux QA PostgreSQL, TypeScript et régressions réussis; lint et build non terminés au contrôle initial. Empreinte du PDF fourni recalculée et concordante.
+- 139 / L7 : transcription visuelle supplémentaire des pages 77–78, 85–86, 92–93 et 100–105, correction des codes 5021/5031 (5023/5033). 414/1134 libellés renseignés, 217 nouveaux. Classes 1, 3, 5, 7, 8 et 9 complètes en libellés pour les lignes relevées. Anomalie de présentation p.104 signalée sans interprétation. Aucun modèle postable.
+- 140 : compteurs par classe et filtre des libellés à transcrire, interface FR/EN. Pas de déduction automatique de parent ni de classification comptable.
+- 141 : QA de cohérence de la révision, des couvertures, des corrections de code et du filtre. Nouvelle CI à qualifier; revue indépendante, classes 2/4/6, traduction, mappings, états et posting restent ouverts. Aucun merge/déploiement.

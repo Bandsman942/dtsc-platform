@@ -69,7 +69,55 @@
     "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
     "status": "TRANSCRIPTION_CANDIDATE",
     "codeCount": 1134,
-    "labelCount": 197,
-    "pages": 29
+    "labelCount": 414,
+    "pages": 29,
+    "transcriptionRevision": 2,
+    "coverageByClass": [
+      {
+        "classCode": "1",
+        "total": 86,
+        "labeled": 86
+      },
+      {
+        "classCode": "2",
+        "total": 279,
+        "labeled": 10
+      },
+      {
+        "classCode": "3",
+        "total": 49,
+        "labeled": 49
+      },
+      {
+        "classCode": "4",
+        "total": 225,
+        "labeled": 21
+      },
+      {
+        "classCode": "5",
+        "total": 75,
+        "labeled": 75
+      },
+      {
+        "classCode": "6",
+        "total": 261,
+        "labeled": 14
+      },
+      {
+        "classCode": "7",
+        "total": 96,
+        "labeled": 96
+      },
+      {
+        "classCode": "8",
+        "total": 46,
+        "labeled": 46
+      },
+      {
+        "classCode": "9",
+        "total": 17,
+        "labeled": 17
+      }
+    ]
   }
 }

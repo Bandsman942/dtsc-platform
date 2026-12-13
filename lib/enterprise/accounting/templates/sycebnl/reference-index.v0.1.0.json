@@ -75,32 +75,32 @@
     {
       "code": "1061",
       "pdfPage": 77,
-      "labelFr": null
+      "labelFr": "Écarts de réévaluation sur des biens sans droit de reprise"
     },
     {
       "code": "10611",
       "pdfPage": 77,
-      "labelFr": null
+      "labelFr": "Écarts de réévaluation sur des biens sans droit de reprise - immobilisations corporelles"
     },
     {
       "code": "10612",
       "pdfPage": 77,
-      "labelFr": null
+      "labelFr": "Écarts de réévaluation sur des biens sans droit de reprise - immobilisations financières"
     },
     {
       "code": "1062",
       "pdfPage": 77,
-      "labelFr": null
+      "labelFr": "Écarts de réévaluation sur des biens avec droit de reprise"
     },
     {
       "code": "10621",
       "pdfPage": 77,
-      "labelFr": null
+      "labelFr": "Écarts de réévaluation sur des biens avec droit de reprise - immobilisations corporelles"
     },
     {
       "code": "10622",
       "pdfPage": 77,
-      "labelFr": null
+      "labelFr": "Écarts de réévaluation sur des biens avec droit de reprise - immobilisations financières"
     },
     {
       "code": "11",
@@ -345,27 +345,27 @@
     {
       "code": "1861",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "sur emprunts obligataires"
     },
     {
       "code": "1862",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "sur emprunts et dettes auprès des établissements de crédit"
     },
     {
       "code": "1863",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "sur avances reçues de l’État"
     },
     {
       "code": "1865",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "sur dépôts et cautionnements reçus"
     },
     {
       "code": "1868",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "sur autres emprunts et dettes"
     },
     {
       "code": "187",
@@ -375,22 +375,22 @@
     {
       "code": "1871",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "Dettes de location-acquisition / crédit-bail immobilier"
     },
     {
       "code": "1872",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "Dettes de location-acquisition / crédit-bail mobilier"
     },
     {
       "code": "1873",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "Dettes de location-acquisition / location-vente"
     },
     {
       "code": "1876",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "Intérêts courus"
     },
     {
       "code": "188",
@@ -430,17 +430,17 @@
     {
       "code": "1981",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "Provisions pour amendes et pénalités"
     },
     {
       "code": "1984",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "Provisions pour démantèlement et remise en état"
     },
     {
       "code": "1988",
       "pdfPage": 78,
-      "labelFr": null
+      "labelFr": "Provisions pour divers risques et charges"
     },
     {
       "code": "20",
@@ -1845,12 +1845,12 @@
     {
       "code": "311",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Biens liés à l’activité A"
     },
     {
       "code": "312",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Biens liés à l’activité B"
     },
     {
       "code": "32",
@@ -1860,27 +1860,27 @@
     {
       "code": "321",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Marchandises A"
     },
     {
       "code": "322",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Marchandises B"
     },
     {
       "code": "323",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Matières A"
     },
     {
       "code": "324",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Matières B"
     },
     {
       "code": "325",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Fournitures liées (A, B)"
     },
     {
       "code": "33",
@@ -1890,47 +1890,47 @@
     {
       "code": "331",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Matières consommables"
     },
     {
       "code": "333",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Fournitures de magasin"
     },
     {
       "code": "334",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Fournitures de bureau"
     },
     {
       "code": "335",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Emballages"
     },
     {
       "code": "3351",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Emballages perdus"
     },
     {
       "code": "3352",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Emballages récupérables non identifiables"
     },
     {
       "code": "3353",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Emballages à usage mixte"
     },
     {
       "code": "3358",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Autres emballages"
     },
     {
       "code": "338",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Autres matières"
     },
     {
       "code": "34",
@@ -1960,37 +1960,37 @@
     {
       "code": "361",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Produits finis A"
     },
     {
       "code": "362",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Produits finis B"
     },
     {
       "code": "363",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Actifs biologiques"
     },
     {
       "code": "3631",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Animaux"
     },
     {
       "code": "3632",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Végétaux"
     },
     {
       "code": "3638",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Autres stocks (activités annexes)"
     },
     {
       "code": "367",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Produits intermédiaires et résiduels"
     },
     {
       "code": "37",
@@ -2000,42 +2000,42 @@
     {
       "code": "371",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Biens liés à l’activité en cours de route"
     },
     {
       "code": "372",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Marchandises, matières premières et fournitures liées en cours de route"
     },
     {
       "code": "373",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Autres approvisionnements en cours de route"
     },
     {
       "code": "376",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Produits finis en cours de route"
     },
     {
       "code": "377",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Stocks en consignation ou en dépôt"
     },
     {
       "code": "3772",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Stock en consignation"
     },
     {
       "code": "3773",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Stock en dépôt"
     },
     {
       "code": "378",
       "pdfPage": 85,
-      "labelFr": null
+      "labelFr": "Stock provenant d’immobilisations mises hors services ou au rebut"
     },
     {
       "code": "38",
@@ -2060,27 +2060,27 @@
     {
       "code": "391",
       "pdfPage": 86,
-      "labelFr": null
+      "labelFr": "Dépréciations des stocks de biens liés à l’activité"
     },
     {
       "code": "392",
       "pdfPage": 86,
-      "labelFr": null
+      "labelFr": "Dépréciations des stocks de marchandises, matières premières et fournitures liées"
     },
     {
       "code": "393",
       "pdfPage": 86,
-      "labelFr": null
+      "labelFr": "Dépréciations des stocks d’autres approvisionnements"
     },
     {
       "code": "396",
       "pdfPage": 86,
-      "labelFr": null
+      "labelFr": "Dépréciations des stocks de produits finis, produits intermédiaires et résiduels"
     },
     {
       "code": "397",
       "pdfPage": 86,
-      "labelFr": null
+      "labelFr": "Dépréciations des stocks en cours de route, en consignation ou en dépôt"
     },
     {
       "code": "40",
@@ -3215,122 +3215,122 @@
     {
       "code": "501",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Titres du trésor et bons de caisse à court terme"
     },
     {
       "code": "5011",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Titres du Trésor à court terme"
     },
     {
       "code": "5012",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Titres d’organismes financiers"
     },
     {
       "code": "5013",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Bons de caisse à court terme"
     },
     {
       "code": "5016",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Frais d’acquisition des titres de trésor et bons de caisse"
     },
     {
       "code": "502",
       "pdfPage": 92,
-      "labelFr": null
-    },
-    {
-      "code": "5021",
-      "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Actions"
     },
     {
       "code": "5022",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Actions cotées"
+    },
+    {
+      "code": "5023",
+      "pdfPage": 92,
+      "labelFr": "Actions non cotées"
     },
     {
       "code": "5025",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Autres actions"
     },
     {
       "code": "5026",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Frais d’acquisition des actions"
     },
     {
       "code": "503",
       "pdfPage": 92,
-      "labelFr": null
-    },
-    {
-      "code": "5031",
-      "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Obligations"
     },
     {
       "code": "5032",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Obligations cotées"
+    },
+    {
+      "code": "5033",
+      "pdfPage": 92,
+      "labelFr": "Obligations non cotées"
     },
     {
       "code": "5035",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Autres obligations"
     },
     {
       "code": "5036",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Frais d’acquisition des obligations"
     },
     {
       "code": "504",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Bons de souscription"
     },
     {
       "code": "5042",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Bons de souscription d’actions"
     },
     {
       "code": "5043",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Bons de souscription d’obligations"
     },
     {
       "code": "505",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Titres négociables hors Région"
     },
     {
       "code": "506",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Intérêts courus"
     },
     {
       "code": "5061",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Titres du Trésor et bons de caisse à court terme"
     },
     {
       "code": "5062",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Actions"
     },
     {
       "code": "5063",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Obligations"
     },
     {
       "code": "508",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Autres titres de placement et créances assimilées"
     },
     {
       "code": "51",
@@ -3340,37 +3340,37 @@
     {
       "code": "513",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Chèques à encaisser"
     },
     {
       "code": "514",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Chèques à l’encaissement"
     },
     {
       "code": "515",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Cartes de crédit à encaisser"
     },
     {
       "code": "518",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Autres valeurs à l’encaissement"
     },
     {
       "code": "5185",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Chèques de voyage"
     },
     {
       "code": "5186",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Coupons échus"
     },
     {
       "code": "5187",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Intérêts échus des obligations"
     },
     {
       "code": "52",
@@ -3380,7 +3380,7 @@
     {
       "code": "521",
       "pdfPage": 92,
-      "labelFr": null
+      "labelFr": "Banques locales"
     },
     {
       "code": "5211",
@@ -3395,37 +3395,37 @@
     {
       "code": "522",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Banques autres États Région"
     },
     {
       "code": "523",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Banques autres États zone monétaire"
     },
     {
       "code": "524",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Banques hors zone monétaire"
     },
     {
       "code": "525",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Banques dépôt à terme et opérations assimilées"
     },
     {
       "code": "526",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Banques, intérêts courus"
     },
     {
       "code": "5261",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Banque, intérêts courus charges à payer"
     },
     {
       "code": "5267",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Banque, intérêts courus produits à recevoir"
     },
     {
       "code": "53",
@@ -3435,37 +3435,37 @@
     {
       "code": "531",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Banques postales"
     },
     {
       "code": "532",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Trésor"
     },
     {
       "code": "533",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Sociétés de gestion et d’intermédiation (S.G.I.)"
     },
     {
       "code": "536",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Établissements financiers, intérêts courus"
     },
     {
       "code": "5361",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Établissements financiers, intérêts courus charges à payer"
     },
     {
       "code": "5367",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Établissements financiers, intérêts courus produits à recevoir"
     },
     {
       "code": "538",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Autres organismes financiers"
     },
     {
       "code": "55",
@@ -3475,27 +3475,27 @@
     {
       "code": "551",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Monnaie électronique - carte carburant"
     },
     {
       "code": "552",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Monnaie électronique - téléphone portable"
     },
     {
       "code": "553",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Monnaie électronique - carte péage"
     },
     {
       "code": "554",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Porte-monnaie électronique"
     },
     {
       "code": "558",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Autres instruments de monnaie électronique"
     },
     {
       "code": "56",
@@ -3505,17 +3505,17 @@
     {
       "code": "561",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Crédits de trésorerie"
     },
     {
       "code": "565",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Escompte de crédits ordinaires"
     },
     {
       "code": "566",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Banques, crédits de trésorerie, intérêts courus"
     },
     {
       "code": "57",
@@ -3540,12 +3540,12 @@
     {
       "code": "585",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Virements de fonds"
     },
     {
       "code": "588",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Autres virements internes"
     },
     {
       "code": "59",
@@ -3555,32 +3555,32 @@
     {
       "code": "590",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Dépréciations des titres de placement"
     },
     {
       "code": "591",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Dépréciations des titres et valeurs à encaisser"
     },
     {
       "code": "592",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Dépréciations des comptes banques"
     },
     {
       "code": "593",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Dépréciations des comptes établissements financiers et assimilés"
     },
     {
       "code": "595",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Dépréciations des comptes d’instruments de monnaie électronique"
     },
     {
       "code": "599",
       "pdfPage": 93,
-      "labelFr": null
+      "labelFr": "Provisions pour risque et charges à court terme à caractère financier"
     },
     {
       "code": "60",
@@ -4960,27 +4960,27 @@
     {
       "code": "7051",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Ventes marchandises"
     },
     {
       "code": "7052",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Services vendus"
     },
     {
       "code": "7053",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Ventes de produits finis"
     },
     {
       "code": "7054",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Ventes de produits intermédiaires"
     },
     {
       "code": "7055",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Ventes de produits résiduels"
     },
     {
       "code": "706",
@@ -5035,22 +5035,22 @@
     {
       "code": "721",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Production immobilisée, immobilisations incorporelles"
     },
     {
       "code": "722",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Production immobilisée, immobilisations corporelles"
     },
     {
       "code": "724",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Production auto-consommée"
     },
     {
       "code": "726",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Production immobilisée, immobilisations financières"
     },
     {
       "code": "73",
@@ -5060,12 +5060,12 @@
     {
       "code": "735",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Variations des stocks de produits finis et services en cours"
     },
     {
       "code": "736",
       "pdfPage": 100,
-      "labelFr": null
+      "labelFr": "Variations des stocks de produits finis, produits intermédiaires et résiduels"
     },
     {
       "code": "75",
@@ -5075,12 +5075,12 @@
     {
       "code": "751",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Profits sur créances Adhérents, clients-usagers, et autres débiteurs"
     },
     {
       "code": "752",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Contribution du fondateur"
     },
     {
       "code": "754",
@@ -5095,47 +5095,47 @@
     {
       "code": "758",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Produits divers"
     },
     {
       "code": "7582",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Indemnités d’assurances reçues"
     },
     {
       "code": "7583",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Abandons de frais par les bénévoles"
     },
     {
       "code": "7588",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Autres produits divers"
     },
     {
       "code": "759",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de charges pour dépréciations et provisions pour risques à court terme d’exploitation"
     },
     {
       "code": "7591",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises provisions sur risques à court terme"
     },
     {
       "code": "7593",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de charges pour dépréciations sur stocks"
     },
     {
       "code": "7594",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de charges pour dépréciations sur créances"
     },
     {
       "code": "7598",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Autres reprises de charges pour dépréciations et provisions pour risques à court terme d’exploitation"
     },
     {
       "code": "77",
@@ -5145,107 +5145,107 @@
     {
       "code": "771",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Intérêts de prêts et créances diverses"
     },
     {
       "code": "7712",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Intérêts de prêts"
     },
     {
       "code": "7713",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Intérêts sur créances diverses"
     },
     {
       "code": "772",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Revenus de participations et autres titres immobilisés"
     },
     {
       "code": "7721",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Revenus des titres de participation"
     },
     {
       "code": "7722",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Revenus autres titres immobilisés"
     },
     {
       "code": "773",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Escomptes obtenus"
     },
     {
       "code": "774",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Revenus de placement"
     },
     {
       "code": "7745",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Revenus des obligations"
     },
     {
       "code": "7746",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Revenus des titres de placement"
     },
     {
       "code": "7747",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Revenus des dépôts à terme et opérations assimilées"
     },
     {
       "code": "7748",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Autres revenus de placement"
     },
     {
       "code": "776",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Gains de change financiers"
     },
     {
       "code": "777",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Gains sur cessions de titres de placement"
     },
     {
       "code": "778",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Gains sur risques financiers"
     },
     {
       "code": "7781",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Gains sur rentes viagères"
     },
     {
       "code": "7782",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Gains sur opérations financières"
     },
     {
       "code": "779",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de charges pour dépréciations et provisions pour risques à court terme financières"
     },
     {
       "code": "7791",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de provisions sur risques financiers"
     },
     {
       "code": "7795",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de charges pour dépréciations sur titres de placement"
     },
     {
       "code": "7798",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Autre reprises de charges pour dépréciations et provisions pour risques à court terme financières"
     },
     {
       "code": "78",
@@ -5255,12 +5255,12 @@
     {
       "code": "781",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Transferts de charges d’exploitation"
     },
     {
       "code": "787",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Transferts de charges financières"
     },
     {
       "code": "79",
@@ -5270,32 +5270,32 @@
     {
       "code": "791",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de provisions et dépréciations d’exploitation"
     },
     {
       "code": "7911",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de provisions pour risques et charges"
     },
     {
       "code": "7913",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de dépréciations des immobilisations incorporelles"
     },
     {
       "code": "7914",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de dépréciations des immobilisations corporelles"
     },
     {
       "code": "792",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de fonds affectés et provenant des dons et legs d’immobilisations"
     },
     {
       "code": "7923",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Reprises de fonds affectés provenant de dons et legs d’immobilisations"
     },
     {
       "code": "7925",
@@ -5305,62 +5305,62 @@
     {
       "code": "7928",
       "pdfPage": 101,
-      "labelFr": null
+      "labelFr": "Autres reprises de fonds affectés"
     },
     {
       "code": "795",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Reprises des dépréciations d’immobilisations reçues destinées à la vente provenant des dons et legs et d’usufruit temporaire"
     },
     {
       "code": "7951",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Reprises des dépréciations d’usufruit temporaire"
     },
     {
       "code": "7952",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Reprises des dépréciations d’immobilisations reçues destinées à la vente provenant des dons et legs"
     },
     {
       "code": "796",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Reprises des fonds reportés"
     },
     {
       "code": "7961",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Reprises de fonds reportés provenant de la donation temporaire d’usufruit"
     },
     {
       "code": "7962",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Reprises de fonds reportés provenant de dons et legs d’immobilisations reçues destinées à la vente"
     },
     {
       "code": "7968",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Autres reprises de fonds reportés"
     },
     {
       "code": "797",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Reprises de provisions et dépréciations financières"
     },
     {
       "code": "7971",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Reprises de provisions pour risques et charges"
     },
     {
       "code": "7972",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Reprises de dépréciations des immobilisations financières"
     },
     {
       "code": "798",
       "pdfPage": 102,
-      "labelFr": null
+      "labelFr": "Reprises d’amortissements"
     },
     {
       "code": "799",
@@ -5375,22 +5375,22 @@
     {
       "code": "811",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Valeurs comptables des cessions d’immobilisations incorporelles"
     },
     {
       "code": "812",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Valeurs comptables des cessions d’immobilisations corporelles"
     },
     {
       "code": "816",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Valeurs comptables des cessions d’immobilisations financières"
     },
     {
       "code": "818",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Valeurs comptables des cessions d’immobilisations reçues destinées à la vente provenant de dons et legs"
     },
     {
       "code": "82",
@@ -5400,22 +5400,22 @@
     {
       "code": "821",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Produits des cessions d’immobilisations incorporelles"
     },
     {
       "code": "822",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Produits des cessions d’immobilisations corporelles"
     },
     {
       "code": "826",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Produits des cessions d’immobilisations financières"
     },
     {
       "code": "828",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Produits des cessions d’immobilisations reçues destinées à la vente provenant de dons et legs"
     },
     {
       "code": "83",
@@ -5425,42 +5425,42 @@
     {
       "code": "831",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Charges H.A.O. constatées"
     },
     {
       "code": "832",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Dons en nature H.A.O. à distribuer"
     },
     {
       "code": "8321",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Dons en nature H.A.O. non affectés"
     },
     {
       "code": "8325",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Dons en nature H.A.O. affectés"
     },
     {
       "code": "834",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Pertes sur créances H.A.O."
     },
     {
       "code": "836",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Abandons de créances consentis"
     },
     {
       "code": "838",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Transferts de charges H.A.O."
     },
     {
       "code": "839",
       "pdfPage": 103,
-      "labelFr": null
+      "labelFr": "Charges pour dépréciations et provisions pour risques à court terme H.A.O."
     },
     {
       "code": "84",
@@ -5470,47 +5470,47 @@
     {
       "code": "841",
       "pdfPage": 104,
-      "labelFr": null
-    },
-    {
-      "code": "842",
-      "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Produits H.A.O. constatés"
     },
     {
       "code": "8411",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Dons en nature HAO vendus"
     },
     {
       "code": "8412",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Prestations de services en nature HAO"
     },
     {
       "code": "8415",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Dons en nature HAO à distribuer"
+    },
+    {
+      "code": "842",
+      "pdfPage": 104,
+      "labelFr": "Contributions volontaires en nature"
     },
     {
       "code": "843",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Contributions volontaires en numéraire"
     },
     {
       "code": "846",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Abandons de créances obtenus"
     },
     {
       "code": "848",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Transferts de produits H.A.O."
     },
     {
       "code": "849",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Reprises de charges pour dépréciations et provisions pour risques à court terme H.A.O."
     },
     {
       "code": "85",
@@ -5520,27 +5520,27 @@
     {
       "code": "851",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Dotations aux provisions réglementées"
     },
     {
       "code": "852",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Dotations aux amortissements H.A.O."
     },
     {
       "code": "853",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Dotations aux dépréciations H.A.O."
     },
     {
       "code": "854",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Dotations aux provisions pour risques et charges H.A.O."
     },
     {
       "code": "858",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Autres dotations H.A.O."
     },
     {
       "code": "86",
@@ -5550,27 +5550,27 @@
     {
       "code": "861",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Reprises de provisions réglementées"
     },
     {
       "code": "862",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Reprises d’amortissements H.A.O."
     },
     {
       "code": "863",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Reprises de dépréciations H.A.O."
     },
     {
       "code": "864",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Reprises de provisions pour risques et charges H.A.O."
     },
     {
       "code": "868",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Autres reprises H.A.O."
     },
     {
       "code": "87",
@@ -5585,17 +5585,17 @@
     {
       "code": "881",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Subventions d’équilibre, État"
     },
     {
       "code": "884",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Subventions d’équilibre, Collectivités publiques"
     },
     {
       "code": "888",
       "pdfPage": 104,
-      "labelFr": null
+      "labelFr": "Autres subventions d’équilibre"
     },
     {
       "code": "90",
@@ -5681,6 +5681,18 @@
       "code": "99",
       "pdfPage": 105,
       "labelFr": "Comptes de liaisons internes"
+    }
+  ],
+  "transcriptionRevision": 2,
+  "sourceAnomalies": [
+    {
+      "pdfPage": 104,
+      "codes": [
+        "8411",
+        "8412",
+        "8415"
+      ],
+      "description": "Printed beneath heading 842 despite prefix 841; retain printed codes pending review, do not infer parent or posting mapping."
     }
   ]
 }

@@ -29,6 +29,13 @@ if(manifest.referenceIndex){
  assert.deepEqual([...new Set(index.rows.map(row=>row.pdfPage))].sort((a,b)=>a-b),Array.from({length:29},(_,i)=>77+i));
  for(const row of index.rows){assert.match(row.code,/^[1-9][0-9]{1,4}$/);assert.ok(row.labelFr===null||row.labelFr.trim().length>0);}
  assert.deepEqual([...new Set(index.rows.map(row=>row.code[0]))].sort(),["1","2","3","4","5","6","7","8","9"]);
+ assert.equal(index.transcriptionRevision,manifest.referenceIndex.transcriptionRevision);
+ const coverage=Array.from({length:9},(_,i)=>String(i+1)).map(classCode=>{const rows=index.rows.filter(row=>row.code.startsWith(classCode));return {classCode,total:rows.length,labeled:rows.filter(row=>row.labelFr!==null).length};});
+ assert.deepEqual(coverage,manifest.referenceIndex.coverageByClass);
+ assert.equal(index.rows.some(row=>row.code==="5021"||row.code==="5031"),false);
+ assert.equal(index.rows.find(row=>row.code==="5023").labelFr,"Actions non cotées");
+ assert.equal(index.rows.find(row=>row.code==="5033").labelFr,"Obligations non cotées");
+ assert.ok(index.sourceAnomalies.some(row=>row.pdfPage===104&&row.codes.includes("8415")));
 }
 if(manifest.verificationStatus==="DATASET_VERIFIED"){
  evidence(manifest.dataset);
