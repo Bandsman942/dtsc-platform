@@ -8,15 +8,15 @@ import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 
 const headers = { "Cache-Control": "private, no-store" };
 
-export async function GET(request: Request, { params }: { params: Promise<{ widget: string }> }) {
+export async function readDashboardWidget(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json(dashboardMetricState("forbidden"), { status: 401, headers });
   const limit = await rateLimit(getRateLimitKey(request, `dashboard-widgets:${session.userId}`), 150, 60_000);
   if (!limit.ok) return NextResponse.json(dashboardMetricState("unavailable"), { status: 429, headers });
-  const { widget } = await params;
+  const search = new URL(request.url).searchParams;
+  const widget = search.get("widget");
   const id = dashboardWidgetIds.find((key): key is DashboardWidgetId => key === widget);
   if (!id) return NextResponse.json(dashboardMetricState("forbidden"), { status: 404, headers });
-  const search = new URL(request.url).searchParams;
   const filters = dashboardFiltersSchema.safeParse(Object.fromEntries(search));
   if (!filters.success) return NextResponse.json(dashboardMetricState("unavailable"), { status: 400, headers });
   try {

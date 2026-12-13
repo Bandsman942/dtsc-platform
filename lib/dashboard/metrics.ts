@@ -2,7 +2,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getHealthAppointmentAccess } from "@/lib/health-appointment-access";
 import { getHealthConsultationAccess } from "@/lib/health-consultation-access";
+import { getHealthPatientAccess } from "@/lib/health-patient-access";
 import { canAccessPharmacyBatches } from "@/lib/pharmacy-batch-access";
+import { canAccessPharmacySales } from "@/lib/pharmacy-sale-access";
 import {
   enterpriseApprovalVisibilityWhere,
   enterpriseMeetingVisibilityWhere,
@@ -14,13 +16,16 @@ import { getEnterpriseFinanceOverviewSummary } from "@/lib/enterprise/finance/ov
 import { getOperationalFinanceSummary } from "@/lib/enterprise/finance/operational-summary-service";
 import { enterpriseBudgetVisibilityWhere, enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { enterprisePurchaseVisibilityWhere, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
+import { enterpriseEmployeeApprovalReadScope, enterprisePayrollRunReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
+import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
 import { incomeStatement } from "@/lib/enterprise/accounting/statements-service";
 import { formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import { getGamingDashboardSnapshot } from "@/lib/enterprise/gaming/analytics";
+import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
 import { getRetailMetricsByCurrency } from "@/lib/enterprise/retail/commercial-guardrails";
 import { readMobileMoneyDashboardOperations } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
 import { retailFinanceReadSiteScope, retailPosDashboardSiteScope } from "@/lib/enterprise/retail/site-access";
-import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
+import { resolveEnterpriseModuleAccess, resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import type { SessionPayload } from "@/lib/session";
 import { dashboardWidgets, listDashboardWidgets, type DashboardMetrics, type DashboardWidgetId } from "./registry";
 import { getBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-selection";
@@ -171,7 +176,7 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
     case "receivables":
     case "payables":
     case "payments": {
-      if (sector === "RETAIL" && await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_SALES") !== null) return null;
+      if (sector === RETAIL_SECTOR_CODE && await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_SALES") !== null) return null;
       if (id === "finance") {
         const result = await getEnterpriseFinanceOverviewSummary(organizationId);
         return values({
@@ -207,8 +212,40 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       const active = await prisma.enterpriseEmployee.count({ where: { organizationId, employmentStatus: "ACTIVE", archivedAt: null } });
       return values({ activeEmployees: active });
     }
+    case "timesheets": {
+      const [capabilities, employee] = await Promise.all([
+        resolveEnterpriseModuleCapabilities({ userId: session.userId, organizationId, moduleCode: "TIME_ATTENDANCE" }),
+        getActiveEnterpriseSelfEmployee(session, organizationId),
+      ]);
+      if (!capabilities.canRead || (!capabilities.canManage && !capabilities.canApprove && !employee)) return null;
+      const scope = enterpriseEmployeeApprovalReadScope({
+        canManage: capabilities.canManage,
+        selfEmployeeId: employee?.id,
+        approverUserId: capabilities.canApprove ? session.userId : undefined,
+      });
+      const base = { organizationId, archivedAt: null, periodStart: businessRange, ...scope };
+      const [pending, approved] = await Promise.all([
+        prisma.enterpriseTimesheet.count({ where: { ...base, status: "SUBMITTED" } }),
+        prisma.enterpriseTimesheet.aggregate({ where: { ...base, status: "APPROVED" }, _sum: { totalApprovedMinutes: true } }),
+      ]);
+      return values({ pendingTimesheets: pending, approvedMinutes: approved._sum.totalApprovedMinutes ?? 0 });
+    }
+    case "payroll": {
+      const capabilities = await resolveEnterpriseModuleCapabilities({ userId: session.userId, organizationId, moduleCode: "PAYROLL_OPERATIONS" });
+      if (!capabilities.canRead || !(capabilities.canManage || capabilities.canApprove || capabilities.canWrite)) return null;
+      const scope = enterprisePayrollRunReadScope({
+        canManage: capabilities.canManage,
+        approverUserId: capabilities.canApprove ? session.userId : undefined,
+        preparerUserId: capabilities.canWrite ? session.userId : undefined,
+      });
+      const [submitted, approved] = await Promise.all([
+        prisma.enterprisePayrollRun.count({ where: { ...scope, organizationId, archivedAt: null, status: "SUBMITTED", submittedAt: range } }),
+        prisma.enterprisePayrollRun.count({ where: { ...scope, organizationId, archivedAt: null, status: "APPROVED", approvedAt: range } }),
+      ]);
+      return values({ submittedPayroll: submitted, approvedPayroll: approved });
+    }
     case "treasury": {
-      const sites = sector === "RETAIL" ? await retailFinanceReadSiteScope(organizationId, session.userId, "COLLECT_PAYMENT") : null;
+      const sites = sector === RETAIL_SECTOR_CODE ? await retailFinanceReadSiteScope(organizationId, session.userId, "COLLECT_PAYMENT") : null;
       if (sites?.length === 0) return null;
       const accountBalances = await prisma.enterpriseFinancialAccount.groupBy({
         by: ["currencyCode"],
@@ -255,7 +292,7 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       return values({ generatedReports: count });
     }
     case "stock": {
-      const sites = sector === "RETAIL" ? await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_STOCK") : null;
+      const sites = sector === RETAIL_SECTOR_CODE ? await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_STOCK") : null;
       if (sites?.length === 0) return null;
       const entries = await prisma.enterpriseInventoryBalance.count({
         where: { organizationId, quantityOnHand: { lte: 0 }, warehouse: { organizationId, archivedAt: null, ...(sites ? { siteId: { in: sites } } : {}) } },
@@ -296,6 +333,12 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       ]);
       return values({ myConsultations: consultations, myOpenConsultations: active });
     }
+    case "patients": {
+      const access = await getHealthPatientAccess({ session, organizationId, action: "read" });
+      if (!access?.canViewSensitive) return null;
+      const count = await prisma.healthPatient.count({ where: { organizationId, archivedAt: null, status: { notIn: ["ARCHIVED", "DECEASED"] } } });
+      return values({ activePatients: count });
+    }
     case "pharmacy": {
       if (!await canAccessPharmacyBatches(session.userId, organizationId, "view")) return null;
       const base = { organizationId, availableQuantity: { gt: 0 } };
@@ -305,9 +348,22 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       ]);
       return values({ expiredBatches: expired, soonExpiredBatches: expiring });
     }
+    case "dispensing": {
+      if (!await canAccessPharmacySales(session.userId, organizationId, "view")) return null;
+      const scope = { organizationId, saleDate: range, status: { notIn: ["CANCELLED", "REFUNDED"] } };
+      const [dispensed, pending] = await Promise.all([
+        prisma.pharmacySale.count({ where: { ...scope, stockImpactApplied: true } }),
+        prisma.pharmacySale.count({ where: { ...scope, pharmacistValidationStatus: "PENDING" } }),
+      ]);
+      return values({ stockDispensations: dispensed, pharmacistReviews: pending });
+    }
     case "production": {
       const created = await prisma.enterpriseProductionOrder.count({ where: { organizationId, archivedAt: null, createdAt: range } });
       return values({ productionOrders: created });
+    }
+    case "quality": {
+      const controls = await prisma.enterpriseProductionQualityCheck.count({ where: { organizationId, createdAt: range } });
+      return values({ productionQualityChecks: controls });
     }
     case "tailoring": {
       const bundles = await prisma.enterpriseTailoringGarmentBundle.count({ where: { organizationId, updatedAt: range } });
@@ -320,6 +376,10 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
     case "education": {
       const applications = await prisma.enterpriseEducationAdmissionApplication.count({ where: { organizationId, archivedAt: null, submittedAt: range } });
       return values({ submittedAdmissions: applications });
+    }
+    case "students": {
+      const active = await prisma.enterpriseEducationEnrollment.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } });
+      return values({ activeEnrollments: active });
     }
   }
 }
@@ -339,7 +399,8 @@ export async function getDashboardMetrics(id: DashboardWidgetId, context: Widget
   if (!window) throw new RangeError("Invalid dashboard window");
   const supportsComparison = id === "income" || id === "pos" || id === "telco" || id === "mobileMoney" ||
     id === "production" || id === "tailoring" || id === "appointments" || id === "clinical" ||
-    id === "education" || id === "salesOrders" || id === "maintenance" || id === "budgets" || id === "reports";
+    id === "education" || id === "salesOrders" || id === "maintenance" || id === "budgets" || id === "reports" ||
+    id === "timesheets" || id === "payroll" || id === "dispensing" || id === "quality";
   const [metrics, previous] = await Promise.all([
     loadMetrics(id, context, window),
     supportsComparison && window.previous ? loadMetrics(id, context, window.previous) : null,

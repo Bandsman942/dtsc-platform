@@ -14,7 +14,16 @@ import { accountPreferencesSchema } from "@/lib/validators";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
+export async function GET(req: Request) {
+  const { readDashboardWidget } = await import("@/lib/dashboard/widget-http");
+  return readDashboardWidget(req);
+}
+
 export async function PATCH(req: Request) {
+  if (new URL(req.url).searchParams.get("view") === "dashboard") {
+    const { saveDashboardLayout } = await import("@/lib/dashboard/preferences-http");
+    return saveDashboardLayout(req);
+  }
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const session = await getSession();

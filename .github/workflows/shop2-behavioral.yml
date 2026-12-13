@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - "app/dashboard/**"
-      - "app/api/dashboard/**"
+      - "app/api/account/preferences/route.ts"
       - "components/dashboard/**"
       - "lib/dashboard/**"
       - "tests/e2e/issue-1275-adaptive-dashboard.spec.mjs"

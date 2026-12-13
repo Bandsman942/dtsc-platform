@@ -82,4 +82,111 @@ const codes = new Set([
 ].flatMap((file) => JSON.parse(read(`lib/enterprise/module-registry-${file}.json`)).modules.map(({ code }) => code)));
 for (const def of Object.values(registry.dashboardWidgets)) assert.ok(codes.has(def.code), `Unknown module ${def.code}`);
 
-console.log("PASS dashboard widget composition, preference reconciliation, locale parity and timezone-safe filters");
+let permitted = true;
+let salesSites = ["assigned-shop"];
+let salesReads = 0;
+let financeReads = 0;
+let clinicalReads = 0;
+const readScopes = [];
+const validators = {
+  enterpriseTaskVisibilityWhere: ({ organizationId, userId }) => ({ organizationId, archivedAt: null, OR: [{ assignedToUserId: userId }] }),
+  getEnterpriseCoreV2Access: async () => ({ canSeeAll: false }),
+};
+const checkoutDb = {
+  enterpriseSite: { findFirst: async ({ where }) => where.organizationId === "retail-org" && where.id === "assigned-shop" ? { id: where.id } : null },
+  enterpriseTask: {
+    count: async ({ where }) => { readScopes.push(where); return 17; },
+    findMany: async ({ where, take }) => {
+      readScopes.push(where);
+      return Array.from({ length: take }, (_, index) => ({ id: `task-${index}`, title: `Task ${index}`, dueAt: null }));
+    },
+  },
+  healthConsultation: { count: async () => { clinicalReads++; return 0; } },
+};
+const application = {
+  "@/lib/prisma": { prisma: checkoutDb },
+  "@/lib/enterprise/business-context": business,
+  "@/lib/health-appointment-access": {},
+  "@/lib/health-consultation-access": { getHealthConsultationAccess: async () => ({ canViewSensitive: false }) },
+  "@/lib/health-patient-access": {},
+  "@/lib/pharmacy-batch-access": {},
+  "@/lib/pharmacy-sale-access": {},
+  "@/lib/enterprise/core-v2/access": validators,
+  "@/lib/enterprise/finance/overview-summary-service": { getEnterpriseFinanceOverviewSummary: async () => { financeReads++; return {}; } },
+  "@/lib/enterprise/finance/operational-summary-service": {},
+  "@/lib/enterprise/finance/access": {},
+  "@/lib/enterprise/procurement/access": {},
+  "@/lib/enterprise/hr-payroll/read-scope": {},
+  "@/lib/enterprise/hr-payroll/self-service": {},
+  "@/lib/enterprise/accounting/statements-service": {},
+  "@/lib/enterprise/gaming/analytics": {},
+  "@/lib/enterprise/retail/constants": { RETAIL_SECTOR_CODE: "COMMERCE_RETAIL" },
+  "@/lib/enterprise/retail/commercial-guardrails": {
+    getRetailMetricsByCurrency: async (organizationId, from, to, code, scope) => {
+      salesReads++;
+      assert.equal(organizationId, "retail-org");
+      assert.equal(code, "RETAIL_POS");
+      assert.deepEqual(scope, ["assigned-shop"]);
+      assert.ok(to >= from);
+      return { sales: [{ amount: "9.50", count: 2, currencyCode: "USD" }] };
+    },
+  },
+  "@/lib/enterprise/retail/mobile-money-dashboard-read": {},
+  "@/lib/enterprise/retail/site-access": {
+    retailPosDashboardSiteScope: async () => ({ isolationEnabled: true, salesSiteIds: salesSites }),
+    retailFinanceReadSiteScope: async () => salesSites,
+  },
+  "@/lib/enterprise/module-access": {
+    resolveEnterpriseModuleAccess: async ({ moduleCode }) => ({ allowed: permitted, definition: { routePath: `/enterprise-modules/${moduleCode}` } }),
+  },
+  "@/lib/enterprise/business-subtype-selection": { getBusinessSubtypeSelection: async () => ({ sectorCode: "COMMERCE_RETAIL", businessSubtypeCode: "SHOP" }) },
+  "./registry": registry,
+  "./period": { resolveDashboardPeriod },
+};
+const metrics = load("lib/dashboard/metrics.ts", application);
+const context = {
+  organizationId: "retail-org",
+  session: { userId: "current-actor" },
+  sector: "COMMERCE_RETAIL",
+  timezone: "Africa/Kinshasa",
+  filters: { period: "today" },
+  now: clock,
+};
+permitted = false;
+assert.equal((await metrics.getDashboardMetrics("pos", context)).state, "forbidden");
+permitted = true;
+assert.equal((await metrics.getDashboardMetrics("pos", { ...context, filters: { ...context.filters, site: "foreign-shop" } })).state, "forbidden");
+assert.equal(salesReads, 0);
+const pos = await metrics.getDashboardMetrics("pos", { ...context, filters: { ...context.filters, site: "assigned-shop" } });
+assert.equal(pos.state, "ready");
+assert.deepEqual(pos.metrics.find(({ key }) => key === "averageBasket"), { key: "averageBasket", value: "4.75", currency: "USD", previous: undefined });
+assert.equal(salesReads, 1);
+salesSites = [];
+assert.equal((await metrics.getDashboardMetrics("pos", context)).state, "forbidden");
+assert.equal((await metrics.getDashboardMetrics("finance", context)).state, "forbidden");
+assert.equal(financeReads, 0);
+assert.equal((await metrics.getDashboardMetrics("clinical", { ...context, sector: "HEALTH_CARE" })).state, "forbidden");
+assert.equal(clinicalReads, 0);
+
+const actions = load("lib/dashboard/actions.ts", {
+  "@/lib/enterprise/core-v2/access": validators,
+  "@/lib/notification-targets": { enterpriseModuleNotificationTarget: (code, id) => `/enterprise-modules/${code}?focusId=${id}` },
+  "@/lib/prisma": { prisma: checkoutDb },
+  "./metrics": metrics,
+});
+const queue = await actions.getDashboardActions(context.session, "retail-org", ["TASKS_OPERATIONS"]);
+assert.equal(queue.total, 17);
+assert.equal(queue.items.length, 12);
+assert.ok(queue.items[0].href.includes("focusId=task-0"));
+assert.ok(readScopes.every((where) => where.organizationId === "retail-org" && where.assignedToUserId === "current-actor"));
+
+const dashboardSurface = read("app/dashboard/page.tsx") + read("components/dashboard/adaptive-dashboard.tsx");
+const dashboardSections = [...dashboardSurface.matchAll(/<ModuleSection\s+([^>]+)/g)];
+assert.equal(dashboardSections.length, 5);
+assert.ok(dashboardSections.every((section) => section[1].includes('presentation="inline"')));
+const accountRoute = read("app/api/account/preferences/route.ts");
+assert.match(accountRoute, /export async function GET[\s\S]*return readDashboardWidget\(req\)/);
+assert.match(accountRoute, /get\("view"\) === "dashboard"[\s\S]*return saveDashboardLayout\(req\)/);
+assert.doesNotMatch(dashboardSurface, /\/api\/dashboard\//);
+
+console.log("PASS dashboard composition, inline sections, route reuse, preferences, timezone filters, access scopes, exact queue total and locale parity");

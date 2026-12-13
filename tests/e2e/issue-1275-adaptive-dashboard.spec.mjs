@@ -12,10 +12,10 @@ test("authenticated retail dashboard fits desktop and mobile and persists a keyb
   expect(signin.ok(), `Retail sign-in status ${signin.status()}`).toBeTruthy();
 
   const scope = `organization:${E2E_ORGANIZATION_ID}`;
-  const widgetPath = `${baseURL}/api/dashboard/widgets/pos?${new URLSearchParams({ scope, period: "today" })}`;
+  const widgetPath = `${baseURL}/api/account/preferences?${new URLSearchParams({ scope, period: "today", widget: "pos" })}`;
   const unauthenticated = await request.get(widgetPath);
   expect(unauthenticated.status()).toBe(401);
-  const foreign = await browserRequest.get(`${baseURL}/api/dashboard/widgets/pos?scope=organization%3Aoutside-fixture`);
+  const foreign = await browserRequest.get(`${baseURL}/api/account/preferences?widget=pos&scope=organization%3Aoutside-fixture`);
   expect(foreign.status()).toBe(403);
   const foreignSite = await browserRequest.get(`${widgetPath}&site=outside-fixture`);
   expect(foreignSite.status()).toBe(403);
@@ -28,6 +28,7 @@ test("authenticated retail dashboard fits desktop and mobile and persists a keyb
   const customize = page.getByRole("button", { name: /personnaliser|customize/i });
   await expect(customize).toBeVisible();
   const pos = page.locator('[data-dashboard-widget="pos"]');
+  await expect(pos, "POS metrics should be inline in the authenticated organization dashboard").toBeVisible();
   await pos.scrollIntoViewIfNeeded();
   await expect(pos).toHaveAttribute("aria-busy", "false");
   for (const width of [320, 360, 375, 390, 414, 768, 1024, 1280, 1440]) {

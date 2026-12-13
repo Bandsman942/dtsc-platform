@@ -17,6 +17,8 @@ export const dashboardWidgets = {
   treasury: { code: "FINANCE_TREASURY", domain: "finance", order: 25, period: false },
   budgets: { code: "FINANCE_BUDGETS", domain: "finance", order: 26, period: true },
   workforce: { code: "HUMAN_RESOURCES", domain: "people", order: 30, period: false },
+  timesheets: { code: "TIME_ATTENDANCE", domain: "people", order: 31, period: true },
+  payroll: { code: "PAYROLL_OPERATIONS", domain: "people", order: 32, period: true },
   pipeline: { code: "CRM_PIPELINE", domain: "commerce", order: 35, period: false },
   salesOrders: { code: "SALES_QUOTES_ORDERS", domain: "commerce", order: 36, period: true },
   procurement: { code: "SUPPLIERS_PURCHASES", domain: "commerce", order: 37, period: true },
@@ -30,11 +32,15 @@ export const dashboardWidgets = {
   shopClose: { code: "RETAIL_DAILY_CLOSE", domain: "commerce", order: 4, period: true },
   appointments: { code: "APPOINTMENTS", domain: "health", order: 1, period: true },
   clinical: { code: "CONSULTATIONS", domain: "health", order: 2, period: true },
+  patients: { code: "PATIENTS", domain: "health", order: 3, period: false },
   pharmacy: { code: "BATCH_EXPIRY", domain: "health", order: 2, period: false },
+  dispensing: { code: "SALES_DISPENSATION", domain: "health", order: 3, period: true },
   production: { code: "PRODUCTION_ORDERS", domain: "stock", order: 1, period: true },
+  quality: { code: "QUALITY_CONTROL", domain: "stock", order: 2, period: true },
   tailoring: { code: "TAILORING_GARMENT_TRACKING", domain: "stock", order: 2, period: true },
   gaming: { code: "GAMING_DASHBOARD", domain: "commerce", order: 1, period: false },
   education: { code: "ADMISSIONS", domain: "people", order: 1, period: true },
+  students: { code: "STUDENTS", domain: "people", order: 2, period: false },
 } as const;
 
 export type DashboardWidgetId = keyof typeof dashboardWidgets;

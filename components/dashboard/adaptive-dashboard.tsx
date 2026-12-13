@@ -6,6 +6,7 @@ import { Activity, ArrowDown, ArrowRight, ArrowUp, Banknote, Box, CalendarDays, 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { useToastMessage } from "@/components/ui/use-toast-message";
 import { ModuleContent, ModuleSection } from "@/components/workspace/module-workspace";
 import { getDashboardCopy, type DashboardCopy } from "@/lib/dashboard/i18n";
 import { dashboardPeriods, dashboardWidgets, defaultDashboardPreferences, reconcileDashboardPreferences, type DashboardDomain, type DashboardMetrics, type DashboardPeriod, type DashboardPreferences, type DashboardWidget, type DashboardWidgetId, type DashboardZone } from "@/lib/dashboard/registry";
@@ -100,7 +101,8 @@ function WidgetCard({ widget, copy, locale, timezone, scope, query, refresh, wid
     const controller = new AbortController();
     const params = new URLSearchParams(query);
     params.set("scope", scope);
-    void fetch(`/api/dashboard/widgets/${widget.id}?${params}`, { signal: controller.signal, cache: "no-store" })
+    params.set("widget", widget.id);
+    void fetch(`/api/account/preferences?${params}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         const payload = await response.json() as DashboardMetrics;
         if (!payload.state) throw new Error("Invalid dashboard response");
@@ -169,6 +171,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
   const [draft, setDraft] = useState<DashboardPreferences | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  useToastMessage(message, message === copy.saved ? "success" : "error");
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState(0);
   const dragged = useRef<DashboardWidgetId | null>(null);
@@ -198,7 +201,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch("/api/dashboard/preferences", {
+      const response = await fetch("/api/account/preferences?view=dashboard", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ scope, revision: saved.revision, layout: next }),
@@ -222,7 +225,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
     actions,
     agenda,
     account,
-    performance: widgets.length ? <ModuleSection title={copy.performance}>
+    performance: widgets.length ? <ModuleSection presentation="inline" title={copy.performance}>
       <div data-dashboard-cards className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] sm:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(3,minmax(0,1fr))]", layout.density === "compact" ? "gap-2" : "gap-4")}>
         {layout.order.filter((id) => !layout.hidden.includes(id)).map((id) => {
           const widget = byId.get(id);
@@ -237,7 +240,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
         })}
       </div>
     </ModuleSection> : null,
-    applications: modules.length ? <ModuleSection title={copy.applications}>
+    applications: modules.length ? <ModuleSection presentation="inline" title={copy.applications}>
       <input type="search" aria-label={copy.search} placeholder={copy.search} value={search} onChange={(event) => setSearch(event.target.value)} className={cn(dashboardControl, "mb-3 w-full sm:max-w-sm")} />
       <div className="grid min-w-0 gap-2 grid-cols-[minmax(0,1fr)] md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(3,minmax(0,1fr))]">
         {visibleApps.map((entry) => {
@@ -287,7 +290,6 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
         <Button type="button" variant="outline" disabled={warning} className="min-h-11 whitespace-normal" onClick={() => { setMessage(""); setDraft(layout); }}><Settings2 aria-hidden="true" className="size-4" />{copy.customize}</Button>
       </div>
       {warning ? <p role="status" className="text-sm text-dtsc-muted">{copy.settingsUnavailable}</p> : null}
-      {message && !draft ? <p role="status" className="text-sm text-dtsc-ink">{message}</p> : null}
       {layout.zones.map((zone) => <div key={zone} className="min-w-0 max-w-full">{zones[zone]}</div>)}
 
       <Dialog open={draft !== null} onClose={() => { if (!saving) setDraft(null); }} title={copy.customize} presentation="editor">

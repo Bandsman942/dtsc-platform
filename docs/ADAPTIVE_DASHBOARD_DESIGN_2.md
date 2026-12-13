@@ -18,11 +18,11 @@ Le tableau de bord ouvre l’espace actif et affiche les indicateurs, actions et
 | File ERP | Tâches et demandes actives assignées, validations attribuées. Nombre total calculé en base et aperçu limité à 12. Les destinations reprennent les liens profonds ERP. |
 | Finance opérationnelle, créances, dettes, paiements | Projections existantes de Finance. Les objets ouverts et échéances restent des nombres d’objets. |
 | Compte de résultat | Service des états financiers, grand livre et devise fonctionnelle. Les produits, charges et résultat suivent le même calcul que le compte de résultat. |
-| Effectifs, projets et maintenance | Modèles dédiés RH, projets et actifs. Les montants salariaux et données individuelles restent dans le domaine RH. |
+| Effectifs, temps, paie, projets et maintenance | Modèles dédiés RH, projets et actifs. Les minutes des relevés approuvés et les compteurs de lots de paie suivent le périmètre RH canonique. Les montants salariaux restent dans le domaine RH. |
 | Pipeline, commandes et stock | Opportunités ouvertes, commandes confirmées dans la période et positions de stock à quantité physique nulle ou négative. Une position correspond au niveau d’agrégation du solde, avec entrepôt, emplacement ou lot selon la configuration. |
 | Retail | Ventes au comptoir finalisées par devise et boutique, panier moyen en décimal, Mobile Money selon le périmètre de la caisse, recharges dans le périmètre entreprise et clôtures soumises selon les droits de clôture. |
-| Santé et pharmacie | Comptages sous autorisation du domaine. Les lots expirés ou à échéance dans les 30 jours sont comptés uniquement s’il reste du stock. |
-| Industrie, couture, gaming, éducation | Ordres créés, lots de vêtements mis à jour, capacité et sessions actives gaming, candidatures soumises. Les applications complémentaires viennent du registre actif. |
+| Santé et pharmacie | Comptages de rendez-vous, consultations du professionnel, patients actifs sous permission clinique et dispensations sous autorisation du domaine. Les lots expirés ou à échéance dans les 30 jours sont comptés uniquement s’il reste du stock. |
+| Industrie, couture, gaming, éducation | Ordres créés, contrôles enregistrés, lots de vêtements mis à jour, capacité et sessions actives gaming, candidatures soumises et inscriptions actives. Les applications complémentaires viennent du registre actif. |
 | ONG/ASBL | Socle ERP accessible dans `main`. Les codes supplémentaires proposés par #1274 restent liés à cette PR. |
 
 Une période est un intervalle semi-ouvert fondé sur les dates civiles de l’organisation. Les écritures comptables et les clôtures sont converties en dates métier. Le filtre boutique cible les ventes au comptoir. Le filtre département s’applique aux tâches, demandes et réunions et conserve leur visibilité métier. La comparaison utilise la même durée en jours civils avant la période sélectionnée. Les montants de devises différentes restent distincts.
@@ -40,8 +40,8 @@ La migration additive crée `DashboardPreference`. La clé associe le compte et 
 
 ## Lectures et performance
 
-- `GET /api/dashboard/widgets/[widget]` renvoie uniquement la projection autorisée pour le widget. Les états sont renseignés, vide, indisponible, accès refusé ou configuration requise. Le zéro provient d’une requête réussie.
-- `PATCH /api/dashboard/preferences` exige la même origine, la session, l’espace actif et un payload validé. À la suite d’un changement de révision, la réponse 409 invite à actualiser. Les deux routes utilisent des limites par compte et des réponses privées sans stockage.
+- `GET /api/account/preferences?widget=…` renvoie uniquement la projection autorisée pour le widget. Les états sont renseignés, vide, indisponible, accès refusé ou configuration requise. Le zéro provient d’une requête réussie.
+- `PATCH /api/account/preferences?view=dashboard` exige la même origine, la session, l’espace actif et un payload validé. À la suite d’un changement de révision, la réponse 409 invite à actualiser. Les deux routes utilisent des limites par compte et des réponses privées sans stockage.
 - Le chargement des cartes démarre près de la zone visible. Les changements de filtre ne relancent que les lectures dépendantes. L’agenda et la file ERP sont suspendus séparément. Il n’y a ni polling global ni cache de projection partagé ajouté.
 
 ## Recette
@@ -59,7 +59,7 @@ Le scénario E2E authentifié doit tourner sur une instance de test et une base 
 
 ## Couverture à compléter
 
-La couverture des agrégats spécialisés reste partielle, notamment les flux de trésorerie et la consommation des budgets, le temps et la paie, certains métiers santé et pharmacie, et les services collaboratifs avancés. La file ERP regroupe les tâches, demandes et validations, avec les actions du compte à côté. Le détail métier s’ouvre dans le module canonique. Les graphiques avancés et les mesures comparatives de performance restent à qualifier.
+La couverture des agrégats spécialisés reste partielle, notamment les flux de trésorerie, la consommation des budgets, les congés, les présences, les parcours santé et pharmacie complémentaires et les services collaboratifs avancés. La file ERP regroupe les tâches, demandes et validations, avec les actions du compte à côté. Le détail métier s’ouvre dans le module canonique. Les graphiques avancés et les mesures comparatives de performance restent à qualifier.
 
 ## Retour arrière et ONG/ASBL
 

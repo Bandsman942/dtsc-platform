@@ -16,7 +16,7 @@ const bodySchema = z.object({
 });
 const headers = { "Cache-Control": "private, no-store" };
 
-export async function PATCH(request: Request) {
+export async function saveDashboardLayout(request: Request) {
   const startedAt = Date.now();
   if (!isSameOriginRequest(request)) return NextResponse.json({ code: "FORBIDDEN" }, { status: 403, headers });
   const session = await getSession();

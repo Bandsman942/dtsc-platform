@@ -63,7 +63,7 @@ function AccountSections({ workspace, locale, timezone }: { workspace: PersonalW
   ] as const;
 
   return (
-    <ModuleSection title={dashboard.account}>
+    <ModuleSection presentation="inline" title={dashboard.account}>
       <div data-responsive-actions className="mb-4 flex min-w-0 flex-wrap gap-2">
         {links.map(([href, label, Icon]) => <Button key={href} asChild variant="outline" className="min-h-11 whitespace-normal"><Link href={href}><Icon aria-hidden="true" className="size-4 shrink-0" />{label}</Link></Button>)}
       </div>
@@ -100,7 +100,7 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
   const personal = workspace.actions.filter((action) => !related.has(action.href));
   const date = (iso: string) => new Date(iso).toLocaleString(getIntlLocale(locale), { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
   return (
-    <ModuleSection title={copy.expectedActions}>
+    <ModuleSection presentation="inline" title={copy.expectedActions}>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
         {business ? <div className="min-w-0">
           <h3 className="mb-2 font-semibold text-dtsc-ink">{dashboard.businessActions} <StatusBadge>{business.total}</StatusBadge></h3>
@@ -141,7 +141,7 @@ async function AgendaSections({ workspace, session, user, timezone }: {
   const date = (iso: Date) => iso.toLocaleString(getIntlLocale(user.locale), { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
 
   return (
-    <ModuleSection title={dashboard.agenda}>
+    <ModuleSection presentation="inline" title={dashboard.agenda}>
       <div data-responsive-actions className="mb-3 flex min-w-0 flex-wrap gap-2">
         {allowed ? <Button asChild variant="outline" className="min-h-11"><Link href="/calendar"><CalendarDays aria-hidden="true" className="size-4" />{dashboard.calendar}</Link></Button> : null}
         <Button asChild variant="outline" className="min-h-11"><Link href="/collaborators"><Users aria-hidden="true" className="size-4" />{dashboard.collaboration}</Link></Button>
