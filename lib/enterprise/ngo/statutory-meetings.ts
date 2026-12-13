@@ -8,6 +8,7 @@ const id=z.string().trim().min(1).max(191);
 export const statutoryMeetingKinds=["ORDINARY_ASSEMBLY","EXTRAORDINARY_ASSEMBLY","BOARD","OTHER"] as const;
 export const statutoryMeetingCreateSchema=z.object({action:z.literal("REGISTER_STATUTORY_MEETING"),meetingId:id,meetingRevision:z.number().int().positive(),kind:z.enum(statutoryMeetingKinds),statutoryReference:z.string().trim().min(3).max(160)}).strict();
 export const statutoryMeetingWithdrawSchema=z.object({action:z.literal("WITHDRAW_STATUTORY_MEETING"),registrationId:id,revision:z.number().int().positive(),reason:z.string().trim().min(3).max(500)}).strict();
+export const statutoryMeetingCorrectSchema=z.object({action:z.literal("CORRECT_STATUTORY_MEETING"),registrationId:id,revision:z.number().int().positive(),kind:z.enum(statutoryMeetingKinds),statutoryReference:z.string().trim().min(3).max(160),reason:z.string().trim().min(3).max(500)}).strict();
 export const statutoryMeetingFilterSchema=z.object({kind:z.enum(["",...statutoryMeetingKinds]),status:z.enum(["","RECORDED","WITHDRAWN"]),search:z.string().trim().max(120)}).strict();
 async function context(tx:Prisma.TransactionClient,organizationId:string,userId:string,write:boolean){
  const association=await assertAssociationAccess(tx,organizationId,userId,write);
@@ -68,4 +69,31 @@ export async function withdrawStatutoryMeeting(tx:Prisma.TransactionClient,organ
  if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  await tx.auditLog.create({data:{organizationId,userId,entity:"EnterpriseNgoStatutoryMeeting",entityId:row.id,action:"ENTERPRISE_NGO_STATUTORY_MEETING_WITHDRAWN",beforeJson:{status:"RECORDED"},afterJson:{status:"WITHDRAWN",revision:row.revision+1}}});
  return {revision:row.revision+1};
+}
+
+/** Correction or explicit reinstatement of the classification only.
+ * A previously withdrawn row is retained, with its prior state in the audit. */
+export async function correctStatutoryMeeting(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof statutoryMeetingCorrectSchema>){
+ const ctx=await context(tx,organizationId,userId,true);
+ const row=await tx.enterpriseNgoStatutoryMeeting.findFirst({where:{organizationId,id:input.registrationId,meeting:{...ctx.visible,status:"COMPLETED"}},select:{id:true,status:true,revision:true,kind:true,statutoryReference:true,withdrawnAt:true,withdrawnByUserId:true,withdrawalReason:true}});
+ if(!row)throw new EnterpriseDomainError("NGO_STATUTORY_MEETING_INVALID",404);
+ if(row.revision!==input.revision||!["RECORDED","WITHDRAWN"].includes(row.status))throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ if(row.status==="RECORDED"&&row.kind===input.kind&&row.statutoryReference===input.statutoryReference)return {revision:row.revision,changed:false};
+ const updated=await tx.enterpriseNgoStatutoryMeeting.updateMany({where:{organizationId,id:row.id,revision:row.revision,status:row.status},data:{status:"RECORDED",kind:input.kind,statutoryReference:input.statutoryReference,withdrawnAt:null,withdrawnByUserId:null,withdrawalReason:null,revision:{increment:1}}});
+ if(updated.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ await tx.auditLog.create({data:{organizationId,userId,entity:"EnterpriseNgoStatutoryMeeting",entityId:row.id,action:row.status==="WITHDRAWN"?"ENTERPRISE_NGO_STATUTORY_MEETING_REINSTATED":"ENTERPRISE_NGO_STATUTORY_MEETING_CORRECTED",beforeJson:{status:row.status,kind:row.kind,statutoryReference:row.statutoryReference,revision:row.revision,withdrawnAt:row.withdrawnAt?.toISOString()??null,withdrawnByUserId:row.withdrawnByUserId,withdrawalReason:row.withdrawalReason},afterJson:{status:"RECORDED",kind:input.kind,statutoryReference:input.statutoryReference,revision:row.revision+1,reason:input.reason}}});
+ return {revision:row.revision+1,changed:true};
+}
+/** Read-only projection of decisions; neither the title nor the date is copied.
+ * Does not assert that a decision is a legally adopted resolution. */
+export async function listStatutoryMeetingDecisions(tx:Prisma.TransactionClient,organizationId:string,userId:string,registrationId:string,page:number,search:string){
+ const ctx=await context(tx,organizationId,userId,false);
+ const row=await tx.enterpriseNgoStatutoryMeeting.findFirst({where:{organizationId,id:registrationId,meeting:ctx.visible},select:{meetingId:true,status:true}});
+ if(!row)throw new EnterpriseDomainError("NGO_STATUTORY_MEETING_INVALID",404);
+ const where:Prisma.EnterpriseMeetingDecisionWhereInput={organizationId,meetingId:row.meetingId,...(search?{title:{contains:search,mode:"insensitive"}}:{})};
+ const [items,total]=await Promise.all([
+  tx.enterpriseMeetingDecision.findMany({where,select:{id:true,title:true,decidedAt:true},orderBy:[{decidedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),
+  tx.enterpriseMeetingDecision.count({where}),
+ ]);
+ return {items,pagination:pagination(page,total),registrationStatus:row.status,canWrite:false,canManage:false};
 }
