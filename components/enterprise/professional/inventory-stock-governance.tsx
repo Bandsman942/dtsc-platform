@@ -33,7 +33,20 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
   const [custodyOpen,setCustodyOpen]=useState(false);
   const [initialCustodyId,setInitialCustodyId]=useState("");
   const [disposalDrilldown,setDisposalDrilldown]=useState(false);
-  useEffect(()=>{const id=new URLSearchParams(window.location.search).get("custodyId");if(id&&id.length<=191){setInitialCustodyId(id);setCustodyOpen(true);}},[]);
+  const [focusedLotId, setFocusedLotId] = useState("");
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const custodyId = query.get("custodyId");
+    if (custodyId && custodyId.length <= 191) {
+      setInitialCustodyId(custodyId);
+      setCustodyOpen(true);
+    }
+    const lotId = query.get("lotId");
+    if (lotId && lotId.length <= 191) {
+      setFocusedLotId(lotId);
+      setOpen(true);
+    }
+  }, []);
   const [items, setItems] = useState<Item[]>([]);
   const [canAdminister, setCanAdminister] = useState(false);
   const [canRegisterLot, setCanRegisterLot] = useState(false);
@@ -96,6 +109,7 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
     if(!open)return;
     const controller=new AbortController();setLotsLoading(true);setLotsError("");setLotMetrics(null);
     const query=new URLSearchParams({page:String(page),search,status:lotStatus,warehouseId:lotWarehouse,expiry:expiryFilter,expiryFrom:expiryDates.from,expiryTo:expiryDates.to});
+    if (focusedLotId) query.set("lotId", focusedLotId);
     const timer=setTimeout(()=>{
       void fetch(`/api/enterprise/${organizationId}/inventory/lots?${query}`,{signal:controller.signal,cache:"no-store"}).then(async response=>{
         const batches=await response.json().catch(()=>null) as {items?:Lot[];pagination?:{pageCount:number};message?:string;canManage?:boolean;canRecall?:boolean;currentUserId?:string;metrics?:{expired:number;expiring:number;undated:number;isolated:number;recalled:number;pendingDisposal:number}}|null;
@@ -104,7 +118,7 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
       }).catch(caught=>{if(!controller.signal.aborted){setLots([]);setLotsError(customerFacingError(caught,locale));}}).finally(()=>{if(!controller.signal.aborted)setLotsLoading(false);});
     },200);
     return()=>{clearTimeout(timer);controller.abort();};
-  },[open,organizationId,page,search,lotStatus,lotWarehouse,expiryFilter,expiryDates,reload,en,locale]);
+  },[open,organizationId,page,search,lotStatus,lotWarehouse,expiryFilter,expiryDates,focusedLotId,reload,en,locale]);
 
   useEffect(() => {
     if (!lotDialog || editLot || !batchWarehouse) return;
@@ -228,6 +242,7 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
           <button type="button" className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-left" onClick={()=>{setDisposalDrilldown(true);setCustodyOpen(true);}}><span className="block text-lg font-bold text-amber-700 dark:text-amber-200">{lotMetrics?.pendingDisposal??"—"}</span><span className="block break-words text-xs text-dtsc-muted">{en?"Disposal to attest (warehouse)":"Destructions à attester (dépôt)"}</span></button>
         </div>
         {expiryFilter?<Button type="button" variant="outline" size="sm" onClick={()=>{setExpiryFilter("");setPage(1);}}>{en?"Clear alert filter":"Effacer le filtre d’alerte"}</Button>:null}
+        {focusedLotId ? <Button type="button" variant="outline" size="sm" onClick={() => { setFocusedLotId(""); setPage(1); }}>{en ? "Show all batches" : "Voir tous les lots"}</Button> : null}
         {lotsError?<p role="alert" className="mb-2 text-xs text-red-700 dark:text-red-200">{lotsError}</p>:null}
         <div className="mb-3 grid min-w-0 max-w-full gap-2 grid-cols-[minmax(0,1fr)]">
           <label className="grid gap-1 text-xs font-semibold">{en?"Warehouse":"Dépôt"}<select value={lotWarehouse} onChange={event=>{setLotWarehouse(event.target.value);setPage(1);}} className="min-h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-2 text-sm"><option value="">{en?"All authorized warehouses":"Tous les dépôts autorisés"}</option>{warehouses.map(warehouse=><option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}</select></label>

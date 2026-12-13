@@ -18,7 +18,13 @@
     {
       "kind": "ACT_DOWNLOAD",
       "url": "https://drive.google.com/file/d/1C2btINUksN1MPl1HruTeAuwldZlOe2mu/view?usp=share_link",
-      "status": "LINK_DISCOVERED_BYTES_NOT_VERIFIED"
+      "status": "SHA256_MATCHED_TO_WORKING_COPY",
+      "verification": {
+        "verifiedAt": "2026-12-13",
+        "method": "OHADA_LINKED_DRIVE_FILE_METADATA",
+        "sizeBytes": 33732462,
+        "sha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a"
+      }
     },
     {
       "kind": "GUIDE_PDF",
@@ -45,7 +51,7 @@
     "verifiedAt": "2026-12-13",
     "pageCount": 438,
     "origin": "USER_SUPPLIED_JOURNAL_OFFICIEL_COPY",
-    "authenticity": "NOT_INDEPENDENTLY_VERIFIED",
+    "authenticity": "SHA256_MATCHED_TO_OHADA_LINKED_COPY",
     "textLayer": "ACCOUNT_TABLES_IMAGE_ONLY"
   },
   "dataset": null,

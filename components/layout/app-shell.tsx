@@ -77,6 +77,7 @@ export async function AppShell({
   // Only a parent server component which already verified the same request session may supply this.
   verifiedSession?: SessionPayload;
   precomputed?: {
+    enterpriseShell?: Awaited<ReturnType<typeof getEnterpriseShellNavigation>>;
     unreadNotifications?: number;
     pendingEnterpriseInvitations?: number;
     pendingCompanyRelationships?: number;
@@ -158,7 +159,7 @@ export async function AppShell({
       : Promise.resolve(null)),
     performanceRecorder.timed("organizationMemberships", organizationMembershipsPromise),
     performanceRecorder.timed("enterpriseModules", organizationContext && activeOrganizationId
-      ? getEnterpriseShellNavigation(activeOrganizationId, user.id, user.locale)
+      ? precomputed?.enterpriseShell ? Promise.resolve(precomputed.enterpriseShell) : getEnterpriseShellNavigation(activeOrganizationId, user.id, user.locale)
       : Promise.resolve({ modules: [], adminDecision: null })),
     performanceRecorder.timed("enterpriseActivityBlocks", organizationContext && activeOrganizationId
       ? getEnterpriseActivityBlocks(activeOrganizationId, user.id)

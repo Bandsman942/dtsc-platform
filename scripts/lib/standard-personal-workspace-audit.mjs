@@ -39,6 +39,7 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
   if (run("dashboard")) {
     const service = requireFile(errors, "lib/account/personal-workspace.ts");
     const page = requireFile(errors, "app/dashboard/page.tsx");
+    const board = requireFile(errors, "components/dashboard/adaptive-dashboard.tsx");
     const frCopy = requireFile(errors, "locales/experience.fr.json");
     const enCopy = requireFile(errors, "locales/experience.en.json");
     expectTokens(errors, "Résumé Dashboard", service, [
@@ -56,7 +57,8 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
     if (/const memberships\s*=\s*membershipRows[^;]*\.slice\(/.test(service)) errors.push("Dashboard: la liste des organisations actives ne doit pas être tronquée");
     expectTokens(errors, "Dashboard i18n", page, [
       "getExperienceCopy",
-      "copy.currentContext",
+      "resolveDashboardContext",
+      "getDashboardComposition",
       "copy.expectedActions",
       "copy.subscriptionUsage",
       "copy.organizationsAndRelationships",
@@ -64,6 +66,13 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
       "getIntlLocale",
       "formatEnumLabelForLocale",
     ]);
+    expectTokens(errors, "Indicateurs et personnalisation Dashboard", board, [
+      "getDashboardCopy",
+      "reconcileDashboardPreferences",
+      "aria-pressed",
+      "focus-visible",
+    ]);
+    if (/Accordion/.test(page)) errors.push("Dashboard: les informations essentielles doivent être immédiatement visibles");
     expectTokens(errors, "Dashboard FR", frCopy, [
       '"currentContext": "Contexte actuel"',
       '"expectedActions": "Actions attendues"',

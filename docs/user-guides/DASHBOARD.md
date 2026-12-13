@@ -7,6 +7,14 @@ Ce guide explique l’utilisation opérationnelle de **Dashboard** dans DTSC Pla
 
 Le Dashboard est le point d’entrée de l’espace personnel DTSC.
 
+Dans une organisation, il affiche les indicateurs et applications accessibles avec vos droits. Le filtre de période agit sur les cartes datées. Le filtre boutique agit sur les ventes au comptoir. Le filtre département cible les tâches, demandes et réunions lorsque cette option est disponible.
+
+## Personnaliser
+
+- Cherchez une application par son nom ou son groupe. Utilisez son étoile pour la placer dans vos favoris.
+- Ouvrez **Personnaliser** pour déplacer, masquer ou élargir une carte et réorganiser les sections. Les flèches offrent les mêmes déplacements au clavier et sur mobile.
+- Enregistrez la configuration pour la retrouver dans le même espace lors de votre prochaine connexion.
+
 ## Contexte
 
 Le bandeau indique si l’utilisateur se trouve dans son compte personnel, l’environnement DTSC interne ou une organisation cliente. Le changement de contexte est contrôlé côté serveur et exige un membership actif.
@@ -14,6 +22,8 @@ Le bandeau indique si l’utilisateur se trouve dans son compte personnel, l’e
 ## Actions attendues
 
 La section regroupe les invitations, demandes de relation, consentements, notifications prioritaires, tickets support et incidents d’abonnement provenant de sources réelles. Chaque action ouvre l’objet concerné.
+
+Lorsque votre entreprise utilise les tâches, demandes ou validations ERP, la file de travail affiche le nombre total d’éléments qui vous sont attribués, avec un aperçu de 12 éléments. Ouvrez une ligne pour traiter l’élément dans son module.
 
 ## Activité récente
 

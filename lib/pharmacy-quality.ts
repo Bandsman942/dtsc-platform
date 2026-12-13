@@ -7,7 +7,7 @@ import { generatePharmacyEntityNumber, getEffectivePharmacySettings } from "@/li
 type IncidentInput = z.infer<typeof pharmacyQualityIncidentSchema>;
 type RelatedInput = z.infer<typeof pharmacyQualityCreateSchema>;
 const nil = <T>(value: T | "" | undefined) => value === "" || value === undefined ? null : value;
-const activeStatuses = ["DRAFT", "REPORTED", "TRIAGE", "INVESTIGATION", "IMMEDIATE_ACTION", "CAPA_IN_PROGRESS", "WAITING_INFORMATION"];
+export const activePharmacyQualityStatuses = ["DRAFT", "REPORTED", "TRIAGE", "INVESTIGATION", "IMMEDIATE_ACTION", "CAPA_IN_PROGRESS", "WAITING_INFORMATION"];
 const criticalTypes = ["SUSPECTED_COUNTERFEIT", "RECALLED_PRODUCT"];
 const highTypes = ["SERIOUS_ADVERSE_REACTION", "WRONG_PRODUCT", "EXPIRED_DISPENSED"];
 
@@ -102,7 +102,7 @@ export async function getPharmacyQualityDataset(organizationId: string) {
   ]);
   const now = new Date(); const today = now.toISOString().slice(0, 10); const month = new Date(now.getFullYear(), now.getMonth(), 1);
   const closedThisMonth = incidents.filter((item) => item.closedAt && item.closedAt >= month); const resolvedDurations = closedThisMonth.map((item) => item.closedAt ? (item.closedAt.getTime() - item.reportedAt.getTime()) / 3600000 : 0);
-  const open = incidents.filter((item) => activeStatuses.includes(item.status));
+  const open = incidents.filter((item) => activePharmacyQualityStatuses.includes(item.status));
   const metrics = { open: open.length, critical: open.filter((item) => item.criticality === "CRITICAL").length, high: open.filter((item) => item.criticality === "HIGH").length, medium: open.filter((item) => item.criticality === "MEDIUM").length, low: open.filter((item) => item.criticality === "LOW").length, today: incidents.filter((item) => item.reportedAt.toISOString().slice(0, 10) === today).length, month: incidents.filter((item) => item.reportedAt >= month).length, dispensingErrors: incidents.filter((item) => item.category === "DISPENSING").length, adverseReactions: adverseReactions.length, suspectProducts: incidents.filter((item) => ["SUSPECT_PRODUCT", "SUSPECTED_COUNTERFEIT", "NON_COMPLIANT_PRODUCT"].includes(item.incidentType)).length, batches: new Set(incidents.map((item) => item.batchId).filter(Boolean)).size, quarantinedBatches: batches.filter((item) => item.quarantine).length, openComplaints: complaints.filter((item) => item.status === "OPEN").length, pendingCapa: capaActions.filter((item) => !["VALIDATED", "CANCELLED"].includes(item.status)).length, investigations: investigations.filter((item) => item.status !== "COMPLETED").length, overdue: open.filter((item) => item.dueAt && item.dueAt < now).length, closedMonth: closedThisMonth.length, averageResolutionHours: resolvedDurations.length ? Math.round(resolvedDurations.reduce((sum, value) => sum + value, 0) / resolvedDurations.length) : 0 };
   return { metrics, incidents, investigations, capaActions, adverseReactions, complaints, documents, events, products, batches, sales, prescriptions, receipts, returns, suppliers, alerts, members: members.map((item) => item.user), departments, locations };
 }

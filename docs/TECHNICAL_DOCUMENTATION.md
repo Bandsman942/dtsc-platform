@@ -1,3 +1,5 @@
+> **#1274 - v1.31.0 candidat** : tableau de bord 1.30.0 conservé, vérification de la provenance du PDF SYCEBNL et recette authentifiée du circuit de préparation et de visa. Voir [le dossier de qualification](SYCEBNL_CERTIFICATION_DOSSIER.md).
+
 > **#1273** : contrôle des chaînes de rapprochement bancaire fractionnées/groupées et correction de synchronisation du test de révocation Finance. Voir dossier convergence.
 
 > **#1273 — SYCEBNL** : export du dossier complet de qualification et générateur déterministe de template DRAFT depuis une revue documentée et le PDF exact. Ne publie ni n'active de plan.
@@ -27,6 +29,8 @@
 > **#1273 — ONG/ASBL candidat** : tableau des objectifs MEAL actifs par projet/programme, calcul groupé des réalisations vérifiées, CSV et affichage FR/EN sur périodes entières; traçabilité ApiLog des renouvellements. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
 
 > **#1273 — ONG/ASBL candidat** : le sélecteur de catégorie statutaire réutilise les libellés du registre des membres autorisé, avec saisie explicite d'un libellé propre aux statuts et borne affichée. Aucun nouveau référentiel ni changement de permissions. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
+> **Tableau de bord adaptatif (#1275)** - Le registre des widgets, les projections serveur par domaine, l'agenda et la collaboration, la persistance, les contrôles RBAC, la migration additive et le retour arrière sont décrits dans [le contrat Design 2.0](ADAPTIVE_DASHBOARD_DESIGN_2.md).
 
 > **#1270 — point 29 candidat** : passerelle IA contextuelle contrôlée dans l'entreprise active, demandes explicites sans envoi automatique et Studio privé existant ; revalidation média au retour/reconnexion, correction du fixture d'invitation. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
 

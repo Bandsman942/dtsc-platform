@@ -25,12 +25,12 @@ export type StandardGuide = {
 export const STANDARD_PERSONAL_WORKSPACE_GUIDES: Record<StandardGuideSlug, StandardGuide> = {
   dashboard: {
     slug: "dashboard",
-    title: "Guide du Dashboard personnel",
-    summary: "Comprendre le contexte actif, les actions attendues, l’abonnement, les organisations et l’activité récente.",
+    title: "Guide du tableau de bord",
+    summary: "Suivre vos indicateurs, traiter vos actions et personnaliser chaque espace autorisé.",
     sections: [
-      { title: "Contexte actif", steps: ["Vérifiez le badge de contexte en haut de page.", "Utilisez le sélecteur global pour passer du compte personnel à un espace autorisé.", "Une organisation révoquée disparaît automatiquement des choix disponibles."] },
-      { title: "Actions attendues", steps: ["Traitez d’abord les éléments urgents puis importants.", "Chaque action ouvre l’invitation, la relation, la notification ou le ticket concerné.", "Les compteurs proviennent des sources autorisées du compte."] },
-      { title: "Abonnement et limites", steps: ["Consultez le plan appliqué au contexte.", "Comparez l’utilisation réelle aux limites affichées.", "Ouvrez Abonnement pour voir les factures et le statut détaillé."] },
+      { title: "Indicateurs et filtres", steps: ["Utilisez le sélecteur d’espace pour ouvrir votre compte personnel ou une organisation autorisée.", "Choisissez une période et, lorsque ces choix sont proposés, une boutique ou un département.", "Ouvrez le module depuis sa carte pour examiner le détail."] },
+      { title: "Actions attendues", steps: ["Ouvrez la tâche, la demande ou la validation à traiter depuis la file de travail.", "La file affiche le total et un aperçu de 12 éléments.", "Les invitations, consentements et notifications du compte restent accessibles dans la même page."] },
+      { title: "Disposition et favoris", steps: ["Épinglez les applications avec leur étoile.", "Dans Personnaliser, utilisez les flèches ou le glisser-déposer pour déplacer les cartes et choisissez les filtres par défaut.", "Enregistrez la configuration de l’espace actif."] },
     ],
   },
   billing: {
@@ -172,7 +172,19 @@ export const STANDARD_PERSONAL_WORKSPACE_GUIDES: Record<StandardGuideSlug, Stand
   },
 };
 
-export function getStandardPersonalWorkspaceGuide(value: string | undefined) {
+const englishDashboardGuide: (typeof STANDARD_PERSONAL_WORKSPACE_GUIDES)["dashboard"] = {
+  slug: "dashboard",
+  title: "Dashboard guide",
+  summary: "Track indicators, work through your queue and customize each available workspace.",
+  sections: [
+    { title: "Indicators and filters", steps: ["Use the workspace switcher to open your personal account or an available organization.", "Pick a period and, when available, a store or department.", "Open the module from the card to see the underlying records."] },
+    { title: "Pending actions", steps: ["Open a task, request or approval from your work queue.", "The queue shows the total and a preview of 12 items.", "Your account invitations, consents and notifications remain on the same page."] },
+    { title: "Layout and favorites", steps: ["Pin apps with the star button.", "In Customize, use the arrows or drag and drop to reorder cards and choose default filters.", "Save the layout for the active workspace."] },
+  ],
+};
+
+export function getStandardPersonalWorkspaceGuide(value: string | undefined, locale?: string) {
   const slug = value as StandardGuideSlug | undefined;
+  if (slug === "dashboard" && locale === "en") return englishDashboardGuide;
   return slug ? STANDARD_PERSONAL_WORKSPACE_GUIDES[slug] || null : null;
 }

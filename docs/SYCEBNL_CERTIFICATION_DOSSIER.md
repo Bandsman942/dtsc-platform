@@ -121,3 +121,9 @@ Lecture visuelle du PDF fourni, p.348. Rubriques FA–FQ, ZA à ZG, flux opérat
 
 ## Notes annexes et feuilles versionnées
 Fiche p.349 (45 rubriques), note 2 p.351 (A–D). Préparation des informations et justificatifs; aucune déclaration de conformité générée et aucun tableau de note chiffré complet. Les feuilles NOTES et CASH_FLOW sont sauvegardées dans des versions distinctes et non modifiables via l'API, avec empreinte, audit et reprise contrôlée. La qualification des flux est liée au détail des mouvements, pas seulement aux totaux. Le dossier de migration reste inchangé. Aucun état réglementaire ou posting.
+
+## Provenance vérifiée et recette authentifiée — PR #1274
+
+Le fichier SYSCEBNL lié depuis [la page de l’OHADA](https://www.ohada.org/acte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/) a été identifié par son URL officielle et par les métadonnées de son fichier Drive. Sa taille (33 732 462 octets) et son SHA-256 (ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a) concordent avec le PDF de travail. Cette preuve qualifie la provenance du fichier. La revue des comptes, des correspondances, des états, des règles d’écriture et des droits d’usage reste requise.
+
+Le scénario Chromium exerce les routes HTTP réelles sur les organisations et comptes de test isolés. Il lit un grand livre historique de synthèse, soumet un dossier de préparation, vérifie le refus d’auto-visa, obtient le visa d’un second compte autorisé et relit le dossier immuable. Il contrôle les refus d’adoption, l’empreinte du grand livre après le visa et le statut du plan. Les conventions et les montants du jeu de données servent à la recette technique. Le visa porte sur le dossier de préparation.

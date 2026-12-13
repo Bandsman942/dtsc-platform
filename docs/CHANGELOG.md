@@ -1,3 +1,7 @@
+## 2026-12-13 - v1.31.0 candidat - ERP ONG/ASBL (#1273)
+
+- Réconciliation avec le tableau de bord 1.30.0 et recette du circuit de revue SYCEBNL sur données de test. Les visas de recette portent sur le dossier de préparation.
+
 ## 2026-12-13 — ONG/ASBL #1273 (rapprochements groupés)
 
 - Rapprochements fractionnés et groupés, conservation des allocations, tests PostgreSQL et attente de refus Finance après révocation. CI requise.
@@ -57,6 +61,11 @@
 ## 2026-12-13 — ONG/ASBL #1273 (candidat)
 
 - Correction du formulaire de catégorie statutaire : sélection des libellés existants dans l'organisation, conservation de la valeur historique, nouvelle saisie explicite et tests d'isolation ajoutés. CI et recette requises.
+
+## 2026-12-12 - v1.30.0 - Tableau de bord adaptatif (#1275)
+
+- Première composition Design 2.0 avec indicateurs métier, accès par module, filtres temporels, file de travail, agenda et disposition persistée par compte et espace. Voir [le contrat et la recette](ADAPTIVE_DASHBOARD_DESIGN_2.md).
+- Aperçus des réunions et conversations, nouveaux indicateurs RH et santé, flux des paiements par devise et marge brute comptabilisée Retail.
 
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 36 candidat)
 

@@ -1,6 +1,9 @@
 import { TicketStatus } from "@prisma/client";
 import { getOrganizationWorkspaceCommercialSummary } from "@/lib/billing/entitlements";
+import { getDashboardCopy } from "@/lib/dashboard/i18n";
+import { enterpriseBusinessDateStart, formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import { listUserIdentityLinksForWorkspace } from "@/lib/enterprise/identity-links/service";
+import { fillExperienceTemplate } from "@/lib/experience-i18n";
 import { buildVisibleNotificationWhereForSession } from "@/lib/notification-access";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
@@ -73,6 +76,7 @@ export type PersonalWorkspaceSummary = {
 
 type WorkspaceUser = {
   id: string;
+  locale?: string | null;
   dailyMessageLimit: number;
   dailyTokenLimit: number;
 };
@@ -165,11 +169,11 @@ async function getWorkspaceBillingUsageSnapshot(
 }
 
 
-function resolveContext(session: SessionPayload): PersonalWorkspaceSummary["context"] {
+function resolveContext(session: SessionPayload, copy: ReturnType<typeof getDashboardCopy>): PersonalWorkspaceSummary["context"] {
   if (session.activeContext === "DTSC_INTERNAL") {
     return {
       type: "DTSC_INTERNAL",
-      label: "Environnement DTSC interne",
+      label: copy.workspaceInternal,
       organizationId: session.activeOrganizationId || null,
       organizationName: session.activeOrganizationName || "DTSC",
       organizationRole: session.activeOrganizationRole || null,
@@ -178,15 +182,15 @@ function resolveContext(session: SessionPayload): PersonalWorkspaceSummary["cont
   if (session.activeContext === "ORGANIZATION" && session.activeOrganizationId) {
     return {
       type: "ORGANIZATION",
-      label: `Espace entreprise · ${session.activeOrganizationName || "Organisation"}`,
+      label: fillExperienceTemplate(copy.workspaceOrganization, { name: session.activeOrganizationName || copy.workspaceOrganizationName }),
       organizationId: session.activeOrganizationId,
-      organizationName: session.activeOrganizationName || "Organisation",
+      organizationName: session.activeOrganizationName || copy.workspaceOrganizationName,
       organizationRole: session.activeOrganizationRole || null,
     };
   }
   return {
     type: "PERSONAL",
-    label: "Compte personnel",
+    label: copy.workspacePersonal,
     organizationId: null,
     organizationName: null,
     organizationRole: null,
@@ -203,14 +207,16 @@ function priorityForNotification(type: string, title: string, body: string): Wor
 export async function getPersonalWorkspaceSummary({
   user,
   session,
+  timezone = "UTC",
 }: {
   user: WorkspaceUser;
   session: SessionPayload;
+  timezone?: string;
 }): Promise<PersonalWorkspaceSummary> {
-  const context = resolveContext(session);
+  const copy = getDashboardCopy(user.locale);
+  const context = resolveContext(session, copy);
   const activeOrganizationId = getActiveOrganizationId(session);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = enterpriseBusinessDateStart(formatEnterpriseBusinessDate(new Date(), timezone), timezone);
 
   const membershipRowsPromise = prisma.organizationMember.findMany({
     where: {
@@ -296,7 +302,7 @@ export async function getPersonalWorkspaceSummary({
         currentPeriodEnd: billingUsage.currentPeriodEnd,
         cancelAtPeriodEnd: billingUsage.cancelAtPeriodEnd || false,
         plan: {
-          name: billingUsage.planName || "Gratuit",
+          name: billingUsage.planName || copy.workspaceFreePlan,
           dailyMessageLimit: billingUsage.planDailyMessageLimit ?? user.dailyMessageLimit,
           dailyTokenLimit: billingUsage.planDailyTokenLimit ?? user.dailyTokenLimit,
           maxDocuments: billingUsage.planMaxDocuments ?? 0,
@@ -312,12 +318,12 @@ export async function getPersonalWorkspaceSummary({
   for (const invitation of pendingInvitations.slice(0, 5)) {
     actions.push({
       id: `invitation:${invitation.id}`,
-      title: `Invitation de ${invitation.organization.name}`,
+      title: fillExperienceTemplate(copy.workspaceInvitation, { name: invitation.organization.name }),
       description: `Examiner le rôle ${invitation.role} proposé avant de rejoindre cet espace.`,
       href: `/enterprise-invitations?organizationId=${encodeURIComponent(invitation.organizationId)}`,
       category: "INVITATION",
       priority: "IMPORTANT",
-      contextLabel: "Compte personnel",
+      contextLabel: copy.workspacePersonal,
     });
   }
   for (const identityLink of pendingRelationships.slice(0, 5)) {
@@ -325,12 +331,12 @@ export async function getPersonalWorkspaceSummary({
     if (!organization) continue;
     actions.push({
       id: `relationship:${identityLink.id}`,
-      title: `Relation avec ${organization.name}`,
+      title: fillExperienceTemplate(copy.workspaceRelationship, { name: organization.name }),
       description: "Une demande, une invitation ou un consentement attend votre intervention.",
       href: `/enterprise-links?link=${encodeURIComponent(identityLink.id)}`,
       category: "RELATION",
       priority: "IMPORTANT",
-      contextLabel: "Compte global",
+      contextLabel: copy.workspacePersonal,
     });
   }
   for (const notification of recentNotifications.filter((item) => !item.readAt).slice(0, 5)) {
@@ -343,13 +349,13 @@ export async function getPersonalWorkspaceSummary({
       href: notification.targetUrl || `/notifications?notificationId=${encodeURIComponent(notification.id)}`,
       category: "NOTIFICATION",
       priority,
-      contextLabel: notification.organizationId ? "Organisation" : "Compte global",
+      contextLabel: notification.organizationId ? copy.workspaceOrganizationName : copy.workspacePersonal,
     });
   }
   if (openSupportTicketCount > 0) {
     actions.push({
       id: "support:open",
-      title: `${openSupportTicketCount} ticket${openSupportTicketCount > 1 ? "s" : ""} support en cours`,
+      title: fillExperienceTemplate(copy.workspaceSupportOpen, { count: openSupportTicketCount }),
       description: "Consultez les réponses et complétez les informations demandées lorsque nécessaire.",
       href: "/support",
       category: "SUPPORT",
@@ -360,12 +366,12 @@ export async function getPersonalWorkspaceSummary({
   if (personalSubscription?.status === "PAST_DUE" || personalSubscription?.status === "PENDING_PAYMENT") {
     actions.push({
       id: "subscription:payment",
-      title: "Abonnement à régulariser",
+      title: copy.workspaceBillingAction,
       description: "Le statut de votre abonnement nécessite une intervention avant la poursuite de certains usages.",
       href: "/billing",
       category: "SUBSCRIPTION",
       priority: personalSubscription.status === "PAST_DUE" ? "URGENT" : "IMPORTANT",
-      contextLabel: "Compte personnel",
+      contextLabel: copy.workspacePersonal,
     });
   }
 
@@ -374,7 +380,7 @@ export async function getPersonalWorkspaceSummary({
     if (!organization) return [];
     return [{
       id: `relationship:${identityLink.id}`,
-      title: `Relation · ${organization.name}`,
+      title: fillExperienceTemplate(copy.workspaceRelationship, { name: organization.name }),
       description: `Statut ${identityLink.status}`,
       href: `/enterprise-links?link=${encodeURIComponent(identityLink.id)}`,
       category: "RELATION" as const,
@@ -393,7 +399,7 @@ export async function getPersonalWorkspaceSummary({
     })),
     ...pendingInvitations.map((invitation) => ({
       id: `invitation:${invitation.id}`,
-      title: `Invitation · ${invitation.organization.name}`,
+      title: fillExperienceTemplate(copy.workspaceInvitation, { name: invitation.organization.name }),
       description: `Rôle proposé : ${invitation.role}`,
       href: `/enterprise-invitations?organizationId=${encodeURIComponent(invitation.organizationId)}`,
       category: "INVITATION" as const,
@@ -442,7 +448,7 @@ export async function getPersonalWorkspaceSummary({
       }
     : {
         source: "PERSONAL" as const,
-        planLabel: plan?.name || "Gratuit",
+        planLabel: plan?.name || copy.workspaceFreePlan,
         status: personalSubscription?.status || "FREE",
         active: personalSubscription?.status === "ACTIVE" || !personalSubscription,
         periodStart: personalSubscription?.currentPeriodStart?.toISOString() || null,

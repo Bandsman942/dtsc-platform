@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { planReservationLotAllocations, readRecalledLotIdsTx } from "@/lib/enterprise/inventory/lot-allocation";
 import { exactInventoryQuantity as decimal } from "@/lib/enterprise/inventory/quantity-policy";
 import { formatInventoryQuantity } from "@/lib/enterprise/inventory/quantity-display";
@@ -11,6 +11,33 @@ type Hold = { inventoryItemId:string;warehouseId:string;stockLotId:string|null;q
 export type InventoryQuantityTotal = {unitId:string;unit:string;decimalScale:number;metric:"onHand"|"reserved"|"sellable";value:string;precisionMismatch:boolean};
 type Unit = { id:string;name:string;symbol:string|null;decimalScale:number };
 type QuantityMetrics = ReturnType<typeof inventoryQuantityMetrics>;
+
+export async function countInventoryItemsAtMinimum(
+  tx: Prisma.TransactionClient, organizationId: string, siteIds: string[] | null, warehouseId?: string,
+) {
+  if (siteIds?.length === 0) return 0;
+  const [row] = await tx.$queryRaw<Array<{ low: number }>>(Prisma.sql`
+    SELECT COUNT(*)::int AS low
+    FROM (
+      SELECT item.id
+      FROM "EnterpriseInventoryItem" item
+      LEFT JOIN (
+        "EnterpriseInventoryBalance" balance
+        INNER JOIN "EnterpriseWarehouse" warehouse
+          ON warehouse."organizationId" = balance."organizationId" AND warehouse.id = balance."warehouseId"
+          AND warehouse."archivedAt" IS NULL
+          ${siteIds ? Prisma.sql`AND warehouse."siteId" IN (${Prisma.join(siteIds)})` : Prisma.empty}
+          ${warehouseId ? Prisma.sql`AND warehouse.id = ${warehouseId}` : Prisma.empty}
+      ) ON balance."organizationId" = item."organizationId" AND balance."inventoryItemId" = item.id
+      WHERE item."organizationId" = ${organizationId} AND item.status = 'ACTIVE'
+        AND item."archivedAt" IS NULL AND item."minimumQuantity" IS NOT NULL
+        ${siteIds || warehouseId ? Prisma.sql`AND balance.id IS NOT NULL` : Prisma.empty}
+      GROUP BY item.id, item."minimumQuantity"
+      HAVING COALESCE(SUM(balance."quantityOnHand"), 0) <= item."minimumQuantity"
+    ) items
+  `);
+  return row.low;
+}
 
 /** The same FEFO/legacy/order/invoice calculation serves rows and all-page
  * analytics. Inputs have already been scoped to authorized warehouses. */

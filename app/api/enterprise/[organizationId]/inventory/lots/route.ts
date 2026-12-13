@@ -94,6 +94,7 @@ export async function GET(req: Request, { params }: Params) {
     return NextResponse.json({lot,items,pagination:{page,pageSize,total,pageCount:Math.max(1,Math.ceil(total/pageSize))}},{headers:{"Cache-Control":"private, no-store"}});
   }
   const status=url.searchParams.get("status");
+  const focusedLotId = url.searchParams.get("lotId")?.trim().slice(0, 191);
   const expiryFilter=url.searchParams.get("expiry");
   // Inclusive civil dates: an exclusive next-day bound also includes legacy
   // expiry timestamps that were stored with a time component.
@@ -116,6 +117,7 @@ export async function GET(req: Request, { params }: Params) {
   const horizon=new Date(todayDate.getTime()+30*86400000);
   const baseWhere:Prisma.EnterpriseStockLotWhereInput={
     organizationId,archivedAt:null,AND:[lotScope,expiryRange,...(warehouseId?[{warehouseId}]:[])],
+    ...(focusedLotId ? { id: focusedLotId } : {}),
     ...(search?{OR:[{lotNumber:{contains:search,mode:"insensitive"}},{inventoryItem:{catalogItem:{OR:[{name:{contains:search,mode:"insensitive"}},{code:{contains:search,mode:"insensitive"}},{sku:{contains:search,mode:"insensitive"}}]}}}]}:{}),
   };
   // Counts refer to batch records with positive physical stock, not
@@ -127,10 +129,11 @@ export async function GET(req: Request, { params }: Params) {
     ?(allowedWarehouseIds.length?Prisma.sql`AND l."warehouseId" IN (${Prisma.join(allowedWarehouseIds)})`:Prisma.sql`AND FALSE`)
     :Prisma.empty;
   const warehouseSql=warehouseId?Prisma.sql`AND l."warehouseId"=${warehouseId}`:Prisma.empty;
+  const lotSql=focusedLotId?Prisma.sql`AND l.id=${focusedLotId}`:Prisma.empty;
   const recalledRows=await tx.$queryRaw<Array<{id:string}>>(Prisma.sql`
     SELECT l.id FROM "EnterpriseStockLot" l
     WHERE l."organizationId"=${organizationId} AND l."archivedAt" IS NULL
-    ${scopeSql} ${warehouseSql}
+    ${scopeSql} ${warehouseSql} ${lotSql}
     AND EXISTS (SELECT 1 FROM "EnterpriseStockLot" r
       WHERE r."organizationId"=l."organizationId" AND r."inventoryItemId"=l."inventoryItemId"
       AND r."lotNumber"=l."lotNumber" AND r."recallReference" IS NOT NULL)
