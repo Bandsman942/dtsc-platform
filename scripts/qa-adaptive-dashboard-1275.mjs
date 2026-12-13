@@ -35,6 +35,7 @@ const modules = [
   { code: "TELCO_TOPUPS", href: "/telco" },
   { code: "GAMING_DASHBOARD", href: "/gaming" },
   { code: "GAMING_BOOKINGS", href: "/bookings" },
+  { code: "GAMING_DAILY_CLOSE", href: "/gaming-close" },
   { code: "TAILORING_GARMENT_TRACKING", href: "/tailoring" },
   { code: "TAILORING_FITTINGS", href: "/fittings" },
   { code: "PLANNED_MODULE", href: "/planned" },
@@ -44,6 +45,9 @@ assert.deepEqual(listDashboardWidgets(modules, null).map(({ id }) => id), ["pos"
 assert.deepEqual(listDashboardWidgets(modules, "SHOP").map(({ id }) => id), ["pos", "mobileMoney", "telco", "tasks"]);
 assert.ok(listDashboardWidgets(modules, "GAMING_LOUNGE").some(({ id }) => id === "gaming"));
 assert.ok(listDashboardWidgets(modules, "GAMING_LOUNGE").some(({ id }) => id === "gamingBookings"));
+assert.ok(!listDashboardWidgets(modules, "GAMING_LOUNGE").some(({ id }) => id === "gamingClose"));
+const financeModulesForClose = ["FINANCE_PAYMENTS", "FINANCE_TREASURY", "FINANCE_CASH"].map((code) => ({ code, href: "/finance" }));
+assert.ok(listDashboardWidgets([...modules, ...financeModulesForClose], "GAMING_LOUNGE").some(({ id }) => id === "gamingClose"));
 assert.ok(listDashboardWidgets(modules, "TAILORING_APPAREL").some(({ id }) => id === "tailoring"));
 assert.ok(listDashboardWidgets(modules, "TAILORING_APPAREL").some(({ id }) => id === "fittings"));
 assert.deepEqual(listDashboardWidgets([], "SHOP"), []);
@@ -119,6 +123,7 @@ const validators = {
   getEnterpriseCoreV2Access: async () => ({ canSeeAll: false }),
 };
 const checkoutDb = {
+  $transaction: async (fn) => fn(checkoutDb),
   enterpriseSite: { findFirst: async ({ where }) => where.organizationId === "retail-org" && where.id === "assigned-shop" ? { id: where.id } : null },
   enterpriseTask: {
     count: async ({ where }) => { readScopes.push(where); return 17; },
@@ -135,7 +140,14 @@ const checkoutDb = {
   healthQualityCorrectiveAction: { count: async ({ where }) => { incidentScopes.push(where.incident); return 2; } },
   enterpriseAttendance: { count: async ({ where }) => { attendanceScopes.push(where); return 2; } },
   enterpriseLeaveRequest: { count: async ({ where }) => { leaveScopes.push(where); return 4; } },
-  enterpriseBudget: { count: async () => 2 },
+  enterpriseBudget: {
+    count: async () => 2,
+    findMany: async ({ where, take }) => {
+      assert.equal(where.createdByUserId, "current-actor");
+      assert.equal(take, 200);
+      return [{ id: "first-budget", currency: "USD" }, { id: "second-budget", currency: "USD" }];
+    },
+  },
   enterpriseInventoryBalance: { count: async () => 2 },
   enterpriseWarehouse: {
     findFirst: async ({ where }) => where.organizationId === "retail-org" && where.siteId.in.includes("assigned-shop") && where.id === "my-warehouse"
@@ -198,12 +210,15 @@ const application = {
   "@/lib/health-insurance-access": {},
   "@/lib/health-laboratory-access": { getHealthLaboratoryAccess: async () => ({ canViewSensitive: laboratoryPermission }) },
   "@/lib/health-patient-access": {},
+  "@/lib/health-pharmacy-access": {},
   "@/lib/health-quality-access": {
     healthQualityIncidentVisibilityWhere: healthQualityAccess.healthQualityIncidentVisibilityWhere,
     getHealthQualityAccess: async () => healthQualityPermission ? { canViewAll: false, canViewConfidential: false } : null,
   },
   "@/lib/pharmacy-batch-access": {},
+  "@/lib/pharmacy-cash-access": {},
   "@/lib/pharmacy-prescription-access": {},
+  "@/lib/pharmacy-purchase-access": {},
   "@/lib/pharmacy-quality": {},
   "@/lib/pharmacy-quality-access": {},
   "@/lib/pharmacy-sale-access": {},
@@ -213,6 +228,17 @@ const application = {
   "@/lib/enterprise/core-v2/meeting-source-access": { visibleMeetingSourceIds: async () => ["my-meeting"] },
   "@/lib/enterprise/finance/overview-summary-service": { getEnterpriseFinanceOverviewSummary: async () => { financeReads++; return {}; } },
   "@/lib/enterprise/finance/operational-summary-service": {},
+  "@/lib/enterprise/finance/commitments": {
+    getBudgetRegisterPositions: async (_tx, organizationId, ids) => {
+      assert.equal(organizationId, "retail-org");
+      assert.deepEqual(ids, ["first-budget", "second-budget"]);
+      return new Map(ids.map((id) => [id, {
+        planned: new Prisma.Decimal(10),
+        committedRemaining: new Prisma.Decimal("0.30"),
+        available: new Prisma.Decimal(id === "first-budget" ? "7.70" : "4.70"),
+      }]));
+    },
+  },
   "@/lib/enterprise/finance/access": {
     getEnterpriseFinanceAccess: async () => ({ canSeeAll: false }),
     enterpriseBudgetVisibilityWhere: ({ organizationId, userId }) => ({ organizationId, archivedAt: null, createdByUserId: userId }),
@@ -253,6 +279,13 @@ const application = {
   "@/lib/enterprise/retail/site-financial-report": {
     retailPostedSiteLedger: async (organizationId, from, to, sites, historical) => {
       ledgerReads++;
+      if (!historical) {
+        assert.deepEqual([organizationId, sites], ["retail-org", ["assigned-shop"]]);
+        return {
+          bySite: [{ currencyCode: "USD", salesRevenue: "10", costOfSales: "4", grossMargin: "6" }],
+          unallocated: [{ currencyCode: "USD", salesRevenue: "999", costOfSales: "0", grossMargin: "999" }],
+        };
+      }
       assert.deepEqual([organizationId, sites, historical], ["retail-org", [], true]);
       return { bySite: [], unallocated: [
         { currencyCode: "USD", salesRevenue: "12.50", costOfSales: "7.00", grossMargin: "5.50" },
@@ -350,6 +383,9 @@ assert.equal(ledgerReads, 0);
 salesSites = null;
 const ledger = await metrics.getDashboardMetrics("retailLedger", context);
 assert.deepEqual(ledger.metrics.filter(({ key }) => key === "postedRetailMargin").map(({ value, currency }) => [value, currency]), [["2000", "CDF"], ["4", "USD"]]);
+assert.equal((await metrics.getDashboardMetrics("retailLedger", { ...context, filters: { ...context.filters, site: "foreign-shop" } })).state, "forbidden");
+const siteLedger = await metrics.getDashboardMetrics("retailLedger", { ...context, filters: { ...context.filters, site: "assigned-shop" } });
+assert.deepEqual(siteLedger.metrics.filter(({ key }) => key === "postedRetailMargin").map(({ value, currency }) => [value, currency]), [["6", "USD"]]);
 assert.deepEqual((await metrics.getDashboardMetrics("customers", context)).metrics.map(({ value }) => value), [12, 5]);
 salesSites = [];
 assert.equal((await metrics.getDashboardMetrics("pos", context)).state, "forbidden");
@@ -363,7 +399,9 @@ assert.equal(clinicalReads, 0);
 assert.equal((await metrics.getDashboardMetrics("budgets", context)).state, "forbidden");
 assert.equal(budgetExpenseScope, undefined);
 const budgets = await metrics.getDashboardMetrics("budgets", { ...context, sector: "HEALTH_CARE" });
-assert.deepEqual(budgets.metrics.map(({ value, currency }) => [value, currency]), [[2, undefined], ["14.25", "CDF"], ["2.30", "USD"]]);
+assert.deepEqual(budgets.metrics.map(({ value, currency }) => [value, currency]), [
+  [2, undefined], ["14.25", "CDF"], ["2.30", "USD"], ["20.00", "USD"], ["0.60", "USD"], ["12.40", "USD"],
+]);
 assert.equal(budgetExpenseScope.budgetLine.budget.createdByUserId, "current-actor");
 assert.equal(budgetExpenseScope.budgetLine.budget.organizationId, "retail-org");
 assert.equal(budgetExpenseScope.status, "APPROVED");

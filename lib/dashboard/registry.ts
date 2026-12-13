@@ -52,11 +52,14 @@ export const dashboardWidgets = {
   medicalBilling: { code: "MEDICAL_BILLING", domain: "health", order: 5, period: true },
   insurance: { code: "INSURANCE_COVERAGE", domain: "health", order: 6, period: true },
   healthQuality: { code: "QUALITY_INCIDENTS", domain: "health", order: 7, period: false },
+  hospitalDispensing: { code: "INTERNAL_PHARMACY", domain: "health", order: 8, period: true },
   pharmacy: { code: "BATCH_EXPIRY", domain: "health", order: 2, period: false },
   dispensing: { code: "SALES_DISPENSATION", domain: "health", order: 3, period: true },
   pharmacyStock: { code: "STOCK_INVENTORY", domain: "stock", order: 4, period: false },
   prescriptions: { code: "PRESCRIPTIONS", domain: "health", order: 5, period: true },
   pharmacyQuality: { code: "QUALITY_PHARMACOVIGILANCE", domain: "health", order: 6, period: false },
+  pharmacyReplenishment: { code: "SUPPLIERS_ORDERS", domain: "stock", order: 7, period: false },
+  pharmacyReceipts: { code: "CASH_INVOICES_PAYMENTS", domain: "finance", order: 8, period: true },
   production: { code: "PRODUCTION_ORDERS", domain: "stock", order: 1, period: true },
   quality: { code: "QUALITY_CONTROL", domain: "stock", order: 2, period: true },
   workCenters: { code: "WORK_CENTERS", domain: "stock", order: 3, period: false },
@@ -68,9 +71,14 @@ export const dashboardWidgets = {
   cutting: { code: "TAILORING_CUTTING_PLANS", domain: "stock", order: 4, period: false },
   alterations: { code: "TAILORING_ALTERATIONS", domain: "stock", order: 5, period: false },
   finishing: { code: "TAILORING_FINISHING", domain: "stock", order: 6, period: false },
+  measurements: { code: "TAILORING_MEASUREMENTS", domain: "stock", order: 7, period: false },
+  patterns: { code: "TAILORING_STYLES_PATTERNS", domain: "stock", order: 8, period: false },
+  fabrics: { code: "TAILORING_MATERIAL_PROFILES", domain: "stock", order: 9, period: false },
   gaming: { code: "GAMING_DASHBOARD", domain: "commerce", order: 1, period: false },
   gamingBookings: { code: "GAMING_BOOKINGS", domain: "commerce", order: 2, period: true },
   gamingSessions: { code: "GAMING_SESSIONS", domain: "commerce", order: 3, period: true },
+  gamingPackages: { code: "GAMING_PRICING_PACKAGES", domain: "commerce", order: 4, period: false },
+  gamingClose: { code: "GAMING_DAILY_CLOSE", domain: "finance", order: 5, period: true },
   education: { code: "ADMISSIONS", domain: "people", order: 1, period: true },
   students: { code: "STUDENTS", domain: "people", order: 2, period: false },
   guardians: { code: "GUARDIANS", domain: "people", order: 3, period: false },
@@ -85,10 +93,23 @@ export const organizationWideRetailWidgets = new Set<DashboardWidgetId>([
   "finance", "income", "receivables", "payables", "payments", "budgets", "retailLedger",
   "pipeline", "customers", "salesOrders", "salesQuotes", "businessContracts",
 ]);
+const tailoringWidgets = new Set<DashboardWidgetId>(["tailoring", "fittings", "cutting", "alterations", "finishing", "measurements", "patterns", "fabrics"]);
+const gamingWidgets = new Set<DashboardWidgetId>(["gaming", "gamingBookings", "gamingSessions", "gamingClose", "gamingPackages"]);
+export const dashboardModuleDependencies: Partial<Record<DashboardWidgetId, readonly string[]>> = {
+  retailLedger: ["FINANCE_ACCOUNTING"],
+  gamingClose: ["FINANCE_PAYMENTS", "FINANCE_TREASURY", "FINANCE_CASH"],
+};
 
 export type DashboardWidget = {
   id: DashboardWidgetId;
   href: string;
+};
+
+export type DashboardApplication = {
+  code: string;
+  href: string;
+  label: string;
+  navigationGroupLabel: string;
 };
 
 export type DashboardPreferences = {
@@ -155,9 +176,10 @@ export function listDashboardWidgets(
     .sort((left, right) => dashboardWidgets[left].order - dashboardWidgets[right].order)
     .flatMap((id) => {
       if ((id === "mobileMoney" || id === "telco") && subtype !== "SHOP") return [];
-      if ((id === "tailoring" || id === "fittings" || id === "cutting" || id === "alterations" || id === "finishing") && subtype !== "TAILORING_APPAREL") return [];
-      if ((id === "gaming" || id === "gamingBookings" || id === "gamingSessions") && subtype !== "GAMING_LOUNGE") return [];
-      if (id === "retailLedger" && (sector !== RETAIL_SECTOR_CODE || !accessible.has("FINANCE_ACCOUNTING"))) return [];
+      if (tailoringWidgets.has(id) && subtype !== "TAILORING_APPAREL") return [];
+      if (gamingWidgets.has(id) && subtype !== "GAMING_LOUNGE") return [];
+      if (id === "retailLedger" && sector !== RETAIL_SECTOR_CODE) return [];
+      if (dashboardModuleDependencies[id]?.some((code) => !accessible.has(code))) return [];
       const href = accessible.get(dashboardWidgets[id].code);
       return href ? [{ id, href }] : [];
     });

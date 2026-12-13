@@ -259,7 +259,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     layout: reconcileDashboardPreferences(
       stored?.layout ?? defaultDashboardPreferences,
       composition.widgets.map((widget) => widget.id),
-      moduleCodes,
+      composition.applications.map((entry) => entry.code),
       composition.sites.map((site) => site.id),
       composition.departments.map((department) => department.id),
       composition.warehouses.map((warehouse) => warehouse.id),
@@ -302,7 +302,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
           <p className="min-w-0 break-words font-semibold text-dtsc-ink">{renewalExpired ? copy.renewalExpiredTitle : copy.renewalNoticeTitle}</p>
           <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href="/billing#renouvellement-entreprise">{canManageOrganizationSubscription ? copy.renewalOpen : copy.renewalReadOnly}</Link></Button>
         </section> : null}
-        <AdaptiveDashboard key={`${context.scope}:${initial.revision}`} scope={context.scope} locale={user.locale} timezone={timezone} widgets={composition.widgets} modules={modules} sites={composition.sites} departments={composition.departments} warehouses={composition.warehouses} initial={initial} warning={!stored}
+        <AdaptiveDashboard key={`${context.scope}:${initial.revision}`} scope={context.scope} locale={user.locale} timezone={timezone} widgets={composition.widgets} modules={composition.applications} sites={composition.sites} departments={composition.departments} warehouses={composition.warehouses} initial={initial} warning={!stored}
           actions={<Suspense fallback={fallback}><ActionSections workspace={workspace} session={session} locale={user.locale} modules={moduleCodes} timezone={timezone} search={search} organizationId={context.client ? organization?.id || null : null} /></Suspense>}
           agenda={<Suspense fallback={fallback}><AgendaSections workspace={workspace} session={session} user={user} timezone={timezone} hasMeetings={moduleCodes.includes("MEETINGS")} /></Suspense>}
           account={<AccountSections workspace={workspace} locale={user.locale} timezone={timezone} />}

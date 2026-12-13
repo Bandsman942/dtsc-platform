@@ -28,12 +28,12 @@ export async function saveDashboardLayout(request: Request) {
 
   const context = await resolveDashboardContext(session);
   if (!context || input.data.scope !== context.scope) return NextResponse.json({ code: "FORBIDDEN" }, { status: 403, headers });
-  const { shell, widgets, sites, departments, warehouses } = await getDashboardComposition(session, context, null);
+  const { applications, widgets, sites, departments, warehouses } = await getDashboardComposition(session, context, null);
   const { revision } = input.data;
   const layout = reconcileDashboardPreferences(
     input.data.layout,
     widgets.map((widget) => widget.id),
-    shell.modules.map((entry) => entry.code),
+    applications.map((entry) => entry.code),
     sites.map((site) => site.id),
     departments.map((department) => department.id),
     warehouses.map((warehouse) => warehouse.id),

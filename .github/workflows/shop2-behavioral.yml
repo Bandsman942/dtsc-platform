@@ -275,7 +275,9 @@ jobs:
           name: adaptive-dashboard-1275-${{ github.event.pull_request.head.sha || github.sha }}
           if-no-files-found: warn
           retention-days: 14
-          path: test-results/**/1275-*.png
+          path: |
+            test-results/**/1275-*.png
+            test-results/**/1275-retail-performance.json
       - name: Reset isolated Redis before POS behavioral acceptance
         run: |
           curl --fail --silent --show-error \

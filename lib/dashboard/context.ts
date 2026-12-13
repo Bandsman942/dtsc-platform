@@ -1,3 +1,5 @@
+import { canAccessAdministration } from "@/lib/admin-access";
+import { canUseFeature } from "@/lib/billing/entitlements";
 import { getEnterpriseShellNavigation } from "@/lib/enterprise/enterprise-navigation";
 import { getBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-selection";
 import { canAccessOrganizationAdministration, getActiveOrganizationId, isDtscInternalSession, requireActiveOrganizationMembership } from "@/lib/organizations";
@@ -8,9 +10,12 @@ import { getHealthConsultationAccess } from "@/lib/health-consultation-access";
 import { getHealthInsuranceAccess } from "@/lib/health-insurance-access";
 import { getHealthLaboratoryAccess } from "@/lib/health-laboratory-access";
 import { getHealthPatientAccess } from "@/lib/health-patient-access";
+import { getHealthPharmacyAccess } from "@/lib/health-pharmacy-access";
+import { listStandardNavigationItems } from "@/lib/modules/standard-module-navigation";
+import { MODULE_NAVIGATION_GROUPS, getModuleNavigationGroupLabel } from "@/lib/navigation/module-navigation-groups";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
-import { dashboardWidgets, listDashboardWidgets, organizationWideRetailWidgets, type DashboardWidgetId } from "./registry";
+import { dashboardWidgets, listDashboardWidgets, organizationWideRetailWidgets, type DashboardApplication, type DashboardWidgetId } from "./registry";
 
 type DashboardContext = NonNullable<Awaited<ReturnType<typeof resolveDashboardContext>>>;
 type HealthRead = { session: SessionPayload; organizationId: string; action: "read" };
@@ -21,6 +26,10 @@ const healthVisibility: Partial<Record<DashboardWidgetId, (input: HealthRead) =>
   laboratory: async (input) => Boolean((await getHealthLaboratoryAccess(input))?.canViewSensitive),
   medicalBilling: async (input) => Boolean((await getHealthBillingAccess(input))?.canViewReports),
   insurance: async (input) => Boolean((await getHealthInsuranceAccess(input))?.canViewReports),
+  hospitalDispensing: async (input) => {
+    const access = await getHealthPharmacyAccess(input);
+    return Boolean(access?.canViewSensitive && access.canViewMovements);
+  },
 };
 
 export async function resolveDashboardContext(session: SessionPayload) {
@@ -44,10 +53,30 @@ export async function dashboardDepartmentScope(organizationId: string, membershi
   return employee?.departmentId ? { organizationId, isActive: true, id: employee.departmentId } : null;
 }
 
+async function getStandardDashboardApplications(session: SessionPayload, context: DashboardContext, locale: string | null): Promise<DashboardApplication[]> {
+  const organization = context.membership?.organization;
+  const internal = Boolean(organization && isDtscInternalSession(session));
+  const [collaboration, employee] = await Promise.all([
+    organization && !internal ? canUseFeature(organization.id, "collaborators") : { allowed: true },
+    internal ? prisma.hrcfoEmployee.findFirst({ where: { userId: session.userId, status: { not: "EXITED" } }, select: { id: true } }) : null,
+  ]);
+  const codes = [
+    "GLOBAL_CHATBOT", "ANNOUNCEMENTS",
+    ...(collaboration.allowed ? ["COLLABORATORS"] : []),
+    ...(internal && employee ? ["DTSC_ACTIVITIES"] : []),
+    ...(internal && canAccessAdministration(session.role) ? ["DTSC_INTERNAL_ADMIN"] : []),
+  ];
+  return listStandardNavigationItems({ includeCodes: codes, locale }).flatMap(({ code, href, label }) => {
+    const group = MODULE_NAVIGATION_GROUPS.find((item) => item.subgroups.some((subgroup) => subgroup.standardModuleCodes.includes(code)));
+    return group ? [{ code, href, label, navigationGroupLabel: getModuleNavigationGroupLabel(group, locale) }] : [];
+  });
+}
+
 export async function getDashboardComposition(session: SessionPayload, context: DashboardContext, locale: string | null) {
   const organization = context.membership?.organization;
   if (!organization || !context.client) {
-    return { shell: { modules: [], adminDecision: null }, widgets: [], subtype: null, sites: [], departments: [], warehouses: [] };
+    const applications = await getStandardDashboardApplications(session, context, locale);
+    return { shell: { modules: [], adminDecision: null }, applications, widgets: [], subtype: null, sites: [], departments: [], warehouses: [] };
   }
 
   const [shell, selection] = await Promise.all([
@@ -111,5 +140,5 @@ export async function getDashboardComposition(session: SessionPayload, context: 
       });
     })() : [];
   const [sites, departments, warehouses] = await Promise.all([sitesPromise, departmentsPromise, warehousesPromise]);
-  return { shell, widgets, subtype, sites, departments, warehouses };
+  return { shell, applications: shell.modules, widgets, subtype, sites, departments, warehouses };
 }

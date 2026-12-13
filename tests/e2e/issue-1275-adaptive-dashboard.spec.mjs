@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 
 test("authenticated retail dashboard fits desktop and mobile and persists a keyboard layout", async ({ page, request }, info) => {
   const baseURL = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
@@ -31,6 +33,21 @@ test("authenticated retail dashboard fits desktop and mobile and persists a keyb
   await expect(pos, "POS metrics should be inline in the authenticated organization dashboard").toBeVisible();
   await pos.scrollIntoViewIfNeeded();
   await expect(pos).toHaveAttribute("aria-busy", "false");
+  const navigationEvidence = await page.evaluate(() => {
+    const navigation = performance.getEntriesByType("navigation")[0];
+    const projections = performance.getEntriesByType("resource").filter((entry) => new URL(entry.name).searchParams.has("widget"));
+    return {
+      viewportWidth: document.documentElement.clientWidth,
+      throughFirstReadyWidgetMs: Math.round(performance.now()),
+      initialResponseMs: Math.round(navigation.responseStart),
+      htmlTransferBytes: navigation.transferSize,
+      completedWidgetResponses: projections.length,
+      widgetResponseTimesMs: projections.map((entry) => Math.round(entry.duration)),
+    };
+  });
+  const navigationFile = info.outputPath("1275-retail-performance.json");
+  await mkdir(dirname(navigationFile), { recursive: true });
+  await writeFile(navigationFile, JSON.stringify(navigationEvidence, null, 2) + "\n");
   for (const width of [320, 360, 375, 390, 414, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 920 });
     const viewport = await page.evaluate(() => ({
@@ -82,6 +99,15 @@ test("authenticated retail dashboard fits desktop and mobile and persists a keyb
   await page.goto(`${baseURL}/dashboard`);
   await expect(customize).toBeVisible();
   await expect(page.locator("[data-dashboard-widget]")).toHaveCount(0);
+  const pinAnnouncements = page.getByRole("button", { name: /^(épingler|pin) (annonces|announcements)$/i });
+  await expect(pinAnnouncements).toBeVisible();
+  await pinAnnouncements.click();
+  const unpinAnnouncements = page.getByRole("button", { name: /^(désépingler|unpin) (annonces|announcements)$/i });
+  await expect(unpinAnnouncements).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(unpinAnnouncements).toHaveAttribute("aria-pressed", "true");
+  await unpinAnnouncements.click();
+  await expect(pinAnnouncements).toHaveAttribute("aria-pressed", "false");
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 920 });
     await page.screenshot({ path: info.outputPath(`1275-personal-${width}.png`), animations: "disabled" });

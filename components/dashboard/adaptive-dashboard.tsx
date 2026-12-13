@@ -9,9 +9,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { ModuleContent, ModuleSection } from "@/components/workspace/module-workspace";
 import { getDashboardCopy, type DashboardCopy } from "@/lib/dashboard/i18n";
-import { dashboardPeriods, dashboardWidgets, defaultDashboardPreferences, reconcileDashboardPreferences, type DashboardDomain, type DashboardMetrics, type DashboardPeriod, type DashboardPreferences, type DashboardWidget, type DashboardWidgetId, type DashboardZone } from "@/lib/dashboard/registry";
+import { dashboardPeriods, dashboardWidgets, defaultDashboardPreferences, reconcileDashboardPreferences, type DashboardApplication, type DashboardDomain, type DashboardMetrics, type DashboardPeriod, type DashboardPreferences, type DashboardWidget, type DashboardWidgetId, type DashboardZone } from "@/lib/dashboard/registry";
 import { fillExperienceTemplate, getIntlLocale } from "@/lib/experience-i18n";
-import type { EnterpriseNavigationModule } from "@/lib/enterprise/enterprise-navigation";
 import { cn } from "@/lib/utils";
 
 const visuals: Record<DashboardDomain, { Icon: LucideIcon; color: string }> = {
@@ -179,7 +178,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
   locale: string;
   timezone: string;
   widgets: DashboardWidget[];
-  modules: EnterpriseNavigationModule[];
+  modules: DashboardApplication[];
   sites: Array<{ id: string; name: string }>;
   departments: Array<{ id: string; name: string }>;
   warehouses: Array<{ id: string; name: string }>;
@@ -262,7 +261,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
           const widget = byId.get(id);
           if (!widget) return null;
           const serverQuery = dashboardWidgets[id].period ? query && new URLSearchParams(query) : new URLSearchParams({ period: "today" });
-          if (serverQuery && id === "pos" && sites.some((site) => site.id === filters.site)) serverQuery.set("site", filters.site);
+          if (serverQuery && (id === "pos" || id === "retailLedger") && sites.some((site) => site.id === filters.site)) serverQuery.set("site", filters.site);
           if (serverQuery && (id === "tasks" || id === "requests" || id === "meetings") && departments.some((department) => department.id === filters.department)) {
             serverQuery.set("department", filters.department);
           }
