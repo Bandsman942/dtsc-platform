@@ -24,7 +24,7 @@ const load = workflowTestLoader({
   "@/lib/enterprise/accounting/inventory-transfer-service": {},
 
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS","MEETINGS"].includes(moduleCode));
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS","MEETINGS","FINANCE_RECEIVABLES","FINANCE_PAYABLES"].includes(moduleCode));
     return { canRead: read && moduleCode !== deniedReadModule, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
   }},
   // Only the unused session membership helper is substituted; the canonical
@@ -1030,6 +1030,32 @@ try {
   }finally{
    await prisma.enterpriseBudgetCommitment.delete({where:{id:finalCommitment.id}});
    await prisma.enterpriseBudgetLine.delete({where:{id:finalLine.id}});
+  }
+  // A canonical receivable must be resolved even if an invoice is archived
+  // or its status is terminal, and even if the manager cannot read Finance.
+  const closureInvoice=await prisma.enterpriseSalesInvoice.create({data:{organizationId:a,number:"CLOSE-AR-"+seed,businessPartyId:memberParty.id,projectId:terminalProject.id,status:"ISSUED",invoiceDate:new Date("2027-01-10"),currencyCode:"USD",subtotal:"25",grandTotal:"25",outstandingAmount:"25",createdByUserId:user.id}});
+  const closureReceivable=await prisma.enterpriseReceivable.create({data:{organizationId:a,salesInvoiceId:closureInvoice.id,businessPartyId:memberParty.id,currencyCode:"USD",originalAmount:"25",outstandingAmount:"25"}});
+  try{
+   assert.equal((await projectChecks()).outstandingReview.openReceivables,1);
+   assert.equal((await readiness()).outstandingReview.openReceivables,1);
+   assert.equal((await readiness()).clear,false);
+   await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_OUTSTANDING_CLOSURE_REQUIRED"));
+   await assert.rejects(closeProgram(),code("NGO_PROGRAM_OUTSTANDING_CLOSURE_REQUIRED"));
+   await prisma.enterpriseSalesInvoice.update({where:{id:closureInvoice.id},data:{archivedAt:new Date()}});
+   deniedReadModule="FINANCE_RECEIVABLES";
+   try{
+    assert.equal((await projectChecks()).outstandingReview.openReceivables,null);
+    assert.equal((await readiness()).outstandingReview.openReceivables,null);
+    await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_OUTSTANDING_CLOSURE_REQUIRED"));
+    await assert.rejects(closeProgram(),code("NGO_PROGRAM_OUTSTANDING_CLOSURE_REQUIRED"));
+   }finally{deniedReadModule=null;}
+   // Synthetic settled subledger state; this fixture does not simulate a payment.
+   await prisma.enterpriseReceivable.update({where:{id:closureReceivable.id},data:{allocatedAmount:"25",outstandingAmount:"0",status:"PAID"}});
+   assert.equal((await projectChecks()).outstandingReview.clear,true);
+   assert.equal((await readiness()).clear,true);
+  }finally{
+   await prisma.enterpriseReceivable.delete({where:{id:closureReceivable.id}});
+   await prisma.enterpriseSalesInvoice.delete({where:{id:closureInvoice.id}});
   }
   const closedProject=await projectDecision("CLOSE");
   assert.equal(closedProject.status,"CLOSED");assert.equal(closedProject.revision,terminalProject.revision+1);

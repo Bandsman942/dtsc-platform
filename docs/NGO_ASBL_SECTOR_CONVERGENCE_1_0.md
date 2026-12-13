@@ -405,3 +405,30 @@ L1 : état explicite de préparation des accès requis, séparé de la certifica
 ## Clôture définitive — contrôle transactionnel des engagements (L2/L3/L6)
 Le diagnostic de clôture devient un contrôle obligatoire de la décision CLOSE pour les projets non lucratifs. Un engagement résiduel ou incohérent bloque la clôture finale dans la transaction sérialisable, y compris si les compteurs financiers sont masqués faute de droits. Les engagements positifs sont évalués individuellement avant agrégation : une anomalie négative ne compense jamais un engagement ouvert. COMPLETE et CANCEL conservent leur logique opérationnelle. La régularisation utilise les processus Finance existants, aucune libération automatique. Message FR/EN et test PostgreSQL de refus, révision inchangée, restriction d'accès et régularisation. Ce contrôle n'est pas la certification intégrale des dettes, encaissements ou fonds affectés; aucun nouveau schéma et aucune activation SYCEBNL.
 Le contrôle est partagé entre projets et programmes sans dupliquer les règles. La clôture d'un programme ne contourne pas les engagements de projets terminaux ou archivés. Le compteur et les détails sont soumis à FINANCE_BUDGETS, le refus reste actif sans permission de lecture. Tests de blocage programme/projet et de régularisation dans la même fixture, à exécuter sur le candidat consolidé.
+
+## Suivi comparatif de développement — grille indicative réinitialisée
+Évaluation technique indicative (non certification, non pourcentage de tests), établie à partir du périmètre initial, des artefacts présents et des lacunes connues. Dix jalons de même poids au sein de chaque lot : 1 = capacité principale codée, 0,5 = partielle ou qualification encore incomplète, 0 = non livrée. Une simulation seule ne vaut pas un posting. La grille n'est pas un audit exhaustif des parcours. Les pondérations entre lots restent 10/15/20/15/10/10/20. Avant = SHA 3cb0f31; après = candidat incluant le bilan de travail. Les anciennes estimations (94/98/99/99/99/98, global 90,05) ne sont pas comparables et ne sont plus une référence.
+- L1 (10 %) : Sélecteur adhésions 1; Contexte secteur 1; Profil ONG et sous-types 1; Préférences onboarding 1; Libellés FR/EN 1; Visibilité navigation 1; Adaptations de workspaces 0.5; Rapports/IA/recherche transversaux 0.5; Mobile et contexte de bout en bout 0.5; Recette d'accès 0.5.
+- L2 (15 %) : Programme canonique 1; Types de projets 1; Affectation programme 1; Répertoire bailleurs 1; Conventions 1; Relations multi-projets 1; Clôture opérationnelle 1; Risques/zones/livrables 0.5; Clôture financière exhaustive 0.5; Recette 0.5.
+- L3 (20 %) : Conventions et tranches 1; Allocation projets 1; Ventilation budget 1; Restrictions et attribution dépenses 1; Rattachement crédits bancaires 1; Dons en nature 0.5; Cotisations opérationnelles 1; Restitutions financières 0; Règlements et rapprochement exhaustifs 0.5; Posting associatif effectif 0.
+- L4 (15 %) : Profils bénéficiaires 1; Groupes 1; Admissions et capacité 1; Inscriptions 1; Consentement et confidentialité 0.5; Interventions 1; Distribution canonique 1; Incidents/feedback terrain dédiés 0; Permissions d'affectation de bout en bout 0.5; Recette 0.5.
+- L5 (10 %) : Registre membres 1; Catégories statutaires 0.5; Renouvellements 0.5; Cotisations 1; Mandats 1; Organes 0.5; Réunions statutaires 1; Votes et quorum 1; Missions bénévoles 1; Recette 0.5.
+- L6 (10 %) : Indicateurs projets 1; Cadre logique complet 0.5; Preuves et évaluations 0.5; Bilan programmes 1; Indicateurs financements 0.5; Budget et dépenses consolidés 0.5; Trésorerie affectée/libre 0.5; Rapports bailleurs et impact intégrés 0.5; Exports et interface de travail 1; Recette 0.5.
+- L7 (20 %) : Provenance et droits 0.5; Plan adoptable 0.5; Mappings sémantiques 0.5; Posting métier réel 0; Migration contrôlée 0.5; Compte de résultat associations 0.5; Bilan associations 0→0.5; Flux/notes/états projets 0; SMT 0.5; Qualification technique et comptable 0.5.
+
+| Lot | Avant | Après | Delta (points) |
+|---|---:|---:|---:|
+| L1 | 80% | 80% | 0 |
+| L2 | 85% | 85% | 0 |
+| L3 | 70% | 70% | 0 |
+| L4 | 75% | 75% | 0 |
+| L5 | 80% | 80% | 0 |
+| L6 | 65% | 65% | 0 |
+| L7 | 35% | 40% | 5 |
+| Global pondéré | 67.50% | 68.50% | 1.00 |
+Les scores ne valident aucun lot à 100 %. Le bilan de travail est codé, mais n'est pas certifié, et sa nouvelle QA doit encore être exécutée. Aucune fusion/déploiement ni levée de la gate SYCEBNL.
+
+## Contrôles de clôture — créances et dettes canoniques (L2/L3/L6)
+Le contrôle de clôture définitive interroge désormais les sous-ledgers EnterpriseReceivable et EnterprisePayable, sans recalculer une dette depuis le seul montant de facture. Créances rattachées par projectId; dettes rattachées par projectId ou par dossier de dépense lié à une ligne budgétaire du projet. Les projets archivés/terminaux et les soldes non nuls des factures archivées restent inclus; un solde négatif anormal bloque aussi. Aucun montant de devises différentes n'est agrégé. Les compteurs sont masqués selon les droits FINANCE_RECEIVABLES/FINANCE_PAYABLES; les gardes restent obligatoires côté serveur et ne modifient pas la fin technique. Test PostgreSQL ajouté pour une créance canonique, archivage, restriction de lecture, refus de clôture projet/programme et état soldé synthétique. Le chemin dettes reste à tester séparément; les dépenses directes, achats sans lien explicite, règlements et autres obligations hors de ce périmètre ne sont pas certifiés. Aucun paiement créé ni levée de gate comptable.
+## Suivi comparatif — livraison suivante
+Grille précédente inchangée : L1 80 %, L2 85 %, L3 70 %, L4 75 %, L5 80 %, L6 65 %, L7 40 %, global 68,50 %. Le contrôle supplémentaire améliore les jalons déjà partiels « clôture financière exhaustive » et « règlements et rapprochement exhaustifs », mais ne suffit pas à les promouvoir à 1. Aucun point supplémentaire arbitraire; qualification du candidat requise.

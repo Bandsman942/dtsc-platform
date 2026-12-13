@@ -1,5 +1,5 @@
 import type {Prisma} from "@prisma/client";
-import {ngoFinancialClosureReview} from "@/lib/enterprise/ngo/financial-closure-review";
+import {ngoFinancialClosureReview,ngoOutstandingClosureReview,visibleNgoOutstandingClosureReview} from "@/lib/enterprise/ngo/financial-closure-review";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {assertNgoProgramAccess} from "@/lib/enterprise/ngo/programs";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
@@ -27,6 +27,7 @@ export async function assertNgoProjectOperationalClosure(tx:Prisma.TransactionCl
 export async function assertNgoProjectBudgetClosure(tx:Prisma.TransactionClient,organizationId:string,projectId:string){
  const review=await ngoFinancialClosureReview(tx,organizationId,{projectId});
  if(!review.budgetCommitmentsClear)throw new EnterpriseDomainError("NGO_PROJECT_BUDGET_CLOSURE_REQUIRED",409);
+ if(!(await ngoOutstandingClosureReview(tx,organizationId,{projectId})).clear)throw new EnterpriseDomainError("NGO_PROJECT_OUTSTANDING_CLOSURE_REQUIRED",409);
 }
 export async function getNgoProjectClosureReadiness(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string){
  await assertNgoProgramAccess(tx,organizationId,userId,"manage");
@@ -39,8 +40,8 @@ export async function getNgoProjectClosureReadiness(tx:Prisma.TransactionClient,
   resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"ADMIN_DASHBOARD"}),
   resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BUDGETS"}),
  ]);
- const financialReview=finance.canRead?await ngoFinancialClosureReview(tx,organizationId,{projectId}):null;
- return {status:project.status,revision:project.revision,clear:counts.clear,financialReview,
+ const [financialReview,outstandingReview]=await Promise.all([finance.canRead?ngoFinancialClosureReview(tx,organizationId,{projectId}):null,visibleNgoOutstandingClosureReview(tx,organizationId,userId,{projectId})]);
+ return {status:project.status,revision:project.revision,clear:counts.clear,financialReview,outstandingReview,
   offers:crm.canRead?counts.offers:null,pending:crm.canRead?counts.pending:null,enrollments:crm.canRead?counts.enrollments:null,
   interventions:crm.canRead?counts.interventions:null,distributions:crm.canRead&&stock.canRead?counts.distributions:null,
   volunteers:crm.canRead&&admin.canRead?counts.volunteers:null};
