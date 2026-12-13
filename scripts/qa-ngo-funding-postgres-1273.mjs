@@ -1022,6 +1022,20 @@ try {
   assert.equal(dayCredits.pagination.total,1);assert.equal(dayCredits.filteredLinkedAmount,"60.000000");
   assert.equal((await creditsView({status:"LINKED",from:"2027-01-13",to:"2027-01-13"})).filteredLinkedAmount,"0.000000");
   assert.equal((await creditsView({status:""},"no-match-"+seed)).filteredLinkedAmount,"0.000000");
+  // A historical source change must not create a mixed-currency total or prevent release.
+  await prisma.enterpriseBankStatementLine.update({where:{id:credit1.id},data:{currencyCode:"CDF"}});
+  try{
+   const anomalous=await agreementSummary();
+   assert.equal(anomalous.bankAnomalyCount,1);
+   assert.equal(anomalous.bankLinkedAmount,null);
+   assert.equal(anomalous.bankMatchedAmount,null);
+   assert.equal(anomalous.contractNotAttributedAmount,null);
+   const view=await creditsView({status:"LINKED"});
+   assert.equal(view.filteredLinkedAmount,null);
+   assert.equal(view.canWrite,false);
+   assert.equal(view.canManage,true);
+   await assert.rejects(linkCredit({...creditInput,bankStatementLineId:credit2.id}),code("NGO_BANK_CREDIT_INVALID"));
+  }finally{await prisma.enterpriseBankStatementLine.update({where:{id:credit1.id},data:{currencyCode:"USD"}});}
   assert.equal(financial.bankLinkedAmount,"60.000000");assert.equal(financial.bankMatchedAmount,"0.000000");assert.equal(financial.bankNotMarkedMatchedAmount,"60.000000");assert.equal(financial.contractNotAttributedAmount,"40.000000");
   assert.equal((await agreementSummary(b,cb.id)).bankLinkedAmount,"0.000000");
   await assert.rejects(agreementSummary(b,ca.id),code("NGO_TRANCHE_CONTRACT_INVALID"));

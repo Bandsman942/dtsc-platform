@@ -105,7 +105,11 @@ console.log("SYCEBNL comparative SMT worksheet and mapping review: OK");
 
 const {getSycebnlMappingReviewSummary,buildSycebnlAccountReviewCsv}=load("@/lib/enterprise/accounting/sycebnl-core-mapping-candidates");
 const coreReview=getSycebnlMappingReviewSummary();
-assert.equal(coreReview.core.length,32);
+assert.equal(coreReview.core.length,35);
+assert.equal(coreReview.candidateRequiredCount,15);
+assert.equal(coreReview.core.find(row=>row.key==="INVENTORY").scope,"CONTEXT_REQUIRED");
+assert.equal(coreReview.core.find(row=>row.key==="OPERATING_EXPENSE").code,"6055");
+assert.equal(coreReview.core.find(row=>row.key==="EMPLOYEE_PAYABLE").code,"4286");
 assert.equal(coreReview.approvedCount,0);
 assert.equal(coreReview.postable,false);
 assert.equal(coreReview.candidateRequiredCount+coreReview.missingRequiredKeys.length,coreReview.requiredCount);

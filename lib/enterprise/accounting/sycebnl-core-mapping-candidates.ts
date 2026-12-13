@@ -8,6 +8,9 @@ type Candidate = {key:string;code:string;type:typeof ACCOUNT_TYPES[number];subty
 // No commercial default for grants, member dues, donations or distributions.
 // A specific example account is not necessarily suitable for every transaction of that semantic.
 const candidates:readonly Candidate[]=[
+ {key:"INVENTORY",code:"311",type:"ASSET",subtype:"INVENTORY",normalBalance:"DEBIT",labelEn:"Activity-related goods A",scope:"CONTEXT_REQUIRED"},
+ {key:"OPERATING_EXPENSE",code:"6055",type:"EXPENSE",subtype:"OPERATING_EXPENSE",normalBalance:"DEBIT",labelEn:"Non-stock office supplies",scope:"CONTEXT_REQUIRED"},
+ {key:"EMPLOYEE_PAYABLE",code:"4286",type:"LIABILITY",normalBalance:"CREDIT",labelEn:"Other staff accrued expenses",scope:"CONTEXT_REQUIRED"},
  {key:"ACCOUNTS_RECEIVABLE",code:"412",type:"ASSET",subtype:"ACCOUNTS_RECEIVABLE",normalBalance:"DEBIT",labelEn:"Service users",scope:"CONTEXT_REQUIRED"},
  {key:"ACCRUED_RECEIVABLES",code:"4182",type:"ASSET",subtype:"ACCOUNTS_RECEIVABLE",normalBalance:"DEBIT",labelEn:"Service users, invoices to be issued",scope:"CONTEXT_REQUIRED"},
  {key:"ACCOUNTS_PAYABLE",code:"4011",type:"LIABILITY",subtype:"ACCOUNTS_PAYABLE",normalBalance:"CREDIT",labelEn:"Suppliers",scope:"GENERAL"},
