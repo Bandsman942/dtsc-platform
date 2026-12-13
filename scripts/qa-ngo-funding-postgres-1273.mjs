@@ -24,7 +24,7 @@ const load = workflowTestLoader({
   "@/lib/enterprise/accounting/inventory-transfer-service": {},
 
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS","MEETINGS","FINANCE_RECEIVABLES","FINANCE_PAYABLES","FINANCE_PAYMENTS","SITES_WAREHOUSES","SUPPLIERS_PURCHASES"].includes(moduleCode));
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS","MEETINGS","FINANCE_RECEIVABLES","FINANCE_PAYABLES","FINANCE_PAYMENTS","SITES_WAREHOUSES","SUPPLIERS_PURCHASES","REPORTS"].includes(moduleCode));
     return { canRead: read && moduleCode !== deniedReadModule, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
   }},
   // Only the unused session membership helper is substituted; the canonical
@@ -768,6 +768,36 @@ try {
   assert.ok(projectOutputCsv(outputReport,"en").includes('"Verified share of non-voided interventions (%)";"100.00"'));
   assert.ok(!projectOutputCsv(outputReport,"fr").includes(fieldEnrollment.id));
   const programView=(org=a,id=program.id,period={periodStart:occurredOn,periodEnd:occurredOn})=>tx(t=>getProgramOutputSummary(t,org,user.id,id,period));
+  const {ngoReportCaptureSchema,captureNgoReport,listNgoReports,downloadNgoReport}=load("@/lib/enterprise/ngo/report-snapshots");
+  await assert.rejects(tx(async t=>{
+   const scope={scopeKind:"PROJECT",scopeId:pa.id};
+   const input={action:"CAPTURE_NGO_REPORT",periodStart:occurredOn,periodEnd:occurredOn,reason:"Fixture accountability version",idempotencyKey:randomUUID()};
+   const capture=(v=input,org=a,sc=scope)=>captureNgoReport(t,org,user.id,sc,ngoReportCaptureSchema.parse(v));
+   assert.equal(ngoReportCaptureSchema.safeParse({...input,periodStart:"2026-02-30"}).success,false);
+   await assert.rejects(capture(input,b),code("PROJECT_NOT_FOUND"));
+   deniedReadModule="REPORTS";try{await assert.rejects(capture(),code("NGO_REPORT_ACCESS_DENIED"));}finally{deniedReadModule=null;}
+   const first=await capture();assert.equal(first.version,1);
+   assert.equal((await capture()).idempotent,true);
+   await assert.rejects(capture({...input,reason:"Different reason"}),code("NGO_TRANCHE_IDEMPOTENCY_CONFLICT"));
+   const download=()=>downloadNgoReport(t,a,user.id,scope,first.id,"en");
+   const initial=await download();
+   assert.ok(initial.csv.includes("Frozen internal accountability report"));assert.ok(!initial.csv.includes(fieldEnrollment.id));
+   assert.equal(initial.fingerprint,first.fingerprint);
+   await assert.rejects(downloadNgoReport(t,b,user.id,{scopeKind:"PROJECT",scopeId:foreign.id},first.id,"en"),code("NGO_REPORT_NOT_FOUND"));
+   deniedReadModule="FINANCE_BANK";try{await assert.rejects(download(),code("NGO_REPORT_ACCESS_DENIED"));await assert.rejects(listNgoReports(t,a,user.id,scope,1),code("NGO_REPORT_ACCESS_DENIED"));}finally{deniedReadModule=null;}
+   financeManage=false;try{await assert.rejects(download(),code("NGO_REPORT_ACCESS_DENIED"));}finally{financeManage=true;}
+   await t.enterpriseNgoFieldIntervention.update({where:{id:intervention2.id},data:{status:"VOIDED"}});
+   const second=await capture({...input,idempotencyKey:randomUUID()});assert.equal(second.version,2);
+   assert.notEqual(second.fingerprint,first.fingerprint);
+   assert.equal((await download()).csv,initial.csv);
+   assert.ok((await downloadNgoReport(t,a,user.id,scope,second.id,"en")).csv.includes('"Total";"0";"0";"2"'));
+   const history=await listNgoReports(t,a,user.id,scope,1);assert.equal(history.pagination.total,2);assert.ok(!("csvFr" in history.items[0]));
+   const programScope={scopeKind:"PROGRAM",scopeId:program.id};
+   const programReport=await capture({...input,idempotencyKey:randomUUID()},a,programScope);
+   assert.equal(programReport.version,1);
+   assert.ok((await downloadNgoReport(t,a,user.id,programScope,programReport.id,"fr")).csv.includes("Bilan des réalisations du programme"));
+   throw Error("report-fixture-rollback");
+  }),/report-fixture-rollback/);
   const aggregate=await programView();assert.equal(aggregate.projectCount,2);assert.equal(aggregate.archivedProjectCount,0);
   assert.deepEqual(aggregate.metrics,outputReport.metrics);
   await assert.rejects(programView(b),code("NGO_PROGRAM_NOT_FOUND"));

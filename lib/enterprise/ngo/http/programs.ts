@@ -1,3 +1,4 @@
+import {handleNgoReports} from "@/lib/enterprise/ngo/http/report-snapshots";
 import {listNgoProgramPortfolio} from "@/lib/enterprise/ngo/project-zones";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -13,6 +14,8 @@ import { isSameOriginRequest } from "@/lib/request-security";
 type Params = { params: Promise<{ organizationId: string }> };
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET(req: Request, { params }: Params) {
+  const reportUrl=new URL(req.url);
+  if(reportUrl.searchParams.get("view")==="report-snapshots"){const {organizationId}=await params;return handleNgoReports(req,organizationId,{scopeKind:"PROGRAM",scopeId:reportUrl.searchParams.get("programId")||""});}
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
@@ -72,6 +75,8 @@ export async function GET(req: Request, { params }: Params) {
   } catch (error) { const response=enterpriseDomainErrorResponse(error, "NGO_PROGRAM_READ_FAILED", req);response.headers.set("Cache-Control","private, no-store");return response; }
 }
 export async function POST(req: Request, { params }: Params) {
+  const reportUrl=new URL(req.url);
+  if(reportUrl.searchParams.get("view")==="report-snapshots"){const {organizationId}=await params;return handleNgoReports(req,organizationId,{scopeKind:"PROGRAM",scopeId:reportUrl.searchParams.get("programId")||""});}
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403, headers });
   const session = await getSession();

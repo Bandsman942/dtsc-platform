@@ -1,3 +1,4 @@
+import {handleNgoReports} from "@/lib/enterprise/ngo/http/report-snapshots";
 import {GET as readNgoProjectZones,PATCH as writeNgoProjectZones} from "@/lib/enterprise/ngo/http/project-zones";
 import {GET as readNgoProjectClosure} from "@/lib/enterprise/ngo/http/project-closure";
 import { GET as readNgoIndicators, PATCH as writeNgoIndicators } from "@/lib/enterprise/ngo/http/project-indicators";
@@ -11,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 type Params = { params: Promise<{ organizationId: string; projectId: string }> };
 
 export async function GET(req: Request, { params }: Params) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="report-snapshots"){const {organizationId,projectId}=await params;return handleNgoReports(req,organizationId,{scopeKind:"PROJECT",scopeId:projectId});}
   if(new URL(req.url).searchParams.get("ngoOperation")==="zones")return readNgoProjectZones(req,{params});
   if(new URL(req.url).searchParams.get("ngoOperation")==="indicators")return readNgoIndicators(req,{params});
   if(new URL(req.url).searchParams.get("ngoOperation")==="closure-readiness")return readNgoProjectClosure(req,{params});
@@ -42,6 +44,7 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 export async function PATCH(req: Request, { params }: Params) {
+  if(new URL(req.url).searchParams.get("ngoOperation")==="report-snapshots"){const {organizationId,projectId}=await params;return handleNgoReports(req,organizationId,{scopeKind:"PROJECT",scopeId:projectId});}
   if(new URL(req.url).searchParams.get("ngoOperation")==="zones")return writeNgoProjectZones(req,{params});
   if(new URL(req.url).searchParams.get("ngoOperation")==="indicators")return writeNgoIndicators(req,{params});
   if (new URL(req.url).searchParams.get("ngoOperation") === "program-assignment") return assignNgoProgram(req, { params });

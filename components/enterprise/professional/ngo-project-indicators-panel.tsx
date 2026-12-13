@@ -8,6 +8,7 @@ import {NgoBudgetExecutionSummaryPanel} from "@/components/enterprise/profession
 import type {NgoBudgetExecutionSummary} from "@/lib/enterprise/ngo/budget-execution-summary";
 import {ngoFieldIssueLabel} from "@/lib/enterprise/ngo/field-feedback-policy";
 import {useMemo,useRef,useState,type FormEvent} from "react";
+import {NgoReportSnapshotsPanel} from "@/components/enterprise/professional/ngo-report-snapshots-panel";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {ModuleSection} from "@/components/workspace/module-workspace";
@@ -20,7 +21,7 @@ export function NgoProjectIndicatorsPanel({organizationId,projectId,locale}:{org
   const tr=(fr:string,en:string)=>locale==="en"?en:fr;
   const endpoint=`/api/enterprise/${organizationId}/projects/${projectId}/overview`;
   const [open,setOpen]=useState(false);
-  return <ModuleSection title={tr("Suivi-évaluation — indicateurs de réalisation","Monitoring and evaluation — output indicators")} description={tr("Objectifs périodiques et résultats calculés à partir des interventions vérifiées. Pas de mesure d’impact automatique.","Periodic targets and actuals computed from verified interventions. No automatic impact measurement.")}><Button type="button" variant="outline" onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer","Close"):tr("Ouvrir les indicateurs","Open indicators")}</Button>{open?<Indicators endpoint={endpoint} locale={locale}/>:null}</ModuleSection>;
+  return <ModuleSection title={tr("Suivi-évaluation — indicateurs de réalisation","Monitoring and evaluation — output indicators")} description={tr("Objectifs périodiques et résultats calculés à partir des interventions vérifiées. Pas de mesure d’impact automatique.","Periodic targets and actuals computed from verified interventions. No automatic impact measurement.")}><Button type="button" variant="outline" onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer","Close"):tr("Ouvrir les indicateurs","Open indicators")}</Button>{open?<><Indicators endpoint={endpoint} locale={locale}/><NgoReportSnapshotsPanel endpoint={endpoint} scopeKind="PROJECT" scopeId={projectId} locale={locale}/></>:null}</ModuleSection>;
 }
 function Indicators({endpoint,locale}:{endpoint:string;locale:"fr"|"en"}){
   const tr=(fr:string,en:string)=>locale==="en"?en:fr;

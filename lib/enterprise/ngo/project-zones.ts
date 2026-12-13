@@ -85,6 +85,6 @@ export async function listNgoProgramPortfolio(tx:Prisma.TransactionClient,org:st
   const main=siteId?primaryById.get(siteId):undefined;
   const all=sites.canRead?[...(main?[main]:[]),...(grouped.get(row.id)??[]).filter(site=>site.id!==siteId)]:null;
   return {...row,controls:{openRisks:_count.risks,openIssues:_count.issues,incompleteMilestones:_count.milestones,incompleteDeliverables:_count.deliverables},
-    zones:all?.map(({id:siteId,...site})=>site)??null,primaryUnresolved:sites.canRead?!!siteId&&!main:null};
+    zones:all?.map(site=>({code:site.code,name:site.name,city:site.city,stateProvince:site.stateProvince,countryCode:site.countryCode,status:site.status,archivedAt:site.archivedAt}))??null,primaryUnresolved:sites.canRead?!!siteId&&!main:null};
  }),pagination:pagination(page,total)};
 }

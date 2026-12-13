@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (rapports figés)
+
+- Captures versionnées et immuables des bilans MEAL, droits et exports, correction du lint des zones, QA.
+
 ## 2026-12-13 — ONG/ASBL #1273 (candidat clôture)
 
 - Contrôles de dossiers financiers en cours avant clôture; QA PostgreSQL enrichie, correctif du simulateur Sites. Nouvelle CI requise.

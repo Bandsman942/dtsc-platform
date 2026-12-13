@@ -34,6 +34,7 @@ model EnterpriseProject {
   ngoAdmissionOffer EnterpriseNgoAdmissionOffer?
   ngoIndicators EnterpriseNgoProjectIndicator[]
   ngoZones EnterpriseNgoProjectZone[]
+  ngoReportSnapshots EnterpriseNgoReportSnapshot[]
   ngoVolunteerAssignments EnterpriseNgoVolunteerAssignment[]
   program               EnterpriseNgoProgram?          @relation(fields: [organizationId, programId], references: [organizationId, id], onDelete: Restrict)
   members               EnterpriseProjectMember[]
@@ -366,6 +367,7 @@ model EnterpriseNgoProgram {
   updatedByUserId String?
   admissionOffer  EnterpriseNgoAdmissionOffer?
   beneficiaryEnrollments EnterpriseNgoProgramEnrollment[]
+  ngoReportSnapshots EnterpriseNgoReportSnapshot[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, reference])
@@ -419,4 +421,33 @@ model EnterpriseNgoProjectZone {
   @@unique([organizationId,projectId,siteId],map:"NgoProjectZone_scope_key")
   @@index([organizationId,siteId,status],map:"NgoProjectZone_site_idx")
   @@index([organizationId,projectId,status],map:"NgoProjectZone_project_idx")
+}
+
+// Append-only internal accountability report. No external publication or regulatory assertion.
+model EnterpriseNgoReportSnapshot {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  programId String?
+  scopeKind String
+  scopeId String
+  reference String
+  version Int
+  idempotencyKey String
+  periodStart DateTime @db.Date
+  periodEnd DateTime @db.Date
+  scopeReference String
+  scopeName String
+  reason String
+  csvFr String
+  csvEn String
+  fingerprint String
+  createdByUserId String
+  createdAt DateTime @default(now())
+  project EnterpriseProject? @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoReport_project_fkey")
+  program EnterpriseNgoProgram? @relation(fields:[organizationId,programId],references:[organizationId,id],onDelete:Restrict,map:"NgoReport_program_fkey")
+  @@unique([organizationId,reference],map:"NgoReport_reference_key")
+  @@unique([organizationId,scopeKind,scopeId,idempotencyKey],map:"NgoReport_request_key")
+  @@unique([organizationId,scopeKind,scopeId,periodStart,periodEnd,version],map:"NgoReport_version_key")
+  @@index([organizationId,scopeKind,scopeId,createdAt],map:"NgoReport_scope_idx")
 }
