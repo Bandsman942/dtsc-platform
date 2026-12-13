@@ -548,10 +548,32 @@ model EnterpriseNgoFieldIntervention {
   @@index([organizationId, status, occurredOn], map: "NgoIntervention_status_date_idx")
 }
 
+model EnterpriseNgoGovernanceBody {
+  id String @id @default(cuid())
+  organizationId String
+  reference String
+  name String
+  normalizedName String
+  statutoryReference String
+  status String @default("ACTIVE")
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  mandates EnterpriseNgoAssociationMandate[]
+  meetings EnterpriseNgoStatutoryMeeting[]
+  @@unique([organizationId,id],map:"NgoBody_tenant_id_key")
+  @@unique([organizationId,reference],map:"NgoBody_reference_key")
+  @@unique([organizationId,normalizedName],map:"NgoBody_name_key")
+  @@index([organizationId,status,name],map:"NgoBody_status_name_idx")
+}
+
 model EnterpriseNgoAssociationMandate {
   id String @id @default(cuid())
   organizationId String
   affiliationId String
+  governanceBodyId String?
   reference String
   idempotencyKey String
   role String
@@ -568,7 +590,9 @@ model EnterpriseNgoAssociationMandate {
   affiliation EnterpriseNgoAssociationAffiliation @relation(fields:[organizationId,affiliationId],references:[organizationId,id],onDelete:Restrict,map:"NgoMandate_affiliation_fkey")
   @@unique([organizationId,reference],map:"NgoMandate_reference_key")
   @@unique([organizationId,idempotencyKey],map:"NgoMandate_idempotency_key")
+  governanceBody EnterpriseNgoGovernanceBody? @relation(fields:[organizationId,governanceBodyId],references:[organizationId,id],onDelete:Restrict,map:"NgoMandate_body_fkey")
   @@index([organizationId,affiliationId,status,validUntil],map:"NgoMandate_affiliation_idx")
+  @@index([organizationId,governanceBodyId,status,validUntil],map:"NgoMandate_body_idx")
 }
 
 model EnterpriseNgoBeneficiaryGroup {

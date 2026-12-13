@@ -1,4 +1,5 @@
 "use client";
+import {NgoGovernanceBodiesPanel} from "@/components/enterprise/professional/ngo-governance-bodies-panel";
 import {useMemo,useRef,useState} from "react";
 import {Input} from "@/components/ui/input";
 import {Button} from "@/components/ui/button";
@@ -33,6 +34,7 @@ function Roster({organizationId,locale}:Props){
   const [mandateId,setMandateId]=useState<string|null>(null);
   const [showRegister,setShowRegister]=useState(false);
   const [showStatutory,setShowStatutory]=useState(false);
+  const [showBodies,setShowBodies]=useState(false);
   const [showDues,setShowDues]=useState(false),[duesId,setDuesId]=useState<string|null>(null);
   const [accountPartyId,setAccountPartyId]=useState<string|null>(null);
   const params=useMemo(()=>new URLSearchParams({ngoOperation:"association",kind,page:String(page),search,status}),[kind,page,search,status]);
@@ -48,7 +50,7 @@ function Roster({organizationId,locale}:Props){
   }
   function switchKind(value:Kind){setKind(value);setPage(1);setSearch("");setStatus("");setChoosing(false);setTarget(null);setMandateId(null);setDuesId(null);setShowDues(false);setAccountPartyId(null);setProfileId(null);setRenewalId(null);}
   return <div className="grid gap-3 pt-3"><div className="flex flex-wrap gap-2"><Button type="button" disabled={busy} variant={kind==="MEMBER"?"default":"outline"} onClick={()=>switchKind("MEMBER")}>{tr("Membres statutaires","Statutory members")}</Button><Button type="button" disabled={busy} variant={kind==="VOLUNTEER"?"default":"outline"} onClick={()=>switchKind("VOLUNTEER")}>{tr("Bénévoles","Volunteers")}</Button></div>
-    {kind==="MEMBER"?<><Button type="button" variant="outline" aria-expanded={showStatutory} onClick={()=>setShowStatutory(v=>!v)}>{tr("Assemblées et réunions statutaires","Assemblies and statutory meetings")}</Button>{showStatutory?<NgoStatutoryMeetingsPanel key={organizationId} organizationId={organizationId} locale={locale}/>:null}<Button type="button" variant="outline" aria-expanded={showRegister} onClick={()=>setShowRegister(v=>!v)}>{showRegister?tr("Fermer la vue consolidée","Close consolidated view"):tr("Voir tous les mandats","View all mandates")}</Button>{showRegister?<NgoMandateRegisterPanel key={organizationId} organizationId={organizationId} locale={locale}/>:null}<Button type="button" variant="outline" aria-expanded={showDues} onClick={()=>setShowDues(v=>!v)}>{tr("Synthèse des cotisations planifiées","Planned dues summary")}</Button>{showDues?<NgoMembershipDuesPanel key={organizationId} organizationId={organizationId} locale={locale}/>:null}</>:null}
+    {kind==="MEMBER"?<><Button type="button" variant="outline" aria-expanded={showBodies} onClick={()=>setShowBodies(v=>!v)}>{tr("Organes statutaires","Statutory bodies")}</Button>{showBodies?<NgoGovernanceBodiesPanel key={organizationId} organizationId={organizationId} locale={locale}/>:null}<Button type="button" variant="outline" aria-expanded={showStatutory} onClick={()=>setShowStatutory(v=>!v)}>{tr("Assemblées et réunions statutaires","Assemblies and statutory meetings")}</Button>{showStatutory?<NgoStatutoryMeetingsPanel key={organizationId} organizationId={organizationId} locale={locale}/>:null}<Button type="button" variant="outline" aria-expanded={showRegister} onClick={()=>setShowRegister(v=>!v)}>{showRegister?tr("Fermer la vue consolidée","Close consolidated view"):tr("Voir tous les mandats","View all mandates")}</Button>{showRegister?<NgoMandateRegisterPanel key={organizationId} organizationId={organizationId} locale={locale}/>:null}<Button type="button" variant="outline" aria-expanded={showDues} onClick={()=>setShowDues(v=>!v)}>{tr("Synthèse des cotisations planifiées","Planned dues summary")}</Button>{showDues?<NgoMembershipDuesPanel key={organizationId} organizationId={organizationId} locale={locale}/>:null}</>:null}
     {result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:<>
       <div className="grid grid-cols-2 gap-2"><div className="rounded-xl border border-dtsc-border p-3"><p className="text-xs text-dtsc-muted">{tr("Membres actifs","Active members")}</p><p className="font-semibold">{result.metrics.members??0}</p></div><div className="rounded-xl border border-dtsc-border p-3"><p className="text-xs text-dtsc-muted">{tr("Bénévoles actifs","Active volunteers")}</p><p className="font-semibold">{result.metrics.volunteers??0}</p></div></div>
       <ProfessionalSearch value={search} onChange={v=>{setSearch(v);setPage(1);}} placeholder={tr("Rechercher une personne","Search people")}/>

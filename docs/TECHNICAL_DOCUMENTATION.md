@@ -1,3 +1,5 @@
+> **#1273 — ONG/ASBL candidat** : registre des organes statutaires tenant-scoped, rattachements facultatifs des mandats et réunions, révision, audit, garde d'archivage. Aucun droit automatique ni certification juridique. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
 > **#1273 — ONG/ASBL candidat** : tableau des objectifs MEAL actifs par projet/programme, calcul groupé des réalisations vérifiées, CSV et affichage FR/EN sur périodes entières; traçabilité ApiLog des renouvellements. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
 
 > **#1273 — ONG/ASBL candidat** : le sélecteur de catégorie statutaire réutilise les libellés du registre des membres autorisé, avec saisie explicite d'un libellé propre aux statuts et borne affichée. Aucun nouveau référentiel ni changement de permissions. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.

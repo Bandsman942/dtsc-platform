@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (candidat gouvernance)
+
+- Registre des organes statutaires, liens aux mandats et réunions, migration additive, contrôles tenant, archivage et tests PostgreSQL. Certification requise.
+
 ## 2026-12-13 — ONG/ASBL #1273 (candidat MEAL)
 
 - Consolidation des objectifs actifs de projet/programme, résultats vérifiés, période entière, pagination, CSV, borne explicite et tests PostgreSQL ajoutés. Traçabilité API des renouvellements statutaires. Certification requise.

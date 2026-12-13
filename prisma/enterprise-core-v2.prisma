@@ -310,6 +310,7 @@ model EnterpriseNgoStatutoryMeeting {
   id String @id @default(cuid())
   organizationId String
   meetingId String
+  governanceBodyId String?
   kind String
   statutoryReference String
   status String @default("RECORDED")
@@ -323,7 +324,9 @@ model EnterpriseNgoStatutoryMeeting {
   meeting EnterpriseMeeting @relation(fields:[organizationId,meetingId],references:[organizationId,id],onDelete:Restrict,map:"NgoStatMeeting_meeting_fkey")
   voteTallies EnterpriseNgoVoteTally[]
   @@unique([organizationId,meetingId],map:"NgoStatMeeting_meeting_key")
+  governanceBody EnterpriseNgoGovernanceBody? @relation(fields:[organizationId,governanceBodyId],references:[organizationId,id],onDelete:Restrict,map:"NgoStatMeeting_body_fkey")
   @@index([organizationId,status,createdAt],map:"NgoStatMeeting_status_idx")
+  @@index([organizationId,governanceBodyId],map:"NgoStatMeeting_body_idx")
 }
 
 model EnterpriseNgoVoteTally {
