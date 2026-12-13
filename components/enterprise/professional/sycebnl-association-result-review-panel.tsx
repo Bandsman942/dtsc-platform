@@ -1,0 +1,27 @@
+"use client";
+import {useMemo,useState} from "react";
+import {Button} from "@/components/ui/button";
+import {buildAssociationResultReview} from "@/lib/enterprise/accounting/sycebnl-association-result-review";
+import type {buildSycebnlReclassificationPreview} from "@/lib/enterprise/accounting/sycebnl-reclassification-preview";
+type Preview=ReturnType<typeof buildSycebnlReclassificationPreview>;
+function cell(v:unknown){const s=String(v??"");return '"'+(/^[\s]*[=+\-@]|^[\t\r\n]/.test(s)&&! /^-?\d+\.\d{6}$/.test(s)?"'"+s:s).replace(/"/g,'""')+'"';}
+export function SycebnlAssociationResultReviewPanel({preview,locale,dateFrom,dateTo}:{preview:Preview;locale:"fr"|"en";dateFrom:string;dateTo:string}){
+ const tr=(fr:string,en:string)=>locale==="fr"?fr:en;
+ const [open,setOpen]=useState(false);
+ const result=useMemo(()=>{try{return buildAssociationResultReview(preview);}catch{return null;}},[preview]);
+ function download(){if(!result)return;const rows:unknown[][]=[["date_from","date_to","reference","revision","currency","line","label","amount","source_pages","status"]];
+ for(const currency of result.currencies){
+  const push=(code:string,label:string,amount:string|number)=>rows.push([dateFrom,dateTo,result.reference,result.revision,currency.currency,code,label,amount,"347|396","REVIEW_ONLY_NOT_REGULATORY"]);
+  for(const line of currency.rows)push(line.code,locale==="fr"?line.fr:line.en,line.amount);
+  for(const [code,amount] of Object.entries(currency.totals))push(code,code,amount);
+  push("UNASSIGNED_COUNT","Unassigned rows",currency.unassignedCount);push("UNMAPPED_COUNT","Unmapped rows",currency.unmappedCount);
+  push("UNASSIGNED_DEBIT","Unassigned debit",currency.unassignedDebit);push("UNASSIGNED_CREDIT","Unassigned credit",currency.unassignedCredit);push("UNMAPPED_DEBIT","Unmapped debit",currency.unmappedDebit);push("UNMAPPED_CREDIT","Unmapped credit",currency.unmappedCredit);
+ }
+ const url=URL.createObjectURL(new Blob(["\uFEFF"+rows.map(row=>row.map(cell).join(";")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="sycebnl-association-result-review.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ return <section className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{tr("Compte de résultat des associations — revue","Association income statement — review")}</h4><Button type="button" variant="outline" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer","Close"):tr("Calculer","Calculate")}</Button></div>
+ <p className="text-xs text-dtsc-muted">{tr("Calcul sur les mouvements réels reclassés, d’après le tableau de correspondance du JO p.396 et le modèle p.347. Exclusion des écritures identifiées d’ouverture et clôture et de leurs contrepassations directes. Les clôtures historiques non identifiées restent à examiner. Aucun résultat certifié.","Calculation on reclassified real movements using the official correspondence table p.396 and form p.347. Identified opening and closing entries and direct reversals are excluded. Unidentified historical closing entries require review. No certified result.")}</p>
+ {open?(result?<><p className="text-xs text-amber-600 dark:text-amber-400">{tr("Divergence du modèle : XA est imprimé comme RA à RG malgré la ligne RH. Les deux calculs sont présentés sans arbitrage réglementaire.","Form discrepancy: XA is printed as RA through RG despite row RH. Both calculations are shown without regulatory determination.")}</p>
+ {result.currencies.map(currency=><div key={currency.currency} className="grid gap-2 rounded-lg border border-dtsc-border p-2"><p className="font-semibold">{currency.currency}</p><p className="text-xs text-amber-600 dark:text-amber-400">{tr("Lignes non proposées","Unassigned rows")}: {currency.unassignedCount} · {tr("Lignes sans correspondance résultat","Unmapped income-statement rows")}: {currency.unmappedCount}</p><p className="text-xs break-all">{tr("Mouvements non proposés","Unassigned movements")} D {currency.unassignedDebit} / C {currency.unassignedCredit} · {tr("Non rapprochés","Unmapped")} D {currency.unmappedDebit} / C {currency.unmappedCredit}</p><div className="grid gap-1">{currency.rows.map(line=><div key={line.code} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-dtsc-border py-1 text-xs"><p className="break-words">{line.code} · {locale==="fr"?line.fr:line.en}</p><p className="break-all tabular-nums">{line.amount}</p></div>)}</div>
+ <div className="grid gap-1 rounded bg-dtsc-surface p-2 text-xs">{Object.entries(currency.totals).map(([code,value])=><div key={code} className="flex flex-wrap justify-between gap-1"><span>{code.replace("IncludingRH",locale==="fr"?" avec RH":" with RH")}</span><strong className="tabular-nums">{value}</strong></div>)}</div></div>)}
+ {!result.currencies.length?<p className="text-sm">{tr("Aucun mouvement disponible.","No movements available.")}</p>:null}<Button type="button" variant="outline" onClick={download}>{tr("Exporter le compte de résultat de travail (CSV)","Export working income statement (CSV)")}</Button></>:<p role="alert" className="text-sm text-amber-600 dark:text-amber-400">{tr("Mouvements indisponibles ou incohérents. Rechargez la revue du grand livre.","Movements unavailable or inconsistent. Reload the ledger review.")}</p>):null}</section>;
+}

@@ -11,14 +11,17 @@ export async function getSycebnlLedgerReview(tx:Prisma.TransactionClient,organiz
  if(end.getTime()-start.getTime()>366*86400000)throw new EnterpriseAccountingError("FINANCE_DATE_RANGE_INVALID",400);
  const org=await tx.organization.findFirst({where:{id:organizationId,sectorCode:"NGO_ASBL",organizationType:"CLIENT",status:"ACTIVE",deletedAt:null},select:{id:true}});
  if(!org)throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",403);
- const raw=await tx.$queryRaw<{accountId:string;code:string;nameFr:string;nameEn:string;chartCode:string;templateCode:string|null;currency:string;opening:Prisma.Decimal;debit:Prisma.Decimal;credit:Prisma.Decimal;lineCount:number}[]>(Prisma.sql`
+ const raw=await tx.$queryRaw<{accountId:string;code:string;nameFr:string;nameEn:string;chartCode:string;templateCode:string|null;currency:string;opening:Prisma.Decimal;debit:Prisma.Decimal;credit:Prisma.Decimal;resultDebit:Prisma.Decimal;resultCredit:Prisma.Decimal;lineCount:number}[]>(Prisma.sql`
  SELECT a.id AS "accountId",a.code,a."nameFr",a."nameEn",c.code AS "chartCode",c."templateCode",
  e."functionalCurrencyCode" AS currency,
  COALESCE(SUM(l.debit-l.credit) FILTER(WHERE e."accountingDate"<${start}),0) AS opening,
  COALESCE(SUM(l.debit) FILTER(WHERE e."accountingDate">=${start}),0) AS debit,
  COALESCE(SUM(l.credit) FILTER(WHERE e."accountingDate">=${start}),0) AS credit,
+ COALESCE(SUM(l.debit) FILTER(WHERE e."accountingDate">=${start} AND COALESCE(e."postingEvent",'') NOT IN ('YEAR_END_CLOSED','OPENING_BALANCE_POSTED') AND COALESCE(original."postingEvent",'') NOT IN ('YEAR_END_CLOSED','OPENING_BALANCE_POSTED')),0) AS "resultDebit",
+ COALESCE(SUM(l.credit) FILTER(WHERE e."accountingDate">=${start} AND COALESCE(e."postingEvent",'') NOT IN ('YEAR_END_CLOSED','OPENING_BALANCE_POSTED') AND COALESCE(original."postingEvent",'') NOT IN ('YEAR_END_CLOSED','OPENING_BALANCE_POSTED')),0) AS "resultCredit",
  COUNT(*) FILTER(WHERE e."accountingDate">=${start})::int AS "lineCount"
  FROM "EnterpriseJournalEntry" e
+ LEFT JOIN "EnterpriseJournalEntry" original ON original."organizationId"=e."organizationId" AND original.id=e."reversalOfEntryId"
  JOIN "EnterpriseJournalLine" l ON l."organizationId"=e."organizationId" AND l."journalEntryId"=e.id
  JOIN "EnterpriseLedgerAccount" a ON a."organizationId"=l."organizationId" AND a.id=l."ledgerAccountId"
  JOIN "EnterpriseChartOfAccounts" c ON c."organizationId"=a."organizationId" AND c.id=a."chartId"
@@ -33,7 +36,7 @@ export async function getSycebnlLedgerReview(tx:Prisma.TransactionClient,organiz
   const candidate=getSycebnlReferenceAccount(row.code);
   const totals=groups.get(row.currency)??{opening:new Prisma.Decimal(0),debit:new Prisma.Decimal(0),credit:new Prisma.Decimal(0),accounts:0};
   totals.opening=totals.opening.plus(row.opening);totals.debit=totals.debit.plus(row.debit);totals.credit=totals.credit.plus(row.credit);totals.accounts++;groups.set(row.currency,totals);
-  return {...row,opening:row.opening.toFixed(6),debit:row.debit.toFixed(6),credit:row.credit.toFixed(6),closing:row.opening.plus(row.debit).minus(row.credit).toFixed(6),
+  return {...row,opening:row.opening.toFixed(6),debit:row.debit.toFixed(6),credit:row.credit.toFixed(6),resultDebit:row.resultDebit.toFixed(6),resultCredit:row.resultCredit.toFixed(6),closing:row.opening.plus(row.debit).minus(row.credit).toFixed(6),
    candidate:candidate?{code:candidate.code,labelFr:candidate.labelFr,page:candidate.pdfPage,hierarchyStatus:candidate.hierarchyStatus,hasCandidateChildren:candidate.hasCandidateChildren}:null,
    mappingStatus:"REVIEW_REQUIRED" as const};
  });

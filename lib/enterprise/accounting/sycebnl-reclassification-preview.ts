@@ -1,7 +1,7 @@
 import {getSycebnlReferenceAccount,SYCEBNL_REFERENCE_METADATA} from "@/lib/enterprise/accounting/sycebnl-reference";
 
 // A working crosswalk, not an adoption or opening-balance import.
-export type HistoricalReviewRow={accountId:string;code:string;currency:string;opening:string;debit:string;credit:string;closing:string};
+export type HistoricalReviewRow={accountId:string;code:string;currency:string;opening:string;debit:string;credit:string;closing:string;resultDebit?:string;resultCredit?:string};
 export type ReclassificationChoice={accountId:string;currency:string;targetCode:string;reason:string};
 type Amounts={opening:bigint;debit:bigint;credit:bigint;closing:bigint};
 function parse(value:string):bigint{

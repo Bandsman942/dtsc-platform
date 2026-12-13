@@ -1314,9 +1314,9 @@ try {
    const fp=await t.enterpriseFiscalPeriod.create({data:{organizationId:a,fiscalYearId:fy.id,code:"REVIEW-"+seed,startDate:fy.startDate,endDate:fy.endDate,createdByUserId:user.id}});
    const journal=await t.enterpriseJournal.create({data:{organizationId:a,code:"REVIEW-"+seed,nameFr:"Revue",nameEn:"Review",journalType:"GENERAL",createdByUserId:user.id}});
    const counterpart=await t.enterpriseLedgerAccount.create({data:{organizationId:a,chartId:chart.id,code:"701",nameFr:"Historique",nameEn:"Historical",accountType:"REVENUE"}});
-   const add=async(number,date,currency,amount,status,reversalOfEntryId=null)=>{
+   const add=async(number,date,currency,amount,status,reversalOfEntryId=null,postingEvent=null)=>{
     const reverse=!!reversalOfEntryId;
-    return t.enterpriseJournalEntry.create({data:{organizationId:a,journalId:journal.id,fiscalPeriodId:fp.id,number:"REVIEW-"+seed+"-"+number,accountingDate:new Date(date),description:"Fixture",functionalCurrencyCode:currency,status,totalDebit:amount,totalCredit:amount,preparedByUserId:user.id,reversalOfEntryId,postedAt:status==="DRAFT"?null:new Date(date),lines:{create:[{ledgerAccountId:ledger.id,debit:reverse?0:amount,credit:reverse?amount:0,functionalAmount:amount},{ledgerAccountId:counterpart.id,debit:reverse?amount:0,credit:reverse?0:amount,functionalAmount:amount}]}}});
+    return t.enterpriseJournalEntry.create({data:{organizationId:a,journalId:journal.id,fiscalPeriodId:fp.id,number:"REVIEW-"+seed+"-"+number,accountingDate:new Date(date),description:"Fixture",functionalCurrencyCode:currency,status,totalDebit:amount,totalCredit:amount,preparedByUserId:user.id,reversalOfEntryId,postingEvent,postedAt:status==="DRAFT"?null:new Date(date),lines:{create:[{ledgerAccountId:ledger.id,debit:reverse?0:amount,credit:reverse?amount:0,functionalAmount:amount},{ledgerAccountId:counterpart.id,debit:reverse?amount:0,credit:reverse?0:amount,functionalAmount:amount}]}}});
    };
    await add("1","2026-01-01","USD","10","POSTED");
    const original=await add("2","2026-02-01","USD","20","REVERSED");
@@ -1331,6 +1331,14 @@ try {
    assert.ok(review.totals.every(row=>row.balancedMovements&&row.balancedOpening&&row.balancedClosing));
    assert.equal(review.reviewMetrics.identicalCodeCount,2);assert.equal(review.reviewMetrics.noIdenticalCodeCount,2);
    assert.equal(review.reviewMetrics.approvedMappingCount,0);
+   const yearEnd=await add("5","2026-02-20","USD","7","REVERSED",null,"YEAR_END_CLOSED");
+   await add("5R","2026-02-21","USD","7","POSTED",yearEnd.id);
+   await add("6","2026-02-22","USD","3","POSTED",null,"OPENING_BALANCE_POSTED");
+   const withExcluded=await getSycebnlLedgerReview(t,a,"2026-02-01","2026-02-28");
+   const withExcludedBank=withExcluded.rows.find(row=>row.accountId===ledger.id&&row.currency==="USD");
+   assert.equal(withExcludedBank.debit,"30.000000");assert.equal(withExcludedBank.credit,"27.000000");
+   assert.equal(withExcludedBank.resultDebit,"20.000000");assert.equal(withExcludedBank.resultCredit,"20.000000");
+   assert.equal(withExcluded.rows.find(row=>row.code==="701"&&row.currency==="CDF").resultCredit,"50.000000");
    assert.equal((await getSycebnlLedgerReview(t,b,"2026-02-01","2026-02-28")).rows.length,0);
    await assert.rejects(getSycebnlLedgerReview(t,a,"2026-02-30","2026-03-01"),code("FINANCE_DATE_RANGE_INVALID"));
    await assert.rejects(getSycebnlLedgerReview(t,a,"2025-01-01","2026-01-02"),code("FINANCE_DATE_RANGE_INVALID"));
