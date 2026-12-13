@@ -181,6 +181,16 @@ try {
     await attribute(attrInput);
     assert.equal((await attrView()).attributedAmount,"20.00");
     assert.equal((await attrView()).remainingAmount,"20.00");
+    const analyticSummary=()=>tx(t=>fundingAgreementSummary(t,a,user.id,ca.id));
+    const linkedMetrics=(await analyticSummary()).expenseMetrics;
+    assert.equal(linkedMetrics.attributedAmount,"20.00");assert.equal(linkedMetrics.consistentAmount,"20.00");assert.equal(linkedMetrics.anomalyCount,0);assert.equal(linkedMetrics.notAttributedAmount,"20.00");
+    assert.ok(fundingSummaryCsv(await analyticSummary(),"en").includes('"Attributed expenses (snapshot)";"20.00";"USD"'));
+    financeManage=false;assert.equal((await analyticSummary()).expenseMetrics,null);financeManage=true;
+    await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{expenseDate:new Date("2028-01-01")}});
+    const dateAnomaly=(await analyticSummary()).expenseMetrics;assert.equal(dateAnomaly.anomalyCount,1);assert.equal(dateAnomaly.consistentAmount,"0.00");assert.equal(dateAnomaly.disputedAmount,"20.00");
+    assert.equal((await attrView()).items[0].sourceChanged,true);
+    await assert.rejects(attribute({...attrInput,revision:1}),code("NGO_EXPENSE_ATTRIBUTION_DATE_OUTSIDE_PERIOD"));
+    await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{expenseDate:new Date("2027-01-10")}});
     await assert.rejects(attribute(attrInput),code("REVISION_CONFLICT"));
     await assert.rejects(budgetAllocate(allocatedLine.budgetLineId,"19",allocatedLine.revision),code("NGO_EXPENSE_ATTRIBUTIONS_EXIST"));
     assert.equal((await attrView(true)).items.length,0);
@@ -188,6 +198,7 @@ try {
     assert.equal((await attrView()).items[0].sourceChanged,true);
     await attribute({...attrInput,status:"RELEASED",revision:1});
     assert.equal((await attrView()).attributedAmount,"0.00");
+    assert.equal((await analyticSummary()).expenseMetrics.totalCount,0);
     await assert.rejects(attribute({...attrInput,revision:2}),code("NGO_EXPENSE_ATTRIBUTION_INVALID"));
     await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{currency:"USD"}});
     await attribute({...attrInput,revision:2});

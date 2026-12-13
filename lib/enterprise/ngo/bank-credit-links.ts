@@ -5,6 +5,7 @@ import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
 import {assertFundingScheduleAccess,scheduleWritable,scheduledTotal} from "@/lib/enterprise/ngo/funding-tranches";
 import {allocatedTotal} from "@/lib/enterprise/ngo/project-funding-allocations";
+import {expenseAttributionMetrics} from "@/lib/enterprise/ngo/expense-attribution-metrics";
 const id=z.string().trim().min(1).max(191);
 const civilDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{const d=new Date(value+"T00:00:00.000Z");return Number.isFinite(d.getTime())&&value>="1900-01-01"&&value<="9999-12-31"&&formatEnterpriseBusinessDate(d,"UTC")===value;});
 export const ngoBankCreditFilterSchema=z.object({status:z.enum(["","LINKED","RELEASED"]),from:civilDate.optional(),to:civilDate.optional()}).strict().refine(v=>(!v.from&&!v.to)||!!(v.from&&v.to&&v.from<=v.to));
@@ -44,7 +45,10 @@ export async function fundingAgreementSummary(tx:Prisma.TransactionClient,organi
  ]);
  const budgetAllocated=budget._sum.amount??new Prisma.Decimal(0);
  const envelope=contract.indicativeAmount;
- return {currency:contract.currency,restrictionType:contract.ngoRestrictionType,contractualAmount:envelope?.toFixed(2)??null,
+ // Detailed analytical metrics follow the finance manager boundary; existing
+ // summary dimensions remain accessible with their existing read rights.
+ const expenseMetrics=budgets.canManage?await expenseAttributionMetrics(tx,organizationId,contractId,contract.currency,budgetAllocated):null;
+ return {expenseMetrics,currency:contract.currency,restrictionType:contract.ngoRestrictionType,contractualAmount:envelope?.toFixed(2)??null,
   scheduledAmount:scheduled.toFixed(2),unscheduledAmount:envelope?.minus(scheduled).toFixed(2)??null,
   projectAllocatedAmount:allocated.toFixed(2),projectUnallocatedAmount:envelope?.minus(allocated).toFixed(2)??null,
   budgetAllocatedAmount:budgetAllocated.toFixed(2),projectNotAssignedToLines:allocated.minus(budgetAllocated).toFixed(2),
@@ -63,6 +67,16 @@ export function fundingSummaryCsv(summary:Awaited<ReturnType<typeof fundingAgree
     [tr("Ventilé aux projets","Allocated to projects"),summary.projectAllocatedAmount],[tr("Non ventilé aux projets","Not allocated to projects"),summary.projectUnallocatedAmount],[tr("Ventilé aux lignes budgétaires","Allocated to budget lines"),summary.budgetAllocatedAmount],[tr("Enveloppes projets non ventilées aux lignes","Project envelopes not allocated to lines"),summary.projectNotAssignedToLines],
     [tr("Crédits attribués","Attributed credits"),summary.bankLinkedAmount],[tr("Signalés rapprochés","Marked reconciled"),summary.bankMatchedAmount],[tr("Non signalés rapprochés","Not marked reconciled"),summary.bankNotMarkedMatchedAmount],[tr("Montant contractuel non attribué","Contract amount not attributed"),summary.contractNotAttributedAmount],
   ] as const).map(([label,value])=>[label,value&&/^-?\d+(?:\.\d+)?$/.test(value)?value:"",currency]),
+  ...(summary.expenseMetrics?[
+    ...([[tr("Dépenses imputées (snapshot)","Attributed expenses (snapshot)"),summary.expenseMetrics.attributedAmount],
+      [tr("Imputations concordantes avec la source","Attributions matching source"),summary.expenseMetrics.consistentAmount],
+      [tr("Imputations à vérifier","Attributions to review"),summary.expenseMetrics.disputedAmount],
+      [tr("Ventilation non imputée","Allocation not attributed"),summary.expenseMetrics.notAttributedAmount]] as const).map(([label,value])=>[label,value&&/^-?\d+(?:\.\d+)?$/.test(value)?value:"",currency]),
+    [tr("Nombre d’imputations actives","Active attribution count"),String(summary.expenseMetrics.totalCount),""],
+    [tr("Nombre d’anomalies","Anomaly count"),String(summary.expenseMetrics.anomalyCount),""],
+    [tr("Nombre de devises divergentes (imputations)","Attributions with mismatched currency"),String(summary.expenseMetrics.otherCurrencyCount),""],
+    [tr("Concordance technique uniquement, pas de certification bailleur.","Technical consistency only, not donor certification."),"",""]
+  ]:[]),
   [tr("Les dimensions ne s’additionnent pas. Aucun solde de fonds ni produit comptable.","Do not add dimensions. No fund balance or accounting revenue."),"",""]
  ];
  return "\uFEFF"+rows.map(row=>row.map(value=>'"'+value.replace(/"/g,'""')+'"').join(";")).join("\r\n")+"\r\n";

@@ -1,5 +1,6 @@
 import {Prisma} from "@prisma/client";
 import {z} from "zod";
+import {formatEnterpriseBusinessDate} from "@/lib/enterprise/business-context";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
 import {assertBudgetAllocationAccess} from "@/lib/enterprise/ngo/budget-funding-allocations";
@@ -15,11 +16,18 @@ async function context(tx:Prisma.TransactionClient,organizationId:string,userId:
  const finance=await resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BUDGETS"});
  if(!finance.canManage)throw new EnterpriseDomainError("NGO_EXPENSE_ATTRIBUTION_ACCESS_DENIED",403);
  const scope={organizationId,contractId,projectId,budgetLineId};
- const allocation=await tx.enterpriseNgoBudgetAllocation.findUnique({where:{organizationId_contractId_projectId_budgetLineId:scope},select:{amount:true,budgetLine:{select:{projectId:true,budget:{select:{status:true,archivedAt:true,currency:true}}}}}});
+ const allocation=await tx.enterpriseNgoBudgetAllocation.findUnique({where:{organizationId_contractId_projectId_budgetLineId:scope},select:{amount:true,budgetLine:{select:{projectId:true,budget:{select:{status:true,archivedAt:true,currency:true,periodStart:true,periodEnd:true}}}}}});
  if(!allocation)throw new EnterpriseDomainError("NGO_BUDGET_LINE_INVALID",404);
  const line=allocation.budgetLine,budget=line.budget;
  const canWrite=canManage&&scheduleWritable(contract.status)&&allocation.amount.gt(0)&&parent.amount.gt(0)&&!!contract.currency&&["RESTRICTED","UNRESTRICTED"].includes(contract.ngoRestrictionType||"")&&line.projectId===projectId&&budget.status==="ACTIVE"&&!budget.archivedAt&&budget.currency===contract.currency&&!parent.project.archivedAt&&isNonprofitProjectType(parent.project.projectType)&&NGO_OPEN_PROJECT_STATUSES.includes(parent.project.status)&&(!parent.project.currency||parent.project.currency===contract.currency);
- return {scope,allocation,contract,canWrite,canManage:canManage&&allocationReleaseAllowed(contract.status)};
+ // Contract and budget forms encode civil date boundaries at UTC midnight.
+ const civil=(value:Date)=>formatEnterpriseBusinessDate(value,"UTC");
+ const from=[civil(budget.periodStart),...(contract.startDate?[civil(contract.startDate)]:[])].sort().at(-1)!;
+ const to=[civil(budget.periodEnd),...(contract.endDate?[civil(contract.endDate)]:[])].sort()[0];
+ return {scope,allocation,contract,from,to,canWrite:canWrite&&from<=to,canManage:canManage&&allocationReleaseAllowed(contract.status)};
+}
+function eligibleDate(date:Date,from:string,to:string){
+ const day=formatEnterpriseBusinessDate(date,"UTC");return day>=from&&day<=to;
 }
 const expenseSelect={id:true,reference:true,expenseDate:true,amount:true,currency:true,status:true,archivedAt:true,budgetLineId:true} satisfies Prisma.EnterpriseExpenseSelect;
 async function total(tx:Prisma.TransactionClient,scope:{organizationId:string;contractId:string;projectId:string;budgetLineId:string}){
@@ -33,13 +41,13 @@ export async function listExpenseAttributions(tx:Prisma.TransactionClient,organi
  const query=search?{reference:{contains:search,mode:"insensitive" as const}}:{};
  if(candidates){
   if(!ctx.canWrite||remaining.lte(0))return {items:[],pagination:pagination(0)};
-  const where:Prisma.EnterpriseExpenseWhereInput={organizationId,budgetLineId,status:"APPROVED",archivedAt:null,currency:ctx.contract.currency??"",amount:{gt:0,lte:remaining},ngoAttribution:{is:null},...query};
+  const where:Prisma.EnterpriseExpenseWhereInput={organizationId,budgetLineId,status:"APPROVED",archivedAt:null,currency:ctx.contract.currency??"",amount:{gt:0,lte:remaining},expenseDate:{gte:new Date(ctx.from+"T00:00:00.000Z"),lte:new Date(ctx.to+"T23:59:59.999Z")},ngoAttribution:{is:null},...query};
   const [items,count]=await Promise.all([tx.enterpriseExpense.findMany({where,select:expenseSelect,orderBy:[{expenseDate:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseExpense.count({where})]);
   return {items,pagination:pagination(count)};
  }
  const where={...ctx.scope,expense:query};
  const [items,count]=await Promise.all([tx.enterpriseNgoExpenseAttribution.findMany({where,select:{id:true,amount:true,currencyCode:true,status:true,revision:true,justification:true,expense:{select:expenseSelect}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoExpenseAttribution.count({where})]);
- return {items:items.map(row=>({...row,sourceChanged:row.expense.archivedAt!==null||row.expense.status!=="APPROVED"||row.expense.budgetLineId!==budgetLineId||row.expense.currency!==row.currencyCode||!row.expense.amount.eq(row.amount)})),pagination:pagination(count),canWrite:ctx.canWrite,canManage:ctx.canManage,currency:ctx.contract.currency,allocatedAmount:ctx.allocation.amount.toFixed(2),attributedAmount:attributed.toFixed(2),remainingAmount:remaining.toFixed(2)};
+ return {items:items.map(row=>({...row,sourceChanged:row.expense.archivedAt!==null||row.expense.status!=="APPROVED"||row.expense.budgetLineId!==budgetLineId||row.expense.currency!==row.currencyCode||!row.expense.amount.eq(row.amount)||!eligibleDate(row.expense.expenseDate,ctx.from,ctx.to)})),pagination:pagination(count),canWrite:ctx.canWrite,canManage:ctx.canManage,currency:ctx.contract.currency,allocatedAmount:ctx.allocation.amount.toFixed(2),attributedAmount:attributed.toFixed(2),remainingAmount:remaining.toFixed(2),eligibleFrom:ctx.from,eligibleTo:ctx.to};
 }
 export async function setExpenseAttribution(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,input:z.infer<typeof expenseAttributionSchema>){
  const ctx=await context(tx,organizationId,userId,contractId,input.projectId,input.budgetLineId,true);
@@ -50,6 +58,7 @@ export async function setExpenseAttribution(tx:Prisma.TransactionClient,organiza
  if((previous?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  if(input.status==="LINKED"){
   if(!ctx.canWrite||expense.status!=="APPROVED"||expense.archivedAt||expense.budgetLineId!==input.budgetLineId||expense.currency!==ctx.contract.currency||!expense.amount.gt(0))throw new EnterpriseDomainError("NGO_EXPENSE_ATTRIBUTION_INVALID",409);
+  if(!eligibleDate(expense.expenseDate,ctx.from,ctx.to))throw new EnterpriseDomainError("NGO_EXPENSE_ATTRIBUTION_DATE_OUTSIDE_PERIOD",409);
   if(previous&&(!expense.amount.eq(previous.amount)||expense.currency!==previous.currencyCode))throw new EnterpriseDomainError("NGO_EXPENSE_ATTRIBUTION_SOURCE_CHANGED",409);
   if((await total(tx,ctx.scope)).minus(previous?.status==="LINKED"?previous.amount:0).plus(expense.amount).gt(ctx.allocation.amount))throw new EnterpriseDomainError("NGO_EXPENSE_ATTRIBUTION_LIMIT",409);
  }else if(!previous||!ctx.canManage)throw new EnterpriseDomainError("NGO_EXPENSE_ATTRIBUTION_INVALID",409);

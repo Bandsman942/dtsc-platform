@@ -8,7 +8,7 @@ import {toastError,toastSuccess} from "@/lib/client-toast";
 type Props={organizationId:string;contractId:string;projectId:string;budgetLineId:string;locale:"fr"|"en"};
 type Expense={id:string;reference:string;expenseDate:string;amount:string;currency:string};
 type Attribution={id:string;amount:string;currencyCode:string;status:"LINKED"|"RELEASED";revision:number;justification:string;sourceChanged:boolean;expense:Expense};
-type Totals={currency:string;allocatedAmount:string;attributedAmount:string;remainingAmount:string};
+type Totals={currency:string;allocatedAmount:string;attributedAmount:string;remainingAmount:string;eligibleFrom:string;eligibleTo:string};
 export function NgoExpenseAttributionPanel({organizationId,contractId,projectId,budgetLineId,locale}:Props){
  const tr=(fr:string,en:string)=>locale==="en"?en:fr;
  const endpoint=`/api/enterprise/${organizationId}/contracts`;
@@ -27,6 +27,7 @@ export function NgoExpenseAttributionPanel({organizationId,contractId,projectId,
  <Button type="button" variant="outline" disabled={busy||result.loading} onClick={()=>setRefresh(v=>v+1)}>{tr("Actualiser","Refresh")}</Button>
  {result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:<>
  <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">{[[tr("Ventilé","Allocated"),result.extra.allocatedAmount],[tr("Imputé","Attributed"),result.extra.attributedAmount],[tr("Non imputé","Not attributed"),result.extra.remainingAmount]].map(([label,value])=><div key={label} className="rounded-lg border border-dtsc-border p-2"><p className="text-xs break-words text-dtsc-muted">{label}</p><p className="font-semibold break-words">{value} {result.extra.currency}</p></div>)}</div>
+ <p className="text-xs text-dtsc-muted">{tr("Période admissible (convention et budget)","Eligible period (agreement and budget)")} : {result.extra.eligibleFrom} — {result.extra.eligibleTo}</p>
  <ProfessionalSearch value={search} onChange={v=>{setSearch(v);setPage(1);}} placeholder={tr("Référence dépense","Expense reference")}/>
  {result.canWrite?<Button type="button" disabled={busy} variant="outline" onClick={()=>{setChoosing(v=>!v);setTarget(null);}}>{tr("Imputer une dépense","Attribute expense")}</Button>:null}
  {result.items.map(row=><div key={row.id} className="grid gap-1 rounded-lg border border-dtsc-border p-2"><p className="break-words font-medium">{row.expense.reference} · {row.amount} {row.currencyCode}</p><p className="text-xs">{row.expense.expenseDate.slice(0,10)} · {row.status==="LINKED"?tr("Imputée","Attributed"):tr("Libérée","Released")}</p>{row.sourceChanged?<p className="text-xs font-medium">{tr("Source modifiée : vérifier et libérer l’imputation.","Source changed: review and release attribution.")}</p>:null}<p className="break-words text-xs">{row.justification}</p>{(row.status==="LINKED"?result.canManage:result.canWrite&&!row.sourceChanged)?<Button type="button" variant="outline" disabled={busy} onClick={()=>{setChoosing(false);setTarget({expense:row.expense,revision:row.revision,status:row.status==="LINKED"?"RELEASED":"LINKED"});}}>{row.status==="LINKED"?tr("Libérer","Release"):tr("Restaurer","Restore")}</Button>:null}</div>)}
