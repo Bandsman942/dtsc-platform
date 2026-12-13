@@ -24,7 +24,7 @@ const load = workflowTestLoader({
   "@/lib/enterprise/accounting/inventory-transfer-service": {},
 
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS","MEETINGS","FINANCE_RECEIVABLES","FINANCE_PAYABLES"].includes(moduleCode));
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS","MEETINGS","FINANCE_RECEIVABLES","FINANCE_PAYABLES","FINANCE_PAYMENTS"].includes(moduleCode));
     return { canRead: read && moduleCode !== deniedReadModule, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
   }},
   // Only the unused session membership helper is substituted; the canonical
@@ -1057,13 +1057,52 @@ try {
    await prisma.enterpriseReceivable.delete({where:{id:closureReceivable.id}});
    await prisma.enterpriseSalesInvoice.delete({where:{id:closureInvoice.id}});
   }
+  const chart=await prisma.enterpriseChartOfAccounts.create({data:{organizationId:a,code:"BANK-"+seed,nameFr:"Banque test",nameEn:"Test bank",createdByUserId:user.id}});
+  const ledger=await prisma.enterpriseLedgerAccount.create({data:{organizationId:a,chartId:chart.id,code:"BANK-"+seed,nameFr:"Banque",nameEn:"Bank",accountType:"ASSET"}});
+  const bank=await prisma.enterpriseFinancialAccount.create({data:{organizationId:a,code:"BANK-"+seed,name:"Bank fixture",accountType:"BANK",currencyCode:"USD",ledgerAccountId:ledger.id}});
+  // Canonical payable through purchase/budget lineage, and direct expense
+  // settlement lifecycle. Synthetic subledger fixtures, not actual cash posting.
+  const settlementLine=await prisma.enterpriseBudgetLine.create({data:{organizationId:a,budgetId:budget.id,name:"Settlement closure",projectId:terminalProject.id,plannedAmount:"100"}});
+  const settlementSupplier=await prisma.enterpriseSupplier.create({data:{organizationId:a,legalName:"Closure supplier "+seed,normalizedName:"closure supplier "+seed,createdByUserId:user.id}});
+  const settlementPurchase=await prisma.enterprisePurchase.create({data:{organizationId:a,reference:"CLOSE-PUR-"+seed,title:"Closure purchase",budgetLineId:settlementLine.id,supplierId:settlementSupplier.id,requestedByUserId:user.id,createdByUserId:user.id}});
+  const settlementInvoice=await prisma.enterpriseSupplierInvoice.create({data:{organizationId:a,number:"CLOSE-AP-"+seed,supplierId:settlementSupplier.id,purchaseId:settlementPurchase.id,status:"POSTED",invoiceDate:new Date("2027-01-10"),currencyCode:"USD",subtotal:"12",grandTotal:"12",outstandingAmount:"12",createdByUserId:user.id}});
+  const settlementPayable=await prisma.enterprisePayable.create({data:{organizationId:a,supplierInvoiceId:settlementInvoice.id,supplierId:settlementSupplier.id,currencyCode:"USD",originalAmount:"12",outstandingAmount:"12"}});
+  const directExpense=await prisma.enterpriseExpense.create({data:{organizationId:a,reference:"CLOSE-DIRECT-"+seed,title:"Direct settlement",status:"APPROVED",accountingTreatment:"DIRECT_EXPENSE",expenseDate:new Date("2027-01-10"),currency:"USD",amount:"20",budgetLineId:settlementLine.id,requestedByUserId:user.id,createdByUserId:user.id}});
+  const makeSettlement=(suffix,amount,status)=>prisma.enterprisePayment.create({data:{organizationId:a,number:"CLOSE-SET-"+seed+suffix,direction:"OUTBOUND",paymentType:"EXPENSE_SETTLEMENT",methodType:"BANK_TRANSFER",financialAccountId:bank.id,expenseId:directExpense.id,currencyCode:"USD",amount,unallocatedAmount:"0",paymentDate:new Date("2027-01-10"),initiatedByUserId:user.id,status}});
+  try{
+   assert.equal((await projectChecks()).outstandingReview.openPayables,1);
+   assert.equal((await readiness()).outstandingReview.openPayables,1);
+   assert.equal((await projectChecks()).outstandingReview.openDirectExpenses,1);
+   await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_OUTSTANDING_CLOSURE_REQUIRED"));
+   await prisma.enterprisePayable.update({where:{id:settlementPayable.id},data:{allocatedAmount:"12",outstandingAmount:"0",status:"PAID"}});
+   const partial=await makeSettlement("-PART","10","CONFIRMED");
+   const remaining=await makeSettlement("-REST","10","DRAFT");
+   assert.equal((await projectChecks()).outstandingReview.openPayables,0);
+   assert.equal((await readiness()).outstandingReview.openDirectExpenses,1);
+   deniedReadModule="FINANCE_PAYMENTS";
+   try{
+    assert.equal((await projectChecks()).outstandingReview.openDirectExpenses,null);
+    assert.equal((await readiness()).outstandingReview.openDirectExpenses,null);
+    await assert.rejects(closeProgram(),code("NGO_PROGRAM_OUTSTANDING_CLOSURE_REQUIRED"));
+   }finally{deniedReadModule=null;}
+   await prisma.enterprisePayment.update({where:{id:remaining.id},data:{status:"RECONCILED"}});
+   assert.equal((await projectChecks()).outstandingReview.clear,true);
+   await prisma.enterprisePayment.update({where:{id:partial.id},data:{status:"REVERSED"}});
+   assert.equal((await projectChecks()).outstandingReview.openDirectExpenses,1);
+   await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_OUTSTANDING_CLOSURE_REQUIRED"));
+  }finally{
+   await prisma.enterprisePayment.deleteMany({where:{organizationId:a,expenseId:directExpense.id}});
+   await prisma.enterpriseExpense.delete({where:{id:directExpense.id}});
+   await prisma.enterprisePayable.delete({where:{id:settlementPayable.id}});
+   await prisma.enterpriseSupplierInvoice.delete({where:{id:settlementInvoice.id}});
+   await prisma.enterprisePurchase.delete({where:{id:settlementPurchase.id}});
+   await prisma.enterpriseSupplier.delete({where:{id:settlementSupplier.id}});
+   await prisma.enterpriseBudgetLine.delete({where:{id:settlementLine.id}});
+  }
   const closedProject=await projectDecision("CLOSE");
   assert.equal(closedProject.status,"CLOSED");assert.equal(closedProject.revision,terminalProject.revision+1);
   assert.ok(closedProject.closedAt);
   await closeProgram();
-  const chart=await prisma.enterpriseChartOfAccounts.create({data:{organizationId:a,code:"BANK-"+seed,nameFr:"Banque test",nameEn:"Test bank",createdByUserId:user.id}});
-  const ledger=await prisma.enterpriseLedgerAccount.create({data:{organizationId:a,chartId:chart.id,code:"BANK-"+seed,nameFr:"Banque",nameEn:"Bank",accountType:"ASSET"}});
-  const bank=await prisma.enterpriseFinancialAccount.create({data:{organizationId:a,code:"BANK-"+seed,name:"Bank fixture",accountType:"BANK",currencyCode:"USD",ledgerAccountId:ledger.id}});
   const statement=await prisma.enterpriseBankStatement.create({data:{organizationId:a,financialAccountId:bank.id,reference:"BANK-"+seed,statementDate:new Date("2027-01-31"),periodStart:new Date("2027-01-01"),periodEnd:new Date("2027-01-31"),currencyCode:"USD",openingBalance:"0",closingBalance:"115",importedByUserId:user.id}});
   const credit=(lineNumber,amount,debit="0")=>prisma.enterpriseBankStatementLine.create({data:{organizationId:a,bankStatementId:statement.id,lineNumber,transactionDate:new Date("2027-01-12"),description:"Fixture credit",reference:"CREDIT-"+lineNumber,credit:amount,debit,currencyCode:"USD"}});
   const credit1=await credit(1,"60"),credit2=await credit(2,"55"),debit=await credit(3,"0","10");
