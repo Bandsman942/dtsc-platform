@@ -9,7 +9,7 @@ import { listProjectAllocationView, ngoProjectAllocationSchema, setProjectAlloca
 import {expenseAttributionSchema,listExpenseAttributions,setExpenseAttribution} from "@/lib/enterprise/ngo/expense-attributions";
 import { listBudgetAllocationView, ngoBudgetAllocationSchema, setBudgetAllocation } from "@/lib/enterprise/ngo/budget-funding-allocations";
 import {fundingAgreementSummary,fundingSummaryCsv,listBankCreditLinks,ngoBankCreditSchema,ngoBankCreditFilterSchema,setBankCreditLink} from "@/lib/enterprise/ngo/bank-credit-links";
-import {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,listFirstInKindLots,requestInKindReceipt,decideInKindReceipt} from "@/lib/enterprise/ngo/in-kind-receipts";
+import {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,listFirstInKindLots,listFirstInKindWarehouses,listFirstInKindItems,requestInKindReceipt,decideInKindReceipt} from "@/lib/enterprise/ngo/in-kind-receipts";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -38,12 +38,19 @@ export async function GET(req: Request, { params }: Params) {
   if (status && !["PLANNED", "CANCELLED"].includes(status)) return NextResponse.json({ error: "INVALID_STATUS" }, { status: 400, headers });
   try {
     const view = url.searchParams.get("view") || "";
-    if(view==="in-kind-receipts"||view==="in-kind-positions"||view==="in-kind-lots"){
+    if(view==="in-kind-receipts"||view==="in-kind-positions"||view==="in-kind-lots"||view==="in-kind-empty-warehouses"||view==="in-kind-empty-items"){
+      const warehouseId=url.searchParams.get("warehouseId")?.trim()||"";
+      if(view==="in-kind-empty-items"&&(!warehouseId||warehouseId.length>191))return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
       const search=url.searchParams.get("search")?.trim()||"";
       if(search.length>120)return NextResponse.json({error:"SEARCH_TOO_LONG"},{status:400,headers});
       const limited=await rateLimit(getRateLimitKey(req,`ngo-in-kind-read:${session.userId}:${organizationId}`),120,60000);
       if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
-      const result=await prisma.$transaction(tx=>view==="in-kind-lots"?listFirstInKindLots(tx,organizationId,session.userId,contractId,page,search):listInKindReceipts(tx,organizationId,session.userId,contractId,page,search,view==="in-kind-positions"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      const result=await prisma.$transaction(async tx=>{
+        if(view==="in-kind-lots")return listFirstInKindLots(tx,organizationId,session.userId,contractId,page,search);
+        if(view==="in-kind-empty-warehouses")return listFirstInKindWarehouses(tx,organizationId,session.userId,contractId,page,search);
+        if(view==="in-kind-empty-items")return listFirstInKindItems(tx,organizationId,session.userId,contractId,warehouseId,page,search);
+        return listInKindReceipts(tx,organizationId,session.userId,contractId,page,search,view==="in-kind-positions");
+      },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
       await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,contractId,domain:"ngo-in-kind-receipts"}})]);
       return NextResponse.json(result,{headers});
     }

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  NGO_IN_KIND_POSITION_ALREADY_EXISTS:{fr:"Une position de stock existe déjà. Sélectionnez-la dans les positions existantes.",en:"A stock balance already exists. Select it under existing positions."},
   NGO_IN_KIND_ACCESS_DENIED:{fr:"Droits Conventions et Stock requis.",en:"Agreement and Inventory permissions required."},
   NGO_IN_KIND_APPROVAL_REQUIRED:{fr:"La réception doit être confirmée dans le registre des dons par un gestionnaire distinct.",en:"Receipt must be confirmed in the donation register by a different manager."},
   NGO_IN_KIND_ESTIMATE_INVALID:{fr:"Vérifiez quantité, référence, devise et justification de l’estimation.",en:"Check quantity, reference, currency and estimate basis."},

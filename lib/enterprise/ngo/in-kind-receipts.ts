@@ -9,10 +9,10 @@ import {formatEnterpriseBusinessDate,getEnterpriseBusinessContext} from "@/lib/e
 import {applyStockMovementTx} from "@/lib/enterprise/inventory/service";
 const id=z.string().trim().min(1).max(191);
 export const inKindCreateSchema=z.object({
- action:z.literal("REQUEST_IN_KIND_RECEIPT"),balanceId:id.optional(),newLotId:id.optional(),quantity:z.string().regex(/^(?:0|[1-9]\d{0,8})(?:\.\d{1,6})?$/),
+ action:z.literal("REQUEST_IN_KIND_RECEIPT"),balanceId:id.optional(),newLotId:id.optional(),newPosition:z.object({inventoryItemId:id,warehouseId:id}).strict().optional(),quantity:z.string().regex(/^(?:0|[1-9]\d{0,8})(?:\.\d{1,6})?$/),
  deliveryReference:z.string().trim().min(3).max(160),estimatedValue:z.string().regex(/^(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/).nullable(),
  valuationBasis:z.string().trim().min(3).max(500).nullable(),idempotencyKey:z.string().uuid(),
-}).strict().refine(v=>Boolean(v.balanceId)!==Boolean(v.newLotId),{message:"Select one stock target"}).refine(v=>(v.estimatedValue===null&&v.valuationBasis===null)||(v.estimatedValue!==null&&v.valuationBasis!==null&&new Prisma.Decimal(v.estimatedValue).gt(0)));
+}).strict().refine(v=>Number(Boolean(v.balanceId))+Number(Boolean(v.newLotId))+Number(Boolean(v.newPosition))===1,{message:"Select one stock target"}).refine(v=>(v.estimatedValue===null&&v.valuationBasis===null)||(v.estimatedValue!==null&&v.valuationBasis!==null&&new Prisma.Decimal(v.estimatedValue).gt(0)));
 export const inKindDecisionSchema=z.object({action:z.literal("DECIDE_IN_KIND_RECEIPT"),receiptId:id,revision:z.number().int().positive(),decision:z.enum(["RECEIVE","REJECT"]),reason:z.string().trim().min(3).max(500)}).strict();
 async function context(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,manage:boolean){
  const {contract,canManage}=await assertFundingScheduleAccess(tx,organizationId,userId,contractId,manage);
@@ -50,6 +50,36 @@ export async function listFirstInKindLots(tx:Prisma.TransactionClient,organizati
  const where:Prisma.EnterpriseStockLotWhereInput={...firstLotScope(organizationId,search),warehouseId:{in:warehouses.map(row=>row.id)},balances:{none:{organizationId}}};
  const [rows,total]=await Promise.all([tx.enterpriseStockLot.findMany({where,select:firstLotSelect,orderBy:{id:"asc"},skip:(page-1)*20,take:20}),tx.enterpriseStockLot.count({where})]);
  return {items:rows.map(lot=>({id:lot.id,inventoryItem:lot.inventoryItem,warehouse:byWarehouse.get(lot.warehouseId)!,storageLocation:lot.storageLocation,stockLot:{lotNumber:lot.lotNumber,expiryDate:lot.expiryDate},firstLot:true})),pagination:pagination(page,total)};
+}
+const firstItemSelect={id:true,lotTracking:true,expiryTracking:true,catalogItem:{select:{code:true,name:true,unitOfMeasureId:true,unitOfMeasure:{select:{name:true,decimalScale:true}}}}} satisfies Prisma.EnterpriseInventoryItemSelect;
+function untrackedItems(organizationId:string,search:string):Prisma.EnterpriseInventoryItemWhereInput{
+ return {organizationId,status:"ACTIVE",archivedAt:null,lotTracking:false,expiryTracking:false,catalogItem:{trackInventory:true,archivedAt:null,...(search?{OR:[{name:{contains:search,mode:"insensitive"}},{code:{contains:search,mode:"insensitive"}}]}:{})}};
+}
+async function validateNewPosition(tx:Prisma.TransactionClient,organizationId:string,inventoryItemId:string,warehouseId:string,quantity:Prisma.Decimal,requireNew:boolean){
+ const [inventoryItem,warehouse]=await Promise.all([
+  tx.enterpriseInventoryItem.findFirst({where:{...untrackedItems(organizationId,""),id:inventoryItemId},select:firstItemSelect}),
+  tx.enterpriseWarehouse.findFirst({where:{organizationId,id:warehouseId,status:"ACTIVE",archivedAt:null},select:{id:true}}),
+ ]);
+ if(!inventoryItem||!warehouse)throw new EnterpriseDomainError("NGO_DISTRIBUTION_STOCK_INVALID",409);
+ requireInventoryQuantity(quantity,inventoryItem.catalogItem.unitOfMeasure.decimalScale,{positive:true});
+ if(requireNew&&await tx.enterpriseInventoryBalance.count({where:{organizationId,inventoryItemId,warehouseId,storageLocationId:null,stockLotId:null}}))throw new EnterpriseDomainError("NGO_IN_KIND_POSITION_ALREADY_EXISTS",409);
+ return {id:null,inventoryItemId,warehouseId,storageLocationId:null,stockLotId:null,inventoryItem};
+}
+export async function listFirstInKindWarehouses(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,page:number,search:string){
+ const ctx=await context(tx,organizationId,userId,contractId,false);
+ if(!ctx.canWrite||!scheduleWritable(ctx.contract.status))return {items:[],pagination:pagination(page,0)};
+ const where:Prisma.EnterpriseWarehouseWhereInput={organizationId,status:"ACTIVE",archivedAt:null,...(search?{OR:[{name:{contains:search,mode:"insensitive"}},{code:{contains:search,mode:"insensitive"}}]}:{})};
+ const [items,total]=await Promise.all([tx.enterpriseWarehouse.findMany({where,select:{id:true,code:true,name:true},orderBy:{id:"asc"},skip:(page-1)*20,take:20}),tx.enterpriseWarehouse.count({where})]);
+ return {items,pagination:pagination(page,total)};
+}
+export async function listFirstInKindItems(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,warehouseId:string,page:number,search:string){
+ const ctx=await context(tx,organizationId,userId,contractId,false);
+ if(!ctx.canWrite||!scheduleWritable(ctx.contract.status))return {items:[],pagination:pagination(page,0)};
+ const warehouse=await tx.enterpriseWarehouse.findFirst({where:{organizationId,id:warehouseId,status:"ACTIVE",archivedAt:null},select:{id:true,code:true,name:true}});
+ if(!warehouse)throw new EnterpriseDomainError("NGO_DISTRIBUTION_STOCK_INVALID",409);
+ const where:Prisma.EnterpriseInventoryItemWhereInput={...untrackedItems(organizationId,search),balances:{none:{organizationId,warehouseId,storageLocationId:null,stockLotId:null}}};
+ const [rows,total]=await Promise.all([tx.enterpriseInventoryItem.findMany({where,select:firstItemSelect,orderBy:{id:"asc"},skip:(page-1)*20,take:20}),tx.enterpriseInventoryItem.count({where})]);
+ return {items:rows.map(inventoryItem=>({id:inventoryItem.id,inventoryItem,warehouse,storageLocation:null,stockLot:null,newPosition:{inventoryItemId:inventoryItem.id,warehouseId}})),pagination:pagination(page,total)};
 }
 async function validatePosition(tx:Prisma.TransactionClient,organizationId:string,balanceId:string,quantity:Prisma.Decimal){
  const row=await tx.enterpriseInventoryBalance.findFirst({where:{...positions(organizationId,""),id:balanceId},select:positionSelect});
@@ -107,11 +137,11 @@ export async function requestInKindReceipt(tx:Prisma.TransactionClient,organizat
  if(estimatedValue&&!/^[A-Z]{3}$/.test(currencyCode??""))throw new EnterpriseDomainError("NGO_IN_KIND_ESTIMATE_INVALID",409);
  const prior=await tx.enterpriseNgoInKindReceipt.findUnique({where:{organizationId_idempotencyKey:{organizationId,idempotencyKey:input.idempotencyKey}}});
  if(prior){
-  if(prior.contractId!==contractId||prior.createdByUserId!==userId||prior.balanceId!==(input.balanceId??null)||(!input.balanceId&&prior.stockLotId!==input.newLotId)||!prior.quantity.eq(quantity)||prior.deliveryReference!==input.deliveryReference||prior.valuationBasis!==input.valuationBasis||prior.currencyCode!==currencyCode||(prior.estimatedValue===null?estimatedValue!==null:estimatedValue===null||!prior.estimatedValue.eq(estimatedValue)))throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+  if(prior.contractId!==contractId||prior.createdByUserId!==userId||prior.balanceId!==(input.balanceId??null)||(!input.balanceId&&(prior.stockLotId!==(input.newLotId??null)||(input.newPosition&&(prior.inventoryItemId!==input.newPosition.inventoryItemId||prior.warehouseId!==input.newPosition.warehouseId||prior.storageLocationId!==null))))||!prior.quantity.eq(quantity)||prior.deliveryReference!==input.deliveryReference||prior.valuationBasis!==input.valuationBasis||prior.currencyCode!==currencyCode||(prior.estimatedValue===null?estimatedValue!==null:estimatedValue===null||!prior.estimatedValue.eq(estimatedValue)))throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   return {id:prior.id,idempotent:true};
  }
  if(!scheduleWritable(ctx.contract.status))throw new EnterpriseDomainError("NGO_TRANCHE_CONTRACT_INVALID",409);
- const row=input.balanceId?await validatePosition(tx,organizationId,input.balanceId,quantity):await validateFirstLot(tx,organizationId,input.newLotId!,quantity,true);
+ const row=input.balanceId?await validatePosition(tx,organizationId,input.balanceId,quantity):input.newLotId?await validateFirstLot(tx,organizationId,input.newLotId,quantity,true):await validateNewPosition(tx,organizationId,input.newPosition!.inventoryItemId,input.newPosition!.warehouseId,quantity,true);
  const receipt=await tx.enterpriseNgoInKindReceipt.create({data:{organizationId,contractId,balanceId:row.id,inventoryItemId:row.inventoryItemId,warehouseId:row.warehouseId,storageLocationId:row.storageLocationId,stockLotId:row.stockLotId,unitOfMeasureId:row.inventoryItem.catalogItem.unitOfMeasureId,quantity,estimatedValue,currencyCode,valuationBasis:input.valuationBasis,deliveryReference:input.deliveryReference,reference:"DON-"+randomUUID().toUpperCase(),idempotencyKey:input.idempotencyKey,createdByUserId:userId}});
  await tx.auditLog.create({data:{organizationId,userId,entity:"EnterpriseNgoInKindReceipt",entityId:receipt.id,action:"ENTERPRISE_NGO_IN_KIND_REQUESTED",afterJson:{contractId,quantity:quantity.toFixed(),estimatedValue:estimatedValue?.toFixed(2)??null,currencyCode,status:"REQUESTED"}}});
  return {id:receipt.id,idempotent:false};
@@ -126,7 +156,7 @@ export async function decideInKindReceipt(tx:Prisma.TransactionClient,organizati
  if(input.decision==="RECEIVE"){
   if(!scheduleWritable(ctx.contract.status))throw new EnterpriseDomainError("NGO_TRANCHE_CONTRACT_INVALID",409);
   if(row.currencyCode&&row.currencyCode!==ctx.contract.currency)throw new EnterpriseDomainError("NGO_IN_KIND_ESTIMATE_INVALID",409);
-  const current=row.balanceId?await validatePosition(tx,organizationId,row.balanceId,row.quantity):await validateFirstLot(tx,organizationId,row.stockLotId!,row.quantity,false);
+  const current=row.balanceId?await validatePosition(tx,organizationId,row.balanceId,row.quantity):row.stockLotId?await validateFirstLot(tx,organizationId,row.stockLotId,row.quantity,false):await validateNewPosition(tx,organizationId,row.inventoryItemId,row.warehouseId,row.quantity,false);
   if(current.inventoryItemId!==row.inventoryItemId||current.warehouseId!==row.warehouseId||current.stockLotId!==row.stockLotId||current.storageLocationId!==row.storageLocationId||current.inventoryItem.catalogItem.unitOfMeasureId!==row.unitOfMeasureId)throw new EnterpriseDomainError("NGO_DISTRIBUTION_STOCK_INVALID",409);
   const result=await applyStockMovementTx(tx,organizationId,userId,{inventoryItemId:row.inventoryItemId,warehouseId:row.warehouseId,storageLocationId:row.storageLocationId,stockLotId:row.stockLotId,quantity:row.quantity,direction:"IN",movementType:"NGO_IN_KIND_RECEIPT",sourceEntityType:"EnterpriseNgoInKindReceipt",sourceEntityId:row.id,idempotencyKey:`ngo-in-kind:${row.id}`,reason:"In-kind donation receipt"},{ngoInKindReceiptId:row.id});
   if(result.idempotent)throw new EnterpriseDomainError("REVISION_CONFLICT",409);

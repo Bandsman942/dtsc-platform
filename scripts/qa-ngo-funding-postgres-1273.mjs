@@ -44,7 +44,7 @@ const {dueCreditSchema,listDueCredits,setDueCredit}=load("@/lib/enterprise/ngo/m
 const {readAdmissionForm,MAX_ADMISSION_BODY_BYTES}=load("@/lib/enterprise/ngo/admission-upload");
 const {fieldInterventionCreateSchema,fieldInterventionDecisionSchema,listFieldInterventions,reportFieldIntervention,reviewFieldIntervention}=load("@/lib/enterprise/ngo/field-interventions");
 const {distributionCreateSchema,distributionDecisionSchema,listDistributions,requestDistribution,prepareDistributionDecision,finalizeDistributionDecision}=load("@/lib/enterprise/ngo/distributions");
-const {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,listFirstInKindLots,requestInKindReceipt,decideInKindReceipt}=load("@/lib/enterprise/ngo/in-kind-receipts");
+const {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,listFirstInKindLots,listFirstInKindWarehouses,listFirstInKindItems,requestInKindReceipt,decideInKindReceipt}=load("@/lib/enterprise/ngo/in-kind-receipts");
 const {decideDistribution}=load("@/lib/enterprise/ngo/distribution-dispatch");
 const {applyStockMovementTx}=load("@/lib/enterprise/inventory/service");
 const {ensureDefaultSystemAccountingBaselineTx,adoptDraftChartTemplate,applyDraftChartTemplate}=load("@/lib/enterprise/accounting/chart-template-application-service");
@@ -445,6 +445,28 @@ try {
   assert.equal((await requestGift(firstInput)).idempotent,true);
   await assert.rejects(requestGift({...firstInput,idempotencyKey:randomUUID()}),code("NGO_IN_KIND_POSITION_ALREADY_EXISTS"));
   assert.deepEqual((await giftView()).estimateSummary,{consistent:2,disputed:0,estimated:1,unestimated:1,otherCurrency:0,estimateTotal:"30.00"});
+  const newWarehouse=await prisma.enterpriseWarehouse.create({data:{organizationId:a,siteId:ngoSite.id,code:"NGO-FIRST",name:"First untracked receipt",createdByUserId:user.id}});
+  const emptyItems=()=>tx(t=>listFirstInKindItems(t,a,user.id,donationAgreement.id,newWarehouse.id,1,"Kit"));
+  assert.equal((await tx(t=>listFirstInKindWarehouses(t,a,user.id,donationAgreement.id,1,"NGO-FIRST"))).items[0].id,newWarehouse.id);
+  assert.equal((await emptyItems()).items[0].newPosition.inventoryItemId,ngoItem.id);
+  assert.equal((await tx(t=>listFirstInKindItems(t,a,user.id,donationAgreement.id,ngoWarehouse.id,1,"Kit"))).pagination.total,0);
+  const emptyInput={...giftInput,balanceId:undefined,newPosition:{inventoryItemId:ngoItem.id,warehouseId:newWarehouse.id},quantity:"5",estimatedValue:null,valuationBasis:null,idempotencyKey:randomUUID()};
+  assert.equal(inKindCreateSchema.safeParse({...emptyInput,newLotId:initialLot.id}).success,false);
+  await assert.rejects(requestGift({...emptyInput,newPosition:{...emptyInput.newPosition,warehouseId:"not-a-warehouse"}}),code("NGO_DISTRIBUTION_STOCK_INVALID"));
+  await prisma.enterpriseInventoryItem.update({where:{id:ngoItem.id},data:{lotTracking:true}});
+  try{await assert.rejects(requestGift(emptyInput),code("NGO_DISTRIBUTION_STOCK_INVALID"));}
+  finally{await prisma.enterpriseInventoryItem.update({where:{id:ngoItem.id},data:{lotTracking:false}});}
+  const emptyGift=await requestGift(emptyInput);assert.equal((await requestGift(emptyInput)).idempotent,true);
+  assert.equal(await prisma.enterpriseInventoryBalance.count({where:{organizationId:a,warehouseId:newWarehouse.id}}),0);
+  const emptyDecision=inKindDecisionSchema.parse({...giftDecision,receiptId:emptyGift.id});
+  await assert.rejects(tx(async t=>{await decideInKindReceipt(t,a,stockReviewer.id,donationAgreement.id,emptyDecision);throw Error("first-position-rollback");}),/first-position-rollback/);
+  assert.equal(await prisma.enterpriseInventoryBalance.count({where:{organizationId:a,warehouseId:newWarehouse.id}}),0);
+  assert.equal((await tx(t=>decideInKindReceipt(t,a,stockReviewer.id,donationAgreement.id,emptyDecision))).status,"RECEIVED");
+  assert.equal((await prisma.enterpriseInventoryBalance.findFirstOrThrow({where:{organizationId:a,warehouseId:newWarehouse.id,stockLotId:null,storageLocationId:null}})).quantityOnHand.toFixed(),"5");
+  assert.equal((await emptyItems()).pagination.total,0);
+  assert.equal((await requestGift(emptyInput)).idempotent,true);
+  await assert.rejects(requestGift({...emptyInput,idempotencyKey:randomUUID()}),code("NGO_IN_KIND_POSITION_ALREADY_EXISTS"));
+  assert.deepEqual((await giftView()).estimateSummary,{consistent:3,disputed:0,estimated:1,unestimated:2,otherCurrency:0,estimateTotal:"30.00"});
   assert.equal(await prisma.enterpriseInventoryCostLayer.count({where:{organizationId:a,inventoryItemId:ngoItem.id}}),0);
   assert.equal(await prisma.enterpriseInventoryAccountingEvent.count({where:{organizationId:a,inventoryItemId:ngoItem.id}}),0);
   }
