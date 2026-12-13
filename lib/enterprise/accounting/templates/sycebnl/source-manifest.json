@@ -69,9 +69,9 @@
     "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
     "status": "TRANSCRIPTION_CANDIDATE",
     "codeCount": 1134,
-    "labelCount": 414,
+    "labelCount": 683,
     "pages": 29,
-    "transcriptionRevision": 2,
+    "transcriptionRevision": 4,
     "coverageByClass": [
       {
         "classCode": "1",
@@ -81,7 +81,7 @@
       {
         "classCode": "2",
         "total": 279,
-        "labeled": 10
+        "labeled": 279
       },
       {
         "classCode": "3",

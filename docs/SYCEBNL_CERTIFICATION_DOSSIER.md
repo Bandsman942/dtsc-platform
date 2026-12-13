@@ -35,3 +35,6 @@ Le rapprochement visuel des pages 77–78, 85–86, 92–93, 100–105 complète
 
 ## Tranche 142 — transcription de référence (révision 3)
 PDF fourni à nouveau, SHA-256 concordant. Pages 79–80 : 80 libellés candidats supplémentaires, 494/1134 renseignés, 640 manquants. Aucun changement de code comptable, de schéma ou de gate de publication. Revue indépendante toujours requise. QA mise à jour, CI du nouveau SHA à exécuter; aucun test local déclaré.
+
+## Tranche 143 — classe 2 et cohérence de provenance
+CI 49060692921 : échec de la QA provenance, index 494 contre manifeste 414. Synchronisation du manifeste avec la révision 4, compteurs et couverture par classe, sans affaiblir les assertions. Pages 81–84 : 189 libellés candidats supplémentaires, 683/1134 renseignés, 451 manquants. Classe 2 complète pour les codes recensés, sans garantie d'exhaustivité ni revue indépendante. Aucun posting, migration ou autorisation de publication. Nouvelle CI requise.
