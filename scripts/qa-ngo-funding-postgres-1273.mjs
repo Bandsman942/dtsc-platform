@@ -247,10 +247,33 @@ try {
     assert.equal((await analyticSummary()).expenseMetrics.consistentAmount,"12.00");
     assert.equal((await tx(t=>fundingAgreementSummary(t,a,user.id,transferAgreement.id))).expenseMetrics.consistentAmount,"8.00");
     assert.equal(await prisma.enterpriseExpense.count({where:{organizationId:a,id:expenseFixture.id}}),1);
+    const shareA=(await attrView()).items[0],shareB=(await destinationView()).items[0];
+    assert.deepEqual(shareA.cofunding,{activeShareCount:2,totalAttributedAmount:"20.00",sourceRemainingAmount:"0.00",maxEditableAmount:"12.00"});
+    assert.deepEqual(shareB.cofunding,{activeShareCount:2,totalAttributedAmount:"20.00",sourceRemainingAmount:"0.00",maxEditableAmount:"8.00"});
+    // Simulate legacy/off-service inconsistent data to prove reports quarantine it,
+    // then restore the fixture. Normal writes must never produce this condition.
+    await prisma.enterpriseNgoExpenseAttribution.update({where:{id:shareB.id},data:{amount:"9"}});
+    try{
+      const anomalous=(await attrView()).items[0];assert.equal(anomalous.overallocated,true);assert.equal(anomalous.sourceChanged,true);assert.equal(anomalous.cofunding.totalAttributedAmount,null);
+      assert.equal((await analyticSummary()).expenseMetrics.disputedAmount,"12.00");
+      assert.equal((await tx(t=>fundingAgreementSummary(t,a,user.id,transferAgreement.id))).expenseMetrics.disputedAmount,"9.00");
+    }finally{await prisma.enterpriseNgoExpenseAttribution.update({where:{id:shareB.id},data:{amount:"8"}});}
     await assert.rejects(attribute({...attrInput,revision:9,amount:"13"}),code("NGO_EXPENSE_ATTRIBUTION_SOURCE_LIMIT"));
     await move({...attrInput,status:"RELEASED",revision:1});
     await attribute({...attrInput,revision:9,amount:"20",justification:"Restore full share"});
     await attribute({...attrInput,status:"RELEASED",revision:10});
+    // Both requests fit their individual envelopes, but together exceed the one
+    // source expense. The SERIALIZABLE write boundary must reject one.
+    const simultaneous=await Promise.allSettled([
+      attribute({...attrInput,revision:11,amount:"15",justification:"Concurrent share A"}),
+      move({...attrInput,revision:2,amount:"15",justification:"Concurrent share B"}),
+    ]);
+    assert.equal(simultaneous.filter(result=>result.status==="fulfilled").length,1);
+    assert.ok(["P2034","NGO_EXPENSE_ATTRIBUTION_SOURCE_LIMIT"].includes(simultaneous.find(result=>result.status==="rejected").reason?.code));
+    const afterRace=await prisma.enterpriseNgoExpenseAttribution.findMany({where:{organizationId:a,expenseId:expenseFixture.id,status:"LINKED"}});
+    assert.equal(afterRace.length,1);assert.equal(afterRace[0].amount.toFixed(2),"15.00");
+    const releaseWinner={...attrInput,status:"RELEASED",revision:afterRace[0].revision,justification:"Release concurrency fixture"};
+    if(afterRace[0].contractId===ca.id)await attribute(releaseWinner);else await move(releaseWinner);
     await setDestination({...destinationLine,amount:"0",revision:2});
     await tx(t=>setProjectAllocation(t,a,user.id,transferAgreement.id,ngoProjectAllocationSchema.parse({...transferProject,amount:"0",revision:1})));
     await budgetAllocate(allocatedLine.budgetLineId,"40",allocatedLine.revision+1);

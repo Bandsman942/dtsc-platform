@@ -8,6 +8,7 @@ export async function expenseAttributionMetrics(tx:Prisma.TransactionClient,orga
    (e."status"='APPROVED' AND e."archivedAt" IS NULL
     AND e."budgetLineId" IS NOT DISTINCT FROM a."budgetLineId"
     AND e."currency"=a."currencyCode" AND e."amount"=a."sourceAmount"
+    AND shares."used"<=e."amount" AND shares."incompatible"=0
     AND l."projectId" IS NOT DISTINCT FROM a."projectId"
     AND b."currency"=a."currencyCode"
     AND e."expenseDate"::date BETWEEN b."periodStart"::date AND b."periodEnd"::date
@@ -16,6 +17,13 @@ export async function expenseAttributionMetrics(tx:Prisma.TransactionClient,orga
     AND a."currencyCode"=${currency??""}) AS consistent
   FROM "EnterpriseNgoExpenseAttribution" a
   JOIN "EnterpriseExpense" e ON e."organizationId"=a."organizationId" AND e."id"=a."expenseId"
+  CROSS JOIN LATERAL (
+   SELECT COALESCE(SUM(s."amount"),0) AS "used",
+    COUNT(*) FILTER (WHERE s."sourceAmount"<>e."amount" OR s."currencyCode"<>e."currency"
+     OR s."budgetLineId"<>a."budgetLineId" OR s."projectId"<>a."projectId") AS "incompatible"
+   FROM "EnterpriseNgoExpenseAttribution" s
+   WHERE s."organizationId"=a."organizationId" AND s."expenseId"=a."expenseId" AND s."status"='LINKED'
+  ) shares
   JOIN "EnterpriseBudgetLine" l ON l."organizationId"=a."organizationId" AND l."id"=a."budgetLineId"
   JOIN "EnterpriseBudget" b ON b."organizationId"=l."organizationId" AND b."id"=l."budgetId"
   JOIN "EnterpriseContract" c ON c."organizationId"=a."organizationId" AND c."id"=a."contractId"

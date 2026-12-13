@@ -72,7 +72,31 @@ export async function listExpenseAttributions(tx:Prisma.TransactionClient,organi
  }
  const where={...ctx.scope,expense:query};
  const [items,count]=await Promise.all([tx.enterpriseNgoExpenseAttribution.findMany({where,select:{id:true,amount:true,sourceAmount:true,currencyCode:true,status:true,revision:true,justification:true,expense:{select:expenseSelect}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoExpenseAttribution.count({where})]);
- return {items:items.map(row=>({...row,sourceChanged:row.expense.archivedAt!==null||row.expense.status!=="APPROVED"||row.expense.budgetLineId!==budgetLineId||row.expense.currency!==row.currencyCode||!row.expense.amount.eq(row.sourceAmount)||!eligibleDate(row.expense.expenseDate,ctx.from,ctx.to)})),pagination:pagination(count),canWrite:ctx.canWrite,canManage:ctx.canManage,currency:ctx.contract.currency,allocatedAmount:ctx.allocation.amount.toFixed(2),attributedAmount:attributed.toFixed(2),remainingAmount:remaining.toFixed(2),eligibleFrom:ctx.from,eligibleTo:ctx.to};
+ // Read all active shares for the expense IDs on this page, without exposing
+ // other convention identifiers, references or justifications.
+ const groups=items.length?await tx.enterpriseNgoExpenseAttribution.groupBy({
+  by:["expenseId","sourceAmount","currencyCode","projectId","budgetLineId"],
+  where:{organizationId,status:"LINKED",expenseId:{in:items.map(row=>row.expense.id)}},
+  _sum:{amount:true},_count:{_all:true},
+ }):[];
+ const byExpense=new Map<string,typeof groups>();
+ for(const group of groups){const rows=byExpense.get(group.expenseId)??[];rows.push(group);byExpense.set(group.expenseId,rows);}
+ const projected=items.map(row=>{
+  const groups=byExpense.get(row.expense.id)??[];
+  const sourceChanged=row.expense.archivedAt!==null||row.expense.status!=="APPROVED"||row.expense.budgetLineId!==budgetLineId||row.expense.currency!==row.currencyCode||!row.expense.amount.eq(row.sourceAmount)||!eligibleDate(row.expense.expenseDate,ctx.from,ctx.to)||ctx.contract.currency!==row.currencyCode||ctx.allocation.budgetLine.projectId!==projectId||ctx.allocation.budgetLine.budget.currency!==row.currencyCode;
+  const compatible=groups.every(group=>group.sourceAmount.eq(row.expense.amount)&&group.currencyCode===row.expense.currency&&group.projectId===projectId&&group.budgetLineId===budgetLineId);
+  const used=groups.reduce((sum,group)=>sum.plus(group._sum.amount??0),new Prisma.Decimal(0));
+  const overallocated=compatible&&used.gt(row.expense.amount);
+  const sourceAvailable=row.expense.amount.minus(used);
+  const activeShare=row.status==="LINKED"?row.amount:new Prisma.Decimal(0);
+  const comparable=!sourceChanged&&compatible&&!overallocated;
+  const max=Prisma.Decimal.max(0,Prisma.Decimal.min(sourceAvailable.plus(activeShare),remaining.plus(activeShare)));
+  return {...row,sourceChanged:sourceChanged||!compatible||overallocated,overallocated,
+   cofunding:{activeShareCount:groups.reduce((sum,group)=>sum+group._count._all,0),
+    totalAttributedAmount:comparable?used.toFixed(2):null,sourceRemainingAmount:comparable?sourceAvailable.toFixed(2):null,
+    maxEditableAmount:comparable&&ctx.canWrite?max.toFixed(2):null}};
+ });
+ return {items:projected,pagination:pagination(count),canWrite:ctx.canWrite,canManage:ctx.canManage,currency:ctx.contract.currency,allocatedAmount:ctx.allocation.amount.toFixed(2),attributedAmount:attributed.toFixed(2),remainingAmount:remaining.toFixed(2),eligibleFrom:ctx.from,eligibleTo:ctx.to};
 }
 export async function setExpenseAttribution(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,input:z.infer<typeof expenseAttributionSchema>){
  const ctx=await context(tx,organizationId,userId,contractId,input.projectId,input.budgetLineId,true);
