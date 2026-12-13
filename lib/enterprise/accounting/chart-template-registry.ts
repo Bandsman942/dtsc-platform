@@ -7,6 +7,8 @@ import type {
 } from "@/lib/enterprise/accounting/chart-template-types";
 import genericSmallBusinessV1 from "@/lib/enterprise/accounting/templates/generic-small-business.v1.json";
 import syscohadaBootstrapV010 from "@/lib/enterprise/accounting/templates/syscohada/syscohada.bootstrap.v0.1.0.json";
+import sycebnlSourceManifest from "@/lib/enterprise/accounting/templates/sycebnl/source-manifest.json";
+import {sycebnlPublicationBlockers} from "@/lib/enterprise/accounting/sycebnl-publication-gate";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -103,7 +105,7 @@ export function listChartTemplates(input?: {
 // NGO sector is an operational signal, not a legal opinion on an entity.
 // Until the regulatory dataset is certified, do not silently adopt a commercial chart.
 export function isAccountingTemplateAllowedForSector(sectorCode:string|null|undefined,template:AccountingChartTemplateDefinition|undefined) {
-  return sectorCode !== "NGO_ASBL" || (template?.status === "PUBLISHED" && template.frameworkCode === "OHADA_SYCEBNL");
+  return sectorCode !== "NGO_ASBL" || (template?.status === "PUBLISHED" && template.frameworkCode === "OHADA_SYCEBNL" && sycebnlPublicationBlockers(sycebnlSourceManifest,chartTemplateReference(template)).length===0);
 }
 export function listSectorChartTemplates(sectorCode:string|null|undefined) {
   return listChartTemplates({status:"PUBLISHED"}).filter(template=>isAccountingTemplateAllowedForSector(sectorCode,template));
@@ -271,6 +273,9 @@ export function validateRegisteredChartTemplates(): AccountingTemplateValidation
     const reference = chartTemplateReference(template);
     if (references.has(reference)) issues.push({ code: "TEMPLATE_REFERENCE_DUPLICATE", path: reference, message: `Duplicate template reference ${reference}` });
     references.add(reference);
+    if(template.frameworkCode==="OHADA_SYCEBNL"&&template.status==="PUBLISHED"){
+      for(const code of sycebnlPublicationBlockers(sycebnlSourceManifest,reference))issues.push({code,path:reference,message:"SYCEBNL publication requires verified source, dataset and review"});
+    }
     issues.push(...validateChartTemplate(template).issues.map((entry) => ({ ...entry, path: `${reference}.${entry.path}` })));
   }
   const defaultTemplate = getChartTemplate(DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE);

@@ -14,6 +14,20 @@
     {
       "kind": "GUIDE_NOTICE",
       "url": "https://www.ohada.org/disponibilite-du-guide-dapplication-du-syscebnl/"
+    },
+    {
+      "kind": "ACT_DOWNLOAD",
+      "url": "https://drive.google.com/file/d/1C2btINUksN1MPl1HruTeAuwldZlOe2mu/view?usp=share_link",
+      "status": "LINK_DISCOVERED_BYTES_NOT_VERIFIED"
+    },
+    {
+      "kind": "GUIDE_PDF",
+      "url": "https://www.ohada.org/wp-content/uploads/2023/04/SYCEBNL-GUIDE-D-APPLICATION.pdf",
+      "status": "PARTIAL_PAGE_REVIEW",
+      "pages": [
+        22,
+        28
+      ]
     }
   ],
   "adoptedOn": "2022-12-22",

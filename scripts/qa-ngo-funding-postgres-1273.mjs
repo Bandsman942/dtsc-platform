@@ -52,6 +52,9 @@ const {resolveEnterpriseFinanceReadiness}=load("@/lib/enterprise/accounting/fina
 const {assertFinanceReady}=load("@/lib/enterprise/accounting/configuration-service");
 const {getRegulatoryStatementSupport,generateRegulatoryStatement}=load("@/lib/enterprise/accounting/regulatory-statements-service");
 const {listSectorChartTemplates}=load("@/lib/enterprise/accounting/chart-template-registry");
+const {simulateSycebnlGuide}=load("@/lib/enterprise/accounting/sycebnl-guide-simulation");
+const {sycebnlPublicationBlockers}=load("@/lib/enterprise/accounting/sycebnl-publication-gate");
+const sycebnlManifest=load("@/lib/enterprise/accounting/templates/sycebnl/source-manifest.json");
 const {resolveEnterpriseBusinessDate}=load("@/lib/enterprise/business-context");
 const {mandateCreateSchema,mandateRevokeSchema,mandateRegisterFilterSchema,listMandates,listMandateRegister,createMandate,revokeMandate}=load("@/lib/enterprise/ngo/association-mandates");
 const {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator,getProjectOutputSummary,projectOutputCsv}=load("@/lib/enterprise/ngo/project-indicators");
@@ -412,7 +415,15 @@ try {
   const giftRow=await prisma.enterpriseNgoInKindReceipt.findUniqueOrThrow({where:{id:gift.id},include:{stockMovement:true}});
   assert.equal(giftRow.stockMovement.movementType,"NGO_IN_KIND_RECEIPT");assert.equal(giftRow.stockMovement.quantity.toFixed(),"6");assert.equal(giftRow.estimatedValue.toFixed(2),"30.00");
   assert.equal((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:ngoBalance.id}})).quantityOnHand.toFixed(),"9");
-  assert.equal((await tx(t=>listInKindReceipts(t,a,user.id,donationAgreement.id,1,"",false))).metrics.received,1);
+  const giftView=()=>tx(t=>listInKindReceipts(t,a,user.id,donationAgreement.id,1,"",false));
+  assert.equal((await giftView()).metrics.received,1);
+  assert.deepEqual((await giftView()).estimateSummary,{consistent:1,disputed:0,estimated:1,unestimated:0,otherCurrency:0,estimateTotal:"30.00"});
+  await prisma.enterpriseStockMovement.update({where:{id:giftRow.stockMovementId},data:{quantity:"5"}});
+  try{assert.deepEqual((await giftView()).estimateSummary,{consistent:0,disputed:1,estimated:0,unestimated:0,otherCurrency:0,estimateTotal:null});}
+  finally{await prisma.enterpriseStockMovement.update({where:{id:giftRow.stockMovementId},data:{quantity:"6"}});}
+  await prisma.enterpriseNgoInKindReceipt.update({where:{id:gift.id},data:{currencyCode:"CDF"}});
+  try{assert.equal((await giftView()).estimateSummary.otherCurrency,1);assert.equal((await giftView()).estimateSummary.estimateTotal,null);}
+  finally{await prisma.enterpriseNgoInKindReceipt.update({where:{id:gift.id},data:{currencyCode:"USD"}});}
   assert.equal(await prisma.enterpriseInventoryCostLayer.count({where:{organizationId:a,inventoryItemId:ngoItem.id}}),0);
   assert.equal(await prisma.enterpriseInventoryAccountingEvent.count({where:{organizationId:a,inventoryItemId:ngoItem.id}}),0);
   }
@@ -951,6 +962,17 @@ try {
   assert.deepEqual(await tx(t=>ensureDefaultSystemAccountingBaselineTx(t,b,user.id)),{chart:null,provisioned:false});
   assert.equal(await prisma.enterpriseChartOfAccounts.count({where:{organizationId:b}}),0);
   assert.equal(listSectorChartTemplates("NGO_ASBL").length,0);
+  assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0").includes("SYCEBNL_SOURCE_BYTES_REQUIRED"));
+  const source={sha256:"a".repeat(64),sizeBytes:100,verifiedAt:"2026-12-13"};
+  const approved={frameworkCode:"OHADA_SYCEBNL",sourceFile:source,dataset:{...source,reference:"OHADA_SYCEBNL@1.0.0"},verificationStatus:"DATASET_VERIFIED",legalUseStatus:"AUTHORIZED_FOR_DTSC_IMPLEMENTATION",reviewStatus:"APPROVED",publicationAllowed:true};
+  assert.deepEqual(sycebnlPublicationBlockers(approved,"OHADA_SYCEBNL@1.0.0"),[]);
+  assert.ok(sycebnlPublicationBlockers(approved,"OHADA_SYCEBNL@2.0.0").includes("SYCEBNL_DATASET_REQUIRED"));
+  const example=simulateSycebnlGuide({scenario:"RESTRICTED_GOODS_FOR_DISTRIBUTION",amount:"100.00",secondaryAmount:"20.00",currency:"USD"});
+  assert.equal(example.postable,false);assert.deepEqual(example.phases.map(p=>p.lines.map(l=>l.accountCode)),[["654","7542"],["345","6035","7542","4713"],["6035","345","4713","7542"]]);
+  for(const phase of example.phases)assert.equal(phase.lines.reduce((sum,l)=>sum.plus(l.debit).minus(l.credit),new Prisma.Decimal(0)).toFixed(2),"0.00");
+  const duesExample=simulateSycebnlGuide({scenario:"MEMBERSHIP_DUES",amount:"9999999999999999.99",secondaryAmount:"9999999999999999.98",currency:"USD"});
+  assert.equal(duesExample.remaining,"0.01");assert.deepEqual(duesExample.phases.map(p=>p.lines.map(l=>l.accountCode)),[["411","701"],["57","411"]]);
+  assert.throws(()=>simulateSycebnlGuide({scenario:"MEMBERSHIP_DUES",amount:"1",secondaryAmount:"2",currency:"USD"}));
   assert.ok(listSectorChartTemplates("COMMERCE_RETAIL").some(row=>row.code==="OHADA_SYSCOHADA"));
   const historical=await prisma.enterpriseChartOfAccounts.findFirstOrThrow({where:{organizationId:a}});
   assert.equal((await tx(t=>ensureDefaultSystemAccountingBaselineTx(t,a,user.id))).chart.id,historical.id);

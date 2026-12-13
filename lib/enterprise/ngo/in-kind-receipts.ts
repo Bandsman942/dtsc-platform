@@ -45,11 +45,34 @@ export async function listInKindReceipts(tx:Prisma.TransactionClient,organizatio
   return {items,pagination:pagination(page,total)};
  }
  const scope={organizationId,contractId},where={...scope,...(search?{OR:[{reference:{contains:search,mode:"insensitive" as const}},{deliveryReference:{contains:search,mode:"insensitive" as const}}]}:{})};
- const [rows,total,requested,received,rejected]=await Promise.all([
+ const [rows,total,requested,received,rejected,summaryRows]=await Promise.all([
   tx.enterpriseNgoInKindReceipt.findMany({where,select:{id:true,reference:true,deliveryReference:true,quantity:true,estimatedValue:true,currencyCode:true,valuationBasis:true,status:true,revision:true,createdByUserId:true,decisionReason:true,stockMovementId:true,inventoryItem:{select:{catalogItem:{select:{code:true,name:true,unitOfMeasure:{select:{name:true}}}}}},warehouse:{select:{code:true,name:true}},stockLot:{select:{lotNumber:true}}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),
   tx.enterpriseNgoInKindReceipt.count({where}),tx.enterpriseNgoInKindReceipt.count({where:{...scope,status:"REQUESTED"}}),tx.enterpriseNgoInKindReceipt.count({where:{...scope,status:"RECEIVED"}}),tx.enterpriseNgoInKindReceipt.count({where:{...scope,status:"REJECTED"}}),
+  tx.$queryRaw<{consistent:number;disputed:number;estimated:number;unestimated:number;otherCurrency:number;estimateTotal:Prisma.Decimal}[]>(Prisma.sql`
+   WITH scoped AS (
+    SELECT r."estimatedValue",r."currencyCode",
+     (m."id" IS NOT NULL AND m."movementType"='NGO_IN_KIND_RECEIPT' AND m."direction"='IN'
+      AND m."sourceEntityType"='EnterpriseNgoInKindReceipt' AND m."sourceEntityId"=r."id"
+      AND m."idempotencyKey"='ngo-in-kind:'||r."id" AND m."inventoryItemId"=r."inventoryItemId"
+      AND m."warehouseId"=r."warehouseId" AND m."stockLotId" IS NOT DISTINCT FROM r."stockLotId"
+      AND m."storageLocationId" IS NOT DISTINCT FROM r."storageLocationId" AND m."quantity"=r."quantity"
+      AND m."createdByUserId"=r."decidedByUserId") AS valid
+    FROM "EnterpriseNgoInKindReceipt" r
+    LEFT JOIN "EnterpriseStockMovement" m ON m."organizationId"=r."organizationId" AND m."id"=r."stockMovementId"
+    WHERE r."organizationId"=${organizationId} AND r."contractId"=${contractId} AND r."status"='RECEIVED'
+   )
+   SELECT COUNT(*) FILTER(WHERE valid IS TRUE)::int AS consistent,
+    COUNT(*) FILTER(WHERE valid IS NOT TRUE)::int AS disputed,
+    COUNT(*) FILTER(WHERE valid IS TRUE AND "estimatedValue" IS NOT NULL)::int AS estimated,
+    COUNT(*) FILTER(WHERE valid IS TRUE AND "estimatedValue" IS NULL)::int AS unestimated,
+    COUNT(*) FILTER(WHERE valid IS TRUE AND "estimatedValue" IS NOT NULL AND "currencyCode" IS DISTINCT FROM ${ctx.contract.currency}::text)::int AS "otherCurrency",
+    COALESCE(SUM("estimatedValue") FILTER(WHERE valid IS TRUE AND "currencyCode"=${ctx.contract.currency}::text),0) AS "estimateTotal"
+   FROM scoped
+  `),
  ]);
- return {items:rows.map(({createdByUserId,...row})=>({...row,canDecide:ctx.canDecide&&row.status==="REQUESTED"&&createdByUserId!==userId,canReceive:ctx.canDecide&&active&&row.status==="REQUESTED"&&createdByUserId!==userId})),pagination:pagination(page,total),metrics:{requested,received,rejected},currency:ctx.contract.currency,canWrite:ctx.canWrite&&active,canManage:ctx.canDecide};
+ const summary=summaryRows[0];
+ const estimateSummary={consistent:summary.consistent,disputed:summary.disputed,estimated:summary.estimated,unestimated:summary.unestimated,otherCurrency:summary.otherCurrency,estimateTotal:summary.otherCurrency||!summary.estimated?null:summary.estimateTotal.toFixed(2)};
+ return {estimateSummary,items:rows.map(({createdByUserId,...row})=>({...row,canDecide:ctx.canDecide&&row.status==="REQUESTED"&&createdByUserId!==userId,canReceive:ctx.canDecide&&active&&row.status==="REQUESTED"&&createdByUserId!==userId})),pagination:pagination(page,total),metrics:{requested,received,rejected},currency:ctx.contract.currency,canWrite:ctx.canWrite&&active,canManage:ctx.canDecide};
 }
 export async function requestInKindReceipt(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,input:z.infer<typeof inKindCreateSchema>){
  const ctx=await context(tx,organizationId,userId,contractId,true);
