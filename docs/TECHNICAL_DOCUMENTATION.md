@@ -1,3 +1,5 @@
+> **#1273 — ONG/ASBL** : qualification distincte des preuves exactes de rapprochement canonique, contrôle de trésorerie et des paiements éventuels; correction QA rapport figé.
+
 > **#1273 — ONG/ASBL** : rapports internes figés par projet/programme, versions CSV FR/EN, intégrité, droits recontrôlés et audit; voir dossier convergence. Pas de rapport réglementaire ni de transmission externe.
 
 > **#1273 — ONG/ASBL** : contrôle des achats, dépenses et factures en cours avant clôture définitive, masquage par module et correction du simulateur de droits Sites. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.

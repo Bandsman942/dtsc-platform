@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (preuve de rapprochement)
+
+- Qualification des rapprochements exacts, diagnostic FR/EN et CSV, correction du test de rapport figé via transition canonique. CI requise.
+
 ## 2026-12-13 — ONG/ASBL #1273 (rapports figés)
 
 - Captures versionnées et immuables des bilans MEAL, droits et exports, correction du lint des zones, QA.

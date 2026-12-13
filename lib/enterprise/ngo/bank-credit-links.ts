@@ -1,3 +1,4 @@
+import {qualifyNgoBankReconciliation} from "@/lib/enterprise/ngo/bank-reconciliation-proof";
 import {Prisma} from "@prisma/client";
 import {z} from "zod";
 import {formatEnterpriseBusinessDate} from "@/lib/enterprise/business-context";
@@ -45,17 +46,18 @@ export async function fundingAgreementSummary(tx:Prisma.TransactionClient,organi
  ]);
  if(!projects.canRead)throw new EnterpriseDomainError("NGO_ALLOCATION_ACCESS_DENIED",403);
  if(!budgets.canRead)throw new EnterpriseDomainError("NGO_BUDGET_ALLOCATION_ACCESS_DENIED",403);
- const [scheduled,allocated,budget,bank]=await Promise.all([
+ const [scheduled,allocated,budget,bank,reconciliationProof]=await Promise.all([
   scheduledTotal(tx,organizationId,contractId),allocatedTotal(tx,organizationId,contractId),
   tx.enterpriseNgoBudgetAllocation.aggregate({where:{organizationId,contractId},_sum:{amount:true}}),
   bankCreditTotals(tx,organizationId,contractId),
+  qualifyNgoBankReconciliation(tx,organizationId,contractId),
  ]);
  const budgetAllocated=budget._sum.amount??new Prisma.Decimal(0);
  const envelope=contract.indicativeAmount;
  // Detailed analytical metrics follow the finance manager boundary; existing
  // summary dimensions remain accessible with their existing read rights.
  const expenseMetrics=budgets.canManage?await expenseAttributionMetrics(tx,organizationId,contractId,contract.currency,budgetAllocated):null;
- return {expenseMetrics,currency:contract.currency,restrictionType:contract.ngoRestrictionType,contractualAmount:envelope?.toFixed(2)??null,
+ return {expenseMetrics,reconciliationProof,currency:contract.currency,restrictionType:contract.ngoRestrictionType,contractualAmount:envelope?.toFixed(2)??null,
   scheduledAmount:scheduled.toFixed(2),unscheduledAmount:envelope?.minus(scheduled).toFixed(2)??null,
   projectAllocatedAmount:allocated.toFixed(2),projectUnallocatedAmount:envelope?.minus(allocated).toFixed(2)??null,
   budgetAllocatedAmount:budgetAllocated.toFixed(2),projectNotAssignedToLines:allocated.minus(budgetAllocated).toFixed(2),
@@ -86,6 +88,12 @@ export function fundingSummaryCsv(summary:Awaited<ReturnType<typeof fundingAgree
     [tr("Nombre de devises divergentes (imputations)","Attributions with mismatched currency"),String(summary.expenseMetrics.otherCurrencyCount),""],
     [tr("Concordance technique uniquement, pas de certification bailleur.","Technical consistency only, not donor certification."),"",""]
   ]:[]),
+  [tr("Rapprochement canonique exact — lignes qualifiées","Exact canonical reconciliation — qualified lines"),String(summary.reconciliationProof.qualifiedLines),""],
+  [tr("Lignes non qualifiées","Unqualified lines"),String(summary.reconciliationProof.unqualifiedLines),""],
+  [tr("Crédits avec preuve exacte","Credits with exact proof"),summary.reconciliationProof.qualifiedCredits,currency],
+  [tr("Restitutions avec preuve exacte","Returns with exact proof"),summary.reconciliationProof.qualifiedReturns,currency],
+  [tr("Net des preuves exactes (si exhaustif)","Net of exact proofs (if complete)"),summary.reconciliationProof.qualifiedNet??"",currency],
+  [tr("Les rapprochements groupés ou fractionnés nécessitent une revue. Aucun solde de fonds ni produit comptable.","Grouped or split matches require review. No fund balance or accounting revenue."),"",""],
   [tr("Les dimensions ne s’additionnent pas. Aucun solde de fonds ni produit comptable.","Do not add dimensions. No fund balance or accounting revenue."),"",""]
  ];
  return "\uFEFF"+rows.map(row=>row.map(value=>'"'+value.replace(/"/g,'""')+'"').join(";")).join("\r\n")+"\r\n";

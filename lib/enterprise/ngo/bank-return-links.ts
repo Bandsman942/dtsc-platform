@@ -1,3 +1,4 @@
+import {qualifyNgoBankReconciliation} from "@/lib/enterprise/ngo/bank-reconciliation-proof";
 import {Prisma} from "@prisma/client";
 import {z} from "zod";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
@@ -40,8 +41,8 @@ export async function listBankReturns(tx:Prisma.TransactionClient,org:string,use
   return {items,pagination:pagination(total)};
  }
  const where:Prisma.EnterpriseNgoBankReturnLinkWhereInput={organizationId:org,contractId,bankLine:query};
- const [items,total]=await Promise.all([tx.enterpriseNgoBankReturnLink.findMany({where,select:{id:true,revision:true,status:true,justification:true,bankLine:{select}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoBankReturnLink.count({where})]);
- return {items,pagination:pagination(total),canManage,canWrite,currency:contract.currency,anomalies:totals.anomalies,exceedsMatchedCredits:totals.exceedsMatchedCredits,comparable:totals.comparable,
+ const [items,total,reconciliationProof]=await Promise.all([tx.enterpriseNgoBankReturnLink.findMany({where,select:{id:true,revision:true,status:true,justification:true,bankLine:{select}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoBankReturnLink.count({where}),qualifyNgoBankReconciliation(tx,org,contractId)]);
+ return {items,pagination:pagination(total),reconciliationProof,canManage,canWrite,currency:contract.currency,anomalies:totals.anomalies,exceedsMatchedCredits:totals.exceedsMatchedCredits,comparable:totals.comparable,
   returned:totals.comparable?totals.amount.toFixed(6):null,matchedCredits:totals.comparable?totals.matchedCredits.toFixed(6):null,netAttributedCredits:totals.comparable?totals.remaining.toFixed(6):null};
 }
 export async function setBankReturn(tx:Prisma.TransactionClient,org:string,user:string,contractId:string,input:z.infer<typeof bankReturnSchema>){

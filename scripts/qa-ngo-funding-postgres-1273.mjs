@@ -786,7 +786,7 @@ try {
    await assert.rejects(downloadNgoReport(t,b,user.id,{scopeKind:"PROJECT",scopeId:foreign.id},first.id,"en"),code("NGO_REPORT_NOT_FOUND"));
    deniedReadModule="FINANCE_BANK";try{await assert.rejects(download(),code("NGO_REPORT_ACCESS_DENIED"));await assert.rejects(listNgoReports(t,a,user.id,scope,1),code("NGO_REPORT_ACCESS_DENIED"));}finally{deniedReadModule=null;}
    financeManage=false;try{await assert.rejects(download(),code("NGO_REPORT_ACCESS_DENIED"));}finally{financeManage=true;}
-   await t.enterpriseNgoFieldIntervention.update({where:{id:intervention2.id},data:{status:"VOIDED"}});
+   await reviewFieldIntervention(t,a,applicant2.id,fieldInterventionDecisionSchema.parse({action:"REVIEW_FIELD_INTERVENTION",interventionId:intervention2.id,revision:2,decision:"VOID",reason:"ENTRY_ERROR"}));
    const second=await capture({...input,idempotencyKey:randomUUID()});assert.equal(second.version,2);
    assert.notEqual(second.fingerprint,first.fingerprint);
    assert.equal((await download()).csv,initial.csv);
@@ -1514,6 +1514,27 @@ try {
    assert.equal((await decideReturn({...decisionInput,revision:3,decision:"REOPEN"})).status,"APPROVED");
    assert.equal((await decideReturn({...decisionInput,revision:4,decision:"CANCEL"})).status,"CANCELLED");
    const view=await returnView();assert.equal(view.returned,"10.000000");assert.equal(view.netAttributedCredits,"50.000000");
+   // Documentary flags alone must not certify actual canonical reconciliation.
+   assert.equal(view.reconciliationProof.qualifiedLines,0);assert.equal(view.reconciliationProof.unqualifiedLines,2);assert.equal(view.reconciliationProof.qualifiedNet,null);
+   const {qualifyNgoBankReconciliation}=load("@/lib/enterprise/ngo/bank-reconciliation-proof");
+   await assert.rejects(tx(async t=>{
+    const proof=()=>qualifyNgoBankReconciliation(t,a,ca.id);
+    const session=await t.enterpriseReconciliationSession.create({data:{organizationId:a,number:"NGO-PROOF-"+seed,financialAccountId:bank.id,bankStatementId:statement.id,status:"COMPLETED",periodStart:statement.periodStart,periodEnd:statement.periodEnd,bookBalance:"115",statementBalance:"115",reconciledDifference:"0",preparedByUserId:user.id,approvedByUserId:returnReviewer.id,completedAt:new Date()}});
+    const movement=async(direction,amount)=>t.enterpriseTreasuryTransaction.create({data:{organizationId:a,financialAccountId:bank.id,transactionType:"FIXTURE",direction,currencyCode:"USD",amount,transactionDate:credit1.transactionDate,status:"CONFIRMED",reconciliationStatus:"RECONCILED",createdByUserId:user.id}});
+    const inbound=await movement("INBOUND","60"),outbound=await movement("OUTBOUND","10");
+    const match=async(line,transaction,amount)=>t.enterpriseReconciliationMatch.create({data:{organizationId:a,reconciliationSessionId:session.id,bankStatementLineId:line.id,treasuryTransactionId:transaction.id,matchedAmount:amount,status:"CONFIRMED",confirmedAt:new Date(),matchedByUserId:returnReviewer.id}});
+    await match(credit1,inbound,"60");
+    assert.equal((await proof()).qualifiedLines,1);assert.equal((await proof()).qualifiedNet,null);
+    await match(debit,outbound,"10");
+    const complete=await proof();assert.equal(complete.complete,true);assert.equal(complete.qualifiedNet,"50.000000");
+    assert.equal((await qualifyNgoBankReconciliation(t,b,ca.id)).linkedLines,0);
+    await t.enterpriseTreasuryTransaction.update({where:{id:outbound.id},data:{currencyCode:"CDF"}});
+    assert.equal((await proof()).unqualifiedLines,1);
+    await t.enterpriseTreasuryTransaction.update({where:{id:outbound.id},data:{currencyCode:"USD"}});
+    await match(debit,outbound,"10");
+    assert.equal((await proof()).unqualifiedLines,1);assert.equal((await proof()).qualifiedNet,null);
+    throw Error("bank-proof-fixture-rollback");
+   }),/bank-proof-fixture-rollback/);
    const {getNgoConventionBankEvidence}=load("@/lib/enterprise/ngo/convention-bank-evidence");
    const groupedEvidence=await tx(t=>getNgoConventionBankEvidence(t,a,[ca.id]));
    assert.deepEqual(groupedEvidence.get(ca.id),{linked:"60.000000",matched:"60.000000",returned:"10.000000",net:"50.000000",anomalies:0,overCeiling:false});
