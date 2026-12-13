@@ -127,7 +127,9 @@ model EnterpriseMeeting {
   lobbyEntries     EnterpriseMeetingLobbyEntry[]
   privateNotes     EnterpriseMeetingPrivateNote[]
   studioReferences EnterpriseMeetingStudioReference[]
+  ngoStatutoryMeeting EnterpriseNgoStatutoryMeeting?
 
+  @@unique([organizationId,id], map:"NgoMeeting_tenant_id_key")
   @@unique([organizationId, organizerUserId, creationRequestKey], map: "EnterpriseMeeting_create_request_key")
   @@unique([organizationId, recurrenceSeriesId, recurrenceIndex], map: "EnterpriseMeeting_series_occurrence_key")
   @@index([organizationId, collaborationGroupId, startAt])
@@ -300,4 +302,23 @@ model EnterpriseMeetingDraft {
   revision Int @default(1)
   updatedAt DateTime @updatedAt
   @@unique([organizationId,userId],map:"EnterpriseMeetingDraft_owner_key")
+}
+
+model EnterpriseNgoStatutoryMeeting {
+  id String @id @default(cuid())
+  organizationId String
+  meetingId String
+  kind String
+  statutoryReference String
+  status String @default("RECORDED")
+  revision Int @default(1)
+  createdByUserId String
+  withdrawnByUserId String?
+  withdrawnAt DateTime?
+  withdrawalReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  meeting EnterpriseMeeting @relation(fields:[organizationId,meetingId],references:[organizationId,id],onDelete:Restrict,map:"NgoStatMeeting_meeting_fkey")
+  @@unique([organizationId,meetingId],map:"NgoStatMeeting_meeting_key")
+  @@index([organizationId,status,createdAt],map:"NgoStatMeeting_status_idx")
 }

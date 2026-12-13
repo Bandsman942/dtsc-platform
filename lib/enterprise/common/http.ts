@@ -46,6 +46,8 @@ const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
   NGO_INTERVENTION_STATE_INVALID: { fr: "Cette intervention ne peut pas faire l’objet de cette décision.", en: "This intervention cannot be reviewed in this state." },
   NGO_INTERVENTION_REASON_INVALID: { fr: "Sélectionnez le motif d’annulation.", en: "Select a void reason." },
   NGO_AFFILIATION_ACTIVE: { fr:"Terminez les affiliations associatives actives avant de désactiver ce tiers.", en:"End active association affiliations before deactivating this party." },
+  NGO_STATUTORY_MEETING_ACCESS_DENIED:{fr:"Droits de gouvernance et Réunions requis.",en:"Governance and Meetings permissions required."},
+  NGO_STATUTORY_MEETING_INVALID:{fr:"Réunion terminée accessible ou inscription statutaire introuvable.",en:"Accessible completed meeting or statutory registration not found."},
   NGO_ASSOCIATION_ACCESS_DENIED: { fr:"Droits Tiers et Administration requis pour le registre associatif.", en:"Parties and Administration permissions required for the association roster." },
   NGO_AFFILIATION_PARTY_INVALID: {fr:"Personne du référentiel non admissible à cette affiliation.",en:"Directory person is not eligible for this affiliation."},
   NGO_AFFILIATION_STATE_INVALID: {fr:"Statut ou motif d’affiliation invalide.",en:"Invalid affiliation status or reason."},

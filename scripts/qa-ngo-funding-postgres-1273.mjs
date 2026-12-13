@@ -24,9 +24,12 @@ const load = workflowTestLoader({
   "@/lib/enterprise/accounting/inventory-transfer-service": {},
 
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS"].includes(moduleCode));
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS","MEETINGS"].includes(moduleCode));
     return { canRead: read && moduleCode !== deniedReadModule, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
   }},
+  // Only the unused session membership helper is substituted; the canonical
+  // enterpriseMeetingVisibilityWhere runs unchanged in this QA.
+  "@/lib/enterprise-sector-templates": {requireEnterpriseMembership:async()=>{throw Error("unexpected session access");}},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID(), publishOperationsEvent:async()=>{} },
 });
 const { ngoTrancheCreateSchema, createFundingTranche, cancelFundingTranche, scheduledTotal, assertFundingScheduleAccess, ngoRestrictionSchema, setFundingRestriction } = load("@/lib/enterprise/ngo/funding-tranches");
@@ -38,6 +41,7 @@ const { ngoEnrollmentSchema,listEnrollments,setEnrollment }=load("@/lib/enterpri
 const {admissionOfferSchema,admissionApplySchema,admissionDecisionSchema,admissionPaymentReviewSchema,setAdmissionOffer,applyAdmission,decideAdmission,reviewAdmissionPayment,discoverAdmissionOffers,myAdmissions,admissionReceipt}=load("@/lib/enterprise/ngo/admissions");
 const {setProgramEnrollment,ngoProgramEnrollmentSchema,listProgramEnrollments}=load("@/lib/enterprise/ngo/program-enrollments");
 const {affiliationSchema,setAssociationAffiliation,listAssociationRoster}=load("@/lib/enterprise/ngo/association-roster");
+const {statutoryMeetingCreateSchema,statutoryMeetingWithdrawSchema,listStatutoryMeetings,registerStatutoryMeeting,withdrawStatutoryMeeting}=load("@/lib/enterprise/ngo/statutory-meetings");
 const {associationAccountSchema,listAssociationAccounts,setAssociationAccount,listMyAssociationAccounts,listMyAssociationDetail,associationSelfDetailSchema,associationSelfDecisionSchema,decideMyAssociationAccount}=load("@/lib/enterprise/ngo/association-accounts");
 const {membershipDueCreateSchema,membershipDueCancelSchema,membershipDueFilterSchema,listMembershipDues,planMembershipDue,cancelMembershipDue}=load("@/lib/enterprise/ngo/membership-dues");
 const {dueCreditSchema,listDueCredits,setDueCredit}=load("@/lib/enterprise/ngo/membership-due-credits");
@@ -823,6 +827,38 @@ try {
   assert.equal(await prisma.enterpriseEmployee.count({where:{organizationId:a}}),0);
   assert.equal(await prisma.organizationMember.count({where:{organizationId:a}}),0);
   await assert.rejects(prisma.enterpriseNgoAssociationAffiliation.create({data:{organizationId:b,businessPartyId:memberParty.id,kind:"MEMBER",reference:"MEM-"+seed,createdByUserId:user.id}}),code("P2003"));
+  // Statutory register never duplicates canonical minutes or decisions.
+  const meetingData={organizationId:a,title:"QA assembly",organizerUserId:user.id,startAt:new Date("2026-12-10T09:00:00Z"),endAt:new Date("2026-12-10T10:00:00Z"),status:"COMPLETED"};
+  const assembly=await prisma.enterpriseMeeting.create({data:meetingData});
+  const scheduled=await prisma.enterpriseMeeting.create({data:{...meetingData,title:"Scheduled",status:"SCHEDULED"}});
+  const other=await prisma.enterpriseMeeting.create({data:{...meetingData,organizationId:b}});
+  const privateMeeting=await prisma.enterpriseMeeting.create({data:{...meetingData,title:"Restricted group meeting",organizerUserId:applicant2.id,collaborationGroupId:"qa-private-"+seed}});
+  const filter={kind:"",status:"",search:""};
+  const meetings=(org=a,candidates=false,actor=user.id)=>tx(t=>listStatutoryMeetings(t,org,actor,1,filter,candidates));
+  const registerInput={action:"REGISTER_STATUTORY_MEETING",meetingId:assembly.id,meetingRevision:assembly.revision,kind:"ORDINARY_ASSEMBLY",statutoryReference:"QA-AG-01"};
+  const register=(input=registerInput,actor=user.id)=>tx(t=>registerStatutoryMeeting(t,a,actor,statutoryMeetingCreateSchema.parse(input)));
+  assert.equal((await meetings(a,true)).pagination.total,1);
+  await assert.rejects(register({...registerInput,meetingId:scheduled.id}),code("NGO_STATUTORY_MEETING_INVALID"));
+  await assert.rejects(register({...registerInput,meetingId:other.id}),code("NGO_STATUTORY_MEETING_INVALID"));
+  await assert.rejects(register({...registerInput,meetingId:privateMeeting.id}),code("NGO_STATUTORY_MEETING_INVALID"));
+  await assert.rejects(register({...registerInput,meetingRevision:assembly.revision+1}),code("REVISION_CONFLICT"));
+  deniedReadModule="MEETINGS";await assert.rejects(meetings(),code("NGO_STATUTORY_MEETING_ACCESS_DENIED"));deniedReadModule=null;
+  const registered=await register();assert.equal((await register()).idempotent,true);
+  await assert.rejects(register({...registerInput,kind:"BOARD"}),code("REVISION_CONFLICT"));
+  await register({...registerInput,meetingId:privateMeeting.id,meetingRevision:privateMeeting.revision,statutoryReference:"PRIVATE"},applicant2.id);
+  assert.equal((await meetings()).pagination.total,1);
+  assert.equal((await meetings(b)).pagination.total,0);
+  assert.equal((await meetings(a,true)).pagination.total,0);
+  await prisma.enterpriseMeetingDecision.create({data:{organizationId:a,meetingId:assembly.id,title:"Canonical decision",createdByUserId:user.id}});
+  await prisma.enterpriseMeetingMinutesVersion.create({data:{organizationId:a,meetingId:assembly.id,versionNumber:1,content:"Private canonical content",status:"PUBLISHED",createdByUserId:user.id,publishedByUserId:user.id,publishedAt:new Date()}});
+  const entry=(await meetings()).items[0];assert.equal(entry.hasPublishedMinutes,true);assert.equal(entry.meeting._count.decisions,1);assert.ok(!JSON.stringify(entry).includes("Private canonical content"));
+  const withdrawal=statutoryMeetingWithdrawSchema.parse({action:"WITHDRAW_STATUTORY_MEETING",registrationId:registered.id,revision:1,reason:"Incorrect statutory classification"});
+  await tx(t=>withdrawStatutoryMeeting(t,a,user.id,withdrawal));
+  await assert.rejects(tx(t=>withdrawStatutoryMeeting(t,a,user.id,withdrawal)),code("REVISION_CONFLICT"));
+  assert.equal((await meetings()).metrics.withdrawn,1);
+  assert.equal(await prisma.enterpriseMeeting.count({where:{id:assembly.id,status:"COMPLETED"}}),1);
+  assert.equal(await prisma.enterpriseMeetingMinutesVersion.count({where:{organizationId:a,meetingId:assembly.id}}),1);
+  await assert.rejects(register(),code("REVISION_CONFLICT"));
   const emptyProgram=await prisma.enterpriseNgoProgram.create({data:{organizationId:a,reference:"PGM-EMPTY-"+seed,name:"Empty program",createdByUserId:user.id}});
   const programUpdate={action:"UPDATE_PROGRAM",programId:emptyProgram.id,revision:1,name:"Closed program",description:null,status:"CLOSED"};
   const updateProgram=(input,org=a)=>tx(t=>updateNgoProgram(t,org,user.id,ngoProgramUpdateSchema.parse(input)));
@@ -1181,6 +1217,9 @@ try {
     await prisma.enterpriseNgoBeneficiaryGroup.deleteMany({where});
     await prisma.enterpriseNgoBeneficiaryProfile.deleteMany({where});
     await prisma.enterpriseOperationalEvent.deleteMany({where});
+    await prisma.enterpriseNgoStatutoryMeeting.deleteMany({where});
+    await prisma.enterpriseMeetingMinutesVersion.deleteMany({where});
+    await prisma.enterpriseMeeting.deleteMany({where});
     await prisma.enterpriseNgoMembershipDue.deleteMany({where});
     await prisma.enterpriseNgoAssociationMandate.deleteMany({where});
     await prisma.enterpriseNgoAssociationAffiliation.deleteMany({where});

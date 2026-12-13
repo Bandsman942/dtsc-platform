@@ -1,4 +1,5 @@
 import {Prisma} from "@prisma/client";
+import {statutoryMeetingCreateSchema,statutoryMeetingWithdrawSchema,statutoryMeetingFilterSchema,listStatutoryMeetings,registerStatutoryMeeting,withdrawStatutoryMeeting} from "@/lib/enterprise/ngo/statutory-meetings";
 import {ZodError} from "zod";
 import {NextResponse} from "next/server";
 import {getSession} from "@/lib/auth";
@@ -25,9 +26,19 @@ export async function GET(req:Request,{params}:Params){
   const {organizationId}=await params;
   if(session.activeContext!=="ORGANIZATION"||session.activeOrganizationId!==organizationId)return json({error:"Forbidden"},403);
   const url=new URL(req.url),kind=url.searchParams.get("kind"),status=url.searchParams.get("status")||"",search=url.searchParams.get("search")?.trim()||"",view=url.searchParams.get("view")||"";
-  if((kind!=="MEMBER"&&kind!=="VOLUNTEER")||!["","ACTIVE","INACTIVE"].includes(status)||search.length>120||!["","candidates","mandates","mandate-register","membership-dues","due-credits","due-credit-candidates","association-account","association-account-candidates","volunteer-assignments","volunteer-projects"].includes(view))return json({error:"INVALID_INPUT"},400);
+  if((kind!=="MEMBER"&&kind!=="VOLUNTEER")||!["","ACTIVE","INACTIVE"].includes(status)||search.length>120||!["","candidates","mandates","mandate-register","membership-dues","due-credits","due-credit-candidates","association-account","association-account-candidates","volunteer-assignments","volunteer-projects","statutory-meetings","statutory-meeting-candidates"].includes(view))return json({error:"INVALID_INPUT"},400);
   const page=Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1));
   try{
+    if(view==="statutory-meetings"||view==="statutory-meeting-candidates"){
+      if(kind!=="MEMBER")return json({error:"INVALID_INPUT"},400);
+      const filter=statutoryMeetingFilterSchema.safeParse({kind:url.searchParams.get("meetingKind")||"",status:url.searchParams.get("registrationStatus")||"",search});
+      if(!filter.success)return json({error:"INVALID_INPUT"},400);
+      const startedAt=Date.now(),limited=await rateLimit(getRateLimitKey(req,`ngo-statutory-meetings:${organizationId}:${session.userId}`),120,60000);
+      if(!limited.ok)return json({error:"Too many requests"},429);
+      const result=await prisma.$transaction(tx=>listStatutoryMeetings(tx,organizationId,session.userId,page,filter.data,view==="statutory-meeting-candidates"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-statutory-meetings"}})]);
+      return json(result);
+    }
     if(view==="association-account"||view==="association-account-candidates"){
       const businessPartyId=url.searchParams.get("businessPartyId")?.trim()||"";
       if(!businessPartyId||businessPartyId.length>191)return json({error:"INVALID_INPUT"},400);
@@ -82,6 +93,17 @@ export async function PATCH(req:Request,{params}:Params){
   const limited=await rateLimit(getRateLimitKey(req,`ngo-association:${organizationId}:${session.userId}`),60,3600000);
   if(!limited.ok)return json({error:"Too many requests"},429);
   const body=await req.json().catch(()=>null);
+  if(body&&typeof body==="object"&&(body.action==="REGISTER_STATUTORY_MEETING"||body.action==="WITHDRAW_STATUTORY_MEETING")){
+    const startedAt=Date.now();
+    try{
+      const result=await prisma.$transaction(async tx=>{
+        if(body.action==="REGISTER_STATUTORY_MEETING")return registerStatutoryMeeting(tx,organizationId,session.userId,statutoryMeetingCreateSchema.parse(body));
+        return withdrawStatutoryMeeting(tx,organizationId,session.userId,statutoryMeetingWithdrawSchema.parse(body));
+      },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-statutory-meetings"}})]);
+      return json(result);
+    }catch(error){if(error instanceof ZodError)return enterpriseValidationErrorResponse(error,"NGO_ASSOCIATION_INPUT_INVALID",req);return failure(error,req);}
+  }
   if(body&&typeof body==="object"&&body.action==="SET_ASSOCIATION_ACCOUNT"){
     const parsed=associationAccountSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ASSOCIATION_INPUT_INVALID",req);
     const startedAt=Date.now();
