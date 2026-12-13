@@ -935,6 +935,19 @@ try {
   await setTerminalOffer(terminalConfig);
   const terminalOffer=await prisma.enterpriseNgoAdmissionOffer.findFirstOrThrow({where:{organizationId:a,projectId:terminalProject.id}});
   const projectChecks=(org=a)=>tx(t=>getNgoProjectClosureReadiness(t,org,user.id,terminalProject.id));
+  const closingLine=await prisma.enterpriseBudgetLine.create({data:{organizationId:a,budgetId:budget.id,name:"Closure diagnostic",projectId:terminalProject.id,plannedAmount:"50"}});
+  const closingCommitment=await prisma.enterpriseBudgetCommitment.create({data:{organizationId:a,budgetLineId:closingLine.id,sourceEntityType:"EnterprisePurchase",sourceEntityId:"ngo-close-qa-"+seed,committedAmount:"20",realizedAmount:"5",releasedAmount:"5"}});
+  const closingExpense=await prisma.enterpriseExpense.create({data:{organizationId:a,reference:"NGO-CLOSE-EXP-"+seed,title:"Closure diagnostic",status:"APPROVED",expenseDate:new Date("2027-01-10"),currency:"USD",amount:"5",budgetLineId:closingLine.id,requestedByUserId:user.id,createdByUserId:user.id}});
+  try{
+   const financeReview=(await projectChecks()).financialReview;
+   assert.deepEqual(financeReview,{budgetLines:1,remainingCommitmentLines:1,inconsistentCommitmentLines:0,approvedExpenses:1,otherExpenseRecords:0,financialClosureCertified:false});
+   deniedReadModule="FINANCE_BUDGETS";
+   try{assert.equal((await projectChecks()).financialReview,null);}finally{deniedReadModule=null;}
+  }finally{
+   await prisma.enterpriseExpense.delete({where:{id:closingExpense.id}});
+   await prisma.enterpriseBudgetCommitment.delete({where:{id:closingCommitment.id}});
+   await prisma.enterpriseBudgetLine.delete({where:{id:closingLine.id}});
+  }
   const projectDecision=(action,revision=terminalProject.revision)=>transitionEnterpriseProject(a,terminalProject.id,user.id,{action,revision,comment:"Operational review"});
   assert.equal((await projectChecks()).offers,1);
   await assert.rejects(projectChecks(b),code("PROJECT_NOT_FOUND"));
