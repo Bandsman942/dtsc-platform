@@ -285,6 +285,7 @@ model EnterpriseSite {
 }
 
 model EnterpriseWarehouse {
+  ngoDistributions EnterpriseNgoDistribution[]
   id                   String                    @id @default(cuid())
   organizationId       String
   siteId               String
@@ -372,6 +373,7 @@ model EnterpriseNgoBeneficiaryProfile {
 }
 
 model EnterpriseNgoBeneficiaryEnrollment {
+  distributionRequests EnterpriseNgoDistribution[]
   id              String @id @default(cuid())
   organizationId  String
   beneficiaryId   String

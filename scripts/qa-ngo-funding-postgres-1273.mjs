@@ -18,7 +18,7 @@ let deniedReadModule = null;
 // SQL transactions, audit records and foreign keys execute against PostgreSQL.
 const load = workflowTestLoader({
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS"].includes(moduleCode));
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS"].includes(moduleCode));
     return { canRead: read && moduleCode !== deniedReadModule, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
   }},
   "@/lib/enterprise/projects-assets/helpers": { operationsReference: prefix => prefix + "-" + randomUUID() },
@@ -37,6 +37,7 @@ const {membershipDueCreateSchema,membershipDueCancelSchema,membershipDueFilterSc
 const {dueCreditSchema,listDueCredits,setDueCredit}=load("@/lib/enterprise/ngo/membership-due-credits");
 const {readAdmissionForm,MAX_ADMISSION_BODY_BYTES}=load("@/lib/enterprise/ngo/admission-upload");
 const {fieldInterventionCreateSchema,fieldInterventionDecisionSchema,listFieldInterventions,reportFieldIntervention,reviewFieldIntervention}=load("@/lib/enterprise/ngo/field-interventions");
+const {distributionCreateSchema,distributionDecisionSchema,listDistributions,requestDistribution,prepareDistributionDecision,finalizeDistributionDecision}=load("@/lib/enterprise/ngo/distributions");
 const {resolveEnterpriseBusinessDate}=load("@/lib/enterprise/business-context");
 const {mandateCreateSchema,mandateRevokeSchema,mandateRegisterFilterSchema,listMandates,listMandateRegister,createMandate,revokeMandate}=load("@/lib/enterprise/ngo/association-mandates");
 const {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator,getProjectOutputSummary,projectOutputCsv}=load("@/lib/enterprise/ngo/project-indicators");
@@ -310,6 +311,28 @@ try {
   await assert.rejects(enroll(pa.id),code("REVISION_CONFLICT"));
   const enrollments=await tx(t=>listEnrollments(t,a,user.id,profile.id,1,"",false));
   assert.equal(enrollments.metrics.active,2);
+  const distributionEnrollment=await prisma.enterpriseNgoBeneficiaryEnrollment.findFirstOrThrow({where:{organizationId:a,beneficiaryId:profile.id,projectId:pa.id}});
+  const ngoSite=await prisma.enterpriseSite.create({data:{organizationId:a,code:"NGO-STOCK",name:"NGO stock",siteType:"STORE",createdByUserId:user.id}});
+  const ngoWarehouse=await prisma.enterpriseWarehouse.create({data:{organizationId:a,siteId:ngoSite.id,code:"NGO-STOCK",name:"NGO stock",createdByUserId:user.id}});
+  const ngoUnit=await prisma.enterpriseUnitOfMeasure.create({data:{organizationId:a,code:"NGO-PC",name:"Piece",decimalScale:0}});
+  const ngoCatalog=await prisma.enterpriseCatalogItem.create({data:{organizationId:a,unitOfMeasureId:ngoUnit.id,code:"NGO-KIT",name:"Kit",normalizedName:"kit",itemType:"PRODUCT",trackInventory:true,createdByUserId:user.id}});
+  const ngoItem=await prisma.enterpriseInventoryItem.create({data:{organizationId:a,catalogItemId:ngoCatalog.id,createdByUserId:user.id}});
+  const ngoBalance=await prisma.enterpriseInventoryBalance.create({data:{organizationId:a,inventoryItemId:ngoItem.id,warehouseId:ngoWarehouse.id,quantityOnHand:"10",quantityReserved:"2"}});
+  const distInput={action:"REQUEST_DISTRIBUTION",enrollmentId:distributionEnrollment.id,balanceId:ngoBalance.id,quantity:"3",idempotencyKey:randomUUID()};
+  const requestDist=(input,org=a)=>tx(t=>requestDistribution(t,org,user.id,distributionCreateSchema.parse(input)));
+  assert.equal((await tx(t=>listDistributions(t,a,user.id,distributionEnrollment.id,1,"Kit",true))).items[0].physicalFree,"8");
+  deniedReadModule="INVENTORY_LOGISTICS";await assert.rejects(requestDist(distInput),code("NGO_DISTRIBUTION_ACCESS_DENIED"));deniedReadModule=null;
+  await assert.rejects(requestDist({...distInput,quantity:"9"}),code("NEGATIVE_STOCK_FORBIDDEN"));
+  await assert.rejects(requestDist({...distInput,quantity:"1.5"}),code("INVENTORY_UNIT_QUANTITY_PRECISION"));
+  await assert.rejects(requestDist(distInput,b),code("NGO_INTERVENTION_ENROLLMENT_INVALID"));
+  const dist=await requestDist(distInput);assert.equal((await requestDist(distInput)).idempotent,true);
+  assert.equal((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:ngoBalance.id}})).quantityOnHand.toFixed(),"10");
+  const decision={action:"DECIDE_DISTRIBUTION",distributionId:dist.id,revision:1,decision:"REJECT",reason:"QA rejection"};
+  await assert.rejects(tx(t=>prepareDistributionDecision(t,a,user.id,distributionDecisionSchema.parse(decision))),code("SELF_APPROVAL_FORBIDDEN"));
+  const stockReviewer=await prisma.user.create({data:{name:"Stock reviewer",email:"ngo-stock-"+seed+"@example.test",passwordHash:"disabled-test-fixture"}});extraUsers.push(stockReviewer.id);
+  await tx(async t=>{const parsed=distributionDecisionSchema.parse(decision);await prepareDistributionDecision(t,a,stockReviewer.id,parsed);await finalizeDistributionDecision(t,a,stockReviewer.id,parsed,null);});
+  assert.equal((await tx(t=>listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false))).metrics.rejected,1);
+  assert.equal(await prisma.enterpriseStockMovement.count({where:{organizationId:a}}),0);
   await assert.rejects(tx(t=>listEnrollments(t,b,user.id,profile.id,1,"",false)),code("NGO_BENEFICIARY_NOT_FOUND"));
   await assert.rejects(tx(t=>setBeneficiaryStatus(t,a,user.id,{beneficiaryId:profile.id,revision:1,status:"INACTIVE"})),code("NGO_BENEFICIARY_ACTIVE_ENROLLMENTS"));
   await assert.rejects(prisma.enterpriseNgoBeneficiaryEnrollment.create({data:{organizationId:a,beneficiaryId:profile.id,projectId:foreign.id,createdByUserId:user.id}}),code("P2003"));
@@ -862,6 +885,13 @@ try {
     await prisma.enterpriseNgoAdmissionOffer.deleteMany({where});
     await prisma.enterpriseNgoBeneficiaryAccount.deleteMany({where});
     await prisma.enterpriseNgoProgramEnrollment.deleteMany({where});
+    await prisma.enterpriseNgoDistribution.deleteMany({where});
+    await prisma.enterpriseInventoryBalance.deleteMany({where});
+    await prisma.enterpriseInventoryItem.deleteMany({where});
+    await prisma.enterpriseCatalogItem.deleteMany({where});
+    await prisma.enterpriseUnitOfMeasure.deleteMany({where});
+    await prisma.enterpriseWarehouse.deleteMany({where});
+    await prisma.enterpriseSite.deleteMany({where});
     await prisma.enterpriseNgoFieldIntervention.deleteMany({where});
     await prisma.enterpriseNgoBeneficiaryEnrollment.deleteMany({where});
     await prisma.enterpriseNgoProjectIndicator.deleteMany({where});

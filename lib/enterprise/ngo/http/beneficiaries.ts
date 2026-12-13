@@ -9,6 +9,8 @@ import { listEnrollments,ngoEnrollmentSchema,setEnrollment } from "@/lib/enterpr
 import { admissionOfferSchema,admissionDecisionSchema,admissionPaymentReviewSchema,setAdmissionOffer,decideAdmission,reviewAdmissionPayment,orgAdmissions,admissionReceipt } from "@/lib/enterprise/ngo/admissions";
 import {fieldInterventionCreateSchema,fieldInterventionDecisionSchema,listFieldInterventions,reportFieldIntervention,reviewFieldIntervention} from "@/lib/enterprise/ngo/field-interventions";
 import {groupCreateSchema,groupStatusSchema,groupMembershipSchema,listBeneficiaryGroups,createBeneficiaryGroup,setBeneficiaryGroupStatus,listGroupMemberships,setGroupMembership} from "@/lib/enterprise/ngo/beneficiary-groups";
+import {distributionCreateSchema,distributionDecisionSchema,listDistributions,requestDistribution} from "@/lib/enterprise/ngo/distributions";
+import {decideDistribution} from "@/lib/enterprise/ngo/distribution-dispatch";
 import {notifyUsers} from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey,rateLimit } from "@/lib/rate-limit";
@@ -39,6 +41,15 @@ export async function GET(req:Request,{params}:Params){
       const groupId=url.searchParams.get("groupId")?.trim()||"";
       if(!groupId||groupId.length>191)return json({error:"INVALID_INPUT"},400);
       return json(await prisma.$transaction(tx=>listGroupMemberships(tx,organizationId,session.userId,groupId,page,search,view==="group-candidates"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
+    }
+    if(view==="distributions"||view==="distribution-stock"){
+      const enrollmentId=url.searchParams.get("enrollmentId")?.trim()||"";
+      if(!enrollmentId||enrollmentId.length>191)return json({error:"INVALID_INPUT"},400);
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-distribution-read:${session.userId}:${organizationId}`),120,60000);
+      if(!limited.ok)return json({error:"Too many requests"},429);
+      const result=await prisma.$transaction(tx=>listDistributions(tx,organizationId,session.userId,enrollmentId,page,search,view==="distribution-stock"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-distributions"}})]);
+      return json(result);
     }
     if(view==="field-interventions"){
       const enrollmentId=url.searchParams.get("enrollmentId")?.trim()||"",filter=url.searchParams.get("interventionStatus")||"";
@@ -82,7 +93,13 @@ async function mutate(req:Request,{params}:Params,changeStatus:boolean){
   const body=await req.json().catch(()=>null);
   try{
     let result;
-    if(changeStatus&&body&&typeof body==="object"&&body.action==="CREATE_BENEFICIARY_GROUP"){
+    if(changeStatus&&body&&typeof body==="object"&&body.action==="REQUEST_DISTRIBUTION"){
+      const parsed=distributionCreateSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>requestDistribution(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(changeStatus&&body&&typeof body==="object"&&body.action==="DECIDE_DISTRIBUTION"){
+      const parsed=distributionDecisionSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
+      result=await prisma.$transaction(tx=>decideDistribution(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(changeStatus&&body&&typeof body==="object"&&body.action==="CREATE_BENEFICIARY_GROUP"){
       const parsed=groupCreateSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BENEFICIARY_INPUT_INVALID",req);
       result=await prisma.$transaction(tx=>createBeneficiaryGroup(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     }else if(changeStatus&&body&&typeof body==="object"&&body.action==="SET_BENEFICIARY_GROUP_STATUS"){

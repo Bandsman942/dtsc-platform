@@ -1,4 +1,5 @@
 model EnterpriseInventoryItem {
+  ngoDistributions EnterpriseNgoDistribution[]
   id                 String                          @id @default(cuid())
   organizationId     String
   catalogItemId      String
@@ -30,6 +31,7 @@ model EnterpriseInventoryItem {
 }
 
 model EnterpriseStockLot {
+  ngoDistributions EnterpriseNgoDistribution[]
   id                String                       @id @default(cuid())
   organizationId    String
   inventoryItemId   String
@@ -90,6 +92,7 @@ model EnterpriseInventoryBalance {
 }
 
 model EnterpriseStockMovement {
+  ngoDistribution EnterpriseNgoDistribution?
   id                  String                     @id @default(cuid())
   organizationId      String
   inventoryItemId     String
@@ -489,4 +492,36 @@ model EnterpriseInventoryReturnRecoveryAssessment {
   @@unique([organizationId,recoveryAccountingEventId],map:"inv_recovery_event_key")
   @@unique([organizationId,recoveryJournalEntryId],map:"inv_recovery_journal_key")
   @@index([organizationId,custodyId,status],map:"inv_recovery_custody_status_idx")
+}
+
+model EnterpriseNgoDistribution {
+  id String @id @default(cuid())
+  organizationId String
+  enrollmentId String
+  inventoryItemId String
+  warehouseId String
+  storageLocationId String?
+  stockLotId String?
+  stockMovementId String?
+  unitOfMeasureId String
+  balanceId String
+  quantity Decimal @db.Decimal(21,6)
+  status String @default("REQUESTED")
+  reference String
+  idempotencyKey String
+  revision Int @default(1)
+  createdByUserId String
+  decidedByUserId String?
+  decisionReason String?
+  createdAt DateTime @default(now())
+  decidedAt DateTime?
+  updatedAt DateTime @updatedAt
+  enrollment EnterpriseNgoBeneficiaryEnrollment @relation(fields:[organizationId,enrollmentId],references:[organizationId,id],onDelete:Restrict,map:"NgoDistribution_enrollment_fkey")
+  inventoryItem EnterpriseInventoryItem @relation(fields:[organizationId,inventoryItemId],references:[organizationId,id],onDelete:Restrict,map:"NgoDistribution_item_fkey")
+  warehouse EnterpriseWarehouse @relation(fields:[organizationId,warehouseId],references:[organizationId,id],onDelete:Restrict,map:"NgoDistribution_warehouse_fkey")
+  stockLot EnterpriseStockLot? @relation(fields:[organizationId,stockLotId],references:[organizationId,id],onDelete:Restrict,map:"NgoDistribution_lot_fkey")
+  stockMovement EnterpriseStockMovement? @relation(fields:[organizationId,stockMovementId],references:[organizationId,id],onDelete:Restrict,map:"NgoDistribution_movement_fkey")
+  @@unique([organizationId,stockMovementId],map:"NgoDistribution_movement_key")
+  @@unique([organizationId,idempotencyKey],map:"NgoDistribution_idempotency_key")
+  @@index([organizationId,enrollmentId,createdAt],map:"NgoDistribution_enrollment_idx")
 }
