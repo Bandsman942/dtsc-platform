@@ -54,6 +54,7 @@ const {applyStockMovementTx}=load("@/lib/enterprise/inventory/service");
 const {ensureDefaultSystemAccountingBaselineTx,adoptDraftChartTemplate,applyDraftChartTemplate}=load("@/lib/enterprise/accounting/chart-template-application-service");
 const {resolveEnterpriseFinanceReadiness}=load("@/lib/enterprise/accounting/finance-readiness-service");
 const {assertFinanceReady}=load("@/lib/enterprise/accounting/configuration-service");
+const {getSycebnlLedgerReview}=load("@/lib/enterprise/accounting/sycebnl-ledger-review");
 const {getRegulatoryStatementSupport,generateRegulatoryStatement}=load("@/lib/enterprise/accounting/regulatory-statements-service");
 const {listSectorChartTemplates}=load("@/lib/enterprise/accounting/chart-template-registry");
 const {simulateSycebnlGuide}=load("@/lib/enterprise/accounting/sycebnl-guide-simulation");
@@ -1268,6 +1269,28 @@ try {
   assert.equal((await getRegulatoryStatementSupport(a)).reasonCode,"NGO_ACCOUNTING_FRAMEWORK_REQUIRED");
   await assert.rejects(generateRegulatoryStatement(b,{statementType:"BALANCE_SHEET",periodStart:new Date("2026-01-01"),periodEnd:new Date("2026-12-31")}),code("NGO_ACCOUNTING_FRAMEWORK_REQUIRED"));
   assert.equal((await prisma.enterpriseChartOfAccounts.findUniqueOrThrow({where:{id:historical.id}})).revision,historical.revision);
+  // Exercise real posted ledger data in a transaction that is always rolled back.
+  const rollback=new Error("ROLLBACK_LEDGER_REVIEW_FIXTURE");
+  await assert.rejects(tx(async t=>{
+   const fy=await t.enterpriseFiscalYear.create({data:{organizationId:a,code:"REVIEW-"+seed,startDate:new Date("2026-01-01"),endDate:new Date("2026-12-31"),createdByUserId:user.id}});
+   const fp=await t.enterpriseFiscalPeriod.create({data:{organizationId:a,fiscalYearId:fy.id,code:"REVIEW-"+seed,startDate:fy.startDate,endDate:fy.endDate,createdByUserId:user.id}});
+   const journal=await t.enterpriseJournal.create({data:{organizationId:a,code:"REVIEW-"+seed,nameFr:"Revue",nameEn:"Review",journalType:"GENERAL",createdByUserId:user.id}});
+   const counterpart=await t.enterpriseLedgerAccount.create({data:{organizationId:a,chartId:chart.id,code:"701",nameFr:"Historique",nameEn:"Historical",accountType:"REVENUE"}});
+   const add=async(number,date,currency,amount,status)=>t.enterpriseJournalEntry.create({data:{organizationId:a,journalId:journal.id,fiscalPeriodId:fp.id,number:"REVIEW-"+seed+"-"+number,accountingDate:new Date(date),description:"Fixture",functionalCurrencyCode:currency,status,totalDebit:amount,totalCredit:amount,preparedByUserId:user.id,lines:{create:[{organizationId:a,ledgerAccountId:ledger.id,debit:amount,credit:0,functionalAmount:amount},{organizationId:a,ledgerAccountId:counterpart.id,debit:0,credit:amount,functionalAmount:amount}]}}});
+   await add("1","2026-01-01","USD","10","POSTED");
+   await add("2","2026-02-01","USD","20","REVERSED");
+   await add("3","2026-02-02","CDF","50","POSTED");
+   await add("4","2026-02-02","USD","99","DRAFT");
+   const review=await getSycebnlLedgerReview(t,a,"2026-02-01","2026-02-28");
+   assert.equal(review.postable,false);assert.equal(review.regulatory,false);assert.equal(review.rows.length,4);
+   const bankUsd=review.rows.find(row=>row.accountId===ledger.id&&row.currency==="USD");
+   assert.equal(bankUsd.opening,"10.000000");assert.equal(bankUsd.debit,"20.000000");assert.equal(bankUsd.closing,"30.000000");assert.equal(bankUsd.candidate,null);
+   assert.equal(review.rows.find(row=>row.code==="701").mappingStatus,"REVIEW_REQUIRED");
+   assert.ok(review.totals.every(row=>row.balancedMovements));
+   assert.equal((await getSycebnlLedgerReview(t,b,"2026-02-01","2026-02-28")).rows.length,0);
+   await assert.rejects(getSycebnlLedgerReview(t,a,"2026-02-30","2026-03-01"),code("FINANCE_DATE_RANGE_INVALID"));
+   throw rollback;
+  }),error=>error===rollback);
   for(const organizationId of tenants) {
     assert.equal(await prisma.enterpriseFundingOperation.count({where:{organizationId}}),0);
     assert.equal(await prisma.enterpriseTreasuryTransaction.count({where:{organizationId}}),0);

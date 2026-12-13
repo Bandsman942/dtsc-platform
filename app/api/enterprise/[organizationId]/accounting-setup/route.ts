@@ -17,6 +17,8 @@ import { COUNTRY_ACCOUNTING_OVERLAYS } from "@/lib/enterprise/accounting/country
 import { accountingTemplateProductionReadiness, applySafeChartTemplateUpgrade, previewChartTemplateUpgrade, previewSyscohadaMerchandisePolicy } from "@/lib/enterprise/accounting/chart-version-migration-service";
 import { getRegulatoryStatementSupport } from "@/lib/enterprise/accounting/regulatory-statements-service";
 import { prisma } from "@/lib/prisma";
+import {getSycebnlLedgerReview} from "@/lib/enterprise/accounting/sycebnl-ledger-review";
+import {EnterpriseAccountingError} from "@/lib/enterprise/accounting/errors";
 
 type Params = { params: Promise<{ organizationId: string }> };
 
@@ -27,6 +29,12 @@ export async function GET(req: Request, { params }: Params) {
   if (!auth.ok) return auth.response;
   try {
     const url = new URL(req.url);
+    if(url.searchParams.get("sycebnlLedgerReview")==="1"){
+      if(!auth.access.canManage)throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",403);
+      const result=await prisma.$transaction(tx=>getSycebnlLedgerReview(tx,organizationId,url.searchParams.get("dateFrom")??"",url.searchParams.get("dateTo")??""));
+      await writeApiLog({request:req,statusCode:200,userId:auth.session.userId,startedAt,metadata:{organizationId,domain:"accounting-setup",action:"sycebnl-ledger-review",rowCount:result.rows.length}});
+      return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
+    }
     const chartId = url.searchParams.get("chartId");
     const policyJournalId=url.searchParams.get("syscohadaJournalId");
     const policyCatalogItemId=url.searchParams.get("merchandiseCatalogItemId");

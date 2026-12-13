@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {SycebnlLedgerReviewPanel} from "@/components/enterprise/professional/sycebnl-ledger-review-panel";
 import {SycebnlReferencePanel} from "@/components/enterprise/professional/sycebnl-reference-panel";
 import {SycebnlSimulationPanel} from "@/components/enterprise/professional/sycebnl-simulation-panel";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -165,6 +166,7 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
         ) : null}
         {payload?.sectorAccountingGuidance?<SycebnlReferencePanel key={organizationId+":reference"} locale={en?"en":"fr"}/>:null}
         {payload?.sectorAccountingGuidance?<SycebnlSimulationPanel key={organizationId} locale={en?"en":"fr"}/>:null}
+        {payload?.sectorAccountingGuidance&&canManage?<SycebnlLedgerReviewPanel key={organizationId+":ledger-review"} organizationId={organizationId} locale={en?"en":"fr"}/>:null}
         <div className="mb-4 flex min-w-0 justify-end">
           <ContextualUserGuide guide={getAccountingOnboardingGuide(financeLocale)} compact />
         </div>
