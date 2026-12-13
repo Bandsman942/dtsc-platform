@@ -362,12 +362,32 @@ try {
   await assert.rejects(dispatch(delivery.id),code("REVISION_CONFLICT"));
   assert.equal(await prisma.enterpriseStockMovement.count({where:{organizationId:a}}),1);
   assert.equal((await tx(t=>listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false))).metrics.distributed,1);
-  const competition=await Promise.all([requestDist({...distInput,quantity:"4",idempotencyKey:randomUUID()}),requestDist({...distInput,quantity:"4",idempotencyKey:randomUUID()})]);
+  // Requests deliberately do not reserve stock. Create them sequentially:
+  // SERIALIZABLE predicate contention at insertion is not the dispatch race.
+  const competition=[await requestDist({...distInput,quantity:"4",idempotencyKey:randomUUID()}),await requestDist({...distInput,quantity:"4",idempotencyKey:randomUUID()})];
   const stockRace=await Promise.allSettled(competition.map(row=>dispatch(row.id)));
   assert.equal(stockRace.filter(row=>row.status==="fulfilled").length,1);
   assert.ok(["P2034","NEGATIVE_STOCK_FORBIDDEN","INVENTORY_BALANCE_CONFLICT"].includes(stockRace.find(row=>row.status==="rejected").reason?.code));
   assert.equal((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:ngoBalance.id}})).quantityOnHand.toFixed(),"3");
   assert.equal(await prisma.enterpriseStockMovement.count({where:{organizationId:a}}),2);
+  const localDay=await tx(t=>resolveEnterpriseBusinessDate(t,a));
+  const report=await tx(t=>getProjectOutputSummary(t,a,user.id,pa.id,{periodStart:localDay,periodEnd:localDay}));
+  assert.deepEqual(report.distributions,{confirmed:2,inconsistent:0,distinctProfiles:1});
+  assert.ok(projectOutputCsv(report,"fr").includes('"Distributions concordantes";"2"'));
+  assert.ok(!projectOutputCsv(report,"fr").includes(distributionEnrollment.id));
+  const foreignReport=await tx(t=>getProjectOutputSummary(t,a,user.id,pb.id));
+  assert.deepEqual(foreignReport.distributions,{confirmed:0,inconsistent:0,distinctProfiles:0});
+  deniedReadModule="INVENTORY_LOGISTICS";
+  assert.equal((await tx(t=>getProjectOutputSummary(t,a,user.id,pa.id))).distributions,null);
+  deniedReadModule=null;
+  const futureReport=await tx(t=>getProjectOutputSummary(t,a,user.id,pa.id,{periodStart:"9999-01-01",periodEnd:"9999-01-02"}));
+  assert.deepEqual(futureReport.distributions,{confirmed:0,inconsistent:0,distinctProfiles:0});
+  // Corrupted historical provenance must not inflate the delivery report.
+  await prisma.enterpriseStockMovement.update({where:{id:delivered.stockMovementId},data:{quantity:"2"}});
+  try{
+    const inconsistent=(await tx(t=>getProjectOutputSummary(t,a,user.id,pa.id))).distributions;
+    assert.deepEqual(inconsistent,{confirmed:1,inconsistent:1,distinctProfiles:1});
+  }finally{await prisma.enterpriseStockMovement.update({where:{id:delivered.stockMovementId},data:{quantity:"3"}});}
   }
   await assert.rejects(tx(t=>listEnrollments(t,b,user.id,profile.id,1,"",false)),code("NGO_BENEFICIARY_NOT_FOUND"));
   await assert.rejects(tx(t=>setBeneficiaryStatus(t,a,user.id,{beneficiaryId:profile.id,revision:1,status:"INACTIVE"})),code("NGO_BENEFICIARY_ACTIVE_ENROLLMENTS"));
