@@ -44,3 +44,6 @@ Pages 87–91 : 202 libellés candidats supplémentaires, 885/1134 renseignés, 
 
 ## Tranche 145A — charges ordinaires, pages 94–96
 130 libellés candidats supplémentaires; 1015/1134 renseignés, 119 manquants. Révision 6, manifeste et QA synchronisés. Les pages 97–99 et les anomalies de nomenclature restent à rapprocher. Aucun posting, migration ou autorisation de publication. CI à qualifier.
+
+## Tranche 145B — charges ordinaires, pages 97–99
+117 libellés candidats supplémentaires; 1132/1134 renseignés, 2 manquants. Révision 7, manifeste et QA synchronisés. Corrections des codes candidats selon les pages imprimées : 6417→6416, 666→665, 6743→6744, 6744→6745. Classe 6 renseignée pour les lignes recensées; exhaustivité non certifiée. Aucun posting, migration ou autorisation de publication. CI à qualifier.

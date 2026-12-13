@@ -4260,12 +4260,12 @@
     {
       "code": "6385",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Charges de copropriété"
     },
     {
       "code": "6388",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Charges externes diverses"
     },
     {
       "code": "64",
@@ -4275,112 +4275,112 @@
     {
       "code": "641",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Impôts et taxes directs"
     },
     {
       "code": "6411",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Impôts fonciers et taxes annexes"
     },
     {
       "code": "6412",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Licences et taxes annexes"
     },
     {
       "code": "6413",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Taxes sur appointements et salaires"
     },
     {
       "code": "6414",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Taxes d’apprentissage"
     },
     {
       "code": "6415",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Formation professionnelle continue"
     },
     {
-      "code": "6417",
+      "code": "6416",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Patente ou contribution économique locale"
     },
     {
       "code": "6418",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Autres impôts et taxes directs"
     },
     {
       "code": "645",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Impôts et taxes indirects"
     },
     {
       "code": "646",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Droits d’enregistrement"
     },
     {
       "code": "6461",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Droits de mutation"
     },
     {
       "code": "6462",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Droits de timbre"
     },
     {
       "code": "6464",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Vignettes"
     },
     {
       "code": "6468",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Autres droits d’enregistrement"
     },
     {
       "code": "647",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Pénalités, amendes fiscales"
     },
     {
       "code": "6471",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Pénalités d’assiette, impôts directs"
     },
     {
       "code": "6472",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Pénalités d’assiette, impôts indirects"
     },
     {
       "code": "6473",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Pénalités de recouvrement, impôts directs"
     },
     {
       "code": "6474",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Pénalités de recouvrement, impôts indirects"
     },
     {
       "code": "6478",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Autres pénalités et amendes fiscales"
     },
     {
       "code": "648",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Autres impôts et taxes"
     },
     {
       "code": "649",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Dégrèvements et annulations des impôts et taxes"
     },
     {
       "code": "65",
@@ -4390,27 +4390,27 @@
     {
       "code": "651",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Pertes sur créances adhérents clients, et autres débiteurs"
     },
     {
       "code": "6511",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Clients-usagers"
     },
     {
       "code": "6512",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Adhérents"
     },
     {
       "code": "6515",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Autres débiteurs"
     },
     {
       "code": "652",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Subventions accordées par l’entité"
     },
     {
       "code": "654",
@@ -4430,37 +4430,37 @@
     {
       "code": "657",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Pénalités et amendes pénales"
     },
     {
       "code": "658",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Charges diverses"
     },
     {
       "code": "659",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Charges pour dépréciations et provisions pour risques à court terme d’exploitation"
     },
     {
       "code": "6591",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Provisions sur risques à court terme"
     },
     {
       "code": "6593",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Charges pour dépréciations sur stocks"
     },
     {
       "code": "6594",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Charges pour dépréciations sur créances"
     },
     {
       "code": "6598",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Autres charges pour dépréciations et provisions pour risques à court terme"
     },
     {
       "code": "66",
@@ -4470,207 +4470,207 @@
     {
       "code": "661",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Rémunérations directes versées au personnel national"
     },
     {
       "code": "6611",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Appointements salaires et commissions"
     },
     {
       "code": "6612",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Primes et gratifications"
     },
     {
       "code": "6613",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Congés payés"
     },
     {
       "code": "6614",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Indemnités de préavis et de licenciement"
     },
     {
       "code": "6615",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Indemnités de maladie versées aux travailleurs"
     },
     {
       "code": "6616",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Supplément familial"
     },
     {
       "code": "6617",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Avantages en nature"
     },
     {
       "code": "6618",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Autres rémunérations directes"
     },
     {
       "code": "662",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Rémunérations directes versées au personnel non national"
     },
     {
       "code": "6621",
       "pdfPage": 97,
-      "labelFr": null
+      "labelFr": "Appointements salaires et commissions"
     },
     {
       "code": "6622",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Primes et gratifications"
     },
     {
       "code": "6623",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Congés payés"
     },
     {
       "code": "6624",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Indemnités de préavis et de licenciement"
     },
     {
       "code": "6625",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Indemnités de maladie versées aux travailleurs"
     },
     {
       "code": "6626",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Supplément familial"
     },
     {
       "code": "6627",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Avantages en nature"
     },
     {
       "code": "6628",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Autres rémunérations directes"
     },
     {
       "code": "663",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Indemnités forfaitaires versées au personnel"
     },
     {
       "code": "6631",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Indemnités de logement"
     },
     {
       "code": "6632",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Indemnités de représentation"
     },
     {
       "code": "6633",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Indemnités d’expatriation"
     },
     {
       "code": "6634",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Indemnités de transport"
     },
     {
       "code": "6638",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Autres indemnités et avantages divers"
     },
     {
       "code": "664",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Charges sociales"
     },
     {
       "code": "6641",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Charges sociales sur rémunération du personnel national"
     },
     {
       "code": "6642",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Charges sociales sur rémunération du personnel non national"
     },
     {
-      "code": "666",
+      "code": "665",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Habillement et équipement du personnel"
     },
     {
       "code": "667",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Rémunération transférée de personnel extérieur"
     },
     {
       "code": "6671",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Personnel intérimaire"
     },
     {
       "code": "6672",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Personnel détaché ou prêté à l’entité"
     },
     {
       "code": "668",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Autres charges sociales"
     },
     {
       "code": "6681",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Versements aux syndicats et assimilés"
     },
     {
       "code": "6682",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Versements aux comités d’hygiène et de sécurité"
     },
     {
       "code": "6683",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Versements et contributions aux autres œuvres sociales"
     },
     {
       "code": "6684",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Médecine du travail et pharmacie"
     },
     {
       "code": "6685",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Assurances et organismes de santé"
     },
     {
       "code": "6686",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Assurances retraite et fonds de pensions"
     },
     {
       "code": "6687",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Majorations et pénalités sociales"
     },
     {
       "code": "6688",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Charges sociales diverses"
     },
     {
       "code": "669",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Dégrèvements et annulations des charges sociales"
     },
     {
       "code": "67",
@@ -4680,132 +4680,132 @@
     {
       "code": "671",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Intérêts des emprunts"
     },
     {
       "code": "6711",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Emprunts obligataires"
     },
     {
       "code": "6712",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Emprunts auprès des établissements de crédit"
     },
     {
       "code": "6713",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Primes de remboursement des obligations"
     },
     {
       "code": "672",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Intérêts dans loyers de location-acquisition"
     },
     {
       "code": "6721",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Intérêts dans loyers de location-acquisition/crédit-bail immobilier"
     },
     {
       "code": "6722",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Intérêts dans loyers de location-acquisition/crédit-bail mobilier"
     },
     {
       "code": "6723",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Intérêts dans loyers de location-acquisition/location-vente"
     },
     {
       "code": "6724",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Intérêts dans loyers des autres locations-acquisition"
     },
     {
       "code": "673",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Escomptes accordés"
     },
     {
       "code": "674",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Autres intérêts"
     },
     {
       "code": "6741",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Avances reçues et dépôts créditeurs"
     },
     {
       "code": "6742",
       "pdfPage": 98,
-      "labelFr": null
-    },
-    {
-      "code": "6743",
-      "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Comptes courants bloqués"
     },
     {
       "code": "6744",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Intérêts sur dettes commerciales"
+    },
+    {
+      "code": "6745",
+      "pdfPage": 98,
+      "labelFr": "Intérêts bancaires et sur opérations de financement (escompte…)"
     },
     {
       "code": "6748",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Intérêts sur dettes diverses"
     },
     {
       "code": "676",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Pertes de change financières"
     },
     {
       "code": "677",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Pertes sur titres de placement"
     },
     {
       "code": "6771",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Pertes sur cessions de titres de placement"
     },
     {
       "code": "678",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "Pertes et charges sur risques financiers"
     },
     {
       "code": "6781",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "sur rentes viagères"
     },
     {
       "code": "6782",
       "pdfPage": 98,
-      "labelFr": null
+      "labelFr": "sur opérations financières"
     },
     {
       "code": "679",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Charges pour dépréciations et provisions pour risques à court terme financières"
     },
     {
       "code": "6791",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "sur risques financiers"
     },
     {
       "code": "6795",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "sur titres de placement"
     },
     {
       "code": "6798",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Autres charges pour dépréciations et provisions pour risques à court terme financières"
     },
     {
       "code": "68",
@@ -4815,22 +4815,22 @@
     {
       "code": "680",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux amortissements d’usufruit temporaire"
     },
     {
       "code": "681",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux amortissements d’exploitation"
     },
     {
       "code": "6812",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux amortissements des immobilisations incorporelles"
     },
     {
       "code": "6813",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux amortissements des immobilisations corporelles"
     },
     {
       "code": "69",
@@ -4840,52 +4840,52 @@
     {
       "code": "691",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux provisions et aux dépréciations d’exploitation"
     },
     {
       "code": "6911",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux provisions pour risques et charges"
     },
     {
       "code": "6913",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux dépréciations des immobilisations incorporelles"
     },
     {
       "code": "6914",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux dépréciations des immobilisations corporelles"
     },
     {
       "code": "695",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux dépréciations d’immobilisations destinées à la vente provenant des dons et legs non encore reçues et d’usufruit temporaire"
     },
     {
       "code": "6951",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux dépréciations d’usufruit temporaire"
     },
     {
       "code": "6952",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux dépréciations d’immobilisations destinées à la vente provenant des dons et legs non encore reçus"
     },
     {
       "code": "697",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux provisions et aux dépréciations financières"
     },
     {
       "code": "6971",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux provisions pour risques et charges"
     },
     {
       "code": "6972",
       "pdfPage": 99,
-      "labelFr": null
+      "labelFr": "Dotations aux dépréciations des immobilisations financières"
     },
     {
       "code": "70",
@@ -5683,7 +5683,7 @@
       "labelFr": "Comptes de liaisons internes"
     }
   ],
-  "transcriptionRevision": 6,
+  "transcriptionRevision": 7,
   "sourceAnomalies": [
     {
       "pdfPage": 104,
