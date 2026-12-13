@@ -24,7 +24,7 @@ const load = workflowTestLoader({
   "@/lib/enterprise/accounting/inventory-transfer-service": {},
 
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async ({ moduleCode }) => {
-    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS","MEETINGS","FINANCE_RECEIVABLES","FINANCE_PAYABLES","FINANCE_PAYMENTS"].includes(moduleCode));
+    assert.ok(["CONTRACTS","PROJECTS_SERVICES","FINANCE_BUDGETS","CRM_CUSTOMERS","ADMIN_DASHBOARD","FINANCE_BANK","COLLABORATORS_POSITIONS","INVENTORY_LOGISTICS","MEETINGS","FINANCE_RECEIVABLES","FINANCE_PAYABLES","FINANCE_PAYMENTS","SITES_WAREHOUSES","SUPPLIERS_PURCHASES"].includes(moduleCode));
     return { canRead: read && moduleCode !== deniedReadModule, canManage: manage && (moduleCode !== "FINANCE_BUDGETS" || financeManage), canWrite: manage };
   }},
   // Only the unused session membership helper is substituted; the canonical
@@ -1291,7 +1291,7 @@ try {
   // settlement lifecycle. Synthetic subledger fixtures, not actual cash posting.
   const settlementLine=await prisma.enterpriseBudgetLine.create({data:{organizationId:a,budgetId:budget.id,name:"Settlement closure",projectId:terminalProject.id,plannedAmount:"100"}});
   const settlementSupplier=await prisma.enterpriseSupplier.create({data:{organizationId:a,legalName:"Closure supplier "+seed,normalizedName:"closure supplier "+seed,createdByUserId:user.id}});
-  const settlementPurchase=await prisma.enterprisePurchase.create({data:{organizationId:a,reference:"CLOSE-PUR-"+seed,title:"Closure purchase",budgetLineId:settlementLine.id,supplierId:settlementSupplier.id,requestedByUserId:user.id,createdByUserId:user.id}});
+  const settlementPurchase=await prisma.enterprisePurchase.create({data:{organizationId:a,reference:"CLOSE-PUR-"+seed,title:"Closure purchase",status:"CLOSED",budgetLineId:settlementLine.id,supplierId:settlementSupplier.id,requestedByUserId:user.id,createdByUserId:user.id}});
   const settlementInvoice=await prisma.enterpriseSupplierInvoice.create({data:{organizationId:a,number:"CLOSE-AP-"+seed,supplierId:settlementSupplier.id,purchaseId:settlementPurchase.id,status:"POSTED",invoiceDate:new Date("2027-01-10"),currencyCode:"USD",subtotal:"12",grandTotal:"12",outstandingAmount:"12",createdByUserId:user.id}});
   assert.equal((await projectChecks()).outstandingReview.payableIntegrityIssues,1);
   assert.equal((await readiness()).outstandingReview.payableIntegrityIssues,1);
@@ -1340,6 +1340,40 @@ try {
    await prisma.enterprisePurchase.delete({where:{id:settlementPurchase.id}});
    await prisma.enterpriseSupplier.delete({where:{id:settlementSupplier.id}});
    await prisma.enterpriseBudgetLine.delete({where:{id:settlementLine.id}});
+  }
+  // Pending financial dossiers must be resolved before final closure, even without a subledger or commitment.
+  const pendingLine=await prisma.enterpriseBudgetLine.create({data:{organizationId:a,budgetId:budget.id,name:"Pending closure records",projectId:terminalProject.id,plannedAmount:"50"}});
+  const pendingSupplier=await prisma.enterpriseSupplier.create({data:{organizationId:a,legalName:"Pending supplier "+seed,normalizedName:"pending supplier "+seed,createdByUserId:user.id}});
+  const pendingPurchase=await prisma.enterprisePurchase.create({data:{organizationId:a,reference:"PEND-PUR-"+seed,title:"Pending purchase",status:"ORDERED",archivedAt:new Date(),budgetLineId:pendingLine.id,supplierId:pendingSupplier.id,requestedByUserId:user.id,createdByUserId:user.id}});
+  const pendingExpense=await prisma.enterpriseExpense.create({data:{organizationId:a,reference:"PEND-EXP-"+seed,title:"Pending expense",status:"PENDING_APPROVAL",expenseDate:new Date("2027-01-10"),currency:"USD",amount:"5",budgetLineId:pendingLine.id,requestedByUserId:user.id,createdByUserId:user.id}});
+  const pendingSale=await prisma.enterpriseSalesInvoice.create({data:{organizationId:a,number:"PEND-AR-"+seed,businessPartyId:memberParty.id,projectId:terminalProject.id,status:"APPROVED",invoiceDate:new Date("2027-01-10"),currencyCode:"USD",subtotal:"5",grandTotal:"5",outstandingAmount:"5",createdByUserId:user.id}});
+  const pendingBill=await prisma.enterpriseSupplierInvoice.create({data:{organizationId:a,number:"PEND-AP-"+seed,supplierId:pendingSupplier.id,purchaseId:pendingPurchase.id,status:"PENDING_REVIEW",invoiceDate:new Date("2027-01-10"),currencyCode:"USD",subtotal:"5",grandTotal:"5",outstandingAmount:"5",createdByUserId:user.id}});
+  try{
+   const pending=(await projectChecks()).outstandingReview;
+   assert.equal(pending.pendingPurchases,1);assert.equal(pending.pendingExpenses,1);assert.equal(pending.pendingSalesInvoices,1);assert.equal(pending.pendingSupplierInvoices,1);
+   assert.equal(pending.clear,false);
+   await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_OUTSTANDING_CLOSURE_REQUIRED"));
+   await assert.rejects(closeProgram(),code("NGO_PROGRAM_OUTSTANDING_CLOSURE_REQUIRED"));
+   for(const [module,field] of [["SUPPLIERS_PURCHASES","pendingPurchases"],["FINANCE_BUDGETS","pendingExpenses"],["FINANCE_RECEIVABLES","pendingSalesInvoices"],["FINANCE_PAYABLES","pendingSupplierInvoices"]]){
+    deniedReadModule=module;try{assert.equal((await projectChecks()).outstandingReview[field],null);assert.equal((await readiness()).outstandingReview[field],null);await assert.rejects(closeProgram(),code("NGO_PROGRAM_OUTSTANDING_CLOSURE_REQUIRED"));}finally{deniedReadModule=null;}
+   }
+   await prisma.enterprisePurchase.update({where:{id:pendingPurchase.id},data:{status:"CLOSED"}});
+   await prisma.enterpriseExpense.update({where:{id:pendingExpense.id},data:{status:"REJECTED"}});
+   await prisma.enterpriseSalesInvoice.update({where:{id:pendingSale.id},data:{status:"REJECTED"}});
+   await prisma.enterpriseSupplierInvoice.update({where:{id:pendingBill.id},data:{status:"CANCELLED"}});
+   assert.equal((await readiness()).outstandingReview.clear,true);
+   // Explicitly archived drafts carry no unfinished operational obligation.
+   await prisma.enterprisePurchase.update({where:{id:pendingPurchase.id},data:{status:"DRAFT"}});
+   assert.equal((await readiness()).outstandingReview.pendingPurchases,0);
+   await prisma.enterprisePurchase.update({where:{id:pendingPurchase.id},data:{archivedAt:null}});
+   assert.equal((await readiness()).outstandingReview.pendingPurchases,1);
+  }finally{
+   await prisma.enterpriseSupplierInvoice.delete({where:{id:pendingBill.id}});
+   await prisma.enterpriseSalesInvoice.delete({where:{id:pendingSale.id}});
+   await prisma.enterpriseExpense.delete({where:{id:pendingExpense.id}});
+   await prisma.enterprisePurchase.delete({where:{id:pendingPurchase.id}});
+   await prisma.enterpriseSupplier.delete({where:{id:pendingSupplier.id}});
+   await prisma.enterpriseBudgetLine.delete({where:{id:pendingLine.id}});
   }
   const closedProject=await projectDecision("CLOSE");
   assert.equal(closedProject.status,"CLOSED");assert.equal(closedProject.revision,terminalProject.revision+1);
