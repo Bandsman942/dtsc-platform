@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (candidat zones)
+
+- Zones d'intervention multi-sites, registre versionné, portefeuille opérationnel des projets, risques, incidents, jalons, livrables, droits et QA. Recette requise.
+
 ## 2026-12-13 — ONG/ASBL #1273 (candidat restitution)
 
 - Demandes et décisions indépendantes de restitution, plafonds documentaires, preuve bancaire unique et réouverture auditée, API/UI FR/EN et QA. Aucune exécution financière automatique.

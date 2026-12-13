@@ -162,6 +162,46 @@ try {
   const pa = await prisma.enterpriseProject.create({data:{...projectData,organizationId:a,currency:"USD"}});
   const pb = await prisma.enterpriseProject.create({data:{...projectData,organizationId:a,reference:"PRJ2-"+seed,currency:"USD"}});
   const foreign = await prisma.enterpriseProject.create({data:{...projectData,organizationId:b,programId:null}});
+  const {ngoProjectZoneSchema,listNgoProjectZones,setNgoProjectZone,listNgoProgramPortfolio}=load("@/lib/enterprise/ngo/project-zones");
+  await assert.rejects(tx(async t=>{
+    const site=await t.enterpriseSite.create({data:{organizationId:a,code:"ZONE-"+seed,name:"Fixture intervention zone",siteType:"OFFICE",createdByUserId:user.id}});
+    const primary=await t.enterpriseSite.create({data:{organizationId:a,code:"PRIMARY-"+seed,name:"Fixture primary zone",siteType:"OFFICE",createdByUserId:user.id}});
+    const external=await t.enterpriseSite.create({data:{organizationId:b,code:"EXTERNAL-"+seed,name:"Foreign site",siteType:"OFFICE",createdByUserId:user.id}});
+    await t.enterpriseProject.update({where:{id:pa.id},data:{siteId:primary.id}});
+    const input={action:"SET_NGO_PROJECT_ZONE",siteId:site.id,revision:0,status:"ACTIVE",reason:"Fixture zone assignment"};
+    const set=(v=input,org=a,projectId=pa.id)=>setNgoProjectZone(t,org,user.id,projectId,ngoProjectZoneSchema.parse(v));
+    await assert.rejects(set({...input,siteId:external.id}),code("NGO_PROJECT_ZONE_INVALID"));
+    await assert.rejects(set({...input,siteId:primary.id}),code("NGO_PROJECT_ZONE_INVALID"));
+    await assert.rejects(set(input,b,pa.id),code("PROJECT_NOT_FOUND"));
+    deniedReadModule="SITES_WAREHOUSES";try{await assert.rejects(set(),code("NGO_PROJECT_ZONE_ACCESS_DENIED"));}finally{deniedReadModule=null;}
+    manage=false;try{await assert.rejects(set(),code("NGO_PROGRAM_ACCESS_DENIED"));}finally{manage=true;}
+    const created=await set();
+    assert.equal(created.revision,1);
+    await assert.rejects(set(),code("REVISION_CONFLICT"));
+    const list=()=>listNgoProjectZones(t,a,user.id,pa.id,1,"","",false);
+    assert.equal((await list()).primary.id,primary.id);
+    assert.equal((await list()).items[0].site.id,site.id);
+    assert.ok(!(await listNgoProjectZones(t,a,user.id,pa.id,1,"","",true)).items.some(x=>[primary.id,external.id,site.id].includes(x.id)));
+    await t.enterpriseProjectRisk.create({data:{organizationId:a,projectId:pa.id,reference:"ZONE-RISK",title:"Fixture risk",description:"Fixture",createdByUserId:user.id}});
+    await t.enterpriseProjectDeliverable.create({data:{organizationId:a,projectId:pa.id,reference:"ZONE-DEL",name:"Fixture deliverable",createdByUserId:user.id}});
+    await t.enterpriseProjectMilestone.create({data:{organizationId:a,projectId:pa.id,reference:"ZONE-MILESTONE",name:"Fixture milestone",createdByUserId:user.id}});
+    await t.enterpriseProjectIssue.create({data:{organizationId:a,projectId:pa.id,reference:"ZONE-ISSUE",title:"Fixture issue",description:"Fixture",createdByUserId:user.id}});
+    const portfolio=()=>listNgoProgramPortfolio(t,a,user.id,program.id,1,"","ALL");
+    const row=(await portfolio()).items.find(x=>x.id===pa.id);
+    assert.equal(row.zones.length,2);
+    assert.deepEqual(row.controls,{openRisks:1,openIssues:1,incompleteMilestones:1,incompleteDeliverables:1});
+    deniedReadModule="SITES_WAREHOUSES";try{assert.equal((await portfolio()).items.find(x=>x.id===pa.id).zones,null);await assert.rejects(list(),code("NGO_PROJECT_ZONE_ACCESS_DENIED"));}finally{deniedReadModule=null;}
+    await assert.rejects(listNgoProgramPortfolio(t,b,user.id,program.id,1,"","ALL"),code("NGO_PROGRAM_NOT_FOUND"));
+    await set({...input,revision:1,status:"INACTIVE",reason:"Fixture zone removal"});
+    assert.equal((await portfolio()).items.find(x=>x.id===pa.id).zones.length,1);
+    await set({...input,revision:2,reason:"Fixture zone restored"});
+    await t.enterpriseProject.update({where:{id:pa.id},data:{archivedAt:new Date()}});
+    assert.equal((await listNgoProgramPortfolio(t,a,user.id,program.id,1,"","CURRENT")).items.some(x=>x.id===pa.id),false);
+    assert.equal((await listNgoProgramPortfolio(t,a,user.id,program.id,1,"","ARCHIVED")).items.find(x=>x.id===pa.id).zones.length,2);
+    await assert.rejects(set({...input,revision:3}),code("PROJECT_NOT_EDITABLE"));
+    assert.equal(await t.auditLog.count({where:{organizationId:a,entityId:created.id,action:"ENTERPRISE_NGO_PROJECT_ZONE_SET"}}),3);
+    throw Error("zone-fixture-rollback");
+  }),/zone-fixture-rollback/);
   const allocate = (projectId,amount,revision=0) => tx(t=>setProjectAllocation(t,a,user.id,ca.id,ngoProjectAllocationSchema.parse({action:"SET_PROJECT_ALLOCATION",projectId,amount,revision,justification:"Education planning"})));
   await assert.rejects(allocate(foreign.id,"10"),code("NGO_ALLOCATION_PROJECT_INVALID"));
   await allocate(pa.id,"60");

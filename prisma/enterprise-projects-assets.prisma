@@ -33,6 +33,7 @@ model EnterpriseProject {
   ngoBeneficiaryEnrollments EnterpriseNgoBeneficiaryEnrollment[]
   ngoAdmissionOffer EnterpriseNgoAdmissionOffer?
   ngoIndicators EnterpriseNgoProjectIndicator[]
+  ngoZones EnterpriseNgoProjectZone[]
   ngoVolunteerAssignments EnterpriseNgoVolunteerAssignment[]
   program               EnterpriseNgoProgram?          @relation(fields: [organizationId, programId], references: [organizationId, id], onDelete: Restrict)
   members               EnterpriseProjectMember[]
@@ -398,4 +399,24 @@ model EnterpriseNgoProjectIndicator {
   @@unique([organizationId,reference],map:"NgoIndicator_reference_key")
   @@unique([organizationId,projectId,metric,periodStart,periodEnd],map:"NgoIndicator_scope_key")
   @@index([organizationId,projectId,status,periodStart],map:"NgoIndicator_project_idx")
+}
+
+// Additional operational zones reuse the enterprise site directory.
+model EnterpriseNgoProjectZone {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String
+  siteId String
+  status String @default("ACTIVE")
+  revision Int @default(1)
+  reason String
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project EnterpriseProject @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoProjectZone_project_fkey")
+  site EnterpriseSite @relation(fields:[organizationId,siteId],references:[organizationId,id],onDelete:Restrict,map:"NgoProjectZone_site_fkey")
+  @@unique([organizationId,projectId,siteId],map:"NgoProjectZone_scope_key")
+  @@index([organizationId,siteId,status],map:"NgoProjectZone_site_idx")
+  @@index([organizationId,projectId,status],map:"NgoProjectZone_project_idx")
 }

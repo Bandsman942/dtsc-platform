@@ -1,3 +1,4 @@
+import {listNgoProgramPortfolio} from "@/lib/enterprise/ngo/project-zones";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
@@ -26,6 +27,15 @@ export async function GET(req: Request, { params }: Params) {
   const pageSize = Math.min(50, Math.max(5, Math.trunc(Number(url.searchParams.get("pageSize"))) || 20));
   try {
     const view=url.searchParams.get("view")||"";
+    if(view==="portfolio"){
+      const programId=url.searchParams.get("programId")?.trim()||"",archive=url.searchParams.get("archive")||"CURRENT";
+      if(!programId||programId.length>191||!["CURRENT","ARCHIVED","ALL"].includes(archive))return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-program-portfolio:${session.userId}:${organizationId}`),120,60000);
+      if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
+      const result=await prisma.$transaction(tx=>listNgoProgramPortfolio(tx,organizationId,session.userId,programId,page,search,archive),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,programId,domain:"ngo-program-portfolio"}})]);
+      return NextResponse.json(result,{headers});
+    }
     if(view==="output-summary"){
       const programId=url.searchParams.get("programId")?.trim()||"",format=url.searchParams.get("format")||"json",locale=url.searchParams.get("locale")||"fr";
       if(!programId||programId.length>191||!["json","csv"].includes(format)||!(locale==="fr"||locale==="en"))return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});

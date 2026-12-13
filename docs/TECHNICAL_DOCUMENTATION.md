@@ -1,3 +1,5 @@
+> **#1273 — ONG/ASBL** : zones multiples liées aux sites canoniques et portefeuille opérationnel de programmes avec compteurs issus des registres projets. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
 > **#1273 — ONG/ASBL** : registre d'autorisation de restitution et rattachement contrôlé des preuves bancaires existantes, distinct de tout paiement ou posting. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
 
 > **#1273 — SYCEBNL** : ventilation analytique historique des lignes comptables par projet sur dossier de préparation, rapprochement exact avec le grand livre, compartiments non affectés/non résolus, CSV. Pas un état réglementaire.
