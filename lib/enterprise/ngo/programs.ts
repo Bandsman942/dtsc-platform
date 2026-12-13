@@ -50,6 +50,20 @@ export async function assignNgoProgram(tx: Prisma.TransactionClient, organizatio
   if (project.revision !== input.revision) throw new EnterpriseDomainError("REVISION_CONFLICT", 409);
   if (input.programId) await assertNgoProgramReference(tx, organizationId, input.programId);
   if (project.programId === input.programId) return { revision: project.revision };
+  // Do not move open field workflows to another program implicitly.
+  // A first assignment has no prior program ownership to preserve.
+  if(project.programId){
+    const scope={organizationId,projectId};
+    const counts=await Promise.all([
+      tx.enterpriseNgoAdmissionOffer.count({where:{...scope,isOpen:true}}),
+      tx.enterpriseNgoAdmissionRequest.count({where:{organizationId,status:"PENDING",offer:scope}}),
+      tx.enterpriseNgoBeneficiaryEnrollment.count({where:{...scope,status:"ACTIVE"}}),
+      tx.enterpriseNgoFieldIntervention.count({where:{organizationId,status:"REPORTED",enrollment:scope}}),
+      tx.enterpriseNgoDistribution.count({where:{organizationId,status:"REQUESTED",enrollment:scope}}),
+      tx.enterpriseNgoVolunteerAssignment.count({where:{...scope,status:"ACTIVE"}}),
+    ]);
+    if(counts.some(count=>count>0))throw new EnterpriseDomainError("NGO_PROGRAM_REASSIGNMENT_ACTIVE",409);
+  }
   const updated = await tx.enterpriseProject.updateMany({
     where: { id: projectId, organizationId, revision: input.revision, status: project.status, archivedAt: null },
     data: { programId: input.programId, updatedByUserId: userId, revision: { increment: 1 } },

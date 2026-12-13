@@ -1758,3 +1758,27 @@ model EnterpriseCashHandover {
   @@index([organizationId, sourceSessionId, status])
   @@index([organizationId, targetSessionId, status])
 }
+
+// Immutable historical crosswalk submitted for independent preparation review.
+// Acceptance of this dossier is not approval of a live semantic mapping.
+model EnterpriseSycebnlMigrationReview {
+  id String @id @default(cuid())
+  organizationId String
+  dateFrom String
+  dateTo String
+  reference String
+  referenceRevision Int
+  sourceFingerprint String
+  snapshotJson Json
+  rowCount Int
+  status String @default("SUBMITTED")
+  revision Int @default(1)
+  submittedByUserId String
+  reviewedByUserId String?
+  decisionReason String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([organizationId,id])
+  @@index([organizationId,dateFrom,dateTo,createdAt],map:"SycebnlMigrationReview_period_idx")
+}

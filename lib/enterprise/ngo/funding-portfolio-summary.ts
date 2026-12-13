@@ -1,3 +1,4 @@
+import {getNgoConventionBankEvidence,type NgoConventionBankEvidence} from "@/lib/enterprise/ngo/convention-bank-evidence";
 import {Prisma} from "@prisma/client";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
 import {NONPROFIT_PROJECT_TYPES} from "@/lib/enterprise/sector-experience";
@@ -7,15 +8,16 @@ type Scope={projectId:string}|{programId:string};
 export type NgoFundingPortfolioSummary={
  status:"AVAILABLE"|"LIMIT_EXCEEDED";
  scope:"CURRENT_ALLOCATIONS_ALL_PERIODS";
- rows:{contractId:string;reference:string;title:string;status:string;archived:boolean;restriction:string|null;currency:string|null;projects:number;anomalyProjects:number;allocated:string|null;budgetAllocated:string|null;notAllocatedToLines:string|null;expenseAttribution:{count:number;anomalyCount:number;consistent:string|null;remainingBudgetAllocation:string|null}|null}[];
+ rows:{contractId:string;reference:string;title:string;status:string;archived:boolean;restriction:string|null;currency:string|null;projects:number;anomalyProjects:number;allocated:string|null;budgetAllocated:string|null;notAllocatedToLines:string|null;bankEvidence:NgoConventionBankEvidence|null;expenseAttribution:{count:number;anomalyCount:number;consistent:string|null;remainingBudgetAllocation:string|null}|null}[];
 };
 // Caller authorizes the project/program. Detailed expense attribution requires
 // the same finance-manager boundary as the existing convention analysis.
 // Allocations are plans, not cash receipts or legally earned grant income.
 export async function getNgoFundingPortfolioSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,scope:Scope):Promise<NgoFundingPortfolioSummary|null>{
- const [contracts,finance]=await Promise.all([
+ const [contracts,finance,bank]=await Promise.all([
   resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"CONTRACTS"}),
   resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BUDGETS"}),
+  resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BANK"}),
  ]);
  if(!contracts.canRead||!finance.canRead)return null;
  const filter="projectId" in scope?Prisma.sql`p.id=${scope.projectId}`:Prisma.sql`p."programId"=${scope.programId}`;
@@ -83,10 +85,11 @@ export async function getNgoFundingPortfolioSummary(tx:Prisma.TransactionClient,
  SELECT "contractId",COUNT(*)::int AS count,COUNT(*) FILTER(WHERE valid IS NOT TRUE)::int AS "anomalyCount",COALESCE(SUM(amount) FILTER(WHERE valid IS TRUE),0) AS consistent
  FROM checks GROUP BY "contractId"`):[];
  const map=new Map(metrics.map(row=>[row.contractId,row]));
+ const bankEvidence=bank.canRead?await getNgoConventionBankEvidence(tx,organizationId,raw.map(row=>row.contractId)):null;
  return {status:"AVAILABLE",scope:"CURRENT_ALLOCATIONS_ALL_PERIODS",rows:raw.map(({allocated,budgetAllocated,remaining,...row})=>{
   const m=map.get(row.contractId),ok=row.anomalyProjects===0;
   const consistent=m?.consistent??new Prisma.Decimal(0),anomalyCount=m?.anomalyCount??0;
-  return {...row,allocated:ok?allocated.toFixed(2):null,budgetAllocated:ok?budgetAllocated.toFixed(2):null,notAllocatedToLines:ok?remaining.toFixed(2):null,
+  return {...row,bankEvidence:bankEvidence?.get(row.contractId)??null,allocated:ok?allocated.toFixed(2):null,budgetAllocated:ok?budgetAllocated.toFixed(2):null,notAllocatedToLines:ok?remaining.toFixed(2):null,
    expenseAttribution:finance.canManage?{count:m?.count??0,anomalyCount,consistent:ok&&anomalyCount===0?consistent.toFixed(2):null,
     remainingBudgetAllocation:ok&&anomalyCount===0?budgetAllocated.minus(consistent).toFixed(2):null}:null};
  })};

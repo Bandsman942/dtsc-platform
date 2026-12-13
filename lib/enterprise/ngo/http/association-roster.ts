@@ -13,7 +13,7 @@ import {isSameOriginRequest} from "@/lib/request-security";
 import {enterpriseDomainErrorResponse,enterpriseValidationErrorResponse} from "@/lib/enterprise/common/http";
 import {mandateCreateSchema,mandateRevokeSchema,mandateRegisterFilterSchema,listMandates,listMandateRegister,createMandate,revokeMandate} from "@/lib/enterprise/ngo/association-mandates";
 import {volunteerAssignmentSchema,listVolunteerAssignments,setVolunteerAssignment} from "@/lib/enterprise/ngo/volunteer-assignments";
-import {affiliationSchema,listAssociationRoster,setAssociationAffiliation} from "@/lib/enterprise/ngo/association-roster";
+import {affiliationSchema,listAssociationRoster,setAssociationAffiliation,statutoryProfileSchema,setStatutoryProfile} from "@/lib/enterprise/ngo/association-roster";
 type Params={params:Promise<{organizationId:string}>};
 const headers={"Cache-Control":"private, no-store"};
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers});
@@ -102,6 +102,10 @@ export async function PATCH(req:Request,{params}:Params){
   const limited=await rateLimit(getRateLimitKey(req,`ngo-association:${organizationId}:${session.userId}`),60,3600000);
   if(!limited.ok)return json({error:"Too many requests"},429);
   const body=await req.json().catch(()=>null);
+  if(body?.action==="SET_STATUTORY_PROFILE"){
+    const parsed=statutoryProfileSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ASSOCIATION_INPUT_INVALID",req);
+    try{return json(await prisma.$transaction(tx=>setStatutoryProfile(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}));}catch(error){return failure(error,req);}
+  }
   if(body&&typeof body==="object"&&body.action==="SET_STATUTORY_VOTE"){
     const parsed=statutoryVoteSchema.safeParse(body);
     if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ASSOCIATION_INPUT_INVALID",req);

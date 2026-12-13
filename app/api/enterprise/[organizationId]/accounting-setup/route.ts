@@ -1,3 +1,5 @@
+import {Prisma} from "@prisma/client";
+import {migrationReviewSubmitSchema,migrationReviewDecisionSchema,submitSycebnlMigrationReview,decideSycebnlMigrationReview,listSycebnlMigrationReviews,getSycebnlMigrationReview} from "@/lib/enterprise/accounting/sycebnl-migration-review";
 import { NextResponse } from "next/server";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeErrorResponse } from "@/lib/enterprise/accounting/http";
@@ -29,6 +31,14 @@ export async function GET(req: Request, { params }: Params) {
   if (!auth.ok) return auth.response;
   try {
     const url = new URL(req.url);
+    if(url.searchParams.get("sycebnlMigrationReviews")==="1"){
+      if(!auth.access.canManage)throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",403);
+      const reviewId=url.searchParams.get("reviewId");
+      if(reviewId&&reviewId.length>191)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
+      const result=await prisma.$transaction(tx=>reviewId?getSycebnlMigrationReview(tx,organizationId,auth.session.userId,reviewId):listSycebnlMigrationReviews(tx,organizationId,auth.session.userId,url.searchParams.get("dateFrom")??"",url.searchParams.get("dateTo")??"",Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1))),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await writeApiLog({request:req,statusCode:200,userId:auth.session.userId,startedAt,metadata:{organizationId,domain:"accounting-setup",action:"sycebnl-migration-review",reviewId}});
+      return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
+    }
     if(url.searchParams.get("sycebnlLedgerReview")==="1"){
       if(!auth.access.canManage)throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",403);
       const result=await prisma.$transaction(tx=>getSycebnlLedgerReview(tx,organizationId,url.searchParams.get("dateFrom")??"",url.searchParams.get("dateTo")??""));
@@ -123,7 +133,25 @@ export async function PATCH(req: Request, { params }: Params) {
   const { organizationId } = await params;
   const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_ACCOUNTING", "manage", { mutation: true, limit: 30 });
   if (!auth.ok) return auth.response;
-  const parsed = accountingSetupMutationSchema.safeParse(await req.json().catch(() => null));
+  const body=await req.json().catch(()=>null);
+  if(body?.action==="SUBMIT_SYCEBNL_MIGRATION_REVIEW"||body?.action==="DECIDE_SYCEBNL_MIGRATION_REVIEW"){
+    try{
+      if(body.action==="SUBMIT_SYCEBNL_MIGRATION_REVIEW"){
+        const input=migrationReviewSubmitSchema.safeParse(body);
+        if(!input.success)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
+        const result=await prisma.$transaction(tx=>submitSycebnlMigrationReview(tx,organizationId,auth.session.userId,input.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+        return NextResponse.json({ok:true,result},{headers:{"Cache-Control":"private, no-store"}});
+      }
+      const input=migrationReviewDecisionSchema.safeParse(body);
+      if(!input.success)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
+      const result=await prisma.$transaction(tx=>decideSycebnlMigrationReview(tx,organizationId,auth.session.userId,input.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+      return NextResponse.json({ok:true,result},{headers:{"Cache-Control":"private, no-store"}});
+    }catch(error){
+      if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2034")return financeErrorResponse(new EnterpriseAccountingError("SYCEBNL_MIGRATION_REVIEW_CONFLICT",409),"ACCOUNTING_SETUP_UPDATE_FAILED");
+      return financeErrorResponse(error,"ACCOUNTING_SETUP_UPDATE_FAILED");
+    }
+  }
+  const parsed = accountingSetupMutationSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "ACCOUNTING_SETUP_INPUT_INVALID", message: "Vérifiez les informations de configuration comptable puis réessayez." }, { status: 400 });
   try {
     let result: unknown;

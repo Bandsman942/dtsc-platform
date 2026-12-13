@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {Prisma} from "@prisma/client";
 import {EnterpriseAccountingError} from "@/lib/enterprise/accounting/errors";
 import {isValidEnterpriseActivityCivilDate} from "@/lib/enterprise/enterprise-activity-civil-date";
@@ -31,15 +32,17 @@ export async function getSycebnlLedgerReview(tx:Prisma.TransactionClient,organiz
  OR COUNT(*) FILTER(WHERE e."accountingDate">=${start})>0
  ORDER BY e."functionalCurrencyCode",a.code,a.id LIMIT 2001`);
  if(raw.length>2000)throw new EnterpriseAccountingError("SYCEBNL_LEDGER_REVIEW_LIMIT",409);
+ const ExactDecimal=Prisma.Decimal.clone({precision:64});
  const groups=new Map<string,{opening:Prisma.Decimal;debit:Prisma.Decimal;credit:Prisma.Decimal;accounts:number}>();
  const rows=raw.map(row=>{
   const candidate=getSycebnlReferenceAccount(row.code);
-  const totals=groups.get(row.currency)??{opening:new Prisma.Decimal(0),debit:new Prisma.Decimal(0),credit:new Prisma.Decimal(0),accounts:0};
+  const totals=groups.get(row.currency)??{opening:new ExactDecimal(0),debit:new ExactDecimal(0),credit:new ExactDecimal(0),accounts:0};
   totals.opening=totals.opening.plus(row.opening);totals.debit=totals.debit.plus(row.debit);totals.credit=totals.credit.plus(row.credit);totals.accounts++;groups.set(row.currency,totals);
-  return {...row,opening:row.opening.toFixed(6),debit:row.debit.toFixed(6),credit:row.credit.toFixed(6),resultDebit:row.resultDebit.toFixed(6),resultCredit:row.resultCredit.toFixed(6),closing:row.opening.plus(row.debit).minus(row.credit).toFixed(6),
+  return {...row,opening:row.opening.toFixed(6),debit:row.debit.toFixed(6),credit:row.credit.toFixed(6),resultDebit:row.resultDebit.toFixed(6),resultCredit:row.resultCredit.toFixed(6),closing:new ExactDecimal(row.opening).plus(row.debit).minus(row.credit).toFixed(6),
    candidate:candidate?{code:candidate.code,labelFr:candidate.labelFr,page:candidate.pdfPage,hierarchyStatus:candidate.hierarchyStatus,hasCandidateChildren:candidate.hasCandidateChildren}:null,
    mappingStatus:"REVIEW_REQUIRED" as const};
  });
- return {kind:"HISTORICAL_LEDGER_REVIEW" as const,postable:false as const,regulatory:false as const,dateFrom,dateTo,reference:SYCEBNL_REFERENCE_METADATA.reference,revision:SYCEBNL_REFERENCE_METADATA.transcriptionRevision,
+ const sourceFingerprint=createHash("sha256").update(JSON.stringify({organizationId,dateFrom,dateTo,reference:SYCEBNL_REFERENCE_METADATA.reference,revision:SYCEBNL_REFERENCE_METADATA.transcriptionRevision,rows})).digest("hex");
+ return {sourceFingerprint,kind:"HISTORICAL_LEDGER_REVIEW" as const,postable:false as const,regulatory:false as const,dateFrom,dateTo,reference:SYCEBNL_REFERENCE_METADATA.reference,revision:SYCEBNL_REFERENCE_METADATA.transcriptionRevision,
   rows,reviewMetrics:{identicalCodeCount:rows.filter(row=>row.candidate!==null).length,noIdenticalCodeCount:rows.filter(row=>row.candidate===null).length,approvedMappingCount:0},totals:[...groups].map(([currency,t])=>({currency,accounts:t.accounts,opening:t.opening.toFixed(6),debit:t.debit.toFixed(6),credit:t.credit.toFixed(6),closing:t.opening.plus(t.debit).minus(t.credit).toFixed(6),balancedOpening:t.opening.eq(0),balancedMovements:t.debit.eq(t.credit),balancedClosing:t.opening.plus(t.debit).minus(t.credit).eq(0)}))};
 }

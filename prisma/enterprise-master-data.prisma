@@ -503,6 +503,9 @@ model EnterpriseNgoAssociationAffiliation {
   joinedAt DateTime @default(now())
   endedAt DateTime?
   endReason String?
+  statutoryCategory String?
+  renewalDueOn String?
+  lastRenewalOn String?
   revision Int @default(1)
   createdByUserId String
   updatedByUserId String?

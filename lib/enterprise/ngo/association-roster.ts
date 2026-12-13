@@ -1,6 +1,7 @@
 import {randomUUID} from "node:crypto";
 import type {Prisma} from "@prisma/client";
 import {z} from "zod";
+import {isValidEnterpriseActivityCivilDate} from "@/lib/enterprise/enterprise-activity-civil-date";
 import {resolveEnterpriseBusinessDate} from "@/lib/enterprise/business-context";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
@@ -28,8 +29,8 @@ export async function listAssociationRoster(tx:Prisma.TransactionClient,organiza
     return {items,pagination:pagination(page,total),...access};
   }
   const where:Prisma.EnterpriseNgoAssociationAffiliationWhereInput={organizationId,kind,...(status?{status}:{}),party:partyQuery};
-  const [items,total,members,volunteers]=await Promise.all([tx.enterpriseNgoAssociationAffiliation.findMany({where,select:{id:true,businessPartyId:true,kind:true,reference:true,status:true,revision:true,joinedAt:true,endedAt:true,endReason:true,party:{select:partySelect}},orderBy:[{joinedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),tx.enterpriseNgoAssociationAffiliation.count({where}),tx.enterpriseNgoAssociationAffiliation.count({where:{organizationId,kind:"MEMBER",status:"ACTIVE"}}),tx.enterpriseNgoAssociationAffiliation.count({where:{organizationId,kind:"VOLUNTEER",status:"ACTIVE"}})]);
-  return {items,pagination:pagination(page,total),metrics:{members,volunteers},...access};
+  const [items,total,members,volunteers]=await Promise.all([tx.enterpriseNgoAssociationAffiliation.findMany({where,select:{id:true,businessPartyId:true,kind:true,reference:true,status:true,revision:true,joinedAt:true,endedAt:true,endReason:true,statutoryCategory:true,renewalDueOn:true,lastRenewalOn:true,party:{select:partySelect}},orderBy:[{joinedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),tx.enterpriseNgoAssociationAffiliation.count({where}),tx.enterpriseNgoAssociationAffiliation.count({where:{organizationId,kind:"MEMBER",status:"ACTIVE"}}),tx.enterpriseNgoAssociationAffiliation.count({where:{organizationId,kind:"VOLUNTEER",status:"ACTIVE"}})]);
+  return {items,pagination:pagination(page,total),metrics:{members,volunteers},businessDate:await resolveEnterpriseBusinessDate(tx,organizationId),...access};
 }
 export async function setAssociationAffiliation(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof affiliationSchema>){
   await assertAssociationAccess(tx,organizationId,userId,true);
@@ -60,4 +61,21 @@ export async function setAssociationAffiliation(tx:Prisma.TransactionClient,orga
   }
   await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_AFFILIATION_SET",entity:"EnterpriseNgoAssociationAffiliation",entityId:affiliationId,beforeJson:{status:existing?.status??null},afterJson:{kind:input.kind,status:input.status,endReason:input.endReason,revision:input.revision+1}}});
   return {revision:input.revision+1};
+}
+
+const civil=z.string().refine(v=>v>="1900-01-01"&&isValidEnterpriseActivityCivilDate(v));
+export const statutoryProfileSchema=z.object({action:z.literal("SET_STATUTORY_PROFILE"),affiliationId:id,revision:z.number().int().positive(),category:z.string().trim().min(2).max(100),renewalDueOn:civil.nullable(),lastRenewalOn:civil.nullable(),reason:z.string().trim().min(5).max(1000)}).strict().refine(v=>!v.renewalDueOn||!v.lastRenewalOn||v.renewalDueOn>v.lastRenewalOn);
+export async function setStatutoryProfile(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof statutoryProfileSchema>){
+ await assertAssociationAccess(tx,organizationId,userId,true);
+ const row=await tx.enterpriseNgoAssociationAffiliation.findFirst({where:{organizationId,id:input.affiliationId,kind:"MEMBER"},select:{id:true,status:true,revision:true,joinedAt:true,statutoryCategory:true,renewalDueOn:true,lastRenewalOn:true,party:{select:{status:true,archivedAt:true}}}});
+ if(!row)throw new EnterpriseDomainError("NGO_AFFILIATION_PARTY_INVALID",404);
+ if(row.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ if(row.status!=="ACTIVE"||row.party.status!=="ACTIVE"||row.party.archivedAt)throw new EnterpriseDomainError("NGO_AFFILIATION_STATE_INVALID",409);
+ const today=await resolveEnterpriseBusinessDate(tx,organizationId);
+ if(input.lastRenewalOn&&(input.lastRenewalOn>today||input.lastRenewalOn<row.joinedAt.toISOString().slice(0,10)))throw new EnterpriseDomainError("NGO_STATUTORY_PROFILE_INVALID",409);
+ if(input.renewalDueOn&&input.renewalDueOn<row.joinedAt.toISOString().slice(0,10))throw new EnterpriseDomainError("NGO_STATUTORY_PROFILE_INVALID",409);
+ const changed=await tx.enterpriseNgoAssociationAffiliation.updateMany({where:{organizationId,id:row.id,kind:"MEMBER",status:"ACTIVE",revision:row.revision},data:{statutoryCategory:input.category,renewalDueOn:input.renewalDueOn,lastRenewalOn:input.lastRenewalOn,updatedByUserId:userId,revision:{increment:1}}});
+ if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_STATUTORY_PROFILE_SET",entity:"EnterpriseNgoAssociationAffiliation",entityId:row.id,beforeJson:{category:row.statutoryCategory,renewalDueOn:row.renewalDueOn,lastRenewalOn:row.lastRenewalOn,revision:row.revision},afterJson:{category:input.category,renewalDueOn:input.renewalDueOn,lastRenewalOn:input.lastRenewalOn,reason:input.reason,revision:row.revision+1}}});
+ return {revision:row.revision+1};
 }
