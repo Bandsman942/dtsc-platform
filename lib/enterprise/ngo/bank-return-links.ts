@@ -54,6 +54,8 @@ export async function setBankReturn(tx:Prisma.TransactionClient,org:string,user:
  if((prior?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  if(!prior&&input.status!=="LINKED")throw new EnterpriseDomainError("NGO_BANK_RETURN_INVALID",409);
  if(prior?.status===input.status&&prior.justification===input.justification)return {revision:prior.revision};
+ // An independently linked authorization must be reopened before editing its proof.
+ if(prior&&await tx.enterpriseNgoReturnRequest.count({where:{organizationId:org,contractId,bankReturnLinkId:prior.id,status:"EVIDENCE_LINKED"}}))throw new EnterpriseDomainError("NGO_RETURN_EVIDENCE_IN_USE",409);
  if(input.status==="LINKED"){
   if(!eligibleStatuses.includes(contract.status)||!["RESTRICTED","UNRESTRICTED"].includes(contract.ngoRestrictionType??"")||line.currencyCode!==contract.currency||!line.debit.gt(0)||!line.credit.eq(0)||line.reconciliationStatus!=="MATCHED"||line.bankStatement.status!=="RECONCILED"||line.ngoCreditLink?.status==="LINKED")throw new EnterpriseDomainError("NGO_BANK_RETURN_INVALID",409);
   const totals=await bankReturnTotals(tx,org,contractId,contract.currency);

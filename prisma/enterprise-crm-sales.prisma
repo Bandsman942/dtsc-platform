@@ -199,6 +199,7 @@ model EnterpriseContract {
   ngoFundingTranches    EnterpriseNgoFundingTranche[]
   ngoBankCreditLinks    EnterpriseNgoBankCreditLink[]
   ngoBankReturnLinks EnterpriseNgoBankReturnLink[]
+  ngoReturnRequests EnterpriseNgoReturnRequest[]
   ngoProjectAllocations EnterpriseNgoProjectAllocation[]
   ngoRestrictionType    String?
   ngoRestrictionNote    String?
@@ -459,6 +460,38 @@ model EnterpriseNgoBankReturnLink {
   updatedAt DateTime @updatedAt
   contract EnterpriseContract @relation(fields:[organizationId,contractId],references:[organizationId,id],onDelete:Restrict,map:"NgoReturn_contract_fkey")
   bankLine EnterpriseBankStatementLine @relation(fields:[organizationId,bankStatementLineId],references:[organizationId,id],onDelete:Restrict,map:"NgoReturn_bank_line_fkey")
+  returnRequest EnterpriseNgoReturnRequest?
+  @@unique([organizationId,contractId,id],map:"NgoReturn_contract_id_key")
   @@unique([organizationId,bankStatementLineId],map:"NgoReturn_bank_line_key")
   @@index([organizationId,contractId,status],map:"NgoReturn_contract_idx")
+}
+
+// Documentary return authorization, never a payment instruction.
+model EnterpriseNgoReturnRequest {
+  id String @id @default(cuid())
+  organizationId String
+  contractId String
+  reference String
+  idempotencyKey String
+  amount Decimal @db.Decimal(20,6)
+  currencyCode String
+  status String @default("PENDING")
+  revision Int @default(1)
+  justification String
+  requestedByUserId String
+  approvedByUserId String?
+  approvedAt DateTime?
+  lastDecisionByUserId String?
+  lastDecisionReason String?
+  lastDecisionAt DateTime?
+  bankReturnLinkId String?
+  evidenceFingerprint String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  contract EnterpriseContract @relation(fields:[organizationId,contractId],references:[organizationId,id],onDelete:Restrict,map:"NgoReturnRequest_contract_fkey")
+  bankReturnLink EnterpriseNgoBankReturnLink? @relation(fields:[organizationId,contractId,bankReturnLinkId],references:[organizationId,contractId,id],onDelete:Restrict,map:"NgoReturnRequest_evidence_fkey")
+  @@unique([organizationId,reference],map:"NgoReturnRequest_reference_key")
+  @@unique([organizationId,contractId,idempotencyKey],map:"NgoReturnRequest_idempotency_key")
+  @@unique([organizationId,contractId,bankReturnLinkId],map:"NgoReturnRequest_evidence_key")
+  @@index([organizationId,contractId,status,createdAt],map:"NgoReturnRequest_contract_idx")
 }

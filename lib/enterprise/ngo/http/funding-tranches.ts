@@ -8,6 +8,7 @@ import { assertFundingScheduleAccess, cancelFundingTranche, createFundingTranche
 import { listProjectAllocationView, ngoProjectAllocationSchema, setProjectAllocation } from "@/lib/enterprise/ngo/project-funding-allocations";
 import {expenseAttributionSchema,listExpenseAttributions,setExpenseAttribution} from "@/lib/enterprise/ngo/expense-attributions";
 import { listBudgetAllocationView, ngoBudgetAllocationSchema, setBudgetAllocation } from "@/lib/enterprise/ngo/budget-funding-allocations";
+import {returnRequestSchema,returnDecisionSchema,listNgoReturnRequests,listNgoReturnEvidenceCandidates,requestNgoReturn,decideNgoReturn} from "@/lib/enterprise/ngo/return-requests";
 import {bankReturnSchema,listBankReturns,setBankReturn} from "@/lib/enterprise/ngo/bank-return-links";
 import {fundingAgreementSummary,fundingSummaryCsv,listBankCreditLinks,ngoBankCreditSchema,ngoBankCreditFilterSchema,setBankCreditLink} from "@/lib/enterprise/ngo/bank-credit-links";
 import {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,listFirstInKindLots,listFirstInKindWarehouses,listFirstInKindItems,requestInKindReceipt,decideInKindReceipt} from "@/lib/enterprise/ngo/in-kind-receipts";
@@ -64,6 +65,15 @@ export async function GET(req: Request, { params }: Params) {
       if(!["json","csv"].includes(format)||!(locale==="fr"||locale==="en"))return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
       if(format==="csv")return new Response(fundingSummaryCsv(summary,locale),{headers:{...headers,"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="dtsc-funding-summary.csv"',"X-Content-Type-Options":"nosniff"}});
       return NextResponse.json({items:[summary],pagination:{page:1,pageSize:1,total:1,pageCount:1},canManage:false,canWrite:false},{headers});
+    }
+    if(view==="return-requests"||view==="return-request-evidence"){
+      const search=url.searchParams.get("search")?.trim()||"",filter=url.searchParams.get("requestStatus")||"",requestId=url.searchParams.get("requestId")||"";
+      if(search.length>120||!["","PENDING","APPROVED","REJECTED","WITHDRAWN","CANCELLED","EVIDENCE_LINKED"].includes(filter)||(view==="return-request-evidence"&&(!requestId||requestId.length>191)))return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-return-requests:${session.userId}:${organizationId}`),120,60000);
+      if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
+      const result=await prisma.$transaction(async tx=>view==="return-requests"?listNgoReturnRequests(tx,organizationId,session.userId,contractId,page,search,filter):listNgoReturnEvidenceCandidates(tx,organizationId,session.userId,contractId,requestId,page,search),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,contractId,domain:"ngo-return-requests"}})]);
+      return NextResponse.json(result,{headers});
     }
     if(view==="bank-returns"||view==="bank-return-candidates"){
       const search=url.searchParams.get("search")?.trim()||"";
@@ -145,6 +155,12 @@ async function mutate(req: Request, params: Params["params"], cancel: boolean) {
     }else if(cancel&&body&&typeof body==="object"&&body.action==="SET_EXPENSE_ATTRIBUTION"){
       const parsed=expenseAttributionSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ALLOCATION_INPUT_INVALID",req);
       result=await prisma.$transaction(tx=>setExpenseAttribution(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(cancel&&body&&typeof body==="object"&&body.action==="REQUEST_NGO_RETURN"){
+      const parsed=returnRequestSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_RETURN_REQUEST_INVALID",req);
+      result=await prisma.$transaction(tx=>requestNgoReturn(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(cancel&&body&&typeof body==="object"&&body.action==="DECIDE_NGO_RETURN"){
+      const parsed=returnDecisionSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_RETURN_REQUEST_INVALID",req);
+      result=await prisma.$transaction(tx=>decideNgoReturn(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     }else if(cancel&&body&&typeof body==="object"&&body.action==="SET_BANK_RETURN_LINK"){
       const parsed=bankReturnSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BANK_RETURN_INVALID",req);
       result=await prisma.$transaction(tx=>setBankReturn(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});

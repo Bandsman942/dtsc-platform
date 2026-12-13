@@ -1,4 +1,5 @@
 "use client";
+import {NgoReturnRequestsPanel} from "@/components/enterprise/professional/ngo-return-requests-panel";
 import {useMemo,useRef,useState,type FormEvent} from "react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -11,7 +12,7 @@ type Link={id:string;revision:number;status:"LINKED"|"RELEASED";justification:st
 type Totals={currency:string|null;anomalies:number;exceedsMatchedCredits:boolean;comparable:boolean;returned:string|null;matchedCredits:string|null;netAttributedCredits:string|null};
 export function NgoBankReturnLinksPanel(props:Props){
  const [open,setOpen]=useState(false);const tr=(fr:string,en:string)=>props.locale==="fr"?fr:en;
- return <section className="grid gap-2 rounded-xl border border-dtsc-border p-3"><h4 className="font-semibold">{tr("Restitutions — preuves bancaires","Returns — bank evidence")}</h4><p className="text-xs text-dtsc-muted">{tr("Rattacher un débit déjà rapproché à sa convention, après vérification de sa destination et de son motif. Ne déclenche aucun remboursement, paiement ni écriture.","Attribute an already reconciled debit to its agreement after checking destination and reason. Does not initiate a refund, payment or accounting entry.")}</p><Button type="button" variant="outline" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer","Close"):tr("Consulter","View")}</Button>{open?<Returns key={props.contractId} {...props}/>:null}</section>;
+ return <section className="grid gap-2 rounded-xl border border-dtsc-border p-3"><h4 className="font-semibold">{tr("Restitutions — preuves bancaires","Returns — bank evidence")}</h4><p className="text-xs text-dtsc-muted">{tr("Rattacher un débit déjà rapproché à sa convention, après vérification de sa destination et de son motif. Ne déclenche aucun remboursement, paiement ni écriture.","Attribute an already reconciled debit to its agreement after checking destination and reason. Does not initiate a refund, payment or accounting entry.")}</p><Button type="button" variant="outline" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer","Close"):tr("Consulter","View")}</Button>{open?<><NgoReturnRequestsPanel key={"requests-"+props.contractId} {...props}/><Returns key={props.contractId} {...props}/></>:null}</section>;
 }
 function Returns({organizationId,contractId,locale}:Props){
  const tr=(fr:string,en:string)=>locale==="fr"?fr:en;

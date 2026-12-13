@@ -230,3 +230,10 @@ assert.ok(read("lib/enterprise/ngo/admissions.ts").includes('{program:{status:"A
 assert.ok(read("prisma/migrations/20261213001700_ngo_program_lifecycle/migration.sql").includes("NgoProgram_lifecycle_check"));
 assert.ok(read("components/enterprise/professional/ngo-program-panel.tsx").includes("Edit / close"));
 console.log("PASS: NGO sector experience contract");
+
+// Independent documentary return decisions; no treasury/payment creation.
+const returnRequests=read("lib/enterprise/ngo/return-requests.ts");
+for(const token of ["assertFundingScheduleAccess","FINANCE_BANK","NGO_RETURN_DECISION_FORBIDDEN","bankReturnTotals","evidenceFingerprint","tx.auditLog.create","updateMany"])assert.ok(returnRequests.includes(token),token);
+assert.ok(!/tx\.(enterprisePayment|enterpriseTreasuryTransaction|enterpriseJournalEntry)\.(create|update)/.test(returnRequests));
+assert.ok(read("lib/enterprise/ngo/bank-return-links.ts").includes("NGO_RETURN_EVIDENCE_IN_USE"));
+assert.ok(read("prisma/migrations/20261213120000_ngo_return_requests/migration.sql").includes("NgoReturnRequest_evidence_fkey"));

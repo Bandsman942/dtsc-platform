@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (candidat restitution)
+
+- Demandes et décisions indépendantes de restitution, plafonds documentaires, preuve bancaire unique et réouverture auditée, API/UI FR/EN et QA. Aucune exécution financière automatique.
+
 ## 2026-12-13 — ONG/ASBL #1273 (candidat analytique)
 
 - Ventilation historique du grand livre par projet et compte proposé; intégrité de la source, rapprochement par devise, UI FR/EN et export CSV. Certification requise.
