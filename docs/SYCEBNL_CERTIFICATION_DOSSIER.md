@@ -38,3 +38,6 @@ PDF fourni à nouveau, SHA-256 concordant. Pages 79–80 : 80 libellés candidat
 
 ## Tranche 143 — classe 2 et cohérence de provenance
 CI 49060692921 : échec de la QA provenance, index 494 contre manifeste 414. Synchronisation du manifeste avec la révision 4, compteurs et couverture par classe, sans affaiblir les assertions. Pages 81–84 : 189 libellés candidats supplémentaires, 683/1134 renseignés, 451 manquants. Classe 2 complète pour les codes recensés, sans garantie d'exhaustivité ni revue indépendante. Aucun posting, migration ou autorisation de publication. Nouvelle CI requise.
+
+## Tranche 144 — transcription classe 4
+Pages 87–91 : 202 libellés candidats supplémentaires, 885/1134 renseignés, 249 manquants. Les codes 482 et 4881 restent à rapprocher visuellement avant validation; aucune imputation déduite. Le manifeste est synchronisé avec la révision 5, les compteurs et la couverture par classe. Aucun posting, migration ou autorisation de publication. Nouvelle CI requise, revue indépendante maintenue.

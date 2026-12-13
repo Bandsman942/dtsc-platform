@@ -2090,87 +2090,87 @@
     {
       "code": "401",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs, dettes en compte"
     },
     {
       "code": "4011",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs"
     },
     {
       "code": "4013",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs sous-traitants"
     },
     {
       "code": "4016",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs, réserve de propriété"
     },
     {
       "code": "4017",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs, retenues de garantie"
     },
     {
       "code": "402",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs, effets à payer"
     },
     {
       "code": "4021",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs, effets à payer"
     },
     {
       "code": "4023",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs sous-traitants, effets à payer"
     },
     {
       "code": "408",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs, factures non parvenues"
     },
     {
       "code": "4081",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs"
     },
     {
       "code": "4083",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs sous-traitants"
     },
     {
       "code": "4086",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs, intérêts courus"
     },
     {
       "code": "409",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs débiteurs"
     },
     {
       "code": "4091",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs avances et acomptes versés"
     },
     {
       "code": "4093",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs sous-traitants avances et acomptes versés"
     },
     {
       "code": "4094",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs créances pour emballages et matériels à rendre"
     },
     {
       "code": "4098",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Fournisseurs, rabais, remises, ristournes et autres avoirs à obtenir"
     },
     {
       "code": "41",
@@ -2190,87 +2190,87 @@
     {
       "code": "413",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Adhérents, Clients-usagers, chèques, effets et autres valeurs impayés"
     },
     {
       "code": "4131",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Adhérents, chèques impayés"
     },
     {
       "code": "4132",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Clients-usagers, chèques impayés"
     },
     {
       "code": "4133",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Adhérents, autres valeurs impayées"
     },
     {
       "code": "4138",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Clients-usagers, autres valeurs impayées"
     },
     {
       "code": "416",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Créances, adhérents, clients-usagers litigieuses ou douteuses"
     },
     {
       "code": "4161",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Adhérents cotisations litigieuses ou douteuses"
     },
     {
       "code": "4162",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Créances litigieuses ou douteuses"
     },
     {
       "code": "418",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Adhérents, clients-usagers produits à recevoir"
     },
     {
       "code": "4181",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Adhérents, appels de fonds à établir"
     },
     {
       "code": "4182",
       "pdfPage": 87,
-      "labelFr": null
+      "labelFr": "Clients-usagers, factures à établir"
     },
     {
       "code": "4186",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Adhérents, Clients-usagers, intérêts courus"
     },
     {
       "code": "419",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Adhérents, Clients-usagers créditeurs"
     },
     {
       "code": "4191",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Adhérents, avances reçues"
     },
     {
       "code": "4192",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Clients-usagers, avances et acomptes reçus"
     },
     {
       "code": "4194",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Clients-usagers, dettes pour emballages et matériels consignés"
     },
     {
       "code": "4198",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Clients-usagers, rabais, remises, ristournes et autres avoirs à accorder"
     },
     {
       "code": "42",
@@ -2280,117 +2280,117 @@
     {
       "code": "421",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel, avances et acomptes"
     },
     {
       "code": "4211",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel, avances"
     },
     {
       "code": "4212",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel, acomptes"
     },
     {
       "code": "4213",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Frais avancés et fournitures au personnel"
     },
     {
       "code": "422",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel, rémunérations dues"
     },
     {
       "code": "423",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel, oppositions, saisies arrêts"
     },
     {
       "code": "4231",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel, oppositions"
     },
     {
       "code": "4232",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel, saisies arrêts"
     },
     {
       "code": "4233",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel, avis à tiers détenteur"
     },
     {
       "code": "424",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel, œuvres sociales internes"
     },
     {
       "code": "4241",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Assistance médicale"
     },
     {
       "code": "4242",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Allocations familiales"
     },
     {
       "code": "4245",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Organismes sociaux rattachés à l'entité"
     },
     {
       "code": "4248",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Autres œuvres sociales internes"
     },
     {
       "code": "425",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Représentants du personnel"
     },
     {
       "code": "4251",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Délégués du personnel"
     },
     {
       "code": "4252",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Syndicats et assimilés"
     },
     {
       "code": "4258",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Autres représentants du personnel"
     },
     {
       "code": "427",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel - dépôts"
     },
     {
       "code": "428",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel, charges à payer et produits à recevoir"
     },
     {
       "code": "4281",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Personnel congés à payer"
     },
     {
       "code": "4286",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Autres charges à payer"
     },
     {
       "code": "4287",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Produits à recevoir"
     },
     {
       "code": "43",
@@ -2400,87 +2400,87 @@
     {
       "code": "431",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Sécurité sociale"
     },
     {
       "code": "4311",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Prestations familiales"
     },
     {
       "code": "4312",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Accidents du travail"
     },
     {
       "code": "4318",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Autres cotisations sociales"
     },
     {
       "code": "432",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Caisses de retraite"
     },
     {
       "code": "4321",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Caisse de retraite obligatoire"
     },
     {
       "code": "4322",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Caisse de retraite complémentaire"
     },
     {
       "code": "4328",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Autres caisses de retraites"
     },
     {
       "code": "433",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Autres organismes sociaux"
     },
     {
       "code": "4331",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Mutuelle de santé"
     },
     {
       "code": "4332",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Assurance retraite"
     },
     {
       "code": "4333",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Assurances et organismes de santé"
     },
     {
       "code": "438",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Organismes sociaux, charges à payer et produits à recevoir"
     },
     {
       "code": "4381",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Charges sociales sur gratifications à payer"
     },
     {
       "code": "4382",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Charges sociales sur congés à payer"
     },
     {
       "code": "4386",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Autres charges à payer"
     },
     {
       "code": "4387",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Produits à recevoir"
     },
     {
       "code": "44",
@@ -2490,112 +2490,112 @@
     {
       "code": "442",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "État, autres impôts et taxes"
     },
     {
       "code": "4421",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Impôts et taxes d'État"
     },
     {
       "code": "4422",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Impôts et taxes pour les collectivités publiques"
     },
     {
       "code": "4423",
       "pdfPage": 88,
-      "labelFr": null
+      "labelFr": "Impôts et taxes recouvrables sur des obligataires"
     },
     {
       "code": "4424",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Impôts et taxes recouvrables sur des adhérents et autres"
     },
     {
       "code": "4426",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Droits de douane"
     },
     {
       "code": "4428",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Autres impôts et taxes"
     },
     {
       "code": "443",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "État, T.V.A. facturée"
     },
     {
       "code": "444",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "État, T.V.A. due ou crédit de T.V.A."
     },
     {
       "code": "445",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "État, T.V.A. récupérable"
     },
     {
       "code": "446",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "État, autres taxes sur le chiffre d'affaires"
     },
     {
       "code": "447",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "État, impôts retenus à la source"
     },
     {
       "code": "4471",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Impôt général sur le revenu"
     },
     {
       "code": "4472",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Impôts sur salaires"
     },
     {
       "code": "4473",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Contribution nationale"
     },
     {
       "code": "4474",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Contribution nationale de solidarité"
     },
     {
       "code": "4478",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Autres impôts et contributions"
     },
     {
       "code": "448",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "État, charges à payer et produits à recevoir"
     },
     {
       "code": "4486",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Charges à payer"
     },
     {
       "code": "4487",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Produits à recevoir"
     },
     {
       "code": "449",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "État, créances et dettes diverses"
     },
     {
       "code": "4491",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "État, subventions à recevoir"
     },
     {
       "code": "45",
@@ -2605,137 +2605,137 @@
     {
       "code": "451",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Associations et assimilés"
     },
     {
       "code": "4511",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Apporteurs en nature"
     },
     {
       "code": "4512",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Apporteurs en numéraire"
     },
     {
       "code": "4513",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Adhérents, dirigeants, comptes courants"
     },
     {
       "code": "452",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Fondations et assimilés"
     },
     {
       "code": "4521",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Apporteurs en nature"
     },
     {
       "code": "4522",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Apporteurs en numéraire"
     },
     {
       "code": "4523",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Fondateurs, dirigeants, comptes courants"
     },
     {
       "code": "453",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Ordres professionnels"
     },
     {
       "code": "4531",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Apporteurs en nature"
     },
     {
       "code": "4532",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Apporteurs en numéraire"
     },
     {
       "code": "4533",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Membres, dirigeants, comptes courants"
     },
     {
       "code": "454",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Organisations politiques"
     },
     {
       "code": "4541",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Apporteurs en nature"
     },
     {
       "code": "4542",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Apporteurs en numéraire"
     },
     {
       "code": "4543",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Adhérents, dirigeants, comptes courants"
     },
     {
       "code": "455",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Organisations syndicales"
     },
     {
       "code": "4551",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Apporteurs en nature"
     },
     {
       "code": "4552",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Apporteurs en numéraire"
     },
     {
       "code": "4553",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Adhérents, dirigeants, comptes courants"
     },
     {
       "code": "456",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Organisations religieuses, apporteurs"
     },
     {
       "code": "4561",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Congrégations religieuses et assimilées"
     },
     {
       "code": "4562",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Waqf et assimilés"
     },
     {
       "code": "457",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Mécènes, bénévoles et assimilés"
     },
     {
       "code": "4571",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Mécènes et assimilés"
     },
     {
       "code": "4572",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Bénévoles et assimilés"
     },
     {
       "code": "458",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Autres fondateurs et apporteurs"
     },
     {
       "code": "46",
@@ -2765,17 +2765,17 @@
     {
       "code": "4692",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Bailleurs - Fonds d'administration à recevoir"
     },
     {
       "code": "4693",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "État - Fonds d'administration à recevoir"
     },
     {
       "code": "4694",
       "pdfPage": 89,
-      "labelFr": null
+      "labelFr": "Autres tiers ou organismes de financement assimilés - Fonds d'administration à recevoir"
     },
     {
       "code": "47",
@@ -2785,17 +2785,17 @@
     {
       "code": "471",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Débiteurs et créditeurs divers"
     },
     {
       "code": "4711",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Débiteurs divers"
     },
     {
       "code": "4712",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Créditeurs divers"
     },
     {
       "code": "4713",
@@ -2805,32 +2805,32 @@
     {
       "code": "4717",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Débiteurs divers - retenues de garantie"
     },
     {
       "code": "4719",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Bons de souscription d'actions et d'obligations"
     },
     {
       "code": "472",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Créances et dettes sur titres de placement"
     },
     {
       "code": "4721",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Créances sur cessions de titres de placement"
     },
     {
       "code": "4726",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Versements restant à effectuer sur titres de placement non libérés"
     },
     {
       "code": "473",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Organismes nationaux et internationaux - subventions à recevoir"
     },
     {
       "code": "4731",
@@ -2845,12 +2845,12 @@
     {
       "code": "4733",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Subventions d'exploitation à recevoir"
     },
     {
       "code": "4738",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Autres subventions à recevoir"
     },
     {
       "code": "4739",
@@ -2860,27 +2860,27 @@
     {
       "code": "474",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Comptes de répartition périodique des charges et des produits"
     },
     {
       "code": "4746",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Compte de répartition périodique des charges"
     },
     {
       "code": "4747",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Compte de répartition périodique des produits"
     },
     {
       "code": "475",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Générosités financières à recevoir"
     },
     {
       "code": "476",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Charges constatées d'avance"
     },
     {
       "code": "477",
@@ -2890,112 +2890,112 @@
     {
       "code": "478",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Écarts de conversion - actif"
     },
     {
       "code": "4781",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Diminution des créances d'exploitation et HAO"
     },
     {
       "code": "47811",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Diminution des créances d'exploitation"
     },
     {
       "code": "47818",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Diminution des créances HAO"
     },
     {
       "code": "4782",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Diminution des créances financières"
     },
     {
       "code": "4783",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Augmentation des dettes d'exploitation et HAO"
     },
     {
       "code": "47831",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Augmentation des dettes d'exploitation"
     },
     {
       "code": "47838",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Augmentation des dettes HAO"
     },
     {
       "code": "4784",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Augmentation des dettes financières"
     },
     {
       "code": "4786",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Différences d'évaluation sur instruments de trésorerie"
     },
     {
       "code": "4788",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Différences compensées par couverture de change"
     },
     {
       "code": "479",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Écarts de conversion - passif"
     },
     {
       "code": "4791",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Augmentation des créances d'exploitation et HAO"
     },
     {
       "code": "47911",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Augmentation des créances d'exploitation"
     },
     {
       "code": "47918",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Augmentation des créances HAO"
     },
     {
       "code": "4792",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Augmentation des créances financières"
     },
     {
       "code": "4793",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Diminution des dettes d'exploitation et HAO"
     },
     {
       "code": "47931",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Diminution des dettes d'exploitation"
     },
     {
       "code": "47938",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Diminution des dettes HAO"
     },
     {
       "code": "4794",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Diminution des dettes financières"
     },
     {
       "code": "4797",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Différences d'évaluation sur instruments de trésorerie"
     },
     {
       "code": "4798",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Différences compensées par couverture de change"
     },
     {
       "code": "48",
@@ -3005,67 +3005,67 @@
     {
       "code": "481",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Fournisseurs d'investissements"
     },
     {
       "code": "4811",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Fournisseurs, immobilisations incorporelles"
     },
     {
       "code": "4812",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Fournisseurs, immobilisations corporelles"
     },
     {
       "code": "4813",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Versements restant à effectuer sur titres de participation et titres immobilisés non libérés"
     },
     {
       "code": "4816",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Fournisseurs, réserve de propriété - immobilisations"
     },
     {
       "code": "48161",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Fournisseurs, réserve de propriété - immobilisations incorporelles"
     },
     {
       "code": "48162",
       "pdfPage": 90,
-      "labelFr": null
+      "labelFr": "Fournisseurs, réserve de propriété - immobilisations corporelles"
     },
     {
       "code": "4817",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Fournisseurs, retenues de garantie - immobilisations"
     },
     {
       "code": "48171",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Fournisseurs, retenues de garantie - immobilisations incorporelles"
     },
     {
       "code": "48172",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Fournisseurs, retenues de garantie - immobilisations corporelles"
     },
     {
       "code": "4818",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Fournisseurs, factures non parvenues - immobilisations"
     },
     {
       "code": "48181",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Fournisseurs, factures non parvenues - immobilisations incorporelles"
     },
     {
       "code": "48182",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Fournisseurs, factures non parvenues - immobilisations corporelles"
     },
     {
       "code": "482",
@@ -3075,57 +3075,57 @@
     {
       "code": "484",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Autres dettes hors activités ordinaires (H.A.O.)"
     },
     {
       "code": "485",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Créances sur cessions d'immobilisations"
     },
     {
       "code": "4851",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Créances, en compte, immobilisations incorporelles"
     },
     {
       "code": "4852",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Créances, en compte, immobilisations corporelles"
     },
     {
       "code": "4853",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Créances, immobilisations financières"
     },
     {
       "code": "4856",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Créances, effets à recevoir sur cessions d'immobilisations"
     },
     {
       "code": "4858",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Créances sur cession d'immobilisations, factures à établir"
     },
     {
       "code": "486",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dettes et créances des legs et dons d'immobilisations"
     },
     {
       "code": "4861",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dettes des dons et legs d'immobilisations"
     },
     {
       "code": "4865",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Créances reçues sur dons et legs d'immobilisations"
     },
     {
       "code": "488",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Autres créances hors activités ordinaires (H.A.O.)"
     },
     {
       "code": "4881",
@@ -3140,72 +3140,72 @@
     {
       "code": "490",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des comptes fournisseurs"
     },
     {
       "code": "491",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des comptes adhérents et clients-usagers"
     },
     {
       "code": "4911",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des créances litigieuses"
     },
     {
       "code": "4912",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des créances douteuses"
     },
     {
       "code": "492",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des comptes personnel"
     },
     {
       "code": "493",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des comptes organismes sociaux"
     },
     {
       "code": "494",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des comptes État et Collectivités publiques"
     },
     {
       "code": "497",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des comptes débiteurs divers"
     },
     {
       "code": "498",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des comptes de créances H.A.O."
     },
     {
       "code": "4985",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des créances sur cessions d'immobilisations"
     },
     {
       "code": "4988",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Dépréciations des autres créances H.A.O."
     },
     {
       "code": "499",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Provisions pour risques à court terme"
     },
     {
       "code": "4991",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Provisions pour risques sur opérations d'exploitation"
     },
     {
       "code": "4998",
       "pdfPage": 91,
-      "labelFr": null
+      "labelFr": "Provisions pour risques sur opérations H.A.O."
     },
     {
       "code": "50",
@@ -5683,7 +5683,7 @@
       "labelFr": "Comptes de liaisons internes"
     }
   ],
-  "transcriptionRevision": 4,
+  "transcriptionRevision": 5,
   "sourceAnomalies": [
     {
       "pdfPage": 104,

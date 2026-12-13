@@ -10,8 +10,8 @@ assert.equal(searchSycebnlReference("914","8",1).total,0);
 assert.equal(searchSycebnlReference("914","9",1).items[0].labelFr,"Bénévolat");
 assert.equal(searchSycebnlReference("","",1).items.length,20);
 assert.equal(searchSycebnlReference("","",99999).page,Math.ceil(SYCEBNL_REFERENCE_METADATA.count/20));
-assert.equal(SYCEBNL_REFERENCE_METADATA.labeledCount,683);
-assert.equal(searchSycebnlReference("","",1,true).total,451);
+assert.equal(SYCEBNL_REFERENCE_METADATA.labeledCount,885);
+assert.equal(searchSycebnlReference("","",1,true).total,249);
 for(const c of ["1","2","3","5","7","8","9"])assert.equal(searchSycebnlReference("",c,1,true).total,0);
 assert.equal(searchSycebnlReference("5023","5",1).items[0].labelFr,"Actions non cotées");
 assert.equal(searchSycebnlReference("5033","5",1).items[0].labelFr,"Obligations non cotées");
@@ -19,4 +19,6 @@ assert.equal(searchSycebnlReference("2011","2",1).items[0].labelFr,"Usufruit tem
 assert.equal(searchSycebnlReference("2341","2",1).items[0].pdfPage,80);
 assert.equal(searchSycebnlReference("2011","2",1,true).total,0);
 assert.equal(searchSycebnlReference("2978","2",1).items[0].pdfPage,84);
+assert.equal(searchSycebnlReference("4011","4",1).items[0].labelFr,"Fournisseurs");
+assert.equal(searchSycebnlReference("4998","4",1).items[0].pdfPage,91);
 console.log("SYCEBNL reference candidate browse: OK");
