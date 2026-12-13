@@ -1,11 +1,12 @@
 import { canUseFeature } from "@/lib/billing/entitlements";
 import { canAccessGroupInSessionWithSubscription, collaborationGroupScopeWhere } from "@/lib/collaboration";
 import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
-import { collaboratorsNotificationTarget, enterpriseModuleNotificationTarget } from "@/lib/notification-targets";
+import { collaboratorsNotificationTarget } from "@/lib/notification-targets";
 import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 import { directConversationDisplayName } from "@/lib/standard-collaboration";
+import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
 const agendaPreviewSize = 5;
 
@@ -22,7 +23,7 @@ export async function getDashboardMeetings(session: SessionPayload, organization
     select: { id: true, title: true, startAt: true },
     take: agendaPreviewSize,
   });
-  return meetings.map((meeting) => ({ ...meeting, href: enterpriseModuleNotificationTarget("MEETINGS", meeting.id) }));
+  return meetings.map((meeting) => ({ ...meeting, href: workCoordinationDeepLink("MEETING", meeting.id) }));
 }
 
 export async function getDashboardConversations(session: SessionPayload) {

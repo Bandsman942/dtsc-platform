@@ -116,4 +116,16 @@ test("authenticated retail dashboard fits desktop and mobile and persists a keyb
   expect(enterprise.ok(), `Retail context switch status ${enterprise.status()}`).toBeTruthy();
   await page.goto(`${baseURL}/dashboard`);
   await expect(pos).toBeVisible();
+
+  const queue = page.locator("#dashboard-actions");
+  await queue.locator('a[href^="/dashboard?action=task&actionPage=1"]').click();
+  const nextPage = queue.locator('a[href^="/dashboard?action=task&actionPage=2"]');
+  await expect(nextPage).toBeVisible();
+  await nextPage.click();
+  const taskId = `${E2E_ORGANIZATION_ID}-qa1275-task-14`;
+  const taskLink = queue.locator(`a[href="/enterprise-modules/TASKS_OPERATIONS?task=${taskId}"]`);
+  await expect(taskLink).toBeVisible();
+  await taskLink.click();
+  await expect(page.getByRole("dialog", { name: "QA1275 dashboard task 14" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("1275-retail-task-deep-link-1440.png"), animations: "disabled" });
 });

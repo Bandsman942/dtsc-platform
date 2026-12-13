@@ -444,16 +444,31 @@ assert.deepEqual(workflowScope.OR, [
 let collaborationAllowed = false;
 let groupReads = 0;
 const collaborationReads = [];
+const coordinationLinks = load("lib/standard-work-coordination/deep-links.ts");
 const agenda = load("lib/dashboard/agenda.ts", {
   "@/lib/billing/entitlements": { canUseFeature: async () => ({ allowed: collaborationAllowed }) },
   "@/lib/collaboration": {
     collaborationGroupScopeWhere: () => ({ OR: [{ organizationId: "current-org" }] }),
     canAccessGroupInSessionWithSubscription: async (group) => group.id !== "revoked",
   },
-  "@/lib/enterprise/core-v2/access": {},
+  "@/lib/enterprise/core-v2/access": {
+    getEnterpriseCoreV2Access: async () => ({ canSeeAll: false }),
+    enterpriseMeetingVisibilityWhere: ({ organizationId, userId, canSeeAll }) => {
+      assert.deepEqual({ organizationId, userId, canSeeAll }, { organizationId: "current-org", userId: "current-actor", canSeeAll: false });
+      return { organizationId };
+    },
+  },
+  "@/lib/standard-work-coordination/deep-links": coordinationLinks,
   "@/lib/notification-targets": { collaboratorsNotificationTarget: (id) => `/collaborators?groupId=${id}` },
   "@/lib/organizations": { getActiveOrganizationId: (session) => session.activeOrganizationId ?? null },
   "@/lib/prisma": { prisma: {
+    enterpriseMeeting: {
+      findMany: async ({ where }) => {
+        assert.equal(where.organizationId, "current-org");
+        assert.deepEqual(where.status.in, ["SCHEDULED", "IN_PROGRESS"]);
+        return [{ id: "meeting-42", title: "Meeting", startAt: where.endAt.gte }];
+      },
+    },
     collaborationGroup: {
       findMany: async ({ where, take }) => {
         groupReads++;
@@ -480,6 +495,8 @@ const agenda = load("lib/dashboard/agenda.ts", {
   "@/lib/standard-collaboration": { directConversationDisplayName: (group) => group },
 });
 const groupSession = { userId: "current-actor", activeOrganizationId: "current-org" };
+assert.equal((await agenda.getDashboardMeetings(groupSession, "current-org", new Date()))[0].href,
+  "/enterprise-modules/MEETINGS?meeting=meeting-42");
 assert.equal(await agenda.getDashboardConversations(groupSession), undefined);
 assert.equal(groupReads, 0);
 collaborationAllowed = true;
@@ -489,23 +506,79 @@ assert.deepEqual((await agenda.getDashboardConversations(groupSession)).map(({ t
 assert.ok(collaborationReads.every((where) => where.groupId.in.length === 1 && where.groupId.in[0] === "allowed"));
 
 const actions = load("lib/dashboard/actions.ts", {
-  "@/lib/enterprise/core-v2/access": validators,
-  "@/lib/notification-targets": { enterpriseModuleNotificationTarget: (code, id) => `/enterprise-modules/${code}?focusId=${id}` },
-  "@/lib/prisma": { prisma: checkoutDb },
+  "@/lib/enterprise/core-v2/access": {
+    ...validators,
+    enterpriseRequestVisibilityWhere: ({ organizationId }) => ({ organizationId }),
+    enterpriseApprovalVisibilityWhere: ({ organizationId }) => ({ organizationId }),
+  },
+  "@/lib/enterprise/module-access": { resolveEnterpriseModuleCapabilities: async () => ({ canRead: true, canManage: true, canWrite: true }) },
+  "@/lib/enterprise/retail/site-access": {
+    retailFinanceReadSiteScope: async (_, __, capability) => {
+      if (capability === "CLOSE_CASH") return ["assigned-shop"];
+      assert.ok(["VIEW_SALES", "COLLECT_PAYMENT"].includes(capability));
+      return salesSites;
+    },
+  },
+  "@/lib/standard-work-coordination/deep-links": coordinationLinks,
+  "@/lib/prisma": { prisma: {
+    ...checkoutDb,
+    enterpriseRequest: { count: async () => 1, findMany: async () => [{ id: "request-42", title: "Request", dueAt: null }] },
+    enterpriseApproval: { count: async () => 1, findMany: async () => [{ id: "approval-42" }] },
+    enterpriseCashSession: {
+      count: async ({ where }) => {
+        assert.deepEqual(where, {
+          organizationId: "retail-org", cashierUserId: "current-actor", status: "OPEN",
+          siteId: { in: ["assigned-shop"] },
+          outgoingHandovers: { none: { status: "PENDING" } },
+          incomingHandovers: { none: { status: "PENDING" } },
+        });
+        return 1;
+      },
+      findMany: async () => [{ id: "owned-session", number: "CASH-42" }],
+    },
+    enterpriseSalesInvoice: {
+      count: async ({ where }) => where.organizationId === "retail-org" && where.status === "APPROVED" ? 1 : 0,
+      findMany: async () => [{ id: "approved-invoice", number: "INV-42", dueDate: null }],
+    },
+    enterprisePayment: {
+      count: async ({ where }) => where.organizationId === "retail-org" && where.status === "APPROVED" ? 1 : 0,
+      findMany: async () => [{ id: "approved-payment", number: "PAY-42" }],
+    },
+  } },
   "./metrics": metrics,
 });
 const queue = await actions.getDashboardActions(context.session, "retail-org", ["TASKS_OPERATIONS"]);
 assert.equal(queue.total, 17);
 assert.equal(queue.items.length, 12);
-assert.ok(queue.items[0].href.includes("focusId=task-0"));
+assert.equal(queue.items[0].href, "/enterprise-modules/TASKS_OPERATIONS?task=task-0");
 const nextPage = await actions.getDashboardActions(context.session, "retail-org", ["TASKS_OPERATIONS"], actions.readDashboardActionPage({ action: "task", actionPage: "2" }));
 assert.equal(nextPage.total, 17);
 assert.equal(nextPage.pageCount, 2);
 assert.equal(nextPage.items.length, 5);
-assert.ok(nextPage.items[0].href.includes("focusId=task-12"));
+assert.equal(nextPage.items[0].href, "/enterprise-modules/TASKS_OPERATIONS?task=task-12");
 assert.equal(nextPage.items[0].priority, "HIGH");
 assert.deepEqual(actions.readDashboardActionPage({ action: ["task"], actionPage: "2" }), { kind: undefined, page: 1 });
 assert.equal((await actions.getDashboardActions(context.session, "retail-org", [], { kind: "task", page: 2 })).total, 0);
+const coordinationQueue = await actions.getDashboardActions(context.session, "retail-org", ["INTERNAL_REQUESTS", "VALIDATIONS"]);
+assert.deepEqual(coordinationQueue.items.map(({ href }) => href), [
+  "/enterprise-modules/INTERNAL_REQUESTS?request=request-42",
+  "/enterprise-modules/VALIDATIONS?approval=approval-42",
+]);
+const financeModules = ["FINANCE_RECEIVABLES", "FINANCE_PAYMENTS"];
+const blockedFinance = await actions.getDashboardActions(context.session, "retail-org", financeModules, { page: 1 });
+assert.deepEqual(blockedFinance.kinds, []);
+assert.equal(blockedFinance.total, 0);
+salesSites = null;
+const financeQueue = await actions.getDashboardActions(context.session, "retail-org", financeModules, { page: 1 });
+assert.deepEqual(financeQueue.kinds, ["invoice", "payment"]);
+assert.equal(financeQueue.total, 2);
+assert.deepEqual(financeQueue.items.map(({ href }) => href), [
+  "/enterprise-modules/FINANCE_RECEIVABLES?invoiceId=approved-invoice",
+  "/enterprise-modules/FINANCE_PAYMENTS?paymentId=approved-payment",
+]);
+const cashQueue = await actions.getDashboardActions(context.session, "retail-org", ["FINANCE_CASH"]);
+assert.equal(cashQueue.total, 1);
+assert.equal(cashQueue.items[0].href, "/enterprise-modules/FINANCE_CASH?cashSessionId=owned-session");
 assert.ok(readScopes.every((where) => where.organizationId === "retail-org" && where.assignedToUserId === "current-actor"));
 
 const dashboardSurface = read("app/dashboard/page.tsx") + read("components/dashboard/adaptive-dashboard.tsx");

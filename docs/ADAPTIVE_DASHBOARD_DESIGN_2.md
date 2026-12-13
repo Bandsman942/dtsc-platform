@@ -26,7 +26,7 @@ Le tableau de bord ouvre l'espace actif et affiche les indicateurs, actions et a
 |---|---|
 | Tâches, demandes, validations, réunions | Modèles ERP Core v2 et filtres de visibilité du domaine. Compteurs d’objets. |
 | Workflows | Exécutions démarrées dans la période, filtrées par accès au type source et aux réunions visibles. Le périmètre suit l'auteur ou l'affectation d'étape lorsque la lecture de toutes les exécutions est interdite. |
-| File ERP | Tâches et demandes actives assignées, validations attribuées. Nombre total calculé en base et aperçu limité à 12. Chaque type d'action est paginé côté serveur avec le même périmètre. Les badges indiquent la priorité, une échéance du jour ou une échéance dépassée. Les destinations reprennent les liens profonds ERP. |
+| File ERP | Tâches et demandes actives assignées, validations attribuées, factures approuvées à émettre et paiements approuvés à confirmer sous les droits Finance concernés, avec les sessions de caisse ouvertes du caissier qu'il peut soumettre à clôture. Nombre total calculé en base et aperçu limité à 12. Chaque type d'action est paginé côté serveur avec le même périmètre. Les badges indiquent la priorité, une échéance du jour ou une échéance dépassée. Les destinations reprennent les liens profonds ERP. |
 | Finance opérationnelle, créances, dettes, paiements | Projections existantes de Finance. Les objets ouverts et échéances restent des nombres d’objets. |
 | Flux des paiements | Mouvements confirmés liés à un paiement confirmé ou rapproché, groupés par sens et devise de transaction sur des comptes de caisse, banque ou Mobile Money. Les virements internes et financements en capital sont exclus. En Retail, le périmètre des comptes suit les boutiques habilitées pour l'encaissement. |
 | Compte de résultat | Service des états financiers, grand livre et devise fonctionnelle. Les produits, charges et résultat suivent le même calcul que le compte de résultat. |
@@ -47,7 +47,7 @@ Une période est un intervalle semi-ouvert fondé sur les dates civiles de l'org
 ## Guide utilisateur
 
 1. Choisir une période ou saisir les dates. Pour les ventes au comptoir, sélectionner une boutique disponible. Pour les tâches, demandes et réunions, sélectionner un département disponible. Les cartes qui affichent la situation actuelle gardent leur périmètre.
-2. Utiliser la flèche d'une carte pour consulter le détail dans son module. Dans les actions métier, choisir une catégorie pour parcourir ses pages et ouvrir chaque tâche, demande ou validation concernée.
+2. Utiliser la flèche d'une carte pour consulter le détail dans son module. Dans les actions métier, choisir une catégorie pour parcourir ses pages et ouvrir chaque tâche, demande ou validation concernée, ainsi que les factures à émettre, paiements à confirmer et sessions de caisse à clôturer lorsque les droits le permettent.
 3. Chercher une application par son nom ou son groupe. L’étoile place le module dans les favoris. Les préférences suivent le compte et l’espace.
 4. Dans **Personnaliser**, déplacer une carte ou utiliser les flèches pour modifier son ordre au clavier et sur mobile. Masquer les cartes facultatives, choisir leur largeur ou restaurer les réglages. Sélectionner **Enregistrer** pour appliquer la disposition.
 
@@ -67,7 +67,7 @@ La migration additive crée `DashboardPreference`. La clé associe le compte et 
 | Parcours | Vérification |
 |---|---|
 | Personnel, DTSC interne et entreprise | Comparer la composition en changeant d’espace dans une session. Contrôler le contexte, les favoris et la disposition à la reconnexion. |
-| ERP par rôle | À partir de la source, comparer un total de file supérieur à 12, parcourir deux pages de tâches ou demandes, vérifier les liens profonds, les KPI Finance et la révocation d'un droit. |
+| ERP par rôle | À partir de la source, comparer un total de file supérieur à 12, parcourir deux pages de tâches ou demandes, ouvrir la fiche depuis la deuxième page, les KPI Finance et la révocation d'un droit. |
 | Retail avec deux boutiques | Vérifier les ventes et le panier moyen sur chaque boutique. Soumettre un filtre hors périmètre via le test de route. Révoquer la dernière affectation et répéter la lecture. |
 | Secteurs | Vérifier SHOP contre RETAIL général, santé clinique contre Finance, pharmacie, industrie, couture, Gaming, éducation et ONG avec les modules réellement actifs. La suite Gaming #645 compare les widgets Gaming et Retail avec le tenant Gaming isolé. |
 | Mobile, tablette et desktop | Vérifier 320, 360, 375, 390, 414, 768, 1024, 1280 et 1440 px, FR/EN, clair/sombre, clavier, libellés longs et navigation PWA. |
@@ -79,7 +79,7 @@ La commande commune `pnpm type-check` réserve un plafond de 8 Gio au compilateu
 
 ## Couverture à compléter
 
-La couverture des agrégats spécialisés reste partielle, notamment la marge brute et le coût des ventes hors Retail et les parcours santé et pharmacie complémentaires. La file ERP regroupe les tâches, demandes et validations, avec les actions du compte à côté. Les appels rejoignables depuis une invitation restent dans la collaboration. L'agenda signale les appels actifs auxquels l'utilisateur participe déjà. Le détail métier s'ouvre dans le module canonique. Les graphiques avancés et les mesures comparatives de performance restent à qualifier.
+La couverture des agrégats spécialisés reste partielle, notamment la marge brute et le coût des ventes hors Retail. La file ERP couvre les tâches, demandes, validations et trois étapes Finance. Les alertes de stock, clôtures sectorielles et autres événements restent accessibles depuis leur carte ou module. L'agenda signale les appels actifs auxquels l'utilisateur participe. Le détail métier s'ouvre dans le module canonique. Les graphiques avancés et les mesures comparatives de performance restent à qualifier.
 
 ## Retour arrière et ONG/ASBL
 

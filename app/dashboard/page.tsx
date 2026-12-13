@@ -14,7 +14,7 @@ import { StatusBadge } from "@/components/workspace/status-badge";
 import { getPersonalWorkspaceSummary, type PersonalWorkspaceSummary } from "@/lib/account/personal-workspace";
 import { getSession, requireUser } from "@/lib/auth";
 import { calendarOwnedOrAcceptedWhere } from "@/lib/calendar-participation";
-import { dashboardActionModules, getDashboardActions, readDashboardActionPage, type DashboardActionKind } from "@/lib/dashboard/actions";
+import { getDashboardActions, readDashboardActionPage, type DashboardActionKind } from "@/lib/dashboard/actions";
 import { getDashboardConversations, getDashboardMeetings } from "@/lib/dashboard/agenda";
 import { getDashboardComposition, resolveDashboardContext } from "@/lib/dashboard/context";
 import { getDashboardCopy } from "@/lib/dashboard/i18n";
@@ -98,11 +98,12 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
 }) {
   const copy = getExperienceCopy(locale).dashboard;
   const dashboard = getDashboardCopy(locale);
-  const available = (Object.keys(dashboardActionModules) as DashboardActionKind[]).filter((kind) => modules.includes(dashboardActionModules[kind]));
-  const requested = readDashboardActionPage(search);
-  const selection = requested.kind && !available.includes(requested.kind) ? { kind: undefined, page: 1 } : requested;
-  const business = organizationId ? await getDashboardActions(session, organizationId, modules, selection).catch(() => undefined) : null;
-  const actionLabels = { task: dashboard.tasks, request: dashboard.requests, approval: dashboard.approvals };
+  const business = organizationId
+    ? await getDashboardActions(session, organizationId, modules, readDashboardActionPage(search)).catch(() => undefined) : null;
+  const actionLabels = {
+    task: dashboard.tasks, request: dashboard.requests, approval: dashboard.approvals,
+    invoice: dashboard.invoice, payment: dashboard.payment, cash: dashboard.cashToClose,
+  };
   const actionHref = (kind?: DashboardActionKind, page = 1) => {
     if (!kind) return "/dashboard#dashboard-actions";
     return `/dashboard?${new URLSearchParams({ action: kind, actionPage: String(page) })}#dashboard-actions`;
@@ -117,12 +118,12 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
       <div className="grid min-w-0 gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
         {business ? <div className="min-w-0">
           <h3 className="mb-2 font-semibold text-dtsc-ink">{dashboard.businessActions} <StatusBadge>{business.total}</StatusBadge></h3>
-          {available.length ? <nav data-responsive-actions aria-label={dashboard.businessActions} className="mb-3 flex min-w-0 flex-wrap gap-2">
-            <Button asChild variant={selection.kind ? "outline" : "secondary"} className="min-h-11 whitespace-normal">
-              <Link href={actionHref()} prefetch={false} aria-current={selection.kind ? undefined : "page"}>{dashboard.actionOverview}</Link>
+          {business.kinds.length ? <nav data-responsive-actions aria-label={dashboard.businessActions} className="mb-3 flex min-w-0 flex-wrap gap-2">
+            <Button asChild variant={business.selectedKind ? "outline" : "secondary"} className="min-h-11 whitespace-normal">
+              <Link href={actionHref()} prefetch={false} aria-current={business.selectedKind ? undefined : "page"}>{dashboard.actionOverview}</Link>
             </Button>
-            {available.map((kind) => <Button key={kind} asChild variant={selection.kind === kind ? "secondary" : "outline"} className="min-h-11 whitespace-normal">
-              <Link href={actionHref(kind)} prefetch={false} aria-current={selection.kind === kind ? "page" : undefined}>{actionLabels[kind]}</Link>
+            {business.kinds.map((kind) => <Button key={kind} asChild variant={business.selectedKind === kind ? "secondary" : "outline"} className="min-h-11 whitespace-normal">
+              <Link href={actionHref(kind)} prefetch={false} aria-current={business.selectedKind === kind ? "page" : undefined}>{actionLabels[kind]}</Link>
             </Button>)}
           </nav> : null}
           {business.items.length ? <BusinessList ariaLabel={dashboard.businessActions}>
@@ -130,20 +131,21 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
               const dueDate = item.dueAt ? new Date(item.dueAt) : null;
               const overdue = dueDate && dueDate < now;
               const dueToday = dueDate && formatEnterpriseBusinessDate(dueDate, timezone) === today;
-              return <BusinessListItem key={item.href} title={item.title || dashboard[item.kind]} meta={item.dueAt ? date(item.dueAt) : undefined}
+              return <BusinessListItem key={item.href} title={item.title || actionLabels[item.kind]} meta={item.dueAt ? date(item.dueAt) : undefined}
                 status={<div className="flex min-w-0 flex-wrap gap-1">
                   {item.priority === "CRITICAL" ? <StatusBadge tone="danger">{dashboard.urgentAction}</StatusBadge> : null}
                   {item.priority === "HIGH" ? <StatusBadge tone="warning">{dashboard.importantAction}</StatusBadge> : null}
+                  {item.kind === "invoice" || item.kind === "payment" || item.kind === "cash" ? <StatusBadge tone="info">{actionLabels[item.kind]}</StatusBadge> : null}
                   <StatusBadge tone={overdue ? "danger" : dueToday ? "info" : "neutral"}>{overdue ? dashboard.overdue : dueToday ? dashboard.today : dueDate ? dashboard.upcoming : dashboard.pending}</StatusBadge>
                 </div>}
                 actions={<Button asChild variant="ghost" className="min-h-11"><Link href={item.href}>{copy.process}</Link></Button>} />;
             })}
           </BusinessList> : <EmptyState compact title={copy.noPriorityAction} />}
-          {selection.kind && (business.page > 1 || business.pageCount > 1) ? <nav data-responsive-actions aria-label={dashboard.actionPagination} className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
-            {business.page > 1 ? <Button asChild variant="outline" className="min-h-11"><Link href={actionHref(selection.kind, Math.min(business.page - 1, business.pageCount))} prefetch={false}>{dashboard.actionPreviousPage}</Link></Button> : null}
+          {business.selectedKind && (business.page > 1 || business.pageCount > 1) ? <nav data-responsive-actions aria-label={dashboard.actionPagination} className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+            {business.page > 1 ? <Button asChild variant="outline" className="min-h-11"><Link href={actionHref(business.selectedKind, Math.min(business.page - 1, business.pageCount))} prefetch={false}>{dashboard.actionPreviousPage}</Link></Button> : null}
             {business.page <= business.pageCount ? <span className="text-xs text-dtsc-muted">{fillExperienceTemplate(dashboard.actionPage, { page: business.page, total: business.pageCount })}</span> : null}
-            {business.page < business.pageCount ? <Button asChild variant="outline" className="min-h-11"><Link href={actionHref(selection.kind, business.page + 1)} prefetch={false}>{dashboard.actionNextPage}</Link></Button> : null}
-          </nav> : !selection.kind && business.total > business.items.length
+            {business.page < business.pageCount ? <Button asChild variant="outline" className="min-h-11"><Link href={actionHref(business.selectedKind, business.page + 1)} prefetch={false}>{dashboard.actionNextPage}</Link></Button> : null}
+          </nav> : !business.selectedKind && business.total > business.items.length
             ? <p className="mt-2 text-xs text-dtsc-muted">{fillExperienceTemplate(dashboard.businessActionCount, { shown: business.items.length, total: business.total })}</p> : null}
         </div> : null}
         {business === undefined ? <p role="status" className="text-sm text-dtsc-muted">{dashboard.dashboardActionError}</p> : null}

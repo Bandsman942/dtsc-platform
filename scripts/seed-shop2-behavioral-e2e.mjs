@@ -166,7 +166,7 @@ async function main() {
     data: { sectorCode: "COMMERCE_RETAIL", sector: "COMMERCE_RETAIL", status: "ACTIVE", deletedAt: null },
   });
 
-  for (const [index, moduleCode] of ["RETAIL_POS", "RETAIL_DAILY_CLOSE", "CATALOG", "SITES_WAREHOUSES", "INVENTORY_LOGISTICS", "FINANCE_ACCOUNTING", "FINANCE_INVENTORY", "FINANCE_CASH"].entries()) {
+  for (const [index, moduleCode] of ["RETAIL_POS", "RETAIL_DAILY_CLOSE", "CATALOG", "SITES_WAREHOUSES", "INVENTORY_LOGISTICS", "FINANCE_ACCOUNTING", "FINANCE_INVENTORY", "FINANCE_CASH", "TASKS_OPERATIONS"].entries()) {
     await prisma.enterpriseModule.upsert({
       where: { organizationId_moduleCode: { organizationId, moduleCode } },
       update: { isEnabled: true },
@@ -182,6 +182,17 @@ async function main() {
         sortOrder: 900 + index,
       },
     });
+  }
+
+  for (let number = 1; number <= 14; number++) {
+    const suffix = String(number).padStart(2, "0");
+    const data = {
+      organizationId, title: `QA1275 dashboard task ${suffix}`, status: "TODO",
+      createdByUserId: admin.id, assignedToUserId: admin.id,
+      dueAt: new Date(Date.UTC(2024, 0, number)),
+    };
+    const id = `${organizationId}-qa1275-task-${suffix}`;
+    await prisma.enterpriseTask.upsert({ where: { id }, update: data, create: { id, ...data } });
   }
 
   const chart = await prisma.enterpriseChartOfAccounts.upsert({
