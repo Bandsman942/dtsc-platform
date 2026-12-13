@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { assertNgoProgramReference, assertNgoProgramAccess } from "@/lib/enterprise/ngo/programs";
+import {isNgoFieldIssueType} from "@/lib/enterprise/ngo/field-feedback-policy";
 import { isNonprofitProjectType } from "@/lib/enterprise/sector-experience";
 import type { z } from "zod";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
@@ -317,9 +318,14 @@ export async function createEnterpriseProjectIssue(
   input: IssueCreateInput,
 ) {
   return prisma.$transaction(async (tx) => {
-    const project = await tx.enterpriseProject.findFirst({ where: { id: projectId, organizationId, archivedAt: null }, select: { id: true, reference: true, status: true, startDate: true, targetEndDate: true } });
+    const project = await tx.enterpriseProject.findFirst({ where: { id: projectId, organizationId, archivedAt: null }, select: { id: true, reference: true, status: true, startDate: true, targetEndDate: true, projectType: true } });
     if (!project) throw new EnterpriseDomainError("PROJECT_NOT_FOUND", 404);
     assertProjectEditable(project.status);
+    if(input.issueType?.startsWith("NGO_FIELD_")){
+      if(!isNgoFieldIssueType(input.issueType)||!isNonprofitProjectType(project.projectType))throw new EnterpriseDomainError("NGO_FIELD_ISSUE_TYPE_INVALID",409);
+      const org=await tx.organization.findFirst({where:{id:organizationId,sectorCode:"NGO_ASBL",organizationType:"CLIENT",status:"ACTIVE",deletedAt:null},select:{id:true}});
+      if(!org)throw new EnterpriseDomainError("NGO_FIELD_ISSUE_TYPE_INVALID",403);
+    }
     if (input.ownerUserId) await assertProjectRelations(tx, organizationId, { ownerUserId: input.ownerUserId });
     assertDateInsideProject(project, input.dueDate, "PROJECT_ISSUE_BEFORE_START", "PROJECT_ISSUE_AFTER_END");
     const issue = await tx.enterpriseProjectIssue.create({

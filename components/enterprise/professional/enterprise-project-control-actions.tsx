@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import {Input} from "@/components/ui/input";
+import {NGO_FIELD_ISSUE_TYPES,isNgoFieldIssueType,ngoFieldIssueLabel} from "@/lib/enterprise/ngo/field-feedback-policy";
 import { CheckCircle2, CircleStop, RotateCcw, Send, ShieldAlert, Wrench } from "lucide-react";
 import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { professionalErpDate, professionalErpEnumLabel, type ProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
@@ -79,6 +81,7 @@ export function EnterpriseProjectControlActions({
   milestones,
   risks,
   issues,
+  ngoFeedback=false,
   canWrite,
   canManage = canWrite,
   disabled,
@@ -91,6 +94,7 @@ export function EnterpriseProjectControlActions({
   milestones: Milestone[];
   risks: Risk[];
   issues: Issue[];
+  ngoFeedback?:boolean;
   canWrite: boolean;
   canManage?: boolean;
   disabled: boolean;
@@ -98,6 +102,11 @@ export function EnterpriseProjectControlActions({
   onMessage: (message: string) => void;
 }) {
   const tr = (fr: string, en: string) => locale === "en" ? en : fr;
+  const [issueFilter,setIssueFilter]=useState("ALL"),[issueSearch,setIssueSearch]=useState(""),[issuePage,setIssuePage]=useState(1);
+  const fieldIssues=issues.filter(row=>isNgoFieldIssueType(row.issueType));
+  const matchingIssues=ngoFeedback?issues.filter(row=>(issueFilter==="ALL"||issueFilter==="FIELD"&&isNgoFieldIssueType(row.issueType)||row.issueType===issueFilter)&&[row.reference,row.title,ngoFieldIssueLabel(row.issueType,locale==="fr"?"fr":"en")].some(value=>value.toLowerCase().includes(issueSearch.trim().toLowerCase()))):issues;
+  const issuePages=Math.max(1,Math.ceil(matchingIssues.length/20)),currentIssuePage=Math.min(issuePage,issuePages);
+  const visibleIssues=ngoFeedback?matchingIssues.slice((currentIssuePage-1)*20,currentIssuePage*20):matchingIssues;
   const [control, setControl] = useState<ControlAction | null>(null);
   const [comment, setComment] = useState("");
   const [approverUserId, setApproverUserId] = useState("");
@@ -210,15 +219,16 @@ export function EnterpriseProjectControlActions({
     <ModuleSection title={tr("Pilotage des risques", "Risk controls")} description={tr("Un projet ne peut pas être terminé tant qu’un risque reste ouvert.", "A project cannot be completed while a risk remains open.")}>
       {risks.length ? <BusinessList ariaLabel={tr("Pilotage des risques", "Risk controls")}>{risks.map((item) => <BusinessListItem key={item.id} title={`${item.reference} · ${item.title}`} status={<StatusBadge tone={statusTone(item.status)}>{professionalErpEnumLabel(locale, "projectStatus", item.status)}</StatusBadge>} meta={`${professionalErpEnumLabel(locale, "riskLevel", item.severity)} · ${item.dueDate ? professionalErpDate(item.dueDate, locale) : tr("sans échéance", "no due date")}`} description={item.mitigationPlan || item.description} actions={riskActions(item).length ? <ContextActions label={tr("Actions du risque", "Risk actions")} actions={riskActions(item)} /> : undefined} />)}</BusinessList> : <EmptyState compact title={tr("Aucun risque", "No risk")} description={tr("Aucun risque n’est enregistré sur ce projet.", "No risk is recorded on this project.")} />}
     </ModuleSection>
-    <ModuleSection title={tr("Pilotage des incidents", "Issue controls")} description={tr("Résolvez puis clôturez les incidents ; une résolution peut être rouverte si nécessaire.", "Resolve then close issues; a resolution can be reopened when needed.")}>
-      {issues.length ? <BusinessList ariaLabel={tr("Pilotage des incidents", "Issue controls")}>{issues.map((item) => <BusinessListItem key={item.id} title={`${item.reference} · ${item.title}`} leading={<ShieldAlert className="h-5 w-5 text-dtsc-blue" />} status={<StatusBadge tone={statusTone(item.status)}>{professionalErpEnumLabel(locale, "projectStatus", item.status)}</StatusBadge>} meta={`${item.issueType || tr("Autre", "Other")} · ${professionalErpEnumLabel(locale, "priority", item.priority)}`} description={item.resolution || item.description} actions={issueActions(item).length ? <ContextActions label={tr("Actions de l’incident", "Issue actions")} actions={issueActions(item)} /> : undefined} />)}</BusinessList> : <EmptyState compact title={tr("Aucun incident", "No issue")} description={tr("Aucun incident n’est enregistré sur ce projet.", "No issue is recorded on this project.")} />}
+    <ModuleSection title={ngoFeedback?tr("Incidents et retours terrain","Issues and field feedback"):tr("Pilotage des incidents", "Issue controls")} description={tr("Résolvez puis clôturez les incidents ; une résolution peut être rouverte si nécessaire.", "Resolve then close issues; a resolution can be reopened when needed.")}>
+      {ngoFeedback?<div className="grid gap-2 pb-2"><p className="text-xs text-dtsc-muted">{tr("Retours opérationnels non confidentiels, dans le registre canonique du projet. Aucun dossier de protection sensible.","Non-confidential operational feedback in the canonical project register. No sensitive safeguarding case files.")}</p><div className="grid grid-cols-3 gap-2 text-xs">{["OPEN","RESOLVED","CLOSED"].map((status,index)=><div key={status} className="rounded-lg border border-dtsc-border p-2"><p>{[tr("Ouverts","Open"),tr("Résolus","Resolved"),tr("Clôturés","Closed")][index]}</p><p className="font-semibold tabular-nums">{fieldIssues.filter(row=>row.status===status).length}</p></div>)}</div><Input aria-label={tr("Rechercher un incident","Search issues")} value={issueSearch} maxLength={120} onChange={event=>{setIssueSearch(event.target.value);setIssuePage(1);}}/><NativeSelect value={issueFilter} onChange={value=>{setIssueFilter(value);setIssuePage(1);}} items={[{id:"ALL",label:tr("Tous les incidents","All issues")},{id:"FIELD",label:tr("Retours terrain uniquement","Field feedback only")},...NGO_FIELD_ISSUE_TYPES.map(row=>({id:row.id,label:locale==="fr"?row.fr:row.en}))]}/></div>:null}
+      {visibleIssues.length ? <BusinessList ariaLabel={tr("Pilotage des incidents", "Issue controls")}>{visibleIssues.map((item) => <BusinessListItem key={item.id} title={`${item.reference} · ${item.title}`} leading={<ShieldAlert className="h-5 w-5 text-dtsc-blue" />} status={<StatusBadge tone={statusTone(item.status)}>{professionalErpEnumLabel(locale, "projectStatus", item.status)}</StatusBadge>} meta={`${ngoFieldIssueLabel(item.issueType,locale==="fr"?"fr":"en")} · ${professionalErpEnumLabel(locale, "priority", item.priority)}`} description={item.resolution || item.description} actions={issueActions(item).length ? <ContextActions label={tr("Actions de l’incident", "Issue actions")} actions={issueActions(item)} /> : undefined} />)}</BusinessList> : <EmptyState compact title={tr("Aucun incident", "No issue")} description={ngoFeedback?tr("Aucun dossier dans ce filtre.","No record in this filter."):tr("Aucun incident n’est enregistré sur ce projet.", "No issue is recorded on this project.")} />}{ngoFeedback?<div className="flex flex-wrap items-center justify-between gap-2"><Button type="button" variant="outline" disabled={currentIssuePage===1} onClick={()=>setIssuePage(currentIssuePage-1)}>{tr("Précédent","Previous")}</Button><span className="text-xs">{currentIssuePage}/{issuePages} · {matchingIssues.length}</span><Button type="button" variant="outline" disabled={currentIssuePage===issuePages} onClick={()=>setIssuePage(currentIssuePage+1)}>{tr("Suivant","Next")}</Button></div>:null}
     </ModuleSection>
 
     <Dialog open={Boolean(control)} onClose={() => { if (!saving) setControl(null); }} title={tr("Action métier", "Business action")} presentation="editor" className="max-w-3xl">
       {control ? <div className="grid gap-5 p-4 sm:p-5">
         <ProfessionalFormSection title={control.kind === "MILESTONE" ? `${control.item.reference} · ${control.item.name}` : `${control.item.reference} · ${control.item.title}`} description={tr("Cette action est versionnée, auditée et revalidée côté serveur.", "This action is versioned, audited and revalidated server-side.")}>
           {needsApprover ? <Field label={tr("Validateur indépendant", "Independent approver")}><NativeSelect value={approverUserId} onChange={setApproverUserId} disabled={loadingCandidates} items={[{ id: "", label: loadingCandidates ? tr("Chargement…", "Loading…") : candidates.length ? tr("Sélectionner un validateur", "Select an approver") : tr("Aucun validateur indépendant disponible", "No independent approver available") }, ...candidates.map((candidate) => ({ id: candidate.userId, label: `${candidate.name || candidate.email}${candidate.positionTitle ? ` · ${candidate.positionTitle}` : ""}` }))]} /></Field> : null}
-          {needsText ? <Field label={control.kind === "ISSUE" ? tr("Résolution", "Resolution") : tr("Motif de clôture", "Closure reason")}><textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={5} required className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base" /></Field> : control.kind === "MILESTONE" ? <Field label={tr("Commentaire", "Comment")}><textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={4} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base" /></Field> : null}
+          {control.kind==="ISSUE"&&isNgoFieldIssueType(control.item.issueType)?<p className="text-xs text-amber-600 dark:text-amber-400">{tr("Résolution non confidentielle uniquement. Ne saisissez aucune donnée personnelle ou sensible.","Non-confidential resolution only. Do not enter personal or sensitive data.")}</p>:null}{needsText ? <Field label={control.kind === "ISSUE" ? tr("Résolution", "Resolution") : tr("Motif de clôture", "Closure reason")}><textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={5} required className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base" /></Field> : control.kind === "MILESTONE" ? <Field label={tr("Commentaire", "Comment")}><textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={4} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base" /></Field> : null}
         </ProfessionalFormSection>
         <div className="sticky bottom-0 flex justify-end gap-2 border-t border-dtsc-border bg-dtsc-surface py-3"><Button type="button" variant="outline" disabled={saving} onClick={() => setControl(null)}>{tr("Annuler", "Cancel")}</Button><Button type="button" disabled={!canConfirm} onClick={() => void applyControl()}>{saving ? tr("Traitement…", "Processing…") : tr("Confirmer", "Confirm")}</Button></div>
       </div> : null}

@@ -223,6 +223,21 @@ try {
     await attribute(attrInput);
     assert.equal((await attrView()).attributedAmount,"20.00");
     assert.equal((await attrView()).remainingAmount,"20.00");
+    const {getNgoFundingPortfolioSummary}=load("@/lib/enterprise/ngo/funding-portfolio-summary");
+    const portfolio=(org=a)=>tx(t=>getNgoFundingPortfolioSummary(t,org,user.id,{projectId:winner.projectId}));
+    const pRow=(await portfolio()).rows.find(row=>row.contractId===ca.id);
+    assert.equal(pRow.allocated,"70.00");assert.equal(pRow.budgetAllocated,"40.00");assert.equal(pRow.notAllocatedToLines,"30.00");
+    assert.equal(pRow.expenseAttribution.consistent,"20.00");assert.equal(pRow.expenseAttribution.remainingBudgetAllocation,"20.00");
+    assert.equal((await portfolio(b)).rows.length,0);
+    const grouped=await tx(t=>getNgoFundingPortfolioSummary(t,a,user.id,{programId:program.id}));
+    assert.equal(grouped.rows.find(row=>row.contractId===ca.id).allocated,"70.00");
+    financeManage=false;try{assert.equal((await portfolio()).rows.find(row=>row.contractId===ca.id).expenseAttribution,null);}finally{financeManage=true;}
+    deniedReadModule="CONTRACTS";try{assert.equal(await portfolio(),null);}finally{deniedReadModule=null;}
+    await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{currency:"CDF"}});
+    try{
+      const inconsistent=(await portfolio()).rows.find(row=>row.contractId===ca.id);
+      assert.equal(inconsistent.expenseAttribution.anomalyCount,1);assert.equal(inconsistent.expenseAttribution.consistent,null);
+    }finally{await prisma.enterpriseExpense.update({where:{id:expenseFixture.id},data:{currency:"USD"}});}
     const analyticSummary=()=>tx(t=>fundingAgreementSummary(t,a,user.id,ca.id));
     const linkedMetrics=(await analyticSummary()).expenseMetrics;
     assert.equal(linkedMetrics.attributedAmount,"20.00");assert.equal(linkedMetrics.consistentAmount,"20.00");assert.equal(linkedMetrics.anomalyCount,0);assert.equal(linkedMetrics.notAttributedAmount,"20.00");
@@ -930,6 +945,23 @@ try {
   await tx(t=>assertNgoProgramReference(t,a,emptyProgram.id));
   // A terminal project must not strand its admission offer or block its parent program forever.
   const terminalProject=await prisma.enterpriseProject.create({data:{...projectData,organizationId:a,reference:"PRJ-TERMINAL-"+seed,programId:emptyProgram.id,currency:"USD",status:"ACTIVE"}});
+  const {createEnterpriseProjectIssue}=load("@/lib/enterprise/projects-assets/projects");
+  const {ngoFieldFeedbackSummary}=load("@/lib/enterprise/ngo/field-feedback");
+  const {NGO_FIELD_ISSUE_TYPES}=load("@/lib/enterprise/ngo/field-feedback-policy");
+  const feedbackInput={title:"Operational fixture",description:"Anonymous service improvement",issueType:NGO_FIELD_ISSUE_TYPES[0].id,priority:"NORMAL"};
+  await assert.rejects(createEnterpriseProjectIssue(a,terminalProject.id,user.id,{...feedbackInput,issueType:"NGO_FIELD_UNKNOWN"}),code("NGO_FIELD_ISSUE_TYPE_INVALID"));
+  const feedback=await createEnterpriseProjectIssue(a,terminalProject.id,user.id,feedbackInput);
+  try{
+   const scope={projectId:terminalProject.id};
+   assert.equal((await tx(t=>ngoFieldFeedbackSummary(t,a,scope))).open,1);
+   assert.equal((await tx(t=>ngoFieldFeedbackSummary(t,b,scope))).open,0);
+   assert.equal((await tx(t=>ngoFieldFeedbackSummary(t,a,{programId:emptyProgram.id}))).open,1);
+   const summary=await tx(t=>getProjectOutputSummary(t,a,user.id,terminalProject.id,{periodStart:"9999-01-01",periodEnd:"9999-01-02"}));
+   assert.equal(summary.fieldFeedback.open,1);assert.equal(summary.fieldFeedback.scope,"CURRENT_STATUS_ALL_HISTORY");
+   const csv=projectOutputCsv(summary,"en");assert.ok(csv.includes("Service quality"));assert.ok(!csv.includes(feedbackInput.title));assert.ok(!csv.includes(feedback.id));
+   await prisma.enterpriseProjectIssue.update({where:{id:feedback.id},data:{status:"RESOLVED"}});
+   assert.equal((await tx(t=>ngoFieldFeedbackSummary(t,a,scope))).resolved,1);
+  }finally{await prisma.enterpriseProjectIssue.delete({where:{id:feedback.id}});}
   const terminalConfig={...config,projectId:terminalProject.id,programId:null};
   const setTerminalOffer=(input,org=a)=>tx(t=>setAdmissionOffer(t,org,user.id,admissionOfferSchema.parse(input)));
   await setTerminalOffer(terminalConfig);
@@ -939,6 +971,24 @@ try {
   const closingCommitment=await prisma.enterpriseBudgetCommitment.create({data:{organizationId:a,budgetLineId:closingLine.id,sourceEntityType:"EnterprisePurchase",sourceEntityId:"ngo-close-qa-"+seed,committedAmount:"20",realizedAmount:"5",releasedAmount:"5"}});
   const closingExpense=await prisma.enterpriseExpense.create({data:{organizationId:a,reference:"NGO-CLOSE-EXP-"+seed,title:"Closure diagnostic",status:"APPROVED",expenseDate:new Date("2027-01-10"),currency:"USD",amount:"5",budgetLineId:closingLine.id,requestedByUserId:user.id,createdByUserId:user.id}});
   try{
+   const financialSummary=()=>tx(t=>getProjectOutputSummary(t,a,user.id,terminalProject.id));
+   const snapshot=await financialSummary();
+   const row=snapshot.budgetExecution.rows.find(row=>row.budgetId===budget.id);
+   assert.equal(row.planned,"50.00");assert.equal(row.remainingCommitments,"10.00");assert.equal(row.approvedExpenses,"5.00");assert.equal(row.available,"35.00");
+   assert.equal(row.projectCount,1);assert.equal(row.anomalyLines,0);
+   const byProgram=await tx(t=>getProgramOutputSummary(t,a,user.id,emptyProgram.id));
+   assert.deepEqual(byProgram.budgetExecution.rows,snapshot.budgetExecution.rows);
+   assert.ok(projectOutputCsv(snapshot,"en").includes('"35.00"'));
+   deniedReadModule="FINANCE_BUDGETS";
+   try{
+    const hidden=await financialSummary();assert.equal(hidden.budgetExecution,null);
+    assert.ok(!projectOutputCsv(hidden,"en").includes(budget.reference));
+   }finally{deniedReadModule=null;}
+   await prisma.enterpriseExpense.update({where:{id:closingExpense.id},data:{currency:"CDF"}});
+   try{
+    const mixed=(await financialSummary()).budgetExecution.rows.find(row=>row.budgetId===budget.id);
+    assert.equal(mixed.anomalyLines,1);assert.equal(mixed.approvedExpenses,null);assert.equal(mixed.available,null);
+   }finally{await prisma.enterpriseExpense.update({where:{id:closingExpense.id},data:{currency:"USD"}});}
    const financeReview=(await projectChecks()).financialReview;
    assert.deepEqual(financeReview,{budgetLines:1,remainingCommitmentLines:1,inconsistentCommitmentLines:0,approvedExpenses:1,otherExpenseRecords:0,budgetCommitmentsClear:false,financialClosureCertified:false});
    deniedReadModule="FINANCE_BUDGETS";

@@ -1,3 +1,7 @@
+import {getNgoFundingPortfolioSummary} from "@/lib/enterprise/ngo/funding-portfolio-summary";
+import {getNgoBudgetExecutionSummary} from "@/lib/enterprise/ngo/budget-execution-summary";
+import {ngoFieldFeedbackSummary} from "@/lib/enterprise/ngo/field-feedback";
+import {ngoFieldIssueLabel} from "@/lib/enterprise/ngo/field-feedback-policy";
 import {randomUUID} from "node:crypto";
 import {Prisma} from "@prisma/client";
 import {z} from "zod";
@@ -70,14 +74,17 @@ async function outputSummary(tx:Prisma.TransactionClient,organizationId:string,u
   const range=summaryPeriod.periodStart&&summaryPeriod.periodEnd?{occurredOn:{gte:new Date(summaryPeriod.periodStart+"T00:00:00.000Z"),lte:new Date(summaryPeriod.periodEnd+"T00:00:00.000Z")}}:{};
   const enrollment=outputEnrollmentScope(organizationId,outputScope);
   const scope={organizationId,...range,enrollment};
-  const [groups,distinctServedProfiles,distributions]=await Promise.all([
+  const [groups,distinctServedProfiles,distributions,fieldFeedback,budgetExecution,fundingPortfolio]=await Promise.all([
     tx.enterpriseNgoFieldIntervention.groupBy({by:["kind","status"],where:scope,_count:{_all:true}}),
     tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,enrollments:{some:{...enrollment,interventions:{some:{organizationId,...range,status:"VERIFIED"}}}}}}),
     distributionSummary(tx,organizationId,userId,outputScope,summaryPeriod),
+    ngoFieldFeedbackSummary(tx,organizationId,outputScope.projectId!==undefined?{projectId:outputScope.projectId}:{programId:outputScope.programId!}),
+    getNgoBudgetExecutionSummary(tx,organizationId,userId,outputScope.projectId!==undefined?{projectId:outputScope.projectId}:{programId:outputScope.programId!}),
+    getNgoFundingPortfolioSummary(tx,organizationId,userId,outputScope.projectId!==undefined?{projectId:outputScope.projectId}:{programId:outputScope.programId!}),
   ]);
   const count=(status:string,kind?:string)=>groups.filter(g=>g.status===status&&(!kind||g.kind===kind)).reduce((n,g)=>n+g._count._all,0);
   const byKind=interventionKinds.map(kind=>({kind,reported:count("REPORTED",kind),verified:count("VERIFIED",kind),voided:count("VOIDED",kind)}));
-  return {metrics:{reported:count("REPORTED"),verified:count("VERIFIED"),voided:count("VOIDED"),distinctServedProfiles},byKind,distributions,summaryPeriod:{periodStart:summaryPeriod.periodStart??null,periodEnd:summaryPeriod.periodEnd??null}};
+  return {metrics:{reported:count("REPORTED"),verified:count("VERIFIED"),voided:count("VOIDED"),distinctServedProfiles},byKind,distributions,fieldFeedback,budgetExecution,fundingPortfolio,summaryPeriod:{periodStart:summaryPeriod.periodStart??null,periodEnd:summaryPeriod.periodEnd??null}};
 }
 export async function getProjectOutputSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,period:SummaryPeriod={}){
   await projectContext(tx,organizationId,userId,projectId,false);
@@ -130,8 +137,27 @@ export function projectOutputCsv(summary:Awaited<ReturnType<typeof getProjectOut
       [tr("Distributions à vérifier","Deliveries to review"),summary.distributions.inconsistent],
       [tr("Dossiers distincts ayant reçu des biens","Distinct recipient records"),summary.distributions.distinctProfiles],
       [tr("Distributions selon la date de confirmation locale ; ne pas additionner les dossiers aux interventions.","Deliveries by local confirmation date; do not add recipient records to intervention records.")],
-    ]:[[tr("Bilan des distributions non accessible avec les droits Stock.","Distribution summary unavailable with Inventory permissions.")]])
+    ]:[[tr("Bilan des distributions non accessible avec les droits Stock.","Distribution summary unavailable with Inventory permissions.")]]),
+    [tr("Retours terrain — statuts actuels, tout l’historique, indépendants de la période","Field feedback — current statuses, all history, independent of period")],
+    [tr("Catégorie","Category"),tr("Ouverts","Open"),tr("Résolus","Resolved"),tr("Clôturés","Closed"),tr("Autres statuts","Other statuses")],
+    ...summary.fieldFeedback.rows.map(row=>[ngoFieldIssueLabel(row.kind,locale),row.open,row.resolved,row.closed,row.other]),
   ];
+  rows.push([tr("Exécution budgétaire — toutes périodes, par version, sans cumul des scénarios","Budget execution — all periods, per version, no scenario totals")]);
+  if(!summary.budgetExecution)rows.push([tr("Accès Finance Budget requis","Finance Budget access required")]);
+  else if(summary.budgetExecution.status==="LIMIT_EXCEEDED")rows.push([tr("Plus de 200 versions, résultat non disponible","More than 200 versions, result unavailable")]);
+  else{
+    rows.push(["reference","title","status","scenario","version","archived","currency","period_start","period_end","line_count","project_count","anomaly_lines","planned","remaining_commitments","approved_expenses","available"]);
+    const safeText=(value:string)=>/^[\s]*[=+\-@]|^[\t\r\n]/.test(value)?"'"+value:value;
+    for(const row of summary.budgetExecution.rows)rows.push([safeText(row.reference),safeText(row.title),safeText(row.status),safeText(row.scenario),row.version,row.archived?"1":"0",safeText(row.currency),row.periodStart,row.periodEnd,row.lineCount,row.projectCount,row.anomalyLines,row.planned,row.remainingCommitments??"",row.approvedExpenses??"",row.available??""]);
+  }
+  rows.push([tr("Portefeuille de financements — ventilations actuelles toutes périodes, pas un solde de fonds","Funding portfolio — current allocations all periods, not a fund balance")]);
+  if(!summary.fundingPortfolio)rows.push([tr("Accès Contrats et Finance Budget requis","Contracts and Finance Budget access required")]);
+  else if(summary.fundingPortfolio.status==="LIMIT_EXCEEDED")rows.push([tr("Plus de 200 conventions, résultat non disponible","More than 200 agreements, result unavailable")]);
+  else{
+    const safeText=(value:string)=>/^[\s]*[=+\-@]|^[\t\r\n]/.test(value)?"'"+value:value;
+    rows.push(["reference","title","status","archived","restriction","currency","projects","anomaly_projects","project_allocations","budget_allocations","not_allocated_to_lines","attributions_count","attributions_anomalies","consistent_attributions","remaining_budget_allocation"]);
+    for(const row of summary.fundingPortfolio.rows)rows.push([safeText(row.reference),safeText(row.title),safeText(row.status),row.archived?"1":"0",safeText(row.restriction??""),safeText(row.currency??""),row.projects,row.anomalyProjects,row.allocated??"",row.budgetAllocated??"",row.notAllocatedToLines??"",row.expenseAttribution?.count??"",row.expenseAttribution?.anomalyCount??"",row.expenseAttribution?.consistent??"",row.expenseAttribution?.remainingBudgetAllocation??""]);
+  }
   return "\uFEFF"+rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(";")).join("\r\n")+"\r\n";
 }
 export async function listProjectIndicators(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,page:number,status:string,period:SummaryPeriod={}){
