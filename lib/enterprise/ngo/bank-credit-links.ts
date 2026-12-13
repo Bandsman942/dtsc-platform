@@ -30,7 +30,7 @@ export async function bankCreditTotals(tx:Prisma.TransactionClient,organizationI
  const [linked,matched,anomalyCount]=await Promise.all([
   tx.enterpriseBankStatementLine.aggregate({where:{...base,...valid},_sum:{credit:true}}),
   tx.enterpriseBankStatementLine.aggregate({where:{...base,...valid,reconciliationStatus:"MATCHED",bankStatement:{status:"RECONCILED"}},_sum:{credit:true}}),
-  tx.enterpriseBankStatementLine.count({where:{...base,NOT:valid}}),
+  tx.enterpriseBankStatementLine.count({where:{...base,OR:[{currencyCode:{not:contract.currency??""}},{credit:{lte:0}},{debit:{not:0}}]}}),
  ]);
  return {linked:linked._sum.credit??new Prisma.Decimal(0),matched:matched._sum.credit??new Prisma.Decimal(0),anomalyCount,comparable:!!contract.currency&&anomalyCount===0};
 }
