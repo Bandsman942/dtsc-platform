@@ -89,7 +89,8 @@ try {
   const declared={ngoExperience:{commercialActivities:false,memberBenefits:true,profile:{subtype:"HUMANITARIAN",hasEmployees:false,managesStock:true,hasMultipleSites:false}}};
   const decisions=ngoOnboardingNeeds(declared).filter(row=>row.needed===true).map(row=>({moduleCode:row.code,code:row.code==="INVENTORY_LOGISTICS"?"DEPENDENCY_INACTIVE":"OK",canRead:row.code!=="INVENTORY_LOGISTICS",canWrite:row.code!=="INVENTORY_LOGISTICS"&&row.code!=="FINANCE_ACCOUNTING",canManage:false}));
   const advisory=buildNgoOnboardingReadiness(declared,decisions);
-  assert.equal(advisory.profileComplete,true);assert.equal(advisory.accountingCertificationIncluded,false);
+  assert.equal(advisory.profileComplete,true);assert.equal(advisory.requiredAccessComplete,false);
+  assert.equal(buildNgoOnboardingReadiness(declared,decisions.map(row=>({...row,canRead:true,canWrite:true}))).requiredAccessComplete,true);assert.equal(advisory.accountingCertificationIncluded,false);
   assert.deepEqual(advisory.metrics,{required:12,available:10,readOnly:1,unavailable:1});
   assert.equal(advisory.items.find(row=>row.code==="SITES_WAREHOUSES").needed,true);
   assert.equal(advisory.items.find(row=>row.code==="INVENTORY_LOGISTICS").reason,"DEPENDENCY_INACTIVE");
@@ -823,6 +824,7 @@ try {
   await assignVolunteer({...volunteerInput,projectId:pb.id,revision:1,status:"CLOSED",reason:"WITHDRAWN"});
   await affiliate({...affiliation,kind:"VOLUNTEER",revision:1,status:"INACTIVE",endReason:"RESIGNED"});
   assert.equal((await tx(t=>listVolunteerAssignments(t,a,user.id,volunteerAff.id,1,"",false))).metrics.active,0);
+  assert.equal((await tx(t=>listVolunteerAssignments(t,a,user.id,volunteerAff.id,1,"",true))).pagination.total,0);
   await assert.rejects(prisma.enterpriseNgoVolunteerAssignment.create({data:{organizationId:b,affiliationId:volunteerAff.id,projectId:pa.id,reference:"BAD-VOL-"+seed,role:"TRAINING",createdByUserId:user.id}}),code("P2003"));
   assert.equal(await prisma.enterpriseProjectMember.count({where:{organizationId:a}}),0);
   assert.equal(await prisma.enterpriseEmployee.count({where:{organizationId:a}}),0);

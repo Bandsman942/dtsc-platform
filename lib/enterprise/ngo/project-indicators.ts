@@ -122,6 +122,7 @@ export function projectOutputCsv(summary:Awaited<ReturnType<typeof getProjectOut
     [tr("Total","Total"),summary.metrics.reported,summary.metrics.verified,summary.metrics.voided],
     [tr("Interventions non annulées (à vérifier + vérifiées)","Non-voided interventions (pending + verified)"),summary.metrics.reported+summary.metrics.verified],
     [tr("Part vérifiée des interventions non annulées (%)","Verified share of non-voided interventions (%)"),summary.metrics.reported+summary.metrics.verified>0?(100*summary.metrics.verified/(summary.metrics.reported+summary.metrics.verified)).toFixed(2):""],
+    [tr("Interventions non annulées restant à vérifier","Non-voided interventions awaiting review"),summary.metrics.reported],
     [tr("Dossiers distincts accompagnés","Distinct served records"),summary.metrics.distinctServedProfiles],
     [tr("Les dossiers distincts ne sont pas une mesure d’impact. Statuts actuels.","Distinct records are not an impact measure. Current statuses.")],
     ...(summary.distributions?[

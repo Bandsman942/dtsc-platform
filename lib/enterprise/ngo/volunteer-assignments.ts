@@ -26,6 +26,7 @@ export async function listVolunteerAssignments(tx:Prisma.TransactionClient,organ
   const scope={organizationId,affiliationId};
   const query:Prisma.EnterpriseProjectWhereInput=search?{OR:[{name:{contains:search,mode:"insensitive"}},{reference:{contains:search,mode:"insensitive"}}]}:{};
   if(candidates){
+    if(!permissions.canWrite||affiliation.status!=="ACTIVE"||affiliation.party.status!=="ACTIVE"||affiliation.party.archivedAt)return {items:[],pagination:pagination(page,0)};
     const where:Prisma.EnterpriseProjectWhereInput={organizationId,archivedAt:null,projectType:{in:[...NONPROFIT_PROJECT_TYPES]},status:{in:openStatuses},ngoVolunteerAssignments:{none:scope},...query};
     const [items,total]=await Promise.all([tx.enterpriseProject.findMany({where,select:{id:true,name:true,reference:true},orderBy:[{name:"asc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseProject.count({where})]);
     return {items,pagination:pagination(page,total)};

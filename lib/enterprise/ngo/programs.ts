@@ -98,6 +98,6 @@ export async function updateNgoProgram(tx:Prisma.TransactionClient,organizationI
  if(row.name===input.name&&row.description===input.description&&row.status===input.status)return {revision:row.revision};
  const changed=await tx.enterpriseNgoProgram.updateMany({where:{organizationId,id:row.id,revision:input.revision},data:{name:input.name,description:input.description,status:input.status,revision:{increment:1},updatedByUserId:userId}});
  if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
- await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_PROGRAM_UPDATED",entity:"EnterpriseNgoProgram",entityId:row.id,beforeJson:{name:row.name,status:row.status},afterJson:{name:input.name,status:input.status,revision:input.revision+1}}});
+ await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_PROGRAM_UPDATED",entity:"EnterpriseNgoProgram",entityId:row.id,beforeJson:{name:row.name,description:row.description,status:row.status,revision:row.revision},afterJson:{name:input.name,description:input.description,status:input.status,revision:input.revision+1}}});
  return {revision:input.revision+1};
 }

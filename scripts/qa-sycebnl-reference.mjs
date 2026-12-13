@@ -142,3 +142,13 @@ assert.equal(new Set([...eventReview.map(row=>row.event),...coreReview.eventsWit
 assert.equal(buildSycebnlPostingEventReviewCsv().trimEnd().split("\r\n").length,eventReview.length+coreReview.eventsWithoutDeclaredKeys.length+1);
 assert.ok(buildSycebnlPostingEventReviewCsv().includes('"NOT_ASSESSED",false')||buildSycebnlPostingEventReviewCsv().includes('"NOT_ASSESSED","false","false"'));
 console.log("SYCEBNL canonical posting dependencies review: OK");
+
+// Visually compared to the supplied Journal officiel, pp.90–91, 94–99, revision 9.
+assert.equal(SYCEBNL_REFERENCE_METADATA.transcriptionRevision,9);
+assert.equal(get("4733").labelFr,"Subventions d’équilibre à recevoir");
+assert.equal(get("49").labelFr,"Dépréciations et provisions pour risques à court terme (tiers)");
+assert.equal(get("6182"),undefined);assert.equal(get("6183").pdfPage,95);
+assert.equal(get("6314"),undefined);assert.equal(get("6315").pdfPage,96);
+assert.equal(get("6061").labelFr,"Billetteries");
+assert.equal(get("6248").labelFr,"Autres entretiens et réparation");
+assert.equal(get("6952").labelFr,"Dotations aux dépréciations d’immobilisations destinées à la vente provenant des dons et legs non encore reçus");

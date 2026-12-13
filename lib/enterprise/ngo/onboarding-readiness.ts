@@ -37,7 +37,8 @@ export function buildNgoOnboardingReadiness(settings:unknown,decisions:readonly 
   return {...row,status,reason:row.needed&&decision&&!decision.canRead?decision.code:null};
  });
  const required=items.filter(row=>row.needed===true);
- return {profileComplete:!!readNgoOrganizationProfile(settings)&&!!readNgoNavigationPreferences(settings),items,metrics:{required:required.length,available:required.filter(row=>row.status==="AVAILABLE").length,readOnly:required.filter(row=>row.status==="READ_ONLY").length,unavailable:required.filter(row=>row.status==="UNAVAILABLE"||row.status==="UNKNOWN").length},accountingCertificationIncluded:false as const};
+ const profileComplete=!!readNgoOrganizationProfile(settings)&&!!readNgoNavigationPreferences(settings);
+ return {profileComplete,requiredAccessComplete:profileComplete&&required.every(row=>row.status==="AVAILABLE"),items,metrics:{required:required.length,available:required.filter(row=>row.status==="AVAILABLE").length,readOnly:required.filter(row=>row.status==="READ_ONLY").length,unavailable:required.filter(row=>row.status==="UNAVAILABLE"||row.status==="UNKNOWN").length},accountingCertificationIncluded:false as const};
 }
 export async function getNgoOnboardingReadiness(tx:Prisma.TransactionClient,organizationId:string,userId:string,settings:unknown){
  const needs=ngoOnboardingNeeds(settings);

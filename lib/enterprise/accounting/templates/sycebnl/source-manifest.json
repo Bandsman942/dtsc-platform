@@ -71,7 +71,7 @@
     "codeCount": 1133,
     "labelCount": 1133,
     "pages": 29,
-    "transcriptionRevision": 8,
+    "transcriptionRevision": 9,
     "coverageByClass": [
       {
         "classCode": "1",
@@ -118,6 +118,31 @@
         "total": 17,
         "labeled": 17
       }
-    ]
+    ],
+    "latestPartialComparison": {
+      "pages": [
+        90,
+        91,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99
+      ],
+      "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+      "status": "PARTIAL_VISUAL_COMPARISON_NOT_INDEPENDENTLY_APPROVED",
+      "correctedCodes": [
+        "6183",
+        "6315"
+      ],
+      "correctedLabels": [
+        "4733",
+        "49",
+        "6061",
+        "6248",
+        "6952"
+      ]
+    }
   }
 }

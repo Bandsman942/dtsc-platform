@@ -52,6 +52,7 @@ export async function listGroupMemberships(tx:Prisma.TransactionClient,organizat
   const scope={organizationId,groupId};
   const query:Prisma.EnterpriseNgoBeneficiaryProfileWhereInput=search?{party:{code:{contains:search,mode:"insensitive"}}}:{};
   if(candidates){
+    if(!access.canWrite||group.status!=="ACTIVE")return {items:[],pagination:pagination(page,0)};
     const where:Prisma.EnterpriseNgoBeneficiaryProfileWhereInput={organizationId,status:"ACTIVE",...query,groupMemberships:{none:scope},AND:[{party:{status:"ACTIVE",archivedAt:null}}]};
     const [items,total]=await Promise.all([tx.enterpriseNgoBeneficiaryProfile.findMany({where,select:{id:true,party:{select:{code:true}}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoBeneficiaryProfile.count({where})]);
     return {items,pagination:pagination(page,total)};

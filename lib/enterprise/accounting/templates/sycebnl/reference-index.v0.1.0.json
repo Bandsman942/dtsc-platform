@@ -2845,7 +2845,7 @@
     {
       "code": "4733",
       "pdfPage": 90,
-      "labelFr": "Subventions d'exploitation à recevoir"
+      "labelFr": "Subventions d’équilibre à recevoir"
     },
     {
       "code": "4738",
@@ -3130,7 +3130,7 @@
     {
       "code": "49",
       "pdfPage": 91,
-      "labelFr": "Dépréciations et provisions pour risques et charges à court terme (tiers)"
+      "labelFr": "Dépréciations et provisions pour risques à court terme (tiers)"
     },
     {
       "code": "490",
@@ -3770,7 +3770,7 @@
     {
       "code": "6061",
       "pdfPage": 95,
-      "labelFr": "Billetterie"
+      "labelFr": "Billetteries"
     },
     {
       "code": "6062",
@@ -3858,7 +3858,7 @@
       "labelFr": "Voyages et déplacements"
     },
     {
-      "code": "6182",
+      "code": "6183",
       "pdfPage": 95,
       "labelFr": "Transports administratifs"
     },
@@ -3970,7 +3970,7 @@
     {
       "code": "6248",
       "pdfPage": 95,
-      "labelFr": "Autres entretiens et réparations"
+      "labelFr": "Autres entretiens et réparation"
     },
     {
       "code": "625",
@@ -4108,7 +4108,7 @@
       "labelFr": "Location de coffres"
     },
     {
-      "code": "6314",
+      "code": "6315",
       "pdfPage": 96,
       "labelFr": "Commissions sur cartes de crédit"
     },
@@ -5678,7 +5678,7 @@
       "labelFr": "Comptes de liaisons internes"
     }
   ],
-  "transcriptionRevision": 8,
+  "transcriptionRevision": 9,
   "sourceAnomalies": [
     {
       "pdfPage": 104,
