@@ -3,6 +3,8 @@
  * valuation, approval or journal entry. User-entered hypothetical amounts only.
  * OHADA guide, applications 4, 9, 13, 16, 19 and 20 (selected cases).
  */
+import {getSycebnlReferenceAccount} from "@/lib/enterprise/accounting/sycebnl-reference";
+
 export const SYCEBNL_GUIDE_URI="https://www.ohada.org/wp-content/uploads/2023/04/SYCEBNL-GUIDE-D-APPLICATION.pdf";
 export type SycebnlScenario="RESTRICTED_GOODS_FOR_DISTRIBUTION"|"MEMBERSHIP_DUES"|"RESTRICTED_PROJECT_FUNDS"|"PUBLIC_OPERATING_GRANT"|"INTERNATIONAL_INVESTMENT_GRANT_RETURN"|"VOLUNTARY_IN_KIND";
 type Line={accountCode:string;semantic:string;debit:string;credit:string};
@@ -43,5 +45,22 @@ export function simulateSycebnlGuide(input:{scenario:SycebnlScenario;amount:stri
   page=33;phases=[{phase:"VOLUNTARY_GOODS",lines:pair("901","VOLUNTARY_GOODS_USE","910","VOLUNTARY_GOODS_RESOURCE",amount)}];
   if(secondary>BigInt(0))phases.push({phase:"VOLUNTEER_SERVICE",lines:pair("904","VOLUNTEER_SERVICE_USE","914","VOLUNTEER_SERVICE_RESOURCE",secondary)});
  }else throw new Error("SYCEBNL_SIMULATION_SCOPE_UNSUPPORTED");
- return {kind:"EDUCATIONAL_PREVIEW_ONLY" as const,postable:false as const,sourceUri:SYCEBNL_GUIDE_URI,page,currency:input.currency,phases,remaining:money(input.scenario==="VOLUNTARY_IN_KIND"?amount+secondary:["MEMBERSHIP_DUES","RESTRICTED_PROJECT_FUNDS","INTERNATIONAL_INVESTMENT_GRANT_RETURN"].includes(input.scenario)?amount-secondary:secondary)};
+ // Cross-check every illustrative line against the candidate reference, not the live chart.
+ // This never resolves a tenant account or creates a posting instruction.
+ const reviewedPhases = phases.map(phase => {
+  let debitTotal = BigInt(0), creditTotal = BigInt(0);
+  const lines = phase.lines.map(line => {
+   const account = getSycebnlReferenceAccount(line.accountCode);
+   if (!account || !account.labelFr || account.hierarchyStatus === "SOURCE_ANOMALY" || account.hierarchyStatus === "MISSING_PARENT") throw new Error("SYCEBNL_SIMULATION_REFERENCE_REVIEW_REQUIRED");
+   const debit = cents(line.debit), credit = cents(line.credit);
+   if ((debit > BigInt(0)) === (credit > BigInt(0))) throw new Error("SYCEBNL_SIMULATION_LINE_INVALID");
+   debitTotal += debit;
+   creditTotal += credit;
+   return {...line,referenceLabelFr:account.labelFr,referencePdfPage:account.pdfPage,referenceFamily:account.family,postable:false as const};
+  });
+  const voluntary = input.scenario === "VOLUNTARY_IN_KIND";
+  if (debitTotal !== creditTotal || lines.some(line => (line.referenceFamily === "VOLUNTARY_IN_KIND") !== voluntary || line.referenceFamily === "ANALYTICAL")) throw new Error("SYCEBNL_SIMULATION_PHASE_INVALID");
+  return {...phase,lines,debitTotal:money(debitTotal),creditTotal:money(creditTotal),balanced:true as const};
+ });
+ return {kind:"EDUCATIONAL_PREVIEW_ONLY" as const,postable:false as const,sourceUri:SYCEBNL_GUIDE_URI,page,currency:input.currency,phases:reviewedPhases,remaining:money(input.scenario==="VOLUNTARY_IN_KIND"?amount+secondary:["MEMBERSHIP_DUES","RESTRICTED_PROJECT_FUNDS","INTERNATIONAL_INVESTMENT_GRANT_RETURN"].includes(input.scenario)?amount-secondary:secondary)};
 }
