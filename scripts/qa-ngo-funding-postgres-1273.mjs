@@ -777,6 +777,23 @@ try {
     const row=(await listAssociationRoster(t,a,user.id,1,"MEMBER","","",false)).items.find(x=>x.id===memberAff.id);
     assert.equal(row.statutoryCategory,"Membre effectif");assert.equal(row.renewalDueOn,"9999-12-30");assert.equal(row.status,"ACTIVE");
     await assert.rejects(setStatutoryProfile(t,a,user.id,input),code("REVISION_CONFLICT"));
+    const {requestMembershipRenewal,decideMembershipRenewal,listMembershipRenewals,renewalCreateSchema,renewalDecisionSchema}=load("@/lib/enterprise/ngo/membership-renewals");
+    const reviewer=await t.user.create({data:{name:"Renewal reviewer",email:"renewal-"+seed+"@example.test",passwordHash:"disabled-test-fixture"}});
+    // Replace the distant profile date with a nearer recorded historical due date.
+    await setStatutoryProfile(t,a,user.id,{...input,revision:row.revision,renewalDueOn:mandateDate});
+    const current=await t.enterpriseNgoAssociationAffiliation.findUniqueOrThrow({where:{id:memberAff.id}});
+    const create=renewalCreateSchema.parse({action:"REQUEST_MEMBERSHIP_RENEWAL",affiliationId:memberAff.id,affiliationRevision:current.revision,renewalOn:mandateDate,nextDueOn:"9999-12-30",justification:"Statutory renewal fixture"});
+    await assert.rejects(requestMembershipRenewal(t,b,user.id,create),code("NGO_AFFILIATION_PARTY_INVALID"));
+    const request=await requestMembershipRenewal(t,a,user.id,create);
+    assert.equal((await listMembershipRenewals(t,a,user.id,memberAff.id,1)).items[0].canWithdraw,true);
+    await assert.rejects(requestMembershipRenewal(t,a,user.id,create),code("NGO_RENEWAL_PENDING"));
+    const decision=renewalDecisionSchema.parse({action:"DECIDE_MEMBERSHIP_RENEWAL",id:request.id,revision:1,decision:"APPROVED",reason:"Independent statutory decision"});
+    await assert.rejects(decideMembershipRenewal(t,a,user.id,decision),code("NGO_RENEWAL_DECISION_FORBIDDEN"));
+    assert.equal((await listMembershipRenewals(t,a,reviewer.id,memberAff.id,1)).items[0].canDecide,true);
+    await decideMembershipRenewal(t,a,reviewer.id,decision);
+    const renewed=await t.enterpriseNgoAssociationAffiliation.findUniqueOrThrow({where:{id:memberAff.id}});
+    assert.equal(renewed.lastRenewalOn,mandateDate);assert.equal(renewed.renewalDueOn,"9999-12-30");assert.equal(renewed.revision,current.revision+1);
+    await assert.rejects(decideMembershipRenewal(t,a,reviewer.id,decision),code("REVISION_CONFLICT"));
     throw profileRollback;
   }),error=>error===profileRollback);
   const dueInput={action:"PLAN_MEMBERSHIP_DUE",affiliationId:memberAff.id,idempotencyKey:randomUUID(),periodStart:mandateDate,periodEnd:mandateDate,dueDate:mandateDate,currencyCode:"USD",amount:"25.50"};
@@ -1603,6 +1620,7 @@ try {
     await prisma.enterpriseMeeting.deleteMany({where});
     await prisma.enterpriseNgoMembershipDue.deleteMany({where});
     await prisma.enterpriseNgoAssociationMandate.deleteMany({where});
+    await prisma.enterpriseNgoMembershipRenewal.deleteMany({where});
     await prisma.enterpriseNgoAssociationAffiliation.deleteMany({where});
     await prisma.enterpriseNgoAssociationAccount.deleteMany({where});
     await prisma.organizationMember.deleteMany({where});

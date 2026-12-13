@@ -515,6 +515,7 @@ model EnterpriseNgoAssociationAffiliation {
   mandates EnterpriseNgoAssociationMandate[]
   dues EnterpriseNgoMembershipDue[]
   volunteerAssignments EnterpriseNgoVolunteerAssignment[]
+  renewals EnterpriseNgoMembershipRenewal[]
   @@unique([organizationId,id],map:"NgoAffiliation_tenant_id_key")
   @@unique([organizationId,businessPartyId,kind],map:"NgoAffiliation_party_kind_key")
   @@unique([organizationId,reference],map:"NgoAffiliation_ref_key")
@@ -675,4 +676,25 @@ model EnterpriseNgoAssociationAccount {
   membership OrganizationMember @relation(fields:[organizationId,organizationMemberId],references:[organizationId,id],onDelete:Cascade,map:"NgoAssocAccount_member_fkey")
   @@unique([organizationId,businessPartyId],map:"NgoAssocAccount_party_key")
   @@unique([organizationId,organizationMemberId],map:"NgoAssocAccount_member_key")
+}
+
+// Statutory renewal decision, distinct from a subscription or dues payment.
+model EnterpriseNgoMembershipRenewal {
+  id String @id @default(cuid())
+  organizationId String
+  affiliationId String
+  affiliationRevision Int
+  renewalOn String
+  nextDueOn String
+  justification String
+  status String @default("PENDING")
+  revision Int @default(1)
+  requestedByUserId String
+  decidedByUserId String?
+  decisionReason String?
+  decidedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  affiliation EnterpriseNgoAssociationAffiliation @relation(fields:[organizationId,affiliationId],references:[organizationId,id],onDelete:Restrict,map:"NgoRenewal_affiliation_fkey")
+  @@index([organizationId,affiliationId,createdAt],map:"NgoRenewal_history_idx")
 }

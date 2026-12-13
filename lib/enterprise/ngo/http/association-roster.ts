@@ -1,3 +1,4 @@
+import {renewalCreateSchema,renewalDecisionSchema,listMembershipRenewals,requestMembershipRenewal,decideMembershipRenewal} from "@/lib/enterprise/ngo/membership-renewals";
 import {Prisma} from "@prisma/client";
 import {statutoryMeetingCreateSchema,statutoryMeetingWithdrawSchema,statutoryMeetingCorrectSchema,statutoryMeetingFilterSchema,listStatutoryMeetings,listStatutoryMeetingDecisions,registerStatutoryMeeting,withdrawStatutoryMeeting,correctStatutoryMeeting,statutoryVoteSchema,setStatutoryVote} from "@/lib/enterprise/ngo/statutory-meetings";
 import {ZodError} from "zod";
@@ -26,7 +27,7 @@ export async function GET(req:Request,{params}:Params){
   const {organizationId}=await params;
   if(session.activeContext!=="ORGANIZATION"||session.activeOrganizationId!==organizationId)return json({error:"Forbidden"},403);
   const url=new URL(req.url),kind=url.searchParams.get("kind"),status=url.searchParams.get("status")||"",search=url.searchParams.get("search")?.trim()||"",view=url.searchParams.get("view")||"";
-  if((kind!=="MEMBER"&&kind!=="VOLUNTEER")||!["","ACTIVE","INACTIVE"].includes(status)||search.length>120||!["","candidates","mandates","mandate-register","membership-dues","due-credits","due-credit-candidates","association-account","association-account-candidates","volunteer-assignments","volunteer-projects","statutory-meetings","statutory-meeting-candidates","statutory-meeting-decisions"].includes(view))return json({error:"INVALID_INPUT"},400);
+  if((kind!=="MEMBER"&&kind!=="VOLUNTEER")||!["","ACTIVE","INACTIVE"].includes(status)||search.length>120||!["","candidates","mandates","mandate-register","membership-renewals","membership-dues","due-credits","due-credit-candidates","association-account","association-account-candidates","volunteer-assignments","volunteer-projects","statutory-meetings","statutory-meeting-candidates","statutory-meeting-decisions"].includes(view))return json({error:"INVALID_INPUT"},400);
   const page=Math.max(1,Math.min(10000,Math.trunc(Number(url.searchParams.get("page")))||1));
   try{
     if(view==="statutory-meeting-decisions"){
@@ -66,6 +67,13 @@ export async function GET(req:Request,{params}:Params){
       await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-due-credits"}})]);
       return json(result);
     }
+    if(view==="membership-renewals"){
+      const affiliationId=url.searchParams.get("affiliationId")?.trim()||"";
+      if(kind!=="MEMBER"||!affiliationId||affiliationId.length>191)return json({error:"INVALID_INPUT"},400);
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-renewals:${organizationId}:${session.userId}`),120,60000);
+      if(!limited.ok)return json({error:"Too many requests"},429);
+      return json(await prisma.$transaction(tx=>listMembershipRenewals(tx,organizationId,session.userId,affiliationId,page),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
+    }
     if(view==="membership-dues"){
       if(kind!=="MEMBER")return json({error:"INVALID_INPUT"},400);
       const filter=membershipDueFilterSchema.safeParse({affiliationId:url.searchParams.get("affiliationId")??undefined,status:url.searchParams.get("dueStatus")||"",currency:url.searchParams.get("currency")||""});
@@ -102,6 +110,12 @@ export async function PATCH(req:Request,{params}:Params){
   const limited=await rateLimit(getRateLimitKey(req,`ngo-association:${organizationId}:${session.userId}`),60,3600000);
   if(!limited.ok)return json({error:"Too many requests"},429);
   const body=await req.json().catch(()=>null);
+  if(body?.action==="REQUEST_MEMBERSHIP_RENEWAL"||body?.action==="DECIDE_MEMBERSHIP_RENEWAL"){
+    try{
+      const result=await prisma.$transaction(async tx=>body.action==="REQUEST_MEMBERSHIP_RENEWAL"?requestMembershipRenewal(tx,organizationId,session.userId,renewalCreateSchema.parse(body)):decideMembershipRenewal(tx,organizationId,session.userId,renewalDecisionSchema.parse(body)),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+      return json(result);
+    }catch(error){if(error instanceof ZodError)return enterpriseValidationErrorResponse(error,"NGO_ASSOCIATION_INPUT_INVALID",req);return failure(error,req);}
+  }
   if(body?.action==="SET_STATUTORY_PROFILE"){
     const parsed=statutoryProfileSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ASSOCIATION_INPUT_INVALID",req);
     try{return json(await prisma.$transaction(tx=>setStatutoryProfile(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}));}catch(error){return failure(error,req);}
