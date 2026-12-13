@@ -34,7 +34,7 @@ export function buildNgoOnboardingReadiness(settings:unknown,decisions:readonly 
  const items=needs.map(row=>{
   const decision=byCode.get(row.code);
   const status=row.needed===null?"UNDECLARED":!row.needed?"NOT_REQUESTED":!decision?"UNKNOWN":!decision.canRead?"UNAVAILABLE":!decision.canWrite?"READ_ONLY":"AVAILABLE";
-  return {...row,status,reason:row.needed&&decision&&!decision.canRead?decision.code:null};
+  return {...row,status,reason:row.needed&&decision&&(!decision.canRead||!decision.canWrite)&&decision.code!=="OK"?decision.code:null};
  });
  const required=items.filter(row=>row.needed===true);
  const profileComplete=!!readNgoOrganizationProfile(settings)&&!!readNgoNavigationPreferences(settings);

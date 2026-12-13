@@ -4,6 +4,8 @@ import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { assertBeneficiaryAccess } from "@/lib/enterprise/ngo/beneficiaries";
 import { NONPROFIT_PROJECT_TYPES, isNonprofitProjectType } from "@/lib/enterprise/sector-experience";
 
+import {projectCandidateCapacity} from "@/lib/enterprise/ngo/admission-capacity-preview";
+
 const id=z.string().trim().min(1).max(191);
 const openStatuses=["PLANNED","ACTIVE","IN_PROGRESS","AT_RISK","BLOCKED"];
 export const ngoEnrollmentSchema=z.object({
@@ -34,7 +36,8 @@ export async function listEnrollments(tx:Prisma.TransactionClient,organizationId
     if(!access.canWrite||!active)return {items:[],pagination:pagination(0)};
     const where:Prisma.EnterpriseProjectWhereInput={organizationId,archivedAt:null,projectType:{in:[...NONPROFIT_PROJECT_TYPES]},status:{in:openStatuses},ngoBeneficiaryEnrollments:{none:scope},...query};
     const [items,total]=await Promise.all([tx.enterpriseProject.findMany({where,orderBy:[{name:"asc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,name:true,reference:true,status:true}}),tx.enterpriseProject.count({where})]);
-    return {items,pagination:pagination(total)};
+    const capacity=await projectCandidateCapacity(tx,organizationId,items.map(row=>row.id));
+    return {items:items.map(row=>({...row,remainingCapacity:capacity.get(row.id)??null})),pagination:pagination(total)};
   }
   const where:Prisma.EnterpriseNgoBeneficiaryEnrollmentWhereInput={...scope,project:query};
   const [items,total,activeCount,closedCount]=await Promise.all([

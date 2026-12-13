@@ -4,7 +4,7 @@ import {Button} from "@/components/ui/button";
 import {ProfessionalError,ProfessionalLoading,ProfessionalSearch,professionalMutation,useProfessionalCollection} from "@/components/enterprise/professional/professional-erp-ui";
 import {ProfessionalPager} from "@/components/enterprise/professional/professional-pager";
 import {toastError,toastSuccess} from "@/lib/client-toast";
-type Project={id:string;reference:string;name:string};
+type Project={id:string;reference:string;name:string;remainingCapacity?:number|null};
 type Enrollment={id:string;programId:string;status:"ACTIVE"|"CLOSED";revision:number;closureReason:string|null;program:Omit<Project,"id">};
 type Props={organizationId:string;beneficiaryId:string;locale:"fr"|"en"};
 const reasons=[{id:"COMPLETED",fr:"Participation terminée",en:"Participation completed"},{id:"WITHDRAWN",fr:"Retrait",en:"Withdrawal"},{id:"PROGRAM_CLOSED",fr:"Programme clôturé",en:"Program closed"},{id:"OTHER",fr:"Autre motif",en:"Other reason"}];
@@ -44,5 +44,5 @@ function ProjectPicker({organizationId,beneficiaryId,locale,onPick}:Props&{onPic
   const [page,setPage]=useState(1),[search,setSearch]=useState("");
   const params=useMemo(()=>new URLSearchParams({ngoOperation:"beneficiaries",view:"enrollment-programs",beneficiaryId,page:String(page),search}),[beneficiaryId,page,search]);
   const result=useProfessionalCollection<Project>({endpoint:`/api/enterprise/${organizationId}/business-parties`,params});
-  return <div className="grid gap-2"><ProfessionalSearch value={search} onChange={v=>{setSearch(v);setPage(1);}} placeholder={locale==="en"?"Search eligible programs":"Rechercher les programmes admissibles"}/>{result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:result.items.length?result.items.map(p=><Button key={p.id} type="button" variant="outline" onClick={()=>onPick(p)}>{p.reference} · {p.name}</Button>):<p className="text-sm text-dtsc-muted">{locale==="en"?"No eligible programs.":"Aucun programme admissible."}</p>}<ProfessionalPager pagination={result.pagination} onPageChange={setPage} locale={locale}/></div>;
+  return <div className="grid gap-2"><ProfessionalSearch value={search} onChange={v=>{setSearch(v);setPage(1);}} placeholder={locale==="en"?"Search eligible programs":"Rechercher les programmes admissibles"}/>{result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:result.items.length?result.items.map(p=><Button key={p.id} type="button" variant="outline" disabled={p.remainingCapacity===0} onClick={()=>onPick(p)}>{p.reference} · {p.name}{p.remainingCapacity!=null?" · "+(p.remainingCapacity===0?(locale==="en"?"Full":"Complet"):p.remainingCapacity+" "+(locale==="en"?"places left":"places restantes")):""}</Button>):<p className="text-sm text-dtsc-muted">{locale==="en"?"No eligible programs.":"Aucun programme admissible."}</p>}<ProfessionalPager pagination={result.pagination} onPageChange={setPage} locale={locale}/></div>;
 }

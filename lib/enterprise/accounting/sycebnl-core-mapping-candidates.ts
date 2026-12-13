@@ -57,12 +57,31 @@ export function listSycebnlCoreMappingCandidates(){
   return {...candidate,labelFr:account.labelFr,referencePage:account.pdfPage,requiredForPosting:definition.requiredForPosting,reviewStatus:"PENDING" as const,postable:false as const};
  });
 }
+// Review alternatives only, not mappings or account creation instructions.
+// Pages 90, 94, 97 and 101 of the supplied Journal officiel were consulted.
+// The source names accounts; applying them to DTSC events requires independent review.
+const pendingPolicies=[
+ {key:"COST_OF_SALES",codes:["6032","6035","6541","6545"],fr:"Distinguer les marchandises vendues des dons distribués gratuitement. Le traitement dépend du mode de valorisation, de la provenance et de l'affectation du stock.",en:"Distinguish merchandise sold from free distribution. Treatment depends on valuation, origin and restriction of inventory."},
+ {key:"GOODS_RECEIVED_CLEARING",codes:["4712"],fr:"Qualifier la dette transitoire et son apurement par facture. Le compte générique ne suffit pas sans subdivision et rapprochement.",en:"Qualify the temporary liability and invoice settlement. A generic account is insufficient without subdivision and reconciliation."},
+ {key:"ASSET_CLEARING",codes:["4811","4812","4712"],fr:"Distinguer immobilisations incorporelles, corporelles, réception, facture et capitalisation pour éviter un double passif.",en:"Distinguish intangible and tangible assets, receipt, invoice and capitalization to avoid duplicating liabilities."},
+ {key:"EXPENSE_CLEARING",codes:["4711","4712"],fr:"Identifier le débiteur ou créditeur réel, le justificatif et le circuit de liquidation. Aucun compte de passage universel.",en:"Identify the actual debtor or creditor, evidence and settlement workflow. No universal clearing account."},
+ {key:"CASH_VARIANCE_EXPENSE",codes:["658"],fr:"Qualifier l'écart définitif après enquête, distinct d'une créance recouvrable ou d'une erreur de saisie.",en:"Qualify the final shortage after investigation, separately from a recoverable receivable or entry error."},
+ {key:"CASH_VARIANCE_INCOME",codes:["7588"],fr:"Qualifier l'excédent définitif, distinct d'une dette envers un tiers ou d'un crédit non identifié.",en:"Qualify the final overage, separately from a third-party liability or unidentified credit."},
+] as const;
+export function listSycebnlPendingPolicies(){
+ return pendingPolicies.map(policy=>({...policy,accounts:policy.codes.map(code=>{
+  const row=getSycebnlReferenceAccount(code);
+  if(!row||!row.labelFr)throw new Error("SYCEBNL_POLICY_REFERENCE_REQUIRED:"+code);
+  return {code,labelFr:row.labelFr,pdfPage:row.pdfPage};
+ }),reviewStatus:"PENDING" as const,postable:false as const}));
+}
+
 export function getSycebnlMappingReviewSummary(){
  const core=listSycebnlCoreMappingCandidates(),guide=listSycebnlGuideMappingReview();
  const required=listRequiredPostingSemanticKeys(),covered=new Set(core.map(row=>row.key));
  const eventReview=listSycebnlPostingEventMappingReview(covered);
  const eventsWithoutDeclaredKeys=POSTING_EVENTS.filter(event=>!eventReview.some(row=>row.event===event));
- return {core,guide,eventReview,eventsWithoutDeclaredKeys,requiredCount:required.length,candidateRequiredCount:required.filter(key=>covered.has(key)).length,
+ return {core,guide,eventReview,eventsWithoutDeclaredKeys,pendingPolicies:listSycebnlPendingPolicies().filter(row=>required.includes(row.key)&&!covered.has(row.key)),requiredCount:required.length,candidateRequiredCount:required.filter(key=>covered.has(key)).length,
   missingRequiredKeys:required.filter(key=>!covered.has(key)),approvedCount:0,postable:false as const};
 }
 // The registry enumerates semantic dependencies, not all runtime builder branches.

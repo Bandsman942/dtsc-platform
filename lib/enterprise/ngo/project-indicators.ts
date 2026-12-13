@@ -130,7 +130,7 @@ export function projectOutputCsv(summary:Awaited<ReturnType<typeof getProjectOut
       [tr("Distributions à vérifier","Deliveries to review"),summary.distributions.inconsistent],
       [tr("Dossiers distincts ayant reçu des biens","Distinct recipient records"),summary.distributions.distinctProfiles],
       [tr("Distributions selon la date de confirmation locale ; ne pas additionner les dossiers aux interventions.","Deliveries by local confirmation date; do not add recipient records to intervention records.")],
-    ]:[])
+    ]:[[tr("Bilan des distributions non accessible avec les droits Stock.","Distribution summary unavailable with Inventory permissions.")]])
   ];
   return "\uFEFF"+rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(";")).join("\r\n")+"\r\n";
 }

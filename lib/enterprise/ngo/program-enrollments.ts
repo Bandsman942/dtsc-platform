@@ -2,6 +2,8 @@ import type {Prisma} from "@prisma/client";
 import {z} from "zod";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {assertBeneficiaryAccess} from "@/lib/enterprise/ngo/beneficiaries";
+import {programCandidateCapacity} from "@/lib/enterprise/ngo/admission-capacity-preview";
+
 const id=z.string().trim().min(1).max(191);
 export const ngoProgramEnrollmentSchema=z.object({action:z.literal("SET_PROGRAM_ENROLLMENT"),beneficiaryId:id,programId:id,revision:z.number().int().nonnegative(),status:z.enum(["ACTIVE","CLOSED"]),closureReason:z.enum(["COMPLETED","WITHDRAWN","PROGRAM_CLOSED","OTHER"]).nullable()}).strict().superRefine((v,ctx)=>{if(v.status==="CLOSED"?!v.closureReason:v.closureReason!==null)ctx.addIssue({code:z.ZodIssueCode.custom,path:["closureReason"],message:"NGO_ENROLLMENT_REASON_INVALID"});});
 export async function eligibleProgram(tx:Prisma.TransactionClient,organizationId:string,programId:string,requireActive=true){
@@ -25,7 +27,8 @@ export async function listProgramEnrollments(tx:Prisma.TransactionClient,organiz
     if(!access.canWrite||profile.status!=="ACTIVE"||profile.party.status!=="ACTIVE"||profile.party.archivedAt)return {items:[],pagination:pagination(0)};
     const where:Prisma.EnterpriseNgoProgramWhereInput={organizationId,status:"ACTIVE",beneficiaryEnrollments:{none:scope},...query};
     const [items,total]=await Promise.all([tx.enterpriseNgoProgram.findMany({where,orderBy:[{name:"asc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,reference:true,name:true}}),tx.enterpriseNgoProgram.count({where})]);
-    return {items,pagination:pagination(total)};
+    const capacity=await programCandidateCapacity(tx,organizationId,items.map(row=>row.id));
+    return {items:items.map(row=>({...row,remainingCapacity:capacity.get(row.id)??null})),pagination:pagination(total)};
   }
   const where:Prisma.EnterpriseNgoProgramEnrollmentWhereInput={...scope,program:query};
   const [items,total,active,closed]=await Promise.all([

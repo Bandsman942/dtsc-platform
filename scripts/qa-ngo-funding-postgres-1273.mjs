@@ -602,6 +602,8 @@ try {
   await tx(t=>setProgramEnrollment(t,a,user.id,ngoProgramEnrollmentSchema.parse(programInput)));
   const another=await tx(t=>createBeneficiary(t,a,user.id,{registrationKey:randomUUID()}));
   await assert.rejects(tx(t=>setProgramEnrollment(t,a,user.id,ngoProgramEnrollmentSchema.parse({...programInput,beneficiaryId:another.beneficiary.id}))),code("NGO_ADMISSION_CAPACITY"));
+  const fullProgram=(await tx(t=>listProgramEnrollments(t,a,user.id,another.beneficiary.id,1,"",true))).items.find(row=>row.id===program.id);
+  assert.equal(fullProgram?.remainingCapacity,0);
   assert.equal((await tx(t=>listProgramEnrollments(t,a,user.id,directProfile.beneficiary.id,1,"",false))).metrics.active,1);
   const summary=await tx(t=>listBeneficiaries(t,a,user.id,1,"",""));
   assert.equal(summary.metrics.programEnrollments,2);

@@ -76,7 +76,7 @@ export async function withdrawStatutoryMeeting(tx:Prisma.TransactionClient,organ
  if(row.status!=="RECORDED"||row.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  const changed=await tx.enterpriseNgoStatutoryMeeting.updateMany({where:{organizationId,id:row.id,status:"RECORDED",revision:row.revision},data:{status:"WITHDRAWN",withdrawnByUserId:userId,withdrawnAt:new Date(),withdrawalReason:input.reason,revision:{increment:1}}});
  if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
- await tx.auditLog.create({data:{organizationId,userId,entity:"EnterpriseNgoStatutoryMeeting",entityId:row.id,action:"ENTERPRISE_NGO_STATUTORY_MEETING_WITHDRAWN",beforeJson:{status:"RECORDED"},afterJson:{status:"WITHDRAWN",revision:row.revision+1}}});
+ await tx.auditLog.create({data:{organizationId,userId,entity:"EnterpriseNgoStatutoryMeeting",entityId:row.id,action:"ENTERPRISE_NGO_STATUTORY_MEETING_WITHDRAWN",beforeJson:{status:"RECORDED",revision:row.revision},afterJson:{status:"WITHDRAWN",revision:row.revision+1,reason:input.reason}}});
  return {revision:row.revision+1};
 }
 
