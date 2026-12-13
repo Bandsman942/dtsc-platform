@@ -891,7 +891,7 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       const lotResponse = await selectedLotResponse;
       expect(lotResponse.ok()).toBeTruthy();
       expect((await lotResponse.json()).items.map(({ id }) => id)).toEqual([lotB.id]);
-      await expect(page.getByText(`${scopeProduct.name} · ${lotB.lotNumber}`, { exact: true })).toBeVisible();
+      await expect(page.getByRole("article").getByText(`${scopeProduct.name} · ${lotB.lotNumber}`, { exact: true })).toBeVisible();
       await page.goto(`${baseUrl}/dashboard`);
       const forbiddenLotUpdate=await apiJson(await page.context().request.patch(scopedLotsPath,{data:{id:lotA.id,revision:lotA.revision,status:"QUARANTINED",qualityReason:"Forbidden cross-site quality mutation"},headers:{origin:baseUrl,referer:baseUrl+"/enterprise-modules/INVENTORY_LOGISTICS"}}));
       expect(forbiddenLotUpdate.response.status()).toBe(403);
