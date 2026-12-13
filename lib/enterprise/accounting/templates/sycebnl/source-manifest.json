@@ -25,8 +25,12 @@
       "url": "https://www.ohada.org/wp-content/uploads/2023/04/SYCEBNL-GUIDE-D-APPLICATION.pdf",
       "status": "PARTIAL_PAGE_REVIEW",
       "pages": [
+        11,
         22,
-        28
+        28,
+        30,
+        32,
+        33
       ]
     }
   ],
@@ -37,5 +41,17 @@
   "sourceFile": null,
   "dataset": null,
   "reviewStatus": "PENDING",
-  "publicationAllowed": false
+  "publicationAllowed": false,
+  "additionalSources": [
+    {
+      "kind": "JOURNAL_OFFICIEL_MIRROR",
+      "url": "https://jurisprudence-ohada.com/wp-content/uploads/2024/08/SYCEBNL-2022_fr.pdf",
+      "status": "PARTIAL_TEXT_REVIEW_NO_BINARY",
+      "reviewedSections": [
+        "Articles 1–13",
+        "Chapter 2 plan of accounts structure"
+      ],
+      "reviewedOn": "2026-12-13"
+    }
+  ]
 }
