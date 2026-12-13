@@ -1,6 +1,6 @@
 // Candidate crosswalk only. No tenant chart or posting service consumes these rows.
 import {getSycebnlReferenceAccount, listSycebnlReferenceAccounts, SYCEBNL_REFERENCE_METADATA} from "@/lib/enterprise/accounting/sycebnl-reference";
-import {getSemanticAccountDefinition,listRequiredPostingSemanticKeys} from "@/lib/enterprise/accounting/semantic-account-registry";
+import {getSemanticAccountDefinition,listRequiredPostingSemanticKeys,SEMANTIC_ACCOUNT_REGISTRY} from "@/lib/enterprise/accounting/semantic-account-registry";
 import {listSycebnlGuideMappingReview} from "@/lib/enterprise/accounting/sycebnl-mapping-review";
 import type {ACCOUNT_TYPES,ACCOUNT_SUBTYPES} from "@/lib/enterprise/accounting/constants";
 
@@ -59,8 +59,29 @@ export function listSycebnlCoreMappingCandidates(){
 export function getSycebnlMappingReviewSummary(){
  const core=listSycebnlCoreMappingCandidates(),guide=listSycebnlGuideMappingReview();
  const required=listRequiredPostingSemanticKeys(),covered=new Set(core.map(row=>row.key));
- return {core,guide,requiredCount:required.length,candidateRequiredCount:required.filter(key=>covered.has(key)).length,
+ const eventReview=listSycebnlPostingEventMappingReview(covered);
+ return {core,guide,eventReview,requiredCount:required.length,candidateRequiredCount:required.filter(key=>covered.has(key)).length,
   missingRequiredKeys:required.filter(key=>!covered.has(key)),approvedCount:0,postable:false as const};
+}
+// The registry enumerates semantic dependencies, not all runtime builder branches.
+// An event with all listed keys proposed is still NOT qualified or enabled.
+function listSycebnlPostingEventMappingReview(covered:ReadonlySet<string>){
+ const eventKeys=new Map<string,Set<string>>();
+ for(const definition of SEMANTIC_ACCOUNT_REGISTRY){
+  for(const event of definition.consumerEvents){
+   const keys=eventKeys.get(event)??new Set<string>();
+   keys.add(definition.key);eventKeys.set(event,keys);
+  }
+ }
+ return [...eventKeys].sort(([a],[b])=>a.localeCompare(b)).map(([event,keys])=>{
+  const requiredKeys=[...keys].sort();
+  const missingKeys=requiredKeys.filter(key=>!covered.has(key));
+  return {event,requiredKeys,missingKeys,allListedKeysProposed:missingKeys.length===0,qualified:false as const,postable:false as const};
+ });
+}
+export function buildSycebnlPostingEventReviewCsv(){
+ const rows=getSycebnlMappingReviewSummary().eventReview;
+ return "\uFEFF"+[["event","registry_keys","missing_proposals","all_listed_keys_proposed","qualified","postable"],...rows.map(row=>[row.event,row.requiredKeys.join("|"),row.missingKeys.join("|"),row.allListedKeysProposed,row.qualified,row.postable])].map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n";
 }
 function csvCell(value:unknown){
  const raw=String(value??"");

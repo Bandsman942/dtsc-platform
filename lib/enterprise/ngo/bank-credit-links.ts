@@ -23,7 +23,7 @@ const scopeWhere=(organizationId:string,contractId:string):Prisma.EnterpriseNgoB
 // Read canonical credit amounts at query time; do not maintain a second cash balance.
 export async function bankCreditTotals(tx:Prisma.TransactionClient,organizationId:string,contractId:string){
  const scope=scopeWhere(organizationId,contractId);
- const contract=await tx.enterpriseContract.findFirst({where:{id:contractId,organizationId},select:{currency:true}});
+ const contract=await tx.enterpriseContract.findFirst({where:{id:contractId,organizationId},select:{currency:true,indicativeAmount:true}});
  if(!contract)throw new EnterpriseDomainError("NGO_TRANCHE_CONTRACT_INVALID",404);
  const valid={currencyCode:contract.currency??"",credit:{gt:0},debit:0};
  const base={organizationId,ngoCreditLink:{is:scope}};
@@ -32,7 +32,9 @@ export async function bankCreditTotals(tx:Prisma.TransactionClient,organizationI
   tx.enterpriseBankStatementLine.aggregate({where:{...base,...valid,reconciliationStatus:"MATCHED",bankStatement:{status:"RECONCILED"}},_sum:{credit:true}}),
   tx.enterpriseBankStatementLine.count({where:{...base,OR:[{currencyCode:{not:contract.currency??""}},{credit:{lte:0}},{debit:{not:0}}]}}),
  ]);
- return {linked:linked._sum.credit??new Prisma.Decimal(0),matched:matched._sum.credit??new Prisma.Decimal(0),anomalyCount,comparable:!!contract.currency&&anomalyCount===0};
+ const linkedAmount=linked._sum.credit??new Prisma.Decimal(0);
+ const overAttributed=!!contract.indicativeAmount&&linkedAmount.gt(contract.indicativeAmount);
+ return {linked:linkedAmount,matched:matched._sum.credit??new Prisma.Decimal(0),anomalyCount,overAttributed,comparable:!!contract.currency&&anomalyCount===0&&!overAttributed};
 }
 // Read-only consolidated position; independent dimensions, never add planned amounts to bank credits.
 export async function fundingAgreementSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string){
@@ -57,7 +59,7 @@ export async function fundingAgreementSummary(tx:Prisma.TransactionClient,organi
   scheduledAmount:scheduled.toFixed(2),unscheduledAmount:envelope?.minus(scheduled).toFixed(2)??null,
   projectAllocatedAmount:allocated.toFixed(2),projectUnallocatedAmount:envelope?.minus(allocated).toFixed(2)??null,
   budgetAllocatedAmount:budgetAllocated.toFixed(2),projectNotAssignedToLines:allocated.minus(budgetAllocated).toFixed(2),
-  bankAnomalyCount:bank.anomalyCount,bankLinkedAmount:bank.comparable?bank.linked.toFixed(6):null,bankMatchedAmount:bank.comparable?bank.matched.toFixed(6):null,bankNotMarkedMatchedAmount:bank.comparable?bank.linked.minus(bank.matched).toFixed(6):null,
+  bankAnomalyCount:bank.anomalyCount,bankOverAttributed:bank.overAttributed,bankLinkedAmount:bank.comparable?bank.linked.toFixed(6):null,bankMatchedAmount:bank.comparable?bank.matched.toFixed(6):null,bankNotMarkedMatchedAmount:bank.comparable?bank.linked.minus(bank.matched).toFixed(6):null,
   contractNotAttributedAmount:bank.comparable?(envelope?.minus(bank.linked).toFixed(6)??null):null};
 }
 // Fixed fields, exact decimals, no donor names or user-provided descriptions in CSV.
@@ -73,6 +75,7 @@ export function fundingSummaryCsv(summary:Awaited<ReturnType<typeof fundingAgree
     [tr("Crédits attribués","Attributed credits"),summary.bankLinkedAmount],[tr("Signalés rapprochés","Marked reconciled"),summary.bankMatchedAmount],[tr("Non signalés rapprochés","Not marked reconciled"),summary.bankNotMarkedMatchedAmount],[tr("Montant contractuel non attribué","Contract amount not attributed"),summary.contractNotAttributedAmount],
   ] as const).map(([label,value])=>[label,value&&/^-?\d+(?:\.\d+)?$/.test(value)?value:"",currency]),
   [tr("Crédits attribués incohérents","Inconsistent attributed credits"),String(summary.bankAnomalyCount),""],
+  [tr("Plafond contractuel dépassé","Contractual ceiling exceeded"),summary.bankOverAttributed?tr("Oui","Yes"):tr("Non","No"),""],
   ...(summary.expenseMetrics?[
     ...([[tr("Dépenses imputées (snapshot)","Attributed expenses (snapshot)"),summary.expenseMetrics.attributedAmount],
       [tr("Imputations concordantes avec la source","Attributions matching source"),summary.expenseMetrics.consistentAmount],
@@ -92,13 +95,16 @@ export async function listBankCreditLinks(tx:Prisma.TransactionClient,organizati
  const {contract,canManage}=await access(tx,organizationId,userId,contractId,false);
  const query:Prisma.EnterpriseBankStatementLineWhereInput={...(search?{OR:[{reference:{contains:search,mode:"insensitive"}},{bankStatement:{reference:{contains:search,mode:"insensitive"}}}]}:{}),...(f.from&&f.to?{transactionDate:{gte:new Date(f.from+"T00:00:00.000Z"),lte:new Date(f.to+"T23:59:59.999Z")}}:{})};
  if(candidates){
-  const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,credit:{gt:0},debit:0,currencyCode:contract.currency??"",AND:[query,{OR:[{ngoCreditLink:{is:null}},{ngoCreditLink:{is:{organizationId,status:"RELEASED",membershipDueId:null}}}]}]};
+  const amounts=await bankCreditTotals(tx,organizationId,contractId);
+  if(!canManage||!amounts.comparable||!scheduleWritable(contract.status)||!contract.ngoRestrictionType||!contract.indicativeAmount||!contract.indicativeAmount.gt(amounts.linked))return {items:[],pagination:pagination(page,0)};
+  const remaining=contract.indicativeAmount.minus(amounts.linked);
+  const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,credit:{gt:0,lte:remaining},debit:0,currencyCode:contract.currency??"",AND:[query,{OR:[{ngoCreditLink:{is:null}},{ngoCreditLink:{is:{organizationId,status:"RELEASED",membershipDueId:null}}}]}]};
   const [rows,total]=await Promise.all([tx.enterpriseBankStatementLine.findMany({where,select:{...ngoBankCreditLineSelect,ngoCreditLink:{select:{revision:true,status:true}}},orderBy:[{transactionDate:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseBankStatementLine.count({where})]);
   return {items:rows.map(({ngoCreditLink,...line})=>({...line,attributionRevision:ngoCreditLink?.revision??0,previouslyReleased:ngoCreditLink?.status==="RELEASED"})),pagination:pagination(page,total)};
  }
  const where:Prisma.EnterpriseNgoBankCreditLinkWhereInput={organizationId,contractId,...(f.status?{status:f.status}:{}),bankLine:query};
  const [items,total,totals,filtered]=await Promise.all([tx.enterpriseNgoBankCreditLink.findMany({where,select:{id:true,status:true,revision:true,justification:true,bankLine: {select:ngoBankCreditLineSelect}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoBankCreditLink.count({where}),bankCreditTotals(tx,organizationId,contractId),tx.enterpriseBankStatementLine.aggregate({where:{organizationId,...query,currencyCode:contract.currency??"",credit:{gt:0},debit:0,ngoCreditLink:{is:{...scopeWhere(organizationId,contractId),...(f.status==="RELEASED"?{status:{in:[]}}:{})}}},_sum:{credit:true}})]);
- return {items,pagination:pagination(page,total),currency:contract.currency,contractualAmount:contract.indicativeAmount?.toFixed(2)??null,bankAnomalyCount:totals.anomalyCount,filteredLinkedAmount:totals.comparable?(filtered._sum.credit??new Prisma.Decimal(0)).toFixed(6):null,linkedAmount:totals.comparable?totals.linked.toFixed(6):null,matchedAmount:totals.comparable?totals.matched.toFixed(6):null,unattributedContractAmount:totals.comparable?(contract.indicativeAmount?.minus(totals.linked).toFixed(6)??null):null,canWrite:canManage&&totals.comparable&&scheduleWritable(contract.status)&&!!contract.ngoRestrictionType,canManage};
+ return {items,pagination:pagination(page,total),currency:contract.currency,contractualAmount:contract.indicativeAmount?.toFixed(2)??null,bankAnomalyCount:totals.anomalyCount,bankOverAttributed:totals.overAttributed,filteredLinkedAmount:totals.comparable?(filtered._sum.credit??new Prisma.Decimal(0)).toFixed(6):null,linkedAmount:totals.comparable?totals.linked.toFixed(6):null,matchedAmount:totals.comparable?totals.matched.toFixed(6):null,unattributedContractAmount:totals.comparable?(contract.indicativeAmount?.minus(totals.linked).toFixed(6)??null):null,canWrite:canManage&&totals.comparable&&scheduleWritable(contract.status)&&!!contract.ngoRestrictionType&&!!contract.indicativeAmount?.gt(totals.linked),canManage};
 }
 export async function setBankCreditLink(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string,input:z.infer<typeof ngoBankCreditSchema>){
  const {contract}=await access(tx,organizationId,userId,contractId,true);

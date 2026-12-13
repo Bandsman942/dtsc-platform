@@ -1036,6 +1036,19 @@ try {
    assert.equal(view.canManage,true);
    await assert.rejects(linkCredit({...creditInput,bankStatementLineId:credit2.id}),code("NGO_BANK_CREDIT_INVALID"));
   }finally{await prisma.enterpriseBankStatementLine.update({where:{id:credit1.id},data:{currencyCode:"USD"}});}
+  // Historical drift may also exceed the contract ceiling without a currency anomaly.
+  await prisma.enterpriseBankStatementLine.update({where:{id:credit1.id},data:{credit:"101"}});
+  try{
+   const over=await agreementSummary();
+   assert.equal(over.bankAnomalyCount,0);assert.equal(over.bankOverAttributed,true);
+   assert.equal(over.bankLinkedAmount,null);assert.equal(over.contractNotAttributedAmount,null);
+   assert.equal((await creditsView({status:"LINKED"})).canWrite,false);
+   assert.equal((await creditsView({status:"LINKED"})).canManage,true);
+   assert.equal((await tx(t=>listBankCreditLinks(t,a,user.id,ca.id,1,"",true))).pagination.total,0);
+   assert.ok(fundingSummaryCsv(over,"fr").includes('"Plafond contractuel dépassé";"Oui"'));
+   await assert.rejects(linkCredit({...creditInput,bankStatementLineId:credit2.id}),code("NGO_BANK_CREDIT_INVALID"));
+  }finally{await prisma.enterpriseBankStatementLine.update({where:{id:credit1.id},data:{credit:"60"}});}
+  assert.ok(!(await tx(t=>listBankCreditLinks(t,a,user.id,ca.id,1,"CREDIT-2",true))).items.some(x=>x.id===credit2.id));
   assert.equal(financial.bankLinkedAmount,"60.000000");assert.equal(financial.bankMatchedAmount,"0.000000");assert.equal(financial.bankNotMarkedMatchedAmount,"60.000000");assert.equal(financial.contractNotAttributedAmount,"40.000000");
   assert.equal((await agreementSummary(b,cb.id)).bankLinkedAmount,"0.000000");
   await assert.rejects(agreementSummary(b,ca.id),code("NGO_TRANCHE_CONTRACT_INVALID"));

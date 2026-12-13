@@ -9,7 +9,7 @@ type Props={organizationId:string;contractId:string;locale:"fr"|"en"};
 type Line={id:string;reference:string|null;credit:string;currencyCode:string;transactionDate:string;reconciliationStatus:string;bankStatement:{reference:string;status:string;financialAccount:{code:string;name:string}}};
 type Candidate=Line&{attributionRevision:number;previouslyReleased:boolean};
 type Link={id:string;status:"LINKED"|"RELEASED";revision:number;justification:string;bankLine:Line};
-type Totals={currency:string|null;bankAnomalyCount:number;linkedAmount:string|null;filteredLinkedAmount:string|null;matchedAmount:string|null;unattributedContractAmount:string|null};
+type Totals={currency:string|null;bankAnomalyCount:number;bankOverAttributed:boolean;linkedAmount:string|null;filteredLinkedAmount:string|null;matchedAmount:string|null;unattributedContractAmount:string|null};
 export function NgoBankCreditLinksPanel(props:Props){
  const {organizationId,contractId,locale}=props;const tr=(fr:string,en:string)=>locale==="en"?en:fr;
  const [open,setOpen]=useState(false);
@@ -26,7 +26,7 @@ function Credits({organizationId,contractId,locale}:Props){
  const result=useProfessionalCollection<Link,Totals>({endpoint,params,refreshKey});
  const money=(amount:string|null|undefined)=>amount==null?"—":amount+" "+(result.extra.currency??"");
  async function save(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(!target||guard.current)return;guard.current=true;setBusy(true);
+  event.preventDefault();if(!target||guard.current||!result.canManage||(target.status==="LINKED"&&!result.canWrite))return;guard.current=true;setBusy(true);
   const form=new FormData(event.currentTarget);
   try{await professionalMutation(mutationEndpoint,{action:"SET_BANK_CREDIT_LINK",bankStatementLineId:target.line.id,revision:target.revision,status:target.status,justification:String(form.get("justification")||"")},"PATCH");setTarget(null);setChoosing(false);setRefresh(v=>v+1);toastSuccess(tr("Rattachement enregistré.","Attribution saved."));}
   catch(error){toastError(error instanceof Error?error.message:tr("Opération impossible.","Unable to update."));setRefresh(v=>v+1);}
@@ -35,7 +35,7 @@ function Credits({organizationId,contractId,locale}:Props){
  return <div className="grid gap-3">
  {result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:<>
  <div className="grid gap-2 sm:grid-cols-3">{[[tr("Crédits attribués","Attributed credits"),result.extra.linkedAmount],[tr("Signalés rapprochés","Marked reconciled"),result.extra.matchedAmount],[tr("Reste contractuel à attribuer","Contract amount not attributed"),result.extra.unattributedContractAmount]].map(([label,value])=><div key={label} className="rounded-xl border border-dtsc-border p-2"><p className="text-xs text-dtsc-muted">{label}</p><p className="font-semibold break-words">{money(value)}</p></div>)}</div>
- {result.extra.bankAnomalyCount>0?<p role="alert" className="text-sm text-amber-600 dark:text-amber-400">{tr("Crédits incohérents : totaux suspendus. Libérez les rattachements concernés après vérification.","Inconsistent credits: totals suspended. Review and release affected attributions.")} ({result.extra.bankAnomalyCount})</p>:null}
+ {result.extra.bankAnomalyCount>0||result.extra.bankOverAttributed?<p role="alert" className="text-sm text-amber-600 dark:text-amber-400">{tr("Crédits incohérents : totaux suspendus. Libérez les rattachements concernés après vérification.","Inconsistent credits: totals suspended. Review and release affected attributions.")} ({result.extra.bankAnomalyCount}){result.extra.bankOverAttributed?" · "+tr("Plafond contractuel dépassé","Contractual ceiling exceeded"):""}</p>:null}
  <p className="text-xs text-dtsc-muted">{tr("Contrôlez l’origine et l’absence de doublon d’import avant de rattacher. Une ligne entière est attribuée à une seule convention; une libération conserve son historique dans l’audit. Un crédit libéré peut être réattribué explicitement à une autre convention autorisée.","Check origin and duplicate imports before attribution. A full line is attributed to one agreement; release keeps its audit history. A released credit may be explicitly reassigned to another authorized agreement.")}</p>
  <ProfessionalSearch value={search} onChange={v=>{setSearch(v);setPage(1);}} placeholder={tr("Rechercher une référence bancaire","Search bank reference")}/>
  <select aria-label={tr("Statut de l’attribution","Attribution status")} value={linkStatus} onChange={e=>{setLinkStatus(e.target.value);setPage(1);}} className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-2"><option value="">{tr("Tous les statuts","All statuses")}</option><option value="LINKED">{tr("Attribués","Attributed")}</option><option value="RELEASED">{tr("Libérés","Released")}</option></select>

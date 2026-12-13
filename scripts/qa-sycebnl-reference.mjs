@@ -124,3 +124,17 @@ assert.equal(reviewCsv.trimEnd().split("\r\n").length,1134);
 assert.ok(reviewCsv.includes('"5211"')&&reviewCsv.includes('"BANK"')&&reviewCsv.includes('"PENDING","false"'));
 assert.ok(reviewCsv.includes('"8411"')&&reviewCsv.includes('"SOURCE_ANOMALY"'));
 console.log("SYCEBNL core mapping review and full worksheet: OK");
+
+const {buildSycebnlPostingEventReviewCsv}=load("@/lib/enterprise/accounting/sycebnl-core-mapping-candidates");
+const {SEMANTIC_ACCOUNT_REGISTRY}=load("@/lib/enterprise/accounting/semantic-account-registry");
+const eventReview=coreReview.eventReview;
+assert.equal(eventReview.length,new Set(SEMANTIC_ACCOUNT_REGISTRY.flatMap(row=>row.consumerEvents)).size);
+for(const event of eventReview){
+ assert.deepEqual(event.requiredKeys,SEMANTIC_ACCOUNT_REGISTRY.filter(row=>row.consumerEvents.includes(event.event)).map(row=>row.key).sort());
+ assert.equal(event.qualified,false);assert.equal(event.postable,false);
+ assert.equal(event.allListedKeysProposed,event.missingKeys.length===0);
+}
+assert.ok(eventReview.find(row=>row.event==="CASH_VARIANCE_POSTED").missingKeys.includes("CASH_VARIANCE_EXPENSE"));
+assert.ok(eventReview.find(row=>row.event==="INVENTORY_ISSUE_VALUED").missingKeys.includes("COST_OF_SALES"));
+assert.equal(buildSycebnlPostingEventReviewCsv().trimEnd().split("\r\n").length,eventReview.length+1);
+console.log("SYCEBNL canonical posting dependencies review: OK");

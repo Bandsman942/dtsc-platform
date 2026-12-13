@@ -2,7 +2,7 @@
 import {useMemo,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {buildSycebnlAccountReviewCsv,getSycebnlMappingReviewSummary} from "@/lib/enterprise/accounting/sycebnl-core-mapping-candidates";
+import {buildSycebnlAccountReviewCsv,buildSycebnlPostingEventReviewCsv,getSycebnlMappingReviewSummary} from "@/lib/enterprise/accounting/sycebnl-core-mapping-candidates";
 export function SycebnlMappingReviewPanel({locale}:{locale:"fr"|"en"}){
  const tr=(fr:string,en:string)=>locale==="fr"?fr:en;
  const [open,setOpen]=useState(false),[query,setQuery]=useState(""),[mode,setMode]=useState<"core"|"guide">("core");
@@ -12,9 +12,9 @@ export function SycebnlMappingReviewPanel({locale}:{locale:"fr"|"en"}){
  const search=query.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
  const filtered=rows.filter(row=>[row.code,row.semantic,row.label].some(value=>value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(search)));
  const pageCount=Math.max(1,Math.ceil(filtered.length/20)),currentPage=Math.min(page,pageCount);
- const download=()=>{
-  const url=URL.createObjectURL(new Blob([buildSycebnlAccountReviewCsv()],{type:"text/csv;charset=utf-8"}));
-  const a=document.createElement("a");a.href=url;a.download="sycebnl-reference-review-not-postable.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const download=(events=false)=>{
+  const url=URL.createObjectURL(new Blob([events?buildSycebnlPostingEventReviewCsv():buildSycebnlAccountReviewCsv()],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=events?"sycebnl-event-review-not-postable.csv":"sycebnl-reference-review-not-postable.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
  return <section className="mb-4 grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-3">
   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{tr("Qualification des correspondances ERP","ERP mapping review")}</h3><Button type="button" variant="outline" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer","Close"):tr("Consulter","Browse")}</Button></div>
@@ -26,7 +26,8 @@ export function SycebnlMappingReviewPanel({locale}:{locale:"fr"|"en"}){
   {!filtered.length?<p className="text-xs">{tr("Aucun résultat","No results")}</p>:null}
   <div className="flex flex-wrap items-center justify-between gap-2"><Button type="button" variant="outline" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>{tr("Précédent","Previous")}</Button><span className="text-xs">{currentPage}/{pageCount} · {filtered.length}</span><Button type="button" variant="outline" disabled={currentPage===pageCount} onClick={()=>setPage(currentPage+1)}>{tr("Suivant","Next")}</Button></div>
   <details><summary className="text-sm">{tr("Clés obligatoires sans proposition","Required keys without proposal")} ({summary.missingRequiredKeys.length})</summary><p className="break-words text-xs text-dtsc-muted">{summary.missingRequiredKeys.join(" · ")}</p></details>
-  <Button type="button" variant="outline" onClick={download}>{tr("Exporter la grille complète de revue (CSV)","Export full review worksheet (CSV)")}</Button>
+  <details className="grid gap-2 rounded-lg border border-dtsc-border p-2"><summary className="text-sm font-medium">{tr("Dépendances des événements ERP","ERP event dependencies")} ({summary.eventReview.length})</summary><p className="text-xs text-dtsc-muted">{tr("Analyse des clés déclarées dans le registre canonique. Elle ne couvre pas toutes les branches d'exécution et ne qualifie aucun événement.","Analysis of keys declared by the canonical registry. It does not cover every runtime branch or qualify any event.")}</p><div className="max-h-80 overflow-y-auto grid gap-1">{summary.eventReview.map(row=><div key={row.event} className="rounded border border-dtsc-border p-2 text-xs"><p className="break-words font-medium">{row.event}</p><p className="break-words text-dtsc-muted">{row.requiredKeys.join(" · ")}</p><p className="break-words text-amber-600 dark:text-amber-400">{row.missingKeys.length?tr("Propositions manquantes : ","Missing proposals: ")+row.missingKeys.join(" · "):tr("Clés recensées proposées, revue nécessaire","Listed keys proposed, review required")}</p></div>)}</div><Button type="button" variant="outline" onClick={()=>download(true)}>{tr("Exporter les dépendances (CSV)","Export dependencies (CSV)")}</Button></details>
+  <Button type="button" variant="outline" onClick={()=>download()}>{tr("Exporter la grille complète de revue (CSV)","Export full review worksheet (CSV)")}</Button>
   <p className="text-xs text-dtsc-muted">{tr("CSV UTF-8, toutes les lignes candidates, indépendamment des filtres, sans données client. Traductions EN de travail. Aucun fichier importable comme plan actif.","UTF-8 CSV, all candidate rows regardless of filters, no customer data. Working English translations. Not an active chart import.")}</p></>:null}
  </section>;
 }
