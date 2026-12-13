@@ -56,6 +56,7 @@ const revoked = reconcileDashboardPreferences({
   favorites: ["FINANCE_STATEMENTS", "TASKS_OPERATIONS"],
   period: "custom",
   site: "revoked-shop",
+  warehouse: "revoked-warehouse",
   department: "my-department",
 }, ["tasks", "pos"], ["TASKS_OPERATIONS"], ["another-shop"], ["my-department"]);
 assert.deepEqual(revoked.order, ["tasks", "pos"]);
@@ -64,7 +65,9 @@ assert.deepEqual(revoked.wide, ["tasks"]);
 assert.deepEqual(revoked.favorites, ["TASKS_OPERATIONS"]);
 assert.equal(revoked.period, "today");
 assert.equal(revoked.site, undefined);
+assert.equal(revoked.warehouse, undefined);
 assert.equal(revoked.department, "my-department");
+assert.equal(reconcileDashboardPreferences({ ...defaultDashboardPreferences, warehouse: "my-warehouse" }, [], [], [], [], ["my-warehouse"]).warehouse, "my-warehouse");
 
 const clock = new Date("2026-03-08T17:00:00.000Z");
 const dst = resolveDashboardPeriod({ period: "today", compare: "1" }, "America/New_York", clock);
@@ -101,6 +104,8 @@ let hrCapabilities = { canRead: true, canManage: false, canApprove: true };
 let selfEmployee;
 let budgetExpenseScope;
 let cashFlowScope;
+let inventorySummaryReads = 0;
+let customerSummaryReads = 0;
 let accountingAllowed = false;
 let ledgerReads = 0;
 let workflowScope;
@@ -131,6 +136,19 @@ const checkoutDb = {
   enterpriseAttendance: { count: async ({ where }) => { attendanceScopes.push(where); return 2; } },
   enterpriseLeaveRequest: { count: async ({ where }) => { leaveScopes.push(where); return 4; } },
   enterpriseBudget: { count: async () => 2 },
+  enterpriseInventoryBalance: { count: async () => 2 },
+  enterpriseWarehouse: {
+    findFirst: async ({ where }) => where.organizationId === "retail-org" && where.siteId.in.includes("assigned-shop") && where.id === "my-warehouse"
+      ? { id: where.id } : null,
+  },
+  enterpriseBusinessParty: {
+    count: async ({ where }) => {
+      customerSummaryReads++;
+      assert.equal(where.organizationId, "retail-org");
+      assert.equal(where.roles.some.organizationId, "retail-org");
+      return where.roles.some.roleCode === "CUSTOMER" ? 12 : 5;
+    },
+  },
   enterpriseWorkflowRun: {
     groupBy: async ({ where }) => {
       workflowScope = where;
@@ -204,6 +222,14 @@ const application = {
   "@/lib/enterprise/hr-payroll/self-service": { getActiveEnterpriseSelfEmployee: async () => selfEmployee },
   "@/lib/enterprise/accounting/statements-service": {},
   "@/lib/enterprise/gaming/analytics": {},
+  "@/lib/enterprise/inventory/availability-analytics": {
+    countInventoryItemsAtMinimum: async (_db, organizationId, sites) => {
+      inventorySummaryReads++;
+      assert.equal(organizationId, "retail-org");
+      assert.deepEqual(sites, ["assigned-shop"]);
+      return 3;
+    },
+  },
   "@/lib/enterprise/retail/constants": retailConstants,
   "@/lib/enterprise/retail/commercial-guardrails": {
     getRetailMetricsByCurrency: async (organizationId, from, to, code, scope) => {
@@ -310,6 +336,13 @@ assert.deepEqual(cashFlowScope.financialAccount.siteId.in, ["assigned-shop"]);
 assert.equal(cashFlowScope.fundingOperationId, null);
 assert.equal(cashFlowScope.transferId, null);
 assert.equal(cashFlowScope.payment.paymentType.not, "TRANSFER");
+assert.deepEqual((await metrics.getDashboardMetrics("stock", context)).metrics.map(({ value }) => value), [2, 3]);
+assert.equal(inventorySummaryReads, 1);
+assert.equal((await metrics.getDashboardMetrics("stock", { ...context, filters: { ...context.filters, warehouse: "other-warehouse" } })).state, "forbidden");
+assert.equal(inventorySummaryReads, 1);
+assert.equal((await metrics.getDashboardMetrics("stock", { ...context, filters: { ...context.filters, warehouse: "my-warehouse" } })).state, "ready");
+assert.equal((await metrics.getDashboardMetrics("customers", context)).state, "forbidden");
+assert.equal(customerSummaryReads, 0);
 assert.equal((await metrics.getDashboardMetrics("retailLedger", context)).state, "forbidden");
 accountingAllowed = true;
 assert.equal((await metrics.getDashboardMetrics("retailLedger", context)).state, "forbidden");
@@ -317,10 +350,13 @@ assert.equal(ledgerReads, 0);
 salesSites = null;
 const ledger = await metrics.getDashboardMetrics("retailLedger", context);
 assert.deepEqual(ledger.metrics.filter(({ key }) => key === "postedRetailMargin").map(({ value, currency }) => [value, currency]), [["2000", "CDF"], ["4", "USD"]]);
+assert.deepEqual((await metrics.getDashboardMetrics("customers", context)).metrics.map(({ value }) => value), [12, 5]);
 salesSites = [];
 assert.equal((await metrics.getDashboardMetrics("pos", context)).state, "forbidden");
 assert.equal((await metrics.getDashboardMetrics("finance", context)).state, "forbidden");
 assert.equal((await metrics.getDashboardMetrics("cashFlows", context)).state, "forbidden");
+assert.equal((await metrics.getDashboardMetrics("stock", context)).state, "forbidden");
+assert.equal(inventorySummaryReads, 2);
 assert.equal(financeReads, 0);
 assert.equal((await metrics.getDashboardMetrics("clinical", { ...context, sector: "HEALTH_CARE" })).state, "forbidden");
 assert.equal(clinicalReads, 0);

@@ -30,8 +30,13 @@ export const dashboardWidgets = {
   pipeline: { code: "CRM_PIPELINE", domain: "commerce", order: 35, period: false },
   salesOrders: { code: "SALES_QUOTES_ORDERS", domain: "commerce", order: 36, period: true },
   procurement: { code: "SUPPLIERS_PURCHASES", domain: "commerce", order: 37, period: true },
+  customers: { code: "CRM_CUSTOMERS", domain: "commerce", order: 38, period: false },
+  salesQuotes: { code: "SALES_QUOTES_ORDERS", domain: "commerce", order: 39, period: true },
+  businessContracts: { code: "CONTRACTS", domain: "commerce", order: 41, period: true },
+  suppliers: { code: "SUPPLIERS_PURCHASES", domain: "commerce", order: 42, period: false },
   reports: { code: "REPORTS", domain: "operations", order: 55, period: true },
   stock: { code: "INVENTORY_LOGISTICS", domain: "stock", order: 40, period: false },
+  stockMovements: { code: "INVENTORY_LOGISTICS", domain: "stock", order: 43, period: true },
   projects: { code: "PROJECTS_SERVICES", domain: "projects", order: 50, period: false },
   maintenance: { code: "ASSETS_MAINTENANCE", domain: "projects", order: 51, period: true },
   deliverables: { code: "TIME_DELIVERABLES", domain: "projects", order: 52, period: true },
@@ -56,8 +61,13 @@ export const dashboardWidgets = {
   quality: { code: "QUALITY_CONTROL", domain: "stock", order: 2, period: true },
   workCenters: { code: "WORK_CENTERS", domain: "stock", order: 3, period: false },
   productionScrap: { code: "SCRAP_WASTE", domain: "stock", order: 4, period: true },
+  materialsPlanning: { code: "MATERIAL_REQUIREMENTS", domain: "stock", order: 5, period: false },
+  billOfMaterials: { code: "BILL_OF_MATERIALS", domain: "stock", order: 6, period: false },
   tailoring: { code: "TAILORING_GARMENT_TRACKING", domain: "stock", order: 2, period: true },
   fittings: { code: "TAILORING_FITTINGS", domain: "stock", order: 3, period: true },
+  cutting: { code: "TAILORING_CUTTING_PLANS", domain: "stock", order: 4, period: false },
+  alterations: { code: "TAILORING_ALTERATIONS", domain: "stock", order: 5, period: false },
+  finishing: { code: "TAILORING_FINISHING", domain: "stock", order: 6, period: false },
   gaming: { code: "GAMING_DASHBOARD", domain: "commerce", order: 1, period: false },
   gamingBookings: { code: "GAMING_BOOKINGS", domain: "commerce", order: 2, period: true },
   gamingSessions: { code: "GAMING_SESSIONS", domain: "commerce", order: 3, period: true },
@@ -65,11 +75,16 @@ export const dashboardWidgets = {
   students: { code: "STUDENTS", domain: "people", order: 2, period: false },
   guardians: { code: "GUARDIANS", domain: "people", order: 3, period: false },
   academicCalendar: { code: "ACADEMIC_CALENDAR", domain: "collaboration", order: 4, period: true },
+  academicStructure: { code: "ACADEMIC_STRUCTURE", domain: "people", order: 5, period: false },
 } as const;
 
 export type DashboardWidgetId = keyof typeof dashboardWidgets;
 export type DashboardDomain = (typeof dashboardWidgets)[DashboardWidgetId]["domain"];
 export const dashboardWidgetIds = Object.keys(dashboardWidgets) as DashboardWidgetId[];
+export const organizationWideRetailWidgets = new Set<DashboardWidgetId>([
+  "finance", "income", "receivables", "payables", "payments", "budgets", "retailLedger",
+  "pipeline", "customers", "salesOrders", "salesQuotes", "businessContracts",
+]);
 
 export type DashboardWidget = {
   id: DashboardWidgetId;
@@ -86,6 +101,7 @@ export type DashboardPreferences = {
   density: "comfortable" | "compact";
   period: DashboardPeriod;
   site?: string;
+  warehouse?: string;
   department?: string;
 };
 
@@ -110,6 +126,7 @@ export function reconcileDashboardPreferences(
   moduleCodes: string[],
   siteIds: string[] = [],
   departmentIds: string[] = [],
+  warehouseIds: string[] = [],
 ): DashboardPreferences {
   const allowed = new Set(widgetIds);
   const modules = new Set(moduleCodes);
@@ -122,6 +139,7 @@ export function reconcileDashboardPreferences(
     favorites: unique(preferences.favorites.filter((code) => modules.has(code))),
     period: preferences.period === "date" || preferences.period === "custom" ? "today" : preferences.period,
     site: preferences.site && siteIds.includes(preferences.site) ? preferences.site : undefined,
+    warehouse: preferences.warehouse && warehouseIds.includes(preferences.warehouse) ? preferences.warehouse : undefined,
     department: preferences.department && departmentIds.includes(preferences.department) ? preferences.department : undefined,
   };
 }
@@ -137,7 +155,7 @@ export function listDashboardWidgets(
     .sort((left, right) => dashboardWidgets[left].order - dashboardWidgets[right].order)
     .flatMap((id) => {
       if ((id === "mobileMoney" || id === "telco") && subtype !== "SHOP") return [];
-      if ((id === "tailoring" || id === "fittings") && subtype !== "TAILORING_APPAREL") return [];
+      if ((id === "tailoring" || id === "fittings" || id === "cutting" || id === "alterations" || id === "finishing") && subtype !== "TAILORING_APPAREL") return [];
       if ((id === "gaming" || id === "gamingBookings" || id === "gamingSessions") && subtype !== "GAMING_LOUNGE") return [];
       if (id === "retailLedger" && (sector !== RETAIL_SECTOR_CODE || !accessible.has("FINANCE_ACCOUNTING"))) return [];
       const href = accessible.get(dashboardWidgets[id].code);

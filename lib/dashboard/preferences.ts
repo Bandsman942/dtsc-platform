@@ -12,6 +12,7 @@ export const dashboardPreferencesSchema = z.object({
   density: z.enum(["comfortable", "compact"]),
   period: z.enum(dashboardPeriods),
   site: z.string().trim().min(1).max(100).optional(),
+  warehouse: z.string().trim().min(1).max(100).optional(),
   department: z.string().trim().min(1).max(100).optional(),
 });
 

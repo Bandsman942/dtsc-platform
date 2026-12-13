@@ -28,7 +28,7 @@ export async function saveDashboardLayout(request: Request) {
 
   const context = await resolveDashboardContext(session);
   if (!context || input.data.scope !== context.scope) return NextResponse.json({ code: "FORBIDDEN" }, { status: 403, headers });
-  const { shell, widgets, sites, departments } = await getDashboardComposition(session, context, null);
+  const { shell, widgets, sites, departments, warehouses } = await getDashboardComposition(session, context, null);
   const { revision } = input.data;
   const layout = reconcileDashboardPreferences(
     input.data.layout,
@@ -36,9 +36,10 @@ export async function saveDashboardLayout(request: Request) {
     shell.modules.map((entry) => entry.code),
     sites.map((site) => site.id),
     departments.map((department) => department.id),
+    warehouses.map((warehouse) => warehouse.id),
   );
-  const { site, department, ...preferences } = layout;
-  const savedLayout = { ...preferences, ...(site ? { site } : {}), ...(department ? { department } : {}) };
+  const { site, department, warehouse, ...preferences } = layout;
+  const savedLayout = { ...preferences, ...(site ? { site } : {}), ...(department ? { department } : {}), ...(warehouse ? { warehouse } : {}) };
   const nextRevision = revision + 1;
   const written = revision === 0
     ? await prisma.dashboardPreference.createMany({

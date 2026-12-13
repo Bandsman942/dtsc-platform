@@ -37,7 +37,7 @@ export async function readDashboardWidget(request: Request) {
       organizationId: organization.id,
       sector: organization.sectorCode,
       timezone: organization.timezone,
-      filters: dashboardWidgets[id].period ? filters.data : { period: "today" },
+      filters: dashboardWidgets[id].period ? filters.data : { period: "today", warehouse: filters.data.warehouse },
       now: new Date(),
     });
     return NextResponse.json(result, { status: result.state === "forbidden" ? 403 : 200, headers });

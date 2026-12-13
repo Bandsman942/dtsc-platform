@@ -293,8 +293,9 @@ async function verifyAssetRegisterAmounts(tenant, otherTenant, actor) {
       { id: otherTenant + "-foreign", organizationId: otherTenant, inServiceDate, code: "QA-ASSET-FOREIGN", originalCost: "100", currencyCode: "XAF", status: "ACTIVE" },
     ];
     await tx.enterpriseAsset.createMany({ data: records.map(({ id, code, organizationId }) => ({ id, organizationId, code, name: code, createdByUserId: actor })) });
-    await tx.enterpriseAssetAccountingProfile.createMany({ data: records.map(({ code: _code, id, ...row }) => ({
-      ...row, id: id + "-profile", assetId: id, capitalizationSourceType: "OPERATIONAL_ASSET", usefulLifeMonths: 12,
+    await tx.enterpriseAssetAccountingProfile.createMany({ data: records.map(({ id, organizationId, inServiceDate, originalCost, currencyCode, status }) => ({
+      organizationId, inServiceDate, originalCost, currencyCode, status,
+      id: id + "-profile", assetId: id, capitalizationSourceType: "OPERATIONAL_ASSET", usefulLifeMonths: 12,
       assetAccountId: "qa-cost", accumulatedDepreciationAccountId: "qa-accumulated", depreciationExpenseAccountId: "qa-expense",
     })) });
     await tx.enterpriseJournalEntry.createMany({ data: records.filter(row => row.organizationId === tenant && row.status === "ACTIVE").map(row => ({

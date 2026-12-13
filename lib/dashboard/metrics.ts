@@ -31,6 +31,7 @@ import { incomeStatement } from "@/lib/enterprise/accounting/statements-service"
 import { enterpriseBusinessDateStart, formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import { visibleMeetingSourceIds } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { getGamingDashboardSnapshot } from "@/lib/enterprise/gaming/analytics";
+import { countInventoryItemsAtMinimum } from "@/lib/enterprise/inventory/availability-analytics";
 import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
 import { countRetailSalesByBusinessDay, getRetailMetricsByCurrency } from "@/lib/enterprise/retail/commercial-guardrails";
 import { readMobileMoneyDashboardOperations } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
@@ -40,7 +41,7 @@ import { resolveEnterpriseModuleAccess, resolveEnterpriseModuleCapabilities } fr
 import { getEnterpriseWorkflowAccess } from "@/lib/enterprise/workflows/access";
 import { listReadableWorkflowEntityTypes } from "@/lib/enterprise/workflows/source-access";
 import type { SessionPayload } from "@/lib/session";
-import { dashboardWidgets, listDashboardWidgets, type DashboardMetrics, type DashboardWidgetId } from "./registry";
+import { dashboardWidgets, listDashboardWidgets, organizationWideRetailWidgets, type DashboardMetrics, type DashboardWidgetId } from "./registry";
 import { getBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-selection";
 import { resolveDashboardPeriod, type DashboardFilters } from "./period";
 
@@ -111,11 +112,20 @@ async function operations(id: "tasks" | "requests" | "approvals" | "meetings", c
 
 async function projectMetrics(organizationId: string, today: Date) {
   const where = { organizationId, archivedAt: null };
-  const [active, overdue] = await Promise.all([
-    prisma.enterpriseProject.count({ where: { ...where, status: { in: ["ACTIVE", "IN_PROGRESS"] } } }),
+  const activeWhere = { ...where, status: { in: ["ACTIVE", "IN_PROGRESS"] } };
+  const [active, overdue, amounts] = await Promise.all([
+    prisma.enterpriseProject.count({ where: activeWhere }),
     prisma.enterpriseProject.count({ where: { ...where, status: { notIn: ["COMPLETED", "CLOSED", "CANCELLED"] }, targetEndDate: { lt: today } } }),
+    prisma.enterpriseProject.groupBy({
+      by: ["currency"], where: { ...activeWhere, indicativeBudget: { not: null }, currency: { not: null } },
+      _sum: { indicativeBudget: true }, orderBy: { currency: "asc" },
+    }),
   ]);
-  return values({ activeProjects: active, overdueProjects: overdue });
+  return [
+    ...values({ activeProjects: active, overdueProjects: overdue }),
+    ...amounts.flatMap(({ currency, _sum }) => currency && /^[A-Z]{3}$/.test(currency) && _sum.indicativeBudget !== null
+      ? [{ key: "indicativeProjectBudgets", value: _sum.indicativeBudget.toFixed(), currency }] : []),
+  ];
 }
 
 async function retailMetrics(id: "pos" | "mobileMoney" | "telco" | "shopClose", context: WidgetContext, window: Window, compare: boolean): Promise<Metric[] | null> {
@@ -186,6 +196,8 @@ async function retailMetrics(id: "pos" | "mobileMoney" | "telco" | "shopClose", 
 
 async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window: Window, compare = false): Promise<Metric[] | null> {
   const { session, organizationId, sector, now, timezone } = context;
+  if (sector === RETAIL_SECTOR_CODE && organizationWideRetailWidgets.has(id)
+    && await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_SALES") !== null) return null;
   const range = { gte: window.from, lt: window.until };
   const businessRange = businessDateRange(window, timezone);
   const today = new Date(formatEnterpriseBusinessDate(now, timezone) + "T00:00:00Z");
@@ -205,7 +217,6 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
     case "receivables":
     case "payables":
     case "payments": {
-      if (sector === RETAIL_SECTOR_CODE && await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_SALES") !== null) return null;
       if (id === "finance") {
         const result = await getEnterpriseFinanceOverviewSummary(organizationId);
         return values({
@@ -336,7 +347,6 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       }]);
     }
     case "retailLedger": {
-      if (sector !== RETAIL_SECTOR_CODE || await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_SALES") !== null) return null;
       const ledger = await retailPostedSiteLedger(organizationId, businessRange.gte, businessRange.lte, [], true);
       const totals = new Map<string, { sales: Prisma.Decimal; cost: Prisma.Decimal; margin: Prisma.Decimal }>();
       for (const row of ledger.unallocated) {
@@ -354,7 +364,6 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       ]);
     }
     case "budgets": {
-      if (sector === RETAIL_SECTOR_CODE && await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_SALES") !== null) return null;
       const access = await getEnterpriseFinanceAccess({ session, organizationId, moduleCode: "FINANCE_BUDGETS", action: "read" });
       if (!access) return null;
       const where: Prisma.EnterpriseBudgetWhereInput = {
@@ -387,6 +396,15 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       ]);
       return values({ openPurchases: open, receivedPurchases: received });
     }
+    case "suppliers": {
+      const access = await getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "SUPPLIERS_PURCHASES", action: "read" });
+      if (!access) return null;
+      const [active, suspended] = await Promise.all([
+        prisma.enterpriseSupplier.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } }),
+        prisma.enterpriseSupplier.count({ where: { organizationId, archivedAt: null, status: "SUSPENDED" } }),
+      ]);
+      return values({ activeSuppliers: active, suspendedSuppliers: suspended });
+    }
     case "reports": {
       const [access, accounting, inventory] = await Promise.all([
         getEnterpriseFinanceAccess({ session, organizationId, moduleCode: "REPORTS", action: "read" }),
@@ -417,13 +435,34 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       const summary = new Map(statusGroups.map((entry) => [entry.status, entry._count._all]));
       return values({ activeWorkflowRuns: summary.get("RUNNING") ?? 0, blockedWorkflowRuns: summary.get("BLOCKED") ?? 0, failedWorkflowRuns: summary.get("FAILED") ?? 0 });
     }
-    case "stock": {
+    case "stock":
+    case "stockMovements": {
       const sites = sector === RETAIL_SECTOR_CODE ? await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_STOCK") : null;
       if (sites?.length === 0) return null;
-      const entries = await prisma.enterpriseInventoryBalance.count({
-        where: { organizationId, quantityOnHand: { lte: 0 }, warehouse: { organizationId, archivedAt: null, ...(sites ? { siteId: { in: sites } } : {}) } },
+      const warehouseId = context.filters.warehouse;
+      const warehouseScope = { organizationId, id: warehouseId, ...(sites ? { siteId: { in: sites } } : {}) };
+      if (warehouseId && !await prisma.enterpriseWarehouse.findFirst({
+        where: { ...warehouseScope, status: "ACTIVE", archivedAt: null }, select: { id: true },
+      })) return null;
+      if (id === "stock") {
+        const [empty, low] = await Promise.all([
+          prisma.enterpriseInventoryBalance.count({
+            where: { organizationId, quantityOnHand: { lte: 0 }, warehouse: { ...warehouseScope, archivedAt: null } },
+          }),
+          countInventoryItemsAtMinimum(prisma, organizationId, sites, warehouseId),
+        ]);
+        return values({ emptyStockPositions: empty, itemsAtStockMinimum: low });
+      }
+      const groups = await prisma.enterpriseStockMovement.groupBy({
+        by: ["direction"],
+        where: { organizationId, occurredAt: range, ...(sites || warehouseId ? { warehouse: warehouseScope } : {}) },
+        _count: { _all: true },
       });
-      return values({ emptyStockPositions: entries });
+      const counts = new Map(groups.map((group) => [group.direction, group._count._all]));
+      return values({
+        recordedStockMovements: groups.reduce((count, group) => count + group._count._all, 0),
+        incomingStockMovements: counts.get("IN") ?? 0, outgoingStockMovements: counts.get("OUT") ?? 0,
+      });
     }
     case "projects":
       return projectMetrics(organizationId, today);
@@ -433,9 +472,33 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       });
       return values({ openOpportunities: count });
     }
+    case "customers": {
+      const scope = { organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { organizationId, status: "ACTIVE", archivedAt: null } } };
+      const [customers, prospects] = await Promise.all([
+        prisma.enterpriseBusinessParty.count({ where: { ...scope, roles: { some: { ...scope.roles.some, roleCode: "CUSTOMER" } } } }),
+        prisma.enterpriseBusinessParty.count({ where: { ...scope, roles: { some: { ...scope.roles.some, roleCode: "PROSPECT" } } } }),
+      ]);
+      return values({ activeCustomers: customers, activeProspects: prospects });
+    }
     case "salesOrders": {
       const count = await prisma.enterpriseSalesOrder.count({ where: { organizationId, archivedAt: null, confirmedAt: range, status: { not: "CANCELLED" } } });
       return values({ confirmedOrders: count });
+    }
+    case "salesQuotes": {
+      const base = { organizationId, archivedAt: null };
+      const [sent, accepted] = await Promise.all([
+        prisma.enterpriseQuote.count({ where: { ...base, sentAt: range, status: { not: "CANCELLED" } } }),
+        prisma.enterpriseQuote.count({ where: { ...base, acceptedAt: range, status: { in: ["ACCEPTED", "CONVERTED"] } } }),
+      ]);
+      return values({ quotesSent: sent, quotesAccepted: accepted });
+    }
+    case "businessContracts": {
+      const base = { organizationId, archivedAt: null, status: "ACTIVE" };
+      const [active, ending] = await Promise.all([
+        prisma.enterpriseContract.count({ where: base }),
+        prisma.enterpriseContract.count({ where: { ...base, endDate: businessRange } }),
+      ]);
+      return values({ activeBusinessContracts: active, businessContractsEnding: ending });
     }
     case "maintenance": {
       const count = await prisma.enterpriseAssetMaintenance.count({
@@ -585,6 +648,18 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       const reported = await prisma.enterpriseProductionScrap.count({ where: { organizationId, occurredAt: range } });
       return values({ recordedProductionScrap: reported });
     }
+    case "materialsPlanning": {
+      const base = { organizationId, productionOrder: { archivedAt: null, status: { in: ["SUBMITTED", "RELEASED", "IN_PROGRESS"] } } };
+      const [planned, lacking] = await Promise.all([
+        prisma.enterpriseProductionMaterialRequirement.count({ where: { ...base, status: { not: "CONSUMED" } } }),
+        prisma.enterpriseProductionMaterialRequirement.count({ where: { ...base, status: "SHORTAGE" } }),
+      ]);
+      return values({ openMaterialRequirements: planned, shortagesInProduction: lacking });
+    }
+    case "billOfMaterials": {
+      const active = await prisma.enterpriseBillOfMaterial.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } });
+      return values({ activeBillsOfMaterials: active });
+    }
     case "tailoring": {
       const bundles = await prisma.enterpriseTailoringGarmentBundle.count({ where: { organizationId, updatedAt: range } });
       return values({ garmentBatches: bundles });
@@ -595,6 +670,21 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
         prisma.enterpriseTailoringFitting.count({ where: { organizationId, completedAt: range, status: "COMPLETED" } }),
       ]);
       return values({ plannedFittings: scheduled, completedFittings: completed });
+    }
+    case "cutting": {
+      const pending = await prisma.enterpriseTailoringCuttingPlan.count({ where: { organizationId, status: { in: ["READY", "IN_PROGRESS"] } } });
+      return values({ openCuttingPlans: pending });
+    }
+    case "alterations": {
+      const [open, overdue] = await Promise.all([
+        prisma.enterpriseTailoringAlteration.count({ where: { organizationId, status: { in: ["OPEN", "IN_PROGRESS"] } } }),
+        prisma.enterpriseTailoringAlteration.count({ where: { organizationId, status: { in: ["OPEN", "IN_PROGRESS"] }, dueAt: { lt: now } } }),
+      ]);
+      return values({ openAlterations: open, lateAlterations: overdue });
+    }
+    case "finishing": {
+      const open = await prisma.enterpriseTailoringFinishingRecord.count({ where: { organizationId, status: { in: ["PENDING", "IN_PROGRESS", "HOLD"] } } });
+      return values({ openFinishing: open });
     }
     case "gaming": {
       const { operational } = await getGamingDashboardSnapshot(organizationId, { periodDays: 1 });
@@ -640,6 +730,15 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       });
       return values({ academicEventsInPeriod: scheduled });
     }
+    case "academicStructure": {
+      const [campuses, classes] = await Promise.all([
+        prisma.enterpriseEducationCampus.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } }),
+        prisma.enterpriseEducationClassGroup.count({ where: {
+          organizationId, archivedAt: null, status: "ACTIVE", academicYear: { archivedAt: null, status: "ACTIVE" },
+        } }),
+      ]);
+      return values({ activeCampuses: campuses, activeClassGroups: classes });
+    }
   }
 }
 
@@ -667,7 +766,8 @@ export async function getDashboardMetrics(id: DashboardWidgetId, context: Widget
     id === "quality" || id === "laboratory" || id === "medicalBilling" || id === "insurance" || id === "cashFlows" ||
     id === "retailLedger" || id === "prescriptions" || id === "productionScrap" || id === "fittings" ||
     id === "gamingBookings" || id === "gamingSessions" || id === "academicCalendar" ||
-    id === "employmentContracts" || id === "deliverables" || id === "workflows";
+    id === "employmentContracts" || id === "deliverables" || id === "workflows" ||
+    id === "salesQuotes" || id === "businessContracts" || id === "stockMovements";
   const [metrics, previous] = await Promise.all([
     loadMetrics(id, context, window),
     supportsComparison && window.previous ? loadMetrics(id, context, window.previous, true) : null,

@@ -860,6 +860,13 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       expect(scopedAvailable.body.items[0].quantityOnHandExact).toBe("3");
       expect(scopedAvailable.body.items[0].quantityAvailable).toBe(0);
       expect(scopedAvailable.body.items[0].balances.every(row=>row.warehouseId===secondaryWarehouse.id)).toBe(true);
+      const dashboardInventory = await apiGet(page, dashboardProjection.replace("widget=pos", "widget=stock"));
+      expect(dashboardInventory.response.status()).toBe(200);
+      expect(dashboardInventory.body.metrics.find((metric) => metric.key === "itemsAtStockMinimum")?.value).toBeGreaterThanOrEqual(1);
+      const authorizedWarehouse = await apiGet(page, dashboardProjection.replace("widget=pos", "widget=stock") + "&warehouse=" + encodeURIComponent(secondaryWarehouse.id));
+      expect(authorizedWarehouse.response.status()).toBe(200);
+      const forbiddenWarehouseDashboard = await apiGet(page, dashboardProjection.replace("widget=pos", "widget=stock") + "&warehouse=" + encodeURIComponent(fixture.warehouseId));
+      expect(forbiddenWarehouseDashboard.response.status()).toBe(403);
       const forbiddenLotUpdate=await apiJson(await page.context().request.patch(scopedLotsPath,{data:{id:lotA.id,revision:lotA.revision,status:"QUARANTINED",qualityReason:"Forbidden cross-site quality mutation"},headers:{origin:baseUrl,referer:baseUrl+"/enterprise-modules/INVENTORY_LOGISTICS"}}));
       expect(forbiddenLotUpdate.response.status()).toBe(403);
 

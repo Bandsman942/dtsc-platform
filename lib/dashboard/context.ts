@@ -3,11 +3,25 @@ import { getBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-s
 import { canAccessOrganizationAdministration, getActiveOrganizationId, isDtscInternalSession, requireActiveOrganizationMembership } from "@/lib/organizations";
 import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
 import { retailFinanceReadSiteScope, retailPosDashboardSiteScope } from "@/lib/enterprise/retail/site-access";
+import { getHealthBillingAccess } from "@/lib/health-billing-access";
+import { getHealthConsultationAccess } from "@/lib/health-consultation-access";
+import { getHealthInsuranceAccess } from "@/lib/health-insurance-access";
+import { getHealthLaboratoryAccess } from "@/lib/health-laboratory-access";
+import { getHealthPatientAccess } from "@/lib/health-patient-access";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
-import { dashboardWidgets, listDashboardWidgets } from "./registry";
+import { dashboardWidgets, listDashboardWidgets, organizationWideRetailWidgets, type DashboardWidgetId } from "./registry";
 
 type DashboardContext = NonNullable<Awaited<ReturnType<typeof resolveDashboardContext>>>;
+type HealthRead = { session: SessionPayload; organizationId: string; action: "read" };
+
+const healthVisibility: Partial<Record<DashboardWidgetId, (input: HealthRead) => Promise<boolean>>> = {
+  clinical: async (input) => Boolean((await getHealthConsultationAccess(input))?.canViewSensitive),
+  patients: async (input) => Boolean((await getHealthPatientAccess(input))?.canViewSensitive),
+  laboratory: async (input) => Boolean((await getHealthLaboratoryAccess(input))?.canViewSensitive),
+  medicalBilling: async (input) => Boolean((await getHealthBillingAccess(input))?.canViewReports),
+  insurance: async (input) => Boolean((await getHealthInsuranceAccess(input))?.canViewReports),
+};
 
 export async function resolveDashboardContext(session: SessionPayload) {
   const organizationId = getActiveOrganizationId(session);
@@ -33,7 +47,7 @@ export async function dashboardDepartmentScope(organizationId: string, membershi
 export async function getDashboardComposition(session: SessionPayload, context: DashboardContext, locale: string | null) {
   const organization = context.membership?.organization;
   if (!organization || !context.client) {
-    return { shell: { modules: [], adminDecision: null }, widgets: [], subtype: null, sites: [], departments: [] };
+    return { shell: { modules: [], adminDecision: null }, widgets: [], subtype: null, sites: [], departments: [], warehouses: [] };
   }
 
   const [shell, selection] = await Promise.all([
@@ -42,11 +56,14 @@ export async function getDashboardComposition(session: SessionPayload, context: 
   ]);
   const subtype = selection?.sectorCode === organization.sectorCode ? selection.businessSubtypeCode : null;
   const available = listDashboardWidgets(shell.modules, subtype, organization.sectorCode);
-  const organizationFinanceWidgets = new Set(["finance", "income", "receivables", "payables", "payments", "budgets", "retailLedger"]);
-  const siteLimitedFinance = organization.sectorCode === RETAIL_SECTOR_CODE
-    && available.some((widget) => organizationFinanceWidgets.has(widget.id))
+  const siteLimitedRetail = organization.sectorCode === RETAIL_SECTOR_CODE
+    && available.some((widget) => organizationWideRetailWidgets.has(widget.id))
     && await retailFinanceReadSiteScope(organization.id, session.userId, "VIEW_SALES") !== null;
-  const widgets = siteLimitedFinance ? available.filter((widget) => !organizationFinanceWidgets.has(widget.id)) : available;
+  const sectorWidgets = siteLimitedRetail ? available.filter((widget) => !organizationWideRetailWidgets.has(widget.id)) : available;
+  const checks = organization.sectorCode === "HEALTH_CARE" ? await Promise.all(sectorWidgets.map((widget) =>
+    healthVisibility[widget.id]?.({ session, organizationId: organization.id, action: "read" }).catch(() => false) ?? true,
+  )) : null;
+  const widgets = checks ? sectorWidgets.filter((_, index) => checks[index]) : sectorWidgets;
   const positionCode = context.membership?.positionCode ?? "";
   const preferredDomain = /FINANC|COMPTAB|ACCOUNT|HR_CFO/.test(positionCode) ? "finance"
     : /HR|HUMAN_RESOURCES|PERSONNEL/.test(positionCode) ? "people" : null;
@@ -81,6 +98,18 @@ export async function getDashboardComposition(session: SessionPayload, context: 
         take: 100,
       });
     })() : [];
-  const [sites, departments] = await Promise.all([sitesPromise, departmentsPromise]);
-  return { shell, widgets, subtype, sites, departments };
+  const warehousesPromise = widgets.some((widget) => widget.id === "stock" || widget.id === "stockMovements")
+    ? (async () => {
+      const sites = organization.sectorCode === RETAIL_SECTOR_CODE
+        ? await retailFinanceReadSiteScope(organization.id, session.userId, "VIEW_STOCK") : null;
+      if (sites?.length === 0) return [];
+      return prisma.enterpriseWarehouse.findMany({
+        where: { organizationId: organization.id, status: "ACTIVE", archivedAt: null, ...(sites ? { siteId: { in: sites } } : {}) },
+        select: { id: true, name: true },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        take: 100,
+      });
+    })() : [];
+  const [sites, departments, warehouses] = await Promise.all([sitesPromise, departmentsPromise, warehousesPromise]);
+  return { shell, widgets, subtype, sites, departments, warehouses };
 }

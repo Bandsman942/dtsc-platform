@@ -10,6 +10,16 @@ Le tableau de bord ouvre l'espace actif et affiche les indicateurs, actions et a
 - Chaque projection revalide le contexte et le module côté serveur. Les vues restreintes par boutique utilisent les affectations du domaine. Les projections à périmètre entreprise sont indisponibles lorsqu’une restriction boutique empêche de calculer un total sûr. Les consultations exigent la permission clinique et ne comptent que les consultations du professionnel connecté.
 - Les rôles direction, finance, RH, opérations, collaborateur et métiers spécialisés obtiennent la même interface composée à partir de leurs modules autorisés. La configuration personnelle peut modifier l’ordre des cartes et des sections.
 
+| Profil | Composition et périmètre à vérifier |
+|---|---|
+| Compte personnel | Invitations, relations, notification, support, historique privé et consommation du compte. Un widget d'organisation doit répondre 403 dans cet espace. |
+| Direction d'entreprise | Ensemble des domaines réellement disponibles pour la direction et l'abonnement actif. La direction Retail peut comparer les boutiques accessibles. |
+| Finance et RH | Priorités d'affichage spécialisées par poste. Les règlements, soldes et budgets suivent les droits Finance. La paie, les congés et les contrats utilisent leurs périmètres RH. |
+| Opérations ou collaborateur | File des objets affectés et liens vers les applications autorisées. Le filtre département renvoie 403 hors du périmètre du sélecteur. |
+| Collaborateur Retail | Le sélecteur propose uniquement les boutiques autorisées à la vente. Une boutique tierce et la dernière affectation révoquée sont testées sur la base isolée. |
+| Équipe de soins et administration santé | La composition vérifie les droits clinique, laboratoire et rapport avec les mêmes résolveurs que la lecture des agrégats. Les droits administratifs et cliniques sont distincts. |
+| DTSC interne et communautaire | Les services personnels et collaboratifs dépendent de l'espace actif. Les droits globaux DTSC n'accordent aucune visibilité ERP client. |
+
 ## Sources des widgets
 
 | Widgets | Source et unité |
@@ -23,16 +33,16 @@ Le tableau de bord ouvre l'espace actif et affiche les indicateurs, actions et a
 | Performance comptable Retail | Projection du grand livre Retail par devise historique. Les ventes et le coût des ventes utilisent les classifications du rapport Retail. La marge brute agrège les écritures affectées ou non à une boutique. La projection exige les droits de lecture des états financiers et de la comptabilité ainsi qu'une visibilité entreprise. |
 | Budgets | Budgets actifs sur la période et dépenses approuvées imputées sur ces budgets, par date de dépense et par devise. Les droits d'accès du registre budgétaire s'appliquent. |
 | Effectifs, temps, congés, contrats et paie | Modèles RH. Les présences et contrats arrivant à échéance suivent le périmètre personnel ou gestionnaire. Les congés et relevés de temps suivent le périmètre personnel, gestionnaire ou approbateur. Les lots de paie suivent le périmètre RH canonique. |
-| Projets, livrables, actifs et maintenance | Compteurs des projets actifs ou en cours, échéances dépassées, soumissions et acceptations de livrables, actifs du registre, maintenances et incidents ouverts. |
-| Pipeline, commandes et stock | Opportunités ouvertes, commandes confirmées dans la période et positions de stock à quantité physique nulle ou négative. Une position correspond au niveau d’agrégation du solde, avec entrepôt, emplacement ou lot selon la configuration. |
+| Projets, livrables, actifs et maintenance | Compteurs des projets actifs ou en cours, budgets indicatifs par devise, échéances dépassées, soumissions et acceptations de livrables, actifs du registre, maintenances et incidents ouverts. |
+| CRM, commerce et stock | Clients et prospects actifs, devis envoyés ou acceptés, contrats actifs ou arrivant à échéance, fournisseurs actifs ou suspendus, opportunités ouvertes et commandes confirmées. Les positions de stock physique nulles ou négatives sont comptées au niveau du solde, avec entrepôt, emplacement ou lot selon la configuration. Les projections commerciales globales ne s'affichent que lorsque le périmètre Retail l'autorise. |
 | Retail | Ventes au comptoir finalisées par devise et boutique, panier moyen en décimal et volumes quotidiens des sept derniers jours de la période. Mobile Money présente les mouvements nets de caisse et de float, les commissions et le nombre de transactions par opérateur, selon le périmètre de la caisse. Les recharges suivent le périmètre de l'entreprise et les clôtures leurs droits propres. |
 | Santé et pharmacie | Rendez-vous, consultations du professionnel et patients actifs sous permission clinique. Les demandes de laboratoire suivent le périmètre du demandeur ou du technicien affecté. La qualité des soins reprend les droits de lecture et de confidentialité du registre d'incidents. Le droit de rapport autorise les compteurs de prises en charge et le solde actuel par devise des factures de la période. Les droits de pharmacie s'appliquent aux dispensations, ordonnances et incidents. Les lots expirés ou à échéance sous 30 jours sont comptés s'il reste du stock. Les ruptures et seuils comparent le total des quantités disponibles au seuil du produit actif suivi dans le registre de stock. |
-| Industrie et couture | Ordres créés, centres actifs, contrôles et déclarations de rebuts. La couture ajoute les lots de vêtements mis à jour et les essayages planifiés ou réalisés. |
+| Industrie et couture | Ordres créés, centres actifs, besoins matières, besoins en rupture, nomenclatures actives, contrôles et rebuts. La couture ajoute le suivi des lots, les plans de coupe, les essayages, les retouches et les finitions. |
 | Gaming | Capacité des postes, disponibilité, occupation et sessions actives du tableau de bord Gaming. Les modules dédiés donnent les réservations honorées ou confirmées, les absences et les minutes facturables des sessions terminées. |
-| Éducation | Candidatures soumises, inscriptions actives, parents et tuteurs actifs et événements du calendrier académique qui commencent pendant la période. |
+| Éducation | Candidatures soumises, inscriptions actives, parents et tuteurs actifs, campus et classes actifs et événements qui commencent pendant la période. |
 | ONG/ASBL | Socle ERP accessible dans `main`. Les codes supplémentaires proposés par #1274 restent liés à cette PR. |
 
-Une période est un intervalle semi-ouvert fondé sur les dates civiles de l’organisation. Les écritures comptables et les clôtures sont converties en dates métier. Le filtre boutique cible les ventes au comptoir. Le filtre département s’applique aux tâches, demandes et réunions et conserve leur visibilité métier. La comparaison utilise la même durée en jours civils avant la période sélectionnée. Les montants de devises différentes restent distincts.
+Une période est un intervalle semi-ouvert fondé sur les dates civiles de l'organisation. Les écritures comptables et les clôtures sont converties en dates métier. Le filtre boutique cible les ventes au comptoir. Le filtre entrepôt cible les stocks et mouvements autorisés. Le filtre département s'applique aux tâches, demandes et réunions et conserve leur visibilité métier. La comparaison utilise la même durée en jours civils avant la période sélectionnée. Les montants de devises différentes restent distincts.
 
 ## Guide utilisateur
 

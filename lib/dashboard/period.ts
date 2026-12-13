@@ -10,6 +10,7 @@ export const dashboardFiltersSchema = z.object({
   start: isoDate.optional(),
   end: isoDate.optional(),
   site: z.string().trim().min(1).max(100).optional(),
+  warehouse: z.string().trim().min(1).max(100).optional(),
   department: z.string().trim().min(1).max(100).optional(),
   compare: z.enum(["1", "0"]).default("0"),
 });

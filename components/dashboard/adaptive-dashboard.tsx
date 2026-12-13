@@ -28,10 +28,10 @@ const visuals: Record<DashboardDomain, { Icon: LucideIcon; color: string }> = {
 export const dashboardControl = "min-h-11 min-w-0 max-w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500";
 
 type Copy = ReturnType<typeof getDashboardCopy>;
-type Filters = { period: DashboardPeriod; start: string; end: string; site: string; department: string; compare: boolean };
+type Filters = { period: DashboardPeriod; start: string; end: string; site: string; department: string; warehouse: string; compare: boolean };
 
-function getFilters(layout: Pick<DashboardPreferences, "period" | "site" | "department">): Filters {
-  return { period: layout.period, start: "", end: "", site: layout.site ?? "", department: layout.department ?? "", compare: false };
+function getFilters(layout: Pick<DashboardPreferences, "period" | "site" | "department" | "warehouse">): Filters {
+  return { period: layout.period, start: "", end: "", site: layout.site ?? "", department: layout.department ?? "", warehouse: layout.warehouse ?? "", compare: false };
 }
 
 function moveTo<T,>(items: T[], from: number, to: number) {
@@ -174,7 +174,7 @@ function WidgetCard({ widget, copy, locale, timezone, scope, query, refresh, wid
   );
 }
 
-export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, sites, departments, initial, warning, actions, agenda, account }: {
+export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, sites, departments, warehouses, initial, warning, actions, agenda, account }: {
   scope: string;
   locale: string;
   timezone: string;
@@ -182,6 +182,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
   modules: EnterpriseNavigationModule[];
   sites: Array<{ id: string; name: string }>;
   departments: Array<{ id: string; name: string }>;
+  warehouses: Array<{ id: string; name: string }>;
   initial: { layout: DashboardPreferences; revision: number };
   warning: boolean;
   actions: ReactNode;
@@ -206,6 +207,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
     modules.map((entry) => entry.code),
     sites.map((site) => site.id),
     departments.map((department) => department.id),
+    warehouses.map((warehouse) => warehouse.id),
   );
   const layout = reconcile(saved.layout);
   const byId = new Map(widgets.map((widget) => [widget.id, widget]));
@@ -264,6 +266,9 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
           if (serverQuery && (id === "tasks" || id === "requests" || id === "meetings") && departments.some((department) => department.id === filters.department)) {
             serverQuery.set("department", filters.department);
           }
+          if (serverQuery && (id === "stock" || id === "stockMovements") && warehouses.some((warehouse) => warehouse.id === filters.warehouse)) {
+            serverQuery.set("warehouse", filters.warehouse);
+          }
           const widgetQuery = serverQuery?.toString() ?? null;
           return <WidgetCard key={id} widget={widget} copy={copy} locale={intlLocale} timezone={timezone} scope={scope} query={widgetQuery} refresh={refresh} wide={layout.wide.includes(id)} />;
         })}
@@ -312,6 +317,12 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
               {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
             </select>
           </label> : null}
+          {warehouses.length ? <label className="grid min-w-0 gap-1 text-xs font-semibold text-dtsc-muted">{copy.warehouse}
+            <select className={dashboardControl} value={filters.warehouse} onChange={(event) => setFilters({ ...filters, warehouse: event.target.value })}>
+              <option value="">{copy.allWarehouses}</option>
+              {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}
+            </select>
+          </label> : null}
           <label className="flex min-h-11 min-w-0 items-center gap-2 text-sm text-dtsc-ink"><input type="checkbox" checked={filters.compare} onChange={(event) => setFilters({ ...filters, compare: event.target.checked })} />{copy.compare}</label>
           <Button type="button" variant="ghost" className="min-h-11 whitespace-normal" onClick={() => setFilters(getFilters(layout))}>{copy.reset}</Button>
         </> : null}
@@ -337,6 +348,12 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
             <select className={dashboardControl} value={draft.department ?? ""} onChange={(event) => setDraft({ ...draft, department: event.target.value || undefined })}>
               <option value="">{copy.allDepartments}</option>
               {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+            </select>
+          </label> : null}
+          {warehouses.length ? <label className="grid gap-1 text-sm text-dtsc-ink">{copy.warehouse}
+            <select className={dashboardControl} value={draft.warehouse ?? ""} onChange={(event) => setDraft({ ...draft, warehouse: event.target.value || undefined })}>
+              <option value="">{copy.allWarehouses}</option>
+              {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}
             </select>
           </label> : null}
           <fieldset className="min-w-0 space-y-2">
