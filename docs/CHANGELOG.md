@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (candidat analytique)
+
+- Ventilation historique du grand livre par projet et compte proposé; intégrité de la source, rapprochement par devise, UI FR/EN et export CSV. Certification requise.
+
 ## 2026-12-13 — ONG/ASBL #1273 (candidat SYCEBNL)
 
 - Validation propriétaire du choix de référentiel enregistrée; empreinte détaillée du grand livre et contrôle des anomalies par écriture. Les anciens dossiers sont à resoumettre. Publication/posting restent sous garde.

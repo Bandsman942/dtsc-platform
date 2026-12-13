@@ -22,6 +22,7 @@ import { accountingTemplateProductionReadiness, applySafeChartTemplateUpgrade, p
 import { getRegulatoryStatementSupport } from "@/lib/enterprise/accounting/regulatory-statements-service";
 import { prisma } from "@/lib/prisma";
 import {getSycebnlLedgerReview} from "@/lib/enterprise/accounting/sycebnl-ledger-review";
+import {getSycebnlProjectLedgerReview} from "@/lib/enterprise/accounting/sycebnl-project-ledger-review";
 import {EnterpriseAccountingError} from "@/lib/enterprise/accounting/errors";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -43,6 +44,12 @@ export async function GET(req: Request, { params }: Params) {
         const result=await prisma.$transaction(tx=>readSycebnlWorkingVersion(tx,organizationId,auth.session.userId,reviewId,kind.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
         return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
       }
+      if(url.searchParams.get("projectLedger")==="1"){
+        if(!reviewId)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
+        const result=await prisma.$transaction(tx=>getSycebnlProjectLedgerReview(tx,organizationId,auth.session.userId,reviewId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+        await writeApiLog({request:req,statusCode:200,userId:auth.session.userId,startedAt,metadata:{organizationId,domain:"accounting-setup",action:"sycebnl-project-ledger-review",reviewId}});
+        return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
+      }
       if(url.searchParams.get("cashFlow")==="1"){
         if(!reviewId)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
         const evidence=await prisma.$transaction(tx=>getSycebnlCashFlowEvidence(tx,organizationId,auth.session.userId,reviewId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
@@ -55,7 +62,7 @@ export async function GET(req: Request, { params }: Params) {
     }
     if(url.searchParams.get("sycebnlLedgerReview")==="1"){
       if(!auth.access.canManage)throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",403);
-      const result=await prisma.$transaction(tx=>getSycebnlLedgerReview(tx,organizationId,url.searchParams.get("dateFrom")??"",url.searchParams.get("dateTo")??""));
+      const result=await prisma.$transaction(tx=>getSycebnlLedgerReview(tx,organizationId,url.searchParams.get("dateFrom")??"",url.searchParams.get("dateTo")??""),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
       await writeApiLog({request:req,statusCode:200,userId:auth.session.userId,startedAt,metadata:{organizationId,domain:"accounting-setup",action:"sycebnl-ledger-review",rowCount:result.rows.length}});
       return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
     }

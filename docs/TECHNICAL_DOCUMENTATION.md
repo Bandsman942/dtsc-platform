@@ -1,3 +1,5 @@
+> **#1273 — SYCEBNL** : ventilation analytique historique des lignes comptables par projet sur dossier de préparation, rapprochement exact avec le grand livre, compartiments non affectés/non résolus, CSV. Pas un état réglementaire.
+
 > **#1273 — SYCEBNL** : décision propriétaire de retenir le référentiel consignée, distincte de la validation indépendante. Empreinte détaillée v2 du grand livre et contrôle individuel des écritures avant soumission du dossier de préparation; voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
 
 > **#1273 — ONG/ASBL candidat** : documentation du cadre de résultats par indicateur et capture explicite d'une référence initiale calculée sur une période antérieure vérifiée. Aucun impact automatique. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
