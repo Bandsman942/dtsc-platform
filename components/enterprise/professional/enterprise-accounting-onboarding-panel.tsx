@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {SycebnlReferencePanel} from "@/components/enterprise/professional/sycebnl-reference-panel";
 import {SycebnlSimulationPanel} from "@/components/enterprise/professional/sycebnl-simulation-panel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, CircleDashed, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
@@ -162,6 +163,7 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
             {payload.sectorAccountingGuidance.sourceUri ? <a className="mt-2 inline-block text-sm underline" href={payload.sectorAccountingGuidance.sourceUri} target="_blank" rel="noopener noreferrer">{en ? "Official OHADA source" : "Source officielle OHADA"}</a> : null}
           </div>
         ) : null}
+        {payload?.sectorAccountingGuidance?<SycebnlReferencePanel key={organizationId+":reference"} locale={en?"en":"fr"}/>:null}
         {payload?.sectorAccountingGuidance?<SycebnlSimulationPanel key={organizationId} locale={en?"en":"fr"}/>:null}
         <div className="mb-4 flex min-w-0 justify-end">
           <ContextualUserGuide guide={getAccountingOnboardingGuide(financeLocale)} compact />

@@ -1,6 +1,6 @@
 {
   "frameworkCode": "OHADA_SYCEBNL",
-  "verificationStatus": "SOURCE_FILE_REQUIRED",
+  "verificationStatus": "SOURCE_FILE_VERIFIED",
   "legalUseStatus": "REVIEW_REQUIRED",
   "officialSources": [
     {
@@ -38,7 +38,16 @@
   "publishedOn": "2023-02-22",
   "effectiveFrom": "2024-01-01",
   "institutionalPagesVerifiedOn": "2026-12-13",
-  "sourceFile": null,
+  "sourceFile": {
+    "fileName": "SYSCEBNL.pdf",
+    "sha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+    "sizeBytes": 33732462,
+    "verifiedAt": "2026-12-13",
+    "pageCount": 438,
+    "origin": "USER_SUPPLIED_JOURNAL_OFFICIEL_COPY",
+    "authenticity": "NOT_INDEPENDENTLY_VERIFIED",
+    "textLayer": "ACCOUNT_TABLES_IMAGE_ONLY"
+  },
   "dataset": null,
   "reviewStatus": "PENDING",
   "publicationAllowed": false,
@@ -53,5 +62,14 @@
       ],
       "reviewedOn": "2026-12-13"
     }
-  ]
+  ],
+  "referenceIndex": {
+    "path": "lib/enterprise/accounting/templates/sycebnl/reference-index.v0.1.0.json",
+    "reference": "OHADA_SYCEBNL_REFERENCE@0.1.0",
+    "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+    "status": "TRANSCRIPTION_CANDIDATE",
+    "codeCount": 1134,
+    "labelCount": 197,
+    "pages": 29
+  }
 }

@@ -17,6 +17,19 @@ function evidence(value){
  assert.match(value.verifiedAt,/^\d{4}-\d{2}-\d{2}$/);
 }
 if(manifest.verificationStatus!=="SOURCE_FILE_REQUIRED")evidence(manifest.sourceFile);
+if(manifest.referenceIndex){
+ const index=JSON.parse(fs.readFileSync(manifest.referenceIndex.path,"utf8"));
+ assert.equal(index.frameworkCode,"OHADA_SYCEBNL");
+ assert.equal(index.status,"TRANSCRIPTION_CANDIDATE");
+ assert.equal(index.postable,false);assert.equal(index.publicationAllowed,false);
+ assert.equal(index.sourceSha256,manifest.sourceFile.sha256);
+ assert.equal(index.rows.length,manifest.referenceIndex.codeCount);
+ assert.equal(index.rows.filter(row=>row.labelFr!==null).length,manifest.referenceIndex.labelCount);
+ assert.equal(new Set(index.rows.map(row=>row.code)).size,index.rows.length);
+ assert.deepEqual([...new Set(index.rows.map(row=>row.pdfPage))].sort((a,b)=>a-b),Array.from({length:29},(_,i)=>77+i));
+ for(const row of index.rows){assert.match(row.code,/^[1-9][0-9]{1,4}$/);assert.ok(row.labelFr===null||row.labelFr.trim().length>0);}
+ assert.deepEqual([...new Set(index.rows.map(row=>row.code[0]))].sort(),["1","2","3","4","5","6","7","8","9"]);
+}
 if(manifest.verificationStatus==="DATASET_VERIFIED"){
  evidence(manifest.dataset);
  assert.equal(manifest.dataset.sourceSha256,manifest.sourceFile.sha256);

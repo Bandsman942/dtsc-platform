@@ -1,0 +1,5686 @@
+{
+  "frameworkCode": "OHADA_SYCEBNL",
+  "schemaVersion": 1,
+  "reference": "OHADA_SYCEBNL_REFERENCE@0.1.0",
+  "status": "TRANSCRIPTION_CANDIDATE",
+  "publicationAllowed": false,
+  "postable": false,
+  "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+  "sourcePages": {
+    "first": 77,
+    "last": 105
+  },
+  "method": "VISUAL_CODE_TRANSCRIPTION_LABELS_PARTIAL",
+  "rows": [
+    {
+      "code": "10",
+      "pdfPage": 77,
+      "labelFr": "Dotation"
+    },
+    {
+      "code": "101",
+      "pdfPage": 77,
+      "labelFr": "Dotation non consomptible sans droit de reprise"
+    },
+    {
+      "code": "1011",
+      "pdfPage": 77,
+      "labelFr": "en numéraire"
+    },
+    {
+      "code": "1015",
+      "pdfPage": 77,
+      "labelFr": "en nature"
+    },
+    {
+      "code": "102",
+      "pdfPage": 77,
+      "labelFr": "Dotation non consomptible avec droit de reprise"
+    },
+    {
+      "code": "1021",
+      "pdfPage": 77,
+      "labelFr": "en numéraire"
+    },
+    {
+      "code": "1025",
+      "pdfPage": 77,
+      "labelFr": "en nature"
+    },
+    {
+      "code": "103",
+      "pdfPage": 77,
+      "labelFr": "Droit d’entrée"
+    },
+    {
+      "code": "104",
+      "pdfPage": 77,
+      "labelFr": "Dotation consomptible"
+    },
+    {
+      "code": "1041",
+      "pdfPage": 77,
+      "labelFr": "Dotation consomptible"
+    },
+    {
+      "code": "1049",
+      "pdfPage": 77,
+      "labelFr": "Dotation consomptible inscrite au compte de résultat"
+    },
+    {
+      "code": "106",
+      "pdfPage": 77,
+      "labelFr": "Écarts de réévaluation"
+    },
+    {
+      "code": "1061",
+      "pdfPage": 77,
+      "labelFr": null
+    },
+    {
+      "code": "10611",
+      "pdfPage": 77,
+      "labelFr": null
+    },
+    {
+      "code": "10612",
+      "pdfPage": 77,
+      "labelFr": null
+    },
+    {
+      "code": "1062",
+      "pdfPage": 77,
+      "labelFr": null
+    },
+    {
+      "code": "10621",
+      "pdfPage": 77,
+      "labelFr": null
+    },
+    {
+      "code": "10622",
+      "pdfPage": 77,
+      "labelFr": null
+    },
+    {
+      "code": "11",
+      "pdfPage": 77,
+      "labelFr": "Réserves"
+    },
+    {
+      "code": "112",
+      "pdfPage": 77,
+      "labelFr": "Réserves statutaires ou contractuelles"
+    },
+    {
+      "code": "118",
+      "pdfPage": 77,
+      "labelFr": "Autres réserves"
+    },
+    {
+      "code": "12",
+      "pdfPage": 77,
+      "labelFr": "Report à nouveau"
+    },
+    {
+      "code": "121",
+      "pdfPage": 77,
+      "labelFr": "Report à nouveau des excédents"
+    },
+    {
+      "code": "128",
+      "pdfPage": 77,
+      "labelFr": "Résultat net en instance d’affectation"
+    },
+    {
+      "code": "129",
+      "pdfPage": 77,
+      "labelFr": "Report à nouveau des déficits"
+    },
+    {
+      "code": "13",
+      "pdfPage": 77,
+      "labelFr": "Résultat net de l’exercice"
+    },
+    {
+      "code": "131",
+      "pdfPage": 77,
+      "labelFr": "Excédent de l’exercice"
+    },
+    {
+      "code": "139",
+      "pdfPage": 77,
+      "labelFr": "Déficit de l’exercice"
+    },
+    {
+      "code": "14",
+      "pdfPage": 77,
+      "labelFr": "Subventions d’investissement"
+    },
+    {
+      "code": "141",
+      "pdfPage": 77,
+      "labelFr": "Subventions d’équipement"
+    },
+    {
+      "code": "1411",
+      "pdfPage": 77,
+      "labelFr": "État"
+    },
+    {
+      "code": "1412",
+      "pdfPage": 77,
+      "labelFr": "Régions"
+    },
+    {
+      "code": "1413",
+      "pdfPage": 77,
+      "labelFr": "Départements"
+    },
+    {
+      "code": "1414",
+      "pdfPage": 77,
+      "labelFr": "Communes et collectivités publiques décentralisées"
+    },
+    {
+      "code": "1415",
+      "pdfPage": 77,
+      "labelFr": "Entités publiques ou mixtes"
+    },
+    {
+      "code": "1416",
+      "pdfPage": 78,
+      "labelFr": "Entités et organismes privés"
+    },
+    {
+      "code": "1417",
+      "pdfPage": 78,
+      "labelFr": "Organismes internationaux"
+    },
+    {
+      "code": "1418",
+      "pdfPage": 78,
+      "labelFr": "Autres"
+    },
+    {
+      "code": "148",
+      "pdfPage": 78,
+      "labelFr": "Autres subventions d’investissement"
+    },
+    {
+      "code": "15",
+      "pdfPage": 78,
+      "labelFr": "Provisions réglementées et fonds assimilés"
+    },
+    {
+      "code": "154",
+      "pdfPage": 78,
+      "labelFr": "Provisions spéciales de réévaluation"
+    },
+    {
+      "code": "158",
+      "pdfPage": 78,
+      "labelFr": "Autres provisions réglementées et fonds assimilés"
+    },
+    {
+      "code": "16",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés"
+    },
+    {
+      "code": "161",
+      "pdfPage": 78,
+      "labelFr": "Fonds projet de développement – avances de fonds à justifier"
+    },
+    {
+      "code": "162",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés aux investissements du projet de développement – bailleurs de fonds"
+    },
+    {
+      "code": "163",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés aux investissements du projet de développement – État"
+    },
+    {
+      "code": "164",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés aux investissements des autres organismes de financement assimilés"
+    },
+    {
+      "code": "165",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés à un projet spécifique"
+    },
+    {
+      "code": "167",
+      "pdfPage": 78,
+      "labelFr": "Fonds provenant de dons et legs d’immobilisations"
+    },
+    {
+      "code": "1671",
+      "pdfPage": 78,
+      "labelFr": "affectés"
+    },
+    {
+      "code": "1672",
+      "pdfPage": 78,
+      "labelFr": "non affectés"
+    },
+    {
+      "code": "1679",
+      "pdfPage": 78,
+      "labelFr": "Engagements auprès donateur"
+    },
+    {
+      "code": "168",
+      "pdfPage": 78,
+      "labelFr": "Autres fonds affectés"
+    },
+    {
+      "code": "169",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés à recevoir"
+    },
+    {
+      "code": "17",
+      "pdfPage": 78,
+      "labelFr": "Fonds reportés"
+    },
+    {
+      "code": "171",
+      "pdfPage": 78,
+      "labelFr": "Donation temporaire d’usufruit"
+    },
+    {
+      "code": "172",
+      "pdfPage": 78,
+      "labelFr": "Donations et legs non encore reçus d’immobilisations destinées à la vente"
+    },
+    {
+      "code": "178",
+      "pdfPage": 78,
+      "labelFr": "Autres fonds reportés"
+    },
+    {
+      "code": "18",
+      "pdfPage": 78,
+      "labelFr": "Emprunts et dettes assimilées"
+    },
+    {
+      "code": "181",
+      "pdfPage": 78,
+      "labelFr": "Emprunts obligataires"
+    },
+    {
+      "code": "182",
+      "pdfPage": 78,
+      "labelFr": "Emprunts et dettes auprès des établissements de crédit"
+    },
+    {
+      "code": "183",
+      "pdfPage": 78,
+      "labelFr": "Avances reçues de l’État"
+    },
+    {
+      "code": "185",
+      "pdfPage": 78,
+      "labelFr": "Dépôts et cautionnements reçus"
+    },
+    {
+      "code": "1851",
+      "pdfPage": 78,
+      "labelFr": "Dépôts"
+    },
+    {
+      "code": "1852",
+      "pdfPage": 78,
+      "labelFr": "Cautionnements"
+    },
+    {
+      "code": "186",
+      "pdfPage": 78,
+      "labelFr": "Intérêts courus"
+    },
+    {
+      "code": "1861",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "1862",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "1863",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "1865",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "1868",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "187",
+      "pdfPage": 78,
+      "labelFr": "Dettes de location-acquisition"
+    },
+    {
+      "code": "1871",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "1872",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "1873",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "1876",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "188",
+      "pdfPage": 78,
+      "labelFr": "Autres emprunts et dettes"
+    },
+    {
+      "code": "19",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour risques et charges"
+    },
+    {
+      "code": "191",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour litiges"
+    },
+    {
+      "code": "192",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour charges sur donations et legs"
+    },
+    {
+      "code": "194",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour pertes de change"
+    },
+    {
+      "code": "196",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour pensions et obligations similaires"
+    },
+    {
+      "code": "198",
+      "pdfPage": 78,
+      "labelFr": "Autres provisions pour risques et charges"
+    },
+    {
+      "code": "1981",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "1984",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "1988",
+      "pdfPage": 78,
+      "labelFr": null
+    },
+    {
+      "code": "20",
+      "pdfPage": 79,
+      "labelFr": "Immobilisations destinées à la vente provenant de dons et legs non encore reçus et usufruit temporaire"
+    },
+    {
+      "code": "201",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2011",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2012",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2013",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2014",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2017",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "202",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "203",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "204",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "205",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "21",
+      "pdfPage": 79,
+      "labelFr": "Immobilisations incorporelles"
+    },
+    {
+      "code": "212",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2121",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2122",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2123",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2128",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "213",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2131",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2132",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "214",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "218",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2181",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "219",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2193",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2198",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "22",
+      "pdfPage": 79,
+      "labelFr": "Terrains"
+    },
+    {
+      "code": "221",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2211",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2212",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2218",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "222",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2221",
+      "pdfPage": 79,
+      "labelFr": null
+    },
+    {
+      "code": "2228",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "223",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2231",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2232",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2234",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2235",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2238",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "224",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2241",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2245",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2248",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "226",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2261",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "228",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2281",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2285",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2286",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2288",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "229",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2291",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2292",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2298",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "23",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments, installations techniques et agencements"
+    },
+    {
+      "code": "231",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2311",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2312",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2313",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2314",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2315",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2316",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2317",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2318",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "232",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2321",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2322",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2323",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2324",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2325",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2326",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2327",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2328",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "233",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2331",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2332",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2333",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2334",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2335",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2337",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2338",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "234",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2341",
+      "pdfPage": 80,
+      "labelFr": null
+    },
+    {
+      "code": "2342",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2343",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2344",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2345",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "235",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2351",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2358",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "238",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2381",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2382",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "239",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2391",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2392",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2393",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2394",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2395",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2396",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2398",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "24",
+      "pdfPage": 81,
+      "labelFr": "Matériel, mobilier et actifs biologiques"
+    },
+    {
+      "code": "241",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2411",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2412",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2413",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2414",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2416",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "242",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2421",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2422",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2426",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "243",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "244",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2441",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2442",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2443",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2444",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2445",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2446",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2447",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "245",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2451",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2452",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2453",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2454",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2455",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2456",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2457",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2458",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "246",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2461",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2462",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2463",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2465",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "2468",
+      "pdfPage": 81,
+      "labelFr": null
+    },
+    {
+      "code": "247",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2471",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2472",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2478",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "248",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2481",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2488",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "249",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2491",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2492",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2493",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2494",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2495",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2496",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2497",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2498",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "25",
+      "pdfPage": 82,
+      "labelFr": "Avances et acomptes versés sur immobilisations"
+    },
+    {
+      "code": "251",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "252",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "26",
+      "pdfPage": 82,
+      "labelFr": "Titres de participation"
+    },
+    {
+      "code": "261",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "265",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "266",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "268",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "27",
+      "pdfPage": 82,
+      "labelFr": "Autres immobilisations financières"
+    },
+    {
+      "code": "271",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2711",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2713",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2715",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2718",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "272",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2721",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2722",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2728",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "273",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2731",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2733",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2738",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "274",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2741",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2742",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2743",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2744",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2745",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2748",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "275",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2751",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2752",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2753",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2754",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2755",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2758",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "276",
+      "pdfPage": 82,
+      "labelFr": null
+    },
+    {
+      "code": "2761",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2762",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2763",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2764",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2765",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2768",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "278",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2781",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2784",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2785",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2788",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "28",
+      "pdfPage": 83,
+      "labelFr": "Amortissements"
+    },
+    {
+      "code": "280",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "281",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2812",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2813",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2814",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2817",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2818",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "282",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2824",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "283",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2831",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2832",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2833",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2834",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2835",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2838",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "284",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2841",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2842",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2843",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2844",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2845",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2846",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2847",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2848",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "29",
+      "pdfPage": 83,
+      "labelFr": "Dépréciations des immobilisations"
+    },
+    {
+      "code": "290",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2901",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2902",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "291",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2912",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2913",
+      "pdfPage": 83,
+      "labelFr": null
+    },
+    {
+      "code": "2914",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2918",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2919",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "292",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2921",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2922",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2923",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2924",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2926",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2928",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2929",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "293",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2931",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2932",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2933",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2934",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2935",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2938",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2939",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "294",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2941",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2942",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2943",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2944",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2945",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2946",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2947",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2948",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2949",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "295",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2951",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2952",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "296",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2961",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2965",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2966",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2968",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "297",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2971",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2972",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2973",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2974",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2975",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2977",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "2978",
+      "pdfPage": 84,
+      "labelFr": null
+    },
+    {
+      "code": "31",
+      "pdfPage": 85,
+      "labelFr": "Biens liés à l’activité"
+    },
+    {
+      "code": "311",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "312",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "32",
+      "pdfPage": 85,
+      "labelFr": "Marchandises, matières premières et fournitures liées"
+    },
+    {
+      "code": "321",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "322",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "323",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "324",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "325",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "33",
+      "pdfPage": 85,
+      "labelFr": "Autres approvisionnements"
+    },
+    {
+      "code": "331",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "333",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "334",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "335",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "3351",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "3352",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "3353",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "3358",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "338",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "34",
+      "pdfPage": 85,
+      "labelFr": "Dons en nature"
+    },
+    {
+      "code": "341",
+      "pdfPage": 85,
+      "labelFr": "Dons en nature non affectés"
+    },
+    {
+      "code": "345",
+      "pdfPage": 85,
+      "labelFr": "Dons en nature affectés"
+    },
+    {
+      "code": "35",
+      "pdfPage": 85,
+      "labelFr": "Produits et services en cours"
+    },
+    {
+      "code": "36",
+      "pdfPage": 85,
+      "labelFr": "Produits finis, produits intermédiaires et résiduels"
+    },
+    {
+      "code": "361",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "362",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "363",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "3631",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "3632",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "3638",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "367",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "37",
+      "pdfPage": 85,
+      "labelFr": "Stocks en cours de route, en consignation, ou en dépôt"
+    },
+    {
+      "code": "371",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "372",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "373",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "376",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "377",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "3772",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "3773",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "378",
+      "pdfPage": 85,
+      "labelFr": null
+    },
+    {
+      "code": "38",
+      "pdfPage": 86,
+      "labelFr": "Dons en nature HAO"
+    },
+    {
+      "code": "381",
+      "pdfPage": 86,
+      "labelFr": "non affectés"
+    },
+    {
+      "code": "385",
+      "pdfPage": 86,
+      "labelFr": "affectés"
+    },
+    {
+      "code": "39",
+      "pdfPage": 86,
+      "labelFr": "Dépréciations des stocks et des productions en cours"
+    },
+    {
+      "code": "391",
+      "pdfPage": 86,
+      "labelFr": null
+    },
+    {
+      "code": "392",
+      "pdfPage": 86,
+      "labelFr": null
+    },
+    {
+      "code": "393",
+      "pdfPage": 86,
+      "labelFr": null
+    },
+    {
+      "code": "396",
+      "pdfPage": 86,
+      "labelFr": null
+    },
+    {
+      "code": "397",
+      "pdfPage": 86,
+      "labelFr": null
+    },
+    {
+      "code": "40",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs et comptes rattachés"
+    },
+    {
+      "code": "401",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4011",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4013",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4016",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4017",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "402",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4021",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4023",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "408",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4081",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4083",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4086",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "409",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4091",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4093",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4094",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4098",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "41",
+      "pdfPage": 87,
+      "labelFr": "Adhérents, clients-usagers et comptes rattachés"
+    },
+    {
+      "code": "411",
+      "pdfPage": 87,
+      "labelFr": "Adhérents"
+    },
+    {
+      "code": "412",
+      "pdfPage": 87,
+      "labelFr": "Clients-usagers"
+    },
+    {
+      "code": "413",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4131",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4132",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4133",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4138",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "416",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4161",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4162",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "418",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4181",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4182",
+      "pdfPage": 87,
+      "labelFr": null
+    },
+    {
+      "code": "4186",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "419",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4191",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4192",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4194",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4198",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "42",
+      "pdfPage": 88,
+      "labelFr": "Personnel"
+    },
+    {
+      "code": "421",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4211",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4212",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4213",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "422",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "423",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4231",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4232",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4233",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "424",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4241",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4242",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4245",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4248",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "425",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4251",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4252",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4258",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "427",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "428",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4281",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4286",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4287",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "43",
+      "pdfPage": 88,
+      "labelFr": "Organismes sociaux"
+    },
+    {
+      "code": "431",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4311",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4312",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4318",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "432",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4321",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4322",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4328",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "433",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4331",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4332",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4333",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "438",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4381",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4382",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4386",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4387",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "44",
+      "pdfPage": 88,
+      "labelFr": "État et collectivités publiques"
+    },
+    {
+      "code": "442",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4421",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4422",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4423",
+      "pdfPage": 88,
+      "labelFr": null
+    },
+    {
+      "code": "4424",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4426",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4428",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "443",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "444",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "445",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "446",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "447",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4471",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4472",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4473",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4474",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4478",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "448",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4486",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4487",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "449",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4491",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "45",
+      "pdfPage": 89,
+      "labelFr": "Fondateurs, apporteurs et comptes courants"
+    },
+    {
+      "code": "451",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4511",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4512",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4513",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "452",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4521",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4522",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4523",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "453",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4531",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4532",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4533",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "454",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4541",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4542",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4543",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "455",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4551",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4552",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4553",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "456",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4561",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4562",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "457",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4571",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4572",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "458",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "46",
+      "pdfPage": 89,
+      "labelFr": "Bailleurs, fonds d’administration"
+    },
+    {
+      "code": "462",
+      "pdfPage": 89,
+      "labelFr": "Bailleurs – projet de développement, Fonds d’administration"
+    },
+    {
+      "code": "463",
+      "pdfPage": 89,
+      "labelFr": "État – projet de développement, Fonds d’administration"
+    },
+    {
+      "code": "464",
+      "pdfPage": 89,
+      "labelFr": "Autres tiers ou organismes de financement assimilés – projet de développement, Fonds d’administration"
+    },
+    {
+      "code": "469",
+      "pdfPage": 89,
+      "labelFr": "Fonds d’administration à recevoir"
+    },
+    {
+      "code": "4692",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4693",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "4694",
+      "pdfPage": 89,
+      "labelFr": null
+    },
+    {
+      "code": "47",
+      "pdfPage": 90,
+      "labelFr": "Débiteurs et créditeurs divers"
+    },
+    {
+      "code": "471",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4711",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4712",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4713",
+      "pdfPage": 90,
+      "labelFr": "Créditeurs, dons en nature courants non consommés"
+    },
+    {
+      "code": "4717",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4719",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "472",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4721",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4726",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "473",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4731",
+      "pdfPage": 90,
+      "labelFr": "Subventions d’investissement à recevoir"
+    },
+    {
+      "code": "4732",
+      "pdfPage": 90,
+      "labelFr": "Subventions d’exploitation à recevoir"
+    },
+    {
+      "code": "4733",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4738",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4739",
+      "pdfPage": 90,
+      "labelFr": "Subventions à reverser"
+    },
+    {
+      "code": "474",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4746",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4747",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "475",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "476",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "477",
+      "pdfPage": 90,
+      "labelFr": "Produits constatés d’avance"
+    },
+    {
+      "code": "478",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4781",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "47811",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "47818",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4782",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4783",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "47831",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "47838",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4784",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4786",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4788",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "479",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4791",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "47911",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "47918",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4792",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4793",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "47931",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "47938",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4794",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4797",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4798",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "48",
+      "pdfPage": 90,
+      "labelFr": "Créances et dettes dons hors activités ordinaires (H.A.O.)"
+    },
+    {
+      "code": "481",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4811",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4812",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4813",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4816",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "48161",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "48162",
+      "pdfPage": 90,
+      "labelFr": null
+    },
+    {
+      "code": "4817",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "48171",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "48172",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4818",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "48181",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "48182",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "482",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "484",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "485",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4851",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4852",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4853",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4856",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4858",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "486",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4861",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4865",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "488",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4881",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "49",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations et provisions pour risques et charges à court terme (tiers)"
+    },
+    {
+      "code": "490",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "491",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4911",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4912",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "492",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "493",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "494",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "497",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "498",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4985",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4988",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "499",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4991",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "4998",
+      "pdfPage": 91,
+      "labelFr": null
+    },
+    {
+      "code": "50",
+      "pdfPage": 92,
+      "labelFr": "Titres de placement"
+    },
+    {
+      "code": "501",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5011",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5012",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5013",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5016",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "502",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5021",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5022",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5025",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5026",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "503",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5031",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5032",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5035",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5036",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "504",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5042",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5043",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "505",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "506",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5061",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5062",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5063",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "508",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "51",
+      "pdfPage": 92,
+      "labelFr": "Valeurs à encaisser"
+    },
+    {
+      "code": "513",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "514",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "515",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "518",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5185",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5186",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5187",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "52",
+      "pdfPage": 92,
+      "labelFr": "Banques"
+    },
+    {
+      "code": "521",
+      "pdfPage": 92,
+      "labelFr": null
+    },
+    {
+      "code": "5211",
+      "pdfPage": 92,
+      "labelFr": "Banques en monnaie nationale"
+    },
+    {
+      "code": "5215",
+      "pdfPage": 93,
+      "labelFr": "Banques en devises"
+    },
+    {
+      "code": "522",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "523",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "524",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "525",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "526",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "5261",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "5267",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "53",
+      "pdfPage": 93,
+      "labelFr": "Établissements financiers et assimilés"
+    },
+    {
+      "code": "531",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "532",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "533",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "536",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "5361",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "5367",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "538",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "55",
+      "pdfPage": 93,
+      "labelFr": "Instruments de monnaie électronique"
+    },
+    {
+      "code": "551",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "552",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "553",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "554",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "558",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "56",
+      "pdfPage": 93,
+      "labelFr": "Banques, crédits de trésorerie et d’escompte"
+    },
+    {
+      "code": "561",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "565",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "566",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "57",
+      "pdfPage": 93,
+      "labelFr": "Caisse"
+    },
+    {
+      "code": "571",
+      "pdfPage": 93,
+      "labelFr": "Caisse en monnaie nationale"
+    },
+    {
+      "code": "572",
+      "pdfPage": 93,
+      "labelFr": "Caisse en devises"
+    },
+    {
+      "code": "58",
+      "pdfPage": 93,
+      "labelFr": "Virements internes"
+    },
+    {
+      "code": "585",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "588",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "59",
+      "pdfPage": 93,
+      "labelFr": "Dépréciations et provisions pour risques et charges à court terme"
+    },
+    {
+      "code": "590",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "591",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "592",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "593",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "595",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "599",
+      "pdfPage": 93,
+      "labelFr": null
+    },
+    {
+      "code": "60",
+      "pdfPage": 94,
+      "labelFr": "Achats et variations de stocks"
+    },
+    {
+      "code": "601",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6011",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6012",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6013",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6015",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6019",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "602",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6021",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6022",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6023",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6025",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6029",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "603",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6031",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6032",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6033",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6034",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6035",
+      "pdfPage": 94,
+      "labelFr": "Variations de stocks de dons en nature à distribuer"
+    },
+    {
+      "code": "604",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6041",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6042",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6043",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6045",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6046",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6047",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6049",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "605",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6051",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6052",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6053",
+      "pdfPage": 94,
+      "labelFr": null
+    },
+    {
+      "code": "6054",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6055",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6056",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6057",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6058",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6059",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "606",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6061",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6062",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6063",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6064",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6068",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "608",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6081",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6082",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6083",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6085",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6089",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "61",
+      "pdfPage": 95,
+      "labelFr": "Transports"
+    },
+    {
+      "code": "612",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "613",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "614",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "616",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "618",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6181",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6182",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "619",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "62",
+      "pdfPage": 95,
+      "labelFr": "Services extérieurs"
+    },
+    {
+      "code": "621",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "622",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6221",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6222",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6223",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6224",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6225",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6226",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6228",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "623",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6232",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6233",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6234",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6238",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "624",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6241",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6242",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6243",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6244",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6248",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "625",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6251",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6252",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6253",
+      "pdfPage": 95,
+      "labelFr": null
+    },
+    {
+      "code": "6258",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "626",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6261",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6265",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6266",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "627",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6271",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6272",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6273",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6274",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6275",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6277",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6278",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "628",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6281",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6283",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6284",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6288",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "63",
+      "pdfPage": 96,
+      "labelFr": "Autres services extérieurs"
+    },
+    {
+      "code": "631",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6311",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6312",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6313",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6314",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6316",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6317",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6318",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "632",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6322",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6324",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6325",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6327",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6328",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "633",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "634",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6342",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6343",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6345",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6346",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6348",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "635",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6351",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6358",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "636",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "637",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6371",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6372",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "638",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6381",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6382",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6383",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6384",
+      "pdfPage": 96,
+      "labelFr": null
+    },
+    {
+      "code": "6385",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6388",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "64",
+      "pdfPage": 97,
+      "labelFr": "Impôts et taxes"
+    },
+    {
+      "code": "641",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6411",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6412",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6413",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6414",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6415",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6417",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6418",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "645",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "646",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6461",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6462",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6464",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6468",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "647",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6471",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6472",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6473",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6474",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6478",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "648",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "649",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "65",
+      "pdfPage": 97,
+      "labelFr": "Autres charges"
+    },
+    {
+      "code": "651",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6511",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6512",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6515",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "652",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "654",
+      "pdfPage": 97,
+      "labelFr": "Dons en nature courants à distribuer"
+    },
+    {
+      "code": "6541",
+      "pdfPage": 97,
+      "labelFr": "Dons en nature courants à distribuer non affectés"
+    },
+    {
+      "code": "6545",
+      "pdfPage": 97,
+      "labelFr": "Dons en nature courants à distribuer affectés"
+    },
+    {
+      "code": "657",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "658",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "659",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6591",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6593",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6594",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6598",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "66",
+      "pdfPage": 97,
+      "labelFr": "Charges de personnel"
+    },
+    {
+      "code": "661",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6611",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6612",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6613",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6614",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6615",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6616",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6617",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6618",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "662",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6621",
+      "pdfPage": 97,
+      "labelFr": null
+    },
+    {
+      "code": "6622",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6623",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6624",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6625",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6626",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6627",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6628",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "663",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6631",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6632",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6633",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6634",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6638",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "664",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6641",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6642",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "666",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "667",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6671",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6672",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "668",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6681",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6682",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6683",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6684",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6685",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6686",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6687",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6688",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "669",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "67",
+      "pdfPage": 98,
+      "labelFr": "Frais financiers et charges assimilées"
+    },
+    {
+      "code": "671",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6711",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6712",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6713",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "672",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6721",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6722",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6723",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6724",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "673",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "674",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6741",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6742",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6743",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6744",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6748",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "676",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "677",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6771",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "678",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6781",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "6782",
+      "pdfPage": 98,
+      "labelFr": null
+    },
+    {
+      "code": "679",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6791",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6795",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6798",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "68",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux amortissements"
+    },
+    {
+      "code": "680",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "681",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6812",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6813",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "69",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux provisions et aux dépréciations"
+    },
+    {
+      "code": "691",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6911",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6913",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6914",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "695",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6951",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6952",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "697",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6971",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "6972",
+      "pdfPage": 99,
+      "labelFr": null
+    },
+    {
+      "code": "70",
+      "pdfPage": 100,
+      "labelFr": "Revenus"
+    },
+    {
+      "code": "701",
+      "pdfPage": 100,
+      "labelFr": "Cotisations des adhérents"
+    },
+    {
+      "code": "702",
+      "pdfPage": 100,
+      "labelFr": "Quote-part de fonds d’administration transférés"
+    },
+    {
+      "code": "703",
+      "pdfPage": 100,
+      "labelFr": "Quote-part de dotation consomptible transférée"
+    },
+    {
+      "code": "704",
+      "pdfPage": 100,
+      "labelFr": "Revenus liés à la générosité"
+    },
+    {
+      "code": "7041",
+      "pdfPage": 100,
+      "labelFr": "Dons"
+    },
+    {
+      "code": "7042",
+      "pdfPage": 100,
+      "labelFr": "Legs"
+    },
+    {
+      "code": "7043",
+      "pdfPage": 100,
+      "labelFr": "Deniers du culte"
+    },
+    {
+      "code": "7044",
+      "pdfPage": 100,
+      "labelFr": "Zakat, Dîme, quête et assimilées"
+    },
+    {
+      "code": "7045",
+      "pdfPage": 100,
+      "labelFr": "Collectations"
+    },
+    {
+      "code": "7046",
+      "pdfPage": 100,
+      "labelFr": "Mécénats"
+    },
+    {
+      "code": "7047",
+      "pdfPage": 100,
+      "labelFr": "Parrainage"
+    },
+    {
+      "code": "7048",
+      "pdfPage": 100,
+      "labelFr": "Autres revenus liés à la générosité"
+    },
+    {
+      "code": "705",
+      "pdfPage": 100,
+      "labelFr": "Ventes marchandises, services et produits finis"
+    },
+    {
+      "code": "7051",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "7052",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "7053",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "7054",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "7055",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "706",
+      "pdfPage": 100,
+      "labelFr": "Revenus des manifestations"
+    },
+    {
+      "code": "707",
+      "pdfPage": 100,
+      "labelFr": "Produits accessoires"
+    },
+    {
+      "code": "708",
+      "pdfPage": 100,
+      "labelFr": "Autres revenus"
+    },
+    {
+      "code": "7081",
+      "pdfPage": 100,
+      "labelFr": "Ventes de dons en nature"
+    },
+    {
+      "code": "7082",
+      "pdfPage": 100,
+      "labelFr": "Revenus d’usufruit"
+    },
+    {
+      "code": "71",
+      "pdfPage": 100,
+      "labelFr": "Subventions d’exploitation"
+    },
+    {
+      "code": "711",
+      "pdfPage": 100,
+      "labelFr": "Subventions d’exploitation versées par l’État et les collectivités publiques"
+    },
+    {
+      "code": "713",
+      "pdfPage": 100,
+      "labelFr": "Subventions d’exploitation versées par les organismes nationaux et internationaux"
+    },
+    {
+      "code": "718",
+      "pdfPage": 100,
+      "labelFr": "Autres subventions d’exploitation"
+    },
+    {
+      "code": "72",
+      "pdfPage": 100,
+      "labelFr": "Production immobilisée"
+    },
+    {
+      "code": "721",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "722",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "724",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "726",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "73",
+      "pdfPage": 100,
+      "labelFr": "Variations des stocks de biens produits"
+    },
+    {
+      "code": "735",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "736",
+      "pdfPage": 100,
+      "labelFr": null
+    },
+    {
+      "code": "75",
+      "pdfPage": 101,
+      "labelFr": "Autres produits"
+    },
+    {
+      "code": "751",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "752",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "754",
+      "pdfPage": 101,
+      "labelFr": "Dons en nature courants"
+    },
+    {
+      "code": "7542",
+      "pdfPage": 101,
+      "labelFr": "Dons en nature courants reçus à distribuer"
+    },
+    {
+      "code": "758",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7582",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7583",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7588",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "759",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7591",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7593",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7594",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7598",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "77",
+      "pdfPage": 101,
+      "labelFr": "Revenus financiers et produits assimilés"
+    },
+    {
+      "code": "771",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7712",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7713",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "772",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7721",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7722",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "773",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "774",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7745",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7746",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7747",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7748",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "776",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "777",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "778",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7781",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7782",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "779",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7791",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7795",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7798",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "78",
+      "pdfPage": 101,
+      "labelFr": "Transferts de charges"
+    },
+    {
+      "code": "781",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "787",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "79",
+      "pdfPage": 101,
+      "labelFr": "Reprises de provisions, de dépréciations et autres"
+    },
+    {
+      "code": "791",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7911",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7913",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7914",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "792",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7923",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "7925",
+      "pdfPage": 101,
+      "labelFr": "Reprises de fonds affectés à un projet spécifique"
+    },
+    {
+      "code": "7928",
+      "pdfPage": 101,
+      "labelFr": null
+    },
+    {
+      "code": "795",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "7951",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "7952",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "796",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "7961",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "7962",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "7968",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "797",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "7971",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "7972",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "798",
+      "pdfPage": 102,
+      "labelFr": null
+    },
+    {
+      "code": "799",
+      "pdfPage": 102,
+      "labelFr": "Reprises de subventions d’investissement"
+    },
+    {
+      "code": "81",
+      "pdfPage": 103,
+      "labelFr": "Valeurs comptables des cessions d’immobilisations"
+    },
+    {
+      "code": "811",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "812",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "816",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "818",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "82",
+      "pdfPage": 103,
+      "labelFr": "Produits des cessions d’immobilisations"
+    },
+    {
+      "code": "821",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "822",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "826",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "828",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "83",
+      "pdfPage": 103,
+      "labelFr": "Charges hors activités ordinaires"
+    },
+    {
+      "code": "831",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "832",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "8321",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "8325",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "834",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "836",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "838",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "839",
+      "pdfPage": 103,
+      "labelFr": null
+    },
+    {
+      "code": "84",
+      "pdfPage": 104,
+      "labelFr": "Revenus hors activités ordinaires"
+    },
+    {
+      "code": "841",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "842",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "8411",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "8412",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "8415",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "843",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "846",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "848",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "849",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "85",
+      "pdfPage": 104,
+      "labelFr": "Dotations hors activités ordinaires"
+    },
+    {
+      "code": "851",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "852",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "853",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "854",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "858",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "86",
+      "pdfPage": 104,
+      "labelFr": "Reprises d’amortissements, provisions et dépréciations HAO"
+    },
+    {
+      "code": "861",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "862",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "863",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "864",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "868",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "87",
+      "pdfPage": 104,
+      "labelFr": "Variations de stocks de dons en nature HAO"
+    },
+    {
+      "code": "88",
+      "pdfPage": 104,
+      "labelFr": "Subventions d’équilibre"
+    },
+    {
+      "code": "881",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "884",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "888",
+      "pdfPage": 104,
+      "labelFr": null
+    },
+    {
+      "code": "90",
+      "pdfPage": 105,
+      "labelFr": "Emplois des contributions volontaires en nature"
+    },
+    {
+      "code": "900",
+      "pdfPage": 105,
+      "labelFr": "Secours en nature"
+    },
+    {
+      "code": "901",
+      "pdfPage": 105,
+      "labelFr": "Mises à disposition gratuite de biens"
+    },
+    {
+      "code": "902",
+      "pdfPage": 105,
+      "labelFr": "Prestations en nature"
+    },
+    {
+      "code": "904",
+      "pdfPage": 105,
+      "labelFr": "Personnel bénévole"
+    },
+    {
+      "code": "91",
+      "pdfPage": 105,
+      "labelFr": "Contributions volontaires en nature"
+    },
+    {
+      "code": "910",
+      "pdfPage": 105,
+      "labelFr": "Dons en nature"
+    },
+    {
+      "code": "911",
+      "pdfPage": 105,
+      "labelFr": "Prestations en nature"
+    },
+    {
+      "code": "914",
+      "pdfPage": 105,
+      "labelFr": "Bénévolat"
+    },
+    {
+      "code": "92",
+      "pdfPage": 105,
+      "labelFr": "Comptes réfléchis"
+    },
+    {
+      "code": "93",
+      "pdfPage": 105,
+      "labelFr": "Comptes de reclassements"
+    },
+    {
+      "code": "94",
+      "pdfPage": 105,
+      "labelFr": "Comptes de coûts"
+    },
+    {
+      "code": "95",
+      "pdfPage": 105,
+      "labelFr": "Comptes de stocks"
+    },
+    {
+      "code": "96",
+      "pdfPage": 105,
+      "labelFr": "Comptes d’écarts sur coûts préétablis"
+    },
+    {
+      "code": "97",
+      "pdfPage": 105,
+      "labelFr": "Comptes de différences de traitement comptable"
+    },
+    {
+      "code": "98",
+      "pdfPage": 105,
+      "labelFr": "Comptes de résultats"
+    },
+    {
+      "code": "99",
+      "pdfPage": 105,
+      "labelFr": "Comptes de liaisons internes"
+    }
+  ]
+}

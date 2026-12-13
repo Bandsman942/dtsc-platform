@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import {workflowTestLoader} from "./lib/workflow-test-loader.mjs";
+const load=workflowTestLoader({});
+const {searchSycebnlReference,SYCEBNL_REFERENCE_METADATA}=load("@/lib/enterprise/accounting/sycebnl-reference");
+assert.equal(SYCEBNL_REFERENCE_METADATA.postable,false);
+assert.equal(SYCEBNL_REFERENCE_METADATA.count,1134);
+assert.equal(searchSycebnlReference("7925","7",1).items[0].pdfPage,101);
+assert.equal(searchSycebnlReference("reevaluation","1",1).items.some(row=>row.code==="106"),true);
+assert.equal(searchSycebnlReference("914","8",1).total,0);
+assert.equal(searchSycebnlReference("914","9",1).items[0].labelFr,"Bénévolat");
+assert.equal(searchSycebnlReference("","",1).items.length,20);
+assert.equal(searchSycebnlReference("","",99999).page,Math.ceil(SYCEBNL_REFERENCE_METADATA.count/20));
+console.log("SYCEBNL reference candidate browse: OK");

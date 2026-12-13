@@ -1188,7 +1188,8 @@ try {
   assert.deepEqual(await tx(t=>ensureDefaultSystemAccountingBaselineTx(t,b,user.id)),{chart:null,provisioned:false});
   assert.equal(await prisma.enterpriseChartOfAccounts.count({where:{organizationId:b}}),0);
   assert.equal(listSectorChartTemplates("NGO_ASBL").length,0);
-  assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0").includes("SYCEBNL_SOURCE_BYTES_REQUIRED"));
+  assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0").includes("SYCEBNL_DATASET_REQUIRED"));
+  assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0").includes("SYCEBNL_PUBLICATION_NOT_AUTHORIZED"));
   const source={sha256:"a".repeat(64),sizeBytes:100,verifiedAt:"2026-12-13"};
   const approved={frameworkCode:"OHADA_SYCEBNL",sourceFile:source,dataset:{...source,reference:"OHADA_SYCEBNL@1.0.0",sourceSha256:source.sha256,path:"lib/enterprise/accounting/templates/sycebnl/sycebnl.v1.0.0.json"},verificationStatus:"DATASET_VERIFIED",legalUseStatus:"AUTHORIZED_FOR_DTSC_IMPLEMENTATION",reviewStatus:"APPROVED",publicationAllowed:true};
   assert.deepEqual(sycebnlPublicationBlockers(approved,"OHADA_SYCEBNL@1.0.0"),[]);
