@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {workflowTestLoader} from "./lib/workflow-test-loader.mjs";
 const load=workflowTestLoader({});
-const {searchSycebnlReference,SYCEBNL_REFERENCE_METADATA}=load("@/lib/enterprise/accounting/sycebnl-reference");
+const {searchSycebnlReference,SYCEBNL_REFERENCE_METADATA,getSycebnlReferenceAccount}=load("@/lib/enterprise/accounting/sycebnl-reference");
 assert.equal(SYCEBNL_REFERENCE_METADATA.postable,false);
 assert.equal(SYCEBNL_REFERENCE_METADATA.count,1133);
 assert.equal(searchSycebnlReference("7925","7",1).items[0].pdfPage,101);
@@ -39,12 +39,15 @@ for(const code of ["8411","8412","8415"]){
  assert.equal(row.hierarchyStatus,"SOURCE_ANOMALY");
  assert.equal(row.postable,false);
 }
-const get=(code)=>searchSycebnlReference(code,"",1).items.find(item=>item.code===code);
+const get=getSycebnlReferenceAccount;
 assert.equal(get("4011").parentCode,"401");
 assert.equal(get("4011").family,"BALANCE_SHEET");
 assert.equal(get("6317").family,"ORDINARY_ACTIVITY");
 assert.equal(get("914").family,"VOLUNTARY_IN_KIND");
 assert.equal(get("92").family,"ANALYTICAL");
+assert.equal(get("92").code,"92");
+assert.equal(get("99999"),undefined);
+assert.equal(searchSycebnlReference("92","9",1).items.some(row=>row.code==="92"),true);
 for(let page=1;page<=Math.ceil(SYCEBNL_REFERENCE_METADATA.count/20);page++){
  for(const row of searchSycebnlReference("","",page).items){
   assert.equal(row.postable,false);

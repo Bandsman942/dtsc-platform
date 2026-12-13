@@ -18,6 +18,10 @@ const referenceRows = catalog.rows.map(row => {
   hierarchyStatus:anomaly?"SOURCE_ANOMALY":row.code.length===2?"ROOT":parentCode?"DECIMAL_PREFIX_CANDIDATE":"MISSING_PARENT",
   postable:false as const};
 });
+const referenceByCode = new Map(referenceRows.map(row => [row.code, row]));
+export function getSycebnlReferenceAccount(code: string) {
+ return referenceByCode.get(code);
+}
 export const SYCEBNL_REFERENCE_METADATA={reference:catalog.reference,status:catalog.status,postable:false as const,sourceSha256:catalog.sourceSha256,count:catalog.rows.length,labeledCount:catalog.rows.filter(row=>row.labelFr!==null).length,transcriptionRevision:catalog.transcriptionRevision,hierarchyReviewCount:referenceRows.filter(row=>row.hierarchyStatus==="SOURCE_ANOMALY"||row.hierarchyStatus==="MISSING_PARENT").length,coverageByClass:Array.from({length:9},(_,i)=>String(i+1)).map(classCode=>{const rows=catalog.rows.filter(row=>row.code.startsWith(classCode));return {classCode,total:rows.length,labeled:rows.filter(row=>row.labelFr!==null).length};})};
 const normalize=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 export function searchSycebnlReference(query:string,classCode:string,page:number,missingOnly=false,hierarchyReviewOnly=false){

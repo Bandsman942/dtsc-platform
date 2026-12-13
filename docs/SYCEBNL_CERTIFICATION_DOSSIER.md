@@ -53,3 +53,6 @@ PDF propriétaire SHA-256 recalculé et concordant. Lecture visuelle à 220 dpi 
 
 ## Tranche 147A — hiérarchie documentaire
 Structure décimale candidate et cinq familles de comptes dérivées des pages 71–75. Les trois codes imprimés 8411/8412/8415 sous 842 restent sans parent déduit et filtrables. Aucun compte imputable, aucun changement du registre adoptable ni de la gate. Audit 146B, classification débit/crédit, interface de revue, mappings, revue indépendante et CI restent à compléter.
+
+## Tranche 147B — interface de revue et correction QA
+Le run 49062496516 échoue sur une recherche partielle paginée utilisée comme recherche exacte du compte 92. Ajout d'un accès exact par code, conservation de la recherche textuelle paginée et adaptation de l'assertion sans réduire la couverture. Le panneau documentaire expose les parents candidats et le filtre des anomalies en FR/EN. Aucun posting, changement de gate ou adoption. CI du nouveau SHA requise.
