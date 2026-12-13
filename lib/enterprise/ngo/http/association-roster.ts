@@ -70,9 +70,11 @@ export async function GET(req:Request,{params}:Params){
     if(view==="membership-renewals"){
       const affiliationId=url.searchParams.get("affiliationId")?.trim()||"";
       if(kind!=="MEMBER"||!affiliationId||affiliationId.length>191)return json({error:"INVALID_INPUT"},400);
-      const limited=await rateLimit(getRateLimitKey(req,`ngo-renewals:${organizationId}:${session.userId}`),120,60000);
+      const startedAt=Date.now(),limited=await rateLimit(getRateLimitKey(req,`ngo-renewals:${organizationId}:${session.userId}`),120,60000);
       if(!limited.ok)return json({error:"Too many requests"},429);
-      return json(await prisma.$transaction(tx=>listMembershipRenewals(tx,organizationId,session.userId,affiliationId,page),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
+      const result=await prisma.$transaction(tx=>listMembershipRenewals(tx,organizationId,session.userId,affiliationId,page),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-membership-renewals"}})]);
+      return json(result);
     }
     if(view==="membership-dues"){
       if(kind!=="MEMBER")return json({error:"INVALID_INPUT"},400);
@@ -111,8 +113,10 @@ export async function PATCH(req:Request,{params}:Params){
   if(!limited.ok)return json({error:"Too many requests"},429);
   const body=await req.json().catch(()=>null);
   if(body?.action==="REQUEST_MEMBERSHIP_RENEWAL"||body?.action==="DECIDE_MEMBERSHIP_RENEWAL"){
+    const startedAt=Date.now();
     try{
       const result=await prisma.$transaction(async tx=>body.action==="REQUEST_MEMBERSHIP_RENEWAL"?requestMembershipRenewal(tx,organizationId,session.userId,renewalCreateSchema.parse(body)):decideMembershipRenewal(tx,organizationId,session.userId,renewalDecisionSchema.parse(body)),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-membership-renewals",action:body.action}})]);
       return json(result);
     }catch(error){if(error instanceof ZodError)return enterpriseValidationErrorResponse(error,"NGO_ASSOCIATION_INPUT_INVALID",req);return failure(error,req);}
   }

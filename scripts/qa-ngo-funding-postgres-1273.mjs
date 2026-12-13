@@ -675,6 +675,13 @@ try {
   assert.equal(indicators.byKind.reduce((n,x)=>n+x.voided,0),1);
   const outputReport=await tx(t=>getProjectOutputSummary(t,a,user.id,pa.id,{periodStart:occurredOn,periodEnd:occurredOn}));
   assert.deepEqual(outputReport.byKind,indicators.byKind);
+  assert.equal(outputReport.targetProgress.status,"READY");
+  assert.equal(outputReport.targetProgress.rows.length,2);
+  assert.equal(outputReport.targetProgress.rows.find(x=>x.metric==="VERIFIED_INTERVENTIONS").progressPercent,50);
+  assert.equal(outputReport.targetProgress.rows.find(x=>x.metric==="DISTINCT_SERVED_PROFILES").actual,1);
+  assert.ok(projectOutputCsv(outputReport,"en").includes('"Active targets — fully included periods, no target summation"'));
+  assert.ok(projectOutputCsv(outputReport,"en").includes('"Verified interventions";"'+occurredOn+'";"'+occurredOn+'";"2";"1";"50"'));
+  assert.ok(!projectOutputCsv(outputReport,"en").includes(target.id));
   assert.ok(projectOutputCsv(outputReport,"fr").includes('"Suivi";"0";"1";"0"'));
   assert.ok(projectOutputCsv(outputReport,"en").includes('"Follow-up";"0";"1";"0"'));
   assert.ok(projectOutputCsv(outputReport,"en").includes('"Verified share of non-voided interventions (%)";"100.00"'));
@@ -694,7 +701,10 @@ try {
     const extra=await reportFieldIntervention(t,a,user.id,fieldInterventionCreateSchema.parse({...reportInput,enrollmentId:sibling.id,idempotencyKey:randomUUID()}));
     await reviewFieldIntervention(t,a,applicant2.id,fieldInterventionDecisionSchema.parse({...reviewInput,interventionId:extra.id}));
     await t.enterpriseProject.update({where:{id:pb.id},data:{archivedAt:new Date()}});
+    await t.enterpriseNgoProjectIndicator.create({data:{organizationId:a,projectId:pb.id,reference:"SIBLING-TARGET-"+seed,metric:"DISTINCT_SERVED_PROFILES",periodStart:new Date(occurredOn+"T00:00:00.000Z"),periodEnd:new Date(occurredOn+"T00:00:00.000Z"),target:1,createdByUserId:user.id}});
     const combined=await getProgramOutputSummary(t,a,user.id,program.id,{periodStart:occurredOn,periodEnd:occurredOn});
+    assert.equal(combined.targetProgress.rows.length,3);
+    assert.equal(combined.targetProgress.rows.find(x=>x.reference==="SIBLING-TARGET-"+seed).actual,1);
     assert.deepEqual(combined.metrics,{reported:0,verified:2,voided:1,distinctServedProfiles:1});
     assert.equal(combined.archivedProjectCount,1);
     assert.equal((await getProjectOutputSummary(t,a,user.id,pa.id)).metrics.verified,1);
@@ -715,6 +725,7 @@ try {
   assert.deepEqual(futureSummary.metrics,{reported:0,verified:0,voided:0,distinctServedProfiles:0});
   assert.ok(futureSummary.byKind.every(x=>x.reported===0&&x.verified===0&&x.voided===0));
   assert.equal(futureSummary.items.find(x=>x.id===target.id).actual,1);
+  assert.deepEqual(futureSummary.targetProgress,{status:"READY",rows:[]});
   assert.deepEqual((await tx(t=>listProjectIndicators(t,a,user.id,pb.id,1,"ACTIVE"))).metrics,{reported:0,verified:0,voided:0,distinctServedProfiles:0});
   await assert.rejects(tx(t=>listProjectIndicators(t,b,user.id,pa.id,1,"ACTIVE")),code("NGO_INDICATOR_PROJECT_INVALID"));
   read=false;await assert.rejects(tx(t=>listProjectIndicators(t,a,user.id,pa.id,1,"ACTIVE")),code("NGO_BENEFICIARY_ACCESS_DENIED"));read=true;
@@ -724,6 +735,15 @@ try {
   assert.equal((await tx(t=>listProjectIndicators(t,a,user.id,pa.id,1,"ACTIVE"))).items.find(x=>x.id===target.id).progressPercent,25);
   await indicator({...indicatorInput,indicatorId:target.id,revision:2,target:4,status:"ARCHIVED"});
   assert.equal((await tx(t=>listProjectIndicators(t,a,user.id,pa.id,1,"ACTIVE"))).pagination.total,1);
+  assert.equal((await tx(t=>getProjectOutputSummary(t,a,user.id,pa.id))).targetProgress.rows.length,1);
+  await assert.rejects(tx(async t=>{
+    await t.enterpriseNgoProjectIndicator.createMany({data:Array.from({length:200},(_,index)=>{
+      const date=new Date(Date.UTC(2090,0,index+1));
+      return {organizationId:a,projectId:pa.id,reference:"LIMIT-TARGET-"+seed+"-"+index,metric:"VERIFIED_INTERVENTIONS",periodStart:date,periodEnd:date,target:1,createdByUserId:user.id};
+    })});
+    assert.deepEqual((await getProjectOutputSummary(t,a,user.id,pa.id)).targetProgress,{status:"LIMIT_EXCEEDED",rows:[]});
+    throw Error("target-limit-fixture-rollback");
+  }),/target-limit-fixture-rollback/);
   await assert.rejects(prisma.enterpriseNgoProjectIndicator.create({data:{organizationId:b,projectId:pa.id,reference:"BAD-IND-"+seed,metric:"VERIFIED_INTERVENTIONS",periodStart:new Date(occurredOn+"T00:00:00.000Z"),periodEnd:new Date(occurredOn+"T00:00:00.000Z"),target:1,createdByUserId:user.id}}),code("P2003"));
   const groupInput={action:"CREATE_BENEFICIARY_GROUP",kind:"HOUSEHOLD",registrationKey:randomUUID()};
   const createGroup=(input,org=a)=>tx(t=>createBeneficiaryGroup(t,org,user.id,groupCreateSchema.parse(input)));

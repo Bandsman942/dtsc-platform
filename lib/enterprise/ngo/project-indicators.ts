@@ -69,22 +69,63 @@ async function distributionSummary(tx:Prisma.TransactionClient,organizationId:st
   `);
   return rows[0];
 }
+// The same exact, tenant-scoped actuals feed both the paginated editor and the report.
+// A bounded set of target IDs is read in one SQL statement, not one request per target.
+async function indicatorActuals(tx:Prisma.TransactionClient,organizationId:string,ids:readonly string[]){
+ if(!ids.length)return new Map<string,number>();
+ const rows=await tx.$queryRaw<{id:string;actual:number}[]>(Prisma.sql`
+  SELECT i.id, CASE WHEN i.metric='VERIFIED_INTERVENTIONS' THEN COUNT(f.id)::int
+    ELSE COUNT(DISTINCT CASE WHEN f.id IS NOT NULL THEN e."beneficiaryId" END)::int END AS actual
+  FROM "EnterpriseNgoProjectIndicator" i
+  LEFT JOIN "EnterpriseNgoBeneficiaryEnrollment" e ON e."organizationId"=i."organizationId" AND e."projectId"=i."projectId"
+  LEFT JOIN "EnterpriseNgoFieldIntervention" f ON f."organizationId"=e."organizationId" AND f."enrollmentId"=e.id
+    AND f.status='VERIFIED' AND f."occurredOn" BETWEEN i."periodStart" AND i."periodEnd"
+  WHERE i."organizationId"=${organizationId} AND i.id IN (${Prisma.join([...ids])})
+  GROUP BY i.id,i.metric
+ `);
+ return new Map(rows.map(row=>[row.id,row.actual]));
+}
+function requireActual(actuals:Map<string,number>,id:string){
+ const actual=actuals.get(id);
+ if(actual===undefined)throw new EnterpriseDomainError("NGO_INDICATOR_NOT_FOUND",409);
+ return actual;
+}
+export type NgoTargetProgressRow={reference:string;projectReference:string;metric:string;periodStart:string;periodEnd:string;target:number;actual:number;progressPercent:number};
+export type NgoTargetProgressSummary={status:"READY";rows:NgoTargetProgressRow[]}|{status:"LIMIT_EXCEEDED";rows:[]};
+const targetSummaryLimit=200;
+async function targetProgressSummary(tx:Prisma.TransactionClient,organizationId:string,scope:OutputScope,period:SummaryPeriod):Promise<NgoTargetProgressSummary>{
+ const projectFilter=scope.projectId!==undefined?{projectId:scope.projectId}:{project:{organizationId,programId:scope.programId,projectType:{in:[...NONPROFIT_PROJECT_TYPES]}}};
+ // Only fully included active target periods; a partial interval is not a proportional target.
+ const range=period.periodStart&&period.periodEnd?{periodStart:{gte:new Date(period.periodStart+"T00:00:00.000Z")},periodEnd:{lte:new Date(period.periodEnd+"T00:00:00.000Z")}}:{};
+ const rows=await tx.enterpriseNgoProjectIndicator.findMany({
+  where:{organizationId,status:"ACTIVE",...projectFilter,...range},
+  select:{id:true,reference:true,metric:true,periodStart:true,periodEnd:true,target:true,project:{select:{reference:true}}},
+  orderBy:[{periodStart:"asc"},{reference:"asc"},{id:"asc"}],take:targetSummaryLimit+1,
+ });
+ if(rows.length>targetSummaryLimit)return {status:"LIMIT_EXCEEDED",rows:[]};
+ const actuals=await indicatorActuals(tx,organizationId,rows.map(row=>row.id));
+ return {status:"READY",rows:rows.map(row=>{
+  const actual=requireActual(actuals,row.id);
+  return {reference:row.reference,projectReference:row.project.reference,metric:row.metric,periodStart:formatEnterpriseBusinessDate(row.periodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.periodEnd,"UTC"),target:row.target,actual,progressPercent:Math.round(actual/row.target*10000)/100};
+ })};
+}
 // Scope-wide, non-nominative counts; deduplicate profiles across projects in SQL.
 async function outputSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,outputScope:OutputScope,summaryPeriod:SummaryPeriod){
   const range=summaryPeriod.periodStart&&summaryPeriod.periodEnd?{occurredOn:{gte:new Date(summaryPeriod.periodStart+"T00:00:00.000Z"),lte:new Date(summaryPeriod.periodEnd+"T00:00:00.000Z")}}:{};
   const enrollment=outputEnrollmentScope(organizationId,outputScope);
   const scope={organizationId,...range,enrollment};
-  const [groups,distinctServedProfiles,distributions,fieldFeedback,budgetExecution,fundingPortfolio]=await Promise.all([
+  const [groups,distinctServedProfiles,distributions,fieldFeedback,budgetExecution,fundingPortfolio,targetProgress]=await Promise.all([
     tx.enterpriseNgoFieldIntervention.groupBy({by:["kind","status"],where:scope,_count:{_all:true}}),
     tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,enrollments:{some:{...enrollment,interventions:{some:{organizationId,...range,status:"VERIFIED"}}}}}}),
     distributionSummary(tx,organizationId,userId,outputScope,summaryPeriod),
     ngoFieldFeedbackSummary(tx,organizationId,outputScope.projectId!==undefined?{projectId:outputScope.projectId}:{programId:outputScope.programId!}),
     getNgoBudgetExecutionSummary(tx,organizationId,userId,outputScope.projectId!==undefined?{projectId:outputScope.projectId}:{programId:outputScope.programId!}),
     getNgoFundingPortfolioSummary(tx,organizationId,userId,outputScope.projectId!==undefined?{projectId:outputScope.projectId}:{programId:outputScope.programId!}),
+    targetProgressSummary(tx,organizationId,outputScope,summaryPeriod),
   ]);
   const count=(status:string,kind?:string)=>groups.filter(g=>g.status===status&&(!kind||g.kind===kind)).reduce((n,g)=>n+g._count._all,0);
   const byKind=interventionKinds.map(kind=>({kind,reported:count("REPORTED",kind),verified:count("VERIFIED",kind),voided:count("VOIDED",kind)}));
-  return {metrics:{reported:count("REPORTED"),verified:count("VERIFIED"),voided:count("VOIDED"),distinctServedProfiles},byKind,distributions,fieldFeedback,budgetExecution,fundingPortfolio,summaryPeriod:{periodStart:summaryPeriod.periodStart??null,periodEnd:summaryPeriod.periodEnd??null}};
+  return {metrics:{reported:count("REPORTED"),verified:count("VERIFIED"),voided:count("VOIDED"),distinctServedProfiles},byKind,distributions,fieldFeedback,budgetExecution,fundingPortfolio,targetProgress,summaryPeriod:{periodStart:summaryPeriod.periodStart??null,periodEnd:summaryPeriod.periodEnd??null}};
 }
 export async function getProjectOutputSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,period:SummaryPeriod={}){
   await projectContext(tx,organizationId,userId,projectId,false);
@@ -142,6 +183,13 @@ export function projectOutputCsv(summary:Awaited<ReturnType<typeof getProjectOut
     [tr("Catégorie","Category"),tr("Ouverts","Open"),tr("Résolus","Resolved"),tr("Clôturés","Closed"),tr("Autres statuts","Other statuses")],
     ...summary.fieldFeedback.rows.map(row=>[ngoFieldIssueLabel(row.kind,locale),row.open,row.resolved,row.closed,row.other]),
   ];
+  rows.push([tr("Objectifs actifs — périodes entières incluses, sans addition des cibles","Active targets — fully included periods, no target summation")]);
+  if(summary.targetProgress.status==="LIMIT_EXCEEDED")rows.push([tr("Plus de 200 objectifs : réduisez la période","More than 200 targets: narrow the period")]);
+  else{
+    const safeText=(value:string)=>/^[\s]*[=+\-@]|^[\t\r\n]/.test(value)?"'"+value:value;
+    rows.push([tr("Projet","Project"),tr("Référence","Reference"),tr("Indicateur","Indicator"),tr("Début","Start"),tr("Fin","End"),tr("Cible","Target"),tr("Réalisé","Actual"),tr("Progression (%)","Progress (%)")]);
+    for(const row of summary.targetProgress.rows)rows.push([safeText(row.projectReference),safeText(row.reference),row.metric==="VERIFIED_INTERVENTIONS"?tr("Interventions vérifiées","Verified interventions"):tr("Dossiers distincts accompagnés","Distinct served records"),row.periodStart,row.periodEnd,row.target,row.actual,row.progressPercent]);
+  }
   rows.push([tr("Exécution budgétaire — toutes périodes, par version, sans cumul des scénarios","Budget execution — all periods, per version, no scenario totals")]);
   if(!summary.budgetExecution)rows.push([tr("Accès Finance Budget requis","Finance Budget access required")]);
   else if(summary.budgetExecution.status==="LIMIT_EXCEEDED")rows.push([tr("Plus de 200 versions, résultat non disponible","More than 200 versions, result unavailable")]);
@@ -165,11 +213,11 @@ export async function listProjectIndicators(tx:Prisma.TransactionClient,organiza
   const {access,project}=await projectContext(tx,organizationId,userId,projectId,false);
   const where={organizationId,projectId,...(status?{status}:{})};
   const [rows,total]=await Promise.all([tx.enterpriseNgoProjectIndicator.findMany({where,orderBy:[{periodStart:"desc"},{id:"asc"}],skip:(page-1)*20,take:20,select:{id:true,reference:true,metric:true,periodStart:true,periodEnd:true,target:true,status:true,revision:true}}),tx.enterpriseNgoProjectIndicator.count({where})]);
-  const items=await Promise.all(rows.map(async row=>{
-    const intervention={organizationId,status:"VERIFIED",occurredOn:{gte:row.periodStart,lte:row.periodEnd}};
-    const actual=row.metric==="VERIFIED_INTERVENTIONS"?await tx.enterpriseNgoFieldIntervention.count({where:{...intervention,enrollment:{organizationId,projectId}}}):await tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,enrollments:{some:{organizationId,projectId,interventions:{some:intervention}}}}});
+  const actuals=await indicatorActuals(tx,organizationId,rows.map(row=>row.id));
+  const items=rows.map(row=>{
+    const actual=requireActual(actuals,row.id);
     return {...row,periodStart:formatEnterpriseBusinessDate(row.periodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.periodEnd,"UTC"),actual,progressPercent:Math.round(actual/row.target*10000)/100};
-  }));
+  });
   const summary=await outputSummary(tx,organizationId,userId,{projectId},summaryPeriod);
   return {items,pagination:{page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))},...summary,canWrite:access.canManage&&!project.archivedAt,canManage:access.canManage&&!project.archivedAt};
 }

@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (candidat MEAL)
+
+- Consolidation des objectifs actifs de projet/programme, résultats vérifiés, période entière, pagination, CSV, borne explicite et tests PostgreSQL ajoutés. Traçabilité API des renouvellements statutaires. Certification requise.
+
 ## 2026-12-13 — ONG/ASBL #1273 (candidat)
 
 - Correction du formulaire de catégorie statutaire : sélection des libellés existants dans l'organisation, conservation de la valeur historique, nouvelle saisie explicite et tests d'isolation ajoutés. CI et recette requises.
