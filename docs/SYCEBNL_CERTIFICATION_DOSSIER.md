@@ -32,3 +32,6 @@ Acte uniforme OHADA (adoption 22/12/2022, JO 22/02/2023, application 01/01/2024)
 
 ## Tranches 138–141 — révision de transcription 2
 Le rapprochement visuel des pages 77–78, 85–86, 92–93, 100–105 complète les libellés des classes 1, 3, 5, 7, 8 et 9 dans l'index actuel. Les deux erreurs de code 5021/5031 de la première transcription sont remplacées par 5023/5033 (p.92). Le relevé conserve 1 134 codes, 414 libellés renseignés (217 nouveaux) et 720 manquants. La page 104 imprime 8411, 8412 et 8415 sous le titre 842 : anomalie signalée sans renumérotation ni hiérarchie inventée. Les classes 2, 4 et 6 sont encore partielles. Couverture des libellés des lignes déjà indexées, non garantie d'exhaustivité des lignes de la source. Le filtre des libellés manquants et les compteurs par classe aident la revue. Dataset adoptable, traduction, classification et mappings restent non validés ; gate inchangée.
+
+## Tranche 142 — transcription de référence (révision 3)
+PDF fourni à nouveau, SHA-256 concordant. Pages 79–80 : 80 libellés candidats supplémentaires, 494/1134 renseignés, 640 manquants. Aucun changement de code comptable, de schéma ou de gate de publication. Revue indépendante toujours requise. QA mise à jour, CI du nouveau SHA à exécuter; aucun test local déclaré.

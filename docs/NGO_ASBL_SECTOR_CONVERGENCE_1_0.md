@@ -359,3 +359,6 @@ Les cases ne sont cochées qu'avec preuves code + tests. Aucun pourcentage de d�
 - 139 / L7 : transcription visuelle supplémentaire des pages 77–78, 85–86, 92–93 et 100–105, correction des codes 5021/5031 (5023/5033). 414/1134 libellés renseignés, 217 nouveaux. Classes 1, 3, 5, 7, 8 et 9 complètes en libellés pour les lignes relevées. Anomalie de présentation p.104 signalée sans interprétation. Aucun modèle postable.
 - 140 : compteurs par classe et filtre des libellés à transcrire, interface FR/EN. Pas de déduction automatique de parent ni de classification comptable.
 - 141 : QA de cohérence de la révision, des couvertures, des corrections de code et du filtre. Nouvelle CI à qualifier; revue indépendante, classes 2/4/6, traduction, mappings, états et posting restent ouverts. Aucun merge/déploiement.
+
+## Tranche 142 — transcription de référence (révision 3)
+PDF fourni à nouveau, SHA-256 concordant. Pages 79–80 : 80 libellés candidats supplémentaires, 494/1134 renseignés, 640 manquants. Aucun changement de code comptable, de schéma ou de gate de publication. Revue indépendante toujours requise. QA mise à jour, CI du nouveau SHA à exécuter; aucun test local déclaré.

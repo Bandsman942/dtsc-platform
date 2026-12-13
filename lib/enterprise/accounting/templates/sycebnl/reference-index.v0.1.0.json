@@ -450,52 +450,52 @@
     {
       "code": "201",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Immobilisations incorporelles"
     },
     {
       "code": "2011",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Usufruit temporaire"
     },
     {
       "code": "2012",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Brevets, licences, concessions et droits similaires"
     },
     {
       "code": "2013",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Logiciels et sites internet"
     },
     {
       "code": "2014",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Marques"
     },
     {
       "code": "2017",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Autres"
     },
     {
       "code": "202",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Terrains"
     },
     {
       "code": "203",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Bâtiments"
     },
     {
       "code": "204",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Matériels"
     },
     {
       "code": "205",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Titres de participations"
     },
     {
       "code": "21",
@@ -505,72 +505,72 @@
     {
       "code": "212",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Brevets, licences, concessions et droits similaires"
     },
     {
       "code": "2121",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Brevets"
     },
     {
       "code": "2122",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Licences"
     },
     {
       "code": "2123",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Concessions de service public"
     },
     {
       "code": "2128",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Autres concessions et droits similaires"
     },
     {
       "code": "213",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Logiciels et sites internet"
     },
     {
       "code": "2131",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Logiciels"
     },
     {
       "code": "2132",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Sites internet"
     },
     {
       "code": "214",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Marques"
     },
     {
       "code": "218",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Autres droits et valeurs incorporels"
     },
     {
       "code": "2181",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Indemnités de transfert aux joueurs"
     },
     {
       "code": "219",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Immobilisations incorporelles en cours"
     },
     {
       "code": "2193",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Logiciels et sites internet"
     },
     {
       "code": "2198",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Autres droits et valeurs incorporels"
     },
     {
       "code": "22",
@@ -580,142 +580,142 @@
     {
       "code": "221",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Terrains agricoles et forestiers"
     },
     {
       "code": "2211",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Terrains d'exploitation agricole"
     },
     {
       "code": "2212",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Terrains d'exploitation forestière"
     },
     {
       "code": "2218",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Autres terrains"
     },
     {
       "code": "222",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Terrains nus"
     },
     {
       "code": "2221",
       "pdfPage": 79,
-      "labelFr": null
+      "labelFr": "Terrains à bâtir"
     },
     {
       "code": "2228",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Autres terrains nus"
     },
     {
       "code": "223",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Terrains bâtis"
     },
     {
       "code": "2231",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "pour bâtiments industriels et agricoles"
     },
     {
       "code": "2232",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "pour bâtiments administratifs et commerciaux"
     },
     {
       "code": "2234",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "pour bâtiments affectés aux autres opérations professionnelles"
     },
     {
       "code": "2235",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "pour bâtiments affectés aux autres opérations non professionnelles"
     },
     {
       "code": "2238",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Autres terrains bâtis"
     },
     {
       "code": "224",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Travaux de mise en valeur des terrains"
     },
     {
       "code": "2241",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Plantation d'arbres et d'arbustes"
     },
     {
       "code": "2245",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Améliorations des fonds"
     },
     {
       "code": "2248",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Autres travaux"
     },
     {
       "code": "226",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Terrains aménagés"
     },
     {
       "code": "2261",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Parkings"
     },
     {
       "code": "228",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Autres terrains"
     },
     {
       "code": "2281",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Terrains - immeubles de placement"
     },
     {
       "code": "2285",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Terrains des logements affectés au personnel"
     },
     {
       "code": "2286",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Terrains de location - acquisition"
     },
     {
       "code": "2288",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Divers terrains"
     },
     {
       "code": "229",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Aménagements de terrains en cours"
     },
     {
       "code": "2291",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Terrains agricoles et forestiers"
     },
     {
       "code": "2292",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Terrains nus"
     },
     {
       "code": "2298",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Autres terrains"
     },
     {
       "code": "23",
@@ -725,142 +725,142 @@
     {
       "code": "231",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol propre"
     },
     {
       "code": "2311",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments industriels"
     },
     {
       "code": "2312",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments agricoles"
     },
     {
       "code": "2313",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments administratifs et commerciaux"
     },
     {
       "code": "2314",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments affectés au logement du personnel"
     },
     {
       "code": "2315",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments - immeubles de placement"
     },
     {
       "code": "2316",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments de location - acquisition"
     },
     {
       "code": "2317",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Edifices religieux et assimilés"
     },
     {
       "code": "2318",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Autres bâtiments sur sol propre"
     },
     {
       "code": "232",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol d'autrui"
     },
     {
       "code": "2321",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments industriels"
     },
     {
       "code": "2322",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments agricoles"
     },
     {
       "code": "2323",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments administratifs et commerciaux"
     },
     {
       "code": "2324",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments affectés au logement du personnel"
     },
     {
       "code": "2325",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments - immeubles de placement"
     },
     {
       "code": "2326",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Bâtiments de location - acquisition"
     },
     {
       "code": "2327",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Edifices religieux et assimilés"
     },
     {
       "code": "2328",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Autres bâtiments sur sol d'autrui"
     },
     {
       "code": "233",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Ouvrages d'infrastructure"
     },
     {
       "code": "2331",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Voies de terre"
     },
     {
       "code": "2332",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Voies de fer"
     },
     {
       "code": "2333",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Voies d'eau"
     },
     {
       "code": "2334",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Barrages, digues"
     },
     {
       "code": "2335",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Pistes d'aérodrome"
     },
     {
       "code": "2337",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Stades et autres infrastructures sportives"
     },
     {
       "code": "2338",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Autres ouvrages d'infrastructures"
     },
     {
       "code": "234",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Aménagements, agencements et installations techniques"
     },
     {
       "code": "2341",
       "pdfPage": 80,
-      "labelFr": null
+      "labelFr": "Installations complexes spécialisées sur sol propre"
     },
     {
       "code": "2342",
@@ -5683,7 +5683,7 @@
       "labelFr": "Comptes de liaisons internes"
     }
   ],
-  "transcriptionRevision": 2,
+  "transcriptionRevision": 3,
   "sourceAnomalies": [
     {
       "pdfPage": 104,
