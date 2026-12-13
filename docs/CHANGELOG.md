@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (candidat)
+
+- Correction du formulaire de catégorie statutaire : sélection des libellés existants dans l'organisation, conservation de la valeur historique, nouvelle saisie explicite et tests d'isolation ajoutés. CI et recette requises.
+
 ## 2026-12-11 — v1.29.0 — Meetings #1270 (point 36 candidat)
 
 - Reprise autorisée des revues exactes bloquées et clôture des circuits supplantés par le worker commun, reçus historiques préservés ; QA PostgreSQL renforcée et contrats historiques #814/#863 adaptés sans supprimer les neuf parcours manuels. Certification requise.

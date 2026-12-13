@@ -30,7 +30,13 @@ export async function listAssociationRoster(tx:Prisma.TransactionClient,organiza
   }
   const where:Prisma.EnterpriseNgoAssociationAffiliationWhereInput={organizationId,kind,...(status?{status}:{}),party:partyQuery};
   const [items,total,members,volunteers]=await Promise.all([tx.enterpriseNgoAssociationAffiliation.findMany({where,select:{id:true,businessPartyId:true,kind:true,reference:true,status:true,revision:true,joinedAt:true,endedAt:true,endReason:true,statutoryCategory:true,renewalDueOn:true,lastRenewalOn:true,party:{select:partySelect}},orderBy:[{joinedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),tx.enterpriseNgoAssociationAffiliation.count({where}),tx.enterpriseNgoAssociationAffiliation.count({where:{organizationId,kind:"MEMBER",status:"ACTIVE"}}),tx.enterpriseNgoAssociationAffiliation.count({where:{organizationId,kind:"VOLUNTEER",status:"ACTIVE"}})]);
-  return {items,pagination:pagination(page,total),metrics:{members,volunteers},businessDate:await resolveEnterpriseBusinessDate(tx,organizationId),...access};
+  // Categories are labels defined by the association's statutes, not a global enum.
+  // Reuse existing tenant labels regardless of the current roster search or page.
+  const categories=kind==="MEMBER"&&access.canManage?await tx.enterpriseNgoAssociationAffiliation.groupBy({
+    by:["statutoryCategory"],where:{organizationId,kind:"MEMBER",statutoryCategory:{not:null}},
+    orderBy:{statutoryCategory:"asc"},take:101,
+  }):[];
+  return {items,pagination:pagination(page,total),metrics:{members,volunteers},businessDate:await resolveEnterpriseBusinessDate(tx,organizationId),statutoryCategories:categories.slice(0,100).flatMap(row=>row.statutoryCategory===null?[]:[row.statutoryCategory]),statutoryCategoriesLimited:categories.length>100,...access};
 }
 export async function setAssociationAffiliation(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof affiliationSchema>){
   await assertAssociationAccess(tx,organizationId,userId,true);

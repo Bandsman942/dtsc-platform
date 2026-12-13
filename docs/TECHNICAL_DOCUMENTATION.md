@@ -1,3 +1,5 @@
+> **#1273 — ONG/ASBL candidat** : le sélecteur de catégorie statutaire réutilise les libellés du registre des membres autorisé, avec saisie explicite d'un libellé propre aux statuts et borne affichée. Aucun nouveau référentiel ni changement de permissions. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
 > **#1270 — point 29 candidat** : passerelle IA contextuelle contrôlée dans l'entreprise active, demandes explicites sans envoi automatique et Studio privé existant ; revalidation média au retour/reconnexion, correction du fixture d'invitation. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
 
 > **#1270 — point 28 candidat** : contexte IA par lien de réunion exact et documents liés sur demande avec ACL distincte ; lecture seule, pas de notes privées ou fichiers. Voir `docs/MEETINGS_COLLABORATION_1270.md`.

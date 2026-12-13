@@ -774,7 +774,14 @@ try {
     await assert.rejects(setStatutoryProfile(t,b,user.id,input),code("NGO_AFFILIATION_PARTY_INVALID"));
     await assert.rejects(setStatutoryProfile(t,a,user.id,{...input,affiliationId:volunteerAff.id}),code("NGO_AFFILIATION_PARTY_INVALID"));
     await setStatutoryProfile(t,a,user.id,input);
-    const row=(await listAssociationRoster(t,a,user.id,1,"MEMBER","","",false)).items.find(x=>x.id===memberAff.id);
+    const rosterWithCategory=await listAssociationRoster(t,a,user.id,1,"MEMBER","","",false);
+    const row=rosterWithCategory.items.find(x=>x.id===memberAff.id);
+    assert.ok(rosterWithCategory.statutoryCategories.includes("Membre effectif"));
+    const filteredRoster=await listAssociationRoster(t,a,user.id,1,"MEMBER","","no-such-statutory-fixture-person",false);
+    assert.equal(filteredRoster.items.length,0);
+    assert.ok(filteredRoster.statutoryCategories.includes("Membre effectif"));
+    assert.ok(!(await listAssociationRoster(t,b,user.id,1,"MEMBER","","",false)).statutoryCategories.includes("Membre effectif"));
+    assert.deepEqual((await listAssociationRoster(t,a,user.id,1,"VOLUNTEER","","",false)).statutoryCategories,[]);
     assert.equal(row.statutoryCategory,"Membre effectif");assert.equal(row.renewalDueOn,"9999-12-30");assert.equal(row.status,"ACTIVE");
     await assert.rejects(setStatutoryProfile(t,a,user.id,input),code("REVISION_CONFLICT"));
     const {requestMembershipRenewal,decideMembershipRenewal,listMembershipRenewals,renewalCreateSchema,renewalDecisionSchema}=load("@/lib/enterprise/ngo/membership-renewals");
