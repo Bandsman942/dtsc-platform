@@ -5,6 +5,15 @@ import {assertAssociationAccess} from "@/lib/enterprise/ngo/association-roster";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
 import {enterpriseMeetingVisibilityWhere} from "@/lib/enterprise/core-v2/access";
 const id=z.string().trim().min(1).max(191);
+const count=z.number().int().min(0).max(1000000);
+export const statutoryVoteSchema=z.object({action:z.literal("SET_STATUTORY_VOTE"),registrationId:id,registrationRevision:z.number().int().positive(),decisionId:id,decisionUpdatedAt:z.string().datetime(),revision:z.number().int().nonnegative(),
+ eligible:count.min(1),present:count,represented:count,requiredQuorum:count.min(1),yesVotes:count,noVotes:count,abstentions:count,invalidVotes:count,requiredYes:count.min(1),
+ evidenceReference:z.string().trim().min(3).max(160),reason:z.string().trim().min(3).max(500)
+}).strict().refine(v=>v.present+v.represented<=v.eligible&&v.requiredQuorum<=v.eligible&&v.requiredYes<=v.eligible&&v.yesVotes+v.noVotes+v.abstentions+v.invalidVotes<=v.present+v.represented,{message:"NGO_STATUTORY_VOTE_INVALID"});
+const voteFields={id:true,revision:true,registrationRevision:true,decisionUpdatedAt:true,eligible:true,present:true,represented:true,requiredQuorum:true,yesVotes:true,noVotes:true,abstentions:true,invalidVotes:true,requiredYes:true,evidenceReference:true,reason:true} satisfies Prisma.EnterpriseNgoVoteTallySelect;
+function voteResult(v:{present:number;represented:number;requiredQuorum:number;yesVotes:number;requiredYes:number}){
+ return v.present+v.represented<v.requiredQuorum?"QUORUM_NOT_MET":v.yesVotes<v.requiredYes?"THRESHOLD_NOT_MET":"THRESHOLDS_MET";
+}
 export const statutoryMeetingKinds=["ORDINARY_ASSEMBLY","EXTRAORDINARY_ASSEMBLY","BOARD","OTHER"] as const;
 export const statutoryMeetingCreateSchema=z.object({action:z.literal("REGISTER_STATUTORY_MEETING"),meetingId:id,meetingRevision:z.number().int().positive(),kind:z.enum(statutoryMeetingKinds),statutoryReference:z.string().trim().min(3).max(160)}).strict();
 export const statutoryMeetingWithdrawSchema=z.object({action:z.literal("WITHDRAW_STATUTORY_MEETING"),registrationId:id,revision:z.number().int().positive(),reason:z.string().trim().min(3).max(500)}).strict();
@@ -88,12 +97,38 @@ export async function correctStatutoryMeeting(tx:Prisma.TransactionClient,organi
  * Does not assert that a decision is a legally adopted resolution. */
 export async function listStatutoryMeetingDecisions(tx:Prisma.TransactionClient,organizationId:string,userId:string,registrationId:string,page:number,search:string){
  const ctx=await context(tx,organizationId,userId,false);
- const row=await tx.enterpriseNgoStatutoryMeeting.findFirst({where:{organizationId,id:registrationId,meeting:ctx.visible},select:{meetingId:true,status:true}});
+ const row=await tx.enterpriseNgoStatutoryMeeting.findFirst({where:{organizationId,id:registrationId,meeting:ctx.visible},select:{meetingId:true,status:true,revision:true,meeting:{select:{status:true}}}});
  if(!row)throw new EnterpriseDomainError("NGO_STATUTORY_MEETING_INVALID",404);
  const where:Prisma.EnterpriseMeetingDecisionWhereInput={organizationId,meetingId:row.meetingId,...(search?{title:{contains:search,mode:"insensitive"}}:{})};
  const [items,total]=await Promise.all([
-  tx.enterpriseMeetingDecision.findMany({where,select:{id:true,title:true,decidedAt:true},orderBy:[{decidedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),
+  tx.enterpriseMeetingDecision.findMany({where,select:{id:true,title:true,decidedAt:true,updatedAt:true,ngoVoteTally:{select:voteFields}},orderBy:[{decidedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),
   tx.enterpriseMeetingDecision.count({where}),
  ]);
- return {items,pagination:pagination(page,total),registrationStatus:row.status,canWrite:false,canManage:false};
+ return {items:items.map(({ngoVoteTally,...decision})=>({...decision,tally:ngoVoteTally?{...ngoVoteTally,result:voteResult(ngoVoteTally),stale:ngoVoteTally.registrationRevision!==row.revision||ngoVoteTally.decisionUpdatedAt.getTime()!==decision.updatedAt.getTime()}:null})),pagination:pagination(page,total),registrationStatus:row.status,registrationRevision:row.revision,canWrite:ctx.canManage&&row.status==="RECORDED"&&row.meeting.status==="COMPLETED",canManage:false};
+}
+
+/** Documentary aggregate, not a ballot or legal certification. */
+export async function setStatutoryVote(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof statutoryVoteSchema>){
+ const ctx=await context(tx,organizationId,userId,true);
+ const registration=await tx.enterpriseNgoStatutoryMeeting.findFirst({where:{organizationId,id:input.registrationId,status:"RECORDED",meeting:{...ctx.visible,status:"COMPLETED"}},select:{meetingId:true,revision:true}});
+ if(!registration)throw new EnterpriseDomainError("NGO_STATUTORY_MEETING_INVALID",404);
+ if(registration.revision!==input.registrationRevision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ const decision=await tx.enterpriseMeetingDecision.findFirst({where:{organizationId,meetingId:registration.meetingId,id:input.decisionId},select:{id:true,updatedAt:true}});
+ if(!decision)throw new EnterpriseDomainError("NGO_STATUTORY_MEETING_INVALID",404);
+ if(decision.updatedAt.getTime()!==new Date(input.decisionUpdatedAt).getTime())throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ const scope={organizationId,meetingId:registration.meetingId,decisionId:decision.id};
+ const prior=await tx.enterpriseNgoVoteTally.findUnique({where:{organizationId_meetingId_decisionId:scope},select:voteFields});
+ if((prior?.revision??0)!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ const values={eligible:input.eligible,present:input.present,represented:input.represented,requiredQuorum:input.requiredQuorum,yesVotes:input.yesVotes,noVotes:input.noVotes,abstentions:input.abstentions,invalidVotes:input.invalidVotes,requiredYes:input.requiredYes,evidenceReference:input.evidenceReference,reason:input.reason,registrationRevision:registration.revision,decisionUpdatedAt:decision.updatedAt};
+ let tallyId:string;
+ if(prior){
+  const updated=await tx.enterpriseNgoVoteTally.updateMany({where:{...scope,revision:input.revision},data:{...values,updatedByUserId:userId,revision:{increment:1}}});
+  if(updated.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+  tallyId=prior.id;
+ }else{
+  const created=await tx.enterpriseNgoVoteTally.create({data:{...scope,...values,createdByUserId:userId,updatedByUserId:userId},select:{id:true}});
+  tallyId=created.id;
+ }
+ await tx.auditLog.create({data:{organizationId,userId,entity:"EnterpriseNgoVoteTally",entityId:tallyId,action:"ENTERPRISE_NGO_STATUTORY_VOTE_SET",...(prior?{beforeJson:{...prior,decisionUpdatedAt:prior.decisionUpdatedAt.toISOString()}}:{}),afterJson:{...values,decisionUpdatedAt:decision.updatedAt.toISOString(),revision:input.revision+1,result:voteResult(values)}}});
+ return {id:tallyId,revision:input.revision+1,result:voteResult(values)};
 }

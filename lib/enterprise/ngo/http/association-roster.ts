@@ -1,5 +1,5 @@
 import {Prisma} from "@prisma/client";
-import {statutoryMeetingCreateSchema,statutoryMeetingWithdrawSchema,statutoryMeetingCorrectSchema,statutoryMeetingFilterSchema,listStatutoryMeetings,listStatutoryMeetingDecisions,registerStatutoryMeeting,withdrawStatutoryMeeting,correctStatutoryMeeting} from "@/lib/enterprise/ngo/statutory-meetings";
+import {statutoryMeetingCreateSchema,statutoryMeetingWithdrawSchema,statutoryMeetingCorrectSchema,statutoryMeetingFilterSchema,listStatutoryMeetings,listStatutoryMeetingDecisions,registerStatutoryMeeting,withdrawStatutoryMeeting,correctStatutoryMeeting,statutoryVoteSchema,setStatutoryVote} from "@/lib/enterprise/ngo/statutory-meetings";
 import {ZodError} from "zod";
 import {NextResponse} from "next/server";
 import {getSession} from "@/lib/auth";
@@ -102,6 +102,16 @@ export async function PATCH(req:Request,{params}:Params){
   const limited=await rateLimit(getRateLimitKey(req,`ngo-association:${organizationId}:${session.userId}`),60,3600000);
   if(!limited.ok)return json({error:"Too many requests"},429);
   const body=await req.json().catch(()=>null);
+  if(body&&typeof body==="object"&&body.action==="SET_STATUTORY_VOTE"){
+    const parsed=statutoryVoteSchema.safeParse(body);
+    if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ASSOCIATION_INPUT_INVALID",req);
+    const startedAt=Date.now();
+    try{
+      const result=await prisma.$transaction(tx=>setStatutoryVote(tx,organizationId,session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-statutory-vote"}})]);
+      return json(result);
+    }catch(error){return failure(error,req);}
+  }
   if(body&&typeof body==="object"&&(body.action==="REGISTER_STATUTORY_MEETING"||body.action==="WITHDRAW_STATUTORY_MEETING"||body.action==="CORRECT_STATUTORY_MEETING")){
     const startedAt=Date.now();
     try{
