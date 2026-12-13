@@ -1166,9 +1166,22 @@ try {
   // A canonical receivable must be resolved even if an invoice is archived
   // or its status is terminal, and even if the manager cannot read Finance.
   const closureInvoice=await prisma.enterpriseSalesInvoice.create({data:{organizationId:a,number:"CLOSE-AR-"+seed,businessPartyId:memberParty.id,projectId:terminalProject.id,status:"ISSUED",invoiceDate:new Date("2027-01-10"),currencyCode:"USD",subtotal:"25",grandTotal:"25",outstandingAmount:"25",createdByUserId:user.id}});
+  assert.equal((await projectChecks()).outstandingReview.receivableIntegrityIssues,1);
+  assert.equal((await readiness()).outstandingReview.receivableIntegrityIssues,1);
+  await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_OUTSTANDING_CLOSURE_REQUIRED"));
   const closureReceivable=await prisma.enterpriseReceivable.create({data:{organizationId:a,salesInvoiceId:closureInvoice.id,businessPartyId:memberParty.id,currencyCode:"USD",originalAmount:"25",outstandingAmount:"25"}});
   try{
    assert.equal((await projectChecks()).outstandingReview.openReceivables,1);
+   assert.equal((await projectChecks()).outstandingReview.receivableIntegrityIssues,0);
+   // A single invoice with two project-linked lines still counts once.
+   const lineData={organizationId:a,salesInvoiceId:closureInvoice.id,description:"Line scope",quantity:"1",unitPrice:"1",netAmount:"1",totalAmount:"1",projectId:terminalProject.id};
+   await prisma.enterpriseSalesInvoiceItem.createMany({data:[lineData,lineData]});
+   await prisma.enterpriseSalesInvoice.update({where:{id:closureInvoice.id},data:{projectId:null}});
+   assert.equal((await projectChecks()).outstandingReview.openReceivables,1);
+   assert.equal((await readiness()).outstandingReview.openReceivables,1);
+   await prisma.enterpriseReceivable.update({where:{id:closureReceivable.id},data:{currencyCode:"CDF"}});
+   assert.equal((await projectChecks()).outstandingReview.receivableIntegrityIssues,1);
+   await prisma.enterpriseReceivable.update({where:{id:closureReceivable.id},data:{currencyCode:"USD"}});
    assert.equal((await readiness()).outstandingReview.openReceivables,1);
    assert.equal((await readiness()).clear,false);
    await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_OUTSTANDING_CLOSURE_REQUIRED"));
@@ -1177,6 +1190,7 @@ try {
    deniedReadModule="FINANCE_RECEIVABLES";
    try{
     assert.equal((await projectChecks()).outstandingReview.openReceivables,null);
+    assert.equal((await projectChecks()).outstandingReview.receivableIntegrityIssues,null);
     assert.equal((await readiness()).outstandingReview.openReceivables,null);
     await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_OUTSTANDING_CLOSURE_REQUIRED"));
     await assert.rejects(closeProgram(),code("NGO_PROGRAM_OUTSTANDING_CLOSURE_REQUIRED"));
@@ -1198,11 +1212,26 @@ try {
   const settlementSupplier=await prisma.enterpriseSupplier.create({data:{organizationId:a,legalName:"Closure supplier "+seed,normalizedName:"closure supplier "+seed,createdByUserId:user.id}});
   const settlementPurchase=await prisma.enterprisePurchase.create({data:{organizationId:a,reference:"CLOSE-PUR-"+seed,title:"Closure purchase",budgetLineId:settlementLine.id,supplierId:settlementSupplier.id,requestedByUserId:user.id,createdByUserId:user.id}});
   const settlementInvoice=await prisma.enterpriseSupplierInvoice.create({data:{organizationId:a,number:"CLOSE-AP-"+seed,supplierId:settlementSupplier.id,purchaseId:settlementPurchase.id,status:"POSTED",invoiceDate:new Date("2027-01-10"),currencyCode:"USD",subtotal:"12",grandTotal:"12",outstandingAmount:"12",createdByUserId:user.id}});
+  assert.equal((await projectChecks()).outstandingReview.payableIntegrityIssues,1);
+  assert.equal((await readiness()).outstandingReview.payableIntegrityIssues,1);
+  await assert.rejects(closeProgram(),code("NGO_PROGRAM_OUTSTANDING_CLOSURE_REQUIRED"));
   const settlementPayable=await prisma.enterprisePayable.create({data:{organizationId:a,supplierInvoiceId:settlementInvoice.id,supplierId:settlementSupplier.id,currencyCode:"USD",originalAmount:"12",outstandingAmount:"12"}});
   const directExpense=await prisma.enterpriseExpense.create({data:{organizationId:a,reference:"CLOSE-DIRECT-"+seed,title:"Direct settlement",status:"APPROVED",accountingTreatment:"DIRECT_EXPENSE",expenseDate:new Date("2027-01-10"),currency:"USD",amount:"20",budgetLineId:settlementLine.id,requestedByUserId:user.id,createdByUserId:user.id}});
   const makeSettlement=(suffix,amount,status)=>prisma.enterprisePayment.create({data:{organizationId:a,number:"CLOSE-SET-"+seed+suffix,direction:"OUTBOUND",paymentType:"EXPENSE_SETTLEMENT",methodType:"BANK_TRANSFER",financialAccountId:bank.id,expenseId:directExpense.id,currencyCode:"USD",amount,unallocatedAmount:"0",paymentDate:new Date("2027-01-10"),initiatedByUserId:user.id,status}});
   try{
    assert.equal((await projectChecks()).outstandingReview.openPayables,1);
+   assert.equal((await projectChecks()).outstandingReview.payableIntegrityIssues,0);
+   await prisma.enterpriseSupplierInvoiceItem.create({data:{organizationId:a,supplierInvoiceId:settlementInvoice.id,description:"Line scope",quantity:"1",unitPrice:"12",netAmount:"12",totalAmount:"12",projectId:terminalProject.id}});
+   await prisma.enterpriseSupplierInvoice.update({where:{id:settlementInvoice.id},data:{purchaseId:null}});
+   assert.equal((await projectChecks()).outstandingReview.openPayables,1);
+   await prisma.enterprisePayable.update({where:{id:settlementPayable.id},data:{currencyCode:"CDF"}});
+   assert.equal((await readiness()).outstandingReview.payableIntegrityIssues,1);
+   deniedReadModule="FINANCE_PAYABLES";
+   try{
+    assert.equal((await projectChecks()).outstandingReview.payableIntegrityIssues,null);
+    await assert.rejects(closeProgram(),code("NGO_PROGRAM_OUTSTANDING_CLOSURE_REQUIRED"));
+   }finally{deniedReadModule=null;}
+   await prisma.enterprisePayable.update({where:{id:settlementPayable.id},data:{currencyCode:"USD"}});
    assert.equal((await readiness()).outstandingReview.openPayables,1);
    assert.equal((await projectChecks()).outstandingReview.openDirectExpenses,1);
    await assert.rejects(projectDecision("CLOSE"),code("NGO_PROJECT_OUTSTANDING_CLOSURE_REQUIRED"));

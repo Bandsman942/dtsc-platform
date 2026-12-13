@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (candidat clôture)
+
+- Clôture financière : périmètre des lignes de facture, sous-ledgers manquants/incohérents, compteurs protégés, tests PostgreSQL et mise à jour du contrat de régression MEAL groupé. Certification requise.
+
 ## 2026-12-13 — ONG/ASBL #1273 (candidat gouvernance)
 
 - Registre des organes statutaires, liens aux mandats et réunions, migration additive, contrôles tenant, archivage et tests PostgreSQL. Certification requise.

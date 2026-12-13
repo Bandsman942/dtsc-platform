@@ -183,7 +183,20 @@ assert.ok(read("lib/enterprise/ngo/association-roster.ts").includes("NGO_MANDATE
 assert.ok(read("components/enterprise/professional/ngo-association-mandates-panel.tsx").includes("No automatic DTSC permissions"));
 assert.ok(!/tx\.(enterpriseEmployee|organizationMember|enterpriseFundingOperation)\.(create|update)/.test(mandate));
 const indicatorService=read("lib/enterprise/ngo/project-indicators.ts");
-for(const token of ["status:\"VERIFIED\"","enterpriseNgoBeneficiaryProfile.count","enterpriseNgoFieldIntervention.count","NGO_INDICATOR_PERIOD_IMMUTABLE","tx.auditLog.create"])assert.ok(indicatorService.includes(token),token);
+for(const token of ["status:\"VERIFIED\"","enterpriseNgoBeneficiaryProfile.count","NGO_INDICATOR_PERIOD_IMMUTABLE","tx.auditLog.create"])assert.ok(indicatorService.includes(token),token);
+// Actuals now use the same grouped, parameterized SQL for the register and report.
+const actuals=indicatorService.slice(indicatorService.indexOf("async function indicatorActuals("),indicatorService.indexOf("function requireActual("));
+for(const token of ['COUNT(f.id)::int','COUNT(DISTINCT CASE WHEN f.id IS NOT NULL THEN e."beneficiaryId" END)','f.status=\'VERIFIED\'','f."occurredOn" BETWEEN i."periodStart" AND i."periodEnd"','e."organizationId"=i."organizationId"','f."organizationId"=e."organizationId"','i."organizationId"=${organizationId}','Prisma.join([...ids])'])assert.ok(actuals.includes(token),token);
+assert.equal((indicatorService.match(/await indicatorActuals\(tx,organizationId,rows\.map\(row=>row\.id\)\)/g)||[]).length,2,"Same actuals for register and report");
+assert.ok(indicatorService.includes('rows.length>targetSummaryLimit'));
+const bodyService=read("lib/enterprise/ngo/governance-bodies.ts");
+for(const token of ["assertAssociationAccess","NGO_GOVERNANCE_BODY_MANDATES_ACTIVE","NGO_GOVERNANCE_BODY_DUPLICATE","tx.auditLog.create"])assert.ok(bodyService.includes(token),token);
+const bodyMigration=read("prisma/migrations/20261213020000_ngo_governance_bodies/migration.sql");
+for(const token of ['NgoMandate_body_fkey','NgoStatMeeting_body_fkey','FOREIGN KEY ("organizationId","governanceBodyId")','ON DELETE RESTRICT'])assert.ok(bodyMigration.includes(token),token);
+assert.ok(read("lib/enterprise/ngo/statutory-meetings.ts").includes("assertActiveNgoGovernanceBody"));
+assert.ok(mandate.includes("assertActiveNgoGovernanceBody"));
+const closure=read("lib/enterprise/ngo/financial-closure-review.ts");
+for(const token of ["EnterpriseSalesInvoiceItem","EnterpriseSupplierInvoiceItem","receivableIntegrityIssues","payableIntegrityIssues","r.id IS NULL","IS DISTINCT FROM i.\"currencyCode\""])assert.ok(closure.includes(token),token);
 assert.ok(read("prisma/migrations/20261213001200_ngo_meal_project_indicators/migration.sql").includes("NgoIndicator_project_fkey"));
 assert.ok(read("app/api/enterprise/[organizationId]/projects/[projectId]/overview/route.ts").includes('==="indicators"'));
 assert.ok(read("components/enterprise/professional/ngo-project-indicators-panel.tsx").includes("No automatic impact measurement"));

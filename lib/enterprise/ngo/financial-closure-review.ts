@@ -33,7 +33,7 @@ export async function ngoFinancialClosureReview(tx:Prisma.TransactionClient,orga
 // is archived or a project becomes terminal. No sums across currencies.
 export async function ngoOutstandingClosureReview(tx:Prisma.TransactionClient,organizationId:string,scope:{projectId:string}|{programId:string}){
  const projectScope="projectId" in scope?Prisma.sql`p.id=${scope.projectId}`:Prisma.sql`p."programId"=${scope.programId}`;
- const [row]=await tx.$queryRaw<{openReceivables:number;openPayables:number;openDirectExpenses:number}[]>(Prisma.sql`
+ const [row]=await tx.$queryRaw<{openReceivables:number;openPayables:number;openDirectExpenses:number;receivableIntegrityIssues:number;payableIntegrityIssues:number}[]>(Prisma.sql`
  WITH projects AS (
   SELECT p.id FROM "EnterpriseProject" p WHERE p."organizationId"=${organizationId} AND ${projectScope}
  ), expenses AS (
@@ -44,6 +44,21 @@ export async function ngoOutstandingClosureReview(tx:Prisma.TransactionClient,or
   SELECT x.id FROM "EnterprisePurchase" x
   JOIN "EnterpriseBudgetLine" l ON l."organizationId"=x."organizationId" AND l.id=x."budgetLineId"
   JOIN projects p ON p.id=l."projectId" WHERE x."organizationId"=${organizationId}
+ ), sales AS (
+  SELECT i.id,i.status,i."postedAt",i."currencyCode",i."businessPartyId"
+  FROM "EnterpriseSalesInvoice" i WHERE i."organizationId"=${organizationId}
+   AND (EXISTS(SELECT 1 FROM projects p WHERE p.id=i."projectId")
+    OR EXISTS(SELECT 1 FROM "EnterpriseSalesInvoiceItem" x JOIN projects p ON p.id=x."projectId"
+      WHERE x."organizationId"=i."organizationId" AND x."salesInvoiceId"=i.id))
+ ), suppliers AS (
+  SELECT i.id,i.status,i."postedAt",i."currencyCode",i."supplierId"
+  FROM "EnterpriseSupplierInvoice" i WHERE i."organizationId"=${organizationId}
+   AND (EXISTS(SELECT 1 FROM projects p WHERE p.id=i."projectId")
+    OR EXISTS(SELECT 1 FROM expenses e WHERE e.id=i."expenseId" OR e."supplierInvoiceId"=i.id)
+    OR EXISTS(SELECT 1 FROM purchases x WHERE x.id=i."purchaseId")
+    OR EXISTS(SELECT 1 FROM "EnterprisePurchaseReceipt" pr JOIN purchases x ON x.id=pr."purchaseId" WHERE pr."organizationId"=i."organizationId" AND pr.id=i."purchaseReceiptId")
+    OR EXISTS(SELECT 1 FROM "EnterpriseSupplierInvoiceItem" x JOIN projects p ON p.id=x."projectId"
+      WHERE x."organizationId"=i."organizationId" AND x."supplierInvoiceId"=i.id))
  ), direct_expenses AS (
   SELECT e.id,e.amount,COALESCE(SUM(m.amount) FILTER(WHERE m.status IN ('CONFIRMED','RECONCILED') AND m."paymentType"='EXPENSE_SETTLEMENT' AND m.direction='OUTBOUND' AND m."currencyCode"=e.currency AND m.amount>0),0) AS settled,
    COALESCE(BOOL_OR(m.id IS NOT NULL AND m.status NOT IN ('CANCELLED','REVERSED') AND (m.status NOT IN ('CONFIRMED','RECONCILED') OR m."paymentType"<>'EXPENSE_SETTLEMENT' OR m.direction<>'OUTBOUND' OR m."currencyCode"<>e.currency OR m.amount<=0)),false) AS unresolved_payment
@@ -53,19 +68,18 @@ export async function ngoOutstandingClosureReview(tx:Prisma.TransactionClient,or
   GROUP BY e.id,e.amount
  )
  SELECT
- (SELECT COUNT(*)::int FROM "EnterpriseReceivable" r
-  JOIN "EnterpriseSalesInvoice" i ON i."organizationId"=r."organizationId" AND i.id=r."salesInvoiceId"
-  JOIN projects p ON p.id=i."projectId"
-  WHERE r."organizationId"=${organizationId} AND r."outstandingAmount"<>0) AS "openReceivables",
- (SELECT COUNT(*)::int FROM "EnterprisePayable" r
-  JOIN "EnterpriseSupplierInvoice" i ON i."organizationId"=r."organizationId" AND i.id=r."supplierInvoiceId"
-  WHERE r."organizationId"=${organizationId} AND r."outstandingAmount"<>0
-  AND (EXISTS(SELECT 1 FROM projects p WHERE p.id=i."projectId")
-    OR EXISTS(SELECT 1 FROM expenses e WHERE e.id=i."expenseId" OR e."supplierInvoiceId"=i.id)
-    OR EXISTS(SELECT 1 FROM purchases x WHERE x.id=i."purchaseId")
-    OR EXISTS(SELECT 1 FROM "EnterprisePurchaseReceipt" pr JOIN purchases x ON x.id=pr."purchaseId" WHERE pr."organizationId"=i."organizationId" AND pr.id=i."purchaseReceiptId"))) AS "openPayables",
+ (SELECT COUNT(*)::int FROM sales i JOIN "EnterpriseReceivable" r ON r."organizationId"=${organizationId} AND r."salesInvoiceId"=i.id
+  WHERE r."outstandingAmount"<>0) AS "openReceivables",
+ (SELECT COUNT(*)::int FROM suppliers i JOIN "EnterprisePayable" r ON r."organizationId"=${organizationId} AND r."supplierInvoiceId"=i.id
+  WHERE r."outstandingAmount"<>0) AS "openPayables",
+ (SELECT COUNT(*)::int FROM sales i LEFT JOIN "EnterpriseReceivable" r ON r."organizationId"=${organizationId} AND r."salesInvoiceId"=i.id
+  WHERE (r.id IS NULL AND (i."postedAt" IS NOT NULL OR i.status IN ('ISSUED','PARTIALLY_PAID','PAID','OVERDUE','VOIDED')))
+   OR (r.id IS NOT NULL AND (r."currencyCode" IS DISTINCT FROM i."currencyCode" OR r."businessPartyId" IS DISTINCT FROM i."businessPartyId"))) AS "receivableIntegrityIssues",
+ (SELECT COUNT(*)::int FROM suppliers i LEFT JOIN "EnterprisePayable" r ON r."organizationId"=${organizationId} AND r."supplierInvoiceId"=i.id
+  WHERE (r.id IS NULL AND (i."postedAt" IS NOT NULL OR i.status IN ('POSTED','PARTIALLY_PAID','PAID','OVERDUE')))
+   OR (r.id IS NOT NULL AND (r."currencyCode" IS DISTINCT FROM i."currencyCode" OR r."supplierId" IS DISTINCT FROM i."supplierId"))) AS "payableIntegrityIssues",
  (SELECT COUNT(*)::int FROM direct_expenses WHERE amount<0 OR settled<>amount OR unresolved_payment) AS "openDirectExpenses"`);
- return {...row,clear:row.openReceivables===0&&row.openPayables===0&&row.openDirectExpenses===0};
+ return {...row,clear:row.openReceivables===0&&row.openPayables===0&&row.openDirectExpenses===0&&row.receivableIntegrityIssues===0&&row.payableIntegrityIssues===0};
 }
 export async function visibleNgoOutstandingClosureReview(tx:Prisma.TransactionClient,organizationId:string,userId:string,scope:{projectId:string}|{programId:string}){
  const [review,receivables,payables,budgets,payments]=await Promise.all([
@@ -75,5 +89,5 @@ export async function visibleNgoOutstandingClosureReview(tx:Prisma.TransactionCl
   resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BUDGETS"}),
   resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_PAYMENTS"}),
  ]);
- return {clear:review.clear,openReceivables:receivables.canRead?review.openReceivables:null,openPayables:payables.canRead?review.openPayables:null,openDirectExpenses:budgets.canRead&&payments.canRead?review.openDirectExpenses:null};
+ return {clear:review.clear,openReceivables:receivables.canRead?review.openReceivables:null,openPayables:payables.canRead?review.openPayables:null,receivableIntegrityIssues:receivables.canRead?review.receivableIntegrityIssues:null,payableIntegrityIssues:payables.canRead?review.payableIntegrityIssues:null,openDirectExpenses:budgets.canRead&&payments.canRead?review.openDirectExpenses:null};
 }
