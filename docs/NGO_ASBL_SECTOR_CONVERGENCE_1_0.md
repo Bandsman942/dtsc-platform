@@ -368,3 +368,6 @@ CI 49060692921 : échec de la QA provenance, index 494 contre manifeste 414. Syn
 
 ## Tranche 144 — transcription classe 4
 Pages 87–91 : 202 libellés candidats supplémentaires, 885/1134 renseignés, 249 manquants. Les codes 482 et 4881 restent à rapprocher visuellement avant validation; aucune imputation déduite. Le manifeste est synchronisé avec la révision 5, les compteurs et la couverture par classe. Aucun posting, migration ou autorisation de publication. Nouvelle CI requise, revue indépendante maintenue.
+
+## Tranche 145A — charges ordinaires, pages 94–96
+130 libellés candidats supplémentaires; 1015/1134 renseignés, 119 manquants. Révision 6, manifeste et QA synchronisés. Les pages 97–99 et les anomalies de nomenclature restent à rapprocher. Aucun posting, migration ou autorisation de publication. CI à qualifier.

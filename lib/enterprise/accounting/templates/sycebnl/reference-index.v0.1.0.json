@@ -3590,87 +3590,87 @@
     {
       "code": "601",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Achats de biens et services liés à l'activité"
     },
     {
       "code": "6011",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Achats de biens et services liés à l'activité dans l'État partie"
     },
     {
       "code": "6012",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Achats de biens et services liés à l'activité dans la Région"
     },
     {
       "code": "6013",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Achats de biens et services liés à l'activité hors Région"
     },
     {
       "code": "6015",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Frais sur achats de biens et services liés à l'activité"
     },
     {
       "code": "6019",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Rabais, Remises et Ristournes obtenus (non ventilés)"
     },
     {
       "code": "602",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Achats de marchandises, de matières premières et fournitures liées"
     },
     {
       "code": "6021",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Achats de marchandises et matières premières dans l'État partie"
     },
     {
       "code": "6022",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Achats de marchandises et matières premières dans la Région"
     },
     {
       "code": "6023",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Achats de marchandises et matières premières hors Région"
     },
     {
       "code": "6025",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Frais sur achats de marchandises et matières"
     },
     {
       "code": "6029",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Rabais, Remises et Ristournes obtenus (non ventilés)"
     },
     {
       "code": "603",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Variations de stocks de biens achetés et reçus en dons en nature à distribuer"
     },
     {
       "code": "6031",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Variations de stocks de biens et services liés à l'activité"
     },
     {
       "code": "6032",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Variations de stocks de marchandises"
     },
     {
       "code": "6033",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Variations de stocks de matières premières et fournitures liées"
     },
     {
       "code": "6034",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Variations de stocks d'autres approvisionnements"
     },
     {
       "code": "6035",
@@ -3680,152 +3680,152 @@
     {
       "code": "604",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Achats stockés de matières et fournitures consommables"
     },
     {
       "code": "6041",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Matières consommables"
     },
     {
       "code": "6042",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Matières combustibles"
     },
     {
       "code": "6043",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Produits d'entretien"
     },
     {
       "code": "6045",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Frais sur achats matières et fournitures consommables"
     },
     {
       "code": "6046",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Fournitures de magasin"
     },
     {
       "code": "6047",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Fournitures de bureau"
     },
     {
       "code": "6049",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Rabais, Remises et Ristournes obtenus (non ventilés)"
     },
     {
       "code": "605",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Autres achats"
     },
     {
       "code": "6051",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Fournitures non stockables - Eau"
     },
     {
       "code": "6052",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Fournitures non stockables - Électricité"
     },
     {
       "code": "6053",
       "pdfPage": 94,
-      "labelFr": null
+      "labelFr": "Fournitures non stockables - Autres énergies"
     },
     {
       "code": "6054",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Fournitures d'entretien non stockables"
     },
     {
       "code": "6055",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Fournitures de bureau non stockables"
     },
     {
       "code": "6056",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Achats de petit matériel et outillage"
     },
     {
       "code": "6057",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Achats d'études et prestations de services"
     },
     {
       "code": "6058",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Achats de travaux, matériels et équipements"
     },
     {
       "code": "6059",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Rabais, Remises et Ristournes obtenus (non ventilés)"
     },
     {
       "code": "606",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Achats autres activités"
     },
     {
       "code": "6061",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Billetterie"
     },
     {
       "code": "6062",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Tombola et autres jeux"
     },
     {
       "code": "6063",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Bons d'achats"
     },
     {
       "code": "6064",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Voyages et sorties"
     },
     {
       "code": "6068",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Autres activités"
     },
     {
       "code": "608",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Achats d'emballages"
     },
     {
       "code": "6081",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Emballages perdus"
     },
     {
       "code": "6082",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Emballages récupérables non identifiables"
     },
     {
       "code": "6083",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Emballages à usage mixte"
     },
     {
       "code": "6085",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Frais sur achats d'emballages"
     },
     {
       "code": "6089",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Rabais, Remises et Ristournes obtenus (non ventilés)"
     },
     {
       "code": "61",
@@ -3835,42 +3835,42 @@
     {
       "code": "612",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Transports sur ventes"
     },
     {
       "code": "613",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Transports pour le compte de tiers"
     },
     {
       "code": "614",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Transports du personnel"
     },
     {
       "code": "616",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Transports de plis"
     },
     {
       "code": "618",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Autres frais de transport"
     },
     {
       "code": "6181",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Voyages et déplacements"
     },
     {
       "code": "6182",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Transports administratifs"
     },
     {
       "code": "619",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Rabais, Remises et Ristournes Obtenus (non ventilés)"
     },
     {
       "code": "62",
@@ -3880,212 +3880,212 @@
     {
       "code": "621",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Sous-traitance générale"
     },
     {
       "code": "622",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Locations, charges locatives"
     },
     {
       "code": "6221",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Locations de terrains"
     },
     {
       "code": "6222",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Locations de bâtiments"
     },
     {
       "code": "6223",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Locations de matériels et outillages"
     },
     {
       "code": "6224",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Malis sur emballages"
     },
     {
       "code": "6225",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Locations d'emballages"
     },
     {
       "code": "6226",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Fermages et loyers du foncier"
     },
     {
       "code": "6228",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Locations et charges locatives diverses"
     },
     {
       "code": "623",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Redevances de location-acquisition"
     },
     {
       "code": "6232",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Crédit-bail immobilier"
     },
     {
       "code": "6233",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Crédit-bail mobilier"
     },
     {
       "code": "6234",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Location-vente"
     },
     {
       "code": "6238",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Autres contrats de location-acquisition"
     },
     {
       "code": "624",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Entretien, réparation, remise en état et maintenance"
     },
     {
       "code": "6241",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Entretien et réparation des biens immobiliers"
     },
     {
       "code": "6242",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Entretien et réparation des biens mobiliers"
     },
     {
       "code": "6243",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Maintenance"
     },
     {
       "code": "6244",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Charges de démantèlement et remise en état"
     },
     {
       "code": "6248",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Autres entretiens et réparations"
     },
     {
       "code": "625",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Primes d'assurance"
     },
     {
       "code": "6251",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Assurances multirisques"
     },
     {
       "code": "6252",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Assurances matériel de transport"
     },
     {
       "code": "6253",
       "pdfPage": 95,
-      "labelFr": null
+      "labelFr": "Assurances risques d'exploitation"
     },
     {
       "code": "6258",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Autres primes d'assurances"
     },
     {
       "code": "626",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Études, recherches et documentation"
     },
     {
       "code": "6261",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Études et recherches"
     },
     {
       "code": "6265",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Documentation générale"
     },
     {
       "code": "6266",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Documentation technique"
     },
     {
       "code": "627",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Publicité, publications, relations publiques"
     },
     {
       "code": "6271",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Annonces, insertions"
     },
     {
       "code": "6272",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Catalogues, imprimés publicitaires"
     },
     {
       "code": "6273",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Congrès, universités et assimilés"
     },
     {
       "code": "6274",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Manifestations"
     },
     {
       "code": "6275",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Publications"
     },
     {
       "code": "6277",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais de colloques, séminaires, conférences"
     },
     {
       "code": "6278",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Autres charges de publicité et relations publiques"
     },
     {
       "code": "628",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais de télécommunications"
     },
     {
       "code": "6281",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais de téléphone"
     },
     {
       "code": "6283",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais de télécopie"
     },
     {
       "code": "6284",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais d'internet"
     },
     {
       "code": "6288",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Autres frais de télécommunications"
     },
     {
       "code": "63",
@@ -4095,167 +4095,167 @@
     {
       "code": "631",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais bancaires"
     },
     {
       "code": "6311",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais sur titres (vente, garde)"
     },
     {
       "code": "6312",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais sur effets"
     },
     {
       "code": "6313",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Location de coffres"
     },
     {
       "code": "6314",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Commissions sur cartes de crédit"
     },
     {
       "code": "6316",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais d'émission d'emprunts"
     },
     {
       "code": "6317",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais sur instruments de monnaie électronique"
     },
     {
       "code": "6318",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Autres frais bancaires"
     },
     {
       "code": "632",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Rémunérations d'intermédiaires et de conseils"
     },
     {
       "code": "6322",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Commissions"
     },
     {
       "code": "6324",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Honoraires des professions réglementées"
     },
     {
       "code": "6325",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais d'actes et de contentieux"
     },
     {
       "code": "6327",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Rémunérations des autres prestataires de services"
     },
     {
       "code": "6328",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Divers frais"
     },
     {
       "code": "633",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais de formation"
     },
     {
       "code": "634",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Redevances pour brevets, licences, logiciels, sites internet, concessions et droits et valeurs similaires"
     },
     {
       "code": "6342",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Redevances pour brevets, licences"
     },
     {
       "code": "6343",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Redevances pour logiciels"
     },
     {
       "code": "6345",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Redevances pour sites internet"
     },
     {
       "code": "6346",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Redevances pour concessions, droits et valeurs similaires"
     },
     {
       "code": "6348",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Autres redevances"
     },
     {
       "code": "635",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Cotisations"
     },
     {
       "code": "6351",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Cotisations"
     },
     {
       "code": "6358",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Concours divers"
     },
     {
       "code": "636",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais de recherche de fonds"
     },
     {
       "code": "637",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Rémunérations de personnel extérieur à l'entité"
     },
     {
       "code": "6371",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Personnel intérimaire"
     },
     {
       "code": "6372",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Personnel détaché ou prêté à l'entité"
     },
     {
       "code": "638",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Autres charges externes"
     },
     {
       "code": "6381",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais de recrutement du personnel"
     },
     {
       "code": "6382",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Frais de déménagement"
     },
     {
       "code": "6383",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Réceptions"
     },
     {
       "code": "6384",
       "pdfPage": 96,
-      "labelFr": null
+      "labelFr": "Missions"
     },
     {
       "code": "6385",
@@ -5683,7 +5683,7 @@
       "labelFr": "Comptes de liaisons internes"
     }
   ],
-  "transcriptionRevision": 5,
+  "transcriptionRevision": 6,
   "sourceAnomalies": [
     {
       "pdfPage": 104,
