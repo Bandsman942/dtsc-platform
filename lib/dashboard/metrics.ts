@@ -1,7 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getHealthAppointmentAccess } from "@/lib/health-appointment-access";
+import { getHealthBillingAccess } from "@/lib/health-billing-access";
 import { getHealthConsultationAccess } from "@/lib/health-consultation-access";
+import { getHealthInsuranceAccess } from "@/lib/health-insurance-access";
+import { getHealthLaboratoryAccess } from "@/lib/health-laboratory-access";
 import { getHealthPatientAccess } from "@/lib/health-patient-access";
 import { canAccessPharmacyBatches } from "@/lib/pharmacy-batch-access";
 import { canAccessPharmacySales } from "@/lib/pharmacy-sale-access";
@@ -16,7 +19,7 @@ import { getEnterpriseFinanceOverviewSummary } from "@/lib/enterprise/finance/ov
 import { getOperationalFinanceSummary } from "@/lib/enterprise/finance/operational-summary-service";
 import { enterpriseBudgetVisibilityWhere, enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { enterprisePurchaseVisibilityWhere, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
-import { enterpriseEmployeeApprovalReadScope, enterprisePayrollRunReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
+import { enterpriseAttendanceReadScope, enterpriseEmployeeApprovalReadScope, enterprisePayrollRunReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
 import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
 import { incomeStatement } from "@/lib/enterprise/accounting/statements-service";
 import { formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
@@ -25,6 +28,7 @@ import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
 import { getRetailMetricsByCurrency } from "@/lib/enterprise/retail/commercial-guardrails";
 import { readMobileMoneyDashboardOperations } from "@/lib/enterprise/retail/mobile-money-dashboard-read";
 import { retailFinanceReadSiteScope, retailPosDashboardSiteScope } from "@/lib/enterprise/retail/site-access";
+import { retailPostedSiteLedger } from "@/lib/enterprise/retail/site-financial-report";
 import { resolveEnterpriseModuleAccess, resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import type { SessionPayload } from "@/lib/session";
 import { dashboardWidgets, listDashboardWidgets, type DashboardMetrics, type DashboardWidgetId } from "./registry";
@@ -32,6 +36,7 @@ import { getBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-s
 import { resolveDashboardPeriod, type DashboardFilters } from "./period";
 
 type Metric = DashboardMetrics["metrics"][number];
+const ExactLedgerAmount = Prisma.Decimal.clone({ precision: 48 });
 type Window = { from: Date; until: Date };
 type WidgetContext = {
   session: SessionPayload;
@@ -212,17 +217,36 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       const active = await prisma.enterpriseEmployee.count({ where: { organizationId, employmentStatus: "ACTIVE", archivedAt: null } });
       return values({ activeEmployees: active });
     }
-    case "timesheets": {
+    case "timesheets":
+    case "attendance":
+    case "leave": {
       const [capabilities, employee] = await Promise.all([
         resolveEnterpriseModuleCapabilities({ userId: session.userId, organizationId, moduleCode: "TIME_ATTENDANCE" }),
         getActiveEnterpriseSelfEmployee(session, organizationId),
       ]);
       if (!capabilities.canRead || (!capabilities.canManage && !capabilities.canApprove && !employee)) return null;
+      if (id === "attendance") {
+        if (!capabilities.canManage && !employee) return null;
+        const base = { organizationId, attendanceDate: businessRange, ...enterpriseAttendanceReadScope(capabilities.canManage, employee?.id) };
+        const [present, absent] = await Promise.all([
+          prisma.enterpriseAttendance.count({ where: { ...base, status: { in: ["PRESENT", "LATE", "PARTIAL", "REMOTE"] } } }),
+          prisma.enterpriseAttendance.count({ where: { ...base, status: "ABSENT" } }),
+        ]);
+        return values({ presentAttendance: present, absentAttendance: absent });
+      }
       const scope = enterpriseEmployeeApprovalReadScope({
         canManage: capabilities.canManage,
         selfEmployeeId: employee?.id,
         approverUserId: capabilities.canApprove ? session.userId : undefined,
       });
+      if (id === "leave") {
+        const base = { organizationId, archivedAt: null, startDate: { lte: businessRange.lte }, endDate: { gte: businessRange.gte }, ...scope };
+        const [pending, approved] = await Promise.all([
+          prisma.enterpriseLeaveRequest.count({ where: { ...base, status: "SUBMITTED" } }),
+          prisma.enterpriseLeaveRequest.count({ where: { ...base, status: "APPROVED" } }),
+        ]);
+        return values({ pendingLeave: pending, approvedLeave: approved });
+      }
       const base = { organizationId, archivedAt: null, periodStart: businessRange, ...scope };
       const [pending, approved] = await Promise.all([
         prisma.enterpriseTimesheet.count({ where: { ...base, status: "SUBMITTED" } }),
@@ -257,16 +281,67 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
         key: "treasuryBalance", value: row._sum.operationalBalance.toFixed(), currency: row.currencyCode,
       }]);
     }
+    case "cashFlows": {
+      const sites = sector === RETAIL_SECTOR_CODE ? await retailFinanceReadSiteScope(organizationId, session.userId, "COLLECT_PAYMENT") : null;
+      if (sites?.length === 0) return null;
+      const flows = await prisma.enterpriseTreasuryTransaction.groupBy({
+        by: ["currencyCode", "direction"],
+        where: {
+          organizationId, status: "CONFIRMED", reversedAt: null, transactionDate: range,
+          direction: { in: ["INBOUND", "OUTBOUND"] },
+          transferId: null, fundingOperationId: null,
+          payment: { status: { in: ["CONFIRMED", "RECONCILED"] }, paymentType: { not: "TRANSFER" } },
+          financialAccount: { accountType: { in: ["CASH", "BANK", "MOBILE_MONEY"] }, ...(sites ? { siteId: { in: sites } } : {}) },
+        },
+        _sum: { amount: true },
+        orderBy: [{ currencyCode: "asc" }, { direction: "asc" }],
+      });
+      return flows.flatMap((row) => row._sum.amount === null ? [] : [{
+        key: row.direction === "INBOUND" ? "confirmedInbound" : "confirmedOutbound",
+        value: row._sum.amount.toFixed(), currency: row.currencyCode,
+      }]);
+    }
+    case "retailLedger": {
+      if (sector !== RETAIL_SECTOR_CODE || await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_SALES") !== null) return null;
+      const ledger = await retailPostedSiteLedger(organizationId, businessRange.gte, businessRange.lte, [], true);
+      const totals = new Map<string, { sales: Prisma.Decimal; cost: Prisma.Decimal; margin: Prisma.Decimal }>();
+      for (const row of ledger.unallocated) {
+        const prior = totals.get(row.currencyCode);
+        totals.set(row.currencyCode, {
+          sales: new ExactLedgerAmount(prior?.sales ?? 0).plus(row.salesRevenue),
+          cost: new ExactLedgerAmount(prior?.cost ?? 0).plus(row.costOfSales),
+          margin: new ExactLedgerAmount(prior?.margin ?? 0).plus(row.grossMargin),
+        });
+      }
+      return [...totals.entries()].sort(([left], [right]) => left.localeCompare(right)).flatMap(([currency, total]) => [
+          { key: "postedRetailSales", value: total.sales.toFixed(), currency },
+          { key: "postedRetailCost", value: total.cost.toFixed(), currency },
+          { key: "postedRetailMargin", value: total.margin.toFixed(), currency },
+      ]);
+    }
     case "budgets": {
+      if (sector === RETAIL_SECTOR_CODE && await retailFinanceReadSiteScope(organizationId, session.userId, "VIEW_SALES") !== null) return null;
       const access = await getEnterpriseFinanceAccess({ session, organizationId, moduleCode: "FINANCE_BUDGETS", action: "read" });
       if (!access) return null;
-      const count = await prisma.enterpriseBudget.count({
-        where: { AND: [
-          enterpriseBudgetVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }),
-          { status: "ACTIVE", periodStart: { lte: businessRange.lte }, periodEnd: { gte: businessRange.gte } },
-        ] },
-      });
-      return values({ activeBudgets: count });
+      const where: Prisma.EnterpriseBudgetWhereInput = {
+        ...enterpriseBudgetVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }),
+        status: "ACTIVE",
+        periodStart: { lte: businessRange.lte },
+        periodEnd: { gte: businessRange.gte },
+      };
+      const [count, expenses] = await Promise.all([
+        prisma.enterpriseBudget.count({ where }),
+        prisma.enterpriseExpense.groupBy({
+          by: ["currency"],
+          where: { organizationId, archivedAt: null, status: "APPROVED", expenseDate: businessRange, budgetLine: { budget: where } },
+          _sum: { amount: true },
+          orderBy: { currency: "asc" },
+        }),
+      ]);
+      return [
+        ...values({ activeBudgets: count }),
+        ...expenses.map((expense) => ({ key: "approvedBudgetSpend", value: (expense._sum.amount ?? new Prisma.Decimal(0)).toFixed(2), currency: expense.currency })),
+      ];
     }
     case "procurement": {
       const access = await getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "SUPPLIERS_PURCHASES", action: "read" });
@@ -339,6 +414,37 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       const count = await prisma.healthPatient.count({ where: { organizationId, archivedAt: null, status: { notIn: ["ARCHIVED", "DECEASED"] } } });
       return values({ activePatients: count });
     }
+    case "laboratory": {
+      const access = await getHealthLaboratoryAccess({ session, organizationId, action: "read" });
+      if (!access?.canViewSensitive) return null;
+      const base = { organizationId, requestedAt: range, OR: [{ assignedLabStaffId: session.userId }, { requestedById: session.userId }] };
+      const [active, validation] = await Promise.all([
+        prisma.healthLabRequest.count({ where: { ...base, status: { in: ["REQUESTED", "PENDING_SAMPLE", "SAMPLED", "ANALYZING", "RESULT_ENTERED", "PENDING_VALIDATION"] } } }),
+        prisma.healthLabRequest.count({ where: { ...base, status: { in: ["RESULT_ENTERED", "PENDING_VALIDATION"] } } }),
+      ]);
+      return values({ myLabWork: active, myLabResultsToValidate: validation });
+    }
+    case "medicalBilling": {
+      const access = await getHealthBillingAccess({ session, organizationId, action: "read" });
+      if (!access?.canViewReports) return null;
+      const outstanding = await prisma.healthMedicalInvoice.groupBy({
+        by: ["currency"],
+        where: { organizationId, invoiceDate: range, balanceAmount: { gt: 0 }, status: { in: ["ISSUED", "PENDING_PAYMENT", "PARTIAL_PAID", "PENDING_INSURANCE"] } },
+        _sum: { balanceAmount: true },
+        orderBy: { currency: "asc" },
+      });
+      return outstanding.map((row) => ({ key: "medicalInvoiceBalance", value: (row._sum.balanceAmount ?? new Prisma.Decimal(0)).toFixed(2), currency: row.currency }));
+    }
+    case "insurance": {
+      const access = await getHealthInsuranceAccess({ session, organizationId, action: "read" });
+      if (!access?.canViewReports) return null;
+      const base = { organizationId, requestDate: range };
+      const [pending, approved] = await Promise.all([
+        prisma.healthCoverageRequest.count({ where: { ...base, status: { in: ["SUBMITTED", "INTERNAL_REVIEW", "WAITING_INSURER", "MISSING_DOCUMENTS"] } } }),
+        prisma.healthCoverageRequest.count({ where: { ...base, status: { in: ["APPROVED", "PARTIAL_APPROVED", "USED"] } } }),
+      ]);
+      return values({ pendingInsuranceRequests: pending, approvedInsuranceRequests: approved });
+    }
     case "pharmacy": {
       if (!await canAccessPharmacyBatches(session.userId, organizationId, "view")) return null;
       const base = { organizationId, availableQuantity: { gt: 0 } };
@@ -371,7 +477,12 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
     }
     case "gaming": {
       const { operational } = await getGamingDashboardSnapshot(organizationId, { periodDays: 1 });
-      return values({ gamingStations: operational.stationCount, activeGamingSessions: operational.activeSessions });
+      return values({
+        gamingStations: operational.stationCount,
+        availableGamingStations: operational.stationStatus.AVAILABLE ?? 0,
+        activeGamingSessions: operational.activeSessions,
+        unavailableGamingStations: (operational.stationStatus.MAINTENANCE ?? 0) + (operational.stationStatus.OUT_OF_SERVICE ?? 0),
+      });
     }
     case "education": {
       const applications = await prisma.enterpriseEducationAdmissionApplication.count({ where: { organizationId, archivedAt: null, submittedAt: range } });
@@ -386,13 +497,17 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
 
 export async function getDashboardMetrics(id: DashboardWidgetId, context: WidgetContext): Promise<DashboardMetrics> {
   const { organizationId, session, sector, filters, timezone, now } = context;
-  const [access, selection] = await Promise.all([
+  const [access, selection, accounting] = await Promise.all([
     resolveEnterpriseModuleAccess({ userId: session.userId, organizationId, moduleCode: dashboardWidgets[id].code }),
     getBusinessSubtypeSelection(organizationId),
+    id === "retailLedger" ? resolveEnterpriseModuleAccess({ userId: session.userId, organizationId, moduleCode: "FINANCE_ACCOUNTING", action: "read" }) : null,
   ]);
   const route = access.definition?.routePath;
   const subtype = selection?.sectorCode === sector ? selection.businessSubtypeCode : null;
-  if (!access.allowed || !route || !listDashboardWidgets([{ code: dashboardWidgets[id].code, href: route }], subtype).length) {
+  const modules: Array<{ code: string; href: string }> = route ? [{ code: dashboardWidgets[id].code, href: route }] : [];
+  const accountingRoute = accounting?.definition?.routePath;
+  if (accounting?.allowed && accountingRoute) modules.push({ code: "FINANCE_ACCOUNTING", href: accountingRoute });
+  if (!access.allowed || !listDashboardWidgets(modules, subtype, sector).some((widget) => widget.id === id)) {
     return dashboardMetricState("forbidden");
   }
   const window = resolveDashboardPeriod(filters, timezone, now);
@@ -400,7 +515,8 @@ export async function getDashboardMetrics(id: DashboardWidgetId, context: Widget
   const supportsComparison = id === "income" || id === "pos" || id === "telco" || id === "mobileMoney" ||
     id === "production" || id === "tailoring" || id === "appointments" || id === "clinical" ||
     id === "education" || id === "salesOrders" || id === "maintenance" || id === "budgets" || id === "reports" ||
-    id === "timesheets" || id === "payroll" || id === "dispensing" || id === "quality";
+    id === "timesheets" || id === "attendance" || id === "leave" || id === "payroll" || id === "dispensing" ||
+    id === "quality" || id === "laboratory" || id === "medicalBilling" || id === "insurance" || id === "cashFlows" || id === "retailLedger";
   const [metrics, previous] = await Promise.all([
     loadMetrics(id, context, window),
     supportsComparison && window.previous ? loadMetrics(id, context, window.previous) : null,

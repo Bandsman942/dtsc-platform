@@ -1,6 +1,6 @@
 # Tableau de bord adaptatif Design 2.0
 
-Le tableau de bord ouvre l’espace actif et affiche les indicateurs, actions et applications disponibles. Le compte personnel conserve ses invitations, consentements, notifications, abonnement et support. Les événements du calendrier sont limités aux événements possédés ou aux invitations acceptées.
+Le tableau de bord ouvre l'espace actif et affiche les indicateurs, actions et applications disponibles. Le compte personnel conserve ses invitations, consentements, notifications, abonnement et support. L'agenda combine les événements de calendrier possédés ou acceptés et les réunions ERP où l'utilisateur est organisateur ou participant. La collaboration présente les conversations récentes de l'espace actif, avec les messages et mentions non lus par conversation.
 
 ## Composition et permissions
 
@@ -17,12 +17,15 @@ Le tableau de bord ouvre l’espace actif et affiche les indicateurs, actions et
 | Tâches, demandes, validations, réunions | Modèles ERP Core v2 et filtres de visibilité du domaine. Compteurs d’objets. |
 | File ERP | Tâches et demandes actives assignées, validations attribuées. Nombre total calculé en base et aperçu limité à 12. Les destinations reprennent les liens profonds ERP. |
 | Finance opérationnelle, créances, dettes, paiements | Projections existantes de Finance. Les objets ouverts et échéances restent des nombres d’objets. |
+| Flux des paiements | Mouvements confirmés liés à un paiement confirmé ou rapproché, groupés par sens et devise de transaction sur des comptes de caisse, banque ou Mobile Money. Les virements internes et financements en capital sont exclus. En Retail, le périmètre des comptes suit les boutiques habilitées pour l'encaissement. |
 | Compte de résultat | Service des états financiers, grand livre et devise fonctionnelle. Les produits, charges et résultat suivent le même calcul que le compte de résultat. |
-| Effectifs, temps, paie, projets et maintenance | Modèles dédiés RH, projets et actifs. Les minutes des relevés approuvés et les compteurs de lots de paie suivent le périmètre RH canonique. Les montants salariaux restent dans le domaine RH. |
+| Performance comptable Retail | Projection du grand livre Retail par devise historique. Les ventes et le coût des ventes utilisent les classifications du rapport Retail. La marge brute agrège les écritures affectées ou non à une boutique. La projection exige les droits de lecture des états financiers et de la comptabilité ainsi qu'une visibilité entreprise. |
+| Budgets | Budgets actifs sur la période et dépenses approuvées imputées sur ces budgets, par date de dépense et par devise. Les droits d'accès du registre budgétaire s'appliquent. |
+| Effectifs, temps, congés, paie, projets et maintenance | Modèles dédiés RH, projets et actifs. Les présences suivent le périmètre personnel ou gestionnaire. Les congés et relevés de temps suivent le périmètre personnel, gestionnaire ou approbateur. Les lots de paie suivent le périmètre RH canonique. |
 | Pipeline, commandes et stock | Opportunités ouvertes, commandes confirmées dans la période et positions de stock à quantité physique nulle ou négative. Une position correspond au niveau d’agrégation du solde, avec entrepôt, emplacement ou lot selon la configuration. |
 | Retail | Ventes au comptoir finalisées par devise et boutique, panier moyen en décimal, Mobile Money selon le périmètre de la caisse, recharges dans le périmètre entreprise et clôtures soumises selon les droits de clôture. |
-| Santé et pharmacie | Comptages de rendez-vous, consultations du professionnel, patients actifs sous permission clinique et dispensations sous autorisation du domaine. Les lots expirés ou à échéance dans les 30 jours sont comptés uniquement s’il reste du stock. |
-| Industrie, couture, gaming, éducation | Ordres créés, contrôles enregistrés, lots de vêtements mis à jour, capacité et sessions actives gaming, candidatures soumises et inscriptions actives. Les applications complémentaires viennent du registre actif. |
+| Santé et pharmacie | Rendez-vous, consultations du professionnel et patients actifs sous permission clinique. Les demandes de laboratoire suivent le périmètre du demandeur ou du technicien affecté. Le droit de rapport autorise les compteurs de prises en charge et le solde actuel par devise des factures de la période. Les lots expirés ou à échéance sous 30 jours sont comptés s'il reste du stock. Les dispensations suivent les droits du module. |
+| Industrie, couture, gaming, éducation | Ordres créés, contrôles enregistrés, lots de vêtements mis à jour, postes disponibles ou indisponibles et sessions actives gaming, candidatures soumises et inscriptions actives. Les applications complémentaires viennent du registre actif. |
 | ONG/ASBL | Socle ERP accessible dans `main`. Les codes supplémentaires proposés par #1274 restent liés à cette PR. |
 
 Une période est un intervalle semi-ouvert fondé sur les dates civiles de l’organisation. Les écritures comptables et les clôtures sont converties en dates métier. Le filtre boutique cible les ventes au comptoir. Le filtre département s’applique aux tâches, demandes et réunions et conserve leur visibilité métier. La comparaison utilise la même durée en jours civils avant la période sélectionnée. Les montants de devises différentes restent distincts.
@@ -59,7 +62,7 @@ Le scénario E2E authentifié doit tourner sur une instance de test et une base 
 
 ## Couverture à compléter
 
-La couverture des agrégats spécialisés reste partielle, notamment les flux de trésorerie, la consommation des budgets, les congés, les présences, les parcours santé et pharmacie complémentaires et les services collaboratifs avancés. La file ERP regroupe les tâches, demandes et validations, avec les actions du compte à côté. Le détail métier s’ouvre dans le module canonique. Les graphiques avancés et les mesures comparatives de performance restent à qualifier.
+La couverture des agrégats spécialisés reste partielle, notamment la marge brute et le coût des ventes hors Retail, le rapprochement des engagements et du disponible budgétaire, les parcours santé et pharmacie complémentaires et les appels actifs. La file ERP regroupe les tâches, demandes et validations, avec les actions du compte à côté. Le détail métier s'ouvre dans le module canonique. Les graphiques avancés et les mesures comparatives de performance restent à qualifier.
 
 ## Retour arrière et ONG/ASBL
 

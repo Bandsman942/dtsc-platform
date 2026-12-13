@@ -1,7 +1,8 @@
 import { getEnterpriseShellNavigation } from "@/lib/enterprise/enterprise-navigation";
 import { getBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-selection";
 import { canAccessOrganizationAdministration, getActiveOrganizationId, isDtscInternalSession, requireActiveOrganizationMembership } from "@/lib/organizations";
-import { retailPosDashboardSiteScope } from "@/lib/enterprise/retail/site-access";
+import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
+import { retailFinanceReadSiteScope, retailPosDashboardSiteScope } from "@/lib/enterprise/retail/site-access";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 import { dashboardWidgets, listDashboardWidgets } from "./registry";
@@ -28,7 +29,12 @@ export async function getDashboardComposition(session: SessionPayload, context: 
     getBusinessSubtypeSelection(organization.id),
   ]);
   const subtype = selection?.sectorCode === organization.sectorCode ? selection.businessSubtypeCode : null;
-  const widgets = listDashboardWidgets(shell.modules, subtype);
+  const available = listDashboardWidgets(shell.modules, subtype, organization.sectorCode);
+  const organizationFinanceWidgets = new Set(["finance", "income", "receivables", "payables", "payments", "budgets", "retailLedger"]);
+  const siteLimitedFinance = organization.sectorCode === RETAIL_SECTOR_CODE
+    && available.some((widget) => organizationFinanceWidgets.has(widget.id))
+    && await retailFinanceReadSiteScope(organization.id, session.userId, "VIEW_SALES") !== null;
+  const widgets = siteLimitedFinance ? available.filter((widget) => !organizationFinanceWidgets.has(widget.id)) : available;
   const positionCode = context.membership?.positionCode ?? "";
   const preferredDomain = /FINANC|COMPTAB|ACCOUNT|HR_CFO/.test(positionCode) ? "finance"
     : /HR|HUMAN_RESOURCES|PERSONNEL/.test(positionCode) ? "people" : null;

@@ -1,3 +1,5 @@
+import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
+
 export const dashboardPeriods = ["today", "yesterday", "week", "month", "quarter", "year", "date", "custom"] as const;
 export type DashboardPeriod = (typeof dashboardPeriods)[number];
 
@@ -16,9 +18,13 @@ export const dashboardWidgets = {
   payments: { code: "FINANCE_PAYMENTS", domain: "finance", order: 24, period: false },
   treasury: { code: "FINANCE_TREASURY", domain: "finance", order: 25, period: false },
   budgets: { code: "FINANCE_BUDGETS", domain: "finance", order: 26, period: true },
+  cashFlows: { code: "FINANCE_TREASURY", domain: "finance", order: 27, period: true },
+  retailLedger: { code: "FINANCE_STATEMENTS", domain: "finance", order: 28, period: true },
   workforce: { code: "HUMAN_RESOURCES", domain: "people", order: 30, period: false },
   timesheets: { code: "TIME_ATTENDANCE", domain: "people", order: 31, period: true },
   payroll: { code: "PAYROLL_OPERATIONS", domain: "people", order: 32, period: true },
+  attendance: { code: "TIME_ATTENDANCE", domain: "people", order: 33, period: true },
+  leave: { code: "TIME_ATTENDANCE", domain: "people", order: 34, period: true },
   pipeline: { code: "CRM_PIPELINE", domain: "commerce", order: 35, period: false },
   salesOrders: { code: "SALES_QUOTES_ORDERS", domain: "commerce", order: 36, period: true },
   procurement: { code: "SUPPLIERS_PURCHASES", domain: "commerce", order: 37, period: true },
@@ -33,6 +39,9 @@ export const dashboardWidgets = {
   appointments: { code: "APPOINTMENTS", domain: "health", order: 1, period: true },
   clinical: { code: "CONSULTATIONS", domain: "health", order: 2, period: true },
   patients: { code: "PATIENTS", domain: "health", order: 3, period: false },
+  laboratory: { code: "LABORATORY", domain: "health", order: 4, period: true },
+  medicalBilling: { code: "MEDICAL_BILLING", domain: "health", order: 5, period: true },
+  insurance: { code: "INSURANCE_COVERAGE", domain: "health", order: 6, period: true },
   pharmacy: { code: "BATCH_EXPIRY", domain: "health", order: 2, period: false },
   dispensing: { code: "SALES_DISPENSATION", domain: "health", order: 3, period: true },
   production: { code: "PRODUCTION_ORDERS", domain: "stock", order: 1, period: true },
@@ -105,6 +114,7 @@ export function reconcileDashboardPreferences(
 export function listDashboardWidgets(
   modules: ReadonlyArray<{ code: string; href: string }>,
   subtype: string | null,
+  sector?: string | null,
 ): DashboardWidget[] {
   const accessible = new Map(modules.map((entry) => [entry.code, entry.href]));
   return dashboardWidgetIds
@@ -114,6 +124,7 @@ export function listDashboardWidgets(
       if ((id === "mobileMoney" || id === "telco") && subtype !== "SHOP") return [];
       if (id === "tailoring" && subtype !== "TAILORING_APPAREL") return [];
       if (id === "gaming" && subtype !== "GAMING_LOUNGE") return [];
+      if (id === "retailLedger" && (sector !== RETAIL_SECTOR_CODE || !accessible.has("FINANCE_ACCOUNTING"))) return [];
       const href = accessible.get(dashboardWidgets[id].code);
       return href ? [{ id, href }] : [];
     });

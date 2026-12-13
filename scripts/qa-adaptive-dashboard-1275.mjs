@@ -5,6 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 
 const nodeRequire = createRequire(import.meta.url);
+const { Prisma } = nodeRequire("@prisma/client");
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 function load(path, aliases = {}) {
@@ -17,7 +18,8 @@ function load(path, aliases = {}) {
   return exports;
 }
 
-const registry = load("lib/dashboard/registry.ts");
+const retailConstants = { RETAIL_SECTOR_CODE: "COMMERCE_RETAIL" };
+const registry = load("lib/dashboard/registry.ts", { "@/lib/enterprise/retail/constants": retailConstants });
 const business = load("lib/enterprise/business-context.ts", {
   "@/lib/enterprise/common/errors": { EnterpriseDomainError: Error },
 });
@@ -87,6 +89,16 @@ let salesSites = ["assigned-shop"];
 let salesReads = 0;
 let financeReads = 0;
 let clinicalReads = 0;
+let laboratoryPermission = false;
+let hrCapabilities = { canRead: true, canManage: false, canApprove: true };
+let selfEmployee;
+let budgetExpenseScope;
+let cashFlowScope;
+let accountingAllowed = false;
+let ledgerReads = 0;
+const healthcareScopes = [];
+const attendanceScopes = [];
+const leaveScopes = [];
 const readScopes = [];
 const validators = {
   enterpriseTaskVisibilityWhere: ({ organizationId, userId }) => ({ organizationId, archivedAt: null, OR: [{ assignedToUserId: userId }] }),
@@ -102,25 +114,53 @@ const checkoutDb = {
     },
   },
   healthConsultation: { count: async () => { clinicalReads++; return 0; } },
+  healthLabRequest: { count: async ({ where }) => { healthcareScopes.push(where); return 3; } },
+  enterpriseAttendance: { count: async ({ where }) => { attendanceScopes.push(where); return 2; } },
+  enterpriseLeaveRequest: { count: async ({ where }) => { leaveScopes.push(where); return 4; } },
+  enterpriseBudget: { count: async () => 2 },
+  enterpriseExpense: {
+    groupBy: async ({ where }) => {
+      budgetExpenseScope = where;
+      return [
+        { currency: "CDF", _sum: { amount: 14.25 } },
+        { currency: "USD", _sum: { amount: 2.3 } },
+      ];
+    },
+  },
+  enterpriseTreasuryTransaction: {
+    groupBy: async ({ where }) => {
+      cashFlowScope = where;
+      return [
+        { currencyCode: "CDF", direction: "INBOUND", _sum: { amount: new Prisma.Decimal("129.5") } },
+        { currencyCode: "USD", direction: "OUTBOUND", _sum: { amount: new Prisma.Decimal("7.5") } },
+      ];
+    },
+  },
 };
 const application = {
   "@/lib/prisma": { prisma: checkoutDb },
   "@/lib/enterprise/business-context": business,
   "@/lib/health-appointment-access": {},
+  "@/lib/health-billing-access": {},
   "@/lib/health-consultation-access": { getHealthConsultationAccess: async () => ({ canViewSensitive: false }) },
+  "@/lib/health-insurance-access": {},
+  "@/lib/health-laboratory-access": { getHealthLaboratoryAccess: async () => ({ canViewSensitive: laboratoryPermission }) },
   "@/lib/health-patient-access": {},
   "@/lib/pharmacy-batch-access": {},
   "@/lib/pharmacy-sale-access": {},
   "@/lib/enterprise/core-v2/access": validators,
   "@/lib/enterprise/finance/overview-summary-service": { getEnterpriseFinanceOverviewSummary: async () => { financeReads++; return {}; } },
   "@/lib/enterprise/finance/operational-summary-service": {},
-  "@/lib/enterprise/finance/access": {},
+  "@/lib/enterprise/finance/access": {
+    getEnterpriseFinanceAccess: async () => ({ canSeeAll: false }),
+    enterpriseBudgetVisibilityWhere: ({ organizationId, userId }) => ({ organizationId, archivedAt: null, createdByUserId: userId }),
+  },
   "@/lib/enterprise/procurement/access": {},
-  "@/lib/enterprise/hr-payroll/read-scope": {},
-  "@/lib/enterprise/hr-payroll/self-service": {},
+  "@/lib/enterprise/hr-payroll/read-scope": load("lib/enterprise/hr-payroll/read-scope.ts"),
+  "@/lib/enterprise/hr-payroll/self-service": { getActiveEnterpriseSelfEmployee: async () => selfEmployee },
   "@/lib/enterprise/accounting/statements-service": {},
   "@/lib/enterprise/gaming/analytics": {},
-  "@/lib/enterprise/retail/constants": { RETAIL_SECTOR_CODE: "COMMERCE_RETAIL" },
+  "@/lib/enterprise/retail/constants": retailConstants,
   "@/lib/enterprise/retail/commercial-guardrails": {
     getRetailMetricsByCurrency: async (organizationId, from, to, code, scope) => {
       salesReads++;
@@ -132,12 +172,24 @@ const application = {
     },
   },
   "@/lib/enterprise/retail/mobile-money-dashboard-read": {},
+  "@/lib/enterprise/retail/site-financial-report": {
+    retailPostedSiteLedger: async (organizationId, from, to, sites, historical) => {
+      ledgerReads++;
+      assert.deepEqual([organizationId, sites, historical], ["retail-org", [], true]);
+      return { bySite: [], unallocated: [
+        { currencyCode: "USD", salesRevenue: "12.50", costOfSales: "7.00", grossMargin: "5.50" },
+        { currencyCode: "USD", salesRevenue: "-2.50", costOfSales: "-1.00", grossMargin: "-1.50" },
+        { currencyCode: "CDF", salesRevenue: "5000.00", costOfSales: "3000.00", grossMargin: "2000.00" },
+      ] };
+    },
+  },
   "@/lib/enterprise/retail/site-access": {
     retailPosDashboardSiteScope: async () => ({ isolationEnabled: true, salesSiteIds: salesSites }),
     retailFinanceReadSiteScope: async () => salesSites,
   },
   "@/lib/enterprise/module-access": {
-    resolveEnterpriseModuleAccess: async ({ moduleCode }) => ({ allowed: permitted, definition: { routePath: `/enterprise-modules/${moduleCode}` } }),
+    resolveEnterpriseModuleAccess: async ({ moduleCode }) => ({ allowed: permitted && (moduleCode !== "FINANCE_ACCOUNTING" || accountingAllowed), definition: { routePath: `/enterprise-modules/${moduleCode}` } }),
+    resolveEnterpriseModuleCapabilities: async () => hrCapabilities,
   },
   "@/lib/enterprise/business-subtype-selection": { getBusinessSubtypeSelection: async () => ({ sectorCode: "COMMERCE_RETAIL", businessSubtypeCode: "SHOP" }) },
   "./registry": registry,
@@ -161,12 +213,92 @@ const pos = await metrics.getDashboardMetrics("pos", { ...context, filters: { ..
 assert.equal(pos.state, "ready");
 assert.deepEqual(pos.metrics.find(({ key }) => key === "averageBasket"), { key: "averageBasket", value: "4.75", currency: "USD", previous: undefined });
 assert.equal(salesReads, 1);
+const cashFlows = await metrics.getDashboardMetrics("cashFlows", context);
+assert.deepEqual(cashFlows.metrics.map(({ key, value, currency }) => [key, value, currency]), [
+  ["confirmedInbound", "129.5", "CDF"], ["confirmedOutbound", "7.5", "USD"],
+]);
+assert.deepEqual(cashFlowScope.financialAccount.siteId.in, ["assigned-shop"]);
+assert.equal(cashFlowScope.fundingOperationId, null);
+assert.equal(cashFlowScope.transferId, null);
+assert.equal(cashFlowScope.payment.paymentType.not, "TRANSFER");
+assert.equal((await metrics.getDashboardMetrics("retailLedger", context)).state, "forbidden");
+accountingAllowed = true;
+assert.equal((await metrics.getDashboardMetrics("retailLedger", context)).state, "forbidden");
+assert.equal(ledgerReads, 0);
+salesSites = null;
+const ledger = await metrics.getDashboardMetrics("retailLedger", context);
+assert.deepEqual(ledger.metrics.filter(({ key }) => key === "postedRetailMargin").map(({ value, currency }) => [value, currency]), [["2000", "CDF"], ["4", "USD"]]);
 salesSites = [];
 assert.equal((await metrics.getDashboardMetrics("pos", context)).state, "forbidden");
 assert.equal((await metrics.getDashboardMetrics("finance", context)).state, "forbidden");
+assert.equal((await metrics.getDashboardMetrics("cashFlows", context)).state, "forbidden");
 assert.equal(financeReads, 0);
 assert.equal((await metrics.getDashboardMetrics("clinical", { ...context, sector: "HEALTH_CARE" })).state, "forbidden");
 assert.equal(clinicalReads, 0);
+assert.equal((await metrics.getDashboardMetrics("budgets", context)).state, "forbidden");
+assert.equal(budgetExpenseScope, undefined);
+const budgets = await metrics.getDashboardMetrics("budgets", { ...context, sector: "HEALTH_CARE" });
+assert.deepEqual(budgets.metrics.map(({ value, currency }) => [value, currency]), [[2, undefined], ["14.25", "CDF"], ["2.30", "USD"]]);
+assert.equal(budgetExpenseScope.budgetLine.budget.createdByUserId, "current-actor");
+assert.equal(budgetExpenseScope.budgetLine.budget.organizationId, "retail-org");
+assert.equal(budgetExpenseScope.status, "APPROVED");
+assert.equal(budgetExpenseScope.expenseDate.gte.toISOString(), "2026-03-08T00:00:00.000Z");
+assert.equal((await metrics.getDashboardMetrics("attendance", context)).state, "forbidden");
+assert.equal(attendanceScopes.length, 0);
+selfEmployee = { id: "my-employee" };
+assert.equal((await metrics.getDashboardMetrics("attendance", context)).state, "ready");
+assert.equal((await metrics.getDashboardMetrics("leave", context)).state, "ready");
+assert.ok(attendanceScopes.every((where) => where.organizationId === "retail-org" && where.employeeId.in[0] === "my-employee"));
+assert.ok(leaveScopes.every((where) => where.organizationId === "retail-org" && where.OR.some((rule) => rule.approverUserId === "current-actor")));
+hrCapabilities = { canRead: true, canManage: false, canApprove: false };
+await metrics.getDashboardMetrics("leave", context);
+assert.deepEqual(leaveScopes.at(-1).OR, [{ employeeId: "my-employee" }]);
+assert.equal((await metrics.getDashboardMetrics("laboratory", { ...context, sector: "HEALTH_CARE" })).state, "forbidden");
+assert.equal(healthcareScopes.length, 0);
+laboratoryPermission = true;
+assert.equal((await metrics.getDashboardMetrics("laboratory", { ...context, sector: "HEALTH_CARE" })).state, "ready");
+assert.ok(healthcareScopes.every((where) => where.organizationId === "retail-org"
+  && where.OR.some((rule) => rule.assignedLabStaffId === "current-actor") && where.OR.some((rule) => rule.requestedById === "current-actor")));
+
+let collaborationAllowed = false;
+let groupReads = 0;
+const collaborationReads = [];
+const agenda = load("lib/dashboard/agenda.ts", {
+  "@/lib/billing/entitlements": { canUseFeature: async () => ({ allowed: collaborationAllowed }) },
+  "@/lib/collaboration": {
+    collaborationGroupScopeWhere: () => ({ OR: [{ organizationId: "current-org" }] }),
+    canAccessGroupInSessionWithSubscription: async (group) => group.id !== "revoked",
+  },
+  "@/lib/enterprise/core-v2/access": {},
+  "@/lib/notification-targets": { collaboratorsNotificationTarget: (id) => `/collaborators?groupId=${id}` },
+  "@/lib/organizations": { getActiveOrganizationId: (session) => session.activeOrganizationId ?? null },
+  "@/lib/prisma": { prisma: {
+    collaborationGroup: {
+      findMany: async ({ where, take }) => {
+        groupReads++;
+        assert.equal(where.organizationId, "current-org");
+        assert.deepEqual(where.members, { some: { userId: "current-actor", status: "ACTIVE" } });
+        assert.equal(take, 10);
+        return [{ id: "allowed", name: "Team" }, { id: "revoked", name: "Hidden" }];
+      },
+    },
+    collaborationGroupMessage: {
+      groupBy: async ({ where }) => {
+        collaborationReads.push(where);
+        return [{ groupId: "allowed", _count: { _all: where.mentions ? 1 : 2 } }];
+      },
+    },
+  } },
+  "@/lib/standard-collaboration": { directConversationDisplayName: (group) => group },
+});
+const groupSession = { userId: "current-actor", activeOrganizationId: "current-org" };
+assert.equal(await agenda.getDashboardConversations(groupSession), undefined);
+assert.equal(groupReads, 0);
+collaborationAllowed = true;
+assert.deepEqual((await agenda.getDashboardConversations(groupSession)).map(({ title, href, unread, mentions }) => ({ title, href, unread, mentions })), [
+  { title: "Team", href: "/collaborators?groupId=allowed", unread: 2, mentions: 1 },
+]);
+assert.ok(collaborationReads.every((where) => where.groupId.in.length === 1 && where.groupId.in[0] === "allowed"));
 
 const actions = load("lib/dashboard/actions.ts", {
   "@/lib/enterprise/core-v2/access": validators,
@@ -189,4 +321,4 @@ assert.match(accountRoute, /export async function GET[\s\S]*return readDashboard
 assert.match(accountRoute, /get\("view"\) === "dashboard"[\s\S]*return saveDashboardLayout\(req\)/);
 assert.doesNotMatch(dashboardSurface, /\/api\/dashboard\//);
 
-console.log("PASS dashboard composition, inline sections, route reuse, preferences, timezone filters, access scopes, exact queue total and locale parity");
+console.log("PASS dashboard composition, route reuse, preferences, timezone, Retail, HR, clinical and collaboration scopes, budget and cash-flow currencies, exact queue total and locale parity");

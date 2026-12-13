@@ -15,6 +15,7 @@ import { getPersonalWorkspaceSummary, type PersonalWorkspaceSummary } from "@/li
 import { getSession, requireUser } from "@/lib/auth";
 import { calendarOwnedOrAcceptedWhere } from "@/lib/calendar-participation";
 import { getDashboardActions } from "@/lib/dashboard/actions";
+import { getDashboardConversations, getDashboardMeetings } from "@/lib/dashboard/agenda";
 import { getDashboardComposition, resolveDashboardContext } from "@/lib/dashboard/context";
 import { getDashboardCopy } from "@/lib/dashboard/i18n";
 import { getDashboardPreferences } from "@/lib/dashboard/preferences";
@@ -124,35 +125,65 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
   );
 }
 
-async function AgendaSections({ workspace, session, user, timezone }: {
-  workspace: PersonalWorkspaceSummary; session: SessionPayload; user: DashboardUser; timezone: string;
+async function AgendaSections({ workspace, session, user, timezone, hasMeetings }: {
+  workspace: PersonalWorkspaceSummary; session: SessionPayload; user: DashboardUser; timezone: string; hasMeetings: boolean;
 }) {
   const copy = getExperienceCopy(user.locale).dashboard;
   const dashboard = getDashboardCopy(user.locale);
-  const calendar = canAccessInternalCalendar(user, session) && Boolean(workspace.context.organizationId)
+  const now = new Date();
+  const organizationId = workspace.context.organizationId;
+  const calendar = canAccessInternalCalendar(user, session) && Boolean(organizationId)
     ? await getCalendarContext(user, session) : null;
   const allowed = calendar && (await canUseInternalCalendarFeature(calendar)).allowed && (calendar.dtscInternal || Boolean(calendar.organizationMember));
-  const events = allowed && calendar ? await prisma.internalCalendarEvent.findMany({
-    where: { ...calendarOwnedOrAcceptedWhere(calendar), endDateTime: { gte: new Date() } },
-    select: { id: true, title: true, startDateTime: true },
-    orderBy: [{ startDateTime: "asc" }, { id: "asc" }],
-    take: 5,
-  }).catch(() => null) : [];
+  const [events, meetings, conversations] = await Promise.all([
+    allowed && calendar ? prisma.internalCalendarEvent.findMany({
+      where: { ...calendarOwnedOrAcceptedWhere(calendar), endDateTime: { gte: now } },
+      select: { id: true, title: true, startDateTime: true },
+      orderBy: [{ startDateTime: "asc" }, { id: "asc" }],
+      take: 5,
+    }).catch(() => null) : [],
+    hasMeetings && organizationId ? getDashboardMeetings(session, organizationId, now).catch(() => null) : [],
+    getDashboardConversations(session).catch(() => null),
+  ]);
+  const upcoming = [
+    ...(events ?? []).map((event) => ({ ...event, at: event.startDateTime, href: calendarNotificationTarget(event.id) })),
+    ...(meetings ?? []).map((meeting) => ({ ...meeting, at: meeting.startAt })),
+  ].sort((left, right) => left.at.getTime() - right.at.getTime()).slice(0, 5);
   const date = (iso: Date) => iso.toLocaleString(getIntlLocale(user.locale), { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
 
   return (
     <ModuleSection presentation="inline" title={dashboard.agenda}>
       <div data-responsive-actions className="mb-3 flex min-w-0 flex-wrap gap-2">
         {allowed ? <Button asChild variant="outline" className="min-h-11"><Link href="/calendar"><CalendarDays aria-hidden="true" className="size-4" />{dashboard.calendar}</Link></Button> : null}
-        <Button asChild variant="outline" className="min-h-11"><Link href="/collaborators"><Users aria-hidden="true" className="size-4" />{dashboard.collaboration}</Link></Button>
+        {conversations !== undefined ? <Button asChild variant="outline" className="min-h-11"><Link href="/collaborators"><Users aria-hidden="true" className="size-4" />{dashboard.collaboration}</Link></Button> : null}
       </div>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
-        {allowed ? (events?.length ? <BusinessList ariaLabel={dashboard.agenda}>
-          {events.map((event) => <BusinessListItem key={event.id} title={event.title} meta={date(event.startDateTime)} actions={<Button asChild variant="ghost" className="min-h-11"><Link href={calendarNotificationTarget(event.id)}>{copy.open}</Link></Button>} />)}
-        </BusinessList> : <EmptyState compact title={events ? dashboard.noEvents : dashboard.unavailable} />) : null}
-        {workspace.recentActivity.length ? <BusinessList ariaLabel={copy.recentActivity}>
-          {workspace.recentActivity.slice(0, 6).map((event) => <BusinessListItem key={event.id} title={event.title} meta={date(new Date(event.occurredAt))} actions={<Button asChild variant="ghost" className="min-h-11"><Link href={event.href}>{copy.open}</Link></Button>} />)}
-        </BusinessList> : <EmptyState compact title={copy.noRecentActivity} />}
+        {allowed || hasMeetings ? <div className="min-w-0">
+          <h3 className="mb-2 text-sm font-semibold text-dtsc-ink">{dashboard.upcomingEvents}</h3>
+          {upcoming.length ? <BusinessList ariaLabel={dashboard.upcomingEvents}>
+            {upcoming.map((event) => <BusinessListItem key={event.href} title={event.title} meta={date(event.at)}
+              actions={<Button asChild variant="ghost" className="min-h-11"><Link href={event.href}>{copy.open}</Link></Button>} />)}
+          </BusinessList> : null}
+          {events === null || meetings === null ? <p role="status" className="text-sm text-dtsc-muted">{dashboard.unavailable}</p>
+            : !upcoming.length ? <EmptyState compact title={dashboard.noEvents} /> : null}
+        </div> : null}
+        {conversations !== undefined ? <div className="min-w-0">
+          <h3 className="mb-2 text-sm font-semibold text-dtsc-ink">{dashboard.recentConversations}</h3>
+          {conversations?.length ? <BusinessList ariaLabel={dashboard.recentConversations}>
+            {conversations.map((group) => <BusinessListItem key={group.id} title={group.title} meta={date(group.activityAt)}
+              status={<div className="flex min-w-0 flex-wrap gap-1">
+                {group.unread ? <StatusBadge tone="info">{fillExperienceTemplate(dashboard.unreadMessages, { count: group.unread })}</StatusBadge> : null}
+                {group.mentions ? <StatusBadge tone="warning">{fillExperienceTemplate(dashboard.unreadMentions, { count: group.mentions })}</StatusBadge> : null}
+              </div>}
+              actions={<Button asChild variant="ghost" className="min-h-11"><Link href={group.href}>{copy.open}</Link></Button>} />)}
+          </BusinessList> : <EmptyState compact title={conversations ? dashboard.noRecentConversations : dashboard.unavailable} />}
+        </div> : null}
+        <div className="min-w-0">
+          <h3 className="mb-2 text-sm font-semibold text-dtsc-ink">{copy.recentActivity}</h3>
+          {workspace.recentActivity.length ? <BusinessList ariaLabel={copy.recentActivity}>
+            {workspace.recentActivity.slice(0, 6).map((event) => <BusinessListItem key={event.id} title={event.title} meta={date(new Date(event.occurredAt))} actions={<Button asChild variant="ghost" className="min-h-11"><Link href={event.href}>{copy.open}</Link></Button>} />)}
+          </BusinessList> : <EmptyState compact title={copy.noRecentActivity} />}
+        </div>
       </div>
     </ModuleSection>
   );
@@ -236,7 +267,7 @@ export default async function DashboardPage() {
         </section> : null}
         <AdaptiveDashboard key={`${context.scope}:${initial.revision}`} scope={context.scope} locale={user.locale} timezone={timezone} widgets={composition.widgets} modules={modules} sites={composition.sites} departments={composition.departments} initial={initial} warning={!stored}
           actions={<Suspense fallback={fallback}><ActionSections workspace={workspace} session={session} locale={user.locale} modules={moduleCodes} timezone={timezone} organizationId={context.client ? organization?.id || null : null} /></Suspense>}
-          agenda={<Suspense fallback={fallback}><AgendaSections workspace={workspace} session={session} user={user} timezone={timezone} /></Suspense>}
+          agenda={<Suspense fallback={fallback}><AgendaSections workspace={workspace} session={session} user={user} timezone={timezone} hasMeetings={moduleCodes.includes("MEETINGS")} /></Suspense>}
           account={<AccountSections workspace={workspace} locale={user.locale} timezone={timezone} />}
         />
       </ModuleWorkspace>

@@ -41,6 +41,7 @@ test("authenticated retail dashboard fits desktop and mobile and persists a keyb
     if (width === 390 || width === 1440) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: info.outputPath(`1275-retail-${width}.png`), animations: "disabled" });
+      await pos.screenshot({ path: info.outputPath(`1275-retail-pos-${width}.png`), animations: "disabled" });
     }
   }
 
@@ -62,4 +63,23 @@ test("authenticated retail dashboard fits desktop and mobile and persists a keyb
   await dialog.getByRole("button", { name: /^(enregistrer|save)$/i }).click();
   await expect(dialog).toBeHidden();
   await expect(pos).toHaveCount(1);
+
+  const switchContext = (organizationId) => browserRequest.post(`${baseURL}/api/account/context`, {
+    data: { organizationId },
+    headers: { origin: baseURL, referer: `${baseURL}/dashboard` },
+  });
+  const personal = await switchContext(null);
+  expect(personal.ok(), `Personal context switch status ${personal.status()}`).toBeTruthy();
+  expect((await browserRequest.get(widgetPath)).status(), "Retail projection is forbidden from the personal context").toBe(403);
+  await page.goto(`${baseURL}/dashboard`);
+  await expect(customize).toBeVisible();
+  await expect(page.locator("[data-dashboard-widget]")).toHaveCount(0);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 920 });
+    await page.screenshot({ path: info.outputPath(`1275-personal-${width}.png`), animations: "disabled" });
+  }
+  const enterprise = await switchContext(E2E_ORGANIZATION_ID);
+  expect(enterprise.ok(), `Retail context switch status ${enterprise.status()}`).toBeTruthy();
+  await page.goto(`${baseURL}/dashboard`);
+  await expect(pos).toBeVisible();
 });
