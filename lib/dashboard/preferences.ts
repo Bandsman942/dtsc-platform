@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { dashboardPeriods, dashboardWidgetIds, dashboardZones, defaultDashboardPreferences } from "./registry";
+import { dashboardDefaultsForScope, dashboardPeriods, dashboardWidgetIds, dashboardZones } from "./registry";
 
 export const dashboardPreferencesSchema = z.object({
   version: z.literal(1),
@@ -23,7 +23,7 @@ export async function getDashboardPreferences(userId: string, scope: string) {
   });
   const parsed = dashboardPreferencesSchema.safeParse(value?.layout);
   return {
-    layout: parsed.success ? parsed.data : defaultDashboardPreferences,
+    layout: parsed.success ? parsed.data : dashboardDefaultsForScope(scope),
     revision: value?.revision ?? 0,
   };
 }

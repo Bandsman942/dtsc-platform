@@ -19,7 +19,7 @@ import { getDashboardConversations, getDashboardMeetings } from "@/lib/dashboard
 import { getDashboardComposition, resolveDashboardContext } from "@/lib/dashboard/context";
 import { getDashboardCopy } from "@/lib/dashboard/i18n";
 import { getDashboardPreferences } from "@/lib/dashboard/preferences";
-import { defaultDashboardPreferences, reconcileDashboardPreferences } from "@/lib/dashboard/registry";
+import { dashboardDefaultsForScope, reconcileDashboardPreferences } from "@/lib/dashboard/registry";
 import { getSupportUrl } from "@/lib/domains";
 import { getBusinessSubtypeForSector } from "@/lib/enterprise/business-subtype-registry";
 import { organizationLogoProxyUrl } from "@/lib/enterprise/organization-logo-storage";
@@ -98,11 +98,12 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
 }) {
   const copy = getExperienceCopy(locale).dashboard;
   const dashboard = getDashboardCopy(locale);
+  const now = new Date();
   const business = organizationId
-    ? await getDashboardActions(session, organizationId, modules, readDashboardActionPage(search)).catch(() => undefined) : null;
+    ? await getDashboardActions(session, organizationId, modules, readDashboardActionPage(search), now).catch(() => undefined) : null;
   const actionLabels = {
     task: dashboard.tasks, request: dashboard.requests, approval: dashboard.approvals,
-    invoice: dashboard.invoice, payment: dashboard.payment, cash: dashboard.cashToClose,
+    meeting: dashboard.actionMeetings, invoice: dashboard.invoice, payment: dashboard.payment, cash: dashboard.cashToClose,
   };
   const actionHref = (kind?: DashboardActionKind, page = 1) => {
     if (!kind) return "/dashboard#dashboard-actions";
@@ -111,7 +112,6 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
   const related = new Set(business?.items.map((action) => action.href));
   const personal = workspace.actions.filter((action) => !related.has(action.href));
   const date = (iso: string) => new Date(iso).toLocaleString(getIntlLocale(locale), { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
-  const now = new Date();
   const today = formatEnterpriseBusinessDate(now, timezone);
   return (
     <ModuleSection id="dashboard-actions" presentation="inline" title={copy.expectedActions}>
@@ -129,16 +129,16 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
           {business.items.length ? <BusinessList ariaLabel={dashboard.businessActions}>
             {business.items.map((item) => {
               const dueDate = item.dueAt ? new Date(item.dueAt) : null;
-              const overdue = dueDate && dueDate < now;
+              const overdue = item.kind !== "meeting" && dueDate && dueDate < now;
               const dueToday = dueDate && formatEnterpriseBusinessDate(dueDate, timezone) === today;
               return <BusinessListItem key={item.href} title={item.title || actionLabels[item.kind]} meta={item.dueAt ? date(item.dueAt) : undefined}
                 status={<div className="flex min-w-0 flex-wrap gap-1">
                   {item.priority === "CRITICAL" ? <StatusBadge tone="danger">{dashboard.urgentAction}</StatusBadge> : null}
                   {item.priority === "HIGH" ? <StatusBadge tone="warning">{dashboard.importantAction}</StatusBadge> : null}
                   {item.kind === "invoice" || item.kind === "payment" || item.kind === "cash" ? <StatusBadge tone="info">{actionLabels[item.kind]}</StatusBadge> : null}
-                  <StatusBadge tone={overdue ? "danger" : dueToday ? "info" : "neutral"}>{overdue ? dashboard.overdue : dueToday ? dashboard.today : dueDate ? dashboard.upcoming : dashboard.pending}</StatusBadge>
+                  <StatusBadge tone={overdue ? "danger" : dueToday ? "info" : "neutral"}>{item.inProgress ? dashboard.meetingInProgress : overdue ? dashboard.overdue : dueToday ? dashboard.today : dueDate ? dashboard.upcoming : dashboard.pending}</StatusBadge>
                 </div>}
-                actions={<Button asChild variant="ghost" className="min-h-11"><Link href={item.href}>{copy.process}</Link></Button>} />;
+                actions={<Button asChild variant="ghost" className="min-h-11"><Link href={item.href}>{item.kind === "meeting" ? copy.open : copy.process}</Link></Button>} />;
             })}
           </BusinessList> : <EmptyState compact title={copy.noPriorityAction} />}
           {business.selectedKind && (business.page > 1 || business.pageCount > 1) ? <nav data-responsive-actions aria-label={dashboard.actionPagination} className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
@@ -248,7 +248,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const subtype = organization?.sectorCode && composition.subtype ? getBusinessSubtypeForSector(organization.sectorCode, composition.subtype) : null;
   const businessRole = context.membership?.positionTitle || (context.membership?.role ? formatEnumLabelForLocale(context.membership.role, user.locale) : null);
   const date = new Date().toLocaleDateString(getIntlLocale(user.locale), { timeZone: timezone, dateStyle: "full" });
-  const heading = organization?.name || copy.title;
+  const heading = organization?.name || (context.scope === "community" ? dashboard.community : copy.title);
   const identity = organization
     ? [businessRole, sector && (language === "en" ? sector.labelEn : sector.labelFr), subtype && (language === "en" ? subtype.labelEn : subtype.labelFr), date].filter(Boolean).join(" · ")
     : date;
@@ -259,7 +259,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const initial = {
     revision: stored?.revision ?? 0,
     layout: reconcileDashboardPreferences(
-      stored?.layout ?? defaultDashboardPreferences,
+      stored?.layout ?? dashboardDefaultsForScope(context.scope),
       composition.widgets.map((widget) => widget.id),
       composition.applications.map((entry) => entry.code),
       composition.sites.map((site) => site.id),

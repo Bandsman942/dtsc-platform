@@ -28,6 +28,13 @@ const { resolveDashboardPeriod, dashboardFiltersSchema } = load("lib/dashboard/p
   "./registry": registry,
 });
 const { listDashboardWidgets, defaultDashboardPreferences, reconcileDashboardPreferences } = registry;
+assert.equal(registry.dashboardDefaultsForScope("community").zones[0], "agenda");
+assert.deepEqual(registry.dashboardDefaultsForScope("personal"), defaultDashboardPreferences);
+assert.equal(registry.dashboardWidgetPriority("laboratory", "LAB_TECHNICIAN", "MEMBER"), 1);
+assert.equal(registry.dashboardWidgetPriority("treasury", "LAB_TECHNICIAN", "MEMBER"), 0);
+assert.equal(registry.dashboardWidgetPriority("tasks", "COO", "ADMIN"), 1);
+assert.equal(registry.dashboardWidgetPriority("income", null, "MEMBER"), 0);
+assert.equal(registry.dashboardWidgetPriority("income", "FINANCE_MANAGER", "MEMBER"), 1);
 const modules = [
   { code: "TASKS_OPERATIONS", href: "/tasks" },
   { code: "RETAIL_POS", href: "/pos" },
@@ -122,6 +129,10 @@ const validators = {
   enterpriseTaskVisibilityWhere: ({ organizationId, userId }) => ({ organizationId, archivedAt: null, OR: [{ assignedToUserId: userId }] }),
   getEnterpriseCoreV2Access: async () => ({ canSeeAll: false }),
 };
+let turnoverConfigured = true;
+let costConfigured = true;
+const reconciliationScopes = [];
+const closeScopes = [];
 const checkoutDb = {
   $transaction: async (fn) => fn(checkoutDb),
   enterpriseSite: { findFirst: async ({ where }) => where.organizationId === "retail-org" && where.id === "assigned-shop" ? { id: where.id } : null },
@@ -140,6 +151,13 @@ const checkoutDb = {
   healthQualityCorrectiveAction: { count: async ({ where }) => { incidentScopes.push(where.incident); return 2; } },
   enterpriseAttendance: { count: async ({ where }) => { attendanceScopes.push(where); return 2; } },
   enterpriseLeaveRequest: { count: async ({ where }) => { leaveScopes.push(where); return 4; } },
+  enterpriseFinanceConfiguration: { findUnique: async () => ({ functionalCurrencyCode: "CDF" }) },
+  enterpriseReconciliationSession: {
+    count: async ({ where }) => { reconciliationScopes.push(where); return 2; },
+  },
+  enterpriseFinancialClose: {
+    count: async ({ where }) => { closeScopes.push(where); return 3; },
+  },
   enterpriseBudget: {
     count: async () => 2,
     findMany: async ({ where, take }) => {
@@ -246,7 +264,24 @@ const application = {
   "@/lib/enterprise/procurement/access": {},
   "@/lib/enterprise/hr-payroll/read-scope": load("lib/enterprise/hr-payroll/read-scope.ts"),
   "@/lib/enterprise/hr-payroll/self-service": { getActiveEnterpriseSelfEmployee: async () => selfEmployee },
-  "@/lib/enterprise/accounting/statements-service": {},
+  "@/lib/enterprise/accounting/statements-service": {
+    incomeStatement: async (organizationId, from, to) => {
+      assert.equal(organizationId, "retail-org");
+      assert.ok(from <= to);
+      const decimal = (value) => new Prisma.Decimal(value);
+      return {
+        revenue: decimal("105.35"), expenses: decimal("44.95"), result: decimal("60.40"),
+        revenueRows: [
+          { accountType: "REVENUE", accountSubtype: turnoverConfigured ? "REVENUE" : null, statementAmount: decimal("100.10") },
+          { accountType: "OTHER_INCOME", accountSubtype: "REVENUE", statementAmount: decimal("5.25") },
+        ],
+        expenseRows: [
+          { accountSubtype: costConfigured ? "COST_OF_SALES" : null, statementAmount: decimal("38.72") },
+          { accountSubtype: "OPERATING_EXPENSE", statementAmount: decimal("6.23") },
+        ],
+      };
+    },
+  },
   "@/lib/enterprise/gaming/analytics": {},
   "@/lib/enterprise/inventory/availability-analytics": {
     countInventoryItemsAtMinimum: async (_db, organizationId, sites) => {
@@ -369,6 +404,31 @@ assert.deepEqual(cashFlowScope.financialAccount.siteId.in, ["assigned-shop"]);
 assert.equal(cashFlowScope.fundingOperationId, null);
 assert.equal(cashFlowScope.transferId, null);
 assert.equal(cashFlowScope.payment.paymentType.not, "TRANSFER");
+const reconciliations = await metrics.getDashboardMetrics("reconciliations", context);
+assert.deepEqual(reconciliations.metrics.map(({ value }) => value), [2, 2, 2]);
+assert.ok(reconciliationScopes.every((where) => where.organizationId === "retail-org" && where.financialAccount.siteId.in[0] === "assigned-shop"));
+const completedReconciliationScope = reconciliationScopes.find((where) => where.status === "COMPLETED");
+assert.ok(completedReconciliationScope.completedAt.gte < completedReconciliationScope.completedAt.lt);
+const comparedReconciliations = await metrics.getDashboardMetrics("reconciliations", { ...context, filters: { period: "today", compare: "1" } });
+assert.deepEqual(comparedReconciliations.metrics.map(({ previous }) => previous), [undefined, undefined, 2]);
+assert.equal((await metrics.getDashboardMetrics("financialClose", context)).state, "forbidden");
+assert.equal(closeScopes.length, 0);
+const financialScope = { ...context, sector: "HEALTH_CARE" };
+assert.deepEqual((await metrics.getDashboardMetrics("financialClose", financialScope)).metrics.map(({ value }) => value), [3, 3, 3]);
+assert.ok(closeScopes.every((where) => where.organizationId === "retail-org"));
+const completedCloseScope = closeScopes.find((where) => where.status === "CLOSED");
+assert.ok(completedCloseScope.closedAt.gte < completedCloseScope.closedAt.lt);
+const comparedCloses = await metrics.getDashboardMetrics("financialClose", { ...financialScope, filters: { period: "today", compare: "1" } });
+assert.deepEqual(comparedCloses.metrics.map(({ previous }) => previous), [undefined, undefined, 3]);
+const income = await metrics.getDashboardMetrics("income", financialScope);
+assert.deepEqual(income.metrics.map(({ key, value, currency }) => [key, value, currency]), [
+  ["ledgerRevenue", "105.35", "CDF"], ["ledgerExpenses", "44.95", "CDF"], ["ledgerResult", "60.4", "CDF"],
+  ["ledgerTurnover", "100.1", "CDF"], ["ledgerCostOfSales", "38.72", "CDF"], ["ledgerGrossMargin", "61.38", "CDF"],
+]);
+turnoverConfigured = false;
+costConfigured = false;
+assert.deepEqual((await metrics.getDashboardMetrics("income", financialScope)).metrics.map(({ key }) => key),
+  ["ledgerRevenue", "ledgerExpenses", "ledgerResult"]);
 assert.deepEqual((await metrics.getDashboardMetrics("stock", context)).metrics.map(({ value }) => value), [2, 3]);
 assert.equal(inventorySummaryReads, 1);
 assert.equal((await metrics.getDashboardMetrics("stock", { ...context, filters: { ...context.filters, warehouse: "other-warehouse" } })).state, "forbidden");
@@ -446,6 +506,7 @@ let groupReads = 0;
 const collaborationReads = [];
 const coordinationLinks = load("lib/standard-work-coordination/deep-links.ts");
 const agenda = load("lib/dashboard/agenda.ts", {
+  "@/lib/collaboration-direct-identity": { CONTACT_DIRECT_CONTEXT: "CONTACT_GLOBAL" },
   "@/lib/billing/entitlements": { canUseFeature: async () => ({ allowed: collaborationAllowed }) },
   "@/lib/collaboration": {
     collaborationGroupScopeWhere: () => ({ OR: [{ organizationId: "current-org" }] }),
@@ -472,7 +533,12 @@ const agenda = load("lib/dashboard/agenda.ts", {
     collaborationGroup: {
       findMany: async ({ where, take }) => {
         groupReads++;
-        assert.equal(where.organizationId, "current-org");
+        if (where.contextType) {
+          assert.equal(where.organizationId, null);
+          assert.deepEqual(where.contextType.in, ["COMMUNITY", "CONTACT_GLOBAL"]);
+        } else {
+          assert.equal(where.organizationId, "current-org");
+        }
         assert.deepEqual(where.members, { some: { userId: "current-actor", status: "ACTIVE" } });
         assert.equal(take, 10);
         return [{ id: "allowed", name: "Team" }, { id: "revoked", name: "Hidden" }];
@@ -503,11 +569,17 @@ collaborationAllowed = true;
 assert.deepEqual((await agenda.getDashboardConversations(groupSession)).map(({ title, href, unread, mentions, inCall }) => ({ title, href, unread, mentions, inCall })), [
   { title: "Team", href: "/collaborators?groupId=allowed", unread: 2, mentions: 1, inCall: true },
 ]);
+assert.equal((await agenda.getDashboardConversations({ userId: "current-actor", activeContext: "COMMUNITY" })).length, 1);
 assert.ok(collaborationReads.every((where) => where.groupId.in.length === 1 && where.groupId.in[0] === "allowed"));
 
 const actions = load("lib/dashboard/actions.ts", {
   "@/lib/enterprise/core-v2/access": {
     ...validators,
+    enterpriseMeetingVisibilityWhere: ({ organizationId, userId, canSeeAll }) => {
+      assert.equal(userId, "current-actor");
+      assert.equal(canSeeAll, false);
+      return { organizationId };
+    },
     enterpriseRequestVisibilityWhere: ({ organizationId }) => ({ organizationId }),
     enterpriseApprovalVisibilityWhere: ({ organizationId }) => ({ organizationId }),
   },
@@ -522,6 +594,15 @@ const actions = load("lib/dashboard/actions.ts", {
   "@/lib/standard-work-coordination/deep-links": coordinationLinks,
   "@/lib/prisma": { prisma: {
     ...checkoutDb,
+    enterpriseMeeting: {
+      count: async ({ where }) => {
+        assert.equal(where.organizationId, "retail-org");
+        assert.equal(where.startAt.lte.getTime() - where.endAt.gte.getTime(), 86_400_000);
+        assert.deepEqual(where.status.in, ["SCHEDULED", "IN_PROGRESS"]);
+        return 1;
+      },
+      findMany: async ({ where }) => [{ id: "active-meeting", title: "Meeting", startAt: where.endAt.gte, status: "IN_PROGRESS" }],
+    },
     enterpriseRequest: { count: async () => 1, findMany: async () => [{ id: "request-42", title: "Request", dueAt: null }] },
     enterpriseApproval: { count: async () => 1, findMany: async () => [{ id: "approval-42" }] },
     enterpriseCashSession: {
@@ -564,6 +645,10 @@ assert.deepEqual(coordinationQueue.items.map(({ href }) => href), [
   "/enterprise-modules/INTERNAL_REQUESTS?request=request-42",
   "/enterprise-modules/VALIDATIONS?approval=approval-42",
 ]);
+const imminent = await actions.getDashboardActions(context.session, "retail-org", ["MEETINGS"], { page: 1 }, context.now);
+assert.equal(imminent.total, 1);
+assert.equal(imminent.items[0].inProgress, true);
+assert.equal(imminent.items[0].href, "/enterprise-modules/MEETINGS?meeting=active-meeting");
 const financeModules = ["FINANCE_RECEIVABLES", "FINANCE_PAYMENTS"];
 const blockedFinance = await actions.getDashboardActions(context.session, "retail-org", financeModules, { page: 1 });
 assert.deepEqual(blockedFinance.kinds, []);

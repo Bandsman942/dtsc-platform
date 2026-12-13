@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
@@ -128,4 +129,79 @@ test("authenticated retail dashboard fits desktop and mobile and persists a keyb
   await taskLink.click();
   await expect(page.getByRole("dialog", { name: "QA1275 dashboard task 14" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("1275-retail-task-deep-link-1440.png"), animations: "disabled" });
+});
+
+test("financial dashboard shows period totals from the reconciliation and close registers", async ({ page }, info) => {
+  const baseURL = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
+  const { E2E_ORGANIZATION_ID: organizationId, E2E_ADMIN_EMAIL: email, E2E_ADMIN_PASSWORD: password } = process.env;
+  expect(organizationId && email && password, "Isolated Retail fixture is required").toBeTruthy();
+  const request = page.context().request;
+  const signin = await request.post(`${baseURL}/api/auth/sign-in`, {
+    data: { email, password, organizationId, next: "/dashboard" },
+    headers: { origin: baseURL, referer: `${baseURL}/auth/sign-in` },
+  });
+  expect(signin.ok(), `Retail sign-in status ${signin.status()}`).toBeTruthy();
+
+  const prisma = new PrismaClient();
+  const fixtureCode = `QA1275-${crypto.randomUUID()}`;
+  const reconciliationIds = [];
+  let closeId;
+  const completedAt = new Date("2026-08-03T12:00:00Z");
+  const precedingDay = new Date("2026-08-02T12:00:00Z");
+  try {
+    const [account, period, owner] = await Promise.all([
+      prisma.enterpriseFinancialAccount.findUniqueOrThrow({ where: { organizationId_code: { organizationId, code: "SHOP2-E2E-CASH" } } }),
+      prisma.enterpriseFiscalPeriod.findUniqueOrThrow({ where: { organizationId_code: { organizationId, code: "2026-08-SHOP2" } } }),
+      prisma.user.findUniqueOrThrow({ where: { email: email.toLowerCase() } }),
+    ]);
+    for (const [index, date] of [completedAt, precedingDay, precedingDay].entries()) {
+      const record = await prisma.enterpriseReconciliationSession.create({ data: {
+        organizationId, financialAccountId: account.id, number: `${fixtureCode}-${index}`,
+        status: "COMPLETED", periodStart: date, periodEnd: date, completedAt: date,
+        bookBalance: 0, statementBalance: 0, reconciledDifference: 0, preparedByUserId: owner.id,
+      } });
+      reconciliationIds.push(record.id);
+    }
+    const close = await prisma.enterpriseFinancialClose.create({ data: {
+      organizationId, fiscalPeriodId: period.id, status: "BLOCKED",
+      checklistJson: {}, requestedByUserId: owner.id,
+    } });
+    closeId = close.id;
+
+    const projections = async (widget) => {
+      const params = new URLSearchParams({ scope: `organization:${organizationId}`, widget, period: "date", start: "2026-08-03", compare: "1" });
+      const response = await request.get(`${baseURL}/api/account/preferences?${params}`);
+      expect(response.ok(), `${widget} returned ${response.status()}`).toBeTruthy();
+      const body = await response.json();
+      expect(body.state).toBe("ready");
+      return body.metrics;
+    };
+
+    const reconciliation = await projections("reconciliations");
+    expect(reconciliation).toContainEqual({ key: "completedReconciliations", value: 1, previous: 2 });
+    expect(reconciliation.find(({ key }) => key === "openReconciliations")).not.toHaveProperty("previous");
+    const closes = await projections("financialClose");
+    expect(closes.find(({ key }) => key === "blockedFinancialCloses")).toMatchObject({ value: 1 });
+    expect(closes).toContainEqual({ key: "completedFinancialCloses", value: 0, previous: 0 });
+
+    await page.setViewportSize({ width: 390, height: 920 });
+    await page.goto(`${baseURL}/dashboard`);
+    await page.getByRole("combobox", { name: /période|period/i }).selectOption("date");
+    await page.locator('input[type="date"]').fill("2026-08-03");
+    const reconciliationCard = page.locator('[data-dashboard-widget="reconciliations"]');
+    const closeCard = page.locator('[data-dashboard-widget="financialClose"]');
+    await reconciliationCard.scrollIntoViewIfNeeded();
+    await expect(reconciliationCard.getByText(/rapprochements terminés|reconciliations completed/i)).toBeVisible();
+    await reconciliationCard.screenshot({ path: info.outputPath("1275-finance-reconciliations-390.png"), animations: "disabled" });
+    await closeCard.scrollIntoViewIfNeeded();
+    await expect(closeCard.getByText(/clôtures bloquées|blocked closes/i)).toBeVisible();
+    await expect(closeCard.getByRole("link")).toHaveAttribute("href", "/enterprise-modules/FINANCE_CLOSE");
+  } finally {
+    try {
+      if (closeId) await prisma.enterpriseFinancialClose.deleteMany({ where: { organizationId, id: closeId } });
+      if (reconciliationIds.length) await prisma.enterpriseReconciliationSession.deleteMany({ where: { organizationId, id: { in: reconciliationIds } } });
+    } finally {
+      await prisma.$disconnect();
+    }
+  }
 });

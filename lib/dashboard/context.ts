@@ -15,7 +15,7 @@ import { listStandardNavigationItems } from "@/lib/modules/standard-module-navig
 import { MODULE_NAVIGATION_GROUPS, getModuleNavigationGroupLabel } from "@/lib/navigation/module-navigation-groups";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
-import { dashboardWidgets, listDashboardWidgets, organizationWideRetailWidgets, type DashboardApplication, type DashboardWidgetId } from "./registry";
+import { dashboardWidgetPriority, listDashboardWidgets, organizationWideRetailWidgets, type DashboardApplication, type DashboardWidgetId } from "./registry";
 
 type DashboardContext = NonNullable<Awaited<ReturnType<typeof resolveDashboardContext>>>;
 type HealthRead = { session: SessionPayload; organizationId: string; action: "read" };
@@ -34,7 +34,10 @@ const healthVisibility: Partial<Record<DashboardWidgetId, (input: HealthRead) =>
 
 export async function resolveDashboardContext(session: SessionPayload) {
   const organizationId = getActiveOrganizationId(session);
-  if (!organizationId) return { scope: "personal", membership: null, client: false };
+  if (!organizationId) {
+    const community = session.activeContext === "COMMUNITY";
+    return { scope: community ? "community" : "personal", membership: null, client: false };
+  }
   const membership = await requireActiveOrganizationMembership(session, organizationId);
   if (!membership) return null;
   const organizationType = membership.organization.organizationType;
@@ -73,8 +76,9 @@ async function getStandardDashboardApplications(session: SessionPayload, context
 }
 
 export async function getDashboardComposition(session: SessionPayload, context: DashboardContext, locale: string | null) {
-  const organization = context.membership?.organization;
-  if (!organization || !context.client) {
+  const membership = context.membership;
+  const organization = membership?.organization;
+  if (!membership || !organization || !context.client) {
     const applications = await getStandardDashboardApplications(session, context, locale);
     return { shell: { modules: [], adminDecision: null }, applications, widgets: [], subtype: null, sites: [], departments: [], warehouses: [] };
   }
@@ -85,24 +89,27 @@ export async function getDashboardComposition(session: SessionPayload, context: 
   ]);
   const subtype = selection?.sectorCode === organization.sectorCode ? selection.businessSubtypeCode : null;
   const available = listDashboardWidgets(shell.modules, subtype, organization.sectorCode);
-  const siteLimitedRetail = organization.sectorCode === RETAIL_SECTOR_CODE
-    && available.some((widget) => organizationWideRetailWidgets.has(widget.id))
-    && await retailFinanceReadSiteScope(organization.id, session.userId, "VIEW_SALES") !== null;
-  const sectorWidgets = siteLimitedRetail ? available.filter((widget) => !organizationWideRetailWidgets.has(widget.id)) : available;
+  const isRetail = organization.sectorCode === RETAIL_SECTOR_CODE;
+  const [financeSites, posScope] = await Promise.all([
+    isRetail && available.some((widget) => organizationWideRetailWidgets.has(widget.id))
+      ? retailFinanceReadSiteScope(organization.id, session.userId, "VIEW_SALES") : null,
+    available.some((widget) => widget.id === "pos")
+      ? retailPosDashboardSiteScope(organization.id, session.userId) : null,
+  ]);
+  const canReadPos = posScope && (!posScope.isolationEnabled || posScope.salesSiteIds.length > 0);
+  const sectorWidgets = available.filter((widget) => (
+    (widget.id !== "pos" || canReadPos) && (financeSites === null || !organizationWideRetailWidgets.has(widget.id))
+  ));
   const checks = organization.sectorCode === "HEALTH_CARE" ? await Promise.all(sectorWidgets.map((widget) =>
     healthVisibility[widget.id]?.({ session, organizationId: organization.id, action: "read" }).catch(() => false) ?? true,
   )) : null;
   const widgets = checks ? sectorWidgets.filter((_, index) => checks[index]) : sectorWidgets;
-  const positionCode = context.membership?.positionCode ?? "";
-  const preferredDomain = /FINANC|COMPTAB|ACCOUNT|HR_CFO/.test(positionCode) ? "finance"
-    : /HR|HUMAN_RESOURCES|PERSONNEL/.test(positionCode) ? "people" : null;
-  if (preferredDomain) {
-    widgets.sort((left, right) => Number(dashboardWidgets[right.id].domain === preferredDomain) - Number(dashboardWidgets[left.id].domain === preferredDomain));
-  }
+  const { positionCode, role } = membership;
+  widgets.sort((left, right) => dashboardWidgetPriority(right.id, positionCode, role) - dashboardWidgetPriority(left.id, positionCode, role));
   const hasDepartmentWidgets = widgets.some((widget) => widget.id === "tasks" || widget.id === "requests" || widget.id === "meetings");
   const departmentsPromise = hasDepartmentWidgets
     ? (async () => {
-      const where = await dashboardDepartmentScope(organization.id, context.membership);
+      const where = await dashboardDepartmentScope(organization.id, membership);
       if (!where) return [];
       const departments = await prisma.enterpriseDepartment.findMany({
         where,
@@ -112,21 +119,19 @@ export async function getDashboardComposition(session: SessionPayload, context: 
       });
       return departments.map((entry) => ({ id: entry.id, name: locale === "en" ? entry.labelEn : entry.labelFr }));
     })() : [];
-  const sitesPromise = widgets.some((widget) => widget.id === "pos")
-    ? (async () => {
-      const scope = await retailPosDashboardSiteScope(organization.id, session.userId);
-      return prisma.enterpriseSite.findMany({
+  const sitesPromise = canReadPos
+    ? prisma.enterpriseSite.findMany({
         where: {
           organizationId: organization.id,
           status: "ACTIVE",
           archivedAt: null,
-          ...(scope.isolationEnabled ? { id: { in: scope.salesSiteIds } } : {}),
+          ...(posScope.isolationEnabled ? { id: { in: posScope.salesSiteIds } } : {}),
         },
         select: { id: true, name: true },
         orderBy: { name: "asc" },
         take: 100,
-      });
-    })() : [];
+      })
+    : [];
   const warehousesPromise = widgets.some((widget) => widget.id === "stock" || widget.id === "stockMovements")
     ? (async () => {
       const sites = organization.sectorCode === RETAIL_SECTOR_CODE

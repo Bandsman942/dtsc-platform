@@ -166,7 +166,12 @@ async function main() {
     data: { sectorCode: "COMMERCE_RETAIL", sector: "COMMERCE_RETAIL", status: "ACTIVE", deletedAt: null },
   });
 
-  for (const [index, moduleCode] of ["RETAIL_POS", "RETAIL_DAILY_CLOSE", "CATALOG", "SITES_WAREHOUSES", "INVENTORY_LOGISTICS", "FINANCE_ACCOUNTING", "FINANCE_INVENTORY", "FINANCE_CASH", "TASKS_OPERATIONS"].entries()) {
+  const enabledModules = [
+    "RETAIL_POS", "RETAIL_DAILY_CLOSE", "CATALOG", "SITES_WAREHOUSES", "INVENTORY_LOGISTICS",
+    "FINANCE_ACCOUNTING", "FINANCE_INVENTORY", "FINANCE_CASH", "TASKS_OPERATIONS",
+    "FINANCE_BANK", "FINANCE_RECONCILIATION", "FINANCE_CLOSE",
+  ];
+  for (const [index, moduleCode] of enabledModules.entries()) {
     await prisma.enterpriseModule.upsert({
       where: { organizationId_moduleCode: { organizationId, moduleCode } },
       update: { isEnabled: true },

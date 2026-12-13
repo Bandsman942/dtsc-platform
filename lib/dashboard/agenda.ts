@@ -1,3 +1,4 @@
+import { CONTACT_DIRECT_CONTEXT } from "@/lib/collaboration-direct-identity";
 import { canUseFeature } from "@/lib/billing/entitlements";
 import { canAccessGroupInSessionWithSubscription, collaborationGroupScopeWhere } from "@/lib/collaboration";
 import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
@@ -36,6 +37,7 @@ export async function getDashboardConversations(session: SessionPayload) {
     where: {
       ...collaborationGroupScopeWhere(session),
       organizationId,
+      ...(session.activeContext === "COMMUNITY" ? { contextType: { in: ["COMMUNITY", CONTACT_DIRECT_CONTEXT] } } : {}),
       status: "ACTIVE",
       members: { some: { userId, status: "ACTIVE" } },
     },

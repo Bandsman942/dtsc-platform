@@ -779,6 +779,14 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       await expect(dashboardLocation.locator("option")).toHaveCount(2);
       await expect(dashboardLocation.locator("option").last()).toHaveAttribute("value", secondarySite.id);
       await dashboardLocation.selectOption(secondarySite.id);
+      const customizeDashboard = page.getByRole("button", { name: /personnaliser|customize/i });
+      await customizeDashboard.click();
+      const dashboardLayout = page.getByRole("dialog", { name: /personnaliser|customize/i });
+      await dashboardLayout.getByRole("combobox", { name: /boutique pour les ventes|sales location/i }).selectOption(secondarySite.id);
+      await dashboardLayout.getByRole("button", { name: /^(enregistrer|save)$/i }).click();
+      await expect(dashboardLayout).toBeHidden();
+      await page.reload();
+      await expect(dashboardLocation).toHaveValue(secondarySite.id);
       await dashboardPos.scrollIntoViewIfNeeded();
       await expect(dashboardPos).toHaveAttribute("aria-busy", "false");
       const viewportFits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
@@ -978,6 +986,10 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       const revokedDashboard = await apiGet(page, dashboardProjection);
       expect(revokedDashboard.response.status()).toBe(403);
       expect(revokedDashboard.body.metrics).toEqual([]);
+      await page.reload();
+      await expect(customizeDashboard).toBeVisible();
+      await expect(dashboardPos).toHaveCount(0);
+      await expect(dashboardLocation).toHaveCount(0);
       const revokedReplay = await apiPost(page, endpoint, secondaryPayload);
       expect(revokedReplay.response.status(), "Revoked staff must not replay an earlier valid invoice key").toBe(403);
       const revokedCreate = await apiPost(page, endpoint, {

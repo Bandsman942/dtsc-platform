@@ -21,6 +21,8 @@ export const dashboardWidgets = {
   budgets: { code: "FINANCE_BUDGETS", domain: "finance", order: 26, period: true },
   cashFlows: { code: "FINANCE_TREASURY", domain: "finance", order: 27, period: true },
   retailLedger: { code: "FINANCE_STATEMENTS", domain: "finance", order: 28, period: true },
+  reconciliations: { code: "FINANCE_RECONCILIATION", domain: "finance", order: 29, period: true },
+  financialClose: { code: "FINANCE_CLOSE", domain: "finance", order: 30, period: true },
   workforce: { code: "HUMAN_RESOURCES", domain: "people", order: 30, period: false },
   timesheets: { code: "TIME_ATTENDANCE", domain: "people", order: 31, period: true },
   payroll: { code: "PAYROLL_OPERATIONS", domain: "people", order: 32, period: true },
@@ -90,7 +92,7 @@ export type DashboardWidgetId = keyof typeof dashboardWidgets;
 export type DashboardDomain = (typeof dashboardWidgets)[DashboardWidgetId]["domain"];
 export const dashboardWidgetIds = Object.keys(dashboardWidgets) as DashboardWidgetId[];
 export const organizationWideRetailWidgets = new Set<DashboardWidgetId>([
-  "finance", "income", "receivables", "payables", "payments", "budgets", "retailLedger",
+  "finance", "income", "receivables", "payables", "payments", "budgets", "retailLedger", "financialClose",
   "pipeline", "customers", "salesOrders", "salesQuotes", "businessContracts",
 ]);
 const tailoringWidgets = new Set<DashboardWidgetId>(["tailoring", "fittings", "cutting", "alterations", "finishing", "measurements", "patterns", "fabrics"]);
@@ -99,6 +101,23 @@ export const dashboardModuleDependencies: Partial<Record<DashboardWidgetId, read
   retailLedger: ["FINANCE_ACCOUNTING"],
   gamingClose: ["FINANCE_PAYMENTS", "FINANCE_TREASURY", "FINANCE_CASH"],
 };
+
+export function dashboardWidgetPriority(id: DashboardWidgetId, positionCode?: string | null, role?: string | null) {
+  const position = positionCode ?? "";
+  const domain = dashboardWidgets[id].domain;
+  if (/FINANC|COMPTAB|ACCOUNT|HR_CFO/.test(position)) return Number(domain === "finance");
+  if (/HR|HUMAN_RESOURCES|PERSONNEL/.test(position)) return Number(domain === "people");
+  if (/LAB_TECHNICIAN|LAB_MANAGER/.test(position)) return Number(id === "laboratory");
+  if (/PHARMACIST/.test(position)) return Number(
+    id === "hospitalDispensing" || id === "dispensing" || id === "pharmacy" || id === "prescriptions" || id === "pharmacyStock",
+  );
+  if (/DOCTOR|NURSE|MEDICAL_DIRECTOR/.test(position)) return Number(id === "clinical" || id === "appointments" || id === "patients");
+  if (/RECEPTION/.test(position)) return Number(id === "appointments" || id === "education");
+  if (/COO|OPERATION/.test(position) || role === "MEMBER") {
+    return Number(domain === "operations" || id === "meetings");
+  }
+  return 0;
+}
 
 export type DashboardWidget = {
   id: DashboardWidgetId;
@@ -136,6 +155,12 @@ export const defaultDashboardPreferences: DashboardPreferences = {
   density: "comfortable",
   period: "today",
 };
+
+export function dashboardDefaultsForScope(scope: string): DashboardPreferences {
+  return scope === "community"
+    ? { ...defaultDashboardPreferences, zones: ["agenda", "applications", "actions", "performance", "account"] }
+    : defaultDashboardPreferences;
+}
 
 function unique<T>(items: T[]) {
   return [...new Set(items)];

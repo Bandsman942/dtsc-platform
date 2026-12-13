@@ -282,11 +282,46 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       });
       if (!configuration?.functionalCurrencyCode) return [];
       const result = await incomeStatement(organizationId, businessRange.gte, businessRange.lte);
-      return [
-        { key: "ledgerRevenue", value: result.revenue.toFixed(), currency: configuration.functionalCurrencyCode },
-        { key: "ledgerExpenses", value: result.expenses.toFixed(), currency: configuration.functionalCurrencyCode },
-        { key: "ledgerResult", value: result.result.toFixed(), currency: configuration.functionalCurrencyCode },
+      const amount = (key: string, value: Prisma.Decimal): Metric => ({ key, value: value.toFixed(), currency: configuration.functionalCurrencyCode });
+      const metrics = [
+        amount("ledgerRevenue", result.revenue),
+        amount("ledgerExpenses", result.expenses),
+        amount("ledgerResult", result.result),
       ];
+      const turnoverAccounts = result.revenueRows.filter((row) => row.accountType === "REVENUE" && row.accountSubtype === "REVENUE");
+      const costAccounts = result.expenseRows.filter((row) => row.accountSubtype === "COST_OF_SALES");
+      const sum = (rows: ReadonlyArray<{ statementAmount: Prisma.Decimal }>) =>
+        rows.reduce((total, row) => total.plus(row.statementAmount), new ExactLedgerAmount(0));
+      const turnover = sum(turnoverAccounts);
+      const costOfSales = sum(costAccounts);
+      if (turnoverAccounts.length) metrics.push(amount("ledgerTurnover", turnover));
+      if (costAccounts.length) metrics.push(amount("ledgerCostOfSales", costOfSales));
+      if (turnoverAccounts.length && costAccounts.length) metrics.push(amount("ledgerGrossMargin", turnover.minus(costOfSales)));
+      return metrics;
+    }
+    case "reconciliations": {
+      const sites = sector === RETAIL_SECTOR_CODE
+        ? await retailFinanceReadSiteScope(organizationId, session.userId, "COLLECT_PAYMENT") : null;
+      if (sites?.length === 0) return null;
+      const where = { organizationId, ...(sites ? { financialAccount: { siteId: { in: sites } } } : {}) };
+      const completedCount = prisma.enterpriseReconciliationSession.count({ where: { ...where, status: "COMPLETED", completedAt: range } });
+      if (compare) return values({ completedReconciliations: await completedCount });
+      const [open, pending, completed] = await Promise.all([
+        prisma.enterpriseReconciliationSession.count({ where: { ...where, status: { in: ["DRAFT", "IN_PROGRESS"] } } }),
+        prisma.enterpriseReconciliationSession.count({ where: { ...where, status: "PENDING_VALIDATION" } }),
+        completedCount,
+      ]);
+      return values({ openReconciliations: open, pendingReconciliations: pending, completedReconciliations: completed });
+    }
+    case "financialClose": {
+      const closedCount = prisma.enterpriseFinancialClose.count({ where: { organizationId, status: "CLOSED", closedAt: range } });
+      if (compare) return values({ completedFinancialCloses: await closedCount });
+      const [pending, blocked, closed] = await Promise.all([
+        prisma.enterpriseFinancialClose.count({ where: { organizationId, status: { in: ["PENDING_APPROVAL", "APPROVED"] } } }),
+        prisma.enterpriseFinancialClose.count({ where: { organizationId, status: "BLOCKED" } }),
+        closedCount,
+      ]);
+      return values({ pendingFinancialCloses: pending, blockedFinancialCloses: blocked, completedFinancialCloses: closed });
     }
     case "workforce": {
       const active = await prisma.enterpriseEmployee.count({ where: { organizationId, employmentStatus: "ACTIVE", archivedAt: null } });
@@ -883,7 +918,8 @@ export async function getDashboardMetrics(id: DashboardWidgetId, context: Widget
     id === "gamingBookings" || id === "gamingSessions" || id === "academicCalendar" ||
     id === "employmentContracts" || id === "deliverables" || id === "workflows" ||
     id === "salesQuotes" || id === "businessContracts" || id === "stockMovements" ||
-    id === "hospitalDispensing" || id === "pharmacyReceipts" || id === "gamingClose";
+    id === "hospitalDispensing" || id === "pharmacyReceipts" || id === "gamingClose" ||
+    id === "reconciliations" || id === "financialClose";
   const [metrics, previous] = await Promise.all([
     loadMetrics(id, context, window),
     supportsComparison && window.previous ? loadMetrics(id, context, window.previous, true) : null,

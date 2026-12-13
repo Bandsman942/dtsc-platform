@@ -1,5 +1,6 @@
 import {
   enterpriseApprovalVisibilityWhere,
+  enterpriseMeetingVisibilityWhere,
   enterpriseRequestVisibilityWhere,
   enterpriseTaskVisibilityWhere,
   getEnterpriseCoreV2Access,
@@ -13,7 +14,7 @@ import { openRequestStatuses, openTaskStatuses } from "./metrics";
 
 export const dashboardActionModules = {
   task: "TASKS_OPERATIONS", request: "INTERNAL_REQUESTS", approval: "VALIDATIONS",
-  invoice: "FINANCE_RECEIVABLES", payment: "FINANCE_PAYMENTS", cash: "FINANCE_CASH",
+  meeting: "MEETINGS", invoice: "FINANCE_RECEIVABLES", payment: "FINANCE_PAYMENTS", cash: "FINANCE_CASH",
 } as const;
 export type DashboardActionKind = keyof typeof dashboardActionModules;
 
@@ -23,6 +24,7 @@ export type DashboardAction = {
   kind: DashboardActionKind;
   dueAt: string | null;
   priority?: string;
+  inProgress?: boolean;
 };
 
 const previewSize = 12;
@@ -41,6 +43,7 @@ export async function getDashboardActions(
   organizationId: string,
   enabled: string[],
   selection: { kind?: DashboardActionKind; page: number } = { page: 1 },
+  now = new Date(),
 ) {
   const allowed = new Set(enabled);
   const userId = session.userId;
@@ -51,10 +54,11 @@ export async function getDashboardActions(
   const financeAccess = (kind: "invoice" | "payment" | "cash") => allowed.has(dashboardActionModules[kind])
     ? resolveEnterpriseModuleCapabilities({ userId, organizationId, moduleCode: dashboardActionModules[kind] })
     : null;
-  const [tasks, requests, approvals, invoice, payment, cash] = await Promise.all([
+  const [tasks, requests, approvals, meetings, invoice, payment, cash] = await Promise.all([
     access("task"),
     access("request"),
     access("approval"),
+    access("meeting"),
     financeAccess("invoice"),
     financeAccess("payment"),
     financeAccess("cash"),
@@ -71,6 +75,7 @@ export async function getDashboardActions(
     task: Boolean(tasks),
     request: Boolean(requests),
     approval: Boolean(approvals),
+    meeting: Boolean(meetings),
     invoice: Boolean(canIssueInvoice && invoiceSites === null),
     payment: Boolean(canConfirmPayment && paymentSites === null),
     cash: Boolean(canCloseCash && (cashSites === null || cashSites.length > 0)),
@@ -122,6 +127,27 @@ export async function getDashboardActions(
         title: null,
         kind: "approval",
         dueAt: null,
+      }));
+      return { count, items };
+    })() : null,
+    includes("meeting") ? (async () => {
+      const visibility = enterpriseMeetingVisibilityWhere(scope);
+      const where = {
+        ...visibility,
+        status: { in: ["SCHEDULED", "IN_PROGRESS"] },
+        startAt: { lte: new Date(now.getTime() + 86_400_000) },
+        endAt: { gte: now },
+      };
+      const [count, rows] = await Promise.all([
+        prisma.enterpriseMeeting.count({ where }),
+        prisma.enterpriseMeeting.findMany({
+          where, select: { id: true, title: true, startAt: true, status: true },
+          orderBy: [{ startAt: "asc" }, { id: "asc" }], skip, take: previewSize,
+        }),
+      ]);
+      const items: DashboardAction[] = rows.map((row) => ({
+        href: workCoordinationDeepLink("MEETING", row.id),
+        title: row.title, kind: "meeting", dueAt: row.startAt.toISOString(), inProgress: row.status === "IN_PROGRESS",
       }));
       return { count, items };
     })() : null,

@@ -9,7 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { ModuleContent, ModuleSection } from "@/components/workspace/module-workspace";
 import { getDashboardCopy, type DashboardCopy } from "@/lib/dashboard/i18n";
-import { dashboardPeriods, dashboardWidgets, defaultDashboardPreferences, reconcileDashboardPreferences, type DashboardApplication, type DashboardDomain, type DashboardMetrics, type DashboardPeriod, type DashboardPreferences, type DashboardWidget, type DashboardWidgetId, type DashboardZone } from "@/lib/dashboard/registry";
+import { dashboardDefaultsForScope, dashboardPeriods, dashboardWidgets, reconcileDashboardPreferences, type DashboardApplication, type DashboardDomain, type DashboardMetrics, type DashboardPeriod, type DashboardPreferences, type DashboardWidget, type DashboardWidgetId, type DashboardZone } from "@/lib/dashboard/registry";
 import { fillExperienceTemplate, getIntlLocale } from "@/lib/experience-i18n";
 import { cn } from "@/lib/utils";
 
@@ -381,7 +381,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
           {message ? <p role="status" className="text-sm text-dtsc-ink">{message}</p> : null}
           <div data-responsive-actions className="flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
             <Button className="min-h-11" disabled={saving} onClick={async () => { if (await persist(draft)) { setDraft(null); setFilters(getFilters(draft)); } }}>{saving ? copy.saving : copy.save}</Button>
-            <Button className="min-h-11 whitespace-normal" variant="outline" disabled={saving} onClick={() => setDraft(reconcile(defaultDashboardPreferences))}>{copy.restore}</Button>
+            <Button className="min-h-11 whitespace-normal" variant="outline" disabled={saving} onClick={() => setDraft(reconcile(dashboardDefaultsForScope(scope)))}>{copy.restore}</Button>
           </div>
         </div> : null}
       </Dialog>
