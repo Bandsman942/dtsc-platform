@@ -807,7 +807,35 @@ try {
   await assert.rejects(setTerminalOffer({...terminalConfig,revision:2}),code("NGO_ENROLLMENT_PROJECT_INVALID"));
   assert.equal(await prisma.auditLog.count({where:{organizationId:a,action:"ENTERPRISE_NGO_ADMISSION_OFFER_SET",entityId:terminalProject.id}}),2);
   assert.equal((await readiness()).clear,true);
-  await updateProgram({...programUpdate,revision:3});
+  // Simulate legacy unresolved records on a terminal/archived project.
+  // Each blocker is independent of the parent project's status.
+  const unresolvedEnrollment=await prisma.enterpriseNgoBeneficiaryEnrollment.create({data:{organizationId:a,beneficiaryId:profile.id,projectId:terminalProject.id,createdByUserId:user.id}});
+  const closeProgram=()=>updateProgram({...programUpdate,revision:3});
+  assert.equal((await readiness()).projectEnrollments,1);
+  await assert.rejects(closeProgram(),code("NGO_PROGRAM_DEPENDENCIES_ACTIVE"));
+  await prisma.enterpriseNgoBeneficiaryEnrollment.update({where:{id:unresolvedEnrollment.id},data:{status:"CLOSED",closedAt:new Date(),closureReason:"PROJECT_CLOSED"}});
+  const unresolvedIntervention=await prisma.enterpriseNgoFieldIntervention.create({data:{organizationId:a,enrollmentId:unresolvedEnrollment.id,reference:"LEGACY-INT-"+seed,idempotencyKey:randomUUID(),kind:"TRAINING",occurredOn:new Date("2026-12-12"),createdByUserId:user.id}});
+  assert.equal((await readiness()).projectEnrollments,0);
+  assert.equal((await readiness()).interventions,1);
+  await assert.rejects(closeProgram(),code("NGO_PROGRAM_DEPENDENCIES_ACTIVE"));
+  await prisma.enterpriseNgoFieldIntervention.delete({where:{id:unresolvedIntervention.id}});
+  const priorDistribution=await prisma.enterpriseNgoDistribution.findFirstOrThrow({where:{organizationId:a}});
+  const unresolvedDistribution=await prisma.enterpriseNgoDistribution.create({data:{organizationId:a,enrollmentId:unresolvedEnrollment.id,inventoryItemId:priorDistribution.inventoryItemId,warehouseId:priorDistribution.warehouseId,stockLotId:priorDistribution.stockLotId,storageLocationId:priorDistribution.storageLocationId,balanceId:priorDistribution.balanceId,unitOfMeasureId:priorDistribution.unitOfMeasureId,quantity:"1",reference:"LEGACY-DST-"+seed,idempotencyKey:randomUUID(),createdByUserId:user.id}});
+  assert.equal((await readiness()).distributions,1);
+  deniedReadModule="INVENTORY_LOGISTICS";
+  assert.equal((await readiness()).distributions,null);assert.equal((await readiness()).clear,false);
+  await assert.rejects(closeProgram(),code("NGO_PROGRAM_DEPENDENCIES_ACTIVE"));deniedReadModule=null;
+  await prisma.enterpriseNgoDistribution.delete({where:{id:unresolvedDistribution.id}});
+  const unresolvedVolunteer=await prisma.enterpriseNgoVolunteerAssignment.create({data:{organizationId:a,affiliationId:volunteerAff.id,projectId:terminalProject.id,reference:"LEGACY-VOL-"+seed,role:"FIELD_SUPPORT",createdByUserId:user.id}});
+  await prisma.enterpriseProject.update({where:{id:terminalProject.id},data:{archivedAt:new Date()}});
+  assert.equal((await readiness()).volunteerAssignments,1);
+  deniedReadModule="ADMIN_DASHBOARD";assert.equal((await readiness()).volunteerAssignments,null);assert.equal((await readiness()).clear,false);
+  await assert.rejects(closeProgram(),code("NGO_PROGRAM_DEPENDENCIES_ACTIVE"));deniedReadModule=null;
+  await prisma.enterpriseNgoVolunteerAssignment.delete({where:{id:unresolvedVolunteer.id}});
+  await prisma.enterpriseNgoBeneficiaryEnrollment.delete({where:{id:unresolvedEnrollment.id}});
+  await prisma.enterpriseProject.update({where:{id:terminalProject.id},data:{archivedAt:null}});
+  assert.equal((await readiness()).clear,true);
+  await closeProgram();
   const chart=await prisma.enterpriseChartOfAccounts.create({data:{organizationId:a,code:"BANK-"+seed,nameFr:"Banque test",nameEn:"Test bank",createdByUserId:user.id}});
   const ledger=await prisma.enterpriseLedgerAccount.create({data:{organizationId:a,chartId:chart.id,code:"BANK-"+seed,nameFr:"Banque",nameEn:"Bank",accountType:"ASSET"}});
   const bank=await prisma.enterpriseFinancialAccount.create({data:{organizationId:a,code:"BANK-"+seed,name:"Bank fixture",accountType:"BANK",currencyCode:"USD",ledgerAccountId:ledger.id}});

@@ -59,13 +59,19 @@ export async function assignNgoProgram(tx: Prisma.TransactionClient, organizatio
 }
 
 async function programClosureCounts(tx:Prisma.TransactionClient,organizationId:string,programId:string){
- const [projects,enrollments,offers,pending]=await Promise.all([
+ // Include unresolved records even on terminal or archived projects.
+ const projectScope={organizationId,programId};
+ const [projects,enrollments,offers,pending,projectEnrollments,interventions,distributions,volunteerAssignments]=await Promise.all([
   tx.enterpriseProject.count({where:{organizationId,programId,status:{notIn:["COMPLETED","CLOSED","CANCELLED"]},archivedAt:null}}),
   tx.enterpriseNgoProgramEnrollment.count({where:{organizationId,programId,status:"ACTIVE"}}),
   tx.enterpriseNgoAdmissionOffer.count({where:{organizationId,OR:[{programId},{project:{programId}}],isOpen:true}}),
   tx.enterpriseNgoAdmissionRequest.count({where:{organizationId,status:"PENDING",offer:{OR:[{programId},{project:{programId}}]}}}),
+  tx.enterpriseNgoBeneficiaryEnrollment.count({where:{organizationId,status:"ACTIVE",project:projectScope}}),
+  tx.enterpriseNgoFieldIntervention.count({where:{organizationId,status:"REPORTED",enrollment:{organizationId,project:projectScope}}}),
+  tx.enterpriseNgoDistribution.count({where:{organizationId,status:"REQUESTED",enrollment:{organizationId,project:projectScope}}}),
+  tx.enterpriseNgoVolunteerAssignment.count({where:{organizationId,status:"ACTIVE",project:projectScope}}),
  ]);
- return {projects,enrollments,offers,pending,clear:!(projects||enrollments||offers||pending)};
+ return {projects,enrollments,offers,pending,projectEnrollments,interventions,distributions,volunteerAssignments,clear:!(projects||enrollments||offers||pending||projectEnrollments||interventions||distributions||volunteerAssignments)};
 }
 export async function getNgoProgramClosureReadiness(tx:Prisma.TransactionClient,organizationId:string,userId:string,programId:string){
  await assertNgoProgramAccess(tx,organizationId,userId,"manage");
@@ -73,7 +79,13 @@ export async function getNgoProgramClosureReadiness(tx:Prisma.TransactionClient,
  if(!directory.canRead)throw new EnterpriseDomainError("NGO_BENEFICIARY_ACCESS_DENIED",403);
  const row=await tx.enterpriseNgoProgram.findFirst({where:{organizationId,id:programId},select:{status:true,revision:true}});
  if(!row)throw new EnterpriseDomainError("NGO_PROGRAM_NOT_FOUND",404);
- return {...await programClosureCounts(tx,organizationId,programId),...row};
+ const [counts,stock,admin]=await Promise.all([
+  programClosureCounts(tx,organizationId,programId),
+  resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"INVENTORY_LOGISTICS"}),
+  resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"ADMIN_DASHBOARD"}),
+ ]);
+ // Redact restricted counts, never the underlying closure guard.
+ return {...counts,distributions:stock.canRead?counts.distributions:null,volunteerAssignments:admin.canRead?counts.volunteerAssignments:null,...row};
 }
 export async function updateNgoProgram(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof ngoProgramUpdateSchema>){
  await assertNgoProgramAccess(tx,organizationId,userId,"manage");
