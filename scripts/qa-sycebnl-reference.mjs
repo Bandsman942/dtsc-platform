@@ -162,3 +162,25 @@ const fake={...commercial,frameworkCode:"OHADA_SYCEBNL",entityTypes:["NON_PROFIT
 assert.equal(isAccountingTemplateAllowedForSector("NGO_ASBL",fake),false);
 assert.equal(isAccountingTemplateAllowedForSector("COMMERCE_RETAIL",fake),false);
 assert.equal(isAccountingTemplateAllowedForSector("COMMERCE_RETAIL",commercial),true);
+
+const {buildSycebnlReclassificationPreview}=load("@/lib/enterprise/accounting/sycebnl-reclassification-preview");
+const ledgerRow=(accountId,currency,opening,debit,credit,closing)=>({accountId,code:"OLD",currency,opening,debit,credit,closing});
+const sourceRows=[ledgerRow("a","USD","10.000000","20.000000","1.000000","29.000000"),ledgerRow("b","USD","-10.000000","1.000000","20.000000","-29.000000"),ledgerRow("a","CDF","0.000000","100.000001","0.000000","100.000001")];
+const input={reference:SYCEBNL_REFERENCE_METADATA.reference,revision:SYCEBNL_REFERENCE_METADATA.transcriptionRevision,rows:sourceRows,choices:[]};
+const preview=buildSycebnlReclassificationPreview(input);
+assert.equal(preview.proposedCount,0);assert.equal(preview.remainingCount,3);assert.equal(preview.postable,false);
+const choice=(accountId,currency,targetCode,reason="Documented review")=>({accountId,currency,targetCode,reason});
+const proposed=buildSycebnlReclassificationPreview({...input,choices:[choice("a","USD","5211"),choice("b","USD","5211"),choice("a","CDF","5211")]});
+assert.equal(proposed.proposedCount,3);assert.equal(proposed.approvedCount,0);assert.equal(proposed.allRowsProposed,true);
+assert.equal(proposed.targets.length,2);assert.equal(proposed.targets.find(row=>row.currency==="USD").debit,"21.000000");
+assert.equal(proposed.targets.find(row=>row.currency==="USD").closing,"0.000000");
+assert.equal(proposed.targets.find(row=>row.currency==="CDF").closing,"100.000001");assert.ok(proposed.currencies.every(row=>row.conserved));
+const rejected=buildSycebnlReclassificationPreview({...input,choices:[choice("a","USD","914"),choice("b","USD","8411"),choice("a","CDF","5211","x")]});
+assert.deepEqual(rejected.lines.map(row=>row.status),["INVALID_TARGET","INVALID_TARGET","REASON_REQUIRED"]);
+assert.equal(rejected.remainingCount,3);
+assert.equal(buildSycebnlReclassificationPreview({...input,choices:[choice("a","USD","52")]}).lines[0].status,"INVALID_TARGET");
+assert.throws(()=>buildSycebnlReclassificationPreview({...input,revision:-1}));
+assert.throws(()=>buildSycebnlReclassificationPreview({...input,choices:[choice("unknown","USD","5211")]}));
+assert.throws(()=>buildSycebnlReclassificationPreview({...input,choices:[choice("a","USD","5211"),choice("a","USD","5211")]}));
+assert.throws(()=>buildSycebnlReclassificationPreview({...input,rows:[{...sourceRows[0],closing:"30.000000"}]}));
+console.log("SYCEBNL historical reclassification worksheet: OK");
