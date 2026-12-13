@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (candidat SYCEBNL)
+
+- Validation propriétaire du choix de référentiel enregistrée; empreinte détaillée du grand livre et contrôle des anomalies par écriture. Les anciens dossiers sont à resoumettre. Publication/posting restent sous garde.
+
 ## 2026-12-13 — ONG/ASBL #1273 (candidat MEAL)
 
 - Cadre de résultats, hypothèses, référence initiale calculée et figée, audit, exports agrégés et tests PostgreSQL. Certification requise.

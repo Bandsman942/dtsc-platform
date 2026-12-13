@@ -144,5 +144,14 @@
         "6952"
       ]
     }
+  },
+  "ownerDecision": {
+    "date": "2026-12-13",
+    "status": "FRAMEWORK_APPROVED_FOR_IMPLEMENTATION",
+    "reference": "OHADA_SYCEBNL_REFERENCE@0.1.0",
+    "transcriptionRevision": 9,
+    "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+    "decision": "Je valide le SYCEBNL",
+    "scope": "Owner selection of accounting framework and authorization to continue implementation; not an independent row-by-row accounting review, rights clearance, publication or production activation."
   }
 }

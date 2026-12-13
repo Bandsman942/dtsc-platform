@@ -1575,6 +1575,10 @@ try {
   assert.equal(listSectorChartTemplates("NGO_ASBL").length,0);
   assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0").includes("SYCEBNL_DATASET_REQUIRED"));
   assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0").includes("SYCEBNL_PUBLICATION_NOT_AUTHORIZED"));
+  assert.equal(sycebnlManifest.ownerDecision.status,"FRAMEWORK_APPROVED_FOR_IMPLEMENTATION");
+  assert.equal(sycebnlManifest.ownerDecision.sourceSha256,sycebnlManifest.sourceFile.sha256);
+  assert.equal(sycebnlManifest.ownerDecision.transcriptionRevision,sycebnlManifest.referenceIndex.transcriptionRevision);
+  assert.equal(sycebnlManifest.reviewStatus,"PENDING");
   const source={sha256:"a".repeat(64),sizeBytes:100,verifiedAt:"2026-12-13"};
   const approved={frameworkCode:"OHADA_SYCEBNL",sourceFile:source,dataset:{...source,reference:"OHADA_SYCEBNL@1.0.0",sourceSha256:source.sha256,path:"lib/enterprise/accounting/templates/sycebnl/sycebnl.v1.0.0.json"},verificationStatus:"DATASET_VERIFIED",legalUseStatus:"AUTHORIZED_FOR_DTSC_IMPLEMENTATION",reviewStatus:"APPROVED",publicationAllowed:true};
   assert.deepEqual(sycebnlPublicationBlockers(approved,"OHADA_SYCEBNL@1.0.0"),[]);
@@ -1615,7 +1619,7 @@ try {
    const original=await add("2","2026-02-01","USD","20","REVERSED");
    await add("2R","2026-02-15","USD","20","POSTED",original.id);
    await add("3","2026-02-02","CDF","50","POSTED");
-   await add("4","2026-02-02","USD","99","DRAFT");
+   const draft=await add("4","2026-02-02","USD","99","DRAFT");
    const review=await getSycebnlLedgerReview(t,a,"2026-02-01","2026-02-28");
    assert.equal(review.postable,false);assert.equal(review.regulatory,false);assert.equal(review.rows.length,4);
    const bankUsd=review.rows.find(row=>row.accountId===ledger.id&&row.currency==="USD");
@@ -1624,6 +1628,10 @@ try {
    assert.ok(review.totals.every(row=>row.balancedMovements&&row.balancedOpening&&row.balancedClosing));
    assert.equal(review.reviewMetrics.identicalCodeCount,2);assert.equal(review.reviewMetrics.noIdenticalCodeCount,2);
    assert.equal(review.reviewMetrics.approvedMappingCount,0);
+   assert.equal(review.detailEvidence.entryCount,4);assert.equal(review.detailEvidence.lineCount,8);assert.equal(review.detailEvidence.entryIssues,0);
+   assert.match(review.detailEvidence.digest,/^[a-f0-9]{64}$/);
+   await t.enterpriseJournalLine.updateMany({where:{organizationId:a,journalEntryId:draft.id},data:{description:"Changed unposted fixture"}});
+   assert.equal((await getSycebnlLedgerReview(t,a,review.dateFrom,review.dateTo)).sourceFingerprint,review.sourceFingerprint);
    const {submitSycebnlMigrationReview,decideSycebnlMigrationReview,getSycebnlMigrationReview,listSycebnlMigrationReviews}=load("@/lib/enterprise/accounting/sycebnl-migration-review");
    const migrationInput={action:"SUBMIT_SYCEBNL_MIGRATION_REVIEW",dateFrom:review.dateFrom,dateTo:review.dateTo,sourceFingerprint:review.sourceFingerprint,choices:review.rows.map(row=>({accountId:row.accountId,currency:row.currency,targetCode:row.accountId===ledger.id?"5211":"701",reason:"Reviewed historical fixture"}))};
    await assert.rejects(submitSycebnlMigrationReview(t,a,user.id,{...migrationInput,sourceFingerprint:"0".repeat(64)}),code("SYCEBNL_MIGRATION_SOURCE_CHANGED"));
@@ -1635,6 +1643,26 @@ try {
    await assert.rejects(getSycebnlMigrationReview(t,b,migrationReviewer.id,dossier.id),code("SYCEBNL_MIGRATION_REVIEW_NOT_FOUND"));
    assert.equal((await getSycebnlMigrationReview(t,a,migrationReviewer.id,dossier.id)).stale,false);
    const second=await submitSycebnlMigrationReview(t,a,user.id,migrationInput);
+   const originalLine=await t.enterpriseJournalLine.findFirstOrThrow({where:{organizationId:a,journalEntryId:original.id,ledgerAccountId:ledger.id}});
+   await t.enterpriseJournalLine.update({where:{id:originalLine.id},data:{description:"Changed detail, unchanged totals"}});
+   const sameTotals=await getSycebnlLedgerReview(t,a,review.dateFrom,review.dateTo);
+   assert.deepEqual(sameTotals.rows,review.rows);
+   assert.notEqual(sameTotals.detailEvidence.digest,review.detailEvidence.digest);
+   assert.equal((await getSycebnlMigrationReview(t,a,migrationReviewer.id,dossier.id)).stale,true);
+   await assert.rejects(decideSycebnlMigrationReview(t,a,migrationReviewer.id,decision),code("SYCEBNL_MIGRATION_SOURCE_CHANGED"));
+   await t.enterpriseJournalLine.update({where:{id:originalLine.id},data:{description:originalLine.description}});
+   assert.equal((await getSycebnlLedgerReview(t,a,review.dateFrom,review.dateTo)).sourceFingerprint,review.sourceFingerprint);
+   // Opposite imbalances offset in aggregate, but each entry is invalid.
+   const reverseLine=await t.enterpriseJournalLine.findFirstOrThrow({where:{organizationId:a,ledgerAccountId:ledger.id,journalEntry:{reversalOfEntryId:original.id}}});
+   await t.enterpriseJournalLine.update({where:{id:originalLine.id},data:{debit:"21"}});
+   await t.enterpriseJournalLine.update({where:{id:reverseLine.id},data:{credit:"21"}});
+   const invalid=await getSycebnlLedgerReview(t,a,review.dateFrom,review.dateTo);
+   assert.ok(invalid.totals.every(row=>row.balancedOpening&&row.balancedMovements&&row.balancedClosing));
+   assert.equal(invalid.detailEvidence.entryIssues,2);
+   await assert.rejects(submitSycebnlMigrationReview(t,a,user.id,{...migrationInput,sourceFingerprint:invalid.sourceFingerprint}),code("SYCEBNL_MIGRATION_REVIEW_INCOMPLETE"));
+   await t.enterpriseJournalLine.update({where:{id:originalLine.id},data:{debit:originalLine.debit}});
+   await t.enterpriseJournalLine.update({where:{id:reverseLine.id},data:{credit:reverseLine.credit}});
+   assert.equal((await getSycebnlLedgerReview(t,a,review.dateFrom,review.dateTo)).sourceFingerprint,review.sourceFingerprint);
    const decided=await decideSycebnlMigrationReview(t,a,migrationReviewer.id,decision);
    assert.equal(decided.status,"REVIEWED");assert.equal(decided.postable,false);
    const {getSycebnlCashFlowEvidence}=load("@/lib/enterprise/accounting/sycebnl-cash-flow-evidence");

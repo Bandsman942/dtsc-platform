@@ -1,3 +1,5 @@
+> **#1273 — SYCEBNL** : décision propriétaire de retenir le référentiel consignée, distincte de la validation indépendante. Empreinte détaillée v2 du grand livre et contrôle individuel des écritures avant soumission du dossier de préparation; voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
 > **#1273 — ONG/ASBL candidat** : documentation du cadre de résultats par indicateur et capture explicite d'une référence initiale calculée sur une période antérieure vérifiée. Aucun impact automatique. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
 
 > **#1273 — ONG/ASBL candidat** : garde de clôture sur les factures rattachées par lignes et intégrité des sous-ledgers; contrôles FR/EN et tests. Le solde entier de la facture est contrôlé, sans ventilation artificielle. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.

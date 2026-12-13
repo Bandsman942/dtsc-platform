@@ -21,7 +21,7 @@ export async function submitSycebnlMigrationReview(tx:Prisma.TransactionClient,o
  let preview:ReturnType<typeof buildSycebnlReclassificationPreview>;
  try{preview=buildSycebnlReclassificationPreview({reference:current.reference,revision:current.revision,rows:current.rows,choices:input.choices});}
  catch{throw new EnterpriseAccountingError("SYCEBNL_MIGRATION_REVIEW_INCOMPLETE",409);}
- if(!preview.allRowsProposed||!preview.currencies.every(row=>row.conserved)||!current.totals.every(row=>row.balancedOpening&&row.balancedMovements&&row.balancedClosing))throw new EnterpriseAccountingError("SYCEBNL_MIGRATION_REVIEW_INCOMPLETE",409);
+ if(current.detailEvidence.entryIssues!==0||!preview.allRowsProposed||!preview.currencies.every(row=>row.conserved)||!current.totals.every(row=>row.balancedOpening&&row.balancedMovements&&row.balancedClosing))throw new EnterpriseAccountingError("SYCEBNL_MIGRATION_REVIEW_INCOMPLETE",409);
  const snapshot={kind:"SYCEBNL_MIGRATION_PREPARATION" as const,source:current,preview,postable:false,regulatory:false};
  const row=await tx.enterpriseSycebnlMigrationReview.create({data:{organizationId,dateFrom:input.dateFrom,dateTo:input.dateTo,reference:current.reference,referenceRevision:current.revision,sourceFingerprint:current.sourceFingerprint,rowCount:current.rows.length,snapshotJson:JSON.parse(JSON.stringify(snapshot)) as Prisma.InputJsonValue,submittedByUserId:userId},select});
  await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_SYCEBNL_MIGRATION_REVIEW_SUBMITTED",entity:"EnterpriseSycebnlMigrationReview",entityId:row.id,afterJson:{sourceFingerprint:row.sourceFingerprint,reference:row.reference,referenceRevision:row.referenceRevision,rowCount:row.rowCount,postable:false}}});
