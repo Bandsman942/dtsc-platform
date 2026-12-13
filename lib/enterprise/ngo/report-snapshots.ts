@@ -54,7 +54,8 @@ export async function captureNgoReport(tx:Prisma.TransactionClient,org:string,us
   return {id:prior.id,version:prior.version,reference:prior.reference,fingerprint:prior.fingerprint,idempotent:true};
  }
  const period={periodStart:input.periodStart,periodEnd:input.periodEnd};
- const summary=scope.scopeKind==="PROJECT"?await getProjectOutputSummary(tx,org,user,scope.scopeId,period):await getProgramOutputSummary(tx,org,user,scope.scopeId,period);
+ const programSummary=scope.scopeKind==="PROGRAM"?await getProgramOutputSummary(tx,org,user,scope.scopeId,period):null;
+ const summary=programSummary??await getProjectOutputSummary(tx,org,user,scope.scopeId,period);
  if(!summary.distributions||summary.targetProgress.status!=="READY"||summary.budgetExecution?.status!=="AVAILABLE"||summary.fundingPortfolio?.status!=="AVAILABLE")throw new EnterpriseDomainError("NGO_REPORT_SCOPE_INCOMPLETE",409);
  const latest=await tx.enterpriseNgoReportSnapshot.aggregate({where:{...base,periodStart,periodEnd},_max:{version:true}});
  const version=(latest._max.version??0)+1,reference="MEAL-"+randomUUID().toUpperCase(),createdAt=new Date();
@@ -66,7 +67,7 @@ export async function captureNgoReport(tx:Prisma.TransactionClient,org:string,us
    [fr?"Capture UTC":"Captured UTC",createdAt.toISOString()],[fr?"Motif":"Reason",input.reason],
    [fr?"Réalisations vérifiées sur la période; budgets, financements et retours terrain selon leurs périmètres actuels indiqués ci-dessous. Pas de mesure d’impact causal ni de solde de fonds. Ce dossier peut contenir plusieurs bailleurs; revue et retrait des informations non destinées au destinataire avant transmission.":"Verified outputs for the period; budgets, funding and feedback use their current scopes as indicated below. No causal impact measurement or fund balance. This file may contain multiple donors; review and remove information not intended for the recipient before sharing."],
   ];
-  const body="projectCount" in summary?programOutputCsv(summary,locale):projectOutputCsv(summary,locale);
+  const body=programSummary?programOutputCsv(programSummary,locale):projectOutputCsv(summary,locale);
   return "\uFEFF"+header.map(row=>row.map(cell).join(";")).join("\r\n")+"\r\n"+body.replace(/^\uFEFF/,"");
  }
  const csvFr=csv("fr"),csvEn=csv("en");

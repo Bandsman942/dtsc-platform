@@ -1,3 +1,7 @@
+## 2026-12-13 — SYCEBNL #1273 (dossier comparatif)
+
+- Dossier comparatif des associations et contrôles de préparation, suivi des décisions propriétaire, correction TS MEAL. CI requise.
+
 ## 2026-12-13 — ONG/ASBL #1273 (preuve de rapprochement)
 
 - Qualification des rapprochements exacts, diagnostic FR/EN et CSV, correction du test de rapport figé via transition canonique. CI requise.

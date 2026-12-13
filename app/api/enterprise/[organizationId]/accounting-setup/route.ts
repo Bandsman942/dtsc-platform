@@ -1,3 +1,4 @@
+import {getSycebnlAssociationDossier} from "@/lib/enterprise/accounting/sycebnl-association-dossier";
 import {readSycebnlWorkingVersion,saveSycebnlWorkingVersion,workingVersionSchema,workingKindSchema} from "@/lib/enterprise/accounting/sycebnl-working-versions";
 import {getSycebnlCashFlowEvidence} from "@/lib/enterprise/accounting/sycebnl-cash-flow-evidence";
 import {Prisma} from "@prisma/client";
@@ -38,6 +39,13 @@ export async function GET(req: Request, { params }: Params) {
       if(!auth.access.canManage)throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",403);
       const reviewId=url.searchParams.get("reviewId");
       if(reviewId&&reviewId.length>191)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
+      if(url.searchParams.get("associationDossier")==="1"){
+        const priorReviewId=url.searchParams.get("priorReviewId");
+        if(!reviewId||priorReviewId&&priorReviewId.length>191)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
+        const result=await prisma.$transaction(tx=>getSycebnlAssociationDossier(tx,organizationId,auth.session.userId,reviewId,priorReviewId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead,timeout:30000});
+        await writeApiLog({request:req,statusCode:200,userId:auth.session.userId,startedAt,metadata:{organizationId,domain:"accounting-setup",action:"sycebnl-association-dossier",reviewId,priorReviewId}});
+        return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
+      }
       if(url.searchParams.has("workingKind")){
         const kind=workingKindSchema.safeParse(url.searchParams.get("workingKind"));
         if(!reviewId||!kind.success)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);

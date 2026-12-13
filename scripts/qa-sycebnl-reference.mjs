@@ -252,3 +252,14 @@ assert.throws(()=>buildAssociationNotesReview([{code:"2",applicability:"NA",cont
 assert.throws(()=>buildAssociationNotesReview([{code:"99",applicability:"A",content:"Invalid",evidence:"Doc"}],noteTwo));
 assert.equal(buildAssociationNotesReview([],noteTwo).documentedCount,0);
 console.log("SYCEBNL notes preparation checklist: OK");
+
+// Comparative continuity uses exact source balances, not current opening as a proxy for N-1.
+const {compareSycebnlPeriods}=load("@/lib/enterprise/accounting/sycebnl-association-dossier");
+const prev=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a","USD","0.000000","10.000000","0.000000","10.000000")],choices:[choice("a","USD","5211")]});
+const curr=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a","USD","10.000000","0.000000","1.000000","9.000000")],choices:[choice("a","USD","5211")]});
+assert.equal(compareSycebnlPeriods(curr,prev).continuityIssues,0);
+assert.equal(compareSycebnlPeriods(curr,prev).mappingChanges,0);
+const remapped=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a","USD","11.000000","0.000000","1.000000","10.000000")],choices:[choice("a","USD","571")]});
+assert.equal(compareSycebnlPeriods(remapped,prev).continuityIssues,1);
+assert.equal(compareSycebnlPeriods(remapped,prev).mappingChanges,1);
+console.log("SYCEBNL comparative dossier continuity: OK");

@@ -1,3 +1,5 @@
+> **#1273 — SYCEBNL** : dossier comparatif interne, continuité des soldes, états et notes, visa et contrôles de préparation, export JSON, correction TS rapports MEAL. Publication et imputation toujours bloquées.
+
 > **#1273 — ONG/ASBL** : qualification distincte des preuves exactes de rapprochement canonique, contrôle de trésorerie et des paiements éventuels; correction QA rapport figé.
 
 > **#1273 — ONG/ASBL** : rapports internes figés par projet/programme, versions CSV FR/EN, intégrité, droits recontrôlés et audit; voir dossier convergence. Pas de rapport réglementaire ni de transmission externe.
