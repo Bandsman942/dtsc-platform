@@ -1173,6 +1173,7 @@ model EnterpriseBankStatementLine {
   createdAt           DateTime                 @default(now())
   bankStatement       EnterpriseBankStatement  @relation(fields: [organizationId, bankStatementId], references: [organizationId, id], onDelete: Cascade)
   ngoCreditLink EnterpriseNgoBankCreditLink?
+  ngoReturnLink EnterpriseNgoBankReturnLink?
 
   @@unique([organizationId, id])
   @@unique([organizationId, bankStatementId, lineNumber])

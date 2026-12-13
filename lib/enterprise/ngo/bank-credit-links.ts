@@ -17,7 +17,7 @@ async function access(tx:Prisma.TransactionClient,organizationId:string,userId:s
  if(!bank.canRead||(write&&!bank.canManage))throw new EnterpriseDomainError("NGO_BANK_CREDIT_ACCESS_DENIED",403);
  return {...result,canManage:result.canManage&&bank.canManage};
 }
-export const ngoBankCreditLineSelect={id:true,reference:true,credit:true,debit:true,currencyCode:true,transactionDate:true,reconciliationStatus:true,bankStatement:{select:{reference:true,status:true,financialAccount:{select:{code:true,name:true}}}}} satisfies Prisma.EnterpriseBankStatementLineSelect;
+export const ngoBankCreditLineSelect={id:true,reference:true,credit:true,debit:true,currencyCode:true,transactionDate:true,reconciliationStatus:true,bankStatement:{select:{reference:true,status:true,financialAccount:{select:{code:true,name:true}}}},ngoReturnLink:{select:{status:true}}} satisfies Prisma.EnterpriseBankStatementLineSelect;
 const pagination=(page:number,total:number)=>({page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))});
 const scopeWhere=(organizationId:string,contractId:string):Prisma.EnterpriseNgoBankCreditLinkWhereInput=>({organizationId,contractId,status:"LINKED"});
 // Read canonical credit amounts at query time; do not maintain a second cash balance.
@@ -25,12 +25,12 @@ export async function bankCreditTotals(tx:Prisma.TransactionClient,organizationI
  const scope=scopeWhere(organizationId,contractId);
  const contract=await tx.enterpriseContract.findFirst({where:{id:contractId,organizationId},select:{currency:true,indicativeAmount:true}});
  if(!contract)throw new EnterpriseDomainError("NGO_TRANCHE_CONTRACT_INVALID",404);
- const valid={currencyCode:contract.currency??"",credit:{gt:0},debit:0};
+ const valid={currencyCode:contract.currency??"",credit:{gt:0},debit:0,OR:[{ngoReturnLink:{is:null}},{ngoReturnLink:{is:{status:"RELEASED"}}}]};
  const base={organizationId,ngoCreditLink:{is:scope}};
  const [linked,matched,anomalyCount]=await Promise.all([
   tx.enterpriseBankStatementLine.aggregate({where:{...base,...valid},_sum:{credit:true}}),
   tx.enterpriseBankStatementLine.aggregate({where:{...base,...valid,reconciliationStatus:"MATCHED",bankStatement:{status:"RECONCILED"}},_sum:{credit:true}}),
-  tx.enterpriseBankStatementLine.count({where:{...base,OR:[{currencyCode:{not:contract.currency??""}},{credit:{lte:0}},{debit:{not:0}}]}}),
+  tx.enterpriseBankStatementLine.count({where:{...base,OR:[{currencyCode:{not:contract.currency??""}},{credit:{lte:0}},{debit:{not:0}},{ngoReturnLink:{is:{status:"LINKED"}}}]}}),
  ]);
  const linkedAmount=linked._sum.credit??new Prisma.Decimal(0);
  const overAttributed=!!contract.indicativeAmount&&linkedAmount.gt(contract.indicativeAmount);
@@ -98,7 +98,7 @@ export async function listBankCreditLinks(tx:Prisma.TransactionClient,organizati
   const amounts=await bankCreditTotals(tx,organizationId,contractId);
   if(!canManage||!amounts.comparable||!scheduleWritable(contract.status)||!contract.ngoRestrictionType||!contract.indicativeAmount||!contract.indicativeAmount.gt(amounts.linked))return {items:[],pagination:pagination(page,0)};
   const remaining=contract.indicativeAmount.minus(amounts.linked);
-  const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,credit:{gt:0,lte:remaining},debit:0,currencyCode:contract.currency??"",AND:[query,{OR:[{ngoCreditLink:{is:null}},{ngoCreditLink:{is:{organizationId,status:"RELEASED",membershipDueId:null}}}]}]};
+  const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,credit:{gt:0,lte:remaining},debit:0,currencyCode:contract.currency??"",AND:[query,{OR:[{ngoReturnLink:{is:null}},{ngoReturnLink:{is:{status:"RELEASED"}}}]},{OR:[{ngoCreditLink:{is:null}},{ngoCreditLink:{is:{organizationId,status:"RELEASED",membershipDueId:null}}}]}]};
   const [rows,total]=await Promise.all([tx.enterpriseBankStatementLine.findMany({where,select:{...ngoBankCreditLineSelect,ngoCreditLink:{select:{revision:true,status:true}}},orderBy:[{transactionDate:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseBankStatementLine.count({where})]);
   return {items:rows.map(({ngoCreditLink,...line})=>({...line,attributionRevision:ngoCreditLink?.revision??0,previouslyReleased:ngoCreditLink?.status==="RELEASED"})),pagination:pagination(page,total)};
  }
@@ -124,7 +124,7 @@ export async function setBankCreditLink(tx:Prisma.TransactionClient,organization
  if(!prior&&input.status!=="LINKED")throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",409);
  if(prior?.status===input.status&&prior.justification===input.justification)return {revision:prior.revision};
  if(input.status==="LINKED"){
-  if(!scheduleWritable(contract.status)||!contract.indicativeAmount?.gt(0)||!["RESTRICTED","UNRESTRICTED"].includes(contract.ngoRestrictionType??"")||line.currencyCode!==contract.currency||!line.credit.gt(0)||!line.debit.eq(0))throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",409);
+  if(!scheduleWritable(contract.status)||!contract.indicativeAmount?.gt(0)||!["RESTRICTED","UNRESTRICTED"].includes(contract.ngoRestrictionType??"")||line.currencyCode!==contract.currency||!line.credit.gt(0)||!line.debit.eq(0)||line.ngoReturnLink?.status==="LINKED")throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",409);
   const totals=await bankCreditTotals(tx,organizationId,contractId);
   if(!totals.comparable)throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",409);
   if(totals.linked.minus(prior?.status==="LINKED"?line.credit:0).plus(line.credit).gt(contract.indicativeAmount))throw new EnterpriseDomainError("NGO_BANK_CREDIT_LIMIT",409);

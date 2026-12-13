@@ -198,6 +198,7 @@ model EnterpriseContract {
   projects              EnterpriseProject[]
   ngoFundingTranches    EnterpriseNgoFundingTranche[]
   ngoBankCreditLinks    EnterpriseNgoBankCreditLink[]
+  ngoBankReturnLinks EnterpriseNgoBankReturnLink[]
   ngoProjectAllocations EnterpriseNgoProjectAllocation[]
   ngoRestrictionType    String?
   ngoRestrictionNote    String?
@@ -442,4 +443,22 @@ model EnterpriseNgoExpenseAttribution {
   expense EnterpriseExpense @relation(fields:[organizationId,expenseId],references:[organizationId,id],onDelete:Restrict,map:"NgoExpenseAttr_expense_fkey")
   @@unique([organizationId,expenseId,contractId],map:"NgoExpenseAttr_expense_contract_key")
   @@index([organizationId,contractId,projectId,budgetLineId,status],map:"NgoExpenseAttr_scope_idx")
+}
+
+model EnterpriseNgoBankReturnLink {
+  id String @id @default(cuid())
+  organizationId String
+  contractId String
+  bankStatementLineId String
+  status String @default("LINKED")
+  revision Int @default(1)
+  justification String
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  contract EnterpriseContract @relation(fields:[organizationId,contractId],references:[organizationId,id],onDelete:Restrict,map:"NgoReturn_contract_fkey")
+  bankLine EnterpriseBankStatementLine @relation(fields:[organizationId,bankStatementLineId],references:[organizationId,id],onDelete:Restrict,map:"NgoReturn_bank_line_fkey")
+  @@unique([organizationId,bankStatementLineId],map:"NgoReturn_bank_line_key")
+  @@index([organizationId,contractId,status],map:"NgoReturn_contract_idx")
 }

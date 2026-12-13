@@ -22,7 +22,7 @@ export async function listDueCredits(tx:Prisma.TransactionClient,organizationId:
  const amounts=summarizeMembershipDueCredits(due,(await getMembershipDueCreditMetrics(tx,organizationId,[dueId])).get(dueId));
  if(candidates){
   if(!canManage||due.status!=="PLANNED"||!amounts.comparable||amounts.linked.gte(due.amount))return {items:[],pagination:pagination(0)};
-  const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,currencyCode:due.currencyCode,credit:{gt:0,lte:due.amount.minus(amounts.linked)},debit:0,ngoCreditLink:{is:null},...query};
+  const where:Prisma.EnterpriseBankStatementLineWhereInput={organizationId,currencyCode:due.currencyCode,credit:{gt:0,lte:due.amount.minus(amounts.linked)},debit:0,ngoCreditLink:{is:null},AND:[query,{OR:[{ngoReturnLink:{is:null}},{ngoReturnLink:{is:{status:"RELEASED"}}}]}]};
   const [items,total]=await Promise.all([tx.enterpriseBankStatementLine.findMany({where,select:ngoBankCreditLineSelect,orderBy:[{transactionDate:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseBankStatementLine.count({where})]);
   return {items,pagination:pagination(total)};
  }
@@ -43,7 +43,7 @@ export async function setDueCredit(tx:Prisma.TransactionClient,organizationId:st
  if(!prior&&input.status!=="LINKED")throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",409);
  if(prior?.status===input.status&&prior.justification===input.justification)return {revision:prior.revision};
  if(input.status==="LINKED"){
-  if(due.status!=="PLANNED"||line.currencyCode!==due.currencyCode||!line.credit.gt(0)||!line.debit.eq(0))throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",409);
+  if(due.status!=="PLANNED"||line.currencyCode!==due.currencyCode||!line.credit.gt(0)||!line.debit.eq(0)||line.ngoReturnLink?.status==="LINKED")throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",409);
   const amounts=summarizeMembershipDueCredits(due,(await getMembershipDueCreditMetrics(tx,organizationId,[due.id])).get(due.id));
   if(!amounts.comparable)throw new EnterpriseDomainError("NGO_BANK_CREDIT_INVALID",409);
   if(amounts.linked.minus(prior?.status==="LINKED"?line.credit:0).plus(line.credit).gt(due.amount))throw new EnterpriseDomainError("NGO_BANK_CREDIT_LIMIT",409);

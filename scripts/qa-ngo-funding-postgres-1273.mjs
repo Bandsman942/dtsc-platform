@@ -1221,6 +1221,27 @@ try {
   assert.equal((await tx(t=>listBankCreditLinks(t,a,user.id,ca.id,1,"",false))).pagination.total,1);
   await prisma.enterpriseBankStatement.update({where:{id:statement.id},data:{status:"RECONCILED"}});
   await prisma.enterpriseBankStatementLine.update({where:{id:credit1.id},data:{reconciliationStatus:"MATCHED"}});
+  const {setBankReturn,listBankReturns,bankReturnSchema}=load("@/lib/enterprise/ngo/bank-return-links");
+  const returnedInput={action:"SET_BANK_RETURN_LINK",bankStatementLineId:debit.id,revision:0,status:"LINKED",justification:"Approved donor return evidence"};
+  const linkReturn=(input,org=a,contract=ca.id)=>tx(t=>setBankReturn(t,org,user.id,contract,bankReturnSchema.parse(input)));
+  const returnView=(candidate=false)=>tx(t=>listBankReturns(t,a,user.id,ca.id,1,"",candidate));
+  await assert.rejects(linkReturn(returnedInput),code("NGO_BANK_RETURN_INVALID"));
+  await assert.rejects(linkReturn(returnedInput,b,cb.id),code("NGO_BANK_RETURN_INVALID"));
+  await prisma.enterpriseBankStatementLine.update({where:{id:debit.id},data:{reconciliationStatus:"MATCHED"}});
+  assert.ok((await returnView(true)).items.some(row=>row.id===debit.id));
+  await linkReturn(returnedInput);
+  try{
+   const view=await returnView();assert.equal(view.returned,"10.000000");assert.equal(view.netAttributedCredits,"50.000000");
+   await assert.rejects(linkReturn(returnedInput),code("REVISION_CONFLICT"));
+   deniedReadModule="FINANCE_BANK";try{await assert.rejects(returnView(),code("NGO_BANK_CREDIT_ACCESS_DENIED"));}finally{deniedReadModule=null;}
+   await prisma.enterpriseBankStatementLine.update({where:{id:debit.id},data:{debit:"61"}});
+   try{assert.equal((await returnView()).returned,null);assert.equal((await returnView()).exceedsMatchedCredits,true);}finally{await prisma.enterpriseBankStatementLine.update({where:{id:debit.id},data:{debit:"10"}});}
+   await linkReturn({...returnedInput,revision:1,status:"RELEASED"});
+   assert.equal((await returnView()).returned,"0.000000");
+  }finally{
+   await prisma.enterpriseNgoBankReturnLink.deleteMany({where:{organizationId:a,bankStatementLineId:debit.id}});
+   await prisma.enterpriseBankStatementLine.update({where:{id:debit.id},data:{reconciliationStatus:"UNMATCHED"}});
+  }
   assert.equal((await tx(t=>bankCreditTotals(t,a,ca.id))).matched.toFixed(2),"60.00");
   assert.equal((await agreementSummary()).bankMatchedAmount,"60.000000");assert.equal((await agreementSummary()).bankNotMarkedMatchedAmount,"0.000000");
   await linkCredit({...creditInput,revision:1,status:"RELEASED",justification:"Correct attribution"});
@@ -1498,6 +1519,7 @@ try {
     await prisma.enterpriseNgoVolunteerAssignment.deleteMany({where});
     await prisma.enterpriseProject.deleteMany({where});
     await prisma.enterpriseNgoProgram.deleteMany({where});
+    await prisma.enterpriseNgoBankReturnLink.deleteMany({where});
     await prisma.enterpriseNgoBankCreditLink.deleteMany({where});
     await prisma.enterpriseBankStatementLine.deleteMany({where});
     await prisma.enterpriseBankStatement.deleteMany({where});

@@ -8,6 +8,7 @@ import { assertFundingScheduleAccess, cancelFundingTranche, createFundingTranche
 import { listProjectAllocationView, ngoProjectAllocationSchema, setProjectAllocation } from "@/lib/enterprise/ngo/project-funding-allocations";
 import {expenseAttributionSchema,listExpenseAttributions,setExpenseAttribution} from "@/lib/enterprise/ngo/expense-attributions";
 import { listBudgetAllocationView, ngoBudgetAllocationSchema, setBudgetAllocation } from "@/lib/enterprise/ngo/budget-funding-allocations";
+import {bankReturnSchema,listBankReturns,setBankReturn} from "@/lib/enterprise/ngo/bank-return-links";
 import {fundingAgreementSummary,fundingSummaryCsv,listBankCreditLinks,ngoBankCreditSchema,ngoBankCreditFilterSchema,setBankCreditLink} from "@/lib/enterprise/ngo/bank-credit-links";
 import {inKindCreateSchema,inKindDecisionSchema,listInKindReceipts,listFirstInKindLots,listFirstInKindWarehouses,listFirstInKindItems,requestInKindReceipt,decideInKindReceipt} from "@/lib/enterprise/ngo/in-kind-receipts";
 import { prisma } from "@/lib/prisma";
@@ -63,6 +64,14 @@ export async function GET(req: Request, { params }: Params) {
       if(!["json","csv"].includes(format)||!(locale==="fr"||locale==="en"))return NextResponse.json({error:"INVALID_INPUT"},{status:400,headers});
       if(format==="csv")return new Response(fundingSummaryCsv(summary,locale),{headers:{...headers,"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="dtsc-funding-summary.csv"',"X-Content-Type-Options":"nosniff"}});
       return NextResponse.json({items:[summary],pagination:{page:1,pageSize:1,total:1,pageCount:1},canManage:false,canWrite:false},{headers});
+    }
+    if(view==="bank-returns"||view==="bank-return-candidates"){
+      const search=url.searchParams.get("search")?.trim()||"";
+      if(search.length>120)return NextResponse.json({error:"SEARCH_TOO_LONG"},{status:400,headers});
+      const limited=await rateLimit(getRateLimitKey(req,`ngo-bank-returns:${session.userId}:${organizationId}`),120,60000);
+      if(!limited.ok)return NextResponse.json({error:"Too many requests"},{status:429,headers});
+      const result=await prisma.$transaction(tx=>listBankReturns(tx,organizationId,session.userId,contractId,page,search,view==="bank-return-candidates"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+      return NextResponse.json(result,{headers});
     }
     if(view==="bank-credits"||view==="bank-credit-candidates"){
       const search=url.searchParams.get("search")?.trim()||"";
@@ -136,6 +145,9 @@ async function mutate(req: Request, params: Params["params"], cancel: boolean) {
     }else if(cancel&&body&&typeof body==="object"&&body.action==="SET_EXPENSE_ATTRIBUTION"){
       const parsed=expenseAttributionSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_ALLOCATION_INPUT_INVALID",req);
       result=await prisma.$transaction(tx=>setExpenseAttribution(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    }else if(cancel&&body&&typeof body==="object"&&body.action==="SET_BANK_RETURN_LINK"){
+      const parsed=bankReturnSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BANK_RETURN_INVALID",req);
+      result=await prisma.$transaction(tx=>setBankReturn(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     }else if(cancel&&body&&typeof body==="object"&&body.action==="SET_BANK_CREDIT_LINK"){
       const parsed=ngoBankCreditSchema.safeParse(body);if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_BANK_CREDIT_INVALID",req);
       result=await prisma.$transaction(tx=>setBankCreditLink(tx,organizationId,session.userId,contractId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
