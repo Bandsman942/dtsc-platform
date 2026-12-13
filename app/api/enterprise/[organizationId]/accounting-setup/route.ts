@@ -1,3 +1,4 @@
+import {readSycebnlWorkingVersion,saveSycebnlWorkingVersion,workingVersionSchema,workingKindSchema} from "@/lib/enterprise/accounting/sycebnl-working-versions";
 import {getSycebnlCashFlowEvidence} from "@/lib/enterprise/accounting/sycebnl-cash-flow-evidence";
 import {Prisma} from "@prisma/client";
 import {migrationReviewSubmitSchema,migrationReviewDecisionSchema,submitSycebnlMigrationReview,decideSycebnlMigrationReview,listSycebnlMigrationReviews,getSycebnlMigrationReview} from "@/lib/enterprise/accounting/sycebnl-migration-review";
@@ -36,6 +37,12 @@ export async function GET(req: Request, { params }: Params) {
       if(!auth.access.canManage)throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",403);
       const reviewId=url.searchParams.get("reviewId");
       if(reviewId&&reviewId.length>191)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
+      if(url.searchParams.has("workingKind")){
+        const kind=workingKindSchema.safeParse(url.searchParams.get("workingKind"));
+        if(!reviewId||!kind.success)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
+        const result=await prisma.$transaction(tx=>readSycebnlWorkingVersion(tx,organizationId,auth.session.userId,reviewId,kind.data),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+        return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
+      }
       if(url.searchParams.get("cashFlow")==="1"){
         if(!reviewId)throw new EnterpriseAccountingError("FINANCE_INPUT_INVALID",400);
         const evidence=await prisma.$transaction(tx=>getSycebnlCashFlowEvidence(tx,organizationId,auth.session.userId,reviewId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
@@ -141,6 +148,17 @@ export async function PATCH(req: Request, { params }: Params) {
   const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_ACCOUNTING", "manage", { mutation: true, limit: 30 });
   if (!auth.ok) return auth.response;
   const body=await req.json().catch(()=>null);
+  if(body?.action==="SAVE_SYCEBNL_WORKING_VERSION"){
+    try{
+      const parsed=workingVersionSchema.safeParse(body);
+      if(!parsed.success)throw new EnterpriseAccountingError("SYCEBNL_WORKING_INPUT_INVALID",400);
+      const result=await prisma.$transaction(tx=>saveSycebnlWorkingVersion(tx,organizationId,auth.session.userId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+      return NextResponse.json({ok:true,result},{headers:{"Cache-Control":"private, no-store"}});
+    }catch(error){
+      if(error instanceof Prisma.PrismaClientKnownRequestError&&["P2034","P2002"].includes(error.code))return financeErrorResponse(new EnterpriseAccountingError("SYCEBNL_MIGRATION_REVIEW_CONFLICT",409),"ACCOUNTING_SETUP_UPDATE_FAILED");
+      return financeErrorResponse(error,"ACCOUNTING_SETUP_UPDATE_FAILED");
+    }
+  }
   if(body?.action==="SUBMIT_SYCEBNL_MIGRATION_REVIEW"||body?.action==="DECIDE_SYCEBNL_MIGRATION_REVIEW"){
     try{
       if(body.action==="SUBMIT_SYCEBNL_MIGRATION_REVIEW"){

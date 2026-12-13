@@ -9,6 +9,7 @@ import { isSameOriginRequest } from "@/lib/request-security";
 import { isValidEnterpriseActivityCivilDate } from "@/lib/enterprise/enterprise-activity-civil-date";
 
 const FINANCE_ERROR_MESSAGES: Record<string, string> = {
+  SYCEBNL_WORKING_INPUT_INVALID: "Vérifiez les rubriques et justificatifs de la feuille de travail.",
   SYCEBNL_CASH_FLOW_LIMIT: "La revue dépasse 2 000 écritures de trésorerie. Aucun résultat tronqué n’a été produit.",
   SYCEBNL_MIGRATION_SOURCE_CHANGED: "Le grand livre ou le référentiel a changé. Rechargez la période et préparez un nouveau dossier.",
   SYCEBNL_MIGRATION_REVIEW_INCOMPLETE: "Toutes les propositions doivent être valides et les totaux équilibrés avant soumission.",

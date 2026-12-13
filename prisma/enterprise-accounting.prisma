@@ -1780,5 +1780,21 @@ model EnterpriseSycebnlMigrationReview {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@unique([organizationId,id])
+  workingVersions EnterpriseSycebnlWorkingVersion[]
   @@index([organizationId,dateFrom,dateTo,createdAt],map:"SycebnlMigrationReview_period_idx")
+}
+
+// Append-only versions of a non-regulatory reporting worksheet.
+model EnterpriseSycebnlWorkingVersion {
+  id String @id @default(cuid())
+  organizationId String
+  reviewId String
+  kind String
+  version Int
+  sourceFingerprint String
+  payloadJson Json
+  createdByUserId String
+  createdAt DateTime @default(now())
+  review EnterpriseSycebnlMigrationReview @relation(fields:[organizationId,reviewId],references:[organizationId,id],onDelete:Restrict,map:"SycebnlWorkingVersion_review_fkey")
+  @@unique([organizationId,reviewId,kind,version],map:"SycebnlWorkingVersion_revision_key")
 }

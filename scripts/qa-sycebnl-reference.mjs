@@ -241,3 +241,14 @@ assert.equal(buildAssociationCashFlowReview(cashEvidence,[{...cashChoices[0],cod
 const excludedCash=buildAssociationCashFlowReview({...cashEvidence,entries:cashEvidence.entries.map(row=>({...row,nonActivity:row.id==="receipt"}))},cashChoices).currencies[0];
 assert.equal(excludedCash.nonActivityNet,"100.000000");assert.equal(excludedCash.reviewComplete,false);assert.equal(excludedCash.reconciliationDifference,"0.000000");
 console.log("SYCEBNL association direct cash flow review: OK");
+
+const {ASSOCIATION_NOTES,buildAssociationNotesReview}=load("@/lib/enterprise/accounting/sycebnl-association-notes-review");
+assert.equal(ASSOCIATION_NOTES.length,45);
+const noteTwo={A:"Identity fixture",B:"Compliance not established",C:"Methods fixture",D:"Complement fixture"};
+const noteChoices=ASSOCIATION_NOTES.map(([code])=>({code,applicability:code==="2"?"A":"NA",content:"Documented fixture",evidence:code==="2"?"Ref 2":""}));
+assert.equal(buildAssociationNotesReview(noteChoices,noteTwo).checklistComplete,true);
+assert.equal(buildAssociationNotesReview(noteChoices,{...noteTwo,B:""}).documentedCount,44);
+assert.throws(()=>buildAssociationNotesReview([{code:"2",applicability:"NA",content:"Not applicable",evidence:""}],noteTwo));
+assert.throws(()=>buildAssociationNotesReview([{code:"99",applicability:"A",content:"Invalid",evidence:"Doc"}],noteTwo));
+assert.equal(buildAssociationNotesReview([],noteTwo).documentedCount,0);
+console.log("SYCEBNL notes preparation checklist: OK");
