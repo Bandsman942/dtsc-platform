@@ -263,3 +263,40 @@ const remapped=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a"
 assert.equal(compareSycebnlPeriods(remapped,prev).continuityIssues,1);
 assert.equal(compareSycebnlPeriods(remapped,prev).mappingChanges,1);
 console.log("SYCEBNL comparative dossier continuity: OK");
+
+const {prepareSycebnlTemplateReview,buildReviewedSycebnlDraft}=load("@/lib/enterprise/accounting/sycebnl-template-review");
+const packet=prepareSycebnlTemplateReview();
+assert.equal(packet.accounts.length,1133);assert.equal(packet.mappings.length,SEMANTIC_ACCOUNT_REGISTRY.length);assert.equal(packet.events.length,POSTING_EVENTS.length);
+assert.equal(packet.postable,false);assert.equal(packet.publicationAllowed,false);assert.ok(packet.accounts.every(row=>row.decision==="PENDING"&&row.classification===null));
+assert.equal(packet.mappings.find(row=>row.key==="BANK").proposal,"5211");
+assert.throws(()=>buildReviewedSycebnlDraft(packet));
+const reviewFixture={...packet,preparedBy:"Fixture preparer",reviewedBy:"Fixture reviewer",reviewedAt:"2026-12-13",reviewEvidence:"Synthetic structural test only",
+ accounts:packet.accounts.map(row=>({...row,decision:row.code.startsWith("9")?"SEPARATE_REGISTER":"LEDGER",reviewEvidence:"Synthetic fixture classification",classification:row.code.startsWith("9")?null:{nameFr:row.sourceLabelFr,nameEn:"Fixture "+row.code,accountType:"ASSET",accountSubtype:null,parentCode:null,isControlAccount:false,isSystemAccount:false,allowDirectPosting:!row.hasCandidateChildren}})),
+ mappings:packet.mappings.map(row=>({...row,decision:"NOT_APPLICABLE",reviewEvidence:"Synthetic fixture decision",contextPolicy:"Synthetic fixture only"})),
+ events:packet.events.map(row=>({...row,decision:"NOT_APPLICABLE",reviewEvidence:"Synthetic fixture decision",testEvidence:"Synthetic fixture only"}))};
+assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,sourceSha256:"0".repeat(64)}),/SYCEBNL_REVIEW_SOURCE_MISMATCH/);
+assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,reviewedBy:reviewFixture.preparedBy}),/SYCEBNL_REVIEW_DISTINCT_ACTORS_REQUIRED/);
+assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,accounts:reviewFixture.accounts.slice(1)}),/SYCEBNL_REVIEW_COVERAGE:ACCOUNTS/);
+assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,accounts:reviewFixture.accounts.map((row,i)=>i===0?{...row,sourcePage:99}:row)}),/SYCEBNL_REVIEW_TRANSCRIPTION_MISMATCH/);
+assert.throws(()=>buildReviewedSycebnlDraft(reviewFixture),/SYCEBNL_REQUIRED_MAPPING/);
+console.log("SYCEBNL reviewed draft builder: complete review packet and fail-closed checks OK");
+
+// Fully populated synthetic packet tests structural generation, not regulatory accuracy.
+const syntheticLeaves=reviewFixture.accounts.filter(row=>row.classification?.allowDirectPosting&&row.sourceHierarchyStatus!=="SOURCE_ANOMALY");
+const syntheticRequired=SEMANTIC_ACCOUNT_REGISTRY.filter(row=>row.requiredForPosting);
+const syntheticByKey=new Map(syntheticRequired.map((def,i)=>[def.key,{code:syntheticLeaves[i].code,type:def.expectedAccountTypes[0],subtype:def.expectedAccountSubtypes?.[0]??null}]));
+const syntheticByCode=new Map([...syntheticByKey.values()].map(row=>[row.code,row]));
+const completeReview={...reviewFixture,
+ accounts:reviewFixture.accounts.map(row=>{const mapped=syntheticByCode.get(row.code);return mapped?{...row,classification:{...row.classification,accountType:mapped.type,accountSubtype:mapped.subtype}}:row;}),
+ mappings:reviewFixture.mappings.map(row=>syntheticByKey.has(row.key)?{...row,decision:"MAPPED",accountCode:syntheticByKey.get(row.key).code}:row),
+ statements:[{statementType:"BALANCE_SHEET",lineCode:"FIXTURE_B",nameFr:"Test structurel",nameEn:"Structural test",normalBalance:"DEBIT",accountCodes:[syntheticLeaves[0].code],sortOrder:1,reviewEvidence:"Synthetic fixture only"},{statementType:"INCOME_STATEMENT",lineCode:"FIXTURE_R",nameFr:"Test structurel",nameEn:"Structural test",normalBalance:"CREDIT",accountCodes:[syntheticLeaves[1].code],sortOrder:1,reviewEvidence:"Synthetic fixture only"}]};
+const built=buildReviewedSycebnlDraft(completeReview);
+assert.equal(built.template.status,"DRAFT");assert.equal(built.template.frameworkCode,"OHADA_SYCEBNL");assert.equal(built.template.source.kind,"DTSC_INTERNAL");
+assert.equal(built.template.accounts.length,packet.accounts.filter(row=>!row.code.startsWith("9")).length);
+assert.equal(built.review.separateAccounts.length,packet.accounts.filter(row=>row.code.startsWith("9")).length);
+assert.equal(built.template.semanticMappings.length,syntheticRequired.length);
+assert.equal(built.review.independentReviewVerified,false);assert.equal(built.review.publicationAllowed,false);
+assert.equal(isAccountingTemplateAllowedForSector("NGO_ASBL",built.template),false);
+assert.deepEqual(buildReviewedSycebnlDraft(completeReview),built);
+assert.throws(()=>buildReviewedSycebnlDraft({...completeReview,mappings:completeReview.mappings.map(row=>row.key===syntheticRequired[0].key?{...row,accountCode:"99999"}:row)}),/SYCEBNL_MAPPING_ACCOUNT_INCOMPATIBLE/);
+console.log("SYCEBNL complete synthetic draft generation: OK (no publication)");

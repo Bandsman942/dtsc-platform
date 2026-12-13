@@ -1,3 +1,7 @@
+## 2026-12-13 — SYCEBNL #1273 (génération du plan)
+
+- Export de revue complète, génération de brouillon contrôlée, validations de couverture, source, hiérarchie et correspondances; tests et documentation.
+
 ## 2026-12-13 — SYCEBNL #1273 (dossier comparatif)
 
 - Dossier comparatif des associations et contrôles de préparation, suivi des décisions propriétaire, correction TS MEAL. CI requise.

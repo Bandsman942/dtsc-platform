@@ -1,3 +1,5 @@
+> **#1273 — SYCEBNL** : export du dossier complet de qualification et générateur déterministe de template DRAFT depuis une revue documentée et le PDF exact. Ne publie ni n'active de plan.
+
 > **#1273 — SYCEBNL** : dossier comparatif interne, continuité des soldes, états et notes, visa et contrôles de préparation, export JSON, correction TS rapports MEAL. Publication et imputation toujours bloquées.
 
 > **#1273 — ONG/ASBL** : qualification distincte des preuves exactes de rapprochement canonique, contrôle de trésorerie et des paiements éventuels; correction QA rapport figé.
