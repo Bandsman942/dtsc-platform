@@ -1523,16 +1523,39 @@ try {
     const movement=async(direction,amount)=>t.enterpriseTreasuryTransaction.create({data:{organizationId:a,financialAccountId:bank.id,transactionType:"FIXTURE",direction,currencyCode:"USD",amount,transactionDate:credit1.transactionDate,status:"CONFIRMED",reconciliationStatus:"RECONCILED",createdByUserId:user.id}});
     const inbound=await movement("INBOUND","60"),outbound=await movement("OUTBOUND","10");
     const match=async(line,transaction,amount)=>t.enterpriseReconciliationMatch.create({data:{organizationId:a,reconciliationSessionId:session.id,bankStatementLineId:line.id,treasuryTransactionId:transaction.id,matchedAmount:amount,status:"CONFIRMED",confirmedAt:new Date(),matchedByUserId:returnReviewer.id}});
-    await match(credit1,inbound,"60");
+    const creditMatch=await match(credit1,inbound,"60");
     assert.equal((await proof()).qualifiedLines,1);assert.equal((await proof()).qualifiedNet,null);
-    await match(debit,outbound,"10");
+    const debitMatch=await match(debit,outbound,"10");
     const complete=await proof();assert.equal(complete.complete,true);assert.equal(complete.qualifiedNet,"50.000000");
     assert.equal((await qualifyNgoBankReconciliation(t,b,ca.id)).linkedLines,0);
     await t.enterpriseTreasuryTransaction.update({where:{id:outbound.id},data:{currencyCode:"CDF"}});
-    assert.equal((await proof()).unqualifiedLines,1);
+    assert.equal((await proof()).unqualifiedLines,2);
     await t.enterpriseTreasuryTransaction.update({where:{id:outbound.id},data:{currencyCode:"USD"}});
-    await match(debit,outbound,"10");
-    assert.equal((await proof()).unqualifiedLines,1);assert.equal((await proof()).qualifiedNet,null);
+    const duplicate=await match(debit,outbound,"10");
+    assert.equal((await proof()).unqualifiedLines,2);assert.equal((await proof()).qualifiedNet,null);
+    await t.enterpriseReconciliationMatch.update({where:{id:duplicate.id},data:{status:"CANCELLED"}});
+    // One bank line split across two canonical treasury transactions.
+    await t.enterpriseTreasuryTransaction.update({where:{id:inbound.id},data:{amount:"40"}});
+    await t.enterpriseReconciliationMatch.update({where:{id:creditMatch.id},data:{matchedAmount:"40"}});
+    assert.equal((await proof()).qualifiedNet,null);
+    const split=await movement("INBOUND","20");
+    const splitMatch=await match(credit1,split,"20");
+    assert.equal((await proof()).qualifiedNet,"50.000000");
+    // A treasury transaction grouped across two bank lines. Only the attributed
+    // credit of 60 belongs to this convention, never the other credit of 55.
+    await t.enterpriseBankStatementLine.update({where:{id:credit2.id},data:{reconciliationStatus:"MATCHED"}});
+    await t.enterpriseTreasuryTransaction.update({where:{id:split.id},data:{amount:"75"}});
+    const grouped=await match(credit2,split,"55");
+    assert.equal((await proof()).qualifiedNet,"50.000000");
+    await t.enterpriseReconciliationMatch.update({where:{id:grouped.id},data:{matchedAmount:"54"}});
+    assert.equal((await proof()).qualifiedNet,null);
+    await t.enterpriseReconciliationMatch.update({where:{id:grouped.id},data:{matchedAmount:"55"}});
+    await t.enterpriseReconciliationMatch.update({where:{id:splitMatch.id},data:{status:"RESERVED",confirmedAt:null}});
+    assert.equal((await proof()).qualifiedNet,null);
+    await t.enterpriseReconciliationMatch.update({where:{id:splitMatch.id},data:{status:"CONFIRMED",confirmedAt:new Date()}});
+    assert.equal((await proof()).qualifiedNet,"50.000000");
+    await t.enterpriseReconciliationMatch.update({where:{id:debitMatch.id},data:{status:"CANCELLED"}});
+    assert.equal((await proof()).qualifiedNet,null);
     throw Error("bank-proof-fixture-rollback");
    }),/bank-proof-fixture-rollback/);
    const {getNgoConventionBankEvidence}=load("@/lib/enterprise/ngo/convention-bank-evidence");

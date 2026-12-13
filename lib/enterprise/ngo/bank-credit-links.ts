@@ -93,7 +93,7 @@ export function fundingSummaryCsv(summary:Awaited<ReturnType<typeof fundingAgree
   [tr("Crédits avec preuve exacte","Credits with exact proof"),summary.reconciliationProof.qualifiedCredits,currency],
   [tr("Restitutions avec preuve exacte","Returns with exact proof"),summary.reconciliationProof.qualifiedReturns,currency],
   [tr("Net des preuves exactes (si exhaustif)","Net of exact proofs (if complete)"),summary.reconciliationProof.qualifiedNet??"",currency],
-  [tr("Les rapprochements groupés ou fractionnés nécessitent une revue. Aucun solde de fonds ni produit comptable.","Grouped or split matches require review. No fund balance or accounting revenue."),"",""],
+  [tr("Les rapprochements simples, groupés et fractionnés exigent une couverture intégrale sans doublon. Aucun solde de fonds ni produit comptable.","Single, grouped and split matches require complete allocation without duplicates. No fund balance or accounting revenue."),"",""],
   [tr("Les dimensions ne s’additionnent pas. Aucun solde de fonds ni produit comptable.","Do not add dimensions. No fund balance or accounting revenue."),"",""]
  ];
  return "\uFEFF"+rows.map(row=>row.map(value=>'"'+value.replace(/"/g,'""')+'"').join(";")).join("\r\n")+"\r\n";

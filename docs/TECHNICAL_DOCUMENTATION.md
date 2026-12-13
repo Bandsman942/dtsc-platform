@@ -1,3 +1,5 @@
+> **#1273** : contrôle des chaînes de rapprochement bancaire fractionnées/groupées et correction de synchronisation du test de révocation Finance. Voir dossier convergence.
+
 > **#1273 — SYCEBNL** : export du dossier complet de qualification et générateur déterministe de template DRAFT depuis une revue documentée et le PDF exact. Ne publie ni n'active de plan.
 
 > **#1273 — SYCEBNL** : dossier comparatif interne, continuité des soldes, états et notes, visa et contrôles de préparation, export JSON, correction TS rapports MEAL. Publication et imputation toujours bloquées.

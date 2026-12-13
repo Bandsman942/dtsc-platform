@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (rapprochements groupés)
+
+- Rapprochements fractionnés et groupés, conservation des allocations, tests PostgreSQL et attente de refus Finance après révocation. CI requise.
+
 ## 2026-12-13 — SYCEBNL #1273 (génération du plan)
 
 - Export de revue complète, génération de brouillon contrôlée, validations de couverture, source, hiérarchie et correspondances; tests et documentation.
