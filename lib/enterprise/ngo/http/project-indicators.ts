@@ -6,7 +6,7 @@ import {prisma} from "@/lib/prisma";
 import {getRateLimitKey,rateLimit} from "@/lib/rate-limit";
 import {isSameOriginRequest} from "@/lib/request-security";
 import {enterpriseDomainErrorResponse,enterpriseValidationErrorResponse} from "@/lib/enterprise/common/http";
-import {ngoIndicatorSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator,getProjectOutputSummary,projectOutputCsv} from "@/lib/enterprise/ngo/project-indicators";
+import {ngoIndicatorSchema,ngoIndicatorFrameworkSchema,ngoIndicatorSummaryPeriodSchema,listProjectIndicators,setProjectIndicator,setProjectIndicatorFramework,getProjectOutputSummary,projectOutputCsv} from "@/lib/enterprise/ngo/project-indicators";
 type Params={params:Promise<{organizationId:string;projectId:string}>};
 const headers={"Cache-Control":"private, no-store"};
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers});
@@ -43,7 +43,18 @@ export async function PATCH(req:Request,{params}:Params){
   if(session.activeContext!=="ORGANIZATION"||session.activeOrganizationId!==organizationId)return json({error:"Forbidden"},403);
   const limited=await rateLimit(getRateLimitKey(req,`ngo-indicator:${organizationId}:${session.userId}`),60,3600000);
   if(!limited.ok)return json({error:"Too many requests"},429);
-  const parsed=ngoIndicatorSchema.safeParse(await req.json().catch(()=>null));
+  const body=await req.json().catch(()=>null);
+  if(body?.action==="SET_PROJECT_INDICATOR_FRAMEWORK"){
+    const input=ngoIndicatorFrameworkSchema.safeParse(body);
+    if(!input.success)return enterpriseValidationErrorResponse(input.error,"NGO_INDICATOR_INPUT_INVALID",req);
+    const startedAt=Date.now();
+    try{
+      const result=await prisma.$transaction(tx=>setProjectIndicatorFramework(tx,organizationId,session.userId,projectId,input.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+      await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-indicator-framework"}})]);
+      return json(result);
+    }catch(error){return failure(error,req);}
+  }
+  const parsed=ngoIndicatorSchema.safeParse(body);
   if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_INDICATOR_INPUT_INVALID",req);
   try{return json(await prisma.$transaction(tx=>setProjectIndicator(tx,organizationId,session.userId,projectId,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}));}catch(error){return failure(error,req);}
 }

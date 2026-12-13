@@ -25,6 +25,23 @@ export const ngoIndicatorSchema=z.object({
 }).strict().superRefine((v,ctx)=>{
   if(v.periodEnd<v.periodStart||(!v.indicatorId&&(v.revision!==0||v.status!=="ACTIVE"))||(v.indicatorId&&v.revision===0))ctx.addIssue({code:z.ZodIssueCode.custom,path:["periodEnd"],message:"NGO_INDICATOR_INPUT_INVALID"});
 });
+export const ngoIndicatorFrameworkSchema=z.object({
+ action:z.literal("SET_PROJECT_INDICATOR_FRAMEWORK"),indicatorId:id,revision:z.number().int().positive(),
+ outputStatement:z.string().trim().min(5).max(500),expectedOutcome:z.string().trim().min(5).max(500),
+ assumptions:z.string().trim().min(5).max(1000),reason:z.string().trim().min(5).max(500),
+ baseline:z.object({periodStart:date,periodEnd:date}).strict().refine(v=>v.periodStart<=v.periodEnd).nullable(),
+}).strict();
+const frameworkFields={outputStatement:true,expectedOutcome:true,assumptions:true,baselinePeriodStart:true,baselinePeriodEnd:true,baselineValue:true,baselineCapturedAt:true} satisfies Prisma.EnterpriseNgoProjectIndicatorSelect;
+type FrameworkFields={outputStatement:string|null;expectedOutcome:string|null;assumptions:string|null;baselinePeriodStart:Date|null;baselinePeriodEnd:Date|null;baselineValue:number|null;baselineCapturedAt:Date|null};
+export type NgoIndicatorBaseline={periodStart:string;periodEnd:string;value:number;capturedAt:string};
+function baselineProjection(row:FrameworkFields):NgoIndicatorBaseline|null{
+ if(row.baselinePeriodStart===null&&row.baselinePeriodEnd===null&&row.baselineValue===null&&row.baselineCapturedAt===null)return null;
+ if(!row.baselinePeriodStart||!row.baselinePeriodEnd||row.baselineValue===null||!row.baselineCapturedAt)throw new EnterpriseDomainError("NGO_INDICATOR_BASELINE_INVALID",409);
+ return {periodStart:formatEnterpriseBusinessDate(row.baselinePeriodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.baselinePeriodEnd,"UTC"),value:row.baselineValue,capturedAt:row.baselineCapturedAt.toISOString()};
+}
+function frameworkProjection(row:FrameworkFields){
+ return {outputStatement:row.outputStatement,expectedOutcome:row.expectedOutcome,assumptions:row.assumptions,baseline:baselineProjection(row)};
+}
 async function projectContext(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,write:boolean){
   const access=await assertBeneficiaryAccess(tx,organizationId,userId,write?"manage":"read");
   const project=await tx.enterpriseProject.findFirst({where:{organizationId,id:projectId},select:{id:true,projectType:true,archivedAt:true,status:true}});
@@ -90,7 +107,7 @@ function requireActual(actuals:Map<string,number>,id:string){
  if(actual===undefined)throw new EnterpriseDomainError("NGO_INDICATOR_NOT_FOUND",409);
  return actual;
 }
-export type NgoTargetProgressRow={reference:string;projectReference:string;metric:string;periodStart:string;periodEnd:string;target:number;actual:number;progressPercent:number};
+export type NgoTargetProgressRow={reference:string;projectReference:string;metric:string;periodStart:string;periodEnd:string;target:number;actual:number;progressPercent:number;baseline:NgoIndicatorBaseline|null};
 export type NgoTargetProgressSummary={status:"READY";rows:NgoTargetProgressRow[]}|{status:"LIMIT_EXCEEDED";rows:[]};
 const targetSummaryLimit=200;
 async function targetProgressSummary(tx:Prisma.TransactionClient,organizationId:string,scope:OutputScope,period:SummaryPeriod):Promise<NgoTargetProgressSummary>{
@@ -99,14 +116,14 @@ async function targetProgressSummary(tx:Prisma.TransactionClient,organizationId:
  const range=period.periodStart&&period.periodEnd?{periodStart:{gte:new Date(period.periodStart+"T00:00:00.000Z")},periodEnd:{lte:new Date(period.periodEnd+"T00:00:00.000Z")}}:{};
  const rows=await tx.enterpriseNgoProjectIndicator.findMany({
   where:{organizationId,status:"ACTIVE",...projectFilter,...range},
-  select:{id:true,reference:true,metric:true,periodStart:true,periodEnd:true,target:true,project:{select:{reference:true}}},
+  select:{id:true,reference:true,metric:true,periodStart:true,periodEnd:true,target:true,...frameworkFields,project:{select:{reference:true}}},
   orderBy:[{periodStart:"asc"},{reference:"asc"},{id:"asc"}],take:targetSummaryLimit+1,
  });
  if(rows.length>targetSummaryLimit)return {status:"LIMIT_EXCEEDED",rows:[]};
  const actuals=await indicatorActuals(tx,organizationId,rows.map(row=>row.id));
  return {status:"READY",rows:rows.map(row=>{
   const actual=requireActual(actuals,row.id);
-  return {reference:row.reference,projectReference:row.project.reference,metric:row.metric,periodStart:formatEnterpriseBusinessDate(row.periodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.periodEnd,"UTC"),target:row.target,actual,progressPercent:Math.round(actual/row.target*10000)/100};
+  return {reference:row.reference,projectReference:row.project.reference,metric:row.metric,periodStart:formatEnterpriseBusinessDate(row.periodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.periodEnd,"UTC"),target:row.target,actual,progressPercent:Math.round(actual/row.target*10000)/100,baseline:baselineProjection(row)};
  })};
 }
 // Scope-wide, non-nominative counts; deduplicate profiles across projects in SQL.
@@ -187,8 +204,9 @@ export function projectOutputCsv(summary:Awaited<ReturnType<typeof getProjectOut
   if(summary.targetProgress.status==="LIMIT_EXCEEDED")rows.push([tr("Plus de 200 objectifs : réduisez la période","More than 200 targets: narrow the period")]);
   else{
     const safeText=(value:string)=>/^[\s]*[=+\-@]|^[\t\r\n]/.test(value)?"'"+value:value;
-    rows.push([tr("Projet","Project"),tr("Référence","Reference"),tr("Indicateur","Indicator"),tr("Début","Start"),tr("Fin","End"),tr("Cible","Target"),tr("Réalisé","Actual"),tr("Progression (%)","Progress (%)")]);
-    for(const row of summary.targetProgress.rows)rows.push([safeText(row.projectReference),safeText(row.reference),row.metric==="VERIFIED_INTERVENTIONS"?tr("Interventions vérifiées","Verified interventions"):tr("Dossiers distincts accompagnés","Distinct served records"),row.periodStart,row.periodEnd,row.target,row.actual,row.progressPercent]);
+    rows.push([tr("Projet","Project"),tr("Référence","Reference"),tr("Indicateur","Indicator"),tr("Début","Start"),tr("Fin","End"),tr("Cible","Target"),tr("Réalisé","Actual"),tr("Progression (%)","Progress (%)"),tr("Référence initiale : début","Baseline start"),tr("Référence initiale : fin","Baseline end"),tr("Valeur initiale figée","Captured baseline"),tr("Capture UTC","Capture UTC")]);
+    for(const row of summary.targetProgress.rows)rows.push([safeText(row.projectReference),safeText(row.reference),row.metric==="VERIFIED_INTERVENTIONS"?tr("Interventions vérifiées","Verified interventions"):tr("Dossiers distincts accompagnés","Distinct served records"),row.periodStart,row.periodEnd,row.target,row.actual,row.progressPercent,row.baseline?.periodStart??"",row.baseline?.periodEnd??"",row.baseline?.value??"",row.baseline?.capturedAt??""]);
+    rows.push([tr("Référence initiale capturée sur une période antérieure avec les données vérifiées à la capture. Ne pas additionner à la cible ni au réalisé; les durées peuvent différer. Aucune mesure causale.","Baseline captured from verified data in a prior period at capture time. Do not add to target or actual; period lengths can differ. No causal measurement.")]);
   }
   rows.push([tr("Exécution budgétaire — toutes périodes, par version, sans cumul des scénarios","Budget execution — all periods, per version, no scenario totals")]);
   if(!summary.budgetExecution)rows.push([tr("Accès Finance Budget requis","Finance Budget access required")]);
@@ -212,11 +230,12 @@ export async function listProjectIndicators(tx:Prisma.TransactionClient,organiza
   const summaryPeriod=ngoIndicatorSummaryPeriodSchema.parse(period);
   const {access,project}=await projectContext(tx,organizationId,userId,projectId,false);
   const where={organizationId,projectId,...(status?{status}:{})};
-  const [rows,total]=await Promise.all([tx.enterpriseNgoProjectIndicator.findMany({where,orderBy:[{periodStart:"desc"},{id:"asc"}],skip:(page-1)*20,take:20,select:{id:true,reference:true,metric:true,periodStart:true,periodEnd:true,target:true,status:true,revision:true}}),tx.enterpriseNgoProjectIndicator.count({where})]);
+  const [rows,total]=await Promise.all([tx.enterpriseNgoProjectIndicator.findMany({where,orderBy:[{periodStart:"desc"},{id:"asc"}],skip:(page-1)*20,take:20,select:{id:true,reference:true,metric:true,periodStart:true,periodEnd:true,target:true,status:true,revision:true,...frameworkFields}}),tx.enterpriseNgoProjectIndicator.count({where})]);
   const actuals=await indicatorActuals(tx,organizationId,rows.map(row=>row.id));
   const items=rows.map(row=>{
     const actual=requireActual(actuals,row.id);
-    return {...row,periodStart:formatEnterpriseBusinessDate(row.periodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.periodEnd,"UTC"),actual,progressPercent:Math.round(actual/row.target*10000)/100};
+    const {outputStatement,expectedOutcome,assumptions,baselinePeriodStart,baselinePeriodEnd,baselineValue,baselineCapturedAt,...identity}=row;
+    return {...identity,framework:frameworkProjection({outputStatement,expectedOutcome,assumptions,baselinePeriodStart,baselinePeriodEnd,baselineValue,baselineCapturedAt}),periodStart:formatEnterpriseBusinessDate(row.periodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.periodEnd,"UTC"),actual,progressPercent:Math.round(actual/row.target*10000)/100};
   });
   const summary=await outputSummary(tx,organizationId,userId,{projectId},summaryPeriod);
   return {items,pagination:{page,pageSize:20,total,pageCount:Math.max(1,Math.ceil(total/20))},...summary,canWrite:access.canManage&&!project.archivedAt,canManage:access.canManage&&!project.archivedAt};
@@ -243,4 +262,38 @@ export async function setProjectIndicator(tx:Prisma.TransactionClient,organizati
   }
   await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_INDICATOR_SET",entity:"EnterpriseNgoProjectIndicator",entityId:indicatorId,beforeJson:{target:existing?.target??null,status:existing?.status??null},afterJson:{projectId,metric:input.metric,periodStart:input.periodStart,periodEnd:input.periodEnd,target:input.target,status:input.status,revision:input.revision+1}}});
   return {id:indicatorId,revision:input.revision+1};
+}
+
+/** Document the intended result chain, not an observed outcome. The baseline
+ * is an explicit snapshot of a prior period using the same canonical metric.
+ * No user-provided actual, baseline amount or outcome assertion is accepted. */
+export async function setProjectIndicatorFramework(tx:Prisma.TransactionClient,organizationId:string,userId:string,projectId:string,input:z.infer<typeof ngoIndicatorFrameworkSchema>){
+ const {project}=await projectContext(tx,organizationId,userId,projectId,true);
+ if(project.archivedAt)throw new EnterpriseDomainError("NGO_INDICATOR_PROJECT_INVALID",409);
+ const row=await tx.enterpriseNgoProjectIndicator.findFirst({where:{organizationId,projectId,id:input.indicatorId}});
+ if(!row)throw new EnterpriseDomainError("NGO_INDICATOR_NOT_FOUND",404);
+ if(row.revision!==input.revision||row.status!=="ACTIVE")throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ const capturedAt=new Date();
+ let baseline: NgoIndicatorBaseline|null=null;
+ if(input.baseline){
+  const {timezone}=await getEnterpriseBusinessContext(tx,organizationId);
+  const today=formatEnterpriseBusinessDate(capturedAt,timezone);
+  if(input.baseline.periodEnd>=formatEnterpriseBusinessDate(row.periodStart,"UTC")||input.baseline.periodEnd>=today)throw new EnterpriseDomainError("NGO_INDICATOR_BASELINE_INVALID",409);
+  const dateRange={gte:new Date(input.baseline.periodStart+"T00:00:00.000Z"),lte:new Date(input.baseline.periodEnd+"T00:00:00.000Z")};
+  const enrollment={organizationId,projectId};
+  const scope={organizationId,status:"VERIFIED",occurredOn:dateRange};
+  const value=row.metric==="VERIFIED_INTERVENTIONS"
+   ?await tx.enterpriseNgoFieldIntervention.count({where:{...scope,enrollment}})
+   :await tx.enterpriseNgoBeneficiaryProfile.count({where:{organizationId,enrollments:{some:{...enrollment,interventions:{some:scope}}}}});
+  baseline={...input.baseline,value,capturedAt:capturedAt.toISOString()};
+ }
+ const values={outputStatement:input.outputStatement,expectedOutcome:input.expectedOutcome,assumptions:input.assumptions,
+  baselinePeriodStart:baseline?new Date(baseline.periodStart+"T00:00:00.000Z"):null,
+  baselinePeriodEnd:baseline?new Date(baseline.periodEnd+"T00:00:00.000Z"):null,
+  baselineValue:baseline?.value??null,baselineCapturedAt:baseline?capturedAt:null};
+ const updated=await tx.enterpriseNgoProjectIndicator.updateMany({where:{organizationId,projectId,id:row.id,revision:input.revision,status:"ACTIVE"},data:{...values,revision:{increment:1},updatedByUserId:userId}});
+ if(updated.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+ const framework=frameworkProjection(values);
+ await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_INDICATOR_FRAMEWORK_SET",entity:"EnterpriseNgoProjectIndicator",entityId:row.id,beforeJson:{...frameworkProjection(row),revision:row.revision},afterJson:{...framework,revision:row.revision+1,reason:input.reason}}});
+ return {id:row.id,revision:row.revision+1,framework};
 }

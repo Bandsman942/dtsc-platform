@@ -189,6 +189,9 @@ const actuals=indicatorService.slice(indicatorService.indexOf("async function in
 for(const token of ['COUNT(f.id)::int','COUNT(DISTINCT CASE WHEN f.id IS NOT NULL THEN e."beneficiaryId" END)','f.status=\'VERIFIED\'','f."occurredOn" BETWEEN i."periodStart" AND i."periodEnd"','e."organizationId"=i."organizationId"','f."organizationId"=e."organizationId"','i."organizationId"=${organizationId}','Prisma.join([...ids])'])assert.ok(actuals.includes(token),token);
 assert.equal((indicatorService.match(/await indicatorActuals\(tx,organizationId,rows\.map\(row=>row\.id\)\)/g)||[]).length,2,"Same actuals for register and report");
 assert.ok(indicatorService.includes('rows.length>targetSummaryLimit'));
+for(const token of ["ngoIndicatorFrameworkSchema","baselineProjection","SET_PROJECT_INDICATOR_FRAMEWORK","ENTERPRISE_NGO_INDICATOR_FRAMEWORK_SET","baselineCapturedAt","NGO_INDICATOR_BASELINE_INVALID"])assert.ok(indicatorService.includes(token),token);
+assert.ok(read("prisma/migrations/20261213113000_ngo_indicator_framework/migration.sql").includes('NgoIndicator_framework_check'));
+assert.ok(read("lib/enterprise/ngo/http/project-indicators.ts").includes("setProjectIndicatorFramework"));
 const bodyService=read("lib/enterprise/ngo/governance-bodies.ts");
 for(const token of ["assertAssociationAccess","NGO_GOVERNANCE_BODY_MANDATES_ACTIVE","NGO_GOVERNANCE_BODY_DUPLICATE","tx.auditLog.create"])assert.ok(bodyService.includes(token),token);
 const bodyMigration=read("prisma/migrations/20261213020000_ngo_governance_bodies/migration.sql");

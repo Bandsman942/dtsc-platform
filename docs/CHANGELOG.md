@@ -1,3 +1,7 @@
+## 2026-12-13 — ONG/ASBL #1273 (candidat MEAL)
+
+- Cadre de résultats, hypothèses, référence initiale calculée et figée, audit, exports agrégés et tests PostgreSQL. Certification requise.
+
 ## 2026-12-13 — ONG/ASBL #1273 (candidat clôture)
 
 - Clôture financière : périmètre des lignes de facture, sous-ledgers manquants/incohérents, compteurs protégés, tests PostgreSQL et mise à jour du contrat de régression MEAL groupé. Certification requise.

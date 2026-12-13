@@ -17,6 +17,7 @@ export function NgoTargetProgressSummaryPanel({summary,locale}:{summary:NgoTarge
     <p className="break-words text-xs text-dtsc-muted">{tr("Projet","Project")} : {row.projectReference} · {row.reference}</p>
     <p className="text-xs">{row.periodStart} — {row.periodEnd}</p>
     <div className="flex flex-wrap justify-between gap-2 text-sm tabular-nums"><span>{tr("Réalisé / cible","Actual / target")} : {row.actual.toLocaleString(locale)} / {row.target.toLocaleString(locale)}</span><strong>{row.progressPercent.toLocaleString(locale,{maximumFractionDigits:2})} %</strong></div>
+    {row.baseline?<p className="text-xs break-words text-dtsc-muted">{tr("Valeur initiale figée","Captured baseline")} : {row.baseline.value.toLocaleString(locale)} · {row.baseline.periodStart} — {row.baseline.periodEnd} · {tr("Capture UTC","Capture UTC")} {row.baseline.capturedAt}</p>:<p className="text-xs text-dtsc-muted">{tr("Référence initiale non renseignée","No baseline recorded")}</p>}
     <progress className="w-full" max={100} value={Math.min(100,row.progressPercent)} aria-label={tr("Progression de l’objectif","Target progress")}/>
    </article>)}
    <ProfessionalPager pagination={{page:effectivePage,pageSize:size,total:count,pageCount:Math.max(1,Math.ceil(count/size))}} onPageChange={setPage} locale={locale}/>

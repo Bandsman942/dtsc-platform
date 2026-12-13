@@ -673,6 +673,47 @@ try {
   assert.equal(indicators.byKind.length,5);
   assert.equal(indicators.byKind.find(x=>x.kind==="FOLLOW_UP").verified,1);
   assert.equal(indicators.byKind.reduce((n,x)=>n+x.voided,0),1);
+  // A prior-period baseline uses the same verified output metric, not a
+  // user-provided figure. Roll back this isolated future-target fixture.
+  const {ngoIndicatorFrameworkSchema,setProjectIndicatorFramework}=load("@/lib/enterprise/ngo/project-indicators");
+  await assert.rejects(tx(async t=>{
+    const future=await setProjectIndicator(t,a,user.id,pa.id,ngoIndicatorSchema.parse({...indicatorInput,periodStart:"9999-01-01",periodEnd:"9999-01-02",target:3}));
+    // Move a verified occurrence to yesterday only within this rolled-back
+    // fixture; baseline always ends before the current business date.
+    const prior="2000-01-01";
+    await t.enterpriseNgoFieldIntervention.update({where:{id:intervention2.id},data:{occurredOn:new Date(prior+"T00:00:00.000Z")}});
+    const frame={action:"SET_PROJECT_INDICATOR_FRAMEWORK",indicatorId:future.id,revision:1,outputStatement:"Verified services delivered",expectedOutcome:"Expected improved access",assumptions:"Continued participation",reason:"Initial frame review",baseline:{periodStart:prior,periodEnd:prior}};
+    assert.equal(ngoIndicatorFrameworkSchema.safeParse({...frame,baseline:{...frame.baseline,value:999}}).success,false);
+    assert.equal(ngoIndicatorFrameworkSchema.safeParse({...frame,baseline:{periodStart:prior,periodEnd:"1999-01-01"}}).success,false);
+    const set=(input=frame,org=a,projectId=pa.id)=>setProjectIndicatorFramework(t,org,user.id,projectId,ngoIndicatorFrameworkSchema.parse(input));
+    await assert.rejects(set(frame,b),code("NGO_INDICATOR_PROJECT_INVALID"));
+    await assert.rejects(set(frame,a,pb.id),code("NGO_INDICATOR_NOT_FOUND"));
+    manage=false;try{await assert.rejects(set(),code("NGO_BENEFICIARY_ACCESS_DENIED"));}finally{manage=true;}
+    await assert.rejects(set({...frame,baseline:{periodStart:"9999-01-01",periodEnd:"9999-01-01"}}),code("NGO_INDICATOR_BASELINE_INVALID"));
+    const captured=await set();
+    assert.equal(captured.framework.baseline.value,1);
+    assert.equal(captured.revision,2);
+    await assert.rejects(set(),code("REVISION_CONFLICT"));
+    // Changing the source after capture does not rewrite the baseline.
+    await t.enterpriseNgoFieldIntervention.update({where:{id:intervention2.id},data:{occurredOn:new Date(occurredOn+"T00:00:00.000Z")}});
+    const after=await listProjectIndicators(t,a,user.id,pa.id,1,"ACTIVE");
+    const saved=after.items.find(x=>x.id===future.id);
+    assert.equal(saved.framework.baseline.value,1);assert.equal(saved.actual,0);assert.equal(saved.progressPercent,0);
+    assert.equal(saved.framework.expectedOutcome,frame.expectedOutcome);
+    const aggregate=await getProjectOutputSummary(t,a,user.id,pa.id,{periodStart:"9999-01-01",periodEnd:"9999-01-02"});
+    assert.equal(aggregate.targetProgress.rows[0].baseline.value,1);
+    assert.ok(projectOutputCsv(aggregate,"en").includes('"'+prior+'";"'+prior+'";"1"'));
+    assert.ok(!projectOutputCsv(aggregate,"en").includes(frame.expectedOutcome));
+    const recalculated=await set({...frame,revision:2,reason:"Explicit baseline recapture"});
+    assert.equal(recalculated.framework.baseline.value,0);
+    assert.equal((await set({...frame,revision:3,baseline:null,reason:"Remove baseline deliberately"})).framework.baseline,null);
+    assert.equal(await t.auditLog.count({where:{organizationId:a,entityId:future.id,action:"ENTERPRISE_NGO_INDICATOR_FRAMEWORK_SET"}}),3);
+    const futureReach=await setProjectIndicator(t,a,user.id,pa.id,ngoIndicatorSchema.parse({...indicatorInput,metric:"DISTINCT_SERVED_PROFILES",periodStart:"9999-01-01",periodEnd:"9999-01-02",target:3}));
+    await t.enterpriseNgoFieldIntervention.update({where:{id:intervention2.id},data:{occurredOn:new Date(prior+"T00:00:00.000Z")}});
+    const reachFrame=await set({...frame,indicatorId:futureReach.id});
+    assert.equal(reachFrame.framework.baseline.value,1);
+    throw Error("framework-fixture-rollback");
+  }),/framework-fixture-rollback/);
   const outputReport=await tx(t=>getProjectOutputSummary(t,a,user.id,pa.id,{periodStart:occurredOn,periodEnd:occurredOn}));
   assert.deepEqual(outputReport.byKind,indicators.byKind);
   assert.equal(outputReport.targetProgress.status,"READY");

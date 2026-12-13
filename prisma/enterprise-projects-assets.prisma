@@ -380,6 +380,13 @@ model EnterpriseNgoProjectIndicator {
   periodStart DateTime @db.Date
   periodEnd DateTime @db.Date
   target Int
+  outputStatement String?
+  expectedOutcome String?
+  assumptions String?
+  baselinePeriodStart DateTime? @db.Date
+  baselinePeriodEnd DateTime? @db.Date
+  baselineValue Int?
+  baselineCapturedAt DateTime?
   status String @default("ACTIVE")
   revision Int @default(1)
   createdByUserId String

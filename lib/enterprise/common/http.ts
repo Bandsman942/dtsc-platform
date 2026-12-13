@@ -47,6 +47,7 @@ const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
   NGO_ADMISSION_PAYMENT_REVIEW_INVALID: { fr: "Contrôle financier impossible dans cet état. Vérifiez le justificatif, la décision et le motif.", en: "Payment review unavailable in this state. Check the receipt, decision and reason." },
   NGO_INDICATOR_PROJECT_INVALID: { fr: "Projet non lucratif introuvable ou archivé.", en: "Nonprofit project not found or archived." },
   NGO_INDICATOR_NOT_FOUND: { fr: "Indicateur introuvable.", en: "Indicator not found." },
+  NGO_INDICATOR_BASELINE_INVALID:{fr:"Choisissez une période initiale terminée avant le début de l’objectif et avant la date métier actuelle.",en:"Choose a completed baseline period before the target starts and before the current business date."},
   NGO_INDICATOR_PERIOD_IMMUTABLE: { fr: "Le type et la période d’un indicateur sont immuables. Créez un nouvel objectif.", en: "Indicator type and period are immutable. Create a new target." },
   NGO_INDICATOR_DUPLICATE: { fr: "Un objectif existe déjà pour cet indicateur et cette période.", en: "A target already exists for this indicator and period." },
   NGO_INDICATOR_INPUT_INVALID: { fr: "Vérifiez les dates et l’objectif.", en: "Check the dates and target." },
