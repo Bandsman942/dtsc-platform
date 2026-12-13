@@ -9,6 +9,7 @@ import { isSameOriginRequest } from "@/lib/request-security";
 import { isValidEnterpriseActivityCivilDate } from "@/lib/enterprise/enterprise-activity-civil-date";
 
 const FINANCE_ERROR_MESSAGES: Record<string, string> = {
+  SYCEBNL_LEDGER_REVIEW_LIMIT: "La revue dépasse 2 000 couples compte/devise. Une analyse comptable dédiée est nécessaire ; aucune donnée n’a été tronquée.",
   CASH_VARIANCE_CANONICAL_PROOF_REQUIRED: "Cette opération ne justifie pas cet écart. Vérifiez la source confirmée et comptabilisée, le compte, la devise, le montant, les dates et l’indépendance du réviseur.",
   CASH_VARIANCE_CANONICAL_ALREADY_USED: "Cette opération justifie déjà un autre écart. Ne créez pas de double correction.",
   CASH_VARIANCE_CANONICAL_LINK_ACTIVE: "Cette opération justifie un écart de caisse. Faites retirer cette liaison par un réviseur indépendant avant toute correction de la source.",

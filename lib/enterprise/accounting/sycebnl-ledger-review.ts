@@ -38,5 +38,5 @@ export async function getSycebnlLedgerReview(tx:Prisma.TransactionClient,organiz
    mappingStatus:"REVIEW_REQUIRED" as const};
  });
  return {kind:"HISTORICAL_LEDGER_REVIEW" as const,postable:false as const,regulatory:false as const,dateFrom,dateTo,reference:SYCEBNL_REFERENCE_METADATA.reference,revision:SYCEBNL_REFERENCE_METADATA.transcriptionRevision,
-  rows,totals:[...groups].map(([currency,t])=>({currency,accounts:t.accounts,opening:t.opening.toFixed(6),debit:t.debit.toFixed(6),credit:t.credit.toFixed(6),closing:t.opening.plus(t.debit).minus(t.credit).toFixed(6),balancedMovements:t.debit.eq(t.credit)}))};
+  rows,reviewMetrics:{identicalCodeCount:rows.filter(row=>row.candidate!==null).length,noIdenticalCodeCount:rows.filter(row=>row.candidate===null).length,approvedMappingCount:0},totals:[...groups].map(([currency,t])=>({currency,accounts:t.accounts,opening:t.opening.toFixed(6),debit:t.debit.toFixed(6),credit:t.credit.toFixed(6),closing:t.opening.plus(t.debit).minus(t.credit).toFixed(6),balancedOpening:t.opening.eq(0),balancedMovements:t.debit.eq(t.credit),balancedClosing:t.opening.plus(t.debit).minus(t.credit).eq(0)}))};
 }
