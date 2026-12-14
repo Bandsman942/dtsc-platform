@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import {Prisma} from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
@@ -28,6 +29,7 @@ export async function POST(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "projects", action: parsed.data.action } });
     return NextResponse.json({ ok: true, project });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "PROJECT_TRANSITION_FAILED");
+    if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2034")return NextResponse.json({error:"REVISION_CONFLICT"},{status:409,headers:{"Cache-Control":"private, no-store"}});
+    return enterpriseDomainErrorResponse(error, "PROJECT_TRANSITION_FAILED",req);
   }
 }

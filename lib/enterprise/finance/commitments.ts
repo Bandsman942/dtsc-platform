@@ -17,7 +17,7 @@ type BudgetCommitmentAmounts = {
   releasedAmount: Prisma.Decimal | null;
 };
 
-function calculateBudgetLinePosition(
+export function calculateBudgetLinePosition(
   plannedAmount: Prisma.Decimal,
   commitments?: BudgetCommitmentAmounts,
   approvedExpenseAmount?: Prisma.Decimal | null,

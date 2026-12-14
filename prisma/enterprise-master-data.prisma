@@ -23,6 +23,9 @@ model EnterpriseBusinessParty {
   contacts           EnterpriseBusinessPartyContact[]
   addresses          EnterpriseBusinessPartyAddress[]
   leads              EnterpriseLead[]
+  ngoBeneficiary     EnterpriseNgoBeneficiaryProfile?
+  ngoAssociationAffiliations EnterpriseNgoAssociationAffiliation[]
+  ngoAssociationAccount EnterpriseNgoAssociationAccount?
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
@@ -270,6 +273,7 @@ model EnterpriseSite {
   warehouses      EnterpriseWarehouse[]
   expenses        EnterpriseExpense[]
   retailSiteAssignments EnterpriseRetailSiteAssignment[]
+  ngoProjectZones EnterpriseNgoProjectZone[]
   retailInvoiceCheckouts EnterpriseRetailInvoiceCheckout[]
   employees       EnterpriseEmployee[]
   assets          EnterpriseAsset[]
@@ -282,6 +286,8 @@ model EnterpriseSite {
 }
 
 model EnterpriseWarehouse {
+  ngoInKindReceipts EnterpriseNgoInKindReceipt[]
+  ngoDistributions EnterpriseNgoDistribution[]
   id                   String                    @id @default(cuid())
   organizationId       String
   siteId               String
@@ -342,4 +348,378 @@ model EnterpriseStorageLocation {
   @@index([organizationId, warehouseId, status])
   @@index([organizationId, parentLocationId, status])
   @@index([archivedAt])
+}
+
+model EnterpriseNgoBeneficiaryProfile {
+  id              String @id @default(cuid())
+  organizationId  String
+  businessPartyId String
+  registrationKey String
+  status          String @default("ACTIVE")
+  revision        Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  party           EnterpriseBusinessParty @relation(fields: [organizationId, businessPartyId], references: [organizationId, id], onDelete: Restrict, map: "NgoBeneficiary_party_fkey")
+
+  enrollments EnterpriseNgoBeneficiaryEnrollment[]
+  accountLink EnterpriseNgoBeneficiaryAccount?
+  programEnrollments EnterpriseNgoProgramEnrollment[]
+  groupMemberships EnterpriseNgoGroupMembership[]
+
+  @@unique([organizationId, id], map: "NgoBeneficiary_tenant_id_key")
+  @@unique([organizationId, businessPartyId], map: "NgoBeneficiary_party_key")
+  @@unique([organizationId, registrationKey], map: "NgoBeneficiary_registration_key")
+  @@index([organizationId, status, createdAt], map: "NgoBeneficiary_status_idx")
+}
+
+model EnterpriseNgoBeneficiaryEnrollment {
+  distributionRequests EnterpriseNgoDistribution[]
+  id              String @id @default(cuid())
+  organizationId  String
+  beneficiaryId   String
+  projectId       String
+  status          String @default("ACTIVE")
+  enrolledAt      DateTime @default(now())
+  closedAt        DateTime?
+  closureReason   String?
+  revision        Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  beneficiary     EnterpriseNgoBeneficiaryProfile @relation(fields: [organizationId, beneficiaryId], references: [organizationId, id], onDelete: Restrict, map: "NgoEnrollment_beneficiary_fkey")
+  project         EnterpriseProject @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, map: "NgoEnrollment_project_fkey")
+
+  interventions EnterpriseNgoFieldIntervention[]
+
+  @@unique([organizationId, id], map: "NgoEnrollment_tenant_id_key")
+  @@unique([organizationId, beneficiaryId, projectId], map: "NgoEnrollment_scope_key")
+  @@index([organizationId, projectId, status], map: "NgoEnrollment_project_status_idx")
+  @@index([organizationId, beneficiaryId, status], map: "NgoEnrollment_beneficiary_status_idx")
+}
+
+model EnterpriseNgoBeneficiaryAccount {
+  id String @id @default(cuid())
+  organizationId String
+  userId String
+  beneficiaryId String
+  linkedAt DateTime @default(now())
+  linkedByUserId String
+  beneficiary EnterpriseNgoBeneficiaryProfile @relation(fields:[organizationId,beneficiaryId],references:[organizationId,id],onDelete:Restrict,map:"NgoBenefAccount_profile_fkey")
+  @@unique([organizationId,userId],map:"NgoBenefAccount_user_key")
+  @@unique([organizationId,beneficiaryId],map:"NgoBenefAccount_profile_key")
+}
+
+model EnterpriseNgoAdmissionOffer {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  programId String?
+  isOpen Boolean @default(false)
+  capacity Int
+  contactPhone String
+  feeAmount Decimal @default(0) @db.Decimal(18,2)
+  currency String
+  mobileProvider String?
+  mobileNumber String?
+  recipientName String?
+  revision Int @default(1)
+  updatedByUserId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project EnterpriseProject? @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoAdmissionOffer_project_fkey")
+  program EnterpriseNgoProgram? @relation(fields:[organizationId,programId],references:[organizationId,id],onDelete:Restrict,map:"NgoAdmissionOffer_program_fkey")
+  requests EnterpriseNgoAdmissionRequest[]
+  @@unique([organizationId,id],map:"NgoAdmissionOffer_tenant_key")
+  @@unique([organizationId,projectId],map:"NgoAdmissionOffer_project_key")
+  @@unique([organizationId,programId],map:"NgoAdmissionOffer_program_key")
+  @@index([organizationId,isOpen],map:"NgoAdmissionOffer_open_idx")
+}
+
+model EnterpriseNgoAdmissionRequest {
+  id String @id @default(cuid())
+  organizationId String
+  offerId String
+  userId String
+  status String @default("PENDING")
+  offerRevision Int
+  feeAmount Decimal @db.Decimal(18,2)
+  currency String
+  mobileProvider String?
+  mobileNumber String?
+  recipientName String?
+  transactionReference String?
+  receiptDigest String?
+  receiptMime String?
+  receiptBytes Bytes?
+  contactConfirmedAt DateTime?
+  consentAt DateTime
+  consentVersion String
+  paymentVerifiedAt DateTime?
+  paymentVerifiedByUserId String?
+  decisionReason String?
+  decidedAt DateTime?
+  decidedByUserId String?
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  offer EnterpriseNgoAdmissionOffer @relation(fields:[organizationId,offerId],references:[organizationId,id],onDelete:Restrict,map:"NgoAdmissionRequest_offer_fkey")
+  @@unique([organizationId,offerId,userId],map:"NgoAdmissionRequest_scope_key")
+  @@unique([organizationId,mobileProvider,transactionReference],map:"NgoAdmissionRequest_payment_key")
+  @@unique([organizationId,receiptDigest],map:"NgoAdmissionRequest_receipt_key")
+  @@index([organizationId,status,createdAt],map:"NgoAdmissionRequest_queue_idx")
+  @@index([userId,createdAt],map:"NgoAdmissionRequest_user_idx")
+}
+
+model EnterpriseNgoProgramEnrollment {
+  id String @id @default(cuid())
+  organizationId String
+  beneficiaryId String
+  programId String
+  status String @default("ACTIVE")
+  enrolledAt DateTime @default(now())
+  closedAt DateTime?
+  closureReason String?
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  beneficiary EnterpriseNgoBeneficiaryProfile @relation(fields:[organizationId,beneficiaryId],references:[organizationId,id],onDelete:Restrict,map:"NgoProgramEnrollment_beneficiary_fkey")
+  program EnterpriseNgoProgram @relation(fields:[organizationId,programId],references:[organizationId,id],onDelete:Restrict,map:"NgoProgramEnrollment_program_fkey")
+  @@unique([organizationId,beneficiaryId,programId],map:"NgoProgramEnrollment_scope_key")
+  @@index([organizationId,programId,status],map:"NgoProgramEnrollment_program_idx")
+  @@index([organizationId,beneficiaryId,status],map:"NgoProgramEnrollment_profile_idx")
+}
+
+model EnterpriseNgoAssociationAffiliation {
+  id String @id @default(cuid())
+  organizationId String
+  businessPartyId String
+  kind String
+  reference String
+  status String @default("ACTIVE")
+  joinedAt DateTime @default(now())
+  endedAt DateTime?
+  endReason String?
+  statutoryCategory String?
+  renewalDueOn String?
+  lastRenewalOn String?
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  party EnterpriseBusinessParty @relation(fields:[organizationId,businessPartyId],references:[organizationId,id],onDelete:Restrict,map:"NgoAffiliation_party_fkey")
+  mandates EnterpriseNgoAssociationMandate[]
+  dues EnterpriseNgoMembershipDue[]
+  volunteerAssignments EnterpriseNgoVolunteerAssignment[]
+  renewals EnterpriseNgoMembershipRenewal[]
+  @@unique([organizationId,id],map:"NgoAffiliation_tenant_id_key")
+  @@unique([organizationId,businessPartyId,kind],map:"NgoAffiliation_party_kind_key")
+  @@unique([organizationId,reference],map:"NgoAffiliation_ref_key")
+  @@index([organizationId,kind,status],map:"NgoAffiliation_kind_status_idx")
+}
+
+model EnterpriseNgoFieldIntervention {
+  id               String @id @default(cuid())
+  organizationId   String
+  enrollmentId     String
+  reference        String
+  idempotencyKey   String
+  kind             String
+  occurredOn       DateTime @db.Date
+  status           String @default("REPORTED")
+  revision         Int @default(1)
+  createdByUserId  String
+  verifiedAt       DateTime?
+  verifiedByUserId String?
+  voidedAt         DateTime?
+  voidedByUserId   String?
+  voidReason       String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  enrollment       EnterpriseNgoBeneficiaryEnrollment @relation(fields: [organizationId, enrollmentId], references: [organizationId, id], onDelete: Restrict, map: "NgoIntervention_enrollment_fkey")
+
+  @@unique([organizationId, reference], map: "NgoIntervention_reference_key")
+  @@unique([organizationId, idempotencyKey], map: "NgoIntervention_idempotency_key")
+  @@index([organizationId, enrollmentId, occurredOn], map: "NgoIntervention_enrollment_date_idx")
+  @@index([organizationId, status, occurredOn], map: "NgoIntervention_status_date_idx")
+}
+
+model EnterpriseNgoGovernanceBody {
+  id String @id @default(cuid())
+  organizationId String
+  reference String
+  name String
+  normalizedName String
+  statutoryReference String
+  status String @default("ACTIVE")
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  mandates EnterpriseNgoAssociationMandate[]
+  meetings EnterpriseNgoStatutoryMeeting[]
+  @@unique([organizationId,id],map:"NgoBody_tenant_id_key")
+  @@unique([organizationId,reference],map:"NgoBody_reference_key")
+  @@unique([organizationId,normalizedName],map:"NgoBody_name_key")
+  @@index([organizationId,status,name],map:"NgoBody_status_name_idx")
+}
+
+model EnterpriseNgoAssociationMandate {
+  id String @id @default(cuid())
+  organizationId String
+  affiliationId String
+  governanceBodyId String?
+  reference String
+  idempotencyKey String
+  role String
+  validFrom DateTime @db.Date
+  validUntil DateTime @db.Date
+  status String @default("RECORDED")
+  revision Int @default(1)
+  createdByUserId String
+  revokedAt DateTime?
+  revokedByUserId String?
+  revokeReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  affiliation EnterpriseNgoAssociationAffiliation @relation(fields:[organizationId,affiliationId],references:[organizationId,id],onDelete:Restrict,map:"NgoMandate_affiliation_fkey")
+  @@unique([organizationId,reference],map:"NgoMandate_reference_key")
+  @@unique([organizationId,idempotencyKey],map:"NgoMandate_idempotency_key")
+  governanceBody EnterpriseNgoGovernanceBody? @relation(fields:[organizationId,governanceBodyId],references:[organizationId,id],onDelete:Restrict,map:"NgoMandate_body_fkey")
+  @@index([organizationId,affiliationId,status,validUntil],map:"NgoMandate_affiliation_idx")
+  @@index([organizationId,governanceBodyId,status,validUntil],map:"NgoMandate_body_idx")
+}
+
+model EnterpriseNgoBeneficiaryGroup {
+  id String @id @default(cuid())
+  organizationId String
+  reference String
+  registrationKey String
+  kind String
+  status String @default("ACTIVE")
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  memberships EnterpriseNgoGroupMembership[]
+  @@unique([organizationId,id],map:"NgoGroup_tenant_id_key")
+  @@unique([organizationId,reference],map:"NgoGroup_reference_key")
+  @@unique([organizationId,registrationKey],map:"NgoGroup_registration_key")
+  @@index([organizationId,kind,status,createdAt],map:"NgoGroup_kind_status_idx")
+}
+
+model EnterpriseNgoGroupMembership {
+  id String @id @default(cuid())
+  organizationId String
+  groupId String
+  beneficiaryId String
+  status String @default("ACTIVE")
+  revision Int @default(1)
+  joinedAt DateTime @default(now())
+  endedAt DateTime?
+  endReason String?
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  group EnterpriseNgoBeneficiaryGroup @relation(fields:[organizationId,groupId],references:[organizationId,id],onDelete:Restrict,map:"NgoGroupMember_group_fkey")
+  beneficiary EnterpriseNgoBeneficiaryProfile @relation(fields:[organizationId,beneficiaryId],references:[organizationId,id],onDelete:Restrict,map:"NgoGroupMember_profile_fkey")
+  @@unique([organizationId,groupId,beneficiaryId],map:"NgoGroupMember_scope_key")
+  @@index([organizationId,beneficiaryId,status],map:"NgoGroupMember_profile_idx")
+  @@index([organizationId,groupId,status],map:"NgoGroupMember_group_idx")
+}
+
+model EnterpriseNgoVolunteerAssignment {
+  id String @id @default(cuid())
+  organizationId String
+  affiliationId String
+  projectId String
+  reference String
+  role String
+  status String @default("ACTIVE")
+  assignedAt DateTime @default(now())
+  endedAt DateTime?
+  endReason String?
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  affiliation EnterpriseNgoAssociationAffiliation @relation(fields:[organizationId,affiliationId],references:[organizationId,id],onDelete:Restrict,map:"NgoVolunteer_assignment_affiliation_fkey")
+  project EnterpriseProject @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoVolunteer_assignment_project_fkey")
+  @@unique([organizationId,affiliationId,projectId],map:"NgoVolunteer_assignment_scope_key")
+  @@unique([organizationId,reference],map:"NgoVolunteer_assignment_reference_key")
+  @@index([organizationId,affiliationId,status],map:"NgoVolunteer_assignment_member_idx")
+  @@index([organizationId,projectId,status],map:"NgoVolunteer_assignment_project_idx")
+}
+
+model EnterpriseNgoMembershipDue {
+  id String @id @default(cuid())
+  organizationId String
+  affiliationId String
+  reference String
+  idempotencyKey String
+  periodStart DateTime @db.Date
+  periodEnd DateTime @db.Date
+  dueDate DateTime @db.Date
+  currencyCode String
+  amount Decimal @db.Decimal(18,2)
+  status String @default("PLANNED")
+  revision Int @default(1)
+  createdByUserId String
+  cancelledAt DateTime?
+  cancelledByUserId String?
+  cancellationReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  affiliation EnterpriseNgoAssociationAffiliation @relation(fields:[organizationId,affiliationId],references:[organizationId,id],onDelete:Restrict,map:"NgoDue_affiliation_fkey")
+  bankCredits EnterpriseNgoBankCreditLink[]
+  @@unique([organizationId,id],map:"NgoDue_tenant_id_key")
+  @@unique([organizationId,reference],map:"NgoDue_reference_key")
+  @@unique([organizationId,idempotencyKey],map:"NgoDue_idempotency_key")
+  @@index([organizationId,affiliationId,status,periodStart,periodEnd],map:"NgoDue_member_period_idx")
+  @@index([organizationId,status,currencyCode,dueDate],map:"NgoDue_status_currency_date_idx")
+}
+
+model EnterpriseNgoAssociationAccount {
+  id String @id @default(cuid())
+  organizationId String
+  businessPartyId String
+  organizationMemberId String
+  createdByUserId String
+  createdAt DateTime @default(now())
+  revision Int @default(1)
+  revokedAt DateTime?
+  party EnterpriseBusinessParty @relation(fields:[organizationId,businessPartyId],references:[organizationId,id],onDelete:Cascade,map:"NgoAssocAccount_party_fkey")
+  membership OrganizationMember @relation(fields:[organizationId,organizationMemberId],references:[organizationId,id],onDelete:Cascade,map:"NgoAssocAccount_member_fkey")
+  @@unique([organizationId,businessPartyId],map:"NgoAssocAccount_party_key")
+  @@unique([organizationId,organizationMemberId],map:"NgoAssocAccount_member_key")
+}
+
+// Statutory renewal decision, distinct from a subscription or dues payment.
+model EnterpriseNgoMembershipRenewal {
+  id String @id @default(cuid())
+  organizationId String
+  affiliationId String
+  affiliationRevision Int
+  renewalOn String
+  nextDueOn String
+  justification String
+  status String @default("PENDING")
+  revision Int @default(1)
+  requestedByUserId String
+  decidedByUserId String?
+  decisionReason String?
+  decidedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  affiliation EnterpriseNgoAssociationAffiliation @relation(fields:[organizationId,affiliationId],references:[organizationId,id],onDelete:Restrict,map:"NgoRenewal_affiliation_fkey")
+  @@index([organizationId,affiliationId,createdAt],map:"NgoRenewal_history_idx")
 }

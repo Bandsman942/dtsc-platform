@@ -4951,6 +4951,7 @@ model OrganizationMember {
   healthStaffAssignment HealthStaffAssignment?
   organizationRoleAssignments EnterpriseOrganizationMemberRole[]
   retailSiteAssignments EnterpriseRetailSiteAssignment[]
+  ngoAssociationAccount EnterpriseNgoAssociationAccount?
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])

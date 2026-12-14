@@ -127,7 +127,9 @@ model EnterpriseMeeting {
   lobbyEntries     EnterpriseMeetingLobbyEntry[]
   privateNotes     EnterpriseMeetingPrivateNote[]
   studioReferences EnterpriseMeetingStudioReference[]
+  ngoStatutoryMeeting EnterpriseNgoStatutoryMeeting?
 
+  @@unique([organizationId,id], map:"NgoMeeting_tenant_id_key")
   @@unique([organizationId, organizerUserId, creationRequestKey], map: "EnterpriseMeeting_create_request_key")
   @@unique([organizationId, recurrenceSeriesId, recurrenceIndex], map: "EnterpriseMeeting_series_occurrence_key")
   @@index([organizationId, collaborationGroupId, startAt])
@@ -168,6 +170,8 @@ model EnterpriseMeetingDecision {
   updatedAt       DateTime           @updatedAt
   meeting         EnterpriseMeeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
 
+  ngoVoteTally EnterpriseNgoVoteTally?
+  @@unique([organizationId,meetingId,id],map:"NgoVote_decision_scope_key")
   @@index([organizationId, meetingId, decidedAt])
   @@index([organizationId, taskId])
 }
@@ -300,4 +304,55 @@ model EnterpriseMeetingDraft {
   revision Int @default(1)
   updatedAt DateTime @updatedAt
   @@unique([organizationId,userId],map:"EnterpriseMeetingDraft_owner_key")
+}
+
+model EnterpriseNgoStatutoryMeeting {
+  id String @id @default(cuid())
+  organizationId String
+  meetingId String
+  governanceBodyId String?
+  kind String
+  statutoryReference String
+  status String @default("RECORDED")
+  revision Int @default(1)
+  createdByUserId String
+  withdrawnByUserId String?
+  withdrawnAt DateTime?
+  withdrawalReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  meeting EnterpriseMeeting @relation(fields:[organizationId,meetingId],references:[organizationId,id],onDelete:Restrict,map:"NgoStatMeeting_meeting_fkey")
+  voteTallies EnterpriseNgoVoteTally[]
+  @@unique([organizationId,meetingId],map:"NgoStatMeeting_meeting_key")
+  governanceBody EnterpriseNgoGovernanceBody? @relation(fields:[organizationId,governanceBodyId],references:[organizationId,id],onDelete:Restrict,map:"NgoStatMeeting_body_fkey")
+  @@index([organizationId,status,createdAt],map:"NgoStatMeeting_status_idx")
+  @@index([organizationId,governanceBodyId],map:"NgoStatMeeting_body_idx")
+}
+
+model EnterpriseNgoVoteTally {
+  id String @id @default(cuid())
+  organizationId String
+  meetingId String
+  decisionId String
+  registrationRevision Int
+  decisionUpdatedAt DateTime
+  eligible Int
+  present Int
+  represented Int
+  requiredQuorum Int
+  yesVotes Int
+  noVotes Int
+  abstentions Int
+  invalidVotes Int
+  requiredYes Int
+  evidenceReference String
+  reason String
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  registration EnterpriseNgoStatutoryMeeting @relation(fields:[organizationId,meetingId],references:[organizationId,meetingId],onDelete:Restrict,map:"NgoVote_registration_fkey")
+  decision EnterpriseMeetingDecision @relation(fields:[organizationId,meetingId,decisionId],references:[organizationId,meetingId,id],onDelete:Restrict,map:"NgoVote_decision_fkey")
+  @@unique([organizationId,meetingId,decisionId],map:"NgoVote_tally_key")
 }

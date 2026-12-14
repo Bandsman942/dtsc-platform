@@ -72,6 +72,7 @@ model EnterpriseBudgetLine {
   updatedAt         DateTime                     @updatedAt
   budget            EnterpriseBudget             @relation(fields: [organizationId, budgetId], references: [organizationId, id], onDelete: Cascade)
   fundingFinancialAccount EnterpriseFinancialAccount? @relation("BudgetFundingAccount", fields: [organizationId, fundingFinancialAccountId], references: [organizationId, id], onDelete: Restrict, map: "EnterpriseBudgetLine_funding_financial_account_fkey")
+  ngoFundingAllocations EnterpriseNgoBudgetAllocation[]
   commitments       EnterpriseBudgetCommitment[]
   purchases         EnterprisePurchase[]
   expenses          EnterpriseExpense[]
@@ -183,6 +184,7 @@ model EnterpriseExpense {
   supplier                 EnterpriseSupplier?   @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict)
   preferredFinancialAccount EnterpriseFinancialAccount? @relation("ExpensePreferredAccount", fields: [organizationId, preferredFinancialAccountId], references: [organizationId, id], onDelete: Restrict, map: "EnterpriseExpense_preferred_financial_account_fkey")
   payments                 EnterprisePayment[] @relation("ExpenseSettlements")
+  ngoAttributions EnterpriseNgoExpenseAttribution[]
   site                     EnterpriseSite?       @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
   purchase                 EnterprisePurchase?   @relation(fields: [organizationId, purchaseId], references: [organizationId, id], onDelete: Restrict)
   budgetLine               EnterpriseBudgetLine? @relation(fields: [organizationId, budgetLineId], references: [organizationId, id], onDelete: Restrict)

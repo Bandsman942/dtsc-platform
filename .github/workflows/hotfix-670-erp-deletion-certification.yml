@@ -115,7 +115,9 @@ jobs:
       - name: Type-check
         run: pnpm type-check
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          # Prisma client growth: f02f7a1 hit the 6 GiB V8 heap limit in this job.
+          # Keep the full check, using the existing production build heap budget.
+          NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint
         run: pnpm lint
       - name: Build production application

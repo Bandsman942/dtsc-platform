@@ -1,3 +1,7 @@
+import { Prisma } from "@prisma/client";
+import { assertNgoProgramReference, assertNgoProgramAccess } from "@/lib/enterprise/ngo/programs";
+import {isNgoFieldIssueType} from "@/lib/enterprise/ngo/field-feedback-policy";
+import { isNonprofitProjectType } from "@/lib/enterprise/sector-experience";
 import type { z } from "zod";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { assertProjectRelations, operationsReference, publishOperationsEvent } from "@/lib/enterprise/projects-assets/helpers";
@@ -54,7 +58,18 @@ export async function createEnterpriseProject(
   }
 
   return prisma.$transaction(async (tx) => {
+    const nonprofit = isNonprofitProjectType(input.projectType);
+    if (nonprofit) {
+      const organization = await tx.organization.findFirst({ where: { id: organizationId, sectorCode: "NGO_ASBL", status: "ACTIVE", deletedAt: null }, select: { id: true } });
+      if (!organization) throw new EnterpriseDomainError("PROJECT_TYPE_SECTOR_INCOMPATIBLE", 403);
+    }
+    if (input.programId) {
+      if (!nonprofit) throw new EnterpriseDomainError("NGO_PROGRAM_PROJECT_TYPE_INVALID", 409);
+      await assertNgoProgramAccess(tx, organizationId, actorUserId, "write");
+      await assertNgoProgramReference(tx, organizationId, input.programId);
+    }
     const relations = await assertProjectRelations(tx, organizationId, {
+      nonprofit,
       businessPartyId: input.businessPartyId,
       contractId: input.contractId,
       ownerUserId: input.ownerUserId,
@@ -74,6 +89,7 @@ export async function createEnterpriseProject(
         name: input.name,
         description: input.description || null,
         projectType: input.projectType,
+        programId: input.programId || null,
         status: "DRAFT",
         businessPartyId,
         contractId: input.contractId || null,
@@ -107,12 +123,10 @@ export async function createEnterpriseProject(
       summary: `Projet ${project.reference} créé`,
       actorUserId,
       toStatus: "DRAFT",
-      metadataJson: input.contractId && !input.businessPartyId && businessPartyId
-        ? { businessPartyDerivedFromContract: true }
-        : undefined,
+      metadataJson: { ...(input.contractId && !input.businessPartyId && businessPartyId ? { businessPartyDerivedFromContract: true } : {}), ...(input.programId ? { programId: input.programId } : {}) },
     });
     return project;
-  });
+  }, input.programId ? {isolationLevel:Prisma.TransactionIsolationLevel.Serializable}:undefined);
 }
 
 export async function createEnterpriseProjectMilestone(
@@ -304,9 +318,14 @@ export async function createEnterpriseProjectIssue(
   input: IssueCreateInput,
 ) {
   return prisma.$transaction(async (tx) => {
-    const project = await tx.enterpriseProject.findFirst({ where: { id: projectId, organizationId, archivedAt: null }, select: { id: true, reference: true, status: true, startDate: true, targetEndDate: true } });
+    const project = await tx.enterpriseProject.findFirst({ where: { id: projectId, organizationId, archivedAt: null }, select: { id: true, reference: true, status: true, startDate: true, targetEndDate: true, projectType: true } });
     if (!project) throw new EnterpriseDomainError("PROJECT_NOT_FOUND", 404);
     assertProjectEditable(project.status);
+    if(input.issueType?.startsWith("NGO_FIELD_")){
+      if(!isNgoFieldIssueType(input.issueType)||!isNonprofitProjectType(project.projectType))throw new EnterpriseDomainError("NGO_FIELD_ISSUE_TYPE_INVALID",409);
+      const org=await tx.organization.findFirst({where:{id:organizationId,sectorCode:"NGO_ASBL",organizationType:"CLIENT",status:"ACTIVE",deletedAt:null},select:{id:true}});
+      if(!org)throw new EnterpriseDomainError("NGO_FIELD_ISSUE_TYPE_INVALID",403);
+    }
     if (input.ownerUserId) await assertProjectRelations(tx, organizationId, { ownerUserId: input.ownerUserId });
     assertDateInsideProject(project, input.dueDate, "PROJECT_ISSUE_BEFORE_START", "PROJECT_ISSUE_AFTER_END");
     const issue = await tx.enterpriseProjectIssue.create({

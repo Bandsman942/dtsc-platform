@@ -1,4 +1,5 @@
-import { listNavigableEnterpriseModules, resolveEnterpriseShellModuleAccess, type EnterpriseModuleAccessDecision } from "@/lib/enterprise/module-access";
+import { resolveEnterpriseShellModuleAccess, type EnterpriseModuleAccessDecision } from "@/lib/enterprise/module-access";
+import { sectorModuleLabel, sectorGroupLabel } from "@/lib/enterprise/sector-experience";
 import {
   getEnterpriseModuleDescription,
   getEnterpriseModuleGroupLabel,
@@ -28,6 +29,7 @@ export type EnterpriseNavigationModule = {
 function mapEnterpriseNavigationModules(
   decisions: EnterpriseModuleAccessDecision[],
   locale?: string | null,
+  sectorCode: string | null = null,
 ): EnterpriseNavigationModule[] {
   return decisions.flatMap((decision) => {
     const definition = decision.definition;
@@ -36,13 +38,13 @@ function mapEnterpriseNavigationModules(
     }
     return [{
       code: definition.code,
-      label: getEnterpriseModuleLabel(definition, locale),
+      label: sectorModuleLabel(sectorCode, definition.code, locale, getEnterpriseModuleLabel(definition, locale)),
       description: getEnterpriseModuleDescription(definition, locale),
       category: definition.domain,
       domain: definition.domain,
       implementationStatus: definition.implementationStatus,
       navigationGroup: definition.navigationGroup,
-      navigationGroupLabel: getEnterpriseModuleGroupLabel(definition.navigationGroup, locale),
+      navigationGroupLabel: sectorGroupLabel(sectorCode, definition.navigationGroup, locale, getEnterpriseModuleGroupLabel(definition.navigationGroup, locale)),
       navigationOrder: definition.navigationOrder,
       workspaceArchetype: getEnterpriseWorkspaceArchetype(definition),
       isCore: definition.routeKind === "DEDICATED_CORE" || definition.routeKind === "AI_SERVICE",
@@ -62,8 +64,8 @@ export async function getEnterpriseNavigationModules(
   userId: string,
   locale?: string | null,
 ): Promise<EnterpriseNavigationModule[]> {
-  const decisions = await listNavigableEnterpriseModules({ organizationId, userId, action: "read" });
-  return mapEnterpriseNavigationModules(decisions, locale);
+  const access = await resolveEnterpriseShellModuleAccess({ organizationId, userId });
+  return mapEnterpriseNavigationModules(access.navigationDecisions, locale, access.sectorCode);
 }
 
 export async function getEnterpriseShellNavigation(
@@ -76,7 +78,7 @@ export async function getEnterpriseShellNavigation(
 }> {
   const access = await resolveEnterpriseShellModuleAccess({ organizationId, userId });
   return {
-    modules: mapEnterpriseNavigationModules(access.navigationDecisions, locale),
+    modules: mapEnterpriseNavigationModules(access.navigationDecisions, locale, access.sectorCode),
     adminDecision: access.adminDecision,
   };
 }

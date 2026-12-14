@@ -1,0 +1,43 @@
+"use client";
+import {useRef,useState,useMemo,type FormEvent} from "react";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {ProfessionalError,ProfessionalLoading,useProfessionalCollection} from "@/components/enterprise/professional/professional-erp-ui";
+import {ProfessionalPager} from "@/components/enterprise/professional/professional-pager";
+import type {getSycebnlAssociationDossier} from "@/lib/enterprise/accounting/sycebnl-association-dossier";
+type Dossier=Awaited<ReturnType<typeof getSycebnlAssociationDossier>>;
+type Review={id:string;status:string;createdAt:string;rowCount:number};
+type Locale="fr"|"en";
+export function SycebnlAssociationDossierPanel({endpoint,reviewId,locale}:{endpoint:string;reviewId:string;locale:Locale}){
+ const tr=(fr:string,en:string)=>locale==="fr"?fr:en;
+ const [open,setOpen]=useState(false);
+ return <section className="grid min-w-0 gap-2 rounded-lg border border-dtsc-border p-3"><h4 className="font-semibold">{tr("Dossier financier comparatif — association","Comparative financial dossier — association")}</h4><p className="text-xs text-dtsc-muted">{tr("Associez les dossiers de deux exercices consécutifs pour rapprocher leurs soldes, résultats, flux et notes. Ce contrôle interne ne délivre aucune certification SYCEBNL.","Link two consecutive period dossiers to reconcile balances, results, cash flows and notes. This internal review does not certify SYCEBNL.")}</p><Button type="button" variant="outline" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer","Close"):tr("Ouvrir le dossier","Open dossier")}</Button>{open?<DossierWorkspace {...{endpoint,reviewId,locale}}/>:null}</section>;
+}
+function PriorPicker({endpoint,locale,from,to,onPick}:{endpoint:string;locale:Locale;from:string;to:string;onPick:(id:string)=>void}){
+ const tr=(fr:string,en:string)=>locale==="fr"?fr:en;
+ const [page,setPage]=useState(1);
+ const params=useMemo(()=>new URLSearchParams({sycebnlMigrationReviews:"1",dateFrom:from,dateTo:to,page:String(page)}),[from,to,page]);
+ const result=useProfessionalCollection<Review>({endpoint,params,refreshKey:0});
+ return <div className="grid gap-2">{result.error?<ProfessionalError message={result.error}/>:result.loading?<ProfessionalLoading/>:<>{result.items.filter(row=>row.status==="REVIEWED").map(row=><Button key={row.id} type="button" variant="outline" onClick={()=>onPick(row.id)}>{row.createdAt.slice(0,10)} · {row.rowCount} {tr("lignes — visé","rows — reviewed")}</Button>)}{!result.items.some(row=>row.status==="REVIEWED")?<p className="text-xs">{tr("Aucun dossier visé sur cette page.","No reviewed dossier on this page.")}</p>:null}<ProfessionalPager pagination={result.pagination} onPageChange={setPage} locale={locale}/></>}</div>;
+}
+function DossierWorkspace({endpoint,reviewId,locale}:{endpoint:string;reviewId:string;locale:Locale}){
+ const tr=(fr:string,en:string)=>locale==="fr"?fr:en;
+ const [from,setFrom]=useState(""),[to,setTo]=useState(""),[range,setRange]=useState<{from:string;to:string}|null>(null),[prior,setPrior]=useState(""),[data,setData]=useState<Dossier|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const guard=useRef(false);
+ async function load(id:string){if(guard.current)return;guard.current=true;setBusy(true);setData(null);setError("");setPrior(id);try{
+  const query=new URLSearchParams({sycebnlMigrationReviews:"1",associationDossier:"1",reviewId,...(id?{priorReviewId:id}:{})});
+  const response=await fetch(endpoint+"?"+query,{cache:"no-store"});
+  if(!response.ok)throw Error(tr("Dossier indisponible : contrôlez les dates, le visa et les sources.","Dossier unavailable: check dates, review and source evidence."));
+  setData(await response.json() as Dossier);
+ }catch(e){setError(e instanceof Error?e.message:tr("Échec du contrôle.","Review failed."));}finally{guard.current=false;setBusy(false);}}
+ function download(){if(!data)return;const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="sycebnl-comparative-working-dossier.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ function search(e:FormEvent<HTMLFormElement>){e.preventDefault();if(from&&to&&from<=to){setRange({from,to});setData(null);setPrior("");}}
+ const labels:Record<keyof Dossier["current"]["checks"],string>={independentReview:tr("Visa indépendant","Independent review"),fullClosedFiscalYear:tr("Exercice exact clôturé","Exact closed fiscal year"),balancedMapped:tr("Bilan rapproché","Mapped balance"),resultMapped:tr("Résultat sans divergence","Result without divergence"),cashReconciled:tr("Flux rapprochés","Reconciled cash flow"),notesDocumented:tr("Notes documentées","Documented notes")};
+ return <div className="grid min-w-0 gap-2"><Button type="button" variant="outline" disabled={busy} onClick={()=>void load("")}>{tr("Contrôler le dossier courant seul","Check current dossier alone")}</Button><form onSubmit={search} className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-xs">{tr("Début de l’exercice précédent","Prior fiscal-year start")}<Input type="date" required value={from} onChange={e=>setFrom(e.target.value)}/></label><label className="grid gap-1 text-xs">{tr("Fin de l’exercice précédent","Prior fiscal-year end")}<Input type="date" required value={to} onChange={e=>setTo(e.target.value)}/></label><Button type="submit" disabled={busy}>{tr("Rechercher les dossiers","Find dossiers")}</Button></form>
+ {range?<PriorPicker key={range.from+":"+range.to} endpoint={endpoint} locale={locale} from={range.from} to={range.to} onPick={id=>void load(id)}/>:null}
+ {busy?<ProfessionalLoading/>:null}{error?<ProfessionalError message={error}/>:null}
+ {data?<><div className="grid gap-2 sm:grid-cols-2">{[data.current,...(data.previous?[data.previous]:[])].map(period=><div key={period.reviewId} className="rounded border border-dtsc-border p-2 text-xs"><p className="font-semibold">{period.dateFrom} — {period.dateTo}</p>{(Object.keys(labels) as (keyof typeof labels)[]).map(k=><p key={k} className={period.checks[k]?"text-emerald-600 dark:text-emerald-400":"text-amber-600 dark:text-amber-400"}>{period.checks[k]?"✓":"○"} {labels[k]}</p>)}</div>)}</div>
+ <p className="text-sm font-medium">{data.preparationComplete?tr("Contrôles internes de préparation satisfaits","Internal preparation checks satisfied"):tr("Préparation incomplète","Preparation incomplete")}</p><p className="text-xs text-dtsc-muted">{data.comparison?tr("Ruptures de continuité","Continuity gaps")+": "+data.comparison.continuityIssues+" · "+tr("Changements de correspondance","Mapping changes")+": "+data.comparison.mappingChanges:tr("Comparatif absent. Sélectionnez l’exercice précédent.","Comparison missing. Select the previous period.")}</p>
+ {data.statements.map(group=><details key={group.currency} className="rounded border border-dtsc-border p-2"><summary className="font-medium text-sm">{tr("États de travail","Working statements")} — {group.currency}</summary>{(["balance","result","cash"] as const).map(kind=><div key={kind} className="grid gap-1 pt-2"><h5 className="font-semibold text-xs">{kind==="balance"?tr("Bilan net","Net balance"):kind==="result"?tr("Résultat","Income statement"):tr("Flux de trésorerie","Cash flows")}</h5><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,0.6fr)] gap-1 text-xs font-medium"><span>{tr("Ligne","Line")}</span><span>{tr("Courant","Current")}</span><span>{tr("Précédent","Previous")}</span></div>{group[kind].map(row=><div key={row.code} className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,0.6fr)] gap-1 border-t border-dtsc-border py-1 text-xs"><span className="break-words">{row.code} · {locale==="fr"?row.fr:row.en}</span><span className="break-all tabular-nums">{row.current??"—"}</span><span className="break-all tabular-nums">{row.previous??"—"}</span></div>)}</div>)}</details>)}
+ <p role="status" className="text-xs text-amber-600 dark:text-amber-400">{tr("Document de travail non réglementaire. La validation du référentiel, des règles de comptabilisation et des annexes officielles reste distincte.","Non-statutory working document. Framework, posting rules and official notes qualification remain separate.")}</p><p className="text-xs break-all">SHA-256 : {data.dossierFingerprint}</p><Button type="button" variant="outline" onClick={download}>{tr("Exporter le dossier de travail JSON","Export working dossier JSON")}</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>void load(prior)}>{tr("Recontrôler les sources","Recheck sources")}</Button></>:null}</div>;
+}

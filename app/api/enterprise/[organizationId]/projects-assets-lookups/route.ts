@@ -1,3 +1,4 @@
+import { projectPartyRoles } from "@/lib/enterprise/sector-experience";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
@@ -91,9 +92,10 @@ export async function GET(req: Request, { params }: Params) {
   };
 
   if (moduleCode === "PROJECTS_SERVICES" || moduleCode === "TIME_DELIVERABLES") {
+    const organization = await prisma.organization.findFirst({ where: { id: organizationId, status: "ACTIVE", deletedAt: null }, select: { sectorCode: true } });
     const [parties, contracts, projects, budgets, documents] = await Promise.all([
       prisma.enterpriseBusinessParty.findMany({
-        where: { organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { status: "ACTIVE", archivedAt: null, roleCode: { in: ["CUSTOMER", "PROSPECT"] } } } },
+        where: { organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { status: "ACTIVE", archivedAt: null, roleCode: { in: projectPartyRoles(organization?.sectorCode === "NGO_ASBL") } } } },
         orderBy: { legalName: "asc" },
         take: 2000,
         select: { id: true, code: true, legalName: true, displayName: true },

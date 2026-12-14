@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import {SycebnlLedgerReviewPanel} from "@/components/enterprise/professional/sycebnl-ledger-review-panel";
+import {SycebnlReferencePanel} from "@/components/enterprise/professional/sycebnl-reference-panel";
+import {SycebnlSimulationPanel} from "@/components/enterprise/professional/sycebnl-simulation-panel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, CircleDashed, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 import { ProfessionalFormSection } from "@/components/enterprise/professional/professional-erp-ui";
@@ -48,13 +51,14 @@ type Diagnostic = {
 };
 type SetupPayload = {
   templates: Template[];
-  defaultTemplateReference: string;
+  defaultTemplateReference: string | null;
   charts: Chart[];
   selectedChartId: string | null;
   readiness: { ready: boolean; diagnostics: Diagnostic[]; blockers: Diagnostic[]; warnings: Diagnostic[] } | null;
   regulatorySupport: { supported: boolean; reasonCode: string | null; messageFr: string; messageEn: string; templateReference: string | null; statementTypes: string[] };
   countryOverlays: unknown[];
-  governance: { bootstrapWarning: boolean; officialDefaultReference: string; futureVersionsRequireControlledMigration: boolean; messageFr: string; messageEn: string };
+  sectorAccountingGuidance?: { sourceUri: string | null; titleFr: string; titleEn: string; messageFr: string; messageEn: string } | null;
+  governance: { bootstrapWarning: boolean; officialDefaultReference: string | null; futureVersionsRequireControlledMigration: boolean; messageFr: string; messageEn: string };
 };
 type Props = { organizationId: string; locale?: string | null; canManage: boolean };
 type ToastState = { tone: "error" | "success"; title: string; message: string } | null;
@@ -80,7 +84,7 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
   const t = useCallback((key: EnterpriseFinanceKey) => translateEnterpriseFinance(financeLocale, key), [financeLocale]);
   const [payload, setPayload] = useState<SetupPayload | null>(null);
   const [selectedChartId, setSelectedChartId] = useState("");
-  const [selectedTemplate, setSelectedTemplate] = useState("OHADA_SYSCOHADA@0.1.0");
+  const [selectedTemplate, setSelectedTemplate] = useState("");
   const [chartCode, setChartCode] = useState("MAIN");
   const [chartNameFr, setChartNameFr] = useState("Plan comptable principal");
   const [chartNameEn, setChartNameEn] = useState("Main chart of accounts");
@@ -153,6 +157,16 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
       <ForegroundToast open={Boolean(toast)} tone={toast?.tone || "success"} title={toast?.title || ""} message={toast?.message || ""} closeLabel={copy.closeToast} onClose={() => setToast(null)} />
 
       <ModuleSection title={t("accountingOnboarding")} description={`${t("accountingOnboardingDescription")} ${copy.setupDescription}`} defaultOpen>
+        {payload?.sectorAccountingGuidance ? (
+          <div role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+            <p className="font-bold text-dtsc-ink">{en ? payload.sectorAccountingGuidance.titleEn : payload.sectorAccountingGuidance.titleFr}</p>
+            <p className="mt-1 text-sm leading-6 text-dtsc-muted">{en ? payload.sectorAccountingGuidance.messageEn : payload.sectorAccountingGuidance.messageFr}</p>
+            {payload.sectorAccountingGuidance.sourceUri ? <a className="mt-2 inline-block text-sm underline" href={payload.sectorAccountingGuidance.sourceUri} target="_blank" rel="noopener noreferrer">{en ? "Official OHADA source" : "Source officielle OHADA"}</a> : null}
+          </div>
+        ) : null}
+        {payload?.sectorAccountingGuidance?<SycebnlReferencePanel key={organizationId+":reference"} locale={en?"en":"fr"}/>:null}
+        {payload?.sectorAccountingGuidance?<SycebnlSimulationPanel key={organizationId} locale={en?"en":"fr"}/>:null}
+        {payload?.sectorAccountingGuidance&&canManage?<SycebnlLedgerReviewPanel key={organizationId+":ledger-review"} organizationId={organizationId} locale={en?"en":"fr"}/>:null}
         <div className="mb-4 flex min-w-0 justify-end">
           <ContextualUserGuide guide={getAccountingOnboardingGuide(financeLocale)} compact />
         </div>
@@ -167,7 +181,8 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
                 <span className="mt-1.5 block text-xs leading-5 text-dtsc-muted">{copy.chartsDescription}</span>
               </label>
               <label className="min-w-0 text-sm font-semibold text-dtsc-ink">{copy.template}
-                <select className="mt-2 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-base text-dtsc-ink" value={selectedTemplate} onChange={(event) => { setSelectedTemplate(event.target.value); void load(selectedChartId, event.target.value); }}>
+                <select className="mt-2 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-base text-dtsc-ink" value={selectedTemplate} disabled={!payload?.templates.length} onChange={(event) => { setSelectedTemplate(event.target.value); void load(selectedChartId, event.target.value); }}>
+                  {!payload?.templates.length?<option value="">{en?"No applicable published template":"Aucun modèle publié applicable"}</option>:null}
                   {payload?.templates.map((template) => <option key={template.reference} value={template.reference}>{template.isDefault ? `${t("defaultLabel")} · ` : ""}{en ? template.nameEn : template.nameFr} · {template.reference}</option>)}
                 </select>
                 <span className="mt-1.5 block text-xs leading-5 text-dtsc-muted">{t("chartVersion")}</span>
@@ -191,12 +206,12 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
                   <span className="rounded-full border border-dtsc-border bg-dtsc-surface px-3 py-1 text-xs font-black">{selectedChart._count?.accounts || 0} {copy.accounts.toLowerCase()}</span>
                 </div>
                 <div data-responsive-actions className="mt-4 flex min-w-0 flex-wrap gap-2">
-                  {canManage && !selectedChart.templateCode ? <Button disabled={saving || !selectedTemplate} onClick={() => void mutate({ action: "ADOPT_TEMPLATE", chartId: selectedChart.id, templateReference: selectedTemplate }, "officialChartApplied")}>{copy.applyTemplate}</Button> : null}
+                  {canManage && !selectedChart.templateCode ? <Button disabled={saving || !selectedTemplateItem} onClick={() => void mutate({ action: "ADOPT_TEMPLATE", chartId: selectedChart.id, templateReference: selectedTemplate }, "officialChartApplied")}>{copy.applyTemplate}</Button> : null}
                   {canManage ? <Button variant="outline" disabled={saving} onClick={() => void mutate({ action: "APPLY_RECOMMENDED_JOURNALS" }, "recommendedJournalsConfigured")}>{copy.installJournals}</Button> : null}
                   {canManage && selectedChart.templateCode && selectedChart.status !== "ACTIVE" ? <Button disabled={saving || blocked} onClick={() => void mutate({ action: "ACTIVATE_CHART", chartId: selectedChart.id, revision: selectedChart.revision }, "chartActivated")}>{copy.activateChart}</Button> : null}
                   <Button asChild variant="outline"><Link href="/enterprise-modules/FINANCE_ACCOUNTING?tab=charts">{copy.openDetails}</Link></Button>
                 </div>
-                {selectedChart.templateCode === payload?.defaultTemplateReference ? (
+                {selectedChart.templateCode && selectedChart.templateCode === payload?.defaultTemplateReference ? (
                   <SyscohadaComparison key={selectedChart.id} organizationId={organizationId} chartId={selectedChart.id} locale={financeLocale} />
                 ) : null}
               </div>

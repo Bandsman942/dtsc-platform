@@ -141,12 +141,16 @@ test.describe.serial("Authenticated Finance URLs and tenant boundaries", () => {
       await prisma.organizationMember.update({ where, data: { removedAt: new Date() } });
       const url = `${baseUrl}/enterprise-modules/FINANCE_OVERVIEW`;
       await page.goto(url, { waitUntil: "networkidle" });
-      if (page.url() === url) {
-        await expect(page.getByRole("heading", { name: "Page introuvable", exact: true })).toBeVisible();
-        await expect(page.locator("[data-module-workspace]")).toHaveCount(0);
-      } else {
-        expect(["/dashboard", "/auth/sign-in"]).toContain(new URL(page.url()).pathname);
-      }
+      // An App Router redirect can arrive after the initial streamed response.
+      // Wait for either authoritative denial, not a one-time URL observation.
+      await expect.poll(async () => {
+        const path = new URL(page.url()).pathname;
+        if (["/dashboard", "/auth/sign-in"].includes(path)) return true;
+        return path === "/enterprise-modules/FINANCE_OVERVIEW" && await page.getByRole("heading", { name: "Page introuvable", exact: true }).isVisible();
+      }, { timeout: 20000 }).toBe(true);
+      if (page.url() === url) await expect(page.locator("[data-module-workspace]")).toHaveCount(0);
+      const denied = await context.request.get(`${baseUrl}/api/enterprise/${organizationId}/accounting-setup`, { maxRedirects: 0 });
+      expect([401, 403]).toContain(denied.status());
     } finally {
       await prisma.organizationMember.update({ where, data: { removedAt: original.removedAt } });
     }

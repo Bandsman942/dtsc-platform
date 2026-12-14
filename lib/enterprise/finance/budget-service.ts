@@ -199,7 +199,7 @@ export async function updateEnterpriseBudget(organizationId: string, budgetId: s
     });
     if (updated.count !== 1) throw new EnterpriseCoreV2Error("Le budget a été modifié par un autre utilisateur.", 409, "REVISION_CONFLICT");
     if (lines) {
-      const inUse = await tx.enterpriseBudgetLine.count({ where: { organizationId, budgetId, OR: [{ commitments: { some: {} } }, { purchases: { some: {} } }, { expenses: { some: {} } }] } });
+      const inUse = await tx.enterpriseBudgetLine.count({ where: { organizationId, budgetId, OR: [{ commitments: { some: {} } }, { purchases: { some: {} } }, { expenses: { some: {} } }, { ngoFundingAllocations: { some: {} } }] } });
       if (inUse) throw new EnterpriseCoreV2Error("Les lignes déjà utilisées ne peuvent pas être remplacées. Créez une nouvelle version.", 409, "BUDGET_LINES_IN_USE");
       await tx.enterpriseBudgetLine.deleteMany({ where: { organizationId, budgetId } });
       await tx.enterpriseBudgetLine.createMany({ data: lines.map((line) => ({ ...line, organizationId, budgetId })) });

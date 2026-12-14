@@ -8,6 +8,7 @@ import { assertActiveClientOrganization, financeReference, money, publishFinance
 import { assertPeriodMatchesEntry } from "@/lib/enterprise/accounting/periods";
 import type { journalEntryCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import type { z } from "zod";
+import { prepareSycebnlQualifiedDraft, SYCEBNL_QUALIFIED_JOURNAL, SYCEBNL_QUALIFIED_SOURCE, type SycebnlQualifiedPosting } from "@/lib/enterprise/accounting/sycebnl-qualified-posting";
 
 type JournalEntryCreateInput = z.infer<typeof journalEntryCreateSchema>;
 type JournalTransitionAction = "SUBMIT" | "APPROVE" | "REJECT" | "CANCEL";
@@ -48,101 +49,112 @@ export async function createJournalEntryDraft(
   actorUserId: string,
   input: JournalEntryCreateInput,
 ) {
-  return prisma.$transaction(async (tx) => {
-    await assertActiveClientOrganization(tx, organizationId);
-    const [journal, configuration] = await Promise.all([
-      tx.enterpriseJournal.findFirst({ where: { id: input.journalId, organizationId, isActive: true } }),
-      getFinanceConfiguration(tx, organizationId),
-    ]);
-    if (!journal) throw new EnterpriseAccountingError("JOURNAL_NOT_FOUND", 404);
-    await assertPeriodMatchesEntry(tx, organizationId, input.fiscalPeriodId, input.accountingDate, { allowSoftClosed: true });
-    await assertAccountsPostable(tx, organizationId, input.lines.map((line) => line.ledgerAccountId), { manualEntry: !input.sourceEntityId });
-    await validateAccountingDimensions(tx, organizationId, input.lines);
+  return prisma.$transaction(tx => writeJournalDraft(tx, organizationId, actorUserId, input), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
 
-    const transactionCurrency = input.lines.find((line) => line.transactionCurrencyCode)?.transactionCurrencyCode || configuration.functionalCurrencyCode;
-    const conversion = await convertToFunctionalCurrency(tx, {
-      organizationId,
-      sourceEntityType: input.sourceEntityType || "EnterpriseJournalEntryDraft",
-      sourceEntityId: input.sourceEntityId || input.idempotencyKey || financeReference("FX"),
-      currencyCode: transactionCurrency,
-      amount: "1",
-      accountingDate: input.accountingDate,
-    });
-    const preparedLines = input.lines.map((line) => {
-      const debit = money(line.debit);
-      const credit = money(line.credit);
-      const amount = debit.greaterThan(0) ? debit : credit;
-      const lineCurrency = line.transactionCurrencyCode || transactionCurrency;
-      if (lineCurrency !== transactionCurrency) throw new EnterpriseAccountingError("JOURNAL_MULTIPLE_TRANSACTION_CURRENCIES", 409);
-      const exchangeRate = line.exchangeRate ? new Prisma.Decimal(line.exchangeRate) : conversion.exchangeRate;
-      return {
-        ...line,
-        debit: money(debit.times(exchangeRate)),
-        credit: money(credit.times(exchangeRate)),
-        transactionCurrencyCode: lineCurrency,
-        transactionAmount: line.transactionAmount ? new Prisma.Decimal(line.transactionAmount) : amount,
-        exchangeRate,
-        functionalAmount: money(amount.times(exchangeRate)),
-      };
-    });
-    const totals = validateBalancedLines(preparedLines);
-    const number = financeReference(journal.sequencePrefix || journal.code || "JE");
-    const entry = await tx.enterpriseJournalEntry.create({
-      data: {
-        organizationId,
-        number,
-        journalId: journal.id,
-        fiscalPeriodId: input.fiscalPeriodId,
-        accountingDate: input.accountingDate,
-        documentDate: input.documentDate || null,
-        reference: input.reference || null,
-        description: input.description,
-        sourceModule: input.sourceModule || null,
-        sourceEntityType: input.sourceEntityType || null,
-        sourceEntityId: input.sourceEntityId || null,
-        postingEvent: input.postingEvent || null,
-        postingVersion: input.postingVersion,
-        idempotencyKey: input.idempotencyKey || null,
-        status: journal.requiresApproval ? "DRAFT" : "APPROVED",
-        totalDebit: totals.debit,
-        totalCredit: totals.credit,
-        functionalCurrencyCode: configuration.functionalCurrencyCode,
-        preparedByUserId: actorUserId,
-        lines: {
-          create: preparedLines.map((line) => ({
-            organizationId,
-            ledgerAccountId: line.ledgerAccountId,
-            businessPartyId: line.businessPartyId || null,
-            projectId: line.projectId || null,
-            departmentId: line.departmentId || null,
-            siteId: line.siteId || null,
-            assetId: line.assetId || null,
-            inventoryItemId: line.inventoryItemId || null,
-            description: line.description || null,
-            debit: line.debit,
-            credit: line.credit,
-            transactionCurrencyCode: line.transactionCurrencyCode,
-            transactionAmount: line.transactionAmount,
-            exchangeRate: line.exchangeRate,
-            functionalAmount: line.functionalAmount,
-            analyticReference: line.analyticReference || null,
-          })),
-        },
-      },
-      include: { lines: true, journal: true, fiscalPeriod: true },
-    });
-    await publishFinanceEvent(tx, {
-      organizationId,
-      entityType: "EnterpriseJournalEntry",
-      entityId: entry.id,
-      eventType: "JOURNAL_ENTRY_CREATED",
-      summary: `Journal entry ${entry.number} created`,
-      actorUserId,
-      toStatus: entry.status,
-      metadataJson: { journalType: journal.journalType, total: totals.debit.toFixed(), currency: configuration.functionalCurrencyCode },
-    });
-    return entry;
+export async function createSycebnlQualifiedJournalDraft(organizationId: string, actorUserId: string, input: SycebnlQualifiedPosting) {
+  return prisma.$transaction(async tx => {
+    const draft = await prepareSycebnlQualifiedDraft(tx, organizationId, input);
+    return writeJournalDraft(tx, organizationId, actorUserId, draft, true);
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
+async function writeJournalDraft(tx: Prisma.TransactionClient, organizationId: string, actorUserId: string, input: JournalEntryCreateInput, qualified = false) {
+  await assertActiveClientOrganization(tx, organizationId);
+  const [journal, configuration] = await Promise.all([
+    tx.enterpriseJournal.findFirst({ where: { id: input.journalId, organizationId, isActive: true } }),
+    getFinanceConfiguration(tx, organizationId),
+  ]);
+  if (!journal) throw new EnterpriseAccountingError("JOURNAL_NOT_FOUND", 404);
+  if (!qualified && (journal.code === SYCEBNL_QUALIFIED_JOURNAL || input.sourceModule === SYCEBNL_QUALIFIED_SOURCE || input.idempotencyKey?.startsWith("sycebnl:v1:"))) {
+    throw new EnterpriseAccountingError("SYCEBNL_QUALIFIED_INPUT_REQUIRED", 409);
+  }
+  await assertPeriodMatchesEntry(tx, organizationId, input.fiscalPeriodId, input.accountingDate, { allowSoftClosed: true });
+  await assertAccountsPostable(tx, organizationId, input.lines.map((line) => line.ledgerAccountId), { manualEntry: qualified || !input.sourceEntityId });
+  await validateAccountingDimensions(tx, organizationId, input.lines);
+
+  const transactionCurrency = input.lines.find((line) => line.transactionCurrencyCode)?.transactionCurrencyCode || configuration.functionalCurrencyCode;
+  const conversion = await convertToFunctionalCurrency(tx, {
+    organizationId,
+    sourceEntityType: input.sourceEntityType || "EnterpriseJournalEntryDraft",
+    sourceEntityId: input.sourceEntityId || input.idempotencyKey || financeReference("FX"),
+    currencyCode: transactionCurrency,
+    amount: "1",
+    accountingDate: input.accountingDate,
+  });
+  const preparedLines = input.lines.map((line) => {
+    const debit = money(line.debit);
+    const credit = money(line.credit);
+    const amount = debit.greaterThan(0) ? debit : credit;
+    const lineCurrency = line.transactionCurrencyCode || transactionCurrency;
+    if (lineCurrency !== transactionCurrency) throw new EnterpriseAccountingError("JOURNAL_MULTIPLE_TRANSACTION_CURRENCIES", 409);
+    const exchangeRate = line.exchangeRate ? new Prisma.Decimal(line.exchangeRate) : conversion.exchangeRate;
+    return {
+      ...line,
+      debit: money(debit.times(exchangeRate)),
+      credit: money(credit.times(exchangeRate)),
+      transactionCurrencyCode: lineCurrency,
+      transactionAmount: line.transactionAmount ? new Prisma.Decimal(line.transactionAmount) : amount,
+      exchangeRate,
+      functionalAmount: money(amount.times(exchangeRate)),
+    };
+  });
+  const totals = validateBalancedLines(preparedLines);
+  const number = financeReference(journal.sequencePrefix || journal.code || "JE");
+  const entry = await tx.enterpriseJournalEntry.create({
+    data: {
+      organizationId,
+      number,
+      journalId: journal.id,
+      fiscalPeriodId: input.fiscalPeriodId,
+      accountingDate: input.accountingDate,
+      documentDate: input.documentDate || null,
+      reference: input.reference || null,
+      description: input.description,
+      sourceModule: input.sourceModule || null,
+      sourceEntityType: input.sourceEntityType || null,
+      sourceEntityId: input.sourceEntityId || null,
+      postingEvent: input.postingEvent || null,
+      postingVersion: input.postingVersion,
+      idempotencyKey: input.idempotencyKey || null,
+      status: journal.requiresApproval ? "DRAFT" : "APPROVED",
+      totalDebit: totals.debit,
+      totalCredit: totals.credit,
+      functionalCurrencyCode: configuration.functionalCurrencyCode,
+      preparedByUserId: actorUserId,
+      lines: {
+        create: preparedLines.map((line) => ({
+          ledgerAccountId: line.ledgerAccountId,
+          businessPartyId: line.businessPartyId || null,
+          projectId: line.projectId || null,
+          departmentId: line.departmentId || null,
+          siteId: line.siteId || null,
+          assetId: line.assetId || null,
+          inventoryItemId: line.inventoryItemId || null,
+          description: line.description || null,
+          debit: line.debit,
+          credit: line.credit,
+          transactionCurrencyCode: line.transactionCurrencyCode,
+          transactionAmount: line.transactionAmount,
+          exchangeRate: line.exchangeRate,
+          functionalAmount: line.functionalAmount,
+          analyticReference: line.analyticReference || null,
+        })),
+      },
+    },
+    include: { lines: true, journal: true, fiscalPeriod: true },
+  });
+  await publishFinanceEvent(tx, {
+    organizationId,
+    entityType: "EnterpriseJournalEntry",
+    entityId: entry.id,
+    eventType: "JOURNAL_ENTRY_CREATED",
+    summary: `Journal entry ${entry.number} created`,
+    actorUserId,
+    toStatus: entry.status,
+    metadataJson: { journalType: journal.journalType, total: totals.debit.toFixed(), currency: configuration.functionalCurrencyCode },
+  });
+  return entry;
 }
 
 export async function transitionJournalEntry(
@@ -202,8 +214,13 @@ export async function postJournalEntry(organizationId: string, entryId: string, 
     if (entry.status === "POSTED") return entry;
     if (revision && entry.revision !== revision) throw new EnterpriseAccountingError("JOURNAL_ENTRY_REVISION_CONFLICT", 409, { currentRevision: entry.revision });
     if (entry.status !== "APPROVED") throw new EnterpriseAccountingError("JOURNAL_ENTRY_NOT_APPROVED", 409);
-    await assertPeriodMatchesEntry(tx, organizationId, entry.fiscalPeriodId, entry.accountingDate, { allowSoftClosed: true });
-    await assertAccountsPostable(tx, organizationId, entry.lines.map((line) => line.ledgerAccountId), { manualEntry: !entry.sourceEntityId });
+    const qualified = entry.sourceModule === SYCEBNL_QUALIFIED_SOURCE;
+    if (qualified && entry.sourceEntityId && ["GOODS_RECEIVED_INVOICED", "EXPENSE_SETTLEMENT"].includes(entry.sourceEntityType ?? "")) {
+      const related = await tx.$queryRaw<{ status: string }[]>(Prisma.sql`SELECT status FROM "EnterpriseJournalEntry" WHERE id = ${entry.sourceEntityId} AND "organizationId" = ${organizationId} FOR UPDATE`);
+      if (related[0]?.status !== "POSTED") throw new EnterpriseAccountingError("SYCEBNL_QUALIFIED_ORIGINAL_MISMATCH", 409);
+    }
+    await assertPeriodMatchesEntry(tx, organizationId, entry.fiscalPeriodId, entry.accountingDate, { allowSoftClosed: !qualified });
+    await assertAccountsPostable(tx, organizationId, entry.lines.map((line) => line.ledgerAccountId), { manualEntry: qualified || !entry.sourceEntityId });
     await validateAccountingDimensions(tx, organizationId, entry.lines);
     const totals = validateBalancedLines(entry.lines);
     if (!totals.debit.equals(entry.totalDebit) || !totals.credit.equals(entry.totalCredit)) {

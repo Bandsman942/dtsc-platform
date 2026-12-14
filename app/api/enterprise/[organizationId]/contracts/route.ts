@@ -1,3 +1,4 @@
+import { GET as readNgoTranches, POST as createNgoTranche, PATCH as cancelNgoTranche } from "@/lib/enterprise/ngo/http/funding-tranches";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
@@ -15,6 +16,13 @@ import { isSameOriginRequest } from "@/lib/request-security";
 type Params = { params: Promise<{ organizationId: string }> };
 
 export async function GET(req: Request, { params }: Params) {
+  const ngoUrl = new URL(req.url);
+  if (ngoUrl.searchParams.get("ngoOperation") === "funding-tranches") {
+    const contractId = ngoUrl.searchParams.get("contractId")?.trim() || "";
+    if (!contractId || contractId.length > 191) return NextResponse.json({ error: "CONTRACT_REFERENCE_REQUIRED" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+    const { organizationId } = await params;
+    return readNgoTranches(req, { params: Promise.resolve({ organizationId, contractId }) });
+  }
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -29,6 +37,7 @@ export async function GET(req: Request, { params }: Params) {
   if (!dates.ok) return dates.response;
   if (search.length > 120) return NextResponse.json({ error: "SEARCH_TOO_LONG", message: "Limitez la recherche à 120 caractères." }, { status: 400 });
   const status = url.searchParams.get("status")?.trim().toUpperCase() || "";
+  const contractType = url.searchParams.get("contractType")?.trim().toUpperCase() || "";
   // Include matching canonical customer names without widening the tenant boundary.
   const customerMatches = search ? await prisma.enterpriseBusinessParty.findMany({
     where: { organizationId, archivedAt: null, OR: [
@@ -47,6 +56,7 @@ export async function GET(req: Request, { params }: Params) {
     archivedAt: null,
     ...(search ? { OR: [{ title: { contains: search, mode: "insensitive" } }, { reference: { contains: search, mode: "insensitive" } }, ...(customerIds.length ? [{ businessPartyId: { in: customerIds } }] : [])] } : {}),
     ...(status ? { status } : {}),
+    ...(contractType ? { contractType } : {}),
   };
   const [rawItems, total, draft, pendingApproval, approved, active, suspended, expiring, expired, terminated] = await Promise.all([
     prisma.enterpriseContract.findMany({ where, orderBy: [{ endDate: "asc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
@@ -89,6 +99,13 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 export async function POST(req: Request, { params }: Params) {
+  const ngoUrl = new URL(req.url);
+  if (ngoUrl.searchParams.get("ngoOperation") === "funding-tranches") {
+    const contractId = ngoUrl.searchParams.get("contractId")?.trim() || "";
+    if (!contractId || contractId.length > 191) return NextResponse.json({ error: "CONTRACT_REFERENCE_REQUIRED" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+    const { organizationId } = await params;
+    return createNgoTranche(req, { params: Promise.resolve({ organizationId, contractId }) });
+  }
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();
@@ -122,6 +139,13 @@ export async function POST(req: Request, { params }: Params) {
 }
 
 export async function PATCH(req: Request, { params }: Params) {
+  const ngoUrl = new URL(req.url);
+  if (ngoUrl.searchParams.get("ngoOperation") === "funding-tranches") {
+    const contractId = ngoUrl.searchParams.get("contractId")?.trim() || "";
+    if (!contractId || contractId.length > 191) return NextResponse.json({ error: "CONTRACT_REFERENCE_REQUIRED" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+    const { organizationId } = await params;
+    return cancelNgoTranche(req, { params: Promise.resolve({ organizationId, contractId }) });
+  }
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();
@@ -140,6 +164,6 @@ export async function PATCH(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "contracts", action: "update" } });
     return NextResponse.json({ ok: true, contract });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "CONTRACT_UPDATE_FAILED");
+    return enterpriseDomainErrorResponse(error, "CONTRACT_UPDATE_FAILED", req);
   }
 }

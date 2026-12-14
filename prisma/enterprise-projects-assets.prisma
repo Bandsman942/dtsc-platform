@@ -4,6 +4,7 @@ model EnterpriseProject {
   reference             String
   name                  String
   description           String?
+  programId             String?
   projectType           String                         @default("CLIENT")
   status                String                         @default("DRAFT")
   businessPartyId       String?
@@ -28,6 +29,14 @@ model EnterpriseProject {
   updatedAt             DateTime                       @updatedAt
   archivedAt            DateTime?
   contract              EnterpriseContract?            @relation(fields: [organizationId, contractId], references: [organizationId, id], onDelete: SetNull)
+  ngoFundingAllocations EnterpriseNgoProjectAllocation[]
+  ngoBeneficiaryEnrollments EnterpriseNgoBeneficiaryEnrollment[]
+  ngoAdmissionOffer EnterpriseNgoAdmissionOffer?
+  ngoIndicators EnterpriseNgoProjectIndicator[]
+  ngoZones EnterpriseNgoProjectZone[]
+  ngoReportSnapshots EnterpriseNgoReportSnapshot[]
+  ngoVolunteerAssignments EnterpriseNgoVolunteerAssignment[]
+  program               EnterpriseNgoProgram?          @relation(fields: [organizationId, programId], references: [organizationId, id], onDelete: Restrict)
   members               EnterpriseProjectMember[]
   milestones            EnterpriseProjectMilestone[]
   deliverables          EnterpriseProjectDeliverable[]
@@ -39,6 +48,7 @@ model EnterpriseProject {
   @@index([organizationId, status, targetEndDate])
   @@index([organizationId, businessPartyId, status])
   @@index([organizationId, contractId])
+  @@index([organizationId, programId])
   @@index([organizationId, ownerUserId, status])
   @@index([organizationId, departmentId, status])
   @@index([archivedAt])
@@ -340,4 +350,104 @@ model EnterpriseAssetIncident {
   @@index([organizationId, assetId, status, severity])
   @@index([organizationId, responsibleUserId, status])
   @@index([archivedAt])
+}
+
+model EnterpriseNgoProgram {
+  id              String              @id @default(cuid())
+  organizationId  String
+  reference       String
+  name            String
+  description     String?
+  createdByUserId String
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  projects        EnterpriseProject[]
+  status          String @default("ACTIVE")
+  revision        Int @default(1)
+  updatedByUserId String?
+  admissionOffer  EnterpriseNgoAdmissionOffer?
+  beneficiaryEnrollments EnterpriseNgoProgramEnrollment[]
+  ngoReportSnapshots EnterpriseNgoReportSnapshot[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, reference])
+  @@index([organizationId, name])
+}
+
+model EnterpriseNgoProjectIndicator {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String
+  reference String
+  metric String
+  periodStart DateTime @db.Date
+  periodEnd DateTime @db.Date
+  target Int
+  outputStatement String?
+  expectedOutcome String?
+  assumptions String?
+  baselinePeriodStart DateTime? @db.Date
+  baselinePeriodEnd DateTime? @db.Date
+  baselineValue Int?
+  baselineCapturedAt DateTime?
+  status String @default("ACTIVE")
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project EnterpriseProject @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoIndicator_project_fkey")
+
+  @@unique([organizationId,reference],map:"NgoIndicator_reference_key")
+  @@unique([organizationId,projectId,metric,periodStart,periodEnd],map:"NgoIndicator_scope_key")
+  @@index([organizationId,projectId,status,periodStart],map:"NgoIndicator_project_idx")
+}
+
+// Additional operational zones reuse the enterprise site directory.
+model EnterpriseNgoProjectZone {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String
+  siteId String
+  status String @default("ACTIVE")
+  revision Int @default(1)
+  reason String
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project EnterpriseProject @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoProjectZone_project_fkey")
+  site EnterpriseSite @relation(fields:[organizationId,siteId],references:[organizationId,id],onDelete:Restrict,map:"NgoProjectZone_site_fkey")
+  @@unique([organizationId,projectId,siteId],map:"NgoProjectZone_scope_key")
+  @@index([organizationId,siteId,status],map:"NgoProjectZone_site_idx")
+  @@index([organizationId,projectId,status],map:"NgoProjectZone_project_idx")
+}
+
+// Append-only internal accountability report. No external publication or regulatory assertion.
+model EnterpriseNgoReportSnapshot {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  programId String?
+  scopeKind String
+  scopeId String
+  reference String
+  version Int
+  idempotencyKey String
+  periodStart DateTime @db.Date
+  periodEnd DateTime @db.Date
+  scopeReference String
+  scopeName String
+  reason String
+  csvFr String
+  csvEn String
+  fingerprint String
+  createdByUserId String
+  createdAt DateTime @default(now())
+  project EnterpriseProject? @relation(fields:[organizationId,projectId],references:[organizationId,id],onDelete:Restrict,map:"NgoReport_project_fkey")
+  program EnterpriseNgoProgram? @relation(fields:[organizationId,programId],references:[organizationId,id],onDelete:Restrict,map:"NgoReport_program_fkey")
+  @@unique([organizationId,reference],map:"NgoReport_reference_key")
+  @@unique([organizationId,scopeKind,scopeId,idempotencyKey],map:"NgoReport_request_key")
+  @@unique([organizationId,scopeKind,scopeId,periodStart,periodEnd,version],map:"NgoReport_version_key")
+  @@index([organizationId,scopeKind,scopeId,createdAt],map:"NgoReport_scope_idx")
 }

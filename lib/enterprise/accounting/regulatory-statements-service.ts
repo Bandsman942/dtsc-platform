@@ -1,13 +1,17 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
-import { getChartTemplate } from "@/lib/enterprise/accounting/chart-template-registry";
+import { getChartTemplate, isAccountingTemplateAllowedForSector } from "@/lib/enterprise/accounting/chart-template-registry";
 
 export async function getRegulatoryStatementSupport(organizationId: string) {
   const chart = await prisma.enterpriseChartOfAccounts.findFirst({
     where: { organizationId, status: "ACTIVE" },
     orderBy: { updatedAt: "desc" },
   });
+  const organization=await prisma.organization.findUnique({where:{id:organizationId},select:{sectorCode:true}});
+  if(!isAccountingTemplateAllowedForSector(organization?.sectorCode,chart?.templateCode?getChartTemplate(chart.templateCode):undefined)){
+    return {supported:false,reasonCode:"NGO_ACCOUNTING_FRAMEWORK_REQUIRED",messageFr:"Les états réglementaires SYCEBNL ne sont pas disponibles pour ce plan. Les rapports historiques de gestion restent consultables.",messageEn:"SYCEBNL statutory statements are not available for this chart. Historical management reports remain accessible.",templateReference:chart?.templateCode??null,statementTypes:[] as string[]};
+  }
   if (!chart?.templateCode) {
     return {
       supported: false,

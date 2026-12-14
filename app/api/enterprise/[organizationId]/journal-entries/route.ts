@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { validateAccountingDimensions } from "@/lib/enterprise/accounting/accounting-dimension-validation";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams, financeValidationErrorResponse } from "@/lib/enterprise/accounting/http";
-import { createJournalEntryDraft, listJournalEntries } from "@/lib/enterprise/accounting/journal-service";
+import { createJournalEntryDraft, createSycebnlQualifiedJournalDraft, listJournalEntries } from "@/lib/enterprise/accounting/journal-service";
+import { sycebnlQualifiedPostingSchema } from "@/lib/enterprise/accounting/sycebnl-qualified-posting";
 import { journalEntryCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import { prisma } from "@/lib/prisma";
 import { journalEntryCapabilities } from "@/lib/enterprise/accounting/journal-entry-capabilities";
@@ -73,11 +74,17 @@ export async function POST(req: Request, { params }: Params) {
   const { organizationId } = await params;
   const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_ACCOUNTING", "create", { mutation: true, limit: 100 });
   if (!auth.ok) return auth.response;
-  const parsed = journalEntryCreateSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return financeValidationErrorResponse(parsed.error, "JOURNAL_ENTRY_INPUT_INVALID");
+  const body: unknown = await req.json().catch(() => null);
+  const qualified = typeof body === "object" && body !== null && "sycebnlQualified" in body;
+  const parsedQualified = qualified ? sycebnlQualifiedPostingSchema.safeParse(body.sycebnlQualified) : null;
+  const parsedManual = qualified ? null : journalEntryCreateSchema.safeParse(body);
+  if (parsedQualified?.error) return financeValidationErrorResponse(parsedQualified.error, "SYCEBNL_QUALIFIED_INPUT_INVALID");
+  if (parsedManual?.error) return financeValidationErrorResponse(parsedManual.error, "JOURNAL_ENTRY_INPUT_INVALID");
   try {
-    await validateAccountingDimensions(prisma, organizationId, parsed.data.lines);
-    const entry = await createJournalEntryDraft(organizationId, auth.session.userId, parsed.data);
+    if (parsedManual?.data) await validateAccountingDimensions(prisma, organizationId, parsedManual.data.lines);
+    const entry = parsedQualified?.data
+      ? await createSycebnlQualifiedJournalDraft(organizationId, auth.session.userId, parsedQualified.data)
+      : await createJournalEntryDraft(organizationId, auth.session.userId, parsedManual!.data!);
     await writeAuditLog({ userId: auth.session.userId, action: "ENTERPRISE_JOURNAL_ENTRY_CREATED", entity: "EnterpriseJournalEntry", entityId: entry.id, request: req, metadata: { organizationId, number: entry.number, totalDebit: entry.totalDebit.toFixed(), currency: entry.functionalCurrencyCode } });
     await writeApiLog({ request: req, statusCode: 201, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "journal-entries" } });
     return NextResponse.json({ ok: true, entry }, { status: 201 });

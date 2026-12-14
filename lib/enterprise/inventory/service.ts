@@ -145,9 +145,41 @@ export async function applyStockMovementTx(
   tx: Prisma.TransactionClient,
   organizationId: string,
   actorUserId: string,
-  input: Omit<StockMovementInput, "movementType" | "quantity"> & {quantity: Prisma.Decimal.Value; movementType: StockMovementInput["movementType"] | "LOT_WRITE_OFF" | "SUPPLIER_RETURN_OUT" | "CUSTODY_RECOVERY_IN"},
-  internal?: { consumingRetailInvoiceId?: string; approvedLotWriteOffId?: string; quarantinedTransferReceiptId?: string; approvedSupplierReturnId?: string; approvedRecoveryAssessmentId?: string },
+  input: Omit<StockMovementInput, "movementType" | "quantity"> & {quantity: Prisma.Decimal.Value; movementType: StockMovementInput["movementType"] | "LOT_WRITE_OFF" | "SUPPLIER_RETURN_OUT" | "CUSTODY_RECOVERY_IN" | "NGO_DISTRIBUTION_OUT" | "NGO_IN_KIND_RECEIPT"},
+  internal?: { consumingRetailInvoiceId?: string; approvedLotWriteOffId?: string; quarantinedTransferReceiptId?: string; approvedSupplierReturnId?: string; approvedRecoveryAssessmentId?: string; ngoDistributionId?: string; ngoInKindReceiptId?: string },
 ) {
+  const inKind=input.movementType==="NGO_IN_KIND_RECEIPT";
+  if(!inKind&&(input.sourceEntityType==="EnterpriseNgoInKindReceipt"||input.idempotencyKey.startsWith("ngo-in-kind:")))throw new EnterpriseDomainError("NGO_IN_KIND_APPROVAL_REQUIRED",403);
+  if(inKind){
+    const id=internal?.ngoInKindReceiptId;
+    if(!id||input.sourceEntityType!=="EnterpriseNgoInKindReceipt"||input.sourceEntityId!==id||input.direction!=="IN"||input.idempotencyKey!==`ngo-in-kind:${id}`)throw new EnterpriseDomainError("NGO_IN_KIND_APPROVAL_REQUIRED",403);
+    const row=await tx.enterpriseNgoInKindReceipt.findFirst({where:{organizationId,id,status:"REQUESTED"},include:{inventoryItem:{include:{catalogItem:{select:{unitOfMeasureId:true}}}}}});
+    if(!row||row.createdByUserId===actorUserId||row.inventoryItemId!==input.inventoryItemId||row.warehouseId!==input.warehouseId||row.stockLotId!==(input.stockLotId||null)||row.storageLocationId!==(input.storageLocationId||null)||row.unitOfMeasureId!==row.inventoryItem.catalogItem.unitOfMeasureId||!row.quantity.eq(input.quantity))throw new EnterpriseDomainError("NGO_IN_KIND_APPROVAL_REQUIRED",403);
+    const [config,layers,events]=await Promise.all([
+      tx.enterpriseFinanceConfiguration.findUnique({where:{organizationId},select:{automaticPostingEnabled:true}}),
+      tx.enterpriseInventoryCostLayer.count({where:{organizationId,inventoryItemId:input.inventoryItemId}}),
+      tx.enterpriseInventoryAccountingEvent.count({where:{organizationId,inventoryItemId:input.inventoryItemId}}),
+    ]);
+    if(config?.automaticPostingEnabled||layers||events)throw new EnterpriseDomainError("NGO_DISTRIBUTION_VALUATION_REQUIRED",409);
+    await requireInventoryStockAuthorityTx(tx,organizationId,actorUserId,input.warehouseId);
+  }
+  const distribution=input.movementType==="NGO_DISTRIBUTION_OUT";
+  if(!distribution&&(input.sourceEntityType==="EnterpriseNgoDistribution"||input.idempotencyKey.startsWith("ngo-distribution:")))throw new EnterpriseDomainError("NGO_DISTRIBUTION_APPROVAL_REQUIRED",403);
+  if(distribution){
+    const id=internal?.ngoDistributionId;
+    if(!id||input.sourceEntityType!=="EnterpriseNgoDistribution"||input.sourceEntityId!==id||input.direction!=="OUT"||input.idempotencyKey!==`ngo-distribution:${id}`)throw new EnterpriseDomainError("NGO_DISTRIBUTION_APPROVAL_REQUIRED",403);
+    const request=await tx.enterpriseNgoDistribution.findFirst({where:{organizationId,id,status:"REQUESTED"},include:{inventoryItem:{include:{catalogItem:{select:{unitOfMeasureId:true}}}}}});
+    if(!request||request.createdByUserId===actorUserId||request.inventoryItemId!==input.inventoryItemId||request.warehouseId!==input.warehouseId||request.stockLotId!==(input.stockLotId||null)||request.storageLocationId!==(input.storageLocationId||null)||request.unitOfMeasureId!==request.inventoryItem.catalogItem.unitOfMeasureId||!request.quantity.eq(input.quantity))throw new EnterpriseDomainError("NGO_DISTRIBUTION_APPROVAL_REQUIRED",403);
+    const [config,layers,events,reservations]=await Promise.all([
+      tx.enterpriseFinanceConfiguration.findUnique({where:{organizationId},select:{automaticPostingEnabled:true}}),
+      tx.enterpriseInventoryCostLayer.count({where:{organizationId,inventoryItemId:input.inventoryItemId}}),
+      tx.enterpriseInventoryAccountingEvent.count({where:{organizationId,inventoryItemId:input.inventoryItemId}}),
+      tx.enterpriseInventoryReservation.count({where:{organizationId,inventoryItemId:input.inventoryItemId,warehouseId:input.warehouseId,status:"ACTIVE",OR:[{expiresAt:null},{expiresAt:{gt:new Date()}}]}}),
+    ]);
+    if(config?.automaticPostingEnabled||layers||events)throw new EnterpriseDomainError("NGO_DISTRIBUTION_VALUATION_REQUIRED",409);
+    if(reservations)throw new EnterpriseDomainError("INVENTORY_RESERVATION_STOCK_HELD",409);
+    await requireInventoryStockAuthorityTx(tx,organizationId,actorUserId,input.warehouseId);
+  }
   const recovery=input.movementType==="CUSTODY_RECOVERY_IN";
   if(recovery){
     const id=internal?.approvedRecoveryAssessmentId;
@@ -196,7 +228,7 @@ export async function applyStockMovementTx(
     stockLot: stockLot ? { lotNumber: stockLot.lotNumber, recallReference: stockLot.recallReference } : null,
     movementType: input.movementType,
   });
-  if (inventoryItem.expiryTracking && stockLot?.expiryDate && ["SALE_FULFILLMENT", "RETURN_IN", "PRODUCTION_CONSUMPTION", "CUSTODY_RECOVERY_IN"].includes(input.movementType)) {
+  if (inventoryItem.expiryTracking && stockLot?.expiryDate && ["SALE_FULFILLMENT", "RETURN_IN", "PRODUCTION_CONSUMPTION", "CUSTODY_RECOVERY_IN", "NGO_DISTRIBUTION_OUT", "NGO_IN_KIND_RECEIPT"].includes(input.movementType)) {
     const organization = await tx.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { timezone: true } });
     const components = new Intl.DateTimeFormat("en-CA", { timeZone: organization.timezone || "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
     const today = ["year", "month", "day"].map(type => components.find(part => part.type === type)?.value).join("-");
@@ -209,6 +241,7 @@ export async function applyStockMovementTx(
   // Historical incompatible fractions are never rounded or rewritten. An
   // outbound correction may preserve them; the physical capacity still applies.
   if (nextBalance.abs().gte("1000000000000000")) throw new EnterpriseDomainError("INVENTORY_PHYSICAL_QUANTITY_PRECISION", 400);
+  if(distribution&&(!balance||exactInventoryQuantity(balance.quantityOnHand).minus(balance.quantityReserved).lt(movementQuantity)))throw new EnterpriseDomainError("NEGATIVE_STOCK_FORBIDDEN",409);
   if (supplierReturn && (!balance || nextBalance.lt(0))) throw new EnterpriseDomainError("NEGATIVE_STOCK_FORBIDDEN",409);
   if (nextBalance.lt(0) && !inventoryItem.allowNegativeStock) throw new EnterpriseDomainError("NEGATIVE_STOCK_FORBIDDEN", 409);
   if (input.direction === "OUT") {

@@ -7,6 +7,9 @@ import type {
 } from "@/lib/enterprise/accounting/chart-template-types";
 import genericSmallBusinessV1 from "@/lib/enterprise/accounting/templates/generic-small-business.v1.json";
 import syscohadaBootstrapV010 from "@/lib/enterprise/accounting/templates/syscohada/syscohada.bootstrap.v0.1.0.json";
+import sycebnlRdcV1 from "@/lib/enterprise/accounting/templates/sycebnl/sycebnl.rdc.v1.0.0.json";
+import sycebnlSourceManifest from "@/lib/enterprise/accounting/templates/sycebnl/source-manifest.json";
+import {sycebnlPublicationBlockers} from "@/lib/enterprise/accounting/sycebnl-publication-gate";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -55,11 +58,27 @@ export const ACCOUNTING_FRAMEWORKS = deepFreeze([
       verifiedAt: "2026-08-09",
     },
   },
+  {
+    code: "OHADA_SYCEBNL",
+    nameFr: "Système comptable des entités à but non lucratif — SYCEBNL",
+    nameEn: "OHADA accounting system for nonprofit entities — SYCEBNL",
+    kind: "REGULATORY",
+    jurisdictions: ["OHADA"],
+    entityTypes: ["NON_PROFIT"],
+    source: {
+      kind: "OFFICIAL",
+      authority: "OHADA",
+      reference: "Acte uniforme relatif au système comptable des entités à but non lucratif, adopté le 22 décembre 2022, entré en vigueur le 1er janvier 2024",
+      uri: "https://www.ohada.org/acte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/",
+      verifiedAt: "2026-12-12",
+    },
+  },
 ] satisfies AccountingFrameworkDefinition[]);
 
 export const CHART_TEMPLATES = deepFreeze([
   genericSmallBusinessV1 as AccountingChartTemplateDefinition,
   syscohadaBootstrapV010 as AccountingChartTemplateDefinition,
+  sycebnlRdcV1 as AccountingChartTemplateDefinition,
 ]);
 
 export function chartTemplateReference(template: Pick<AccountingChartTemplateDefinition, "code" | "version">) {
@@ -83,6 +102,41 @@ export function listChartTemplates(input?: {
     if (input?.status && template.status !== input.status) return false;
     return true;
   });
+}
+
+// NGO sector is an operational signal, not a legal opinion on an entity.
+// Until the regulatory dataset is certified, do not silently adopt a commercial chart.
+export function isAccountingTemplateAllowedForSector(sectorCode:string|null|undefined,template:AccountingChartTemplateDefinition|undefined) {
+  if(template?.frameworkCode==="OHADA_SYCEBNL")return sectorCode==="NGO_ASBL"&&template.status==="PUBLISHED"&&template.entityTypes.includes("NON_PROFIT")&&sycebnlPublicationBlockers(sycebnlSourceManifest,chartTemplateReference(template)).length===0;
+  return sectorCode!=="NGO_ASBL";
+}
+export function listSectorChartTemplates(sectorCode:string|null|undefined) {
+  return listChartTemplates({status:"PUBLISHED"}).filter(template=>isAccountingTemplateAllowedForSector(sectorCode,template));
+}
+export function getSectorDefaultChartTemplateReference(sectorCode: string | null | undefined) {
+  const templates = listSectorChartTemplates(sectorCode);
+  if (sectorCode === "NGO_ASBL") {
+    const template = [...templates].sort((left, right) => compareVersions(right.version, left.version))[0];
+    return template ? chartTemplateReference(template) : null;
+  }
+  return templates.some(template => chartTemplateReference(template) === DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE)
+    ? DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE
+    : null;
+}
+
+// The sector recommendation can be shown before a template becomes available.
+export function getSectorAccountingGuidance(sectorCode: string | null | undefined, hasApplicableTemplate = false) {
+  if (sectorCode !== "NGO_ASBL") return null;
+  const framework = getAccountingFramework("OHADA_SYCEBNL");
+  return {
+    frameworkCode: "OHADA_SYCEBNL",
+    status: hasApplicableTemplate ? "QUALIFIED_TEMPLATE_AVAILABLE" as const : "FRAMEWORK_REGISTERED_TEMPLATE_PENDING" as const,
+    sourceUri: framework?.source.uri || null,
+    titleFr: "SYCEBNL — référentiel recommandé par défaut",
+    titleEn: "SYCEBNL — recommended by default",
+    messageFr: hasApplicableTemplate ? "Le plan de base SYCEBNL RDC est importable et couvre les écritures sur pièces des six cas qualifiés." : "Le SYCEBNL est le référentiel proposé par DTSC pour les ONG et ASBL qui relèvent de son champ d’application dans l’espace OHADA. Le modèle de plan comptable et les états réglementaires sont en cours de qualification.",
+    messageEn: hasApplicableTemplate ? "The DRC SYCEBNL starter chart is importable and supports documented entries for six qualified cases." : "DTSC recommends SYCEBNL for NGOs and nonprofit organizations within its scope in OHADA member states. The chart template and statutory statements are undergoing validation.",
+  };
 }
 
 function versionParts(version: string) {
@@ -235,6 +289,9 @@ export function validateRegisteredChartTemplates(): AccountingTemplateValidation
     const reference = chartTemplateReference(template);
     if (references.has(reference)) issues.push({ code: "TEMPLATE_REFERENCE_DUPLICATE", path: reference, message: `Duplicate template reference ${reference}` });
     references.add(reference);
+    if(template.frameworkCode==="OHADA_SYCEBNL"&&template.status==="PUBLISHED"){
+      for(const code of sycebnlPublicationBlockers(sycebnlSourceManifest,reference))issues.push({code,path:reference,message:"SYCEBNL publication requires verified source, dataset and review"});
+    }
     issues.push(...validateChartTemplate(template).issues.map((entry) => ({ ...entry, path: `${reference}.${entry.path}` })));
   }
   const defaultTemplate = getChartTemplate(DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE);

@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { getChartTemplate } from "@/lib/enterprise/accounting/chart-template-registry";
+import { getChartTemplate, isAccountingTemplateAllowedForSector } from "@/lib/enterprise/accounting/chart-template-registry";
 import { requiredJournalTypes } from "@/lib/enterprise/accounting/journal-template-registry";
 import { listRequiredPostingSemanticKeys, validateTemplateSemanticCoverage } from "@/lib/enterprise/accounting/semantic-account-registry";
 import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
@@ -82,11 +82,17 @@ export async function resolveEnterpriseFinanceReadiness(
   const chart = await resolveChart(db, organizationId, options.chartId, mode);
   const chartId = chart?.id || null;
   const template = chart?.templateCode ? getChartTemplate(chart.templateCode) : undefined;
+  const qualifiedSycebnl = template?.frameworkCode === "OHADA_SYCEBNL";
+  const qualifiedSetup = qualifiedSycebnl && mode === "SETUP";
   const requiredMappingKeys = [
-    ...new Set(options.requiredMappingKeys ?? listRequiredPostingSemanticKeys()),
+    ...new Set(qualifiedSetup
+      ? options.requiredMappingKeys ?? (template?.semanticMappings ?? []).map(mapping => mapping.mappingKey)
+      : options.requiredMappingKeys ?? listRequiredPostingSemanticKeys()),
   ];
   const requiredJournals = [
-    ...new Set(options.requiredJournalTypes ?? requiredJournalTypes()),
+    ...new Set(qualifiedSetup
+      ? options.requiredJournalTypes ?? ["GENERAL"]
+      : options.requiredJournalTypes ?? requiredJournalTypes()),
   ];
 
   const [organization, configuration, accounts, mappings, journals, fiscalYearCount, openFiscalYearCount, openPeriodCount, treasuryCount, taxCount] = await Promise.all([
@@ -129,6 +135,15 @@ export async function resolveEnterpriseFinanceReadiness(
   const retailFinanceRequired = organization?.sectorCode === RETAIL_SECTOR_CODE;
 
   const diagnostics: FinanceReadinessDiagnostic[] = [
+    ...(organization?.sectorCode==="NGO_ASBL"?[{
+      code:"NGO_ACCOUNTING_FRAMEWORK_REQUIRED",severity:"BLOCKER" as const,ready:isAccountingTemplateAllowedForSector(organization.sectorCode,template) && mode === "SETUP",
+      labelFr:"Référentiel des organisations non lucratives",labelEn:"Nonprofit accounting framework",
+      messageFr:qualifiedSycebnl ? "Cette version utilise les écritures SYCEBNL sur pièces avec visa comptable." : "Un plan SYCEBNL publié et applicable est requis pour cette organisation.",
+      messageEn:qualifiedSycebnl ? "This version uses documented SYCEBNL entries with accounting approval." : "This organization requires an applicable published SYCEBNL chart.",
+      actionFr:"Attendre la validation du référentiel et préparer la migration contrôlée du plan existant si nécessaire.",
+      actionEn:"Complete framework validation and prepare controlled migration of the existing chart if needed.",
+      actionKind:"LINK" as const,actionHref:"/enterprise-modules/FINANCE_ACCOUNTING?tab=overview",
+    }]:[]),
     {
       code: "FUNCTIONAL_CURRENCY_REQUIRED", severity: "BLOCKER", ready: Boolean(configuration?.functionalCurrencyCode),
       labelFr: "Devise fonctionnelle", labelEn: "Functional currency",
@@ -192,7 +207,9 @@ export async function resolveEnterpriseFinanceReadiness(
       actionKind: "LINK", actionHref: "/enterprise-modules/FINANCE_ACCOUNTING?tab=overview",
     },
     {
-      code: "TEMPLATE_SEMANTIC_COVERAGE_REQUIRED", severity: "BLOCKER", ready: templateCoverage.valid,
+      code: "TEMPLATE_SEMANTIC_COVERAGE_REQUIRED", severity: "BLOCKER", ready: qualifiedSetup
+        ? templateCoverage.issues.every(issue => issue.startsWith("MISSING_REQUIRED_MAPPING:"))
+        : templateCoverage.valid,
       labelFr: "Couverture comptable", labelEn: "Accounting coverage",
       messageFr: "Le template doit couvrir tous les mappings comptables obligatoires.", messageEn: "The template must cover every required accounting mapping.",
       actionFr: "Compléter les mappings recommandés avant activation.", actionEn: "Complete recommended mappings before activation.",

@@ -1,5 +1,7 @@
 "use client";
 
+import { NgoAssociationSelfPanel } from "@/components/enterprise/identity-links/ngo-association-self-panel";
+import { NgoAdmissionUserPanel } from "@/components/enterprise/identity-links/ngo-admission-user-panel";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -280,6 +282,8 @@ export function EnterpriseIdentityUserPanel({
         )}
       />
 
+      <NgoAssociationSelfPanel locale={english?"en":"fr"}/>
+      <NgoAdmissionUserPanel locale={english?"en":"fr"} initialCode={initialOrganizationCode}/>
       <ModuleMetrics label="Indicateurs des relations avec les entreprises">
         <ModuleMetric label="Décisions attendues" value={actionable.length + (invitation && token && !actionable.some((item) => item.id === invitation.id) ? 1 : 0)} />
         <ModuleMetric label="Relations actives" value={active.length} />

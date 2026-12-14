@@ -9,14 +9,16 @@ export function EnterpriseProjectsDeliverablesWorkspace({
   organizationName,
   definition,
   initialFocus,
+  sectorCode,
 }: {
   organizationId: string;
   organizationName: string;
   definition: EnterpriseModuleDefinition;
   initialFocus: "PROJECTS" | "DELIVERABLES";
+  sectorCode?: string | null;
 }) {
   if (initialFocus === "DELIVERABLES") {
     return <EnterpriseTimeDeliverablesWorkspace organizationId={organizationId} organizationName={organizationName} definition={definition} />;
   }
-  return <EnterpriseProjectsServicesWorkspace organizationId={organizationId} organizationName={organizationName} definition={definition} />;
+  return <EnterpriseProjectsServicesWorkspace organizationId={organizationId} organizationName={organizationName} definition={definition} sectorCode={sectorCode} />;
 }

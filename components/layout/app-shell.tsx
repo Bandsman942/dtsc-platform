@@ -134,8 +134,7 @@ export async function AppShell({
           role: true,
           organization: { select: { id: true, name: true, organizationType: true, logoUrl: true, brandingJson: true } },
         },
-        orderBy: { organization: { name: "asc" } },
-        take: 12,
+        orderBy: [{ organization: { name: "asc" } }, { organizationId: "asc" }],
       });
   const [
     unreadNotifications,

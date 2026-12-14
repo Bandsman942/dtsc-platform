@@ -1,3 +1,35 @@
+> **#1274 - v1.31.0 candidat** : tableau de bord 1.30.0 conservé, vérification de la provenance du PDF SYCEBNL et recette authentifiée du circuit de préparation et de visa. Pour le secteur ONG/ASBL, `accounting-setup` renvoie aussi la recommandation SYCEBNL et les modèles publiés admissibles. La recommandation est affichée même lorsque le sélecteur d’adoption est vide. Voir [le dossier de qualification](SYCEBNL_CERTIFICATION_DOSSIER.md).
+
+> **#1273** : contrôle des chaînes de rapprochement bancaire fractionnées/groupées et correction de synchronisation du test de révocation Finance. Voir dossier convergence.
+
+> **#1273 — SYCEBNL** : export du dossier complet de qualification et générateur déterministe de template DRAFT depuis une revue documentée et le PDF exact. Ne publie ni n'active de plan.
+
+> **#1273 — SYCEBNL** : dossier comparatif interne, continuité des soldes, états et notes, visa et contrôles de préparation, export JSON, correction TS rapports MEAL. Publication et imputation toujours bloquées.
+
+> **#1273 — ONG/ASBL** : qualification distincte des preuves exactes de rapprochement canonique, contrôle de trésorerie et des paiements éventuels; correction QA rapport figé.
+
+> **#1273 — ONG/ASBL** : rapports internes figés par projet/programme, versions CSV FR/EN, intégrité, droits recontrôlés et audit; voir dossier convergence. Pas de rapport réglementaire ni de transmission externe.
+
+> **#1273 — ONG/ASBL** : contrôle des achats, dépenses et factures en cours avant clôture définitive, masquage par module et correction du simulateur de droits Sites. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
+> **#1273 — ONG/ASBL** : zones multiples liées aux sites canoniques et portefeuille opérationnel de programmes avec compteurs issus des registres projets. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
+> **#1273 — ONG/ASBL** : registre d'autorisation de restitution et rattachement contrôlé des preuves bancaires existantes, distinct de tout paiement ou posting. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
+> **#1273 — SYCEBNL** : ventilation analytique historique des lignes comptables par projet sur dossier de préparation, rapprochement exact avec le grand livre, compartiments non affectés/non résolus, CSV. Pas un état réglementaire.
+
+> **#1273 — SYCEBNL** : décision propriétaire de retenir le référentiel consignée, distincte de la validation indépendante. Empreinte détaillée v2 du grand livre et contrôle individuel des écritures avant soumission du dossier de préparation; voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
+> **#1273 — ONG/ASBL candidat** : documentation du cadre de résultats par indicateur et capture explicite d'une référence initiale calculée sur une période antérieure vérifiée. Aucun impact automatique. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
+> **#1273 — ONG/ASBL candidat** : garde de clôture sur les factures rattachées par lignes et intégrité des sous-ledgers; contrôles FR/EN et tests. Le solde entier de la facture est contrôlé, sans ventilation artificielle. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
+> **#1273 — ONG/ASBL candidat** : registre des organes statutaires tenant-scoped, rattachements facultatifs des mandats et réunions, révision, audit, garde d'archivage. Aucun droit automatique ni certification juridique. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
+> **#1273 — ONG/ASBL candidat** : tableau des objectifs MEAL actifs par projet/programme, calcul groupé des réalisations vérifiées, CSV et affichage FR/EN sur périodes entières; traçabilité ApiLog des renouvellements. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
+> **#1273 — ONG/ASBL candidat** : le sélecteur de catégorie statutaire réutilise les libellés du registre des membres autorisé, avec saisie explicite d'un libellé propre aux statuts et borne affichée. Aucun nouveau référentiel ni changement de permissions. Voir `docs/NGO_ASBL_SECTOR_CONVERGENCE_1_0.md`.
+
 > **Tableau de bord adaptatif (#1275)** - Le registre des widgets, les projections serveur par domaine, l'agenda et la collaboration, la persistance, les contrôles RBAC, la migration additive et le retour arrière sont décrits dans [le contrat Design 2.0](ADAPTIVE_DASHBOARD_DESIGN_2.md).
 
 > **#1270 — point 29 candidat** : passerelle IA contextuelle contrôlée dans l'entreprise active, demandes explicites sans envoi automatique et Studio privé existant ; revalidation média au retour/reconnexion, correction du fixture d'invitation. Voir `docs/MEETINGS_COLLABORATION_1270.md`.
@@ -1196,3 +1228,6 @@ La recherche contextuelle ERP_MEETINGS_READ reste dans le périmètre du registr
 ### Meetings #1270 — registre de grants et révocation (candidat)
 
 Migration additive EnterpriseMeetingMediaGrant, contrôle d'admission/TTL et journal durable de retrait, worker borné et secret distinct. Aucun token ERP retourné par une route, aucun fournisseur réellement appelé dans les tests Quality, aucune présence inférée. Voir STANDARD_CALLS_ARCHITECTURE.md et MEETINGS_COLLABORATION_1270.md ; le chemin média effectif reste fermé.
+
+### ONG/ASBL #1273 — candidat 1.30.0
+Le socle d'expérience sectorielle réutilise les décisions d'accès ERP et les projets/tiers canoniques. Les préférences de navigation ONG sont modifiables par un administrateur du tenant actif dans Administration > Paramètres, via GET/PUT ngo/navigation-preferences (version updatedAt, commercialActivities et memberBenefits booléens, conflit 409; audit, no-store). Il ne s'agit pas d'une désactivation d'entitlement ni d'un changement de rôle. Voir [cahier des charges et preuves](NGO_ASBL_SECTOR_CONVERGENCE_1_0.md). Les modules métier planifiés, SYCEBNL et autres lots restent non certifiés; aucun déploiement depuis la branche.

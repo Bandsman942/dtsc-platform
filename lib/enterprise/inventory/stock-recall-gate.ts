@@ -22,7 +22,7 @@ export async function assertNoRecalledLotConsumptionTx(
     movementType: string;
   },
 ): Promise<void> {
-  if (!input.stockLot || !["SALE_FULFILLMENT", "PRODUCTION_CONSUMPTION", "TRANSFER_OUT"].includes(input.movementType)) {
+  if (!input.stockLot || !["SALE_FULFILLMENT", "PRODUCTION_CONSUMPTION", "TRANSFER_OUT", "NGO_DISTRIBUTION_OUT", "NGO_IN_KIND_RECEIPT"].includes(input.movementType)) {
     return;
   }
   if (input.stockLot.recallReference) throw new EnterpriseDomainError("STOCK_LOT_RECALLED", 409);

@@ -1,4 +1,5 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { isNgoAgreementType, ngoAgreementRequiresDonor } from "@/lib/enterprise/sector-experience";
 import type { z } from "zod";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import {
@@ -264,11 +265,31 @@ async function resolveContractBusinessParty(
   return party.id;
 }
 
+async function assertNgoAgreement(tx: Prisma.TransactionClient, organizationId: string, input: { contractType: string; businessPartyId: string; opportunityId?: string | null; quoteId?: string | null; indicativeAmount?: Prisma.Decimal | number | null; currency?: string | null; startDate?: Date | null; endDate?: Date | null }) {
+  if (!isNgoAgreementType(input.contractType)) return;
+  const org = await tx.organization.findFirst({ where: { id: organizationId, sectorCode: "NGO_ASBL", organizationType: "CLIENT", status: "ACTIVE", deletedAt: null }, select: { id: true } });
+  if (!org) throw new EnterpriseDomainError("NGO_AGREEMENT_SECTOR_INVALID", 403);
+  if (input.opportunityId || input.quoteId) throw new EnterpriseDomainError("NGO_AGREEMENT_COMMERCIAL_SOURCE_INVALID", 409);
+  const requiredRoles = ngoAgreementRequiresDonor(input.contractType) ? ["DONOR"] : ["DONOR", "PARTNER"];
+  const party = await tx.enterpriseBusinessParty.findFirst({ where: { id: input.businessPartyId, organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { roleCode: { in: requiredRoles }, status: "ACTIVE", archivedAt: null } } }, select: { id: true } });
+  if (!party) throw new EnterpriseDomainError("NGO_AGREEMENT_PARTY_INVALID", 409);
+  if (input.startDate && input.endDate && input.startDate > input.endDate) throw new EnterpriseDomainError("NGO_AGREEMENT_DATES_INVALID", 409);
+  const amount = input.indicativeAmount == null ? null : new Prisma.Decimal(input.indicativeAmount);
+  if (ngoAgreementRequiresDonor(input.contractType) && (!amount || !amount.gt(0))) throw new EnterpriseDomainError("NGO_AGREEMENT_AMOUNT_REQUIRED", 409);
+  if (amount && (amount.lt(0) || amount.decimalPlaces() > 2 || !/^[A-Z]{3}$/.test(input.currency || ""))) throw new EnterpriseDomainError("NGO_AGREEMENT_AMOUNT_REQUIRED", 409);
+}
+
 export async function createEnterpriseContract(organizationId: string, actorUserId: string, input: ContractCreateInput) {
   return prisma.$transaction(async (tx) => {
     await assertActiveClientOrganization(tx, organizationId);
+    const contractType = isNgoAgreementType(input.contractType) ? input.contractType.trim().toUpperCase() : input.contractType;
+    if (isNgoAgreementType(contractType)) await assertNgoAgreement(tx, organizationId, { ...input, contractType });
     const businessPartyId = await resolveContractBusinessParty(tx, organizationId, actorUserId, input.businessPartyId);
     if (input.approverUserId === actorUserId) throw new EnterpriseDomainError("SELF_APPROVAL_FORBIDDEN", 409);
+    if (isNgoAgreementType(contractType) && input.approverUserId) {
+      const approver = await tx.organizationMember.findFirst({ where: { organizationId, userId: input.approverUserId, status: "ACTIVE", removedAt: null }, select: { id: true } });
+      if (!approver) throw new EnterpriseDomainError("CONTRACT_APPROVER_NOT_MEMBER", 404);
+    }
 
     const status = input.approverUserId ? "PENDING_APPROVAL" : "DRAFT";
     const contract = await tx.enterpriseContract.create({
@@ -278,7 +299,7 @@ export async function createEnterpriseContract(organizationId: string, actorUser
         businessPartyId,
         opportunityId: input.opportunityId || null,
         quoteId: input.quoteId || null,
-        contractType: input.contractType,
+        contractType,
         title: input.title,
         description: input.description || null,
         status,
@@ -330,6 +351,18 @@ export async function updateEnterpriseContract(
     if (!contract) throw new EnterpriseDomainError("CONTRACT_NOT_FOUND", 404);
     if (contract.revision !== input.revision) throw new EnterpriseDomainConflictError();
     if (contract.status !== "DRAFT") throw new EnterpriseDomainError("CONTRACT_EDIT_STATUS_INVALID", 409);
+    const requestedType = input.contractType ?? contract.contractType;
+    const contractType = isNgoAgreementType(requestedType) ? requestedType.trim().toUpperCase() : requestedType;
+    if (isNgoAgreementType(contract.contractType) !== isNgoAgreementType(contractType)) throw new EnterpriseDomainError("NGO_AGREEMENT_TYPE_CHANGE_INVALID", 409);
+    if (isNgoAgreementType(contractType)) await assertNgoAgreement(tx, organizationId, {
+      contractType, businessPartyId: input.businessPartyId ?? contract.businessPartyId,
+      opportunityId: input.opportunityId === undefined ? contract.opportunityId : input.opportunityId,
+      quoteId: input.quoteId === undefined ? contract.quoteId : input.quoteId,
+      indicativeAmount: input.indicativeAmount === undefined ? contract.indicativeAmount : input.indicativeAmount,
+      currency: input.currency === undefined ? contract.currency : input.currency,
+      startDate: input.startDate === undefined ? contract.startDate : input.startDate,
+      endDate: input.endDate === undefined ? contract.endDate : input.endDate,
+    });
     const businessPartyId = input.businessPartyId
       ? await resolveContractBusinessParty(tx, organizationId, actorUserId, input.businessPartyId)
       : undefined;
@@ -339,7 +372,7 @@ export async function updateEnterpriseContract(
         ...(businessPartyId !== undefined ? { businessPartyId } : {}),
         ...(input.opportunityId !== undefined ? { opportunityId: input.opportunityId || null } : {}),
         ...(input.quoteId !== undefined ? { quoteId: input.quoteId || null } : {}),
-        ...(input.contractType !== undefined ? { contractType: input.contractType } : {}),
+        ...(input.contractType !== undefined ? { contractType } : {}),
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.description !== undefined ? { description: input.description || null } : {}),
         ...(input.ownerUserId !== undefined ? { ownerUserId: input.ownerUserId || null } : {}),
@@ -374,6 +407,7 @@ export async function transitionEnterpriseContract(
     if (!contract) throw new EnterpriseDomainError("CONTRACT_NOT_FOUND", 404);
     if (contract.revision !== input.revision) throw new EnterpriseDomainConflictError();
 
+    if (isNgoAgreementType(contract.contractType) && ["SUBMIT", "APPROVE", "ACTIVATE", "RENEW"].includes(input.action)) await assertNgoAgreement(tx, organizationId, { ...contract, endDate: input.action === "RENEW" ? input.renewedEndDate : contract.endDate });
     let targetStatus = contract.status;
     const data: Prisma.EnterpriseContractUpdateManyMutationInput = { updatedByUserId: actorUserId, revision: { increment: 1 } };
     let approvalId: string | null = null;

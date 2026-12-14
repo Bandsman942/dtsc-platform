@@ -1,4 +1,19 @@
 {
+  "contractType.NGO_GRANT_AGREEMENT": "Grant agreement",
+  "contractType.NGO_DONATION_AGREEMENT": "Donation agreement",
+  "contractType.NGO_PARTNERSHIP_AGREEMENT": "Partnership agreement",
+  "contracts.ngoTitle": "Contracts & agreements",
+  "contracts.ngoEyebrow": "Organization agreements · {{organization}}",
+  "contracts.ngoDescription": "Agreements document contractual commitments. Their indicative amount is neither a recognized receivable nor received funds.",
+  "contracts.ngoFormHelp": "Choose a party with the funder/donor role for grants or donations, or a partner for partnerships. Funding requires a contractual amount and currency. No receipt or accounting entry will be created.",
+  "role.DONOR": "Funder / donor",
+  "role.BENEFICIARY": "Beneficiary",
+  "customers.ngoTitle": "Parties, partners & funders",
+  "customers.ngoEyebrow": "Organization directory · {{organization}}",
+  "customers.ngoDescription": "Manage party, donor and partner contact details and roles. A donor record is not a funding agreement.",
+  "customers.tabDonors": "Funders & donors",
+  "customers.metricActiveDonors": "Active funders and donors",
+  "customers.metricActivePartners": "Active partners",
   "common.active": "Active",
   "common.inactive": "Inactive",
   "common.none": "None",
@@ -283,5 +298,6 @@
   "crm.opportunityHistoryCreated": "Opportunity created",
   "crm.opportunityHistoryUpdated": "Sales information updated",
   "crm.opportunityHistoryNote": "Follow-up note added",
-  "crm.opportunityHistoryStage": "Opportunity stage changed"
+  "crm.opportunityHistoryStage": "Opportunity stage changed",
+  "role.OTHER": "Other party"
 }

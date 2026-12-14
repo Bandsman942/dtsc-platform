@@ -51,8 +51,10 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
       "Promise.all",
       "actions",
       "recentActivity",
-      ".slice(0, 20)",
+      'const memberships = membershipRows.filter((membership) => membership.status === "ACTIVE");',
+      "removedAt: null",
     ]);
+    if (/const memberships\s*=\s*membershipRows[^;]*\.slice\(/.test(service)) errors.push("Dashboard: la liste des organisations actives ne doit pas être tronquée");
     expectTokens(errors, "Dashboard i18n", page, [
       "getExperienceCopy",
       "resolveDashboardContext",

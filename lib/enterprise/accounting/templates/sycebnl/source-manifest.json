@@ -1,0 +1,397 @@
+{
+  "frameworkCode": "OHADA_SYCEBNL",
+  "verificationStatus": "DATASET_VERIFIED",
+  "legalUseStatus": "AUTHORIZED_FOR_DTSC_IMPLEMENTATION",
+  "officialSources": [
+    {
+      "kind": "ACT",
+      "url": "https://www.ohada.org/acte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/"
+    },
+    {
+      "kind": "PUBLICATION_NOTICE",
+      "url": "https://www.ohada.org/disponibilite-de-lacte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/"
+    },
+    {
+      "kind": "GUIDE_NOTICE",
+      "url": "https://www.ohada.org/disponibilite-du-guide-dapplication-du-syscebnl/"
+    },
+    {
+      "kind": "ACT_DOWNLOAD",
+      "url": "https://drive.google.com/file/d/1C2btINUksN1MPl1HruTeAuwldZlOe2mu/view?usp=share_link",
+      "status": "SHA256_MATCHED_TO_WORKING_COPY",
+      "verification": {
+        "verifiedAt": "2026-12-13",
+        "method": "OHADA_LINKED_DRIVE_FILE_METADATA",
+        "sizeBytes": 33732462,
+        "sha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a"
+      }
+    },
+    {
+      "kind": "GUIDE_PDF",
+      "url": "https://www.ohada.org/wp-content/uploads/2023/04/SYCEBNL-GUIDE-D-APPLICATION.pdf",
+      "status": "PARTIAL_PAGE_REVIEW",
+      "pages": [
+        11,
+        22,
+        28,
+        30,
+        32,
+        33
+      ]
+    }
+  ],
+  "adoptedOn": "2022-12-22",
+  "publishedOn": "2023-02-22",
+  "effectiveFrom": "2024-01-01",
+  "institutionalPagesVerifiedOn": "2026-12-13",
+  "sourceFile": {
+    "fileName": "SYSCEBNL.pdf",
+    "sha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+    "sizeBytes": 33732462,
+    "verifiedAt": "2026-12-13",
+    "pageCount": 438,
+    "origin": "USER_SUPPLIED_JOURNAL_OFFICIEL_COPY",
+    "authenticity": "SHA256_MATCHED_TO_OHADA_LINKED_COPY",
+    "textLayer": "ACCOUNT_TABLES_IMAGE_ONLY"
+  },
+  "dataset": {
+    "path": "lib/enterprise/accounting/templates/sycebnl/sycebnl.rdc.v1.0.0.json",
+    "reference": "OHADA_SYCEBNL@1.0.0",
+    "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+    "sha256": "7b42a322434660e15442c714979eaeba41b443b2684292275abd1d69a2292d87",
+    "sizeBytes": 14512,
+    "verifiedAt": "2026-12-14"
+  },
+  "reviewStatus": "APPROVED",
+  "publicationAllowed": true,
+  "additionalSources": [
+    {
+      "kind": "JOURNAL_OFFICIEL_MIRROR",
+      "url": "https://jurisprudence-ohada.com/wp-content/uploads/2024/08/SYCEBNL-2022_fr.pdf",
+      "status": "PARTIAL_TEXT_REVIEW_NO_BINARY",
+      "reviewedSections": [
+        "Articles 1–13",
+        "Chapter 2 plan of accounts structure"
+      ],
+      "reviewedOn": "2026-12-13"
+    }
+  ],
+  "referenceIndex": {
+    "path": "lib/enterprise/accounting/templates/sycebnl/reference-index.v0.1.0.json",
+    "reference": "OHADA_SYCEBNL_REFERENCE@0.1.0",
+    "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+    "status": "TRANSCRIPTION_CANDIDATE",
+    "codeCount": 1133,
+    "labelCount": 1133,
+    "pages": 29,
+    "transcriptionRevision": 10,
+    "coverageByClass": [
+      {
+        "classCode": "1",
+        "total": 86,
+        "labeled": 86
+      },
+      {
+        "classCode": "2",
+        "total": 279,
+        "labeled": 279
+      },
+      {
+        "classCode": "3",
+        "total": 49,
+        "labeled": 49
+      },
+      {
+        "classCode": "4",
+        "total": 224,
+        "labeled": 224
+      },
+      {
+        "classCode": "5",
+        "total": 75,
+        "labeled": 75
+      },
+      {
+        "classCode": "6",
+        "total": 261,
+        "labeled": 261
+      },
+      {
+        "classCode": "7",
+        "total": 96,
+        "labeled": 96
+      },
+      {
+        "classCode": "8",
+        "total": 46,
+        "labeled": 46
+      },
+      {
+        "classCode": "9",
+        "total": 17,
+        "labeled": 17
+      }
+    ],
+    "latestPartialComparison": {
+      "pages": [
+        90,
+        91,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99
+      ],
+      "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+      "status": "PARTIAL_VISUAL_COMPARISON_NOT_INDEPENDENTLY_APPROVED",
+      "correctedCodes": [
+        "6183",
+        "6315"
+      ],
+      "correctedLabels": [
+        "4733",
+        "49",
+        "6061",
+        "6248",
+        "6952"
+      ]
+    },
+    "latestSourceAnomalyRecheck": {
+      "date": "2026-12-13",
+      "page": 104,
+      "codes": [
+        "8411",
+        "8412",
+        "8415"
+      ],
+      "status": "PRINTED_CODES_RECONFIRMED_HIERARCHY_UNRESOLVED",
+      "method": "Visual inspection of Library page image, not a new binary fingerprint or independent review"
+    },
+    "comparisonFinding": {
+      "status": "RECONCILED_AGAINST_OFFICIAL_GAZETTE",
+      "reviewedOn": "2026-12-14",
+      "otherSource": "https://plan-comptable-ohada.com/sycebnl/",
+      "workingTotal": 1133,
+      "otherSourceReportedTotal": 1130,
+      "comparedClasses": [
+        {
+          "classCode": "1",
+          "url": "https://plan-comptable-ohada.com/sycebnl/classe/1.html",
+          "workingOnly": [
+            {
+              "code": "192",
+              "pdfPage": 78
+            }
+          ],
+          "otherSourceOnly": []
+        },
+        {
+          "classCode": "3",
+          "url": "https://plan-comptable-ohada.com/sycebnl/classe/3.html",
+          "workingOnly": [
+            {
+              "code": "3773",
+              "pdfPage": 85
+            }
+          ],
+          "otherSourceOnly": [
+            "3771"
+          ]
+        },
+        {
+          "classCode": "4",
+          "url": "https://plan-comptable-ohada.com/sycebnl/classe/4.html",
+          "workingOnly": [
+            {
+              "code": "4421",
+              "pdfPage": 88
+            },
+            {
+              "code": "4513",
+              "pdfPage": 89
+            },
+            {
+              "code": "4523",
+              "pdfPage": 89
+            },
+            {
+              "code": "4533",
+              "pdfPage": 89
+            },
+            {
+              "code": "4543",
+              "pdfPage": 89
+            },
+            {
+              "code": "4553",
+              "pdfPage": 89
+            }
+          ],
+          "otherSourceOnly": [
+            "4515",
+            "4535",
+            "4545",
+            "4555"
+          ]
+        },
+        {
+          "classCode": "8",
+          "url": "https://plan-comptable-ohada.com/sycebnl/classe/8.html",
+          "workingOnly": [
+            {
+              "code": "8321",
+              "pdfPage": 103
+            },
+            {
+              "code": "8325",
+              "pdfPage": 103
+            }
+          ],
+          "otherSourceOnly": [
+            "8311",
+            "8315"
+          ]
+        }
+      ],
+      "evidence": {
+        "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+        "cataloguePages": {
+          "first": 77,
+          "last": 105
+        },
+        "detailedPages": [
+          203,
+          292,
+          295
+        ],
+        "canonicalChanges": [
+          {
+            "previousCode": "3772",
+            "code": "3771",
+            "cataloguePage": 85,
+            "evidencePage": 85
+          },
+          {
+            "previousCode": "3773",
+            "code": "3772",
+            "cataloguePage": 85,
+            "evidencePage": 85
+          },
+          {
+            "previousCode": "4513",
+            "code": "4515",
+            "cataloguePage": 89,
+            "evidencePage": 203
+          },
+          {
+            "previousCode": "4523",
+            "code": "4525",
+            "cataloguePage": 89,
+            "evidencePage": 203
+          },
+          {
+            "previousCode": "4533",
+            "code": "4535",
+            "cataloguePage": 89,
+            "evidencePage": 203
+          },
+          {
+            "previousCode": "4543",
+            "code": "4545",
+            "cataloguePage": 89,
+            "evidencePage": 203
+          },
+          {
+            "previousCode": "4553",
+            "code": "4555",
+            "cataloguePage": 89,
+            "evidencePage": 203
+          },
+          {
+            "previousCode": "8321",
+            "code": "8311",
+            "cataloguePage": 103,
+            "evidencePage": 292
+          },
+          {
+            "previousCode": "8325",
+            "code": "8315",
+            "cataloguePage": 103,
+            "evidencePage": 292
+          }
+        ],
+        "confirmedCodesAbsentFromComparison": [
+          "192",
+          "4421",
+          "4525"
+        ]
+      }
+    }
+  },
+  "ownerDecision": {
+    "date": "2026-12-13",
+    "status": "FRAMEWORK_APPROVED_FOR_IMPLEMENTATION",
+    "reference": "OHADA_SYCEBNL_REFERENCE@0.1.0",
+    "transcriptionRevision": 9,
+    "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+    "decision": "Je valide le SYCEBNL",
+    "scope": "Owner selection of accounting framework and authorization to continue implementation; not an independent row-by-row accounting review, rights clearance, publication or production activation.",
+    "followUp": {
+      "date": "2026-12-13",
+      "decision": "Termine tous les travaux sur SYCEBNL puis valide ce système dans la plateforme.",
+      "scope": "Authorization to complete and qualify implementation; no representation that an independent accounting review, source authenticity verification, dataset approval, rights clearance or E2E has occurred."
+    },
+    "reviewReport": {
+      "date": "2026-12-14",
+      "status": "OWNER_REPORTED_ACCOUNTING_REVIEW",
+      "scope": "Le propriétaire rapporte une relecture par un comptable et demande la qualification du plan, de ses conditions d’utilisation et de la livraison.",
+      "releaseEvidence": "Le compte rendu ne désigne pas un dataset d’adoption, les validations par compte ou une recette des écritures sur cette version."
+    }
+  },
+  "legalUseEvidence": {
+    "status": "STATUTORY_BASIS_DOCUMENTED",
+    "jurisdiction": "CD",
+    "assetScope": "OFFICIAL_UNIFORM_ACT_AND_NORMATIVE_ANNEX",
+    "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+    "reviewedOn": "2026-12-14",
+    "authorityReferences": [
+      {
+        "instrument": "Ordonnance-loi n° 86-033 du 5 avril 1986",
+        "provision": "Article 7",
+        "url": "https://www.wipo.int/wipolex/fr/legislation/details/7511"
+      },
+      {
+        "instrument": "Ordonnance-loi n° 86-033 du 5 avril 1986",
+        "provision": "Article 7",
+        "url": "https://adn.cd/fr/public/uploads/documents/ordonnance-loi-n-86-033-du-5-avril-1986-portant-protection-des-droits-dauteurs-20260428172306-f08a23b2.pdf#page=3"
+      },
+      {
+        "instrument": "Traité OHADA",
+        "provision": "Article 10",
+        "url": "https://www.ohada.org/traite-relatif-a-lharmonisation-du-droit-des-affaires-en-afrique/"
+      },
+      {
+        "instrument": "Avis de publication de l'OHADA",
+        "provision": "Annexe normative et date d'entrée en vigueur",
+        "url": "https://www.ohada.org/disponibilite-de-lacte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/"
+      }
+    ]
+  },
+  "approvedScope": {
+    "jurisdiction": "CD",
+    "use": "DOCUMENTED_JOURNAL_CASES",
+    "accountCount": 43,
+    "cases": [
+      "COST_OF_SALES",
+      "GOODS_RECEIVED_CLEARING",
+      "ASSET_CLEARING",
+      "EXPENSE_CLEARING",
+      "CASH_VARIANCE_EXPENSE",
+      "CASH_VARIANCE_INCOME"
+    ],
+    "proof": "scripts/qa-sycebnl-qualified-posting-postgres.mjs",
+    "decisionBasis": "Owner approved implementation and publication of the qualified version after reporting an accountant review.",
+    "statutoryStatements": false
+  }
+}

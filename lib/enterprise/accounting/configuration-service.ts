@@ -21,6 +21,7 @@ type PostingReadinessRequirements = Pick<ResolveFinanceReadinessOptions, "requir
 // so a closed accounting date returns FINANCE_PERIOD_CLOSED rather than a generic
 // configuration error. Retail preflight also calls getPostingPeriod before sale effects.
 const POSTING_GLOBAL_BLOCKERS = new Set([
+  "NGO_ACCOUNTING_FRAMEWORK_REQUIRED",
   "FUNCTIONAL_CURRENCY_REQUIRED",
   "CHART_REQUIRED",
   "ACTIVE_CHART_REQUIRED",

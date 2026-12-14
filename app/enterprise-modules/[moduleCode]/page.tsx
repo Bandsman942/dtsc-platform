@@ -168,7 +168,7 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
   }
 
   if (definition.code === "CRM_CUSTOMERS") {
-    return <AppShell user={user}><EnterpriseCustomersWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;
+    return <AppShell user={user}><EnterpriseCustomersWorkspace key={organizationId} organizationId={organizationId} organizationName={organization.name} definition={definition} sectorCode={organization.sectorCode} /></AppShell>;
   }
   if (definition.code === "CATALOG") {
     return <AppShell user={user}><EnterpriseCatalogWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;
@@ -180,7 +180,7 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
     return <AppShell user={user}><EnterpriseCrmWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;
   }
   if (definition.code === "CONTRACTS") {
-    return <AppShell user={user}><EnterpriseContractsWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;
+    return <AppShell user={user}><EnterpriseContractsWorkspace key={organizationId} organizationId={organizationId} organizationName={organization.name} definition={definition} sectorCode={organization.sectorCode} /></AppShell>;
   }
   if (definition.code === "SALES_QUOTES_ORDERS") {
     return <AppShell user={user}><EnterpriseSalesOperationsWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;
@@ -220,7 +220,7 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
     return <AppShell user={user}><EnterprisePayrollOperationsWorkspace organizationId={organizationId} organizationName={organization.name} organizationLogoUrl={organization.logoUrl} locale={user.locale} definition={definition} /></AppShell>;
   }
   if (definition.code === "PROJECTS_SERVICES") {
-    return <AppShell user={user}><EnterpriseProjectsDeliverablesWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} initialFocus="PROJECTS" /></AppShell>;
+    return <AppShell user={user}><EnterpriseProjectsDeliverablesWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} sectorCode={organization.sectorCode} initialFocus="PROJECTS" /></AppShell>;
   }
   if (definition.code === "TIME_DELIVERABLES") {
     return <AppShell user={user}><EnterpriseProjectsDeliverablesWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} initialFocus="DELIVERABLES" /></AppShell>;

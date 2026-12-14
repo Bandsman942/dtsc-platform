@@ -135,7 +135,7 @@ jobs:
       - name: Type-check
         run: pnpm type-check
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint
         run: pnpm lint
       - name: Install Supabase CLI for isolated private storage

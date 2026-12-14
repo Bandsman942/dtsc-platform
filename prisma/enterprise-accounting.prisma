@@ -1172,6 +1172,8 @@ model EnterpriseBankStatementLine {
   reconciliationStatus String                  @default("UNMATCHED")
   createdAt           DateTime                 @default(now())
   bankStatement       EnterpriseBankStatement  @relation(fields: [organizationId, bankStatementId], references: [organizationId, id], onDelete: Cascade)
+  ngoCreditLink EnterpriseNgoBankCreditLink?
+  ngoReturnLink EnterpriseNgoBankReturnLink?
 
   @@unique([organizationId, id])
   @@unique([organizationId, bankStatementId, lineNumber])
@@ -1755,4 +1757,44 @@ model EnterpriseCashHandover {
   @@unique([organizationId, idempotencyKey])
   @@index([organizationId, sourceSessionId, status])
   @@index([organizationId, targetSessionId, status])
+}
+
+// Immutable historical crosswalk submitted for independent preparation review.
+// Acceptance of this dossier is not approval of a live semantic mapping.
+model EnterpriseSycebnlMigrationReview {
+  id String @id @default(cuid())
+  organizationId String
+  dateFrom String
+  dateTo String
+  reference String
+  referenceRevision Int
+  sourceFingerprint String
+  snapshotJson Json
+  rowCount Int
+  status String @default("SUBMITTED")
+  revision Int @default(1)
+  submittedByUserId String
+  reviewedByUserId String?
+  decisionReason String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([organizationId,id])
+  workingVersions EnterpriseSycebnlWorkingVersion[]
+  @@index([organizationId,dateFrom,dateTo,createdAt],map:"SycebnlMigrationReview_period_idx")
+}
+
+// Append-only versions of a non-regulatory reporting worksheet.
+model EnterpriseSycebnlWorkingVersion {
+  id String @id @default(cuid())
+  organizationId String
+  reviewId String
+  kind String
+  version Int
+  sourceFingerprint String
+  payloadJson Json
+  createdByUserId String
+  createdAt DateTime @default(now())
+  review EnterpriseSycebnlMigrationReview @relation(fields:[organizationId,reviewId],references:[organizationId,id],onDelete:Restrict,map:"SycebnlWorkingVersion_review_fkey")
+  @@unique([organizationId,reviewId,kind,version],map:"SycebnlWorkingVersion_revision_key")
 }

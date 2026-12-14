@@ -132,3 +132,5 @@ await import("./qa-health-03-appointments.mjs");
 await import("./qa-health-04-stock-specimen.mjs");
 await import("./qa-health-05-payments.mjs");
 await import("./qa-health-06-privacy-kpis.mjs");
+await import("./qa-ngo-organization-selector.mjs");
+await import("./qa-ngo-sector-experience.mjs");

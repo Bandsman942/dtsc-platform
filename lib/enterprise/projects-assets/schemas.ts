@@ -1,9 +1,11 @@
+import { NONPROFIT_PROJECT_TYPES } from "@/lib/enterprise/sector-experience";
 import { z } from "zod";
 
 export const enterpriseProjectCreateSchema = z.object({
   name: z.string().trim().min(2).max(240),
   description: z.string().trim().max(8000).optional().nullable(),
-  projectType: z.enum(["CLIENT", "INTERNAL", "SERVICE", "IMPLEMENTATION"]).default("CLIENT"),
+  programId: z.string().trim().min(1).max(191).optional().nullable(),
+  projectType: z.enum(["CLIENT", "INTERNAL", "SERVICE", "IMPLEMENTATION", ...NONPROFIT_PROJECT_TYPES]).default("CLIENT"),
   businessPartyId: z.string().trim().min(1).optional().nullable(),
   contractId: z.string().trim().min(1).optional().nullable(),
   ownerUserId: z.string().trim().min(1).optional().nullable(),

@@ -9,6 +9,14 @@ import { isSameOriginRequest } from "@/lib/request-security";
 import { isValidEnterpriseActivityCivilDate } from "@/lib/enterprise/enterprise-activity-civil-date";
 
 const FINANCE_ERROR_MESSAGES: Record<string, string> = {
+  SYCEBNL_WORKING_INPUT_INVALID: "Vérifiez les rubriques et justificatifs de la feuille de travail.",
+  SYCEBNL_CASH_FLOW_LIMIT: "La revue dépasse 2 000 écritures de trésorerie. Aucun résultat tronqué n’a été produit.",
+  SYCEBNL_MIGRATION_SOURCE_CHANGED: "Le grand livre ou le référentiel a changé. Rechargez la période et préparez un nouveau dossier.",
+  SYCEBNL_MIGRATION_REVIEW_INCOMPLETE: "Toutes les propositions doivent être valides et les totaux équilibrés avant soumission.",
+  SYCEBNL_MIGRATION_REVIEW_NOT_FOUND: "Ce dossier de préparation est introuvable.",
+  SYCEBNL_MIGRATION_REVIEW_CONFLICT: "Le dossier a changé. Actualisez avant de poursuivre.",
+  SYCEBNL_MIGRATION_SELF_REVIEW_FORBIDDEN: "Un autre gestionnaire comptable doit examiner le dossier.",
+  SYCEBNL_LEDGER_REVIEW_LIMIT: "La revue dépasse 2 000 couples compte/devise. Une analyse comptable dédiée est nécessaire ; aucune donnée n’a été tronquée.",
   CASH_VARIANCE_CANONICAL_PROOF_REQUIRED: "Cette opération ne justifie pas cet écart. Vérifiez la source confirmée et comptabilisée, le compte, la devise, le montant, les dates et l’indépendance du réviseur.",
   CASH_VARIANCE_CANONICAL_ALREADY_USED: "Cette opération justifie déjà un autre écart. Ne créez pas de double correction.",
   CASH_VARIANCE_CANONICAL_LINK_ACTIVE: "Cette opération justifie un écart de caisse. Faites retirer cette liaison par un réviseur indépendant avant toute correction de la source.",
@@ -186,6 +194,7 @@ const FINANCE_ERROR_MESSAGES: Record<string, string> = {
   RETAIL_INVOICE_PAYMENT_EXCEEDS_OUTSTANDING: "Le solde de la facture ou de la créance ne couvre plus le paiement. Actualisez la facture.",
   RETAIL_INVOICE_FINANCIAL_ACCOUNT_SITE_MISMATCH: "Le compte financier sélectionné ne correspond pas à la boutique de la facture.",
   INVENTORY_COST_LAYER_REQUIRED: "Ce stock n'est pas valorisé avec un coût d'acquisition disponible.",
+  NGO_ACCOUNTING_FRAMEWORK_REQUIRED: "Le référentiel SYCEBNL publié et applicable est requis. Aucun plan commercial ne sera installé automatiquement. Consultez la préparation comptable.",
   FINANCE_CONFIGURATION_NOT_READY: "Une configuration comptable nécessaire manque pour cette écriture. Vérifiez les comptes associés, le journal et la période.",
   POSTING_ACCOUNT_MAPPING_REQUIRED: "Une correspondance vers un compte comptable actif est nécessaire pour enregistrer l'écriture.",
   RETAIL_INVENTORY_VALUATION_CURRENCY_AMBIGUOUS: "La valorisation utilise plusieurs devises de coût incompatibles avec cette facture.",

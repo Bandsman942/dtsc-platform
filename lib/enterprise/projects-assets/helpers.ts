@@ -1,3 +1,4 @@
+import { isNgoAgreementType, projectPartyRoles } from "@/lib/enterprise/sector-experience";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
@@ -50,6 +51,7 @@ export async function assertProjectRelations(
   tx: Prisma.TransactionClient,
   organizationId: string,
   input: {
+    nonprofit?: boolean;
     businessPartyId?: string | null;
     contractId?: string | null;
     ownerUserId?: string | null;
@@ -68,7 +70,7 @@ export async function assertProjectRelations(
             organizationId,
             archivedAt: null,
             status: "ACTIVE",
-            roles: { some: { status: "ACTIVE", archivedAt: null, roleCode: { in: ["CUSTOMER", "PROSPECT"] } } },
+            roles: { some: { status: "ACTIVE", archivedAt: null, roleCode: { in: projectPartyRoles(input.nonprofit === true) } } },
           },
           select: { id: true },
         })
@@ -76,7 +78,7 @@ export async function assertProjectRelations(
     input.contractId
       ? tx.enterpriseContract.findFirst({
           where: { id: input.contractId, organizationId, archivedAt: null, status: { in: ["APPROVED", "ACTIVE"] } },
-          select: { id: true, businessPartyId: true },
+          select: { id: true, businessPartyId: true, contractType: true },
         })
       : Promise.resolve(null),
     input.departmentId
@@ -100,8 +102,16 @@ export async function assertProjectRelations(
   ]);
   if (input.businessPartyId && !party) throw new EnterpriseDomainError("BUSINESS_PARTY_NOT_FOUND", 404);
   if (input.contractId && !contract) throw new EnterpriseDomainError("CONTRACT_NOT_FOUND", 404);
+  if (contract && isNgoAgreementType(contract.contractType) && !input.nonprofit) throw new EnterpriseDomainError("NGO_AGREEMENT_PROJECT_TYPE_INVALID", 409);
   if (contract && input.businessPartyId && contract.businessPartyId !== input.businessPartyId) {
     throw new EnterpriseDomainError("PROJECT_CONTRACT_PARTY_MISMATCH", 409);
+  }
+  if (input.nonprofit && contract?.businessPartyId && !input.businessPartyId) {
+    const contractParty = await tx.enterpriseBusinessParty.findFirst({
+      where: { id: contract.businessPartyId, organizationId, archivedAt: null, status: "ACTIVE", roles: { some: { status: "ACTIVE", archivedAt: null, roleCode: { in: projectPartyRoles(true) } } } },
+      select: { id: true },
+    });
+    if (!contractParty) throw new EnterpriseDomainError("BUSINESS_PARTY_NOT_FOUND", 404);
   }
   if (input.departmentId && !department) throw new EnterpriseDomainError("DEPARTMENT_NOT_FOUND", 404);
   if (input.siteId && !site) throw new EnterpriseDomainError("SITE_NOT_FOUND", 404);

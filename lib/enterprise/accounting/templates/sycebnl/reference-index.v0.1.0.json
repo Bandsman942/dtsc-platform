@@ -1,0 +1,5705 @@
+{
+  "frameworkCode": "OHADA_SYCEBNL",
+  "schemaVersion": 1,
+  "reference": "OHADA_SYCEBNL_REFERENCE@0.1.0",
+  "status": "TRANSCRIPTION_CANDIDATE",
+  "publicationAllowed": false,
+  "postable": false,
+  "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+  "sourcePages": {
+    "first": 77,
+    "last": 105
+  },
+  "method": "OFFICIAL_CATALOGUE_CODE_RECONCILIATION_WITH_VISUAL_REVIEW",
+  "rows": [
+    {
+      "code": "10",
+      "pdfPage": 77,
+      "labelFr": "Dotation"
+    },
+    {
+      "code": "101",
+      "pdfPage": 77,
+      "labelFr": "Dotation non consomptible sans droit de reprise"
+    },
+    {
+      "code": "1011",
+      "pdfPage": 77,
+      "labelFr": "en numéraire"
+    },
+    {
+      "code": "1015",
+      "pdfPage": 77,
+      "labelFr": "en nature"
+    },
+    {
+      "code": "102",
+      "pdfPage": 77,
+      "labelFr": "Dotation non consomptible avec droit de reprise"
+    },
+    {
+      "code": "1021",
+      "pdfPage": 77,
+      "labelFr": "en numéraire"
+    },
+    {
+      "code": "1025",
+      "pdfPage": 77,
+      "labelFr": "en nature"
+    },
+    {
+      "code": "103",
+      "pdfPage": 77,
+      "labelFr": "Droit d’entrée"
+    },
+    {
+      "code": "104",
+      "pdfPage": 77,
+      "labelFr": "Dotation consomptible"
+    },
+    {
+      "code": "1041",
+      "pdfPage": 77,
+      "labelFr": "Dotation consomptible"
+    },
+    {
+      "code": "1049",
+      "pdfPage": 77,
+      "labelFr": "Dotation consomptible inscrite au compte de résultat"
+    },
+    {
+      "code": "106",
+      "pdfPage": 77,
+      "labelFr": "Écarts de réévaluation"
+    },
+    {
+      "code": "1061",
+      "pdfPage": 77,
+      "labelFr": "Écarts de réévaluation sur des biens sans droit de reprise"
+    },
+    {
+      "code": "10611",
+      "pdfPage": 77,
+      "labelFr": "Écarts de réévaluation sur des biens sans droit de reprise - immobilisations corporelles"
+    },
+    {
+      "code": "10612",
+      "pdfPage": 77,
+      "labelFr": "Écarts de réévaluation sur des biens sans droit de reprise - immobilisations financières"
+    },
+    {
+      "code": "1062",
+      "pdfPage": 77,
+      "labelFr": "Écarts de réévaluation sur des biens avec droit de reprise"
+    },
+    {
+      "code": "10621",
+      "pdfPage": 77,
+      "labelFr": "Écarts de réévaluation sur des biens avec droit de reprise - immobilisations corporelles"
+    },
+    {
+      "code": "10622",
+      "pdfPage": 77,
+      "labelFr": "Écarts de réévaluation sur des biens avec droit de reprise - immobilisations financières"
+    },
+    {
+      "code": "11",
+      "pdfPage": 77,
+      "labelFr": "Réserves"
+    },
+    {
+      "code": "112",
+      "pdfPage": 77,
+      "labelFr": "Réserves statutaires ou contractuelles"
+    },
+    {
+      "code": "118",
+      "pdfPage": 77,
+      "labelFr": "Autres réserves"
+    },
+    {
+      "code": "12",
+      "pdfPage": 77,
+      "labelFr": "Report à nouveau"
+    },
+    {
+      "code": "121",
+      "pdfPage": 77,
+      "labelFr": "Report à nouveau des excédents"
+    },
+    {
+      "code": "128",
+      "pdfPage": 77,
+      "labelFr": "Résultat net en instance d’affectation"
+    },
+    {
+      "code": "129",
+      "pdfPage": 77,
+      "labelFr": "Report à nouveau des déficits"
+    },
+    {
+      "code": "13",
+      "pdfPage": 77,
+      "labelFr": "Résultat net de l’exercice"
+    },
+    {
+      "code": "131",
+      "pdfPage": 77,
+      "labelFr": "Excédent de l’exercice"
+    },
+    {
+      "code": "139",
+      "pdfPage": 77,
+      "labelFr": "Déficit de l’exercice"
+    },
+    {
+      "code": "14",
+      "pdfPage": 77,
+      "labelFr": "Subventions d’investissement"
+    },
+    {
+      "code": "141",
+      "pdfPage": 77,
+      "labelFr": "Subventions d’équipement"
+    },
+    {
+      "code": "1411",
+      "pdfPage": 77,
+      "labelFr": "État"
+    },
+    {
+      "code": "1412",
+      "pdfPage": 77,
+      "labelFr": "Régions"
+    },
+    {
+      "code": "1413",
+      "pdfPage": 77,
+      "labelFr": "Départements"
+    },
+    {
+      "code": "1414",
+      "pdfPage": 77,
+      "labelFr": "Communes et collectivités publiques décentralisées"
+    },
+    {
+      "code": "1415",
+      "pdfPage": 77,
+      "labelFr": "Entités publiques ou mixtes"
+    },
+    {
+      "code": "1416",
+      "pdfPage": 78,
+      "labelFr": "Entités et organismes privés"
+    },
+    {
+      "code": "1417",
+      "pdfPage": 78,
+      "labelFr": "Organismes internationaux"
+    },
+    {
+      "code": "1418",
+      "pdfPage": 78,
+      "labelFr": "Autres"
+    },
+    {
+      "code": "148",
+      "pdfPage": 78,
+      "labelFr": "Autres subventions d’investissement"
+    },
+    {
+      "code": "15",
+      "pdfPage": 78,
+      "labelFr": "Provisions réglementées et fonds assimilés"
+    },
+    {
+      "code": "154",
+      "pdfPage": 78,
+      "labelFr": "Provisions spéciales de réévaluation"
+    },
+    {
+      "code": "158",
+      "pdfPage": 78,
+      "labelFr": "Autres provisions réglementées et fonds assimilés"
+    },
+    {
+      "code": "16",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés"
+    },
+    {
+      "code": "161",
+      "pdfPage": 78,
+      "labelFr": "Fonds projet de développement – avances de fonds à justifier"
+    },
+    {
+      "code": "162",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés aux investissements du projet de développement – bailleurs de fonds"
+    },
+    {
+      "code": "163",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés aux investissements du projet de développement – État"
+    },
+    {
+      "code": "164",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés aux investissements des autres organismes de financement assimilés"
+    },
+    {
+      "code": "165",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés à un projet spécifique"
+    },
+    {
+      "code": "167",
+      "pdfPage": 78,
+      "labelFr": "Fonds provenant de dons et legs d’immobilisations"
+    },
+    {
+      "code": "1671",
+      "pdfPage": 78,
+      "labelFr": "affectés"
+    },
+    {
+      "code": "1672",
+      "pdfPage": 78,
+      "labelFr": "non affectés"
+    },
+    {
+      "code": "1679",
+      "pdfPage": 78,
+      "labelFr": "Engagements auprès donateur"
+    },
+    {
+      "code": "168",
+      "pdfPage": 78,
+      "labelFr": "Autres fonds affectés"
+    },
+    {
+      "code": "169",
+      "pdfPage": 78,
+      "labelFr": "Fonds affectés à recevoir"
+    },
+    {
+      "code": "17",
+      "pdfPage": 78,
+      "labelFr": "Fonds reportés"
+    },
+    {
+      "code": "171",
+      "pdfPage": 78,
+      "labelFr": "Donation temporaire d’usufruit"
+    },
+    {
+      "code": "172",
+      "pdfPage": 78,
+      "labelFr": "Donations et legs non encore reçus d’immobilisations destinées à la vente"
+    },
+    {
+      "code": "178",
+      "pdfPage": 78,
+      "labelFr": "Autres fonds reportés"
+    },
+    {
+      "code": "18",
+      "pdfPage": 78,
+      "labelFr": "Emprunts et dettes assimilées"
+    },
+    {
+      "code": "181",
+      "pdfPage": 78,
+      "labelFr": "Emprunts obligataires"
+    },
+    {
+      "code": "182",
+      "pdfPage": 78,
+      "labelFr": "Emprunts et dettes auprès des établissements de crédit"
+    },
+    {
+      "code": "183",
+      "pdfPage": 78,
+      "labelFr": "Avances reçues de l’État"
+    },
+    {
+      "code": "185",
+      "pdfPage": 78,
+      "labelFr": "Dépôts et cautionnements reçus"
+    },
+    {
+      "code": "1851",
+      "pdfPage": 78,
+      "labelFr": "Dépôts"
+    },
+    {
+      "code": "1852",
+      "pdfPage": 78,
+      "labelFr": "Cautionnements"
+    },
+    {
+      "code": "186",
+      "pdfPage": 78,
+      "labelFr": "Intérêts courus"
+    },
+    {
+      "code": "1861",
+      "pdfPage": 78,
+      "labelFr": "sur emprunts obligataires"
+    },
+    {
+      "code": "1862",
+      "pdfPage": 78,
+      "labelFr": "sur emprunts et dettes auprès des établissements de crédit"
+    },
+    {
+      "code": "1863",
+      "pdfPage": 78,
+      "labelFr": "sur avances reçues de l’État"
+    },
+    {
+      "code": "1865",
+      "pdfPage": 78,
+      "labelFr": "sur dépôts et cautionnements reçus"
+    },
+    {
+      "code": "1868",
+      "pdfPage": 78,
+      "labelFr": "sur autres emprunts et dettes"
+    },
+    {
+      "code": "187",
+      "pdfPage": 78,
+      "labelFr": "Dettes de location-acquisition"
+    },
+    {
+      "code": "1871",
+      "pdfPage": 78,
+      "labelFr": "Dettes de location-acquisition / crédit-bail immobilier"
+    },
+    {
+      "code": "1872",
+      "pdfPage": 78,
+      "labelFr": "Dettes de location-acquisition / crédit-bail mobilier"
+    },
+    {
+      "code": "1873",
+      "pdfPage": 78,
+      "labelFr": "Dettes de location-acquisition / location-vente"
+    },
+    {
+      "code": "1876",
+      "pdfPage": 78,
+      "labelFr": "Intérêts courus"
+    },
+    {
+      "code": "188",
+      "pdfPage": 78,
+      "labelFr": "Autres emprunts et dettes"
+    },
+    {
+      "code": "19",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour risques et charges"
+    },
+    {
+      "code": "191",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour litiges"
+    },
+    {
+      "code": "192",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour charges sur donations et legs"
+    },
+    {
+      "code": "194",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour pertes de change"
+    },
+    {
+      "code": "196",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour pensions et obligations similaires"
+    },
+    {
+      "code": "198",
+      "pdfPage": 78,
+      "labelFr": "Autres provisions pour risques et charges"
+    },
+    {
+      "code": "1981",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour amendes et pénalités"
+    },
+    {
+      "code": "1984",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour démantèlement et remise en état"
+    },
+    {
+      "code": "1988",
+      "pdfPage": 78,
+      "labelFr": "Provisions pour divers risques et charges"
+    },
+    {
+      "code": "20",
+      "pdfPage": 79,
+      "labelFr": "Immobilisations destinées à la vente provenant de dons et legs non encore reçus et usufruit temporaire"
+    },
+    {
+      "code": "201",
+      "pdfPage": 79,
+      "labelFr": "Immobilisations incorporelles"
+    },
+    {
+      "code": "2011",
+      "pdfPage": 79,
+      "labelFr": "Usufruit temporaire"
+    },
+    {
+      "code": "2012",
+      "pdfPage": 79,
+      "labelFr": "Brevets, licences, concessions et droits similaires"
+    },
+    {
+      "code": "2013",
+      "pdfPage": 79,
+      "labelFr": "Logiciels et sites internet"
+    },
+    {
+      "code": "2014",
+      "pdfPage": 79,
+      "labelFr": "Marques"
+    },
+    {
+      "code": "2017",
+      "pdfPage": 79,
+      "labelFr": "Autres"
+    },
+    {
+      "code": "202",
+      "pdfPage": 79,
+      "labelFr": "Terrains"
+    },
+    {
+      "code": "203",
+      "pdfPage": 79,
+      "labelFr": "Bâtiments"
+    },
+    {
+      "code": "204",
+      "pdfPage": 79,
+      "labelFr": "Matériels"
+    },
+    {
+      "code": "205",
+      "pdfPage": 79,
+      "labelFr": "Titres de participations"
+    },
+    {
+      "code": "21",
+      "pdfPage": 79,
+      "labelFr": "Immobilisations incorporelles"
+    },
+    {
+      "code": "212",
+      "pdfPage": 79,
+      "labelFr": "Brevets, licences, concessions et droits similaires"
+    },
+    {
+      "code": "2121",
+      "pdfPage": 79,
+      "labelFr": "Brevets"
+    },
+    {
+      "code": "2122",
+      "pdfPage": 79,
+      "labelFr": "Licences"
+    },
+    {
+      "code": "2123",
+      "pdfPage": 79,
+      "labelFr": "Concessions de service public"
+    },
+    {
+      "code": "2128",
+      "pdfPage": 79,
+      "labelFr": "Autres concessions et droits similaires"
+    },
+    {
+      "code": "213",
+      "pdfPage": 79,
+      "labelFr": "Logiciels et sites internet"
+    },
+    {
+      "code": "2131",
+      "pdfPage": 79,
+      "labelFr": "Logiciels"
+    },
+    {
+      "code": "2132",
+      "pdfPage": 79,
+      "labelFr": "Sites internet"
+    },
+    {
+      "code": "214",
+      "pdfPage": 79,
+      "labelFr": "Marques"
+    },
+    {
+      "code": "218",
+      "pdfPage": 79,
+      "labelFr": "Autres droits et valeurs incorporels"
+    },
+    {
+      "code": "2181",
+      "pdfPage": 79,
+      "labelFr": "Indemnités de transfert aux joueurs"
+    },
+    {
+      "code": "219",
+      "pdfPage": 79,
+      "labelFr": "Immobilisations incorporelles en cours"
+    },
+    {
+      "code": "2193",
+      "pdfPage": 79,
+      "labelFr": "Logiciels et sites internet"
+    },
+    {
+      "code": "2198",
+      "pdfPage": 79,
+      "labelFr": "Autres droits et valeurs incorporels"
+    },
+    {
+      "code": "22",
+      "pdfPage": 79,
+      "labelFr": "Terrains"
+    },
+    {
+      "code": "221",
+      "pdfPage": 79,
+      "labelFr": "Terrains agricoles et forestiers"
+    },
+    {
+      "code": "2211",
+      "pdfPage": 79,
+      "labelFr": "Terrains d'exploitation agricole"
+    },
+    {
+      "code": "2212",
+      "pdfPage": 79,
+      "labelFr": "Terrains d'exploitation forestière"
+    },
+    {
+      "code": "2218",
+      "pdfPage": 79,
+      "labelFr": "Autres terrains"
+    },
+    {
+      "code": "222",
+      "pdfPage": 79,
+      "labelFr": "Terrains nus"
+    },
+    {
+      "code": "2221",
+      "pdfPage": 79,
+      "labelFr": "Terrains à bâtir"
+    },
+    {
+      "code": "2228",
+      "pdfPage": 80,
+      "labelFr": "Autres terrains nus"
+    },
+    {
+      "code": "223",
+      "pdfPage": 80,
+      "labelFr": "Terrains bâtis"
+    },
+    {
+      "code": "2231",
+      "pdfPage": 80,
+      "labelFr": "pour bâtiments industriels et agricoles"
+    },
+    {
+      "code": "2232",
+      "pdfPage": 80,
+      "labelFr": "pour bâtiments administratifs et commerciaux"
+    },
+    {
+      "code": "2234",
+      "pdfPage": 80,
+      "labelFr": "pour bâtiments affectés aux autres opérations professionnelles"
+    },
+    {
+      "code": "2235",
+      "pdfPage": 80,
+      "labelFr": "pour bâtiments affectés aux autres opérations non professionnelles"
+    },
+    {
+      "code": "2238",
+      "pdfPage": 80,
+      "labelFr": "Autres terrains bâtis"
+    },
+    {
+      "code": "224",
+      "pdfPage": 80,
+      "labelFr": "Travaux de mise en valeur des terrains"
+    },
+    {
+      "code": "2241",
+      "pdfPage": 80,
+      "labelFr": "Plantation d'arbres et d'arbustes"
+    },
+    {
+      "code": "2245",
+      "pdfPage": 80,
+      "labelFr": "Améliorations des fonds"
+    },
+    {
+      "code": "2248",
+      "pdfPage": 80,
+      "labelFr": "Autres travaux"
+    },
+    {
+      "code": "226",
+      "pdfPage": 80,
+      "labelFr": "Terrains aménagés"
+    },
+    {
+      "code": "2261",
+      "pdfPage": 80,
+      "labelFr": "Parkings"
+    },
+    {
+      "code": "228",
+      "pdfPage": 80,
+      "labelFr": "Autres terrains"
+    },
+    {
+      "code": "2281",
+      "pdfPage": 80,
+      "labelFr": "Terrains - immeubles de placement"
+    },
+    {
+      "code": "2285",
+      "pdfPage": 80,
+      "labelFr": "Terrains des logements affectés au personnel"
+    },
+    {
+      "code": "2286",
+      "pdfPage": 80,
+      "labelFr": "Terrains de location - acquisition"
+    },
+    {
+      "code": "2288",
+      "pdfPage": 80,
+      "labelFr": "Divers terrains"
+    },
+    {
+      "code": "229",
+      "pdfPage": 80,
+      "labelFr": "Aménagements de terrains en cours"
+    },
+    {
+      "code": "2291",
+      "pdfPage": 80,
+      "labelFr": "Terrains agricoles et forestiers"
+    },
+    {
+      "code": "2292",
+      "pdfPage": 80,
+      "labelFr": "Terrains nus"
+    },
+    {
+      "code": "2298",
+      "pdfPage": 80,
+      "labelFr": "Autres terrains"
+    },
+    {
+      "code": "23",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments, installations techniques et agencements"
+    },
+    {
+      "code": "231",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol propre"
+    },
+    {
+      "code": "2311",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments industriels"
+    },
+    {
+      "code": "2312",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments agricoles"
+    },
+    {
+      "code": "2313",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments administratifs et commerciaux"
+    },
+    {
+      "code": "2314",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments affectés au logement du personnel"
+    },
+    {
+      "code": "2315",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments - immeubles de placement"
+    },
+    {
+      "code": "2316",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments de location - acquisition"
+    },
+    {
+      "code": "2317",
+      "pdfPage": 80,
+      "labelFr": "Edifices religieux et assimilés"
+    },
+    {
+      "code": "2318",
+      "pdfPage": 80,
+      "labelFr": "Autres bâtiments sur sol propre"
+    },
+    {
+      "code": "232",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol d'autrui"
+    },
+    {
+      "code": "2321",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments industriels"
+    },
+    {
+      "code": "2322",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments agricoles"
+    },
+    {
+      "code": "2323",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments administratifs et commerciaux"
+    },
+    {
+      "code": "2324",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments affectés au logement du personnel"
+    },
+    {
+      "code": "2325",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments - immeubles de placement"
+    },
+    {
+      "code": "2326",
+      "pdfPage": 80,
+      "labelFr": "Bâtiments de location - acquisition"
+    },
+    {
+      "code": "2327",
+      "pdfPage": 80,
+      "labelFr": "Edifices religieux et assimilés"
+    },
+    {
+      "code": "2328",
+      "pdfPage": 80,
+      "labelFr": "Autres bâtiments sur sol d'autrui"
+    },
+    {
+      "code": "233",
+      "pdfPage": 80,
+      "labelFr": "Ouvrages d'infrastructure"
+    },
+    {
+      "code": "2331",
+      "pdfPage": 80,
+      "labelFr": "Voies de terre"
+    },
+    {
+      "code": "2332",
+      "pdfPage": 80,
+      "labelFr": "Voies de fer"
+    },
+    {
+      "code": "2333",
+      "pdfPage": 80,
+      "labelFr": "Voies d'eau"
+    },
+    {
+      "code": "2334",
+      "pdfPage": 80,
+      "labelFr": "Barrages, digues"
+    },
+    {
+      "code": "2335",
+      "pdfPage": 80,
+      "labelFr": "Pistes d'aérodrome"
+    },
+    {
+      "code": "2337",
+      "pdfPage": 80,
+      "labelFr": "Stades et autres infrastructures sportives"
+    },
+    {
+      "code": "2338",
+      "pdfPage": 80,
+      "labelFr": "Autres ouvrages d'infrastructures"
+    },
+    {
+      "code": "234",
+      "pdfPage": 80,
+      "labelFr": "Aménagements, agencements et installations techniques"
+    },
+    {
+      "code": "2341",
+      "pdfPage": 80,
+      "labelFr": "Installations complexes spécialisées sur sol propre"
+    },
+    {
+      "code": "2342",
+      "pdfPage": 81,
+      "labelFr": "Installations complexes spécialisées sur sol d'autrui"
+    },
+    {
+      "code": "2343",
+      "pdfPage": 81,
+      "labelFr": "Installations à caractère spécifique sur sol propre"
+    },
+    {
+      "code": "2344",
+      "pdfPage": 81,
+      "labelFr": "Installations à caractère spécifique sur sol d'autrui"
+    },
+    {
+      "code": "2345",
+      "pdfPage": 81,
+      "labelFr": "Aménagements et agencements des bâtiments"
+    },
+    {
+      "code": "235",
+      "pdfPage": 81,
+      "labelFr": "Aménagements de bureaux et assimilés"
+    },
+    {
+      "code": "2351",
+      "pdfPage": 81,
+      "labelFr": "Installations générales"
+    },
+    {
+      "code": "2358",
+      "pdfPage": 81,
+      "labelFr": "Autres aménagements de bureaux"
+    },
+    {
+      "code": "238",
+      "pdfPage": 81,
+      "labelFr": "Autres installations et agencements"
+    },
+    {
+      "code": "2381",
+      "pdfPage": 81,
+      "labelFr": "Autres installations et agencements des édifices religieux et assimilés"
+    },
+    {
+      "code": "2382",
+      "pdfPage": 81,
+      "labelFr": "Autres installations et agencements des stades et autres infrastructures sportives"
+    },
+    {
+      "code": "239",
+      "pdfPage": 81,
+      "labelFr": "Bâtiments, aménagements, agencements et installations en cours"
+    },
+    {
+      "code": "2391",
+      "pdfPage": 81,
+      "labelFr": "Bâtiments sur sol propre en cours"
+    },
+    {
+      "code": "2392",
+      "pdfPage": 81,
+      "labelFr": "Bâtiments sur sol d'autrui en cours"
+    },
+    {
+      "code": "2393",
+      "pdfPage": 81,
+      "labelFr": "Ouvrages d'infrastructure en cours"
+    },
+    {
+      "code": "2394",
+      "pdfPage": 81,
+      "labelFr": "Aménagements, agencements et installations techniques en cours"
+    },
+    {
+      "code": "2395",
+      "pdfPage": 81,
+      "labelFr": "Aménagements de bureaux en cours"
+    },
+    {
+      "code": "2396",
+      "pdfPage": 81,
+      "labelFr": "Bâtiments en cours-immeubles de placement"
+    },
+    {
+      "code": "2398",
+      "pdfPage": 81,
+      "labelFr": "Autres installations et agencements en cours"
+    },
+    {
+      "code": "24",
+      "pdfPage": 81,
+      "labelFr": "Matériel, mobilier et actifs biologiques"
+    },
+    {
+      "code": "241",
+      "pdfPage": 81,
+      "labelFr": "Matériel et outillage industriel et commercial"
+    },
+    {
+      "code": "2411",
+      "pdfPage": 81,
+      "labelFr": "Matériel industriel"
+    },
+    {
+      "code": "2412",
+      "pdfPage": 81,
+      "labelFr": "Outillage industriel"
+    },
+    {
+      "code": "2413",
+      "pdfPage": 81,
+      "labelFr": "Matériel commercial"
+    },
+    {
+      "code": "2414",
+      "pdfPage": 81,
+      "labelFr": "Outillage commercial"
+    },
+    {
+      "code": "2416",
+      "pdfPage": 81,
+      "labelFr": "Matériel et outillage industriel et commercial de location - acquisition"
+    },
+    {
+      "code": "242",
+      "pdfPage": 81,
+      "labelFr": "Matériel et outillage agricole"
+    },
+    {
+      "code": "2421",
+      "pdfPage": 81,
+      "labelFr": "Matériel agricole"
+    },
+    {
+      "code": "2422",
+      "pdfPage": 81,
+      "labelFr": "Outillage agricole"
+    },
+    {
+      "code": "2426",
+      "pdfPage": 81,
+      "labelFr": "Matériel et outillage agricole de location-acquisition"
+    },
+    {
+      "code": "243",
+      "pdfPage": 81,
+      "labelFr": "Matériel d'emballage récupérable et identifiable"
+    },
+    {
+      "code": "244",
+      "pdfPage": 81,
+      "labelFr": "Matériel et mobilier"
+    },
+    {
+      "code": "2441",
+      "pdfPage": 81,
+      "labelFr": "Matériel et mobilier de bureau"
+    },
+    {
+      "code": "2442",
+      "pdfPage": 81,
+      "labelFr": "Matériel informatique et bureautique"
+    },
+    {
+      "code": "2443",
+      "pdfPage": 81,
+      "labelFr": "Matériel et mobilier religieux"
+    },
+    {
+      "code": "2444",
+      "pdfPage": 81,
+      "labelFr": "Matériel et mobilier sportifs"
+    },
+    {
+      "code": "2445",
+      "pdfPage": 81,
+      "labelFr": "Matériel et mobilier - immeubles de placement"
+    },
+    {
+      "code": "2446",
+      "pdfPage": 81,
+      "labelFr": "Matériel et mobilier de location - acquisition"
+    },
+    {
+      "code": "2447",
+      "pdfPage": 81,
+      "labelFr": "Matériel et mobilier des logements du personnel"
+    },
+    {
+      "code": "245",
+      "pdfPage": 81,
+      "labelFr": "Matériel de transport"
+    },
+    {
+      "code": "2451",
+      "pdfPage": 81,
+      "labelFr": "Matériel automobile"
+    },
+    {
+      "code": "2452",
+      "pdfPage": 81,
+      "labelFr": "Matériel ferroviaire"
+    },
+    {
+      "code": "2453",
+      "pdfPage": 81,
+      "labelFr": "Matériel fluvial, lagunaire"
+    },
+    {
+      "code": "2454",
+      "pdfPage": 81,
+      "labelFr": "Matériel naval"
+    },
+    {
+      "code": "2455",
+      "pdfPage": 81,
+      "labelFr": "Matériel aérien"
+    },
+    {
+      "code": "2456",
+      "pdfPage": 81,
+      "labelFr": "Matériel de transport de location - acquisition"
+    },
+    {
+      "code": "2457",
+      "pdfPage": 81,
+      "labelFr": "Matériel hippomobile"
+    },
+    {
+      "code": "2458",
+      "pdfPage": 81,
+      "labelFr": "Autres matériels de transport"
+    },
+    {
+      "code": "246",
+      "pdfPage": 81,
+      "labelFr": "Actifs biologiques"
+    },
+    {
+      "code": "2461",
+      "pdfPage": 81,
+      "labelFr": "Cheptel, animaux de trait"
+    },
+    {
+      "code": "2462",
+      "pdfPage": 81,
+      "labelFr": "Cheptel, animaux reproducteurs"
+    },
+    {
+      "code": "2463",
+      "pdfPage": 81,
+      "labelFr": "Animaux de garde"
+    },
+    {
+      "code": "2465",
+      "pdfPage": 81,
+      "labelFr": "Plantations agricoles"
+    },
+    {
+      "code": "2468",
+      "pdfPage": 81,
+      "labelFr": "Autres actifs biologiques"
+    },
+    {
+      "code": "247",
+      "pdfPage": 82,
+      "labelFr": "Agencements, aménagements du matériel et des actifs biologiques"
+    },
+    {
+      "code": "2471",
+      "pdfPage": 82,
+      "labelFr": "Agencements et aménagements du matériel"
+    },
+    {
+      "code": "2472",
+      "pdfPage": 82,
+      "labelFr": "Agencements et aménagements des actifs biologiques"
+    },
+    {
+      "code": "2478",
+      "pdfPage": 82,
+      "labelFr": "Autres agencements, aménagements du matériel et des actifs biologiques"
+    },
+    {
+      "code": "248",
+      "pdfPage": 82,
+      "labelFr": "Autres matériels et mobiliers"
+    },
+    {
+      "code": "2481",
+      "pdfPage": 82,
+      "labelFr": "Collections et œuvres d'art"
+    },
+    {
+      "code": "2488",
+      "pdfPage": 82,
+      "labelFr": "Divers matériels et mobiliers"
+    },
+    {
+      "code": "249",
+      "pdfPage": 82,
+      "labelFr": "Matériels et actifs biologiques en cours"
+    },
+    {
+      "code": "2491",
+      "pdfPage": 82,
+      "labelFr": "Matériel et outillage industriel et commercial"
+    },
+    {
+      "code": "2492",
+      "pdfPage": 82,
+      "labelFr": "Matériel et outillage agricole"
+    },
+    {
+      "code": "2493",
+      "pdfPage": 82,
+      "labelFr": "Matériel d'emballage récupérable et identifiable"
+    },
+    {
+      "code": "2494",
+      "pdfPage": 82,
+      "labelFr": "Matériel et mobilier de bureau"
+    },
+    {
+      "code": "2495",
+      "pdfPage": 82,
+      "labelFr": "Matériel de transport"
+    },
+    {
+      "code": "2496",
+      "pdfPage": 82,
+      "labelFr": "Actifs biologiques"
+    },
+    {
+      "code": "2497",
+      "pdfPage": 82,
+      "labelFr": "Agencements et aménagements du matériel et des actifs biologiques"
+    },
+    {
+      "code": "2498",
+      "pdfPage": 82,
+      "labelFr": "Autres matériels et actifs biologiques"
+    },
+    {
+      "code": "25",
+      "pdfPage": 82,
+      "labelFr": "Avances et acomptes versés sur immobilisations"
+    },
+    {
+      "code": "251",
+      "pdfPage": 82,
+      "labelFr": "Avances et acomptes versés sur immobilisations incorporelles"
+    },
+    {
+      "code": "252",
+      "pdfPage": 82,
+      "labelFr": "Avances et acomptes versés sur immobilisations corporelles"
+    },
+    {
+      "code": "26",
+      "pdfPage": 82,
+      "labelFr": "Titres de participation"
+    },
+    {
+      "code": "261",
+      "pdfPage": 82,
+      "labelFr": "Titres de participation"
+    },
+    {
+      "code": "265",
+      "pdfPage": 82,
+      "labelFr": "Participations dans des organismes professionnels"
+    },
+    {
+      "code": "266",
+      "pdfPage": 82,
+      "labelFr": "Parts dans des groupements d'intérêt économique (G.I.E.)"
+    },
+    {
+      "code": "268",
+      "pdfPage": 82,
+      "labelFr": "Autres titres de participation"
+    },
+    {
+      "code": "27",
+      "pdfPage": 82,
+      "labelFr": "Autres immobilisations financières"
+    },
+    {
+      "code": "271",
+      "pdfPage": 82,
+      "labelFr": "Prêts et créances"
+    },
+    {
+      "code": "2711",
+      "pdfPage": 82,
+      "labelFr": "Prêts participatifs"
+    },
+    {
+      "code": "2713",
+      "pdfPage": 82,
+      "labelFr": "Billets de fonds"
+    },
+    {
+      "code": "2715",
+      "pdfPage": 82,
+      "labelFr": "Titres prêtés"
+    },
+    {
+      "code": "2718",
+      "pdfPage": 82,
+      "labelFr": "Autres prêts et créances"
+    },
+    {
+      "code": "272",
+      "pdfPage": 82,
+      "labelFr": "Prêts au personnel"
+    },
+    {
+      "code": "2721",
+      "pdfPage": 82,
+      "labelFr": "Prêts immobiliers"
+    },
+    {
+      "code": "2722",
+      "pdfPage": 82,
+      "labelFr": "Prêts mobiliers et d'installation"
+    },
+    {
+      "code": "2728",
+      "pdfPage": 82,
+      "labelFr": "Autres prêts au personnel"
+    },
+    {
+      "code": "273",
+      "pdfPage": 82,
+      "labelFr": "Créances sur l'État"
+    },
+    {
+      "code": "2731",
+      "pdfPage": 82,
+      "labelFr": "Retenues de garantie"
+    },
+    {
+      "code": "2733",
+      "pdfPage": 82,
+      "labelFr": "Fonds réglementés"
+    },
+    {
+      "code": "2738",
+      "pdfPage": 82,
+      "labelFr": "Autres créances sur l'État"
+    },
+    {
+      "code": "274",
+      "pdfPage": 82,
+      "labelFr": "Titres immobilisés"
+    },
+    {
+      "code": "2741",
+      "pdfPage": 82,
+      "labelFr": "Titres immobilisés de l'activité de portefeuille (T.I.A.P.)"
+    },
+    {
+      "code": "2742",
+      "pdfPage": 82,
+      "labelFr": "Titres participatifs"
+    },
+    {
+      "code": "2743",
+      "pdfPage": 82,
+      "labelFr": "Certificats d'investissement"
+    },
+    {
+      "code": "2744",
+      "pdfPage": 82,
+      "labelFr": "Parts de fonds commun de placement (F.C.P.)"
+    },
+    {
+      "code": "2745",
+      "pdfPage": 82,
+      "labelFr": "Obligations"
+    },
+    {
+      "code": "2748",
+      "pdfPage": 82,
+      "labelFr": "Autres titres immobilisés"
+    },
+    {
+      "code": "275",
+      "pdfPage": 82,
+      "labelFr": "Dépôts et cautionnements versés"
+    },
+    {
+      "code": "2751",
+      "pdfPage": 82,
+      "labelFr": "Dépôts pour loyers d'avance"
+    },
+    {
+      "code": "2752",
+      "pdfPage": 82,
+      "labelFr": "Dépôts pour l'électricité"
+    },
+    {
+      "code": "2753",
+      "pdfPage": 82,
+      "labelFr": "Dépôts pour l'eau"
+    },
+    {
+      "code": "2754",
+      "pdfPage": 82,
+      "labelFr": "Dépôts pour le gaz"
+    },
+    {
+      "code": "2755",
+      "pdfPage": 82,
+      "labelFr": "Dépôts pour le téléphone, la télécopie"
+    },
+    {
+      "code": "2758",
+      "pdfPage": 82,
+      "labelFr": "Autres dépôts et cautionnements"
+    },
+    {
+      "code": "276",
+      "pdfPage": 82,
+      "labelFr": "Intérêts courus"
+    },
+    {
+      "code": "2761",
+      "pdfPage": 83,
+      "labelFr": "Prêts et créances"
+    },
+    {
+      "code": "2762",
+      "pdfPage": 83,
+      "labelFr": "Prêts au personnel"
+    },
+    {
+      "code": "2763",
+      "pdfPage": 83,
+      "labelFr": "Créances sur l'État"
+    },
+    {
+      "code": "2764",
+      "pdfPage": 83,
+      "labelFr": "Titres immobilisés"
+    },
+    {
+      "code": "2765",
+      "pdfPage": 83,
+      "labelFr": "Dépôts et cautionnements versés"
+    },
+    {
+      "code": "2768",
+      "pdfPage": 83,
+      "labelFr": "Immobilisations financières diverses"
+    },
+    {
+      "code": "278",
+      "pdfPage": 83,
+      "labelFr": "Immobilisations financières diverses"
+    },
+    {
+      "code": "2781",
+      "pdfPage": 83,
+      "labelFr": "Créances diverses"
+    },
+    {
+      "code": "2784",
+      "pdfPage": 83,
+      "labelFr": "Banques dépôts à terme et opérations assimilées"
+    },
+    {
+      "code": "2785",
+      "pdfPage": 83,
+      "labelFr": "Or et métaux précieux"
+    },
+    {
+      "code": "2788",
+      "pdfPage": 83,
+      "labelFr": "Autres immobilisations financières"
+    },
+    {
+      "code": "28",
+      "pdfPage": 83,
+      "labelFr": "Amortissements"
+    },
+    {
+      "code": "280",
+      "pdfPage": 83,
+      "labelFr": "Amortissements d'usufruit temporaire"
+    },
+    {
+      "code": "281",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des immobilisations incorporelles"
+    },
+    {
+      "code": "2812",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des brevets, licences, concessions et droits similaires"
+    },
+    {
+      "code": "2813",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des logiciels et sites internet"
+    },
+    {
+      "code": "2814",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des marques"
+    },
+    {
+      "code": "2817",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des indemnités de transfert aux joueurs"
+    },
+    {
+      "code": "2818",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des autres droits et valeurs incorporels"
+    },
+    {
+      "code": "282",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des terrains"
+    },
+    {
+      "code": "2824",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des travaux de mise en valeur des terrains"
+    },
+    {
+      "code": "283",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des bâtiments, installations techniques et agencements"
+    },
+    {
+      "code": "2831",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol propre"
+    },
+    {
+      "code": "2832",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol d'autrui"
+    },
+    {
+      "code": "2833",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des ouvrages d'infrastructure"
+    },
+    {
+      "code": "2834",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des aménagements, agencements et installations techniques"
+    },
+    {
+      "code": "2835",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des aménagements de bureaux"
+    },
+    {
+      "code": "2838",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des autres installations et agencements"
+    },
+    {
+      "code": "284",
+      "pdfPage": 83,
+      "labelFr": "Amortissements du matériel"
+    },
+    {
+      "code": "2841",
+      "pdfPage": 83,
+      "labelFr": "Amortissements du matériel et de l'outillage industriel et commercial"
+    },
+    {
+      "code": "2842",
+      "pdfPage": 83,
+      "labelFr": "Amortissements du matériel et de l'outillage agricole"
+    },
+    {
+      "code": "2843",
+      "pdfPage": 83,
+      "labelFr": "Amortissements du matériel d'emballage récupérable et identifiable"
+    },
+    {
+      "code": "2844",
+      "pdfPage": 83,
+      "labelFr": "Amortissements du matériel et du mobilier"
+    },
+    {
+      "code": "2845",
+      "pdfPage": 83,
+      "labelFr": "Amortissements du matériel de transport"
+    },
+    {
+      "code": "2846",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des actifs biologiques"
+    },
+    {
+      "code": "2847",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des agencements et aménagements du matériel et des actifs biologiques"
+    },
+    {
+      "code": "2848",
+      "pdfPage": 83,
+      "labelFr": "Amortissements des autres matériels"
+    },
+    {
+      "code": "29",
+      "pdfPage": 83,
+      "labelFr": "Dépréciations des immobilisations"
+    },
+    {
+      "code": "290",
+      "pdfPage": 83,
+      "labelFr": "Dépréciations des immobilisations destinées à la vente provenant de dons et legs non encore reçus et d'usufruit temporaire"
+    },
+    {
+      "code": "2901",
+      "pdfPage": 83,
+      "labelFr": "Dépréciations d'usufruit temporaire"
+    },
+    {
+      "code": "2902",
+      "pdfPage": 83,
+      "labelFr": "Dépréciations des immobilisations destinées à la vente provenant de dons et legs non encore reçus"
+    },
+    {
+      "code": "291",
+      "pdfPage": 83,
+      "labelFr": "Dépréciations des immobilisations incorporelles"
+    },
+    {
+      "code": "2912",
+      "pdfPage": 83,
+      "labelFr": "Dépréciations des brevets, licences, concessions et droits similaires"
+    },
+    {
+      "code": "2913",
+      "pdfPage": 83,
+      "labelFr": "Dépréciations des logiciels et sites internet"
+    },
+    {
+      "code": "2914",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des marques"
+    },
+    {
+      "code": "2918",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des autres droits et valeurs incorporels"
+    },
+    {
+      "code": "2919",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des immobilisations incorporelles en cours"
+    },
+    {
+      "code": "292",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des terrains"
+    },
+    {
+      "code": "2921",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des terrains agricoles et forestiers"
+    },
+    {
+      "code": "2922",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des terrains nus"
+    },
+    {
+      "code": "2923",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des terrains bâtis"
+    },
+    {
+      "code": "2924",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des travaux de mise en valeur des terrains"
+    },
+    {
+      "code": "2926",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des terrains aménagés"
+    },
+    {
+      "code": "2928",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des autres terrains"
+    },
+    {
+      "code": "2929",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des aménagements de terrains en cours"
+    },
+    {
+      "code": "293",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des bâtiments, installations techniques et agencements"
+    },
+    {
+      "code": "2931",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol propre"
+    },
+    {
+      "code": "2932",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des bâtiments industriels, agricoles, administratifs, commerciaux, religieux et autres sur sol d'autrui"
+    },
+    {
+      "code": "2933",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des ouvrages d'infrastructures"
+    },
+    {
+      "code": "2934",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des aménagements, agencements et installations techniques"
+    },
+    {
+      "code": "2935",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des aménagements de bureaux"
+    },
+    {
+      "code": "2938",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des autres installations et agencements"
+    },
+    {
+      "code": "2939",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des bâtiments et installations en cours"
+    },
+    {
+      "code": "294",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations du matériel, du mobilier et de l'actif biologique"
+    },
+    {
+      "code": "2941",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations du matériel et de l'outillage industriel et commercial"
+    },
+    {
+      "code": "2942",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations du matériel et de l'outillage agricole"
+    },
+    {
+      "code": "2943",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations du matériel d'emballage récupérable et identifiable"
+    },
+    {
+      "code": "2944",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations du matériel et du mobilier"
+    },
+    {
+      "code": "2945",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations du matériel de transport"
+    },
+    {
+      "code": "2946",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des actifs biologiques"
+    },
+    {
+      "code": "2947",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des agencements et aménagements du matériel et des actifs biologiques"
+    },
+    {
+      "code": "2948",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des autres matériels"
+    },
+    {
+      "code": "2949",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations du matériel en cours"
+    },
+    {
+      "code": "295",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des avances et acomptes versés sur immobilisations"
+    },
+    {
+      "code": "2951",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des avances et acomptes versés sur immobilisations incorporelles"
+    },
+    {
+      "code": "2952",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des avances et acomptes versés sur immobilisations corporelles"
+    },
+    {
+      "code": "296",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des titres de participation"
+    },
+    {
+      "code": "2961",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des titres de participation"
+    },
+    {
+      "code": "2965",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des participations dans des organismes professionnels"
+    },
+    {
+      "code": "2966",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des parts dans des GIE"
+    },
+    {
+      "code": "2968",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des autres titres de participation"
+    },
+    {
+      "code": "297",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des autres immobilisations financières"
+    },
+    {
+      "code": "2971",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des prêts et créances"
+    },
+    {
+      "code": "2972",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des prêts au personnel"
+    },
+    {
+      "code": "2973",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des créances sur l'État"
+    },
+    {
+      "code": "2974",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des titres immobilisés"
+    },
+    {
+      "code": "2975",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des dépôts et cautionnements versés"
+    },
+    {
+      "code": "2977",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des créances rattachées à des participations et avances à des GIE"
+    },
+    {
+      "code": "2978",
+      "pdfPage": 84,
+      "labelFr": "Dépréciations des créances financières diverses"
+    },
+    {
+      "code": "31",
+      "pdfPage": 85,
+      "labelFr": "Biens liés à l’activité"
+    },
+    {
+      "code": "311",
+      "pdfPage": 85,
+      "labelFr": "Biens liés à l’activité A"
+    },
+    {
+      "code": "312",
+      "pdfPage": 85,
+      "labelFr": "Biens liés à l’activité B"
+    },
+    {
+      "code": "32",
+      "pdfPage": 85,
+      "labelFr": "Marchandises, matières premières et fournitures liées"
+    },
+    {
+      "code": "321",
+      "pdfPage": 85,
+      "labelFr": "Marchandises A"
+    },
+    {
+      "code": "322",
+      "pdfPage": 85,
+      "labelFr": "Marchandises B"
+    },
+    {
+      "code": "323",
+      "pdfPage": 85,
+      "labelFr": "Matières A"
+    },
+    {
+      "code": "324",
+      "pdfPage": 85,
+      "labelFr": "Matières B"
+    },
+    {
+      "code": "325",
+      "pdfPage": 85,
+      "labelFr": "Fournitures liées (A, B)"
+    },
+    {
+      "code": "33",
+      "pdfPage": 85,
+      "labelFr": "Autres approvisionnements"
+    },
+    {
+      "code": "331",
+      "pdfPage": 85,
+      "labelFr": "Matières consommables"
+    },
+    {
+      "code": "333",
+      "pdfPage": 85,
+      "labelFr": "Fournitures de magasin"
+    },
+    {
+      "code": "334",
+      "pdfPage": 85,
+      "labelFr": "Fournitures de bureau"
+    },
+    {
+      "code": "335",
+      "pdfPage": 85,
+      "labelFr": "Emballages"
+    },
+    {
+      "code": "3351",
+      "pdfPage": 85,
+      "labelFr": "Emballages perdus"
+    },
+    {
+      "code": "3352",
+      "pdfPage": 85,
+      "labelFr": "Emballages récupérables non identifiables"
+    },
+    {
+      "code": "3353",
+      "pdfPage": 85,
+      "labelFr": "Emballages à usage mixte"
+    },
+    {
+      "code": "3358",
+      "pdfPage": 85,
+      "labelFr": "Autres emballages"
+    },
+    {
+      "code": "338",
+      "pdfPage": 85,
+      "labelFr": "Autres matières"
+    },
+    {
+      "code": "34",
+      "pdfPage": 85,
+      "labelFr": "Dons en nature"
+    },
+    {
+      "code": "341",
+      "pdfPage": 85,
+      "labelFr": "Dons en nature non affectés"
+    },
+    {
+      "code": "345",
+      "pdfPage": 85,
+      "labelFr": "Dons en nature affectés"
+    },
+    {
+      "code": "35",
+      "pdfPage": 85,
+      "labelFr": "Produits et services en cours"
+    },
+    {
+      "code": "36",
+      "pdfPage": 85,
+      "labelFr": "Produits finis, produits intermédiaires et résiduels"
+    },
+    {
+      "code": "361",
+      "pdfPage": 85,
+      "labelFr": "Produits finis A"
+    },
+    {
+      "code": "362",
+      "pdfPage": 85,
+      "labelFr": "Produits finis B"
+    },
+    {
+      "code": "363",
+      "pdfPage": 85,
+      "labelFr": "Actifs biologiques"
+    },
+    {
+      "code": "3631",
+      "pdfPage": 85,
+      "labelFr": "Animaux"
+    },
+    {
+      "code": "3632",
+      "pdfPage": 85,
+      "labelFr": "Végétaux"
+    },
+    {
+      "code": "3638",
+      "pdfPage": 85,
+      "labelFr": "Autres stocks (activités annexes)"
+    },
+    {
+      "code": "367",
+      "pdfPage": 85,
+      "labelFr": "Produits intermédiaires et résiduels"
+    },
+    {
+      "code": "37",
+      "pdfPage": 85,
+      "labelFr": "Stocks en cours de route, en consignation, ou en dépôt"
+    },
+    {
+      "code": "371",
+      "pdfPage": 85,
+      "labelFr": "Biens liés à l’activité en cours de route"
+    },
+    {
+      "code": "372",
+      "pdfPage": 85,
+      "labelFr": "Marchandises, matières premières et fournitures liées en cours de route"
+    },
+    {
+      "code": "373",
+      "pdfPage": 85,
+      "labelFr": "Autres approvisionnements en cours de route"
+    },
+    {
+      "code": "376",
+      "pdfPage": 85,
+      "labelFr": "Produits finis en cours de route"
+    },
+    {
+      "code": "377",
+      "pdfPage": 85,
+      "labelFr": "Stocks en consignation ou en dépôt"
+    },
+    {
+      "code": "3771",
+      "pdfPage": 85,
+      "labelFr": "Stock en consignation"
+    },
+    {
+      "code": "3772",
+      "pdfPage": 85,
+      "labelFr": "Stock en dépôt"
+    },
+    {
+      "code": "378",
+      "pdfPage": 85,
+      "labelFr": "Stock provenant d’immobilisations mises hors services ou au rebut"
+    },
+    {
+      "code": "38",
+      "pdfPage": 86,
+      "labelFr": "Dons en nature HAO"
+    },
+    {
+      "code": "381",
+      "pdfPage": 86,
+      "labelFr": "non affectés"
+    },
+    {
+      "code": "385",
+      "pdfPage": 86,
+      "labelFr": "affectés"
+    },
+    {
+      "code": "39",
+      "pdfPage": 86,
+      "labelFr": "Dépréciations des stocks et des productions en cours"
+    },
+    {
+      "code": "391",
+      "pdfPage": 86,
+      "labelFr": "Dépréciations des stocks de biens liés à l’activité"
+    },
+    {
+      "code": "392",
+      "pdfPage": 86,
+      "labelFr": "Dépréciations des stocks de marchandises, matières premières et fournitures liées"
+    },
+    {
+      "code": "393",
+      "pdfPage": 86,
+      "labelFr": "Dépréciations des stocks d’autres approvisionnements"
+    },
+    {
+      "code": "396",
+      "pdfPage": 86,
+      "labelFr": "Dépréciations des stocks de produits finis, produits intermédiaires et résiduels"
+    },
+    {
+      "code": "397",
+      "pdfPage": 86,
+      "labelFr": "Dépréciations des stocks en cours de route, en consignation ou en dépôt"
+    },
+    {
+      "code": "40",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs et comptes rattachés"
+    },
+    {
+      "code": "401",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs, dettes en compte"
+    },
+    {
+      "code": "4011",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs"
+    },
+    {
+      "code": "4013",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs sous-traitants"
+    },
+    {
+      "code": "4016",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs, réserve de propriété"
+    },
+    {
+      "code": "4017",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs, retenues de garantie"
+    },
+    {
+      "code": "402",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs, effets à payer"
+    },
+    {
+      "code": "4021",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs, effets à payer"
+    },
+    {
+      "code": "4023",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs sous-traitants, effets à payer"
+    },
+    {
+      "code": "408",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs, factures non parvenues"
+    },
+    {
+      "code": "4081",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs"
+    },
+    {
+      "code": "4083",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs sous-traitants"
+    },
+    {
+      "code": "4086",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs, intérêts courus"
+    },
+    {
+      "code": "409",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs débiteurs"
+    },
+    {
+      "code": "4091",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs avances et acomptes versés"
+    },
+    {
+      "code": "4093",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs sous-traitants avances et acomptes versés"
+    },
+    {
+      "code": "4094",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs créances pour emballages et matériels à rendre"
+    },
+    {
+      "code": "4098",
+      "pdfPage": 87,
+      "labelFr": "Fournisseurs, rabais, remises, ristournes et autres avoirs à obtenir"
+    },
+    {
+      "code": "41",
+      "pdfPage": 87,
+      "labelFr": "Adhérents, clients-usagers et comptes rattachés"
+    },
+    {
+      "code": "411",
+      "pdfPage": 87,
+      "labelFr": "Adhérents"
+    },
+    {
+      "code": "412",
+      "pdfPage": 87,
+      "labelFr": "Clients-usagers"
+    },
+    {
+      "code": "413",
+      "pdfPage": 87,
+      "labelFr": "Adhérents, Clients-usagers, chèques, effets et autres valeurs impayés"
+    },
+    {
+      "code": "4131",
+      "pdfPage": 87,
+      "labelFr": "Adhérents, chèques impayés"
+    },
+    {
+      "code": "4132",
+      "pdfPage": 87,
+      "labelFr": "Clients-usagers, chèques impayés"
+    },
+    {
+      "code": "4133",
+      "pdfPage": 87,
+      "labelFr": "Adhérents, autres valeurs impayées"
+    },
+    {
+      "code": "4138",
+      "pdfPage": 87,
+      "labelFr": "Clients-usagers, autres valeurs impayées"
+    },
+    {
+      "code": "416",
+      "pdfPage": 87,
+      "labelFr": "Créances, adhérents, clients-usagers litigieuses ou douteuses"
+    },
+    {
+      "code": "4161",
+      "pdfPage": 87,
+      "labelFr": "Adhérents cotisations litigieuses ou douteuses"
+    },
+    {
+      "code": "4162",
+      "pdfPage": 87,
+      "labelFr": "Créances litigieuses ou douteuses"
+    },
+    {
+      "code": "418",
+      "pdfPage": 87,
+      "labelFr": "Adhérents, clients-usagers produits à recevoir"
+    },
+    {
+      "code": "4181",
+      "pdfPage": 87,
+      "labelFr": "Adhérents, appels de fonds à établir"
+    },
+    {
+      "code": "4182",
+      "pdfPage": 87,
+      "labelFr": "Clients-usagers, factures à établir"
+    },
+    {
+      "code": "4186",
+      "pdfPage": 88,
+      "labelFr": "Adhérents, Clients-usagers, intérêts courus"
+    },
+    {
+      "code": "419",
+      "pdfPage": 88,
+      "labelFr": "Adhérents, Clients-usagers créditeurs"
+    },
+    {
+      "code": "4191",
+      "pdfPage": 88,
+      "labelFr": "Adhérents, avances reçues"
+    },
+    {
+      "code": "4192",
+      "pdfPage": 88,
+      "labelFr": "Clients-usagers, avances et acomptes reçus"
+    },
+    {
+      "code": "4194",
+      "pdfPage": 88,
+      "labelFr": "Clients-usagers, dettes pour emballages et matériels consignés"
+    },
+    {
+      "code": "4198",
+      "pdfPage": 88,
+      "labelFr": "Clients-usagers, rabais, remises, ristournes et autres avoirs à accorder"
+    },
+    {
+      "code": "42",
+      "pdfPage": 88,
+      "labelFr": "Personnel"
+    },
+    {
+      "code": "421",
+      "pdfPage": 88,
+      "labelFr": "Personnel, avances et acomptes"
+    },
+    {
+      "code": "4211",
+      "pdfPage": 88,
+      "labelFr": "Personnel, avances"
+    },
+    {
+      "code": "4212",
+      "pdfPage": 88,
+      "labelFr": "Personnel, acomptes"
+    },
+    {
+      "code": "4213",
+      "pdfPage": 88,
+      "labelFr": "Frais avancés et fournitures au personnel"
+    },
+    {
+      "code": "422",
+      "pdfPage": 88,
+      "labelFr": "Personnel, rémunérations dues"
+    },
+    {
+      "code": "423",
+      "pdfPage": 88,
+      "labelFr": "Personnel, oppositions, saisies arrêts"
+    },
+    {
+      "code": "4231",
+      "pdfPage": 88,
+      "labelFr": "Personnel, oppositions"
+    },
+    {
+      "code": "4232",
+      "pdfPage": 88,
+      "labelFr": "Personnel, saisies arrêts"
+    },
+    {
+      "code": "4233",
+      "pdfPage": 88,
+      "labelFr": "Personnel, avis à tiers détenteur"
+    },
+    {
+      "code": "424",
+      "pdfPage": 88,
+      "labelFr": "Personnel, œuvres sociales internes"
+    },
+    {
+      "code": "4241",
+      "pdfPage": 88,
+      "labelFr": "Assistance médicale"
+    },
+    {
+      "code": "4242",
+      "pdfPage": 88,
+      "labelFr": "Allocations familiales"
+    },
+    {
+      "code": "4245",
+      "pdfPage": 88,
+      "labelFr": "Organismes sociaux rattachés à l'entité"
+    },
+    {
+      "code": "4248",
+      "pdfPage": 88,
+      "labelFr": "Autres œuvres sociales internes"
+    },
+    {
+      "code": "425",
+      "pdfPage": 88,
+      "labelFr": "Représentants du personnel"
+    },
+    {
+      "code": "4251",
+      "pdfPage": 88,
+      "labelFr": "Délégués du personnel"
+    },
+    {
+      "code": "4252",
+      "pdfPage": 88,
+      "labelFr": "Syndicats et assimilés"
+    },
+    {
+      "code": "4258",
+      "pdfPage": 88,
+      "labelFr": "Autres représentants du personnel"
+    },
+    {
+      "code": "427",
+      "pdfPage": 88,
+      "labelFr": "Personnel - dépôts"
+    },
+    {
+      "code": "428",
+      "pdfPage": 88,
+      "labelFr": "Personnel, charges à payer et produits à recevoir"
+    },
+    {
+      "code": "4281",
+      "pdfPage": 88,
+      "labelFr": "Personnel congés à payer"
+    },
+    {
+      "code": "4286",
+      "pdfPage": 88,
+      "labelFr": "Autres charges à payer"
+    },
+    {
+      "code": "4287",
+      "pdfPage": 88,
+      "labelFr": "Produits à recevoir"
+    },
+    {
+      "code": "43",
+      "pdfPage": 88,
+      "labelFr": "Organismes sociaux"
+    },
+    {
+      "code": "431",
+      "pdfPage": 88,
+      "labelFr": "Sécurité sociale"
+    },
+    {
+      "code": "4311",
+      "pdfPage": 88,
+      "labelFr": "Prestations familiales"
+    },
+    {
+      "code": "4312",
+      "pdfPage": 88,
+      "labelFr": "Accidents du travail"
+    },
+    {
+      "code": "4318",
+      "pdfPage": 88,
+      "labelFr": "Autres cotisations sociales"
+    },
+    {
+      "code": "432",
+      "pdfPage": 88,
+      "labelFr": "Caisses de retraite"
+    },
+    {
+      "code": "4321",
+      "pdfPage": 88,
+      "labelFr": "Caisse de retraite obligatoire"
+    },
+    {
+      "code": "4322",
+      "pdfPage": 88,
+      "labelFr": "Caisse de retraite complémentaire"
+    },
+    {
+      "code": "4328",
+      "pdfPage": 88,
+      "labelFr": "Autres caisses de retraites"
+    },
+    {
+      "code": "433",
+      "pdfPage": 88,
+      "labelFr": "Autres organismes sociaux"
+    },
+    {
+      "code": "4331",
+      "pdfPage": 88,
+      "labelFr": "Mutuelle de santé"
+    },
+    {
+      "code": "4332",
+      "pdfPage": 88,
+      "labelFr": "Assurance retraite"
+    },
+    {
+      "code": "4333",
+      "pdfPage": 88,
+      "labelFr": "Assurances et organismes de santé"
+    },
+    {
+      "code": "438",
+      "pdfPage": 88,
+      "labelFr": "Organismes sociaux, charges à payer et produits à recevoir"
+    },
+    {
+      "code": "4381",
+      "pdfPage": 88,
+      "labelFr": "Charges sociales sur gratifications à payer"
+    },
+    {
+      "code": "4382",
+      "pdfPage": 88,
+      "labelFr": "Charges sociales sur congés à payer"
+    },
+    {
+      "code": "4386",
+      "pdfPage": 88,
+      "labelFr": "Autres charges à payer"
+    },
+    {
+      "code": "4387",
+      "pdfPage": 88,
+      "labelFr": "Produits à recevoir"
+    },
+    {
+      "code": "44",
+      "pdfPage": 88,
+      "labelFr": "État et collectivités publiques"
+    },
+    {
+      "code": "442",
+      "pdfPage": 88,
+      "labelFr": "État, autres impôts et taxes"
+    },
+    {
+      "code": "4421",
+      "pdfPage": 88,
+      "labelFr": "Impôts et taxes d'État"
+    },
+    {
+      "code": "4422",
+      "pdfPage": 88,
+      "labelFr": "Impôts et taxes pour les collectivités publiques"
+    },
+    {
+      "code": "4423",
+      "pdfPage": 88,
+      "labelFr": "Impôts et taxes recouvrables sur des obligataires"
+    },
+    {
+      "code": "4424",
+      "pdfPage": 89,
+      "labelFr": "Impôts et taxes recouvrables sur des adhérents et autres"
+    },
+    {
+      "code": "4426",
+      "pdfPage": 89,
+      "labelFr": "Droits de douane"
+    },
+    {
+      "code": "4428",
+      "pdfPage": 89,
+      "labelFr": "Autres impôts et taxes"
+    },
+    {
+      "code": "443",
+      "pdfPage": 89,
+      "labelFr": "État, T.V.A. facturée"
+    },
+    {
+      "code": "444",
+      "pdfPage": 89,
+      "labelFr": "État, T.V.A. due ou crédit de T.V.A."
+    },
+    {
+      "code": "445",
+      "pdfPage": 89,
+      "labelFr": "État, T.V.A. récupérable"
+    },
+    {
+      "code": "446",
+      "pdfPage": 89,
+      "labelFr": "État, autres taxes sur le chiffre d'affaires"
+    },
+    {
+      "code": "447",
+      "pdfPage": 89,
+      "labelFr": "État, impôts retenus à la source"
+    },
+    {
+      "code": "4471",
+      "pdfPage": 89,
+      "labelFr": "Impôt général sur le revenu"
+    },
+    {
+      "code": "4472",
+      "pdfPage": 89,
+      "labelFr": "Impôts sur salaires"
+    },
+    {
+      "code": "4473",
+      "pdfPage": 89,
+      "labelFr": "Contribution nationale"
+    },
+    {
+      "code": "4474",
+      "pdfPage": 89,
+      "labelFr": "Contribution nationale de solidarité"
+    },
+    {
+      "code": "4478",
+      "pdfPage": 89,
+      "labelFr": "Autres impôts et contributions"
+    },
+    {
+      "code": "448",
+      "pdfPage": 89,
+      "labelFr": "État, charges à payer et produits à recevoir"
+    },
+    {
+      "code": "4486",
+      "pdfPage": 89,
+      "labelFr": "Charges à payer"
+    },
+    {
+      "code": "4487",
+      "pdfPage": 89,
+      "labelFr": "Produits à recevoir"
+    },
+    {
+      "code": "449",
+      "pdfPage": 89,
+      "labelFr": "État, créances et dettes diverses"
+    },
+    {
+      "code": "4491",
+      "pdfPage": 89,
+      "labelFr": "État, subventions à recevoir"
+    },
+    {
+      "code": "45",
+      "pdfPage": 89,
+      "labelFr": "Fondateurs, apporteurs et comptes courants"
+    },
+    {
+      "code": "451",
+      "pdfPage": 89,
+      "labelFr": "Associations et assimilés"
+    },
+    {
+      "code": "4511",
+      "pdfPage": 89,
+      "labelFr": "Apporteurs en nature"
+    },
+    {
+      "code": "4512",
+      "pdfPage": 89,
+      "labelFr": "Apporteurs en numéraire"
+    },
+    {
+      "code": "4515",
+      "pdfPage": 89,
+      "labelFr": "Adhérents, dirigeants, comptes courants"
+    },
+    {
+      "code": "452",
+      "pdfPage": 89,
+      "labelFr": "Fondations et assimilés"
+    },
+    {
+      "code": "4521",
+      "pdfPage": 89,
+      "labelFr": "Apporteurs en nature"
+    },
+    {
+      "code": "4522",
+      "pdfPage": 89,
+      "labelFr": "Apporteurs en numéraire"
+    },
+    {
+      "code": "4525",
+      "pdfPage": 89,
+      "labelFr": "Fondateurs, dirigeants, comptes courants"
+    },
+    {
+      "code": "453",
+      "pdfPage": 89,
+      "labelFr": "Ordres professionnels"
+    },
+    {
+      "code": "4531",
+      "pdfPage": 89,
+      "labelFr": "Apporteurs en nature"
+    },
+    {
+      "code": "4532",
+      "pdfPage": 89,
+      "labelFr": "Apporteurs en numéraire"
+    },
+    {
+      "code": "4535",
+      "pdfPage": 89,
+      "labelFr": "Membres, dirigeants, comptes courants"
+    },
+    {
+      "code": "454",
+      "pdfPage": 89,
+      "labelFr": "Organisations politiques"
+    },
+    {
+      "code": "4541",
+      "pdfPage": 89,
+      "labelFr": "Apporteurs en nature"
+    },
+    {
+      "code": "4542",
+      "pdfPage": 89,
+      "labelFr": "Apporteurs en numéraire"
+    },
+    {
+      "code": "4545",
+      "pdfPage": 89,
+      "labelFr": "Adhérents, dirigeants, comptes courants"
+    },
+    {
+      "code": "455",
+      "pdfPage": 89,
+      "labelFr": "Organisations syndicales"
+    },
+    {
+      "code": "4551",
+      "pdfPage": 89,
+      "labelFr": "Apporteurs en nature"
+    },
+    {
+      "code": "4552",
+      "pdfPage": 89,
+      "labelFr": "Apporteurs en numéraire"
+    },
+    {
+      "code": "4555",
+      "pdfPage": 89,
+      "labelFr": "Adhérents, dirigeants, comptes courants"
+    },
+    {
+      "code": "456",
+      "pdfPage": 89,
+      "labelFr": "Organisations religieuses, apporteurs"
+    },
+    {
+      "code": "4561",
+      "pdfPage": 89,
+      "labelFr": "Congrégations religieuses et assimilées"
+    },
+    {
+      "code": "4562",
+      "pdfPage": 89,
+      "labelFr": "Waqf et assimilés"
+    },
+    {
+      "code": "457",
+      "pdfPage": 89,
+      "labelFr": "Mécènes, bénévoles et assimilés"
+    },
+    {
+      "code": "4571",
+      "pdfPage": 89,
+      "labelFr": "Mécènes et assimilés"
+    },
+    {
+      "code": "4572",
+      "pdfPage": 89,
+      "labelFr": "Bénévoles et assimilés"
+    },
+    {
+      "code": "458",
+      "pdfPage": 89,
+      "labelFr": "Autres fondateurs et apporteurs"
+    },
+    {
+      "code": "46",
+      "pdfPage": 89,
+      "labelFr": "Bailleurs, fonds d’administration"
+    },
+    {
+      "code": "462",
+      "pdfPage": 89,
+      "labelFr": "Bailleurs – projet de développement, Fonds d’administration"
+    },
+    {
+      "code": "463",
+      "pdfPage": 89,
+      "labelFr": "État – projet de développement, Fonds d’administration"
+    },
+    {
+      "code": "464",
+      "pdfPage": 89,
+      "labelFr": "Autres tiers ou organismes de financement assimilés – projet de développement, Fonds d’administration"
+    },
+    {
+      "code": "469",
+      "pdfPage": 89,
+      "labelFr": "Fonds d’administration à recevoir"
+    },
+    {
+      "code": "4692",
+      "pdfPage": 89,
+      "labelFr": "Bailleurs - Fonds d'administration à recevoir"
+    },
+    {
+      "code": "4693",
+      "pdfPage": 89,
+      "labelFr": "État - Fonds d'administration à recevoir"
+    },
+    {
+      "code": "4694",
+      "pdfPage": 89,
+      "labelFr": "Autres tiers ou organismes de financement assimilés - Fonds d'administration à recevoir"
+    },
+    {
+      "code": "47",
+      "pdfPage": 90,
+      "labelFr": "Débiteurs et créditeurs divers"
+    },
+    {
+      "code": "471",
+      "pdfPage": 90,
+      "labelFr": "Débiteurs et créditeurs divers"
+    },
+    {
+      "code": "4711",
+      "pdfPage": 90,
+      "labelFr": "Débiteurs divers"
+    },
+    {
+      "code": "4712",
+      "pdfPage": 90,
+      "labelFr": "Créditeurs divers"
+    },
+    {
+      "code": "4713",
+      "pdfPage": 90,
+      "labelFr": "Créditeurs, dons en nature courants non consommés"
+    },
+    {
+      "code": "4717",
+      "pdfPage": 90,
+      "labelFr": "Débiteurs divers - retenues de garantie"
+    },
+    {
+      "code": "4719",
+      "pdfPage": 90,
+      "labelFr": "Bons de souscription d'actions et d'obligations"
+    },
+    {
+      "code": "472",
+      "pdfPage": 90,
+      "labelFr": "Créances et dettes sur titres de placement"
+    },
+    {
+      "code": "4721",
+      "pdfPage": 90,
+      "labelFr": "Créances sur cessions de titres de placement"
+    },
+    {
+      "code": "4726",
+      "pdfPage": 90,
+      "labelFr": "Versements restant à effectuer sur titres de placement non libérés"
+    },
+    {
+      "code": "473",
+      "pdfPage": 90,
+      "labelFr": "Organismes nationaux et internationaux - subventions à recevoir"
+    },
+    {
+      "code": "4731",
+      "pdfPage": 90,
+      "labelFr": "Subventions d’investissement à recevoir"
+    },
+    {
+      "code": "4732",
+      "pdfPage": 90,
+      "labelFr": "Subventions d’exploitation à recevoir"
+    },
+    {
+      "code": "4733",
+      "pdfPage": 90,
+      "labelFr": "Subventions d’équilibre à recevoir"
+    },
+    {
+      "code": "4738",
+      "pdfPage": 90,
+      "labelFr": "Autres subventions à recevoir"
+    },
+    {
+      "code": "4739",
+      "pdfPage": 90,
+      "labelFr": "Subventions à reverser"
+    },
+    {
+      "code": "474",
+      "pdfPage": 90,
+      "labelFr": "Comptes de répartition périodique des charges et des produits"
+    },
+    {
+      "code": "4746",
+      "pdfPage": 90,
+      "labelFr": "Compte de répartition périodique des charges"
+    },
+    {
+      "code": "4747",
+      "pdfPage": 90,
+      "labelFr": "Compte de répartition périodique des produits"
+    },
+    {
+      "code": "475",
+      "pdfPage": 90,
+      "labelFr": "Générosités financières à recevoir"
+    },
+    {
+      "code": "476",
+      "pdfPage": 90,
+      "labelFr": "Charges constatées d'avance"
+    },
+    {
+      "code": "477",
+      "pdfPage": 90,
+      "labelFr": "Produits constatés d’avance"
+    },
+    {
+      "code": "478",
+      "pdfPage": 90,
+      "labelFr": "Écarts de conversion - actif"
+    },
+    {
+      "code": "4781",
+      "pdfPage": 90,
+      "labelFr": "Diminution des créances d'exploitation et HAO"
+    },
+    {
+      "code": "47811",
+      "pdfPage": 90,
+      "labelFr": "Diminution des créances d'exploitation"
+    },
+    {
+      "code": "47818",
+      "pdfPage": 90,
+      "labelFr": "Diminution des créances HAO"
+    },
+    {
+      "code": "4782",
+      "pdfPage": 90,
+      "labelFr": "Diminution des créances financières"
+    },
+    {
+      "code": "4783",
+      "pdfPage": 90,
+      "labelFr": "Augmentation des dettes d'exploitation et HAO"
+    },
+    {
+      "code": "47831",
+      "pdfPage": 90,
+      "labelFr": "Augmentation des dettes d'exploitation"
+    },
+    {
+      "code": "47838",
+      "pdfPage": 90,
+      "labelFr": "Augmentation des dettes HAO"
+    },
+    {
+      "code": "4784",
+      "pdfPage": 90,
+      "labelFr": "Augmentation des dettes financières"
+    },
+    {
+      "code": "4786",
+      "pdfPage": 90,
+      "labelFr": "Différences d'évaluation sur instruments de trésorerie"
+    },
+    {
+      "code": "4788",
+      "pdfPage": 90,
+      "labelFr": "Différences compensées par couverture de change"
+    },
+    {
+      "code": "479",
+      "pdfPage": 90,
+      "labelFr": "Écarts de conversion - passif"
+    },
+    {
+      "code": "4791",
+      "pdfPage": 90,
+      "labelFr": "Augmentation des créances d'exploitation et HAO"
+    },
+    {
+      "code": "47911",
+      "pdfPage": 90,
+      "labelFr": "Augmentation des créances d'exploitation"
+    },
+    {
+      "code": "47918",
+      "pdfPage": 90,
+      "labelFr": "Augmentation des créances HAO"
+    },
+    {
+      "code": "4792",
+      "pdfPage": 90,
+      "labelFr": "Augmentation des créances financières"
+    },
+    {
+      "code": "4793",
+      "pdfPage": 90,
+      "labelFr": "Diminution des dettes d'exploitation et HAO"
+    },
+    {
+      "code": "47931",
+      "pdfPage": 90,
+      "labelFr": "Diminution des dettes d'exploitation"
+    },
+    {
+      "code": "47938",
+      "pdfPage": 90,
+      "labelFr": "Diminution des dettes HAO"
+    },
+    {
+      "code": "4794",
+      "pdfPage": 90,
+      "labelFr": "Diminution des dettes financières"
+    },
+    {
+      "code": "4797",
+      "pdfPage": 90,
+      "labelFr": "Différences d'évaluation sur instruments de trésorerie"
+    },
+    {
+      "code": "4798",
+      "pdfPage": 90,
+      "labelFr": "Différences compensées par couverture de change"
+    },
+    {
+      "code": "48",
+      "pdfPage": 90,
+      "labelFr": "Créances et dettes dons hors activités ordinaires (H.A.O.)"
+    },
+    {
+      "code": "481",
+      "pdfPage": 90,
+      "labelFr": "Fournisseurs d'investissements"
+    },
+    {
+      "code": "4811",
+      "pdfPage": 90,
+      "labelFr": "Fournisseurs, immobilisations incorporelles"
+    },
+    {
+      "code": "4812",
+      "pdfPage": 90,
+      "labelFr": "Fournisseurs, immobilisations corporelles"
+    },
+    {
+      "code": "4813",
+      "pdfPage": 90,
+      "labelFr": "Versements restant à effectuer sur titres de participation et titres immobilisés non libérés"
+    },
+    {
+      "code": "4816",
+      "pdfPage": 90,
+      "labelFr": "Fournisseurs, réserve de propriété - immobilisations"
+    },
+    {
+      "code": "48161",
+      "pdfPage": 90,
+      "labelFr": "Fournisseurs, réserve de propriété - immobilisations incorporelles"
+    },
+    {
+      "code": "48162",
+      "pdfPage": 90,
+      "labelFr": "Fournisseurs, réserve de propriété - immobilisations corporelles"
+    },
+    {
+      "code": "4817",
+      "pdfPage": 91,
+      "labelFr": "Fournisseurs, retenues de garantie - immobilisations"
+    },
+    {
+      "code": "48171",
+      "pdfPage": 91,
+      "labelFr": "Fournisseurs, retenues de garantie - immobilisations incorporelles"
+    },
+    {
+      "code": "48172",
+      "pdfPage": 91,
+      "labelFr": "Fournisseurs, retenues de garantie - immobilisations corporelles"
+    },
+    {
+      "code": "4818",
+      "pdfPage": 91,
+      "labelFr": "Fournisseurs, factures non parvenues - immobilisations"
+    },
+    {
+      "code": "48181",
+      "pdfPage": 91,
+      "labelFr": "Fournisseurs, factures non parvenues - immobilisations incorporelles"
+    },
+    {
+      "code": "48182",
+      "pdfPage": 91,
+      "labelFr": "Fournisseurs, factures non parvenues - immobilisations corporelles"
+    },
+    {
+      "code": "484",
+      "pdfPage": 91,
+      "labelFr": "Autres dettes hors activités ordinaires (H.A.O.)"
+    },
+    {
+      "code": "485",
+      "pdfPage": 91,
+      "labelFr": "Créances sur cessions d'immobilisations"
+    },
+    {
+      "code": "4851",
+      "pdfPage": 91,
+      "labelFr": "Créances, en compte, immobilisations incorporelles"
+    },
+    {
+      "code": "4852",
+      "pdfPage": 91,
+      "labelFr": "Créances, en compte, immobilisations corporelles"
+    },
+    {
+      "code": "4856",
+      "pdfPage": 91,
+      "labelFr": "Créances, immobilisations financières"
+    },
+    {
+      "code": "4857",
+      "pdfPage": 91,
+      "labelFr": "Créances, Retenues de garantie sur cession immobilisations"
+    },
+    {
+      "code": "4858",
+      "pdfPage": 91,
+      "labelFr": "Créances sur cession d'immobilisations, factures à établir"
+    },
+    {
+      "code": "486",
+      "pdfPage": 91,
+      "labelFr": "Dettes et créances des legs et dons d'immobilisations"
+    },
+    {
+      "code": "4861",
+      "pdfPage": 91,
+      "labelFr": "Dettes des dons et legs d'immobilisations"
+    },
+    {
+      "code": "4865",
+      "pdfPage": 91,
+      "labelFr": "Créances reçues sur dons et legs d'immobilisations"
+    },
+    {
+      "code": "488",
+      "pdfPage": 91,
+      "labelFr": "Autres créances hors activités ordinaires (H.A.O.)"
+    },
+    {
+      "code": "4881",
+      "pdfPage": 91,
+      "labelFr": "Créditeurs, dons en nature HAO non consommés"
+    },
+    {
+      "code": "49",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations et provisions pour risques à court terme (tiers)"
+    },
+    {
+      "code": "490",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des comptes fournisseurs"
+    },
+    {
+      "code": "491",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des comptes adhérents et clients-usagers"
+    },
+    {
+      "code": "4911",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des créances litigieuses"
+    },
+    {
+      "code": "4912",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des créances douteuses"
+    },
+    {
+      "code": "492",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des comptes personnel"
+    },
+    {
+      "code": "493",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des comptes organismes sociaux"
+    },
+    {
+      "code": "494",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des comptes État et Collectivités publiques"
+    },
+    {
+      "code": "497",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des comptes débiteurs divers"
+    },
+    {
+      "code": "498",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des comptes de créances H.A.O."
+    },
+    {
+      "code": "4985",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des créances sur cessions d'immobilisations"
+    },
+    {
+      "code": "4988",
+      "pdfPage": 91,
+      "labelFr": "Dépréciations des autres créances H.A.O."
+    },
+    {
+      "code": "499",
+      "pdfPage": 91,
+      "labelFr": "Provisions pour risques et charges à court terme"
+    },
+    {
+      "code": "4991",
+      "pdfPage": 91,
+      "labelFr": "Provisions pour risques sur opérations d'exploitation"
+    },
+    {
+      "code": "4998",
+      "pdfPage": 91,
+      "labelFr": "Provisions pour risques sur opérations H.A.O."
+    },
+    {
+      "code": "50",
+      "pdfPage": 92,
+      "labelFr": "Titres de placement"
+    },
+    {
+      "code": "501",
+      "pdfPage": 92,
+      "labelFr": "Titres du trésor et bons de caisse à court terme"
+    },
+    {
+      "code": "5011",
+      "pdfPage": 92,
+      "labelFr": "Titres du Trésor à court terme"
+    },
+    {
+      "code": "5012",
+      "pdfPage": 92,
+      "labelFr": "Titres d’organismes financiers"
+    },
+    {
+      "code": "5013",
+      "pdfPage": 92,
+      "labelFr": "Bons de caisse à court terme"
+    },
+    {
+      "code": "5016",
+      "pdfPage": 92,
+      "labelFr": "Frais d’acquisition des titres de trésor et bons de caisse"
+    },
+    {
+      "code": "502",
+      "pdfPage": 92,
+      "labelFr": "Actions"
+    },
+    {
+      "code": "5022",
+      "pdfPage": 92,
+      "labelFr": "Actions cotées"
+    },
+    {
+      "code": "5023",
+      "pdfPage": 92,
+      "labelFr": "Actions non cotées"
+    },
+    {
+      "code": "5025",
+      "pdfPage": 92,
+      "labelFr": "Autres actions"
+    },
+    {
+      "code": "5026",
+      "pdfPage": 92,
+      "labelFr": "Frais d’acquisition des actions"
+    },
+    {
+      "code": "503",
+      "pdfPage": 92,
+      "labelFr": "Obligations"
+    },
+    {
+      "code": "5032",
+      "pdfPage": 92,
+      "labelFr": "Obligations cotées"
+    },
+    {
+      "code": "5033",
+      "pdfPage": 92,
+      "labelFr": "Obligations non cotées"
+    },
+    {
+      "code": "5035",
+      "pdfPage": 92,
+      "labelFr": "Autres obligations"
+    },
+    {
+      "code": "5036",
+      "pdfPage": 92,
+      "labelFr": "Frais d’acquisition des obligations"
+    },
+    {
+      "code": "504",
+      "pdfPage": 92,
+      "labelFr": "Bons de souscription"
+    },
+    {
+      "code": "5042",
+      "pdfPage": 92,
+      "labelFr": "Bons de souscription d’actions"
+    },
+    {
+      "code": "5043",
+      "pdfPage": 92,
+      "labelFr": "Bons de souscription d’obligations"
+    },
+    {
+      "code": "505",
+      "pdfPage": 92,
+      "labelFr": "Titres négociables hors Région"
+    },
+    {
+      "code": "506",
+      "pdfPage": 92,
+      "labelFr": "Intérêts courus"
+    },
+    {
+      "code": "5061",
+      "pdfPage": 92,
+      "labelFr": "Titres du Trésor et bons de caisse à court terme"
+    },
+    {
+      "code": "5062",
+      "pdfPage": 92,
+      "labelFr": "Actions"
+    },
+    {
+      "code": "5063",
+      "pdfPage": 92,
+      "labelFr": "Obligations"
+    },
+    {
+      "code": "508",
+      "pdfPage": 92,
+      "labelFr": "Autres titres de placement et créances assimilées"
+    },
+    {
+      "code": "51",
+      "pdfPage": 92,
+      "labelFr": "Valeurs à encaisser"
+    },
+    {
+      "code": "513",
+      "pdfPage": 92,
+      "labelFr": "Chèques à encaisser"
+    },
+    {
+      "code": "514",
+      "pdfPage": 92,
+      "labelFr": "Chèques à l’encaissement"
+    },
+    {
+      "code": "515",
+      "pdfPage": 92,
+      "labelFr": "Cartes de crédit à encaisser"
+    },
+    {
+      "code": "518",
+      "pdfPage": 92,
+      "labelFr": "Autres valeurs à l’encaissement"
+    },
+    {
+      "code": "5185",
+      "pdfPage": 92,
+      "labelFr": "Chèques de voyage"
+    },
+    {
+      "code": "5186",
+      "pdfPage": 92,
+      "labelFr": "Coupons échus"
+    },
+    {
+      "code": "5187",
+      "pdfPage": 92,
+      "labelFr": "Intérêts échus des obligations"
+    },
+    {
+      "code": "52",
+      "pdfPage": 92,
+      "labelFr": "Banques"
+    },
+    {
+      "code": "521",
+      "pdfPage": 92,
+      "labelFr": "Banques locales"
+    },
+    {
+      "code": "5211",
+      "pdfPage": 92,
+      "labelFr": "Banques en monnaie nationale"
+    },
+    {
+      "code": "5215",
+      "pdfPage": 93,
+      "labelFr": "Banques en devises"
+    },
+    {
+      "code": "522",
+      "pdfPage": 93,
+      "labelFr": "Banques autres États Région"
+    },
+    {
+      "code": "523",
+      "pdfPage": 93,
+      "labelFr": "Banques autres États zone monétaire"
+    },
+    {
+      "code": "524",
+      "pdfPage": 93,
+      "labelFr": "Banques hors zone monétaire"
+    },
+    {
+      "code": "525",
+      "pdfPage": 93,
+      "labelFr": "Banques dépôt à terme et opérations assimilées"
+    },
+    {
+      "code": "526",
+      "pdfPage": 93,
+      "labelFr": "Banques, intérêts courus"
+    },
+    {
+      "code": "5261",
+      "pdfPage": 93,
+      "labelFr": "Banque, intérêts courus charges à payer"
+    },
+    {
+      "code": "5267",
+      "pdfPage": 93,
+      "labelFr": "Banque, intérêts courus produits à recevoir"
+    },
+    {
+      "code": "53",
+      "pdfPage": 93,
+      "labelFr": "Établissements financiers et assimilés"
+    },
+    {
+      "code": "531",
+      "pdfPage": 93,
+      "labelFr": "Banques postales"
+    },
+    {
+      "code": "532",
+      "pdfPage": 93,
+      "labelFr": "Trésor"
+    },
+    {
+      "code": "533",
+      "pdfPage": 93,
+      "labelFr": "Sociétés de gestion et d’intermédiation (S.G.I.)"
+    },
+    {
+      "code": "536",
+      "pdfPage": 93,
+      "labelFr": "Établissements financiers, intérêts courus"
+    },
+    {
+      "code": "5361",
+      "pdfPage": 93,
+      "labelFr": "Établissements financiers, intérêts courus charges à payer"
+    },
+    {
+      "code": "5367",
+      "pdfPage": 93,
+      "labelFr": "Établissements financiers, intérêts courus produits à recevoir"
+    },
+    {
+      "code": "538",
+      "pdfPage": 93,
+      "labelFr": "Autres organismes financiers"
+    },
+    {
+      "code": "55",
+      "pdfPage": 93,
+      "labelFr": "Instruments de monnaie électronique"
+    },
+    {
+      "code": "551",
+      "pdfPage": 93,
+      "labelFr": "Monnaie électronique - carte carburant"
+    },
+    {
+      "code": "552",
+      "pdfPage": 93,
+      "labelFr": "Monnaie électronique - téléphone portable"
+    },
+    {
+      "code": "553",
+      "pdfPage": 93,
+      "labelFr": "Monnaie électronique - carte péage"
+    },
+    {
+      "code": "554",
+      "pdfPage": 93,
+      "labelFr": "Porte-monnaie électronique"
+    },
+    {
+      "code": "558",
+      "pdfPage": 93,
+      "labelFr": "Autres instruments de monnaie électronique"
+    },
+    {
+      "code": "56",
+      "pdfPage": 93,
+      "labelFr": "Banques, crédits de trésorerie et d’escompte"
+    },
+    {
+      "code": "561",
+      "pdfPage": 93,
+      "labelFr": "Crédits de trésorerie"
+    },
+    {
+      "code": "565",
+      "pdfPage": 93,
+      "labelFr": "Escompte de crédits ordinaires"
+    },
+    {
+      "code": "566",
+      "pdfPage": 93,
+      "labelFr": "Banques, crédits de trésorerie, intérêts courus"
+    },
+    {
+      "code": "57",
+      "pdfPage": 93,
+      "labelFr": "Caisse"
+    },
+    {
+      "code": "571",
+      "pdfPage": 93,
+      "labelFr": "Caisse en monnaie nationale"
+    },
+    {
+      "code": "572",
+      "pdfPage": 93,
+      "labelFr": "Caisse en devises"
+    },
+    {
+      "code": "58",
+      "pdfPage": 93,
+      "labelFr": "Virements internes"
+    },
+    {
+      "code": "585",
+      "pdfPage": 93,
+      "labelFr": "Virements de fonds"
+    },
+    {
+      "code": "588",
+      "pdfPage": 93,
+      "labelFr": "Autres virements internes"
+    },
+    {
+      "code": "59",
+      "pdfPage": 93,
+      "labelFr": "Dépréciations et provisions pour risques et charges à court terme"
+    },
+    {
+      "code": "590",
+      "pdfPage": 93,
+      "labelFr": "Dépréciations des titres de placement"
+    },
+    {
+      "code": "591",
+      "pdfPage": 93,
+      "labelFr": "Dépréciations des titres et valeurs à encaisser"
+    },
+    {
+      "code": "592",
+      "pdfPage": 93,
+      "labelFr": "Dépréciations des comptes banques"
+    },
+    {
+      "code": "593",
+      "pdfPage": 93,
+      "labelFr": "Dépréciations des comptes établissements financiers et assimilés"
+    },
+    {
+      "code": "595",
+      "pdfPage": 93,
+      "labelFr": "Dépréciations des comptes d’instruments de monnaie électronique"
+    },
+    {
+      "code": "599",
+      "pdfPage": 93,
+      "labelFr": "Provisions pour risque et charges à court terme à caractère financier"
+    },
+    {
+      "code": "60",
+      "pdfPage": 94,
+      "labelFr": "Achats et variations de stocks"
+    },
+    {
+      "code": "601",
+      "pdfPage": 94,
+      "labelFr": "Achats de biens et services liés à l'activité"
+    },
+    {
+      "code": "6011",
+      "pdfPage": 94,
+      "labelFr": "Achats de biens et services liés à l'activité dans l'État partie"
+    },
+    {
+      "code": "6012",
+      "pdfPage": 94,
+      "labelFr": "Achats de biens et services liés à l'activité dans la Région"
+    },
+    {
+      "code": "6013",
+      "pdfPage": 94,
+      "labelFr": "Achats de biens et services liés à l'activité hors Région"
+    },
+    {
+      "code": "6015",
+      "pdfPage": 94,
+      "labelFr": "Frais sur achats de biens et services liés à l'activité"
+    },
+    {
+      "code": "6019",
+      "pdfPage": 94,
+      "labelFr": "Rabais, Remises et Ristournes obtenus (non ventilés)"
+    },
+    {
+      "code": "602",
+      "pdfPage": 94,
+      "labelFr": "Achats de marchandises, de matières premières et fournitures liées"
+    },
+    {
+      "code": "6021",
+      "pdfPage": 94,
+      "labelFr": "Achats de marchandises et matières premières dans l'État partie"
+    },
+    {
+      "code": "6022",
+      "pdfPage": 94,
+      "labelFr": "Achats de marchandises et matières premières dans la Région"
+    },
+    {
+      "code": "6023",
+      "pdfPage": 94,
+      "labelFr": "Achats de marchandises et matières premières hors Région"
+    },
+    {
+      "code": "6025",
+      "pdfPage": 94,
+      "labelFr": "Frais sur achats de marchandises et matières"
+    },
+    {
+      "code": "6029",
+      "pdfPage": 94,
+      "labelFr": "Rabais, Remises et Ristournes obtenus (non ventilés)"
+    },
+    {
+      "code": "603",
+      "pdfPage": 94,
+      "labelFr": "Variations de stocks de biens achetés et reçus en dons en nature à distribuer"
+    },
+    {
+      "code": "6031",
+      "pdfPage": 94,
+      "labelFr": "Variations de stocks de biens et services liés à l'activité"
+    },
+    {
+      "code": "6032",
+      "pdfPage": 94,
+      "labelFr": "Variations de stocks de marchandises"
+    },
+    {
+      "code": "6033",
+      "pdfPage": 94,
+      "labelFr": "Variations de stocks de matières premières et fournitures liées"
+    },
+    {
+      "code": "6034",
+      "pdfPage": 94,
+      "labelFr": "Variations de stocks d'autres approvisionnements"
+    },
+    {
+      "code": "6035",
+      "pdfPage": 94,
+      "labelFr": "Variations de stocks de dons en nature à distribuer"
+    },
+    {
+      "code": "604",
+      "pdfPage": 94,
+      "labelFr": "Achats stockés de matières et fournitures consommables"
+    },
+    {
+      "code": "6041",
+      "pdfPage": 94,
+      "labelFr": "Matières consommables"
+    },
+    {
+      "code": "6042",
+      "pdfPage": 94,
+      "labelFr": "Matières combustibles"
+    },
+    {
+      "code": "6043",
+      "pdfPage": 94,
+      "labelFr": "Produits d'entretien"
+    },
+    {
+      "code": "6045",
+      "pdfPage": 94,
+      "labelFr": "Frais sur achats matières et fournitures consommables"
+    },
+    {
+      "code": "6046",
+      "pdfPage": 94,
+      "labelFr": "Fournitures de magasin"
+    },
+    {
+      "code": "6047",
+      "pdfPage": 94,
+      "labelFr": "Fournitures de bureau"
+    },
+    {
+      "code": "6049",
+      "pdfPage": 94,
+      "labelFr": "Rabais, Remises et Ristournes obtenus (non ventilés)"
+    },
+    {
+      "code": "605",
+      "pdfPage": 94,
+      "labelFr": "Autres achats"
+    },
+    {
+      "code": "6051",
+      "pdfPage": 94,
+      "labelFr": "Fournitures non stockables - Eau"
+    },
+    {
+      "code": "6052",
+      "pdfPage": 94,
+      "labelFr": "Fournitures non stockables - Électricité"
+    },
+    {
+      "code": "6053",
+      "pdfPage": 94,
+      "labelFr": "Fournitures non stockables - Autres énergies"
+    },
+    {
+      "code": "6054",
+      "pdfPage": 95,
+      "labelFr": "Fournitures d'entretien non stockables"
+    },
+    {
+      "code": "6055",
+      "pdfPage": 95,
+      "labelFr": "Fournitures de bureau non stockables"
+    },
+    {
+      "code": "6056",
+      "pdfPage": 95,
+      "labelFr": "Achats de petit matériel et outillage"
+    },
+    {
+      "code": "6057",
+      "pdfPage": 95,
+      "labelFr": "Achats d'études et prestations de services"
+    },
+    {
+      "code": "6058",
+      "pdfPage": 95,
+      "labelFr": "Achats de travaux, matériels et équipements"
+    },
+    {
+      "code": "6059",
+      "pdfPage": 95,
+      "labelFr": "Rabais, Remises et Ristournes obtenus (non ventilés)"
+    },
+    {
+      "code": "606",
+      "pdfPage": 95,
+      "labelFr": "Achats autres activités"
+    },
+    {
+      "code": "6061",
+      "pdfPage": 95,
+      "labelFr": "Billetteries"
+    },
+    {
+      "code": "6062",
+      "pdfPage": 95,
+      "labelFr": "Tombola et autres jeux"
+    },
+    {
+      "code": "6063",
+      "pdfPage": 95,
+      "labelFr": "Bons d'achats"
+    },
+    {
+      "code": "6064",
+      "pdfPage": 95,
+      "labelFr": "Voyages et sorties"
+    },
+    {
+      "code": "6068",
+      "pdfPage": 95,
+      "labelFr": "Autres activités"
+    },
+    {
+      "code": "608",
+      "pdfPage": 95,
+      "labelFr": "Achats d'emballages"
+    },
+    {
+      "code": "6081",
+      "pdfPage": 95,
+      "labelFr": "Emballages perdus"
+    },
+    {
+      "code": "6082",
+      "pdfPage": 95,
+      "labelFr": "Emballages récupérables non identifiables"
+    },
+    {
+      "code": "6083",
+      "pdfPage": 95,
+      "labelFr": "Emballages à usage mixte"
+    },
+    {
+      "code": "6085",
+      "pdfPage": 95,
+      "labelFr": "Frais sur achats d'emballages"
+    },
+    {
+      "code": "6089",
+      "pdfPage": 95,
+      "labelFr": "Rabais, Remises et Ristournes obtenus (non ventilés)"
+    },
+    {
+      "code": "61",
+      "pdfPage": 95,
+      "labelFr": "Transports"
+    },
+    {
+      "code": "612",
+      "pdfPage": 95,
+      "labelFr": "Transports sur ventes"
+    },
+    {
+      "code": "613",
+      "pdfPage": 95,
+      "labelFr": "Transports pour le compte de tiers"
+    },
+    {
+      "code": "614",
+      "pdfPage": 95,
+      "labelFr": "Transports du personnel"
+    },
+    {
+      "code": "616",
+      "pdfPage": 95,
+      "labelFr": "Transports de plis"
+    },
+    {
+      "code": "618",
+      "pdfPage": 95,
+      "labelFr": "Autres frais de transport"
+    },
+    {
+      "code": "6181",
+      "pdfPage": 95,
+      "labelFr": "Voyages et déplacements"
+    },
+    {
+      "code": "6183",
+      "pdfPage": 95,
+      "labelFr": "Transports administratifs"
+    },
+    {
+      "code": "619",
+      "pdfPage": 95,
+      "labelFr": "Rabais, Remises et Ristournes Obtenus (non ventilés)"
+    },
+    {
+      "code": "62",
+      "pdfPage": 95,
+      "labelFr": "Services extérieurs"
+    },
+    {
+      "code": "621",
+      "pdfPage": 95,
+      "labelFr": "Sous-traitance générale"
+    },
+    {
+      "code": "622",
+      "pdfPage": 95,
+      "labelFr": "Locations, charges locatives"
+    },
+    {
+      "code": "6221",
+      "pdfPage": 95,
+      "labelFr": "Locations de terrains"
+    },
+    {
+      "code": "6222",
+      "pdfPage": 95,
+      "labelFr": "Locations de bâtiments"
+    },
+    {
+      "code": "6223",
+      "pdfPage": 95,
+      "labelFr": "Locations de matériels et outillages"
+    },
+    {
+      "code": "6224",
+      "pdfPage": 95,
+      "labelFr": "Malis sur emballages"
+    },
+    {
+      "code": "6225",
+      "pdfPage": 95,
+      "labelFr": "Locations d'emballages"
+    },
+    {
+      "code": "6226",
+      "pdfPage": 95,
+      "labelFr": "Fermages et loyers du foncier"
+    },
+    {
+      "code": "6228",
+      "pdfPage": 95,
+      "labelFr": "Locations et charges locatives diverses"
+    },
+    {
+      "code": "623",
+      "pdfPage": 95,
+      "labelFr": "Redevances de location-acquisition"
+    },
+    {
+      "code": "6232",
+      "pdfPage": 95,
+      "labelFr": "Crédit-bail immobilier"
+    },
+    {
+      "code": "6233",
+      "pdfPage": 95,
+      "labelFr": "Crédit-bail mobilier"
+    },
+    {
+      "code": "6234",
+      "pdfPage": 95,
+      "labelFr": "Location-vente"
+    },
+    {
+      "code": "6238",
+      "pdfPage": 95,
+      "labelFr": "Autres contrats de location-acquisition"
+    },
+    {
+      "code": "624",
+      "pdfPage": 95,
+      "labelFr": "Entretien, réparation, remise en état et maintenance"
+    },
+    {
+      "code": "6241",
+      "pdfPage": 95,
+      "labelFr": "Entretien et réparation des biens immobiliers"
+    },
+    {
+      "code": "6242",
+      "pdfPage": 95,
+      "labelFr": "Entretien et réparation des biens mobiliers"
+    },
+    {
+      "code": "6243",
+      "pdfPage": 95,
+      "labelFr": "Maintenance"
+    },
+    {
+      "code": "6244",
+      "pdfPage": 95,
+      "labelFr": "Charges de démantèlement et remise en état"
+    },
+    {
+      "code": "6248",
+      "pdfPage": 95,
+      "labelFr": "Autres entretiens et réparation"
+    },
+    {
+      "code": "625",
+      "pdfPage": 95,
+      "labelFr": "Primes d'assurance"
+    },
+    {
+      "code": "6251",
+      "pdfPage": 95,
+      "labelFr": "Assurances multirisques"
+    },
+    {
+      "code": "6252",
+      "pdfPage": 95,
+      "labelFr": "Assurances matériel de transport"
+    },
+    {
+      "code": "6253",
+      "pdfPage": 95,
+      "labelFr": "Assurances risques d'exploitation"
+    },
+    {
+      "code": "6258",
+      "pdfPage": 96,
+      "labelFr": "Autres primes d'assurances"
+    },
+    {
+      "code": "626",
+      "pdfPage": 96,
+      "labelFr": "Études, recherches et documentation"
+    },
+    {
+      "code": "6261",
+      "pdfPage": 96,
+      "labelFr": "Études et recherches"
+    },
+    {
+      "code": "6265",
+      "pdfPage": 96,
+      "labelFr": "Documentation générale"
+    },
+    {
+      "code": "6266",
+      "pdfPage": 96,
+      "labelFr": "Documentation technique"
+    },
+    {
+      "code": "627",
+      "pdfPage": 96,
+      "labelFr": "Publicité, publications, relations publiques"
+    },
+    {
+      "code": "6271",
+      "pdfPage": 96,
+      "labelFr": "Annonces, insertions"
+    },
+    {
+      "code": "6272",
+      "pdfPage": 96,
+      "labelFr": "Catalogues, imprimés publicitaires"
+    },
+    {
+      "code": "6273",
+      "pdfPage": 96,
+      "labelFr": "Congrès, universités et assimilés"
+    },
+    {
+      "code": "6274",
+      "pdfPage": 96,
+      "labelFr": "Manifestations"
+    },
+    {
+      "code": "6275",
+      "pdfPage": 96,
+      "labelFr": "Publications"
+    },
+    {
+      "code": "6277",
+      "pdfPage": 96,
+      "labelFr": "Frais de colloques, séminaires, conférences"
+    },
+    {
+      "code": "6278",
+      "pdfPage": 96,
+      "labelFr": "Autres charges de publicité et relations publiques"
+    },
+    {
+      "code": "628",
+      "pdfPage": 96,
+      "labelFr": "Frais de télécommunications"
+    },
+    {
+      "code": "6281",
+      "pdfPage": 96,
+      "labelFr": "Frais de téléphone"
+    },
+    {
+      "code": "6283",
+      "pdfPage": 96,
+      "labelFr": "Frais de télécopie"
+    },
+    {
+      "code": "6284",
+      "pdfPage": 96,
+      "labelFr": "Frais d'internet"
+    },
+    {
+      "code": "6288",
+      "pdfPage": 96,
+      "labelFr": "Autres frais de télécommunications"
+    },
+    {
+      "code": "63",
+      "pdfPage": 96,
+      "labelFr": "Autres services extérieurs"
+    },
+    {
+      "code": "631",
+      "pdfPage": 96,
+      "labelFr": "Frais bancaires"
+    },
+    {
+      "code": "6311",
+      "pdfPage": 96,
+      "labelFr": "Frais sur titres (vente, garde)"
+    },
+    {
+      "code": "6312",
+      "pdfPage": 96,
+      "labelFr": "Frais sur effets"
+    },
+    {
+      "code": "6313",
+      "pdfPage": 96,
+      "labelFr": "Location de coffres"
+    },
+    {
+      "code": "6315",
+      "pdfPage": 96,
+      "labelFr": "Commissions sur cartes de crédit"
+    },
+    {
+      "code": "6316",
+      "pdfPage": 96,
+      "labelFr": "Frais d'émission d'emprunts"
+    },
+    {
+      "code": "6317",
+      "pdfPage": 96,
+      "labelFr": "Frais sur instruments de monnaie électronique"
+    },
+    {
+      "code": "6318",
+      "pdfPage": 96,
+      "labelFr": "Autres frais bancaires"
+    },
+    {
+      "code": "632",
+      "pdfPage": 96,
+      "labelFr": "Rémunérations d'intermédiaires et de conseils"
+    },
+    {
+      "code": "6322",
+      "pdfPage": 96,
+      "labelFr": "Commissions"
+    },
+    {
+      "code": "6324",
+      "pdfPage": 96,
+      "labelFr": "Honoraires des professions réglementées"
+    },
+    {
+      "code": "6325",
+      "pdfPage": 96,
+      "labelFr": "Frais d'actes et de contentieux"
+    },
+    {
+      "code": "6327",
+      "pdfPage": 96,
+      "labelFr": "Rémunérations des autres prestataires de services"
+    },
+    {
+      "code": "6328",
+      "pdfPage": 96,
+      "labelFr": "Divers frais"
+    },
+    {
+      "code": "633",
+      "pdfPage": 96,
+      "labelFr": "Frais de formation"
+    },
+    {
+      "code": "634",
+      "pdfPage": 96,
+      "labelFr": "Redevances pour brevets, licences, logiciels, sites internet, concessions et droits et valeurs similaires"
+    },
+    {
+      "code": "6342",
+      "pdfPage": 96,
+      "labelFr": "Redevances pour brevets, licences"
+    },
+    {
+      "code": "6343",
+      "pdfPage": 96,
+      "labelFr": "Redevances pour logiciels"
+    },
+    {
+      "code": "6345",
+      "pdfPage": 96,
+      "labelFr": "Redevances pour sites internet"
+    },
+    {
+      "code": "6346",
+      "pdfPage": 96,
+      "labelFr": "Redevances pour concessions, droits et valeurs similaires"
+    },
+    {
+      "code": "6348",
+      "pdfPage": 96,
+      "labelFr": "Autres redevances"
+    },
+    {
+      "code": "635",
+      "pdfPage": 96,
+      "labelFr": "Cotisations"
+    },
+    {
+      "code": "6351",
+      "pdfPage": 96,
+      "labelFr": "Cotisations"
+    },
+    {
+      "code": "6358",
+      "pdfPage": 96,
+      "labelFr": "Concours divers"
+    },
+    {
+      "code": "636",
+      "pdfPage": 96,
+      "labelFr": "Frais de recherche de fonds"
+    },
+    {
+      "code": "637",
+      "pdfPage": 96,
+      "labelFr": "Rémunérations de personnel extérieur à l'entité"
+    },
+    {
+      "code": "6371",
+      "pdfPage": 96,
+      "labelFr": "Personnel intérimaire"
+    },
+    {
+      "code": "6372",
+      "pdfPage": 96,
+      "labelFr": "Personnel détaché ou prêté à l'entité"
+    },
+    {
+      "code": "638",
+      "pdfPage": 96,
+      "labelFr": "Autres charges externes"
+    },
+    {
+      "code": "6381",
+      "pdfPage": 96,
+      "labelFr": "Frais de recrutement du personnel"
+    },
+    {
+      "code": "6382",
+      "pdfPage": 96,
+      "labelFr": "Frais de déménagement"
+    },
+    {
+      "code": "6383",
+      "pdfPage": 96,
+      "labelFr": "Réceptions"
+    },
+    {
+      "code": "6384",
+      "pdfPage": 96,
+      "labelFr": "Missions"
+    },
+    {
+      "code": "6385",
+      "pdfPage": 97,
+      "labelFr": "Charges de copropriété"
+    },
+    {
+      "code": "6388",
+      "pdfPage": 97,
+      "labelFr": "Charges externes diverses"
+    },
+    {
+      "code": "64",
+      "pdfPage": 97,
+      "labelFr": "Impôts et taxes"
+    },
+    {
+      "code": "641",
+      "pdfPage": 97,
+      "labelFr": "Impôts et taxes directs"
+    },
+    {
+      "code": "6411",
+      "pdfPage": 97,
+      "labelFr": "Impôts fonciers et taxes annexes"
+    },
+    {
+      "code": "6412",
+      "pdfPage": 97,
+      "labelFr": "Licences et taxes annexes"
+    },
+    {
+      "code": "6413",
+      "pdfPage": 97,
+      "labelFr": "Taxes sur appointements et salaires"
+    },
+    {
+      "code": "6414",
+      "pdfPage": 97,
+      "labelFr": "Taxes d’apprentissage"
+    },
+    {
+      "code": "6415",
+      "pdfPage": 97,
+      "labelFr": "Formation professionnelle continue"
+    },
+    {
+      "code": "6416",
+      "pdfPage": 97,
+      "labelFr": "Patente ou contribution économique locale"
+    },
+    {
+      "code": "6418",
+      "pdfPage": 97,
+      "labelFr": "Autres impôts et taxes directs"
+    },
+    {
+      "code": "645",
+      "pdfPage": 97,
+      "labelFr": "Impôts et taxes indirects"
+    },
+    {
+      "code": "646",
+      "pdfPage": 97,
+      "labelFr": "Droits d’enregistrement"
+    },
+    {
+      "code": "6461",
+      "pdfPage": 97,
+      "labelFr": "Droits de mutation"
+    },
+    {
+      "code": "6462",
+      "pdfPage": 97,
+      "labelFr": "Droits de timbre"
+    },
+    {
+      "code": "6464",
+      "pdfPage": 97,
+      "labelFr": "Vignettes"
+    },
+    {
+      "code": "6468",
+      "pdfPage": 97,
+      "labelFr": "Autres droits d’enregistrement"
+    },
+    {
+      "code": "647",
+      "pdfPage": 97,
+      "labelFr": "Pénalités, amendes fiscales"
+    },
+    {
+      "code": "6471",
+      "pdfPage": 97,
+      "labelFr": "Pénalités d’assiette, impôts directs"
+    },
+    {
+      "code": "6472",
+      "pdfPage": 97,
+      "labelFr": "Pénalités d’assiette, impôts indirects"
+    },
+    {
+      "code": "6473",
+      "pdfPage": 97,
+      "labelFr": "Pénalités de recouvrement, impôts directs"
+    },
+    {
+      "code": "6474",
+      "pdfPage": 97,
+      "labelFr": "Pénalités de recouvrement, impôts indirects"
+    },
+    {
+      "code": "6478",
+      "pdfPage": 97,
+      "labelFr": "Autres pénalités et amendes fiscales"
+    },
+    {
+      "code": "648",
+      "pdfPage": 97,
+      "labelFr": "Autres impôts et taxes"
+    },
+    {
+      "code": "649",
+      "pdfPage": 97,
+      "labelFr": "Dégrèvements et annulations des impôts et taxes"
+    },
+    {
+      "code": "65",
+      "pdfPage": 97,
+      "labelFr": "Autres charges"
+    },
+    {
+      "code": "651",
+      "pdfPage": 97,
+      "labelFr": "Pertes sur créances adhérents clients, et autres débiteurs"
+    },
+    {
+      "code": "6511",
+      "pdfPage": 97,
+      "labelFr": "Clients-usagers"
+    },
+    {
+      "code": "6512",
+      "pdfPage": 97,
+      "labelFr": "Adhérents"
+    },
+    {
+      "code": "6515",
+      "pdfPage": 97,
+      "labelFr": "Autres débiteurs"
+    },
+    {
+      "code": "652",
+      "pdfPage": 97,
+      "labelFr": "Subventions accordées par l’entité"
+    },
+    {
+      "code": "654",
+      "pdfPage": 97,
+      "labelFr": "Dons en nature courants à distribuer"
+    },
+    {
+      "code": "6541",
+      "pdfPage": 97,
+      "labelFr": "Dons en nature courants à distribuer non affectés"
+    },
+    {
+      "code": "6545",
+      "pdfPage": 97,
+      "labelFr": "Dons en nature courants à distribuer affectés"
+    },
+    {
+      "code": "657",
+      "pdfPage": 97,
+      "labelFr": "Pénalités et amendes pénales"
+    },
+    {
+      "code": "658",
+      "pdfPage": 97,
+      "labelFr": "Charges diverses"
+    },
+    {
+      "code": "659",
+      "pdfPage": 97,
+      "labelFr": "Charges pour dépréciations et provisions pour risques à court terme d’exploitation"
+    },
+    {
+      "code": "6591",
+      "pdfPage": 97,
+      "labelFr": "Provisions sur risques à court terme"
+    },
+    {
+      "code": "6593",
+      "pdfPage": 97,
+      "labelFr": "Charges pour dépréciations sur stocks"
+    },
+    {
+      "code": "6594",
+      "pdfPage": 97,
+      "labelFr": "Charges pour dépréciations sur créances"
+    },
+    {
+      "code": "6598",
+      "pdfPage": 97,
+      "labelFr": "Autres charges pour dépréciations et provisions pour risques à court terme"
+    },
+    {
+      "code": "66",
+      "pdfPage": 97,
+      "labelFr": "Charges de personnel"
+    },
+    {
+      "code": "661",
+      "pdfPage": 97,
+      "labelFr": "Rémunérations directes versées au personnel national"
+    },
+    {
+      "code": "6611",
+      "pdfPage": 97,
+      "labelFr": "Appointements salaires et commissions"
+    },
+    {
+      "code": "6612",
+      "pdfPage": 97,
+      "labelFr": "Primes et gratifications"
+    },
+    {
+      "code": "6613",
+      "pdfPage": 97,
+      "labelFr": "Congés payés"
+    },
+    {
+      "code": "6614",
+      "pdfPage": 97,
+      "labelFr": "Indemnités de préavis et de licenciement"
+    },
+    {
+      "code": "6615",
+      "pdfPage": 97,
+      "labelFr": "Indemnités de maladie versées aux travailleurs"
+    },
+    {
+      "code": "6616",
+      "pdfPage": 97,
+      "labelFr": "Supplément familial"
+    },
+    {
+      "code": "6617",
+      "pdfPage": 97,
+      "labelFr": "Avantages en nature"
+    },
+    {
+      "code": "6618",
+      "pdfPage": 97,
+      "labelFr": "Autres rémunérations directes"
+    },
+    {
+      "code": "662",
+      "pdfPage": 97,
+      "labelFr": "Rémunérations directes versées au personnel non national"
+    },
+    {
+      "code": "6621",
+      "pdfPage": 97,
+      "labelFr": "Appointements salaires et commissions"
+    },
+    {
+      "code": "6622",
+      "pdfPage": 98,
+      "labelFr": "Primes et gratifications"
+    },
+    {
+      "code": "6623",
+      "pdfPage": 98,
+      "labelFr": "Congés payés"
+    },
+    {
+      "code": "6624",
+      "pdfPage": 98,
+      "labelFr": "Indemnités de préavis et de licenciement"
+    },
+    {
+      "code": "6625",
+      "pdfPage": 98,
+      "labelFr": "Indemnités de maladie versées aux travailleurs"
+    },
+    {
+      "code": "6626",
+      "pdfPage": 98,
+      "labelFr": "Supplément familial"
+    },
+    {
+      "code": "6627",
+      "pdfPage": 98,
+      "labelFr": "Avantages en nature"
+    },
+    {
+      "code": "6628",
+      "pdfPage": 98,
+      "labelFr": "Autres rémunérations directes"
+    },
+    {
+      "code": "663",
+      "pdfPage": 98,
+      "labelFr": "Indemnités forfaitaires versées au personnel"
+    },
+    {
+      "code": "6631",
+      "pdfPage": 98,
+      "labelFr": "Indemnités de logement"
+    },
+    {
+      "code": "6632",
+      "pdfPage": 98,
+      "labelFr": "Indemnités de représentation"
+    },
+    {
+      "code": "6633",
+      "pdfPage": 98,
+      "labelFr": "Indemnités d’expatriation"
+    },
+    {
+      "code": "6634",
+      "pdfPage": 98,
+      "labelFr": "Indemnités de transport"
+    },
+    {
+      "code": "6638",
+      "pdfPage": 98,
+      "labelFr": "Autres indemnités et avantages divers"
+    },
+    {
+      "code": "664",
+      "pdfPage": 98,
+      "labelFr": "Charges sociales"
+    },
+    {
+      "code": "6641",
+      "pdfPage": 98,
+      "labelFr": "Charges sociales sur rémunération du personnel national"
+    },
+    {
+      "code": "6642",
+      "pdfPage": 98,
+      "labelFr": "Charges sociales sur rémunération du personnel non national"
+    },
+    {
+      "code": "665",
+      "pdfPage": 98,
+      "labelFr": "Habillement et équipement du personnel"
+    },
+    {
+      "code": "667",
+      "pdfPage": 98,
+      "labelFr": "Rémunération transférée de personnel extérieur"
+    },
+    {
+      "code": "6671",
+      "pdfPage": 98,
+      "labelFr": "Personnel intérimaire"
+    },
+    {
+      "code": "6672",
+      "pdfPage": 98,
+      "labelFr": "Personnel détaché ou prêté à l’entité"
+    },
+    {
+      "code": "668",
+      "pdfPage": 98,
+      "labelFr": "Autres charges sociales"
+    },
+    {
+      "code": "6681",
+      "pdfPage": 98,
+      "labelFr": "Versements aux syndicats et assimilés"
+    },
+    {
+      "code": "6682",
+      "pdfPage": 98,
+      "labelFr": "Versements aux comités d’hygiène et de sécurité"
+    },
+    {
+      "code": "6683",
+      "pdfPage": 98,
+      "labelFr": "Versements et contributions aux autres œuvres sociales"
+    },
+    {
+      "code": "6684",
+      "pdfPage": 98,
+      "labelFr": "Médecine du travail et pharmacie"
+    },
+    {
+      "code": "6685",
+      "pdfPage": 98,
+      "labelFr": "Assurances et organismes de santé"
+    },
+    {
+      "code": "6686",
+      "pdfPage": 98,
+      "labelFr": "Assurances retraite et fonds de pensions"
+    },
+    {
+      "code": "6687",
+      "pdfPage": 98,
+      "labelFr": "Majorations et pénalités sociales"
+    },
+    {
+      "code": "6688",
+      "pdfPage": 98,
+      "labelFr": "Charges sociales diverses"
+    },
+    {
+      "code": "669",
+      "pdfPage": 98,
+      "labelFr": "Dégrèvements et annulations des charges sociales"
+    },
+    {
+      "code": "67",
+      "pdfPage": 98,
+      "labelFr": "Frais financiers et charges assimilées"
+    },
+    {
+      "code": "671",
+      "pdfPage": 98,
+      "labelFr": "Intérêts des emprunts"
+    },
+    {
+      "code": "6711",
+      "pdfPage": 98,
+      "labelFr": "Emprunts obligataires"
+    },
+    {
+      "code": "6712",
+      "pdfPage": 98,
+      "labelFr": "Emprunts auprès des établissements de crédit"
+    },
+    {
+      "code": "6713",
+      "pdfPage": 98,
+      "labelFr": "Primes de remboursement des obligations"
+    },
+    {
+      "code": "672",
+      "pdfPage": 98,
+      "labelFr": "Intérêts dans loyers de location-acquisition"
+    },
+    {
+      "code": "6721",
+      "pdfPage": 98,
+      "labelFr": "Intérêts dans loyers de location-acquisition/crédit-bail immobilier"
+    },
+    {
+      "code": "6722",
+      "pdfPage": 98,
+      "labelFr": "Intérêts dans loyers de location-acquisition/crédit-bail mobilier"
+    },
+    {
+      "code": "6723",
+      "pdfPage": 98,
+      "labelFr": "Intérêts dans loyers de location-acquisition/location-vente"
+    },
+    {
+      "code": "6724",
+      "pdfPage": 98,
+      "labelFr": "Intérêts dans loyers des autres locations-acquisition"
+    },
+    {
+      "code": "673",
+      "pdfPage": 98,
+      "labelFr": "Escomptes accordés"
+    },
+    {
+      "code": "674",
+      "pdfPage": 98,
+      "labelFr": "Autres intérêts"
+    },
+    {
+      "code": "6741",
+      "pdfPage": 98,
+      "labelFr": "Avances reçues et dépôts créditeurs"
+    },
+    {
+      "code": "6742",
+      "pdfPage": 98,
+      "labelFr": "Comptes courants bloqués"
+    },
+    {
+      "code": "6744",
+      "pdfPage": 98,
+      "labelFr": "Intérêts sur dettes commerciales"
+    },
+    {
+      "code": "6745",
+      "pdfPage": 98,
+      "labelFr": "Intérêts bancaires et sur opérations de financement (escompte…)"
+    },
+    {
+      "code": "6748",
+      "pdfPage": 98,
+      "labelFr": "Intérêts sur dettes diverses"
+    },
+    {
+      "code": "676",
+      "pdfPage": 98,
+      "labelFr": "Pertes de change financières"
+    },
+    {
+      "code": "677",
+      "pdfPage": 98,
+      "labelFr": "Pertes sur titres de placement"
+    },
+    {
+      "code": "6771",
+      "pdfPage": 98,
+      "labelFr": "Pertes sur cessions de titres de placement"
+    },
+    {
+      "code": "678",
+      "pdfPage": 98,
+      "labelFr": "Pertes et charges sur risques financiers"
+    },
+    {
+      "code": "6781",
+      "pdfPage": 98,
+      "labelFr": "sur rentes viagères"
+    },
+    {
+      "code": "6782",
+      "pdfPage": 98,
+      "labelFr": "sur opérations financières"
+    },
+    {
+      "code": "679",
+      "pdfPage": 99,
+      "labelFr": "Charges pour dépréciations et provisions pour risques à court terme financières"
+    },
+    {
+      "code": "6791",
+      "pdfPage": 99,
+      "labelFr": "sur risques financiers"
+    },
+    {
+      "code": "6795",
+      "pdfPage": 99,
+      "labelFr": "sur titres de placement"
+    },
+    {
+      "code": "6798",
+      "pdfPage": 99,
+      "labelFr": "Autres charges pour dépréciations et provisions pour risques à court terme financières"
+    },
+    {
+      "code": "68",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux amortissements"
+    },
+    {
+      "code": "680",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux amortissements d’usufruit temporaire"
+    },
+    {
+      "code": "681",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux amortissements d’exploitation"
+    },
+    {
+      "code": "6812",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux amortissements des immobilisations incorporelles"
+    },
+    {
+      "code": "6813",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux amortissements des immobilisations corporelles"
+    },
+    {
+      "code": "69",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux provisions et aux dépréciations"
+    },
+    {
+      "code": "691",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux provisions et aux dépréciations d’exploitation"
+    },
+    {
+      "code": "6911",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux provisions pour risques et charges"
+    },
+    {
+      "code": "6913",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux dépréciations des immobilisations incorporelles"
+    },
+    {
+      "code": "6914",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux dépréciations des immobilisations corporelles"
+    },
+    {
+      "code": "695",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux dépréciations d’immobilisations destinées à la vente provenant des dons et legs non encore reçues et d’usufruit temporaire"
+    },
+    {
+      "code": "6951",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux dépréciations d’usufruit temporaire"
+    },
+    {
+      "code": "6952",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux dépréciations d’immobilisations destinées à la vente provenant des dons et legs non encore reçus"
+    },
+    {
+      "code": "697",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux provisions et aux dépréciations financières"
+    },
+    {
+      "code": "6971",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux provisions pour risques et charges"
+    },
+    {
+      "code": "6972",
+      "pdfPage": 99,
+      "labelFr": "Dotations aux dépréciations des immobilisations financières"
+    },
+    {
+      "code": "70",
+      "pdfPage": 100,
+      "labelFr": "Revenus"
+    },
+    {
+      "code": "701",
+      "pdfPage": 100,
+      "labelFr": "Cotisations des adhérents"
+    },
+    {
+      "code": "702",
+      "pdfPage": 100,
+      "labelFr": "Quote-part de fonds d’administration transférés"
+    },
+    {
+      "code": "703",
+      "pdfPage": 100,
+      "labelFr": "Quote-part de dotation consomptible transférée"
+    },
+    {
+      "code": "704",
+      "pdfPage": 100,
+      "labelFr": "Revenus liés à la générosité"
+    },
+    {
+      "code": "7041",
+      "pdfPage": 100,
+      "labelFr": "Dons"
+    },
+    {
+      "code": "7042",
+      "pdfPage": 100,
+      "labelFr": "Legs"
+    },
+    {
+      "code": "7043",
+      "pdfPage": 100,
+      "labelFr": "Deniers du culte"
+    },
+    {
+      "code": "7044",
+      "pdfPage": 100,
+      "labelFr": "Zakat, Dîme, quête et assimilées"
+    },
+    {
+      "code": "7045",
+      "pdfPage": 100,
+      "labelFr": "Collectations"
+    },
+    {
+      "code": "7046",
+      "pdfPage": 100,
+      "labelFr": "Mécénats"
+    },
+    {
+      "code": "7047",
+      "pdfPage": 100,
+      "labelFr": "Parrainage"
+    },
+    {
+      "code": "7048",
+      "pdfPage": 100,
+      "labelFr": "Autres revenus liés à la générosité"
+    },
+    {
+      "code": "705",
+      "pdfPage": 100,
+      "labelFr": "Ventes marchandises, services et produits finis"
+    },
+    {
+      "code": "7051",
+      "pdfPage": 100,
+      "labelFr": "Ventes marchandises"
+    },
+    {
+      "code": "7052",
+      "pdfPage": 100,
+      "labelFr": "Services vendus"
+    },
+    {
+      "code": "7053",
+      "pdfPage": 100,
+      "labelFr": "Ventes de produits finis"
+    },
+    {
+      "code": "7054",
+      "pdfPage": 100,
+      "labelFr": "Ventes de produits intermédiaires"
+    },
+    {
+      "code": "7055",
+      "pdfPage": 100,
+      "labelFr": "Ventes de produits résiduels"
+    },
+    {
+      "code": "706",
+      "pdfPage": 100,
+      "labelFr": "Revenus des manifestations"
+    },
+    {
+      "code": "707",
+      "pdfPage": 100,
+      "labelFr": "Produits accessoires"
+    },
+    {
+      "code": "708",
+      "pdfPage": 100,
+      "labelFr": "Autres revenus"
+    },
+    {
+      "code": "7081",
+      "pdfPage": 100,
+      "labelFr": "Ventes de dons en nature"
+    },
+    {
+      "code": "7082",
+      "pdfPage": 100,
+      "labelFr": "Revenus d’usufruit"
+    },
+    {
+      "code": "71",
+      "pdfPage": 100,
+      "labelFr": "Subventions d’exploitation"
+    },
+    {
+      "code": "711",
+      "pdfPage": 100,
+      "labelFr": "Subventions d’exploitation versées par l’État et les collectivités publiques"
+    },
+    {
+      "code": "713",
+      "pdfPage": 100,
+      "labelFr": "Subventions d’exploitation versées par les organismes nationaux et internationaux"
+    },
+    {
+      "code": "718",
+      "pdfPage": 100,
+      "labelFr": "Autres subventions d’exploitation"
+    },
+    {
+      "code": "72",
+      "pdfPage": 100,
+      "labelFr": "Production immobilisée"
+    },
+    {
+      "code": "721",
+      "pdfPage": 100,
+      "labelFr": "Production immobilisée, immobilisations incorporelles"
+    },
+    {
+      "code": "722",
+      "pdfPage": 100,
+      "labelFr": "Production immobilisée, immobilisations corporelles"
+    },
+    {
+      "code": "724",
+      "pdfPage": 100,
+      "labelFr": "Production auto-consommée"
+    },
+    {
+      "code": "726",
+      "pdfPage": 100,
+      "labelFr": "Production immobilisée, immobilisations financières"
+    },
+    {
+      "code": "73",
+      "pdfPage": 100,
+      "labelFr": "Variations des stocks de biens produits"
+    },
+    {
+      "code": "735",
+      "pdfPage": 100,
+      "labelFr": "Variations des stocks de produits finis et services en cours"
+    },
+    {
+      "code": "736",
+      "pdfPage": 100,
+      "labelFr": "Variations des stocks de produits finis, produits intermédiaires et résiduels"
+    },
+    {
+      "code": "75",
+      "pdfPage": 101,
+      "labelFr": "Autres produits"
+    },
+    {
+      "code": "751",
+      "pdfPage": 101,
+      "labelFr": "Profits sur créances Adhérents, clients-usagers, et autres débiteurs"
+    },
+    {
+      "code": "752",
+      "pdfPage": 101,
+      "labelFr": "Contribution du fondateur"
+    },
+    {
+      "code": "754",
+      "pdfPage": 101,
+      "labelFr": "Dons en nature courants"
+    },
+    {
+      "code": "7542",
+      "pdfPage": 101,
+      "labelFr": "Dons en nature courants reçus à distribuer"
+    },
+    {
+      "code": "758",
+      "pdfPage": 101,
+      "labelFr": "Produits divers"
+    },
+    {
+      "code": "7582",
+      "pdfPage": 101,
+      "labelFr": "Indemnités d’assurances reçues"
+    },
+    {
+      "code": "7583",
+      "pdfPage": 101,
+      "labelFr": "Abandons de frais par les bénévoles"
+    },
+    {
+      "code": "7588",
+      "pdfPage": 101,
+      "labelFr": "Autres produits divers"
+    },
+    {
+      "code": "759",
+      "pdfPage": 101,
+      "labelFr": "Reprises de charges pour dépréciations et provisions pour risques à court terme d’exploitation"
+    },
+    {
+      "code": "7591",
+      "pdfPage": 101,
+      "labelFr": "Reprises provisions sur risques à court terme"
+    },
+    {
+      "code": "7593",
+      "pdfPage": 101,
+      "labelFr": "Reprises de charges pour dépréciations sur stocks"
+    },
+    {
+      "code": "7594",
+      "pdfPage": 101,
+      "labelFr": "Reprises de charges pour dépréciations sur créances"
+    },
+    {
+      "code": "7598",
+      "pdfPage": 101,
+      "labelFr": "Autres reprises de charges pour dépréciations et provisions pour risques à court terme d’exploitation"
+    },
+    {
+      "code": "77",
+      "pdfPage": 101,
+      "labelFr": "Revenus financiers et produits assimilés"
+    },
+    {
+      "code": "771",
+      "pdfPage": 101,
+      "labelFr": "Intérêts de prêts et créances diverses"
+    },
+    {
+      "code": "7712",
+      "pdfPage": 101,
+      "labelFr": "Intérêts de prêts"
+    },
+    {
+      "code": "7713",
+      "pdfPage": 101,
+      "labelFr": "Intérêts sur créances diverses"
+    },
+    {
+      "code": "772",
+      "pdfPage": 101,
+      "labelFr": "Revenus de participations et autres titres immobilisés"
+    },
+    {
+      "code": "7721",
+      "pdfPage": 101,
+      "labelFr": "Revenus des titres de participation"
+    },
+    {
+      "code": "7722",
+      "pdfPage": 101,
+      "labelFr": "Revenus autres titres immobilisés"
+    },
+    {
+      "code": "773",
+      "pdfPage": 101,
+      "labelFr": "Escomptes obtenus"
+    },
+    {
+      "code": "774",
+      "pdfPage": 101,
+      "labelFr": "Revenus de placement"
+    },
+    {
+      "code": "7745",
+      "pdfPage": 101,
+      "labelFr": "Revenus des obligations"
+    },
+    {
+      "code": "7746",
+      "pdfPage": 101,
+      "labelFr": "Revenus des titres de placement"
+    },
+    {
+      "code": "7747",
+      "pdfPage": 101,
+      "labelFr": "Revenus des dépôts à terme et opérations assimilées"
+    },
+    {
+      "code": "7748",
+      "pdfPage": 101,
+      "labelFr": "Autres revenus de placement"
+    },
+    {
+      "code": "776",
+      "pdfPage": 101,
+      "labelFr": "Gains de change financiers"
+    },
+    {
+      "code": "777",
+      "pdfPage": 101,
+      "labelFr": "Gains sur cessions de titres de placement"
+    },
+    {
+      "code": "778",
+      "pdfPage": 101,
+      "labelFr": "Gains sur risques financiers"
+    },
+    {
+      "code": "7781",
+      "pdfPage": 101,
+      "labelFr": "Gains sur rentes viagères"
+    },
+    {
+      "code": "7782",
+      "pdfPage": 101,
+      "labelFr": "Gains sur opérations financières"
+    },
+    {
+      "code": "779",
+      "pdfPage": 101,
+      "labelFr": "Reprises de charges pour dépréciations et provisions pour risques à court terme financières"
+    },
+    {
+      "code": "7791",
+      "pdfPage": 101,
+      "labelFr": "Reprises de provisions sur risques financiers"
+    },
+    {
+      "code": "7795",
+      "pdfPage": 101,
+      "labelFr": "Reprises de charges pour dépréciations sur titres de placement"
+    },
+    {
+      "code": "7798",
+      "pdfPage": 101,
+      "labelFr": "Autre reprises de charges pour dépréciations et provisions pour risques à court terme financières"
+    },
+    {
+      "code": "78",
+      "pdfPage": 101,
+      "labelFr": "Transferts de charges"
+    },
+    {
+      "code": "781",
+      "pdfPage": 101,
+      "labelFr": "Transferts de charges d’exploitation"
+    },
+    {
+      "code": "787",
+      "pdfPage": 101,
+      "labelFr": "Transferts de charges financières"
+    },
+    {
+      "code": "79",
+      "pdfPage": 101,
+      "labelFr": "Reprises de provisions, de dépréciations et autres"
+    },
+    {
+      "code": "791",
+      "pdfPage": 101,
+      "labelFr": "Reprises de provisions et dépréciations d’exploitation"
+    },
+    {
+      "code": "7911",
+      "pdfPage": 101,
+      "labelFr": "Reprises de provisions pour risques et charges"
+    },
+    {
+      "code": "7913",
+      "pdfPage": 101,
+      "labelFr": "Reprises de dépréciations des immobilisations incorporelles"
+    },
+    {
+      "code": "7914",
+      "pdfPage": 101,
+      "labelFr": "Reprises de dépréciations des immobilisations corporelles"
+    },
+    {
+      "code": "792",
+      "pdfPage": 101,
+      "labelFr": "Reprises de fonds affectés et provenant des dons et legs d’immobilisations"
+    },
+    {
+      "code": "7923",
+      "pdfPage": 101,
+      "labelFr": "Reprises de fonds affectés provenant de dons et legs d’immobilisations"
+    },
+    {
+      "code": "7925",
+      "pdfPage": 101,
+      "labelFr": "Reprises de fonds affectés à un projet spécifique"
+    },
+    {
+      "code": "7928",
+      "pdfPage": 101,
+      "labelFr": "Autres reprises de fonds affectés"
+    },
+    {
+      "code": "795",
+      "pdfPage": 102,
+      "labelFr": "Reprises des dépréciations d’immobilisations reçues destinées à la vente provenant des dons et legs et d’usufruit temporaire"
+    },
+    {
+      "code": "7951",
+      "pdfPage": 102,
+      "labelFr": "Reprises des dépréciations d’usufruit temporaire"
+    },
+    {
+      "code": "7952",
+      "pdfPage": 102,
+      "labelFr": "Reprises des dépréciations d’immobilisations reçues destinées à la vente provenant des dons et legs"
+    },
+    {
+      "code": "796",
+      "pdfPage": 102,
+      "labelFr": "Reprises des fonds reportés"
+    },
+    {
+      "code": "7961",
+      "pdfPage": 102,
+      "labelFr": "Reprises de fonds reportés provenant de la donation temporaire d’usufruit"
+    },
+    {
+      "code": "7962",
+      "pdfPage": 102,
+      "labelFr": "Reprises de fonds reportés provenant de dons et legs d’immobilisations reçues destinées à la vente"
+    },
+    {
+      "code": "7968",
+      "pdfPage": 102,
+      "labelFr": "Autres reprises de fonds reportés"
+    },
+    {
+      "code": "797",
+      "pdfPage": 102,
+      "labelFr": "Reprises de provisions et dépréciations financières"
+    },
+    {
+      "code": "7971",
+      "pdfPage": 102,
+      "labelFr": "Reprises de provisions pour risques et charges"
+    },
+    {
+      "code": "7972",
+      "pdfPage": 102,
+      "labelFr": "Reprises de dépréciations des immobilisations financières"
+    },
+    {
+      "code": "798",
+      "pdfPage": 102,
+      "labelFr": "Reprises d’amortissements"
+    },
+    {
+      "code": "799",
+      "pdfPage": 102,
+      "labelFr": "Reprises de subventions d’investissement"
+    },
+    {
+      "code": "81",
+      "pdfPage": 103,
+      "labelFr": "Valeurs comptables des cessions d’immobilisations"
+    },
+    {
+      "code": "811",
+      "pdfPage": 103,
+      "labelFr": "Valeurs comptables des cessions d’immobilisations incorporelles"
+    },
+    {
+      "code": "812",
+      "pdfPage": 103,
+      "labelFr": "Valeurs comptables des cessions d’immobilisations corporelles"
+    },
+    {
+      "code": "816",
+      "pdfPage": 103,
+      "labelFr": "Valeurs comptables des cessions d’immobilisations financières"
+    },
+    {
+      "code": "818",
+      "pdfPage": 103,
+      "labelFr": "Valeurs comptables des cessions d’immobilisations reçues destinées à la vente provenant de dons et legs"
+    },
+    {
+      "code": "82",
+      "pdfPage": 103,
+      "labelFr": "Produits des cessions d’immobilisations"
+    },
+    {
+      "code": "821",
+      "pdfPage": 103,
+      "labelFr": "Produits des cessions d’immobilisations incorporelles"
+    },
+    {
+      "code": "822",
+      "pdfPage": 103,
+      "labelFr": "Produits des cessions d’immobilisations corporelles"
+    },
+    {
+      "code": "826",
+      "pdfPage": 103,
+      "labelFr": "Produits des cessions d’immobilisations financières"
+    },
+    {
+      "code": "828",
+      "pdfPage": 103,
+      "labelFr": "Produits des cessions d’immobilisations reçues destinées à la vente provenant de dons et legs"
+    },
+    {
+      "code": "83",
+      "pdfPage": 103,
+      "labelFr": "Charges hors activités ordinaires"
+    },
+    {
+      "code": "831",
+      "pdfPage": 103,
+      "labelFr": "Charges H.A.O. constatées"
+    },
+    {
+      "code": "832",
+      "pdfPage": 103,
+      "labelFr": "Dons en nature H.A.O. à distribuer"
+    },
+    {
+      "code": "8311",
+      "pdfPage": 103,
+      "labelFr": "Dons en nature H.A.O. non affectés"
+    },
+    {
+      "code": "8315",
+      "pdfPage": 103,
+      "labelFr": "Dons en nature H.A.O. affectés"
+    },
+    {
+      "code": "834",
+      "pdfPage": 103,
+      "labelFr": "Pertes sur créances H.A.O."
+    },
+    {
+      "code": "836",
+      "pdfPage": 103,
+      "labelFr": "Abandons de créances consentis"
+    },
+    {
+      "code": "838",
+      "pdfPage": 103,
+      "labelFr": "Transferts de charges H.A.O."
+    },
+    {
+      "code": "839",
+      "pdfPage": 103,
+      "labelFr": "Charges pour dépréciations et provisions pour risques à court terme H.A.O."
+    },
+    {
+      "code": "84",
+      "pdfPage": 104,
+      "labelFr": "Revenus hors activités ordinaires"
+    },
+    {
+      "code": "841",
+      "pdfPage": 104,
+      "labelFr": "Produits H.A.O. constatés"
+    },
+    {
+      "code": "8411",
+      "pdfPage": 104,
+      "labelFr": "Dons en nature HAO vendus"
+    },
+    {
+      "code": "8412",
+      "pdfPage": 104,
+      "labelFr": "Prestations de services en nature HAO"
+    },
+    {
+      "code": "8415",
+      "pdfPage": 104,
+      "labelFr": "Dons en nature HAO à distribuer"
+    },
+    {
+      "code": "842",
+      "pdfPage": 104,
+      "labelFr": "Contributions volontaires en nature"
+    },
+    {
+      "code": "843",
+      "pdfPage": 104,
+      "labelFr": "Contributions volontaires en numéraire"
+    },
+    {
+      "code": "846",
+      "pdfPage": 104,
+      "labelFr": "Abandons de créances obtenus"
+    },
+    {
+      "code": "848",
+      "pdfPage": 104,
+      "labelFr": "Transferts de produits H.A.O."
+    },
+    {
+      "code": "849",
+      "pdfPage": 104,
+      "labelFr": "Reprises de charges pour dépréciations et provisions pour risques à court terme H.A.O."
+    },
+    {
+      "code": "85",
+      "pdfPage": 104,
+      "labelFr": "Dotations hors activités ordinaires"
+    },
+    {
+      "code": "851",
+      "pdfPage": 104,
+      "labelFr": "Dotations aux provisions réglementées"
+    },
+    {
+      "code": "852",
+      "pdfPage": 104,
+      "labelFr": "Dotations aux amortissements H.A.O."
+    },
+    {
+      "code": "853",
+      "pdfPage": 104,
+      "labelFr": "Dotations aux dépréciations H.A.O."
+    },
+    {
+      "code": "854",
+      "pdfPage": 104,
+      "labelFr": "Dotations aux provisions pour risques et charges H.A.O."
+    },
+    {
+      "code": "858",
+      "pdfPage": 104,
+      "labelFr": "Autres dotations H.A.O."
+    },
+    {
+      "code": "86",
+      "pdfPage": 104,
+      "labelFr": "Reprises d’amortissements, provisions et dépréciations HAO"
+    },
+    {
+      "code": "861",
+      "pdfPage": 104,
+      "labelFr": "Reprises de provisions réglementées"
+    },
+    {
+      "code": "862",
+      "pdfPage": 104,
+      "labelFr": "Reprises d’amortissements H.A.O."
+    },
+    {
+      "code": "863",
+      "pdfPage": 104,
+      "labelFr": "Reprises de dépréciations H.A.O."
+    },
+    {
+      "code": "864",
+      "pdfPage": 104,
+      "labelFr": "Reprises de provisions pour risques et charges H.A.O."
+    },
+    {
+      "code": "868",
+      "pdfPage": 104,
+      "labelFr": "Autres reprises H.A.O."
+    },
+    {
+      "code": "87",
+      "pdfPage": 104,
+      "labelFr": "Variations de stocks de dons en nature HAO"
+    },
+    {
+      "code": "88",
+      "pdfPage": 104,
+      "labelFr": "Subventions d’équilibre"
+    },
+    {
+      "code": "881",
+      "pdfPage": 104,
+      "labelFr": "Subventions d’équilibre, État"
+    },
+    {
+      "code": "884",
+      "pdfPage": 104,
+      "labelFr": "Subventions d’équilibre, Collectivités publiques"
+    },
+    {
+      "code": "888",
+      "pdfPage": 104,
+      "labelFr": "Autres subventions d’équilibre"
+    },
+    {
+      "code": "90",
+      "pdfPage": 105,
+      "labelFr": "Emplois des contributions volontaires en nature"
+    },
+    {
+      "code": "900",
+      "pdfPage": 105,
+      "labelFr": "Secours en nature"
+    },
+    {
+      "code": "901",
+      "pdfPage": 105,
+      "labelFr": "Mises à disposition gratuite de biens"
+    },
+    {
+      "code": "902",
+      "pdfPage": 105,
+      "labelFr": "Prestations en nature"
+    },
+    {
+      "code": "904",
+      "pdfPage": 105,
+      "labelFr": "Personnel bénévole"
+    },
+    {
+      "code": "91",
+      "pdfPage": 105,
+      "labelFr": "Contributions volontaires en nature"
+    },
+    {
+      "code": "910",
+      "pdfPage": 105,
+      "labelFr": "Dons en nature"
+    },
+    {
+      "code": "911",
+      "pdfPage": 105,
+      "labelFr": "Prestations en nature"
+    },
+    {
+      "code": "914",
+      "pdfPage": 105,
+      "labelFr": "Bénévolat"
+    },
+    {
+      "code": "92",
+      "pdfPage": 105,
+      "labelFr": "Comptes réfléchis"
+    },
+    {
+      "code": "93",
+      "pdfPage": 105,
+      "labelFr": "Comptes de reclassements"
+    },
+    {
+      "code": "94",
+      "pdfPage": 105,
+      "labelFr": "Comptes de coûts"
+    },
+    {
+      "code": "95",
+      "pdfPage": 105,
+      "labelFr": "Comptes de stocks"
+    },
+    {
+      "code": "96",
+      "pdfPage": 105,
+      "labelFr": "Comptes d’écarts sur coûts préétablis"
+    },
+    {
+      "code": "97",
+      "pdfPage": 105,
+      "labelFr": "Comptes de différences de traitement comptable"
+    },
+    {
+      "code": "98",
+      "pdfPage": 105,
+      "labelFr": "Comptes de résultats"
+    },
+    {
+      "code": "99",
+      "pdfPage": 105,
+      "labelFr": "Comptes de liaisons internes"
+    }
+  ],
+  "transcriptionRevision": 10,
+  "sourceAnomalies": [
+    {
+      "pdfPage": 103,
+      "detailPage": 292,
+      "headingCode": "832",
+      "codes": [
+        "8311",
+        "8315"
+      ],
+      "description": "The same codes appear under heading 832 in the catalogue and detailed subdivisions."
+    },
+    {
+      "pdfPage": 104,
+      "detailPage": 295,
+      "headingCode": "842",
+      "codes": [
+        "8411",
+        "8412",
+        "8415"
+      ],
+      "description": "The same codes appear under heading 842 in the catalogue and detailed subdivisions."
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { GET as readNgoPrograms, POST as writeNgoPrograms } from "@/lib/enterprise/ngo/http/programs";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
@@ -40,6 +41,7 @@ async function projectBudgetTotals(tx: Prisma.TransactionClient, where: Prisma.E
 }
 
 export async function GET(req: Request, { params }: Params) {
+  if (new URL(req.url).searchParams.get("ngoOperation") === "programs") return readNgoPrograms(req, { params });
   const startedAt = Date.now();
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -55,6 +57,8 @@ export async function GET(req: Request, { params }: Params) {
   const pageSize = Math.min(100, Math.max(5, Math.trunc(Number(url.searchParams.get("pageSize"))) || 25));
   const search = url.searchParams.get("search")?.trim() || "";
   const status = url.searchParams.get("status")?.trim() || "";
+  const projectType = url.searchParams.get("projectType")?.trim() || "";
+  const programId = url.searchParams.get("programId")?.trim() || "";
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const generalWhere = { organizationId, archivedAt: null };
@@ -62,9 +66,11 @@ export async function GET(req: Request, { params }: Params) {
     ...generalWhere,
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(status ? { status } : {}),
+    ...(projectType ? { projectType } : {}),
+    ...(programId ? { programId } : {}),
     ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } : {}),
   };
-  const filtered = Boolean(dates.from || dates.to || status || search);
+  const filtered = Boolean(dates.from || dates.to || status || search || projectType || programId);
   const result = await prisma.$transaction(async (tx) => {
     const today = new Date(`${await resolveEnterpriseBusinessDate(tx, organizationId)}T00:00:00.000Z`);
     const [rawItems, total, metrics, filteredTotals, generalMetrics, generalTotals] = await Promise.all([
@@ -73,7 +79,7 @@ export async function GET(req: Request, { params }: Params) {
         orderBy: [{ status: "asc" }, { targetEndDate: "asc" }, { updatedAt: "desc" }, { id: "asc" }],
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { _count: { select: { members: true, milestones: true, deliverables: true, risks: true, issues: true } } },
+        include: { program: { select: { id: true, reference: true, name: true } }, _count: { select: { members: true, milestones: true, deliverables: true, risks: true, issues: true } } },
       }),
       tx.enterpriseProject.count({ where }),
       projectMetrics(tx, organizationId, where, today),
@@ -114,6 +120,7 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 export async function POST(req: Request, { params }: Params) {
+  if (new URL(req.url).searchParams.get("ngoOperation") === "programs") return writeNgoPrograms(req, { params });
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();
@@ -125,12 +132,13 @@ export async function POST(req: Request, { params }: Params) {
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = enterpriseProjectCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "PROJECT_INPUT_INVALID", req);
+  if (parsed.data.programId && (session.activeContext !== "ORGANIZATION" || session.activeOrganizationId !== organizationId)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     const project = await createEnterpriseProject(organizationId, session.userId, parsed.data);
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_PROJECT_CREATED", entity: "EnterpriseProject", entityId: project.id, request: req, metadata: { organizationId } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "projects" } });
     return NextResponse.json({ ok: true, project }, { status: 201 });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "PROJECT_CREATE_FAILED");
+    return enterpriseDomainErrorResponse(error, "PROJECT_CREATE_FAILED", req);
   }
 }

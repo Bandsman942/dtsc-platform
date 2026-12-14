@@ -1,3 +1,68 @@
+## 2026-12-13 - v1.31.0 candidat - ERP ONG/ASBL (#1273)
+
+- Réconciliation avec le tableau de bord 1.30.0 et recette du circuit de revue SYCEBNL sur données de test. Les visas de recette portent sur le dossier de préparation.
+- Le SYCEBNL est recommandé par défaut dans l’assistant comptable ONG/ASBL. La grille de revue couvre les 56 clés ERP, avec export CSV des comptes candidats et des décisions à documenter.
+
+## 2026-12-13 — ONG/ASBL #1273 (rapprochements groupés)
+
+- Rapprochements fractionnés et groupés, conservation des allocations, tests PostgreSQL et attente de refus Finance après révocation. CI requise.
+
+## 2026-12-13 — SYCEBNL #1273 (génération du plan)
+
+- Export de revue complète, génération de brouillon contrôlée, validations de couverture, source, hiérarchie et correspondances; tests et documentation.
+
+## 2026-12-13 — SYCEBNL #1273 (dossier comparatif)
+
+- Dossier comparatif des associations et contrôles de préparation, suivi des décisions propriétaire, correction TS MEAL. CI requise.
+
+## 2026-12-13 — ONG/ASBL #1273 (preuve de rapprochement)
+
+- Qualification des rapprochements exacts, diagnostic FR/EN et CSV, correction du test de rapport figé via transition canonique. CI requise.
+
+## 2026-12-13 — ONG/ASBL #1273 (rapports figés)
+
+- Captures versionnées et immuables des bilans MEAL, droits et exports, correction du lint des zones, QA.
+
+## 2026-12-13 — ONG/ASBL #1273 (candidat clôture)
+
+- Contrôles de dossiers financiers en cours avant clôture; QA PostgreSQL enrichie, correctif du simulateur Sites. Nouvelle CI requise.
+
+## 2026-12-13 — ONG/ASBL #1273 (candidat zones)
+
+- Zones d'intervention multi-sites, registre versionné, portefeuille opérationnel des projets, risques, incidents, jalons, livrables, droits et QA. Recette requise.
+
+## 2026-12-13 — ONG/ASBL #1273 (candidat restitution)
+
+- Demandes et décisions indépendantes de restitution, plafonds documentaires, preuve bancaire unique et réouverture auditée, API/UI FR/EN et QA. Aucune exécution financière automatique.
+
+## 2026-12-13 — ONG/ASBL #1273 (candidat analytique)
+
+- Ventilation historique du grand livre par projet et compte proposé; intégrité de la source, rapprochement par devise, UI FR/EN et export CSV. Certification requise.
+
+## 2026-12-13 — ONG/ASBL #1273 (candidat SYCEBNL)
+
+- Validation propriétaire du choix de référentiel enregistrée; empreinte détaillée du grand livre et contrôle des anomalies par écriture. Les anciens dossiers sont à resoumettre. Publication/posting restent sous garde.
+
+## 2026-12-13 — ONG/ASBL #1273 (candidat MEAL)
+
+- Cadre de résultats, hypothèses, référence initiale calculée et figée, audit, exports agrégés et tests PostgreSQL. Certification requise.
+
+## 2026-12-13 — ONG/ASBL #1273 (candidat clôture)
+
+- Clôture financière : périmètre des lignes de facture, sous-ledgers manquants/incohérents, compteurs protégés, tests PostgreSQL et mise à jour du contrat de régression MEAL groupé. Certification requise.
+
+## 2026-12-13 — ONG/ASBL #1273 (candidat gouvernance)
+
+- Registre des organes statutaires, liens aux mandats et réunions, migration additive, contrôles tenant, archivage et tests PostgreSQL. Certification requise.
+
+## 2026-12-13 — ONG/ASBL #1273 (candidat MEAL)
+
+- Consolidation des objectifs actifs de projet/programme, résultats vérifiés, période entière, pagination, CSV, borne explicite et tests PostgreSQL ajoutés. Traçabilité API des renouvellements statutaires. Certification requise.
+
+## 2026-12-13 — ONG/ASBL #1273 (candidat)
+
+- Correction du formulaire de catégorie statutaire : sélection des libellés existants dans l'organisation, conservation de la valeur historique, nouvelle saisie explicite et tests d'isolation ajoutés. CI et recette requises.
+
 ## 2026-12-12 - v1.30.0 - Tableau de bord adaptatif (#1275)
 
 - Première composition Design 2.0 avec indicateurs métier, accès par module, filtres temporels, file de travail, agenda et disposition persistée par compte et espace. Voir [le contrat et la recette](ADAPTIVE_DASHBOARD_DESIGN_2.md).

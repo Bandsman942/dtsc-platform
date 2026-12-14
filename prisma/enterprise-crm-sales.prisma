@@ -161,6 +161,7 @@ model EnterpriseQuoteItem {
 }
 
 model EnterpriseContract {
+  ngoInKindReceipts EnterpriseNgoInKindReceipt[]
   id                    String                 @id @default(cuid())
   organizationId        String
   reference             String
@@ -195,6 +196,13 @@ model EnterpriseContract {
   opportunity           EnterpriseOpportunity? @relation(fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: SetNull)
   salesOrders           EnterpriseSalesOrder[]
   projects              EnterpriseProject[]
+  ngoFundingTranches    EnterpriseNgoFundingTranche[]
+  ngoBankCreditLinks    EnterpriseNgoBankCreditLink[]
+  ngoBankReturnLinks EnterpriseNgoBankReturnLink[]
+  ngoReturnRequests EnterpriseNgoReturnRequest[]
+  ngoProjectAllocations EnterpriseNgoProjectAllocation[]
+  ngoRestrictionType    String?
+  ngoRestrictionNote    String?
 
   @@unique([organizationId, id])
   @@unique([organizationId, reference])
@@ -325,4 +333,165 @@ model EnterpriseFulfillmentItem {
 
   @@unique([organizationId, fulfillmentId, salesOrderItemId])
   @@index([organizationId, salesOrderItemId])
+}
+
+model EnterpriseNgoFundingTranche {
+  id              String             @id @default(cuid())
+  organizationId  String
+  contractId      String
+  reference       String
+  amount          Decimal            @db.Decimal(18, 2)
+  dueDate         DateTime           @db.Date
+  conditionNote   String?
+  status          String             @default("PLANNED")
+  cancellationReason String?
+  cancelledAt     DateTime?
+  createdByUserId String
+  cancelledByUserId String?
+  idempotencyKey  String
+  revision        Int                @default(1)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  contract        EnterpriseContract @relation(fields: [organizationId, contractId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, reference])
+  @@unique([organizationId, contractId, idempotencyKey], map: "NgoFundingTranche_idempotency_key")
+  @@index([organizationId, contractId, status, dueDate], map: "NgoFundingTranche_contract_status_due_idx")
+}
+
+model EnterpriseNgoProjectAllocation {
+  id              String @id @default(cuid())
+  organizationId  String
+  contractId      String
+  projectId       String
+  amount          Decimal @db.Decimal(18, 2)
+  justification   String
+  revision        Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  contract        EnterpriseContract @relation(fields: [organizationId, contractId], references: [organizationId, id], onDelete: Restrict)
+  project         EnterpriseProject @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict)
+
+  budgetAllocations EnterpriseNgoBudgetAllocation[]
+
+  @@unique([organizationId, contractId, projectId], map: "NgoProjectAllocation_contract_project_key")
+  @@index([organizationId, projectId], map: "NgoProjectAllocation_project_idx")
+}
+
+model EnterpriseNgoBudgetAllocation {
+  id                String @id @default(cuid())
+  organizationId    String
+  contractId        String
+  projectId         String
+  budgetLineId      String
+  amount            Decimal @db.Decimal(18, 2)
+  justification     String
+  revision          Int @default(1)
+  createdByUserId   String
+  updatedByUserId   String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  projectAllocation EnterpriseNgoProjectAllocation @relation(fields: [organizationId, contractId, projectId], references: [organizationId, contractId, projectId], onDelete: Restrict, map: "NgoBudgetAlloc_parent_fkey")
+  budgetLine        EnterpriseBudgetLine @relation(fields: [organizationId, budgetLineId], references: [organizationId, id], onDelete: Restrict, map: "NgoBudgetAlloc_line_fkey")
+
+  expenseAttributions EnterpriseNgoExpenseAttribution[]
+  @@unique([organizationId, contractId, projectId, budgetLineId], map: "NgoBudgetAlloc_scope_key")
+  @@index([organizationId, budgetLineId], map: "NgoBudgetAlloc_line_idx")
+}
+
+model EnterpriseNgoBankCreditLink {
+  id String @id @default(cuid())
+  organizationId String
+  contractId String?
+  membershipDueId String?
+  bankStatementLineId String
+  status String @default("LINKED")
+  revision Int @default(1)
+  justification String
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  contract EnterpriseContract? @relation(fields:[organizationId,contractId],references:[organizationId,id],onDelete:Restrict,map:"NgoCredit_contract_fkey")
+  membershipDue EnterpriseNgoMembershipDue? @relation(fields:[organizationId,membershipDueId],references:[organizationId,id],onDelete:Restrict,map:"NgoCredit_due_fkey")
+  bankLine EnterpriseBankStatementLine @relation(fields:[organizationId,bankStatementLineId],references:[organizationId,id],onDelete:Restrict,map:"NgoCredit_bank_line_fkey")
+  @@unique([organizationId,bankStatementLineId],map:"NgoCredit_bank_line_key")
+  @@index([organizationId,contractId,status],map:"NgoCredit_contract_idx")
+  @@index([organizationId,membershipDueId,status],map:"NgoCredit_due_idx")
+}
+
+model EnterpriseNgoExpenseAttribution {
+  id String @id @default(cuid())
+  organizationId String
+  contractId String
+  projectId String
+  budgetLineId String
+  expenseId String
+  amount Decimal @db.Decimal(18,2)
+  sourceAmount Decimal @db.Decimal(18,2)
+  currencyCode String
+  status String @default("LINKED")
+  justification String
+  revision Int @default(1)
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  allocation EnterpriseNgoBudgetAllocation @relation(fields:[organizationId,contractId,projectId,budgetLineId],references:[organizationId,contractId,projectId,budgetLineId],onDelete:Restrict,map:"NgoExpenseAttr_alloc_fkey")
+  expense EnterpriseExpense @relation(fields:[organizationId,expenseId],references:[organizationId,id],onDelete:Restrict,map:"NgoExpenseAttr_expense_fkey")
+  @@unique([organizationId,expenseId,contractId],map:"NgoExpenseAttr_expense_contract_key")
+  @@index([organizationId,contractId,projectId,budgetLineId,status],map:"NgoExpenseAttr_scope_idx")
+}
+
+model EnterpriseNgoBankReturnLink {
+  id String @id @default(cuid())
+  organizationId String
+  contractId String
+  bankStatementLineId String
+  status String @default("LINKED")
+  revision Int @default(1)
+  justification String
+  createdByUserId String
+  updatedByUserId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  contract EnterpriseContract @relation(fields:[organizationId,contractId],references:[organizationId,id],onDelete:Restrict,map:"NgoReturn_contract_fkey")
+  bankLine EnterpriseBankStatementLine @relation(fields:[organizationId,bankStatementLineId],references:[organizationId,id],onDelete:Restrict,map:"NgoReturn_bank_line_fkey")
+  returnRequest EnterpriseNgoReturnRequest?
+  @@unique([organizationId,contractId,id],map:"NgoReturn_contract_id_key")
+  @@unique([organizationId,bankStatementLineId],map:"NgoReturn_bank_line_key")
+  @@index([organizationId,contractId,status],map:"NgoReturn_contract_idx")
+}
+
+// Documentary return authorization, never a payment instruction.
+model EnterpriseNgoReturnRequest {
+  id String @id @default(cuid())
+  organizationId String
+  contractId String
+  reference String
+  idempotencyKey String
+  amount Decimal @db.Decimal(20,6)
+  currencyCode String
+  status String @default("PENDING")
+  revision Int @default(1)
+  justification String
+  requestedByUserId String
+  approvedByUserId String?
+  approvedAt DateTime?
+  lastDecisionByUserId String?
+  lastDecisionReason String?
+  lastDecisionAt DateTime?
+  bankReturnLinkId String?
+  evidenceFingerprint String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  contract EnterpriseContract @relation(fields:[organizationId,contractId],references:[organizationId,id],onDelete:Restrict,map:"NgoReturnRequest_contract_fkey")
+  bankReturnLink EnterpriseNgoBankReturnLink? @relation(fields:[organizationId,contractId,bankReturnLinkId],references:[organizationId,contractId,id],onDelete:Restrict,map:"NgoReturnRequest_evidence_fkey")
+  @@unique([organizationId,reference],map:"NgoReturnRequest_reference_key")
+  @@unique([organizationId,contractId,idempotencyKey],map:"NgoReturnRequest_idempotency_key")
+  @@unique([organizationId,contractId,bankReturnLinkId],map:"NgoReturnRequest_evidence_key")
+  @@index([organizationId,contractId,status,createdAt],map:"NgoReturnRequest_contract_idx")
 }
