@@ -1,4 +1,4 @@
-> **#1274 - v1.31.0 candidat** : tableau de bord 1.30.0 conservé, vérification de la provenance du PDF SYCEBNL et recette authentifiée du circuit de préparation et de visa. Voir [le dossier de qualification](SYCEBNL_CERTIFICATION_DOSSIER.md).
+> **#1274 - v1.31.0 candidat** : tableau de bord 1.30.0 conservé, vérification de la provenance du PDF SYCEBNL et recette authentifiée du circuit de préparation et de visa. Pour le secteur ONG/ASBL, `accounting-setup` renvoie aussi la recommandation SYCEBNL et les modèles publiés admissibles. La recommandation est affichée même lorsque le sélecteur d’adoption est vide. Voir [le dossier de qualification](SYCEBNL_CERTIFICATION_DOSSIER.md).
 
 > **#1273** : contrôle des chaînes de rapprochement bancaire fractionnées/groupées et correction de synchronisation du test de révocation Finance. Voir dossier convergence.
 

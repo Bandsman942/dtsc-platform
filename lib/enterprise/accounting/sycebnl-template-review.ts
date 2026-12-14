@@ -30,7 +30,12 @@ export function prepareSycebnlTemplateReview(){
   preparedBy:"",reviewedBy:"",reviewedAt:"",reviewEvidence:"",
   accounts:listSycebnlReferenceAccounts().map(row=>{const proposal=proposedByCode.get(row.code);return {code:row.code,sourceLabelFr:row.labelFr,sourcePage:row.pdfPage,sourceHierarchyStatus:row.hierarchyStatus,decision:"PENDING",reviewEvidence:"",
     classification:null,proposal:proposal?{nameEn:proposal.labelEn,accountType:proposal.type,accountSubtype:proposal.subtype??null,normalBalance:proposal.normalBalance}:null,parentCandidate:row.parentCode,hasCandidateChildren:row.hasCandidateChildren};}),
-  mappings:SEMANTIC_ACCOUNT_REGISTRY.map(def=>({key:def.key,required:def.requiredForPosting,decision:"PENDING",accountCode:null,reviewEvidence:"",contextPolicy:"",proposal:summary.core.find(row=>row.key===def.key)?.code??null,alternatives:summary.pendingPolicies.find(row=>row.key===def.key)?.codes??[]})),
+  mappings:SEMANTIC_ACCOUNT_REGISTRY.map(def=>{
+   const policy=summary.pendingPolicies.find(row=>row.key===def.key);
+   return {key:def.key,required:def.requiredForPosting,decision:"PENDING",accountCode:null,reviewEvidence:"",contextPolicy:"",
+    proposal:summary.core.find(row=>row.key===def.key)?.code??null,alternatives:policy?.codes??[],
+    reviewNotes:policy?{fr:policy.fr,en:policy.en}:null};
+  }),
   events:POSTING_EVENTS.map(event=>({event,decision:"PENDING",reviewEvidence:"",testEvidence:""})),statements:[],
   instructions:{fr:"Compléter chaque décision avec une justification et une preuve. Les propositions sont non approuvées. Les classes 1–8 doivent être classées dans le plan; la classe 9 doit être traitée séparément. Les corrections de transcription nécessitent une nouvelle révision du référentiel. Ce fichier n'est pas un plan importable.",en:"Complete each decision with rationale and evidence. Proposals are unapproved. Classes 1–8 require chart classification; class 9 must be handled separately. Transcription corrections require a new reference revision. This file is not an importable chart."},
   postable:false,publicationAllowed:false};

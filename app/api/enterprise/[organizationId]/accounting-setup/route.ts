@@ -16,7 +16,7 @@ import {
   previewChartTemplateAdoption,
 } from "@/lib/enterprise/accounting/chart-lifecycle-service";
 import { adoptDraftChartTemplate } from "@/lib/enterprise/accounting/chart-template-application-service";
-import { chartTemplateReference, DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE, listAccountingFrameworks, listSectorChartTemplates, getSectorAccountingGuidance } from "@/lib/enterprise/accounting/chart-template-registry";
+import { chartTemplateReference, getSectorDefaultChartTemplateReference, listAccountingFrameworks, listSectorChartTemplates, getSectorAccountingGuidance } from "@/lib/enterprise/accounting/chart-template-registry";
 import { applyRecommendedJournals } from "@/lib/enterprise/accounting/journal-template-registry";
 import { COUNTRY_ACCOUNTING_OVERLAYS } from "@/lib/enterprise/accounting/country-accounting-overlays";
 import { accountingTemplateProductionReadiness, applySafeChartTemplateUpgrade, previewChartTemplateUpgrade, previewSyscohadaMerchandisePolicy } from "@/lib/enterprise/accounting/chart-version-migration-service";
@@ -98,7 +98,7 @@ export async function GET(req: Request, { params }: Params) {
     ]);
     const selectedChartId = chartId || charts.find((chart) => chart.status === "ACTIVE")?.id || charts[0]?.id || null;
     const availableTemplates=listSectorChartTemplates(organization?.sectorCode);
-    const defaultReference=availableTemplates.some(template=>chartTemplateReference(template)===DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE)?DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE:null;
+    const defaultReference = getSectorDefaultChartTemplateReference(organization?.sectorCode);
     const [readiness, organizationDiff, adoptionPreview, upgradePreview] = await Promise.all([
       selectedChartId ? getAccountingChartReadiness(organizationId, selectedChartId) : null,
       selectedChartId && charts.find((chart) => chart.id === selectedChartId)?.templateCode ? diffOrganizationChartAgainstTemplate(organizationId, selectedChartId) : null,

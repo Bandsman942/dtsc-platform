@@ -1,6 +1,7 @@
 ## 2026-12-13 - v1.31.0 candidat - ERP ONG/ASBL (#1273)
 
 - Réconciliation avec le tableau de bord 1.30.0 et recette du circuit de revue SYCEBNL sur données de test. Les visas de recette portent sur le dossier de préparation.
+- Le SYCEBNL est recommandé par défaut dans l’assistant comptable ONG/ASBL. La grille de revue couvre les 56 clés ERP, avec export CSV des comptes candidats et des décisions à documenter.
 
 ## 2026-12-13 — ONG/ASBL #1273 (rapprochements groupés)
 

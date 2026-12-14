@@ -111,7 +111,18 @@ export function isAccountingTemplateAllowedForSector(sectorCode:string|null|unde
 export function listSectorChartTemplates(sectorCode:string|null|undefined) {
   return listChartTemplates({status:"PUBLISHED"}).filter(template=>isAccountingTemplateAllowedForSector(sectorCode,template));
 }
-// Framework identification is not a certified chart, adoption or posting rule.
+export function getSectorDefaultChartTemplateReference(sectorCode: string | null | undefined) {
+  const templates = listSectorChartTemplates(sectorCode);
+  if (sectorCode === "NGO_ASBL") {
+    const template = [...templates].sort((left, right) => compareVersions(right.version, left.version))[0];
+    return template ? chartTemplateReference(template) : null;
+  }
+  return templates.some(template => chartTemplateReference(template) === DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE)
+    ? DEFAULT_ACCOUNTING_TEMPLATE_REFERENCE
+    : null;
+}
+
+// The sector recommendation can be shown before a template becomes available.
 export function getSectorAccountingGuidance(sectorCode: string | null | undefined) {
   if (sectorCode !== "NGO_ASBL") return null;
   const framework = getAccountingFramework("OHADA_SYCEBNL");
@@ -119,8 +130,10 @@ export function getSectorAccountingGuidance(sectorCode: string | null | undefine
     frameworkCode: "OHADA_SYCEBNL",
     status: "FRAMEWORK_REGISTERED_TEMPLATE_PENDING" as const,
     sourceUri: framework?.source.uri || null,
-    messageFr: "Pour les entités à but non lucratif relevant du champ OHADA, le référentiel spécifique SYCEBNL doit être examiné selon leur situation. Son plan de comptes et ses états réglementaires DTSC ne sont pas encore certifiés. Les modèles actuellement disponibles ne constituent pas une certification SYCEBNL. Aucun plan existant n'est modifié automatiquement.",
-    messageEn: "For nonprofit entities within OHADA scope, assess the applicable SYCEBNL framework. Its DTSC chart and statutory statements are not yet certified. Available templates do not constitute SYCEBNL certification. Existing charts are not changed automatically.",
+    titleFr: "SYCEBNL — référentiel recommandé par défaut",
+    titleEn: "SYCEBNL — recommended by default",
+    messageFr: "Le SYCEBNL est le référentiel proposé par DTSC pour les ONG et ASBL qui relèvent de son champ d’application dans l’espace OHADA. Le modèle de plan comptable et les états réglementaires sont en cours de qualification.",
+    messageEn: "DTSC recommends SYCEBNL for NGOs and nonprofit organizations within its scope in OHADA member states. The chart template and statutory statements are undergoing validation.",
   };
 }
 

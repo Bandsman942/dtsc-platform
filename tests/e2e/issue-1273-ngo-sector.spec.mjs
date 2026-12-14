@@ -209,6 +209,11 @@ test("ONG #1273 program, accounting review and cross-sector mobile access", asyn
     expect(configuration.frameworks.map(framework => framework.code)).toContain("OHADA_SYCEBNL");
     expect(configuration.templates).toEqual([]);
     expect(configuration.defaultTemplateReference).toBeNull();
+    expect(configuration.sectorAccountingGuidance).toMatchObject({
+      frameworkCode: "OHADA_SYCEBNL",
+      titleFr: "SYCEBNL — référentiel recommandé par défaut",
+      titleEn: "SYCEBNL — recommended by default",
+    });
 
     const headers = { origin: baseUrl, referer: baseUrl + workspacePath };
     for (const templateReference of ["OHADA_SYCEBNL@0.1.0", "OHADA_SYSCOHADA@0.1.0"]) {
