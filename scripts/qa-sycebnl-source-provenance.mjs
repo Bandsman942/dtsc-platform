@@ -37,6 +37,27 @@ if(manifest.referenceIndex){
  assert.equal(index.rows.find(row=>row.code==="5033").labelFr,"Obligations non cotées");
  assert.ok(index.sourceAnomalies.some(row=>row.pdfPage===104&&row.codes.includes("8415")));
 }
+if(manifest.legalUseEvidence){
+ const legal=manifest.legalUseEvidence;
+ assert.equal(legal.status,"STATUTORY_BASIS_DOCUMENTED");
+ assert.equal(legal.jurisdiction,"CD");
+ assert.equal(legal.assetScope,"OFFICIAL_UNIFORM_ACT_AND_NORMATIVE_ANNEX");
+ assert.equal(legal.sourceSha256,manifest.sourceFile.sha256);
+ assert.ok(legal.authorityReferences.some(entry=>entry.provision==="Article 7"&&new URL(entry.url).hostname==="www.wipo.int"));
+ assert.ok(legal.authorityReferences.some(entry=>entry.provision==="Article 10"&&new URL(entry.url).hostname==="www.ohada.org"));
+}
+if(manifest.referenceIndex?.comparisonFinding?.status==="RECONCILIATION_REQUIRED"){
+ const finding=manifest.referenceIndex.comparisonFinding;
+ const index=JSON.parse(fs.readFileSync(manifest.referenceIndex.path,"utf8"));
+ const rows=new Map(index.rows.map(row=>[row.code,row]));
+ assert.equal(finding.workingTotal,rows.size);
+ assert.ok(finding.comparedClasses.length>0);
+ for(const comparison of finding.comparedClasses){
+  for(const row of comparison.workingOnly)assert.equal(rows.get(row.code)?.pdfPage,row.pdfPage);
+  for(const code of comparison.otherSourceOnly)assert.equal(rows.has(code),false);
+ }
+ assert.equal(manifest.publicationAllowed,false);
+}
 if(manifest.verificationStatus==="DATASET_VERIFIED"){
  evidence(manifest.dataset);
  assert.equal(manifest.dataset.sourceSha256,manifest.sourceFile.sha256);

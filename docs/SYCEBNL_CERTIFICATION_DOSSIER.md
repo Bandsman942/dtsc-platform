@@ -135,3 +135,39 @@ L’assistant comptable recommande le SYCEBNL à toutes les organisations du sec
 Les 56 clés du registre comptable ERP ont désormais une ligne de revue. 39 incluent un compte candidat et 17 explicitent une décision à prendre selon l’opération. Six clés obligatoires restent dans ce dernier groupe, dont les comptes transitoires et les écarts de caisse. Le CSV des correspondances reprend toutes les clés, les pages du Journal officiel et les motifs bilingues. Le dossier JSON reprend les mêmes pistes avec les champs de décision et de preuve à renseigner.
 
 Les critères de publication restent ceux du manifeste. La transcription, la qualification des comptes et des règles d’écriture, ainsi que les droits d’usage du référentiel et la revue comptable, doivent être documentés avant la mise à disposition d’un modèle adoptable. La validation « E2E final bon » est consignée pour le candidat `e6340df`. La nouvelle version nécessite une exécution distincte des contrôles de livraison.
+
+## Qualification du 14 décembre 2026
+
+Le propriétaire a confirmé une relecture par un comptable et demandé la qualification de la version à publier. Le référentiel source retenu est l’Acte uniforme du 22 décembre 2022 et son annexe normative, publiés le 22 février 2023 et applicables depuis le 1er janvier 2024. La référence documentaire `OHADA_SYCEBNL_REFERENCE@0.1.0`, révision 9, est liée au SHA-256 `ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a`. `OHADA_SYCEBNL@0.1.0` désigne la version applicative envisagée pour l’adoption. Le manifeste attend encore le fichier de cette version et son empreinte. [Acte et dates officielles](https://www.ohada.org/acte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/)
+
+### Conditions d’utilisation documentées pour la RDC
+
+L’article 7 de l’ordonnance-loi congolaise n° 86-033 exclut les actes officiels de l’autorité de la protection par le droit d’auteur. L’OHADA identifie le système comptable comme l’annexe normative de l’Acte uniforme. L’article 10 du Traité rend les actes uniformes directement applicables dans les États parties. Ces éléments fondent la réutilisation en RDC des codes et intitulés normatifs du plan dans DTSC. [Article 7](https://www.wipo.int/wipolex/fr/legislation/details/7511) · [Article 10 du Traité](https://www.ohada.org/traite-relatif-a-lharmonisation-du-droit-des-affaires-en-afrique/) · [Avis OHADA sur l’annexe](https://www.ohada.org/disponibilite-de-lacte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/)
+
+Dans DTSC, chaque ligne reprise doit permettre de retrouver l’acte, la page et la version. Les libellés de travail en anglais et les règles de correspondance créées par DTSC doivent être identifiés comme tels. Le guide d’application constitue une publication distincte. Les fac-similés, illustrations, traductions de tiers et contenus éditoriaux du guide demandent leur propre base de réutilisation. L’article 2.4 de la Convention de Berne renvoie aux règles applicables dans chaque pays pour les textes officiels. La note couvre la RDC. [Convention de Berne, article 2.4](https://www.wipo.int/edocs/pubdocs/fr/wipo_pub_223.pdf#page=89)
+
+### Écarts à rapprocher du Journal officiel
+
+La transcription du dépôt contient **1 133 lignes**. La transcription comparative annonce **1 130 comptes**. Le contrôle ci-dessous compare les codes visibles des classes 1, 3, 4 et 8. Le Journal officiel sert à trancher les écarts. [Transcription comparative](https://plan-comptable-ohada.com/sycebnl/)
+
+| Pages du Journal officiel à revoir | Codes de la révision 9 absents de la comparaison | Codes de la comparaison absents de la révision 9 |
+| --- | --- | --- |
+| 78 | `192` | — |
+| 85 | `3773` | `3771` |
+| 88, 89 | `4421`, `4513`, `4523`, `4533`, `4543`, `4553` | `4515`, `4535`, `4545`, `4555` |
+| 103 | `8321`, `8325` | `8311`, `8315` |
+
+### Cas d’imputation préparés pour la recette du plan
+
+Les numéros et pages renvoient à la transcription de travail. Les écritures ci-dessous décrivent les résultats attendus pour des cas de test qualifiés. Le plan doit produire des écritures équilibrées dans la devise de l’opération et conserver le lien aux justificatifs.
+
+| Clé commune | Cas de recette et écriture attendue | Contrôle à démontrer sur le moteur |
+| --- | --- | --- |
+| `COST_OF_SALES` | Marchandise vendue et valorisée. Débit 6032 et crédit du compte de stock de marchandises qualifié, par exemple 321. Pages 85 et 94. | Séparer la vente du don en nature et de la distribution. Vérifier la contrepassation au coût historique en cas de retour. |
+| `GOODS_RECEIVED_CLEARING` | Marchandise reçue avec dette fournisseur et facture absente. Débit du stock et crédit 4081 pour un fournisseur ordinaire. À la facture, apurement de 4081 et constatation de la dette facturée en 4011. Page 87. | Rapprocher le même fournisseur et la même réception. Tester factures partielles, devises et retours. Contrôler le solde après apurement et ventiler la taxe selon la pièce. |
+| `ASSET_CLEARING` | Acquisition auprès d’un fournisseur qualifié. Débit de l’immobilisation et crédit 4811 pour l’incorporel ou 4812 pour le corporel défini dans le cas de test. Page 90. | Prouver l’unicité de la constatation quand le dossier contient une facture et une capitalisation. Vérifier les biens reçus en don dans leur propre circuit. |
+| `EXPENSE_CLEARING` | Charge engagée avec dette identifiée. Débit du compte de charge qualifié et crédit du compte de dette justifié. Tester fournisseur, remboursement à un salarié et créditeur divers si sa nature est établie. Pages 87, 88 et 90. | Utiliser au règlement le compte de dette de l’écriture d’origine. Vérifier l’exclusion des projections déjà imputées et le lien entre la pièce et le règlement. |
+| `CASH_VARIANCE_EXPENSE` | Manquant définitif qualifié en charge ordinaire. Débit 658 et crédit de la caisse concernée. Pages 93 et 97. | Tester séparément l’écart en enquête, l’erreur d’enregistrement et la créance recouvrable. Tracer la décision avant l’écriture. |
+| `CASH_VARIANCE_INCOME` | Excédent définitif acquis à l’entité et qualifié en produit ordinaire. Débit de la caisse concernée et crédit 7588. Pages 93 et 101. | Tester séparément l’encaissement non identifié et la dette envers un tiers. Tracer la décision avant l’écriture. |
+
+Le moteur commun utilise une correspondance unique par clé. Les traitements d’achat, d’immobilisation et de dépense doivent résoudre la pièce et le compte de contrepartie selon le cas. Le générateur de brouillon attend les classifications par compte et les preuves par événement. La qualification des états réglementaires doit couvrir les comptes de bilan et de résultat, les soldes d’ouverture, les flux, les notes et les états spécifiques aux projets. La publication attend une version du modèle assortie de ces preuves.

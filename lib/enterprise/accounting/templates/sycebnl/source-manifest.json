@@ -160,6 +160,93 @@
       ],
       "status": "PRINTED_CODES_RECONFIRMED_HIERARCHY_UNRESOLVED",
       "method": "Visual inspection of Library page image, not a new binary fingerprint or independent review"
+    },
+    "comparisonFinding": {
+      "status": "RECONCILIATION_REQUIRED",
+      "reviewedOn": "2026-12-14",
+      "otherSource": "https://plan-comptable-ohada.com/sycebnl/",
+      "workingTotal": 1133,
+      "otherSourceReportedTotal": 1130,
+      "comparedClasses": [
+        {
+          "classCode": "1",
+          "url": "https://plan-comptable-ohada.com/sycebnl/classe/1.html",
+          "workingOnly": [
+            {
+              "code": "192",
+              "pdfPage": 78
+            }
+          ],
+          "otherSourceOnly": []
+        },
+        {
+          "classCode": "3",
+          "url": "https://plan-comptable-ohada.com/sycebnl/classe/3.html",
+          "workingOnly": [
+            {
+              "code": "3773",
+              "pdfPage": 85
+            }
+          ],
+          "otherSourceOnly": [
+            "3771"
+          ]
+        },
+        {
+          "classCode": "4",
+          "url": "https://plan-comptable-ohada.com/sycebnl/classe/4.html",
+          "workingOnly": [
+            {
+              "code": "4421",
+              "pdfPage": 88
+            },
+            {
+              "code": "4513",
+              "pdfPage": 89
+            },
+            {
+              "code": "4523",
+              "pdfPage": 89
+            },
+            {
+              "code": "4533",
+              "pdfPage": 89
+            },
+            {
+              "code": "4543",
+              "pdfPage": 89
+            },
+            {
+              "code": "4553",
+              "pdfPage": 89
+            }
+          ],
+          "otherSourceOnly": [
+            "4515",
+            "4535",
+            "4545",
+            "4555"
+          ]
+        },
+        {
+          "classCode": "8",
+          "url": "https://plan-comptable-ohada.com/sycebnl/classe/8.html",
+          "workingOnly": [
+            {
+              "code": "8321",
+              "pdfPage": 103
+            },
+            {
+              "code": "8325",
+              "pdfPage": 103
+            }
+          ],
+          "otherSourceOnly": [
+            "8311",
+            "8315"
+          ]
+        }
+      ]
     }
   },
   "ownerDecision": {
@@ -174,6 +261,41 @@
       "date": "2026-12-13",
       "decision": "Termine tous les travaux sur SYCEBNL puis valide ce système dans la plateforme.",
       "scope": "Authorization to complete and qualify implementation; no representation that an independent accounting review, source authenticity verification, dataset approval, rights clearance or E2E has occurred."
+    },
+    "reviewReport": {
+      "date": "2026-12-14",
+      "status": "OWNER_REPORTED_ACCOUNTING_REVIEW",
+      "scope": "Le propriétaire rapporte une relecture par un comptable et demande la qualification du plan, de ses conditions d’utilisation et de la livraison.",
+      "releaseEvidence": "Le compte rendu ne désigne pas un dataset d’adoption, les validations par compte ou une recette des écritures sur cette version."
     }
+  },
+  "legalUseEvidence": {
+    "status": "STATUTORY_BASIS_DOCUMENTED",
+    "jurisdiction": "CD",
+    "assetScope": "OFFICIAL_UNIFORM_ACT_AND_NORMATIVE_ANNEX",
+    "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+    "reviewedOn": "2026-12-14",
+    "authorityReferences": [
+      {
+        "instrument": "Ordonnance-loi n° 86-033 du 5 avril 1986",
+        "provision": "Article 7",
+        "url": "https://www.wipo.int/wipolex/fr/legislation/details/7511"
+      },
+      {
+        "instrument": "Ordonnance-loi n° 86-033 du 5 avril 1986",
+        "provision": "Article 7",
+        "url": "https://adn.cd/fr/public/uploads/documents/ordonnance-loi-n-86-033-du-5-avril-1986-portant-protection-des-droits-dauteurs-20260428172306-f08a23b2.pdf#page=3"
+      },
+      {
+        "instrument": "Traité OHADA",
+        "provision": "Article 10",
+        "url": "https://www.ohada.org/traite-relatif-a-lharmonisation-du-droit-des-affaires-en-afrique/"
+      },
+      {
+        "instrument": "Avis de publication de l'OHADA",
+        "provision": "Annexe normative et date d'entrée en vigueur",
+        "url": "https://www.ohada.org/disponibilite-de-lacte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/"
+      }
+    ]
   }
 }
