@@ -162,7 +162,11 @@ assert.ok(accountingRegistry.includes('status: "FRAMEWORK_REGISTERED_TEMPLATE_PE
 assert.ok(accountingRegistry.includes('sectorCode !== "NGO_ASBL"'));
 assert.ok(!accountingRegistry.split("export const CHART_TEMPLATES =")[1].split("]);")[0].includes("SYCEBNL"));
 assert.ok(read("app/api/enterprise/[organizationId]/accounting-setup/route.ts").includes("getSectorAccountingGuidance(organization?.sectorCode)"));
-assert.ok(read("components/enterprise/professional/enterprise-accounting-onboarding-panel.tsx").includes("modèle en attente de certification"));
+const accountingOnboarding=read("components/enterprise/professional/enterprise-accounting-onboarding-panel.tsx");
+assert.ok(accountingOnboarding.includes("payload.sectorAccountingGuidance.titleFr"));
+assert.ok(accountingOnboarding.includes("payload.sectorAccountingGuidance.titleEn"));
+assert.ok(accountingRegistry.includes('titleFr: "SYCEBNL — référentiel recommandé par défaut"'));
+assert.ok(accountingRegistry.includes('titleEn: "SYCEBNL — recommended by default"'));
 assert.ok(read("components/enterprise/professional/ngo-admissions-admin-panel.tsx").includes('name="currency" required defaultValue={target.offer?.currency??""}'));
 assert.ok(!read("components/enterprise/professional/ngo-admissions-admin-panel.tsx").includes('form.get("currency")||"USD"'));
 assert.ok(!/\b\d+n\b/.test(beneficiaryService),"ES2017 compilation must not use BigInt literals");
