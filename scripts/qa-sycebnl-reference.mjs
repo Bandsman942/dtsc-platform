@@ -299,6 +299,23 @@ assert.equal(packet.postable,false);assert.equal(packet.publicationAllowed,false
 assert.equal(packet.mappings.find(row=>row.key==="BANK").proposal,"5211");
 assert.ok(packet.mappings.find(row=>row.key==="EQUITY_CAPITAL").reviewNotes.fr);
 assert.equal(packet.mappings.find(row=>row.key==="CASH_VARIANCE_EXPENSE").accountCode,null);
+assert.equal(packet.publishedBaseline.reference,"OHADA_SYCEBNL@1.0.0");
+assert.equal(packet.publishedBaseline.reviewDecisionRequired,true);
+assert.equal(packet.publishedBaseline.coverage.referenceRows,1133);
+assert.equal(packet.publishedBaseline.coverage.publishedAccounts,43);
+assert.equal(packet.publishedBaseline.coverage.publishedDirectPostingAccounts,18);
+assert.equal(packet.publishedBaseline.coverage.unpublishedReferenceRows,1090);
+assert.equal(packet.publishedBaseline.coverage.publishedMappings,10);
+assert.equal(packet.publishedBaseline.coverage.unmappedKeys,SEMANTIC_ACCOUNT_REGISTRY.length-10);
+assert.equal(packet.publishedBaseline.coverage.statementMappings,0);
+assert.equal(packet.accounts.filter(row=>row.publishedBaseline!==null).length,43);
+assert.equal(packet.accounts.find(row=>row.code==="4011").publishedBaseline.allowDirectPosting,true);
+assert.equal(packet.accounts.find(row=>row.code==="40").publishedBaseline.allowDirectPosting,false);
+assert.equal(packet.accounts.find(row=>row.code==="914").publishedBaseline,null);
+assert.equal(packet.mappings.find(row=>row.key==="CASH_VARIANCE_EXPENSE").publishedAccountCode,"658");
+assert.equal(packet.mappings.find(row=>row.key==="BANK").publishedAccountCode,null);
+assert.ok(packet.mappings.every(row=>row.decision==="PENDING"&&row.accountCode===null));
+
 assert.throws(()=>buildReviewedSycebnlDraft(packet));
 const reviewFixture={...packet,preparedBy:"Fixture preparer",reviewedBy:"Fixture reviewer",reviewedAt:"2026-12-13",reviewEvidence:"Synthetic structural test only",
  accounts:packet.accounts.map(row=>({...row,decision:row.code.startsWith("9")?"SEPARATE_REGISTER":"LEDGER",reviewEvidence:"Synthetic fixture classification",classification:row.code.startsWith("9")?null:{nameFr:row.sourceLabelFr,nameEn:"Fixture "+row.code,accountType:"ASSET",accountSubtype:null,parentCode:row.sourceHierarchyStatus==="OFFICIAL_HEADING"?row.parentCandidate:null,isControlAccount:false,isSystemAccount:false,allowDirectPosting:!row.hasCandidateChildren}})),
