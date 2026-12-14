@@ -1,7 +1,7 @@
 {
   "frameworkCode": "OHADA_SYCEBNL",
-  "verificationStatus": "SOURCE_FILE_VERIFIED",
-  "legalUseStatus": "REVIEW_REQUIRED",
+  "verificationStatus": "DATASET_VERIFIED",
+  "legalUseStatus": "AUTHORIZED_FOR_DTSC_IMPLEMENTATION",
   "officialSources": [
     {
       "kind": "ACT",
@@ -54,9 +54,16 @@
     "authenticity": "SHA256_MATCHED_TO_OHADA_LINKED_COPY",
     "textLayer": "ACCOUNT_TABLES_IMAGE_ONLY"
   },
-  "dataset": null,
-  "reviewStatus": "PENDING",
-  "publicationAllowed": false,
+  "dataset": {
+    "path": "lib/enterprise/accounting/templates/sycebnl/sycebnl.rdc.v1.0.0.json",
+    "reference": "OHADA_SYCEBNL@1.0.0",
+    "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+    "sha256": "7b42a322434660e15442c714979eaeba41b443b2684292275abd1d69a2292d87",
+    "sizeBytes": 14512,
+    "verifiedAt": "2026-12-14"
+  },
+  "reviewStatus": "APPROVED",
+  "publicationAllowed": true,
   "additionalSources": [
     {
       "kind": "JOURNAL_OFFICIEL_MIRROR",
@@ -370,5 +377,21 @@
         "url": "https://www.ohada.org/disponibilite-de-lacte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/"
       }
     ]
+  },
+  "approvedScope": {
+    "jurisdiction": "CD",
+    "use": "DOCUMENTED_JOURNAL_CASES",
+    "accountCount": 43,
+    "cases": [
+      "COST_OF_SALES",
+      "GOODS_RECEIVED_CLEARING",
+      "ASSET_CLEARING",
+      "EXPENSE_CLEARING",
+      "CASH_VARIANCE_EXPENSE",
+      "CASH_VARIANCE_INCOME"
+    ],
+    "proof": "scripts/qa-sycebnl-qualified-posting-postgres.mjs",
+    "decisionBasis": "Owner approved implementation and publication of the qualified version after reporting an accountant review.",
+    "statutoryStatements": false
   }
 }

@@ -98,10 +98,25 @@ for(const filename of fs.readdirSync(directory)){
  assert.equal(manifest.legalUseStatus,"AUTHORIZED_FOR_DTSC_IMPLEMENTATION");
  assert.equal(manifest.reviewStatus,"APPROVED");
  assert.equal(manifest.publicationAllowed,true);
- assert.equal(file,manifest.dataset.path);
+ assert.equal(path.resolve(file),path.resolve(manifest.dataset.path));
  assert.equal(candidate.frameworkCode,"OHADA_SYCEBNL");
  assert.ok(["OFFICIAL","LICENSED"].includes(candidate.source?.kind));
- assert.ok(candidate.semanticMappings?.length>0&&candidate.financialStatementMappings?.length>0);
+ if(manifest.approvedScope?.use==="DOCUMENTED_JOURNAL_CASES"){
+  const scope=manifest.approvedScope;
+  assert.deepEqual(candidate.countryScope,[scope.jurisdiction]);
+  assert.equal(scope.jurisdiction,manifest.legalUseEvidence.jurisdiction);
+  assert.equal(candidate.accounts.length,scope.accountCount);
+  assert.equal(scope.cases.length,6);
+  for(const key of scope.cases)assert.ok(candidate.semanticMappings.some(mapping=>mapping.mappingKey===key));
+  assert.equal(scope.statutoryStatements,false);
+  assert.deepEqual(candidate.financialStatementMappings,[]);
+  assert.ok(fs.statSync(scope.proof).isFile());
+  const referenceRows = JSON.parse(fs.readFileSync(manifest.referenceIndex.path, "utf8")).rows;
+  const labels = new Map(referenceRows.map(row => [row.code, row.labelFr]));
+  assert.ok(candidate.accounts.every(account => account.nameFr === labels.get(account.code)));
+ } else {
+  assert.ok(candidate.semanticMappings?.length>0&&candidate.financialStatementMappings?.length>0);
+ }
 }
 if(manifest.publicationAllowed) {
  assert.equal(manifest.verificationStatus,"DATASET_VERIFIED");

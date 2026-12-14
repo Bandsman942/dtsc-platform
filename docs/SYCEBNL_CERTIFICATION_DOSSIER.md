@@ -1,5 +1,5 @@
 # SYCEBNL — dossier de qualification technique
-Statut : non certifié, non publiable. Date : 2026-12-13.
+Situation du 14 décembre 2026. Le plan de base RDC 1.0.0 est qualifié pour les six imputations sur pièces décrites ci-dessous. Les autres volets de la matrice restent en qualification.
 
 ## Sources et périmètre
 Acte uniforme OHADA (adoption 22/12/2022, JO 22/02/2023, application 01/01/2024) : lien officiel dans source-manifest.json. Copie du JO fournie par le propriétaire : SYSCEBNL.pdf, 438 pages, 33 732 462 octets, SHA-256 ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a. Empreinte calculée localement; authenticité indépendante et droits de réutilisation non attestés. Le guide officiel a été examiné aux pages 11, 22, 28, 30, 32 et 33. Le cas 4 comporte une divergence de date entre récit et tableau : le simulateur ne génère aucune date et sépare l'encaissement effectif de la consommation. Dans le cas 20, le total de l'exemple de note annexe ne concorde pas avec la valeur de bénévolat de l'écriture ; aucun de ces montants imprimés n'est importé. Les simulations utilisent des montants hypothétiques.
@@ -190,3 +190,28 @@ Les pages 170–171 et 238 précisent les variations des stocks de marchandises.
 La nomenclature est réconciliée pour contrôle. Le modèle d’adoption attend encore ses classifications de comptes, les règles contextuelles validées par des écritures de bout en bout, et les états du SYCEBNL à partir d’un grand livre au format réglementaire.
 
 La recette PostgreSQL vérifie la référence et l’empreinte communes au visa historique et à la révision courante, en préservant le numéro de la révision visée. La recette navigateur attend que le sélecteur d’espace soit activé après le chargement pour tester le changement de contexte dans les deux sens.
+
+## Plan importable RDC 1.0.0 et preuve au journal
+
+Le [modèle SYCEBNL RDC 1.0.0](../lib/enterprise/accounting/templates/sycebnl/sycebnl.rdc.v1.0.0.json) contient 43 comptes et rubriques des classes 2 à 7 ainsi que les règles et le journal des cas ci-dessous. Le catalogue de 1 133 lignes conserve son rôle de référence documentaire. Dans Finance → Comptabilité → Plans comptables, sélectionner un plan brouillon vide, adopter **SYCEBNL RDC — plan de base pour les imputations sur pièces** puis l’activer après la configuration de la devise et de l’exercice. Le modèle est proposé aux ONG et ASBL de RDC qui relèvent de l’Acte uniforme. L’adoption est explicite et refuse un historique comptabilisé ou un plan déjà renseigné. Le modèle n’inclut pas de rubriques d’états réglementaires et les écritures métier automatiques restent bloquées pour cette version.
+
+### Justificatif des conditions d’utilisation dans DTSC
+
+Les numéros, libellés français sélectionnés et règles de fonctionnement proviennent de l’annexe normative à l’Acte uniforme publiée au Journal officiel. La base de réutilisation retenue pour la RDC est l’article 7 de l’ordonnance-loi nº 86-033, qui exclut de la protection les actes officiels de l’autorité publique, avec le statut des Actes uniformes établi à l’article 10 du traité OHADA. L’intégration porte sur cette annexe et des traductions et règles de logiciel rédigées pour DTSC. Elle ne redistribue ni le PDF ni le guide d’application. L’empreinte du fichier officiel et celle du modèle sont consignées dans le [manifeste des sources](../lib/enterprise/accounting/templates/sycebnl/source-manifest.json). [Instrument OHADA](https://www.ohada.org/acte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/) · [Ordonnance-loi, OMPI](https://www.wipo.int/wipolex/fr/legislation/details/7511).
+
+### Écritures vérifiées par la recette PostgreSQL
+
+| Cas | Débit | Crédit |
+| --- | --- | --- |
+| Coût d’une marchandise vendue | 6032 | 321 |
+| Réception nationale sans facture ni TVA | 6021 et 321 | 4081 et 6032 |
+| Facture couvrant la réception intégrale | 4081 | 4011 |
+| Achat d’immobilisation | 2131 ou 2441/2442 | 4811 ou 4812 |
+| Charge téléphonique avec dette identifiée | 6281 | 4011, 4286 ou 4712 selon le créancier |
+| Règlement intégral de la charge | Compte de dette de l’écriture d’origine | Caisse ou banque éligible |
+| Manquant définitif non recouvrable | 658 | Caisse concernée |
+| Excédent définitivement acquis | Caisse concernée | 7588 |
+
+La [recette PostgreSQL](../scripts/qa-sycebnl-qualified-posting-postgres.mjs) importe le modèle puis vérifie les écritures réellement mises au journal après validation par un deuxième acteur. Elle relit les comptes, le sens, la devise, les montants à six décimales, les références et la contrepassation au coût d’origine. Elle vérifie aussi les refus de rejouer une pièce, de rapprocher une facture partielle ou d’un autre fournisseur, d’utiliser une caisse hors périmètre et de traiter un écart en enquête comme un manquant ou un excédent définitif. Le résultat détaillé de la recette figure dans les journaux de CI.
+
+Pour préparer une écriture sur pièce, envoyer au point de création normal `POST /api/enterprise/{organizationId}/journal-entries` un objet `sycebnlQualified` conforme au [schéma des six cas](../lib/enterprise/accounting/sycebnl-qualified-posting.ts). Renseigner la référence du justificatif, la date, la période, le montant, la devise fonctionnelle et les identifiants requis par le cas. Les écritures sont créées en brouillon dans le journal SYC-P puis suivent le circuit de soumission, de visa indépendant et de mise au journal. Ces cas couvrent le montant documenté dans la devise fonctionnelle. Les factures partielles ou taxées et les écarts de change requièrent une qualification distincte. Les écritures sur pièces enregistrent les imputations au grand livre. Les mouvements et pièces opérationnels restent gérés dans leurs modules respectifs.

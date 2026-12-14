@@ -1,3 +1,4 @@
+import { isSycebnlRdcOrganization } from "@/lib/enterprise/accounting/sycebnl-qualified-template";
 import { Prisma } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import {
@@ -157,12 +158,13 @@ async function populateDraftChartTemplate(
   template: AccountingChartTemplateDefinition,
   targetStatus: "DRAFT" | "ACTIVE",
 ) {
-  const organization=await tx.organization.findUnique({where:{id:organizationId},select:{sectorCode:true}});
+  const organization=await tx.organization.findUnique({where:{id:organizationId},select:{sectorCode:true,country:true}});
   if(!isAccountingTemplateAllowedForSector(organization?.sectorCode,template))throw new EnterpriseAccountingError("NGO_ACCOUNTING_FRAMEWORK_REQUIRED",409);
+  if (template.frameworkCode === "OHADA_SYCEBNL" && !isSycebnlRdcOrganization(organization)) throw new EnterpriseAccountingError("SYCEBNL_RDC_JURISDICTION_REQUIRED", 409);
   const reference = chartTemplateReference(template);
   const [chart, postedEntries, accounts] = await Promise.all([
     tx.enterpriseChartOfAccounts.findFirst({ where: { id: chartId, organizationId, status: "DRAFT" } }),
-    tx.enterpriseJournalEntry.count({ where: { organizationId, status: "POSTED" } }),
+    tx.enterpriseJournalEntry.count({ where: { organizationId, status: { in: ["POSTED", "REVERSED"] } } }),
     tx.enterpriseLedgerAccount.count({ where: { organizationId, chartId } }),
   ]);
   if (!chart) throw new EnterpriseAccountingError("CHART_TEMPLATE_NOT_APPLICABLE", 409);
@@ -226,7 +228,7 @@ export async function ensureDefaultSystemAccountingBaselineTx(
     return { chart: charts[0] || null, provisioned: false };
   }
 
-  const organization=await tx.organization.findUnique({where:{id:organizationId},select:{sectorCode:true}});
+  const organization=await tx.organization.findUnique({where:{id:organizationId},select:{sectorCode:true,country:true}});
   const template = getDefaultChartTemplate();
   if(!isAccountingTemplateAllowedForSector(organization?.sectorCode,template))return {chart:null,provisioned:false};
   const reference = chartTemplateReference(template);

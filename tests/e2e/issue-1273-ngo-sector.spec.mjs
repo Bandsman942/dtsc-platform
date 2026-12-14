@@ -108,7 +108,7 @@ async function seedOrganizations() {
         await tx.organization.create({
           data: {
             id, slug: id, name, sectorCode: sector.code, organizationType: "CLIENT",
-            status: "ACTIVE", timezone: "Africa/Kinshasa", createdByDtscUserId: owner.id,
+            status: "ACTIVE", country: "CD", timezone: "Africa/Kinshasa", createdByDtscUserId: owner.id,
           },
         });
         await tx.organizationMember.create({
@@ -208,8 +208,8 @@ test("ONG #1273 program, accounting review and cross-sector mobile access", asyn
     await expect(setup).toBeOK();
     const configuration = await setup.json();
     expect(configuration.frameworks.map(framework => framework.code)).toContain("OHADA_SYCEBNL");
-    expect(configuration.templates).toEqual([]);
-    expect(configuration.defaultTemplateReference).toBeNull();
+    expect(configuration.templates).toEqual([expect.objectContaining({ reference: "OHADA_SYCEBNL@1.0.0", countryScope: ["CD"], statementMappingCount: 0 })]);
+    expect(configuration.defaultTemplateReference).toBe("OHADA_SYCEBNL@1.0.0");
     expect(configuration.sectorAccountingGuidance).toMatchObject({
       frameworkCode: "OHADA_SYCEBNL",
       titleFr: "SYCEBNL — référentiel recommandé par défaut",
@@ -217,13 +217,13 @@ test("ONG #1273 program, accounting review and cross-sector mobile access", asyn
     });
 
     const headers = { origin: baseUrl, referer: baseUrl + workspacePath };
-    for (const templateReference of ["OHADA_SYCEBNL@0.1.0", "OHADA_SYSCOHADA@0.1.0"]) {
+    for (const templateReference of ["OHADA_SYCEBNL@1.0.0", "OHADA_SYSCOHADA@0.1.0"]) {
       const adoption = await page.request.patch(accountingUrl, {
         headers, data: { action: "ADOPT_TEMPLATE", chartId: ngo.chartId, templateReference },
       });
       expect(adoption.status()).toBe(409);
       expect((await adoption.json()).error).toBe(
-        templateReference.startsWith("OHADA_SYCEBNL") ? "CHART_TEMPLATE_UNKNOWN" : "NGO_ACCOUNTING_FRAMEWORK_REQUIRED",
+        templateReference.startsWith("OHADA_SYCEBNL") ? "CHART_TEMPLATE_NOT_APPLICABLE" : "NGO_ACCOUNTING_FRAMEWORK_REQUIRED",
       );
     }
 

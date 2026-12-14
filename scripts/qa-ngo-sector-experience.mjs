@@ -158,10 +158,10 @@ assert.ok(read("components/enterprise/professional/ngo-association-roster-panel.
 assert.ok(!/tx\.(enterpriseEmployee|organizationMember)\.(create|update)/.test(affiliationService));
 const accountingRegistry=read("lib/enterprise/accounting/chart-template-registry.ts");
 assert.ok(accountingRegistry.includes('code: "OHADA_SYCEBNL"'));
-assert.ok(accountingRegistry.includes('status: "FRAMEWORK_REGISTERED_TEMPLATE_PENDING"'));
+assert.ok(accountingRegistry.includes('"QUALIFIED_TEMPLATE_AVAILABLE"'));
 assert.ok(accountingRegistry.includes('sectorCode !== "NGO_ASBL"'));
 assert.ok(!accountingRegistry.split("export const CHART_TEMPLATES =")[1].split("]);")[0].includes("SYCEBNL"));
-assert.ok(read("app/api/enterprise/[organizationId]/accounting-setup/route.ts").includes("getSectorAccountingGuidance(organization?.sectorCode)"));
+assert.ok(read("app/api/enterprise/[organizationId]/accounting-setup/route.ts").includes("getSectorAccountingGuidance(organization?.sectorCode, availableTemplates.length > 0)"));
 const accountingOnboarding=read("components/enterprise/professional/enterprise-accounting-onboarding-panel.tsx");
 assert.ok(accountingOnboarding.includes("payload.sectorAccountingGuidance.titleFr"));
 assert.ok(accountingOnboarding.includes("payload.sectorAccountingGuidance.titleEn"));

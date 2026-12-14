@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { SYCEBNL_QUALIFIED_SOURCE } from "@/lib/enterprise/accounting/sycebnl-qualified-posting";
 import { prisma } from "@/lib/prisma";
 import { assertIndependentActor } from "@/lib/enterprise/accounting/access";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
@@ -75,6 +76,11 @@ export async function reverseJournalEntryTx(
   if (options?.authorization === "CASH_VARIANCE_REVIEW" && original.postingEvent !== "CASH_VARIANCE_POSTED") throw new EnterpriseAccountingError("CASH_VARIANCE_REVIEW_REQUIRED", 409);
   if (original.status === "REVERSED") throw new EnterpriseAccountingError("JOURNAL_REVERSAL_INCONSISTENT", 409);
   if (original.status !== "POSTED") throw new EnterpriseAccountingError("ONLY_POSTED_ENTRY_CAN_BE_REVERSED", 409);
+  if (original.sourceModule === SYCEBNL_QUALIFIED_SOURCE && await tx.enterpriseJournalEntry.count({
+    where: { organizationId, sourceModule: SYCEBNL_QUALIFIED_SOURCE, sourceEntityId: original.id,
+      sourceEntityType: { in: ["GOODS_RECEIVED_INVOICED", "EXPENSE_SETTLEMENT"] },
+      status: { in: ["DRAFT", "PENDING_APPROVAL", "APPROVED", "POSTED"] } },
+  })) throw new EnterpriseAccountingError("SYCEBNL_QUALIFIED_DEPENDENT_ENTRY_EXISTS", 409);
   await assertAcquisitionJournalCorrectionAllowedTx(tx, organizationId, {
     journalId: original.id, sourceEntityType: original.sourceEntityType, sourceEntityId: original.sourceEntityId,
   });

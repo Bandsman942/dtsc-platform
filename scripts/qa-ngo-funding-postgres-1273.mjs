@@ -1746,15 +1746,15 @@ try {
   // Actual nonprofit tenant with no chart must not get a commercial system chart.
   assert.deepEqual(await tx(t=>ensureDefaultSystemAccountingBaselineTx(t,b,user.id)),{chart:null,provisioned:false});
   assert.equal(await prisma.enterpriseChartOfAccounts.count({where:{organizationId:b}}),0);
-  assert.equal(listSectorChartTemplates("NGO_ASBL").length,0);
-  assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0").includes("SYCEBNL_DATASET_REQUIRED"));
-  assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0").includes("SYCEBNL_PUBLICATION_NOT_AUTHORIZED"));
+  assert.deepEqual(listSectorChartTemplates("NGO_ASBL").map(({code,version})=>code+"@"+version),["OHADA_SYCEBNL@1.0.0"]);
+  assert.deepEqual(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0"),[]);
+  assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@9.0.0").includes("SYCEBNL_DATASET_REQUIRED"));
   assert.equal(sycebnlManifest.ownerDecision.status,"FRAMEWORK_APPROVED_FOR_IMPLEMENTATION");
   assert.equal(sycebnlManifest.ownerDecision.sourceSha256,sycebnlManifest.sourceFile.sha256);
   assert.equal(sycebnlManifest.ownerDecision.reference,sycebnlManifest.referenceIndex.reference);
   assert.ok(Number.isSafeInteger(sycebnlManifest.ownerDecision.transcriptionRevision));
   assert.ok(sycebnlManifest.ownerDecision.transcriptionRevision<=sycebnlManifest.referenceIndex.transcriptionRevision);
-  assert.equal(sycebnlManifest.reviewStatus,"PENDING");
+  assert.equal(sycebnlManifest.reviewStatus,"APPROVED");
   const source={sha256:"a".repeat(64),sizeBytes:100,verifiedAt:"2026-12-13"};
   const approved={frameworkCode:"OHADA_SYCEBNL",sourceFile:source,dataset:{...source,reference:"OHADA_SYCEBNL@1.0.0",sourceSha256:source.sha256,path:"lib/enterprise/accounting/templates/sycebnl/sycebnl.v1.0.0.json"},verificationStatus:"DATASET_VERIFIED",legalUseStatus:"AUTHORIZED_FOR_DTSC_IMPLEMENTATION",reviewStatus:"APPROVED",publicationAllowed:true};
   assert.deepEqual(sycebnlPublicationBlockers(approved,"OHADA_SYCEBNL@1.0.0"),[]);
@@ -1894,7 +1894,7 @@ try {
    assert.equal(consolidated.preparationComplete,false);
    assert.equal(consolidated.regulatory,false);
    assert.equal(consolidated.postable,false);
-   assert.ok(consolidated.publicationBlockers.includes("SYCEBNL_REGISTERED_TEMPLATE_REQUIRED"));
+   assert.ok(consolidated.publicationBlockers.includes("REGULATORY_STATEMENT_MAPPING_NOT_VALIDATED"));
    assert.ok(consolidated.statements.every(group=>group.balance.every(row=>row.previous===null)));
    assert.match(consolidated.dossierFingerprint,/^[a-f0-9]{64}$/);
    await assert.rejects(getSycebnlAssociationDossier(t,b,migrationReviewer.id,dossier.id,null),code("SYCEBNL_MIGRATION_REVIEW_NOT_FOUND"));

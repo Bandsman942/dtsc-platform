@@ -1,3 +1,4 @@
+import { isSycebnlRdcOrganization } from "@/lib/enterprise/accounting/sycebnl-qualified-template";
 import {getSycebnlAssociationDossier} from "@/lib/enterprise/accounting/sycebnl-association-dossier";
 import {readSycebnlWorkingVersion,saveSycebnlWorkingVersion,workingVersionSchema,workingKindSchema} from "@/lib/enterprise/accounting/sycebnl-working-versions";
 import {getSycebnlCashFlowEvidence} from "@/lib/enterprise/accounting/sycebnl-cash-flow-evidence";
@@ -94,18 +95,20 @@ export async function GET(req: Request, { params }: Params) {
     const [charts, regulatorySupport, organization] = await Promise.all([
       prisma.enterpriseChartOfAccounts.findMany({ where: { organizationId }, orderBy: [{ status: "asc" }, { updatedAt: "desc" }], include: { _count: { select: { accounts: true, groups: true } } } }),
       getRegulatoryStatementSupport(organizationId),
-      prisma.organization.findUnique({ where: { id: organizationId }, select: { sectorCode: true } }),
+      prisma.organization.findUnique({ where: { id: organizationId }, select: { sectorCode: true, country: true } }),
     ]);
     const selectedChartId = chartId || charts.find((chart) => chart.status === "ACTIVE")?.id || charts[0]?.id || null;
-    const availableTemplates=listSectorChartTemplates(organization?.sectorCode);
-    const defaultReference = getSectorDefaultChartTemplateReference(organization?.sectorCode);
+    const availableTemplates = listSectorChartTemplates(organization?.sectorCode)
+      .filter(template => template.frameworkCode !== "OHADA_SYCEBNL" || isSycebnlRdcOrganization(organization));
+    const sectorDefault = getSectorDefaultChartTemplateReference(organization?.sectorCode);
+    const defaultReference = availableTemplates.some(template => chartTemplateReference(template) === sectorDefault) ? sectorDefault : null;
     const [readiness, organizationDiff, adoptionPreview, upgradePreview] = await Promise.all([
       selectedChartId ? getAccountingChartReadiness(organizationId, selectedChartId) : null,
       selectedChartId && charts.find((chart) => chart.id === selectedChartId)?.templateCode ? diffOrganizationChartAgainstTemplate(organizationId, selectedChartId) : null,
       previewTemplate && availableTemplates.some(template=>chartTemplateReference(template)===previewTemplate||template.code===previewTemplate) ? previewChartTemplateAdoption(organizationId, previewTemplate) : null,
       selectedChartId && upgradeTo ? previewChartTemplateUpgrade(organizationId, selectedChartId, upgradeTo) : null,
     ]);
-    const sectorAccountingGuidance = getSectorAccountingGuidance(organization?.sectorCode);
+    const sectorAccountingGuidance = getSectorAccountingGuidance(organization?.sectorCode, availableTemplates.length > 0);
     const templates = availableTemplates.map((template) => ({
       code: template.code,
       version: template.version,

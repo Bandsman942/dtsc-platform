@@ -96,6 +96,7 @@ export async function getSycebnlAssociationDossier(tx:Prisma.TransactionClient,o
  const template=listSectorChartTemplates("NGO_ASBL").find(t=>t.frameworkCode==="OHADA_SYCEBNL");
  const publicationBlockers=sycebnlPublicationBlockers(manifest,template?chartTemplateReference(template):"OHADA_SYCEBNL@UNPUBLISHED");
  if(!template)publicationBlockers.push("SYCEBNL_REGISTERED_TEMPLATE_REQUIRED");
+ if(template && !template.financialStatementMappings.length)publicationBlockers.push("REGULATORY_STATEMENT_MAPPING_NOT_VALIDATED");
  const checks={currentPeriod:Object.values(current.checks).every(Boolean),previousPeriod:!!previous&&Object.values(previous.checks).every(Boolean),continuity:!!comparison&&comparison.continuityIssues===0&&comparison.mappingChanges===0};
  const payload={kind:"ASSOCIATION_COMPARATIVE_WORKING_DOSSIER" as const,reference:current.reference,referenceRevision:current.referenceRevision,current,previous,comparison,statements,checks,
   preparationComplete:Object.values(checks).every(Boolean),publicationBlockers,regulatory:false as const,postable:false as const,

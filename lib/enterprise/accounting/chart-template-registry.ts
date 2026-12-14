@@ -7,6 +7,7 @@ import type {
 } from "@/lib/enterprise/accounting/chart-template-types";
 import genericSmallBusinessV1 from "@/lib/enterprise/accounting/templates/generic-small-business.v1.json";
 import syscohadaBootstrapV010 from "@/lib/enterprise/accounting/templates/syscohada/syscohada.bootstrap.v0.1.0.json";
+import sycebnlRdcV1 from "@/lib/enterprise/accounting/templates/sycebnl/sycebnl.rdc.v1.0.0.json";
 import sycebnlSourceManifest from "@/lib/enterprise/accounting/templates/sycebnl/source-manifest.json";
 import {sycebnlPublicationBlockers} from "@/lib/enterprise/accounting/sycebnl-publication-gate";
 
@@ -77,6 +78,7 @@ export const ACCOUNTING_FRAMEWORKS = deepFreeze([
 export const CHART_TEMPLATES = deepFreeze([
   genericSmallBusinessV1 as AccountingChartTemplateDefinition,
   syscohadaBootstrapV010 as AccountingChartTemplateDefinition,
+  sycebnlRdcV1 as AccountingChartTemplateDefinition,
 ]);
 
 export function chartTemplateReference(template: Pick<AccountingChartTemplateDefinition, "code" | "version">) {
@@ -123,17 +125,17 @@ export function getSectorDefaultChartTemplateReference(sectorCode: string | null
 }
 
 // The sector recommendation can be shown before a template becomes available.
-export function getSectorAccountingGuidance(sectorCode: string | null | undefined) {
+export function getSectorAccountingGuidance(sectorCode: string | null | undefined, hasApplicableTemplate = false) {
   if (sectorCode !== "NGO_ASBL") return null;
   const framework = getAccountingFramework("OHADA_SYCEBNL");
   return {
     frameworkCode: "OHADA_SYCEBNL",
-    status: "FRAMEWORK_REGISTERED_TEMPLATE_PENDING" as const,
+    status: hasApplicableTemplate ? "QUALIFIED_TEMPLATE_AVAILABLE" as const : "FRAMEWORK_REGISTERED_TEMPLATE_PENDING" as const,
     sourceUri: framework?.source.uri || null,
     titleFr: "SYCEBNL — référentiel recommandé par défaut",
     titleEn: "SYCEBNL — recommended by default",
-    messageFr: "Le SYCEBNL est le référentiel proposé par DTSC pour les ONG et ASBL qui relèvent de son champ d’application dans l’espace OHADA. Le modèle de plan comptable et les états réglementaires sont en cours de qualification.",
-    messageEn: "DTSC recommends SYCEBNL for NGOs and nonprofit organizations within its scope in OHADA member states. The chart template and statutory statements are undergoing validation.",
+    messageFr: hasApplicableTemplate ? "Le plan de base SYCEBNL RDC est importable et couvre les écritures sur pièces des six cas qualifiés." : "Le SYCEBNL est le référentiel proposé par DTSC pour les ONG et ASBL qui relèvent de son champ d’application dans l’espace OHADA. Le modèle de plan comptable et les états réglementaires sont en cours de qualification.",
+    messageEn: hasApplicableTemplate ? "The DRC SYCEBNL starter chart is importable and supports documented entries for six qualified cases." : "DTSC recommends SYCEBNL for NGOs and nonprofit organizations within its scope in OHADA member states. The chart template and statutory statements are undergoing validation.",
   };
 }
 

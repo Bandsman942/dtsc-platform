@@ -1,0 +1,517 @@
+{
+  "code": "OHADA_SYCEBNL",
+  "frameworkCode": "OHADA_SYCEBNL",
+  "version": "1.0.0",
+  "status": "PUBLISHED",
+  "nameFr": "SYCEBNL RDC — plan de base pour les imputations sur pièces",
+  "nameEn": "SYCEBNL DRC — starter chart for documented postings",
+  "effectiveFrom": "2024-01-01",
+  "countryScope": [
+    "CD"
+  ],
+  "entityTypes": [
+    "NON_PROFIT"
+  ],
+  "languages": [
+    "fr",
+    "en"
+  ],
+  "source": {
+    "kind": "OFFICIAL",
+    "authority": "OHADA",
+    "reference": "Acte uniforme SYCEBNL, annexe normative, Journal officiel du 22 février 2023, nomenclature et fonctionnement des comptes",
+    "uri": "https://www.ohada.org/acte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif/",
+    "verifiedAt": "2026-12-14"
+  },
+  "groups": [],
+  "accounts": [
+    {
+      "code": "21",
+      "nameFr": "Immobilisations incorporelles",
+      "nameEn": "Intangible assets",
+      "accountType": "ASSET",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "213",
+      "nameFr": "Logiciels et sites internet",
+      "nameEn": "Software and websites",
+      "accountType": "ASSET",
+      "parentCode": "21",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "2131",
+      "nameFr": "Logiciels",
+      "nameEn": "Software",
+      "accountType": "ASSET",
+      "accountSubtype": "FIXED_ASSET",
+      "parentCode": "213",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "24",
+      "nameFr": "Matériel, mobilier et actifs biologiques",
+      "nameEn": "Equipment, furniture and biological assets",
+      "accountType": "ASSET",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "244",
+      "nameFr": "Matériel et mobilier",
+      "nameEn": "Equipment and furniture",
+      "accountType": "ASSET",
+      "parentCode": "24",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "2441",
+      "nameFr": "Matériel et mobilier de bureau",
+      "nameEn": "Office equipment and furniture",
+      "accountType": "ASSET",
+      "accountSubtype": "FIXED_ASSET",
+      "parentCode": "244",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "2442",
+      "nameFr": "Matériel informatique et bureautique",
+      "nameEn": "IT and office equipment",
+      "accountType": "ASSET",
+      "accountSubtype": "FIXED_ASSET",
+      "parentCode": "244",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "32",
+      "nameFr": "Marchandises, matières premières et fournitures liées",
+      "nameEn": "Merchandise, raw materials and related supplies",
+      "accountType": "ASSET",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "321",
+      "nameFr": "Marchandises A",
+      "nameEn": "Merchandise A",
+      "accountType": "ASSET",
+      "accountSubtype": "INVENTORY",
+      "parentCode": "32",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "40",
+      "nameFr": "Fournisseurs et comptes rattachés",
+      "nameEn": "Suppliers and related accounts",
+      "accountType": "LIABILITY",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "401",
+      "nameFr": "Fournisseurs, dettes en compte",
+      "nameEn": "Trade payables",
+      "accountType": "LIABILITY",
+      "parentCode": "40",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "4011",
+      "nameFr": "Fournisseurs",
+      "nameEn": "Suppliers",
+      "accountType": "LIABILITY",
+      "accountSubtype": "ACCOUNTS_PAYABLE",
+      "parentCode": "401",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "408",
+      "nameFr": "Fournisseurs, factures non parvenues",
+      "nameEn": "Goods and services received but not invoiced",
+      "accountType": "LIABILITY",
+      "parentCode": "40",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "4081",
+      "nameFr": "Fournisseurs",
+      "nameEn": "Suppliers — invoices not received",
+      "accountType": "LIABILITY",
+      "accountSubtype": "CLEARING",
+      "parentCode": "408",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "42",
+      "nameFr": "Personnel",
+      "nameEn": "Personnel",
+      "accountType": "LIABILITY",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "428",
+      "nameFr": "Personnel, charges à payer et produits à recevoir",
+      "nameEn": "Staff accruals and accrued income",
+      "accountType": "LIABILITY",
+      "parentCode": "42",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "4286",
+      "nameFr": "Autres charges à payer",
+      "nameEn": "Other accrued staff expenses",
+      "accountType": "LIABILITY",
+      "accountSubtype": "ACCOUNTS_PAYABLE",
+      "parentCode": "428",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "47",
+      "nameFr": "Débiteurs et créditeurs divers",
+      "nameEn": "Miscellaneous debtors and creditors",
+      "accountType": "LIABILITY",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "471",
+      "nameFr": "Débiteurs et créditeurs divers",
+      "nameEn": "Miscellaneous debtors and creditors",
+      "accountType": "LIABILITY",
+      "parentCode": "47",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "4712",
+      "nameFr": "Créditeurs divers",
+      "nameEn": "Miscellaneous creditors",
+      "accountType": "LIABILITY",
+      "accountSubtype": "CLEARING",
+      "parentCode": "471",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "48",
+      "nameFr": "Créances et dettes dons hors activités ordinaires (H.A.O.)",
+      "nameEn": "Receivables and payables outside ordinary activities",
+      "accountType": "LIABILITY",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "481",
+      "nameFr": "Fournisseurs d'investissements",
+      "nameEn": "Investment suppliers",
+      "accountType": "LIABILITY",
+      "parentCode": "48",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "4811",
+      "nameFr": "Fournisseurs, immobilisations incorporelles",
+      "nameEn": "Suppliers of intangible assets",
+      "accountType": "LIABILITY",
+      "accountSubtype": "CLEARING",
+      "parentCode": "481",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "4812",
+      "nameFr": "Fournisseurs, immobilisations corporelles",
+      "nameEn": "Suppliers of tangible assets",
+      "accountType": "LIABILITY",
+      "accountSubtype": "CLEARING",
+      "parentCode": "481",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "52",
+      "nameFr": "Banques",
+      "nameEn": "Banks",
+      "accountType": "ASSET",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "521",
+      "nameFr": "Banques locales",
+      "nameEn": "Local banks",
+      "accountType": "ASSET",
+      "parentCode": "52",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "5211",
+      "nameFr": "Banques en monnaie nationale",
+      "nameEn": "Banks in national currency",
+      "accountType": "ASSET",
+      "accountSubtype": "BANK",
+      "parentCode": "521",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "57",
+      "nameFr": "Caisse",
+      "nameEn": "Cash",
+      "accountType": "ASSET",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "571",
+      "nameFr": "Caisse en monnaie nationale",
+      "nameEn": "Cash in national currency",
+      "accountType": "ASSET",
+      "accountSubtype": "CASH",
+      "parentCode": "57",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "572",
+      "nameFr": "Caisse en devises",
+      "nameEn": "Cash in foreign currency",
+      "accountType": "ASSET",
+      "accountSubtype": "CASH",
+      "parentCode": "57",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "60",
+      "nameFr": "Achats et variations de stocks",
+      "nameEn": "Purchases and inventory changes",
+      "accountType": "EXPENSE",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "602",
+      "nameFr": "Achats de marchandises, de matières premières et fournitures liées",
+      "nameEn": "Purchases of merchandise, raw materials and related supplies",
+      "accountType": "EXPENSE",
+      "parentCode": "60",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "6021",
+      "nameFr": "Achats de marchandises et matières premières dans l'État partie",
+      "nameEn": "Domestic purchases of merchandise and raw materials",
+      "accountType": "EXPENSE",
+      "accountSubtype": "COST_OF_SALES",
+      "parentCode": "602",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "603",
+      "nameFr": "Variations de stocks de biens achetés et reçus en dons en nature à distribuer",
+      "nameEn": "Changes in purchased and donated inventories",
+      "accountType": "EXPENSE",
+      "parentCode": "60",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "6032",
+      "nameFr": "Variations de stocks de marchandises",
+      "nameEn": "Changes in merchandise inventory",
+      "accountType": "EXPENSE",
+      "accountSubtype": "COST_OF_SALES",
+      "parentCode": "603",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "62",
+      "nameFr": "Services extérieurs",
+      "nameEn": "External services",
+      "accountType": "EXPENSE",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "628",
+      "nameFr": "Frais de télécommunications",
+      "nameEn": "Telecommunications expenses",
+      "accountType": "EXPENSE",
+      "parentCode": "62",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "6281",
+      "nameFr": "Frais de téléphone",
+      "nameEn": "Telephone expenses",
+      "accountType": "EXPENSE",
+      "accountSubtype": "OPERATING_EXPENSE",
+      "parentCode": "628",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "65",
+      "nameFr": "Autres charges",
+      "nameEn": "Other expenses",
+      "accountType": "EXPENSE",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "658",
+      "nameFr": "Charges diverses",
+      "nameEn": "Miscellaneous expenses",
+      "accountType": "EXPENSE",
+      "accountSubtype": "OPERATING_EXPENSE",
+      "parentCode": "65",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    },
+    {
+      "code": "75",
+      "nameFr": "Autres produits",
+      "nameEn": "Other income",
+      "accountType": "REVENUE",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "758",
+      "nameFr": "Produits divers",
+      "nameEn": "Miscellaneous income",
+      "accountType": "REVENUE",
+      "parentCode": "75",
+      "isControlAccount": true,
+      "isSystemAccount": true,
+      "allowDirectPosting": false
+    },
+    {
+      "code": "7588",
+      "nameFr": "Autres produits divers",
+      "nameEn": "Other miscellaneous income",
+      "accountType": "REVENUE",
+      "accountSubtype": "REVENUE",
+      "parentCode": "758",
+      "isControlAccount": false,
+      "isSystemAccount": true,
+      "allowDirectPosting": true
+    }
+  ],
+  "semanticMappings": [
+    {
+      "mappingKey": "COST_OF_SALES",
+      "accountCode": "6032"
+    },
+    {
+      "mappingKey": "GOODS_RECEIVED_CLEARING",
+      "accountCode": "4081"
+    },
+    {
+      "mappingKey": "ASSET_CLEARING",
+      "accountCode": "4812"
+    },
+    {
+      "mappingKey": "EXPENSE_CLEARING",
+      "accountCode": "4712"
+    },
+    {
+      "mappingKey": "CASH_VARIANCE_EXPENSE",
+      "accountCode": "658"
+    },
+    {
+      "mappingKey": "CASH_VARIANCE_INCOME",
+      "accountCode": "7588"
+    },
+    {
+      "mappingKey": "INVENTORY",
+      "accountCode": "321"
+    },
+    {
+      "mappingKey": "GOODS_PURCHASES",
+      "accountCode": "6021"
+    },
+    {
+      "mappingKey": "ACCOUNTS_PAYABLE",
+      "accountCode": "4011"
+    },
+    {
+      "mappingKey": "EMPLOYEE_PAYABLE",
+      "accountCode": "4286"
+    }
+  ],
+  "journals": [
+    {
+      "code": "SYC-P",
+      "nameFr": "Imputations SYCEBNL sur pièces",
+      "nameEn": "Documented SYCEBNL postings",
+      "journalType": "GENERAL",
+      "sequencePrefix": "SYCP",
+      "requiresApproval": true
+    }
+  ],
+  "financialStatementMappings": []
+}

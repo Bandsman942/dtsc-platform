@@ -182,7 +182,7 @@ const {getChartTemplate,isAccountingTemplateAllowedForSector,getSectorDefaultCha
 const commercial=getChartTemplate("OHADA_SYSCOHADA@0.1.0");
 assert.equal(getSectorAccountingGuidance("NGO_ASBL").frameworkCode,"OHADA_SYCEBNL");
 assert.match(getSectorAccountingGuidance("NGO_ASBL").titleFr,/recommandé par défaut/);
-assert.equal(getSectorDefaultChartTemplateReference("NGO_ASBL"),null);
+assert.equal(getSectorDefaultChartTemplateReference("NGO_ASBL"),"OHADA_SYCEBNL@1.0.0");
 assert.equal(getSectorAccountingGuidance("COMMERCE_RETAIL"),null);
 assert.equal(getSectorDefaultChartTemplateReference("COMMERCE_RETAIL"),"OHADA_SYSCOHADA@0.1.0");
 const fake={...commercial,frameworkCode:"OHADA_SYCEBNL",entityTypes:["NON_PROFIT"],status:"PUBLISHED"};
