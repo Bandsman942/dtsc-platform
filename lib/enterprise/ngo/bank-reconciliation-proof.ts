@@ -2,16 +2,21 @@ import {Prisma} from "@prisma/client";
 // A documentary MATCHED flag alone is not a canonical reconciliation proof.
 // Qualify complete allocation chains, including split and grouped movements.
 // No attribution of unrelated bank lines or assertion of available cash.
-export async function qualifyNgoBankReconciliation(tx:Prisma.TransactionClient,organizationId:string,contractId:string){
- const [r]=await tx.$queryRaw<{linkedLines:number;qualifiedLines:number;unqualifiedLines:number;qualifiedCredits:Prisma.Decimal;qualifiedReturns:Prisma.Decimal}[]>(Prisma.sql`
+type ProofRow={scopeId:string;linkedLines:number;qualifiedLines:number;unqualifiedLines:number;qualifiedCredits:Prisma.Decimal;qualifiedReturns:Prisma.Decimal};
+function summarizeProof(r?:ProofRow){
+ const zero=new Prisma.Decimal(0),credits=r?.qualifiedCredits??zero,returns=r?.qualifiedReturns??zero;
+ const linkedLines=r?.linkedLines??0,qualifiedLines=r?.qualifiedLines??0,unqualifiedLines=r?.unqualifiedLines??0;
+ const complete=unqualifiedLines===0&&linkedLines>0;
+ return {linkedLines,qualifiedLines,unqualifiedLines,complete,
+  qualifiedCredits:credits.toFixed(6),qualifiedReturns:returns.toFixed(6),
+  qualifiedNet:complete?credits.minus(returns).toFixed(6):null,scope:"CANONICAL_ALLOCATION_CHAIN" as const};
+}
+// Internal shared proof engine. Callers must first authorize their own scope.
+// Neither a bank label nor a partial match establishes that money was received.
+async function qualifyAttributedLines(tx:Prisma.TransactionClient,organizationId:string,attributed:Prisma.Sql){
+ const rows=await tx.$queryRaw<ProofRow[]>(Prisma.sql`
  WITH attributed AS (
-  SELECT x."bankStatementLineId" AS id,'INBOUND' AS direction,c.currency
-  FROM "EnterpriseNgoBankCreditLink" x JOIN "EnterpriseContract" c ON c."organizationId"=x."organizationId" AND c.id=x."contractId"
-  WHERE x."organizationId"=${organizationId} AND x."contractId"=${contractId} AND x.status='LINKED'
-  UNION ALL
-  SELECT x."bankStatementLineId",'OUTBOUND',c.currency
-  FROM "EnterpriseNgoBankReturnLink" x JOIN "EnterpriseContract" c ON c."organizationId"=x."organizationId" AND c.id=x."contractId"
-  WHERE x."organizationId"=${organizationId} AND x."contractId"=${contractId} AND x.status='LINKED'
+ ${attributed}
  ), active AS MATERIALIZED (
   SELECT m.* FROM "EnterpriseReconciliationMatch" m WHERE m."organizationId"=${organizationId} AND m.status IN ('RESERVED','CONFIRMED')
  ), relevant_sessions AS (
@@ -55,7 +60,7 @@ export async function qualifyNgoBankReconciliation(tx:Prisma.TransactionClient,o
  ), session_checks AS (
   SELECT session_id,BOOL_AND(valid) AS valid FROM edges GROUP BY session_id
  ), checked AS (
-  SELECT a.id,a.direction,CASE WHEN a.direction='INBOUND' THEN l.credit ELSE l.debit END AS amount,
+  SELECT a.scope_id,a.id,a.direction,CASE WHEN a.direction='INBOUND' THEN l.credit ELSE l.debit END AS amount,
    (a.currency ~ '^[A-Z]{3}$' AND l."currencyCode"=a.currency
     AND ((a.direction='INBOUND' AND l.credit>0 AND l.debit=0) OR (a.direction='OUTBOUND' AND l.debit>0 AND l.credit=0))
     AND (SELECT COUNT(*) FROM attributed x WHERE x.id=a.id)=1
@@ -64,12 +69,31 @@ export async function qualifyNgoBankReconciliation(tx:Prisma.TransactionClient,o
    ) IS TRUE AS valid
   FROM attributed a LEFT JOIN "EnterpriseBankStatementLine" l ON l."organizationId"=${organizationId} AND l.id=a.id
  )
- SELECT COUNT(*)::int AS "linkedLines",COUNT(*) FILTER(WHERE valid)::int AS "qualifiedLines",COUNT(*) FILTER(WHERE NOT valid)::int AS "unqualifiedLines",
+ SELECT scope_id AS "scopeId",COUNT(*)::int AS "linkedLines",COUNT(*) FILTER(WHERE valid)::int AS "qualifiedLines",COUNT(*) FILTER(WHERE NOT valid)::int AS "unqualifiedLines",
  COALESCE(SUM(amount) FILTER(WHERE valid AND direction='INBOUND'),0) AS "qualifiedCredits",
  COALESCE(SUM(amount) FILTER(WHERE valid AND direction='OUTBOUND'),0) AS "qualifiedReturns"
- FROM checked`);
- const complete=r.unqualifiedLines===0&&r.linkedLines>0;
- return {linkedLines:r.linkedLines,qualifiedLines:r.qualifiedLines,unqualifiedLines:r.unqualifiedLines,complete,
-  qualifiedCredits:r.qualifiedCredits.toFixed(6),qualifiedReturns:r.qualifiedReturns.toFixed(6),
-  qualifiedNet:complete?r.qualifiedCredits.minus(r.qualifiedReturns).toFixed(6):null,scope:"CANONICAL_ALLOCATION_CHAIN" as const};
+ FROM checked GROUP BY scope_id`);
+ return new Map(rows.map(row=>[row.scopeId,summarizeProof(row)]));
+}
+export async function qualifyNgoBankReconciliation(tx:Prisma.TransactionClient,organizationId:string,contractId:string){
+ const attributed=Prisma.sql`
+ SELECT x."contractId" AS scope_id,x."bankStatementLineId" AS id,'INBOUND' AS direction,c.currency
+ FROM "EnterpriseNgoBankCreditLink" x JOIN "EnterpriseContract" c ON c."organizationId"=x."organizationId" AND c.id=x."contractId"
+ WHERE x."organizationId"=${organizationId} AND x."contractId"=${contractId} AND x.status='LINKED'
+ UNION ALL
+ SELECT x."contractId",x."bankStatementLineId",'OUTBOUND',c.currency
+ FROM "EnterpriseNgoBankReturnLink" x JOIN "EnterpriseContract" c ON c."organizationId"=x."organizationId" AND c.id=x."contractId"
+ WHERE x."organizationId"=${organizationId} AND x."contractId"=${contractId} AND x.status='LINKED'`;
+ return (await qualifyAttributedLines(tx,organizationId,attributed)).get(contractId)??summarizeProof();
+}
+// Bounded batch for already-authorized membership dues; no bank references returned.
+export async function qualifyNgoMembershipDueReconciliation(tx:Prisma.TransactionClient,organizationId:string,dueIds:readonly string[]){
+ const ids=[...new Set(dueIds)];
+ if(ids.length>20)throw Error("NGO_DUE_METRICS_PAGE_LIMIT");
+ if(!ids.length)return new Map<string,ReturnType<typeof summarizeProof>>();
+ const attributed=Prisma.sql`
+ SELECT x."membershipDueId" AS scope_id,x."bankStatementLineId" AS id,'INBOUND' AS direction,d."currencyCode" AS currency
+ FROM "EnterpriseNgoBankCreditLink" x JOIN "EnterpriseNgoMembershipDue" d ON d."organizationId"=x."organizationId" AND d.id=x."membershipDueId"
+ WHERE x."organizationId"=${organizationId} AND x."membershipDueId" IN (${Prisma.join(ids)}) AND x.status='LINKED'`;
+ return qualifyAttributedLines(tx,organizationId,attributed);
 }

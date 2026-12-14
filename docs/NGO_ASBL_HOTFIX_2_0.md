@@ -1,4 +1,4 @@
-# NGO/ASBL 2.0 — hotfix #1277 / PR #1278
+# NGO/ASBL 2.0 — hotfix #1277 / PR #1279
 
 Baseline: main dfaff4a18d34b602c168d8f9fa7a120a48e1f495, after #1274. Scope and twenty acceptance scenarios: issue #1277. Owner authorized development, not merge of this new candidate. One draft PR; no production or preview deployments from the branch.
 
@@ -14,7 +14,7 @@ Reuse ERP Core and existing sector adapters. Start with accounting qualification
 | L2 ERP postings | 16 | Pending | Qualify event builders against persisted balanced entries, no commercial fallback. |
 | L3 Regulatory reporting | 12 | Pending | Actual ledger-driven normal/SMT, comparative reconciliation and exports. |
 | L4 Funding and treasury | 12 | Pending | Effective receipts, disbursements, restrictions, returns and close. |
-| L5 Members and dues | 10 | Pending | End-to-end adhesion, verified payments, receipts and membership rights. |
+| L5 Members and dues | 10 | In progress | Shared canonical bank reconciliation proof for authorized dues; read-only verified credit amounts in administration and member space; PostgreSQL regression assertions added, not yet proven. Adhesion, receipts and rights still pending. |
 | L6 Confidentiality | 10 | Pending | Assigned-field access, private documents/AV, confidential cases, retention/offline. |
 | L7 Stock and distribution | 6 | Pending | Valuation and complete canonical stock movements. |
 | L8 MEAL | 6 | Pending | Qualified indicators, forms, evaluations, verified reports. |
@@ -25,8 +25,14 @@ Reuse ERP Core and existing sector adapters. Start with accounting qualification
 
 No complete lot certified at initialization: 0/100 weighted completion by lot. Partial source changes are recorded above but not credited as completed functionality. Do not reuse the historical #1274 completion score as the #1277 score. CI evidence for initial candidate not yet available at writing.
 
+## Delivery governance repair
+Original draft #1278 failed the governance gate because its branch prefix and PR metadata did not comply. It was superseded by #1279 on `feat/1277-ngo-asbl-2-0`, preserving the original code history and same issue. Structured labels and milestone applied. No deployment or merge.
+
 ## L1 guardrails
 The currently published OHADA_SYCEBNL@1.0.0 remains unchanged. The new dossier contains a separate baseline per account and mapping; all new review decisions remain PENDING. No postability, automatic posting, regulatory certification, or legal approval is inferred from coverage. Class 9 separate. The source catalogue and manifest remain unchanged. Published baseline reconciliation must pass reference QA and type-check on the final SHA.
 
 ## Final acceptance
 Record actual evidence per scenario from #1277, including negative paths, permissions, organization isolation, accounting balancing/idempotency, concurrency and persistence. Preserve existing test coverage; do not weaken historical guards. No new provider or scanner declared live without integration evidence. Verify scope, approved accounting decisions, source provenance, SemVer and changelog, run all required CI and authenticated E2E. Do not merge before a new OWNER_E2E final BON; deploy only from main and verify Vercel afterward.
+
+## L5 reconciliation increment
+Reuse the convention reconciliation proof engine with bounded tenant-scoped due IDs. Preserve documentary attribution separately from qualified credits. The result does not mark dues paid, create receipts or entries, or activate membership. Test evidence pending CI; no complete lot claimed.

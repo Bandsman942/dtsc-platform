@@ -3,7 +3,7 @@ import {formatEnterpriseBusinessDate,resolveEnterpriseBusinessDate} from "@/lib/
 import {z} from "zod";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
-import {getMembershipDueCreditMetrics,summarizeMembershipDueCredits} from "@/lib/enterprise/ngo/membership-due-credit-metrics";
+import {getMembershipDueCreditMetrics,summarizeMembershipDueCredits,getMembershipDueQualifiedCredits,summarizeQualifiedMembershipDueCredits} from "@/lib/enterprise/ngo/membership-due-credit-metrics";
 import {assertAssociationAccess} from "@/lib/enterprise/ngo/association-roster";
 const id=z.string().trim().min(1).max(191);
 export const associationAccountSchema=z.object({action:z.literal("SET_ASSOCIATION_ACCOUNT"),businessPartyId:id,organizationMemberId:id.nullable(),revision:z.number().int().positive(),reason:z.string().trim().min(3).max(1000)}).strict();
@@ -93,10 +93,10 @@ export async function listMyAssociationDetail(tx:Prisma.TransactionClient,userId
   ]);
   const ids=rows.map(row=>row.id);
   // Only authorized page IDs; no statement references, counterparties or internal notes.
-  const byId=await getMembershipDueCreditMetrics(tx,organizationId,ids);
+  const [byId,qualifiedById]=await Promise.all([getMembershipDueCreditMetrics(tx,organizationId,ids),getMembershipDueQualifiedCredits(tx,organizationId,ids)]);
   return {items:rows.map(row=>{
     const amounts=summarizeMembershipDueCredits(row,byId.get(row.id));
-    return {reference:row.reference,status:row.status,currencyCode:row.currencyCode,periodStart:dateOnly(row.periodStart),periodEnd:dateOnly(row.periodEnd),dueDate:dateOnly(row.dueDate),amount:row.amount.toFixed(2),attributedAmount:amounts.linkedAmount,matchedAmount:amounts.matchedAmount,unattributedAmount:amounts.unattributedAmount,creditReviewRequired:!amounts.comparable};
+    return {...summarizeQualifiedMembershipDueCredits(row,amounts,qualifiedById.get(row.id)),reference:row.reference,status:row.status,currencyCode:row.currencyCode,periodStart:dateOnly(row.periodStart),periodEnd:dateOnly(row.periodEnd),dueDate:dateOnly(row.dueDate),amount:row.amount.toFixed(2),attributedAmount:amounts.linkedAmount,matchedAmount:amounts.matchedAmount,unattributedAmount:amounts.unattributedAmount,creditReviewRequired:!amounts.comparable};
   }),pagination:pagination(total),canWrite:false,canManage:false};
  }
  if(section==="mandates"){

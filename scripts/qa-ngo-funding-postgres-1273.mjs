@@ -1650,6 +1650,24 @@ try {
   await assert.rejects(linkCredit({...creditInput,bankStatementLineId:dueCreditA.id,revision:1}),code("NGO_BANK_CREDIT_ALREADY_LINKED"));
   await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditA.id},data:{reconciliationStatus:"MATCHED"}});
   assert.equal((await viewDueCredits()).matchedAmount,"10.000000");
+  const documentaryOnly=await viewDueCredits();
+  assert.equal(documentaryOnly.qualifiedAmount,"0.000000");
+  assert.equal(documentaryOnly.remainingToVerify,"25.500000");
+  assert.equal(documentaryOnly.reconciliationReviewRequired,true);
+  const {qualifyNgoMembershipDueReconciliation}=load("@/lib/enterprise/ngo/bank-reconciliation-proof");
+  assert.equal((await tx(t=>qualifyNgoMembershipDueReconciliation(t,b,[bankDue.id]))).size,0);
+  await assert.rejects(tx(async t=>{
+   const session=await t.enterpriseReconciliationSession.create({data:{organizationId:a,number:"NGO-DUE-PROOF-"+seed,financialAccountId:bank.id,bankStatementId:statement.id,status:"COMPLETED",periodStart:statement.periodStart,periodEnd:statement.periodEnd,bookBalance:"10",statementBalance:"10",reconciledDifference:"0",preparedByUserId:user.id,approvedByUserId:returnReviewer.id,completedAt:new Date()}});
+   const movement=await t.enterpriseTreasuryTransaction.create({data:{organizationId:a,financialAccountId:bank.id,transactionType:"FIXTURE",direction:"INBOUND",currencyCode:"USD",amount:"10",transactionDate:dueCreditA.transactionDate,status:"CONFIRMED",reconciliationStatus:"RECONCILED",createdByUserId:user.id}});
+   const match=await t.enterpriseReconciliationMatch.create({data:{organizationId:a,reconciliationSessionId:session.id,bankStatementLineId:dueCreditA.id,treasuryTransactionId:movement.id,matchedAmount:"10",status:"CONFIRMED",confirmedAt:new Date(),matchedByUserId:returnReviewer.id}});
+   const verified=await listDueCredits(t,a,user.id,bankDue.id,1,"",false);
+   assert.equal(verified.qualifiedAmount,"10.000000");
+   assert.equal(verified.remainingToVerify,"15.500000");
+   assert.equal(verified.reconciliationReviewRequired,true);
+   await t.enterpriseReconciliationMatch.update({where:{id:match.id},data:{matchedAmount:"9"}});
+   assert.equal((await listDueCredits(t,a,user.id,bankDue.id,1,"",false)).qualifiedAmount,"0.000000");
+   throw Error("due-proof-fixture-rollback");
+  }),/due-proof-fixture-rollback/);
   await attachDueCredit({...dueCreditInput,revision:1,status:"RELEASED"});
   await attachDueCredit({...dueCreditInput,bankStatementLineId:dueCreditB.id,revision:1,status:"RELEASED"});
   await cancelDue({...dueCancelInput,dueId:bankDue.id});
@@ -1703,11 +1721,13 @@ try {
   await attachDueCredit({...dueCreditInput,dueId:visibleDue.id,bankStatementLineId:dueCreditC.id});
   await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditC.id},data:{reconciliationStatus:"MATCHED"}});
   const visibleAmount=(await personalDetail("dues")).items.find(x=>x.dueDate==="9999-12-31");
+  assert.equal(visibleAmount.qualifiedAmount,"0.000000");assert.equal(visibleAmount.remainingToVerify,"25.500000");assert.equal(visibleAmount.reconciliationReviewRequired,true);
   assert.equal(visibleAmount.attributedAmount,"1.000000");assert.equal(visibleAmount.matchedAmount,"1.000000");assert.equal(visibleAmount.unattributedAmount,"24.500000");
   await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditC.id},data:{currencyCode:"CDF"}});
   try{
    const memberView=(await personalDetail("dues")).items.find(x=>x.dueDate==="9999-12-31");
    assert.equal(memberView.creditReviewRequired,true);assert.equal(memberView.attributedAmount,null);
+   assert.equal(memberView.qualifiedAmount,null);assert.equal(memberView.remainingToVerify,null);
    assert.equal(memberView.matchedAmount,null);assert.equal(memberView.unattributedAmount,null);
    const adminView=await tx(t=>listDueCredits(t,a,user.id,visibleDue.id,1,"",false));
    assert.equal(adminView.linkedAmount,null);assert.equal(adminView.anomalyCount,1);
