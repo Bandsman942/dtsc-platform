@@ -31,15 +31,24 @@ assert.equal(searchSycebnlReference("4853","4",1).total,0);
 assert.equal(searchSycebnlReference("4856","4",1).items[0].labelFr,"Créances, immobilisations financières");
 assert.equal(searchSycebnlReference("4857","4",1).items[0].labelFr,"Créances, Retenues de garantie sur cession immobilisations");
 assert.equal(searchSycebnlReference("4881","4",1).items[0].labelFr,"Créditeurs, dons en nature HAO non consommés");
-assert.equal(SYCEBNL_REFERENCE_METADATA.hierarchyReviewCount,3);
-assert.equal(searchSycebnlReference("","",1,false,true).total,3);
-for(const code of ["8411","8412","8415"]){
- const row=searchSycebnlReference(code,"8",1).items.find(item=>item.code===code);
- assert.equal(row.parentCode,null);
- assert.equal(row.hierarchyStatus,"SOURCE_ANOMALY");
- assert.equal(row.postable,false);
-}
+assert.equal(SYCEBNL_REFERENCE_METADATA.hierarchyReviewCount,0);
+assert.equal(searchSycebnlReference("","",1,false,true).total,0);
 const get=getSycebnlReferenceAccount;
+const gazetteParents={8311:"832",8315:"832",8411:"842",8412:"842",8415:"842"};
+for(const [code,heading] of Object.entries(gazetteParents)){
+ const row=get(code);
+ assert.equal(row.parentCode,heading);
+ assert.equal(row.hierarchyStatus,"OFFICIAL_HEADING");
+ assert.equal(row.postable,false);
+ assert.ok(get(heading).hasCandidateChildren);
+}
+assert.equal(get("831").hasCandidateChildren,false);
+assert.equal(get("841").hasCandidateChildren,false);
+assert.equal(get("3771").labelFr,"Stock en consignation");
+assert.equal(get("3772").labelFr,"Stock en dépôt");
+assert.equal(get("3773"),undefined);
+assert.equal(get("4525").labelFr,"Fondateurs, dirigeants, comptes courants");
+assert.equal(get("4555").labelFr,"Adhérents, dirigeants, comptes courants");
 assert.equal(get("4011").parentCode,"401");
 assert.equal(get("4011").family,"BALANCE_SHEET");
 assert.equal(get("6317").family,"ORDINARY_ACTIVITY");
@@ -52,7 +61,7 @@ for(let page=1;page<=Math.ceil(SYCEBNL_REFERENCE_METADATA.count/20);page++){
  for(const row of searchSycebnlReference("","",page).items){
   assert.equal(row.postable,false);
   assert.notEqual(row.family,"UNCLASSIFIED");
-  if(row.parentCode)assert.equal(row.parentCode,row.code.slice(0,-1));
+  if(row.parentCode)assert.equal(row.parentCode,gazetteParents[row.code]??row.code.slice(0,-1));
  }
 }
 console.log("SYCEBNL reference candidate browse and hierarchy: OK");
@@ -122,7 +131,7 @@ assert.ok(!coreReview.core.some(row=>row.code==="701"||row.code==="7041"||row.co
 const reviewCsv=buildSycebnlAccountReviewCsv();
 assert.equal(reviewCsv.trimEnd().split("\r\n").length,1134);
 assert.ok(reviewCsv.includes('"5211"')&&reviewCsv.includes('"BANK"')&&reviewCsv.includes('"PENDING","false"'));
-assert.ok(reviewCsv.includes('"8411"')&&reviewCsv.includes('"SOURCE_ANOMALY"'));
+assert.ok(reviewCsv.includes('"8411"')&&reviewCsv.includes('"OFFICIAL_HEADING"'));
 console.log("SYCEBNL core mapping review and full worksheet: OK");
 
 const {buildSycebnlPostingEventReviewCsv}=load("@/lib/enterprise/accounting/sycebnl-core-mapping-candidates");
@@ -144,7 +153,7 @@ assert.ok(buildSycebnlPostingEventReviewCsv().includes('"NOT_ASSESSED",false')||
 console.log("SYCEBNL canonical posting dependencies review: OK");
 
 // Visually compared to the supplied Journal officiel, pp.90–91, 94–99, revision 9.
-assert.equal(SYCEBNL_REFERENCE_METADATA.transcriptionRevision,9);
+assert.equal(SYCEBNL_REFERENCE_METADATA.transcriptionRevision,10);
 assert.equal(get("4733").labelFr,"Subventions d’équilibre à recevoir");
 assert.equal(get("49").labelFr,"Dépréciations et provisions pour risques à court terme (tiers)");
 assert.equal(get("6182"),undefined);assert.equal(get("6183").pdfPage,95);
@@ -165,7 +174,10 @@ const semanticCsv=buildSycebnlSemanticReviewCsv();
 assert.equal(semanticCsv.trimEnd().split("\r\n").length,SEMANTIC_ACCOUNT_REGISTRY.length+1);
 for(const definition of SEMANTIC_ACCOUNT_REGISTRY)assert.ok(semanticCsv.includes('\r\n"'+definition.key+'",'));
 assert.ok(semanticCsv.includes('"INCOME_TAX_PAYABLE"')&&!semanticCsv.includes('"UNDOCUMENTED"'));
-assert.ok(coreReview.pendingPolicies.find(row=>row.key==="COST_OF_SALES").accounts.some(row=>row.code==="6035"));
+assert.deepEqual(coreReview.pendingPolicies.find(row=>row.key==="COST_OF_SALES").codes,["6032"]);
+assert.deepEqual(coreReview.pendingPolicies.find(row=>row.key==="GOODS_RECEIVED_CLEARING").codes,["4081"]);
+assert.deepEqual(coreReview.pendingPolicies.find(row=>row.key==="ASSET_CLEARING").codes,["4811","4812"]);
+assert.deepEqual(coreReview.pendingPolicies.find(row=>row.key==="EXPENSE_CLEARING").codes,["4712"]);
 const {getChartTemplate,isAccountingTemplateAllowedForSector,getSectorDefaultChartTemplateReference,getSectorAccountingGuidance}=load("@/lib/enterprise/accounting/chart-template-registry");
 const commercial=getChartTemplate("OHADA_SYSCOHADA@0.1.0");
 assert.equal(getSectorAccountingGuidance("NGO_ASBL").frameworkCode,"OHADA_SYCEBNL");
@@ -190,9 +202,10 @@ assert.equal(proposed.proposedCount,3);assert.equal(proposed.approvedCount,0);as
 assert.equal(proposed.targets.length,2);assert.equal(proposed.targets.find(row=>row.currency==="USD").debit,"21.000000");
 assert.equal(proposed.targets.find(row=>row.currency==="USD").closing,"0.000000");
 assert.equal(proposed.targets.find(row=>row.currency==="CDF").closing,"100.000001");assert.ok(proposed.currencies.every(row=>row.conserved));
-const rejected=buildSycebnlReclassificationPreview({...input,choices:[choice("a","USD","914"),choice("b","USD","8411"),choice("a","CDF","5211","x")]});
+const rejected=buildSycebnlReclassificationPreview({...input,choices:[choice("a","USD","914"),choice("b","USD","842"),choice("a","CDF","5211","x")]});
 assert.deepEqual(rejected.lines.map(row=>row.status),["INVALID_TARGET","INVALID_TARGET","REASON_REQUIRED"]);
 assert.equal(rejected.remainingCount,3);
+assert.equal(buildSycebnlReclassificationPreview({...input,choices:[choice("b","USD","8411")]}).proposedCount,1);
 assert.equal(buildSycebnlReclassificationPreview({...input,choices:[choice("a","USD","52")]}).lines[0].status,"INVALID_TARGET");
 assert.throws(()=>buildSycebnlReclassificationPreview({...input,revision:-1}));
 assert.throws(()=>buildSycebnlReclassificationPreview({...input,choices:[choice("unknown","USD","5211")]}));
@@ -288,7 +301,7 @@ assert.ok(packet.mappings.find(row=>row.key==="EQUITY_CAPITAL").reviewNotes.fr);
 assert.equal(packet.mappings.find(row=>row.key==="CASH_VARIANCE_EXPENSE").accountCode,null);
 assert.throws(()=>buildReviewedSycebnlDraft(packet));
 const reviewFixture={...packet,preparedBy:"Fixture preparer",reviewedBy:"Fixture reviewer",reviewedAt:"2026-12-13",reviewEvidence:"Synthetic structural test only",
- accounts:packet.accounts.map(row=>({...row,decision:row.code.startsWith("9")?"SEPARATE_REGISTER":"LEDGER",reviewEvidence:"Synthetic fixture classification",classification:row.code.startsWith("9")?null:{nameFr:row.sourceLabelFr,nameEn:"Fixture "+row.code,accountType:"ASSET",accountSubtype:null,parentCode:null,isControlAccount:false,isSystemAccount:false,allowDirectPosting:!row.hasCandidateChildren}})),
+ accounts:packet.accounts.map(row=>({...row,decision:row.code.startsWith("9")?"SEPARATE_REGISTER":"LEDGER",reviewEvidence:"Synthetic fixture classification",classification:row.code.startsWith("9")?null:{nameFr:row.sourceLabelFr,nameEn:"Fixture "+row.code,accountType:"ASSET",accountSubtype:null,parentCode:row.sourceHierarchyStatus==="OFFICIAL_HEADING"?row.parentCandidate:null,isControlAccount:false,isSystemAccount:false,allowDirectPosting:!row.hasCandidateChildren}})),
  mappings:packet.mappings.map(row=>({...row,decision:"NOT_APPLICABLE",reviewEvidence:"Synthetic fixture decision",contextPolicy:"Synthetic fixture only"})),
  events:packet.events.map(row=>({...row,decision:"NOT_APPLICABLE",reviewEvidence:"Synthetic fixture decision",testEvidence:"Synthetic fixture only"}))};
 assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,sourceSha256:"0".repeat(64)}),/SYCEBNL_REVIEW_SOURCE_MISMATCH/);
@@ -307,7 +320,12 @@ const completeReview={...reviewFixture,
  accounts:reviewFixture.accounts.map(row=>{const mapped=syntheticByCode.get(row.code);return mapped?{...row,classification:{...row.classification,accountType:mapped.type,accountSubtype:mapped.subtype}}:row;}),
  mappings:reviewFixture.mappings.map(row=>syntheticByKey.has(row.key)?{...row,decision:"MAPPED",accountCode:syntheticByKey.get(row.key).code}:row),
  statements:[{statementType:"BALANCE_SHEET",lineCode:"FIXTURE_B",nameFr:"Test structurel",nameEn:"Structural test",normalBalance:"DEBIT",accountCodes:[syntheticLeaves[0].code],sortOrder:1,reviewEvidence:"Synthetic fixture only"},{statementType:"INCOME_STATEMENT",lineCode:"FIXTURE_R",nameFr:"Test structurel",nameEn:"Structural test",normalBalance:"CREDIT",accountCodes:[syntheticLeaves[1].code],sortOrder:1,reviewEvidence:"Synthetic fixture only"}]};
+assert.throws(()=>buildReviewedSycebnlDraft({
+ ...completeReview,accounts:completeReview.accounts.map(row=>row.code==="8311"?{...row,classification:{...row.classification,parentCode:"831"}}:row),
+}),/SYCEBNL_ACCOUNT_PARENT_REVIEW_REQUIRED:8311/);
 const built=buildReviewedSycebnlDraft(completeReview);
+assert.equal(built.template.accounts.find(row=>row.code==="8311").parentCode,"832");
+assert.equal(built.template.accounts.find(row=>row.code==="8415").parentCode,"842");
 assert.equal(built.template.status,"DRAFT");assert.equal(built.template.frameworkCode,"OHADA_SYCEBNL");assert.equal(built.template.source.kind,"DTSC_INTERNAL");
 assert.equal(built.template.accounts.length,packet.accounts.filter(row=>!row.code.startsWith("9")).length);
 assert.equal(built.review.separateAccounts.length,packet.accounts.filter(row=>row.code.startsWith("9")).length);

@@ -35,7 +35,8 @@ if(manifest.referenceIndex){
  assert.equal(index.rows.some(row=>row.code==="5021"||row.code==="5031"),false);
  assert.equal(index.rows.find(row=>row.code==="5023").labelFr,"Actions non cotées");
  assert.equal(index.rows.find(row=>row.code==="5033").labelFr,"Obligations non cotées");
- assert.ok(index.sourceAnomalies.some(row=>row.pdfPage===104&&row.codes.includes("8415")));
+ assert.ok(index.sourceAnomalies.some(row=>row.pdfPage===104&&row.detailPage===295&&row.codes.includes("8415")&&row.headingCode==="842"));
+ assert.ok(index.sourceAnomalies.some(row=>row.pdfPage===103&&row.detailPage===292&&row.codes.includes("8311")&&row.headingCode==="832"));
 }
 if(manifest.legalUseEvidence){
  const legal=manifest.legalUseEvidence;
@@ -57,6 +58,22 @@ if(manifest.referenceIndex?.comparisonFinding?.status==="RECONCILIATION_REQUIRED
   for(const code of comparison.otherSourceOnly)assert.equal(rows.has(code),false);
  }
  assert.equal(manifest.publicationAllowed,false);
+}
+if(manifest.referenceIndex?.comparisonFinding?.status==="RECONCILED_AGAINST_OFFICIAL_GAZETTE"){
+ const finding=manifest.referenceIndex.comparisonFinding;
+ const index=JSON.parse(fs.readFileSync(manifest.referenceIndex.path,"utf8"));
+ const rows=new Map(index.rows.map(row=>[row.code,row]));
+ assert.equal(finding.evidence.sourceSha256,index.sourceSha256);
+ assert.deepEqual(finding.evidence.cataloguePages,index.sourcePages);
+ assert.deepEqual(finding.evidence.detailedPages,[203,292,295]);
+ for(const correction of finding.evidence.canonicalChanges)assert.equal(rows.get(correction.code)?.pdfPage,correction.cataloguePage);
+ for(const code of finding.evidence.confirmedCodesAbsentFromComparison)assert.ok(rows.has(code));
+ for(const comparison of finding.comparedClasses){
+  for(const code of comparison.otherSourceOnly)assert.ok(rows.has(code));
+  for(const row of comparison.workingOnly){
+   assert.ok(finding.evidence.confirmedCodesAbsentFromComparison.includes(row.code)||finding.evidence.canonicalChanges.some(change=>change.previousCode===row.code));
+  }
+ }
 }
 if(manifest.verificationStatus==="DATASET_VERIFIED"){
  evidence(manifest.dataset);

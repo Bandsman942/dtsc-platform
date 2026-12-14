@@ -65,7 +65,9 @@ export function buildReviewedSycebnlDraft(raw:unknown){
   const c=row.classification;
   if(row.decision!=="LEDGER"||!c)throw Error("SYCEBNL_ACCOUNT_CLASSIFICATION_REQUIRED:"+row.code);
   if(c.parentCode===row.code||source.hasCandidateChildren&&c.allowDirectPosting)throw Error("SYCEBNL_ACCOUNT_HIERARCHY_INVALID:"+row.code);
-  if(c.parentCode&&!row.code.startsWith(c.parentCode)&&source.hierarchyStatus!=="SOURCE_ANOMALY")throw Error("SYCEBNL_ACCOUNT_PARENT_REVIEW_REQUIRED:"+row.code);
+  if(source.hierarchyStatus==="OFFICIAL_HEADING"){
+   if(c.parentCode!==source.parentCode)throw Error("SYCEBNL_ACCOUNT_PARENT_REVIEW_REQUIRED:"+row.code);
+  }else if(c.parentCode&&!row.code.startsWith(c.parentCode))throw Error("SYCEBNL_ACCOUNT_PARENT_REVIEW_REQUIRED:"+row.code);
   if(c.isControlAccount&&c.allowDirectPosting)throw Error("SYCEBNL_CONTROL_ACCOUNT_DIRECT_POSTING:"+row.code);
   const {accountSubtype,parentCode,...rest}=c;
   accounts.push({code:row.code,...rest,...(accountSubtype?{accountSubtype}:{}),...(parentCode?{parentCode}:{})});

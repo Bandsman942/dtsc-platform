@@ -77,7 +77,7 @@
     "codeCount": 1133,
     "labelCount": 1133,
     "pages": 29,
-    "transcriptionRevision": 9,
+    "transcriptionRevision": 10,
     "coverageByClass": [
       {
         "classCode": "1",
@@ -162,7 +162,7 @@
       "method": "Visual inspection of Library page image, not a new binary fingerprint or independent review"
     },
     "comparisonFinding": {
-      "status": "RECONCILIATION_REQUIRED",
+      "status": "RECONCILED_AGAINST_OFFICIAL_GAZETTE",
       "reviewedOn": "2026-12-14",
       "otherSource": "https://plan-comptable-ohada.com/sycebnl/",
       "workingTotal": 1133,
@@ -246,7 +246,80 @@
             "8315"
           ]
         }
-      ]
+      ],
+      "evidence": {
+        "sourceSha256": "ea818231ba98d81785f33966176c15d43934f5a2697a196b38456ec737a0457a",
+        "cataloguePages": {
+          "first": 77,
+          "last": 105
+        },
+        "detailedPages": [
+          203,
+          292,
+          295
+        ],
+        "canonicalChanges": [
+          {
+            "previousCode": "3772",
+            "code": "3771",
+            "cataloguePage": 85,
+            "evidencePage": 85
+          },
+          {
+            "previousCode": "3773",
+            "code": "3772",
+            "cataloguePage": 85,
+            "evidencePage": 85
+          },
+          {
+            "previousCode": "4513",
+            "code": "4515",
+            "cataloguePage": 89,
+            "evidencePage": 203
+          },
+          {
+            "previousCode": "4523",
+            "code": "4525",
+            "cataloguePage": 89,
+            "evidencePage": 203
+          },
+          {
+            "previousCode": "4533",
+            "code": "4535",
+            "cataloguePage": 89,
+            "evidencePage": 203
+          },
+          {
+            "previousCode": "4543",
+            "code": "4545",
+            "cataloguePage": 89,
+            "evidencePage": 203
+          },
+          {
+            "previousCode": "4553",
+            "code": "4555",
+            "cataloguePage": 89,
+            "evidencePage": 203
+          },
+          {
+            "previousCode": "8321",
+            "code": "8311",
+            "cataloguePage": 103,
+            "evidencePage": 292
+          },
+          {
+            "previousCode": "8325",
+            "code": "8315",
+            "cataloguePage": 103,
+            "evidencePage": 292
+          }
+        ],
+        "confirmedCodesAbsentFromComparison": [
+          "192",
+          "4421",
+          "4525"
+        ]
+      }
     }
   },
   "ownerDecision": {

@@ -171,3 +171,20 @@ Les numéros et pages renvoient à la transcription de travail. Les écritures c
 | `CASH_VARIANCE_INCOME` | Excédent définitif acquis à l’entité et qualifié en produit ordinaire. Débit de la caisse concernée et crédit 7588. Pages 93 et 101. | Tester séparément l’encaissement non identifié et la dette envers un tiers. Tracer la décision avant l’écriture. |
 
 Le moteur commun utilise une correspondance unique par clé. Les traitements d’achat, d’immobilisation et de dépense doivent résoudre la pièce et le compte de contrepartie selon le cas. Le générateur de brouillon attend les classifications par compte et les preuves par événement. La qualification des états réglementaires doit couvrir les comptes de bilan et de résultat, les soldes d’ouverture, les flux, les notes et les états spécifiques aux projets. La publication attend une version du modèle assortie de ces preuves.
+
+## Révision 10 du 14 décembre 2026 — rapprochement de la nomenclature
+
+Le Journal officiel a été relu dans le PDF de 438 pages dont l’empreinte correspond au fichier lié par l’OHADA. Les pages 77 à 105 ont été comparées au catalogue existant. Les codes non reconnus par la lecture automatique ainsi que les écarts listés dans la révision précédente ont été contrôlés visuellement. La version réconciliée conserve 1 133 lignes.
+
+| Élément vérifié | Décision | Pages du Journal officiel |
+| --- | --- | --- |
+| Comptes `192` et `4421` | Codes confirmés dans l’annexe. | 78, 88 |
+| Stocks chez les tiers | `3771` correspond à la consignation et `3772` au dépôt. | 85 |
+| Comptes courants des apporteurs | Codes retenus `4515`, `4525`, `4535`, `4545` et `4555`. Les subdivisions détaillées lèvent la répétition de `4555` dans la liste générale. | 89, 203 |
+| Dons hors activités ordinaires | Les codes imprimés `8311` et `8315` relèvent de la rubrique `832`. Les codes `8411`, `8412` et `8415` relèvent de la rubrique `842`. Le catalogue conserve le code imprimé et sa rubrique explicite. | 103, 104, 292, 295 |
+
+La version du catalogue est révisée à 10 et les preuves rattachées à la révision précédente doivent être recalculées avant toute nouvelle décision de reclassement. Un import depuis un code de la ventilation HAO doit garder la rubrique du Journal officiel, y compris lorsque les chiffres suggèrent un autre parent.
+
+Les pages 170–171 et 238 précisent les variations des stocks de marchandises. Les pages 189–191 et 210–211 servent aux tests d’apurement des factures à recevoir et des fournisseurs d’immobilisations. La page 208 réserve `4712` aux dettes envers des créditeurs divers et exclut les comptes d’attente. DTSC propose donc `4081` dans le cas d’une réception fournisseur à rapprocher. Les rubriques `4811` et `4812` exigent la preuve du type d’immobilisation et du circuit de facture.
+
+La nomenclature est réconciliée pour contrôle. Le modèle d’adoption attend encore ses classifications de comptes, les règles contextuelles validées par des écritures de bout en bout, et les états du SYCEBNL à partir d’un grand livre au format réglementaire.

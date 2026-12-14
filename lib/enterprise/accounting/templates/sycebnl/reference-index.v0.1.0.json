@@ -10,7 +10,7 @@
     "first": 77,
     "last": 105
   },
-  "method": "VISUAL_CODE_TRANSCRIPTION_LABELS_PARTIAL",
+  "method": "OFFICIAL_CATALOGUE_CODE_RECONCILIATION_WITH_VISUAL_REVIEW",
   "rows": [
     {
       "code": "10",
@@ -2023,12 +2023,12 @@
       "labelFr": "Stocks en consignation ou en dépôt"
     },
     {
-      "code": "3772",
+      "code": "3771",
       "pdfPage": 85,
       "labelFr": "Stock en consignation"
     },
     {
-      "code": "3773",
+      "code": "3772",
       "pdfPage": 85,
       "labelFr": "Stock en dépôt"
     },
@@ -2618,7 +2618,7 @@
       "labelFr": "Apporteurs en numéraire"
     },
     {
-      "code": "4513",
+      "code": "4515",
       "pdfPage": 89,
       "labelFr": "Adhérents, dirigeants, comptes courants"
     },
@@ -2638,7 +2638,7 @@
       "labelFr": "Apporteurs en numéraire"
     },
     {
-      "code": "4523",
+      "code": "4525",
       "pdfPage": 89,
       "labelFr": "Fondateurs, dirigeants, comptes courants"
     },
@@ -2658,7 +2658,7 @@
       "labelFr": "Apporteurs en numéraire"
     },
     {
-      "code": "4533",
+      "code": "4535",
       "pdfPage": 89,
       "labelFr": "Membres, dirigeants, comptes courants"
     },
@@ -2678,7 +2678,7 @@
       "labelFr": "Apporteurs en numéraire"
     },
     {
-      "code": "4543",
+      "code": "4545",
       "pdfPage": 89,
       "labelFr": "Adhérents, dirigeants, comptes courants"
     },
@@ -2698,7 +2698,7 @@
       "labelFr": "Apporteurs en numéraire"
     },
     {
-      "code": "4553",
+      "code": "4555",
       "pdfPage": 89,
       "labelFr": "Adhérents, dirigeants, comptes courants"
     },
@@ -5428,12 +5428,12 @@
       "labelFr": "Dons en nature H.A.O. à distribuer"
     },
     {
-      "code": "8321",
+      "code": "8311",
       "pdfPage": 103,
       "labelFr": "Dons en nature H.A.O. non affectés"
     },
     {
-      "code": "8325",
+      "code": "8315",
       "pdfPage": 103,
       "labelFr": "Dons en nature H.A.O. affectés"
     },
@@ -5678,16 +5678,28 @@
       "labelFr": "Comptes de liaisons internes"
     }
   ],
-  "transcriptionRevision": 9,
+  "transcriptionRevision": 10,
   "sourceAnomalies": [
     {
+      "pdfPage": 103,
+      "detailPage": 292,
+      "headingCode": "832",
+      "codes": [
+        "8311",
+        "8315"
+      ],
+      "description": "The same codes appear under heading 832 in the catalogue and detailed subdivisions."
+    },
+    {
       "pdfPage": 104,
+      "detailPage": 295,
+      "headingCode": "842",
       "codes": [
         "8411",
         "8412",
         "8415"
       ],
-      "description": "Printed beneath heading 842 despite prefix 841; retain printed codes pending review, do not infer parent or posting mapping."
+      "description": "The same codes appear under heading 842 in the catalogue and detailed subdivisions."
     }
   ]
 }

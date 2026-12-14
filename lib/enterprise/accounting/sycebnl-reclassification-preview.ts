@@ -42,7 +42,7 @@ export function buildSycebnlReclassificationPreview(input:{reference:string;revi
   const candidate=choice?getSycebnlReferenceAccount(choice.targetCode.trim()):undefined;
   // Only terminal accounts in classes 1–8. Separate analytical and in-kind
   // records need a dedicated process and must not absorb historical ledger balances.
-  const valid=!!candidate&&!!candidate.labelFr&&!candidate.hasCandidateChildren&&candidate.hierarchyStatus!=="SOURCE_ANOMALY"&&candidate.hierarchyStatus!=="MISSING_PARENT"&&["BALANCE_SHEET","ORDINARY_ACTIVITY","OTHER_ACTIVITY"].includes(candidate.family);
+  const valid=!!candidate&&!!candidate.labelFr&&!candidate.hasCandidateChildren&&candidate.hierarchyStatus!=="MISSING_PARENT"&&["BALANCE_SHEET","ORDINARY_ACTIVITY","OTHER_ACTIVITY"].includes(candidate.family);
   const reason=choice?.reason.trim()??"";
   const assigned=!!choice&&valid&&reason.length>=5&&reason.length<=500;
   const totals=currencyTotals.get(row.currency)??{currency:row.currency,source:zero(),assigned:zero(),unassigned:zero()};
