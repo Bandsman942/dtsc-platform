@@ -1,7 +1,7 @@
 "use client";
 import {useMemo,useState} from "react";
 import {Button} from "@/components/ui/button";
-import {getSycebnlPublishedReviewBaseline,prepareSycebnlTemplateReview} from "@/lib/enterprise/accounting/sycebnl-template-review";
+import {getSycebnlPublishedReviewBaseline,getSycebnlPublishedEventCoverage,prepareSycebnlTemplateReview} from "@/lib/enterprise/accounting/sycebnl-template-review";
 import {Input} from "@/components/ui/input";
 import {buildSycebnlAccountReviewCsv,buildSycebnlPostingEventReviewCsv,buildSycebnlSemanticReviewCsv,getSycebnlMappingReviewSummary} from "@/lib/enterprise/accounting/sycebnl-core-mapping-candidates";
 export function SycebnlMappingReviewPanel({locale}:{locale:"fr"|"en"}){
@@ -10,6 +10,7 @@ export function SycebnlMappingReviewPanel({locale}:{locale:"fr"|"en"}){
  const [page,setPage]=useState(1);
  const summary=useMemo(()=>getSycebnlMappingReviewSummary(),[]);
  const baseline=useMemo(()=>getSycebnlPublishedReviewBaseline(),[]);
+ const publishedEvents=useMemo(()=>getSycebnlPublishedEventCoverage(),[]);
  const rows=mode==="core"?summary.core.map(row=>({code:row.code,semantic:row.key,label:locale==="fr"?row.labelFr:row.labelEn,page:row.referencePage,detail:row.type+" · "+row.normalBalance,context:row.scope==="CONTEXT_REQUIRED"})):summary.guide.map(row=>({code:row.accountCode,semantic:row.semantic,label:row.labelFr,page:row.referencePage,detail:tr("Guide p. ","Guide p. ")+row.guidePages.join(", "),context:row.requiresSubaccountReview}));
  const search=query.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
  const filtered=rows.filter(row=>[row.code,row.semantic,row.label].some(value=>value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(search)));
@@ -37,6 +38,16 @@ export function SycebnlMappingReviewPanel({locale}:{locale:"fr"|"en"}){
     [tr("Correspondances états financiers","Statement mappings"),baseline.coverage.statementMappings]
    ].map(([label,value])=><div key={label} className="rounded border border-dtsc-border p-2"><p className="break-words text-xs">{label}</p><p className="font-semibold tabular-nums">{value}</p></div>)}</div>
    <p className="text-xs text-amber-600 dark:text-amber-400">{tr("Couverture documentaire du plan de base, pas qualification du nouveau plan ni activation automatique des événements ERP. La classe 9 reste à traiter séparément.","Starter chart coverage, not qualification of the new chart or automatic ERP event activation. Class 9 must remain separate.")}</p>
+  </div>
+  <div className="grid gap-2 rounded-lg border border-dtsc-border p-2">
+   <p className="text-sm font-medium">{tr("Couverture des dépendances du plan publié","Published chart dependency coverage")}</p>
+   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{[
+    [tr("Clés déclarées toutes présentes","All declared keys present"),publishedEvents.filter(row=>row.status==="DECLARED_KEYS_MAPPED").length],
+    [tr("Clés manquantes","Missing keys"),publishedEvents.filter(row=>row.status==="MISSING_MAPPINGS").length],
+    [tr("Sans dépendances déclarées","No declared dependencies"),publishedEvents.filter(row=>row.status==="NO_DECLARED_KEYS").length]
+   ].map(([label,value])=><div key={label} className="rounded border border-dtsc-border p-2"><p className="break-words text-xs">{label}</p><p className="font-semibold tabular-nums">{value}</p></div>)}</div>
+   <p className="text-xs text-dtsc-muted">{tr("Aucun événement automatique n’est qualifié par ce calcul. Les écritures sur pièces déjà autorisées restent distinctes.","This calculation qualifies no automatic event. Previously authorized documented entries remain separate.")}</p>
+   {open?<details><summary className="text-xs">{tr("Détail des dépendances manquantes","Missing dependency details")}</summary><div className="max-h-64 overflow-y-auto grid gap-1">{publishedEvents.filter(row=>row.status!=="DECLARED_KEYS_MAPPED").map(row=><div key={row.event} className="rounded border border-dtsc-border p-2 text-xs"><p className="break-words font-medium">{row.event}</p><p className="break-words">{row.missingKeys.length?row.missingKeys.join(" · "):tr("Audit du moteur nécessaire","Builder audit required")}</p></div>)}</div></details>:null}
   </div>
   {open?<><div className="flex flex-wrap gap-2"><Button type="button" variant={mode==="core"?"default":"outline"} aria-pressed={mode==="core"} onClick={()=>{setMode("core");setPage(1);}}>{tr("ERP commun","Common ERP")}</Button><Button type="button" variant={mode==="guide"?"default":"outline"} aria-pressed={mode==="guide"} onClick={()=>{setMode("guide");setPage(1);}}>{tr("Guide OHADA","OHADA guide")}</Button></div>
   <Input aria-label={tr("Rechercher une correspondance","Search mappings")} value={query} maxLength={120} onChange={e=>{setQuery(e.target.value);setPage(1);}}/>

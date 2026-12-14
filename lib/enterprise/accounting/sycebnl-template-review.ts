@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {ACCOUNT_TYPES,ACCOUNT_SUBTYPES,POSTING_EVENTS} from "@/lib/enterprise/accounting/constants";
-import {SEMANTIC_ACCOUNT_REGISTRY,validateTemplateSemanticCoverage} from "@/lib/enterprise/accounting/semantic-account-registry";
+import {SEMANTIC_ACCOUNT_REGISTRY,listSemanticKeysForPostingEvent,validateTemplateSemanticCoverage} from "@/lib/enterprise/accounting/semantic-account-registry";
 import {listSycebnlReferenceAccounts,SYCEBNL_REFERENCE_METADATA} from "@/lib/enterprise/accounting/sycebnl-reference";
 import {getSycebnlMappingReviewSummary} from "@/lib/enterprise/accounting/sycebnl-core-mapping-candidates";
 import {RECOMMENDED_ACCOUNTING_JOURNALS} from "@/lib/enterprise/accounting/journal-template-registry";
@@ -44,6 +44,17 @@ export function getSycebnlPublishedReviewBaseline(){
    statementMappings:template.financialStatementMappings.length}};
 }
 
+// This is registry coverage, not a runtime qualification or authorization.
+export function getSycebnlPublishedEventCoverage(){
+ const baseline=getSycebnlPublishedReviewBaseline();
+ return POSTING_EVENTS.map(event=>{
+  const declaredKeys=[...new Set(listSemanticKeysForPostingEvent(event))].sort();
+  const missingKeys=declaredKeys.filter(key=>!baseline.mappings.has(key));
+  return {event,declaredKeys,missingKeys,
+   status:declaredKeys.length===0?"NO_DECLARED_KEYS" as const:missingKeys.length?"MISSING_MAPPINGS" as const:"DECLARED_KEYS_MAPPED" as const,
+   qualified:false as const,postable:false as const};
+ });
+}
 export function prepareSycebnlTemplateReview(){
  const summary=getSycebnlMappingReviewSummary();
  const baseline=getSycebnlPublishedReviewBaseline();
@@ -59,7 +70,7 @@ export function prepareSycebnlTemplateReview(){
     publishedAccountCode:baseline.mappings.get(def.key)??null,proposal:summary.core.find(row=>row.key===def.key)?.code??null,alternatives:policy?.codes??[],
     reviewNotes:policy?{fr:policy.fr,en:policy.en}:null};
   }),
-  events:POSTING_EVENTS.map(event=>({event,decision:"PENDING",reviewEvidence:"",testEvidence:""})),statements:[],
+  events:getSycebnlPublishedEventCoverage().map(coverage=>({event:coverage.event,publishedCoverage:coverage,decision:"PENDING",reviewEvidence:"",testEvidence:""})),statements:[],
   instructions:{fr:"Compléter chaque décision avec une justification et une preuve. Les propositions sont non approuvées. Le plan de base publié est fourni à titre de comparaison, sans reconduction automatique des décisions. Les classes 1–8 doivent être classées dans le plan; la classe 9 doit être traitée séparément. Les corrections de transcription nécessitent une nouvelle révision du référentiel. Ce fichier n'est pas un plan importable.",en:"Complete each decision with rationale and evidence. Proposals are unapproved. The published starter is provided for comparison only, without automatically carrying forward decisions. Classes 1–8 require chart classification; class 9 must be handled separately. Transcription corrections require a new reference revision. This file is not an importable chart."},
   postable:false,publicationAllowed:false};
 }
@@ -111,18 +122,45 @@ export function buildReviewedSycebnlDraft(raw:unknown){
   if(!selected||parents.has(selected.code)||(!selected.allowDirectPosting&&!selected.isControlAccount)||!def.expectedAccountTypes.includes(selected.accountType)||def.expectedAccountSubtypes?.length&&!def.expectedAccountSubtypes.includes(selected.accountSubtype??""))throw Error("SYCEBNL_MAPPING_ACCOUNT_INCOMPATIBLE:"+def.key);
   semanticMappings.push({mappingKey:def.key,accountCode:selected.code});
  }
- exactKeys(parsed.events,POSTING_EVENTS,row=>row.event,"EVENTS");
+ const eventInputs=exactKeys(parsed.events,POSTING_EVENTS,row=>row.event,"EVENTS");
+ const mappedKeys=new Set(semanticMappings.map(row=>row.mappingKey));
+ const eventReview=POSTING_EVENTS.map(event=>{
+  const decision=eventInputs.get(event)!;
+  const declaredKeys=[...new Set(listSemanticKeysForPostingEvent(event))].sort();
+  const missingKeys=declaredKeys.filter(key=>!mappedKeys.has(key));
+  // A reviewer cannot mark an event reviewed while its declared dependencies
+  // are unresolved. NOT_APPLICABLE is a documented exclusion, not approval.
+  if(decision.decision==="REVIEWED"&&missingKeys.length)throw Error("SYCEBNL_EVENT_MAPPING_REQUIRED:"+event+":"+missingKeys.join(","));
+  return {...decision,declaredKeys,missingKeys,runtimeQualificationVerified:false as const};
+ });
  // Mapping rows support only the common ledger template format. Dedicated
  // regulatory engines are still required for opening balances, netting, notes,
  // cash flow and development-project statements.
  const statementRows=new Set<string>();
+ const statementAccountOwners=new Map<string,string>();
  const financialStatementMappings=parsed.statements.map(row=>{
   const identity=row.statementType+":"+row.lineCode;
   if(statementRows.has(identity)||new Set(row.accountCodes).size!==row.accountCodes.length||row.accountCodes.some(c=>!byCode.has(c)||parents.has(c)))throw Error("SYCEBNL_STATEMENT_MAPPING_INVALID:"+identity);
+  for(const accountCode of row.accountCodes){
+   const key=row.statementType+":"+accountCode;
+   if(statementAccountOwners.has(key))throw Error("SYCEBNL_STATEMENT_ACCOUNT_OVERLAP:"+key);
+   statementAccountOwners.set(key,row.lineCode);
+  }
   statementRows.add(identity);
   return {statementType:row.statementType,lineCode:row.lineCode,nameFr:row.nameFr,nameEn:row.nameEn,normalBalance:row.normalBalance,accountCodes:[...row.accountCodes].sort(),sortOrder:row.sortOrder};
  });
  if(!["BALANCE_SHEET","INCOME_STATEMENT"].every(type=>financialStatementMappings.some(row=>row.statementType===type)))throw Error("SYCEBNL_STATEMENT_MAPPING_REQUIRED");
+ // Count source accounts without a simple statement mapping. Never infer
+ // regulatory completeness: netting, totals, opening and contextual mappings
+ // still require the dedicated statutory engine.
+ const directCodes=accounts.filter(row=>row.allowDirectPosting).map(row=>row.code);
+ const statementCoverage={
+  directlyPostableAccounts:directCodes.length,
+  unmappedDirectAccountCodes:directCodes.filter(code=>!statementAccountOwners.has("BALANCE_SHEET:"+code)&&!statementAccountOwners.has("INCOME_STATEMENT:"+code)).sort(),
+  balanceSheetMappedAccounts:new Set(parsed.statements.filter(row=>row.statementType==="BALANCE_SHEET").flatMap(row=>row.accountCodes)).size,
+  incomeStatementMappedAccounts:new Set(parsed.statements.filter(row=>row.statementType==="INCOME_STATEMENT").flatMap(row=>row.accountCodes)).size,
+  regulatoryCompletenessVerified:false as const,
+ };
  const template:AccountingChartTemplateDefinition={
   code:"OHADA_SYCEBNL",frameworkCode:"OHADA_SYCEBNL",version:parsed.templateVersion,status:"DRAFT",nameFr:"SYCEBNL — projet de plan qualifié structurellement",nameEn:"SYCEBNL — structurally checked draft chart",effectiveFrom:"2024-01-01",countryScope:["OHADA"],entityTypes:["NON_PROFIT"],languages:["fr","en"],
   source:{kind:"DTSC_INTERNAL",authority:"DTSC — source documentaire OHADA",reference:"Acte uniforme relatif au système comptable des entités à but non lucratif — copie référencée, qualification de publication séparée",verifiedAt:parsed.reviewedAt},
@@ -131,5 +169,5 @@ export function buildReviewedSycebnlDraft(raw:unknown){
  };
  const validation=validateChartTemplate(template),coverage=validateTemplateSemanticCoverage(template);
  if(!validation.valid||!coverage.valid)throw Error("SYCEBNL_DRAFT_VALIDATION_FAILED:"+[...validation.issues.map(x=>x.code+":"+x.path),...coverage.issues].join(","));
- return {template,review:{reference:parsed.reference,revision:parsed.revision,sourceSha256:parsed.sourceSha256,preparedBy:parsed.preparedBy,reviewedBy:parsed.reviewedBy,reviewedAt:parsed.reviewedAt,reviewEvidence:parsed.reviewEvidence,ledgerAccounts:accounts.length,separateAccounts:separate,requiredMappingCount:SEMANTIC_ACCOUNT_REGISTRY.filter(row=>row.requiredForPosting).length,eventDecisions:parsed.events.length,structuralValidation:true,independentReviewVerified:false,publicationAllowed:false,postable:false}};
+ return {template,review:{reference:parsed.reference,revision:parsed.revision,sourceSha256:parsed.sourceSha256,preparedBy:parsed.preparedBy,reviewedBy:parsed.reviewedBy,reviewedAt:parsed.reviewedAt,reviewEvidence:parsed.reviewEvidence,ledgerAccounts:accounts.length,separateAccounts:separate,requiredMappingCount:SEMANTIC_ACCOUNT_REGISTRY.filter(row=>row.requiredForPosting).length,eventDecisions:parsed.events.length,eventReview,statementCoverage,statementReview:parsed.statements,semanticReview:parsed.mappings,structuralValidation:true,independentReviewVerified:false,publicationAllowed:false,postable:false}};
 }

@@ -11,8 +11,8 @@ Reuse ERP Core and existing sector adapters. Start with accounting qualification
 | Lot | Weight | Status | Evidence / next gate |
 |---|---:|---|---|
 | L1 Reference and semantic mappings | 12 | In progress | Published-baseline reconciliation in review JSON, bilingual coverage cards, assertions in existing reference QA. Full qualified chart, contextual policy, journals, migration and proof pending. |
-| L2 ERP postings | 16 | Pending | Qualify event builders against persisted balanced entries, no commercial fallback. |
-| L3 Regulatory reporting | 12 | Pending | Actual ledger-driven normal/SMT, comparative reconciliation and exports. |
+| L2 ERP postings | 16 | In progress | Published-chart dependency coverage by event, missing mapped dependencies reject a reviewed decision, evidence retained. Runtime builder qualification and automatic entries still pending. |
+| L3 Regulatory reporting | 12 | In progress | Draft review rejects overlapping accounts within simple additive statement lines and records unmapped direct accounts; statutory generation still blocked and incomplete. |
 | L4 Funding and treasury | 12 | In progress | Canonical bank proof batched across authorized funding agreements, separated from documentary credits, exposed in portfolio and CSV; actual funding ledger, disbursements, restrictions and close pending. |
 | L5 Members and dues | 10 | In progress | Shared canonical bank reconciliation proof for authorized dues; read-only verified credit amounts in administration and member space; PostgreSQL regression assertions added, not yet proven. Adhesion, receipts and rights still pending. |
 | L6 Confidentiality | 10 | In progress | Admission attachment digest revalidation before download, payment verification and paid approval; negative PostgreSQL assertions added. Field access, antivirus, confidential cases, retention/offline pending. |
@@ -45,3 +45,6 @@ The #1279 Quality gates run 49375056445 stopped at SemVer: the feature PR retain
 
 ## L4 portfolio proof increment
 Reuse the canonical reconciliation engine in a bounded batch (200 distinct agreements) for the current authorized project/program portfolio. The same proof is exposed in the internal single-agreement export and frozen report inputs. Bank entitlement is required; anomalies and ceiling violations suppress the proof. The net is not a fund balance. Added PostgreSQL assertions for same proof, cross-tenant exclusion and no bank rights. Final CI pending. The prior candidate 6dba31f passed Delivery governance including SemVer (run 49375815234), not a full CI or final E2E.
+
+## L1–L3 draft qualification increment
+Published chart dependency coverage enumerates all canonical events, including those without declared keys. Reviewed event decisions reject missing declared mappings; review evidence survives in the generated draft. Duplicate accounts in additive statement rows of the same type are rejected and direct-account coverage is reported without asserting regulatory completeness. No automatic event, regulatory statement or new published chart is enabled. CI pending.
