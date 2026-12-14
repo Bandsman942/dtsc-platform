@@ -1751,7 +1751,9 @@ try {
   assert.ok(sycebnlPublicationBlockers(sycebnlManifest,"OHADA_SYCEBNL@1.0.0").includes("SYCEBNL_PUBLICATION_NOT_AUTHORIZED"));
   assert.equal(sycebnlManifest.ownerDecision.status,"FRAMEWORK_APPROVED_FOR_IMPLEMENTATION");
   assert.equal(sycebnlManifest.ownerDecision.sourceSha256,sycebnlManifest.sourceFile.sha256);
-  assert.equal(sycebnlManifest.ownerDecision.transcriptionRevision,sycebnlManifest.referenceIndex.transcriptionRevision);
+  assert.equal(sycebnlManifest.ownerDecision.reference,sycebnlManifest.referenceIndex.reference);
+  assert.ok(Number.isSafeInteger(sycebnlManifest.ownerDecision.transcriptionRevision));
+  assert.ok(sycebnlManifest.ownerDecision.transcriptionRevision<=sycebnlManifest.referenceIndex.transcriptionRevision);
   assert.equal(sycebnlManifest.reviewStatus,"PENDING");
   const source={sha256:"a".repeat(64),sizeBytes:100,verifiedAt:"2026-12-13"};
   const approved={frameworkCode:"OHADA_SYCEBNL",sourceFile:source,dataset:{...source,reference:"OHADA_SYCEBNL@1.0.0",sourceSha256:source.sha256,path:"lib/enterprise/accounting/templates/sycebnl/sycebnl.v1.0.0.json"},verificationStatus:"DATASET_VERIFIED",legalUseStatus:"AUTHORIZED_FOR_DTSC_IMPLEMENTATION",reviewStatus:"APPROVED",publicationAllowed:true};

@@ -188,3 +188,5 @@ La version du catalogue est révisée à 10 et les preuves rattachées à la ré
 Les pages 170–171 et 238 précisent les variations des stocks de marchandises. Les pages 189–191 et 210–211 servent aux tests d’apurement des factures à recevoir et des fournisseurs d’immobilisations. La page 208 réserve `4712` aux dettes envers des créditeurs divers et exclut les comptes d’attente. DTSC propose donc `4081` dans le cas d’une réception fournisseur à rapprocher. Les rubriques `4811` et `4812` exigent la preuve du type d’immobilisation et du circuit de facture.
 
 La nomenclature est réconciliée pour contrôle. Le modèle d’adoption attend encore ses classifications de comptes, les règles contextuelles validées par des écritures de bout en bout, et les états du SYCEBNL à partir d’un grand livre au format réglementaire.
+
+La recette PostgreSQL vérifie la référence et l’empreinte communes au visa historique et à la révision courante, en préservant le numéro de la révision visée. La recette navigateur attend que le sélecteur d’espace soit activé après le chargement pour tester le changement de contexte dans les deux sens.

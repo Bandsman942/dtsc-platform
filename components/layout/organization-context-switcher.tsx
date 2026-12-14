@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Building2 } from "lucide-react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { getExperienceCopy } from "@/lib/experience-i18n";
@@ -13,6 +13,10 @@ type ContextOption = {
 
 type ContextSwitcherVariant = "default" | "mobileRail";
 
+function subscribeToHydration() {
+  return () => undefined;
+}
+
 export function OrganizationContextSwitcher({
   currentOrganizationId,
   organizations,
@@ -24,6 +28,7 @@ export function OrganizationContextSwitcher({
 }) {
   const locale = useAppLocale();
   const copy = getExperienceCopy(locale).mobile;
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const value = currentOrganizationId || "";
@@ -70,7 +75,7 @@ export function OrganizationContextSwitcher({
         <span className="sr-only">{copy.switchWorkspace}</span>
         <select
           value={value}
-          disabled={pending}
+          disabled={!hydrated || pending}
           onChange={(event) => void changeContext(event.target.value)}
           className="min-w-0 flex-1 truncate bg-transparent text-sm font-black text-dtsc-ink outline-none disabled:opacity-70 lg:text-xs"
           aria-label={copy.switchWorkspace}

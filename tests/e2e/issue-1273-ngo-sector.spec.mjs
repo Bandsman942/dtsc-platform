@@ -155,6 +155,7 @@ async function openPrograms(page) {
 
 async function switchOrganization(page, organization) {
   const selector = page.locator("[data-workspace-context-switcher] select:visible").first();
+  await expect(selector).toBeEnabled();
   const [response] = await Promise.all([
     page.waitForResponse(result => result.url() === baseUrl + "/api/account/context" && result.request().method() === "POST"),
     page.waitForEvent("framenavigated", frame => frame === page.mainFrame()),
