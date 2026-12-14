@@ -15,7 +15,7 @@ Reuse ERP Core and existing sector adapters. Start with accounting qualification
 | L3 Regulatory reporting | 12 | Pending | Actual ledger-driven normal/SMT, comparative reconciliation and exports. |
 | L4 Funding and treasury | 12 | Pending | Effective receipts, disbursements, restrictions, returns and close. |
 | L5 Members and dues | 10 | In progress | Shared canonical bank reconciliation proof for authorized dues; read-only verified credit amounts in administration and member space; PostgreSQL regression assertions added, not yet proven. Adhesion, receipts and rights still pending. |
-| L6 Confidentiality | 10 | Pending | Assigned-field access, private documents/AV, confidential cases, retention/offline. |
+| L6 Confidentiality | 10 | In progress | Admission attachment digest revalidation before download, payment verification and paid approval; negative PostgreSQL assertions added. Field access, antivirus, confidential cases, retention/offline pending. |
 | L7 Stock and distribution | 6 | Pending | Valuation and complete canonical stock movements. |
 | L8 MEAL | 6 | Pending | Qualified indicators, forms, evaluations, verified reports. |
 | L9 Donor portal | 5 | In progress | Current internal single-agreement financial CSV, server-side scope, permission check, audit and two-language UI; external sharing, portal authorization, versioning and remaining reports pending. |
@@ -39,3 +39,6 @@ Reuse the convention reconciliation proof engine with bounded tenant-scoped due 
 
 ## L9 reporting increment
 The internal single-agreement extract returns only the selected agreement within an authorized project/program. Bank evidence stays documentary and whole-agreement scoped. No multi-donor CSV is sent externally, no donor portal permission is granted. QA assertions pending CI. L1 worksheet proposes next version 1.1.0 and rejects a version already in the registry; no new publication.
+
+## L6 and release governance increment
+The #1279 Quality gates run 49375056445 stopped at SemVer: the feature PR retained 1.31.0. Set candidate 1.32.0 and prepend a candid changelog without altering historical notes. Receipt integrity is rechecked against its persisted SHA-256 before download and paid transitions; a reset remains available for erroneous verification. This is an integrity check, not malware scanning or proof of external payment. Tests added for tampering and rollback; execution pending. No new lot certified.

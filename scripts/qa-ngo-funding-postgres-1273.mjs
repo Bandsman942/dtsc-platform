@@ -615,6 +615,15 @@ try {
   await assert.rejects(checkPayment(paymentReview,applicant.id),code("SELF_APPROVAL_FORBIDDEN"));
   await assert.rejects(checkPayment(paymentReview,user.id,b),code("NGO_ADMISSION_NOT_FOUND"));
   assert.equal(admissionPaymentReviewSchema.safeParse({...paymentReview,actualReceiptConfirmed:false}).success,false);
+  // The original digest must match bytes both when accessed and at each
+  // consequential transition; simulate corruption in a rolled-back fixture.
+  await assert.rejects(tx(async t=>{
+    await t.enterpriseNgoAdmissionRequest.update({where:{id:request.id},data:{receiptBytes:new Uint8Array([255,216,255,9,9,9,255,217])}});
+    await assert.rejects(admissionReceipt(t,a,user.id,request.id),code("NGO_ADMISSION_PROOF_REQUIRED"));
+    await assert.rejects(reviewAdmissionPayment(t,a,user.id,admissionPaymentReviewSchema.parse(paymentReview)),code("NGO_ADMISSION_PROOF_REQUIRED"));
+    assert.equal((await t.enterpriseNgoAdmissionRequest.findUniqueOrThrow({where:{id:request.id}})).paymentVerifiedAt,null);
+    throw Error("admission-corruption-fixture-rollback");
+  }),/admission-corruption-fixture-rollback/);
   await checkPayment(paymentReview);
   const pendingChecked=await prisma.enterpriseNgoAdmissionRequest.findUniqueOrThrow({where:{id:request.id}});
   assert.equal(pendingChecked.status,"PENDING");assert.ok(pendingChecked.paymentVerifiedAt);
@@ -622,6 +631,12 @@ try {
   await checkPayment({...paymentReview,revision:2,decision:"RESET",actualReceiptConfirmed:false,reason:"ENTRY_ERROR"});
   assert.equal((await prisma.enterpriseNgoAdmissionRequest.findUniqueOrThrow({where:{id:request.id}})).paymentVerifiedAt,null);
   await checkPayment({...paymentReview,revision:3});
+  await assert.rejects(tx(async t=>{
+    await t.enterpriseNgoAdmissionRequest.update({where:{id:request.id},data:{receiptBytes:new Uint8Array([255,216,255,9,9,9,255,217])}});
+    await assert.rejects(decideAdmission(t,a,user.id,admissionDecisionSchema.parse({...decision,revision:4,paymentVerified:true})),code("NGO_ADMISSION_VERIFY_PAYMENT"));
+    assert.equal(await t.enterpriseNgoBeneficiaryAccount.count({where:{organizationId:a,userId:applicant.id}}),0);
+    throw Error("admission-approval-corruption-fixture-rollback");
+  }),/admission-approval-corruption-fixture-rollback/);
   await tx(t=>decideAdmission(t,a,user.id,admissionDecisionSchema.parse({...decision,revision:4,paymentVerified:true})));
   const approvedChecked=await prisma.enterpriseNgoAdmissionRequest.findUniqueOrThrow({where:{id:request.id}});
   assert.equal(approvedChecked.paymentVerifiedByUserId,user.id);

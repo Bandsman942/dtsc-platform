@@ -1,3 +1,11 @@
+## 2026-12-14 — v1.32.0 candidat — NGO/ASBL 2.0 (#1277 / #1279)
+
+- Dossier de qualification SYCEBNL enrichi du plan publié et protection des versions existantes. Aucune nouvelle qualification réglementaire ni activation de posting.
+- Vérification des crédits de cotisation par rapprochement canonique et affichage FR/EN dans les deux espaces; aucun reçu automatique.
+- Export financier interne d'une convention, borné au périmètre autorisé, audité; aucune diffusion externe automatique.
+- Contrôle de l'intégrité des justificatifs d'admission avant téléchargement, vérification du paiement et approbation payante. Ce contrôle SHA-256 ne remplace pas un antivirus.
+- Candidat en développement; CI et recette finale obligatoires, aucune disponibilité Production annoncée.
+
 ## 2026-12-13 - v1.31.0 candidat - ERP ONG/ASBL (#1273)
 
 - Réconciliation avec le tableau de bord 1.30.0 et recette du circuit de revue SYCEBNL sur données de test. Les visas de recette portent sur le dossier de préparation.

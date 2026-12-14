@@ -38,6 +38,12 @@ export function validReceipt(bytes:Uint8Array,mime:string){
   if(mime==="image/png")return Buffer.from(bytes.subarray(0,8)).equals(Buffer.from([137,80,78,71,13,10,26,10]));
   return mime==="image/jpeg"&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes[bytes.length-2]===255&&bytes[bytes.length-1]===217;
 }
+// Recheck persisted bytes, not just the existence of a digest. Historical
+// rows remain readable only if their stored bytes match the recorded evidence.
+function hasIntactAdmissionReceipt(row:{receiptBytes:Uint8Array|null;receiptMime:string|null;receiptDigest:string|null}){
+  return !!row.receiptBytes&&!!row.receiptMime&&!!row.receiptDigest&&
+    validReceipt(row.receiptBytes,row.receiptMime)&&createHash("sha256").update(row.receiptBytes).digest("hex")===row.receiptDigest;
+}
 async function financeAccess(tx:Prisma.TransactionClient,organizationId:string,userId:string){
   const access=await resolveEnterpriseModuleCapabilities({db:tx,organizationId,userId,moduleCode:"FINANCE_BUDGETS"});
   if(!access.canManage)throw new EnterpriseDomainError("NGO_ADMISSION_FINANCE_REQUIRED",403);
@@ -157,8 +163,8 @@ export async function orgAdmissions(tx:Prisma.TransactionClient,organizationId:s
 export async function admissionReceipt(tx:Prisma.TransactionClient,organizationId:string,userId:string,requestId:string){
   await assertBeneficiaryAccess(tx,organizationId,userId,"manage");
   await financeAccess(tx,organizationId,userId);
-  const item=await tx.enterpriseNgoAdmissionRequest.findFirst({where:{organizationId,id:requestId},select:{receiptBytes:true,receiptMime:true}});
-  if(!item?.receiptBytes||!item.receiptMime)throw new EnterpriseDomainError("NGO_ADMISSION_PROOF_REQUIRED",404);
+  const item=await tx.enterpriseNgoAdmissionRequest.findFirst({where:{organizationId,id:requestId},select:{receiptBytes:true,receiptMime:true,receiptDigest:true}});
+  if(!item?.receiptBytes||!item.receiptMime||!hasIntactAdmissionReceipt(item))throw new EnterpriseDomainError("NGO_ADMISSION_PROOF_REQUIRED",404);
   // Commit a minimal access audit before returning the private attachment. Never log its contents or reference.
   await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_ADMISSION_RECEIPT_ACCESSED",entity:"EnterpriseNgoAdmissionRequest",entityId:requestId}});
   return {bytes:item.receiptBytes,mime:item.receiptMime};
@@ -172,6 +178,10 @@ export async function reviewAdmissionPayment(tx:Prisma.TransactionClient,organiz
   if(item.revision!==input.revision)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
   if(item.status==="APPROVED"||!item.feeAmount.gt(0)||!item.receiptDigest||!item.transactionReference)throw new EnterpriseDomainError("NGO_ADMISSION_PAYMENT_REVIEW_INVALID",409);
   const verified=input.decision==="VERIFY";
+  if(verified){
+    const proof=await tx.enterpriseNgoAdmissionRequest.findFirst({where:{organizationId,id:item.id,revision:item.revision},select:{receiptBytes:true,receiptMime:true,receiptDigest:true}});
+    if(!proof||!hasIntactAdmissionReceipt(proof))throw new EnterpriseDomainError("NGO_ADMISSION_PROOF_REQUIRED",409);
+  }
   if(verified===!!item.paymentVerifiedAt)throw new EnterpriseDomainError("NGO_ADMISSION_PAYMENT_REVIEW_INVALID",409);
   const now=new Date();
   const changed=await tx.enterpriseNgoAdmissionRequest.updateMany({where:{organizationId,id:item.id,revision:input.revision,status:item.status},data:{paymentVerifiedAt:verified?now:null,paymentVerifiedByUserId:verified?userId:null,revision:{increment:1}}});
@@ -189,6 +199,10 @@ export async function decideAdmission(tx:Prisma.TransactionClient,organizationId
   const paid=item.feeAmount.gt(0),approved=input.decision==="APPROVE";
   if(paid)await financeAccess(tx,organizationId,userId);
   if(approved&&paid&&(!input.paymentVerified||!item.paymentVerifiedAt||!item.paymentVerifiedByUserId||!item.receiptDigest||!item.transactionReference))throw new EnterpriseDomainError("NGO_ADMISSION_VERIFY_PAYMENT",409);
+  if(approved&&paid){
+    const proof=await tx.enterpriseNgoAdmissionRequest.findFirst({where:{organizationId,id:item.id,revision:item.revision},select:{receiptBytes:true,receiptMime:true,receiptDigest:true}});
+    if(!proof||!hasIntactAdmissionReceipt(proof))throw new EnterpriseDomainError("NGO_ADMISSION_VERIFY_PAYMENT",409);
+  }
   if(!approved&&input.reason==="PAYMENT_NOT_VERIFIED"&&item.paymentVerifiedAt)throw new EnterpriseDomainError("NGO_ADMISSION_PAYMENT_REVIEW_INVALID",409);
   if(input.paymentVerified&&(!paid||!approved))throw new EnterpriseDomainError("NGO_ADMISSION_DECISION_INVALID",409);
   if(approved){
