@@ -4,7 +4,7 @@ import {SEMANTIC_ACCOUNT_REGISTRY,validateTemplateSemanticCoverage} from "@/lib/
 import {listSycebnlReferenceAccounts,SYCEBNL_REFERENCE_METADATA} from "@/lib/enterprise/accounting/sycebnl-reference";
 import {getSycebnlMappingReviewSummary} from "@/lib/enterprise/accounting/sycebnl-core-mapping-candidates";
 import {RECOMMENDED_ACCOUNTING_JOURNALS} from "@/lib/enterprise/accounting/journal-template-registry";
-import {validateChartTemplate} from "@/lib/enterprise/accounting/chart-template-registry";
+import {getChartTemplate,validateChartTemplate} from "@/lib/enterprise/accounting/chart-template-registry";
 import type {AccountingChartTemplateDefinition} from "@/lib/enterprise/accounting/chart-template-types";
 
 // Review inputs and software checks are not a professional attestation.
@@ -23,21 +23,44 @@ const packet=z.object({
  preparedBy:text,reviewedBy:text,reviewedAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),reviewEvidence:reason,
  accounts:z.array(account).max(2000),mappings:z.array(mapping).max(500),events:z.array(event).max(500),statements:z.array(statement).max(500)
 });
+// Separate the existing published starter from new review decisions. Reusing
+// its data as evidence never authorizes a new template or automatic posting.
+export function getSycebnlPublishedReviewBaseline(){
+ const template=getChartTemplate("OHADA_SYCEBNL@1.0.0");
+ if(!template||template.status!=="PUBLISHED")throw Error("SYCEBNL_PUBLISHED_BASELINE_MISSING");
+ const reference=listSycebnlReferenceAccounts();
+ const referenceCodes=new Set(reference.map(row=>row.code));
+ const registryKeys=new Set<string>(SEMANTIC_ACCOUNT_REGISTRY.map(row=>row.key));
+ const accounts=new Map(template.accounts.map(row=>[row.code,row]));
+ const mappings=new Map(template.semanticMappings.map(row=>[row.mappingKey,row.accountCode]));
+ if(accounts.size!==template.accounts.length||mappings.size!==template.semanticMappings.length||
+    [...accounts.keys()].some(code=>!referenceCodes.has(code))||
+    [...mappings].some(([key,code])=>!registryKeys.has(key)||!accounts.has(code)))throw Error("SYCEBNL_PUBLISHED_BASELINE_INVALID");
+ return {reference:template.code+"@"+template.version,accounts,mappings,
+  coverage:{referenceRows:reference.length,publishedAccounts:accounts.size,
+   publishedDirectPostingAccounts:template.accounts.filter(row=>row.allowDirectPosting).length,
+   unpublishedReferenceRows:reference.length-accounts.size,semanticKeys:registryKeys.size,
+   publishedMappings:mappings.size,unmappedKeys:registryKeys.size-mappings.size,
+   statementMappings:template.financialStatementMappings.length}};
+}
+
 export function prepareSycebnlTemplateReview(){
  const summary=getSycebnlMappingReviewSummary();
+ const baseline=getSycebnlPublishedReviewBaseline();
  const proposedByCode=new Map(summary.core.map(row=>[row.code,row]));
  return {kind:"SYCEBNL_TEMPLATE_REVIEW_INPUT",reference:SYCEBNL_REFERENCE_METADATA.reference,revision:SYCEBNL_REFERENCE_METADATA.transcriptionRevision,sourceSha256:SYCEBNL_REFERENCE_METADATA.sourceSha256,templateVersion:"0.1.0",
   preparedBy:"",reviewedBy:"",reviewedAt:"",reviewEvidence:"",
+  publishedBaseline:{reference:baseline.reference,coverage:baseline.coverage,reviewDecisionRequired:true},
   accounts:listSycebnlReferenceAccounts().map(row=>{const proposal=proposedByCode.get(row.code);return {code:row.code,sourceLabelFr:row.labelFr,sourcePage:row.pdfPage,sourceHierarchyStatus:row.hierarchyStatus,decision:"PENDING",reviewEvidence:"",
-    classification:null,proposal:proposal?{nameEn:proposal.labelEn,accountType:proposal.type,accountSubtype:proposal.subtype??null,normalBalance:proposal.normalBalance}:null,parentCandidate:row.parentCode,hasCandidateChildren:row.hasCandidateChildren};}),
+    classification:null,publishedBaseline:baseline.accounts.get(row.code)??null,proposal:proposal?{nameEn:proposal.labelEn,accountType:proposal.type,accountSubtype:proposal.subtype??null,normalBalance:proposal.normalBalance}:null,parentCandidate:row.parentCode,hasCandidateChildren:row.hasCandidateChildren};}),
   mappings:SEMANTIC_ACCOUNT_REGISTRY.map(def=>{
    const policy=summary.pendingPolicies.find(row=>row.key===def.key);
    return {key:def.key,required:def.requiredForPosting,decision:"PENDING",accountCode:null,reviewEvidence:"",contextPolicy:"",
-    proposal:summary.core.find(row=>row.key===def.key)?.code??null,alternatives:policy?.codes??[],
+    publishedAccountCode:baseline.mappings.get(def.key)??null,proposal:summary.core.find(row=>row.key===def.key)?.code??null,alternatives:policy?.codes??[],
     reviewNotes:policy?{fr:policy.fr,en:policy.en}:null};
   }),
   events:POSTING_EVENTS.map(event=>({event,decision:"PENDING",reviewEvidence:"",testEvidence:""})),statements:[],
-  instructions:{fr:"Compléter chaque décision avec une justification et une preuve. Les propositions sont non approuvées. Les classes 1–8 doivent être classées dans le plan; la classe 9 doit être traitée séparément. Les corrections de transcription nécessitent une nouvelle révision du référentiel. Ce fichier n'est pas un plan importable.",en:"Complete each decision with rationale and evidence. Proposals are unapproved. Classes 1–8 require chart classification; class 9 must be handled separately. Transcription corrections require a new reference revision. This file is not an importable chart."},
+  instructions:{fr:"Compléter chaque décision avec une justification et une preuve. Les propositions sont non approuvées. Le plan de base publié est fourni à titre de comparaison, sans reconduction automatique des décisions. Les classes 1–8 doivent être classées dans le plan; la classe 9 doit être traitée séparément. Les corrections de transcription nécessitent une nouvelle révision du référentiel. Ce fichier n'est pas un plan importable.",en:"Complete each decision with rationale and evidence. Proposals are unapproved. The published starter is provided for comparison only, without automatically carrying forward decisions. Classes 1–8 require chart classification; class 9 must be handled separately. Transcription corrections require a new reference revision. This file is not an importable chart."},
   postable:false,publicationAllowed:false};
 }
 function exactKeys<T>(rows:readonly T[],expected:readonly string[],get:(row:T)=>string,label:string){
