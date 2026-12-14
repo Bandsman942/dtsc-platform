@@ -85,10 +85,14 @@ export async function resolveEnterpriseFinanceReadiness(
   const qualifiedSycebnl = template?.frameworkCode === "OHADA_SYCEBNL";
   const qualifiedSetup = qualifiedSycebnl && mode === "SETUP";
   const requiredMappingKeys = [
-    ...new Set(options.requiredMappingKeys ?? (qualifiedSetup ? (template?.semanticMappings ?? []).map(mapping => mapping.mappingKey) : listRequiredPostingSemanticKeys())),
+    ...new Set(qualifiedSetup
+      ? options.requiredMappingKeys ?? (template?.semanticMappings ?? []).map(mapping => mapping.mappingKey)
+      : options.requiredMappingKeys ?? listRequiredPostingSemanticKeys()),
   ];
   const requiredJournals = [
-    ...new Set(options.requiredJournalTypes ?? (qualifiedSetup ? ["GENERAL"] : requiredJournalTypes())),
+    ...new Set(qualifiedSetup
+      ? options.requiredJournalTypes ?? ["GENERAL"]
+      : options.requiredJournalTypes ?? requiredJournalTypes()),
   ];
 
   const [organization, configuration, accounts, mappings, journals, fiscalYearCount, openFiscalYearCount, openPeriodCount, treasuryCount, taxCount] = await Promise.all([
