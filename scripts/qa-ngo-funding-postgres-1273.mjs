@@ -269,6 +269,10 @@ try {
     assert.equal(pRow.allocated,"70.00");assert.equal(pRow.budgetAllocated,"40.00");assert.equal(pRow.notAllocatedToLines,"30.00");
     assert.equal(pRow.expenseAttribution.consistent,"20.00");assert.equal(pRow.expenseAttribution.remainingBudgetAllocation,"20.00");
     assert.equal((await portfolio(b)).rows.length,0);
+    deniedReadModule="FINANCE_BANK";try{
+      const privateRow=(await portfolio()).rows.find(row=>row.contractId===ca.id);
+      assert.equal(privateRow.bankEvidence,null);assert.equal(privateRow.canonicalBankProof,null);
+    }finally{deniedReadModule=null;}
     const grouped=await tx(t=>getNgoFundingPortfolioSummary(t,a,user.id,{programId:program.id}));
     assert.equal(grouped.rows.find(row=>row.contractId===ca.id).allocated,"70.00");
     financeManage=false;try{assert.equal((await portfolio()).rows.find(row=>row.contractId===ca.id).expenseAttribution,null);}finally{financeManage=true;}
@@ -1539,7 +1543,7 @@ try {
    const view=await returnView();assert.equal(view.returned,"10.000000");assert.equal(view.netAttributedCredits,"50.000000");
    // Documentary flags alone must not certify actual canonical reconciliation.
    assert.equal(view.reconciliationProof.qualifiedLines,0);assert.equal(view.reconciliationProof.unqualifiedLines,2);assert.equal(view.reconciliationProof.qualifiedNet,null);
-   const {qualifyNgoBankReconciliation}=load("@/lib/enterprise/ngo/bank-reconciliation-proof");
+   const {qualifyNgoBankReconciliation,qualifyNgoConventionReconciliations}=load("@/lib/enterprise/ngo/bank-reconciliation-proof");
    await assert.rejects(tx(async t=>{
     const proof=()=>qualifyNgoBankReconciliation(t,a,ca.id);
     const session=await t.enterpriseReconciliationSession.create({data:{organizationId:a,number:"NGO-PROOF-"+seed,financialAccountId:bank.id,bankStatementId:statement.id,status:"COMPLETED",periodStart:statement.periodStart,periodEnd:statement.periodEnd,bookBalance:"115",statementBalance:"115",reconciledDifference:"0",preparedByUserId:user.id,approvedByUserId:returnReviewer.id,completedAt:new Date()}});
@@ -1550,6 +1554,15 @@ try {
     assert.equal((await proof()).qualifiedLines,1);assert.equal((await proof()).qualifiedNet,null);
     const debitMatch=await match(debit,outbound,"10");
     const complete=await proof();assert.equal(complete.complete,true);assert.equal(complete.qualifiedNet,"50.000000");
+    const batch=await qualifyNgoConventionReconciliations(t,a,[ca.id,cb.id,ca.id]);
+    assert.deepEqual(batch.get(ca.id),complete);assert.equal(batch.has(cb.id),false);
+    assert.equal((await qualifyNgoConventionReconciliations(t,b,[ca.id])).size,0);
+    const {getNgoFundingPortfolioSummary}=load("@/lib/enterprise/ngo/funding-portfolio-summary");
+    const portfolioProof=(await getNgoFundingPortfolioSummary(t,a,user.id,{projectId:winner.projectId})).rows.find(row=>row.contractId===ca.id);
+    assert.deepEqual(portfolioProof.canonicalBankProof,complete);
+    const {exportNgoAgreementFinance}=load("@/lib/enterprise/ngo/report-snapshots");
+    const financeCsv=(await exportNgoAgreementFinance(t,a,user.id,{scopeKind:"PROJECT",scopeId:winner.projectId},ca.id,"en")).csv;
+    assert.ok(financeCsv.includes('"Verified net if reconciliation complete";"50.000000"'));
     assert.equal((await qualifyNgoBankReconciliation(t,b,ca.id)).linkedLines,0);
     await t.enterpriseTreasuryTransaction.update({where:{id:outbound.id},data:{currencyCode:"CDF"}});
     assert.equal((await proof()).unqualifiedLines,2);

@@ -115,6 +115,12 @@ export async function exportNgoAgreementFinance(tx:Prisma.TransactionClient,org:
   [tr("Restitutions signalées rapprochées","Returns marked reconciled"),row.bankEvidence.returned??""],
   [tr("Net documentaire","Documentary net"),row.bankEvidence.net??""],
   [tr("Anomalies bancaires","Bank anomalies"),row.bankEvidence.anomalies],
+  [tr("Rapprochement canonique — convention entière","Canonical reconciliation — entire agreement")],
+  [tr("Crédits vérifiés","Verified credits"),row.canonicalBankProof?.qualifiedCredits??""],
+  [tr("Restitutions vérifiées","Verified returns"),row.canonicalBankProof?.qualifiedReturns??""],
+  [tr("Net vérifié si rapprochement complet","Verified net if reconciliation complete"),row.canonicalBankProof?.qualifiedNet??""],
+  [tr("Lignes vérifiées","Verified lines"),row.canonicalBankProof?.qualifiedLines??""],
+  [tr("Lignes non vérifiées","Unverified lines"),row.canonicalBankProof?.unqualifiedLines??""],
   [tr("Plafond dépassé ou incohérent","Ceiling exceeded or inconsistent"),row.bankEvidence.overCeiling?tr("Oui","Yes"):tr("Non","No")],
   [tr("Toutes périodes; montants vides si non comparables. Aucun solde de fonds, état réglementaire, preuve de paiement ni rapport d’impact. Revue et autorisation de diffusion externe requises.","All periods; blank amounts when not comparable. Not a fund balance, statutory statement, payment proof or impact report. External sharing requires review and authorization.")],
  ];

@@ -13,7 +13,7 @@ Reuse ERP Core and existing sector adapters. Start with accounting qualification
 | L1 Reference and semantic mappings | 12 | In progress | Published-baseline reconciliation in review JSON, bilingual coverage cards, assertions in existing reference QA. Full qualified chart, contextual policy, journals, migration and proof pending. |
 | L2 ERP postings | 16 | Pending | Qualify event builders against persisted balanced entries, no commercial fallback. |
 | L3 Regulatory reporting | 12 | Pending | Actual ledger-driven normal/SMT, comparative reconciliation and exports. |
-| L4 Funding and treasury | 12 | Pending | Effective receipts, disbursements, restrictions, returns and close. |
+| L4 Funding and treasury | 12 | In progress | Canonical bank proof batched across authorized funding agreements, separated from documentary credits, exposed in portfolio and CSV; actual funding ledger, disbursements, restrictions and close pending. |
 | L5 Members and dues | 10 | In progress | Shared canonical bank reconciliation proof for authorized dues; read-only verified credit amounts in administration and member space; PostgreSQL regression assertions added, not yet proven. Adhesion, receipts and rights still pending. |
 | L6 Confidentiality | 10 | In progress | Admission attachment digest revalidation before download, payment verification and paid approval; negative PostgreSQL assertions added. Field access, antivirus, confidential cases, retention/offline pending. |
 | L7 Stock and distribution | 6 | Pending | Valuation and complete canonical stock movements. |
@@ -42,3 +42,6 @@ The internal single-agreement extract returns only the selected agreement within
 
 ## L6 and release governance increment
 The #1279 Quality gates run 49375056445 stopped at SemVer: the feature PR retained 1.31.0. Set candidate 1.32.0 and prepend a candid changelog without altering historical notes. Receipt integrity is rechecked against its persisted SHA-256 before download and paid transitions; a reset remains available for erroneous verification. This is an integrity check, not malware scanning or proof of external payment. Tests added for tampering and rollback; execution pending. No new lot certified.
+
+## L4 portfolio proof increment
+Reuse the canonical reconciliation engine in a bounded batch (200 distinct agreements) for the current authorized project/program portfolio. The same proof is exposed in the internal single-agreement export and frozen report inputs. Bank entitlement is required; anomalies and ceiling violations suppress the proof. The net is not a fund balance. Added PostgreSQL assertions for same proof, cross-tenant exclusion and no bank rights. Final CI pending. The prior candidate 6dba31f passed Delivery governance including SemVer (run 49375815234), not a full CI or final E2E.

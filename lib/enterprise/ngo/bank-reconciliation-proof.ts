@@ -75,16 +75,23 @@ async function qualifyAttributedLines(tx:Prisma.TransactionClient,organizationId
  FROM checked GROUP BY scope_id`);
  return new Map(rows.map(row=>[row.scopeId,summarizeProof(row)]));
 }
-export async function qualifyNgoBankReconciliation(tx:Prisma.TransactionClient,organizationId:string,contractId:string){
+export type NgoCanonicalBankProof=ReturnType<typeof summarizeProof>;
+export async function qualifyNgoConventionReconciliations(tx:Prisma.TransactionClient,organizationId:string,contractIds:readonly string[]){
+ const ids=[...new Set(contractIds)];
+ if(ids.length>200)throw Error("NGO_BANK_EVIDENCE_SCOPE_LIMIT");
+ if(!ids.length)return new Map<string,NgoCanonicalBankProof>();
  const attributed=Prisma.sql`
  SELECT x."contractId" AS scope_id,x."bankStatementLineId" AS id,'INBOUND' AS direction,c.currency
  FROM "EnterpriseNgoBankCreditLink" x JOIN "EnterpriseContract" c ON c."organizationId"=x."organizationId" AND c.id=x."contractId"
- WHERE x."organizationId"=${organizationId} AND x."contractId"=${contractId} AND x.status='LINKED'
+ WHERE x."organizationId"=${organizationId} AND x."contractId" IN (${Prisma.join(ids)}) AND x.status='LINKED'
  UNION ALL
  SELECT x."contractId",x."bankStatementLineId",'OUTBOUND',c.currency
  FROM "EnterpriseNgoBankReturnLink" x JOIN "EnterpriseContract" c ON c."organizationId"=x."organizationId" AND c.id=x."contractId"
- WHERE x."organizationId"=${organizationId} AND x."contractId"=${contractId} AND x.status='LINKED'`;
- return (await qualifyAttributedLines(tx,organizationId,attributed)).get(contractId)??summarizeProof();
+ WHERE x."organizationId"=${organizationId} AND x."contractId" IN (${Prisma.join(ids)}) AND x.status='LINKED'`;
+ return qualifyAttributedLines(tx,organizationId,attributed);
+}
+export async function qualifyNgoBankReconciliation(tx:Prisma.TransactionClient,organizationId:string,contractId:string){
+ return (await qualifyNgoConventionReconciliations(tx,organizationId,[contractId])).get(contractId)??summarizeProof();
 }
 // Bounded batch for already-authorized membership dues; no bank references returned.
 export async function qualifyNgoMembershipDueReconciliation(tx:Prisma.TransactionClient,organizationId:string,dueIds:readonly string[]){

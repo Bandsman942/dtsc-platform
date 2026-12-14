@@ -1,5 +1,6 @@
 import {getNgoConventionBankEvidence,type NgoConventionBankEvidence} from "@/lib/enterprise/ngo/convention-bank-evidence";
 import {Prisma} from "@prisma/client";
+import {qualifyNgoConventionReconciliations,type NgoCanonicalBankProof} from "@/lib/enterprise/ngo/bank-reconciliation-proof";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
 import {NONPROFIT_PROJECT_TYPES} from "@/lib/enterprise/sector-experience";
 import {NGO_FUNDING_AGREEMENT_TYPES} from "@/lib/enterprise/ngo/funding-tranches";
@@ -8,7 +9,7 @@ type Scope={projectId:string}|{programId:string};
 export type NgoFundingPortfolioSummary={
  status:"AVAILABLE"|"LIMIT_EXCEEDED";
  scope:"CURRENT_ALLOCATIONS_ALL_PERIODS";
- rows:{contractId:string;reference:string;title:string;status:string;archived:boolean;restriction:string|null;currency:string|null;projects:number;anomalyProjects:number;allocated:string|null;budgetAllocated:string|null;notAllocatedToLines:string|null;bankEvidence:NgoConventionBankEvidence|null;expenseAttribution:{count:number;anomalyCount:number;consistent:string|null;remainingBudgetAllocation:string|null}|null}[];
+ rows:{contractId:string;reference:string;title:string;status:string;archived:boolean;restriction:string|null;currency:string|null;projects:number;anomalyProjects:number;allocated:string|null;budgetAllocated:string|null;notAllocatedToLines:string|null;bankEvidence:NgoConventionBankEvidence|null;canonicalBankProof:NgoCanonicalBankProof|null;expenseAttribution:{count:number;anomalyCount:number;consistent:string|null;remainingBudgetAllocation:string|null}|null}[];
 };
 // Caller authorizes the project/program. Detailed expense attribution requires
 // the same finance-manager boundary as the existing convention analysis.
@@ -85,11 +86,20 @@ export async function getNgoFundingPortfolioSummary(tx:Prisma.TransactionClient,
  SELECT "contractId",COUNT(*)::int AS count,COUNT(*) FILTER(WHERE valid IS NOT TRUE)::int AS "anomalyCount",COALESCE(SUM(amount) FILTER(WHERE valid IS TRUE),0) AS consistent
  FROM checks GROUP BY "contractId"`):[];
  const map=new Map(metrics.map(row=>[row.contractId,row]));
- const bankEvidence=bank.canRead?await getNgoConventionBankEvidence(tx,organizationId,raw.map(row=>row.contractId)):null;
+ const ids=raw.map(row=>row.contractId);
+ const [bankEvidence,canonicalProof]=bank.canRead?await Promise.all([
+  getNgoConventionBankEvidence(tx,organizationId,ids),
+  qualifyNgoConventionReconciliations(tx,organizationId,ids),
+ ]):[null,null] as const;
  return {status:"AVAILABLE",scope:"CURRENT_ALLOCATIONS_ALL_PERIODS",rows:raw.map(({allocated,budgetAllocated,remaining,...row})=>{
   const m=map.get(row.contractId),ok=row.anomalyProjects===0;
   const consistent=m?.consistent??new Prisma.Decimal(0),anomalyCount=m?.anomalyCount??0;
-  return {...row,bankEvidence:bankEvidence?.get(row.contractId)??null,allocated:ok?allocated.toFixed(2):null,budgetAllocated:ok?budgetAllocated.toFixed(2):null,notAllocatedToLines:ok?remaining.toFixed(2):null,
+  const documentary=bankEvidence?.get(row.contractId)??null;
+  const proof=canonicalProof?.get(row.contractId)??null;
+  // Withhold qualified values when documentary attribution has anomalies or
+  // exceeds its ceiling. No apparent net is a balance available for spending.
+  const canonicalBankProof=documentary&&!documentary.anomalies&&!documentary.overCeiling?proof:null;
+  return {...row,bankEvidence:documentary,canonicalBankProof,allocated:ok?allocated.toFixed(2):null,budgetAllocated:ok?budgetAllocated.toFixed(2):null,notAllocatedToLines:ok?remaining.toFixed(2):null,
    expenseAttribution:finance.canManage?{count:m?.count??0,anomalyCount,consistent:ok&&anomalyCount===0?consistent.toFixed(2):null,
     remainingBudgetAllocation:ok&&anomalyCount===0?budgetAllocated.minus(consistent).toFixed(2):null}:null};
  })};
