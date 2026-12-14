@@ -48,3 +48,23 @@ Reuse the canonical reconciliation engine in a bounded batch (200 distinct agree
 
 ## L1–L3 draft qualification increment
 Published chart dependency coverage enumerates all canonical events, including those without declared keys. Reviewed event decisions reject missing declared mappings; review evidence survives in the generated draft. Duplicate accounts in additive statement rows of the same type are rejected and direct-account coverage is reported without asserting regulatory completeness. No automatic event, regulatory statement or new published chart is enabled. CI pending.
+
+## Incremental coding score — 14 December 2026
+Owner requested per-lot percentages. To avoid counting commits, each lot is split into ten equally weighted **coding milestones** for this follow-up (not inherited scope #1274). Each listed coded milestone earns 10 percentage points of its own lot when the relevant source exists; passing final CI and business acceptance remain separate. No partial credit within a milestone, no accounting review inferred. Scope and weights of #1277 remain unchanged. This engineering rubric is provisional, not an independent certification.
+
+| Lot | Coded milestones | Remaining milestones | Coding % | Weight | Contribution |
+|---|---|---|---:|---:|---:|
+| L1 | Published baseline comparison; candidate version/history guard | Complete source classification; semantic/context decisions; journals; country/regime eligibility; chart import/export; migration/opening balances; independently reviewed reference; publication and tests | 20 | 12 | 2.4 |
+| L2 | Declared event dependency diagnostics and review guard | Donations/grants; dues/adhesion; purchases/expenses; treasury/cash/bank; payroll/assets; stock/in-kind/distribution; accessory commerce/FX; reversals/closing; persisted posting proof | 10 | 16 | 1.6 |
+| L3 | Structural additive mapping overlap guard and coverage report | Balance; result; cash flow; notes; project statements; SMT; N/N-1; close/reopen; reconciled regulatory exports | 10 | 12 | 1.2 |
+| L4 | Portfolio canonical reconciliation projection | Donations; grant receipts; restricted/free funds; cofinancing; budget/commitments; eligible spend; actual returns; financial closure; finance workflow proofs | 10 | 12 | 1.2 |
+| L5 | Verified due credit projection in both interfaces | Adhesion; dues schedules; actual payments; receipts; card; rights; exemptions; reminders; end-to-end membership lifecycle | 10 | 10 | 1.0 |
+| L6 | Persisted receipt integrity guard | Deduplication; eligibility; consent lifecycle; field scoping; private storage/antivirus; confidential complaints; retention; access audit; offline | 10 | 10 | 1.0 |
+| L7 | None | In-kind valuation; reservations; transfers; individual distribution completion; collective distribution; proofs; returns; losses/inventory; accounting; integration tests | 0 | 6 | 0 |
+| L8 | None | Logical framework; theory of change; indicators; baselines/targets; forms; disaggregation; quality; evaluation; learning; reports | 0 | 6 | 0 |
+| L9 | Internal single-agreement financial CSV | External identity and authorization; donor-specific operational reports; secure supporting documents; report versioning; review/submission; correction workflow; PDF; Excel; portal tests | 10 | 5 | 0.5 |
+| L10 | None | Statutory configuration; AG; invitations; proxies; quorum; voting; elections; minutes/mandates; volunteer time; common workflow integration/tests | 0 | 4 | 0 |
+| L11 | FR/EN scoped UI increments for review, dues and funding | Executive dashboard; search; filters; pagination; remaining design consistency; mobile; accessibility; theme; permission-aware AI and tests | 10 | 4 | 0.4 |
+| L12 | PR governance repaired; evidence ledger and candidate version/changelog | Exact-candidate full CI; persisted PostgreSQL proofs; authenticated browser; multi-tenant/RBAC; subscription; cross-sector regression; final documentation/qualification; OWNER_E2E | 20 | 3 | 0.6 |
+
+Weighted coding score = **9.9/100** (A 6.4/52, B 2/26, C 0.9/19, D 0.6/3). Complete-lot certified score remains **0/100**. The previous SHA 4a267c8d passed governance and Migration in run 49376018400, but Quality and authenticated browser were cancelled; no final candidate CI green. This rubric only credits source changes and the repaired metadata, not validation of the final SHA.
