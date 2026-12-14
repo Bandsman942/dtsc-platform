@@ -48,7 +48,7 @@ export function prepareSycebnlTemplateReview(){
  const summary=getSycebnlMappingReviewSummary();
  const baseline=getSycebnlPublishedReviewBaseline();
  const proposedByCode=new Map(summary.core.map(row=>[row.code,row]));
- return {kind:"SYCEBNL_TEMPLATE_REVIEW_INPUT",reference:SYCEBNL_REFERENCE_METADATA.reference,revision:SYCEBNL_REFERENCE_METADATA.transcriptionRevision,sourceSha256:SYCEBNL_REFERENCE_METADATA.sourceSha256,templateVersion:"0.1.0",
+ return {kind:"SYCEBNL_TEMPLATE_REVIEW_INPUT",reference:SYCEBNL_REFERENCE_METADATA.reference,revision:SYCEBNL_REFERENCE_METADATA.transcriptionRevision,sourceSha256:SYCEBNL_REFERENCE_METADATA.sourceSha256,templateVersion:"1.1.0",
   preparedBy:"",reviewedBy:"",reviewedAt:"",reviewEvidence:"",
   publishedBaseline:{reference:baseline.reference,coverage:baseline.coverage,reviewDecisionRequired:true},
   accounts:listSycebnlReferenceAccounts().map(row=>{const proposal=proposedByCode.get(row.code);return {code:row.code,sourceLabelFr:row.labelFr,sourcePage:row.pdfPage,sourceHierarchyStatus:row.hierarchyStatus,decision:"PENDING",reviewEvidence:"",
@@ -70,6 +70,7 @@ function exactKeys<T>(rows:readonly T[],expected:readonly string[],get:(row:T)=>
 }
 export function buildReviewedSycebnlDraft(raw:unknown){
  const parsed=packet.parse(raw);
+ if(getChartTemplate("OHADA_SYCEBNL",parsed.templateVersion))throw Error("SYCEBNL_TEMPLATE_VERSION_ALREADY_REGISTERED");
  if(parsed.reference!==SYCEBNL_REFERENCE_METADATA.reference||parsed.revision!==SYCEBNL_REFERENCE_METADATA.transcriptionRevision||parsed.sourceSha256!==SYCEBNL_REFERENCE_METADATA.sourceSha256)throw Error("SYCEBNL_REVIEW_SOURCE_MISMATCH");
  if(parsed.preparedBy.normalize("NFKC").toLowerCase()===parsed.reviewedBy.normalize("NFKC").toLowerCase())throw Error("SYCEBNL_REVIEW_DISTINCT_ACTORS_REQUIRED");
  const date=new Date(parsed.reviewedAt+"T00:00:00.000Z");

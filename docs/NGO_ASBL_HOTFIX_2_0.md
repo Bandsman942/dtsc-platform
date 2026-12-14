@@ -18,7 +18,7 @@ Reuse ERP Core and existing sector adapters. Start with accounting qualification
 | L6 Confidentiality | 10 | Pending | Assigned-field access, private documents/AV, confidential cases, retention/offline. |
 | L7 Stock and distribution | 6 | Pending | Valuation and complete canonical stock movements. |
 | L8 MEAL | 6 | Pending | Qualified indicators, forms, evaluations, verified reports. |
-| L9 Donor portal | 5 | Pending | Donor-specific authorization, redaction, exports and versioned submission. |
+| L9 Donor portal | 5 | In progress | Current internal single-agreement financial CSV, server-side scope, permission check, audit and two-language UI; external sharing, portal authorization, versioning and remaining reports pending. |
 | L10 Governance | 4 | Pending | Statutory workflows, meetings, elections and records. |
 | L11 Design 2.0 and dashboard | 4 | Pending | Scoped real KPIs, UX, accessibility and AI. |
 | L12 Certification | 3 | Pending | Exact SHA CI, PostgreSQL, authenticated E2E, documentation, OWNER_E2E. |
@@ -36,3 +36,6 @@ Record actual evidence per scenario from #1277, including negative paths, permis
 
 ## L5 reconciliation increment
 Reuse the convention reconciliation proof engine with bounded tenant-scoped due IDs. Preserve documentary attribution separately from qualified credits. The result does not mark dues paid, create receipts or entries, or activate membership. Test evidence pending CI; no complete lot claimed.
+
+## L9 reporting increment
+The internal single-agreement extract returns only the selected agreement within an authorized project/program. Bank evidence stays documentary and whole-agreement scoped. No multi-donor CSV is sent externally, no donor portal permission is granted. QA assertions pending CI. L1 worksheet proposes next version 1.1.0 and rejects a version already in the registry; no new publication.

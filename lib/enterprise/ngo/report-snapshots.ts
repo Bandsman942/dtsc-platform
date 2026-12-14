@@ -4,6 +4,7 @@ import {z} from "zod";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
 import {assertBeneficiaryAccess} from "@/lib/enterprise/ngo/beneficiaries";
+import {getNgoFundingPortfolioSummary} from "@/lib/enterprise/ngo/funding-portfolio-summary";
 import {isNonprofitProjectType} from "@/lib/enterprise/sector-experience";
 import {ngoIndicatorSummaryPeriodSchema,getProjectOutputSummary,getProgramOutputSummary,projectOutputCsv,programOutputCsv} from "@/lib/enterprise/ngo/project-indicators";
 const id=z.string().trim().min(1).max(191);
@@ -83,4 +84,42 @@ export async function downloadNgoReport(tx:Prisma.TransactionClient,org:string,u
  if(!row)throw new EnterpriseDomainError("NGO_REPORT_NOT_FOUND",404);
  if(hash(row.csvFr,row.csvEn)!==row.fingerprint)throw new EnterpriseDomainError("NGO_REPORT_INTEGRITY_INVALID",409);
  return {csv:locale==="fr"?row.csvFr:row.csvEn,reference:row.reference,fingerprint:row.fingerprint};
+}
+
+// Current internal financial extract restricted to a single agreement and authorized
+// project/program. Never reuse the multi-donor snapshot CSV as an external report.
+export async function exportNgoAgreementFinance(tx:Prisma.TransactionClient,org:string,user:string,scope:NgoReportScope,contractId:string,locale:"fr"|"en"){
+ const ctx=await access(tx,org,user,scope,false);
+ const portfolio=await getNgoFundingPortfolioSummary(tx,org,user,scope.scopeKind==="PROJECT"?{projectId:scope.scopeId}:{programId:scope.scopeId});
+ if(portfolio?.status!=="AVAILABLE")throw new EnterpriseDomainError("NGO_REPORT_SCOPE_INCOMPLETE",409);
+ const row=portfolio.rows.find(item=>item.contractId===contractId);
+ if(!row)throw new EnterpriseDomainError("NGO_REPORT_NOT_FOUND",404);
+ if(!row.currency||!row.bankEvidence||!row.expenseAttribution)throw new EnterpriseDomainError("NGO_REPORT_SCOPE_INCOMPLETE",409);
+ const tr=(fr:string,en:string)=>locale==="fr"?fr:en;
+ const rows:(string|number)[][]=[
+  [tr("Extrait financier interne — convention unique","Internal financial extract — single agreement")],
+  [tr("Convention","Agreement"),row.reference,row.title],
+  [tr("Périmètre des allocations","Allocation scope"),ctx.reference,ctx.name],
+  [tr("Capture UTC","Captured UTC"),new Date().toISOString()],
+  [tr("Devise","Currency"),row.currency],
+  [tr("Restriction","Restriction"),row.restriction==="RESTRICTED"?tr("Affecté","Restricted"):row.restriction==="UNRESTRICTED"?tr("Non affecté","Unrestricted"):tr("Non qualifié","Unclassified")],
+  [tr("Enveloppes projets","Project allocations"),row.allocated??""],
+  [tr("Ventilé au budget","Budget allocated"),row.budgetAllocated??""],
+  [tr("Reste à ventiler","Not allocated to lines"),row.notAllocatedToLines??""],
+  [tr("Imputations analytiques concordantes","Consistent analytical attributions"),row.expenseAttribution.consistent??""],
+  [tr("Ventilation non imputée","Unattributed allocation"),row.expenseAttribution.remainingBudgetAllocation??""],
+  [tr("Anomalies projets / imputations","Project / attribution anomalies"),row.anomalyProjects,row.expenseAttribution.anomalyCount],
+  [tr("Preuves bancaires documentaires — convention entière, non ventilées","Documentary bank evidence — entire agreement, unallocated")],
+  [tr("Crédits attribués","Attributed credits"),row.bankEvidence.linked??""],
+  [tr("Signalés rapprochés","Marked reconciled"),row.bankEvidence.matched??""],
+  [tr("Restitutions signalées rapprochées","Returns marked reconciled"),row.bankEvidence.returned??""],
+  [tr("Net documentaire","Documentary net"),row.bankEvidence.net??""],
+  [tr("Anomalies bancaires","Bank anomalies"),row.bankEvidence.anomalies],
+  [tr("Plafond dépassé ou incohérent","Ceiling exceeded or inconsistent"),row.bankEvidence.overCeiling?tr("Oui","Yes"):tr("Non","No")],
+  [tr("Toutes périodes; montants vides si non comparables. Aucun solde de fonds, état réglementaire, preuve de paiement ni rapport d’impact. Revue et autorisation de diffusion externe requises.","All periods; blank amounts when not comparable. Not a fund balance, statutory statement, payment proof or impact report. External sharing requires review and authorization.")],
+ ];
+ const csv="\uFEFF"+rows.map(line=>line.map(cell).join(";")).join("\r\n")+"\r\n";
+ if(Buffer.byteLength(csv)>maxBytes)throw new EnterpriseDomainError("NGO_REPORT_SCOPE_INCOMPLETE",409);
+ await tx.auditLog.create({data:{organizationId:org,userId:user,action:"ENTERPRISE_NGO_AGREEMENT_FINANCE_EXPORTED",entity:"EnterpriseContract",entityId:contractId,afterJson:{scopeKind:scope.scopeKind,scopeId:scope.scopeId,locale}}});
+ return {csv};
 }

@@ -300,6 +300,7 @@ assert.equal(packet.mappings.find(row=>row.key==="BANK").proposal,"5211");
 assert.ok(packet.mappings.find(row=>row.key==="EQUITY_CAPITAL").reviewNotes.fr);
 assert.equal(packet.mappings.find(row=>row.key==="CASH_VARIANCE_EXPENSE").accountCode,null);
 assert.equal(packet.publishedBaseline.reference,"OHADA_SYCEBNL@1.0.0");
+assert.equal(packet.templateVersion,"1.1.0");
 assert.equal(packet.publishedBaseline.reviewDecisionRequired,true);
 assert.equal(packet.publishedBaseline.coverage.referenceRows,1133);
 assert.equal(packet.publishedBaseline.coverage.publishedAccounts,43);
@@ -325,6 +326,7 @@ assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,sourceSha256:"0".r
 assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,reviewedBy:reviewFixture.preparedBy}),/SYCEBNL_REVIEW_DISTINCT_ACTORS_REQUIRED/);
 assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,accounts:reviewFixture.accounts.slice(1)}),/SYCEBNL_REVIEW_COVERAGE:ACCOUNTS/);
 assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,accounts:reviewFixture.accounts.map((row,i)=>i===0?{...row,sourcePage:99}:row)}),/SYCEBNL_REVIEW_TRANSCRIPTION_MISMATCH/);
+assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,templateVersion:"1.0.0"}),/SYCEBNL_TEMPLATE_VERSION_ALREADY_REGISTERED/);
 assert.throws(()=>buildReviewedSycebnlDraft(reviewFixture),/SYCEBNL_REQUIRED_MAPPING/);
 console.log("SYCEBNL reviewed draft builder: complete review packet and fail-closed checks OK");
 

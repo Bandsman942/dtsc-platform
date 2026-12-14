@@ -768,9 +768,17 @@ try {
   assert.ok(projectOutputCsv(outputReport,"en").includes('"Verified share of non-voided interventions (%)";"100.00"'));
   assert.ok(!projectOutputCsv(outputReport,"fr").includes(fieldEnrollment.id));
   const programView=(org=a,id=program.id,period={periodStart:occurredOn,periodEnd:occurredOn})=>tx(t=>getProgramOutputSummary(t,org,user.id,id,period));
-  const {ngoReportCaptureSchema,captureNgoReport,listNgoReports,downloadNgoReport}=load("@/lib/enterprise/ngo/report-snapshots");
+  const {ngoReportCaptureSchema,captureNgoReport,listNgoReports,downloadNgoReport,exportNgoAgreementFinance}=load("@/lib/enterprise/ngo/report-snapshots");
   await assert.rejects(tx(async t=>{
    const scope={scopeKind:"PROJECT",scopeId:pa.id};
+   const financeScope={scopeKind:"PROJECT",scopeId:winner.projectId};
+   const agreementExport=()=>exportNgoAgreementFinance(t,a,user.id,financeScope,ca.id,"en");
+   const selectedAgreement=await agreementExport();
+   assert.ok(selectedAgreement.csv.includes("Internal financial extract — single agreement"));
+   assert.ok(selectedAgreement.csv.includes(ca.reference));
+   assert.ok(!selectedAgreement.csv.includes(fieldEnrollment.id));
+   await assert.rejects(exportNgoAgreementFinance(t,a,user.id,financeScope,"missing-"+seed,"en"),code("NGO_REPORT_NOT_FOUND"));
+   deniedReadModule="FINANCE_BANK";try{await assert.rejects(agreementExport(),code("NGO_REPORT_ACCESS_DENIED"));}finally{deniedReadModule=null;}
    const input={action:"CAPTURE_NGO_REPORT",periodStart:occurredOn,periodEnd:occurredOn,reason:"Fixture accountability version",idempotencyKey:randomUUID()};
    const capture=(v=input,org=a,sc=scope)=>captureNgoReport(t,org,user.id,sc,ngoReportCaptureSchema.parse(v));
    assert.equal(ngoReportCaptureSchema.safeParse({...input,periodStart:"2026-02-30"}).success,false);
