@@ -129,6 +129,10 @@ try {
   assert.equal(preview.occurrences[1].calendarChecked,false);
   assert.ok(!JSON.stringify(preview).includes("QA recurring"));
   await assert.rejects(createRecurringEnterpriseMeetings(org.id,host.id,seriesInput,{...rule,count:4},seriesKey),error=>error?.code==="MEETING_REQUEST_CONFLICT");
+  // The recurring fixtures have their own planning assertions above. Remove those
+  // meetings before measuring conflicts against a different, real-time test slot.
+  await prisma.enterpriseMeeting.deleteMany({where:{organizationId:org.id,recurrenceSeriesId}});
+  recurrenceSeriesId = null;
   // Use a future fixture relative to runtime, not a fixed calendar date.
   const reminderStart=new Date(Date.now()+4*3600000);
   const reminderMeeting=(await createEnterpriseMeeting(org.id,host.id,{title:"QA reminder",startAt:reminderStart,endAt:new Date(reminderStart.getTime()+3600000),locationMode:"PHYSICAL",physicalLocation:"QA",collaborationGroupId:recurrenceGroupId,participants:[],reminderMinutes:30},randomUUID())).meeting;
