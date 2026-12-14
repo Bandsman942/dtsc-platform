@@ -1,0 +1,32 @@
+# NGO/ASBL 2.0 — hotfix #1277 / PR #1278
+
+Baseline: main dfaff4a18d34b602c168d8f9fa7a120a48e1f495, after #1274. Scope and twenty acceptance scenarios: issue #1277. Owner authorized development, not merge of this new candidate. One draft PR; no production or preview deployments from the branch.
+
+## Execution
+
+Reuse ERP Core and existing sector adapters. Start with accounting qualification, privacy boundaries and canonical finance contracts; develop UI and integration tests alongside each backend slice. Work in coherent increments. Continue with L4/L5 financial journeys, L3/L7/L6 controls, then L8–L11. L12 throughout.
+
+## Evidence ledger (initial)
+
+| Lot | Weight | Status | Evidence / next gate |
+|---|---:|---|---|
+| L1 Reference and semantic mappings | 12 | In progress | Published-baseline reconciliation in review JSON, bilingual coverage cards, assertions in existing reference QA. Full qualified chart, contextual policy, journals, migration and proof pending. |
+| L2 ERP postings | 16 | Pending | Qualify event builders against persisted balanced entries, no commercial fallback. |
+| L3 Regulatory reporting | 12 | Pending | Actual ledger-driven normal/SMT, comparative reconciliation and exports. |
+| L4 Funding and treasury | 12 | Pending | Effective receipts, disbursements, restrictions, returns and close. |
+| L5 Members and dues | 10 | Pending | End-to-end adhesion, verified payments, receipts and membership rights. |
+| L6 Confidentiality | 10 | Pending | Assigned-field access, private documents/AV, confidential cases, retention/offline. |
+| L7 Stock and distribution | 6 | Pending | Valuation and complete canonical stock movements. |
+| L8 MEAL | 6 | Pending | Qualified indicators, forms, evaluations, verified reports. |
+| L9 Donor portal | 5 | Pending | Donor-specific authorization, redaction, exports and versioned submission. |
+| L10 Governance | 4 | Pending | Statutory workflows, meetings, elections and records. |
+| L11 Design 2.0 and dashboard | 4 | Pending | Scoped real KPIs, UX, accessibility and AI. |
+| L12 Certification | 3 | Pending | Exact SHA CI, PostgreSQL, authenticated E2E, documentation, OWNER_E2E. |
+
+No complete lot certified at initialization: 0/100 weighted completion by lot. Partial source changes are recorded above but not credited as completed functionality. Do not reuse the historical #1274 completion score as the #1277 score. CI evidence for initial candidate not yet available at writing.
+
+## L1 guardrails
+The currently published OHADA_SYCEBNL@1.0.0 remains unchanged. The new dossier contains a separate baseline per account and mapping; all new review decisions remain PENDING. No postability, automatic posting, regulatory certification, or legal approval is inferred from coverage. Class 9 separate. The source catalogue and manifest remain unchanged. Published baseline reconciliation must pass reference QA and type-check on the final SHA.
+
+## Final acceptance
+Record actual evidence per scenario from #1277, including negative paths, permissions, organization isolation, accounting balancing/idempotency, concurrency and persistence. Preserve existing test coverage; do not weaken historical guards. No new provider or scanner declared live without integration evidence. Verify scope, approved accounting decisions, source provenance, SemVer and changelog, run all required CI and authenticated E2E. Do not merge before a new OWNER_E2E final BON; deploy only from main and verify Vercel afterward.
