@@ -1,3 +1,9 @@
+## 2026-12-15 — NGO/ASBL #1277 / #1279 — v1.32.0 candidat
+
+- Échéancier de cotisations mensuelles par lot atomique, vérification de la preuve de distribution canonique et contrôle de complétude des objectifs MEAL.
+- Contrôle local d’un dossier JSON SYCEBNL complété, avec export du brouillon structurel non activable. Aucune publication ni nouvelle imputation automatique.
+- CI du nouveau candidat et recette finale requises.
+
 ## 2026-12-14 — v1.32.0 candidat — NGO/ASBL 2.0 (#1277 / #1279)
 
 - Dossier de qualification SYCEBNL enrichi du plan publié et protection des versions existantes. Aucune nouvelle qualification réglementaire ni activation de posting.

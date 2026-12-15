@@ -1,13 +1,15 @@
 "use client";
-import {useMemo,useState} from "react";
+import {useMemo,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
-import {getSycebnlPublishedReviewBaseline,getSycebnlPublishedEventCoverage,prepareSycebnlTemplateReview} from "@/lib/enterprise/accounting/sycebnl-template-review";
+import {getSycebnlPublishedReviewBaseline,getSycebnlPublishedEventCoverage,prepareSycebnlTemplateReview,buildReviewedSycebnlDraft} from "@/lib/enterprise/accounting/sycebnl-template-review";
 import {Input} from "@/components/ui/input";
 import {buildSycebnlAccountReviewCsv,buildSycebnlPostingEventReviewCsv,buildSycebnlSemanticReviewCsv,getSycebnlMappingReviewSummary} from "@/lib/enterprise/accounting/sycebnl-core-mapping-candidates";
 export function SycebnlMappingReviewPanel({locale}:{locale:"fr"|"en"}){
  const tr=(fr:string,en:string)=>locale==="fr"?fr:en;
  const [open,setOpen]=useState(false),[query,setQuery]=useState(""),[mode,setMode]=useState<"core"|"guide">("core");
  const [page,setPage]=useState(1);
+ const [reviewDraft,setReviewDraft]=useState<ReturnType<typeof buildReviewedSycebnlDraft>|null>(null),[reviewError,setReviewError]=useState(""),[reviewBusy,setReviewBusy]=useState(false);
+ const reviewSequence=useRef(0);
  const summary=useMemo(()=>getSycebnlMappingReviewSummary(),[]);
  const baseline=useMemo(()=>getSycebnlPublishedReviewBaseline(),[]);
  const publishedEvents=useMemo(()=>getSycebnlPublishedEventCoverage(),[]);
@@ -15,8 +17,25 @@ export function SycebnlMappingReviewPanel({locale}:{locale:"fr"|"en"}){
  const search=query.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
  const filtered=rows.filter(row=>[row.code,row.semantic,row.label].some(value=>value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(search)));
  const pageCount=Math.max(1,Math.ceil(filtered.length/20)),currentPage=Math.min(page,pageCount);
- const download=(content:string,filename:string)=>{
-  const url=URL.createObjectURL(new Blob([content],{type:"text/csv;charset=utf-8"}));
+ async function inspectReview(file:File|undefined){
+  const sequence=++reviewSequence.current;
+  setReviewDraft(null);setReviewError("");setReviewBusy(false);
+  if(!file)return;
+  if(file.size>4*1024*1024||!file.name.toLowerCase().endsWith(".json")){setReviewError(tr("Sélectionnez un JSON de 4 Mio maximum.","Choose a JSON file of at most 4 MiB."));return;}
+  setReviewBusy(true);
+  try{
+   const raw=JSON.parse(await file.text());
+   const built=buildReviewedSycebnlDraft(raw);
+   if(reviewSequence.current===sequence)setReviewDraft(built);
+  }catch(error){
+   if(reviewSequence.current===sequence){
+    const code=error instanceof Error?error.message.match(/^SYCEBNL_[A-Z0-9_]+(?::[A-Za-z0-9_,.-]+){0,2}$/)?.[0]:null;
+    setReviewError(tr("Dossier incomplet ou incohérent. Vérifiez les décisions, la version et les justificatifs.","Incomplete or inconsistent packet. Check decisions, version and evidence.")+(code?" ("+code.slice(0,240)+")":""));
+   }
+  }finally{if(reviewSequence.current===sequence)setReviewBusy(false);}
+ }
+ const download=(content:string,filename:string,mime="text/csv;charset=utf-8")=>{
+  const url=URL.createObjectURL(new Blob([content],{type:mime}));
   const a=document.createElement("a");
   a.href=url;
   a.download=filename;
@@ -71,7 +90,21 @@ export function SycebnlMappingReviewPanel({locale}:{locale:"fr"|"en"}){
   <Button type="button" variant="outline" onClick={()=>download(buildSycebnlSemanticReviewCsv(),"sycebnl-erp-mapping-review.csv")}>{tr("Exporter toutes les correspondances ERP (CSV)","Export all ERP mappings (CSV)")}</Button>
   <Button type="button" variant="outline" onClick={()=>download(buildSycebnlAccountReviewCsv(),"sycebnl-reference-review-not-postable.csv")}>{tr("Exporter la grille complète des comptes (CSV)","Export full account review worksheet (CSV)")}</Button>
   <Button type="button" variant="outline" onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(prepareSycebnlTemplateReview(),null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="sycebnl-template-review-input.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>{tr("Exporter le dossier complet de qualification du plan (JSON)","Export complete chart qualification dossier (JSON)")}</Button>
-  <p className="text-xs text-dtsc-muted">{tr("Le dossier reprend chaque compte, chaque clé, chaque événement et les correspondances du plan de base à titre de comparaison. Après revue documentée, le générateur contrôle le fichier source et produit uniquement un brouillon non activable.","The dossier contains every account, key and event, and the starter chart mappings for comparison. After documented review, the builder checks source bytes and produces a non-activatable draft only.")}</p>
+  <p className="text-xs text-dtsc-muted">{tr("Le dossier reprend chaque compte, chaque clé, chaque événement et les correspondances du plan de base à titre de comparaison. Le générateur compare les références déclarées et contrôle la structure ; il ne vérifie pas indépendamment l’authenticité des pièces.","The dossier contains every account, key and event, and the starter chart mappings for comparison. The builder compares declared references and checks structure; it does not independently authenticate evidence.")}</p>
+  <section className="grid gap-2 rounded-lg border border-dtsc-border p-3">
+   <h4 className="font-medium text-sm">{tr("Contrôler un dossier de revue complété","Check a completed review packet")}</h4>
+   <p className="text-xs text-dtsc-muted">{tr("Le fichier reste dans votre navigateur. Ce contrôle ne modifie aucun plan et ne constitue pas un visa comptable.","The file stays in your browser. This check changes no chart and is not accounting approval.")}</p>
+   <label className="grid gap-1 text-sm">{tr("Dossier JSON complété (4 Mio maximum)","Completed JSON packet (4 MiB maximum)")}<Input type="file" accept=".json,application/json" disabled={reviewBusy} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";void inspectReview(file);}}/></label>
+   {reviewBusy?<p role="status" className="text-xs">{tr("Contrôle en cours…","Checking…")}</p>:null}
+   {reviewError?<p role="alert" className="break-words text-xs text-amber-600 dark:text-amber-400">{reviewError}</p>:null}
+   {reviewDraft?<div className="grid gap-2 rounded border border-dtsc-border p-2">
+    <p role="status" className="text-sm font-medium">{tr("Brouillon structurel — non publiable","Structural draft — not publishable")} · {reviewDraft.template.version}</p>
+    <p className="text-xs">{tr("Comptes de grand livre","Ledger accounts")}: {reviewDraft.review.ledgerAccounts} · {tr("Comptes séparés","Separate accounts")}: {reviewDraft.review.separateAccounts.length}</p>
+    <p className="text-xs">{tr("Correspondances sémantiques","Semantic mappings")}: {reviewDraft.template.semanticMappings.length} · {tr("Comptes directs sans rubrique simple","Direct accounts without a simple statement line")}: {reviewDraft.review.statementCoverage.unmappedDirectAccountCodes.length}</p>
+    <p className="text-xs text-amber-600 dark:text-amber-400">{tr("Aucune qualification réglementaire, publication ou comptabilisation automatique.","No regulatory qualification, publication or automatic posting.")}</p>
+    <Button type="button" variant="outline" onClick={()=>download(JSON.stringify(reviewDraft,null,2),"sycebnl-structural-draft-not-postable.json","application/json")}>{tr("Télécharger le brouillon non activable","Download non-activatable draft")}</Button>
+   </div>:null}
+  </section>
   <p className="text-xs text-dtsc-muted">{tr("CSV UTF-8, toutes les lignes candidates, indépendamment des filtres, sans données client. Traductions EN de travail. Aucun fichier importable comme plan actif.","UTF-8 CSV, all candidate rows regardless of filters, no customer data. Working English translations. Not an active chart import.")}</p></>:null}
  </section>;
 }
