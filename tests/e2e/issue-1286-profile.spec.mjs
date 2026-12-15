@@ -13,7 +13,7 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
   const peer = await browser.newContext();
   const outsider = await browser.newContext();
   const ids = [];
-  let requestId, blockId, ownerId, original, secondOrg;
+  let requestId, blockId, ownerId, original, secondOrg, invitedOrg;
   const postIds = [];
   const switchContext = async (ctx, organizationId) => {
     const response = await ctx.request.post(base + "/api/account/context", {headers,data:{organizationId}});
@@ -34,6 +34,11 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     const c=await db.user.create({data:{email:"profile-outsider-"+synthetic+"@example.test",name:"QA Profile outsider",passwordHash:fixture.passwordHash,role:"CLIENT",status:"ACTIVE"}});ids.push(c.id);
     secondOrg = "qa-profile-org-" + synthetic;
     await db.organization.create({data:{id:secondOrg,name:"QA second workspace "+synthetic,slug:secondOrg,status:"ACTIVE",organizationType:"CLIENT",createdByDtscUserId:fixture.id}});
+    invitedOrg = "qa-profile-invitation-" + synthetic;
+    const invitedName = "QA profile invitation " + synthetic;
+    await db.organization.create({data:{id:invitedOrg,name:invitedName,slug:invitedOrg,status:"ACTIVE",organizationType:"CLIENT",createdByDtscUserId:fixture.id}});
+    await db.organizationMember.create({data:{organizationId:invitedOrg,userId:fixture.id,role:"MEMBER",status:"INVITED"}});
+    const invitationCount = await db.organizationMember.count({where:{userId:fixture.id,status:"INVITED",removedAt:null,organization:{status:"ACTIVE",deletedAt:null,organizationType:"CLIENT"}}});
     const plan = await db.organizationSubscription.findFirstOrThrow({where:{organizationId:org,status:"ACTIVE"},select:{planId:true}});
     await db.organizationSubscription.create({data:{organizationId:secondOrg,planId:plan.planId,status:"ACTIVE",startedAt:new Date(),expiresAt:new Date(Date.now()+86400000)}});
     await db.organizationMember.create({data:{organizationId:secondOrg,userId:fixture.id,role:"OWNER",status:"ACTIVE",joinedAt:new Date()}});
@@ -62,6 +67,16 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await switchContext(owner,org);
     await page.goto(base+"/profile");
     await expect(page.locator("[data-profile-identity]")).toBeVisible();
+    const invitationLink = page.locator("[data-profile-invitations]");
+    await expect(invitationLink).toHaveAttribute("href","/enterprise-invitations");
+    await expect(invitationLink).toContainText("(" + invitationCount.toLocaleString(fixture.locale) + ")");
+    await invitationLink.click();
+    await expect(page).toHaveURL(/\/enterprise-invitations(?:\?|$)/);
+    await expect(page.getByText(invitedName,{exact:true})).toBeVisible();
+    await page.goto(base+"/profile?tab=career");
+    await expect(page.locator("[data-profile-invitations]")).toHaveAttribute("href","/enterprise-invitations");
+    await expect(page.getByText(invitedName,{exact:true})).toHaveCount(0);
+    await page.goto(base+"/profile");
     for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:900});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
@@ -160,6 +175,13 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await expect(page.locator("[data-profile-identity]")).toBeVisible();
     await page.goto(base+"/profile?tab=posts");
     await expect(page.getByRole("heading",{name:/Mes publications|My posts/})).toBeVisible();
+    // Account locale is read from the current user, independent of the session label.
+    for (const [locale,heading,label] of [["en","My profile","Company invitations"],["fr","Mon profil","Invitations entreprise"]]) {
+      await db.user.update({where:{id:fixture.id},data:{locale}});
+      await page.goto(base+"/profile");
+      await expect(page.getByRole("heading",{name:heading,exact:true})).toBeVisible();
+      await expect(page.locator("[data-profile-invitations]")).toContainText(label);
+    }
   } finally {
     await Promise.all([owner.close(),peer.close(),outsider.close()]);
     if(blockId) await db.collaborationUserBlock.deleteMany({where:{id:blockId}});
@@ -167,6 +189,7 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     if(ownerId && original) await db.user.update({where:{id:ownerId},data:original});
     if(postIds.length) await db.announcement.deleteMany({where:{id:{in:postIds}}});
     if(secondOrg) await db.organization.deleteMany({where:{id:secondOrg}});
+    if(invitedOrg) await db.organization.deleteMany({where:{id:invitedOrg}});
     await db.user.deleteMany({where:{id:{in:ids}}});
     await db.$disconnect();
   }
