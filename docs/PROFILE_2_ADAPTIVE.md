@@ -37,3 +37,6 @@ Le run 49659607034 sur 1e49340f a validé gouvernance, migrations, type-check, r
 
 ## Recadrage et qualité d’édition
 Recadrage interactif carré et 3:1 avec aperçu canvas, zoom et déplacement par curseurs accessibles, compression WebP bornée et annulation explicite ; aucune dépendance. Validation client des longueurs, traductions FR/EN des erreurs et états d’édition, confirmation de suppression de couverture. Recette Chromium étendue au recadrage et au rejet des images invalides. Pas de preuve Supabase réel revendiquée ; CI du candidat à rejouer.
+
+## Correctifs de qualification du recadrage
+Sur 319bd573, le contrat historique `qa-build-warning-debt-closure` exigeait le constructeur Image dans profile-editor, alors que les deux parcours l'utilisent désormais dans ProfileImageCrop. Le contrôle suit l'implémentation réelle et vérifie en plus le canvas, l'encodage, les deux appels et la libération des URL. Le partage revalide le membership du contexte actif même pour un contact accepté. La couverture conserve l'image compressée en cas d'échec pour réessai explicite. La fixture PNG est générée et valide ; tests négatifs supplémentaires sur les variantes média et l'origine. Aucun test supprimé ni seuil abaissé. Certification du nouveau commit requise.
