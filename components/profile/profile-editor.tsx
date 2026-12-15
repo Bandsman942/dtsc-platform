@@ -128,10 +128,10 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
     try {
       const optimized = await optimizeAvatarFile(file);
       setSelectedFile(optimized);
-      setMessage(`Image optimisée: ${Math.round(optimized.size / 1024)} Ko, ${avatarOutputSize} x ${avatarOutputSize}px.`);
+      setMessage(t("Image optimisée", "Image optimized") + ": " + Math.round(optimized.size / 1024) + " KB.");
     } catch (error) {
       setSelectedFile(null);
-      setMessage(error instanceof Error ? error.message : "Cette image ne peut pas être utilisée.");
+      setMessage(locale === "en" ? "This image cannot be used. Choose a PNG, JPG or WebP." : error instanceof Error ? error.message : "Cette image ne peut pas être utilisée.");
     }
   }
 
@@ -227,7 +227,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
                 )}
               </div>
               <p className="mt-4 text-sm font-bold text-dtsc-ink">{user.email}</p>
-              <p className="mt-1 text-xs leading-5 text-dtsc-muted">PNG, JPG ou WebP. L&apos;image est recadrée en carré et compressée avant l&apos;envoi.</p>
+              <p className="mt-1 text-xs leading-5 text-dtsc-muted">{t("PNG, JPG ou WebP. L’image est recadrée en carré et compressée avant l’envoi.", "PNG, JPG or WebP. The image is cropped to a square and compressed before upload.")}</p>
               <input
                 ref={fileRef}
                 type="file"
@@ -257,40 +257,39 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
           </section>
 
           <section className="grid gap-4 sm:grid-cols-2">
-            <FormField label={t("Nom complet", "Full name")} hint="Nom affiché dans votre profil, vos messages et vos demandes.">
+            <FormField label={t("Nom complet", "Full name")} hint={t("Nom affiché dans votre profil, vos messages et vos demandes.", "Name shown on your profile, messages and requests.")}>
               <Input name="name" defaultValue={user.name} required />
             </FormField>
-            <FormField label={t("Poste", "Job title")} hint="Votre fonction ou responsabilité principale.">
-              <Input name="jobTitle" defaultValue={user.jobTitle || ""} placeholder="Ex: Responsable opérations" />
+            <FormField label={t("Poste", "Job title")} hint={t("Votre fonction ou responsabilité principale.", "Your main job or responsibility.")}>
+              <Input name="jobTitle" defaultValue={user.jobTitle || ""} placeholder={t("Ex. Responsable opérations", "E.g. Operations manager")} />
             </FormField>
-            <FormField label={t("Entreprise", "Company")} hint="Organisation principale associée à votre profil.">
+            <FormField label={t("Entreprise", "Company")} hint={t("Organisation principale associée à votre profil.", "Main organization associated with your profile.")}>
               <Input name="companyName" defaultValue={user.companyName || ""} />
             </FormField>
-            <FormField label={t("Téléphone", "Phone")} hint="Numéro utile pour les échanges autorisés et le support.">
+            <FormField label={t("Téléphone", "Phone")} hint={t("Numéro utile pour les échanges autorisés et le support.", "Phone number for authorized exchanges and support.")}>
               <Input name="phone" defaultValue={user.phone || ""} />
             </FormField>
-            <FormField label={t("Localisation", "Location")} hint="Ville et pays à afficher dans votre contexte professionnel.">
-              <Input name="location" defaultValue={user.location || ""} placeholder="Ville, pays" />
+            <FormField label={t("Localisation", "Location")} hint={t("Ville et pays à afficher dans votre contexte professionnel.", "City and country for your professional profile.")}>
+              <Input name="location" defaultValue={user.location || ""} placeholder={t("Ville, pays", "City, country")} />
             </FormField>
-            <FormField label={t("Site ou portfolio", "Website or portfolio")} hint="Lien public vers votre site, portfolio ou profil professionnel.">
+            <FormField label={t("Site ou portfolio", "Website or portfolio")} hint={t("Lien public vers votre site, portfolio ou profil professionnel.", "Public link to your website, portfolio or professional profile.")}>
               <Input name="website" defaultValue={user.website || ""} placeholder="https://..." />
             </FormField>
-            <FormField label={t("Photo via URL publique", "Public photo URL")} hint="Utilisez seulement une URL publique que vous êtes autorisé à afficher." className="sm:col-span-2">
+            <FormField label={t("Photo via URL publique", "Public photo URL")} hint={t("Utilisez seulement une URL publique que vous êtes autorisé à afficher.", "Only use a public URL you are authorized to display.")} className="sm:col-span-2">
               <Input name="avatarUrl" value={avatarUrl} onChange={(event) => setAvatarUrl(event.target.value)} placeholder="https://..." />
             </FormField>
-            <FormField label={t("Bio professionnelle", "Professional bio")} hint="Résumé court de votre rôle, vos responsabilités et votre expertise." className="sm:col-span-2">
+            <FormField label={t("Bio professionnelle", "Professional bio")} hint={t("Résumé court de votre rôle, vos responsabilités et votre expertise.", "Short summary of your role, responsibilities and expertise.")} className="sm:col-span-2">
               <textarea
                 name="bio"
                 defaultValue={user.bio || ""}
-                placeholder="Résumé court de votre rôle, vos responsabilités et votre expertise."
+                placeholder={t("Résumé court de votre rôle, vos responsabilités et votre expertise.", "Short summary of your role, responsibilities and expertise.")}
                 className="min-h-28 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm leading-7 text-dtsc-ink outline-none focus:border-cyan-400"
               />
             </FormField>
             <label className="flex items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm leading-6 text-dtsc-muted sm:col-span-2">
               <input name="publicProfileConsent" type="checkbox" defaultChecked={user.publicProfileConsent} className="mt-1 h-4 w-4 accent-cyan-500" />
               <span>
-                J&apos;autorise l&apos;affichage de mon nom, de ma fonction et de ma photo sur les publications publiques DTSC dont je suis auteur.
-                Cette option peut être retirée à tout moment.
+                {t("J’autorise l’affichage de mon nom, de ma fonction et de ma photo sur les publications publiques DTSC dont je suis auteur. Cette option peut être retirée à tout moment.", "I allow my name, job title and photo to appear on public DTSC publications I author. This consent can be withdrawn at any time.")}
               </span>
             </label>
             <Button type="submit" disabled={saving || uploading || Boolean(selectedFile)} className="sm:col-span-2">

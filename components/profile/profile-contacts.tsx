@@ -26,17 +26,18 @@ function isOnline(lastSeenAt?: string | null) {
   return Date.now() - new Date(lastSeenAt).getTime() <= 5 * 60 * 1000;
 }
 
-function formatContactDate(value: string | null | undefined, locale: string) {
+function formatContactDate(value: string | null | undefined, locale: string, timezone: string) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return new Intl.DateTimeFormat(locale === "en" ? "en" : "fr", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: timezone,
   }).format(date);
 }
 
-export function ProfileContacts({ contacts, locale, initialSelectedContactId }: { contacts: ProfileContact[]; locale: string; initialSelectedContactId?: string | null }) {
+export function ProfileContacts({ contacts, locale, timezone = "UTC", initialSelectedContactId }: { contacts: ProfileContact[]; locale: string; timezone?: string; initialSelectedContactId?: string | null }) {
   const english = locale === "en";
   const [selected, setSelected] = useState<ProfileContact | null>(null);
   const [openingConversationId, setOpeningConversationId] = useState<string | null>(null);
@@ -113,7 +114,7 @@ export function ProfileContacts({ contacts, locale, initialSelectedContactId }: 
               leading={<ConversationAvatar title={contact.name} avatarUrl={contact.avatarUrl} isOnline={online} className="h-11 w-11" />}
               title={contact.name}
               meta={contact.jobTitle || (english ? "Professional contact" : "Contact professionnel")}
-              description={online ? (english ? "Online now" : "En ligne maintenant") : contact.contactSince ? `${english ? "Contact since" : "Contact depuis"} ${formatContactDate(contact.contactSince, locale) || "—"}` : undefined}
+              description={online ? (english ? "Online now" : "En ligne maintenant") : contact.contactSince ? `${english ? "Contact since" : "Contact depuis"} ${formatContactDate(contact.contactSince, locale, timezone) || "—"}` : undefined}
               status={<StatusBadge tone={online ? "success" : "neutral"}>{online ? (english ? "Online" : "En ligne") : (english ? "Contact" : "Contact")}</StatusBadge>}
               onOpen={() => setSelected(contact)}
               openLabel={english ? `Open ${contact.name}` : `Ouvrir ${contact.name}`}
@@ -160,11 +161,11 @@ export function ProfileContacts({ contacts, locale, initialSelectedContactId }: 
               </div>
               <div className="grid min-w-0 gap-1 px-4 py-3">
                 <span className="text-xs font-black uppercase tracking-[0.08em] text-dtsc-muted">{english ? "Contact since" : "Contact depuis"}</span>
-                <span className="text-sm font-semibold text-dtsc-ink">{formatContactDate(selected.contactSince, locale) || "—"}</span>
+                <span className="text-sm font-semibold text-dtsc-ink">{formatContactDate(selected.contactSince, locale, timezone) || "—"}</span>
               </div>
               <div className="grid min-w-0 gap-1 px-4 py-3">
                 <span className="text-xs font-black uppercase tracking-[0.08em] text-dtsc-muted">{english ? "Last presence" : "Dernière présence"}</span>
-                <span className="text-sm font-semibold text-dtsc-ink">{isOnline(selected.lastSeenAt) ? (english ? "Online now" : "En ligne maintenant") : formatContactDate(selected.lastSeenAt, locale) || (english ? "Unavailable" : "Indisponible")}</span>
+                <span className="text-sm font-semibold text-dtsc-ink">{isOnline(selected.lastSeenAt) ? (english ? "Online now" : "En ligne maintenant") : formatContactDate(selected.lastSeenAt, locale, timezone) || (english ? "Unavailable" : "Indisponible")}</span>
               </div>
             </section>
 

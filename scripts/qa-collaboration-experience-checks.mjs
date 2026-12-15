@@ -168,8 +168,9 @@ assert(contactDiscovery.includes("/api/collaborators/contact-directory") && cont
 assert(contactDiscovery.includes("BusinessList") && contactDiscovery.includes("data-responsive-actions"), "Contact discovery must reuse DTSC list and responsive action primitives");
 
 // Profile contacts reuse the exact accepted-contact source of truth and expose a compact list -> fullscreen detail workflow.
-assert(profilePage.includes("getAcceptedCollaborationContacts") && profilePage.includes("getCollaborationPresenceMap"), "Profile contacts must reuse accepted collaboration contacts and presence");
-assert(profilePage.includes("<Accordion") && profilePage.includes("ProfileContacts"), "Profile must remain organized as collapsible sections including Contacts");
+assert(profilePage.includes("getProfileContactPage") && profilePage.includes("getCollaborationPresenceMap"), "Profile contacts must reuse canonical accepted contacts and scoped presence");
+assert(standardCollaboration.includes("export async function getProfileContactPage") && standardCollaboration.includes("sentCollaborationContactRequests") && standardCollaboration.includes("receivedCollaborationContactRequests") && standardCollaboration.includes("prisma.user.count({ where: base })") && standardCollaboration.includes("where: { AND: [base, { id: options.selectedId }] }"), "Profile contact page must count distinct accepted active contacts and authorize deep links");
+assert(!profilePage.includes("<Accordion") && profilePage.includes("data-profile-identity") && profilePage.includes("ProfileContacts") && profilePage.includes("params?.contactId ? \"contacts\"") && profilePage.includes("aria-current"), "Profile must offer flat accessible navigation and preserve contact deep links");
 assert(profileContacts.includes("BusinessListItem") && profileContacts.includes("onOpen={() => setSelected(contact)}"), "Profile contacts must be compact clickable list items");
 assert(profileContacts.includes('className="h-[96dvh] max-w-none'), "Contact details must use an immersive mobile dialog");
 assert(profileContacts.includes("ActionMenu") && profileContacts.includes("Open conversation") && profileContacts.includes("Ouvrir la conversation"), "Contact detail must expose real ellipsis actions");

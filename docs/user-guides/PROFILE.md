@@ -5,9 +5,11 @@
 
 Ce guide explique l’utilisation opérationnelle de **Profil** dans DTSC Platform. Il décrit uniquement les actions disponibles dans l’application, leurs règles métier et les contrôles appliqués.
 
-## Sections pliables
+## Navigation du profil
 
-Le module Profil est organisé en sections qui peuvent être ouvertes et repliées afin de garder une lecture compacte sur mobile comme sur desktop : **Visibilité et responsabilités**, **Contacts**, **Modifier le profil** et **Historique d’activité**.
+L’en-tête affiche votre identité, votre photo, le contexte actif et les compteurs réels. Les onglets **Aperçu**, **Publications**, **Contacts**, **Parcours**, **À propos** et **Activité** ouvrent directement la section voulue. Le bouton **Modifier le profil** est accessible dans l’en-tête. Les postes officiels sont issus des référentiels actifs ; une fonction déclarée n’accorde aucun droit.
+
+Les contacts sont ceux du compte ; publications et réactions positives portent sur l’espace actif. Le parcours présente les organisations actuellement rejointes et non un historique de carrière certifié. Les publications s’ouvrent dans Annonces ; brouillons et favoris restent gérés par ce module.
 
 ## Informations personnelles
 
@@ -15,7 +17,7 @@ Le profil permet de modifier le nom affiché, le téléphone, la fonction, l’e
 
 ## Contacts
 
-La section **Contacts** affiche les relations de contact acceptées dans **Mes collaborateurs**. Elle ne maintient pas un carnet d’adresses séparé : la liste provient du même workflow de collaboration et respecte les blocages actifs.
+L’onglet **Contacts** permet de rechercher et de parcourir par pages les contacts autorisés. Il affiche les relations de contact acceptées dans **Mes collaborateurs**. Elle ne maintient pas un carnet d’adresses séparé : la liste provient du même workflow de collaboration et respecte les blocages actifs.
 
 Chaque contact apparaît en ligne compacte avec son avatar, sa fonction et son état de présence. Touchez la ligne pour ouvrir un détail immersif en plein écran sur mobile. Le menu `...` du détail contient uniquement des actions réellement disponibles :
 

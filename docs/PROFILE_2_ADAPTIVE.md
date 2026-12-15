@@ -16,3 +16,6 @@ Identité unique User ; contexte revalidé avec OrganizationMember actif ; poste
 
 ## Restant obligatoire avant fusion
 Couverture personnalisable et stockage privé, pseudo à qualifier, aperçu tiers et confidentialité fine, politique de blocage/cache avatar, sécurisation complète API profil/avatar (audit, same-origin, rate limit, intégrité stockage et concurrence), traduction exhaustive, recadrage, intégration des cartes médias Annonces, gestion des invitations, affectations Retail/sectorielles, résolution des postes et RH client plus complète, historique paginé et liens sécurisés, audit Impeccable visuel et performance, tests négatifs DB/API et navigateur multi-contextes, CI intégrale et OWNER_E2E. Aucun changement de production ; rollback applicatif. Toutes les dettes sont dans #1286.
+
+## Adaptation des contrats historiques
+Le test de collaboration qui exigeait explicitement un Accordion est remplacé par un contrat d’onglets accessibles, deep link et projection canonique des contacts acceptés ; les contrôles des actions réelles et de la modale restent inchangés. Audit personnel renforcé (DTO, contexte et visibilité). Guide profil actualisé. Aucune preuve d’exécution locale à ce stade.

@@ -259,7 +259,8 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
     const profile = requireFile(errors, "app/profile/page.tsx");
     const editor = requireFile(errors, "components/profile/profile-editor.tsx");
     const company = requireFile(errors, "app/company/page.tsx");
-    expectTokens(errors, "Profil", profile, ["Visibilité et responsabilités", "Guide du Profil", "publicProfileConsent"]);
+    expectTokens(errors, "Profil", profile, ["Visibilité et responsabilités", "Guide du Profil", "publicProfileConsent", "data-profile-identity", "announcementVisibilityWhere(session)", "getVisibleNotificationWhereForSession(session)", "status: \"ACTIVE\", removedAt: null", "const editorUser = { id: user.id", "aria-current"]);
+    if (profile.includes("JSON.parse(JSON.stringify(user))") || profile.includes("<Accordion")) errors.push("Profil: projection minimale et navigation plate obligatoires");
     expectTokens(errors, "Avatar", editor, ["optimizeAvatarFile", "/api/account/avatar", "image/webp"]);
     expectTokens(errors, "Entreprise du compte", company, ["Modèle du compte", "Organisations rejointes", "Invitations et relations", "Guide Entreprise"]);
   }

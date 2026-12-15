@@ -43,8 +43,8 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
     where: { userId: user.id, status: "ACTIVE", position: { status: "ACTIVE" } },
     select: { position: { select: { title: true, department: { select: { name: true } } } }, departmentRef: { select: { name: true } } },
   }) : null;
-  const enterprisePosition = organizationId && !internal && membership?.positionId ? await prisma.enterprisePosition.findFirst({
-    where: { organizationId, id: membership.positionId, isActive: true },
+  const enterprisePosition = organizationId && !internal && (membership?.positionId || membership?.positionCode) ? await prisma.enterprisePosition.findFirst({
+    where: { organizationId, ...(membership.positionId ? { id: membership.positionId } : { positionCode: membership.positionCode! }), isActive: true },
     select: { labelFr: true, labelEn: true, departmentId: true },
   }) : null;
   const department = enterprisePosition?.departmentId && organizationId ? await prisma.enterpriseDepartment.findFirst({
@@ -60,7 +60,9 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
     prisma.announcement.count({ where: visibleOwn }),
     prisma.announcementReaction.count({ where: { value: 1, announcement: visibleOwn } }),
   ]);
-  const date = (value: Date) => new Intl.DateTimeFormat(en ? "en" : "fr", { dateStyle: "medium", timeZone: user.timezone }).format(value);
+  let timezone = user.timezone;
+  try { new Intl.DateTimeFormat("en", { timeZone: timezone }); } catch { timezone = "UTC"; }
+  const date = (value: Date) => new Intl.DateTimeFormat(en ? "en" : "fr", { dateStyle: "medium", timeZone: timezone }).format(value);
   const editorUser = { id: user.id, name: user.name, email: user.email, companyName: user.companyName, phone: user.phone, jobTitle: user.jobTitle, bio: user.bio, location: user.location, website: user.website, avatarUrl: user.avatarUrl, publicProfileConsent: user.publicProfileConsent };
   const tabs = [
     ["overview", t("Aperçu", "Overview"), UserRound],
@@ -102,6 +104,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
     [Building2, t("Organisation active", "Active organization"), membership?.organization.name],
     [Users, t("Département", "Department"), departmentName],
     [ShieldCheck, t("Rôle dans l’organisation", "Organization role"), roleLabel],
+    [Building2, t("Entreprise déclarée", "Self-declared company"), user.companyName],
     [MapPin, t("Localisation", "Location"), user.location],
     [Globe, t("Site web", "Website"), user.website],
   ] as const;
@@ -166,7 +169,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
               <Button type="submit" variant="outline">{t("Rechercher", "Search")}</Button>
               {query && <Button asChild variant="ghost"><Link href="/profile?tab=contacts">{t("Effacer", "Clear")}</Link></Button>}
             </form>
-            <ProfileContacts key={query + ":" + offset + ":" + (params?.contactId || "")} contacts={contactDtos} locale={user.locale} initialSelectedContactId={typeof params?.contactId === "string" ? params.contactId : null} />
+            <ProfileContacts key={query + ":" + offset + ":" + (params?.contactId || "")} contacts={contactDtos} locale={user.locale} timezone={timezone} initialSelectedContactId={typeof params?.contactId === "string" ? params.contactId : null} />
             <Button asChild variant="ghost" className="mt-3"><Link href="/collaborators">{t("Gérer mes contacts dans Discussions", "Manage contacts in Discussions")}</Link></Button>
           </ModuleSection>}
           {tab === "career" && <ModuleSection title={t("Organisations rejointes", "Joined organizations")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
@@ -174,7 +177,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
             {!memberships.length && <p className="py-3 text-sm text-dtsc-muted">{t("Aucune organisation rejointe.", "No joined organizations.")}</p>}
             <Button asChild variant="outline" className="mt-3"><Link href="/company">{t("Voir mon espace entreprise", "Open company workspace")}</Link></Button>
           </ModuleSection>}
-          {tab === "activity" && settings && <ModuleSection title={t("Mon activité privée", "My private activity")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent"><ProfileActivityHistory items={activities} retentionDays={settings.notificationRetentionDays} locale={user.locale} timezone={user.timezone} /></ModuleSection>}
+          {tab === "activity" && settings && <ModuleSection title={t("Mon activité privée", "My private activity")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent"><ProfileActivityHistory items={activities} retentionDays={settings.notificationRetentionDays} locale={user.locale} timezone={timezone} /></ModuleSection>}
           {(hasNext || (offset > 0 && ["contacts", "posts", "career"].includes(tab))) && <nav aria-label={t("Pagination", "Pagination")} className="flex flex-wrap justify-between gap-2">
             {offset > 0 && <Button asChild variant="outline"><Link href={pageHref(offset / pageSize)}>{t("Précédent", "Previous")}</Link></Button>}
             {hasNext && <Button asChild variant="outline"><Link href={pageHref(offset / pageSize + 2)}>{t("Suivant", "Next")}</Link></Button>}
