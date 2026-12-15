@@ -93,7 +93,7 @@ export function ModuleHeader({
             </div>
           ) : null}
         </div>
-        <div data-responsive-actions className={cn("relative items-center lg:shrink-0 lg:justify-end", compact && "!flex shrink-0 flex-nowrap gap-1")}>
+        <div data-responsive-actions={compact ? undefined : true} data-compact-header-actions={compact ? true : undefined} className={cn("relative items-center lg:shrink-0 lg:justify-end", compact && "flex min-w-0 shrink-0 flex-nowrap gap-1 [&>*]:shrink-0")}>
           {!hideBack ? <div data-workspace-back-action className="min-w-0"><ContextualBackButton /></div> : null}
           <div data-workspace-refresh-action className="min-w-0"><ModuleRefreshButton compact /></div>
           {secondaryActions ? (
@@ -113,7 +113,7 @@ export function ModuleHeader({
               </details>
             </>
           ) : null}
-          {primaryAction ? <div data-workspace-primary-action className="min-w-0">{primaryAction}</div> : null}
+          {primaryAction ? <div data-workspace-primary-action className={cn("min-w-0", compact && "!w-auto")}>{primaryAction}</div> : null}
         </div>
       </div>
     </header>
