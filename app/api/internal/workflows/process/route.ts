@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { WORKFLOW_LIMITS } from "@/lib/enterprise/workflows/constants";
 import { processPendingWorkflowEventsIsolated, getWorkflowQueueSnapshot } from "@/lib/enterprise/workflows/worker-isolated";
 import { workflowEventClaimCutover } from "@/lib/enterprise/workflows/event-recovery";
-import { reconcileMeetingMedia } from "@/lib/enterprise/core-v2/meeting-media-grants";
+import { reconcileMeetingMedia, meetingMediaAvailable } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
 import { readMeetingWebhookBody,verifyMeetingMediaWebhook,recordMeetingMediaFact } from "@/lib/enterprise/core-v2/meeting-media-webhook";
 
@@ -63,7 +63,10 @@ async function handle(request: NextRequest) {
     const enabled=process.env.VERCEL_ENV!=="production"&&Boolean(organizationId)&&process.env.MEETING_MEDIA_WORKER_ENABLED==="true";
     const auth=authorizeMeetingMaintenance(request,process.env.MEETING_MEDIA_WORKER_SECRET,enabled,process.env.MEETING_MEDIA_CRON_ENABLED==="true");
     if(!auth.ok||!organizationId)return NextResponse.json({error:auth.status===503?"MEETING_MEDIA_WORKER_DISABLED":"Unauthorized."},{status:auth.status});
-    return NextResponse.json({ok:true,media:await reconcileMeetingMedia({organizationId})},{headers:{"Cache-Control":"private, no-store"}});
+    // Admission can be stopped independently of maintenance. Drain the selected
+    // sandbox when issuance is disabled; retain durable provider acknowledgement.
+    const drain=!meetingMediaAvailable(organizationId);
+    return NextResponse.json({ok:true,media:await reconcileMeetingMedia({organizationId,drain})},{headers:{"Cache-Control":"private, no-store"}});
   }
   const auth = authorize(request);
   if (!auth.ok) return NextResponse.json({ error: auth.message }, { status: auth.status });

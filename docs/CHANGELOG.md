@@ -1,5 +1,7 @@
 ## 2026-12-15 — v1.31.1 candidat — Réunions P0 (#1280)
 
+- Arrêt sûr des admissions du sandbox et recette Cloud opt-in à deux comptes (mesures RTP, webhook, révocation, fermeture). Exécution réelle et activation production non certifiées.
+
 - Choix d'appel filtrés selon autorisation et configuration serveur; conservation des réunions historiques, lecture privée sans cache et aide de disponibilité. Aucune activation production.
 
 - Première tranche : libellés FR/EN des appels planifiés, salle d’attente, rappels et répétitions simplifiés; alternative par lien externe indiquée sans prétendre que les appels sont disponibles.

@@ -78,11 +78,12 @@ export async function enqueueMeetingMediaRevocation(tx:Prisma.TransactionClient,
 }
 
 type ProviderControl=typeof controlLiveKitMeetingRoom;
-type ReconcileOptions={batchSize?:number;organizationId?:string;provider?:ProviderControl};
+type ReconcileOptions={batchSize?:number;organizationId?:string;provider?:ProviderControl;drain?:boolean};
 /** Bounded independent worker. Claim by CAS, revalidate under meeting lock,
  * never interpret a provider failure as success. The short lease is longer
  * than the five-second provider timeout; retry advances the cutoff. */
-export async function reconcileMeetingMedia({batchSize=4,organizationId,provider=controlLiveKitMeetingRoom}:ReconcileOptions={}) {
+export async function reconcileMeetingMedia({batchSize=4,organizationId,provider=controlLiveKitMeetingRoom,drain=false}:ReconcileOptions={}) {
+  if(drain&&!organizationId)throw Error("MEETING_MEDIA_DRAIN_SCOPE_REQUIRED");
   const now=new Date();
   const limit=Math.max(1,Math.min(8,Math.trunc(batchSize)||4));
   const candidates=await prisma.enterpriseMeetingMediaGrant.findMany({where:{...(organizationId?{organizationId}:{}),status:{in:["ISSUED","REVOKE_PENDING"]},nextCheckAt:{lte:now},OR:[{leaseUntil:null},{leaseUntil:{lt:now}}]},orderBy:[{nextCheckAt:"asc"},{id:"asc"}],take:limit,select:{id:true,organizationId:true,meetingId:true,userId:true}});
@@ -94,7 +95,7 @@ export async function reconcileMeetingMedia({batchSize=4,organizationId,provider
       const row=await tx.enterpriseMeetingMediaGrant.findUnique({where:{id:candidate.id}});
       if(!row||row.status==="REVOKED"||row.nextCheckAt>new Date()||(row.leaseUntil&&row.leaseUntil>new Date()))return null;
       let eligible=false;
-      if(row.status==="ISSUED"){
+      if(row.status==="ISSUED"&&!drain){
         try{
           const room=await reserveNativeMeetingRoomInTransaction(tx,{organizationId:row.organizationId,meetingId:row.meetingId,session:{activeContext:"ORGANIZATION",activeOrganizationId:row.organizationId,userId:row.userId}},false);
           const entry=await tx.enterpriseMeetingLobbyEntry.findUnique({where:{organizationId_meetingId_userId:{organizationId:row.organizationId,meetingId:row.meetingId,userId:row.userId}},select:{status:true}});
@@ -121,13 +122,14 @@ export async function reconcileMeetingMedia({batchSize=4,organizationId,provider
       counts.failed++;counts.pending++;
     }
   }
-  return {...counts,rooms:await reconcileClosedMediaRooms({organizationId,provider,batchSize:2})};
+  return {...counts,rooms:await reconcileClosedMediaRooms({organizationId,provider,batchSize:2,drain})};
 }
 
 /** The meeting lock is held only for database work. Provider calls happen
  * outside it and acknowledge through the lease CAS. Never delete a room
  * before every issued identity has a confirmed cutoff. */
-export async function reconcileClosedMediaRooms({organizationId,provider=controlLiveKitMeetingRoom,batchSize=2}:ReconcileOptions={}){
+export async function reconcileClosedMediaRooms({organizationId,provider=controlLiveKitMeetingRoom,batchSize=2,drain=false}:ReconcileOptions={}){
+  if(drain&&!organizationId)throw Error("MEETING_MEDIA_DRAIN_SCOPE_REQUIRED");
   const now=new Date();
   const candidates=await prisma.enterpriseMeetingMediaRoom.findMany({where:{...(organizationId?{organizationId}:{}),status:{in:["OPEN","CLOSE_PENDING"]},nextCheckAt:{lte:now},OR:[{leaseUntil:null},{leaseUntil:{lt:now}}]},orderBy:[{nextCheckAt:"asc"},{id:"asc"}],take:Math.max(1,Math.min(2,Math.trunc(batchSize)||2))});
   const result={closed:0,waiting:0,failed:0};
@@ -139,7 +141,7 @@ export async function reconcileClosedMediaRooms({organizationId,provider=control
       if(!row||row.status==="CLOSED"||row.nextCheckAt>new Date()||row.leaseUntil&&row.leaseUntil>new Date())return null;
       const meeting=await tx.enterpriseMeeting.findFirst({where:{organizationId:row.organizationId,id:row.meetingId},select:{status:true,archivedAt:true,endAt:true,collaborationGroupId:true}});
       const call=await tx.collaborationGroupCall.findFirst({where:{id:row.callId,enterpriseMeetingId:row.meetingId,roomName:row.roomName},select:{status:true,groupId:true}});
-      const terminal=row.status==="CLOSE_PENDING"||!meeting||meeting.archivedAt||!["SCHEDULED","IN_PROGRESS"].includes(meeting.status)||meeting.endAt<=new Date()||!call||!["RINGING","ACTIVE"].includes(call.status)||call.groupId!==meeting.collaborationGroupId;
+      const terminal=drain||row.status==="CLOSE_PENDING"||!meeting||meeting.archivedAt||!["SCHEDULED","IN_PROGRESS"].includes(meeting.status)||meeting.endAt<=new Date()||!call||!["RINGING","ACTIVE"].includes(call.status)||call.groupId!==meeting.collaborationGroupId;
       if(!terminal){await tx.enterpriseMeetingMediaRoom.updateMany({where:{id:row.id,status:"OPEN"},data:{nextCheckAt:new Date(Date.now()+30000)}});return null;}
       const scope={organizationId:row.organizationId,meetingId:row.meetingId};
       await enqueueMeetingMediaRevocation(tx,scope);

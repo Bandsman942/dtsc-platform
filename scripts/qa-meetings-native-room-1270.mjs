@@ -390,6 +390,26 @@ try {
   assert.equal(deleteCalls,1);assert.equal(absenceCalls,1);assert.equal(closed.reduce((sum,item)=>sum+item.closed,0),1);
   assert.equal((await prisma.enterpriseMeetingMediaRoom.findFirstOrThrow({where:closeScope})).status,"CLOSED");
   await assert.rejects(reserve(args(host.id)), code("MEETING_NOT_OPEN"));
+  // Stopping admission must revoke an otherwise eligible participant and close
+  // its provider room without cancelling the business meeting.
+  const drainMeeting=await prisma.enterpriseMeeting.create({data:{organizationId:org.id,title:"QA media drain",organizerUserId:host.id,collaborationGroupId:group.id,conferenceMode:"DTSC_AUDIO",locationMode:"ONLINE",startAt:new Date(Date.now()-1000),endAt:new Date(Date.now()+600000)}});
+  const drainInput={...args(host.id),meetingId:drainMeeting.id};
+  try {
+    await operateMeetingLobby(drainInput,{action:"OPEN_OR_REQUEST"});
+    const saved=Object.fromEntries(["LIVEKIT_URL","LIVEKIT_API_KEY","LIVEKIT_API_SECRET"].map(key=>[key,process.env[key]]));
+    try {Object.assign(process.env,{LIVEKIT_URL:"wss://qa.livekit.cloud",LIVEKIT_API_KEY:"qa-key",LIVEKIT_API_SECRET:"qa-secret"});await prepareNativeMeetingMedia(drainInput);} finally {for(const [key,value] of Object.entries(saved)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+    assert.equal((await checkNativeMeetingMedia(drainInput)).allowed,true);
+    await assert.rejects(reconcileMeetingMedia({drain:true}),/DRAIN_SCOPE_REQUIRED/);
+    await assert.rejects(reconcileClosedMediaRooms({drain:true}),/DRAIN_SCOPE_REQUIRED/);
+    const scope={organizationId:org.id,meetingId:drainMeeting.id};
+    const commands=[];const drainProvider=async command=>{commands.push(command.action);return {acknowledged:true};};
+    await prisma.enterpriseMeetingMediaRoom.updateMany({where:scope,data:{nextCheckAt:new Date(0)}});
+    const drained=await reconcileMeetingMedia({organizationId:org.id,drain:true,provider:drainProvider});
+    assert.equal(drained.revoked,1);assert.equal(drained.rooms.closed,1);assert.deepEqual(commands,["REMOVE","DELETE"]);
+    assert.equal((await prisma.enterpriseMeeting.findUniqueOrThrow({where:{id:drainMeeting.id}})).status,"SCHEDULED");
+    assert.equal((await prisma.enterpriseMeetingMediaRoom.findFirstOrThrow({where:scope})).status,"CLOSED");
+    await assert.rejects(checkNativeMeetingMedia(drainInput));
+  }finally{await prisma.enterpriseMeetingMediaRoom.deleteMany({where:{organizationId:org.id,meetingId:drainMeeting.id}});await prisma.enterpriseMeetingMediaGrant.deleteMany({where:{organizationId:org.id,meetingId:drainMeeting.id}});await prisma.collaborationGroupCall.deleteMany({where:{enterpriseMeetingId:drainMeeting.id}});await prisma.enterpriseMeeting.deleteMany({where:{id:drainMeeting.id,organizationId:org.id}});}
   await prisma.enterpriseMeeting.update({ where: { id: meeting.id }, data: { status: "COMPLETED" } });
   const publish = { organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, payload: { action: "SAVE_MINUTES", content: "Published QA meeting report", attendeeUserIds: [host.id], absentUserIds: [], publish: true, expectedVersion: 0, requestKey: randomUUID() } };
   // A former member must not get a new notification, even if an old invitation remains.
