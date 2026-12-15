@@ -61,7 +61,9 @@ const scopes = {
     const announcements = read("app/api/announcements/route.ts");
     expect(errors, messages.includes("idempotencyKey") && messages.includes("collaboratorsNotificationTarget"), "Notification message précise/dédupliquée absente");
     const announcementNotifications = read("lib/announcement-notifications.ts");
-    const announcementStatus = read("app/api/announcements/[id]/status/route.ts");
+    const announcementStatus = read("lib/announcements/actions/status.ts");
+    const announcementDispatcher = read("app/api/announcements/[id]/[action]/route.ts");
+    expect(errors, announcementDispatcher.includes('["status", { PATCH: status.PATCH }]') && announcementDispatcher.includes('actions.get(action)'), "Route de statut consolidée et liste blanche absentes");
     expect(errors, announcements.includes("enqueueAnnouncementPublication(tx, created)") && announcementStatus.includes("enqueueAnnouncementPublication(tx, published)") && announcementNotifications.includes("deterministicNotificationId") && announcementNotifications.includes("announcementNotificationTarget(announcement.id)") && announcementNotifications.includes("tx.notification.createMany") && announcementNotifications.includes("tx.enterpriseDomainEvent.createMany"), "Notification annonce précise/dédupliquée et transactionnelle absente");
     return errors;
   },

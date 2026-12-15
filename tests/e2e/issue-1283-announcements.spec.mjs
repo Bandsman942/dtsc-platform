@@ -40,6 +40,10 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     expect(draft.status()).toBe(201);
     const id = (await draft.json()).announcement.id; ids.push(id);
     const route = base + "/api/announcements/" + id;
+    expect((await owner.request.get(route + "/unknown-action")).status()).toBe(404);
+    const wrongVerb = await owner.request.get(route + "/bookmark");
+    expect(wrongVerb.status()).toBe(405);
+    expect(wrongVerb.headers().allow).toContain("PUT");
     const retry = await owner.request.post(base + "/api/announcements", { headers: { ...headers, "Idempotency-Key": key }, data: payload });
     expect(retry.status()).toBe(200); expect((await retry.json()).announcement.id).toBe(id);
     expect((await owner.request.post(base + "/api/announcements", { headers: { ...headers, "Idempotency-Key": key }, data: { ...payload, title: title + " altered" } })).status()).toBe(409);
