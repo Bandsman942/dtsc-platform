@@ -173,8 +173,8 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
       body: data,
     });
     const result = await response.json().catch(() => null);
-    if (!response.ok) {
-      setMessage(t("Impossible d’envoyer cette photo. Réessayez.", "Unable to upload this photo. Try again."));
+    if (!response.ok || typeof result?.avatarUrl !== "string") {
+      setMessage(response.status === 409 ? t("La photo a changé dans une autre session. Actualisez le profil.", "The photo changed in another session. Refresh your profile.") : t("Impossible d’envoyer cette photo. Réessayez.", "Unable to upload this photo. Try again."));
       return;
     }
     setAvatarUrl(result.avatarUrl);
@@ -274,9 +274,6 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
             </FormField>
             <FormField label={t("Site ou portfolio", "Website or portfolio")} hint={t("Lien public vers votre site, portfolio ou profil professionnel.", "Public link to your website, portfolio or professional profile.")}>
               <Input name="website" defaultValue={user.website || ""} placeholder="https://..." />
-            </FormField>
-            <FormField label={t("Photo via URL publique", "Public photo URL")} hint={t("Utilisez seulement une URL publique que vous êtes autorisé à afficher.", "Only use a public URL you are authorized to display.")} className="sm:col-span-2">
-              <Input name="avatarUrl" value={avatarUrl} onChange={(event) => setAvatarUrl(event.target.value)} placeholder="https://..." />
             </FormField>
             <FormField label={t("Bio professionnelle", "Professional bio")} hint={t("Résumé court de votre rôle, vos responsabilités et votre expertise.", "Short summary of your role, responsibilities and expertise.")} className="sm:col-span-2">
               <textarea

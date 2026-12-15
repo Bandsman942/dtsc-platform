@@ -1,4 +1,4 @@
-> **#1286 — Profil 2.0 candidat** : [contrat et état de qualification](PROFILE_2_ADAPTIVE.md), première tranche non certifiée.
+> **#1286 — Profil 2.0 candidat** : [contrat et état de qualification](PROFILE_2_ADAPTIVE.md), candidat non certifié. PATCH profil et POST avatar : session, origine, quota, audit transactionnel, stockage avatar privé avec références immuables ; cache avatar no-store.
 
 > **#1274 - v1.31.0 candidat** : tableau de bord 1.30.0 conservé, vérification de la provenance du PDF SYCEBNL et recette authentifiée du circuit de préparation et de visa. Pour le secteur ONG/ASBL, `accounting-setup` renvoie aussi la recommandation SYCEBNL et les modèles publiés admissibles. La recommandation est affichée même lorsque le sélecteur d’adoption est vide. Voir [le dossier de qualification](SYCEBNL_CERTIFICATION_DOSSIER.md).
 

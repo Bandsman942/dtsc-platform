@@ -262,6 +262,10 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
     expectTokens(errors, "Profil", profile, ["Visibilité et responsabilités", "Guide du Profil", "publicProfileConsent", "data-profile-identity", "announcementVisibilityWhere(session)", "getVisibleNotificationWhereForSession(session)", "status: \"ACTIVE\", removedAt: null", "const editorUser = { id: user.id", "aria-current"]);
     if (profile.includes("JSON.parse(JSON.stringify(user))") || profile.includes("<Accordion")) errors.push("Profil: projection minimale et navigation plate obligatoires");
     expectTokens(errors, "Avatar", editor, ["optimizeAvatarFile", "/api/account/avatar", "image/webp"]);
+    for (const path of ["app/api/account/profile/route.ts", "app/api/account/avatar/route.ts"]) {
+      expectTokens(errors, path, requireFile(errors, path), ["isSameOriginRequest(req)", "await rateLimit(", "failureMode: \"closed\"", "tx.auditLog.create", "tx.user.updateMany", "writeApiLog"]);
+    }
+    expectTokens(errors, "Avatar privé", requireFile(errors, "app/api/users/[id]/avatar/route.ts"), ["private, no-store", "canReadUserAvatar", "user.status !== \"ACTIVE\""]);
     expectTokens(errors, "Entreprise du compte", company, ["Modèle du compte", "Organisations rejointes", "Invitations et relations", "Guide Entreprise"]);
   }
 

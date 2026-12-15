@@ -1,5 +1,6 @@
 ## 2026-12-15 — v1.33.0 candidat — Profil 2.0 (#1286)
 
+- Sécurité : mutations de profil et avatar protégées, audit atomique, uploads privés à chemin unique et cache avatar non partagé. Qualification CI et stockage réel en attente.
 - Première tranche : identité sociale contextuelle, onglets, compteurs réels, contacts paginés, projection Annonces, activité privée et édition mobile. Non certifiée, aucune livraison.
 
 ## 2026-12-15 — v1.32.0 candidat — Annonces 2.0 (#1283)
