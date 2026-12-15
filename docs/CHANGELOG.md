@@ -1,3 +1,9 @@
+## 2026-12-15 — v1.32.0 candidat — Annonces 2.0 (#1283)
+
+- Candidat non livré : correction de la publication, limites provisoires, retours FR/EN, réduction des conteneurs et contrôles de copie/transfert. Compteurs de transfert et notifications atomiques ; retrait des vues artificielles du fil.
+- Tiptap 3.35.2 et Bundle Analyzer 15.3.8 épinglés avec lockfile pnpm 10.6.2 généré et vérifié. Le moteur éditorial structuré reste à intégrer ; rapport de bundles opt-in via `ANALYZE=true`.
+- Reste à certifier : onze lots, CI complète et OWNER_E2E. Aucun déploiement ni release.
+
 ## 2026-12-15 — v1.31.1 candidat — Réunions P0 (#1280)
 
 - Activation production opt-in avec périmètre explicite, limite initiale, worker cron et arrêt indépendant de l'admission. Recette LiveKit déclarée par le propriétaire; prérequis production et CI du SHA final à vérifier.
