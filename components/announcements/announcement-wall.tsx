@@ -777,7 +777,7 @@ export function AnnouncementWall({
                   {dislikes}
                 </Button>
                 <Button type="button" variant="ghost" aria-pressed={saved} aria-label={t(saved ? "announcements.unsave" : "announcements.savePost")} disabled={pendingActions["bookmark:" + announcement.id]} onClick={() => void toggleBookmark(announcement)}><Bookmark className={`h-4 w-4 text-violet-500 ${saved ? "fill-current" : ""}`} /></Button>
-                {showComposer && <Button asChild variant="ghost"><Link href={"/announcements/" + encodeURIComponent(announcement.id)}>{t("announcements.readPost")}</Link></Button>
+                {showComposer && <Button asChild variant="ghost"><Link href={"/announcements/" + encodeURIComponent(announcement.id)}>{t("announcements.readPost")}</Link></Button>}
                 <button
                   type="button"
                   onClick={() => toggleComments(announcement)}
