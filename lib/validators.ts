@@ -843,7 +843,7 @@ export const announcementSchema = z.object({
   publicationMode: z.enum(["PUBLISH", "DRAFT"]).default("PUBLISH"),
 });
 
-export const announcementUpdateSchema = announcementSchema.extend({ expectedVersion: z.number().int().positive().optional() });
+export const announcementUpdateSchema = announcementSchema.extend({ expectedVersion: z.number().int().positive().optional(), draftOnly: z.boolean().optional() });
 
 export const announcementCommentSchema = z.object({
   content: z.string().min(1).max(1_000),
@@ -894,6 +894,7 @@ export const announcementReportSchema = z.object({
 export const announcementStatusSchema = z.object({
   action: z.enum(["ARCHIVE", "RESTORE", "PIN", "UNPIN", "PUBLISH", "SCHEDULE", "CANCEL_SCHEDULE"]),
   scheduledAt: z.string().datetime().optional(),
+  expectedVersion: z.number().int().positive().optional(),
 });
 
 export const collaborationGroupSchema = z.object({

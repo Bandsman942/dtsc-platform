@@ -540,6 +540,8 @@ jobs:
       E2E_USER_EMAIL: erp-user@example.test
       E2E_USER_PASSWORD: E2eUser2026!
       E2E_CRON_SECRET: e2e-cron-secret-with-more-than-twenty-four-characters
+      ANNOUNCEMENT_SCHEDULING_ENABLED: "true"
+      ANNOUNCEMENT_SCHEDULING_CRON_ENABLED: "true"
       E2E_EXPIRED_INVITATION_TOKEN: e2e-expired-invitation-token
       DEFAULT_ADMIN_BOOTSTRAP_ENABLED: "false"
       # Synthetic local MCP credential, never a production key or certification flag.

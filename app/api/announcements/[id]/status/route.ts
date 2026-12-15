@@ -60,6 +60,7 @@ export async function PATCH(req: Request, { params }: Params) {
     if (announcement.authorId !== session.userId || !settings.allowClientAnnouncements && !["ADMIN", "MANAGER", "SUPPORT"].includes(session.role) ||
       !(allowedAnnouncementScopes(session) as readonly string[]).includes(announcement.scope)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
     if (announcement.status === "PUBLISHED" && announcement.publishedAt && !announcement.deletedAt) return NextResponse.json({ ok: true, announcement, replayed: true });
+    if (parsed.data.expectedVersion !== undefined && parsed.data.expectedVersion !== announcement.version) return NextResponse.json({ error: "EDIT_CONFLICT" }, { status: 409 });
     if (announcement.status !== "DRAFT" || announcement.moderationStatus !== "DRAFT" || announcement.deletedAt || announcement.title.trim().length < 3 || !hasMeaningfulRichContent(announcement.content)) return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
     const result = await prisma.$transaction(async (tx) => {
       const changed = await tx.announcement.updateMany({ where: { id, authorId: session.userId, status: "DRAFT", moderationStatus: "DRAFT", deletedAt: null, version: announcement.version }, data: { status: "PUBLISHED", moderationStatus: "PUBLISHED", publishedAt: new Date(), lastAction: "Annonce publiée", version: { increment: 1 } } });

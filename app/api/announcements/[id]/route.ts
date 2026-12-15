@@ -31,12 +31,16 @@ export async function PATCH(req: Request, { params }: Params) {
   const moderator = announcement.authorId !== session.userId && await canModerateAnnouncement(session, announcement);
   const authorWindowOpen = announcement.authorId === session.userId && (announcement.status === "DRAFT" || Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000 || (session.activeContext === "DTSC_INTERNAL" && ["ADMIN", "SUPPORT"].includes(session.role)) || ["OWNER", "ADMIN_ENTREPRISE"].includes(session.activeOrganizationRole || "") && Boolean(announcement.organizationId && announcement.organizationId === getActiveOrganizationId(session)));
   if (!moderator && !authorWindowOpen) return NextResponse.json({ error: "EDIT_NOT_ALLOWED" }, { status: 403 });
-  if (parsed.data.expectedVersion !== undefined && parsed.data.expectedVersion !== announcement.version) return NextResponse.json({ error: "EDIT_CONFLICT" }, { status: 409 });
+  if (parsed.data.draftOnly && (announcement.authorId !== session.userId || announcement.status !== "DRAFT" || announcement.moderationStatus !== "DRAFT")) return NextResponse.json({ error: "EDIT_CONFLICT" }, { status: 409 });
   if (announcement.deletedAt) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (announcement.status === "SCHEDULED") return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
   if (parsed.data.scheduledAt) return NextResponse.json({ error: "SCHEDULING_NOT_AVAILABLE" }, { status: 409 });
   const content = parsed.data.contentHtml ? sanitizeRichHtml(parsed.data.contentHtml) : parsed.data.content.trim();
   if (!hasMeaningfulRichContent(content)) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
+  if (parsed.data.expectedVersion !== undefined && parsed.data.expectedVersion !== announcement.version) {
+    if (parsed.data.draftOnly && parsed.data.expectedVersion + 1 === announcement.version && announcement.title === parsed.data.title && announcement.content === content && announcement.commentsEnabled === (parsed.data.commentsEnabled ?? announcement.commentsEnabled)) return NextResponse.json({ ok: true, announcement, replayed: true });
+    return NextResponse.json({ error: "EDIT_CONFLICT" }, { status: 409 });
+  }
   const existing = await prisma.announcementMedia.findMany({ where: { announcementId: id, status: "ACTIVE", deletedAt: null, storagePath: { startsWith: ANNOUNCEMENT_IMAGE_PREFIX } }, select: { storagePath: true, uploaderId: true, mimeType: true, sizeBytes: true, altText: true, sortOrder: true } });
   let assets: Awaited<ReturnType<typeof prepareAnnouncementImages>>;
   try { assets = await prepareAnnouncementImages({ content, actorId: session.userId, scope: announcement.scope, organizationId: announcement.organizationId, existing }); }

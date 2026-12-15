@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UserRole } from "@prisma/client";
 import { Archive, BarChart3, Bookmark, Copy, Flag, Info, MessageCircle, Megaphone, Pencil, Pin, Send, Share2, ThumbsDown, ThumbsUp, Trash2, Undo2 } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -127,7 +127,10 @@ export function AnnouncementWall({
   const [uploading, setUploading] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const publishingRef = useRef(false);
-  const publishRequestRef = useRef<{ payload: string; key: string } | null>(null);
+  const draftRequestRef = useRef<{ payload: string; key: string } | null>(null);
+  const savedDraftRef = useRef<{ id: string; version: number; payload: string } | null>(null);
+  const draftFlightRef = useRef<Promise<{ id: string; version: number }> | null>(null);
+  const [draftState, setDraftState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [composerRevision, setComposerRevision] = useState(0);
   const [composerError, setComposerError] = useState("");
   const [scheduleTarget, setScheduleTarget] = useState<Announcement | null>(null);
@@ -160,6 +163,50 @@ export function AnnouncementWall({
   useToastMessage(feedback);
   const canPost = allowedScopes.length > 0 && canPublish(role, allowClientAnnouncements);
   const isAdmin = role === "ADMIN";
+  const saveComposerDraft = useCallback(async (payload: string): Promise<{ id: string; version: number }> => {
+    if (draftFlightRef.current) await draftFlightRef.current;
+    const current = savedDraftRef.current;
+    if (current?.payload === payload) return current;
+    setDraftState("saving");
+    const flight = (async () => {
+      let saved = savedDraftRef.current;
+      if (!saved) {
+        draftRequestRef.current ??= { payload, key: crypto.randomUUID() };
+        const request = draftRequestRef.current;
+        const response = await fetch("/api/announcements", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": request.key }, body: request.payload });
+        if (!response.ok) {
+          if ([400, 401, 403, 429].includes(response.status)) draftRequestRef.current = null;
+          throw new Error(String(response.status));
+        }
+        const data = (await response.json()).announcement;
+        if (!data?.id || typeof data.version !== "number") throw new Error("DRAFT_RESPONSE_INVALID");
+        saved = { id: data.id, version: data.version, payload: request.payload };
+        savedDraftRef.current = saved;
+      }
+      if (saved.payload !== payload) {
+        const response = await fetch(`/api/announcements/${encodeURIComponent(saved.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...JSON.parse(payload), expectedVersion: saved.version, draftOnly: true }) });
+        if (!response.ok) throw new Error(String(response.status));
+        const data = (await response.json()).announcement;
+        if (typeof data?.version !== "number") throw new Error("DRAFT_RESPONSE_INVALID");
+        saved = { id: saved.id, version: data.version, payload };
+        savedDraftRef.current = saved;
+      }
+      return saved;
+    })();
+    draftFlightRef.current = flight;
+    try { const result = await flight; setDraftState("saved"); return result; }
+    catch (error) { setDraftState("error"); throw error; }
+    finally { if (draftFlightRef.current === flight) draftFlightRef.current = null; }
+  }, []);
+  const draftPayload = JSON.stringify({ title: composerTitle.trim(), content: composerContent.text.trim(), contentHtml: composerContent.html, scope: allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0] || "COMMUNITY", publicationMode: "DRAFT" });
+  useEffect(() => {
+    if (!composerOpen || !canPost || uploading || publishing || composerTitle.trim().length < 3 || composerTitle.length > 160 ||
+      composerContent.text.length > 30_000 || composerContent.html.length > 180_000 || (!composerContent.text.trim() && !/<img\\b|<video\\b/i.test(composerContent.html)) || savedDraftRef.current?.payload === draftPayload) return;
+    const timer = setTimeout(() => {
+      if (!publishingRef.current && !draftFlightRef.current) void saveComposerDraft(draftPayload).catch(() => undefined);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [composerOpen, canPost, uploading, publishing, composerTitle, composerContent.text, composerContent.html, draftPayload, saveComposerDraft]);
   const filteredTransferRecipients = useMemo(() => {
     const queryTokens = normalizeSearchText(transferSearch).split(/\s+/).filter(Boolean);
     return transferRecipients
@@ -270,36 +317,27 @@ export function AnnouncementWall({
     publishingRef.current = true;
     setPublishing(true);
     try {
-      const requestBody = JSON.stringify({ ...payload, title, content });
-      if (publishRequestRef.current?.payload !== requestBody) {
-        publishRequestRef.current = { payload: requestBody, key: crypto.randomUUID() };
-      }
-      const response = await fetch("/api/announcements", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": publishRequestRef.current.key },
-        body: requestBody,
-      });
-      if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        const key = response.status === 401 ? "sessionExpired"
-          : response.status === 403 ? "publishForbidden"
-          : response.status === 429 ? "publishRateLimited"
-          : response.status === 400 || result?.error === "VALIDATION_ERROR" ? "validationLimits"
-          : response.status === 409 ? "publishConflict"
-          : "publishUncertain";
-        setComposerError(t("announcements." + key));
-        return;
+      const saved = await saveComposerDraft(JSON.stringify({ title, content, contentHtml: html, scope: payload.scope, publicationMode: "DRAFT" }));
+      if (payload.publicationMode !== "DRAFT") {
+        const response = await fetch(`/api/announcements/${encodeURIComponent(saved.id)}/status`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "PUBLISH", expectedVersion: saved.version }),
+        });
+        if (!response.ok) throw new Error(String(response.status));
       }
       setFeedback(t(payload.publicationMode === "DRAFT" ? "announcements.draftSaved" : "announcements.publishSuccess"));
-      publishRequestRef.current = null;
+      savedDraftRef.current = null;
+      draftRequestRef.current = null;
+      setDraftState("idle");
       form.reset();
       setComposerTitle("");
       setComposerContent({ text: "", html: "" });
       setComposerRevision((value) => value + 1);
       setComposerOpen(false);
       router.refresh();
-    } catch {
-      setComposerError(t("announcements.publishUncertain"));
+    } catch (error) {
+      const status = error instanceof Error ? error.message : "";
+      const key = status === "401" ? "sessionExpired" : status === "403" ? "publishForbidden" : status === "429" ? "publishRateLimited" : status === "400" ? "validationLimits" : status === "409" ? "publishConflict" : "publishUncertain";
+      setComposerError(t("announcements." + key));
     } finally {
       publishingRef.current = false;
       setPublishing(false);
@@ -608,11 +646,11 @@ export function AnnouncementWall({
           )}
         </section>
       </aside>}
-      {showComposer && canPost && <Dialog open={composerOpen} title={t("announcements.createNew")} onClose={() => { if (!publishing && !uploading) setComposerOpen(false); }} presentation="editor" mobileFullscreen className="sm:max-w-4xl">
+      {showComposer && canPost && <Dialog open={composerOpen} title={t("announcements.createNew")} onClose={() => { if (!publishing && !uploading && draftState !== "saving") setComposerOpen(false); }} presentation="editor" mobileFullscreen className="sm:max-w-4xl">
               <form data-announcement-composer onSubmit={createAnnouncement} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 px-3 py-4 sm:px-6">
                 <Input name="title" value={composerTitle} onChange={(event) => setComposerTitle(event.target.value)} placeholder={t("announcements.titlePlaceholder")} minLength={3} maxLength={160} required />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">{t("announcements.audienceLabel")}<select name="scope" disabled={uploading || publishing} value={allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0]} onChange={(event) => setComposerScope(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink">{allowedScopes.map((scope) => <option key={scope} value={scope}>{t("announcements.audience." + scope)}</option>)}</select></label>
+                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">{t("announcements.audienceLabel")}<select name="scope" disabled={uploading || publishing || draftState === "saving" || Boolean(draftRequestRef.current) || /\/api\/announcements\/images\//.test(composerContent.html)} value={allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0]} onChange={(event) => setComposerScope(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink">{allowedScopes.map((scope) => <option key={scope} value={scope}>{t("announcements.audience." + scope)}</option>)}</select></label>
                   <label className="grid gap-1 text-xs font-black text-dtsc-muted">Publication<select name="publicationMode" value={composerMode} onChange={(event) => setComposerMode(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="PUBLISH">Publier maintenant</option><option value="DRAFT">Enregistrer en brouillon</option></select></label>
                 </div>
                 <div className="flex flex-wrap items-center gap-2" aria-label={t("announcements.editor.profile")}>
@@ -635,11 +673,12 @@ export function AnnouncementWall({
                 />}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-dtsc-muted">
                   <span>{composerTitle.length}/160 · {composerContent.text.length}/30 000</span>
+                  <span role="status" className={draftState === "saved" ? "text-emerald-600 dark:text-emerald-300" : draftState === "error" ? "text-amber-700 dark:text-amber-300" : "text-dtsc-muted"}>{t("announcements.autosave." + draftState)}</span>
                   {composerContent.html.length > 180_000 || composerContent.text.length > 30_000 ? <span className="text-red-600 dark:text-red-300">{t("announcements.validationLimits")}</span> : null}
                 </div>
                 {composerError ? <p role="alert" className="break-words rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{composerError}</p> : null}
                 <div data-responsive-actions className="flex flex-wrap gap-2">
-                  <Button disabled={publishing || uploading || composerContent.text.length > 30_000 || composerContent.html.length > 180_000} aria-busy={publishing} className="rounded-lg bg-[#002b5b] text-white hover:bg-[#001736]">{t(publishing ? "announcements.publishing" : uploading ? "announcements.editor.uploading" : "announcements.publish")}</Button>
+                  <Button disabled={publishing || uploading || composerContent.text.length > 30_000 || composerContent.html.length > 180_000} aria-busy={publishing} className="rounded-lg bg-[#002b5b] text-white hover:bg-[#001736]">{t(publishing ? "announcements.publishing" : uploading ? "announcements.editor.uploading" : composerMode === "DRAFT" ? "common.save" : "announcements.publish")}</Button>
                   <Button type="button" variant="outline" onClick={() => setPreviewMode("mobile")} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">
                     {t("announcements.previewMobile")}
                   </Button>

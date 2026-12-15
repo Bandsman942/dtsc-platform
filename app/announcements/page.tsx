@@ -127,6 +127,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
             <div data-announcement-media-root className="min-w-0">
               <AnnouncementMediaEnhancer />
               <AnnouncementWall
+                key={user.id + ":" + (session.activeContext || "") + ":" + (activeOrganizationId || "")}
                 announcements={JSON.parse(JSON.stringify(announcementsWithCapabilities))}
                 serverFeed={{ query, view, hasMore, nextHref: hasMore ? feedHref(announcements[announcements.length - 1]?.id) : null, firstHref: anchor ? feedHref() : null }}
                 schedulingAvailable={announcementSchedulingAvailable()}
