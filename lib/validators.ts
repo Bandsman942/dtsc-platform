@@ -833,8 +833,8 @@ export const ticketMessageUpdateSchema = z.object({
 
 export const announcementSchema = z.object({
   title: z.string().min(3).max(160),
-  content: z.string().min(3).max(8_000),
-  contentHtml: z.string().max(60_000).optional().or(z.literal("")),
+  content: z.string().min(3).max(30_000),
+  contentHtml: z.string().max(180_000).optional().or(z.literal("")),
   scope: z.enum(["GLOBAL_PUBLIC", "GLOBAL_PRIVATE", "COMMUNITY", "DTSC_OFFICIAL", "ORGANIZATION_ONLY", "GROUP_ONLY"]).optional(),
   organizationId: z.string().min(5).max(120).optional().nullable().or(z.literal("")),
   commentsEnabled: z.coerce.boolean().optional(),
