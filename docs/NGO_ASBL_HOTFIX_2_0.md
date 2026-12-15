@@ -16,7 +16,7 @@ Reuse ERP Core and existing sector adapters. Start with accounting qualification
 | L4 Funding and treasury | 12 | In progress | Canonical bank proof batched across authorized funding agreements, separated from documentary credits, exposed in portfolio and CSV; actual funding ledger, disbursements, restrictions and close pending. |
 | L5 Members and dues | 10 | In progress | Shared canonical bank reconciliation proof for authorized dues; read-only verified credit amounts in administration and member space; PostgreSQL regression assertions added, not yet proven. Adhesion, receipts and rights still pending. |
 | L6 Confidentiality | 10 | In progress | Admission attachment digest revalidation before download, payment verification and paid approval; negative PostgreSQL assertions added. Field access, antivirus, confidential cases, retention/offline pending. |
-| L7 Stock and distribution | 6 | Pending | Valuation and complete canonical stock movements. |
+| L7 Stock and distribution | 6 | In progress | Distribution finalization requires exact movement coordinates, actor, quantity and idempotency; per-row physical proof exposed. Valuation and other movements pending. |
 | L8 MEAL | 6 | Pending | Qualified indicators, forms, evaluations, verified reports. |
 | L9 Donor portal | 5 | In progress | Current internal single-agreement financial CSV, server-side scope, permission check, audit and two-language UI; external sharing, portal authorization, versioning and remaining reports pending. |
 | L10 Governance | 4 | Pending | Statutory workflows, meetings, elections and records. |
@@ -68,3 +68,6 @@ Owner requested per-lot percentages. To avoid counting commits, each lot is spli
 | L12 | PR governance repaired; evidence ledger and candidate version/changelog | Exact-candidate full CI; persisted PostgreSQL proofs; authenticated browser; multi-tenant/RBAC; subscription; cross-sector regression; final documentation/qualification; OWNER_E2E | 20 | 3 | 0.6 |
 
 Weighted coding score = **9.9/100** (A 6.4/52, B 2/26, C 0.9/19, D 0.6/3). Complete-lot certified score remains **0/100**. The previous SHA 4a267c8d passed governance and Migration in run 49376018400, but Quality and authenticated browser were cancelled; no final candidate CI green. This rubric only credits source changes and the repaired metadata, not validation of the final SHA.
+
+## L5/L7 increment — 15 December 2026
+Atomic bounded monthly schedules via the canonical dues planner; same per-period idempotency, overlap checks, serializable transaction and FR/EN UI. Exact stock issue matching is required before distribution finalization; a per-row consistency diagnostic is visible. New PostgreSQL assertions cover replay, overlap rollback, tenant scoping and disputed movement. No payments, posting or valuation activated.

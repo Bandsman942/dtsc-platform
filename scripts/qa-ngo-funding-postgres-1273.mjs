@@ -453,7 +453,16 @@ try {
   assert.equal((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:ngoBalance.id}})).quantityOnHand.toFixed(),"7");
   await assert.rejects(dispatch(delivery.id),code("REVISION_CONFLICT"));
   assert.equal(await prisma.enterpriseStockMovement.count({where:{organizationId:a}}),1);
-  assert.equal((await tx(t=>listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false))).metrics.distributed,1);
+  const distributedView=await tx(t=>listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false));
+  assert.equal(distributedView.metrics.distributed,1);
+  const delivered=distributedView.items.find(row=>row.status==="DISTRIBUTED");
+  assert.equal(delivered.physicalProof,"CONSISTENT");
+  await assert.rejects(tx(async t=>{
+   await t.enterpriseStockMovement.update({where:{id:delivered.stockMovementId},data:{quantity:"1"}});
+   const disputed=(await listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false)).items.find(row=>row.id===delivered.id);
+   assert.equal(disputed.physicalProof,"DISPUTED");
+   throw Error("distribution-proof-fixture-rollback");
+  }),/distribution-proof-fixture-rollback/);
   // Requests deliberately do not reserve stock. Create them sequentially:
   // SERIALIZABLE predicate contention at insertion is not the dispatch race.
   const competition=[await requestDist({...distInput,quantity:"4",idempotencyKey:randomUUID()}),await requestDist({...distInput,quantity:"4",idempotencyKey:randomUUID()})];
@@ -971,6 +980,23 @@ try {
   await assert.rejects(planDue(dueInput,b),code("NGO_AFFILIATION_PARTY_INVALID"));
   await assert.rejects(planDue({...dueInput,affiliationId:volunteerAff.id}),code("NGO_AFFILIATION_PARTY_INVALID"));
   financeManage=false;await assert.rejects(planDue(dueInput),code("NGO_ADMISSION_FINANCE_REQUIRED"));financeManage=true;
+  const {membershipDueScheduleSchema,planMembershipDueSchedule}=load("@/lib/enterprise/ngo/membership-dues");
+  const scheduleInput={action:"PLAN_MEMBERSHIP_DUE_SCHEDULE",affiliationId:memberAff.id,currencyCode:"USD",amount:"25.50",periods:[{idempotencyKey:randomUUID(),periodStart:"9998-01-01",periodEnd:"9998-01-31",dueDate:"9998-01-05"},{idempotencyKey:randomUUID(),periodStart:"9998-02-01",periodEnd:"9998-02-28",dueDate:"9998-02-05"}]};
+  assert.equal(membershipDueScheduleSchema.safeParse({...scheduleInput,periods:[scheduleInput.periods[0],scheduleInput.periods[0]]}).success,false);
+  await assert.rejects(tx(t=>planMembershipDueSchedule(t,b,user.id,scheduleInput)),code("NGO_AFFILIATION_PARTY_INVALID"));
+  await assert.rejects(tx(async t=>{
+   const schedule=await planMembershipDueSchedule(t,a,user.id,scheduleInput);
+   assert.equal(schedule.created,2);assert.equal((await planMembershipDueSchedule(t,a,user.id,scheduleInput)).replayed,2);
+   assert.equal(await t.enterpriseNgoMembershipDue.count({where:{organizationId:a,id:{in:schedule.items.map(row=>row.id)}}}),2);
+   await assert.rejects(planMembershipDueSchedule(t,a,user.id,{...scheduleInput,amount:"26"}),code("REVISION_CONFLICT"));
+   throw Error("schedule-fixture-rollback");
+  }),/schedule-fixture-rollback/);
+  const existingScheduleDue={...dueInput,...scheduleInput.periods[1]};
+  await assert.rejects(tx(async t=>{
+   await planMembershipDue(t,a,user.id,{...existingScheduleDue,idempotencyKey:randomUUID()});
+   await planMembershipDueSchedule(t,a,user.id,scheduleInput);
+  }),code("NGO_MEMBERSHIP_DUE_OVERLAP"));
+  assert.equal(await prisma.enterpriseNgoMembershipDue.count({where:{organizationId:a,idempotencyKey:{in:scheduleInput.periods.map(row=>row.idempotencyKey)}}}),0);
   const dueRecorded=await planDue(dueInput);assert.equal((await planDue(dueInput)).idempotent,true);
   await assert.rejects(planDue({...dueInput,amount:"26"}),code("REVISION_CONFLICT"));
   await assert.rejects(planDue({...dueInput,currencyCode:"CDF",idempotencyKey:randomUUID()}),code("NGO_MEMBERSHIP_DUE_OVERLAP"));

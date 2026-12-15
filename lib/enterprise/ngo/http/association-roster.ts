@@ -8,7 +8,7 @@ import {getSession} from "@/lib/auth";
 import {writeApiLog} from "@/lib/audit";
 import {associationAccountSchema,listAssociationAccounts,setAssociationAccount} from "@/lib/enterprise/ngo/association-accounts";
 import {dueCreditSchema,listDueCredits,setDueCredit} from "@/lib/enterprise/ngo/membership-due-credits";
-import {membershipDueCreateSchema,membershipDueCancelSchema,membershipDueFilterSchema,listMembershipDues,planMembershipDue,cancelMembershipDue} from "@/lib/enterprise/ngo/membership-dues";
+import {membershipDueCreateSchema,membershipDueCancelSchema,membershipDueFilterSchema,membershipDueScheduleSchema,listMembershipDues,planMembershipDue,planMembershipDueSchedule,cancelMembershipDue} from "@/lib/enterprise/ngo/membership-dues";
 import {prisma} from "@/lib/prisma";
 import {getRateLimitKey,rateLimit} from "@/lib/rate-limit";
 import {isSameOriginRequest} from "@/lib/request-security";
@@ -180,13 +180,14 @@ export async function PATCH(req:Request,{params}:Params){
       await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-due-credits"}})]);return json(result);
     }catch(error){return failure(error,req);}
   }
-  if(body&&typeof body==="object"&&(body.action==="PLAN_MEMBERSHIP_DUE"||body.action==="CANCEL_MEMBERSHIP_DUE")){
+  if(body&&typeof body==="object"&&(body.action==="PLAN_MEMBERSHIP_DUE"||body.action==="PLAN_MEMBERSHIP_DUE_SCHEDULE"||body.action==="CANCEL_MEMBERSHIP_DUE")){
     const startedAt=Date.now();
     try{
       const result=await prisma.$transaction(async tx=>{
         if(body.action==="PLAN_MEMBERSHIP_DUE")return planMembershipDue(tx,organizationId,session.userId,membershipDueCreateSchema.parse(body));
+        if(body.action==="PLAN_MEMBERSHIP_DUE_SCHEDULE")return planMembershipDueSchedule(tx,organizationId,session.userId,membershipDueScheduleSchema.parse(body));
         return cancelMembershipDue(tx,organizationId,session.userId,membershipDueCancelSchema.parse(body));
-      },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+      },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable,timeout:20000});
       await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-membership-dues"}})]);
       return json(result);
     }catch(error){if(error instanceof ZodError)return enterpriseValidationErrorResponse(error,"NGO_ASSOCIATION_INPUT_INVALID",req);return failure(error,req);}
