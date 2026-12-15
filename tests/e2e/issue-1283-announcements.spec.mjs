@@ -33,6 +33,8 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     const actor = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_ADMIN_EMAIL } });
     const outsider = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_USER_EMAIL } });
     const payload = { title, content: "Publication clinique de test", contentHtml: "<h2>Publication clinique</h2><p>Texte de test</p>", scope: "ORGANIZATION_ONLY", publicationMode: "DRAFT" };
+    const legacySrc = "/api/public/publication-images/publications/fixture/11111111-1111-1111-1111-111111111111.webp";
+    expect((await owner.request.post(base + "/api/announcements", { headers, data: { ...payload, contentHtml: `<img src="${legacySrc}">` } })).status()).toBe(400);
     const key = randomUUID();
     const draft = await owner.request.post(base + "/api/announcements", { headers: { ...headers, "Idempotency-Key": key }, data: payload });
     expect(draft.status()).toBe(201);

@@ -1,0 +1,6 @@
+// Tombstone registry: keep the old path restricted even when all its posts are deleted.
+model AnnouncementLegacyAsset {
+  storagePath String @id
+  sharedPublic Boolean @default(false)
+  createdAt DateTime @default(now())
+}

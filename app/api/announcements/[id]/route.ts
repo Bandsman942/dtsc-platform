@@ -7,7 +7,7 @@ import { getActiveOrganizationId } from "@/lib/organizations";
 import { ANNOUNCEMENT_IMAGE_PREFIX, prepareAnnouncementImages, replaceAnnouncementImages } from "@/lib/announcement-images";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { sanitizeRichHtml, hasMeaningfulRichContent } from "@/lib/rich-content";
+import { sanitizeRichHtml, hasMeaningfulRichContent, introducesLegacyAnnouncementImage } from "@/lib/rich-content";
 import { getAppSettings } from "@/lib/settings";
 import { announcementUpdateSchema } from "@/lib/validators";
 
@@ -37,6 +37,7 @@ export async function PATCH(req: Request, { params }: Params) {
   if (parsed.data.scheduledAt) return NextResponse.json({ error: "SCHEDULING_NOT_AVAILABLE" }, { status: 409 });
   const content = parsed.data.contentHtml ? sanitizeRichHtml(parsed.data.contentHtml) : parsed.data.content.trim();
   if (!hasMeaningfulRichContent(content)) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
+  if (introducesLegacyAnnouncementImage(content, announcement.content)) return NextResponse.json({ error: "LEGACY_MEDIA_REUPLOAD_REQUIRED" }, { status: 400 });
   if (parsed.data.expectedVersion !== undefined && parsed.data.expectedVersion !== announcement.version) {
     if (parsed.data.draftOnly && parsed.data.expectedVersion + 1 === announcement.version && announcement.title === parsed.data.title && announcement.content === content && announcement.commentsEnabled === (parsed.data.commentsEnabled ?? announcement.commentsEnabled)) return NextResponse.json({ ok: true, announcement, replayed: true });
     return NextResponse.json({ error: "EDIT_CONFLICT" }, { status: 409 });

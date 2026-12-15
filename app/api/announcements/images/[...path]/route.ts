@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ path: s
   if (!image) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   const ownContext = image.uploaderId === session.userId && (image.context === "global" || image.context === "org-" + getActiveOrganizationId(session));
   if (!ownContext) {
-    const linked = await prisma.announcementMedia.findFirst({ where: { storagePath: image.storagePath, status: "ACTIVE", deletedAt: null, announcement: { OR: [announcementVisibilityWhere(session), announcementOwnWhere(session)] } }, select: { id: true } });
+    const linked = await prisma.announcementMedia.findFirst({ where: { storagePath: image.storagePath, OR: [{ status: "ACTIVE", deletedAt: null, announcement: announcementVisibilityWhere(session) }, { announcement: announcementOwnWhere(session) }] }, select: { id: true } });
     if (!linked) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
   try {

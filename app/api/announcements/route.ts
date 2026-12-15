@@ -9,7 +9,7 @@ import { prepareAnnouncementImages, replaceAnnouncementImages } from "@/lib/anno
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { sanitizeRichHtml, hasMeaningfulRichContent } from "@/lib/rich-content";
+import { sanitizeRichHtml, hasMeaningfulRichContent, introducesLegacyAnnouncementImage } from "@/lib/rich-content";
 import { getAppSettings } from "@/lib/settings";
 import { announcementSchema } from "@/lib/validators";
 
@@ -35,6 +35,7 @@ export async function POST(req: Request) {
   const resolved = resolveAnnouncementScope(parsed.data.scope, session);
   const content = parsed.data.contentHtml ? sanitizeRichHtml(parsed.data.contentHtml) : parsed.data.content.trim();
   if (!hasMeaningfulRichContent(content)) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
+  if (introducesLegacyAnnouncementImage(content)) return NextResponse.json({ error: "LEGACY_MEDIA_REUPLOAD_REQUIRED" }, { status: 400 });
   const key = req.headers.get("idempotency-key");
   if (key && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) {
     return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });

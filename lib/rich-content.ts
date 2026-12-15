@@ -201,3 +201,33 @@ function escapeHtml(value: string) {
 function escapeAttribute(value: string) {
   return escapeHtml(value);
 }
+
+/** Canonical paths emitted by the former shared publication-image uploader. */
+export function legacyAnnouncementImagePath(src: string): string | null {
+  try {
+    const url = new URL(src, "https://local.invalid");
+    if (!["http:", "https:"].includes(url.protocol)) return null;
+    const prefix = "/api/public/publication-images/";
+    if (!url.pathname.startsWith(prefix)) return null;
+    const path = url.pathname.slice(prefix.length);
+    return /^publications\/[A-Za-z0-9_-]{1,120}\/[a-f0-9-]{36}\.(?:png|jpg|webp)$/.test(path) ? path : null;
+  } catch { return null; }
+}
+export function legacyAnnouncementImagePaths(content: string): string[] {
+  const paths = new Set<string>();
+  const root = parseFragment(sanitizeRichHtml(content)) as unknown as RichNode;
+  function visit(node: RichNode) {
+    if (node.tagName === "img") {
+      const src = node.attrs?.find((attr) => attr.name === "src")?.value;
+      const path = src && legacyAnnouncementImagePath(src);
+      if (path) paths.add(path);
+    }
+    for (const child of node.childNodes || []) visit(child);
+  }
+  visit(root);
+  return [...paths];
+}
+export function introducesLegacyAnnouncementImage(content: string, previous = "") {
+  const allowed = new Set(legacyAnnouncementImagePaths(previous));
+  return legacyAnnouncementImagePaths(content).some((path) => !allowed.has(path));
+}

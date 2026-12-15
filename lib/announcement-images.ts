@@ -93,9 +93,14 @@ export async function prepareAnnouncementImages(input: { content: string; actorI
   return assets;
 }
 export async function replaceAnnouncementImages(tx: Prisma.TransactionClient, announcementId: string, assets: ImageAsset[]) {
-  await tx.announcementMedia.updateMany({ where: { announcementId, storagePath: { startsWith: ANNOUNCEMENT_IMAGE_PREFIX }, deletedAt: null }, data: { status: "REMOVED", deletedAt: new Date() } });
-  if (assets.length) await tx.announcementMedia.createMany({ data: assets.map((asset) => ({
-    announcementId, uploaderId: asset.uploaderId, storagePath: asset.storagePath, mimeType: asset.mimeType,
-    sizeBytes: asset.sizeBytes, altText: asset.altText, sortOrder: asset.sortOrder,
-  })) });
+  const retained = assets.map((asset) => asset.storagePath);
+  await tx.announcementMedia.updateMany({ where: { announcementId, storagePath: { startsWith: ANNOUNCEMENT_IMAGE_PREFIX, notIn: retained }, deletedAt: null }, data: { status: "REMOVED", deletedAt: new Date() } });
+  for (const asset of assets) {
+    const data = { uploaderId: asset.uploaderId, mimeType: asset.mimeType, sizeBytes: asset.sizeBytes, altText: asset.altText, sortOrder: asset.sortOrder, status: "ACTIVE", deletedAt: null };
+    const prior = await tx.announcementMedia.findFirst({ where: { announcementId, storagePath: asset.storagePath }, orderBy: [{ deletedAt: { sort: "asc", nulls: "first" } }, { createdAt: "desc" }], select: { id: true } });
+    if (prior) {
+      await tx.announcementMedia.update({ where: { id: prior.id }, data });
+      await tx.announcementMedia.updateMany({ where: { announcementId, storagePath: asset.storagePath, id: { not: prior.id }, deletedAt: null }, data: { status: "REMOVED", deletedAt: new Date() } });
+    } else await tx.announcementMedia.create({ data: { announcementId, storagePath: asset.storagePath, ...data } });
+  }
 }

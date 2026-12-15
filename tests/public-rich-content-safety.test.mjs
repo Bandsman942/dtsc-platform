@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sanitizeRichHtml, hasMeaningfulRichContent } from "../lib/rich-content.ts";
+import { sanitizeRichHtml, hasMeaningfulRichContent, legacyAnnouncementImagePath, legacyAnnouncementImagePaths, introducesLegacyAnnouncementImage } from "../lib/rich-content.ts";
 
 test("keeps editorial formatting", () => {
   assert.equal(sanitizeRichHtml("<h2>Titre</h2><p><strong>Texte</strong> <em>utile</em>.</p>"), "<h2>Titre</h2><p><strong>Texte</strong> <em>utile</em>.</p>");
@@ -44,4 +44,17 @@ test("announcement accepts safe image-only content but rejects empty and hostile
   assert.equal(hasMeaningfulRichContent('<script>visible text</script>'), false);
   assert.equal(hasMeaningfulRichContent('<img src="/api/announcements/images/global/author/123.webp">'), true);
   assert.equal(hasMeaningfulRichContent("Article médical"), true);
+});
+
+test("legacy image detection preserves previous references but rejects new legacy uploads", () => {
+  const path = "publications/test-author/11111111-1111-1111-1111-111111111111.webp";
+  const src = "/api/public/publication-images/" + path;
+  const img = '<img src="' + src + '?v=10">';
+  assert.equal(legacyAnnouncementImagePath(src), path);
+  assert.equal(legacyAnnouncementImagePath("https://app.example.test" + src + "?v=10"), path);
+  assert.equal(legacyAnnouncementImagePath("/api/public/publication-images/publications/../bad.webp"), null);
+  assert.deepEqual(legacyAnnouncementImagePaths(img + img), [path]);
+  assert.deepEqual(legacyAnnouncementImagePaths('<a href="' + src + '">Reference</a>'), []);
+  assert.equal(introducesLegacyAnnouncementImage(img), true);
+  assert.equal(introducesLegacyAnnouncementImage(img + "<p>edited</p>", img), false);
 });
