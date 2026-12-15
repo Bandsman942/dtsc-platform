@@ -20,6 +20,8 @@ import { getSession, requireUser } from "@/lib/auth";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
+import { getPendingEnterpriseInvitationCount } from "@/lib/enterprise-invitations";
+import { getPublicUrl } from "@/lib/domains";
 import { getProfileContactPage, getCollaborationPresenceMap } from "@/lib/standard-collaboration";
 import { announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
@@ -90,11 +92,12 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
     ["about", t("À propos", "About"), ShieldCheck],
     ["activity", t("Activité", "Activity"), History],
   ] as const;
-  const [posts, memberships, settings, publicArticles] = await Promise.all([
+  const [posts, memberships, settings, publicArticles, pendingInvitationCount] = await Promise.all([
     tab === "overview" || tab === "posts" ? prisma.announcement.findMany({ where: visibleOwn, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: tab === "posts" ? offset : 0, take: tab === "posts" ? pageSize : 3, select: { id: true, title: true, content: true, scope: true, createdAt: true, publishedAt: true, media: { where: { status: "ACTIVE", deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: 1, select: { storagePath: true, altText: true } }, _count: { select: { readers: true } } } }) : Promise.resolve([]),
     tab === "career" ? prisma.organizationMember.findMany({ where: { userId: user.id, status: "ACTIVE", removedAt: null, organization: { status: "ACTIVE", deletedAt: null } }, orderBy: [{ organization: { name: "asc" } }, { id: "asc" }], take: pageSize + 1, skip: offset, select: { id: true, role: true, joinedAt: true, organization: { select: { id: true, name: true } } } }) : Promise.resolve([]),
     tab === "activity" ? getAppSettings() : Promise.resolve(null),
     internal && tab === "posts" ? prisma.publicPublication.findMany({ where: { authorId: user.id, published: true }, orderBy: [{ publishedAt: "desc" }, { id: "desc" }], take: 12, select: { id: true, title: true, slug: true, excerpt: true } }) : Promise.resolve([]),
+    ["overview", "about", "career"].includes(tab) ? getPendingEnterpriseInvitationCount(user.id) : Promise.resolve(0),
   ]);
   const reactions = await announcementReactionCounts(posts.map(post => post.id));
   const activityTypes = ["notification", "conversation", "ticket", "group_message"] as const;
@@ -144,6 +147,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
   const contactDtos = contacts.map(c => ({ id: c.id, name: c.name, email: c.email, avatarUrl: c.avatarUrl, jobTitle: c.jobTitle, sharedProfileAvailable: c.sharedProfileAvailable, lastSeenAt: (presence.get(c.id) || c.lastSeenAt)?.toISOString() || null, contactSince: c.contactSince?.toISOString() || null }));
   const pageHref = (next: number) => "/profile?" + new URLSearchParams({ tab, page: String(next), ...(query && tab === "contacts" ? { q: query } : {}) }).toString();
   const hasNext = tab === "contacts" ? offset + pageSize < contactPage.filteredCount : tab === "posts" ? offset + pageSize < postCount : tab === "career" ? memberships.length > pageSize : false;
+  const invitationsLabel = t("Invitations entreprise", "Company invitations") + (pendingInvitationCount ? " (" + pendingInvitationCount.toLocaleString(user.locale) + ")" : "");
   const info = [
     [BriefcaseBusiness, t("Poste officiel", "Official position"), officialTitle],
     [Building2, t("Organisation active", "Active organization"), membership?.organization.name],
@@ -197,6 +201,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
             <div className="mt-3 flex flex-wrap gap-2">
               <Button asChild variant="outline"><Link href="/company">{t("Mes organisations", "My organizations")}</Link></Button>
               <Button asChild variant="outline"><Link href="/enterprise-links">{t("Mes relations", "My relationships")}</Link></Button>
+              <Button asChild variant="outline"><Link href="/enterprise-invitations" data-profile-invitations>{invitationsLabel}</Link></Button>
               <Button asChild variant="ghost"><Link href="/help/standard?guide=profile">{t("Guide du Profil", "Profile guide")}</Link></Button>
             </div>
           </ModuleSection>}
@@ -225,7 +230,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
               <Button asChild variant="ghost"><Link href="/announcements?view=archives">{t("Archives","Archives")}</Link></Button>
             </div>
           </ModuleSection>}
-          {internal && tab === "posts" && publicArticles.length > 0 && <ModuleSection title={t("Articles publics DTSC","Public DTSC articles")} presentation="inline" density="compact"><BusinessList ariaLabel={t("Articles publiés","Published articles")}>{publicArticles.map(article => <BusinessListItem key={article.id} title={<Link href={"/ressources/" + encodeURIComponent(article.slug)}>{article.title}</Link>} description={article.excerpt}/>)}</BusinessList></ModuleSection>}
+          {internal && tab === "posts" && publicArticles.length > 0 && <ModuleSection title={t("Articles publics DTSC","Public DTSC articles")} presentation="inline" density="compact"><BusinessList ariaLabel={t("Articles publiés","Published articles")}>{publicArticles.map(article => <BusinessListItem key={article.id} title={<Link href={getPublicUrl("/ressources/" + encodeURIComponent(article.slug))}>{article.title}</Link>} description={article.excerpt}/>)}</BusinessList></ModuleSection>}
           {tab === "contacts" && <ModuleSection title={t("Mes contacts", "My contacts")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
             <form action="/profile" className="mb-3 flex min-w-0 flex-wrap gap-2">
               <input type="hidden" name="tab" value="contacts" />
@@ -239,7 +244,11 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
           {tab === "career" && <ModuleSection title={t("Organisations rejointes", "Joined organizations")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
             <BusinessList ariaLabel={t("Mes organisations", "My organizations")}>{memberships.slice(0,pageSize).map(m => <BusinessListItem key={m.id} leading={<Building2 className="size-4 text-dtsc-blue" />} title={m.organization.name} description={formatEnumLabelForLocale(m.role, user.locale)} meta={m.joinedAt ? date(m.joinedAt) : undefined} />)}</BusinessList>
             {!memberships.length && <p className="py-3 text-sm text-dtsc-muted">{t("Aucune organisation rejointe.", "No joined organizations.")}</p>}
-            <Button asChild variant="outline" className="mt-3"><Link href="/company">{t("Voir mon espace entreprise", "Open company workspace")}</Link></Button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button asChild variant="outline"><Link href="/company">{t("Voir mon espace entreprise", "Open company workspace")}</Link></Button>
+              <Button asChild variant="outline"><Link href="/enterprise-invitations" data-profile-invitations>{invitationsLabel}</Link></Button>
+              <Button asChild variant="ghost"><Link href="/enterprise-links">{t("Mes relations", "My relationships")}</Link></Button>
+            </div>
           </ModuleSection>}
           {tab === "activity" && settings && <ModuleSection title={t("Mon activité privée", "My private activity")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent"><form action="/profile" className="mb-3 flex flex-wrap items-end gap-2">
               <input type="hidden" name="tab" value="activity"/>
