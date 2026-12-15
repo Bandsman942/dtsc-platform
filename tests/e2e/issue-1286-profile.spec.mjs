@@ -79,7 +79,13 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await expect(invitationLink).toContainText("(" + invitationCount.toLocaleString(fixture.locale) + ")");
     await invitationLink.click();
     await expect(page).toHaveURL(/\/enterprise-invitations(?:\?|$)/);
-    await expect(page.getByText(invitedName,{exact:true})).toBeVisible();
+    // ModuleSection is collapsed by default: open the actual accessible control.
+    const receivedInvitations=page.getByRole("region",{name:"Invitations reçues",exact:true});
+    const invitationDisclosure=receivedInvitations.getByRole("button",{name:/^Invitations reçues/});
+    await expect(invitationDisclosure).toHaveAttribute("aria-expanded","false");
+    await invitationDisclosure.click();
+    await expect(receivedInvitations.getByRole("heading",{name:invitedName,exact:true})).toBeVisible();
+    await expect(receivedInvitations.getByRole("button",{name:"Accepter",exact:true}).first()).toBeEnabled();
     await page.goto(base+"/profile?tab=career");
     await expect(page.locator("[data-profile-invitations]")).toHaveAttribute("href","/enterprise-invitations");
     await expect(page.getByText(invitedName,{exact:true})).toHaveCount(0);
@@ -107,6 +113,8 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await page.getByRole("button",{name:/Modifier le profil|Edit profile/}).first().click();
     const editor=page.getByRole("dialog",{name:/Modifier le profil|Edit profile/});
     await expect(editor).toBeVisible();
+    const editorAudit=await new AxeBuilder({page}).include('[role="dialog"]').withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]).analyze();
+    expect(editorAudit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,failureSummary:n.failureSummary}))})), "Profile editor WCAG").toEqual([]);
     const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAAFUlEQVR4nGMUTdvNQAgwEVQx7BUBAG3VAUZzMl6vAAAAAElFTkSuQmCC","base64");
     await editor.locator("input[type=file]").setInputFiles({name:"qa.png",mimeType:"image/png",buffer:png});
     const crop=editor.locator("[data-profile-image-crop]");
