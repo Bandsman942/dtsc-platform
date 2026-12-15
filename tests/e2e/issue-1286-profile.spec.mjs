@@ -13,7 +13,7 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
   const peer = await browser.newContext();
   const outsider = await browser.newContext();
   const ids = [];
-  let requestId, blockId, ownerId, original, secondOrg, invitedOrg;
+  let requestId, blockId, ownerId, original, secondOrg, invitedOrg, internalCreated, internalMemberId, internalEmployeeId, internalPositionId, internalDepartmentId;
   const postIds = [];
   const switchContext = async (ctx, organizationId) => {
     const response = await ctx.request.post(base + "/api/account/context", {headers,data:{organizationId}});
@@ -192,6 +192,36 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await expect(page.locator("[data-profile-identity]")).toBeVisible();
     await page.goto(base+"/profile?tab=posts");
     await expect(page.getByRole("heading",{name:/Mes publications|My posts/})).toBeVisible();
+    // Qualify the actual internal membership and official HR position without
+    // treating the global user role or self-declared job title as authority.
+    const internalId="dtsc-internal";
+    const existingInternal=await db.organization.findUnique({where:{id:internalId}});
+    if(!existingInternal){
+      await db.organization.create({data:{id:internalId,name:"DTSC",slug:internalId,status:"ACTIVE",organizationType:"DTSC_INTERNAL"}});
+      internalCreated=true;
+    } else {
+      expect(existingInternal.organizationType).toBe("DTSC_INTERNAL");
+      expect(existingInternal.status).toBe("ACTIVE");
+      expect(existingInternal.deletedAt).toBeNull();
+    }
+    const officialTitle="QA official internal position "+synthetic;
+    const officialDepartment="QA official department "+synthetic;
+    const privateHrNote="QA confidential HR note "+synthetic;
+    const internalDepartment=await db.department.create({data:{name:officialDepartment,status:"ACTIVE"}});internalDepartmentId=internalDepartment.id;
+    const internalPosition=await db.dtscPosition.create({data:{title:officialTitle,code:"QA_PROFILE_"+synthetic,departmentId:internalDepartmentId,status:"ACTIVE"}});internalPositionId=internalPosition.id;
+    const internalEmployee=await db.hrcfoEmployee.create({data:{userId:b.id,fullName:b.name,department:officialDepartment,departmentId:internalDepartmentId,jobTitle:"QA legacy title "+synthetic,positionId:internalPositionId,positionCode:internalPosition.code,status:"ACTIVE",notes:privateHrNote}});internalEmployeeId=internalEmployee.id;
+    const internalMember=await db.organizationMember.create({data:{organizationId:internalId,userId:b.id,role:"MEMBER",status:"ACTIVE",joinedAt:new Date()}});internalMemberId=internalMember.id;
+    await switchContext(peer,internalId);
+    await shared.goto(base+"/profile?tab=about");
+    await expect(shared.locator("[data-profile-identity]").getByText(officialTitle,{exact:true})).toBeVisible();
+    await expect(shared.getByText(officialDepartment,{exact:true})).toBeVisible();
+    await expect(shared.getByText(privateHrNote,{exact:true})).toHaveCount(0);
+    await expect(shared.getByText("QA legacy title "+synthetic,{exact:true})).toHaveCount(0);
+    await switchContext(peer,null);
+    await shared.goto(base+"/profile?tab=about");
+    await expect(shared.locator("[data-profile-identity]")).toBeVisible();
+    await expect(shared.getByText(officialTitle,{exact:true})).toHaveCount(0);
+    await expect(shared.getByText(officialDepartment,{exact:true})).toHaveCount(0);
     // Account locale is read from the current user, independent of the session label.
     for (const [locale,heading,label] of [["en","My profile","Company invitations"],["fr","Mon profil","Invitations entreprise"]]) {
       await db.user.update({where:{id:fixture.id},data:{locale}});
@@ -201,6 +231,11 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     }
   } finally {
     await Promise.all([owner.close(),peer.close(),outsider.close()]);
+    if(internalEmployeeId) await db.hrcfoEmployee.deleteMany({where:{id:internalEmployeeId}});
+    if(internalPositionId) await db.dtscPosition.deleteMany({where:{id:internalPositionId}});
+    if(internalDepartmentId) await db.department.deleteMany({where:{id:internalDepartmentId}});
+    if(internalMemberId) await db.organizationMember.deleteMany({where:{id:internalMemberId}});
+    if(internalCreated) await db.organization.deleteMany({where:{id:"dtsc-internal"}});
     if(blockId) await db.collaborationUserBlock.deleteMany({where:{id:blockId}});
     if(requestId) await db.collaborationContactRequest.deleteMany({where:{id:requestId}});
     if(ownerId && original) await db.user.update({where:{id:ownerId},data:original});
