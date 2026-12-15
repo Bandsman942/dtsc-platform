@@ -232,9 +232,7 @@ export function introducesLegacyAnnouncementImage(content: string, previous = ""
   return legacyAnnouncementImagePaths(content).some((path) => !allowed.has(path));
 }
 
-/** Excerpt only text-heavy posts; preserve visual and table-led publications. */
-export function richContentExcerpt(content: string, limit = 1000): string | null {
-  if (content.length <= limit) return null;
+function extractRichText(content: string) {
   const root = parseFragment(hasHtmlMarkup(content) ? sanitizeRichHtml(content) : escapeHtml(content)) as unknown as RichNode;
   let text = "";
   let hasMedia = false;
@@ -246,8 +244,20 @@ export function richContentExcerpt(content: string, limit = 1000): string | null
     if (["p", "div", "h1", "h2", "h3", "h4", "li", "blockquote"].includes(node.tagName || "")) text += "\n";
   }
   visit(root);
-  text = text.trim();
-  if (hasMedia || text.length <= limit) return null;
+  return { text: text.trim(), hasMedia };
+}
+function truncateRichText(text: string, limit: number) {
+  if (text.length <= limit) return text;
   const end = text.slice(0, limit + 1).lastIndexOf(" ");
   return text.slice(0, end >= limit * 0.8 ? end : limit).trimEnd() + "…";
+}
+/** Excerpt only text-heavy posts; preserve visual and table-led publications. */
+export function richContentExcerpt(content: string, limit = 1000): string | null {
+  if (content.length <= limit) return null;
+  const { text, hasMedia } = extractRichText(content);
+  return hasMedia || text.length <= limit ? null : truncateRichText(text, limit);
+}
+/** Plain text for compact cards, including short and media-led posts. */
+export function richContentSummary(content: string, limit = 240): string {
+  return truncateRichText(extractRichText(content).text, limit);
 }

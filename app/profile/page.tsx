@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
-import { richContentExcerpt } from "@/lib/rich-content";
+import { richContentSummary } from "@/lib/rich-content";
+import { enterpriseBusinessDateStart } from "@/lib/enterprise/business-context";
 import { ANNOUNCEMENT_IMAGE_PREFIX, parseAnnouncementImagePath } from "@/lib/announcement-images";
 import { announcementReactionCounts } from "@/lib/announcement-engagement";
 import { redirect } from "next/navigation";
@@ -23,7 +24,7 @@ import { announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
 import { getVisibleNotificationWhereForSession } from "@/lib/notification-access";
 
-type Params = { tab?: string; contactId?: string; q?: string; page?: string };
+type Params = { tab?: string; contactId?: string; q?: string; page?: string; activityType?: string; day?: string; before?: string };
 const pageSize = 20;
 
 export default async function ProfilePage({ searchParams }: { searchParams?: Promise<Params> }) {
@@ -94,23 +95,48 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
     internal && tab === "posts" ? prisma.publicPublication.findMany({ where: { authorId: user.id, published: true }, orderBy: [{ publishedAt: "desc" }, { id: "desc" }], take: 12, select: { id: true, title: true, slug: true, excerpt: true } }) : Promise.resolve([]),
   ]);
   const reactions = await announcementReactionCounts(posts.map(post => post.id));
+  const activityTypes = ["notification", "conversation", "ticket", "group_message"] as const;
+  const activityType = activityTypes.find(type => type === params?.activityType) || "all";
+  const candidateDay = typeof params?.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.day) ? params.day : "";
+  const parsedDay = candidateDay ? new Date(candidateDay + "T00:00:00.000Z") : null;
+  const activityDay = parsedDay && !Number.isNaN(parsedDay.getTime()) && parsedDay.toISOString().slice(0, 10) === candidateDay && candidateDay >= "1900-01-01" && candidateDay <= "2100-12-31" ? candidateDay : "";
+  const dayStart = activityDay ? enterpriseBusinessDateStart(activityDay, timezone) : undefined;
+  const dayEnd = activityDay ? enterpriseBusinessDateStart(new Date(new Date(activityDay + "T00:00:00Z").getTime() + 86400000).toISOString().slice(0,10), timezone) : undefined;
+  const activityCursor = typeof params?.before === "string" && params.before.length < 200 ? params.before.split("~") : [];
+  const cursorAt = activityCursor.length === 3 ? new Date(activityCursor[0]) : null;
+  const cursorType = activityTypes.find(type => type === activityCursor[1]);
+  const cursorId = activityCursor[2];
+  const validCursor = cursorAt && !Number.isNaN(cursorAt.getTime()) && cursorType && /^[A-Za-z0-9_-]{1,120}$/.test(cursorId || "") ? { at: cursorAt, type: cursorType, id: cursorId } : null;
+  type ActivityWhere = { createdAt?: Date | { gte?: Date; lt?: Date }; updatedAt?: Date | { gte?: Date; lt?: Date }; id?: { lt: string }; OR?: ActivityWhere[] };
+  const activityDateWhere = (field: "createdAt" | "updatedAt", type: typeof activityTypes[number]): ActivityWhere[] => {
+    const range = { ...(dayStart ? { gte: dayStart } : {}), ...(dayEnd ? { lt: dayEnd } : {}) };
+    const dateFilter: ActivityWhere[] = Object.keys(range).length ? [{ [field]: range }] : [];
+    if (!validCursor) return dateFilter;
+    const sameDate: ActivityWhere[] = type === validCursor.type ? [{ [field]: validCursor.at, id: { lt: validCursor.id } }] : type < validCursor.type ? [{ [field]: validCursor.at }] : [];
+    return [...dateFilter, { OR: [{ [field]: { lt: validCursor.at } }, ...sameDate] }];
+  };
+  const includeActivity = (type: typeof activityTypes[number]) => activityType === "all" || activityType === type;
   let activities: ProfileActivityItem[] = [];
   if (settings) {
     const since = new Date(Date.now() - settings.notificationRetentionDays * 86400000);
     const notificationWhere = await getVisibleNotificationWhereForSession(session);
     const [notifications, conversations, tickets, messages] = await Promise.all([
-      prisma.notification.findMany({ where: { AND: [notificationWhere, { createdAt: { gte: since } }] }, orderBy: { createdAt: "desc" }, take: 12, select: { id: true, title: true, createdAt: true } }),
-      prisma.conversation.findMany({ where: { userId: user.id, organizationId }, orderBy: { updatedAt: "desc" }, take: 8, select: { id: true, title: true, updatedAt: true } }),
-      prisma.supportTicket.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, take: 8, select: { id: true, subject: true, updatedAt: true } }),
-      prisma.collaborationGroupMessage.findMany({ where: { authorId: user.id, deletedAt: null, group: { organizationId, status: "ACTIVE", members: { some: { userId: user.id, status: "ACTIVE", leftAt: null } } } }, orderBy: { createdAt: "desc" }, take: 8, select: { id: true, createdAt: true } }),
+      includeActivity("notification") ? prisma.notification.findMany({ where: { AND: [notificationWhere, { createdAt: { gte: since } }, ...activityDateWhere("createdAt","notification")] }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, title: true, createdAt: true } }) : Promise.resolve([]),
+      includeActivity("conversation") ? prisma.conversation.findMany({ where: { userId: user.id, organizationId, AND: activityDateWhere("updatedAt","conversation") }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, title: true, updatedAt: true } }) : Promise.resolve([]),
+      includeActivity("ticket") ? prisma.supportTicket.findMany({ where: { userId: user.id, organizationId, AND: activityDateWhere("updatedAt","ticket") }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, subject: true, updatedAt: true } }) : Promise.resolve([]),
+      includeActivity("group_message") ? prisma.collaborationGroupMessage.findMany({ where: { authorId: user.id, deletedAt: null, group: { organizationId, status: "ACTIVE", members: { some: { userId: user.id, status: "ACTIVE", leftAt: null } } } , AND: activityDateWhere("createdAt","group_message") }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, createdAt: true } }) : Promise.resolve([]),
     ]);
     activities = [
       ...notifications.map(item => ({ id: item.id, type: "notification" as const, title: item.title, detail: t("Notification reçue", "Notification received"), createdAt: item.createdAt.toISOString() })),
       ...conversations.map(item => ({ id: item.id, type: "conversation" as const, title: item.title, detail: t("Conversation privée", "Private conversation"), createdAt: item.updatedAt.toISOString() })),
       ...tickets.map(item => ({ id: item.id, type: "ticket" as const, title: item.subject, detail: t("Ticket support", "Support ticket"), createdAt: item.updatedAt.toISOString() })),
       ...messages.map(item => ({ id: item.id, type: "group_message" as const, title: t("Message de groupe", "Group message"), detail: t("Contribution personnelle", "Personal contribution"), createdAt: item.createdAt.toISOString() })),
-    ].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0,30);
+    ].sort((a,b) => b.createdAt.localeCompare(a.createdAt) || (a.type < b.type ? 1 : a.type > b.type ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
   }
+  const lastActivity = activities[pageSize - 1];
+  const activityParams = { tab: "activity", activityType, ...(activityDay ? { day: activityDay } : {}) };
+  const activityStartHref = "/profile?" + new URLSearchParams(activityParams).toString();
+  const nextActivity = activities.length > pageSize && lastActivity ? "/profile?" + new URLSearchParams({ ...activityParams, before: [lastActivity.createdAt,lastActivity.type,lastActivity.id].join("~") }).toString() : null;
   const contacts = contactPage.contacts;
   const presence = tab === "contacts" ? await getCollaborationPresenceMap(contacts.map(c => c.id)) : new Map<string, Date>();
   const contactDtos = contacts.map(c => ({ id: c.id, name: c.name, email: c.email, avatarUrl: c.avatarUrl, jobTitle: c.jobTitle, lastSeenAt: (presence.get(c.id) || c.lastSeenAt)?.toISOString() || null, contactSince: c.contactSince?.toISOString() || null }));
@@ -178,12 +204,12 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
                 const media = post.media[0];
                 const parts = media?.storagePath.startsWith(ANNOUNCEMENT_IMAGE_PREFIX) ? media.storagePath.slice(ANNOUNCEMENT_IMAGE_PREFIX.length).split("/") : [];
                 const image = parseAnnouncementImagePath(parts) ? "/api/announcements/images/" + parts.map(encodeURIComponent).join("/") : null;
-                const excerpt = richContentExcerpt(post.content, 240) || richContentExcerpt(post.content + " ".repeat(241), 240);
+                const excerpt = richContentSummary(post.content, 240);
                 return <article key={post.id} className="min-w-0 py-4" data-profile-post={post.id}>
                   <div className="flex items-center gap-2"><ConversationAvatar title={user.name} avatarUrl={user.avatarUrl} className="!size-9"/><div className="min-w-0"><p className="break-words text-sm font-medium text-dtsc-ink">{user.name}</p><p className="text-xs text-dtsc-muted">{date(post.publishedAt || post.createdAt)} · {post.scope === "ORGANIZATION_ONLY" ? t("Organisation","Organization") : post.scope === "GLOBAL_PRIVATE" ? t("Privé","Private") : t("Communauté / plateforme","Community / platform")}</p></div></div>
                   <Link href={"/announcements/" + encodeURIComponent(post.id)} className="mt-3 block text-base font-semibold text-dtsc-ink hover:underline [overflow-wrap:anywhere]">{post.title}</Link>
                   {excerpt && <p className="mt-2 whitespace-pre-wrap text-sm text-dtsc-muted [overflow-wrap:anywhere]">{excerpt}</p>}
-                  {image && <div className="relative mt-3 aspect-video overflow-hidden rounded-lg bg-dtsc-page"><Image src={image} alt={media.altText || ""} fill unoptimized sizes="(max-width: 768px) 100vw, 720px" className="object-contain"/></div>}
+                  {image && <div className="relative mt-3 aspect-video overflow-hidden rounded-lg bg-dtsc-page"><Image src={image} alt={media?.altText || ""} fill unoptimized sizes="(max-width: 768px) 100vw, 720px" className="object-contain"/></div>}
                   <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-dtsc-muted"><span>{reactions.get(post.id)?.likes || 0} {t("J’aime","Likes")}</span><span>{post._count.readers} {t("lecteurs uniques","unique readers")}</span><Link className="ms-auto min-h-11 inline-flex items-center text-dtsc-blue" href={"/announcements/" + encodeURIComponent(post.id)}>{t("Ouvrir","Open")}</Link></div>
                 </article>;
               })}
@@ -213,7 +239,15 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
             {!memberships.length && <p className="py-3 text-sm text-dtsc-muted">{t("Aucune organisation rejointe.", "No joined organizations.")}</p>}
             <Button asChild variant="outline" className="mt-3"><Link href="/company">{t("Voir mon espace entreprise", "Open company workspace")}</Link></Button>
           </ModuleSection>}
-          {tab === "activity" && settings && <ModuleSection title={t("Mon activité privée", "My private activity")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent"><ProfileActivityHistory items={activities} retentionDays={settings.notificationRetentionDays} locale={user.locale} timezone={timezone} /></ModuleSection>}
+          {tab === "activity" && settings && <ModuleSection title={t("Mon activité privée", "My private activity")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent"><form action="/profile" className="mb-3 flex flex-wrap items-end gap-2">
+              <input type="hidden" name="tab" value="activity"/>
+              <label className="grid min-w-0 flex-1 gap-1 text-xs text-dtsc-muted">{t("Type","Type")}<select name="activityType" defaultValue={activityType} className="min-h-11 rounded-md border border-dtsc-border bg-dtsc-page px-2 text-sm text-dtsc-ink">
+                <option value="all">{t("Tout","All")}</option><option value="notification">{t("Notifications","Notifications")}</option><option value="conversation">{t("Conversations IA","AI conversations")}</option><option value="ticket">{t("Assistance","Support")}</option><option value="group_message">{t("Messages de groupe","Group messages")}</option></select></label>
+              <label className="grid min-w-0 flex-1 gap-1 text-xs text-dtsc-muted">{t("Jour","Day")}<input name="day" type="date" defaultValue={activityDay} className="min-h-11 rounded-md border border-dtsc-border bg-dtsc-page px-2 text-sm text-dtsc-ink"/></label>
+              <Button type="submit" variant="outline">{t("Filtrer","Filter")}</Button>
+            </form>
+            <ProfileActivityHistory items={activities.slice(0,pageSize)} retentionDays={settings.notificationRetentionDays} locale={user.locale} timezone={timezone} />
+            <nav aria-label={t("Pages d’activité","Activity pages")} className="mt-3 flex flex-wrap gap-2">{validCursor && <Button asChild variant="outline"><Link href={activityStartHref}>{t("Retour au début","Back to start")}</Link></Button>}{nextActivity && <Button asChild variant="outline"><Link href={nextActivity}>{t("Plus anciennes","Older")}</Link></Button>}</nav></ModuleSection>}
           {(hasNext || (offset > 0 && ["contacts", "posts", "career"].includes(tab))) && <nav aria-label={t("Pagination", "Pagination")} className="flex flex-wrap justify-between gap-2">
             {offset > 0 && <Button asChild variant="outline"><Link href={pageHref(offset / pageSize)}>{t("Précédent", "Previous")}</Link></Button>}
             {hasNext && <Button asChild variant="outline"><Link href={pageHref(offset / pageSize + 2)}>{t("Suivant", "Next")}</Link></Button>}

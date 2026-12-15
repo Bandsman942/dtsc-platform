@@ -30,7 +30,7 @@ export function ProfileActivityHistory({
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm leading-6 text-dtsc-muted">
-        {en ? "Recent activity only. Notifications are retained for " + retentionDays + " days; other sources follow their own rules." : "Activité récente uniquement. Les notifications suivent une rétention de " + retentionDays + " jours ; les autres sources suivent leurs propres règles."}
+        {en ? "Notifications are retained for " + retentionDays + " days; other sources follow their own rules." : "Les notifications suivent une rétention de " + retentionDays + " jours ; les autres sources suivent leurs propres règles."}
       </div>
       <div className="divide-y divide-dtsc-border">
         {items.map((item) => {

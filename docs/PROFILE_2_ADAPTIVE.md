@@ -28,3 +28,6 @@ Migration additive 20261216000000_profile_identity_privacy : couverture privée 
 
 ## Tranche identité métier et publications
 Projection du dossier RH client lié au membership actif, postes/départements canoniques, site professionnel, affectations Retail de l'utilisateur et spécialité médicale active (sans données patients). Publications : extraits texte canoniques, premier média via proxy autorisé, compteurs réels de réactions et lectures, liens Annonces et ressources publiques DTSC. Aucun nouveau droit, aucune donnée sensible projetée au tiers. Recette navigateur dédiée ajoutée ; stockage réel et couverture multi-contextes complète restent à certifier.
+
+## Tranche historique privé paginé
+Filtrage par type et jour dans le fuseau du compte, pagination par curseur stable horodatage/source/id (21 lignes maximum par source), rétention propre aux notifications. Tickets et conversations bornés à l'organisation active ; messages de groupe sans contenu ni projection tierce. Extrait des annonces centralisé dans richContentSummary, sans HTML brut dans les cartes. Tests à exécuter en CI.
