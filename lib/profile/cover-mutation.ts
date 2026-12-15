@@ -6,10 +6,9 @@ import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { writeApiLog } from "@/lib/audit";
 import { uploadProfileAvatarToSupabase } from "@/lib/supabase-storage";
 
-export const runtime = "nodejs";
 const maxBytes = 1_600_000;
 
-async function mutate(req: Request, remove: boolean) {
+export async function mutateProfileCover(req: Request, remove: boolean) {
   const startedAt = Date.now();
   const session = await getSession();
   const reply = async (status: number, code: string) => {
@@ -43,5 +42,3 @@ async function mutate(req: Request, remove: boolean) {
     return reply(committed ? 200 : 409, committed ? "OK" : "COVER_CONFLICT");
   } catch { return reply(503, "COVER_UNAVAILABLE"); }
 }
-export async function POST(req: Request) { return mutate(req, false); }
-export async function DELETE(req: Request) { return mutate(req, true); }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { canReadUserAvatar } from "@/lib/avatar-access";
+import { readSharedProfileMedia } from "@/lib/profile/media-read";
 import { prisma } from "@/lib/prisma";
 import { downloadProfileAvatarFromSupabase } from "@/lib/supabase-storage";
 
@@ -12,7 +13,9 @@ type Params = {
 
 export async function GET(req: Request, { params }: Params) {
   const { id } = await params;
-  void req;
+  const kind = new URL(req.url).searchParams.get("kind");
+  if (kind === "cover" || kind === "shared-avatar") return readSharedProfileMedia(id, kind);
+  if (kind !== null) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   const session = await getSession();
   const user = await prisma.user.findUnique({
     where: { id },

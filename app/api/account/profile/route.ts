@@ -5,6 +5,11 @@ import { profileUpdateSchema } from "@/lib/validators";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { writeApiLog } from "@/lib/audit";
+import { mutateProfileCover } from "@/lib/profile/cover-mutation";
+
+export const runtime = "nodejs";
+export async function POST(req: Request) { return mutateProfileCover(req, false); }
+export async function DELETE(req: Request) { return mutateProfileCover(req, true); }
 
 export async function PATCH(req: Request) {
   const startedAt = Date.now();

@@ -12,6 +12,7 @@ import { ProfileActivityHistory, type ProfileActivityItem } from "@/components/p
 import { ProfileContacts } from "@/components/profile/profile-contacts";
 import { ProfileEditor } from "@/components/profile/profile-editor";
 import { ProfileCover } from "@/components/profile/profile-cover";
+import { SharedProfile } from "@/components/profile/shared-profile";
 import { Button } from "@/components/ui/button";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
@@ -24,7 +25,7 @@ import { announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
 import { getVisibleNotificationWhereForSession } from "@/lib/notification-access";
 
-type Params = { tab?: string; contactId?: string; q?: string; page?: string; activityType?: string; day?: string; before?: string };
+type Params = { profileId?: string; tab?: string; contactId?: string; q?: string; page?: string; activityType?: string; day?: string; before?: string };
 const pageSize = 20;
 
 export default async function ProfilePage({ searchParams }: { searchParams?: Promise<Params> }) {
@@ -32,6 +33,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
   const session = await getSession();
   if (!session) return null;
   const params = await searchParams;
+  if (typeof params?.profileId === "string") return <SharedProfile id={params.profileId.slice(0,120)} />;
   const en = user.locale === "en";
   const t = (fr: string, english: string) => en ? english : fr;
   const tab = params?.contactId ? "contacts" : ["overview", "posts", "contacts", "career", "about", "activity"].includes(params?.tab || "") ? params!.tab! : "overview";
@@ -78,7 +80,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
   try { new Intl.DateTimeFormat("en", { timeZone: timezone }); } catch { timezone = "UTC"; }
   const date = (value: Date) => new Intl.DateTimeFormat(en ? "en" : "fr", { dateStyle: "medium", timeZone: timezone }).format(value);
   const privacy = await prisma.user.findUnique({ where: { id: user.id }, select: { profileSharedFields: true, profileCoverStoragePath: true } });
-  const coverSrc = privacy?.profileCoverStoragePath ? "/api/users/" + encodeURIComponent(user.id) + "/cover?v=" + encodeURIComponent(privacy.profileCoverStoragePath.split("/").pop() || "") : null;
+  const coverSrc = privacy?.profileCoverStoragePath ? "/api/users/" + encodeURIComponent(user.id) + "/avatar?kind=cover&v=" + encodeURIComponent(privacy.profileCoverStoragePath.split("/").pop() || "") : null;
   const editorUser = { id: user.id, profileSharedFields: privacy?.profileSharedFields || [], name: user.name, email: user.email, companyName: user.companyName, phone: user.phone, jobTitle: user.jobTitle, bio: user.bio, location: user.location, website: user.website, avatarUrl: user.avatarUrl, publicProfileConsent: user.publicProfileConsent };
   const tabs = [
     ["overview", t("Aperçu", "Overview"), UserRound],

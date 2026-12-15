@@ -43,10 +43,11 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileSharedFields:["phone"]}})).status()).toBe(400);
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:patch})).status()).toBe(200);
     const accepted=await db.collaborationContactRequest.create({data:{requesterId:b.id,targetUserId:fixture.id,status:"ACCEPTED",respondedAt:new Date()}});requestId=accepted.id;
-    const target=base+"/profile/"+fixture.id;
+    const target=base+"/profile?profileId="+encodeURIComponent(fixture.id);
     expect((await peer.request.get(target)).status()).toBe(404);
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileSharedFields:["name","bio"]}})).status()).toBe(200);
     const shared=await peer.newPage();await shared.goto(target);
+    await expect(shared.locator("[data-profile-shared]")).toBeVisible();
     await expect(shared.getByText(patch.bio,{exact:true})).toBeVisible();
     await expect(shared.getByText(patch.phone,{exact:true})).toHaveCount(0);
     expect((await outsider.request.get(target)).status()).toBe(404);

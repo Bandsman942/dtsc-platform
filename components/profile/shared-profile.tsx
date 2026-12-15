@@ -11,25 +11,24 @@ import { mayViewSharedProfile } from "@/lib/profile/visibility";
 import { announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getActiveOrganizationId } from "@/lib/organizations";
 
-export default async function SharedProfile({ params }: { params: Promise<{ id: string }> }) {
+export async function SharedProfile({ id }: { id: string }) {
   const viewer = await requireUser();
   const session = await getSession();
-  const { id } = await params;
   if (id === viewer.id) redirect("/profile");
   if (!session || !(await mayViewSharedProfile(session,id))) notFound();
   const target = await prisma.user.findFirst({ where: { id, status: "ACTIVE", profileSharedFields: { has: "name" } }, select: {
-    name: true, avatarUrl: true, profileCoverStoragePath: true, profileSharedFields: true, jobTitle: true, companyName: true, bio: true, location: true, website: true,
+    name: true, avatarStoragePath: true, profileCoverStoragePath: true, profileSharedFields: true, jobTitle: true, companyName: true, bio: true, location: true, website: true,
   } });
   if (!target) notFound();
   const en = viewer.locale === "en";
   const shared = new Set(target.profileSharedFields);
-  const avatar = shared.has("avatar") && target.avatarUrl?.startsWith("/api/users/" + id + "/avatar") ? target.avatarUrl : null;
-  const cover = shared.has("cover") && target.profileCoverStoragePath ? "/api/users/" + encodeURIComponent(id) + "/cover" : null;
+  const avatar = shared.has("avatar") && target.avatarStoragePath ? "/api/users/" + encodeURIComponent(id) + "/avatar?kind=shared-avatar" : null;
+  const cover = shared.has("cover") && target.profileCoverStoragePath ? "/api/users/" + encodeURIComponent(id) + "/avatar?kind=cover" : null;
   const posts = shared.has("posts") ? await prisma.announcement.findMany({ where: { AND: [announcementVisibilityWhere(session), { authorId: id, organizationId: getActiveOrganizationId(session) }] }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 12, select: { id: true, title: true } }) : [];
   const fields = [["jobTitle",en ? "Declared job title" : "Fonction déclarée",target.jobTitle],["companyName",en ? "Declared company" : "Entreprise déclarée",target.companyName],["bio",en ? "Biography" : "Biographie",target.bio],["location",en ? "Location" : "Localisation",target.location],["website",en ? "Website" : "Site web",target.website]] as const;
   return <AppShell user={viewer}><ModuleWorkspace density="compact" className="mx-auto max-w-3xl">
     <ModuleHeader compact title={en ? "Shared profile" : "Profil partagé"} secondaryActions={<Button asChild variant="ghost"><Link href="/profile?tab=contacts">{en ? "My contacts" : "Mes contacts"}</Link></Button>}/>
-    <div className="overflow-hidden rounded-xl bg-dtsc-surface">
+    <div data-profile-shared className="overflow-hidden rounded-xl bg-dtsc-surface">
       <ProfileCover src={cover} locale={viewer.locale}/>
       <div className="relative px-4 pb-4">
         <div className="-mt-8"><ConversationAvatar title={target.name} avatarUrl={avatar} className="!size-20 border-4 border-dtsc-surface"/></div>

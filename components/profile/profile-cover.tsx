@@ -41,7 +41,7 @@ export function ProfileCover({ src, locale, editable = false }: { src: string | 
     try {
       const body = new FormData();
       if (file) body.set("cover", await optimizeCover(file));
-      const response = await fetch("/api/account/profile/cover", { method: remove ? "DELETE" : "POST", ...(remove ? {} : { body }) });
+      const response = await fetch("/api/account/profile", { method: remove ? "DELETE" : "POST", ...(remove ? {} : { body }) });
       if (!response.ok) { setMessage(en ? "Cover could not be updated. Refresh and try again." : "La couverture n’a pas pu être modifiée. Actualisez et réessayez."); return; }
       setMessage(remove ? (en ? "Cover removed." : "Couverture supprimée.") : (en ? "Cover updated." : "Couverture mise à jour."));
       setFailed(null); router.refresh();

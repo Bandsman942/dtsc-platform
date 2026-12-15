@@ -266,8 +266,10 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
       expectTokens(errors, path, requireFile(errors, path), ["isSameOriginRequest(req)", "await rateLimit(", "failureMode: \"closed\"", "tx.auditLog.create", "tx.user.updateMany", "writeApiLog"]);
     }
     expectTokens(errors, "Avatar privé", requireFile(errors, "app/api/users/[id]/avatar/route.ts"), ["private, no-store", "canReadUserAvatar", "user.status !== \"ACTIVE\""]);
-    expectTokens(errors, "Profil partagé", requireFile(errors, "app/profile/[id]/page.tsx"), ["mayViewSharedProfile", "profileSharedFields", "announcementVisibilityWhere(session)", "notFound()"]);
-    expectTokens(errors, "Couverture", requireFile(errors, "app/api/account/profile/cover/route.ts"), ["isSameOriginRequest(req)", "await rateLimit(", "tx.auditLog.create", "profileCoverStoragePath"]);
+    expectTokens(errors, "Profil partagé", requireFile(errors, "components/profile/shared-profile.tsx"), ["mayViewSharedProfile", "profileSharedFields", "announcementVisibilityWhere(session)", "notFound()"]);
+    expectTokens(errors, "Couverture", requireFile(errors, "lib/profile/cover-mutation.ts"), ["isSameOriginRequest(req)", "await rateLimit(", "tx.auditLog.create", "profileCoverStoragePath"]);
+    expectTokens(errors, "Projection média partagée", requireFile(errors, "lib/profile/media-read.ts"), ["mayViewSharedProfile", "profileSharedFields.includes(field)", "private, no-store", "profile-covers/"]);
+    expectTokens(errors, "Routage profil consolidé", profile, ["profileId", "<SharedProfile", "/avatar?kind=cover"]);
     expectTokens(errors, "Entreprise du compte", company, ["Modèle du compte", "Organisations rejointes", "Invitations et relations", "Guide Entreprise"]);
   }
 
