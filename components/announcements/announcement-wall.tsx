@@ -86,6 +86,7 @@ export function AnnouncementWall({
   const [composerMode, setComposerMode] = useState("PUBLISH");
   const [publishing, setPublishing] = useState(false);
   const publishingRef = useRef(false);
+  const publishRequestRef = useRef<{ payload: string; key: string } | null>(null);
   const [composerRevision, setComposerRevision] = useState(0);
   const [composerError, setComposerError] = useState("");
   const [composerContent, setComposerContent] = useState({ text: "", html: "" });
@@ -192,17 +193,21 @@ export function AnnouncementWall({
     const title = String(payload.title ?? "").trim();
     const content = String(payload.content ?? "").trim();
     const html = String(payload.contentHtml ?? "");
-    if (title.length < 3 || title.length > 160 || content.length < 3 || content.length > 30_000 || html.length > 180_000) {
+    if (title.length < 3 || title.length > 160 || (!content && !html) || content.length > 30_000 || html.length > 180_000) {
       setComposerError(t("announcements.validationLimits"));
       return;
     }
     publishingRef.current = true;
     setPublishing(true);
     try {
+      const requestBody = JSON.stringify({ ...payload, title, content });
+      if (publishRequestRef.current?.payload !== requestBody) {
+        publishRequestRef.current = { payload: requestBody, key: crypto.randomUUID() };
+      }
       const response = await fetch("/api/announcements", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, title, content }),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": publishRequestRef.current.key },
+        body: requestBody,
       });
       if (!response.ok) {
         const result = await response.json().catch(() => null);
@@ -216,6 +221,7 @@ export function AnnouncementWall({
         return;
       }
       setFeedback(t(payload.publicationMode === "DRAFT" ? "announcements.draftSaved" : "announcements.publishSuccess"));
+      publishRequestRef.current = null;
       form.reset();
       setComposerTitle("");
       setComposerContent({ text: "", html: "" });

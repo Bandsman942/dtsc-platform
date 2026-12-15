@@ -114,6 +114,21 @@ export function sanitizeRichHtml(html: string) {
   return (fragment.childNodes || []).map(renderSafeRichNode).join("").trim();
 }
 
+/** Verify the sanitized payload, not the untrusted text mirror from the browser. */
+export function hasMeaningfulRichContent(content: string) {
+  if (!hasHtmlMarkup(content)) return content.trim().length >= 3;
+  const root = parseFragment(sanitizeRichHtml(content)) as unknown as RichNode;
+  let text = "";
+  let media = false;
+  function visit(node: RichNode) {
+    if (node.nodeName === "#text") text += node.value || "";
+    if ((node.tagName === "img" || node.tagName === "video") && node.attrs?.some((attr) => attr.name === "src" && Boolean(attr.value))) media = true;
+    for (const child of node.childNodes || []) visit(child);
+  }
+  visit(root);
+  return media || text.trim().length >= 3;
+}
+
 export function hasHtmlMarkup(content: string) {
   return /<\/?[a-z][\s\S]*>/i.test(content);
 }

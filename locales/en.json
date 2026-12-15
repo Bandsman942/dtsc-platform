@@ -194,7 +194,7 @@
   },
   "announcements": {
     "resumeComposer": "Continue writing",
-    "validationLimits": "Check the title (3–160 characters), text (3–30,000 characters), and rich content size.",
+    "validationLimits": "Check the title (3–160 characters), text (up to 30,000 characters), or add valid media.",
     "sessionExpired": "Your session has expired. Sign in again before retrying.",
     "publishForbidden": "Publishing is not allowed in your current context.",
     "publishRateLimited": "Too many attempts. Try again later.",

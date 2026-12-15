@@ -194,7 +194,7 @@
   },
   "announcements": {
     "resumeComposer": "Reprendre la rédaction",
-    "validationLimits": "Vérifiez le titre (3 à 160 caractères), le texte (3 à 30 000 caractères) et la taille du contenu enrichi.",
+    "validationLimits": "Vérifiez le titre (3 à 160 caractères), le texte (30 000 caractères maximum) ou ajoutez un média valide.",
     "sessionExpired": "Votre session a expiré. Reconnectez-vous avant de réessayer.",
     "publishForbidden": "La publication n’est pas autorisée dans votre contexte actuel.",
     "publishRateLimited": "Trop de tentatives. Réessayez plus tard.",
