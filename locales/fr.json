@@ -193,9 +193,16 @@
     "privacyDescription": "Le calendrier utilise les membres actifs de l'entreprise. Les événements privés, participants et disponibilités ne sortent pas du contexte entreprise."
   },
   "announcements": {
+    "like": "J’aime",
+    "dislike": "Je n’aime pas",
+    "savePost": "Enregistrer",
+    "unsave": "Retirer des favoris",
+    "readPost": "Lire",
+    "uniqueReaders": "Lecteurs uniques depuis la refonte",
+    "interactionFailed": "Action non confirmée. Réessayez.",
     "editor": {"profile":"Mode de rédaction","multimedia":"Multimédia et tableaux","article":"Article structuré","body":"Texte de l’article","loading":"Chargement de l’éditeur…","toolbar":"Mise en forme","bold":"Gras","italic":"Italique","underline":"Souligné","strike":"Barré","h2":"Titre","h3":"Sous-titre","bullet":"Liste à puces","ordered":"Liste numérotée","quote":"Citation","undo":"Annuler","redo":"Rétablir","uploading":"Image en cours…"},
     "feedNavigation": "Navigation des annonces",
-    "views": {"feed":"Actualités","mine":"Mes publications","drafts":"Brouillons","archives":"Archives"},
+    "views": {"feed":"Actualités","mine":"Mes publications","drafts":"Brouillons","archives":"Archives","saved":"Favoris"},
     "searchAction": "Rechercher",
     "pagination": "Pages du fil",
     "firstPage": "Retour au début",

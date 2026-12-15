@@ -4,9 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { UserRole } from "@prisma/client";
-import { Archive, BarChart3, Copy, Flag, Info, MessageCircle, Megaphone, Pencil, Pin, Send, Share2, ThumbsDown, ThumbsUp, Trash2, Undo2 } from "lucide-react";
+import { Archive, BarChart3, Bookmark, Copy, Flag, Info, MessageCircle, Megaphone, Pencil, Pin, Send, Share2, ThumbsDown, ThumbsUp, Trash2, Undo2 } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -38,7 +38,9 @@ type Announcement = {
   createdAt: string;
   author: { id: string; name: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null };
   comments: Array<{ id: string; parentId: string | null; content: string; createdAt: string; editedAt?: string | null; deletedAt?: string | null; moderationStatus?: string; user: { id: string; name: string; role: UserRole; avatarUrl?: string | null }; reactions?: Array<{ id: string; userId: string; reactionType: string }>; mentions?: Array<{ mentionedUserId: string }> }>;
-  _count?: { comments: number };
+  _count?: { comments: number; readers?: number };
+  saved?: boolean;
+  myReaction?: number;
   reactions: Array<{ value: number }>;
   shares?: Array<{ id: string }>;
   reports?: Array<{ id: string; status: string }>;
@@ -81,12 +83,38 @@ export function AnnouncementWall({
   locale?: string | null;
   showComposer?: boolean;
   allowedScopes?: readonly string[];
-  serverFeed?: { query: string; view: "feed" | "mine" | "drafts" | "archives"; hasMore: boolean; nextHref: string | null; firstHref: string | null };
+  serverFeed?: { query: string; view: "feed" | "mine" | "drafts" | "archives" | "saved"; hasMore: boolean; nextHref: string | null; firstHref: string | null };
   transferRecipients: Array<{ id: string; name: string; email: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null; departmentName?: string | null; positionTitle?: string | null }>;
 }) {
   const router = useRouter();
   const t = (key: string) => translate(locale, key);
   const [feedback, setFeedback] = useState("");
+  const [reactionOverride, setReactionOverride] = useState<Record<string, number>>({});
+  const [savedOverride, setSavedOverride] = useState<Record<string, boolean>>({});
+  const [readersOverride, setReadersOverride] = useState<Record<string, number>>({});
+  const [pendingActions, setPendingActions] = useState<Record<string, boolean>>({});
+  const pendingActionRef = useRef(new Set<string>());
+  const detailId = !showComposer ? announcements[0]?.id : undefined;
+  useEffect(() => {
+    if (!detailId) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    function schedule() {
+      clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      timer = setTimeout(() => {
+        void fetch(`/api/announcements/${encodeURIComponent(detailId!)}/read`, { method: "POST" })
+          .then(async (response) => {
+            if (!response.ok || cancelled) return;
+            const body = await response.json();
+            if (!cancelled && typeof body.readers === "number") setReadersOverride((current) => ({ ...current, [detailId!]: body.readers }));
+          }).catch(() => undefined);
+      }, 2000);
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => { cancelled = true; clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); };
+  }, [detailId]);
   const [composerTitle, setComposerTitle] = useState("");
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerScope, setComposerScope] = useState(allowedScopes[0] || "COMMUNITY");
@@ -282,16 +310,52 @@ export function AnnouncementWall({
     }
   }
 
-  async function react(announcementId: string, value: 1 | -1) {
-    const response = await fetch(`/api/announcements/${announcementId}/reactions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ value }),
-    });
-    if (response.ok) {
+  async function react(announcement: Announcement, value: 1 | -1) {
+    const id = announcement.id;
+    const key = "reaction:" + id;
+    if (pendingActionRef.current.has(key)) return;
+    pendingActionRef.current.add(key);
+    setPendingActions((current) => ({ ...current, [key]: true }));
+    const previous = reactionOverride[id] ?? announcement.myReaction ?? 0;
+    const desired = previous === value ? 0 : value;
+    setReactionOverride((current) => ({ ...current, [id]: desired }));
+    try {
+      const response = await fetch(`/api/announcements/${id}/reactions`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value, desiredValue: desired }),
+      });
+      if (!response.ok) throw new Error("REACTION_FAILED");
       router.refresh();
-    } else {
-      setFeedback("Impossible d'enregistrer cette réaction.");
+    } catch {
+      setReactionOverride((current) => ({ ...current, [id]: previous }));
+      setFeedback(t("announcements.interactionFailed"));
+      router.refresh();
+    } finally {
+      pendingActionRef.current.delete(key);
+      setPendingActions((current) => ({ ...current, [key]: false }));
+    }
+  }
+
+  async function toggleBookmark(announcement: Announcement) {
+    const id = announcement.id;
+    const key = "bookmark:" + id;
+    if (pendingActionRef.current.has(key)) return;
+    pendingActionRef.current.add(key);
+    setPendingActions((current) => ({ ...current, [key]: true }));
+    const previous = savedOverride[id] ?? Boolean(announcement.saved);
+    setSavedOverride((current) => ({ ...current, [id]: !previous }));
+    try {
+      const response = await fetch(`/api/announcements/${id}/bookmark`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ saved: !previous }),
+      });
+      if (!response.ok) throw new Error("BOOKMARK_FAILED");
+      router.refresh();
+    } catch {
+      setSavedOverride((current) => ({ ...current, [id]: previous }));
+      setFeedback(t("announcements.interactionFailed"));
+      router.refresh();
+    } finally {
+      pendingActionRef.current.delete(key);
+      setPendingActions((current) => ({ ...current, [key]: false }));
     }
   }
 
@@ -548,7 +612,7 @@ export function AnnouncementWall({
 
       <section className="min-w-0 space-y-5">
         {serverFeed && <nav className="flex gap-1 overflow-x-auto border-b border-dtsc-border" aria-label={t("announcements.feedNavigation")}>
-          {(["feed", "mine", "drafts", "archives"] as const).map((view) => <Link key={view} aria-current={serverFeed.view === view ? "page" : undefined} href={view === "feed" ? "/announcements" : "/announcements?view=" + view} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold ${serverFeed.view === view ? "border-dtsc-blue text-dtsc-blue" : "border-transparent text-dtsc-muted hover:text-dtsc-ink"}`}>{t("announcements.views." + view)}</Link>)}
+          {(["feed", "mine", "drafts", "saved", "archives"] as const).map((view) => <Link key={view} aria-current={serverFeed.view === view ? "page" : undefined} href={view === "feed" ? "/announcements" : "/announcements?view=" + view} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold ${serverFeed.view === view ? "border-dtsc-blue text-dtsc-blue" : "border-transparent text-dtsc-muted hover:text-dtsc-ink"}`}>{t("announcements.views." + view)}</Link>)}
         </nav>}
         {serverFeed ? <form action="/announcements" method="get" className="flex min-w-0 gap-2" role="search">
           {serverFeed.view !== "feed" && <input type="hidden" name="view" value={serverFeed.view} />}
@@ -570,8 +634,11 @@ export function AnnouncementWall({
         )}
         {(serverFeed ? announcements : announcementList.paginatedItems).map((announcement) => {
           const isPublished = announcement.status === "PUBLISHED" || announcement.status === "ACTIVE" || !announcement.status;
-          const likes = announcement.reactions.filter((reaction) => reaction.value === 1).length;
-          const dislikes = announcement.reactions.filter((reaction) => reaction.value === -1).length;
+          const originalReaction = announcement.myReaction ?? 0;
+          const selectedReaction = reactionOverride[announcement.id] ?? originalReaction;
+          const likes = announcement.reactions.filter((reaction) => reaction.value === 1).length - Number(originalReaction === 1) + Number(selectedReaction === 1);
+          const dislikes = announcement.reactions.filter((reaction) => reaction.value === -1).length - Number(originalReaction === -1) + Number(selectedReaction === -1);
+          const saved = savedOverride[announcement.id] ?? Boolean(announcement.saved);
           const visibleComments = commentsForAnnouncement(announcement);
           const totalCommentCount = announcement._count?.comments ?? visibleComments.length;
           const hasOlderComments = commentHasMoreByAnnouncement[announcement.id] ?? totalCommentCount > visibleComments.length;
@@ -618,14 +685,16 @@ export function AnnouncementWall({
                 {announcement.status === "DRAFT" && canPost && announcement.author.id === currentUserId && allowedScopes.includes(announcement.scope || "") && <Button type="button" onClick={() => void updateAnnouncementStatus(announcement, "PUBLISH")} className="ml-auto">{t("announcements.publish")}</Button>}
               </div>}
               {isPublished && <div className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
-                <Button onClick={() => react(announcement.id, 1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
+                <Button aria-label={t("announcements.like")} aria-pressed={selectedReaction === 1} disabled={pendingActions["reaction:" + announcement.id]} onClick={() => react(announcement, 1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
                   <ThumbsUp className="h-4 w-4 text-blue-500" />
                   {likes}
                 </Button>
-                <Button onClick={() => react(announcement.id, -1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
+                <Button aria-label={t("announcements.dislike")} aria-pressed={selectedReaction === -1} disabled={pendingActions["reaction:" + announcement.id]} onClick={() => react(announcement, -1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
                   <ThumbsDown className="h-4 w-4 text-rose-500" />
                   {dislikes}
                 </Button>
+                <Button type="button" variant="ghost" aria-pressed={saved} aria-label={t(saved ? "announcements.unsave" : "announcements.savePost")} disabled={pendingActions["bookmark:" + announcement.id]} onClick={() => void toggleBookmark(announcement)}><Bookmark className={`h-4 w-4 text-violet-500 ${saved ? "fill-current" : ""}`} /></Button>
+                {showComposer && <Button asChild variant="ghost"><Link href={"/announcements/" + encodeURIComponent(announcement.id)}>{t("announcements.readPost")}</Link></Button>
                 <button
                   type="button"
                   onClick={() => toggleComments(announcement)}
@@ -748,7 +817,7 @@ export function AnnouncementWall({
             <InfoLine label="Statut" value={formatEnumLabel(infoAnnouncement.status || "ACTIVE")} />
             <InfoLine label="Catégorie" value={formatEnumLabel(infoAnnouncement.category || "GENERAL")} />
             <InfoLine label="Visibilité" value={formatEnumLabel(infoAnnouncement.visibility || "INTERNAL")} />
-            <InfoLine label="Vues" value={String(infoAnnouncement.viewCount || 0)} />
+            <InfoLine label={t("announcements.uniqueReaders")} value={String(readersOverride[infoAnnouncement.id] ?? infoAnnouncement._count?.readers ?? 0)} />
             <InfoLine label="Partages" value={String(infoAnnouncement.shareCount ?? infoAnnouncement.shares?.length ?? 0)} />
             <InfoLine label="Signalements" value={String(infoAnnouncement.reportCount ?? infoAnnouncement.reports?.length ?? 0)} />
             <InfoLine label="Dernière action" value={infoAnnouncement.lastAction || "Aucune action récente"} />
@@ -758,12 +827,12 @@ export function AnnouncementWall({
       <Dialog open={Boolean(metricsAnnouncement)} title="Indicateurs de l'annonce" onClose={() => setMetricsAnnouncement(null)}>
         {metricsAnnouncement && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Metric label="Vues" value={metricsAnnouncement.viewCount || 0} />
+            <Metric label={t("announcements.uniqueReaders")} value={readersOverride[metricsAnnouncement.id] ?? metricsAnnouncement._count?.readers ?? 0} />
             <Metric label="Réactions" value={metricsAnnouncement.reactions.length} />
-            <Metric label="Commentaires" value={metricsAnnouncement.comments.length} />
+            <Metric label="Commentaires" value={(metricsAnnouncement._count?.comments ?? metricsAnnouncement.comments.length)} />
             <Metric label="Partages" value={metricsAnnouncement.shareCount ?? metricsAnnouncement.shares?.length ?? 0} />
             <Metric label="Signalements ouverts" value={metricsAnnouncement.reports?.filter((reportItem) => reportItem.status === "OPEN").length ?? metricsAnnouncement.reportCount ?? 0} />
-            <Metric label="Engagement" value={metricsAnnouncement.reactions.length + metricsAnnouncement.comments.length + (metricsAnnouncement.shareCount || 0)} />
+            <Metric label="Engagement" value={metricsAnnouncement.reactions.length + (metricsAnnouncement._count?.comments ?? metricsAnnouncement.comments.length) + (metricsAnnouncement.shareCount || 0)} />
           </div>
         )}
       </Dialog>

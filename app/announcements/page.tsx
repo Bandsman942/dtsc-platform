@@ -22,8 +22,8 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   if (!session) return null;
   const visibilityWhere = announcementVisibilityWhere(session);
   const query = (typeof params?.q === "string" ? params.q : "").trim().slice(0, 120);
-  const view = params?.view === "drafts" || params?.view === "archives" || params?.view === "mine" ? params.view : "feed";
-  const viewWhere: Prisma.AnnouncementWhereInput = view === "drafts" ? { AND: [announcementOwnWhere(session), { status: "DRAFT" }] } : view === "archives" ? { AND: [announcementOwnWhere(session), { status: "ARCHIVED" }] } : view === "mine" ? { AND: [visibilityWhere, { authorId: user.id }] } : visibilityWhere;
+  const view = params?.view === "drafts" || params?.view === "archives" || params?.view === "mine" || params?.view === "saved" ? params.view : "feed";
+  const viewWhere: Prisma.AnnouncementWhereInput = view === "drafts" ? { AND: [announcementOwnWhere(session), { status: "DRAFT" }] } : view === "archives" ? { AND: [announcementOwnWhere(session), { status: "ARCHIVED" }] } : view === "mine" ? { AND: [visibilityWhere, { authorId: user.id }] } : view === "saved" ? { AND: [visibilityWhere, { bookmarks: { some: { userId: user.id } } }] } : visibilityWhere;
   const announcementWhere: Prisma.AnnouncementWhereInput = {
     AND: [viewWhere, ...(query ? [{ OR: [
       { title: { contains: query, mode: "insensitive" as const } },
@@ -55,8 +55,9 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
       ...(anchor ? { cursor: { id: anchor.id }, skip: 1 } : {}),
       include: {
         author: { select: { id: true, name: true, role: true, avatarUrl: true, jobTitle: true } },
-        _count: { select: { comments: true } },
-        reactions: { select: { value: true } },
+        _count: { select: { comments: true, readers: true } },
+        bookmarks: { where: { userId: user.id }, select: { userId: true } },
+        reactions: { select: { value: true, userId: true } },
         shares: { select: { id: true } },
         reports: { select: { id: true, status: true } },
       },
@@ -96,6 +97,10 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     const author = announcement.authorId === user.id;
     return {
       ...announcement,
+      bookmarks: undefined,
+      saved: announcement.bookmarks.length > 0,
+      myReaction: announcement.reactions.find((reaction) => reaction.userId === user.id)?.value ?? 0,
+      reactions: announcement.reactions.map(({ value }) => ({ value })),
       capabilities: {
         edit: contextualModerator || (author && announcement.status === "DRAFT") || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000),
         moderate: contextualModerator || author,

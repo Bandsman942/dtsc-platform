@@ -139,6 +139,8 @@ model User {
   announcements                         Announcement[]
   announcementComments                  AnnouncementComment[]
   announcementReactions                 AnnouncementReaction[]
+  announcementBookmarks                 AnnouncementBookmark[]
+  announcementReaders                   AnnouncementReader[]
   auditLogs                             AuditLog[]
   subscriptions                         Subscription[]
   payments                              Payment[]
@@ -5366,6 +5368,8 @@ model Announcement {
   shares               AnnouncementShare[]
   reports              AnnouncementReport[]
   media                AnnouncementMedia[]
+  bookmarks            AnnouncementBookmark[]
+  readers              AnnouncementReader[]
 
   @@index([status, createdAt])
   @@index([scheduledAt, status])

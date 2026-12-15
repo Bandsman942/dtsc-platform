@@ -53,8 +53,9 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
           take: 50,
           include: commentInclude,
         },
-        _count: { select: { comments: true } },
-        reactions: { select: { value: true } },
+        _count: { select: { comments: true, readers: true } },
+        bookmarks: { where: { userId: user.id }, select: { userId: true } },
+        reactions: { select: { value: true, userId: true } },
         shares: { select: { id: true } },
         reports: { select: { id: true, status: true } },
       },
@@ -86,11 +87,6 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
     if (targetedComment) announcement.comments.push(targetedComment);
   }
 
-  await prisma.announcement.update({
-    where: { id: announcement.id },
-    data: { viewCount: { increment: 1 }, lastAction: "Annonce consultée depuis une notification" },
-  });
-
   const internalModerator = session.activeContext === "DTSC_INTERNAL" && ["ADMIN", "SUPPORT"].includes(user.role);
   const organizationModerator = ["OWNER", "ADMIN"].includes(session.activeOrganizationRole || "");
   const contextualModerator = announcement.organizationId
@@ -99,6 +95,10 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
   const author = announcement.authorId === user.id;
   const announcementWithCapabilities = {
     ...announcement,
+    bookmarks: undefined,
+    saved: announcement.bookmarks.length > 0,
+    myReaction: announcement.reactions.find((reaction) => reaction.userId === user.id)?.value ?? 0,
+    reactions: announcement.reactions.map(({ value }) => ({ value })),
     capabilities: {
       edit: contextualModerator || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000),
       moderate: contextualModerator || author,

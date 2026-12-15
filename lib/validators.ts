@@ -859,6 +859,7 @@ export const announcementCommentUpdateSchema = z.object({
 
 export const announcementReactionSchema = z.object({
   value: z.union([z.literal(1), z.literal(-1)]),
+  desiredValue: z.union([z.literal(0), z.literal(1), z.literal(-1)]).optional(),
 });
 
 export const collaborationCallStartSchema = z.object({
