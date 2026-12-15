@@ -8,7 +8,7 @@ import { assertActiveClientOrganization, financeReference, money, publishFinance
 import { assertPeriodMatchesEntry } from "@/lib/enterprise/accounting/periods";
 import type { journalEntryCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import type { z } from "zod";
-import { prepareSycebnlQualifiedDraft, SYCEBNL_QUALIFIED_JOURNAL, SYCEBNL_QUALIFIED_SOURCE, type SycebnlQualifiedPosting } from "@/lib/enterprise/accounting/sycebnl-qualified-posting";
+import { prepareSycebnlQualifiedDraft, assertSycebnlSettlementCapacity, SYCEBNL_QUALIFIED_JOURNAL, SYCEBNL_QUALIFIED_SOURCE, type SycebnlQualifiedPosting } from "@/lib/enterprise/accounting/sycebnl-qualified-posting";
 
 type JournalEntryCreateInput = z.infer<typeof journalEntryCreateSchema>;
 type JournalTransitionAction = "SUBMIT" | "APPROVE" | "REJECT" | "CANCEL";
@@ -218,6 +218,11 @@ export async function postJournalEntry(organizationId: string, entryId: string, 
     if (qualified && entry.sourceEntityId && ["GOODS_RECEIVED_INVOICED", "EXPENSE_SETTLEMENT"].includes(entry.sourceEntityType ?? "")) {
       const related = await tx.$queryRaw<{ status: string }[]>(Prisma.sql`SELECT status FROM "EnterpriseJournalEntry" WHERE id = ${entry.sourceEntityId} AND "organizationId" = ${organizationId} FOR UPDATE`);
       if (related[0]?.status !== "POSTED") throw new EnterpriseAccountingError("SYCEBNL_QUALIFIED_ORIGINAL_MISMATCH", 409);
+      if(entry.sourceEntityType==="EXPENSE_SETTLEMENT"){
+        const original=await tx.enterpriseJournalEntry.findFirst({where:{organizationId,id:entry.sourceEntityId,status:"POSTED",sourceModule:SYCEBNL_QUALIFIED_SOURCE,sourceEntityType:"EXPENSE_CLEARING",functionalCurrencyCode:entry.functionalCurrencyCode},select:{totalDebit:true,totalCredit:true}});
+        if(!original||!original.totalDebit.eq(original.totalCredit))throw new EnterpriseAccountingError("SYCEBNL_QUALIFIED_ORIGINAL_MISMATCH",409);
+        await assertSycebnlSettlementCapacity(tx,organizationId,entry.sourceEntityId,original.totalCredit,entry.totalDebit,entry.id);
+      }
     }
     await assertPeriodMatchesEntry(tx, organizationId, entry.fiscalPeriodId, entry.accountingDate, { allowSoftClosed: !qualified });
     await assertAccountsPostable(tx, organizationId, entry.lines.map((line) => line.ledgerAccountId), { manualEntry: qualified || !entry.sourceEntityId });

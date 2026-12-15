@@ -27,7 +27,7 @@ export const sycebnlQualifiedPostingSchema = z.discriminatedUnion("kind", [
   base.extend({ kind: z.literal("GOODS_RECEIVED_INVOICED"), basis: z.literal("FULL_MATCH_WITHOUT_VAT"), originalEntryId: id, businessPartyId: id }).strict(),
   base.extend({ kind: z.literal("ASSET_CLEARING"), basis: z.literal("PURCHASE_NOT_YET_CAPITALIZED"), assetId: id, businessPartyId: id, accountCode: z.enum(["2131", "2441", "2442"]) }).strict(),
   base.extend({ kind: z.literal("EXPENSE_CLEARING"), basis: z.literal("IDENTIFIED_DEBT_NOT_YET_RECORDED"), businessPartyId: id, creditorType: z.enum(["SUPPLIER", "EMPLOYEE", "OTHER"]), accountCode: z.literal("6281") }).strict(),
-  base.extend({ kind: z.literal("EXPENSE_SETTLEMENT"), basis: z.literal("FULL_PAYMENT"), originalEntryId: id, businessPartyId: id, financialAccountId: id }).strict(),
+  base.extend({ kind: z.literal("EXPENSE_SETTLEMENT"), basis: z.enum(["FULL_PAYMENT","PARTIAL_PAYMENT"]), originalEntryId: id, businessPartyId: id, financialAccountId: id }).strict(),
   base.extend({ kind: z.literal("CASH_VARIANCE_EXPENSE"), basis: z.literal("FINAL_NON_RECOVERABLE_SHORTAGE"), financialAccountId: id }).strict(),
   base.extend({ kind: z.literal("CASH_VARIANCE_INCOME"), basis: z.literal("FINAL_SURPLUS_BELONGING_TO_ENTITY"), financialAccountId: id }).strict(),
 ]);
@@ -35,6 +35,14 @@ export const sycebnlQualifiedPostingSchema = z.discriminatedUnion("kind", [
 export type SycebnlQualifiedPosting = z.infer<typeof sycebnlQualifiedPostingSchema>;
 const debtAccounts = { SUPPLIER: "4011", EMPLOYEE: "4286", OTHER: "4712" } as const;
 type SignedAccount = readonly [code: string, side: "D" | "C"];
+
+// Caller holds the original-entry lock inside a Serializable transaction.
+// Active drafts reserve capacity; reversed entries have a compensating entry.
+export async function assertSycebnlSettlementCapacity(tx: Prisma.TransactionClient, organizationId:string, originalEntryId:string, originalAmount:Prisma.Decimal, amount:Prisma.Decimal, excludeEntryId?:string) {
+  const existing=await tx.enterpriseJournalEntry.aggregate({where:{organizationId,sourceModule:SYCEBNL_QUALIFIED_SOURCE,sourceEntityType:"EXPENSE_SETTLEMENT",sourceEntityId:originalEntryId,status:{in:["DRAFT","PENDING_APPROVAL","APPROVED","POSTED"]},...(excludeEntryId?{id:{not:excludeEntryId}}:{})},_sum:{totalDebit:true,totalCredit:true}});
+  const used=existing._sum.totalDebit??new Prisma.Decimal(0),credits=existing._sum.totalCredit??new Prisma.Decimal(0);
+  if(!originalAmount.gt(0)||!amount.gt(0)||used.lt(0)||!used.eq(credits)||used.plus(amount).gt(originalAmount))throw new EnterpriseAccountingError("SYCEBNL_QUALIFIED_ORIGINAL_MISMATCH",409);
+}
 
 export async function prepareSycebnlQualifiedDraft(tx: Prisma.TransactionClient, organizationId: string, input: SycebnlQualifiedPosting) {
   const [organization, chart, journal, configuration] = await Promise.all([
@@ -53,7 +61,8 @@ export async function prepareSycebnlQualifiedDraft(tx: Prisma.TransactionClient,
   const linkedEntryId = "originalEntryId" in input ? input.originalEntryId : null;
   const sourceId = linkedEntryId ?? ("assetId" in input ? input.assetId : input.reference.toUpperCase());
   const sourceKind = input.kind.startsWith("CASH_VARIANCE_") ? "CASH_VARIANCE" : input.kind;
-  const fingerprint = createHash("sha256").update(JSON.stringify([sourceKind, sourceId])).digest("hex");
+  const partialSettlement = input.kind === "EXPENSE_SETTLEMENT" && input.basis === "PARTIAL_PAYMENT";
+  const fingerprint = createHash("sha256").update(JSON.stringify(partialSettlement ? [sourceKind, sourceId, input.reference.normalize("NFKC").toUpperCase()] : [sourceKind, sourceId])).digest("hex");
   const idempotencyKey = `sycebnl:v1:${fingerprint}`;
   if (await tx.enterpriseJournalEntry.findUnique({ where: { organizationId_idempotencyKey: { organizationId, idempotencyKey } } })) {
     throw new EnterpriseAccountingError("SYCEBNL_QUALIFIED_DOCUMENT_ALREADY_RECORDED", 409);
@@ -92,10 +101,11 @@ export async function prepareSycebnlQualifiedDraft(tx: Prisma.TransactionClient,
       && line.ledgerAccount.chartId === chart.id && line.credit.gt(0)) ?? [];
     const debt = debts.length === 1 ? debts[0] : undefined;
     if (!original || original.functionalCurrencyCode !== input.currencyCode || !original.totalDebit.eq(original.totalCredit)
-      || !debt || !debt.debit.eq(0) || !debt.credit.eq(input.amount) || debt.businessPartyId !== input.businessPartyId || debt.transactionCurrencyCode !== input.currencyCode
-      || !debt.transactionAmount?.eq(input.amount)) {
+      || !debt || !debt.debit.eq(0) || !debt.transactionAmount?.eq(debt.credit) || debt.businessPartyId !== input.businessPartyId || debt.transactionCurrencyCode !== input.currencyCode
+      || (partialSettlement ? !debt.credit.gt(input.amount) : !debt.credit.eq(input.amount))) {
       throw new EnterpriseAccountingError("SYCEBNL_QUALIFIED_ORIGINAL_MISMATCH", 409);
     }
+    if(input.kind==="EXPENSE_SETTLEMENT")await assertSycebnlSettlementCapacity(tx,organizationId,linkedEntryId,debt.credit,new Prisma.Decimal(input.amount));
     originalDebtCode = debt.ledgerAccount.code;
   }
 
