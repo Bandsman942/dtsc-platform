@@ -7,6 +7,10 @@ import { downloadProfileAvatarFromSupabase } from "@/lib/supabase-storage";
 
 export const runtime = "nodejs";
 
+// Denials also depend on identity and consent; never cache a previous refusal.
+const privateHeaders = { "Cache-Control": "private, no-store", "Vary": "Cookie", "X-Content-Type-Options": "nosniff" };
+const missing = (error = "Avatar not found") => NextResponse.json({ error }, { status: 404, headers: privateHeaders });
+
 type Params = {
   params: Promise<{ id: string }>;
 };
@@ -15,7 +19,7 @@ export async function GET(req: Request, { params }: Params) {
   const { id } = await params;
   const kind = new URL(req.url).searchParams.get("kind");
   if (kind === "cover" || kind === "shared-avatar") return readSharedProfileMedia(id, kind);
-  if (kind !== null) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+  if (kind !== null) return missing("NOT_FOUND");
   const session = await getSession();
   const user = await prisma.user.findUnique({
     where: { id },
@@ -27,7 +31,7 @@ export async function GET(req: Request, { params }: Params) {
   });
 
   if (!user?.avatarStoragePath || user.status !== "ACTIVE" || !user.avatarStoragePath.startsWith("avatars/" + id + "/")) {
-    return NextResponse.json({ error: "Avatar not found" }, { status: 404 });
+    return missing();
   }
 
   const canRead = await canReadUserAvatar({
@@ -36,21 +40,19 @@ export async function GET(req: Request, { params }: Params) {
     publicProfileConsent: user.publicProfileConsent,
   });
   if (!canRead) {
-    return NextResponse.json({ error: "Avatar not found" }, { status: 404 });
+    return missing();
   }
 
   try {
     const avatar = await downloadProfileAvatarFromSupabase(user.avatarStoragePath);
-    if (!["image/jpeg", "image/png", "image/webp"].includes(avatar.type) || avatar.size > 850 * 1024) return NextResponse.json({ error: "Avatar unavailable" }, { status: 404 });
+    if (!["image/jpeg", "image/png", "image/webp"].includes(avatar.type) || avatar.size > 850 * 1024) return missing("Avatar unavailable");
     return new Response(avatar, {
       headers: {
         "Content-Type": avatar.type || "image/webp",
-        "Cache-Control": "private, no-store",
-        "Vary": "Cookie",
-        "X-Content-Type-Options": "nosniff",
+        ...privateHeaders,
       },
     });
   } catch {
-    return NextResponse.json({ error: "Avatar unavailable" }, { status: 404 });
+    return missing("Avatar unavailable");
   }
 }
