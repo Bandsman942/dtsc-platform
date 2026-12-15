@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
+const StructuredArticleEditor = dynamic(() => import("@/components/ui/structured-article-editor").then((module) => module.StructuredArticleEditor), { ssr: false });
 const RichTextEditor = dynamic(() => import("@/components/ui/rich-text-editor").then((module) => module.RichTextEditor), { ssr: false });
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
@@ -90,6 +91,8 @@ export function AnnouncementWall({
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerScope, setComposerScope] = useState(allowedScopes[0] || "COMMUNITY");
   const [composerMode, setComposerMode] = useState("PUBLISH");
+  const [editorProfile, setEditorProfile] = useState<"multimedia" | "article">("multimedia");
+  const [uploading, setUploading] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const publishingRef = useRef(false);
   const publishRequestRef = useRef<{ payload: string; key: string } | null>(null);
@@ -205,7 +208,7 @@ export function AnnouncementWall({
 
   async function createAnnouncement(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (publishingRef.current) return;
+    if (publishingRef.current || uploading) return;
     const form = event.currentTarget;
     const payload = Object.fromEntries(new FormData(form).entries());
     setFeedback("");
@@ -500,14 +503,17 @@ export function AnnouncementWall({
           )}
         </section>
       </aside>}
-      {showComposer && canPost && <Dialog open={composerOpen} title={t("announcements.createNew")} onClose={() => { if (!publishing) setComposerOpen(false); }} presentation="editor" mobileFullscreen className="sm:max-w-4xl">
+      {showComposer && canPost && <Dialog open={composerOpen} title={t("announcements.createNew")} onClose={() => { if (!publishing && !uploading) setComposerOpen(false); }} presentation="editor" mobileFullscreen className="sm:max-w-4xl">
               <form onSubmit={createAnnouncement} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 px-3 py-4 sm:px-6">
                 <Input name="title" value={composerTitle} onChange={(event) => setComposerTitle(event.target.value)} placeholder={t("announcements.titlePlaceholder")} minLength={3} maxLength={160} required />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="grid gap-1 text-xs font-black text-dtsc-muted">{t("announcements.audienceLabel")}<select name="scope" value={allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0]} onChange={(event) => setComposerScope(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink">{allowedScopes.map((scope) => <option key={scope} value={scope}>{t("announcements.audience." + scope)}</option>)}</select></label>
                   <label className="grid gap-1 text-xs font-black text-dtsc-muted">Publication<select name="publicationMode" value={composerMode} onChange={(event) => setComposerMode(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="PUBLISH">Publier maintenant</option><option value="DRAFT">Enregistrer en brouillon</option></select></label>
                 </div>
-                <RichTextEditor
+                <div className="flex flex-wrap items-center gap-2" aria-label={t("announcements.editor.profile")}>
+                  {(["multimedia", "article"] as const).map((profile) => <Button key={profile} type="button" variant={profile === editorProfile ? "default" : "outline"} disabled={publishing || uploading || Boolean(composerContent.html || composerContent.text)} onClick={() => setEditorProfile(profile)} aria-pressed={profile === editorProfile}>{t("announcements.editor." + profile)}</Button>)}
+                </div>
+                {editorProfile === "article" ? <StructuredArticleEditor key={composerRevision} locale={locale} initialHtml={composerContent.html} disabled={publishing} onContentChange={setComposerContent} /> : <RichTextEditor
                   key={composerRevision}
                   disabled={publishing}
                   defaultValue={composerContent.html}
@@ -520,14 +526,15 @@ export function AnnouncementWall({
                   allowVideoEmbed
                   imageUploadUrl="/api/announcements/images"
                   onContentChange={setComposerContent}
-                />
+                  onUploadStateChange={setUploading}
+                />}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-dtsc-muted">
                   <span>{composerTitle.length}/160 · {composerContent.text.length}/30 000</span>
                   {composerContent.html.length > 180_000 || composerContent.text.length > 30_000 ? <span className="text-red-600 dark:text-red-300">{t("announcements.validationLimits")}</span> : null}
                 </div>
                 {composerError ? <p role="alert" className="break-words rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{composerError}</p> : null}
                 <div data-responsive-actions className="flex flex-wrap gap-2">
-                  <Button disabled={publishing || composerContent.text.length > 30_000 || composerContent.html.length > 180_000} aria-busy={publishing} className="rounded-lg bg-[#002b5b] text-white hover:bg-[#001736]">{t(publishing ? "announcements.publishing" : "announcements.publish")}</Button>
+                  <Button disabled={publishing || uploading || composerContent.text.length > 30_000 || composerContent.html.length > 180_000} aria-busy={publishing} className="rounded-lg bg-[#002b5b] text-white hover:bg-[#001736]">{t(publishing ? "announcements.publishing" : uploading ? "announcements.editor.uploading" : "announcements.publish")}</Button>
                   <Button type="button" variant="outline" onClick={() => setPreviewMode("mobile")} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">
                     {t("announcements.previewMobile")}
                   </Button>

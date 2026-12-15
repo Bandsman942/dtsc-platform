@@ -5,7 +5,7 @@ import { AnnouncementMediaEnhancer } from "@/components/announcements/announceme
 import { AnnouncementWall } from "@/components/announcements/announcement-wall";
 import { AppShell } from "@/components/layout/app-shell";
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
-import { announcementVisibilityWhere } from "@/lib/announcement-access";
+import { allowedAnnouncementScopes, announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getSession, requireUser } from "@/lib/auth";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
@@ -122,6 +122,7 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
               <AnnouncementWall
                 announcements={JSON.parse(JSON.stringify([announcementWithCapabilities]))}
                 showComposer={false}
+                allowedScopes={[...allowedAnnouncementScopes(session)]}
                 currentUserId={user.id}
                 role={user.role}
                 locale={user.locale}

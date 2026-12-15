@@ -193,6 +193,7 @@
     "privacyDescription": "The calendar uses the company's active members. Private events, participants and availabilities never leave the enterprise context."
   },
   "announcements": {
+    "editor": {"profile":"Writing mode","multimedia":"Media and tables","article":"Structured article","body":"Article body","loading":"Loading editor…","toolbar":"Formatting","bold":"Bold","italic":"Italic","underline":"Underline","strike":"Strikethrough","h2":"Heading","h3":"Subheading","bullet":"Bulleted list","ordered":"Numbered list","quote":"Quote","undo":"Undo","redo":"Redo","uploading":"Uploading image…"},
     "feedNavigation": "Announcements navigation",
     "views": {"feed":"Feed","mine":"My posts","drafts":"Drafts","archives":"Archives"},
     "searchAction": "Search",
