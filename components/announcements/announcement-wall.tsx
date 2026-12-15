@@ -78,6 +78,10 @@ export function AnnouncementWall({
   const t = (key: string) => translate(locale, key);
   const [feedback, setFeedback] = useState("");
   const [composerTitle, setComposerTitle] = useState("");
+  const [publishing, setPublishing] = useState(false);
+  const publishingRef = useRef(false);
+  const [composerRevision, setComposerRevision] = useState(0);
+  const [composerError, setComposerError] = useState("");
   const [composerContent, setComposerContent] = useState({ text: "", html: "" });
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop" | null>(null);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
@@ -174,19 +178,48 @@ export function AnnouncementWall({
 
   async function createAnnouncement(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (publishingRef.current) return;
+    const form = event.currentTarget;
+    const payload = Object.fromEntries(new FormData(form).entries());
     setFeedback("");
-    const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
-    const response = await fetch("/api/announcements", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    setFeedback(response.ok ? "Annonce publiée." : "Publication non autorisée ou invalide.");
-    if (response.ok) {
-      event.currentTarget.reset();
+    setComposerError("");
+    const title = String(payload.title ?? "").trim();
+    const content = String(payload.content ?? "").trim();
+    const html = String(payload.contentHtml ?? "");
+    if (title.length < 3 || title.length > 160 || content.length < 3 || content.length > 30_000 || html.length > 180_000) {
+      setComposerError(t("announcements.validationLimits"));
+      return;
+    }
+    publishingRef.current = true;
+    setPublishing(true);
+    try {
+      const response = await fetch("/api/announcements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, title, content }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        const key = response.status === 401 ? "sessionExpired"
+          : response.status === 403 ? "publishForbidden"
+          : response.status === 429 ? "publishRateLimited"
+          : response.status === 400 || result?.error === "VALIDATION_ERROR" ? "validationLimits"
+          : response.status === 409 ? "publishConflict"
+          : "publishUncertain";
+        setComposerError(t("announcements." + key));
+        return;
+      }
+      setFeedback(t(payload.publicationMode === "DRAFT" ? "announcements.draftSaved" : "announcements.publishSuccess"));
+      form.reset();
       setComposerTitle("");
       setComposerContent({ text: "", html: "" });
+      setComposerRevision((value) => value + 1);
       router.refresh();
+    } catch {
+      setComposerError(t("announcements.publishUncertain"));
+    } finally {
+      publishingRef.current = false;
+      setPublishing(false);
     }
   }
 
@@ -407,9 +440,9 @@ export function AnnouncementWall({
   }
 
   return (
-    <div className="grid min-w-0 gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+    <div className="mx-auto grid w-full min-w-0 max-w-4xl grid-cols-[minmax(0,1fr)] gap-4">
       <aside className="min-w-0 space-y-4">
-        <section className="dtsc-card min-w-0 p-4 sm:p-6">
+        <section className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-4">
           <div className="flex items-center gap-3">
             <Megaphone className="h-5 w-5 text-cyan-500" />
             <div>
@@ -420,17 +453,19 @@ export function AnnouncementWall({
             </div>
           </div>
           {canPost && (
-            <details className="mt-5 overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-surface lg:overflow-visible">
-              <summary className="cursor-pointer list-none px-4 py-3 text-sm font-black text-dtsc-blue [&::-webkit-details-marker]:hidden">
+            <details className="mt-3 min-w-0 border-t border-dtsc-border">
+              <summary className="cursor-pointer list-none rounded-lg py-3 text-sm font-semibold text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 [&::-webkit-details-marker]:hidden">
                 {t("announcements.createNew")}
               </summary>
-              <form onSubmit={createAnnouncement} className="space-y-3 border-t border-dtsc-border p-4">
-                <Input name="title" value={composerTitle} onChange={(event) => setComposerTitle(event.target.value)} placeholder={t("announcements.titlePlaceholder")} required />
+              <form onSubmit={createAnnouncement} className="min-w-0 space-y-3">
+                <Input name="title" value={composerTitle} onChange={(event) => setComposerTitle(event.target.value)} placeholder={t("announcements.titlePlaceholder")} minLength={3} maxLength={160} required />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="grid gap-1 text-xs font-black text-dtsc-muted">Audience<select name="scope" defaultValue="DTSC_OFFICIAL" className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="DTSC_OFFICIAL">DTSC officiel</option><option value="COMMUNITY">Communauté</option><option value="ORGANIZATION_ONLY">Organisation active</option><option value="GLOBAL_PRIVATE">Utilisateurs autorisés</option></select></label>
                   <label className="grid gap-1 text-xs font-black text-dtsc-muted">Publication<select name="publicationMode" defaultValue="PUBLISH" className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="PUBLISH">Publier maintenant</option><option value="DRAFT">Enregistrer en brouillon</option></select></label>
                 </div>
                 <RichTextEditor
+                  key={composerRevision}
+                  disabled={publishing}
                   textName="content"
                   htmlName="contentHtml"
                   placeholder={t("announcements.contentPlaceholder")}
@@ -440,8 +475,13 @@ export function AnnouncementWall({
                   imageUploadUrl="/api/announcements/images"
                   onContentChange={setComposerContent}
                 />
-                <div className="flex flex-wrap gap-2">
-                  <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">{t("announcements.publish")}</Button>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-dtsc-muted">
+                  <span>{composerTitle.length}/160 · {composerContent.text.length}/30 000</span>
+                  {composerContent.html.length > 180_000 || composerContent.text.length > 30_000 ? <span className="text-red-600 dark:text-red-300">{t("announcements.validationLimits")}</span> : null}
+                </div>
+                {composerError ? <p role="alert" className="break-words rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{composerError}</p> : null}
+                <div data-responsive-actions className="flex flex-wrap gap-2">
+                  <Button disabled={publishing || composerContent.text.length > 30_000 || composerContent.html.length > 180_000} aria-busy={publishing} className="rounded-lg bg-[#002b5b] text-white hover:bg-[#001736]">{t(publishing ? "announcements.publishing" : "announcements.publish")}</Button>
                   <Button type="button" variant="outline" onClick={() => setPreviewMode("mobile")} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">
                     {t("announcements.previewMobile")}
                   </Button>
@@ -479,10 +519,10 @@ export function AnnouncementWall({
           const canEditAnnouncement = announcement.capabilities?.edit ?? (isAdmin || announcement.author.id === currentUserId);
           const canModerateAnnouncement = announcement.capabilities?.moderate ?? (isAdmin || announcement.author.id === currentUserId);
           return (
-            <article key={announcement.id} className="dtsc-card relative mx-auto min-w-0 max-w-3xl overflow-visible p-4 sm:p-6">
+            <article key={announcement.id} className="relative mx-auto w-full min-w-0 max-w-4xl rounded-xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-5">
               <div className="min-w-0">
                 <div className="min-w-0">
-                  <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex min-w-0 items-start gap-3 pr-12">
                     <AuthorAvatar name={announcement.author.name} avatarUrl={announcement.author.avatarUrl} />
                     <div className="min-w-0">
                       <p className="break-words text-xs font-black uppercase tracking-[0.14em] text-dtsc-muted sm:tracking-[0.18em]">
@@ -514,13 +554,13 @@ export function AnnouncementWall({
                   ]}
                 />
               </div>
-              <div className="mt-5 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
                 <Button onClick={() => react(announcement.id, 1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-                  <ThumbsUp className="h-4 w-4" />
+                  <ThumbsUp className="h-4 w-4 text-blue-500" />
                   {likes}
                 </Button>
                 <Button onClick={() => react(announcement.id, -1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-                  <ThumbsDown className="h-4 w-4" />
+                  <ThumbsDown className="h-4 w-4 text-rose-500" />
                   {dislikes}
                 </Button>
                 <button
@@ -534,7 +574,7 @@ export function AnnouncementWall({
                   }
                   className="inline-flex items-center gap-2 rounded-xl bg-dtsc-soft px-3 py-2 text-sm font-bold text-dtsc-blue transition hover:bg-cyan-100"
                 >
-                  <MessageCircle className="h-4 w-4" />
+                  <MessageCircle className="h-4 w-4 text-teal-500" />
                   {openCommentIds.includes(announcement.id) ? t("announcements.hideComments") : `${totalCommentCount} ${t("announcements.comments")}`}
                 </button>
               </div>
