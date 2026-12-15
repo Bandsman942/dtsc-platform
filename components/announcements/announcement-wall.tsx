@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import type { UserRole } from "@prisma/client";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
-import { RichTextEditor } from "@/components/ui/rich-text-editor";
+const RichTextEditor = dynamic(() => import("@/components/ui/rich-text-editor").then((module) => module.RichTextEditor), { ssr: false });
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 import { translate } from "@/lib/i18n";
@@ -65,6 +66,7 @@ export function AnnouncementWall({
   commentEditWindowMinutes,
   transferRecipients,
   locale = "fr",
+  showComposer = true,
 }: {
   announcements: Announcement[];
   currentUserId: string;
@@ -72,12 +74,16 @@ export function AnnouncementWall({
   allowClientAnnouncements: boolean;
   commentEditWindowMinutes: number;
   locale?: string | null;
+  showComposer?: boolean;
   transferRecipients: Array<{ id: string; name: string; email: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null; departmentName?: string | null; positionTitle?: string | null }>;
 }) {
   const router = useRouter();
   const t = (key: string) => translate(locale, key);
   const [feedback, setFeedback] = useState("");
   const [composerTitle, setComposerTitle] = useState("");
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerScope, setComposerScope] = useState("DTSC_OFFICIAL");
+  const [composerMode, setComposerMode] = useState("PUBLISH");
   const [publishing, setPublishing] = useState(false);
   const publishingRef = useRef(false);
   const [composerRevision, setComposerRevision] = useState(0);
@@ -214,6 +220,7 @@ export function AnnouncementWall({
       setComposerTitle("");
       setComposerContent({ text: "", html: "" });
       setComposerRevision((value) => value + 1);
+      setComposerOpen(false);
       router.refresh();
     } catch {
       setComposerError(t("announcements.publishUncertain"));
@@ -441,7 +448,7 @@ export function AnnouncementWall({
 
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-4xl grid-cols-[minmax(0,1fr)] gap-4">
-      <aside className="min-w-0 space-y-4">
+      {showComposer && <aside className="min-w-0">
         <section className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-4">
           <div className="flex items-center gap-3">
             <Megaphone className="h-5 w-5 text-cyan-500" />
@@ -453,23 +460,31 @@ export function AnnouncementWall({
             </div>
           </div>
           {canPost && (
-            <details className="mt-3 min-w-0 border-t border-dtsc-border">
-              <summary className="cursor-pointer list-none rounded-lg py-3 text-sm font-semibold text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 [&::-webkit-details-marker]:hidden">
-                {t("announcements.createNew")}
-              </summary>
-              <form onSubmit={createAnnouncement} className="min-w-0 space-y-3">
+            <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-dtsc-border pt-3">
+              <Button type="button" onClick={() => setComposerOpen(true)} className="min-h-11 flex-1 justify-start rounded-xl bg-dtsc-page text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink">
+                <Pencil className="h-4 w-4 shrink-0 text-violet-500" />{t(composerTitle || composerContent.html ? "announcements.resumeComposer" : "announcements.createNew")}
+              </Button>
+              <Button type="button" size="icon" onClick={() => setComposerOpen(true)} aria-label={t("announcements.createNew")} className="min-h-11 min-w-11 rounded-xl bg-dtsc-blue text-white"><Megaphone className="h-4 w-4" /></Button>
+            </div>
+          )}
+        </section>
+      </aside>}
+      {showComposer && canPost && <Dialog open={composerOpen} title={t("announcements.createNew")} onClose={() => { if (!publishing) setComposerOpen(false); }} presentation="editor" mobileFullscreen className="sm:max-w-4xl">
+              <form onSubmit={createAnnouncement} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 px-3 py-4 sm:px-6">
                 <Input name="title" value={composerTitle} onChange={(event) => setComposerTitle(event.target.value)} placeholder={t("announcements.titlePlaceholder")} minLength={3} maxLength={160} required />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">Audience<select name="scope" defaultValue="DTSC_OFFICIAL" className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="DTSC_OFFICIAL">DTSC officiel</option><option value="COMMUNITY">Communauté</option><option value="ORGANIZATION_ONLY">Organisation active</option><option value="GLOBAL_PRIVATE">Utilisateurs autorisés</option></select></label>
-                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">Publication<select name="publicationMode" defaultValue="PUBLISH" className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="PUBLISH">Publier maintenant</option><option value="DRAFT">Enregistrer en brouillon</option></select></label>
+                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">Audience<select name="scope" value={composerScope} onChange={(event) => setComposerScope(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="DTSC_OFFICIAL">DTSC officiel</option><option value="COMMUNITY">Communauté</option><option value="ORGANIZATION_ONLY">Organisation active</option><option value="GLOBAL_PRIVATE">Utilisateurs autorisés</option></select></label>
+                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">Publication<select name="publicationMode" value={composerMode} onChange={(event) => setComposerMode(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="PUBLISH">Publier maintenant</option><option value="DRAFT">Enregistrer en brouillon</option></select></label>
                 </div>
                 <RichTextEditor
                   key={composerRevision}
                   disabled={publishing}
+                  defaultValue={composerContent.html}
                   textName="content"
                   htmlName="contentHtml"
                   placeholder={t("announcements.contentPlaceholder")}
-                  minHeightClassName="min-h-40"
+                  minHeightClassName="min-h-64"
+                  maxHeightClassName="max-h-none"
                   allowImageUpload
                   allowVideoEmbed
                   imageUploadUrl="/api/announcements/images"
@@ -490,13 +505,10 @@ export function AnnouncementWall({
                   </Button>
                 </div>
               </form>
-            </details>
-          )}
-        </section>
-      </aside>
+      </Dialog>}
 
       <section className="min-w-0 space-y-5">
-        {announcements.length > 0 && (
+        {showComposer && announcements.length > 0 && (
           <div ref={announcementSearchRef}>
             <ListControls
               query={announcementList.query}

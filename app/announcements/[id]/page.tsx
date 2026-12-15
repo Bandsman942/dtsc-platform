@@ -121,6 +121,7 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
               <AnnouncementDeepLinkActivator commentId={commentId} />
               <AnnouncementWall
                 announcements={JSON.parse(JSON.stringify([announcementWithCapabilities]))}
+                showComposer={false}
                 currentUserId={user.id}
                 role={user.role}
                 locale={user.locale}

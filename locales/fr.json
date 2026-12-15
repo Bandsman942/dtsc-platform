@@ -193,6 +193,7 @@
     "privacyDescription": "Le calendrier utilise les membres actifs de l'entreprise. Les événements privés, participants et disponibilités ne sortent pas du contexte entreprise."
   },
   "announcements": {
+    "resumeComposer": "Reprendre la rédaction",
     "validationLimits": "Vérifiez le titre (3 à 160 caractères), le texte (3 à 30 000 caractères) et la taille du contenu enrichi.",
     "sessionExpired": "Votre session a expiré. Reconnectez-vous avant de réessayer.",
     "publishForbidden": "La publication n’est pas autorisée dans votre contexte actuel.",

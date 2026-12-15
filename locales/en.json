@@ -193,6 +193,7 @@
     "privacyDescription": "The calendar uses the company's active members. Private events, participants and availabilities never leave the enterprise context."
   },
   "announcements": {
+    "resumeComposer": "Continue writing",
     "validationLimits": "Check the title (3–160 characters), text (3–30,000 characters), and rich content size.",
     "sessionExpired": "Your session has expired. Sign in again before retrying.",
     "publishForbidden": "Publishing is not allowed in your current context.",
