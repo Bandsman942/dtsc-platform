@@ -193,6 +193,13 @@
     "privacyDescription": "The calendar uses the company's active members. Private events, participants and availabilities never leave the enterprise context."
   },
   "announcements": {
+    "scheduled": "Scheduled",
+    "scheduleAction": "Schedule",
+    "scheduleCancel": "Cancel schedule",
+    "scheduleLocalZone": "Your device’s local time",
+    "scheduleTime": "Date and time",
+    "scheduleInvalid": "Choose a time more than a minute in the future.",
+    "scheduleSaved": "Schedule saved.",
     "editSaved": "Announcement updated.",
     "like": "Like",
     "dislike": "Dislike",

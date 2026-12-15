@@ -33,6 +33,7 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!moderator && !authorWindowOpen) return NextResponse.json({ error: "EDIT_NOT_ALLOWED" }, { status: 403 });
   if (parsed.data.expectedVersion !== undefined && parsed.data.expectedVersion !== announcement.version) return NextResponse.json({ error: "EDIT_CONFLICT" }, { status: 409 });
   if (announcement.deletedAt) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if (announcement.status === "SCHEDULED") return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
   if (parsed.data.scheduledAt) return NextResponse.json({ error: "SCHEDULING_NOT_AVAILABLE" }, { status: 409 });
   const content = parsed.data.contentHtml ? sanitizeRichHtml(parsed.data.contentHtml) : parsed.data.content.trim();
   if (!hasMeaningfulRichContent(content)) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });

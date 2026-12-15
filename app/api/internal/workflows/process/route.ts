@@ -4,6 +4,7 @@ import { WORKFLOW_LIMITS } from "@/lib/enterprise/workflows/constants";
 import { processPendingWorkflowEventsIsolated, getWorkflowQueueSnapshot } from "@/lib/enterprise/workflows/worker-isolated";
 import { workflowEventClaimCutover } from "@/lib/enterprise/workflows/event-recovery";
 import { reconcileMeetingMedia, meetingMediaAvailable } from "@/lib/enterprise/core-v2/meeting-media-grants";
+import { announcementSchedulingAvailable, processAnnouncementSchedules } from "@/lib/announcement-scheduling";
 import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
 import { readMeetingWebhookBody,verifyMeetingMediaWebhook,recordMeetingMediaFact } from "@/lib/enterprise/core-v2/meeting-media-webhook";
 
@@ -38,6 +39,12 @@ function authorizeMeetingMaintenance(request:NextRequest,secret:string|undefined
 }
 
 async function handle(request: NextRequest) {
+  if (request.nextUrl.searchParams.get("announcements") === "1") {
+    const auth = authorizeMeetingMaintenance(request, process.env.ANNOUNCEMENT_SCHEDULING_WORKER_SECRET, announcementSchedulingAvailable(), process.env.ANNOUNCEMENT_SCHEDULING_CRON_ENABLED === "true");
+    if (!auth.ok) return NextResponse.json({ error: auth.status === 503 ? "ANNOUNCEMENT_SCHEDULING_DISABLED" : "Unauthorized." }, { status: auth.status });
+    const result = await processAnnouncementSchedules(1);
+    return NextResponse.json({ ok: result.failed === 0, ...result }, { status: result.failed ? 503 : 200, headers: { "Cache-Control": "private, no-store" } });
+  }
   // Reminder dispatch is independent of workflow and media activation.
   if(request.nextUrl.searchParams.get("meetingReminders")==="1"){
     const auth=authorizeMeetingMaintenance(request,process.env.MEETING_REMINDER_WORKER_SECRET,process.env.MEETING_REMINDER_WORKER_ENABLED==="true",process.env.MEETING_REMINDER_CRON_ENABLED==="true");

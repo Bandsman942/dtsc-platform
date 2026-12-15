@@ -892,7 +892,8 @@ export const announcementReportSchema = z.object({
 });
 
 export const announcementStatusSchema = z.object({
-  action: z.enum(["ARCHIVE", "RESTORE", "PIN", "UNPIN", "PUBLISH"]),
+  action: z.enum(["ARCHIVE", "RESTORE", "PIN", "UNPIN", "PUBLISH", "SCHEDULE", "CANCEL_SCHEDULE"]),
+  scheduledAt: z.string().datetime().optional(),
 });
 
 export const collaborationGroupSchema = z.object({

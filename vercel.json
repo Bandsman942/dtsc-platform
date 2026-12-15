@@ -48,6 +48,10 @@
     {
       "path": "/api/internal/workflows/process?meetingMedia=1",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/internal/workflows/process?announcements=1",
+      "schedule": "* * * * *"
     }
   ],
   "git": {

@@ -34,6 +34,7 @@ type Announcement = {
   lastAction?: string | null;
   pinnedAt?: string | null;
   archivedAt?: string | null;
+  scheduledAt?: string | null;
   updatedAt?: string;
   version?: number;
   createdAt: string;
@@ -75,6 +76,7 @@ export function AnnouncementWall({
   showComposer = true,
   allowedScopes = [],
   serverFeed,
+  schedulingAvailable = false,
 }: {
   announcements: Announcement[];
   currentUserId: string;
@@ -83,6 +85,7 @@ export function AnnouncementWall({
   commentEditWindowMinutes: number;
   locale?: string | null;
   showComposer?: boolean;
+  schedulingAvailable?: boolean;
   allowedScopes?: readonly string[];
   serverFeed?: { query: string; view: "feed" | "mine" | "drafts" | "archives" | "saved"; hasMore: boolean; nextHref: string | null; firstHref: string | null };
   transferRecipients: Array<{ id: string; name: string; email: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null; departmentName?: string | null; positionTitle?: string | null }>;
@@ -127,6 +130,9 @@ export function AnnouncementWall({
   const publishRequestRef = useRef<{ payload: string; key: string } | null>(null);
   const [composerRevision, setComposerRevision] = useState(0);
   const [composerError, setComposerError] = useState("");
+  const [scheduleTarget, setScheduleTarget] = useState<Announcement | null>(null);
+  const [scheduleTime, setScheduleTime] = useState("");
+  const [scheduleSaving, setScheduleSaving] = useState(false);
   const [composerContent, setComposerContent] = useState({ text: "", html: "" });
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop" | null>(null);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
@@ -474,7 +480,7 @@ export function AnnouncementWall({
     }
   }
 
-  async function updateAnnouncementStatus(announcement: Announcement, action: "ARCHIVE" | "RESTORE" | "PIN" | "UNPIN" | "PUBLISH") {
+  async function updateAnnouncementStatus(announcement: Announcement, action: "ARCHIVE" | "RESTORE" | "PIN" | "UNPIN" | "PUBLISH" | "CANCEL_SCHEDULE") {
     const response = await fetch(`/api/announcements/${announcement.id}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -484,6 +490,24 @@ export function AnnouncementWall({
     if (response.ok) {
       router.refresh();
     }
+  }
+
+  async function submitSchedule(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!scheduleTarget || scheduleSaving) return;
+    const date = new Date(scheduleTime);
+    if (!Number.isFinite(date.getTime()) || date.getTime() - Date.now() < 60_000) { setFeedback(t("announcements.scheduleInvalid")); return; }
+    setScheduleSaving(true);
+    try {
+      const response = await fetch(`/api/announcements/${scheduleTarget.id}/status`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "SCHEDULE", scheduledAt: date.toISOString() }),
+      });
+      if (!response.ok) throw new Error("SCHEDULE_FAILED");
+      setFeedback(t("announcements.scheduleSaved"));
+      setScheduleTarget(null);
+      router.refresh();
+    } catch { setFeedback(t("announcements.interactionFailed")); }
+    finally { setScheduleSaving(false); }
   }
 
   async function transfer(event: React.FormEvent<HTMLFormElement>) {
@@ -697,8 +721,12 @@ export function AnnouncementWall({
                 />
               </div>
               {!isPublished && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-dtsc-border pt-3">
-                <span className="text-sm font-medium text-dtsc-muted">{t(announcement.status === "DRAFT" ? "announcements.views.drafts" : "announcements.views.archives")}</span>
-                {announcement.status === "DRAFT" && canPost && announcement.author.id === currentUserId && allowedScopes.includes(announcement.scope || "") && <Button type="button" onClick={() => void updateAnnouncementStatus(announcement, "PUBLISH")} className="ml-auto">{t("announcements.publish")}</Button>}
+                <span className="text-sm font-medium text-dtsc-muted">{t(announcement.status === "SCHEDULED" ? "announcements.scheduled" : announcement.status === "DRAFT" ? "announcements.views.drafts" : "announcements.views.archives")}{announcement.status === "SCHEDULED" && announcement.scheduledAt ? " · " + new Date(announcement.scheduledAt).toLocaleString(locale === "en" ? "en-US" : "fr-FR") : ""}</span>
+                {announcement.status === "DRAFT" && canPost && announcement.author.id === currentUserId && allowedScopes.includes(announcement.scope || "") && <div className="ml-auto flex flex-wrap gap-2">
+                  {schedulingAvailable && <Button type="button" variant="outline" onClick={() => { setScheduleTime(""); setScheduleTarget(announcement); }}>{t("announcements.scheduleAction")}</Button>}
+                  <Button type="button" onClick={() => void updateAnnouncementStatus(announcement, "PUBLISH")}>{t("announcements.publish")}</Button>
+                </div>}
+                {announcement.status === "SCHEDULED" && announcement.author.id === currentUserId && <Button type="button" variant="outline" onClick={() => void updateAnnouncementStatus(announcement, "CANCEL_SCHEDULE")}>{t("announcements.scheduleCancel")}</Button>}
               </div>}
               {isPublished && <div className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
                 <Button aria-label={t("announcements.like")} aria-pressed={selectedReaction === 1} disabled={pendingActions["reaction:" + announcement.id]} onClick={() => react(announcement, 1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
@@ -772,6 +800,13 @@ export function AnnouncementWall({
           </div>
         )}
       </section>
+      <Dialog open={Boolean(scheduleTarget)} title={t("announcements.scheduleAction")} onClose={() => { if (!scheduleSaving) setScheduleTarget(null); }}>
+        {scheduleTarget && <form onSubmit={submitSchedule} className="space-y-3">
+          <p className="text-sm text-dtsc-muted">{t("announcements.scheduleLocalZone")} · {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
+          <label className="grid gap-1 text-sm font-medium">{t("announcements.scheduleTime")}<Input type="datetime-local" required value={scheduleTime} onChange={(event) => setScheduleTime(event.target.value)} /></label>
+          <Button type="submit" disabled={scheduleSaving} aria-busy={scheduleSaving}>{t("announcements.scheduleAction")}</Button>
+        </form>}
+      </Dialog>
       <Dialog open={Boolean(editingAnnouncement)} title={t("announcements.editTitle")} onClose={closeAnnouncementEditor}>
         {editingAnnouncement && editingDraft && (
           <form onSubmit={updateAnnouncement} className="space-y-3">

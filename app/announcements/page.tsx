@@ -13,6 +13,7 @@ import { allowedAnnouncementScopes, announcementOwnWhere, announcementVisibility
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
+import { announcementSchedulingAvailable } from "@/lib/announcement-scheduling";
 
 export default async function AnnouncementsPage({ searchParams }: { searchParams?: Promise<{ comment?: string; q?: string; after?: string; view?: string }> }) {
   const user = await requireUser();
@@ -23,7 +24,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   const visibilityWhere = announcementVisibilityWhere(session);
   const query = (typeof params?.q === "string" ? params.q : "").trim().slice(0, 120);
   const view = params?.view === "drafts" || params?.view === "archives" || params?.view === "mine" || params?.view === "saved" ? params.view : "feed";
-  const viewWhere: Prisma.AnnouncementWhereInput = view === "drafts" ? { AND: [announcementOwnWhere(session), { status: "DRAFT" }] } : view === "archives" ? { AND: [announcementOwnWhere(session), { status: "ARCHIVED" }] } : view === "mine" ? { AND: [visibilityWhere, { authorId: user.id }] } : view === "saved" ? { AND: [visibilityWhere, { bookmarks: { some: { userId: user.id } } }] } : visibilityWhere;
+  const viewWhere: Prisma.AnnouncementWhereInput = view === "drafts" ? { AND: [announcementOwnWhere(session), { status: { in: ["DRAFT", "SCHEDULED"] } }] } : view === "archives" ? { AND: [announcementOwnWhere(session), { status: "ARCHIVED" }] } : view === "mine" ? { AND: [visibilityWhere, { authorId: user.id }] } : view === "saved" ? { AND: [visibilityWhere, { bookmarks: { some: { userId: user.id } } }] } : visibilityWhere;
   const announcementWhere: Prisma.AnnouncementWhereInput = {
     AND: [viewWhere, ...(query ? [{ OR: [
       { title: { contains: query, mode: "insensitive" as const } },
@@ -102,7 +103,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
       myReaction: announcement.reactions.find((reaction) => reaction.userId === user.id)?.value ?? 0,
       reactions: announcement.reactions.map(({ value }) => ({ value })),
       capabilities: {
-        edit: contextualModerator || (author && announcement.status === "DRAFT") || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000),
+        edit: announcement.status !== "SCHEDULED" && (contextualModerator || (author && announcement.status === "DRAFT") || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000)),
         moderate: contextualModerator || author,
       },
     };
@@ -128,6 +129,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
               <AnnouncementWall
                 announcements={JSON.parse(JSON.stringify(announcementsWithCapabilities))}
                 serverFeed={{ query, view, hasMore, nextHref: hasMore ? feedHref(announcements[announcements.length - 1]?.id) : null, firstHref: anchor ? feedHref() : null }}
+                schedulingAvailable={announcementSchedulingAvailable()}
                 allowedScopes={[...allowedAnnouncementScopes(session)]}
                 currentUserId={user.id}
                 role={user.role}

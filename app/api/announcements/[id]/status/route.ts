@@ -3,6 +3,7 @@ import { allowedAnnouncementScopes, canModerateAnnouncement } from "@/lib/announ
 import { getSession } from "@/lib/auth";
 import { enqueueAnnouncementPublication } from "@/lib/announcement-notifications";
 import { getAppSettings } from "@/lib/settings";
+import { announcementSchedulingAvailable } from "@/lib/announcement-scheduling";
 import { hasMeaningfulRichContent } from "@/lib/rich-content";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
@@ -26,13 +27,34 @@ export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
   const announcement = await prisma.announcement.findUnique({
     where: { id },
-    select: { id: true, authorId: true, organizationId: true, status: true, scope: true, moderationStatus: true, deletedAt: true, title: true, content: true, version: true, publishedAt: true },
+    select: { id: true, authorId: true, organizationId: true, status: true, scope: true, moderationStatus: true, deletedAt: true, title: true, content: true, version: true, publishedAt: true, scheduledAt: true, scheduleRequestedAt: true },
   });
   if (!announcement || !(await canModerateAnnouncement(session, announcement))) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
   const action = parsed.data.action;
+  if (action === "SCHEDULE" || action === "CANCEL_SCHEDULE") {
+    if (announcement.authorId !== session.userId || announcement.deletedAt || announcement.moderationStatus !== "DRAFT") return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    let scheduledAt: Date | null = null;
+    if (action === "SCHEDULE") {
+      if (!announcementSchedulingAvailable()) return NextResponse.json({ error: "SCHEDULING_NOT_AVAILABLE" }, { status: 409 });
+      const settings = await getAppSettings();
+      if (!settings.allowClientAnnouncements && !["ADMIN", "MANAGER", "SUPPORT"].includes(session.role) || !(allowedAnnouncementScopes(session) as readonly string[]).includes(announcement.scope)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+      if (announcement.scope === "DTSC_OFFICIAL" && !["ADMIN", "MANAGER", "SUPPORT"].includes(session.role)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+      if (announcement.status !== "DRAFT" || !parsed.data.scheduledAt || announcement.title.trim().length < 3 || !hasMeaningfulRichContent(announcement.content)) return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
+      scheduledAt = new Date(parsed.data.scheduledAt);
+      const delay = scheduledAt.getTime() - Date.now();
+      if (!Number.isFinite(delay) || delay < 60_000 || delay > 365 * 24 * 60 * 60 * 1000) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
+    } else if (announcement.status !== "SCHEDULED" || !announcement.scheduleRequestedAt) return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
+    const changed = await prisma.announcement.updateMany({
+      where: { id, authorId: session.userId, status: announcement.status, version: announcement.version, deletedAt: null },
+      data: { status: action === "SCHEDULE" ? "SCHEDULED" : "DRAFT", scheduledAt, scheduleRequestedAt: scheduledAt ? new Date() : null, version: { increment: 1 }, lastAction: action === "SCHEDULE" ? "Annonce programmée" : "Programmation annulée" },
+    });
+    if (!changed.count) return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
+    await writeAuditLog({ userId: session.userId, action: "announcement." + action.toLowerCase(), entity: "Announcement", entityId: id, request: req });
+    return NextResponse.json({ ok: true, announcement: await prisma.announcement.findUnique({ where: { id } }) });
+  }
   if (action === "PUBLISH") {
     const settings = await getAppSettings();
     if (announcement.authorId !== session.userId || !settings.allowClientAnnouncements && !["ADMIN", "MANAGER", "SUPPORT"].includes(session.role) ||
