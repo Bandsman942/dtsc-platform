@@ -1587,6 +1587,10 @@ try {
     assert.equal((await proof()).qualifiedLines,1);assert.equal((await proof()).qualifiedNet,null);
     const debitMatch=await match(debit,outbound,"10");
     const complete=await proof();assert.equal(complete.complete,true);assert.equal(complete.qualifiedNet,"50.000000");
+    const coverage=(await fundingAgreementSummary(t,a,user.id,ca.id)).verifiedCoverage;
+    assert.equal(coverage.status,"COMPARABLE");assert.equal(coverage.netVerified,"50.000000");
+    assert.equal(coverage.scope,"WHOLE_AGREEMENT_NO_TRANCHE_ALLOCATION");
+    assert.ok(fundingSummaryCsv(await fundingAgreementSummary(t,a,user.id,ca.id),"en").includes('"Verified net — whole agreement";"50.000000";"USD"'));
     const batch=await qualifyNgoConventionReconciliations(t,a,[ca.id,cb.id,ca.id]);
     assert.deepEqual(batch.get(ca.id),complete);assert.equal(batch.has(cb.id),false);
     assert.equal((await qualifyNgoConventionReconciliations(t,b,[ca.id])).size,0);
@@ -1607,6 +1611,7 @@ try {
     await t.enterpriseTreasuryTransaction.update({where:{id:inbound.id},data:{amount:"40"}});
     await t.enterpriseReconciliationMatch.update({where:{id:creditMatch.id},data:{matchedAmount:"40"}});
     assert.equal((await proof()).qualifiedNet,null);
+    assert.equal((await fundingAgreementSummary(t,a,user.id,ca.id)).verifiedCoverage.netVerified,null);
     const split=await movement("INBOUND","20");
     const splitMatch=await match(credit1,split,"20");
     assert.equal((await proof()).qualifiedNet,"50.000000");

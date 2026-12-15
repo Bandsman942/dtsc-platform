@@ -38,6 +38,15 @@ export async function bankCreditTotals(tx:Prisma.TransactionClient,organizationI
  return {linked:linkedAmount,matched:matched._sum.credit??new Prisma.Decimal(0),anomalyCount,overAttributed,comparable:!!contract.currency&&anomalyCount===0&&!overAttributed};
 }
 // Read-only consolidated position; independent dimensions, never add planned amounts to bank credits.
+export function verifiedFundingCoverage(envelope:Prisma.Decimal|null,scheduled:Prisma.Decimal,comparable:boolean,proof:Awaited<ReturnType<typeof qualifyNgoBankReconciliation>>){
+ const credits=new Prisma.Decimal(proof.qualifiedCredits),returns=new Prisma.Decimal(proof.qualifiedReturns);
+ const valid=comparable&&proof.complete&&proof.qualifiedNet!==null&&!!envelope&&envelope.gt(0)&&scheduled.gte(0)&&scheduled.lte(envelope)&&credits.gte(0)&&credits.lte(envelope)&&returns.gte(0)&&returns.lte(credits);
+ const net=valid?credits.minus(returns):null;
+ return {status:valid?"COMPARABLE" as const:"REVIEW_REQUIRED" as const,
+  netVerified:net?.toFixed(6)??null,contractNotCovered:net&&envelope?envelope.minus(net).toFixed(6):null,
+  scheduledNotCovered:net?Prisma.Decimal.max(scheduled.minus(net),0).toFixed(6):null,
+  scope:"WHOLE_AGREEMENT_NO_TRANCHE_ALLOCATION" as const};
+}
 export async function fundingAgreementSummary(tx:Prisma.TransactionClient,organizationId:string,userId:string,contractId:string){
  const {contract}=await access(tx,organizationId,userId,contractId,false);
  const [projects,budgets]=await Promise.all([
@@ -57,7 +66,7 @@ export async function fundingAgreementSummary(tx:Prisma.TransactionClient,organi
  // Detailed analytical metrics follow the finance manager boundary; existing
  // summary dimensions remain accessible with their existing read rights.
  const expenseMetrics=budgets.canManage?await expenseAttributionMetrics(tx,organizationId,contractId,contract.currency,budgetAllocated):null;
- return {expenseMetrics,reconciliationProof,currency:contract.currency,restrictionType:contract.ngoRestrictionType,contractualAmount:envelope?.toFixed(2)??null,
+ return {expenseMetrics,reconciliationProof,verifiedCoverage:verifiedFundingCoverage(envelope,scheduled,bank.comparable,reconciliationProof),currency:contract.currency,restrictionType:contract.ngoRestrictionType,contractualAmount:envelope?.toFixed(2)??null,
   scheduledAmount:scheduled.toFixed(2),unscheduledAmount:envelope?.minus(scheduled).toFixed(2)??null,
   projectAllocatedAmount:allocated.toFixed(2),projectUnallocatedAmount:envelope?.minus(allocated).toFixed(2)??null,
   budgetAllocatedAmount:budgetAllocated.toFixed(2),projectNotAssignedToLines:allocated.minus(budgetAllocated).toFixed(2),
@@ -93,6 +102,10 @@ export function fundingSummaryCsv(summary:Awaited<ReturnType<typeof fundingAgree
   [tr("Crédits avec preuve exacte","Credits with exact proof"),summary.reconciliationProof.qualifiedCredits,currency],
   [tr("Restitutions avec preuve exacte","Returns with exact proof"),summary.reconciliationProof.qualifiedReturns,currency],
   [tr("Net des preuves exactes (si exhaustif)","Net of exact proofs (if complete)"),summary.reconciliationProof.qualifiedNet??"",currency],
+  [tr("Net vérifié — convention entière","Verified net — whole agreement"),summary.verifiedCoverage.netVerified??"",currency],
+  [tr("Montant contractuel non couvert par le net vérifié","Contract amount not covered by verified net"),summary.verifiedCoverage.contractNotCovered??"",currency],
+  [tr("Planification non couverte par le net vérifié","Scheduled amount not covered by verified net"),summary.verifiedCoverage.scheduledNotCovered??"",currency],
+  [tr("Comparaison globale, aucune tranche déclarée payée.","Whole-agreement comparison, no tranche marked paid."),"",""],
   [tr("Les rapprochements simples, groupés et fractionnés exigent une couverture intégrale sans doublon. Aucun solde de fonds ni produit comptable.","Single, grouped and split matches require complete allocation without duplicates. No fund balance or accounting revenue."),"",""],
   [tr("Les dimensions ne s’additionnent pas. Aucun solde de fonds ni produit comptable.","Do not add dimensions. No fund balance or accounting revenue."),"",""]
  ];

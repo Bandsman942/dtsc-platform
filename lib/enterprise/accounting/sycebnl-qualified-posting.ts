@@ -88,9 +88,11 @@ export async function prepareSycebnlQualifiedDraft(tx: Prisma.TransactionClient,
       include: { lines: { include: { ledgerAccount: true } } },
     });
     const allowedCodes = receipt ? ["4081"] : Object.values(debtAccounts);
-    const debt = original?.lines.find(line => allowedCodes.includes(line.ledgerAccount.code)
-      && line.ledgerAccount.chartId === chart.id && line.credit.gt(0));
-    if (!debt || debt.businessPartyId !== input.businessPartyId || debt.transactionCurrencyCode !== input.currencyCode
+    const debts = original?.lines.filter(line => allowedCodes.includes(line.ledgerAccount.code)
+      && line.ledgerAccount.chartId === chart.id && line.credit.gt(0)) ?? [];
+    const debt = debts.length === 1 ? debts[0] : undefined;
+    if (!original || original.functionalCurrencyCode !== input.currencyCode || !original.totalDebit.eq(original.totalCredit)
+      || !debt || !debt.debit.eq(0) || !debt.credit.eq(input.amount) || debt.businessPartyId !== input.businessPartyId || debt.transactionCurrencyCode !== input.currencyCode
       || !debt.transactionAmount?.eq(input.amount)) {
       throw new EnterpriseAccountingError("SYCEBNL_QUALIFIED_ORIGINAL_MISMATCH", 409);
     }

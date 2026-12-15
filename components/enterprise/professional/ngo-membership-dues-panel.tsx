@@ -32,8 +32,11 @@ export function NgoMembershipDuesPanel({organizationId,affiliationId,locale}:{or
   const [year,month]=start.split("-").map(Number);
   if(!/^\d{4}-\d{2}$/.test(start)||year<1900||year>9999||month<1||month>12||!Number.isInteger(count)||count<1||count>12||!Number.isInteger(dueDay)||dueDay<1||dueDay>28){toastError(tr("Calendrier invalide.","Invalid schedule."));return;}
   const periods=Array.from({length:count},(_,i)=>{
-   const first=new Date(Date.UTC(year,month-1+i,1)),last=new Date(Date.UTC(year,month+i,0)),due=new Date(Date.UTC(year,month-1+i,dueDay));
-   return {periodStart:first.toISOString().slice(0,10),periodEnd:last.toISOString().slice(0,10),dueDate:due.toISOString().slice(0,10)};
+   const offset=month-1+i,y=year+Math.floor(offset/12),m=offset%12+1;
+   const leap=y%4===0&&(y%100!==0||y%400===0);
+   const days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31][m-1];
+   const prefix=String(y).padStart(4,"0")+"-"+String(m).padStart(2,"0")+"-";
+   return {periodStart:prefix+"01",periodEnd:prefix+String(days),dueDate:prefix+String(dueDay).padStart(2,"0")};
   });
   if(periods.some(p=>!/^\d{4}-\d{2}-\d{2}$/.test(p.periodEnd))||periods[0].periodStart<(result.extra.firstDate??"")){toastError(tr("Périodes hors limites de l’adhésion.","Periods outside membership bounds."));return;}
   const payload={action:"PLAN_MEMBERSHIP_DUE_SCHEDULE",affiliationId,currencyCode:String(form.get("currencyCode")||""),amount:String(form.get("amount")||"")};

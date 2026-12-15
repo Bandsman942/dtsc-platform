@@ -77,3 +77,6 @@ Completeness of the framework and baseline for included active targets is calcul
 
 ## L1 reviewer usability increment — 15 December 2026
 A completed JSON review packet can be structurally checked locally in the browser and exported as a non-activatable draft, bounded to 4 MiB. No new chart publication or tenant import. This partial improvement does not complete the import/export milestone, so L1 score remains unchanged. The historical 1.0.0 chart and qualified posting rules remain unchanged.
+
+## L1–L4 consolidation — 15 December 2026
+Preserve every reviewed account decision including class 9 evidence, not only counts. Strengthen linked-debt verification in the existing qualified posting path; no new automatic posting authorized. Add bilingual comparative working CSV with exact signed decimals and blank missing data, distinct from certified regulatory exports. Agreement coverage compares the verified net to the contractual envelope and planned total only when comparable; never marks a tranche paid. Correct the civil calendar computation that blocked QA #670 (run 49478930545), without changing the historical gate. No additional complete milestone claimed until remaining requirements are delivered. The previously documented 12.1% remains the provisional coding score.

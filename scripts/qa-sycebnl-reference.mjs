@@ -290,6 +290,10 @@ assert.equal(compareSycebnlPeriods(curr,prev).mappingChanges,0);
 const remapped=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a","USD","11.000000","0.000000","1.000000","10.000000")],choices:[choice("a","USD","571")]});
 assert.equal(compareSycebnlPeriods(remapped,prev).continuityIssues,1);
 assert.equal(compareSycebnlPeriods(remapped,prev).mappingChanges,1);
+const {sycebnlAssociationDossierCsv}=load("@/lib/enterprise/accounting/sycebnl-association-dossier-csv");
+const workingCsv=sycebnlAssociationDossierCsv({reference:"TEST",dossierFingerprint:"fixture",current:{dateFrom:"2026-01-01",dateTo:"2026-12-31",checks:{independentReview:false}},previous:null,comparison:null,preparationComplete:false,publicationBlockers:["TEST_BLOCKED"],statements:[{currency:"CDF",balance:[{code:"AB",fr:"=FORMULA",en:"=FORMULA",current:"-15.000001",previous:null}],result:[],cash:[]}]},"en");
+assert.ok(workingCsv.includes('"AB";"\'=FORMULA";"-15.000001";""'));
+assert.ok(workingCsv.includes("non-statutory working document"));
 console.log("SYCEBNL comparative dossier continuity: OK");
 
 const {prepareSycebnlTemplateReview,buildReviewedSycebnlDraft,getSycebnlPublishedEventCoverage}=load("@/lib/enterprise/accounting/sycebnl-template-review");
@@ -361,6 +365,9 @@ assert.equal(built.review.independentReviewVerified,false);assert.equal(built.re
 assert.equal(isAccountingTemplateAllowedForSector("NGO_ASBL",built.template),false);
 assert.deepEqual(buildReviewedSycebnlDraft(completeReview),built);
 assert.equal(built.review.eventReview.length,POSTING_EVENTS.length);
+assert.equal(built.review.accountReview.length,1133);
+assert.equal(built.review.accountReview.find(row=>row.code==="914").decision,"SEPARATE_REGISTER");
+assert.equal(built.review.accountReview.find(row=>row.code==="914").reviewEvidence,"Synthetic fixture classification");
 assert.ok(built.review.eventReview.every(row=>!row.runtimeQualificationVerified));
 assert.deepEqual(built.review.semanticReview.map(row=>row.key),completeReview.mappings.map(row=>row.key));
 assert.equal(built.review.statementCoverage.regulatoryCompletenessVerified,false);
