@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
@@ -94,6 +95,8 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
       await page.reload();
       await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+scheme+"\\b"));
       await expect(page.locator("[data-profile-identity]")).toBeVisible();
+      const audit=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]).analyze();
+      expect(audit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,failureSummary:n.failureSummary}))})), "Profile WCAG "+scheme).toEqual([]);
       await page.screenshot({path:testInfo.outputPath("profile-"+scheme+"-390.png")});
     }
     await page.setViewportSize({width:1440,height:1000});
@@ -118,8 +121,27 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     expect((await owner.request.post(base+"/api/account/profile",{headers,multipart:{cover:{name:"fake.png",mimeType:"image/png",buffer:Buffer.from("not an image")}}})).status()).toBe(400);
     expect((await outsider.request.get(base+"/api/users/"+fixture.id+"/avatar?kind=cover")).status()).toBe(404);
     expect((await outsider.request.get(base+"/api/users/"+fixture.id+"/avatar?kind=shared-avatar")).status()).toBe(404);
-    expect((await owner.request.get(base+"/api/users/"+fixture.id+"/avatar?kind=unknown")).status()).toBe(404);
+    for(const suffix of ["?kind=unknown","?kind=cover","?kind=shared-avatar",""]){
+      const denied=await outsider.request.get(base+"/api/users/"+fixture.id+"/avatar"+suffix);
+      expect(denied.status()).toBe(404);
+      expect(denied.headers()["cache-control"]).toContain("no-store");
+      expect(denied.headers()["vary"].toLowerCase()).toContain("cookie");
+      expect(denied.headers()["x-content-type-options"]).toBe("nosniff");
+    }
     expect((await owner.request.post(base+"/api/account/profile",{headers:{origin:"https://foreign.invalid"},multipart:{cover:{name:"qa.png",mimeType:"image/png",buffer:png}}})).status()).toBe(403);
+    // Isolated CI does not use a production storage credential. A valid image
+    // must fail closed without replacing existing media or recording success.
+    if(process.env.SUPABASE_STORAGE_URL || process.env.SUPABASE_STORAGE_SERVICE_ROLE_KEY) throw Error("Profile failure-path acceptance requires unconfigured storage");
+    const mediaSelect={avatarUrl:true,avatarStoragePath:true,profileCoverStoragePath:true};
+    const beforeMedia=await db.user.findUniqueOrThrow({where:{id:fixture.id},select:mediaSelect});
+    const auditWhere={userId:fixture.id,action:{in:["ACCOUNT_AVATAR_UPDATED","ACCOUNT_COVER_UPDATED"]}};
+    const beforeAudit=await db.auditLog.count({where:auditWhere});
+    for(const [endpoint,field] of [["avatar","avatar"],["profile","cover"]]){
+      const result=await owner.request.post(base+"/api/account/"+endpoint,{headers,multipart:{[field]:{name:"qa.png",mimeType:"image/png",buffer:png}}});
+      expect(result.status()).toBe(503);
+    }
+    expect(await db.user.findUniqueOrThrow({where:{id:fixture.id},select:mediaSelect})).toEqual(beforeMedia);
+    expect(await db.auditLog.count({where:auditWhere})).toBe(beforeAudit);
     const patch={name:fixture.name,bio:"QA profile biography "+synthetic,phone:"QA private "+synthetic,companyName:fixture.companyName||"",jobTitle:fixture.jobTitle||"",location:fixture.location||"",website:"",publicProfileConsent:false,profileSharedFields:[]};
     expect((await owner.request.patch(base+"/api/account/profile",{headers:{origin:"https://foreign.invalid"},data:patch})).status()).toBe(403);
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileSharedFields:["phone"]}})).status()).toBe(400);
