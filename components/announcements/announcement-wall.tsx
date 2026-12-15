@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
@@ -68,6 +69,7 @@ export function AnnouncementWall({
   locale = "fr",
   showComposer = true,
   allowedScopes = [],
+  serverFeed,
 }: {
   announcements: Announcement[];
   currentUserId: string;
@@ -77,6 +79,7 @@ export function AnnouncementWall({
   locale?: string | null;
   showComposer?: boolean;
   allowedScopes?: readonly string[];
+  serverFeed?: { query: string; hasMore: boolean; nextHref: string | null; firstHref: string | null };
   transferRecipients: Array<{ id: string; name: string; email: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null; departmentName?: string | null; positionTitle?: string | null }>;
 }) {
   const router = useRouter();
@@ -109,6 +112,8 @@ export function AnnouncementWall({
   const [olderCommentsByAnnouncement, setOlderCommentsByAnnouncement] = useState<Record<string, AnnouncementCommentItem[]>>({});
   const [commentHasMoreByAnnouncement, setCommentHasMoreByAnnouncement] = useState<Record<string, boolean>>({});
   const [loadingOlderCommentsId, setLoadingOlderCommentsId] = useState<string | null>(null);
+  const [loadedComments, setLoadedComments] = useState<Record<string, boolean>>({});
+  const [commentCursor, setCommentCursor] = useState<Record<string, string | null>>({});
   const announcementSearchRef = useRef<HTMLDivElement | null>(null);
   useToastMessage(feedback);
   const canPost = allowedScopes.length > 0 && canPublish(role, allowClientAnnouncements);
@@ -146,24 +151,36 @@ export function AnnouncementWall({
     return [...byId.values()].sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime());
   }
 
-  async function loadOlderComments(announcement: Announcement) {
+  async function loadOlderComments(announcement: Announcement, first = false) {
+    if (loadingOlderCommentsId) return;
     const currentComments = commentsForAnnouncement(announcement);
-    const oldest = currentComments[0]?.createdAt;
-    if (!oldest || loadingOlderCommentsId) return;
+    const oldest = currentComments[0];
+    const cursor = first ? null : commentCursor[announcement.id] ?? (oldest ? oldest.createdAt + "|" + oldest.id : null);
+    if (!first && !cursor) return;
     setLoadingOlderCommentsId(announcement.id);
-    const query = new URLSearchParams({ limit: "50", cursor: oldest });
-    const response = await fetch(`/api/announcements/${announcement.id}/comments?${query.toString()}`);
-    const body = await response.json().catch(() => null) as { comments?: AnnouncementCommentItem[]; hasMore?: boolean } | null;
-    if (response.ok && body) {
+    try {
+      const query = new URLSearchParams({ limit: "20" });
+      if (cursor) query.set("cursor", cursor);
+      const response = await fetch(`/api/announcements/${announcement.id}/comments?${query.toString()}`, { cache: "no-store" });
+      const body = await response.json().catch(() => null) as { comments?: AnnouncementCommentItem[]; hasMore?: boolean; nextCursor?: string | null } | null;
+      if (!response.ok || !body) throw new Error("COMMENTS_LOAD_FAILED");
       setOlderCommentsByAnnouncement((current) => ({
-        ...current,
-        [announcement.id]: [...(body.comments || []), ...(current[announcement.id] || [])],
+        ...current, [announcement.id]: first ? (body.comments || []) : [...(body.comments || []), ...(current[announcement.id] || [])],
       }));
+      setLoadedComments((current) => ({ ...current, [announcement.id]: true }));
       setCommentHasMoreByAnnouncement((current) => ({ ...current, [announcement.id]: Boolean(body.hasMore) }));
-    } else {
-      setFeedback("Impossible de charger les commentaires plus anciens.");
+      setCommentCursor((current) => ({ ...current, [announcement.id]: body.nextCursor ?? null }));
+    } catch {
+      setFeedback(t("announcements.commentsLoadFailed"));
+    } finally {
+      setLoadingOlderCommentsId(null);
     }
-    setLoadingOlderCommentsId(null);
+  }
+
+  function toggleComments(announcement: Announcement) {
+    const open = openCommentIds.includes(announcement.id);
+    setOpenCommentIds((current) => open ? current.filter((id) => id !== announcement.id) : [...current, announcement.id]);
+    if (!open && serverFeed && !loadedComments[announcement.id]) void loadOlderComments(announcement, true);
   }
 
   async function reactToComment(commentId: string, reactionType = "LIKE") {
@@ -250,6 +267,10 @@ export function AnnouncementWall({
     if (response.ok) {
       form.reset();
       setReplyingTo(null);
+      if (serverFeed) {
+        const target = announcements.find((item) => item.id === announcementId);
+        if (target) await loadOlderComments(target, true);
+      }
       router.refresh();
     } else {
       setFeedback("Impossible de publier ce commentaire.");
@@ -408,6 +429,7 @@ export function AnnouncementWall({
 
   function filterByHashtag(hashtag: string) {
     const normalized = hashtag.startsWith("#") ? hashtag : `#${hashtag}`;
+    if (serverFeed || !showComposer) { router.push("/announcements?q=" + encodeURIComponent(normalized)); return; }
     announcementList.setQuery(normalized);
     announcementList.setPage(1);
     announcementSearchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -516,7 +538,10 @@ export function AnnouncementWall({
       </Dialog>}
 
       <section className="min-w-0 space-y-5">
-        {showComposer && announcements.length > 0 && (
+        {serverFeed ? <form action="/announcements" method="get" className="flex min-w-0 gap-2" role="search">
+          <Input key={serverFeed.query} name="q" defaultValue={serverFeed.query} maxLength={120} aria-label={t("announcements.searchPlaceholder")} placeholder={t("announcements.searchPlaceholder")} className="min-w-0 flex-1" />
+          <Button type="submit" variant="outline">{t("announcements.searchAction")}</Button>
+        </form> : showComposer && announcements.length > 0 && (
           <div ref={announcementSearchRef}>
             <ListControls
               query={announcementList.query}
@@ -530,7 +555,7 @@ export function AnnouncementWall({
             />
           </div>
         )}
-        {announcementList.paginatedItems.map((announcement) => {
+        {(serverFeed ? announcements : announcementList.paginatedItems).map((announcement) => {
           const likes = announcement.reactions.filter((reaction) => reaction.value === 1).length;
           const dislikes = announcement.reactions.filter((reaction) => reaction.value === -1).length;
           const visibleComments = commentsForAnnouncement(announcement);
@@ -585,13 +610,9 @@ export function AnnouncementWall({
                 </Button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setOpenCommentIds((current) =>
-                      current.includes(announcement.id)
-                        ? current.filter((id) => id !== announcement.id)
-                        : [...current, announcement.id]
-                    )
-                  }
+                  onClick={() => toggleComments(announcement)}
+                   aria-expanded={openCommentIds.includes(announcement.id)}
+                   data-announcement-comments-toggle
                   className="inline-flex items-center gap-2 rounded-xl bg-dtsc-soft px-3 py-2 text-sm font-bold text-dtsc-blue transition hover:bg-cyan-100"
                 >
                   <MessageCircle className="h-4 w-4 text-teal-500" />
@@ -600,7 +621,8 @@ export function AnnouncementWall({
               </div>
               {openCommentIds.includes(announcement.id) && (
                 <div className="mt-4">
-                  {hasOlderComments && (
+                  {serverFeed && !loadedComments[announcement.id] && <Button type="button" variant="ghost" disabled={loadingOlderCommentsId === announcement.id} onClick={() => void loadOlderComments(announcement, true)}>{loadingOlderCommentsId === announcement.id ? t("announcements.loadingComments") : t("announcements.loadComments")}</Button>}
+                   {hasOlderComments && (!serverFeed || loadedComments[announcement.id]) && (
                     <Button
                       type="button"
                       variant="outline"
@@ -637,7 +659,11 @@ export function AnnouncementWall({
             </article>
           );
         })}
-        {!announcementList.filteredCount && (
+        {serverFeed && (serverFeed.firstHref || serverFeed.nextHref) && <nav className="flex flex-wrap justify-between gap-2" aria-label={t("announcements.pagination")}>
+          {serverFeed.firstHref && <Button asChild variant="outline"><Link href={serverFeed.firstHref}>{t("announcements.firstPage")}</Link></Button>}
+          {serverFeed.nextHref && <Button asChild variant="outline" className="ml-auto"><Link href={serverFeed.nextHref}>{t("announcements.nextPage")}</Link></Button>}
+        </nav>}
+        {!(serverFeed ? announcements.length : announcementList.filteredCount) && (
           <div className="dtsc-card p-8 text-center text-dtsc-muted">
             {announcements.length ? t("announcements.noSearchResults") : t("announcements.empty")}
           </div>

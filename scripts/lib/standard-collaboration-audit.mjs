@@ -110,7 +110,7 @@ const scopes = {
     const page = read("app/announcements/page.tsx");
     expect(errors, create.includes("publicationMode") && create.includes("SCHEDULING_NOT_AVAILABLE"), "Brouillon/programmation honnête absents");
     expect(errors, create.includes("resolveAnnouncementScope") && access.includes("announcementVisibilityWhere"), "Audience serveur absente");
-    expect(errors, page.includes("take: 50") && page.includes("_count"), "Fil d’annonces non borné");
+    expect(errors, page.includes("take: pageSize + 1") && page.includes("const pageSize = 10") && page.includes("cursor: { id: anchor.id }") && page.includes("_count") && !page.includes("comments: {"), "Fil d’annonces non borné");
     return errors;
   },
   moderation: () => {

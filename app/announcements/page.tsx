@@ -1,11 +1,11 @@
 import type { Prisma } from "@prisma/client";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { BookOpen } from "lucide-react";
 import { AnnouncementMediaEnhancer } from "@/components/announcements/announcement-media-enhancer";
 import { AnnouncementWall } from "@/components/announcements/announcement-wall";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
-import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { getSession, requireUser } from "@/lib/auth";
 import { translate } from "@/lib/i18n";
@@ -14,12 +14,28 @@ import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
 
-export default async function AnnouncementsPage({ searchParams }: { searchParams?: Promise<{ comment?: string }> }) {
+export default async function AnnouncementsPage({ searchParams }: { searchParams?: Promise<{ comment?: string; q?: string; after?: string }> }) {
   const user = await requireUser();
   const session = await getSession();
   const activeOrganizationId = getActiveOrganizationId(session);
   const params = await searchParams;
-  const announcementWhere: Prisma.AnnouncementWhereInput = session ? announcementVisibilityWhere(session) : { id: { in: [] } };
+  if (!session) return null;
+  const visibilityWhere = announcementVisibilityWhere(session);
+  const query = (typeof params?.q === "string" ? params.q : "").trim().slice(0, 120);
+  const announcementWhere: Prisma.AnnouncementWhereInput = {
+    AND: [visibilityWhere, ...(query ? [{ OR: [
+      { title: { contains: query, mode: "insensitive" as const } },
+      { content: { contains: query, mode: "insensitive" as const } },
+      { author: { name: { contains: query, mode: "insensitive" as const } } },
+    ] }] : [])],
+  };
+  if (typeof params?.comment === "string" && params.comment) {
+    const target = await prisma.announcementComment.findFirst({ where: { id: params.comment, announcement: visibilityWhere }, select: { announcementId: true } });
+    if (target) redirect(`/announcements/${encodeURIComponent(target.announcementId)}?commentId=${encodeURIComponent(params.comment)}`);
+  }
+  const cursor = typeof params?.after === "string" && params.after.length <= 120 ? params.after : undefined;
+  const anchor = cursor ? await prisma.announcement.findFirst({ where: { AND: [announcementWhere, { id: cursor }] }, select: { id: true } }) : null;
+  const pageSize = 10;
   const transferRecipientWhere: Prisma.UserWhereInput = activeOrganizationId
     ? {
         status: "ACTIVE" as const,
@@ -29,28 +45,20 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
       }
     : { status: "ACTIVE" as const, id: user.id };
   const t = (key: string) => translate(user.locale, key);
-  const [settings, announcements, users] = await Promise.all([
+  const [settings, records, users] = await Promise.all([
     getAppSettings(),
     prisma.announcement.findMany({
       where: announcementWhere,
-      orderBy: [{ pinnedAt: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ pinnedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }],
+      ...(anchor ? { cursor: { id: anchor.id }, skip: 1 } : {}),
       include: {
         author: { select: { id: true, name: true, role: true, avatarUrl: true, jobTitle: true } },
-        comments: {
-          orderBy: { createdAt: "desc" },
-          take: 50,
-          include: {
-            user: { select: { id: true, name: true, role: true, avatarUrl: true } },
-            reactions: { select: { id: true, userId: true, reactionType: true } },
-            mentions: { select: { mentionedUserId: true } },
-          },
-        },
         _count: { select: { comments: true } },
         reactions: { select: { value: true } },
         shares: { select: { id: true } },
         reports: { select: { id: true, status: true } },
       },
-      take: 50,
+      take: pageSize + 1,
     }),
     prisma.user.findMany({
       where: transferRecipientWhere,
@@ -67,15 +75,15 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
       take: 300,
     }),
   ]);
-  for (const announcement of announcements) announcement.comments.reverse();
-  if (params?.comment && !announcements.some((announcement) => announcement.comments.some((comment) => comment.id === params.comment))) {
-    const targetedComment = await prisma.announcementComment.findFirst({
-      where: { id: params.comment, announcement: announcementWhere },
-      include: { user: { select: { id: true, name: true, role: true, avatarUrl: true } }, reactions: { select: { id: true, userId: true, reactionType: true } }, mentions: { select: { mentionedUserId: true } } },
-    });
-    const targetAnnouncement = announcements.find((announcement) => announcement.id === targetedComment?.announcementId);
-    if (targetedComment && targetAnnouncement) targetAnnouncement.comments.push(targetedComment);
-  }
+  const announcements = records.slice(0, pageSize).map((record) => ({ ...record, comments: [] }));
+  const hasMore = records.length > pageSize;
+  const feedHref = (after?: string) => {
+    const search = new URLSearchParams();
+    if (query) search.set("q", query);
+    if (after) search.set("after", after);
+    const suffix = search.toString();
+    return suffix ? `/announcements?${suffix}` : "/announcements";
+  };
   const internalModerator = session?.activeContext === "DTSC_INTERNAL" && ["ADMIN", "SUPPORT"].includes(user.role);
   const organizationModerator = ["OWNER", "ADMIN"].includes(session?.activeOrganizationRole || "");
   const announcementsWithCapabilities = announcements.map((announcement) => {
@@ -92,17 +100,12 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     };
   });
 
-  const commentCount = announcements.reduce((total, announcement) => total + announcement._count.comments, 0);
-  const reactionCount = announcements.reduce((total, announcement) => total + announcement.reactions.length, 0);
-  const pinnedCount = announcements.filter((announcement) => announcement.pinnedAt).length;
-
   return (
     <AppShell user={user}>
       <ModuleWorkspace>
         <ModuleHeader
           eyebrow={t("announcements.feedEyebrow")}
           title={t("announcements.pageTitle")}
-          count={`${announcements.length}`}
           description={t("announcements.pageDescription")}
           secondaryActions={
             <Button asChild variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
@@ -110,19 +113,14 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
             </Button>
           }
         />
-        <ModuleMetrics label="Indicateurs des annonces">
-          <ModuleMetric label="Annonces visibles" value={announcements.length} hint="Dans votre périmètre" />
-          <ModuleMetric label="Commentaires" value={commentCount} hint="Interactions du fil" />
-          <ModuleMetric label="Réactions" value={reactionCount} hint="Avis enregistrés" />
-          <ModuleMetric label="Épinglées" value={pinnedCount} hint="Prioritaires" />
-        </ModuleMetrics>
         <ModuleContent>
           <ModuleSection presentation="inline" className="border-0 bg-transparent p-0 sm:p-0" title="Fil d’actualité" description="Les commentaires restent repliables et chaque image publiée peut être ouverte en plein écran sans recadrage.">
             <div data-announcement-media-root className="min-w-0">
               <AnnouncementMediaEnhancer />
               <AnnouncementWall
                 announcements={JSON.parse(JSON.stringify(announcementsWithCapabilities))}
-                allowedScopes={session ? [...allowedAnnouncementScopes(session)] : []}
+                serverFeed={{ query, hasMore, nextHref: hasMore ? feedHref(announcements[announcements.length - 1]?.id) : null, firstHref: anchor ? feedHref() : null }}
+                allowedScopes={[...allowedAnnouncementScopes(session)]}
                 currentUserId={user.id}
                 role={user.role}
                 locale={user.locale}

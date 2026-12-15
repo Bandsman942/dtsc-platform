@@ -193,6 +193,13 @@
     "privacyDescription": "The calendar uses the company's active members. Private events, participants and availabilities never leave the enterprise context."
   },
   "announcements": {
+    "searchAction": "Search",
+    "pagination": "Feed pages",
+    "firstPage": "Back to start",
+    "nextPage": "See more",
+    "loadingComments": "Loading…",
+    "loadComments": "Load comments",
+    "commentsLoadFailed": "Could not load comments. Try again.",
     "audienceLabel": "Audience",
     "audience": {"DTSC_OFFICIAL":"Official DTSC","COMMUNITY":"Community","ORGANIZATION_ONLY":"Active organization"},
     "resumeComposer": "Continue writing",
