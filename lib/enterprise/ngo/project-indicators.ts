@@ -107,8 +107,17 @@ function requireActual(actuals:Map<string,number>,id:string){
  if(actual===undefined)throw new EnterpriseDomainError("NGO_INDICATOR_NOT_FOUND",409);
  return actual;
 }
-export type NgoTargetProgressRow={reference:string;projectReference:string;metric:string;periodStart:string;periodEnd:string;target:number;actual:number;progressPercent:number;baseline:NgoIndicatorBaseline|null};
+export type NgoTargetProgressRow={reference:string;projectReference:string;metric:string;periodStart:string;periodEnd:string;target:number;actual:number;progressPercent:number;baseline:NgoIndicatorBaseline|null;frameworkComplete:boolean};
 export type NgoTargetProgressSummary={status:"READY";rows:NgoTargetProgressRow[]}|{status:"LIMIT_EXCEEDED";rows:[]};
+// Counts only the fully included active targets. No narrative or identifying
+// beneficiary data is returned; missing baselines are never treated as zero.
+export function getNgoTargetQuality(summary:NgoTargetProgressSummary){
+ if(summary.status!=="READY")return null;
+ const rows=summary.rows;
+ return {total:rows.length,frameworkComplete:rows.filter(row=>row.frameworkComplete).length,baselineAvailable:rows.filter(row=>row.baseline!==null).length,
+  readyForReview:rows.filter(row=>row.frameworkComplete&&row.baseline!==null).length,
+  missingFramework:rows.filter(row=>!row.frameworkComplete).length,missingBaseline:rows.filter(row=>row.baseline===null).length};
+}
 const targetSummaryLimit=200;
 async function targetProgressSummary(tx:Prisma.TransactionClient,organizationId:string,scope:OutputScope,period:SummaryPeriod):Promise<NgoTargetProgressSummary>{
  const projectFilter=scope.projectId!==undefined?{projectId:scope.projectId}:{project:{organizationId,programId:scope.programId,projectType:{in:[...NONPROFIT_PROJECT_TYPES]}}};
@@ -123,7 +132,7 @@ async function targetProgressSummary(tx:Prisma.TransactionClient,organizationId:
  const actuals=await indicatorActuals(tx,organizationId,rows.map(row=>row.id));
  return {status:"READY",rows:rows.map(row=>{
   const actual=requireActual(actuals,row.id);
-  return {reference:row.reference,projectReference:row.project.reference,metric:row.metric,periodStart:formatEnterpriseBusinessDate(row.periodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.periodEnd,"UTC"),target:row.target,actual,progressPercent:Math.round(actual/row.target*10000)/100,baseline:baselineProjection(row)};
+  return {reference:row.reference,projectReference:row.project.reference,metric:row.metric,periodStart:formatEnterpriseBusinessDate(row.periodStart,"UTC"),periodEnd:formatEnterpriseBusinessDate(row.periodEnd,"UTC"),target:row.target,actual,progressPercent:Math.round(actual/row.target*10000)/100,baseline:baselineProjection(row),frameworkComplete:!!(row.outputStatement?.trim()&&row.expectedOutcome?.trim()&&row.assumptions?.trim())};
  })};
 }
 // Scope-wide, non-nominative counts; deduplicate profiles across projects in SQL.
@@ -204,8 +213,17 @@ export function projectOutputCsv(summary:Awaited<ReturnType<typeof getProjectOut
   if(summary.targetProgress.status==="LIMIT_EXCEEDED")rows.push([tr("Plus de 200 objectifs : réduisez la période","More than 200 targets: narrow the period")]);
   else{
     const safeText=(value:string)=>/^[\s]*[=+\-@]|^[\t\r\n]/.test(value)?"'"+value:value;
-    rows.push([tr("Projet","Project"),tr("Référence","Reference"),tr("Indicateur","Indicator"),tr("Début","Start"),tr("Fin","End"),tr("Cible","Target"),tr("Réalisé","Actual"),tr("Progression (%)","Progress (%)"),tr("Référence initiale : début","Baseline start"),tr("Référence initiale : fin","Baseline end"),tr("Valeur initiale figée","Captured baseline"),tr("Capture UTC","Capture UTC")]);
-    for(const row of summary.targetProgress.rows)rows.push([safeText(row.projectReference),safeText(row.reference),row.metric==="VERIFIED_INTERVENTIONS"?tr("Interventions vérifiées","Verified interventions"):tr("Dossiers distincts accompagnés","Distinct served records"),row.periodStart,row.periodEnd,row.target,row.actual,row.progressPercent,row.baseline?.periodStart??"",row.baseline?.periodEnd??"",row.baseline?.value??"",row.baseline?.capturedAt??""]);
+    const quality=getNgoTargetQuality(summary.targetProgress);
+    if(quality)rows.push(
+      [tr("Objectifs actifs dans le périmètre","Active targets in scope"),quality.total],
+      [tr("Cadre de résultats renseigné","Results framework complete"),quality.frameworkComplete],
+      [tr("Référence initiale disponible","Baseline available"),quality.baselineAvailable],
+      [tr("Cadre et référence disponibles pour revue","Framework and baseline available for review"),quality.readyForReview],
+      [tr("Cadre manquant","Missing framework"),quality.missingFramework],
+      [tr("Référence initiale manquante","Missing baseline"),quality.missingBaseline],
+      [tr("Contrôle de complétude documentaire, pas une validation d’impact.","Documentary completeness check, not impact validation.")]);
+    rows.push([tr("Projet","Project"),tr("Référence","Reference"),tr("Indicateur","Indicator"),tr("Début","Start"),tr("Fin","End"),tr("Cible","Target"),tr("Réalisé","Actual"),tr("Progression (%)","Progress (%)"),tr("Référence initiale : début","Baseline start"),tr("Référence initiale : fin","Baseline end"),tr("Valeur initiale figée","Captured baseline"),tr("Capture UTC","Capture UTC"),tr("Cadre renseigné","Framework complete")]);
+    for(const row of summary.targetProgress.rows)rows.push([safeText(row.projectReference),safeText(row.reference),row.metric==="VERIFIED_INTERVENTIONS"?tr("Interventions vérifiées","Verified interventions"):tr("Dossiers distincts accompagnés","Distinct served records"),row.periodStart,row.periodEnd,row.target,row.actual,row.progressPercent,row.baseline?.periodStart??"",row.baseline?.periodEnd??"",row.baseline?.value??"",row.baseline?.capturedAt??"",row.frameworkComplete?tr("Oui","Yes"):tr("Non","No")]);
     rows.push([tr("Référence initiale capturée sur une période antérieure avec les données vérifiées à la capture. Ne pas additionner à la cible ni au réalisé; les durées peuvent différer. Aucune mesure causale.","Baseline captured from verified data in a prior period at capture time. Do not add to target or actual; period lengths can differ. No causal measurement.")]);
   }
   rows.push([tr("Exécution budgétaire — toutes périodes, par version, sans cumul des scénarios","Budget execution — all periods, per version, no scenario totals")]);
@@ -221,8 +239,8 @@ export function projectOutputCsv(summary:Awaited<ReturnType<typeof getProjectOut
   else if(summary.fundingPortfolio.status==="LIMIT_EXCEEDED")rows.push([tr("Plus de 200 conventions, résultat non disponible","More than 200 agreements, result unavailable")]);
   else{
     const safeText=(value:string)=>/^[\s]*[=+\-@]|^[\t\r\n]/.test(value)?"'"+value:value;
-    rows.push(["reference","title","status","archived","restriction","currency","projects","anomaly_projects","project_allocations","budget_allocations","not_allocated_to_lines","attributions_count","attributions_anomalies","consistent_attributions","remaining_budget_allocation","whole_agreement_linked_credits","whole_agreement_matched_credits","whole_agreement_returns","whole_agreement_documentary_net","bank_anomalies","bank_over_ceiling"]);
-    for(const row of summary.fundingPortfolio.rows)rows.push([safeText(row.reference),safeText(row.title),safeText(row.status),row.archived?"1":"0",safeText(row.restriction??""),safeText(row.currency??""),row.projects,row.anomalyProjects,row.allocated??"",row.budgetAllocated??"",row.notAllocatedToLines??"",row.expenseAttribution?.count??"",row.expenseAttribution?.anomalyCount??"",row.expenseAttribution?.consistent??"",row.expenseAttribution?.remainingBudgetAllocation??"",row.bankEvidence?.linked??"",row.bankEvidence?.matched??"",row.bankEvidence?.returned??"",row.bankEvidence?.net??"",row.bankEvidence?.anomalies??"",row.bankEvidence?String(row.bankEvidence.overCeiling):""]);
+    rows.push(["reference","title","status","archived","restriction","currency","projects","anomaly_projects","project_allocations","budget_allocations","not_allocated_to_lines","attributions_count","attributions_anomalies","consistent_attributions","remaining_budget_allocation","whole_agreement_linked_credits","whole_agreement_matched_credits","whole_agreement_returns","whole_agreement_documentary_net","bank_anomalies","bank_over_ceiling","canonical_verified_credits","canonical_verified_returns","canonical_verified_net","canonical_verified_lines","canonical_unverified_lines"]);
+    for(const row of summary.fundingPortfolio.rows)rows.push([safeText(row.reference),safeText(row.title),safeText(row.status),row.archived?"1":"0",safeText(row.restriction??""),safeText(row.currency??""),row.projects,row.anomalyProjects,row.allocated??"",row.budgetAllocated??"",row.notAllocatedToLines??"",row.expenseAttribution?.count??"",row.expenseAttribution?.anomalyCount??"",row.expenseAttribution?.consistent??"",row.expenseAttribution?.remainingBudgetAllocation??"",row.bankEvidence?.linked??"",row.bankEvidence?.matched??"",row.bankEvidence?.returned??"",row.bankEvidence?.net??"",row.bankEvidence?.anomalies??"",row.bankEvidence?String(row.bankEvidence.overCeiling):"",row.canonicalBankProof?.qualifiedCredits??"",row.canonicalBankProof?.qualifiedReturns??"",row.canonicalBankProof?.qualifiedNet??"",row.canonicalBankProof?.qualifiedLines??"",row.canonicalBankProof?.unqualifiedLines??""]);
   }
   return "\uFEFF"+rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(";")).join("\r\n")+"\r\n";
 }

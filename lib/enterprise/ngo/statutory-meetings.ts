@@ -12,8 +12,17 @@ export const statutoryVoteSchema=z.object({action:z.literal("SET_STATUTORY_VOTE"
  evidenceReference:z.string().trim().min(3).max(160),reason:z.string().trim().min(3).max(500)
 }).strict().refine(v=>v.present+v.represented<=v.eligible&&v.requiredQuorum<=v.eligible&&v.requiredYes<=v.eligible&&v.yesVotes+v.noVotes+v.abstentions+v.invalidVotes<=v.present+v.represented,{message:"NGO_STATUTORY_VOTE_INVALID"});
 const voteFields={id:true,revision:true,registrationRevision:true,decisionUpdatedAt:true,eligible:true,present:true,represented:true,requiredQuorum:true,yesVotes:true,noVotes:true,abstentions:true,invalidVotes:true,requiredYes:true,evidenceReference:true,reason:true} satisfies Prisma.EnterpriseNgoVoteTallySelect;
-function voteResult(v:{present:number;represented:number;requiredQuorum:number;yesVotes:number;requiredYes:number}){
- return v.present+v.represented<v.requiredQuorum?"QUORUM_NOT_MET":v.yesVotes<v.requiredYes?"THRESHOLD_NOT_MET":"THRESHOLDS_MET";
+type VoteCounts={present:number;represented:number;requiredQuorum:number;yesVotes:number;noVotes:number;abstentions:number;invalidVotes:number;requiredYes:number};
+function tallyCoverage(v:VoteCounts){
+ const attending=v.present+v.represented,accounted=v.yesVotes+v.noVotes+v.abstentions+v.invalidVotes;
+ return {attending,accounted,unaccounted:attending-accounted,complete:attending===accounted};
+}
+function voteResult(v:VoteCounts){
+ if(v.present+v.represented<v.requiredQuorum)return "QUORUM_NOT_MET";
+ // Preserve the declared figures but never give a positive result while
+ // some of the voting units present or represented remain unexplained.
+ if(!tallyCoverage(v).complete)return "TALLY_INCOMPLETE";
+ return v.yesVotes<v.requiredYes?"THRESHOLD_NOT_MET":"THRESHOLDS_MET";
 }
 export const statutoryMeetingKinds=["ORDINARY_ASSEMBLY","EXTRAORDINARY_ASSEMBLY","BOARD","OTHER"] as const;
 export const statutoryMeetingCreateSchema=z.object({action:z.literal("REGISTER_STATUTORY_MEETING"),meetingId:id,meetingRevision:z.number().int().positive(),kind:z.enum(statutoryMeetingKinds),governanceBodyId:id.nullable().optional(),statutoryReference:z.string().trim().min(3).max(160)}).strict();
@@ -108,7 +117,7 @@ export async function listStatutoryMeetingDecisions(tx:Prisma.TransactionClient,
   tx.enterpriseMeetingDecision.findMany({where,select:{id:true,title:true,decidedAt:true,updatedAt:true,ngoVoteTally:{select:voteFields}},orderBy:[{decidedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),
   tx.enterpriseMeetingDecision.count({where}),
  ]);
- return {items:items.map(({ngoVoteTally,...decision})=>({...decision,tally:ngoVoteTally?{...ngoVoteTally,result:voteResult(ngoVoteTally),stale:row.status!=="RECORDED"||row.meeting.status!=="COMPLETED"||ngoVoteTally.registrationRevision!==row.revision||ngoVoteTally.decisionUpdatedAt.getTime()!==decision.updatedAt.getTime()}:null})),pagination:pagination(page,total),registrationStatus:row.status,registrationRevision:row.revision,canWrite:ctx.canManage&&row.status==="RECORDED"&&row.meeting.status==="COMPLETED",canManage:false};
+ return {items:items.map(({ngoVoteTally,...decision})=>({...decision,tally:ngoVoteTally?{...ngoVoteTally,result:voteResult(ngoVoteTally),coverage:tallyCoverage(ngoVoteTally),stale:row.status!=="RECORDED"||row.meeting.status!=="COMPLETED"||ngoVoteTally.registrationRevision!==row.revision||ngoVoteTally.decisionUpdatedAt.getTime()!==decision.updatedAt.getTime()}:null})),pagination:pagination(page,total),registrationStatus:row.status,registrationRevision:row.revision,canWrite:ctx.canManage&&row.status==="RECORDED"&&row.meeting.status==="COMPLETED",canManage:false};
 }
 
 /** Documentary aggregate, not a ballot or legal certification. */
@@ -133,6 +142,6 @@ export async function setStatutoryVote(tx:Prisma.TransactionClient,organizationI
   const created=await tx.enterpriseNgoVoteTally.create({data:{...scope,...values,createdByUserId:userId,updatedByUserId:userId},select:{id:true}});
   tallyId=created.id;
  }
- await tx.auditLog.create({data:{organizationId,userId,entity:"EnterpriseNgoVoteTally",entityId:tallyId,action:"ENTERPRISE_NGO_STATUTORY_VOTE_SET",...(prior?{beforeJson:{...prior,decisionUpdatedAt:prior.decisionUpdatedAt.toISOString()}}:{}),afterJson:{...values,decisionUpdatedAt:decision.updatedAt.toISOString(),revision:input.revision+1,result:voteResult(values)}}});
- return {id:tallyId,revision:input.revision+1,result:voteResult(values)};
+ await tx.auditLog.create({data:{organizationId,userId,entity:"EnterpriseNgoVoteTally",entityId:tallyId,action:"ENTERPRISE_NGO_STATUTORY_VOTE_SET",...(prior?{beforeJson:{...prior,decisionUpdatedAt:prior.decisionUpdatedAt.toISOString()}}:{}),afterJson:{...values,decisionUpdatedAt:decision.updatedAt.toISOString(),revision:input.revision+1,result:voteResult(values),coverage:tallyCoverage(values)}}});
+ return {id:tallyId,revision:input.revision+1,result:voteResult(values),coverage:tallyCoverage(values)};
 }

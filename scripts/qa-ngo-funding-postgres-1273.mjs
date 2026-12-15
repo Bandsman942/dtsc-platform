@@ -269,6 +269,10 @@ try {
     assert.equal(pRow.allocated,"70.00");assert.equal(pRow.budgetAllocated,"40.00");assert.equal(pRow.notAllocatedToLines,"30.00");
     assert.equal(pRow.expenseAttribution.consistent,"20.00");assert.equal(pRow.expenseAttribution.remainingBudgetAllocation,"20.00");
     assert.equal((await portfolio(b)).rows.length,0);
+    deniedReadModule="FINANCE_BANK";try{
+      const privateRow=(await portfolio()).rows.find(row=>row.contractId===ca.id);
+      assert.equal(privateRow.bankEvidence,null);assert.equal(privateRow.canonicalBankProof,null);
+    }finally{deniedReadModule=null;}
     const grouped=await tx(t=>getNgoFundingPortfolioSummary(t,a,user.id,{programId:program.id}));
     assert.equal(grouped.rows.find(row=>row.contractId===ca.id).allocated,"70.00");
     financeManage=false;try{assert.equal((await portfolio()).rows.find(row=>row.contractId===ca.id).expenseAttribution,null);}finally{financeManage=true;}
@@ -391,6 +395,9 @@ try {
   manage=false;await assert.rejects(register(),code("NGO_BENEFICIARY_ACCESS_DENIED"));manage=true;
   const created=await register(),replayed=await register();
   assert.equal(replayed.idempotent,true);assert.equal(replayed.beneficiary.id,created.beneficiary.id);
+  const replayActor=await prisma.user.create({data:{name:"Other registration actor",email:"ngo-replay-"+seed+"@example.test",passwordHash:"disabled-fixture"}});extraUsers.push(replayActor.id);
+  await assert.rejects(tx(t=>createBeneficiary(t,a,replayActor.id,registration)),code("REVISION_CONFLICT"));
+  assert.equal(await prisma.enterpriseNgoBeneficiaryProfile.count({where:{organizationId:a,registrationKey:registration.registrationKey}}),1);
   const profile=await prisma.enterpriseNgoBeneficiaryProfile.findUniqueOrThrow({where:{id:created.beneficiary.id},include:{party:{include:{roles:true}}}});
   assert.match(profile.party.code,/^BEN-/);assert.equal(profile.party.legalName,profile.party.code);
   assert.equal(profile.party.primaryEmail,null);assert.equal(profile.party.primaryPhone,null);
@@ -449,7 +456,16 @@ try {
   assert.equal((await prisma.enterpriseInventoryBalance.findUniqueOrThrow({where:{id:ngoBalance.id}})).quantityOnHand.toFixed(),"7");
   await assert.rejects(dispatch(delivery.id),code("REVISION_CONFLICT"));
   assert.equal(await prisma.enterpriseStockMovement.count({where:{organizationId:a}}),1);
-  assert.equal((await tx(t=>listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false))).metrics.distributed,1);
+  const distributedView=await tx(t=>listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false));
+  assert.equal(distributedView.metrics.distributed,1);
+  const deliveredView=distributedView.items.find(row=>row.status==="DISTRIBUTED");
+  assert.equal(deliveredView.physicalProof,"CONSISTENT");
+  await assert.rejects(tx(async t=>{
+   await t.enterpriseStockMovement.update({where:{id:delivered.stockMovementId},data:{quantity:"1"}});
+   const disputed=(await listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false)).items.find(row=>row.id===delivered.id);
+   assert.equal(disputed.physicalProof,"DISPUTED");
+   throw Error("distribution-proof-fixture-rollback");
+  }),/distribution-proof-fixture-rollback/);
   // Requests deliberately do not reserve stock. Create them sequentially:
   // SERIALIZABLE predicate contention at insertion is not the dispatch race.
   const competition=[await requestDist({...distInput,quantity:"4",idempotencyKey:randomUUID()}),await requestDist({...distInput,quantity:"4",idempotencyKey:randomUUID()})];
@@ -615,6 +631,15 @@ try {
   await assert.rejects(checkPayment(paymentReview,applicant.id),code("SELF_APPROVAL_FORBIDDEN"));
   await assert.rejects(checkPayment(paymentReview,user.id,b),code("NGO_ADMISSION_NOT_FOUND"));
   assert.equal(admissionPaymentReviewSchema.safeParse({...paymentReview,actualReceiptConfirmed:false}).success,false);
+  // The original digest must match bytes both when accessed and at each
+  // consequential transition; simulate corruption in a rolled-back fixture.
+  await assert.rejects(tx(async t=>{
+    await t.enterpriseNgoAdmissionRequest.update({where:{id:request.id},data:{receiptBytes:new Uint8Array([255,216,255,9,9,9,255,217])}});
+    await assert.rejects(admissionReceipt(t,a,user.id,request.id),code("NGO_ADMISSION_PROOF_REQUIRED"));
+    await assert.rejects(reviewAdmissionPayment(t,a,user.id,admissionPaymentReviewSchema.parse(paymentReview)),code("NGO_ADMISSION_PROOF_REQUIRED"));
+    assert.equal((await t.enterpriseNgoAdmissionRequest.findUniqueOrThrow({where:{id:request.id}})).paymentVerifiedAt,null);
+    throw Error("admission-corruption-fixture-rollback");
+  }),/admission-corruption-fixture-rollback/);
   await checkPayment(paymentReview);
   const pendingChecked=await prisma.enterpriseNgoAdmissionRequest.findUniqueOrThrow({where:{id:request.id}});
   assert.equal(pendingChecked.status,"PENDING");assert.ok(pendingChecked.paymentVerifiedAt);
@@ -622,6 +647,12 @@ try {
   await checkPayment({...paymentReview,revision:2,decision:"RESET",actualReceiptConfirmed:false,reason:"ENTRY_ERROR"});
   assert.equal((await prisma.enterpriseNgoAdmissionRequest.findUniqueOrThrow({where:{id:request.id}})).paymentVerifiedAt,null);
   await checkPayment({...paymentReview,revision:3});
+  await assert.rejects(tx(async t=>{
+    await t.enterpriseNgoAdmissionRequest.update({where:{id:request.id},data:{receiptBytes:new Uint8Array([255,216,255,9,9,9,255,217])}});
+    await assert.rejects(decideAdmission(t,a,user.id,admissionDecisionSchema.parse({...decision,revision:4,paymentVerified:true})),code("NGO_ADMISSION_VERIFY_PAYMENT"));
+    assert.equal(await t.enterpriseNgoBeneficiaryAccount.count({where:{organizationId:a,userId:applicant.id}}),0);
+    throw Error("admission-approval-corruption-fixture-rollback");
+  }),/admission-approval-corruption-fixture-rollback/);
   await tx(t=>decideAdmission(t,a,user.id,admissionDecisionSchema.parse({...decision,revision:4,paymentVerified:true})));
   const approvedChecked=await prisma.enterpriseNgoAdmissionRequest.findUniqueOrThrow({where:{id:request.id}});
   assert.equal(approvedChecked.paymentVerifiedByUserId,user.id);
@@ -742,6 +773,9 @@ try {
     assert.equal(saved.framework.expectedOutcome,frame.expectedOutcome);
     const aggregate=await getProjectOutputSummary(t,a,user.id,pa.id,{periodStart:"9999-01-01",periodEnd:"9999-01-02"});
     assert.equal(aggregate.targetProgress.rows[0].baseline.value,1);
+    assert.equal(aggregate.targetProgress.rows[0].frameworkComplete,true);
+    const {getNgoTargetQuality}=load("@/lib/enterprise/ngo/project-indicators");
+    assert.deepEqual(getNgoTargetQuality(aggregate.targetProgress),{total:1,frameworkComplete:1,baselineAvailable:1,readyForReview:1,missingFramework:0,missingBaseline:0});
     assert.ok(projectOutputCsv(aggregate,"en").includes('"'+prior+'";"'+prior+'";"1"'));
     assert.ok(!projectOutputCsv(aggregate,"en").includes(frame.expectedOutcome));
     const recalculated=await set({...frame,revision:2,reason:"Explicit baseline recapture"});
@@ -758,6 +792,10 @@ try {
   assert.deepEqual(outputReport.byKind,indicators.byKind);
   assert.equal(outputReport.targetProgress.status,"READY");
   assert.equal(outputReport.targetProgress.rows.length,2);
+  const {getNgoTargetQuality}=load("@/lib/enterprise/ngo/project-indicators");
+  assert.deepEqual(getNgoTargetQuality(outputReport.targetProgress),{total:2,frameworkComplete:0,baselineAvailable:0,readyForReview:0,missingFramework:2,missingBaseline:2});
+  assert.equal(getNgoTargetQuality({status:"LIMIT_EXCEEDED",rows:[]}),null);
+  assert.ok(projectOutputCsv(outputReport,"en").includes('"Missing baseline";"2"'));
   assert.equal(outputReport.targetProgress.rows.find(x=>x.metric==="VERIFIED_INTERVENTIONS").progressPercent,50);
   assert.equal(outputReport.targetProgress.rows.find(x=>x.metric==="DISTINCT_SERVED_PROFILES").actual,1);
   assert.ok(projectOutputCsv(outputReport,"en").includes('"Active targets — fully included periods, no target summation"'));
@@ -768,9 +806,17 @@ try {
   assert.ok(projectOutputCsv(outputReport,"en").includes('"Verified share of non-voided interventions (%)";"100.00"'));
   assert.ok(!projectOutputCsv(outputReport,"fr").includes(fieldEnrollment.id));
   const programView=(org=a,id=program.id,period={periodStart:occurredOn,periodEnd:occurredOn})=>tx(t=>getProgramOutputSummary(t,org,user.id,id,period));
-  const {ngoReportCaptureSchema,captureNgoReport,listNgoReports,downloadNgoReport}=load("@/lib/enterprise/ngo/report-snapshots");
+  const {ngoReportCaptureSchema,captureNgoReport,listNgoReports,downloadNgoReport,exportNgoAgreementFinance}=load("@/lib/enterprise/ngo/report-snapshots");
   await assert.rejects(tx(async t=>{
    const scope={scopeKind:"PROJECT",scopeId:pa.id};
+   const financeScope={scopeKind:"PROJECT",scopeId:winner.projectId};
+   const agreementExport=()=>exportNgoAgreementFinance(t,a,user.id,financeScope,ca.id,"en");
+   const selectedAgreement=await agreementExport();
+   assert.ok(selectedAgreement.csv.includes("Internal financial extract — single agreement"));
+   assert.ok(selectedAgreement.csv.includes(ca.reference));
+   assert.ok(!selectedAgreement.csv.includes(fieldEnrollment.id));
+   await assert.rejects(exportNgoAgreementFinance(t,a,user.id,financeScope,"missing-"+seed,"en"),code("NGO_REPORT_NOT_FOUND"));
+   deniedReadModule="FINANCE_BANK";try{await assert.rejects(agreementExport(),code("NGO_REPORT_ACCESS_DENIED"));}finally{deniedReadModule=null;}
    const input={action:"CAPTURE_NGO_REPORT",periodStart:occurredOn,periodEnd:occurredOn,reason:"Fixture accountability version",idempotencyKey:randomUUID()};
    const capture=(v=input,org=a,sc=scope)=>captureNgoReport(t,org,user.id,sc,ngoReportCaptureSchema.parse(v));
    assert.equal(ngoReportCaptureSchema.safeParse({...input,periodStart:"2026-02-30"}).success,false);
@@ -791,6 +837,7 @@ try {
    assert.notEqual(second.fingerprint,first.fingerprint);
    assert.equal((await download()).csv,initial.csv);
    assert.ok((await downloadNgoReport(t,a,user.id,scope,second.id,"en")).csv.includes('"Total";"0";"0";"2"'));
+   assert.equal(await t.auditLog.count({where:{organizationId:a,entityId:second.id,userId:user.id,action:"ENTERPRISE_NGO_REPORT_DOWNLOADED"}}),1);
    const history=await listNgoReports(t,a,user.id,scope,1);assert.equal(history.pagination.total,2);assert.ok(!("csvFr" in history.items[0]));
    const programScope={scopeKind:"PROGRAM",scopeId:program.id};
    const programReport=await capture({...input,idempotencyKey:randomUUID()},a,programScope);
@@ -944,6 +991,23 @@ try {
   await assert.rejects(planDue(dueInput,b),code("NGO_AFFILIATION_PARTY_INVALID"));
   await assert.rejects(planDue({...dueInput,affiliationId:volunteerAff.id}),code("NGO_AFFILIATION_PARTY_INVALID"));
   financeManage=false;await assert.rejects(planDue(dueInput),code("NGO_ADMISSION_FINANCE_REQUIRED"));financeManage=true;
+  const {membershipDueScheduleSchema,planMembershipDueSchedule}=load("@/lib/enterprise/ngo/membership-dues");
+  const scheduleInput={action:"PLAN_MEMBERSHIP_DUE_SCHEDULE",affiliationId:memberAff.id,currencyCode:"USD",amount:"25.50",periods:[{idempotencyKey:randomUUID(),periodStart:"9998-01-01",periodEnd:"9998-01-31",dueDate:"9998-01-05"},{idempotencyKey:randomUUID(),periodStart:"9998-02-01",periodEnd:"9998-02-28",dueDate:"9998-02-05"}]};
+  assert.equal(membershipDueScheduleSchema.safeParse({...scheduleInput,periods:[scheduleInput.periods[0],scheduleInput.periods[0]]}).success,false);
+  await assert.rejects(tx(t=>planMembershipDueSchedule(t,b,user.id,scheduleInput)),code("NGO_AFFILIATION_PARTY_INVALID"));
+  await assert.rejects(tx(async t=>{
+   const schedule=await planMembershipDueSchedule(t,a,user.id,scheduleInput);
+   assert.equal(schedule.created,2);assert.equal((await planMembershipDueSchedule(t,a,user.id,scheduleInput)).replayed,2);
+   assert.equal(await t.enterpriseNgoMembershipDue.count({where:{organizationId:a,id:{in:schedule.items.map(row=>row.id)}}}),2);
+   await assert.rejects(planMembershipDueSchedule(t,a,user.id,{...scheduleInput,amount:"26"}),code("REVISION_CONFLICT"));
+   throw Error("schedule-fixture-rollback");
+  }),/schedule-fixture-rollback/);
+  const existingScheduleDue={...dueInput,...scheduleInput.periods[1]};
+  await assert.rejects(tx(async t=>{
+   await planMembershipDue(t,a,user.id,{...existingScheduleDue,idempotencyKey:randomUUID()});
+   await planMembershipDueSchedule(t,a,user.id,scheduleInput);
+  }),code("NGO_MEMBERSHIP_DUE_OVERLAP"));
+  assert.equal(await prisma.enterpriseNgoMembershipDue.count({where:{organizationId:a,idempotencyKey:{in:scheduleInput.periods.map(row=>row.idempotencyKey)}}}),0);
   const dueRecorded=await planDue(dueInput);assert.equal((await planDue(dueInput)).idempotent,true);
   await assert.rejects(planDue({...dueInput,amount:"26"}),code("REVISION_CONFLICT"));
   await assert.rejects(planDue({...dueInput,currencyCode:"CDF",idempotencyKey:randomUUID()}),code("NGO_MEMBERSHIP_DUE_OVERLAP"));
@@ -1093,6 +1157,8 @@ try {
   await assert.rejects(vote({...voteInput,registrationRevision:3}),code("REVISION_CONFLICT"));
   const recordedVote=await vote();assert.equal(recordedVote.result,"THRESHOLDS_MET");
   assert.equal((await decisions()).items[0].tally.stale,false);
+  assert.deepEqual((await decisions()).items[0].tally.coverage,{attending:20,accounted:20,unaccounted:0,complete:true});
+  await assert.rejects(tx(async t=>{const incomplete=await setStatutoryVote(t,a,user.id,statutoryVoteSchema.parse({...voteInput,revision:1,noVotes:4}));assert.equal(incomplete.result,"TALLY_INCOMPLETE");assert.equal(incomplete.coverage.unaccounted,1);throw Error("vote-coverage-rollback");}),/vote-coverage-rollback/);
   await assert.rejects(vote(),code("REVISION_CONFLICT"));
   assert.equal((await vote({...voteInput,revision:1,requiredQuorum:21})).result,"QUORUM_NOT_MET");
   assert.equal((await vote({...voteInput,revision:2,requiredYes:13})).result,"THRESHOLD_NOT_MET");
@@ -1516,7 +1582,7 @@ try {
    const view=await returnView();assert.equal(view.returned,"10.000000");assert.equal(view.netAttributedCredits,"50.000000");
    // Documentary flags alone must not certify actual canonical reconciliation.
    assert.equal(view.reconciliationProof.qualifiedLines,0);assert.equal(view.reconciliationProof.unqualifiedLines,2);assert.equal(view.reconciliationProof.qualifiedNet,null);
-   const {qualifyNgoBankReconciliation}=load("@/lib/enterprise/ngo/bank-reconciliation-proof");
+   const {qualifyNgoBankReconciliation,qualifyNgoConventionReconciliations}=load("@/lib/enterprise/ngo/bank-reconciliation-proof");
    await assert.rejects(tx(async t=>{
     const proof=()=>qualifyNgoBankReconciliation(t,a,ca.id);
     const session=await t.enterpriseReconciliationSession.create({data:{organizationId:a,number:"NGO-PROOF-"+seed,financialAccountId:bank.id,bankStatementId:statement.id,status:"COMPLETED",periodStart:statement.periodStart,periodEnd:statement.periodEnd,bookBalance:"115",statementBalance:"115",reconciledDifference:"0",preparedByUserId:user.id,approvedByUserId:returnReviewer.id,completedAt:new Date()}});
@@ -1527,6 +1593,22 @@ try {
     assert.equal((await proof()).qualifiedLines,1);assert.equal((await proof()).qualifiedNet,null);
     const debitMatch=await match(debit,outbound,"10");
     const complete=await proof();assert.equal(complete.complete,true);assert.equal(complete.qualifiedNet,"50.000000");
+    const {verifiedFundingCoverage}=load("@/lib/enterprise/ngo/bank-credit-links");
+    assert.equal(verifiedFundingCoverage(new Prisma.Decimal(100),new Prisma.Decimal(60),true,{...complete,qualifiedNet:"99.000000"}).status,"REVIEW_REQUIRED");
+    assert.equal(verifiedFundingCoverage(new Prisma.Decimal(100),new Prisma.Decimal(60),true,{...complete,qualifiedLines:0}).netVerified,null);
+    const coverage=(await fundingAgreementSummary(t,a,user.id,ca.id)).verifiedCoverage;
+    assert.equal(coverage.status,"COMPARABLE");assert.equal(coverage.netVerified,"50.000000");
+    assert.equal(coverage.scope,"WHOLE_AGREEMENT_NO_TRANCHE_ALLOCATION");
+    assert.ok(fundingSummaryCsv(await fundingAgreementSummary(t,a,user.id,ca.id),"en").includes('"Verified net — whole agreement";"50.000000";"USD"'));
+    const batch=await qualifyNgoConventionReconciliations(t,a,[ca.id,cb.id,ca.id]);
+    assert.deepEqual(batch.get(ca.id),complete);assert.equal(batch.has(cb.id),false);
+    assert.equal((await qualifyNgoConventionReconciliations(t,b,[ca.id])).size,0);
+    const {getNgoFundingPortfolioSummary}=load("@/lib/enterprise/ngo/funding-portfolio-summary");
+    const portfolioProof=(await getNgoFundingPortfolioSummary(t,a,user.id,{projectId:winner.projectId})).rows.find(row=>row.contractId===ca.id);
+    assert.deepEqual(portfolioProof.canonicalBankProof,complete);
+    const {exportNgoAgreementFinance}=load("@/lib/enterprise/ngo/report-snapshots");
+    const financeCsv=(await exportNgoAgreementFinance(t,a,user.id,{scopeKind:"PROJECT",scopeId:winner.projectId},ca.id,"en")).csv;
+    assert.ok(financeCsv.includes('"Verified net if reconciliation complete";"50.000000"'));
     assert.equal((await qualifyNgoBankReconciliation(t,b,ca.id)).linkedLines,0);
     await t.enterpriseTreasuryTransaction.update({where:{id:outbound.id},data:{currencyCode:"CDF"}});
     assert.equal((await proof()).unqualifiedLines,2);
@@ -1538,6 +1620,7 @@ try {
     await t.enterpriseTreasuryTransaction.update({where:{id:inbound.id},data:{amount:"40"}});
     await t.enterpriseReconciliationMatch.update({where:{id:creditMatch.id},data:{matchedAmount:"40"}});
     assert.equal((await proof()).qualifiedNet,null);
+    assert.equal((await fundingAgreementSummary(t,a,user.id,ca.id)).verifiedCoverage.netVerified,null);
     const split=await movement("INBOUND","20");
     const splitMatch=await match(credit1,split,"20");
     assert.equal((await proof()).qualifiedNet,"50.000000");
@@ -1650,6 +1733,24 @@ try {
   await assert.rejects(linkCredit({...creditInput,bankStatementLineId:dueCreditA.id,revision:1}),code("NGO_BANK_CREDIT_ALREADY_LINKED"));
   await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditA.id},data:{reconciliationStatus:"MATCHED"}});
   assert.equal((await viewDueCredits()).matchedAmount,"10.000000");
+  const documentaryOnly=await viewDueCredits();
+  assert.equal(documentaryOnly.qualifiedAmount,"0.000000");
+  assert.equal(documentaryOnly.remainingToVerify,"25.500000");
+  assert.equal(documentaryOnly.reconciliationReviewRequired,true);
+  const {qualifyNgoMembershipDueReconciliation}=load("@/lib/enterprise/ngo/bank-reconciliation-proof");
+  assert.equal((await tx(t=>qualifyNgoMembershipDueReconciliation(t,b,[bankDue.id]))).size,0);
+  await assert.rejects(tx(async t=>{
+   const session=await t.enterpriseReconciliationSession.create({data:{organizationId:a,number:"NGO-DUE-PROOF-"+seed,financialAccountId:bank.id,bankStatementId:statement.id,status:"COMPLETED",periodStart:statement.periodStart,periodEnd:statement.periodEnd,bookBalance:"10",statementBalance:"10",reconciledDifference:"0",preparedByUserId:user.id,approvedByUserId:returnReviewer.id,completedAt:new Date()}});
+   const movement=await t.enterpriseTreasuryTransaction.create({data:{organizationId:a,financialAccountId:bank.id,transactionType:"FIXTURE",direction:"INBOUND",currencyCode:"USD",amount:"10",transactionDate:dueCreditA.transactionDate,status:"CONFIRMED",reconciliationStatus:"RECONCILED",createdByUserId:user.id}});
+   const match=await t.enterpriseReconciliationMatch.create({data:{organizationId:a,reconciliationSessionId:session.id,bankStatementLineId:dueCreditA.id,treasuryTransactionId:movement.id,matchedAmount:"10",status:"CONFIRMED",confirmedAt:new Date(),matchedByUserId:returnReviewer.id}});
+   const verified=await listDueCredits(t,a,user.id,bankDue.id,1,"",false);
+   assert.equal(verified.qualifiedAmount,"10.000000");
+   assert.equal(verified.remainingToVerify,"15.500000");
+   assert.equal(verified.reconciliationReviewRequired,true);
+   await t.enterpriseReconciliationMatch.update({where:{id:match.id},data:{matchedAmount:"9"}});
+   assert.equal((await listDueCredits(t,a,user.id,bankDue.id,1,"",false)).qualifiedAmount,"0.000000");
+   throw Error("due-proof-fixture-rollback");
+  }),/due-proof-fixture-rollback/);
   await attachDueCredit({...dueCreditInput,revision:1,status:"RELEASED"});
   await attachDueCredit({...dueCreditInput,bankStatementLineId:dueCreditB.id,revision:1,status:"RELEASED"});
   await cancelDue({...dueCancelInput,dueId:bankDue.id});
@@ -1703,11 +1804,13 @@ try {
   await attachDueCredit({...dueCreditInput,dueId:visibleDue.id,bankStatementLineId:dueCreditC.id});
   await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditC.id},data:{reconciliationStatus:"MATCHED"}});
   const visibleAmount=(await personalDetail("dues")).items.find(x=>x.dueDate==="9999-12-31");
+  assert.equal(visibleAmount.qualifiedAmount,"0.000000");assert.equal(visibleAmount.remainingToVerify,"25.500000");assert.equal(visibleAmount.reconciliationReviewRequired,true);
   assert.equal(visibleAmount.attributedAmount,"1.000000");assert.equal(visibleAmount.matchedAmount,"1.000000");assert.equal(visibleAmount.unattributedAmount,"24.500000");
   await prisma.enterpriseBankStatementLine.update({where:{id:dueCreditC.id},data:{currencyCode:"CDF"}});
   try{
    const memberView=(await personalDetail("dues")).items.find(x=>x.dueDate==="9999-12-31");
    assert.equal(memberView.creditReviewRequired,true);assert.equal(memberView.attributedAmount,null);
+   assert.equal(memberView.qualifiedAmount,null);assert.equal(memberView.remainingToVerify,null);
    assert.equal(memberView.matchedAmount,null);assert.equal(memberView.unattributedAmount,null);
    const adminView=await tx(t=>listDueCredits(t,a,user.id,visibleDue.id,1,"",false));
    assert.equal(adminView.linkedAmount,null);assert.equal(adminView.anomalyCount,1);

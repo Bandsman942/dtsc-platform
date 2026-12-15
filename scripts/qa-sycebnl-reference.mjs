@@ -282,7 +282,7 @@ assert.equal(buildAssociationNotesReview([],noteTwo).documentedCount,0);
 console.log("SYCEBNL notes preparation checklist: OK");
 
 // Comparative continuity uses exact source balances, not current opening as a proxy for N-1.
-const {compareSycebnlPeriods}=load("@/lib/enterprise/accounting/sycebnl-association-dossier");
+const {compareSycebnlPeriods,compareSycebnlStatementRows}=load("@/lib/enterprise/accounting/sycebnl-association-dossier");
 const prev=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a","USD","0.000000","10.000000","0.000000","10.000000")],choices:[choice("a","USD","5211")]});
 const curr=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a","USD","10.000000","0.000000","1.000000","9.000000")],choices:[choice("a","USD","5211")]});
 assert.equal(compareSycebnlPeriods(curr,prev).continuityIssues,0);
@@ -290,15 +290,48 @@ assert.equal(compareSycebnlPeriods(curr,prev).mappingChanges,0);
 const remapped=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a","USD","11.000000","0.000000","1.000000","10.000000")],choices:[choice("a","USD","571")]});
 assert.equal(compareSycebnlPeriods(remapped,prev).continuityIssues,1);
 assert.equal(compareSycebnlPeriods(remapped,prev).mappingChanges,1);
+const currentRow={code:"AA",fr:"Courant",en:"Current",amount:"0.000000"},priorRow={code:"ZZ",fr:"Antérieur",en:"Prior",amount:"3.000001"};
+assert.deepEqual(compareSycebnlStatementRows([currentRow],[priorRow],row=>row.amount),[{code:"AA",fr:"Courant",en:"Current",current:"0.000000",previous:null},{code:"ZZ",fr:"Antérieur",en:"Prior",current:null,previous:"3.000001"}]);
+assert.throws(()=>compareSycebnlStatementRows([currentRow,currentRow],[],row=>row.amount),error=>error?.code==="SYCEBNL_MIGRATION_REVIEW_INCOMPLETE");
+const {sycebnlAssociationDossierCsv}=load("@/lib/enterprise/accounting/sycebnl-association-dossier-csv");
+const workingCsv=sycebnlAssociationDossierCsv({reference:"TEST",dossierFingerprint:"fixture",current:{dateFrom:"2026-01-01",dateTo:"2026-12-31",checks:{independentReview:false}},previous:null,comparison:null,preparationComplete:false,publicationBlockers:["TEST_BLOCKED"],statements:[{currency:"CDF",balance:[{code:"AB",fr:"=FORMULA",en:"=FORMULA",current:"-15.000001",previous:null}],result:[],cash:[]}]},"en");
+assert.ok(workingCsv.includes('"AB";"\'=FORMULA";"-15.000001";""'));
+assert.ok(workingCsv.includes("non-statutory working document"));
 console.log("SYCEBNL comparative dossier continuity: OK");
 
-const {prepareSycebnlTemplateReview,buildReviewedSycebnlDraft}=load("@/lib/enterprise/accounting/sycebnl-template-review");
+const {prepareSycebnlTemplateReview,buildReviewedSycebnlDraft,getSycebnlPublishedEventCoverage}=load("@/lib/enterprise/accounting/sycebnl-template-review");
 const packet=prepareSycebnlTemplateReview();
 assert.equal(packet.accounts.length,1133);assert.equal(packet.mappings.length,SEMANTIC_ACCOUNT_REGISTRY.length);assert.equal(packet.events.length,POSTING_EVENTS.length);
 assert.equal(packet.postable,false);assert.equal(packet.publicationAllowed,false);assert.ok(packet.accounts.every(row=>row.decision==="PENDING"&&row.classification===null));
 assert.equal(packet.mappings.find(row=>row.key==="BANK").proposal,"5211");
 assert.ok(packet.mappings.find(row=>row.key==="EQUITY_CAPITAL").reviewNotes.fr);
 assert.equal(packet.mappings.find(row=>row.key==="CASH_VARIANCE_EXPENSE").accountCode,null);
+assert.equal(packet.publishedBaseline.reference,"OHADA_SYCEBNL@1.0.0");
+assert.equal(packet.templateVersion,"1.1.0");
+const publishedEventCoverage=getSycebnlPublishedEventCoverage();
+assert.equal(publishedEventCoverage.length,POSTING_EVENTS.length);
+assert.ok(publishedEventCoverage.every(row=>!row.qualified&&!row.postable));
+assert.deepEqual(packet.events.map(row=>row.publishedCoverage),publishedEventCoverage);
+const publishedVariance=publishedEventCoverage.find(row=>row.event==="CASH_VARIANCE_POSTED");
+assert.ok(!publishedVariance.missingKeys.includes("CASH_VARIANCE_EXPENSE"));
+assert.ok(publishedEventCoverage.some(row=>row.status==="MISSING_MAPPINGS"));
+assert.ok(publishedEventCoverage.every(row=>row.declaredKeys.length>0||row.status==="NO_DECLARED_KEYS"));
+assert.equal(packet.publishedBaseline.reviewDecisionRequired,true);
+assert.equal(packet.publishedBaseline.coverage.referenceRows,1133);
+assert.equal(packet.publishedBaseline.coverage.publishedAccounts,43);
+assert.equal(packet.publishedBaseline.coverage.publishedDirectPostingAccounts,18);
+assert.equal(packet.publishedBaseline.coverage.unpublishedReferenceRows,1090);
+assert.equal(packet.publishedBaseline.coverage.publishedMappings,10);
+assert.equal(packet.publishedBaseline.coverage.unmappedKeys,SEMANTIC_ACCOUNT_REGISTRY.length-10);
+assert.equal(packet.publishedBaseline.coverage.statementMappings,0);
+assert.equal(packet.accounts.filter(row=>row.publishedBaseline!==null).length,43);
+assert.equal(packet.accounts.find(row=>row.code==="4011").publishedBaseline.allowDirectPosting,true);
+assert.equal(packet.accounts.find(row=>row.code==="40").publishedBaseline.allowDirectPosting,false);
+assert.equal(packet.accounts.find(row=>row.code==="914").publishedBaseline,null);
+assert.equal(packet.mappings.find(row=>row.key==="CASH_VARIANCE_EXPENSE").publishedAccountCode,"658");
+assert.equal(packet.mappings.find(row=>row.key==="BANK").publishedAccountCode,null);
+assert.ok(packet.mappings.every(row=>row.decision==="PENDING"&&row.accountCode===null));
+
 assert.throws(()=>buildReviewedSycebnlDraft(packet));
 const reviewFixture={...packet,preparedBy:"Fixture preparer",reviewedBy:"Fixture reviewer",reviewedAt:"2026-12-13",reviewEvidence:"Synthetic structural test only",
  accounts:packet.accounts.map(row=>({...row,decision:row.code.startsWith("9")?"SEPARATE_REGISTER":"LEDGER",reviewEvidence:"Synthetic fixture classification",classification:row.code.startsWith("9")?null:{nameFr:row.sourceLabelFr,nameEn:"Fixture "+row.code,accountType:"ASSET",accountSubtype:null,parentCode:row.sourceHierarchyStatus==="OFFICIAL_HEADING"?row.parentCandidate:null,isControlAccount:false,isSystemAccount:false,allowDirectPosting:!row.hasCandidateChildren}})),
@@ -308,6 +341,7 @@ assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,sourceSha256:"0".r
 assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,reviewedBy:reviewFixture.preparedBy}),/SYCEBNL_REVIEW_DISTINCT_ACTORS_REQUIRED/);
 assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,accounts:reviewFixture.accounts.slice(1)}),/SYCEBNL_REVIEW_COVERAGE:ACCOUNTS/);
 assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,accounts:reviewFixture.accounts.map((row,i)=>i===0?{...row,sourcePage:99}:row)}),/SYCEBNL_REVIEW_TRANSCRIPTION_MISMATCH/);
+assert.throws(()=>buildReviewedSycebnlDraft({...reviewFixture,templateVersion:"1.0.0"}),/SYCEBNL_TEMPLATE_VERSION_ALREADY_REGISTERED/);
 assert.throws(()=>buildReviewedSycebnlDraft(reviewFixture),/SYCEBNL_REQUIRED_MAPPING/);
 console.log("SYCEBNL reviewed draft builder: complete review packet and fail-closed checks OK");
 
@@ -333,5 +367,18 @@ assert.equal(built.template.semanticMappings.length,syntheticRequired.length);
 assert.equal(built.review.independentReviewVerified,false);assert.equal(built.review.publicationAllowed,false);
 assert.equal(isAccountingTemplateAllowedForSector("NGO_ASBL",built.template),false);
 assert.deepEqual(buildReviewedSycebnlDraft(completeReview),built);
+assert.equal(built.review.eventReview.length,POSTING_EVENTS.length);
+assert.equal(built.review.accountReview.length,1133);
+const classNineReviews=built.review.accountReview.filter(row=>row.code.startsWith("9"));
+assert.equal(classNineReviews.length,packet.accounts.filter(row=>row.code.startsWith("9")).length);
+assert.ok(classNineReviews.length>0&&classNineReviews.every(row=>row.decision==="SEPARATE_REGISTER"&&row.reviewEvidence==="Synthetic fixture classification"));
+assert.ok(built.review.eventReview.every(row=>!row.runtimeQualificationVerified));
+assert.deepEqual(built.review.semanticReview.map(row=>row.key),completeReview.mappings.map(row=>row.key));
+assert.equal(built.review.statementCoverage.regulatoryCompletenessVerified,false);
+assert.ok(built.review.statementCoverage.unmappedDirectAccountCodes.length>0);
+const incompleteEvent=built.review.eventReview.find(row=>row.missingKeys.length>0);
+assert.ok(incompleteEvent);
+assert.throws(()=>buildReviewedSycebnlDraft({...completeReview,events:completeReview.events.map(row=>row.event===incompleteEvent.event?{...row,decision:"REVIEWED"}:row)}),/SYCEBNL_EVENT_MAPPING_REQUIRED/);
+assert.throws(()=>buildReviewedSycebnlDraft({...completeReview,statements:[...completeReview.statements,{...completeReview.statements[0],lineCode:"DUPLICATE_FIXTURE"}]}),/SYCEBNL_STATEMENT_ACCOUNT_OVERLAP/);
 assert.throws(()=>buildReviewedSycebnlDraft({...completeReview,mappings:completeReview.mappings.map(row=>row.key===syntheticRequired[0].key?{...row,accountCode:"99999"}:row)}),/SYCEBNL_MAPPING_ACCOUNT_INCOMPATIBLE/);
 console.log("SYCEBNL complete synthetic draft generation: OK (no publication)");

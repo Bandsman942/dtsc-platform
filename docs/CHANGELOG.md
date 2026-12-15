@@ -1,3 +1,24 @@
+## 2026-12-15 — complément NGO/ASBL #1277 / #1279 — candidat v1.32.0
+
+- Règlements fractionnés sur dettes documentées, contrôle de capacité et validation indépendante ; pas de posting intermodule automatique.
+- Conservation des décisions de revue SYCEBNL, export comparatif de travail, contrôle de complétude N/N-1 et couverture financière vérifiée des conventions.
+- Protection de la réutilisation des clés d'inscription bénéficiaire, contrôle de cohérence des preuves de cotisation et des votes, audit des téléchargements de rapports.
+- Correctif du calcul de dates civiles pour préserver les contrôles historiques. Recette complète requise.
+
+## 2026-12-15 — NGO/ASBL #1277 / #1279 — v1.32.0 candidat
+
+- Échéancier de cotisations mensuelles par lot atomique, vérification de la preuve de distribution canonique et contrôle de complétude des objectifs MEAL.
+- Contrôle local d’un dossier JSON SYCEBNL complété, avec export du brouillon structurel non activable. Aucune publication ni nouvelle imputation automatique.
+- CI du nouveau candidat et recette finale requises.
+
+## 2026-12-14 — v1.32.0 candidat — NGO/ASBL 2.0 (#1277 / #1279)
+
+- Dossier de qualification SYCEBNL enrichi du plan publié et protection des versions existantes. Aucune nouvelle qualification réglementaire ni activation de posting.
+- Vérification des crédits de cotisation par rapprochement canonique et affichage FR/EN dans les deux espaces; aucun reçu automatique.
+- Export financier interne d'une convention, borné au périmètre autorisé, audité; aucune diffusion externe automatique.
+- Contrôle de l'intégrité des justificatifs d'admission avant téléchargement, vérification du paiement et approbation payante. Ce contrôle SHA-256 ne remplace pas un antivirus.
+- Candidat en développement; CI et recette finale obligatoires, aucune disponibilité Production annoncée.
+
 ## 2026-12-13 - v1.31.0 candidat - ERP ONG/ASBL (#1273)
 
 - Réconciliation avec le tableau de bord 1.30.0 et recette du circuit de revue SYCEBNL sur données de test. Les visas de recette portent sur le dossier de préparation.

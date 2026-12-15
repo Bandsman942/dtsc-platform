@@ -3,7 +3,7 @@ import {z} from "zod";
 import {EnterpriseDomainError} from "@/lib/enterprise/common/errors";
 import {resolveEnterpriseModuleCapabilities} from "@/lib/enterprise/module-access";
 import {assertMembershipDueAccess} from "@/lib/enterprise/ngo/membership-dues";
-import {getMembershipDueCreditMetrics,summarizeMembershipDueCredits} from "@/lib/enterprise/ngo/membership-due-credit-metrics";
+import {getMembershipDueCreditMetrics,summarizeMembershipDueCredits,getMembershipDueQualifiedCredits,summarizeQualifiedMembershipDueCredits} from "@/lib/enterprise/ngo/membership-due-credit-metrics";
 import {ngoBankCreditLineSelect} from "@/lib/enterprise/ngo/bank-credit-links";
 const id=z.string().trim().min(1).max(191);
 export const dueCreditSchema=z.object({action:z.literal("SET_MEMBERSHIP_DUE_CREDIT"),dueId:id,bankStatementLineId:id,revision:z.number().int().nonnegative(),status:z.enum(["LINKED","RELEASED"]),justification:z.string().trim().min(3).max(2000)}).strict();
@@ -28,8 +28,9 @@ export async function listDueCredits(tx:Prisma.TransactionClient,organizationId:
  }
  const where:Prisma.EnterpriseNgoBankCreditLinkWhereInput={organizationId,membershipDueId:dueId,bankLine:query};
  const [items,total,filtered]=await Promise.all([tx.enterpriseNgoBankCreditLink.findMany({where,select:{id:true,status:true,revision:true,justification:true,bankLine:{select:ngoBankCreditLineSelect}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),tx.enterpriseNgoBankCreditLink.count({where}),tx.enterpriseBankStatementLine.aggregate({where:{organizationId,currencyCode:due.currencyCode,credit:{gt:0},debit:0,...query,ngoCreditLink:{is:{organizationId,membershipDueId:dueId,status:"LINKED"}}},_sum:{credit:true}})]);
+ const qualified=summarizeQualifiedMembershipDueCredits(due,amounts,(await getMembershipDueQualifiedCredits(tx,organizationId,[dueId])).get(dueId));
  const filteredLinkedAmount=amounts.comparable?(filtered._sum.credit??new Prisma.Decimal(0)).toFixed(6):null;
- return {items,pagination:pagination(total),currency:due.currencyCode,plannedAmount:due.amount.toFixed(2),linkedAmount:amounts.linkedAmount,matchedAmount:amounts.matchedAmount,unattributedAmount:amounts.unattributedAmount,anomalyCount:amounts.anomalyCount,overAttributed:amounts.overAttributed,filteredLinkedAmount:filteredLinkedAmount,canWrite:canManage&&due.status==="PLANNED"&&amounts.comparable,canManage};
+ return {items,pagination:pagination(total),...qualified,currency:due.currencyCode,plannedAmount:due.amount.toFixed(2),linkedAmount:amounts.linkedAmount,matchedAmount:amounts.matchedAmount,unattributedAmount:amounts.unattributedAmount,anomalyCount:amounts.anomalyCount,overAttributed:amounts.overAttributed,filteredLinkedAmount:filteredLinkedAmount,canWrite:canManage&&due.status==="PLANNED"&&amounts.comparable,canManage};
 }
 export async function setDueCredit(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof dueCreditSchema>){
  const {due}=await access(tx,organizationId,userId,input.dueId,true);
