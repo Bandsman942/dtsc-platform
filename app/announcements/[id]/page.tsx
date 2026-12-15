@@ -115,7 +115,7 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
           description="Vous consultez directement l’annonce ou le commentaire à l’origine de la notification."
         />
         <ModuleContent>
-          <ModuleSection title="Publication" description="Les images peuvent être ouvertes en plein écran et les commentaires restent repliables.">
+          <ModuleSection presentation="inline" className="border-0 bg-transparent p-0 sm:p-0" title="Publication" description="Les images peuvent être ouvertes en plein écran et les commentaires restent repliables.">
             <div data-announcement-media-root className="min-w-0">
               <AnnouncementMediaEnhancer />
               <AnnouncementDeepLinkActivator commentId={commentId} />
