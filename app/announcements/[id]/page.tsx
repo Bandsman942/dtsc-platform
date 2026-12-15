@@ -1,14 +1,19 @@
 import type { Prisma } from "@prisma/client";
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { translate } from "@/lib/i18n";
 import { AnnouncementDeepLinkActivator } from "@/components/announcements/announcement-deep-link-activator";
 import { AnnouncementMediaEnhancer } from "@/components/announcements/announcement-media-enhancer";
 import { AnnouncementWall } from "@/components/announcements/announcement-wall";
 import { AppShell } from "@/components/layout/app-shell";
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
-import { announcementVisibilityWhere } from "@/lib/announcement-access";
+import { allowedAnnouncementScopes, announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getSession, requireUser } from "@/lib/auth";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { announcementReactionCounts } from "@/lib/announcement-engagement";
 import { getAppSettings } from "@/lib/settings";
 
 type PageProps = {
@@ -53,10 +58,9 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
           take: 50,
           include: commentInclude,
         },
-        _count: { select: { comments: true } },
-        reactions: { select: { value: true } },
-        shares: { select: { id: true } },
-        reports: { select: { id: true, status: true } },
+        _count: { select: { comments: true, readers: true, reports: { where: { status: "OPEN" } } } },
+        bookmarks: { where: { userId: user.id }, select: { userId: true } },
+        reactions: { where: { userId: user.id }, select: { value: true } },
       },
     }),
     prisma.user.findMany({
@@ -76,6 +80,7 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
   ]);
 
   if (!announcement) notFound();
+  const reactionCounts = await announcementReactionCounts([announcement.id]);
   announcement.comments.reverse();
 
   if (commentId && !announcement.comments.some((comment) => comment.id === commentId)) {
@@ -86,41 +91,38 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
     if (targetedComment) announcement.comments.push(targetedComment);
   }
 
-  await prisma.announcement.update({
-    where: { id: announcement.id },
-    data: { viewCount: { increment: 1 }, lastAction: "Annonce consultée depuis une notification" },
-  });
-
   const internalModerator = session.activeContext === "DTSC_INTERNAL" && ["ADMIN", "SUPPORT"].includes(user.role);
-  const organizationModerator = ["OWNER", "ADMIN"].includes(session.activeOrganizationRole || "");
+  const organizationModerator = ["OWNER", "ADMIN_ENTREPRISE"].includes(session.activeOrganizationRole || "");
   const contextualModerator = announcement.organizationId
     ? Boolean(activeOrganizationId === announcement.organizationId && organizationModerator)
     : internalModerator;
   const author = announcement.authorId === user.id;
   const announcementWithCapabilities = {
     ...announcement,
+    bookmarks: undefined,
+    saved: announcement.bookmarks.length > 0,
+    myReaction: announcement.reactions[0]?.value ?? 0,
+    reactionCounts: reactionCounts.get(announcement.id) ?? { likes: 0, dislikes: 0 },
     capabilities: {
       edit: contextualModerator || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000),
       moderate: contextualModerator || author,
+        reviewReports: contextualModerator,
     },
   };
 
   return (
     <AppShell user={user}>
-      <ModuleWorkspace>
-        <ModuleHeader
-          eyebrow="Annonce notifiée"
-          title={announcement.title}
-          count={`${announcement._count.comments} commentaire${announcement._count.comments > 1 ? "s" : ""}`}
-          description="Vous consultez directement l’annonce ou le commentaire à l’origine de la notification."
-        />
-        <ModuleContent>
-          <ModuleSection title="Publication" description="Les images peuvent être ouvertes en plein écran et les commentaires restent repliables.">
+      <ModuleWorkspace density="compact" className="mx-auto max-w-4xl">
+        <ModuleHeader compact hideBack title={translate(user.locale, "announcements.pageTitle")} primaryAction={<Button asChild variant="ghost" size="icon" className="min-h-11 min-w-11"><Link href="/announcements" aria-label={translate(user.locale, "announcements.firstPage")}><ArrowLeft className="h-5 w-5" /></Link></Button>} />
+        <ModuleContent density="compact">
+          <ModuleSection presentation="inline" hideHeading className="border-0 bg-transparent p-0 sm:p-0" title={announcement.title}>
             <div data-announcement-media-root className="min-w-0">
               <AnnouncementMediaEnhancer />
               <AnnouncementDeepLinkActivator commentId={commentId} />
               <AnnouncementWall
                 announcements={JSON.parse(JSON.stringify([announcementWithCapabilities]))}
+                showComposer={false}
+                allowedScopes={[...allowedAnnouncementScopes(session)]}
                 currentUserId={user.id}
                 role={user.role}
                 locale={user.locale}

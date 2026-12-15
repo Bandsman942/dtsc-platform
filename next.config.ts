@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import bundleAnalyzer from "@next/bundle-analyzer";
 
 // Only the two GitHub workflows can set this after mandatory pnpm type-check + lint.
 // Vercel production and developer builds retain Next.js built-in checks.
@@ -86,4 +87,6 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default process.env.ANALYZE === "true"
+  ? bundleAnalyzer({ enabled: true, openAnalyzer: false })(nextConfig)
+  : nextConfig;

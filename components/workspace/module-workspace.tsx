@@ -46,6 +46,7 @@ export function ModuleHeader({
   secondaryActions,
   className,
   hideBack = false,
+  compact = false,
 }: {
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -55,6 +56,7 @@ export function ModuleHeader({
   secondaryActions?: ReactNode;
   className?: string;
   hideBack?: boolean;
+  compact?: boolean;
 }) {
   const locale = useAppLocale();
   const copy = getExperienceCopy(locale).workspace;
@@ -64,12 +66,12 @@ export function ModuleHeader({
       data-workspace-module-header
       data-dtsc-module-entry
       className={cn(
-        "relative w-full min-w-0 max-w-full rounded-2xl border border-dtsc-border bg-dtsc-surface px-3.5 py-3 shadow-[0_5px_20px_rgba(0,23,54,0.045)] sm:px-5 sm:py-4",
+        compact ? "relative w-full min-w-0 max-w-full border-b border-dtsc-border py-2" : "relative w-full min-w-0 max-w-full rounded-2xl border border-dtsc-border bg-dtsc-surface px-3.5 py-3 shadow-[0_5px_20px_rgba(0,23,54,0.045)] sm:px-5 sm:py-4",
         className,
       )}
     >
-      <div className="flex min-w-0 max-w-full flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4">
-        <div className="min-w-0 max-w-4xl border-l-[3px] border-cyan-500 pl-3 lg:flex-[1_1_16rem]">
+      <div className={cn("flex min-w-0 max-w-full", compact ? "flex-row items-center justify-between gap-2" : "flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4")}>
+        <div className={cn("min-w-0 max-w-4xl", compact ? "flex-1" : "border-l-[3px] border-cyan-500 pl-3 lg:flex-[1_1_16rem]")}>
           {eyebrow ? (
             <div className="mb-0.5 text-[0.65rem] font-bold uppercase tracking-[0.09em] text-dtsc-muted sm:text-[0.7rem]">
               {eyebrow}
@@ -91,7 +93,7 @@ export function ModuleHeader({
             </div>
           ) : null}
         </div>
-        <div data-responsive-actions className="relative items-center lg:shrink-0 lg:justify-end">
+        <div data-responsive-actions={compact ? undefined : true} data-compact-header-actions={compact ? true : undefined} className={cn("relative items-center lg:shrink-0 lg:justify-end", compact && "flex min-w-0 shrink-0 flex-nowrap gap-1 [&>*]:shrink-0")}>
           {!hideBack ? <div data-workspace-back-action className="min-w-0"><ContextualBackButton /></div> : null}
           <div data-workspace-refresh-action className="min-w-0"><ModuleRefreshButton compact /></div>
           {secondaryActions ? (
@@ -111,7 +113,7 @@ export function ModuleHeader({
               </details>
             </>
           ) : null}
-          {primaryAction ? <div data-workspace-primary-action className="min-w-0">{primaryAction}</div> : null}
+          {primaryAction ? <div data-workspace-primary-action className={cn("min-w-0", compact && "!w-auto")}>{primaryAction}</div> : null}
         </div>
       </div>
     </header>
@@ -198,6 +200,7 @@ export function ModuleSection({
   defaultOpen = false,
   density = "comfortable",
   presentation = "workspace",
+  hideHeading = false,
 }: {
   id?: string;
   title: ReactNode;
@@ -209,6 +212,7 @@ export function ModuleSection({
   defaultOpen?: boolean;
   density?: ModuleWorkspaceDensity;
   presentation?: "workspace" | "inline";
+  hideHeading?: boolean;
 }) {
   const locale = useAppLocale();
   const copy = getExperienceCopy(locale).workspace;
@@ -288,7 +292,7 @@ export function ModuleSection({
         aria-labelledby={titleId}
         className={cn("w-full min-w-0 max-w-full scroll-mt-24 rounded-2xl border border-dtsc-border bg-dtsc-surface/72 p-3 sm:p-4", className)}
       >
-        <div data-workspace-section-header className="mb-3 flex min-w-0 flex-wrap items-start justify-between gap-2 border-l-[3px] border-cyan-500 pl-3.5">
+        <div data-workspace-section-header className={cn("mb-3 flex min-w-0 flex-wrap items-start justify-between gap-2 border-l-[3px] border-cyan-500 pl-3.5", hideHeading && "sr-only")}>
           <div className="min-w-0">
             <h2 id={titleId} className="min-w-0 break-words text-lg font-black tracking-[-0.015em] text-dtsc-ink">{title}</h2>
             {description ? <div className="mt-1 break-words text-sm text-dtsc-muted">{description}</div> : null}

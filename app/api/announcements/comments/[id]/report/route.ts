@@ -21,7 +21,7 @@ export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   const comment = await prisma.announcementComment.findUnique({
     where: { id },
-    include: { announcement: { select: { id: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true } } },
+    include: { announcement: { select: { id: true, authorId: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true } } },
   });
   if (!comment || !canReadAnnouncement(comment.announcement, session)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   const report = await prisma.announcementCommentReport.create({

@@ -832,9 +832,9 @@ export const ticketMessageUpdateSchema = z.object({
 });
 
 export const announcementSchema = z.object({
-  title: z.string().min(3).max(160),
-  content: z.string().min(3).max(8_000),
-  contentHtml: z.string().max(60_000).optional().or(z.literal("")),
+  title: z.string().trim().min(3).max(160),
+  content: z.string().max(30_000),
+  contentHtml: z.string().max(180_000).optional().or(z.literal("")),
   scope: z.enum(["GLOBAL_PUBLIC", "GLOBAL_PRIVATE", "COMMUNITY", "DTSC_OFFICIAL", "ORGANIZATION_ONLY", "GROUP_ONLY"]).optional(),
   organizationId: z.string().min(5).max(120).optional().nullable().or(z.literal("")),
   commentsEnabled: z.coerce.boolean().optional(),
@@ -843,7 +843,7 @@ export const announcementSchema = z.object({
   publicationMode: z.enum(["PUBLISH", "DRAFT"]).default("PUBLISH"),
 });
 
-export const announcementUpdateSchema = announcementSchema;
+export const announcementUpdateSchema = announcementSchema.extend({ expectedVersion: z.number().int().positive().optional(), draftOnly: z.boolean().optional() });
 
 export const announcementCommentSchema = z.object({
   content: z.string().min(1).max(1_000),
@@ -859,6 +859,7 @@ export const announcementCommentUpdateSchema = z.object({
 
 export const announcementReactionSchema = z.object({
   value: z.union([z.literal(1), z.literal(-1)]),
+  desiredValue: z.union([z.literal(0), z.literal(1), z.literal(-1)]).optional(),
 });
 
 export const collaborationCallStartSchema = z.object({
@@ -891,7 +892,9 @@ export const announcementReportSchema = z.object({
 });
 
 export const announcementStatusSchema = z.object({
-  action: z.enum(["ARCHIVE", "RESTORE", "PIN", "UNPIN"]),
+  action: z.enum(["ARCHIVE", "RESTORE", "PIN", "UNPIN", "PUBLISH", "SCHEDULE", "CANCEL_SCHEDULE"]),
+  scheduledAt: z.string().datetime().optional(),
+  expectedVersion: z.number().int().positive().optional(),
 });
 
 export const collaborationGroupSchema = z.object({

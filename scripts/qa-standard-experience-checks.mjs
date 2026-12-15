@@ -48,7 +48,8 @@ const announcementComments = read("app/api/announcements/[id]/comments/route.ts"
 const supportRoute = read("app/api/support/tickets/route.ts");
 const supportMessages = read("app/api/support/tickets/[id]/messages/route.ts");
 const publicationComments = read("app/api/publications/[id]/comments/route.ts");
-expect(announcementRoute.includes("announcementNotificationTarget(announcement.id)"), "Annonce: notification de création non ciblée");
+const announcementNotifications = read("lib/announcement-notifications.ts");
+expect(announcementRoute.includes("enqueueAnnouncementPublication(tx, created)") && announcementNotifications.includes("announcementNotificationTarget(announcement.id)") && announcementNotifications.includes("tx.notification.createMany") && announcementNotifications.includes("tx.enterpriseDomainEvent.createMany"), "Annonce: notification de création non ciblée");
 expect(announcementComments.includes("announcementNotificationTarget(announcement.id, comment.id)"), "Annonce: notification de commentaire non ciblée");
 expect(supportRoute.includes("supportNotificationTarget(ticket.id)"), "Support: notification de ticket non ciblée");
 expect(supportMessages.includes("supportNotificationTarget(ticket.id, message.id)"), "Support: notification de message non ciblée");

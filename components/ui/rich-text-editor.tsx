@@ -18,6 +18,7 @@ type RichTextEditorProps = {
   allowVideoEmbed?: boolean;
   imageUploadUrl?: string;
   onContentChange?: (content: { text: string; html: string }) => void;
+  onUploadStateChange?: (uploading: boolean) => void;
   /** Restricted, text-token-compatible editor; no remote content or arbitrary paste. */
   collaborationMode?: { locale: "fr" | "en" };
 };
@@ -88,7 +89,7 @@ const paragraphSpacings = [
 ];
 
 export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(function RichTextEditor(
-  { textName, htmlName, placeholder, disabled, defaultValue = "", minHeightClassName = "min-h-44", maxHeightClassName = "max-h-80", allowImageUpload = false, allowVideoEmbed = false, imageUploadUrl = "/api/admin/publications/images", onContentChange, collaborationMode },
+  { textName, htmlName, placeholder, disabled, defaultValue = "", minHeightClassName = "min-h-44", maxHeightClassName = "max-h-80", allowImageUpload = false, allowVideoEmbed = false, imageUploadUrl = "/api/admin/publications/images", onContentChange, onUploadStateChange, collaborationMode },
   ref
 ) {
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -366,6 +367,7 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(fu
 
   async function insertUploadedImage(file: File, range?: Range | null) {
     setIsUploadingImage(true);
+    onUploadStateChange?.(true);
     setEditorMessage("Optimisation et insertion de l'image en cours...");
     try {
       const url = await uploadImage(file);
@@ -379,6 +381,7 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(fu
       setEditorMessage(error instanceof Error ? error.message : "Impossible d'ajouter l'image.");
     } finally {
       setIsUploadingImage(false);
+      onUploadStateChange?.(false);
     }
   }
 
@@ -430,6 +433,7 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(fu
     event.preventDefault();
     if (allowImageUpload && htmlContent.includes("data:image/")) {
       setIsUploadingImage(true);
+    onUploadStateChange?.(true);
       setEditorMessage("Optimisation des images collées...");
       try {
         insertHtml(await replacePastedDataImages(htmlContent), range);
@@ -438,6 +442,7 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(fu
         setEditorMessage(error instanceof Error ? error.message : "Impossible d'optimiser les images collées.");
       } finally {
         setIsUploadingImage(false);
+      onUploadStateChange?.(false);
       }
       return;
     }

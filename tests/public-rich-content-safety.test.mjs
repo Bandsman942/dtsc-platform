@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sanitizeRichHtml } from "../lib/rich-content.ts";
+import { richContentExcerpt, sanitizeRichHtml, hasMeaningfulRichContent, legacyAnnouncementImagePath, legacyAnnouncementImagePaths, introducesLegacyAnnouncementImage } from "../lib/rich-content.ts";
 
 test("keeps editorial formatting", () => {
   assert.equal(sanitizeRichHtml("<h2>Titre</h2><p><strong>Texte</strong> <em>utile</em>.</p>"), "<h2>Titre</h2><p><strong>Texte</strong> <em>utile</em>.</p>");
@@ -36,4 +36,35 @@ test("malformed HTML remains inert", () => {
   assert.ok(html.includes("Texte"));
   assert.ok(!html.includes("onerror"));
   assert.ok(!html.includes("<script"));
+});
+
+test("announcement accepts safe image-only content but rejects empty and hostile media", () => {
+  assert.equal(hasMeaningfulRichContent('<p>   </p>'), false);
+  assert.equal(hasMeaningfulRichContent('<img src="javascript:alert(1)">'), false);
+  assert.equal(hasMeaningfulRichContent('<script>visible text</script>'), false);
+  assert.equal(hasMeaningfulRichContent('<img src="/api/announcements/images/global/author/123.webp">'), true);
+  assert.equal(hasMeaningfulRichContent("Article médical"), true);
+});
+
+test("legacy image detection preserves previous references but rejects new legacy uploads", () => {
+  const path = "publications/test-author/11111111-1111-1111-1111-111111111111.webp";
+  const src = "/api/public/publication-images/" + path;
+  const img = '<img src="' + src + '?v=10">';
+  assert.equal(legacyAnnouncementImagePath(src), path);
+  assert.equal(legacyAnnouncementImagePath("https://app.example.test" + src + "?v=10"), path);
+  assert.equal(legacyAnnouncementImagePath("/api/public/publication-images/publications/../bad.webp"), null);
+  assert.deepEqual(legacyAnnouncementImagePaths(img + img), [path]);
+  assert.deepEqual(legacyAnnouncementImagePaths('<a href="' + src + '">Reference</a>'), []);
+  assert.equal(introducesLegacyAnnouncementImage(img), true);
+  assert.equal(introducesLegacyAnnouncementImage(img + "<p>edited</p>", img), false);
+});
+
+test("long announcement excerpts preserve visual posts and discard hostile markup", () => {
+  const body = "Texte clinique ".repeat(100);
+  const excerpt = richContentExcerpt("<p>" + body + "</p><script>hidden</script>", 100);
+  assert.ok(excerpt.endsWith("…"));
+  assert.ok(excerpt.length <= 101);
+  assert.ok(!excerpt.includes("<") && !excerpt.includes("hidden"));
+  assert.equal(richContentExcerpt("<p>" + body + "</p><img src='/img.webp'>", 100), null);
+  assert.equal(richContentExcerpt("<p>Court</p>", 100), null);
 });

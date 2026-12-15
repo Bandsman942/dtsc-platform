@@ -1,27 +1,31 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UserRole } from "@prisma/client";
-import { Archive, BarChart3, Copy, Flag, Info, MessageCircle, Megaphone, Pencil, Pin, Send, Share2, ThumbsDown, ThumbsUp, Trash2, Undo2 } from "lucide-react";
+import { Archive, BarChart3, Bookmark, Copy, History, ShieldCheck, Flag, Info, MessageCircle, Megaphone, Pencil, Pin, Send, Share2, ThumbsDown, ThumbsUp, Trash2, Undo2 } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
-import { RichTextEditor } from "@/components/ui/rich-text-editor";
+const StructuredArticleEditor = dynamic(() => import("@/components/ui/structured-article-editor").then((module) => module.StructuredArticleEditor), { ssr: false });
+const RichTextEditor = dynamic(() => import("@/components/ui/rich-text-editor").then((module) => module.RichTextEditor), { ssr: false });
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 import { translate } from "@/lib/i18n";
 import { formatEnumLabel } from "@/lib/labels";
-import { enhanceRichContentHtml } from "@/lib/rich-content";
+import { enhanceRichContentHtml, richContentExcerpt } from "@/lib/rich-content";
 
 type Announcement = {
   id: string;
   title: string;
   content: string;
   status?: string;
+  scope?: string;
   category?: string;
   visibility?: string;
   viewCount?: number;
@@ -30,16 +34,21 @@ type Announcement = {
   lastAction?: string | null;
   pinnedAt?: string | null;
   archivedAt?: string | null;
+  scheduledAt?: string | null;
   updatedAt?: string;
+  version?: number;
   createdAt: string;
   author: { id: string; name: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null };
   comments: Array<{ id: string; parentId: string | null; content: string; createdAt: string; editedAt?: string | null; deletedAt?: string | null; moderationStatus?: string; user: { id: string; name: string; role: UserRole; avatarUrl?: string | null }; reactions?: Array<{ id: string; userId: string; reactionType: string }>; mentions?: Array<{ mentionedUserId: string }> }>;
-  _count?: { comments: number };
+  _count?: { comments: number; readers?: number; reports?: number };
+  reactionCounts?: { likes: number; dislikes: number };
+  saved?: boolean;
+  myReaction?: number;
   reactions: Array<{ value: number }>;
   shares?: Array<{ id: string }>;
   reports?: Array<{ id: string; status: string }>;
   commentsEnabled?: boolean;
-  capabilities?: { edit: boolean; moderate: boolean };
+  capabilities?: { edit: boolean; moderate: boolean; reviewReports?: boolean };
 };
 
 type AnnouncementCommentItem = Announcement["comments"][number];
@@ -65,6 +74,10 @@ export function AnnouncementWall({
   commentEditWindowMinutes,
   transferRecipients,
   locale = "fr",
+  showComposer = true,
+  allowedScopes = [],
+  serverFeed,
+  schedulingAvailable = false,
 }: {
   announcements: Announcement[];
   currentUserId: string;
@@ -72,22 +85,81 @@ export function AnnouncementWall({
   allowClientAnnouncements: boolean;
   commentEditWindowMinutes: number;
   locale?: string | null;
+  showComposer?: boolean;
+  schedulingAvailable?: boolean;
+  allowedScopes?: readonly string[];
+  serverFeed?: { query: string; view: "feed" | "mine" | "drafts" | "archives" | "saved"; hasMore: boolean; nextHref: string | null; firstHref: string | null };
   transferRecipients: Array<{ id: string; name: string; email: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null; departmentName?: string | null; positionTitle?: string | null }>;
 }) {
   const router = useRouter();
   const t = (key: string) => translate(locale, key);
   const [feedback, setFeedback] = useState("");
+  const [reactionOverride, setReactionOverride] = useState<Record<string, number>>({});
+  const [savedOverride, setSavedOverride] = useState<Record<string, boolean>>({});
+  const [readersOverride, setReadersOverride] = useState<Record<string, number>>({});
+  const [pendingActions, setPendingActions] = useState<Record<string, boolean>>({});
+  const pendingActionRef = useRef(new Set<string>());
+  const detailId = !showComposer ? announcements[0]?.id : undefined;
+  useEffect(() => {
+    if (!detailId) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    function schedule() {
+      clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      timer = setTimeout(() => {
+        void fetch(`/api/announcements/${encodeURIComponent(detailId!)}/read`, { method: "POST" })
+          .then(async (response) => {
+            if (!response.ok || cancelled) return;
+            const body = await response.json();
+            if (!cancelled && typeof body.readers === "number") setReadersOverride((current) => ({ ...current, [detailId!]: body.readers }));
+          }).catch(() => undefined);
+      }, 2000);
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => { cancelled = true; clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); };
+  }, [detailId]);
   const [composerTitle, setComposerTitle] = useState("");
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerScope, setComposerScope] = useState(allowedScopes[0] || "COMMUNITY");
+  const [composerMode, setComposerMode] = useState("PUBLISH");
+  const [editorProfile, setEditorProfile] = useState<"multimedia" | "article">("multimedia");
+  const [uploading, setUploading] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const publishingRef = useRef(false);
+  const draftRequestRef = useRef<{ payload: string; key: string } | null>(null);
+  const savedDraftRef = useRef<{ id: string; version: number; payload: string } | null>(null);
+  const draftFlightRef = useRef<Promise<{ id: string; version: number }> | null>(null);
+  const [draftState, setDraftState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [composerRevision, setComposerRevision] = useState(0);
+  const [composerError, setComposerError] = useState("");
+  const [scheduleTarget, setScheduleTarget] = useState<Announcement | null>(null);
+  const [scheduleTime, setScheduleTime] = useState("");
+  const [scheduleSaving, setScheduleSaving] = useState(false);
   const [composerContent, setComposerContent] = useState({ text: "", html: "" });
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop" | null>(null);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
   const [editingDraft, setEditingDraft] = useState<AnnouncementEditDraft | null>(null);
+  const [editUploading, setEditUploading] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const editSavingRef = useRef(false);
   const [editingComment, setEditingComment] = useState<AnnouncementCommentItem | null>(null);
   const [replyingTo, setReplyingTo] = useState<{ announcementId: string; comment: AnnouncementCommentItem } | null>(null);
   const [deletingAnnouncement, setDeletingAnnouncement] = useState<Announcement | null>(null);
   const [deletingComment, setDeletingComment] = useState<AnnouncementCommentItem | null>(null);
   const [infoAnnouncement, setInfoAnnouncement] = useState<Announcement | null>(null);
   const [metricsAnnouncement, setMetricsAnnouncement] = useState<Announcement | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<Announcement | null>(null);
+  const [historyItems, setHistoryItems] = useState<Array<{version: number; title: string; content: string; recordedAt: string}>>([]);
+  const [historyBefore, setHistoryBefore] = useState<number | null>(null);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<Announcement | null>(null);
+  const [reviewItems, setReviewItems] = useState<Array<{id: string; reason: string; description?: string | null; priority: string}>>([]);
+  const [reviewReasons, setReviewReasons] = useState<Record<string, string>>({});
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState(false);
   const [transferAnnouncement, setTransferAnnouncement] = useState<Announcement | null>(null);
   const [transferSearch, setTransferSearch] = useState("");
   const [selectedTransferRecipientIds, setSelectedTransferRecipientIds] = useState<string[]>([]);
@@ -96,10 +168,56 @@ export function AnnouncementWall({
   const [olderCommentsByAnnouncement, setOlderCommentsByAnnouncement] = useState<Record<string, AnnouncementCommentItem[]>>({});
   const [commentHasMoreByAnnouncement, setCommentHasMoreByAnnouncement] = useState<Record<string, boolean>>({});
   const [loadingOlderCommentsId, setLoadingOlderCommentsId] = useState<string | null>(null);
+  const [loadedComments, setLoadedComments] = useState<Record<string, boolean>>({});
+  const [commentCursor, setCommentCursor] = useState<Record<string, string | null>>({});
   const announcementSearchRef = useRef<HTMLDivElement | null>(null);
   useToastMessage(feedback);
-  const canPost = canPublish(role, allowClientAnnouncements);
+  const canPost = allowedScopes.length > 0 && canPublish(role, allowClientAnnouncements);
   const isAdmin = role === "ADMIN";
+  const saveComposerDraft = useCallback(async (payload: string): Promise<{ id: string; version: number }> => {
+    if (draftFlightRef.current) await draftFlightRef.current;
+    const current = savedDraftRef.current;
+    if (current?.payload === payload) return current;
+    setDraftState("saving");
+    const flight = (async () => {
+      let saved = savedDraftRef.current;
+      if (!saved) {
+        draftRequestRef.current ??= { payload, key: crypto.randomUUID() };
+        const request = draftRequestRef.current;
+        const response = await fetch("/api/announcements", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": request.key }, body: request.payload });
+        if (!response.ok) {
+          if ([400, 401, 403, 429].includes(response.status)) draftRequestRef.current = null;
+          throw new Error(String(response.status));
+        }
+        const data = (await response.json()).announcement;
+        if (!data?.id || typeof data.version !== "number") throw new Error("DRAFT_RESPONSE_INVALID");
+        saved = { id: data.id, version: data.version, payload: request.payload };
+        savedDraftRef.current = saved;
+      }
+      if (saved.payload !== payload) {
+        const response = await fetch(`/api/announcements/${encodeURIComponent(saved.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...JSON.parse(payload), expectedVersion: saved.version, draftOnly: true }) });
+        if (!response.ok) throw new Error(String(response.status));
+        const data = (await response.json()).announcement;
+        if (typeof data?.version !== "number") throw new Error("DRAFT_RESPONSE_INVALID");
+        saved = { id: saved.id, version: data.version, payload };
+        savedDraftRef.current = saved;
+      }
+      return saved;
+    })();
+    draftFlightRef.current = flight;
+    try { const result = await flight; setDraftState("saved"); return result; }
+    catch (error) { setDraftState("error"); throw error; }
+    finally { if (draftFlightRef.current === flight) draftFlightRef.current = null; }
+  }, []);
+  const draftPayload = JSON.stringify({ title: composerTitle.trim(), content: composerContent.text.trim(), contentHtml: composerContent.html, scope: allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0] || "COMMUNITY", publicationMode: "DRAFT" });
+  useEffect(() => {
+    if (!composerOpen || !canPost || uploading || publishing || composerTitle.trim().length < 3 || composerTitle.length > 160 ||
+      composerContent.text.length > 30_000 || composerContent.html.length > 180_000 || (!composerContent.text.trim() && !/<img\\b|<video\\b/i.test(composerContent.html)) || savedDraftRef.current?.payload === draftPayload) return;
+    const timer = setTimeout(() => {
+      if (!publishingRef.current && !draftFlightRef.current) void saveComposerDraft(draftPayload).catch(() => undefined);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [composerOpen, canPost, uploading, publishing, composerTitle, composerContent.text, composerContent.html, draftPayload, saveComposerDraft]);
   const filteredTransferRecipients = useMemo(() => {
     const queryTokens = normalizeSearchText(transferSearch).split(/\s+/).filter(Boolean);
     return transferRecipients
@@ -133,30 +251,50 @@ export function AnnouncementWall({
     return [...byId.values()].sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime());
   }
 
-  async function loadOlderComments(announcement: Announcement) {
+  async function loadOlderComments(announcement: Announcement, first = false) {
+    if (loadingOlderCommentsId) return;
     const currentComments = commentsForAnnouncement(announcement);
-    const oldest = currentComments[0]?.createdAt;
-    if (!oldest || loadingOlderCommentsId) return;
+    const oldest = currentComments[0];
+    const cursor = first ? null : commentCursor[announcement.id] ?? (oldest ? oldest.createdAt + "|" + oldest.id : null);
+    if (!first && !cursor) return;
     setLoadingOlderCommentsId(announcement.id);
-    const query = new URLSearchParams({ limit: "50", cursor: oldest });
-    const response = await fetch(`/api/announcements/${announcement.id}/comments?${query.toString()}`);
-    const body = await response.json().catch(() => null) as { comments?: AnnouncementCommentItem[]; hasMore?: boolean } | null;
-    if (response.ok && body) {
+    try {
+      const query = new URLSearchParams({ limit: "20" });
+      if (cursor) query.set("cursor", cursor);
+      const response = await fetch(`/api/announcements/${announcement.id}/comments?${query.toString()}`, { cache: "no-store" });
+      const body = await response.json().catch(() => null) as { comments?: AnnouncementCommentItem[]; hasMore?: boolean; nextCursor?: string | null } | null;
+      if (!response.ok || !body) throw new Error("COMMENTS_LOAD_FAILED");
       setOlderCommentsByAnnouncement((current) => ({
-        ...current,
-        [announcement.id]: [...(body.comments || []), ...(current[announcement.id] || [])],
+        ...current, [announcement.id]: first ? (body.comments || []) : [...(body.comments || []), ...(current[announcement.id] || [])],
       }));
+      setLoadedComments((current) => ({ ...current, [announcement.id]: true }));
       setCommentHasMoreByAnnouncement((current) => ({ ...current, [announcement.id]: Boolean(body.hasMore) }));
-    } else {
-      setFeedback("Impossible de charger les commentaires plus anciens.");
+      setCommentCursor((current) => ({ ...current, [announcement.id]: body.nextCursor ?? null }));
+    } catch {
+      setFeedback(t("announcements.commentsLoadFailed"));
+    } finally {
+      setLoadingOlderCommentsId(null);
     }
-    setLoadingOlderCommentsId(null);
+  }
+
+  function toggleComments(announcement: Announcement) {
+    const open = openCommentIds.includes(announcement.id);
+    setOpenCommentIds((current) => open ? current.filter((id) => id !== announcement.id) : [...current, announcement.id]);
+    if (!open && serverFeed && !loadedComments[announcement.id]) void loadOlderComments(announcement, true);
+  }
+
+  async function refreshCommentThread(commentId: string) {
+    if (serverFeed) {
+      const target = announcements.find((item) => commentsForAnnouncement(item).some((comment) => comment.id === commentId));
+      if (target) await loadOlderComments(target, true);
+    }
+    router.refresh();
   }
 
   async function reactToComment(commentId: string, reactionType = "LIKE") {
     const response = await fetch(`/api/announcements/comments/${commentId}/reactions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reactionType, action: "ADD" }) });
     setFeedback(response.ok ? "Réaction enregistrée." : "Impossible d’enregistrer la réaction.");
-    if (response.ok) router.refresh();
+    if (response.ok) await refreshCommentThread(commentId);
   }
 
   async function reportComment(commentId: string) {
@@ -169,24 +307,51 @@ export function AnnouncementWall({
   async function restoreComment(commentId: string) {
     const response = await fetch(`/api/announcements/comments/${commentId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "RESTORE", mentionedUserIds: [] }) });
     setFeedback(response.ok ? "Commentaire restauré." : "Restauration non autorisée.");
-    if (response.ok) router.refresh();
+    if (response.ok) await refreshCommentThread(commentId);
   }
 
   async function createAnnouncement(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (publishingRef.current || uploading) return;
+    const form = event.currentTarget;
+    const payload = Object.fromEntries(new FormData(form).entries());
+    payload.scope = allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0] || "COMMUNITY";
     setFeedback("");
-    const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
-    const response = await fetch("/api/announcements", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    setFeedback(response.ok ? "Annonce publiée." : "Publication non autorisée ou invalide.");
-    if (response.ok) {
-      event.currentTarget.reset();
+    setComposerError("");
+    const title = String(payload.title ?? "").trim();
+    const content = String(payload.content ?? "").trim();
+    const html = String(payload.contentHtml ?? "");
+    if (title.length < 3 || title.length > 160 || (!content && !html) || content.length > 30_000 || html.length > 180_000) {
+      setComposerError(t("announcements.validationLimits"));
+      return;
+    }
+    publishingRef.current = true;
+    setPublishing(true);
+    try {
+      const saved = await saveComposerDraft(JSON.stringify({ title, content, contentHtml: html, scope: payload.scope, publicationMode: "DRAFT" }));
+      if (payload.publicationMode !== "DRAFT") {
+        const response = await fetch(`/api/announcements/${encodeURIComponent(saved.id)}/status`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "PUBLISH", expectedVersion: saved.version }),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+      }
+      setFeedback(t(payload.publicationMode === "DRAFT" ? "announcements.draftSaved" : "announcements.publishSuccess"));
+      savedDraftRef.current = null;
+      draftRequestRef.current = null;
+      setDraftState("idle");
+      form.reset();
       setComposerTitle("");
       setComposerContent({ text: "", html: "" });
+      setComposerRevision((value) => value + 1);
+      setComposerOpen(false);
       router.refresh();
+    } catch (error) {
+      const status = error instanceof Error ? error.message : "";
+      const key = status === "401" ? "sessionExpired" : status === "403" ? "publishForbidden" : status === "429" ? "publishRateLimited" : status === "400" ? "validationLimits" : status === "409" ? "publishConflict" : "publishUncertain";
+      setComposerError(t("announcements." + key));
+    } finally {
+      publishingRef.current = false;
+      setPublishing(false);
     }
   }
 
@@ -202,44 +367,85 @@ export function AnnouncementWall({
     if (response.ok) {
       form.reset();
       setReplyingTo(null);
+      if (serverFeed) {
+        const target = announcements.find((item) => item.id === announcementId);
+        if (target) await loadOlderComments(target, true);
+      }
       router.refresh();
     } else {
       setFeedback("Impossible de publier ce commentaire.");
     }
   }
 
-  async function react(announcementId: string, value: 1 | -1) {
-    const response = await fetch(`/api/announcements/${announcementId}/reactions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ value }),
-    });
-    if (response.ok) {
+  async function react(announcement: Announcement, value: 1 | -1) {
+    const id = announcement.id;
+    const key = "reaction:" + id;
+    if (pendingActionRef.current.has(key)) return;
+    pendingActionRef.current.add(key);
+    setPendingActions((current) => ({ ...current, [key]: true }));
+    const previous = reactionOverride[id] ?? announcement.myReaction ?? 0;
+    const desired = previous === value ? 0 : value;
+    setReactionOverride((current) => ({ ...current, [id]: desired }));
+    try {
+      const response = await fetch(`/api/announcements/${id}/reactions`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value, desiredValue: desired }),
+      });
+      if (!response.ok) throw new Error("REACTION_FAILED");
       router.refresh();
-    } else {
-      setFeedback("Impossible d'enregistrer cette réaction.");
+    } catch {
+      setReactionOverride((current) => ({ ...current, [id]: previous }));
+      setFeedback(t("announcements.interactionFailed"));
+      router.refresh();
+    } finally {
+      pendingActionRef.current.delete(key);
+      setPendingActions((current) => ({ ...current, [key]: false }));
+    }
+  }
+
+  async function toggleBookmark(announcement: Announcement) {
+    const id = announcement.id;
+    const key = "bookmark:" + id;
+    if (pendingActionRef.current.has(key)) return;
+    pendingActionRef.current.add(key);
+    setPendingActions((current) => ({ ...current, [key]: true }));
+    const previous = savedOverride[id] ?? Boolean(announcement.saved);
+    setSavedOverride((current) => ({ ...current, [id]: !previous }));
+    try {
+      const response = await fetch(`/api/announcements/${id}/bookmark`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ saved: !previous }),
+      });
+      if (!response.ok) throw new Error("BOOKMARK_FAILED");
+      router.refresh();
+    } catch {
+      setSavedOverride((current) => ({ ...current, [id]: previous }));
+      setFeedback(t("announcements.interactionFailed"));
+      router.refresh();
+    } finally {
+      pendingActionRef.current.delete(key);
+      setPendingActions((current) => ({ ...current, [key]: false }));
     }
   }
 
   async function updateAnnouncement(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editingAnnouncement) {
-      return;
-    }
+    if (!editingAnnouncement || editUploading || editSavingRef.current) return;
     const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
-    const response = await fetch(`/api/announcements/${editingAnnouncement.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (response.ok) {
-      setFeedback("Annonce modifiée.");
+    editSavingRef.current = true;
+    setEditSaving(true);
+    try {
+      const response = await fetch(`/api/announcements/${editingAnnouncement.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, expectedVersion: editingAnnouncement.version }),
+      });
+      if (!response.ok) { setFeedback(t(response.status === 409 ? "announcements.publishConflict" : "announcements.interactionFailed")); return; }
+      setFeedback(t("announcements.editSaved"));
       setEditingAnnouncement(null);
       setEditingDraft(null);
       router.refresh();
-    } else {
-      setFeedback("Seul l'administrateur peut modifier une annonce.");
-    }
+    } catch {
+      setFeedback(t("announcements.interactionFailed"));
+    } finally { editSavingRef.current = false; setEditSaving(false); }
   }
 
   function openAnnouncementEditor(announcement: Announcement) {
@@ -252,6 +458,7 @@ export function AnnouncementWall({
   }
 
   function closeAnnouncementEditor() {
+    if (editSaving || editUploading) return;
     setEditingAnnouncement(null);
     setEditingDraft(null);
   }
@@ -269,8 +476,9 @@ export function AnnouncementWall({
     });
     if (response.ok) {
       setFeedback("Commentaire modifié.");
+      const commentId = editingComment.id;
       setEditingComment(null);
-      router.refresh();
+      await refreshCommentThread(commentId);
     } else {
       setFeedback("La période de modification de ce commentaire est terminée.");
     }
@@ -301,8 +509,9 @@ export function AnnouncementWall({
     });
     if (response.ok) {
       setFeedback("Commentaire supprimé.");
+      const commentId = deletingComment.id;
       setDeletingComment(null);
-      router.refresh();
+      await refreshCommentThread(commentId);
     } else {
       setFeedback("Seul l'administrateur peut supprimer un commentaire.");
     }
@@ -320,7 +529,7 @@ export function AnnouncementWall({
     }
   }
 
-  async function updateAnnouncementStatus(announcement: Announcement, action: "ARCHIVE" | "RESTORE" | "PIN" | "UNPIN") {
+  async function updateAnnouncementStatus(announcement: Announcement, action: "ARCHIVE" | "RESTORE" | "PIN" | "UNPIN" | "PUBLISH" | "CANCEL_SCHEDULE") {
     const response = await fetch(`/api/announcements/${announcement.id}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -330,6 +539,24 @@ export function AnnouncementWall({
     if (response.ok) {
       router.refresh();
     }
+  }
+
+  async function submitSchedule(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!scheduleTarget || scheduleSaving) return;
+    const date = new Date(scheduleTime);
+    if (!Number.isFinite(date.getTime()) || date.getTime() - Date.now() < 60_000) { setFeedback(t("announcements.scheduleInvalid")); return; }
+    setScheduleSaving(true);
+    try {
+      const response = await fetch(`/api/announcements/${scheduleTarget.id}/status`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "SCHEDULE", scheduledAt: date.toISOString() }),
+      });
+      if (!response.ok) throw new Error("SCHEDULE_FAILED");
+      setFeedback(t("announcements.scheduleSaved"));
+      setScheduleTarget(null);
+      router.refresh();
+    } catch { setFeedback(t("announcements.interactionFailed")); }
+    finally { setScheduleSaving(false); }
   }
 
   async function transfer(event: React.FormEvent<HTMLFormElement>) {
@@ -360,6 +587,7 @@ export function AnnouncementWall({
 
   function filterByHashtag(hashtag: string) {
     const normalized = hashtag.startsWith("#") ? hashtag : `#${hashtag}`;
+    if (serverFeed || !showComposer) { router.push("/announcements?q=" + encodeURIComponent(normalized)); return; }
     announcementList.setQuery(normalized);
     announcementList.setPage(1);
     announcementSearchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -388,6 +616,38 @@ export function AnnouncementWall({
     }
   }
 
+  async function loadHistory(target: Announcement, before?: number) {
+    setHistoryTarget(target);
+    if (!before) { setHistoryItems([]); setHistoryBefore(null); }
+    setHistoryBusy(true); setHistoryError(false);
+    try {
+      const response = await fetch(`/api/announcements/${target.id}/history${before ? "?before=" + before : ""}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("HISTORY");
+      const result = await response.json();
+      setHistoryItems((current) => before ? [...current, ...result.versions] : result.versions);
+      setHistoryBefore(result.nextBefore);
+    } catch { setHistoryError(true); } finally { setHistoryBusy(false); }
+  }
+  async function loadReports(target: Announcement) {
+    setReviewTarget(target); setReviewItems([]); setReviewReasons({}); setReviewBusy(true); setReviewError(false);
+    try {
+      const response = await fetch(`/api/announcements/${target.id}/moderation`, { cache: "no-store" });
+      if (!response.ok) throw new Error("REPORTS");
+      setReviewItems((await response.json()).reports);
+    } catch { setReviewError(true); } finally { setReviewBusy(false); }
+  }
+  async function reviewReport(reportId: string, action: "DISMISS" | "HIDE") {
+    if (!reviewTarget || reviewBusy || (reviewReasons[reportId] || "").trim().length < 4) return;
+    setReviewBusy(true); setReviewError(false);
+    try {
+      const response = await fetch(`/api/announcements/${reviewTarget.id}/moderation`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reportId, action, reason: reviewReasons[reportId] }) });
+      if (!response.ok) throw new Error("REVIEW");
+      if (action === "HIDE") setReviewTarget(null);
+      else setReviewItems((items) => items.filter((item) => item.id !== reportId));
+      router.refresh();
+    } catch { setReviewError(true); } finally { setReviewBusy(false); }
+  }
+
   async function report(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!reportAnnouncement) {
@@ -407,41 +667,48 @@ export function AnnouncementWall({
   }
 
   return (
-    <div className="grid min-w-0 gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-      <aside className="min-w-0 space-y-4">
-        <section className="dtsc-card min-w-0 p-4 sm:p-6">
-          <div className="flex items-center gap-3">
-            <Megaphone className="h-5 w-5 text-cyan-500" />
-            <div>
-              <h2 className="font-black text-dtsc-ink">{t("announcements.publisher")}</h2>
-              <p className="text-sm text-dtsc-muted">
-                {canPost ? t("announcements.publisherAllowed") : t("announcements.publisherReadonly")}
-              </p>
-            </div>
-          </div>
-          {canPost && (
-            <details className="mt-5 overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-surface lg:overflow-visible">
-              <summary className="cursor-pointer list-none px-4 py-3 text-sm font-black text-dtsc-blue [&::-webkit-details-marker]:hidden">
-                {t("announcements.createNew")}
-              </summary>
-              <form onSubmit={createAnnouncement} className="space-y-3 border-t border-dtsc-border p-4">
-                <Input name="title" value={composerTitle} onChange={(event) => setComposerTitle(event.target.value)} placeholder={t("announcements.titlePlaceholder")} required />
+    <div className="mx-auto grid w-full min-w-0 max-w-4xl grid-cols-[minmax(0,1fr)] gap-3">
+      {showComposer && <aside className="min-w-0">
+        {canPost ? <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-sm">
+          <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-300"><Megaphone className="size-5" /></span>
+          <Button type="button" onClick={() => setComposerOpen(true)} className="min-h-11 min-w-0 flex-1 justify-start whitespace-normal rounded-xl bg-dtsc-page text-left text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink">
+            <Pencil className="h-4 w-4 shrink-0 text-violet-500" />{t(composerTitle || composerContent.html ? "announcements.resumeComposer" : "announcements.createNew")}
+          </Button>
+        </div> : <p className="text-xs text-dtsc-muted">{t("announcements.publisherReadonly")}</p>}
+      </aside>}
+      {showComposer && canPost && <Dialog open={composerOpen} title={t("announcements.createNew")} onClose={() => { if (!publishing && !uploading && draftState !== "saving") setComposerOpen(false); }} presentation="editor" mobileFullscreen className="sm:max-w-4xl">
+              <form data-announcement-composer onSubmit={createAnnouncement} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 px-3 py-4 sm:px-6">
+                <Input name="title" value={composerTitle} onChange={(event) => setComposerTitle(event.target.value)} placeholder={t("announcements.titlePlaceholder")} minLength={3} maxLength={160} required />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">Audience<select name="scope" defaultValue="DTSC_OFFICIAL" className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="DTSC_OFFICIAL">DTSC officiel</option><option value="COMMUNITY">Communauté</option><option value="ORGANIZATION_ONLY">Organisation active</option><option value="GLOBAL_PRIVATE">Utilisateurs autorisés</option></select></label>
-                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">Publication<select name="publicationMode" defaultValue="PUBLISH" className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="PUBLISH">Publier maintenant</option><option value="DRAFT">Enregistrer en brouillon</option></select></label>
+                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">{t("announcements.audienceLabel")}<select name="scope" disabled={uploading || publishing || draftState === "saving" || Boolean(draftRequestRef.current) || /\/api\/announcements\/images\//.test(composerContent.html)} value={allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0]} onChange={(event) => setComposerScope(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink">{allowedScopes.map((scope) => <option key={scope} value={scope}>{t("announcements.audience." + scope)}</option>)}</select></label>
+                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">Publication<select name="publicationMode" value={composerMode} onChange={(event) => setComposerMode(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="PUBLISH">Publier maintenant</option><option value="DRAFT">Enregistrer en brouillon</option></select></label>
                 </div>
-                <RichTextEditor
+                <div className="flex flex-wrap items-center gap-2" aria-label={t("announcements.editor.profile")}>
+                  {(["multimedia", "article"] as const).map((profile) => <Button key={profile} type="button" variant={profile === editorProfile ? "default" : "outline"} disabled={publishing || uploading || Boolean(composerContent.html || composerContent.text)} onClick={() => setEditorProfile(profile)} aria-pressed={profile === editorProfile}>{t("announcements.editor." + profile)}</Button>)}
+                </div>
+                {editorProfile === "article" ? <StructuredArticleEditor key={composerRevision} locale={locale} initialHtml={composerContent.html} disabled={publishing} onContentChange={setComposerContent} onUploadStateChange={setUploading} imageUploadUrl={"/api/announcements/images?scope=" + encodeURIComponent(allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0] || "COMMUNITY")} /> : <RichTextEditor
+                  key={composerRevision}
+                  disabled={publishing}
+                  defaultValue={composerContent.html}
                   textName="content"
                   htmlName="contentHtml"
                   placeholder={t("announcements.contentPlaceholder")}
-                  minHeightClassName="min-h-40"
+                  minHeightClassName="min-h-64"
+                  maxHeightClassName="max-h-none"
                   allowImageUpload
                   allowVideoEmbed
-                  imageUploadUrl="/api/announcements/images"
+                  imageUploadUrl={"/api/announcements/images?scope=" + encodeURIComponent(allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0] || "COMMUNITY")}
                   onContentChange={setComposerContent}
-                />
-                <div className="flex flex-wrap gap-2">
-                  <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">{t("announcements.publish")}</Button>
+                  onUploadStateChange={setUploading}
+                />}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-dtsc-muted">
+                  <span>{composerTitle.length}/160 · {composerContent.text.length}/30 000</span>
+                  <span role="status" className={draftState === "saved" ? "text-emerald-600 dark:text-emerald-300" : draftState === "error" ? "text-amber-700 dark:text-amber-300" : "text-dtsc-muted"}>{t("announcements.autosave." + draftState)}</span>
+                  {composerContent.html.length > 180_000 || composerContent.text.length > 30_000 ? <span className="text-red-600 dark:text-red-300">{t("announcements.validationLimits")}</span> : null}
+                </div>
+                {composerError ? <p role="alert" className="break-words rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{composerError}</p> : null}
+                <div data-responsive-actions className="flex flex-wrap gap-2">
+                  <Button disabled={publishing || uploading || composerContent.text.length > 30_000 || composerContent.html.length > 180_000} aria-busy={publishing} className="rounded-lg bg-[#002b5b] text-white hover:bg-[#001736]">{t(publishing ? "announcements.publishing" : uploading ? "announcements.editor.uploading" : composerMode === "DRAFT" ? "common.save" : "announcements.publish")}</Button>
                   <Button type="button" variant="outline" onClick={() => setPreviewMode("mobile")} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">
                     {t("announcements.previewMobile")}
                   </Button>
@@ -450,13 +717,17 @@ export function AnnouncementWall({
                   </Button>
                 </div>
               </form>
-            </details>
-          )}
-        </section>
-      </aside>
+      </Dialog>}
 
-      <section className="min-w-0 space-y-5">
-        {announcements.length > 0 && (
+      <section className="min-w-0 space-y-3 sm:space-y-4">
+        {serverFeed && <nav className="flex gap-1 overflow-x-auto border-b border-dtsc-border [scrollbar-width:thin]" aria-label={t("announcements.feedNavigation")}>
+          {(["feed", "mine", "drafts", "saved", "archives"] as const).map((view) => <Link key={view} aria-current={serverFeed.view === view ? "page" : undefined} href={view === "feed" ? "/announcements" : "/announcements?view=" + view} className={`shrink-0 border-b-2 px-3 py-2.5 text-sm font-semibold ${serverFeed.view === view ? "border-dtsc-blue text-dtsc-blue" : "border-transparent text-dtsc-muted hover:text-dtsc-ink"}`}>{t("announcements.views." + view)}</Link>)}
+        </nav>}
+        {serverFeed ? <form action="/announcements" method="get" className="flex min-w-0 gap-2" role="search">
+          {serverFeed.view !== "feed" && <input type="hidden" name="view" value={serverFeed.view} />}
+          <Input key={serverFeed.query} name="q" defaultValue={serverFeed.query} maxLength={120} aria-label={t("announcements.searchPlaceholder")} placeholder={t("announcements.searchPlaceholder")} className="min-w-0 flex-1" />
+          <Button type="submit" variant="outline">{t("announcements.searchAction")}</Button>
+        </form> : showComposer && announcements.length > 0 && (
           <div ref={announcementSearchRef}>
             <ListControls
               query={announcementList.query}
@@ -470,29 +741,33 @@ export function AnnouncementWall({
             />
           </div>
         )}
-        {announcementList.paginatedItems.map((announcement) => {
-          const likes = announcement.reactions.filter((reaction) => reaction.value === 1).length;
-          const dislikes = announcement.reactions.filter((reaction) => reaction.value === -1).length;
+        {(serverFeed ? announcements : announcementList.paginatedItems).map((announcement) => {
+          const isPublished = announcement.status === "PUBLISHED" || announcement.status === "ACTIVE" || !announcement.status;
+          const originalReaction = announcement.myReaction ?? 0;
+          const selectedReaction = reactionOverride[announcement.id] ?? originalReaction;
+          const likes = Math.max(0, (announcement.reactionCounts?.likes ?? announcement.reactions.filter((reaction) => reaction.value === 1).length) - Number(originalReaction === 1) + Number(selectedReaction === 1));
+          const dislikes = Math.max(0, (announcement.reactionCounts?.dislikes ?? announcement.reactions.filter((reaction) => reaction.value === -1).length) - Number(originalReaction === -1) + Number(selectedReaction === -1));
+          const saved = savedOverride[announcement.id] ?? Boolean(announcement.saved);
           const visibleComments = commentsForAnnouncement(announcement);
           const totalCommentCount = announcement._count?.comments ?? visibleComments.length;
           const hasOlderComments = commentHasMoreByAnnouncement[announcement.id] ?? totalCommentCount > visibleComments.length;
           const canEditAnnouncement = announcement.capabilities?.edit ?? (isAdmin || announcement.author.id === currentUserId);
           const canModerateAnnouncement = announcement.capabilities?.moderate ?? (isAdmin || announcement.author.id === currentUserId);
           return (
-            <article key={announcement.id} className="dtsc-card relative mx-auto min-w-0 max-w-3xl overflow-visible p-4 sm:p-6">
+            <article key={announcement.id} data-announcement-id={announcement.id} className="relative mx-auto w-full min-w-0 max-w-4xl rounded-xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-5">
               <div className="min-w-0">
                 <div className="min-w-0">
-                  <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex min-w-0 items-start gap-3 pr-12">
                     <AuthorAvatar name={announcement.author.name} avatarUrl={announcement.author.avatarUrl} />
                     <div className="min-w-0">
-                      <p className="break-words text-xs font-black uppercase tracking-[0.14em] text-dtsc-muted sm:tracking-[0.18em]">
-                        {announcement.author.name} · {formatEnumLabel(announcement.author.role)} · {new Date(announcement.createdAt).toLocaleString("fr-FR")}
-                      </p>
+                      <p className="break-words text-sm font-bold text-dtsc-ink">{announcement.author.name}</p>
+                      <p className="mt-0.5 break-words text-xs text-dtsc-muted">{formatEnumLabel(announcement.author.role)} · {new Date(announcement.createdAt).toLocaleString(locale === "en" ? "en-US" : "fr-FR")}</p>
                       {announcement.author.jobTitle && <p className="mt-1 text-xs font-bold text-dtsc-blue">{announcement.author.jobTitle}</p>}
                     </div>
                   </div>
-                  <h2 className="mt-3 break-words text-xl font-black leading-tight text-dtsc-ink sm:text-2xl">{announcement.title}</h2>
-                  <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} />
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">{announcement.pinnedAt && <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-1 font-semibold text-amber-700 dark:text-amber-300"><Pin className="size-3" />{t("announcements.pinnedLabel")}</span>}{announcement.scope && <span className="rounded-md bg-cyan-500/10 px-2 py-1 font-medium text-cyan-700 dark:text-cyan-300">{t("announcements.audience." + announcement.scope)}</span>}</div>
+                  <h2 className="mt-2 break-words text-xl font-bold leading-tight text-dtsc-ink sm:text-2xl">{announcement.title}</h2>
+                  <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} preview={showComposer && isPublished} readLabel={t("announcements.expandArticle")} collapseLabel={t("announcements.collapseArticle")} />
                 </div>
                 <ActionMenu
                   className="absolute right-4 top-4 sm:right-5 sm:top-5"
@@ -502,45 +777,54 @@ export function AnnouncementWall({
                     { key: "info", label: t("announcements.info"), icon: Info, onSelect: () => setInfoAnnouncement(announcement) },
                     ...(canEditAnnouncement ? [{ key: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => openAnnouncementEditor(announcement) }] : []),
                     ...(canModerateAnnouncement ? [{ key: "delete", label: t("common.delete"), icon: Trash2, destructive: true, onSelect: () => setDeletingAnnouncement(announcement) }] : []),
-                    { key: "copy", label: t("common.copy"), icon: Copy, onSelect: () => copyAnnouncement(announcement) },
-                    { key: "transfer", label: t("common.transfer"), icon: Send, onSelect: () => setTransferAnnouncement(announcement) },
-                    { key: "share", label: "Partager", icon: Share2, onSelect: () => void shareAnnouncement(announcement) },
+                    ...(isPublished && canPost && announcement.scope !== "GLOBAL_PRIVATE" ? [{ key: "copy", label: t("common.copy"), icon: Copy, onSelect: () => copyAnnouncement(announcement) }] : []),
+                    ...(isPublished && announcement.scope !== "GLOBAL_PRIVATE" && transferRecipients.some((recipient) => recipient.id !== currentUserId) ? [{ key: "transfer", label: t("common.transfer"), icon: Send, onSelect: () => setTransferAnnouncement(announcement) }] : []),
+                    ...(isPublished && announcement.scope !== "GLOBAL_PRIVATE" ? [{ key: "share", label: "Partager", icon: Share2, onSelect: () => void shareAnnouncement(announcement) }] : []),
                     { key: "metrics", label: t("announcements.indicators"), icon: BarChart3, onSelect: () => setMetricsAnnouncement(announcement) },
-                    { key: "report", label: t("announcements.report"), icon: Flag, onSelect: () => setReportAnnouncement(announcement) },
-                    ...(canModerateAnnouncement && announcement.status !== "ARCHIVED" ? [{ key: "archive", label: t("common.archive"), icon: Archive, onSelect: () => updateAnnouncementStatus(announcement, "ARCHIVE") }] : []),
+                    ...(announcement.author.id === currentUserId ? [{ key: "history", label: t("announcements.revisionHistory"), icon: History, onSelect: () => void loadHistory(announcement) }] : []),
+                    ...(announcement.capabilities?.reviewReports && isPublished ? [{ key: "moderation", label: t("announcements.reviewReports"), icon: ShieldCheck, onSelect: () => void loadReports(announcement) }] : []),
+                    ...(isPublished ? [{ key: "report", label: t("announcements.report"), icon: Flag, onSelect: () => setReportAnnouncement(announcement) }] : []),
+                    ...(canModerateAnnouncement && isPublished ? [{ key: "archive", label: t("common.archive"), icon: Archive, onSelect: () => updateAnnouncementStatus(announcement, "ARCHIVE") }] : []),
                     ...(canModerateAnnouncement && announcement.status === "ARCHIVED" ? [{ key: "restore", label: t("common.restore"), icon: Undo2, onSelect: () => updateAnnouncementStatus(announcement, "RESTORE") }] : []),
-                    ...(canModerateAnnouncement && !announcement.pinnedAt ? [{ key: "pin", label: t("common.pin"), icon: Pin, onSelect: () => updateAnnouncementStatus(announcement, "PIN") }] : []),
-                    ...(canModerateAnnouncement && announcement.pinnedAt ? [{ key: "unpin", label: t("announcements.unpin"), icon: Pin, onSelect: () => updateAnnouncementStatus(announcement, "UNPIN") }] : []),
+                    ...(canModerateAnnouncement && isPublished && !announcement.pinnedAt ? [{ key: "pin", label: t("common.pin"), icon: Pin, onSelect: () => updateAnnouncementStatus(announcement, "PIN") }] : []),
+                    ...(canModerateAnnouncement && isPublished && announcement.pinnedAt ? [{ key: "unpin", label: t("announcements.unpin"), icon: Pin, onSelect: () => updateAnnouncementStatus(announcement, "UNPIN") }] : []),
                   ]}
                 />
               </div>
-              <div className="mt-5 flex flex-wrap gap-2">
-                <Button onClick={() => react(announcement.id, 1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-                  <ThumbsUp className="h-4 w-4" />
+              {!isPublished && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-dtsc-border pt-3">
+                <span className="text-sm font-medium text-dtsc-muted">{t(announcement.status === "SCHEDULED" ? "announcements.scheduled" : announcement.status === "DRAFT" ? "announcements.views.drafts" : "announcements.views.archives")}{announcement.status === "SCHEDULED" && announcement.scheduledAt ? " · " + new Date(announcement.scheduledAt).toLocaleString(locale === "en" ? "en-US" : "fr-FR") : ""}</span>
+                {announcement.status === "DRAFT" && canPost && announcement.author.id === currentUserId && allowedScopes.includes(announcement.scope || "") && <div className="ml-auto flex flex-wrap gap-2">
+                  {schedulingAvailable && <Button type="button" variant="outline" onClick={() => { setScheduleTime(""); setScheduleTarget(announcement); }}>{t("announcements.scheduleAction")}</Button>}
+                  <Button type="button" onClick={() => void updateAnnouncementStatus(announcement, "PUBLISH")}>{t("announcements.publish")}</Button>
+                </div>}
+                {announcement.status === "SCHEDULED" && announcement.author.id === currentUserId && <Button type="button" variant="outline" onClick={() => void updateAnnouncementStatus(announcement, "CANCEL_SCHEDULE")}>{t("announcements.scheduleCancel")}</Button>}
+              </div>}
+              {isPublished && <div className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
+                <Button aria-label={t("announcements.like")} aria-pressed={selectedReaction === 1} disabled={pendingActions["reaction:" + announcement.id]} onClick={() => react(announcement, 1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
+                  <ThumbsUp className="h-4 w-4 text-blue-500" />
                   {likes}
                 </Button>
-                <Button onClick={() => react(announcement.id, -1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-                  <ThumbsDown className="h-4 w-4" />
+                <Button aria-label={t("announcements.dislike")} aria-pressed={selectedReaction === -1} disabled={pendingActions["reaction:" + announcement.id]} onClick={() => react(announcement, -1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
+                  <ThumbsDown className="h-4 w-4 text-rose-500" />
                   {dislikes}
                 </Button>
+                <Button type="button" variant="ghost" aria-pressed={saved} aria-label={t(saved ? "announcements.unsave" : "announcements.savePost")} disabled={pendingActions["bookmark:" + announcement.id]} onClick={() => void toggleBookmark(announcement)}><Bookmark className={`h-4 w-4 text-violet-500 ${saved ? "fill-current" : ""}`} /></Button>
+                {showComposer && <Button asChild variant="ghost"><Link href={"/announcements/" + encodeURIComponent(announcement.id)}>{t("announcements.readPost")}</Link></Button>}
                 <button
                   type="button"
-                  onClick={() =>
-                    setOpenCommentIds((current) =>
-                      current.includes(announcement.id)
-                        ? current.filter((id) => id !== announcement.id)
-                        : [...current, announcement.id]
-                    )
-                  }
+                  onClick={() => toggleComments(announcement)}
+                   aria-expanded={openCommentIds.includes(announcement.id)}
+                   data-announcement-comments-toggle
                   className="inline-flex items-center gap-2 rounded-xl bg-dtsc-soft px-3 py-2 text-sm font-bold text-dtsc-blue transition hover:bg-cyan-100"
                 >
-                  <MessageCircle className="h-4 w-4" />
+                  <MessageCircle className="h-4 w-4 text-teal-500" />
                   {openCommentIds.includes(announcement.id) ? t("announcements.hideComments") : `${totalCommentCount} ${t("announcements.comments")}`}
                 </button>
-              </div>
-              {openCommentIds.includes(announcement.id) && (
+              </div>}
+              {isPublished && openCommentIds.includes(announcement.id) && (
                 <div className="mt-4">
-                  {hasOlderComments && (
+                  {serverFeed && !loadedComments[announcement.id] && <Button type="button" variant="ghost" disabled={loadingOlderCommentsId === announcement.id} onClick={() => void loadOlderComments(announcement, true)}>{loadingOlderCommentsId === announcement.id ? t("announcements.loadingComments") : t("announcements.loadComments")}</Button>}
+                   {hasOlderComments && (!serverFeed || loadedComments[announcement.id]) && (
                     <Button
                       type="button"
                       variant="outline"
@@ -577,18 +861,31 @@ export function AnnouncementWall({
             </article>
           );
         })}
-        {!announcementList.filteredCount && (
+        {serverFeed && (serverFeed.firstHref || serverFeed.nextHref) && <nav className="flex flex-wrap justify-between gap-2" aria-label={t("announcements.pagination")}>
+          {serverFeed.firstHref && <Button asChild variant="outline"><Link href={serverFeed.firstHref}>{t("announcements.firstPage")}</Link></Button>}
+          {serverFeed.nextHref && <Button asChild variant="outline" className="ml-auto"><Link href={serverFeed.nextHref}>{t("announcements.nextPage")}</Link></Button>}
+        </nav>}
+        {!(serverFeed ? announcements.length : announcementList.filteredCount) && (
           <div className="dtsc-card p-8 text-center text-dtsc-muted">
             {announcements.length ? t("announcements.noSearchResults") : t("announcements.empty")}
           </div>
         )}
       </section>
+      <Dialog open={Boolean(scheduleTarget)} title={t("announcements.scheduleAction")} onClose={() => { if (!scheduleSaving) setScheduleTarget(null); }}>
+        {scheduleTarget && <form onSubmit={submitSchedule} className="space-y-3">
+          <p className="text-sm text-dtsc-muted">{t("announcements.scheduleLocalZone")} · {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
+          <label className="grid gap-1 text-sm font-medium">{t("announcements.scheduleTime")}<Input type="datetime-local" required value={scheduleTime} onChange={(event) => setScheduleTime(event.target.value)} /></label>
+          <Button type="submit" disabled={scheduleSaving} aria-busy={scheduleSaving}>{t("announcements.scheduleAction")}</Button>
+        </form>}
+      </Dialog>
       <Dialog open={Boolean(editingAnnouncement)} title={t("announcements.editTitle")} onClose={closeAnnouncementEditor}>
         {editingAnnouncement && editingDraft && (
           <form onSubmit={updateAnnouncement} className="space-y-3">
             <Input name="title" value={editingDraft.title} onChange={(event) => setEditingDraft((current) => current ? { ...current, title: event.target.value } : current)} required />
             <RichTextEditor
               key={editingAnnouncement.id}
+              disabled={editSaving}
+              onUploadStateChange={setEditUploading}
               textName="content"
               htmlName="contentHtml"
               defaultValue={editingDraft.contentHtml || editingDraft.content}
@@ -596,11 +893,11 @@ export function AnnouncementWall({
               minHeightClassName="min-h-48"
               allowImageUpload
               allowVideoEmbed
-              imageUploadUrl="/api/announcements/images"
+              imageUploadUrl={"/api/announcements/images?scope=" + encodeURIComponent(editingAnnouncement.scope || allowedScopes[0] || "COMMUNITY")}
               onContentChange={(content) => setEditingDraft((current) => current ? { ...current, content: content.text, contentHtml: content.html } : current)}
             />
             <p className="rounded-2xl border border-cyan-300/30 bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-700 dark:text-cyan-100">{t("announcements.localDraftNotice")}</p>
-            <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">{t("common.save")}</Button>
+            <Button disabled={editSaving || editUploading} aria-busy={editSaving} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">{t("common.save")}</Button>
           </form>
         )}
       </Dialog>
@@ -644,22 +941,47 @@ export function AnnouncementWall({
             <InfoLine label="Statut" value={formatEnumLabel(infoAnnouncement.status || "ACTIVE")} />
             <InfoLine label="Catégorie" value={formatEnumLabel(infoAnnouncement.category || "GENERAL")} />
             <InfoLine label="Visibilité" value={formatEnumLabel(infoAnnouncement.visibility || "INTERNAL")} />
-            <InfoLine label="Vues" value={String(infoAnnouncement.viewCount || 0)} />
+            <InfoLine label={t("announcements.uniqueReaders")} value={String(readersOverride[infoAnnouncement.id] ?? infoAnnouncement._count?.readers ?? 0)} />
             <InfoLine label="Partages" value={String(infoAnnouncement.shareCount ?? infoAnnouncement.shares?.length ?? 0)} />
             <InfoLine label="Signalements" value={String(infoAnnouncement.reportCount ?? infoAnnouncement.reports?.length ?? 0)} />
             <InfoLine label="Dernière action" value={infoAnnouncement.lastAction || "Aucune action récente"} />
           </div>
         )}
       </Dialog>
-      <Dialog open={Boolean(metricsAnnouncement)} title="Indicateurs de l'annonce" onClose={() => setMetricsAnnouncement(null)}>
+      <Dialog open={Boolean(historyTarget)} title={t("announcements.revisionHistory")} onClose={() => { if (!historyBusy) setHistoryTarget(null); }}>
+        {historyBusy && <p role="status">{t("announcements.loadingComments")}</p>}
+        {historyError && <p role="alert">{t("announcements.interactionFailed")}</p>}
+        {!historyBusy && !historyError && !historyItems.length && <p className="text-dtsc-muted">{t("announcements.noRevisions")}</p>}
+        <div className="divide-y divide-dtsc-border">
+          {historyItems.map((item) => <details key={item.version} className="py-3"><summary className="cursor-pointer font-semibold text-dtsc-ink">v{item.version} · {item.title} <span className="text-xs font-normal text-dtsc-muted">{new Date(item.recordedAt).toLocaleString(locale === "en" ? "en-US" : "fr-FR")}</span></summary><div className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-words text-sm" dangerouslySetInnerHTML={{ __html: enhanceRichContentHtml(item.content) }} /></details>)}
+        </div>
+        {historyBefore && historyTarget && <Button variant="outline" disabled={historyBusy} onClick={() => void loadHistory(historyTarget, historyBefore)}>{t("announcements.nextPage")}</Button>}
+      </Dialog>
+      <Dialog open={Boolean(reviewTarget)} title={t("announcements.reviewReports")} onClose={() => { if (!reviewBusy) setReviewTarget(null); }}>
+        {reviewBusy && <p role="status">{t("announcements.loadingComments")}</p>}
+        {reviewError && <p role="alert">{t("announcements.interactionFailed")}</p>}
+        {!reviewBusy && !reviewError && !reviewItems.length && <p>{t("announcements.noReports")}</p>}
+        <div className="divide-y divide-dtsc-border">
+          {reviewItems.map((item) => <div key={item.id} className="space-y-3 py-4">
+            <p className="font-semibold">{formatEnumLabel(item.reason)} · {formatEnumLabel(item.priority)}</p>
+            <p className="break-words text-sm">{item.description}</p>
+            <label className="grid gap-1 text-sm">{t("announcements.reviewReason")}<Input maxLength={500} value={reviewReasons[item.id] || ""} onChange={(event) => setReviewReasons((current) => ({ ...current, [item.id]: event.target.value }))} /></label>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" disabled={reviewBusy || (reviewReasons[item.id] || "").trim().length < 4} onClick={() => void reviewReport(item.id, "DISMISS")}>{t("announcements.dismissReport")}</Button>
+              <Button variant="destructive" disabled={reviewBusy || (reviewReasons[item.id] || "").trim().length < 4} onClick={() => void reviewReport(item.id, "HIDE")}>{t("announcements.hidePost")}</Button>
+            </div>
+          </div>)}
+        </div>
+      </Dialog>
+      <Dialog open={Boolean(metricsAnnouncement)} title={t("announcements.indicators")} onClose={() => setMetricsAnnouncement(null)}>
         {metricsAnnouncement && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Metric label="Vues" value={metricsAnnouncement.viewCount || 0} />
-            <Metric label="Réactions" value={metricsAnnouncement.reactions.length} />
-            <Metric label="Commentaires" value={metricsAnnouncement.comments.length} />
-            <Metric label="Partages" value={metricsAnnouncement.shareCount ?? metricsAnnouncement.shares?.length ?? 0} />
-            <Metric label="Signalements ouverts" value={metricsAnnouncement.reports?.filter((reportItem) => reportItem.status === "OPEN").length ?? metricsAnnouncement.reportCount ?? 0} />
-            <Metric label="Engagement" value={metricsAnnouncement.reactions.length + metricsAnnouncement.comments.length + (metricsAnnouncement.shareCount || 0)} />
+            <Metric label={t("announcements.uniqueReaders")} value={readersOverride[metricsAnnouncement.id] ?? metricsAnnouncement._count?.readers ?? 0} />
+            <Metric label={t("announcements.metricsReactions")} value={metricsAnnouncement.reactionCounts ? metricsAnnouncement.reactionCounts.likes + metricsAnnouncement.reactionCounts.dislikes : metricsAnnouncement.reactions.length} />
+            <Metric label={t("announcements.comments")} value={(metricsAnnouncement._count?.comments ?? metricsAnnouncement.comments.length)} />
+            <Metric label={t("announcements.metricsShares")} value={metricsAnnouncement.shareCount ?? metricsAnnouncement.shares?.length ?? 0} />
+            {metricsAnnouncement.capabilities?.reviewReports && <Metric label={t("announcements.openReports")} value={metricsAnnouncement._count?.reports ?? 0} />}
+            <Metric label={t("announcements.metricsEngagement")} value={(metricsAnnouncement.reactionCounts ? metricsAnnouncement.reactionCounts.likes + metricsAnnouncement.reactionCounts.dislikes : metricsAnnouncement.reactions.length) + (metricsAnnouncement._count?.comments ?? metricsAnnouncement.comments.length) + (metricsAnnouncement.shareCount || 0)} />
           </div>
         )}
       </Dialog>
@@ -955,7 +1277,10 @@ function transferSearchScore(searchable: string, tokens: string[]) {
   }, 0);
 }
 
-function RichAnnouncementContent({ content, onHashtagClick }: { content: string; onHashtagClick: (hashtag: string) => void }) {
+function RichAnnouncementContent({ content, onHashtagClick, preview = false, readLabel, collapseLabel }: { content: string; onHashtagClick: (hashtag: string) => void; preview?: boolean; readLabel?: string; collapseLabel?: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const excerpt = useMemo(() => preview ? richContentExcerpt(content, 1000) : null, [preview, content]);
+  const rendered = useMemo(() => !excerpt || expanded ? enhanceRichContentHtml(content) : "", [content, excerpt, expanded]);
   function handleClick(event: React.MouseEvent<HTMLDivElement>) {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-dtsc-hashtag]");
     if (!target) return;
@@ -967,7 +1292,9 @@ function RichAnnouncementContent({ content, onHashtagClick }: { content: string;
     <div
       className="dtsc-publication-content dtsc-feed-content mt-3 whitespace-pre-wrap leading-7 text-dtsc-muted"
       onClick={handleClick}
-      dangerouslySetInnerHTML={{ __html: enhanceRichContentHtml(content) }}
-    />
+    >
+      {excerpt && !expanded ? <p className="whitespace-pre-wrap break-words">{excerpt}</p> : <div dangerouslySetInnerHTML={{ __html: rendered }} />}
+      {excerpt && <Button type="button" variant="ghost" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="mt-2 text-dtsc-blue">{expanded ? collapseLabel : readLabel}</Button>}
+    </div>
   );
 }

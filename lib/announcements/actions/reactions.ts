@@ -23,7 +23,7 @@ export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   const announcement = await prisma.announcement.findUnique({
     where: { id },
-    select: { id: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true },
+    select: { id: true, authorId: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true },
   });
   if (!announcement || !canReadAnnouncement(announcement, session)) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
@@ -32,20 +32,21 @@ export async function POST(req: Request, { params }: Params) {
   const existing = await prisma.announcementReaction.findUnique({
     where: { announcementId_userId: { announcementId: id, userId: session.userId } },
   });
+  const desired = parsed.data.desiredValue ?? (existing?.value === parsed.data.value ? 0 : parsed.data.value);
   let action: "removed" | "saved";
-  if (existing?.value === parsed.data.value) {
-    await prisma.announcementReaction.delete({ where: { id: existing.id } });
+  if (desired === 0) {
+    await prisma.announcementReaction.deleteMany({ where: { announcementId: id, userId: session.userId } });
     action = "removed";
   } else {
     await prisma.announcementReaction.upsert({
       where: { announcementId_userId: { announcementId: id, userId: session.userId } },
-      update: { value: parsed.data.value },
-      create: { announcementId: id, userId: session.userId, value: parsed.data.value },
+      update: { value: desired },
+      create: { announcementId: id, userId: session.userId, value: desired },
     });
     action = "saved";
   }
 
   await writeAuditLog({ userId: session.userId, action: `announcement.reaction.${action}`, entity: "Announcement", entityId: id, request: req });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
-  return NextResponse.json({ ok: true, action });
+  return NextResponse.json({ ok: true, action, value: desired });
 }

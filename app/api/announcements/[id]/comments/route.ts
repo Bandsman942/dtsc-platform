@@ -25,16 +25,20 @@ export async function GET(req: Request, { params }: Params) {
   const { id } = await params;
   const announcement = await prisma.announcement.findUnique({
     where: { id },
-    select: { id: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true },
+    select: { id: true, authorId: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true },
   });
   if (!announcement || !canReadAnnouncement(announcement, session)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   const url = new URL(req.url);
-  const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 20), 1), 50);
+  const requestedLimit = Number(url.searchParams.get("limit") || 20);
+  const limit = Number.isSafeInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 50) : 20;
   const cursor = url.searchParams.get("cursor") || undefined;
+  const [cursorTime, cursorId] = cursor?.split("|", 2) ?? [];
+  const cursorDate = cursorTime ? new Date(cursorTime) : null;
+  if (cursor && (!cursorDate || Number.isNaN(cursorDate.getTime()) || (cursorId && cursorId.length > 120))) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
   const targetId = url.searchParams.get("commentId") || undefined;
   let records = await prisma.announcementComment.findMany({
-    where: { announcementId: id, ...(cursor ? { createdAt: { lt: new Date(cursor) } } : {}) },
-    orderBy: { createdAt: "desc" },
+    where: { announcementId: id, ...(cursorDate ? { OR: [{ createdAt: { lt: cursorDate } }, ...(cursorId ? [{ createdAt: cursorDate, id: { lt: cursorId } }] : [])] } : {}) },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
     include: commentInclude,
   });
@@ -45,7 +49,7 @@ export async function GET(req: Request, { params }: Params) {
   const hasMore = records.length > limit;
   const comments = records.slice(0, limit).reverse();
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
-  return NextResponse.json({ comments, hasMore, nextCursor: hasMore ? records[limit - 1]?.createdAt.toISOString() : null });
+  return NextResponse.json({ comments, hasMore, nextCursor: hasMore && records[limit - 1] ? records[limit - 1].createdAt.toISOString() + "|" + records[limit - 1].id : null });
 }
 
 export async function POST(req: Request, { params }: Params) {

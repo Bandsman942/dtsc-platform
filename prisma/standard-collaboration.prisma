@@ -101,6 +101,8 @@ model AnnouncementMedia {
 
   @@index([announcementId, status, sortOrder])
   @@index([uploaderId, createdAt])
+  @@index([storagePath, status])
+  @@index([announcementId, storagePath])
 }
 
 model AnnouncementCommentReaction {

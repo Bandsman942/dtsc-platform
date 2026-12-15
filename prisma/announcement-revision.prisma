@@ -1,0 +1,13 @@
+model AnnouncementRevision {
+  announcementId String
+  version Int
+  editorId String
+  title String
+  content String
+  commentsEnabled Boolean
+  recordedAt DateTime @default(now())
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@id([announcementId, version])
+  @@index([announcementId, recordedAt])
+}

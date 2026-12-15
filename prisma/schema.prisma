@@ -139,6 +139,8 @@ model User {
   announcements                         Announcement[]
   announcementComments                  AnnouncementComment[]
   announcementReactions                 AnnouncementReaction[]
+  announcementBookmarks                 AnnouncementBookmark[]
+  announcementReaders                   AnnouncementReader[]
   auditLogs                             AuditLog[]
   subscriptions                         Subscription[]
   payments                              Payment[]
@@ -5347,6 +5349,7 @@ model Announcement {
   audienceJson         Json?
   commentsEnabled      Boolean                @default(true)
   scheduledAt          DateTime?
+  scheduleRequestedAt  DateTime?
   publishedAt          DateTime?
   version              Int                    @default(1)
   viewCount            Int                    @default(0)
@@ -5366,6 +5369,9 @@ model Announcement {
   shares               AnnouncementShare[]
   reports              AnnouncementReport[]
   media                AnnouncementMedia[]
+  bookmarks            AnnouncementBookmark[]
+  readers              AnnouncementReader[]
+  revisions            AnnouncementRevision[]
 
   @@index([status, createdAt])
   @@index([scheduledAt, status])
