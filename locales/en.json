@@ -193,6 +193,15 @@
     "privacyDescription": "The calendar uses the company's active members. Private events, participants and availabilities never leave the enterprise context."
   },
   "announcements": {
+    "validationLimits": "Check the title (3–160 characters), text (3–30,000 characters), and rich content size.",
+    "sessionExpired": "Your session has expired. Sign in again before retrying.",
+    "publishForbidden": "Publishing is not allowed in your current context.",
+    "publishRateLimited": "Too many attempts. Try again later.",
+    "publishConflict": "The publication cannot be completed in its current state.",
+    "publishUncertain": "Publication could not be confirmed. Check the feed before retrying.",
+    "draftSaved": "Draft saved.",
+    "publishSuccess": "Announcement published.",
+    "publishing": "Publishing…",
     "actions": "Announcement actions",
     "archive": "Archive",
     "feedEyebrow": "News feed",
