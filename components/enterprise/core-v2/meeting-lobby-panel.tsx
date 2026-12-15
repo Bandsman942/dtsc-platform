@@ -28,7 +28,7 @@ export function MeetingLobbyPanel({ organizationId, meetingId, conferenceMode, m
   const Icon = conferenceMode === "DTSC_VIDEO" ? Video : Mic;
   return <section data-meeting-lobby className="grid min-w-0 gap-3 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-4">
     <h4 className="flex items-center gap-2 font-semibold"><Icon className="h-5 w-5 text-dtsc-blue" />{t("title")}</h4>
-    {!lobby?.mediaEnabled?<p className="text-xs text-dtsc-muted">{t("mediaPending")}</p>:<p className="text-xs text-amber-700 dark:text-amber-300">{enterpriseCoreT(locale,"meetings.media.acceptance")}</p>}
+    {lobby ? <p className="text-xs text-dtsc-muted">{lobby.mediaEnabled ? enterpriseCoreT(locale,"meetings.media.acceptance") : t("mediaPending")}</p> : null}
     {message ? <p role="alert" className="text-sm text-red-600">{message}</p> : null}
     {lobby ? <p role="status" className="flex items-center gap-2 text-sm font-medium"><Clock3 className="h-4 w-4 text-amber-600" />{t(`status.${lobby.status}`)}</p> : null}
     <div className="flex flex-wrap gap-2">

@@ -19,6 +19,7 @@ import { canUseFeature } from "@/lib/billing/entitlements";
 import { eligibleMeetingGroupWhere } from "@/lib/enterprise/core-v2/meeting-group";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
+import { meetingMediaAvailable } from "@/lib/enterprise/core-v2/meeting-media-grants";
 
 type Params = { params: Promise<{ organizationId: string }> };
 
@@ -30,6 +31,13 @@ export async function GET(req: Request, { params }: Params) {
   const access = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const url = new URL(req.url);
+  if (url.searchParams.get("conferenceAvailability") === "1") {
+    const headers = {"Cache-Control":"private, no-store"};
+    const limited = await rateLimit(getRateLimitKey(req, `meeting-conference-availability:${session.userId}`), 60, 60 * 1000);
+    if (!limited.ok) return NextResponse.json({error:"RATE_LIMITED"}, {status:429,headers});
+    const feature = await canUseFeature(organizationId, "collaborators");
+    return NextResponse.json({available: feature.allowed && meetingMediaAvailable(organizationId)}, {headers});
+  }
   if(url.searchParams.get("draft")==="1"){
     const headers={"Cache-Control":"private, no-store"};
     try{return NextResponse.json(await operateMeetingDraft({organizationId,session}),{headers});}catch(error){const normalized=normalizeEnterpriseCoreV2Error(error);return NextResponse.json({error:normalized.code,message:normalized.message},{status:normalized.status,headers});}

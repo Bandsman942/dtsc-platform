@@ -35,3 +35,9 @@ Baseline: main `dfaff4a18d34b602c168d8f9fa7a120a48e1f495` (1.31.0). Suite de #12
 
 ## Preuves exigées
 Environnement isolé, deux comptes synthétiques, base et projet LiveKit de test, worker planifié, webhook authentifié, preuve de média et de révocation effective. Une CI verte qui teste seulement le refus ne suffit pas. Aucun secret dans le dossier. Aucune fusion ni déploiement avant validation propriétaire. Rollback: interrompre l'admission sans empêcher le retrait et la fermeture des salles déjà ouvertes.
+
+## Tranche 2 — disponibilité réelle du choix (configuration et autorisation)
+- Lecture privée sans cache sur la route Réunions existante, après session, accès MEETINGS, entitlement collaboration et quota. Uniquement un booléen, aucun secret. Le même helper exige le gate de recette et la configuration Cloud dans le formulaire, la salle d'attente et MEDIA_JOIN/CHECK. Ne prétend pas mesurer la santé du fournisseur.
+- Nouvelles sélections audio/vidéo masquées tant que non disponibles; brouillons/duplicatas déjà sélectionnés doivent choisir un mode disponible avant soumission. Les réunions historiques peuvent conserver leur type sans modification silencieuse. Le contrat historique de planification API directe est conservé pour les clients/fixtures; il ne confère aucun accès média. La convergence de ces autres points d'entrée reste à traiter.
+- Formulaire borné, aide disponible/en vérification/indisponible, choix explicite de non-répétition. Salle d'attente n'affiche plus un faux état avant réponse. QA historique navigateur conserve tous les refus et vérifie désormais le message métier, pas la fuite du nom du fournisseur.
+- Aucun changement de gate production, de secret, de données ou migration. Le vrai média Cloud, le worker planifié et les autres lots restent à certifier. CI du nouveau SHA requise.

@@ -7,7 +7,7 @@ import { respondToEnterpriseMeeting, transitionEnterpriseMeeting } from "@/lib/e
 import { enterpriseMeetingActionSchema, enterpriseMeetingResponseSchema } from "@/lib/enterprise/core-v2/validators";
 import { prisma } from "@/lib/prisma";
 import { meetingLobbyCommandSchema, operateMeetingLobby } from "@/lib/enterprise/core-v2/meeting-lobby";
-import { meetingMediaAcceptanceEnabled, prepareNativeMeetingMedia, checkNativeMeetingMedia } from "@/lib/enterprise/core-v2/meeting-media-grants";
+import { meetingMediaAvailable, prepareNativeMeetingMedia, checkNativeMeetingMedia } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -22,7 +22,7 @@ export async function POST(req: Request, { params }: Params) {
   const body = await req.json().catch(() => null);
   if(body?.action==="MEDIA_JOIN"||body?.action==="MEDIA_CHECK"){
     const headers={"Cache-Control":"private, no-store"};
-    if(!meetingMediaAcceptanceEnabled(organizationId))return NextResponse.json({error:"MEETING_MEDIA_DISABLED"},{status:503,headers});
+    if(!meetingMediaAvailable(organizationId))return NextResponse.json({error:"MEETING_MEDIA_DISABLED"},{status:503,headers});
     const join=body.action==="MEDIA_JOIN";
     const limited=await rateLimit(getRateLimitKey(req,`enterprise-meeting-media-${join?"join":"check"}:${session.userId}`),join?30:360,60*60*1000);
     if(!limited.ok)return NextResponse.json({error:"RATE_LIMITED"},{status:429,headers});

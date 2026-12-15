@@ -1,5 +1,7 @@
 ## 2026-12-15 — v1.31.1 candidat — Réunions P0 (#1280)
 
+- Choix d'appel filtrés selon autorisation et configuration serveur; conservation des réunions historiques, lecture privée sans cache et aide de disponibilité. Aucune activation production.
+
 - Première tranche : libellés FR/EN des appels planifiés, salle d’attente, rappels et répétitions simplifiés; alternative par lien externe indiquée sans prétendre que les appels sont disponibles.
 - Le verrou média de production reste intact. Activation contrôlée, disponibilité réelle dans les choix, refonte et certification audio/vidéo restent obligatoires avant livraison. CI et OWNER_E2E non acquis.
 

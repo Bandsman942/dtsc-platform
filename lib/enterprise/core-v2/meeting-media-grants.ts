@@ -21,6 +21,10 @@ function cloudConfigured() {
 export function meetingMediaAcceptanceEnabled(organizationId:string,env:NodeJS.ProcessEnv=process.env){
   return env.VERCEL_ENV!=="production" && env.MEETING_MEDIA_ACCEPTANCE_ENABLED==="true" && Boolean(organizationId) && env.MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID===organizationId && env.MEETING_MEDIA_WORKER_ENABLED==="true" && Boolean(env.MEETING_MEDIA_WORKER_SECRET) && env.MEETING_MEDIA_WEBHOOK_ENABLED==="true" && Boolean(env.MEETING_MEDIA_WEBHOOK_KEY&&env.MEETING_MEDIA_WEBHOOK_SECRET) && env.MEETING_MEDIA_WEBHOOK_KEY!==env.LIVEKIT_API_KEY && env.MEETING_MEDIA_WEBHOOK_SECRET!==env.LIVEKIT_API_SECRET;
 }
+/** Shared server-side availability; configuration alone is not proof of provider health. */
+export function meetingMediaAvailable(organizationId:string){
+  return meetingMediaAcceptanceEnabled(organizationId) && cloudConfigured();
+}
 /** Candidate issuance contract. HTTP is separately sandbox-gated.
  * No token is written to the database or treated as a presence. */
 export async function prepareNativeMeetingMedia(input: NativeRoomInput) {

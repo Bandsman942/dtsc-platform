@@ -125,7 +125,10 @@ function validationChecks() {
 
 function meetingChecks() {
   // #1280: visible meeting guidance must be plain-language in both locales.
-  const guidanceKeys = ["meetings.conference.pending", "meetings.lobby.mediaPending", "meetings.media.acceptance", "meetings.lobby.status.ADMITTED", "meetings.reminder.help", "meetings.recurrence.help", "meetings.form.only.active.organization.members.are.accepted.by.the"];
+  requireText("lib/enterprise/core-v2/meeting-media-grants.ts", ["return meetingMediaAcceptanceEnabled(organizationId) && cloudConfigured()"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/route.ts", ["conferenceAvailability", "feature.allowed && meetingMediaAvailable(organizationId)", "private, no-store"]);
+  requireText("components/enterprise/core-v2/meeting-form.tsx", ["nativeBlocked", "preservingNative", "conferenceChoices", "conferenceAvailability=1"]);
+  const guidanceKeys = ["meetings.conference.available", "meetings.conference.checking", "meetings.recurrence.none", "meetings.conference.pending", "meetings.lobby.mediaPending", "meetings.media.acceptance", "meetings.lobby.status.ADMITTED", "meetings.reminder.help", "meetings.recurrence.help", "meetings.form.only.active.organization.members.are.accepted.by.the"];
   for (const locale of ["fr", "en"]) {
     const relativePath = `locales/enterprise-core.${locale}.json`;
     const copy = JSON.parse(read(relativePath));
@@ -196,10 +199,10 @@ function meetingChecks() {
   requireText("components/enterprise/core-v2/meeting-invitation-actions.tsx", ["data-meeting-rsvp", 'action: "RESPOND"', "revision", "aria-pressed", "ACCEPTED", "TENTATIVE", "DECLINED"]);
   for (const surface of ["components/enterprise/core-v2/enterprise-meetings-workspace.tsx", "components/collaborators/group-meeting-register.tsx"]) requireText(surface, ["MeetingInvitationActions", "MeetingLobbyPanel"]);
   requireText("components/enterprise/core-v2/meeting-lobby-panel.tsx", ["data-meeting-lobby", "OPEN_OR_REQUEST", "ADMIT", "DENY", "mediaPending"]);
-  requireText("lib/enterprise/core-v2/meeting-lobby.ts", ["reserveNativeMeetingRoomInTransaction", 'status: "WAITING"', "MEETING_LOBBY_FORBIDDEN", "mediaEnabled: meetingMediaAcceptanceEnabled(organizationId)"]);
+  requireText("lib/enterprise/core-v2/meeting-lobby.ts", ["reserveNativeMeetingRoomInTransaction", 'status: "WAITING"', "MEETING_LOBBY_FORBIDDEN", "mediaEnabled: meetingMediaAvailable(organizationId)"]);
   requireNoText("lib/enterprise/core-v2/meeting-lobby.ts", ["generateLiveKitParticipantToken", "prepareNativeMeetingMedia"]);
   requireText("lib/enterprise/core-v2/meeting-media-grants.ts", ['env.VERCEL_ENV!=="production"', "MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID", "MEETING_MEDIA_WORKER_ENABLED", "MEETING_MEDIA_WEBHOOK_ENABLED"]);
-  requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["if(!meetingMediaAcceptanceEnabled(organizationId))", "MEETING_MEDIA_DISABLED", "private, no-store"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["if(!meetingMediaAvailable(organizationId))", "MEETING_MEDIA_DISABLED", "private, no-store"]);
   requireText("lib/enterprise/core-v2/meeting-reminders.ts", ["enterpriseWorkReminder", "FOR UPDATE", "resolveEnterpriseModuleCapabilities", "buildWebPushDomainEventData", "deterministicNotificationId", "remindAt<=now"]);
   requireText("app/api/internal/workflows/process/route.ts", ["authorizeMeetingMaintenance", "MEETING_REMINDER_CRON_ENABLED", "MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID", "reconcileMeetingMedia({organizationId})"]);
   requireText("vercel.json", ["/api/internal/workflows/process?meetingReminders=1"]);

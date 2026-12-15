@@ -1235,3 +1235,9 @@ Le socle d'expérience sectorielle réutilise les décisions d'accès ERP et les
 ## Hotfix P0 #1280 — activation des appels planifiés et UX 2.0
 
 Voir [dossier de recette #1280](MEETINGS_MEDIA_HOTFIX_1280.md). Première tranche : libellés métier FR/EN sur formulaire et salle d’attente, sans modification des autorisations. La sélection des appels programmés reste à rendre dépendante de la capacité réelle; aucun appel production n’est annoncé comme opérationnel. Le gate historique est conservé jusqu’à une recette réelle et une stratégie de révocation/fermeture éprouvée. Aucun changement API, Prisma ou secret dans cette tranche.
+
+## Tranche 2 — disponibilité réelle du choix (configuration et autorisation)
+- Lecture privée sans cache sur la route Réunions existante, après session, accès MEETINGS, entitlement collaboration et quota. Uniquement un booléen, aucun secret. Le même helper exige le gate de recette et la configuration Cloud dans le formulaire, la salle d'attente et MEDIA_JOIN/CHECK. Ne prétend pas mesurer la santé du fournisseur.
+- Nouvelles sélections audio/vidéo masquées tant que non disponibles; brouillons/duplicatas déjà sélectionnés doivent choisir un mode disponible avant soumission. Les réunions historiques peuvent conserver leur type sans modification silencieuse. Le contrat historique de planification API directe est conservé pour les clients/fixtures; il ne confère aucun accès média. La convergence de ces autres points d'entrée reste à traiter.
+- Formulaire borné, aide disponible/en vérification/indisponible, choix explicite de non-répétition. Salle d'attente n'affiche plus un faux état avant réponse. QA historique navigateur conserve tous les refus et vérifie désormais le message métier, pas la fuite du nom du fournisseur.
+- Aucun changement de gate production, de secret, de données ou migration. Le vrai média Cloud, le worker planifié et les autres lots restent à certifier. CI du nouveau SHA requise.
