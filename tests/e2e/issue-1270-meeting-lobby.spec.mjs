@@ -24,6 +24,11 @@ test("ERP #1270 shared lobby and canonical meeting admission", async ({ browser 
       expect(login.ok()).toBeTruthy();
     }
     const endpoint = base + "/api/enterprise/" + organizationId + "/meetings";
+    const availability = await owner.request.get(endpoint+"?conferenceAvailability=1");
+    expect(availability.status()).toBe(200);
+    expect(await availability.json()).toEqual({available:false});
+    expect(availability.headers()["cache-control"]).toContain("no-store");
+    expect((await outside.request.get(endpoint+"?conferenceAvailability=1")).ok()).toBe(false);
     const payload = { title, newGroupName: title, locationMode: "ONLINE", conferenceMode: "DTSC_VIDEO", startAt: new Date(Date.now()-60000).toISOString(), endAt: new Date(Date.now()+600000).toISOString(), requestKey: tag, participants: [] };
     const created = await owner.request.post(endpoint,{ headers, data: payload });
     expect(created.status(), await created.text()).toBe(201);
@@ -49,14 +54,24 @@ test("ERP #1270 shared lobby and canonical meeting admission", async ({ browser 
     const denied = await outside.request.post(action,{ headers, data:{action:"LOBBY",command:{action:"OPEN_OR_REQUEST"}} });
     expect(denied.status()).toBe(403);
     const page = await owner.newPage();
+    await page.goto(base + "/enterprise-modules/MEETINGS");
+    await page.getByRole("button",{name:/^(Nouvelle réunion|New meeting)$/i}).click();
+    const form = page.getByRole("dialog");
+    const conference = form.locator('select[name="conferenceMode"]');
+    await expect(form).toContainText(/appels DTSC programmés ne sont pas encore disponibles|Scheduled DTSC calls are not yet available/i);
+    await expect(conference).toHaveValue("EXTERNAL");
+    await expect(conference.locator('option[value="DTSC_AUDIO"],option[value="DTSC_VIDEO"]')).toHaveCount(0);
+    await expect(form).not.toContainText(/LiveKit|version candidate|candidate version/);
     await page.goto(base + "/enterprise-modules/MEETINGS?meeting=" + encodeURIComponent(meetingId));
     const lobby = page.locator("[data-meeting-lobby]");
     await expect(lobby).toBeVisible();
     await lobby.getByRole("button",{name:/Ouvrir \/ demander|Open \/ request/}).click();
-    await expect(lobby.getByRole("status")).toContainText(/Admission autorisée|Admitted/);
-    await expect(lobby).toContainText(/LiveKit/);
+    await expect(lobby.getByRole("status")).toContainText(/Accès autorisé|Access granted/);
+    await expect(lobby).toContainText(/appels DTSC programmés ne sont pas encore disponibles|Scheduled DTSC calls are not yet available/i);
+    await expect(lobby).not.toContainText(/LiveKit|version candidate|candidate version/);
     const room = await db.collaborationGroupCall.findUniqueOrThrow({ where:{enterpriseMeetingId:meetingId} });
     expect(await db.collaborationGroupCallParticipant.count({where:{callId:room.id}})).toBe(0);
+    expect((await outside.request.post(action,{headers,data:{action:"MEDIA_JOIN"}})).status()).toBe(403);
     const mediaDisabled=await owner.request.post(action,{headers,data:{action:"MEDIA_JOIN"}});
     expect(mediaDisabled.status()).toBe(503);expect((await mediaDisabled.json()).error).toBe("MEETING_MEDIA_DISABLED");
     expect(mediaDisabled.headers()["cache-control"]).toContain("no-store");

@@ -15,7 +15,7 @@ const { checkDeclaredCalendarConflicts } = load("@/lib/enterprise/core-v2/meetin
 const { getCalendarContext } = load("@/lib/internal-calendar");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
-const { prepareNativeMeetingMedia,reconcileMeetingMedia,meetingMediaAcceptanceEnabled,checkNativeMeetingMedia,reconcileClosedMediaRooms }=load("@/lib/enterprise/core-v2/meeting-media-grants");
+const { prepareNativeMeetingMedia,reconcileMeetingMedia,meetingMediaAcceptanceEnabled,meetingMediaProductionEnabled,checkNativeMeetingMedia,reconcileClosedMediaRooms }=load("@/lib/enterprise/core-v2/meeting-media-grants");
 const {verifyMeetingMediaWebhook,recordMeetingMediaFact}=load("@/lib/enterprise/core-v2/meeting-media-webhook");
 const {loadMeetingMediaAttendance,projectMeetingMediaAttendance}=load("@/lib/enterprise/core-v2/meeting-media-attendance");
 const { canReadMeetingSource,visibleMeetingSourceIds,assertLinkedMeetingSourceAccess } = load("@/lib/enterprise/core-v2/meeting-source-access");
@@ -286,6 +286,14 @@ try {
   const sandbox={MEETING_MEDIA_ACCEPTANCE_ENABLED:"true",MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID:org.id,MEETING_MEDIA_WORKER_ENABLED:"true",MEETING_MEDIA_WORKER_SECRET:"qa-worker",MEETING_MEDIA_WEBHOOK_ENABLED:"true",MEETING_MEDIA_WEBHOOK_KEY:"qa-webhook-key",MEETING_MEDIA_WEBHOOK_SECRET:"qa-webhook-secret"};
   assert.equal(meetingMediaAcceptanceEnabled(org.id,sandbox),true);
   assert.equal(meetingMediaAcceptanceEnabled(org.id,{...sandbox,VERCEL_ENV:"production"}),false);
+  const production={...sandbox,VERCEL_ENV:"production",MEETING_MEDIA_PRODUCTION_ENABLED:"true",MEETING_MEDIA_PRODUCTION_ORGANIZATION_IDS:org.id,MEETING_MEDIA_CRON_ENABLED:"true",CRON_SECRET:"qa-cron"};
+  assert.equal(meetingMediaProductionEnabled(org.id,production),true);
+  assert.equal(meetingMediaProductionEnabled("other-tenant",production),false);
+  assert.equal(meetingMediaProductionEnabled("other-tenant",{...production,MEETING_MEDIA_PRODUCTION_ORGANIZATION_IDS:"*"}),true);
+  for(const key of ["MEETING_MEDIA_PRODUCTION_ENABLED","MEETING_MEDIA_WORKER_ENABLED","MEETING_MEDIA_CRON_ENABLED","MEETING_MEDIA_WEBHOOK_ENABLED","MEETING_MEDIA_WORKER_SECRET","MEETING_MEDIA_WEBHOOK_KEY","MEETING_MEDIA_WEBHOOK_SECRET","CRON_SECRET","MEETING_MEDIA_PRODUCTION_ORGANIZATION_IDS"])assert.equal(meetingMediaProductionEnabled(org.id,{...production,[key]:""}),false,key);
+  assert.equal(meetingMediaProductionEnabled(org.id,{...production,MEETING_MEDIA_WORKER_SECRET:production.CRON_SECRET}),false);
+  assert.equal(meetingMediaProductionEnabled(org.id,{...production,LIVEKIT_API_KEY:production.MEETING_MEDIA_WEBHOOK_KEY}),false);
+  assert.equal(meetingMediaProductionEnabled(org.id,{...production,VERCEL_ENV:"preview"}),false);
   assert.equal(meetingMediaAcceptanceEnabled("other-tenant",sandbox),false);
   assert.equal(meetingMediaAcceptanceEnabled(org.id,{...sandbox,MEETING_MEDIA_WORKER_ENABLED:"false"}),false);
   assert.equal(meetingMediaAcceptanceEnabled(org.id,{...sandbox,LIVEKIT_API_KEY:sandbox.MEETING_MEDIA_WEBHOOK_KEY}),false);
@@ -390,6 +398,26 @@ try {
   assert.equal(deleteCalls,1);assert.equal(absenceCalls,1);assert.equal(closed.reduce((sum,item)=>sum+item.closed,0),1);
   assert.equal((await prisma.enterpriseMeetingMediaRoom.findFirstOrThrow({where:closeScope})).status,"CLOSED");
   await assert.rejects(reserve(args(host.id)), code("MEETING_NOT_OPEN"));
+  // Stopping admission must revoke an otherwise eligible participant and close
+  // its provider room without cancelling the business meeting.
+  const drainMeeting=await prisma.enterpriseMeeting.create({data:{organizationId:org.id,title:"QA media drain",organizerUserId:host.id,collaborationGroupId:group.id,conferenceMode:"DTSC_AUDIO",locationMode:"ONLINE",startAt:new Date(Date.now()-1000),endAt:new Date(Date.now()+600000)}});
+  const drainInput={...args(host.id),meetingId:drainMeeting.id};
+  try {
+    await operateMeetingLobby(drainInput,{action:"OPEN_OR_REQUEST"});
+    const saved=Object.fromEntries(["LIVEKIT_URL","LIVEKIT_API_KEY","LIVEKIT_API_SECRET"].map(key=>[key,process.env[key]]));
+    try {Object.assign(process.env,{LIVEKIT_URL:"wss://qa.livekit.cloud",LIVEKIT_API_KEY:"qa-key",LIVEKIT_API_SECRET:"qa-secret"});await prepareNativeMeetingMedia(drainInput);} finally {for(const [key,value] of Object.entries(saved)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+    assert.equal((await checkNativeMeetingMedia(drainInput)).allowed,true);
+    await assert.rejects(reconcileMeetingMedia({drain:true}),/DRAIN_SCOPE_REQUIRED/);
+    await assert.rejects(reconcileClosedMediaRooms({drain:true}),/DRAIN_SCOPE_REQUIRED/);
+    const scope={organizationId:org.id,meetingId:drainMeeting.id};
+    const commands=[];const drainProvider=async command=>{commands.push(command.action);return {acknowledged:true};};
+    await prisma.enterpriseMeetingMediaRoom.updateMany({where:scope,data:{nextCheckAt:new Date(0)}});
+    const drained=await reconcileMeetingMedia({organizationId:org.id,drain:true,provider:drainProvider});
+    assert.equal(drained.revoked,1);assert.equal(drained.rooms.closed,1);assert.deepEqual(commands,["REMOVE","DELETE"]);
+    assert.equal((await prisma.enterpriseMeeting.findUniqueOrThrow({where:{id:drainMeeting.id}})).status,"SCHEDULED");
+    assert.equal((await prisma.enterpriseMeetingMediaRoom.findFirstOrThrow({where:scope})).status,"CLOSED");
+    await assert.rejects(checkNativeMeetingMedia(drainInput));
+  }finally{await prisma.enterpriseMeetingMediaRoom.deleteMany({where:{organizationId:org.id,meetingId:drainMeeting.id}});await prisma.enterpriseMeetingMediaGrant.deleteMany({where:{organizationId:org.id,meetingId:drainMeeting.id}});await prisma.collaborationGroupCall.deleteMany({where:{enterpriseMeetingId:drainMeeting.id}});await prisma.enterpriseMeeting.deleteMany({where:{id:drainMeeting.id,organizationId:org.id}});}
   await prisma.enterpriseMeeting.update({ where: { id: meeting.id }, data: { status: "COMPLETED" } });
   const publish = { organizationId: org.id, meetingId: meeting.id, actorUserId: host.id, payload: { action: "SAVE_MINUTES", content: "Published QA meeting report", attendeeUserIds: [host.id], absentUserIds: [], publish: true, expectedVersion: 0, requestKey: randomUUID() } };
   // A former member must not get a new notification, even if an old invitation remains.

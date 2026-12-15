@@ -21,11 +21,32 @@ function cloudConfigured() {
 export function meetingMediaAcceptanceEnabled(organizationId:string,env:NodeJS.ProcessEnv=process.env){
   return env.VERCEL_ENV!=="production" && env.MEETING_MEDIA_ACCEPTANCE_ENABLED==="true" && Boolean(organizationId) && env.MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID===organizationId && env.MEETING_MEDIA_WORKER_ENABLED==="true" && Boolean(env.MEETING_MEDIA_WORKER_SECRET) && env.MEETING_MEDIA_WEBHOOK_ENABLED==="true" && Boolean(env.MEETING_MEDIA_WEBHOOK_KEY&&env.MEETING_MEDIA_WEBHOOK_SECRET) && env.MEETING_MEDIA_WEBHOOK_KEY!==env.LIVEKIT_API_KEY && env.MEETING_MEDIA_WEBHOOK_SECRET!==env.LIVEKIT_API_SECRET;
 }
-/** Candidate issuance contract. HTTP is separately sandbox-gated.
+/** Explicit production rollout, independently of the acceptance sandbox.
+ * An empty allowlist fails closed; "*" is an explicit all-eligible-tenants choice.
+ * Configuration is not proof of actual provider health. */
+export function meetingMediaProductionEnabled(organizationId:string,env:NodeJS.ProcessEnv=process.env){
+  if(env.VERCEL_ENV!=="production"||env.MEETING_MEDIA_PRODUCTION_ENABLED!=="true"||!organizationId)return false;
+  const scope=(env.MEETING_MEDIA_PRODUCTION_ORGANIZATION_IDS||"").split(",").map(id=>id.trim()).filter(Boolean);
+  if(!scope.includes(organizationId)&&!(scope.length===1&&scope[0]==="*"))return false;
+  return env.MEETING_MEDIA_WORKER_ENABLED==="true" && env.MEETING_MEDIA_CRON_ENABLED==="true"
+    && Boolean(env.CRON_SECRET&&env.MEETING_MEDIA_WORKER_SECRET)
+    && env.MEETING_MEDIA_WORKER_SECRET!==env.CRON_SECRET
+    && env.MEETING_MEDIA_WEBHOOK_ENABLED==="true"
+    && Boolean(env.MEETING_MEDIA_WEBHOOK_KEY&&env.MEETING_MEDIA_WEBHOOK_SECRET)
+    && env.MEETING_MEDIA_WEBHOOK_KEY!==env.LIVEKIT_API_KEY
+    && env.MEETING_MEDIA_WEBHOOK_SECRET!==env.LIVEKIT_API_SECRET;
+}
+export function meetingMediaAvailable(organizationId:string){
+  return (meetingMediaAcceptanceEnabled(organizationId)||meetingMediaProductionEnabled(organizationId)) && cloudConfigured();
+}
+/** Issuance contract. HTTP is independently rollout-gated.
  * No token is written to the database or treated as a presence. */
 export async function prepareNativeMeetingMedia(input: NativeRoomInput) {
-  if(!cloudConfigured())throw new EnterpriseCoreV2Error("Le service média n’est pas disponible.",503,"MEETING_PROVIDER_UNAVAILABLE");
+  if(!cloudConfigured()||(process.env.VERCEL_ENV==="production"&&!meetingMediaProductionEnabled(input.organizationId)))throw new EnterpriseCoreV2Error("Le service d’appel n’est pas disponible.",503,"MEETING_PROVIDER_UNAVAILABLE");
   return prisma.$transaction(async tx=>{
+    // Serialize production issuance across the small initial rollout so the
+    // bounded minute worker can service every outstanding identity/room.
+    if(process.env.VERCEL_ENV==="production")await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(1280, 1)`;
     const room=await reserveNativeMeetingRoomInTransaction(tx,input,false);
     const {organizationId,meetingId,session}=input;
     const userId=session.userId;
@@ -45,6 +66,10 @@ export async function prepareNativeMeetingMedia(input: NativeRoomInput) {
     const expiresAt=new Date(now.getTime()+ttl*1000);
     const roomRecord=await tx.enterpriseMeetingMediaRoom.findUnique({where:{organizationId_meetingId:{organizationId,meetingId}}});
     if(roomRecord&&(roomRecord.status!=="OPEN"||roomRecord.callId!==room.callId||roomRecord.roomName!==room.roomName))throw deny();
+    if(process.env.VERCEL_ENV==="production"){
+      const [grants,rooms]=await Promise.all([tx.enterpriseMeetingMediaGrant.count({where:{status:{in:["ISSUED","REVOKE_PENDING"]}}}),tx.enterpriseMeetingMediaRoom.count({where:{status:{in:["OPEN","CLOSE_PENDING"]}}})]);
+      if((!existing&&grants>=8)||(!roomRecord&&rooms>=2))throw new EnterpriseCoreV2Error("Le service d’appel est momentanément occupé. Réessayez dans quelques instants.",503,"MEETING_MEDIA_CAPACITY");
+    }
     await tx.enterpriseMeetingMediaRoom.upsert({where:{organizationId_meetingId:{organizationId,meetingId}},create:{organizationId,meetingId,callId:room.callId,roomName:room.roomName,scheduledEndAt:room.endsAt,nextCheckAt:new Date(Math.min(room.endsAt.getTime(),now.getTime()+30000))},update:{}});
     await tx.enterpriseMeetingMediaGrant.upsert({where:{organizationId_meetingId_userId:scope},create:{...scope,callId:room.callId,roomName:room.roomName,status:"ISSUED",issuedAt:now,expiresAt,nextCheckAt:now},update:{issuedAt:now,expiresAt,nextCheckAt:now}});
     const token=generateLiveKitParticipantToken({roomName:room.roomName,identity:userId,name:user.name||"DTSC",ttlSeconds:ttl,canPublishSources:room.callType==="AUDIO"?["microphone"]:["microphone","camera","screen_share","screen_share_audio"]});
@@ -74,11 +99,19 @@ export async function enqueueMeetingMediaRevocation(tx:Prisma.TransactionClient,
 }
 
 type ProviderControl=typeof controlLiveKitMeetingRoom;
-type ReconcileOptions={batchSize?:number;organizationId?:string;provider?:ProviderControl};
+type ReconcileOptions={batchSize?:number;organizationId?:string;provider?:ProviderControl;drain?:boolean;productionMaintenance?:boolean};
+function assertMaintenanceScope(drain:boolean,organizationId:string|undefined,productionMaintenance:boolean){
+  if(productionMaintenance&&process.env.VERCEL_ENV!=="production")throw Error("MEETING_MEDIA_PRODUCTION_SCOPE_REQUIRED");
+  if(drain&&!organizationId)throw Error("MEETING_MEDIA_DRAIN_SCOPE_REQUIRED");
+}
+function shouldDrainTenant(organizationId:string,drain:boolean,productionMaintenance:boolean){
+  return drain||(productionMaintenance&&!meetingMediaProductionEnabled(organizationId));
+}
 /** Bounded independent worker. Claim by CAS, revalidate under meeting lock,
  * never interpret a provider failure as success. The short lease is longer
  * than the five-second provider timeout; retry advances the cutoff. */
-export async function reconcileMeetingMedia({batchSize=4,organizationId,provider=controlLiveKitMeetingRoom}:ReconcileOptions={}) {
+export async function reconcileMeetingMedia({batchSize=4,organizationId,provider=controlLiveKitMeetingRoom,drain=false,productionMaintenance=false}:ReconcileOptions={}) {
+  assertMaintenanceScope(drain,organizationId,productionMaintenance);
   const now=new Date();
   const limit=Math.max(1,Math.min(8,Math.trunc(batchSize)||4));
   const candidates=await prisma.enterpriseMeetingMediaGrant.findMany({where:{...(organizationId?{organizationId}:{}),status:{in:["ISSUED","REVOKE_PENDING"]},nextCheckAt:{lte:now},OR:[{leaseUntil:null},{leaseUntil:{lt:now}}]},orderBy:[{nextCheckAt:"asc"},{id:"asc"}],take:limit,select:{id:true,organizationId:true,meetingId:true,userId:true}});
@@ -90,7 +123,7 @@ export async function reconcileMeetingMedia({batchSize=4,organizationId,provider
       const row=await tx.enterpriseMeetingMediaGrant.findUnique({where:{id:candidate.id}});
       if(!row||row.status==="REVOKED"||row.nextCheckAt>new Date()||(row.leaseUntil&&row.leaseUntil>new Date()))return null;
       let eligible=false;
-      if(row.status==="ISSUED"){
+      if(row.status==="ISSUED"&&!shouldDrainTenant(row.organizationId,drain,productionMaintenance)){
         try{
           const room=await reserveNativeMeetingRoomInTransaction(tx,{organizationId:row.organizationId,meetingId:row.meetingId,session:{activeContext:"ORGANIZATION",activeOrganizationId:row.organizationId,userId:row.userId}},false);
           const entry=await tx.enterpriseMeetingLobbyEntry.findUnique({where:{organizationId_meetingId_userId:{organizationId:row.organizationId,meetingId:row.meetingId,userId:row.userId}},select:{status:true}});
@@ -117,13 +150,14 @@ export async function reconcileMeetingMedia({batchSize=4,organizationId,provider
       counts.failed++;counts.pending++;
     }
   }
-  return {...counts,rooms:await reconcileClosedMediaRooms({organizationId,provider,batchSize:2})};
+  return {...counts,rooms:await reconcileClosedMediaRooms({organizationId,provider,batchSize:2,drain,productionMaintenance})};
 }
 
 /** The meeting lock is held only for database work. Provider calls happen
  * outside it and acknowledge through the lease CAS. Never delete a room
  * before every issued identity has a confirmed cutoff. */
-export async function reconcileClosedMediaRooms({organizationId,provider=controlLiveKitMeetingRoom,batchSize=2}:ReconcileOptions={}){
+export async function reconcileClosedMediaRooms({organizationId,provider=controlLiveKitMeetingRoom,batchSize=2,drain=false,productionMaintenance=false}:ReconcileOptions={}){
+  assertMaintenanceScope(drain,organizationId,productionMaintenance);
   const now=new Date();
   const candidates=await prisma.enterpriseMeetingMediaRoom.findMany({where:{...(organizationId?{organizationId}:{}),status:{in:["OPEN","CLOSE_PENDING"]},nextCheckAt:{lte:now},OR:[{leaseUntil:null},{leaseUntil:{lt:now}}]},orderBy:[{nextCheckAt:"asc"},{id:"asc"}],take:Math.max(1,Math.min(2,Math.trunc(batchSize)||2))});
   const result={closed:0,waiting:0,failed:0};
@@ -135,7 +169,7 @@ export async function reconcileClosedMediaRooms({organizationId,provider=control
       if(!row||row.status==="CLOSED"||row.nextCheckAt>new Date()||row.leaseUntil&&row.leaseUntil>new Date())return null;
       const meeting=await tx.enterpriseMeeting.findFirst({where:{organizationId:row.organizationId,id:row.meetingId},select:{status:true,archivedAt:true,endAt:true,collaborationGroupId:true}});
       const call=await tx.collaborationGroupCall.findFirst({where:{id:row.callId,enterpriseMeetingId:row.meetingId,roomName:row.roomName},select:{status:true,groupId:true}});
-      const terminal=row.status==="CLOSE_PENDING"||!meeting||meeting.archivedAt||!["SCHEDULED","IN_PROGRESS"].includes(meeting.status)||meeting.endAt<=new Date()||!call||!["RINGING","ACTIVE"].includes(call.status)||call.groupId!==meeting.collaborationGroupId;
+      const terminal=shouldDrainTenant(row.organizationId,drain,productionMaintenance)||row.status==="CLOSE_PENDING"||!meeting||meeting.archivedAt||!["SCHEDULED","IN_PROGRESS"].includes(meeting.status)||meeting.endAt<=new Date()||!call||!["RINGING","ACTIVE"].includes(call.status)||call.groupId!==meeting.collaborationGroupId;
       if(!terminal){await tx.enterpriseMeetingMediaRoom.updateMany({where:{id:row.id,status:"OPEN"},data:{nextCheckAt:new Date(Date.now()+30000)}});return null;}
       const scope={organizationId:row.organizationId,meetingId:row.meetingId};
       await enqueueMeetingMediaRevocation(tx,scope);

@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { enqueueMeetingMediaRevocation, meetingMediaAcceptanceEnabled } from "@/lib/enterprise/core-v2/meeting-media-grants";
+import { enqueueMeetingMediaRevocation, meetingMediaAvailable } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
@@ -75,7 +75,7 @@ export async function operateMeetingLobby(input: NativeRoomInput, command: Lobby
     const organizer=canModerate?await tx.enterpriseMeeting.findFirstOrThrow({where:{organizationId,id:meetingId},select:{organizerUserId:true}}):null;
     const admittedRows=canModerate&&organizer?await tx.enterpriseMeetingLobbyEntry.findMany({where:{...scope,status:"ADMITTED",userId:{notIn:[session.userId,organizer.organizerUserId]}},select:{userId:true},orderBy:{userId:"asc"},take:100}):[];
     const admitted=admittedRows; // Authorized moderator may revoke a stale admission as well.
-    return { host: room.host, canModerate, callType: room.callType, status: self?.status ?? "NOT_REQUESTED", queue, admitted, mediaEnabled: meetingMediaAcceptanceEnabled(organizationId) };
+    return { host: room.host, canModerate, callType: room.callType, status: self?.status ?? "NOT_REQUESTED", queue, admitted, mediaEnabled: meetingMediaAvailable(organizationId) };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 

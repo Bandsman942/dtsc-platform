@@ -1,3 +1,14 @@
+## 2026-12-15 — v1.31.1 candidat — Réunions P0 (#1280)
+
+- Activation production opt-in avec périmètre explicite, limite initiale, worker cron et arrêt indépendant de l'admission. Recette LiveKit déclarée par le propriétaire; prérequis production et CI du SHA final à vérifier.
+
+- Arrêt sûr des admissions du sandbox et recette Cloud opt-in à deux comptes (mesures RTP, webhook, révocation, fermeture). Exécution réelle et activation production non certifiées.
+
+- Choix d'appel filtrés selon autorisation et configuration serveur; conservation des réunions historiques, lecture privée sans cache et aide de disponibilité. Aucune activation production.
+
+- Première tranche : libellés FR/EN des appels planifiés, salle d’attente, rappels et répétitions simplifiés; alternative par lien externe indiquée sans prétendre que les appels sont disponibles.
+- Le verrou média de production reste intact. Activation contrôlée, disponibilité réelle dans les choix, refonte et certification audio/vidéo restent obligatoires avant livraison. CI et OWNER_E2E non acquis.
+
 ## 2026-12-13 - v1.31.0 candidat - ERP ONG/ASBL (#1273)
 
 - Réconciliation avec le tableau de bord 1.30.0 et recette du circuit de revue SYCEBNL sur données de test. Les visas de recette portent sur le dossier de préparation.

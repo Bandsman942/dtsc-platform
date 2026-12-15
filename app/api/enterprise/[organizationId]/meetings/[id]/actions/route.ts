@@ -7,7 +7,7 @@ import { respondToEnterpriseMeeting, transitionEnterpriseMeeting } from "@/lib/e
 import { enterpriseMeetingActionSchema, enterpriseMeetingResponseSchema } from "@/lib/enterprise/core-v2/validators";
 import { prisma } from "@/lib/prisma";
 import { meetingLobbyCommandSchema, operateMeetingLobby } from "@/lib/enterprise/core-v2/meeting-lobby";
-import { meetingMediaAcceptanceEnabled, prepareNativeMeetingMedia, checkNativeMeetingMedia } from "@/lib/enterprise/core-v2/meeting-media-grants";
+import { meetingMediaAvailable, prepareNativeMeetingMedia, checkNativeMeetingMedia } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -22,11 +22,14 @@ export async function POST(req: Request, { params }: Params) {
   const body = await req.json().catch(() => null);
   if(body?.action==="MEDIA_JOIN"||body?.action==="MEDIA_CHECK"){
     const headers={"Cache-Control":"private, no-store"};
-    if(!meetingMediaAcceptanceEnabled(organizationId))return NextResponse.json({error:"MEETING_MEDIA_DISABLED"},{status:503,headers});
     const join=body.action==="MEDIA_JOIN";
     const limited=await rateLimit(getRateLimitKey(req,`enterprise-meeting-media-${join?"join":"check"}:${session.userId}`),join?30:360,60*60*1000);
     if(!limited.ok)return NextResponse.json({error:"RATE_LIMITED"},{status:429,headers});
     if(Object.keys(body).length!==1)return NextResponse.json({error:"ENTERPRISE_INPUT_INVALID"},{status:400,headers});
+    if(session.activeContext!=="ORGANIZATION"||session.activeOrganizationId!==organizationId)return NextResponse.json({error:"FORBIDDEN"},{status:403,headers});
+    const mediaAccess=await getEnterpriseCoreV2Access({session,organizationId,moduleCode:"MEETINGS",action:"read"});
+    if(!mediaAccess)return NextResponse.json({error:"FORBIDDEN"},{status:403,headers});
+    if(!meetingMediaAvailable(organizationId))return NextResponse.json({error:"MEETING_MEDIA_DISABLED"},{status:503,headers});
     try{
       const scope={organizationId,meetingId:id,session};
       const result=join?await prepareNativeMeetingMedia(scope):await checkNativeMeetingMedia(scope);

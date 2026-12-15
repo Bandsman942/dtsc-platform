@@ -116,9 +116,9 @@ assert(workspace.includes("OnlineBadge") && workspace.includes("isOnline(item.us
 const erpMeetingRegister = read("components/collaborators/group-meeting-register.tsx");
 const erpLobby = read("lib/enterprise/core-v2/meeting-lobby.ts");
 assert(workspace.includes("GroupMeetingRegister") && erpMeetingRegister.includes("MeetingInvitationActions") && erpMeetingRegister.includes("MeetingLobbyPanel") && erpMeetingRegister.includes("MeetingCoordinationPanel"), "ERP meeting actions must be wired through the shared group register, not the COO-only message component");
-assert(erpLobby.includes("mediaEnabled: meetingMediaAcceptanceEnabled(organizationId)") && !erpLobby.includes("generateLiveKitParticipantToken") && !erpLobby.includes("prepareNativeMeetingMedia"), "ERP lobby must not bypass media activation gates");
+assert(erpLobby.includes("mediaEnabled: meetingMediaAvailable(organizationId)") && !erpLobby.includes("generateLiveKitParticipantToken") && !erpLobby.includes("prepareNativeMeetingMedia"), "ERP lobby must not bypass media activation gates");
 const erpMediaRoute=read("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts");
-assert(erpMediaRoute.indexOf("if(!meetingMediaAcceptanceEnabled(organizationId))")<erpMediaRoute.indexOf("await prepareNativeMeetingMedia(scope)")&&erpMediaRoute.includes("MEETING_MEDIA_DISABLED")&&erpMediaRoute.includes("private, no-store"),"Sandbox gate must precede token issuance");
+assert(erpMediaRoute.indexOf("if(!meetingMediaAvailable(organizationId))")<erpMediaRoute.indexOf("await prepareNativeMeetingMedia(scope)")&&erpMediaRoute.includes("MEETING_MEDIA_DISABLED")&&erpMediaRoute.includes("private, no-store"),"Sandbox gate must precede token issuance");
 assert(callEndRoute.includes("call.enterpriseMeetingId") && meetingMinutesRoute.includes("call.enterpriseMeetingId") && callJoinRoute1270.includes("call.enterpriseMeetingId"), "Legacy COO endpoints must exclude private ERP calls");
 assert(meetingLinks.includes("CooMeetingLinkSource") && meetingLinks.includes('messageType: "MEETING_LINK"'), "Meeting helper must materialize a scheduled link as a real group message");
 assert(meetingLinks.includes("availableFrom") && meetingLinks.includes("meetingLinkCanJoin"), "Scheduled meeting links must be time-gated server-side");
@@ -202,8 +202,9 @@ const erpProviderControl = read("lib/livekit-service.ts");
 assert(erpProviderControl.includes("controlLiveKitMeetingRoom") && erpProviderControl.includes("revoke_token_ts") && erpProviderControl.includes("roomAdmin: true") && erpProviderControl.includes("redirect: \"error\"") && erpProviderControl.includes("MEETING_PROVIDER_CONTROL_FAILED"), "ERP provider control must remain bounded and fail closed");
 
 const meetingMediaGrant=read("lib/enterprise/core-v2/meeting-media-grants.ts");
+assert(meetingMediaGrant.includes("return (meetingMediaAcceptanceEnabled(organizationId)||meetingMediaProductionEnabled(organizationId)) && cloudConfigured()"), "Media availability requires explicit rollout authorization and Cloud configuration");
 assert(meetingMediaGrant.includes("ttlSeconds:ttl")&&meetingMediaGrant.includes("REVOKE_PENDING")&&meetingMediaGrant.includes("providerConfirmedAt")&&meetingMediaGrant.includes("reserveNativeMeetingRoomInTransaction"),"Media candidate must use scoped admission and durable provider acknowledgement");
-assert(meetingMediaGrant.includes('env.VERCEL_ENV!=="production"')&&meetingMediaGrant.includes("MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID")&&meetingMediaGrant.includes("MEETING_MEDIA_WORKER_ENABLED")&&meetingMediaGrant.includes("MEETING_MEDIA_WEBHOOK_ENABLED"),"Production token issuance must remain disabled until live acceptance");
+assert(meetingMediaGrant.includes('env.VERCEL_ENV!=="production"')&&meetingMediaGrant.includes("MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID")&&meetingMediaGrant.includes("MEETING_MEDIA_WORKER_ENABLED")&&meetingMediaGrant.includes("MEETING_MEDIA_WEBHOOK_ENABLED")&&meetingMediaGrant.includes("MEETING_MEDIA_PRODUCTION_ENABLED")&&meetingMediaGrant.includes("MEETING_MEDIA_PRODUCTION_ORGANIZATION_IDS")&&meetingMediaGrant.includes("MEETING_MEDIA_CRON_ENABLED"),"Production issuance requires explicit rollout, worker, cron and webhook configuration");
 const persistentErp=read("components/calls/persistent-erp-meeting.tsx");
 assert(persistentErp.includes("MEDIA_CHECK")&&persistentErp.includes("onDisconnected={close}")&&!persistentErp.includes("sessionStorage")&&!persistentErp.includes("localStorage"),"ERP media must fail closed and keep credentials only in memory");
 
