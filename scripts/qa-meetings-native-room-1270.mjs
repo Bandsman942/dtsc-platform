@@ -15,7 +15,7 @@ const { checkDeclaredCalendarConflicts } = load("@/lib/enterprise/core-v2/meetin
 const { getCalendarContext } = load("@/lib/internal-calendar");
 const { reserveNativeMeetingRoom: reserve } = load("@/lib/enterprise/core-v2/meeting-native-room");
 const { operateMeetingLobby } = load("@/lib/enterprise/core-v2/meeting-lobby");
-const { prepareNativeMeetingMedia,reconcileMeetingMedia,meetingMediaAcceptanceEnabled,checkNativeMeetingMedia,reconcileClosedMediaRooms }=load("@/lib/enterprise/core-v2/meeting-media-grants");
+const { prepareNativeMeetingMedia,reconcileMeetingMedia,meetingMediaAcceptanceEnabled,meetingMediaProductionEnabled,checkNativeMeetingMedia,reconcileClosedMediaRooms }=load("@/lib/enterprise/core-v2/meeting-media-grants");
 const {verifyMeetingMediaWebhook,recordMeetingMediaFact}=load("@/lib/enterprise/core-v2/meeting-media-webhook");
 const {loadMeetingMediaAttendance,projectMeetingMediaAttendance}=load("@/lib/enterprise/core-v2/meeting-media-attendance");
 const { canReadMeetingSource,visibleMeetingSourceIds,assertLinkedMeetingSourceAccess } = load("@/lib/enterprise/core-v2/meeting-source-access");
@@ -286,6 +286,14 @@ try {
   const sandbox={MEETING_MEDIA_ACCEPTANCE_ENABLED:"true",MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID:org.id,MEETING_MEDIA_WORKER_ENABLED:"true",MEETING_MEDIA_WORKER_SECRET:"qa-worker",MEETING_MEDIA_WEBHOOK_ENABLED:"true",MEETING_MEDIA_WEBHOOK_KEY:"qa-webhook-key",MEETING_MEDIA_WEBHOOK_SECRET:"qa-webhook-secret"};
   assert.equal(meetingMediaAcceptanceEnabled(org.id,sandbox),true);
   assert.equal(meetingMediaAcceptanceEnabled(org.id,{...sandbox,VERCEL_ENV:"production"}),false);
+  const production={...sandbox,VERCEL_ENV:"production",MEETING_MEDIA_PRODUCTION_ENABLED:"true",MEETING_MEDIA_PRODUCTION_ORGANIZATION_IDS:org.id,MEETING_MEDIA_CRON_ENABLED:"true",CRON_SECRET:"qa-cron"};
+  assert.equal(meetingMediaProductionEnabled(org.id,production),true);
+  assert.equal(meetingMediaProductionEnabled("other-tenant",production),false);
+  assert.equal(meetingMediaProductionEnabled("other-tenant",{...production,MEETING_MEDIA_PRODUCTION_ORGANIZATION_IDS:"*"}),true);
+  for(const key of ["MEETING_MEDIA_PRODUCTION_ENABLED","MEETING_MEDIA_WORKER_ENABLED","MEETING_MEDIA_CRON_ENABLED","MEETING_MEDIA_WEBHOOK_ENABLED","MEETING_MEDIA_WORKER_SECRET","MEETING_MEDIA_WEBHOOK_KEY","MEETING_MEDIA_WEBHOOK_SECRET","CRON_SECRET","MEETING_MEDIA_PRODUCTION_ORGANIZATION_IDS"])assert.equal(meetingMediaProductionEnabled(org.id,{...production,[key]:""}),false,key);
+  assert.equal(meetingMediaProductionEnabled(org.id,{...production,MEETING_MEDIA_WORKER_SECRET:production.CRON_SECRET}),false);
+  assert.equal(meetingMediaProductionEnabled(org.id,{...production,LIVEKIT_API_KEY:production.MEETING_MEDIA_WEBHOOK_KEY}),false);
+  assert.equal(meetingMediaProductionEnabled(org.id,{...production,VERCEL_ENV:"preview"}),false);
   assert.equal(meetingMediaAcceptanceEnabled("other-tenant",sandbox),false);
   assert.equal(meetingMediaAcceptanceEnabled(org.id,{...sandbox,MEETING_MEDIA_WORKER_ENABLED:"false"}),false);
   assert.equal(meetingMediaAcceptanceEnabled(org.id,{...sandbox,LIVEKIT_API_KEY:sandbox.MEETING_MEDIA_WEBHOOK_KEY}),false);

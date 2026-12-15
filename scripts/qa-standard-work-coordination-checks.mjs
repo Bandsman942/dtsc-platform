@@ -125,7 +125,7 @@ function validationChecks() {
 
 function meetingChecks() {
   // #1280: visible meeting guidance must be plain-language in both locales.
-  requireText("lib/enterprise/core-v2/meeting-media-grants.ts", ["return meetingMediaAcceptanceEnabled(organizationId) && cloudConfigured()", "MEETING_MEDIA_DRAIN_SCOPE_REQUIRED", 'row.status==="ISSUED"&&!drain', 'const terminal=drain||row.status==="CLOSE_PENDING"']);
+  requireText("lib/enterprise/core-v2/meeting-media-grants.ts", ["return (meetingMediaAcceptanceEnabled(organizationId)||meetingMediaProductionEnabled(organizationId)) && cloudConfigured()", "MEETING_MEDIA_DRAIN_SCOPE_REQUIRED", "MEETING_MEDIA_PRODUCTION_SCOPE_REQUIRED", "MEETING_MEDIA_PRODUCTION_ORGANIZATION_IDS", "shouldDrainTenant(row.organizationId,drain,productionMaintenance)", "pg_advisory_xact_lock(1280, 1)", "MEETING_MEDIA_CAPACITY"]);
   requireText("scripts/qa-meeting-media-cloud-1280.mjs", ["MEETING_MEDIA_TEST_CONFIRM_ISOLATED", "getRTCStatsReport", "providerConfirmedAt", "providerClosedAt", "participant_joined", "participant_left"]);
   requireText("app/api/enterprise/[organizationId]/meetings/route.ts", ["conferenceAvailability", "collaboration && calls && meetingMediaAvailable(organizationId)", 'resolveFeatureAccessFromEntitlements(entitlements, "collaboration-calls")', "private, no-store"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["nativeBlocked", "preservingNative", "conferenceChoices", "conferenceAvailability=1"]);
@@ -205,7 +205,7 @@ function meetingChecks() {
   requireText("lib/enterprise/core-v2/meeting-media-grants.ts", ['env.VERCEL_ENV!=="production"', "MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID", "MEETING_MEDIA_WORKER_ENABLED", "MEETING_MEDIA_WEBHOOK_ENABLED"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["if(!meetingMediaAvailable(organizationId))", "MEETING_MEDIA_DISABLED", "private, no-store"]);
   requireText("lib/enterprise/core-v2/meeting-reminders.ts", ["enterpriseWorkReminder", "FOR UPDATE", "resolveEnterpriseModuleCapabilities", "buildWebPushDomainEventData", "deterministicNotificationId", "remindAt<=now"]);
-  requireText("app/api/internal/workflows/process/route.ts", ["authorizeMeetingMaintenance", "MEETING_REMINDER_CRON_ENABLED", "MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID", "reconcileMeetingMedia({organizationId,drain})", "const drain=!meetingMediaAvailable(organizationId)"]);
+  requireText("app/api/internal/workflows/process/route.ts", ["authorizeMeetingMaintenance", "MEETING_REMINDER_CRON_ENABLED", "MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID", "reconcileMeetingMedia({organizationId,drain})", "const drain=!meetingMediaAvailable(organizationId)", "reconcileMeetingMedia({batchSize:8,productionMaintenance:true})"]);
   requireText("vercel.json", ["/api/internal/workflows/process?meetingReminders=1"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["meetingLobbyCommandSchema", "operateMeetingLobby"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/coordination/route.ts", ["authorizedGroupSurface", "assertGroupMemberForSession", "context.meeting.collaborationGroupId"]);

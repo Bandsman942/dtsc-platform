@@ -59,10 +59,14 @@ async function handle(request: NextRequest) {
   // Distinct purpose, secret and activation; never dispatch ordinary workflows.
   if(request.nextUrl.searchParams.get("meetingMedia")==="1") {
     const organizationId=process.env.MEETING_MEDIA_ACCEPTANCE_ORGANIZATION_ID;
-    // Candidate media worker is confined to the explicitly selected sandbox.
-    const enabled=process.env.VERCEL_ENV!=="production"&&Boolean(organizationId)&&process.env.MEETING_MEDIA_WORKER_ENABLED==="true";
+    const production=process.env.VERCEL_ENV==="production";
+    // Production maintenance covers only the ERP media ledger, including tenants
+    // removed from the rollout. It must not depend on the admission flag.
+    const enabled=(production||Boolean(organizationId))&&process.env.MEETING_MEDIA_WORKER_ENABLED==="true";
     const auth=authorizeMeetingMaintenance(request,process.env.MEETING_MEDIA_WORKER_SECRET,enabled,process.env.MEETING_MEDIA_CRON_ENABLED==="true");
-    if(!auth.ok||!organizationId)return NextResponse.json({error:auth.status===503?"MEETING_MEDIA_WORKER_DISABLED":"Unauthorized."},{status:auth.status});
+    if(!auth.ok)return NextResponse.json({error:auth.status===503?"MEETING_MEDIA_WORKER_DISABLED":"Unauthorized."},{status:auth.status});
+    if(production)return NextResponse.json({ok:true,media:await reconcileMeetingMedia({batchSize:8,productionMaintenance:true})},{headers:{"Cache-Control":"private, no-store"}});
+    if(!organizationId)return NextResponse.json({error:"MEETING_MEDIA_WORKER_DISABLED"},{status:503});
     // Admission can be stopped independently of maintenance. Drain the selected
     // sandbox when issuance is disabled; retain durable provider acknowledgement.
     const drain=!meetingMediaAvailable(organizationId);
