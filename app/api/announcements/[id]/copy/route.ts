@@ -7,6 +7,7 @@ import { isSameOriginRequest } from "@/lib/request-security";
 import { getAppSettings } from "@/lib/settings";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
+import { ANNOUNCEMENT_IMAGE_PREFIX } from "@/lib/announcement-images";
 import { announcementCopySchema } from "@/lib/validators";
 
 type Params = { params: Promise<{ id: string }> };
@@ -30,7 +31,7 @@ export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   const source = await prisma.announcement.findFirst({
     where: { id, deletedAt: null },
-    select: { title: true, content: true, category: true, visibility: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true, authorId: true, commentsEnabled: true },
+    select: { title: true, content: true, category: true, visibility: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true, authorId: true, commentsEnabled: true, media: { where: { status: "ACTIVE", deletedAt: null, storagePath: { startsWith: ANNOUNCEMENT_IMAGE_PREFIX } }, select: { uploaderId: true, storagePath: true, mimeType: true, sizeBytes: true, altText: true, sortOrder: true } } },
   });
   if (!source || !canReadAnnouncement(source, session) || source.status === "DRAFT" || source.status === "ARCHIVED" || (source.organizationId && source.organizationId !== getActiveOrganizationId(session)) || source.scope === "GLOBAL_PRIVATE") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -48,6 +49,7 @@ export async function POST(req: Request, { params }: Params) {
       scope: resolved.scope,
       organizationId: resolved.organizationId,
       commentsEnabled: source.commentsEnabled,
+      media: { create: source.media },
       lastAction: "Copie créée",
     },
   });

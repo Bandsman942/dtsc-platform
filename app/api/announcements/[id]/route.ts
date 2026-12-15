@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { getActiveOrganizationId } from "@/lib/organizations";
+import { ANNOUNCEMENT_IMAGE_PREFIX, prepareAnnouncementImages, replaceAnnouncementImages } from "@/lib/announcement-images";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { sanitizeRichHtml, hasMeaningfulRichContent } from "@/lib/rich-content";
@@ -30,19 +31,30 @@ export async function PATCH(req: Request, { params }: Params) {
   const moderator = await canModerateAnnouncement(session, announcement);
   const authorWindowOpen = announcement.authorId === session.userId && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000;
   if (!moderator && !authorWindowOpen) return NextResponse.json({ error: "EDIT_NOT_ALLOWED" }, { status: 403 });
+  if (announcement.deletedAt) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (parsed.data.scheduledAt) return NextResponse.json({ error: "SCHEDULING_NOT_AVAILABLE" }, { status: 409 });
   const content = parsed.data.contentHtml ? sanitizeRichHtml(parsed.data.contentHtml) : parsed.data.content.trim();
   if (!hasMeaningfulRichContent(content)) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
-  const updated = await prisma.announcement.update({
-    where: { id },
-    data: {
+  const existing = await prisma.announcementMedia.findMany({ where: { announcementId: id, status: "ACTIVE", deletedAt: null, storagePath: { startsWith: ANNOUNCEMENT_IMAGE_PREFIX } }, select: { storagePath: true, uploaderId: true, mimeType: true, sizeBytes: true, altText: true, sortOrder: true } });
+  let assets: Awaited<ReturnType<typeof prepareAnnouncementImages>>;
+  try { assets = await prepareAnnouncementImages({ content, actorId: session.userId, scope: announcement.scope, organizationId: announcement.organizationId, existing }); }
+  catch (error) { return NextResponse.json({ error: "MEDIA_NOT_AVAILABLE" }, { status: error instanceof Error && error.message === "ANNOUNCEMENT_IMAGE_INVALID" ? 400 : 503 }); }
+  const updated = await prisma.$transaction(async (tx) => {
+    const changed = await tx.announcement.updateMany({
+      where: { id, version: announcement.version, deletedAt: null, status: announcement.status },
+      data: {
       title: parsed.data.title,
       content,
       commentsEnabled: parsed.data.commentsEnabled ?? announcement.commentsEnabled,
       version: { increment: 1 },
       lastAction: "Annonce modifiée",
-    },
+      },
+    });
+    if (!changed.count) return null;
+    await replaceAnnouncementImages(tx, id, assets);
+    return tx.announcement.findUniqueOrThrow({ where: { id } });
   });
+  if (!updated) return NextResponse.json({ error: "EDIT_CONFLICT" }, { status: 409 });
   await writeAuditLog({ userId: session.userId, action: "announcement.update", entity: "Announcement", entityId: id, request: req });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({ ok: true, announcement: updated });

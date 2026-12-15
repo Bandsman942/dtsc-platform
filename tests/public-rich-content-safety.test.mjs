@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sanitizeRichHtml } from "../lib/rich-content.ts";
+import { sanitizeRichHtml, hasMeaningfulRichContent } from "../lib/rich-content.ts";
 
 test("keeps editorial formatting", () => {
   assert.equal(sanitizeRichHtml("<h2>Titre</h2><p><strong>Texte</strong> <em>utile</em>.</p>"), "<h2>Titre</h2><p><strong>Texte</strong> <em>utile</em>.</p>");
@@ -36,4 +36,12 @@ test("malformed HTML remains inert", () => {
   assert.ok(html.includes("Texte"));
   assert.ok(!html.includes("onerror"));
   assert.ok(!html.includes("<script"));
+});
+
+test("announcement accepts safe image-only content but rejects empty and hostile media", () => {
+  assert.equal(hasMeaningfulRichContent('<p>   </p>'), false);
+  assert.equal(hasMeaningfulRichContent('<img src="javascript:alert(1)">'), false);
+  assert.equal(hasMeaningfulRichContent('<script>visible text</script>'), false);
+  assert.equal(hasMeaningfulRichContent('<img src="/api/announcements/images/global/author/123.webp">'), true);
+  assert.equal(hasMeaningfulRichContent("Article médical"), true);
 });

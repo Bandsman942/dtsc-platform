@@ -5,6 +5,7 @@ import { allowedAnnouncementScopes, resolveAnnouncementScope } from "@/lib/annou
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { enqueueAnnouncementPublication } from "@/lib/announcement-notifications";
+import { prepareAnnouncementImages, replaceAnnouncementImages } from "@/lib/announcement-images";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -74,10 +75,14 @@ export async function POST(req: Request) {
   };
   const previous = await replay();
   if (previous) return previous;
+  let assets: Awaited<ReturnType<typeof prepareAnnouncementImages>>;
+  try { assets = await prepareAnnouncementImages({ content, actorId: session.userId, ...resolved }); }
+  catch (error) { return NextResponse.json({ error: "MEDIA_NOT_AVAILABLE" }, { status: error instanceof Error && error.message === "ANNOUNCEMENT_IMAGE_INVALID" ? 400 : 503 }); }
   let announcement;
   try {
     announcement = await prisma.$transaction(async (tx) => {
       const created = await tx.announcement.create({ data });
+      if (assets.length) await replaceAnnouncementImages(tx, created.id, assets);
       if (!isDraft) await enqueueAnnouncementPublication(tx, created);
       return created;
     }, { timeout: 30_000 });

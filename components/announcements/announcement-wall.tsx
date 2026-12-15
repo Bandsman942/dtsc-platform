@@ -211,6 +211,7 @@ export function AnnouncementWall({
     if (publishingRef.current || uploading) return;
     const form = event.currentTarget;
     const payload = Object.fromEntries(new FormData(form).entries());
+    payload.scope = allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0] || "COMMUNITY";
     setFeedback("");
     setComposerError("");
     const title = String(payload.title ?? "").trim();
@@ -507,7 +508,7 @@ export function AnnouncementWall({
               <form onSubmit={createAnnouncement} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 px-3 py-4 sm:px-6">
                 <Input name="title" value={composerTitle} onChange={(event) => setComposerTitle(event.target.value)} placeholder={t("announcements.titlePlaceholder")} minLength={3} maxLength={160} required />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">{t("announcements.audienceLabel")}<select name="scope" value={allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0]} onChange={(event) => setComposerScope(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink">{allowedScopes.map((scope) => <option key={scope} value={scope}>{t("announcements.audience." + scope)}</option>)}</select></label>
+                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">{t("announcements.audienceLabel")}<select name="scope" disabled={uploading || publishing} value={allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0]} onChange={(event) => setComposerScope(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink">{allowedScopes.map((scope) => <option key={scope} value={scope}>{t("announcements.audience." + scope)}</option>)}</select></label>
                   <label className="grid gap-1 text-xs font-black text-dtsc-muted">Publication<select name="publicationMode" value={composerMode} onChange={(event) => setComposerMode(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="PUBLISH">Publier maintenant</option><option value="DRAFT">Enregistrer en brouillon</option></select></label>
                 </div>
                 <div className="flex flex-wrap items-center gap-2" aria-label={t("announcements.editor.profile")}>
@@ -524,7 +525,7 @@ export function AnnouncementWall({
                   maxHeightClassName="max-h-none"
                   allowImageUpload
                   allowVideoEmbed
-                  imageUploadUrl="/api/announcements/images"
+                  imageUploadUrl={"/api/announcements/images?scope=" + encodeURIComponent(allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0] || "COMMUNITY")}
                   onContentChange={setComposerContent}
                   onUploadStateChange={setUploading}
                 />}
@@ -699,7 +700,7 @@ export function AnnouncementWall({
               minHeightClassName="min-h-48"
               allowImageUpload
               allowVideoEmbed
-              imageUploadUrl="/api/announcements/images"
+              imageUploadUrl={"/api/announcements/images?scope=" + encodeURIComponent(editingAnnouncement.scope || allowedScopes[0] || "COMMUNITY")}
               onContentChange={(content) => setEditingDraft((current) => current ? { ...current, content: content.text, contentHtml: content.html } : current)}
             />
             <p className="rounded-2xl border border-cyan-300/30 bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-700 dark:text-cyan-100">{t("announcements.localDraftNotice")}</p>
