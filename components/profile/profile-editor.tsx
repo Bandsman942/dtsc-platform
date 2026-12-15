@@ -10,6 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { PROFILE_SHARED_FIELDS } from "@/lib/profile/visibility-fields";
+import { ProfileImageCrop, encodeProfileCrop } from "@/components/profile/profile-image-crop";
 
 type ProfileData = {
   id: string;
@@ -26,69 +27,7 @@ type ProfileData = {
   profileSharedFields?: string[];
 };
 
-const avatarOutputSize = 512;
-const avatarQuality = 0.86;
-const allowedAvatarTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-
-function loadImage(src: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Image illisible"));
-    image.src = src;
-  });
-}
-
-function canvasToBlob(canvas: HTMLCanvasElement) {
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          reject(new Error("Compression impossible"));
-          return;
-        }
-        resolve(blob);
-      },
-      "image/webp",
-      avatarQuality
-    );
-  });
-}
-
-async function optimizeAvatarFile(file: File) {
-  if (!allowedAvatarTypes.has(file.type)) {
-    throw new Error("Choisissez une image PNG, JPG ou WebP.");
-  }
-
-  const sourceUrl = URL.createObjectURL(file);
-  try {
-    const image = await loadImage(sourceUrl);
-    const canvas = document.createElement("canvas");
-    canvas.width = avatarOutputSize;
-    canvas.height = avatarOutputSize;
-    const context = canvas.getContext("2d");
-    if (!context) {
-      throw new Error("Optimisation impossible sur cet appareil.");
-    }
-
-    const cropSize = Math.min(image.naturalWidth, image.naturalHeight);
-    const sourceX = Math.max(0, (image.naturalWidth - cropSize) / 2);
-    const sourceY = Math.max(0, (image.naturalHeight - cropSize) / 2);
-    context.fillStyle = "#001736";
-    context.fillRect(0, 0, avatarOutputSize, avatarOutputSize);
-    context.imageSmoothingEnabled = true;
-    context.imageSmoothingQuality = "high";
-    context.drawImage(image, sourceX, sourceY, cropSize, cropSize, 0, 0, avatarOutputSize, avatarOutputSize);
-
-    const blob = await canvasToBlob(canvas);
-    return new File([blob], `${file.name.replace(/\.[^.]+$/, "") || "avatar"}-dtsc.webp`, {
-      type: "image/webp",
-      lastModified: Date.now(),
-    });
-  } finally {
-    URL.revokeObjectURL(sourceUrl);
-  }
-}
+const optimizeAvatarFile = (canvas: HTMLCanvasElement) => encodeProfileCrop(canvas, "avatar");
 
 export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: ProfileData; compact?: boolean; locale?: string }) {
   const t = (fr: string, en: string) => locale === "en" ? en : fr;
@@ -98,6 +37,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || "");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [cropFile,setCropFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [imageBroken, setImageBroken] = useState(false);
   const [message, setMessage] = useState("");
@@ -121,20 +61,14 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
     setImageBroken(false);
   }, [previewUrl, avatarUrl]);
 
-  async function selectAvatarFile(file: File | null) {
-    if (!file) {
-      setSelectedFile(null);
-      return;
-    }
-
-    try {
-      const optimized = await optimizeAvatarFile(file);
-      setSelectedFile(optimized);
-      setMessage(t("Image optimisée", "Image optimized") + ": " + Math.round(optimized.size / 1024) + " KB.");
-    } catch (error) {
-      setSelectedFile(null);
-      setMessage(locale === "en" ? "This image cannot be used. Choose a PNG, JPG or WebP." : error instanceof Error ? error.message : "Cette image ne peut pas être utilisée.");
-    }
+  function selectAvatarFile(file: File | null) {
+    if (!file || busy.current) return;
+    setCropFile(file); setSelectedFile(null);
+    if (fileRef.current) fileRef.current.value = "";
+  }
+  function acceptCrop(file: File) {
+    setSelectedFile(file); setCropFile(null);
+    setMessage(t("Image optimisée", "Image optimized") + ": " + Math.round(file.size / 1024) + " KB.");
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -142,7 +76,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
     const form = event.currentTarget;
     const formData = new FormData(form);
     const payload = Object.fromEntries(formData.entries());
-    if (busy.current || selectedFile) { if (selectedFile) setMessage(t("Envoyez d’abord la photo sélectionnée.", "Upload the selected photo first.")); return; }
+    if (busy.current || selectedFile || cropFile) { if (selectedFile || cropFile) setMessage(t("Envoyez d’abord la photo sélectionnée.", "Upload the selected photo first.")); return; }
     busy.current = true;
     setSaving(true);
     try {
@@ -151,7 +85,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...payload, publicProfileConsent: payload.publicProfileConsent === "on", ...(user.profileSharedFields ? { profileSharedFields: formData.getAll("sharedField") } : {}) }),
       });
-      setMessage(response.ok ? t("Profil mis à jour.", "Profile updated.") : t("Impossible de mettre à jour le profil. Vérifiez les champs.", "Unable to update profile. Check the fields."));
+      setMessage(response.ok ? t("Profil mis à jour.", "Profile updated.") : response.status === 409 ? t("Le profil a changé. Actualisez puis réessayez.","The profile changed. Refresh and try again.") : response.status === 429 ? t("Trop de tentatives. Réessayez plus tard.","Too many attempts. Try again later.") : t("Impossible de mettre à jour le profil. Vérifiez les champs.", "Unable to update profile. Check the fields."));
       if (response.ok) { setEditorOpen(false); router.refresh(); }
     } catch {
       setMessage(t("Erreur réseau. Vos modifications sont conservées.", "Network error. Your changes are retained."));
@@ -161,7 +95,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
   async function uploadAvatar() {
     const file = selectedFile;
     if (!file) {
-      setMessage("Sélectionnez une image de profil avant l'envoi.");
+      setMessage(t("Sélectionnez une image de profil avant l’envoi.", "Choose a profile image before uploading."));
       return;
     }
 
@@ -195,18 +129,18 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
     <>
       {compact ? <Button type="button" onClick={() => setEditorOpen(true)}><Pencil aria-hidden="true" />{t("Modifier le profil", "Edit profile")}</Button> : <div className="p-6 sm:p-8">
         <div className="border-b border-dtsc-border p-3">
-          <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">Profil public et professionnel</p>
+          <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{t("Profil public et professionnel","Public and professional profile")}</p>
           <h3 className="mt-1 text-xl font-black text-dtsc-ink">{user.name}</h3>
-          <p className="mt-2 text-sm font-semibold text-dtsc-muted">{user.jobTitle || "Poste non renseigné"} · {user.companyName || "Entreprise non renseignée"}</p>
-          <p className="mt-2 line-clamp-3 text-sm leading-6 text-dtsc-muted">{user.bio || "Complétez votre profil pour améliorer vos échanges, vos publications et votre présence dans DTSC Platform."}</p>
+          <p className="mt-2 text-sm font-semibold text-dtsc-muted">{user.jobTitle || t("Poste non renseigné","No job title")} · {user.companyName || t("Entreprise non renseignée","No company")}</p>
+          <p className="mt-2 line-clamp-3 text-sm leading-6 text-dtsc-muted">{user.bio || t("Complétez votre profil pour améliorer vos échanges, vos publications et votre présence dans DTSC Platform.","Complete your profile for better collaboration and publishing in DTSC Platform.")}</p>
           <Button type="button" onClick={() => setEditorOpen(true)} className="mt-5 rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
             <Camera className="h-4 w-4" />
-            Modifier le profil
+            {t("Modifier le profil","Edit profile")}
           </Button>
         </div>
       </div>}
 
-      <Dialog open={editorOpen} title={t("Modifier le profil", "Edit profile")} description={t("Mettez à jour votre identité professionnelle et votre photo.", "Update your professional identity and photo.")} onClose={() => { if (!busy.current) setEditorOpen(false); }} presentation="editor" mobileFullscreen className="max-w-3xl">
+      <Dialog open={editorOpen} title={t("Modifier le profil", "Edit profile")} description={t("Mettez à jour votre identité professionnelle et votre photo.", "Update your professional identity and photo.")} onClose={() => { if (!busy.current) { setEditorOpen(false); setCropFile(null); setSelectedFile(null); } }} presentation="editor" mobileFullscreen className="max-w-3xl">
       <form onSubmit={saveProfile} className="space-y-6">
         <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
           <section className="rounded-2xl border border-dtsc-border bg-dtsc-page p-5">
@@ -222,7 +156,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
                     className="h-full w-full object-cover"
                     onError={() => {
                       setImageBroken(true);
-                      setMessage("L'image n'a pas pu être affichée. Sélectionnez une autre photo ou renvoyez-la.");
+                      setMessage(t("L’image n’a pas pu être affichée. Sélectionnez une autre photo.", "The image could not be displayed. Choose another photo."));
                     }}
                   />
                 ) : (
@@ -241,12 +175,14 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
               <Button
                 type="button"
                 variant="outline"
+                disabled={saving || uploading || Boolean(cropFile)}
                 onClick={() => fileRef.current?.click()}
                 className="mt-4 w-full rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft"
               >
                 <FolderOpen className="h-4 w-4" />
                 {t("Choisir une photo", "Choose photo")}
               </Button>
+              {cropFile && <ProfileImageCrop file={cropFile} kind="avatar" locale={locale} encode={optimizeAvatarFile} onApply={acceptCrop} onCancel={() => setCropFile(null)} />}
               {selectedFile && (
                 <p className="mt-2 max-w-full truncate rounded-lg bg-dtsc-soft px-3 py-2 text-xs font-bold text-dtsc-blue" title={selectedFile.name}>
                   {selectedFile.name}
@@ -261,26 +197,27 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
 
           <section className="grid gap-4 sm:grid-cols-2">
             <FormField label={t("Nom complet", "Full name")} hint={t("Nom affiché dans votre profil, vos messages et vos demandes.", "Name shown on your profile, messages and requests.")}>
-              <Input name="name" defaultValue={user.name} required />
+              <Input name="name" defaultValue={user.name} required minLength={2} maxLength={120} />
             </FormField>
             <FormField label={t("Poste", "Job title")} hint={t("Votre fonction ou responsabilité principale.", "Your main job or responsibility.")}>
-              <Input name="jobTitle" defaultValue={user.jobTitle || ""} placeholder={t("Ex. Responsable opérations", "E.g. Operations manager")} />
+              <Input maxLength={140} name="jobTitle" defaultValue={user.jobTitle || ""} placeholder={t("Ex. Responsable opérations", "E.g. Operations manager")} />
             </FormField>
             <FormField label={t("Entreprise", "Company")} hint={t("Organisation principale associée à votre profil.", "Main organization associated with your profile.")}>
-              <Input name="companyName" defaultValue={user.companyName || ""} />
+              <Input maxLength={160} name="companyName" defaultValue={user.companyName || ""} />
             </FormField>
             <FormField label={t("Téléphone", "Phone")} hint={t("Numéro utile pour les échanges autorisés et le support.", "Phone number for authorized exchanges and support.")}>
-              <Input name="phone" defaultValue={user.phone || ""} />
+              <Input maxLength={40} name="phone" defaultValue={user.phone || ""} />
             </FormField>
             <FormField label={t("Localisation", "Location")} hint={t("Ville et pays à afficher dans votre contexte professionnel.", "City and country for your professional profile.")}>
-              <Input name="location" defaultValue={user.location || ""} placeholder={t("Ville, pays", "City, country")} />
+              <Input maxLength={120} name="location" defaultValue={user.location || ""} placeholder={t("Ville, pays", "City, country")} />
             </FormField>
             <FormField label={t("Site ou portfolio", "Website or portfolio")} hint={t("Lien public vers votre site, portfolio ou profil professionnel.", "Public link to your website, portfolio or professional profile.")}>
-              <Input name="website" defaultValue={user.website || ""} placeholder="https://..." />
+              <Input maxLength={180} name="website" defaultValue={user.website || ""} placeholder="https://..." />
             </FormField>
             <FormField label={t("Bio professionnelle", "Professional bio")} hint={t("Résumé court de votre rôle, vos responsabilités et votre expertise.", "Short summary of your role, responsibilities and expertise.")} className="sm:col-span-2">
               <textarea
                 name="bio"
+                maxLength={800}
                 defaultValue={user.bio || ""}
                 placeholder={t("Résumé court de votre rôle, vos responsabilités et votre expertise.", "Short summary of your role, responsibilities and expertise.")}
                 className="min-h-28 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm leading-7 text-dtsc-ink outline-none focus:border-cyan-400"
@@ -300,7 +237,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
                 return <label key={field} className="flex min-h-11 items-center gap-3 text-sm text-dtsc-ink"><input type="checkbox" name="sharedField" value={field} defaultChecked={user.profileSharedFields?.includes(field)} className="size-4 accent-cyan-600"/>{labels[field]}</label>;
               })}
             </fieldset>}
-            <Button type="submit" disabled={saving || uploading || Boolean(selectedFile)} className="sm:col-span-2">
+            <Button type="submit" disabled={saving || uploading || Boolean(selectedFile) || Boolean(cropFile)} className="sm:col-span-2">
               <CheckCircle2 className="h-4 w-4" />
               {saving ? t("Enregistrement…", "Saving…") : t("Enregistrer le profil", "Save profile")}
             </Button>

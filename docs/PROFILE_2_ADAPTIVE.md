@@ -34,3 +34,6 @@ Filtrage par type et jour dans le fuseau du compte, pagination par curseur stabl
 
 ## Consolidation des routes (ROUTES-01)
 Le run 49659607034 sur 1e49340f a validé gouvernance, migrations, type-check, régression, lint et build, mais échoué sur 878 routes sources (37 récupérées, minimum 40, plafond effectif 875). Trois nouvelles entrées encore inédites en production sont consolidées : profil partagé via /profile?profileId=ID, couverture POST/DELETE via /api/account/profile, lecture couverture et avatar partagé via /api/users/ID/avatar?kind=cover|shared-avatar. Les méthodes historiques restent intactes ; les contrôles du média partagé sont distincts du consentement avatar historique. Les seuils ROUTES-01/03 ne sont pas modifiés. Nouvelle CI requise. Aucun merge.
+
+## Recadrage et qualité d’édition
+Recadrage interactif carré et 3:1 avec aperçu canvas, zoom et déplacement par curseurs accessibles, compression WebP bornée et annulation explicite ; aucune dépendance. Validation client des longueurs, traductions FR/EN des erreurs et états d’édition, confirmation de suppression de couverture. Recette Chromium étendue au recadrage et au rejet des images invalides. Pas de preuve Supabase réel revendiquée ; CI du candidat à rejouer.

@@ -1,5 +1,6 @@
 ## 2026-12-15 — v1.33.0 candidat — Profil 2.0 (#1286)
 
+- Profil : recadrage interactif des images, limites de saisie et erreurs FR/EN, tests navigateur du cadrage et validation média. Non certifié.
 - Profil : consolidation des trois routes candidates sans modification du budget ; couverture et avatar partagé gardent leurs contrôles dédiés. Non certifié.
 - Profil : historique privé filtrable par type/jour, pagination par curseur, extrait de publication texte sécurisé. Non certifié.
 - Profil : affectations professionnelles contextualisées, aperçu des publications avec médias protégés et compteurs réels, recette navigateur dédiée. Non certifié.

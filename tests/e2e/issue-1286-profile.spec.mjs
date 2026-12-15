@@ -38,6 +38,21 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     }
     await page.setViewportSize({width:390,height:844});
     await page.screenshot({path:testInfo.outputPath("profile-mobile.png")});
+    await page.getByRole("button",{name:/Modifier le profil|Edit profile/}).first().click();
+    const editor=page.getByRole("dialog",{name:/Modifier le profil|Edit profile/});
+    await expect(editor).toBeVisible();
+    const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=","base64");
+    await editor.locator("input[type=file]").setInputFiles({name:"qa.png",mimeType:"image/png",buffer:png});
+    const crop=editor.locator("[data-profile-image-crop]");
+    await expect(crop).toBeVisible();
+    await expect(crop.getByRole("button",{name:/Appliquer le cadrage|Apply crop/})).toBeEnabled();
+    await crop.getByRole("slider").first().fill("2");
+    await crop.getByRole("button",{name:/Appliquer le cadrage|Apply crop/}).click();
+    await expect(editor.getByRole("button",{name:/Envoyer la photo|Upload photo/})).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(editor).not.toBeVisible();
+    expect((await owner.request.post(base+"/api/account/profile",{headers,multipart:{cover:{name:"fake.png",mimeType:"image/png",buffer:Buffer.from("not an image")}}})).status()).toBe(400);
+    expect((await outsider.request.get(base+"/api/users/"+fixture.id+"/avatar?kind=cover")).status()).toBe(404);
     const patch={name:fixture.name,bio:"QA profile biography "+synthetic,phone:"QA private "+synthetic,companyName:fixture.companyName||"",jobTitle:fixture.jobTitle||"",location:fixture.location||"",website:"",publicProfileConsent:false,profileSharedFields:[]};
     expect((await owner.request.patch(base+"/api/account/profile",{headers:{origin:"https://foreign.invalid"},data:patch})).status()).toBe(403);
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileSharedFields:["phone"]}})).status()).toBe(400);

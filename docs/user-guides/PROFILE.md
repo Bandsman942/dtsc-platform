@@ -70,3 +70,5 @@ Toute modification est réservée au propriétaire du profil et validée côté 
 
 ## Profil partagé et couverture (candidat 1.33.0)
 La caméra de couverture permet de choisir et compresser une photo ; la suppression retire la référence affichée. Dans Modifier le profil, activez le nom puis choisissez les champs à partager avec les contacts acceptés ou les membres de l'organisation active. Le consentement public des publications reste distinct. Une personne bloquée ou non autorisée ne peut pas ouvrir ce profil. Les champs RH sensibles et l'activité privée ne sont jamais inclus. Les affectations et spécialités sont issues uniquement des référentiels actifs de l'espace courant. Fonctionnalités candidates, soumises à validation avant livraison.
+
+Le cadrage des avatars et couvertures propose un aperçu, le zoom et les positions horizontale et verticale ; utilisez Appliquer le cadrage avant l'envoi. Les photos sont compressées en WebP ; vous pouvez annuler avant envoi. La suppression d'une couverture demande confirmation.
