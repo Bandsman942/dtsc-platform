@@ -105,13 +105,35 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:patch})).status()).toBe(200);
     const accepted=await db.collaborationContactRequest.create({data:{requesterId:b.id,targetUserId:fixture.id,status:"ACCEPTED",respondedAt:new Date()}});requestId=accepted.id;
     const target=base+"/profile?profileId="+encodeURIComponent(fixture.id);
-    expect((await peer.request.get(target)).status()).toBe(404);
+    // Root loading.tsx streams the shell before asynchronous notFound().
+    // A transport 200 is acceptable ONLY for an actual streamed 404, never
+    // for a rendered profile. Check the browser and the entire HTML/RSC body.
+    const assertProfileDenied = async (ctx) => {
+      const response = await ctx.request.get(target, { maxRedirects: 0 });
+      expect([404,200]).toContain(response.status());
+      const body = await response.text();
+      if (response.status() === 200) {
+        expect(body).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
+      }
+      expect(body).not.toContain(patch.bio);
+      expect(body).not.toContain(patch.phone);
+      for (const label of Object.values(labels)) expect(body).not.toContain(label);
+      const deniedPage = await ctx.newPage();
+      try {
+        await deniedPage.goto(target);
+        await expect(deniedPage.getByRole("heading",{name:"Page introuvable"})).toBeVisible();
+        await expect(deniedPage.locator("[data-profile-shared]")).toHaveCount(0);
+        await expect(deniedPage.getByText(patch.bio,{exact:true})).toHaveCount(0);
+        await expect(deniedPage.getByText(patch.phone,{exact:true})).toHaveCount(0);
+      } finally { await deniedPage.close(); }
+    };
+    await assertProfileDenied(peer);
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileSharedFields:["name","bio"]}})).status()).toBe(200);
     const shared=await peer.newPage();await shared.goto(target);
     await expect(shared.locator("[data-profile-shared]")).toBeVisible();
     await expect(shared.getByText(patch.bio,{exact:true})).toBeVisible();
     await expect(shared.getByText(patch.phone,{exact:true})).toHaveCount(0);
-    expect((await outsider.request.get(target)).status()).toBe(404);
+    await assertProfileDenied(outsider);
     await switchContext(outsider,secondOrg);
     const sameCompany=await outsider.newPage();
     await sameCompany.goto(target);
@@ -128,10 +150,10 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await sameCompany.goto(target);
     await expect(sameCompany.locator("[data-profile-shared]")).toHaveCount(0);
     const block=await db.collaborationUserBlock.create({data:{blockerId:fixture.id,blockedId:b.id}});blockId=block.id;
-    expect((await peer.request.get(target)).status()).toBe(404);
+    await assertProfileDenied(peer);
     await db.collaborationUserBlock.delete({where:{id:blockId}});blockId=undefined;
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileSharedFields:[]}})).status()).toBe(200);
-    expect((await peer.request.get(target)).status()).toBe(404);
+    await assertProfileDenied(peer);
     await page.goto(base+"/profile?tab=activity");
     await expect(page.getByRole("heading",{name:/Mon activité privée|My private activity/})).toBeVisible();
     await page.goto(base+"/profile?tab=contacts");
