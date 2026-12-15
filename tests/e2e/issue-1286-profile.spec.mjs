@@ -33,7 +33,7 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     const b=await db.user.create({data:{email:"profile-peer-"+synthetic+"@example.test",name:"QA Profile peer",passwordHash:fixture.passwordHash,role:"CLIENT",status:"ACTIVE"}});ids.push(b.id);
     const c=await db.user.create({data:{email:"profile-outsider-"+synthetic+"@example.test",name:"QA Profile outsider",passwordHash:fixture.passwordHash,role:"CLIENT",status:"ACTIVE"}});ids.push(c.id);
     secondOrg = "qa-profile-org-" + synthetic;
-    await db.organization.create({data:{id:secondOrg,name:"QA second workspace "+synthetic,slug:secondOrg,status:"ACTIVE",organizationType:"CLIENT",createdByDtscUserId:fixture.id}});
+    await db.organization.create({data:{id:secondOrg,name:"QA second workspace "+synthetic,slug:secondOrg,status:"ACTIVE",organizationType:"CLIENT",sectorCode:"COMMERCE_RETAIL",createdByDtscUserId:fixture.id}});
     invitedOrg = "qa-profile-invitation-" + synthetic;
     const invitedName = "QA profile invitation " + synthetic;
     await db.organization.create({data:{id:invitedOrg,name:invitedName,slug:invitedOrg,status:"ACTIVE",organizationType:"CLIENT",createdByDtscUserId:fixture.id}});
@@ -42,7 +42,13 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     const plan = await db.organizationSubscription.findFirstOrThrow({where:{organizationId:org,status:"ACTIVE"},select:{planId:true}});
     await db.organizationSubscription.create({data:{organizationId:secondOrg,planId:plan.planId,status:"ACTIVE",startedAt:new Date(),expiresAt:new Date(Date.now()+86400000)}});
     await db.organizationMember.create({data:{organizationId:secondOrg,userId:fixture.id,role:"OWNER",status:"ACTIVE",joinedAt:new Date()}});
-    await db.organizationMember.create({data:{organizationId:secondOrg,userId:c.id,role:"MEMBER",status:"ACTIVE",joinedAt:new Date()}});
+    const retailPosition=await db.enterprisePosition.create({data:{organizationId:secondOrg,positionCode:"QA-"+synthetic,labelFr:"QA Caissier "+synthetic,labelEn:"QA Cashier "+synthetic,isActive:true}});
+    await db.organizationMember.create({data:{organizationId:secondOrg,userId:c.id,role:"MEMBER",status:"ACTIVE",positionId:retailPosition.id,positionCode:retailPosition.positionCode,joinedAt:new Date()}});
+    const retailNames={own:"QA assigned shop "+synthetic,other:"QA unassigned shop "+synthetic,inactive:"QA inactive assignment "+synthetic,archived:"QA archived shop "+synthetic};
+    for(const [key,name] of Object.entries(retailNames)){
+      const site=await db.enterpriseSite.create({data:{organizationId:secondOrg,code:"QA-"+key+"-"+synthetic,name,siteType:"SHOP",createdByUserId:fixture.id,...(key==="archived"?{archivedAt:new Date()}: {})}});
+      if(key!=="other") await db.enterpriseRetailSiteAssignment.create({data:{organizationId:secondOrg,userId:c.id,siteId:site.id,roleCode:"CASHIER",isActive:key!=="inactive",createdByUserId:fixture.id}});
+    }
     const labels = {a:"QA scope A "+synthetic,b:"QA scope B "+synthetic,personal:"QA personal "+synthetic,private:"QA owner only "+synthetic,draft:"QA unpublished "+synthetic};
     for (const [key,organizationId,scope,status] of [["a",org,"ORGANIZATION_ONLY","PUBLISHED"],["b",secondOrg,"ORGANIZATION_ONLY","PUBLISHED"],["personal",null,"COMMUNITY","PUBLISHED"],["private",null,"GLOBAL_PRIVATE","PUBLISHED"],["draft",org,"ORGANIZATION_ONLY","DRAFT"]]) {
       const post=await db.announcement.create({data:{authorId:fixture.id,organizationId,scope,title:labels[key],content:"<p>QA synthetic profile content</p>",status,moderationStatus:status==="DRAFT"?"DRAFT":"PUBLISHED",publishedAt:status==="PUBLISHED"?new Date():null}});
@@ -151,6 +157,17 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await assertProfileDenied(outsider);
     await switchContext(outsider,secondOrg);
     const sameCompany=await outsider.newPage();
+    await sameCompany.goto(base+"/profile?tab=about");
+    await expect(sameCompany.locator("[data-profile-identity]")).toBeVisible();
+    await expect(sameCompany.locator("[data-profile-identity]").getByText(/QA Caissier|QA Cashier/)).toBeVisible();
+    await expect(sameCompany.getByText(retailNames.own,{exact:true})).toBeVisible();
+    for(const name of [retailNames.other,retailNames.inactive,retailNames.archived]) await expect(sameCompany.getByText(name,{exact:true})).toHaveCount(0);
+    await switchContext(outsider,null);
+    await sameCompany.goto(base+"/profile?tab=about");
+    await expect(sameCompany.locator("[data-profile-identity]")).toBeVisible();
+    for(const name of Object.values(retailNames)) await expect(sameCompany.getByText(name,{exact:true})).toHaveCount(0);
+    await expect(sameCompany.getByText(/QA Caissier|QA Cashier/)).toHaveCount(0);
+    await switchContext(outsider,secondOrg);
     await sameCompany.goto(target);
     await expect(sameCompany.getByText(patch.bio,{exact:true})).toBeVisible();
     await expect(sameCompany.getByText(patch.phone,{exact:true})).toHaveCount(0);
@@ -188,7 +205,11 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     if(requestId) await db.collaborationContactRequest.deleteMany({where:{id:requestId}});
     if(ownerId && original) await db.user.update({where:{id:ownerId},data:original});
     if(postIds.length) await db.announcement.deleteMany({where:{id:{in:postIds}}});
-    if(secondOrg) await db.organization.deleteMany({where:{id:secondOrg}});
+    if(secondOrg) {
+      await db.enterpriseRetailSiteAssignment.deleteMany({where:{organizationId:secondOrg}});
+      await db.enterpriseSite.deleteMany({where:{organizationId:secondOrg}});
+      await db.organization.deleteMany({where:{id:secondOrg}});
+    }
     if(invitedOrg) await db.organization.deleteMany({where:{id:invitedOrg}});
     await db.user.deleteMany({where:{id:{in:ids}}});
     await db.$disconnect();
