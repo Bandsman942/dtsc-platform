@@ -67,3 +67,6 @@ Toute modification est réservée au propriétaire du profil et validée côté 
 - Actualisez la vue si une opération validée n’apparaît pas immédiatement.
 - Vérifiez le contexte d’organisation, les permissions, le statut du module et la connexion réseau.
 - En cas de refus persistant, conservez le message affiché et contactez le responsable du module ou le support DTSC sans partager de donnée sensible.
+
+## Profil partagé et couverture (candidat 1.33.0)
+La caméra de couverture permet de choisir et compresser une photo ; la suppression retire la référence affichée. Dans Modifier le profil, activez le nom puis choisissez les champs à partager avec les contacts acceptés ou les membres de l'organisation active. Le consentement public des publications reste distinct. Une personne bloquée ou non autorisée ne peut pas ouvrir ce profil. Les champs RH sensibles et l'activité privée ne sont jamais inclus. Les affectations et spécialités sont issues uniquement des référentiels actifs de l'espace courant. Fonctionnalités candidates, soumises à validation avant livraison.

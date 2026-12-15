@@ -1,4 +1,8 @@
 import Link from "next/link";
+import Image from "next/image";
+import { richContentExcerpt } from "@/lib/rich-content";
+import { ANNOUNCEMENT_IMAGE_PREFIX, parseAnnouncementImagePath } from "@/lib/announcement-images";
+import { announcementReactionCounts } from "@/lib/announcement-engagement";
 import { redirect } from "next/navigation";
 import { Building2, BriefcaseBusiness, CalendarDays, Globe, MapPin, Settings, ShieldCheck, Users, Newspaper, UserRound, History } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
@@ -36,20 +40,28 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
   const organizationId = getActiveOrganizationId(session);
   const membership = organizationId ? await prisma.organizationMember.findFirst({
     where: { organizationId, userId: user.id, status: "ACTIVE", removedAt: null, organization: { status: "ACTIVE", deletedAt: null } },
-    select: { role: true, positionId: true, positionCode: true, joinedAt: true, organization: { select: { name: true, logoUrl: true, organizationType: true, sectorCode: true } } },
+    select: { id: true, role: true, positionId: true, positionCode: true, joinedAt: true, organization: { select: { name: true, logoUrl: true, organizationType: true, sectorCode: true } } },
   }) : null;
   if (organizationId && (!membership || (isDtscInternalSession(session) ? membership.organization.organizationType !== "DTSC_INTERNAL" : membership.organization.organizationType !== "CLIENT"))) redirect("/dashboard");
   const internal = Boolean(membership && isDtscInternalSession(session));
   const position = internal ? await prisma.hrcfoEmployee.findFirst({
     where: { userId: user.id, status: "ACTIVE", position: { status: "ACTIVE" } },
-    select: { position: { select: { title: true, department: { select: { name: true } } } }, departmentRef: { select: { name: true } } },
+    select: { startDate: true, position: { select: { title: true, department: { select: { name: true } } } }, departmentRef: { select: { name: true } } },
   }) : null;
-  const enterprisePosition = organizationId && !internal && (membership?.positionId || membership?.positionCode) ? await prisma.enterprisePosition.findFirst({
-    where: { organizationId, ...(membership.positionId ? { id: membership.positionId } : { positionCode: membership.positionCode! }), isActive: true },
+  const [employee, retailAssignments, medicalAssignment] = organizationId && membership && !internal ? await Promise.all([
+    prisma.enterpriseEmployee.findFirst({ where: { organizationId, organizationMemberId: membership.id, employmentStatus: "ACTIVE", archivedAt: null }, select: { positionId: true, positionCode: true, departmentId: true, hireDate: true, site: { select: { name: true, status: true, archivedAt: true } } } }),
+    membership.organization.sectorCode === "RETAIL" ? prisma.enterpriseRetailSiteAssignment.findMany({ where: { organizationId, userId: user.id, isActive: true, site: { status: "ACTIVE", archivedAt: null } }, orderBy: [{ site: { name: "asc" } }, { id: "asc" }], select: { id: true, roleCode: true, site: { select: { name: true } } }, take: 51 }) : Promise.resolve([]),
+    membership.organization.sectorCode === "HEALTH_CARE" ? prisma.healthStaffAssignment.findFirst({ where: { organizationId, organizationMemberId: membership.id, userId: user.id, status: "ACTIVE", archivedAt: null }, select: { enterprisePositionId: true, enterpriseDepartmentId: true, healthSpecialty: { select: { labelFr: true, labelEn: true, isActive: true } } } }) : Promise.resolve(null),
+  ]) : [null, [], null] as const;
+  const positionId = membership?.positionId || (!membership?.positionCode ? (employee?.positionId || medicalAssignment?.enterprisePositionId) : null);
+  const positionCode = membership?.positionCode || employee?.positionCode;
+  const enterprisePosition = organizationId && !internal && (positionId || positionCode) ? await prisma.enterprisePosition.findFirst({
+    where: { organizationId, ...(positionId ? { id: positionId } : { positionCode: positionCode! }), isActive: true },
     select: { labelFr: true, labelEn: true, departmentId: true },
   }) : null;
-  const department = enterprisePosition?.departmentId && organizationId ? await prisma.enterpriseDepartment.findFirst({
-    where: { id: enterprisePosition.departmentId, organizationId, isActive: true }, select: { labelFr: true, labelEn: true },
+  const departmentId = enterprisePosition?.departmentId || employee?.departmentId || medicalAssignment?.enterpriseDepartmentId;
+  const department = departmentId && organizationId ? await prisma.enterpriseDepartment.findFirst({
+    where: { id: departmentId, organizationId, isActive: true }, select: { labelFr: true, labelEn: true },
   }) : null;
   const officialTitle = position?.position?.title || (enterprisePosition ? (en ? enterprisePosition.labelEn : enterprisePosition.labelFr) : null);
   const departmentName = position?.departmentRef?.name || position?.position?.department?.name || (department ? (en ? department.labelEn : department.labelFr) : null);
@@ -75,11 +87,13 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
     ["about", t("À propos", "About"), ShieldCheck],
     ["activity", t("Activité", "Activity"), History],
   ] as const;
-  const [posts, memberships, settings] = await Promise.all([
-    tab === "overview" || tab === "posts" ? prisma.announcement.findMany({ where: visibleOwn, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: tab === "posts" ? offset : 0, take: tab === "posts" ? pageSize : 3, select: { id: true, title: true, createdAt: true, _count: { select: { readers: true } } } }) : Promise.resolve([]),
+  const [posts, memberships, settings, publicArticles] = await Promise.all([
+    tab === "overview" || tab === "posts" ? prisma.announcement.findMany({ where: visibleOwn, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: tab === "posts" ? offset : 0, take: tab === "posts" ? pageSize : 3, select: { id: true, title: true, content: true, scope: true, createdAt: true, publishedAt: true, media: { where: { status: "ACTIVE", deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: 1, select: { storagePath: true, altText: true } }, _count: { select: { readers: true } } } }) : Promise.resolve([]),
     tab === "career" ? prisma.organizationMember.findMany({ where: { userId: user.id, status: "ACTIVE", removedAt: null, organization: { status: "ACTIVE", deletedAt: null } }, orderBy: [{ organization: { name: "asc" } }, { id: "asc" }], take: pageSize + 1, skip: offset, select: { id: true, role: true, joinedAt: true, organization: { select: { id: true, name: true } } } }) : Promise.resolve([]),
     tab === "activity" ? getAppSettings() : Promise.resolve(null),
+    internal && tab === "posts" ? prisma.publicPublication.findMany({ where: { authorId: user.id, published: true }, orderBy: [{ publishedAt: "desc" }, { id: "desc" }], take: 12, select: { id: true, title: true, slug: true, excerpt: true } }) : Promise.resolve([]),
   ]);
+  const reactions = await announcementReactionCounts(posts.map(post => post.id));
   let activities: ProfileActivityItem[] = [];
   if (settings) {
     const since = new Date(Date.now() - settings.notificationRetentionDays * 86400000);
@@ -106,6 +120,9 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
     [BriefcaseBusiness, t("Poste officiel", "Official position"), officialTitle],
     [Building2, t("Organisation active", "Active organization"), membership?.organization.name],
     [Users, t("Département", "Department"), departmentName],
+    [MapPin, t("Site professionnel", "Work site"), employee?.site?.status === "ACTIVE" && !employee.site.archivedAt ? employee.site.name : null],
+    [BriefcaseBusiness, t("Spécialité professionnelle", "Professional specialty"), medicalAssignment?.healthSpecialty?.isActive ? (en ? medicalAssignment.healthSpecialty.labelEn || medicalAssignment.healthSpecialty.labelFr : medicalAssignment.healthSpecialty.labelFr) : null],
+    [CalendarDays, t("Entrée en fonction", "Employment start"), position?.startDate || employee?.hireDate ? date((position?.startDate || employee?.hireDate)!) : null],
     [ShieldCheck, t("Rôle dans l’organisation", "Organization role"), roleLabel],
     [Building2, t("Entreprise déclarée", "Self-declared company"), user.companyName],
     [MapPin, t("Localisation", "Location"), user.location],
@@ -140,6 +157,8 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
           {(tab === "overview" || tab === "about") && <ModuleSection title={tab === "about" ? t("Visibilité et responsabilités", "Visibility and responsibilities") : t("En un coup d’œil", "At a glance")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
             <BusinessList ariaLabel={t("Identité professionnelle", "Professional identity")}>
               {info.filter(([, , value]) => Boolean(value)).map(([Icon,label,value]) => <BusinessListItem key={label} leading={<Icon className="size-4 text-dtsc-blue" aria-hidden="true" />} title={label} description={value} />)}
+              {retailAssignments.slice(0,50).map(assignment => <BusinessListItem key={assignment.id} leading={<Building2 className="size-4 text-dtsc-blue" />} title={assignment.site.name} description={assignment.roleCode === "MANAGER" ? t("Gérant de boutique","Store manager") : assignment.roleCode === "CASHIER" ? t("Caissier","Cashier") : assignment.roleCode === "INVOICER" ? t("Facturier","Invoicer") : t("Affectation opérationnelle","Operational assignment")} />)}
+              {retailAssignments.length > 50 && <BusinessListItem title={t("Autres affectations","More assignments")} description={t("Consultez l’administration autorisée pour la liste complète.","Open authorized administration for the complete list.")} />}
               {tab === "about" && <>
                 <BusinessListItem title={t("Adresse e-mail privée", "Private email")} description={user.email} />
                 {user.phone && <BusinessListItem title={t("Téléphone privé", "Private phone")} description={user.phone} />}
@@ -154,17 +173,31 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
             </div>
           </ModuleSection>}
           {(tab === "overview" || tab === "posts") && <ModuleSection title={t("Mes publications", "My posts")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
-            <BusinessList ariaLabel={t("Publications de cet espace", "Posts in this workspace")}>
-              {posts.map(post => <BusinessListItem key={post.id} leading={<Newspaper className="size-4 text-dtsc-blue" />} title={<Link className="hover:underline" href={"/announcements/" + encodeURIComponent(post.id)}>{post.title}</Link>} meta={date(post.createdAt)} description={post._count.readers + " " + t("lecteurs uniques", "unique readers")} />)}
-            </BusinessList>
+            <div className="divide-y divide-dtsc-border">
+              {posts.map(post => {
+                const media = post.media[0];
+                const parts = media?.storagePath.startsWith(ANNOUNCEMENT_IMAGE_PREFIX) ? media.storagePath.slice(ANNOUNCEMENT_IMAGE_PREFIX.length).split("/") : [];
+                const image = parseAnnouncementImagePath(parts) ? "/api/announcements/images/" + parts.map(encodeURIComponent).join("/") : null;
+                const excerpt = richContentExcerpt(post.content, 240) || richContentExcerpt(post.content + " ".repeat(241), 240);
+                return <article key={post.id} className="min-w-0 py-4" data-profile-post={post.id}>
+                  <div className="flex items-center gap-2"><ConversationAvatar title={user.name} avatarUrl={user.avatarUrl} className="!size-9"/><div className="min-w-0"><p className="break-words text-sm font-medium text-dtsc-ink">{user.name}</p><p className="text-xs text-dtsc-muted">{date(post.publishedAt || post.createdAt)} · {post.scope === "ORGANIZATION_ONLY" ? t("Organisation","Organization") : post.scope === "GLOBAL_PRIVATE" ? t("Privé","Private") : t("Communauté / plateforme","Community / platform")}</p></div></div>
+                  <Link href={"/announcements/" + encodeURIComponent(post.id)} className="mt-3 block text-base font-semibold text-dtsc-ink hover:underline [overflow-wrap:anywhere]">{post.title}</Link>
+                  {excerpt && <p className="mt-2 whitespace-pre-wrap text-sm text-dtsc-muted [overflow-wrap:anywhere]">{excerpt}</p>}
+                  {image && <div className="relative mt-3 aspect-video overflow-hidden rounded-lg bg-dtsc-page"><Image src={image} alt={media.altText || ""} fill unoptimized sizes="(max-width: 768px) 100vw, 720px" className="object-contain"/></div>}
+                  <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-dtsc-muted"><span>{reactions.get(post.id)?.likes || 0} {t("J’aime","Likes")}</span><span>{post._count.readers} {t("lecteurs uniques","unique readers")}</span><Link className="ms-auto min-h-11 inline-flex items-center text-dtsc-blue" href={"/announcements/" + encodeURIComponent(post.id)}>{t("Ouvrir","Open")}</Link></div>
+                </article>;
+              })}
+            </div>
             {!posts.length && <p className="py-3 text-sm text-dtsc-muted">{t("Aucune publication dans cet espace.", "No posts in this workspace.")}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               {tab === "overview" && <Button asChild variant="outline"><Link href="/profile?tab=posts">{t("Voir tout", "See all")}</Link></Button>}
               <Button asChild variant="outline"><Link href="/announcements?view=mine">{t("Gérer dans Annonces", "Manage in Announcements")}</Link></Button>
               <Button asChild variant="ghost"><Link href="/announcements?view=drafts">{t("Brouillons", "Drafts")}</Link></Button>
               <Button asChild variant="ghost"><Link href="/announcements?view=saved">{t("Favoris", "Saved")}</Link></Button>
+              <Button asChild variant="ghost"><Link href="/announcements?view=archives">{t("Archives","Archives")}</Link></Button>
             </div>
           </ModuleSection>}
+          {internal && tab === "posts" && publicArticles.length > 0 && <ModuleSection title={t("Articles publics DTSC","Public DTSC articles")} presentation="inline" density="compact"><BusinessList ariaLabel={t("Articles publiés","Published articles")}>{publicArticles.map(article => <BusinessListItem key={article.id} title={<Link href={"/ressources/" + encodeURIComponent(article.slug)}>{article.title}</Link>} description={article.excerpt}/>)}</BusinessList></ModuleSection>}
           {tab === "contacts" && <ModuleSection title={t("Mes contacts", "My contacts")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
             <form action="/profile" className="mb-3 flex min-w-0 flex-wrap gap-2">
               <input type="hidden" name="tab" value="contacts" />
