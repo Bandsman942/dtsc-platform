@@ -35,6 +35,7 @@ type Announcement = {
   pinnedAt?: string | null;
   archivedAt?: string | null;
   updatedAt?: string;
+  version?: number;
   createdAt: string;
   author: { id: string; name: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null };
   comments: Array<{ id: string; parentId: string | null; content: string; createdAt: string; editedAt?: string | null; deletedAt?: string | null; moderationStatus?: string; user: { id: string; name: string; role: UserRole; avatarUrl?: string | null }; reactions?: Array<{ id: string; userId: string; reactionType: string }>; mentions?: Array<{ mentionedUserId: string }> }>;
@@ -130,6 +131,9 @@ export function AnnouncementWall({
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop" | null>(null);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
   const [editingDraft, setEditingDraft] = useState<AnnouncementEditDraft | null>(null);
+  const [editUploading, setEditUploading] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const editSavingRef = useRef(false);
   const [editingComment, setEditingComment] = useState<AnnouncementCommentItem | null>(null);
   const [replyingTo, setReplyingTo] = useState<{ announcementId: string; comment: AnnouncementCommentItem } | null>(null);
   const [deletingAnnouncement, setDeletingAnnouncement] = useState<Announcement | null>(null);
@@ -215,10 +219,18 @@ export function AnnouncementWall({
     if (!open && serverFeed && !loadedComments[announcement.id]) void loadOlderComments(announcement, true);
   }
 
+  async function refreshCommentThread(commentId: string) {
+    if (serverFeed) {
+      const target = announcements.find((item) => commentsForAnnouncement(item).some((comment) => comment.id === commentId));
+      if (target) await loadOlderComments(target, true);
+    }
+    router.refresh();
+  }
+
   async function reactToComment(commentId: string, reactionType = "LIKE") {
     const response = await fetch(`/api/announcements/comments/${commentId}/reactions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reactionType, action: "ADD" }) });
     setFeedback(response.ok ? "Réaction enregistrée." : "Impossible d’enregistrer la réaction.");
-    if (response.ok) router.refresh();
+    if (response.ok) await refreshCommentThread(commentId);
   }
 
   async function reportComment(commentId: string) {
@@ -231,7 +243,7 @@ export function AnnouncementWall({
   async function restoreComment(commentId: string) {
     const response = await fetch(`/api/announcements/comments/${commentId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "RESTORE", mentionedUserIds: [] }) });
     setFeedback(response.ok ? "Commentaire restauré." : "Restauration non autorisée.");
-    if (response.ok) router.refresh();
+    if (response.ok) await refreshCommentThread(commentId);
   }
 
   async function createAnnouncement(event: React.FormEvent<HTMLFormElement>) {
@@ -361,23 +373,24 @@ export function AnnouncementWall({
 
   async function updateAnnouncement(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editingAnnouncement) {
-      return;
-    }
+    if (!editingAnnouncement || editUploading || editSavingRef.current) return;
     const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
-    const response = await fetch(`/api/announcements/${editingAnnouncement.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (response.ok) {
-      setFeedback("Annonce modifiée.");
+    editSavingRef.current = true;
+    setEditSaving(true);
+    try {
+      const response = await fetch(`/api/announcements/${editingAnnouncement.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, expectedVersion: editingAnnouncement.version }),
+      });
+      if (!response.ok) { setFeedback(t(response.status === 409 ? "announcements.publishConflict" : "announcements.interactionFailed")); return; }
+      setFeedback(t("announcements.editSaved"));
       setEditingAnnouncement(null);
       setEditingDraft(null);
       router.refresh();
-    } else {
-      setFeedback("Seul l'administrateur peut modifier une annonce.");
-    }
+    } catch {
+      setFeedback(t("announcements.interactionFailed"));
+    } finally { editSavingRef.current = false; setEditSaving(false); }
   }
 
   function openAnnouncementEditor(announcement: Announcement) {
@@ -390,6 +403,7 @@ export function AnnouncementWall({
   }
 
   function closeAnnouncementEditor() {
+    if (editSaving || editUploading) return;
     setEditingAnnouncement(null);
     setEditingDraft(null);
   }
@@ -407,8 +421,9 @@ export function AnnouncementWall({
     });
     if (response.ok) {
       setFeedback("Commentaire modifié.");
+      const commentId = editingComment.id;
       setEditingComment(null);
-      router.refresh();
+      await refreshCommentThread(commentId);
     } else {
       setFeedback("La période de modification de ce commentaire est terminée.");
     }
@@ -439,8 +454,9 @@ export function AnnouncementWall({
     });
     if (response.ok) {
       setFeedback("Commentaire supprimé.");
+      const commentId = deletingComment.id;
       setDeletingComment(null);
-      router.refresh();
+      await refreshCommentThread(commentId);
     } else {
       setFeedback("Seul l'administrateur peut supprimer un commentaire.");
     }
@@ -569,7 +585,7 @@ export function AnnouncementWall({
         </section>
       </aside>}
       {showComposer && canPost && <Dialog open={composerOpen} title={t("announcements.createNew")} onClose={() => { if (!publishing && !uploading) setComposerOpen(false); }} presentation="editor" mobileFullscreen className="sm:max-w-4xl">
-              <form onSubmit={createAnnouncement} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 px-3 py-4 sm:px-6">
+              <form data-announcement-composer onSubmit={createAnnouncement} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 px-3 py-4 sm:px-6">
                 <Input name="title" value={composerTitle} onChange={(event) => setComposerTitle(event.target.value)} placeholder={t("announcements.titlePlaceholder")} minLength={3} maxLength={160} required />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="grid gap-1 text-xs font-black text-dtsc-muted">{t("announcements.audienceLabel")}<select name="scope" disabled={uploading || publishing} value={allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0]} onChange={(event) => setComposerScope(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink">{allowedScopes.map((scope) => <option key={scope} value={scope}>{t("announcements.audience." + scope)}</option>)}</select></label>
@@ -645,14 +661,14 @@ export function AnnouncementWall({
           const canEditAnnouncement = announcement.capabilities?.edit ?? (isAdmin || announcement.author.id === currentUserId);
           const canModerateAnnouncement = announcement.capabilities?.moderate ?? (isAdmin || announcement.author.id === currentUserId);
           return (
-            <article key={announcement.id} className="relative mx-auto w-full min-w-0 max-w-4xl rounded-xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-5">
+            <article key={announcement.id} data-announcement-id={announcement.id} className="relative mx-auto w-full min-w-0 max-w-4xl rounded-xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-5">
               <div className="min-w-0">
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-start gap-3 pr-12">
                     <AuthorAvatar name={announcement.author.name} avatarUrl={announcement.author.avatarUrl} />
                     <div className="min-w-0">
                       <p className="break-words text-xs font-black uppercase tracking-[0.14em] text-dtsc-muted sm:tracking-[0.18em]">
-                        {announcement.author.name} · {formatEnumLabel(announcement.author.role)} · {new Date(announcement.createdAt).toLocaleString("fr-FR")}
+                        {announcement.author.name} · {formatEnumLabel(announcement.author.role)} · {new Date(announcement.createdAt).toLocaleString(locale === "en" ? "en-US" : "fr-FR")}
                       </p>
                       {announcement.author.jobTitle && <p className="mt-1 text-xs font-bold text-dtsc-blue">{announcement.author.jobTitle}</p>}
                     </div>
@@ -762,6 +778,8 @@ export function AnnouncementWall({
             <Input name="title" value={editingDraft.title} onChange={(event) => setEditingDraft((current) => current ? { ...current, title: event.target.value } : current)} required />
             <RichTextEditor
               key={editingAnnouncement.id}
+              disabled={editSaving}
+              onUploadStateChange={setEditUploading}
               textName="content"
               htmlName="contentHtml"
               defaultValue={editingDraft.contentHtml || editingDraft.content}
@@ -773,7 +791,7 @@ export function AnnouncementWall({
               onContentChange={(content) => setEditingDraft((current) => current ? { ...current, content: content.text, contentHtml: content.html } : current)}
             />
             <p className="rounded-2xl border border-cyan-300/30 bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-700 dark:text-cyan-100">{t("announcements.localDraftNotice")}</p>
-            <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">{t("common.save")}</Button>
+            <Button disabled={editSaving || editUploading} aria-busy={editSaving} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">{t("common.save")}</Button>
           </form>
         )}
       </Dialog>

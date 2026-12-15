@@ -89,7 +89,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     return suffix ? `/announcements?${suffix}` : "/announcements";
   };
   const internalModerator = session?.activeContext === "DTSC_INTERNAL" && ["ADMIN", "SUPPORT"].includes(user.role);
-  const organizationModerator = ["OWNER", "ADMIN"].includes(session?.activeOrganizationRole || "");
+  const organizationModerator = ["OWNER", "ADMIN_ENTREPRISE"].includes(session?.activeOrganizationRole || "");
   const announcementsWithCapabilities = announcements.map((announcement) => {
     const contextualModerator = announcement.organizationId
       ? Boolean(activeOrganizationId === announcement.organizationId && organizationModerator)

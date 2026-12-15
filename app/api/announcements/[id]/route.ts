@@ -28,9 +28,10 @@ export async function PATCH(req: Request, { params }: Params) {
     prisma.announcement.findUnique({ where: { id } }),
   ]);
   if (!announcement || (announcement.organizationId && announcement.organizationId !== getActiveOrganizationId(session)) || (!canReadAnnouncement(announcement, session) && announcement.authorId !== session.userId)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
-  const moderator = await canModerateAnnouncement(session, announcement);
-  const authorWindowOpen = announcement.authorId === session.userId && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000;
+  const moderator = announcement.authorId !== session.userId && await canModerateAnnouncement(session, announcement);
+  const authorWindowOpen = announcement.authorId === session.userId && (announcement.status === "DRAFT" || Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000 || (session.activeContext === "DTSC_INTERNAL" && ["ADMIN", "SUPPORT"].includes(session.role)) || ["OWNER", "ADMIN_ENTREPRISE"].includes(session.activeOrganizationRole || "") && Boolean(announcement.organizationId && announcement.organizationId === getActiveOrganizationId(session)));
   if (!moderator && !authorWindowOpen) return NextResponse.json({ error: "EDIT_NOT_ALLOWED" }, { status: 403 });
+  if (parsed.data.expectedVersion !== undefined && parsed.data.expectedVersion !== announcement.version) return NextResponse.json({ error: "EDIT_CONFLICT" }, { status: 409 });
   if (announcement.deletedAt) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (parsed.data.scheduledAt) return NextResponse.json({ error: "SCHEDULING_NOT_AVAILABLE" }, { status: 409 });
   const content = parsed.data.contentHtml ? sanitizeRichHtml(parsed.data.contentHtml) : parsed.data.content.trim();

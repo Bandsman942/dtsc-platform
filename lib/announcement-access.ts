@@ -71,5 +71,5 @@ export async function canModerateAnnouncement(
     where: { organizationId: announcement.organizationId, userId: session.userId, status: "ACTIVE", removedAt: null },
     select: { role: true },
   });
-  return member?.role === "OWNER" || member?.role === "ADMIN";
+  return member?.role === "OWNER" || member?.role === "ADMIN_ENTREPRISE";
 }

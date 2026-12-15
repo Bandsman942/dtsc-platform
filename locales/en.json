@@ -193,6 +193,7 @@
     "privacyDescription": "The calendar uses the company's active members. Private events, participants and availabilities never leave the enterprise context."
   },
   "announcements": {
+    "editSaved": "Announcement updated.",
     "like": "Like",
     "dislike": "Dislike",
     "savePost": "Save",

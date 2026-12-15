@@ -843,7 +843,7 @@ export const announcementSchema = z.object({
   publicationMode: z.enum(["PUBLISH", "DRAFT"]).default("PUBLISH"),
 });
 
-export const announcementUpdateSchema = announcementSchema;
+export const announcementUpdateSchema = announcementSchema.extend({ expectedVersion: z.number().int().positive().optional() });
 
 export const announcementCommentSchema = z.object({
   content: z.string().min(1).max(1_000),

@@ -21,9 +21,7 @@ export function AnnouncementDeepLinkActivator({ commentId }: { commentId?: strin
 
       if (attempts === 0) {
         const announcementRoot = document.querySelector<HTMLElement>("[data-announcement-media-root]");
-        const commentsButton = Array.from(announcementRoot?.querySelectorAll<HTMLButtonElement>("button") || []).find((button) =>
-          /commentaire/i.test(button.textContent || ""),
-        );
+        const commentsButton = announcementRoot?.querySelector<HTMLButtonElement>("[data-announcement-comments-toggle]");
         commentsButton?.click();
       }
 
