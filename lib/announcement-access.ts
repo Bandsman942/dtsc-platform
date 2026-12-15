@@ -73,3 +73,14 @@ export async function canModerateAnnouncement(
   });
   return member?.role === "OWNER" || member?.role === "ADMIN_ENTREPRISE";
 }
+
+/** A post author may manage their own publication, but that alone is not a moderation mandate. */
+export async function canReviewAnnouncementReports(
+  session: Pick<SessionPayload, "userId" | "role" | "activeContext" | "activeOrganizationId">,
+  announcement: { organizationId: string | null }
+) {
+  if (!announcement.organizationId) return isDtscInternalSession(session) && ["ADMIN", "SUPPORT"].includes(session.role);
+  if (getActiveOrganizationId(session) !== announcement.organizationId) return false;
+  const membership = await prisma.organizationMember.findFirst({ where: { organizationId: announcement.organizationId, userId: session.userId, status: "ACTIVE", removedAt: null }, select: { role: true } });
+  return membership?.role === "OWNER" || membership?.role === "ADMIN_ENTREPRISE";
+}

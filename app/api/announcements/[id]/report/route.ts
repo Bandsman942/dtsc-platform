@@ -49,7 +49,7 @@ export async function POST(req: Request, { params }: Params) {
   const moderatorWhere: Prisma.UserWhereInput = announcement.organizationId
     ? {
         organizationMemberships: {
-          some: { organizationId: announcement.organizationId, status: "ACTIVE", removedAt: null, role: { in: ["OWNER", "ADMIN"] } },
+          some: { organizationId: announcement.organizationId, status: "ACTIVE", removedAt: null, role: { in: ["OWNER", "ADMIN_ENTREPRISE"] } },
         },
       }
     : { role: { in: [UserRole.ADMIN, UserRole.SUPPORT] } };

@@ -105,6 +105,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
       capabilities: {
         edit: announcement.status !== "SCHEDULED" && (contextualModerator || (author && announcement.status === "DRAFT") || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000)),
         moderate: contextualModerator || author,
+        reviewReports: contextualModerator,
       },
     };
   });

@@ -102,6 +102,7 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
     capabilities: {
       edit: contextualModerator || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000),
       moderate: contextualModerator || author,
+        reviewReports: contextualModerator,
     },
   };
 

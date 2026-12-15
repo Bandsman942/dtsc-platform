@@ -5371,6 +5371,7 @@ model Announcement {
   media                AnnouncementMedia[]
   bookmarks            AnnouncementBookmark[]
   readers              AnnouncementReader[]
+  revisions            AnnouncementRevision[]
 
   @@index([status, createdAt])
   @@index([scheduledAt, status])

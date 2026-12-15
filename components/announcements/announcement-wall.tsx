@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UserRole } from "@prisma/client";
-import { Archive, BarChart3, Bookmark, Copy, Flag, Info, MessageCircle, Megaphone, Pencil, Pin, Send, Share2, ThumbsDown, ThumbsUp, Trash2, Undo2 } from "lucide-react";
+import { Archive, BarChart3, Bookmark, Copy, History, ShieldCheck, Flag, Info, MessageCircle, Megaphone, Pencil, Pin, Send, Share2, ThumbsDown, ThumbsUp, Trash2, Undo2 } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -47,7 +47,7 @@ type Announcement = {
   shares?: Array<{ id: string }>;
   reports?: Array<{ id: string; status: string }>;
   commentsEnabled?: boolean;
-  capabilities?: { edit: boolean; moderate: boolean };
+  capabilities?: { edit: boolean; moderate: boolean; reviewReports?: boolean };
 };
 
 type AnnouncementCommentItem = Announcement["comments"][number];
@@ -149,6 +149,16 @@ export function AnnouncementWall({
   const [deletingComment, setDeletingComment] = useState<AnnouncementCommentItem | null>(null);
   const [infoAnnouncement, setInfoAnnouncement] = useState<Announcement | null>(null);
   const [metricsAnnouncement, setMetricsAnnouncement] = useState<Announcement | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<Announcement | null>(null);
+  const [historyItems, setHistoryItems] = useState<Array<{version: number; title: string; content: string; recordedAt: string}>>([]);
+  const [historyBefore, setHistoryBefore] = useState<number | null>(null);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<Announcement | null>(null);
+  const [reviewItems, setReviewItems] = useState<Array<{id: string; reason: string; description?: string | null; priority: string}>>([]);
+  const [reviewReasons, setReviewReasons] = useState<Record<string, string>>({});
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState(false);
   const [transferAnnouncement, setTransferAnnouncement] = useState<Announcement | null>(null);
   const [transferSearch, setTransferSearch] = useState("");
   const [selectedTransferRecipientIds, setSelectedTransferRecipientIds] = useState<string[]>([]);
@@ -605,6 +615,38 @@ export function AnnouncementWall({
     }
   }
 
+  async function loadHistory(target: Announcement, before?: number) {
+    setHistoryTarget(target);
+    if (!before) { setHistoryItems([]); setHistoryBefore(null); }
+    setHistoryBusy(true); setHistoryError(false);
+    try {
+      const response = await fetch(`/api/announcements/${target.id}/history${before ? "?before=" + before : ""}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("HISTORY");
+      const result = await response.json();
+      setHistoryItems((current) => before ? [...current, ...result.versions] : result.versions);
+      setHistoryBefore(result.nextBefore);
+    } catch { setHistoryError(true); } finally { setHistoryBusy(false); }
+  }
+  async function loadReports(target: Announcement) {
+    setReviewTarget(target); setReviewItems([]); setReviewReasons({}); setReviewBusy(true); setReviewError(false);
+    try {
+      const response = await fetch(`/api/announcements/${target.id}/moderation`, { cache: "no-store" });
+      if (!response.ok) throw new Error("REPORTS");
+      setReviewItems((await response.json()).reports);
+    } catch { setReviewError(true); } finally { setReviewBusy(false); }
+  }
+  async function reviewReport(reportId: string, action: "DISMISS" | "HIDE") {
+    if (!reviewTarget || reviewBusy || (reviewReasons[reportId] || "").trim().length < 4) return;
+    setReviewBusy(true); setReviewError(false);
+    try {
+      const response = await fetch(`/api/announcements/${reviewTarget.id}/moderation`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reportId, action, reason: reviewReasons[reportId] }) });
+      if (!response.ok) throw new Error("REVIEW");
+      if (action === "HIDE") setReviewTarget(null);
+      else setReviewItems((items) => items.filter((item) => item.id !== reportId));
+      router.refresh();
+    } catch { setReviewError(true); } finally { setReviewBusy(false); }
+  }
+
   async function report(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!reportAnnouncement) {
@@ -751,6 +793,8 @@ export function AnnouncementWall({
                     ...(isPublished && announcement.scope !== "GLOBAL_PRIVATE" && transferRecipients.some((recipient) => recipient.id !== currentUserId) ? [{ key: "transfer", label: t("common.transfer"), icon: Send, onSelect: () => setTransferAnnouncement(announcement) }] : []),
                     ...(isPublished && announcement.scope !== "GLOBAL_PRIVATE" ? [{ key: "share", label: "Partager", icon: Share2, onSelect: () => void shareAnnouncement(announcement) }] : []),
                     { key: "metrics", label: t("announcements.indicators"), icon: BarChart3, onSelect: () => setMetricsAnnouncement(announcement) },
+                    ...(announcement.author.id === currentUserId ? [{ key: "history", label: t("announcements.revisionHistory"), icon: History, onSelect: () => void loadHistory(announcement) }] : []),
+                    ...(announcement.capabilities?.reviewReports && isPublished ? [{ key: "moderation", label: t("announcements.reviewReports"), icon: ShieldCheck, onSelect: () => void loadReports(announcement) }] : []),
                     ...(isPublished ? [{ key: "report", label: t("announcements.report"), icon: Flag, onSelect: () => setReportAnnouncement(announcement) }] : []),
                     ...(canModerateAnnouncement && isPublished ? [{ key: "archive", label: t("common.archive"), icon: Archive, onSelect: () => updateAnnouncementStatus(announcement, "ARCHIVE") }] : []),
                     ...(canModerateAnnouncement && announcement.status === "ARCHIVED" ? [{ key: "restore", label: t("common.restore"), icon: Undo2, onSelect: () => updateAnnouncementStatus(announcement, "RESTORE") }] : []),
@@ -915,6 +959,31 @@ export function AnnouncementWall({
             <InfoLine label="Dernière action" value={infoAnnouncement.lastAction || "Aucune action récente"} />
           </div>
         )}
+      </Dialog>
+      <Dialog open={Boolean(historyTarget)} title={t("announcements.revisionHistory")} onClose={() => { if (!historyBusy) setHistoryTarget(null); }}>
+        {historyBusy && <p role="status">{t("announcements.loadingComments")}</p>}
+        {historyError && <p role="alert">{t("announcements.interactionFailed")}</p>}
+        {!historyBusy && !historyError && !historyItems.length && <p className="text-dtsc-muted">{t("announcements.noRevisions")}</p>}
+        <div className="divide-y divide-dtsc-border">
+          {historyItems.map((item) => <details key={item.version} className="py-3"><summary className="cursor-pointer font-semibold text-dtsc-ink">v{item.version} · {item.title} <span className="text-xs font-normal text-dtsc-muted">{new Date(item.recordedAt).toLocaleString(locale === "en" ? "en-US" : "fr-FR")}</span></summary><div className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-words text-sm" dangerouslySetInnerHTML={{ __html: enhanceRichContentHtml(item.content) }} /></details>)}
+        </div>
+        {historyBefore && historyTarget && <Button variant="outline" disabled={historyBusy} onClick={() => void loadHistory(historyTarget, historyBefore)}>{t("announcements.nextPage")}</Button>}
+      </Dialog>
+      <Dialog open={Boolean(reviewTarget)} title={t("announcements.reviewReports")} onClose={() => { if (!reviewBusy) setReviewTarget(null); }}>
+        {reviewBusy && <p role="status">{t("announcements.loadingComments")}</p>}
+        {reviewError && <p role="alert">{t("announcements.interactionFailed")}</p>}
+        {!reviewBusy && !reviewError && !reviewItems.length && <p>{t("announcements.noReports")}</p>}
+        <div className="divide-y divide-dtsc-border">
+          {reviewItems.map((item) => <div key={item.id} className="space-y-3 py-4">
+            <p className="font-semibold">{formatEnumLabel(item.reason)} · {formatEnumLabel(item.priority)}</p>
+            <p className="break-words text-sm">{item.description}</p>
+            <label className="grid gap-1 text-sm">{t("announcements.reviewReason")}<Input maxLength={500} value={reviewReasons[item.id] || ""} onChange={(event) => setReviewReasons((current) => ({ ...current, [item.id]: event.target.value }))} /></label>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" disabled={reviewBusy || (reviewReasons[item.id] || "").trim().length < 4} onClick={() => void reviewReport(item.id, "DISMISS")}>{t("announcements.dismissReport")}</Button>
+              <Button variant="destructive" disabled={reviewBusy || (reviewReasons[item.id] || "").trim().length < 4} onClick={() => void reviewReport(item.id, "HIDE")}>{t("announcements.hidePost")}</Button>
+            </div>
+          </div>)}
+        </div>
       </Dialog>
       <Dialog open={Boolean(metricsAnnouncement)} title="Indicateurs de l'annonce" onClose={() => setMetricsAnnouncement(null)}>
         {metricsAnnouncement && (

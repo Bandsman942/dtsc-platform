@@ -193,6 +193,13 @@
     "privacyDescription": "Le calendrier utilise les membres actifs de l'entreprise. Les événements privés, participants et disponibilités ne sortent pas du contexte entreprise."
   },
   "announcements": {
+    "revisionHistory": "Historique éditorial",
+    "noRevisions": "Aucune ancienne version enregistrée depuis la refonte.",
+    "reviewReports": "Traiter les signalements",
+    "noReports": "Aucun signalement ouvert.",
+    "reviewReason": "Motif de la décision",
+    "dismissReport": "Classer",
+    "hidePost": "Masquer l’annonce",
     "autosave": {"idle":"Sauvegarde automatique après rédaction","saving":"Sauvegarde en cours…","saved":"Brouillon enregistré sur le serveur","error":"Sauvegarde non confirmée — réessayez avant de quitter"},
     "scheduled": "Programmée",
     "scheduleAction": "Programmer",

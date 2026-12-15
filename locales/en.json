@@ -193,6 +193,13 @@
     "privacyDescription": "The calendar uses the company's active members. Private events, participants and availabilities never leave the enterprise context."
   },
   "announcements": {
+    "revisionHistory": "Revision history",
+    "noRevisions": "No prior version recorded since the redesign.",
+    "reviewReports": "Review reports",
+    "noReports": "No open reports.",
+    "reviewReason": "Decision reason",
+    "dismissReport": "Dismiss",
+    "hidePost": "Hide post",
     "autosave": {"idle":"Automatic draft saving","saving":"Saving…","saved":"Draft saved on server","error":"Save not confirmed — retry before leaving"},
     "scheduled": "Scheduled",
     "scheduleAction": "Schedule",

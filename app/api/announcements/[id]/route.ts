@@ -57,6 +57,8 @@ export async function PATCH(req: Request, { params }: Params) {
       },
     });
     if (!changed.count) return null;
+    // Store the exact pre-edit content, in the same transaction as the new version.
+    await tx.announcementRevision.create({ data: { announcementId: id, version: announcement.version, editorId: session.userId, title: announcement.title, content: announcement.content, commentsEnabled: announcement.commentsEnabled } });
     await replaceAnnouncementImages(tx, id, assets);
     return tx.announcement.findUniqueOrThrow({ where: { id } });
   });

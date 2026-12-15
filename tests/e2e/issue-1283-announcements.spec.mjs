@@ -45,6 +45,13 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     expect((await outside.request.get(route + "/comments")).status()).toBe(404);
     expect((await owner.request.post(route + "/read", { headers })).status()).toBe(404);
     expect((await owner.request.patch(route, { headers, data: { ...payload, expectedVersion: 999 } })).status()).toBe(409);
+    const edited = await owner.request.patch(route, { headers, data: { ...payload, contentHtml: "<p>Version modifiée QA</p>", expectedVersion: 1 } });
+    expect(edited.status()).toBe(200);
+    const history = await owner.request.get(route + "/history");
+    expect(history.status()).toBe(200);
+    expect((await history.json()).versions[0].content).toContain("Publication clinique");
+    expect((await outside.request.get(route + "/history")).status()).toBe(404);
+    expect((await outside.request.get(route + "/moderation")).status()).toBe(404);
     const published = await owner.request.patch(route + "/status", { headers, data: { action: "PUBLISH" } });
     expect(published.status()).toBe(200);
     expect((await owner.request.patch(route + "/status", { headers, data: { action: "PUBLISH" } })).status()).toBe(200);
