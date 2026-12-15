@@ -99,11 +99,14 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     await body.fill("Article structuré de recette");
     await expect.poll(() => db.announcement.count({ where: { authorId: actor.id, title: title + " Tiptap", status: "DRAFT" } }), { timeout: 25_000 }).toBe(1);
     await composer.getByRole("button", { name: /Gras|Bold/, exact: true }).click();
+    await composer.getByRole("button", { name: /Insérer un tableau|Insert table/, exact: true }).click();
+    await expect(composer.locator("table")).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("annonces-composer-mobile.png") });
     await composer.getByRole("button", { name: /Publier|Publish/, exact: true }).click();
     await expect.poll(async () => db.announcement.count({ where: { authorId: actor.id, title: title + " Tiptap", status: "PUBLISHED" } })).toBe(1);
     const tiptap = await db.announcement.findFirstOrThrow({ where: { authorId: actor.id, title: title + " Tiptap" } }); ids.push(tiptap.id);
     expect(tiptap.content).toContain("Article structuré de recette");
+    expect(tiptap.content).toContain("<table");
     const scheduledResponse = await owner.request.post(base + "/api/announcements", { headers, data: { ...payload, title: title + " Scheduled" } });
     expect(scheduledResponse.status()).toBe(201);
     const scheduledId = (await scheduledResponse.json()).announcement.id; ids.push(scheduledId);

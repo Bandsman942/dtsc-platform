@@ -216,7 +216,7 @@
     "readPost": "Read",
     "uniqueReaders": "Unique readers since redesign",
     "interactionFailed": "Action not confirmed. Try again.",
-    "editor": {"profile":"Writing mode","multimedia":"Media and tables","article":"Structured article","body":"Article body","loading":"Loading editor…","toolbar":"Formatting","bold":"Bold","italic":"Italic","underline":"Underline","strike":"Strikethrough","h2":"Heading","h3":"Subheading","bullet":"Bulleted list","ordered":"Numbered list","quote":"Quote","undo":"Undo","redo":"Redo","uploading":"Uploading image…"},
+    "editor": {"profile":"Writing mode","multimedia":"Media and tables","article":"Structured article","body":"Article body","loading":"Loading editor…","toolbar":"Formatting","bold":"Bold","italic":"Italic","underline":"Underline","strike":"Strikethrough","h2":"Heading","h3":"Subheading","bullet":"Bulleted list","ordered":"Numbered list","quote":"Quote","undo":"Undo","redo":"Redo","uploading":"Uploading image…","table":"Insert table","link":"Link","video":"MP4/WebM/OGG video (HTTPS)","image":"Add image","insert":"Insert","cancel":"Cancel","mediaError":"Media not added. Check format, address or connection.","addRowAfter":"Add row","addColumnAfter":"Add column","deleteRow":"Delete row","deleteColumn":"Delete column","deleteTable":"Delete table"},
     "feedNavigation": "Announcements navigation",
     "views": {"feed":"Feed","mine":"My posts","drafts":"Drafts","archives":"Archives","saved":"Saved"},
     "searchAction": "Search",

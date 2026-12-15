@@ -698,7 +698,7 @@ export function AnnouncementWall({
                 <div className="flex flex-wrap items-center gap-2" aria-label={t("announcements.editor.profile")}>
                   {(["multimedia", "article"] as const).map((profile) => <Button key={profile} type="button" variant={profile === editorProfile ? "default" : "outline"} disabled={publishing || uploading || Boolean(composerContent.html || composerContent.text)} onClick={() => setEditorProfile(profile)} aria-pressed={profile === editorProfile}>{t("announcements.editor." + profile)}</Button>)}
                 </div>
-                {editorProfile === "article" ? <StructuredArticleEditor key={composerRevision} locale={locale} initialHtml={composerContent.html} disabled={publishing} onContentChange={setComposerContent} /> : <RichTextEditor
+                {editorProfile === "article" ? <StructuredArticleEditor key={composerRevision} locale={locale} initialHtml={composerContent.html} disabled={publishing} onContentChange={setComposerContent} onUploadStateChange={setUploading} imageUploadUrl={"/api/announcements/images?scope=" + encodeURIComponent(allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0] || "COMMUNITY")} /> : <RichTextEditor
                   key={composerRevision}
                   disabled={publishing}
                   defaultValue={composerContent.html}

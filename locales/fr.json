@@ -216,7 +216,7 @@
     "readPost": "Lire",
     "uniqueReaders": "Lecteurs uniques depuis la refonte",
     "interactionFailed": "Action non confirmée. Réessayez.",
-    "editor": {"profile":"Mode de rédaction","multimedia":"Multimédia et tableaux","article":"Article structuré","body":"Texte de l’article","loading":"Chargement de l’éditeur…","toolbar":"Mise en forme","bold":"Gras","italic":"Italique","underline":"Souligné","strike":"Barré","h2":"Titre","h3":"Sous-titre","bullet":"Liste à puces","ordered":"Liste numérotée","quote":"Citation","undo":"Annuler","redo":"Rétablir","uploading":"Image en cours…"},
+    "editor": {"profile":"Mode de rédaction","multimedia":"Multimédia et tableaux","article":"Article structuré","body":"Texte de l’article","loading":"Chargement de l’éditeur…","toolbar":"Mise en forme","bold":"Gras","italic":"Italique","underline":"Souligné","strike":"Barré","h2":"Titre","h3":"Sous-titre","bullet":"Liste à puces","ordered":"Liste numérotée","quote":"Citation","undo":"Annuler","redo":"Rétablir","uploading":"Image en cours…","table":"Insérer un tableau","link":"Lien","video":"Vidéo MP4/WebM/OGG (HTTPS)","image":"Ajouter une image","insert":"Insérer","cancel":"Annuler","mediaError":"Média non ajouté. Vérifiez le format, l’adresse ou la connexion.","addRowAfter":"Ajouter une ligne","addColumnAfter":"Ajouter une colonne","deleteRow":"Supprimer la ligne","deleteColumn":"Supprimer la colonne","deleteTable":"Supprimer le tableau"},
     "feedNavigation": "Navigation des annonces",
     "views": {"feed":"Actualités","mine":"Mes publications","drafts":"Brouillons","archives":"Archives","saved":"Favoris"},
     "searchAction": "Rechercher",
