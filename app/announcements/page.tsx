@@ -124,7 +124,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
           <ModuleMetric label="Épinglées" value={pinnedCount} hint="Prioritaires" />
         </ModuleMetrics>
         <ModuleContent>
-          <ModuleSection title="Fil d’actualité" description="Les commentaires restent repliables et chaque image publiée peut être ouverte en plein écran sans recadrage.">
+          <ModuleSection presentation="inline" className="border-0 bg-transparent p-0 sm:p-0" title="Fil d’actualité" description="Les commentaires restent repliables et chaque image publiée peut être ouverte en plein écran sans recadrage.">
             <div data-announcement-media-root className="min-w-0">
               <AnnouncementMediaEnhancer />
               <AnnouncementWall
