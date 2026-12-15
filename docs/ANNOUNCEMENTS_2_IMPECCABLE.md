@@ -34,3 +34,27 @@ Familles : @tiptap/react, @tiptap/pm, @tiptap/starter-kit, extensions strictemen
 
 ## Livraison
 Aucun merge avant E2E propriétaire. Aucun preview ou déploiement manuel de branche. Production uniquement depuis main.
+
+## Reprise de gouvernance et deuxième tranche (2026-12-15)
+
+- Issue #1283, PR #1284 ; #1282 fermée sans merge pour nommage non conforme. Même base main `25688f504227d25ca1fd3c47d332c19f3994a45d` et mêmes commits initiaux. La CI #49626083969 prouve le succès de la validation des métadonnées, puis l'échec SemVer ; correction candidat 1.32.0 (`81d1a751`).
+- Transferts : les reçus nouveaux, compteurs, notifications et événements de Web Push sont créés dans la même transaction. Respect du consentement de diffusion ; les doublons n'incrémentent ni compteurs ni notifications. Tests DB concurrents encore NOT_EXECUTED. Les vues du fil ne sont plus incrémentées automatiquement ; mesure des lectures réelles restant à concevoir.
+- Tiptap 3.35.2 et Bundle Analyzer 15.3.8 intégrés au manifeste et lockfile généré par pnpm 10.6.2 dans sandbox Node 22 ; commit `48685345`. Les hashes de blob vérifiés : lockfile `fdbbea32955ac26f345c258b80511e4dcd11830f`, manifeste initial `d82e399285a11978471ddb40a4f748a4754f8e42`. Le bump de version ultérieur ne nécessite pas de changement du lockfile. Les résolutions de pairs existantes ont été recalculées ; revue de non-régression nécessaire.
+- Impeccable : dépôt officiel cloné en sandbox au SHA `9e3373e38ace4169a5c1f32fea6f0978a1dc2555`, référence de skill 4.13.16 consultée ; aucun script tiers lancé, aucune dépendance runtime Impeccable. L'audit visuel complet reste NOT_EXECUTED.
+- `ANALYZE=true pnpm build` configuré, rapport non généré. Tiptap installé mais pas encore branché au composant partagé ; garder toutes les fonctionnalités existantes jusqu'à certification de la parité.
+- Composer isolé dans la primitive Dialog existante, `presentation=editor` et `mobileFullscreen`, chargement dynamique de l'éditeur, conservation locale de la saisie à la fermeture du dialogue, pas de composer sur le détail. La sauvegarde persistante reste à implémenter. Commit `c353657a`.
+
+### Preuves réelles (ne pas extrapoler à la tête finale)
+
+| Contrôle | Statut | Preuve |
+|---|---|---|
+| Régénération lockfile | LOCAL_EXECUTED | pnpm 10.6.2, exit 0, commit 48685345 |
+| Installation lockfile figé sans scripts | LOCAL_EXECUTED | sandbox Node 22, exit 0 |
+| QA standard-announcements | LOCAL_EXECUTED | exit 0, SHA 2bfd413 |
+| QA standard-experience | LOCAL_EXECUTED | exit 0, SHA 2bfd413 |
+| Prisma generate | LOCAL_EXECUTED | exit 0, SHA 2bfd413 |
+| Gouvernance métadonnées | CI_PROVEN | run 49626083969, étape metadata PASS ; run global FAIL SemVer |
+| UI rendue, type-check, lint, build, sécurité DB, régression intégrale | NOT_EXECUTED | pas de résultat final vérifié |
+| OWNER_E2E | NOT_EXECUTED | requis, aucune validation reçue |
+
+Sandbox arrêté automatiquement après cinq minutes. Aucune modification de production ni déploiement Vercel. Tous les lots restent ouverts jusqu'à preuves finales.
