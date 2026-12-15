@@ -39,7 +39,7 @@ export function ProfileCover({ src, locale, editable = false }: { src: string | 
   return <div className="relative h-28 overflow-hidden bg-gradient-to-br from-dtsc-blue to-cyan-600 sm:h-44">
     {src && failed !== src && <Image src={src} alt={en ? "Profile cover" : "Couverture du profil"} fill unoptimized sizes="(max-width: 768px) 100vw, 1024px" className="object-cover" onError={() => setFailed(src)} />}
     {editable && <div className="absolute right-2 top-2 flex gap-1">
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} onChange={e => { if (e.target.files?.[0]) { setPendingUpload(null); setCropFile(e.target.files[0]); } e.target.value = ""; }} />
+      <input ref={input} type="file" aria-label={en ? "Choose cover image" : "Choisir une image de couverture"} accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} onChange={e => { if (e.target.files?.[0]) { setPendingUpload(null); setCropFile(e.target.files[0]); } e.target.value = ""; }} />
       <Button type="button" size="icon" variant="secondary" disabled={busy} aria-label={en ? "Change cover" : "Modifier la couverture"} onClick={() => input.current?.click()}><Camera aria-hidden="true"/></Button>
       {src && <Button type="button" size="icon" variant="secondary" disabled={busy} aria-label={en ? "Remove cover" : "Supprimer la couverture"} onClick={() => setConfirmRemove(true)}><Trash2 aria-hidden="true"/></Button>}
     </div>}
