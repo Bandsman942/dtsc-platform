@@ -168,6 +168,8 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
               <input
                 ref={fileRef}
                 type="file"
+                aria-label={t("Choisir une image de profil", "Choose a profile image")}
+                tabIndex={-1}
                 accept="image/png,image/jpeg,image/webp"
                 className="sr-only"
                 onChange={(event) => selectAvatarFile(event.target.files?.[0] || null)}
