@@ -1,12 +1,10 @@
 import { createHash } from "node:crypto";
-import { UserRole, UserStatus, Prisma } from "@prisma/client";
+import { UserRole, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { allowedAnnouncementScopes, resolveAnnouncementScope } from "@/lib/announcement-access";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
-import { announcementNotificationTarget } from "@/lib/notification-targets";
-import { deterministicNotificationId } from "@/lib/notifications";
-import { buildWebPushDomainEventData } from "@/lib/push/queue";
+import { enqueueAnnouncementPublication } from "@/lib/announcement-notifications";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -80,28 +78,7 @@ export async function POST(req: Request) {
   try {
     announcement = await prisma.$transaction(async (tx) => {
       const created = await tx.announcement.create({ data });
-      if (!isDraft && resolved.scope !== "GLOBAL_PRIVATE") {
-        const recipientWhere: Prisma.UserWhereInput = {
-          status: UserStatus.ACTIVE, notifyBroadcastEnabled: true, id: { not: session.userId },
-          ...(resolved.scope === "ORGANIZATION_ONLY" ? { organizationMemberships: { some: { organizationId: resolved.organizationId!, status: "ACTIVE", removedAt: null } } } : {}),
-        };
-        const recipients = await tx.user.findMany({ where: recipientWhere, select: { id: true }, orderBy: { id: "asc" }, take: 5000 });
-        const notifications = recipients.map((user) => ({
-          id: deterministicNotificationId(`announcement:published:${created.id}:${user.id}`),
-          userId: user.id,
-          organizationId: resolved.organizationId,
-          title: resolved.scope === "DTSC_OFFICIAL" ? "Nouvelle annonce officielle DTSC" : "Nouvelle annonce",
-          body: created.title,
-          type: "ANNOUNCEMENT",
-          targetUrl: announcementNotificationTarget(created.id),
-        }));
-        for (let offset = 0; offset < notifications.length; offset += 250) {
-          const batch = notifications.slice(offset, offset + 250);
-          await tx.notification.createMany({ data: batch });
-          await tx.enterpriseDomainEvent.createMany({ data: batch.map((notification) =>
-            buildWebPushDomainEventData({ notificationId: notification.id, organizationId: notification.organizationId })) });
-        }
-      }
+      if (!isDraft) await enqueueAnnouncementPublication(tx, created);
       return created;
     }, { timeout: 30_000 });
   } catch (error) {

@@ -24,6 +24,7 @@ type Announcement = {
   title: string;
   content: string;
   status?: string;
+  scope?: string;
   category?: string;
   visibility?: string;
   viewCount?: number;
@@ -79,7 +80,7 @@ export function AnnouncementWall({
   locale?: string | null;
   showComposer?: boolean;
   allowedScopes?: readonly string[];
-  serverFeed?: { query: string; hasMore: boolean; nextHref: string | null; firstHref: string | null };
+  serverFeed?: { query: string; view: "feed" | "mine" | "drafts" | "archives"; hasMore: boolean; nextHref: string | null; firstHref: string | null };
   transferRecipients: Array<{ id: string; name: string; email: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null; departmentName?: string | null; positionTitle?: string | null }>;
 }) {
   const router = useRouter();
@@ -389,7 +390,7 @@ export function AnnouncementWall({
     }
   }
 
-  async function updateAnnouncementStatus(announcement: Announcement, action: "ARCHIVE" | "RESTORE" | "PIN" | "UNPIN") {
+  async function updateAnnouncementStatus(announcement: Announcement, action: "ARCHIVE" | "RESTORE" | "PIN" | "UNPIN" | "PUBLISH") {
     const response = await fetch(`/api/announcements/${announcement.id}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -538,7 +539,11 @@ export function AnnouncementWall({
       </Dialog>}
 
       <section className="min-w-0 space-y-5">
+        {serverFeed && <nav className="flex gap-1 overflow-x-auto border-b border-dtsc-border" aria-label={t("announcements.feedNavigation")}>
+          {(["feed", "mine", "drafts", "archives"] as const).map((view) => <Link key={view} aria-current={serverFeed.view === view ? "page" : undefined} href={view === "feed" ? "/announcements" : "/announcements?view=" + view} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold ${serverFeed.view === view ? "border-dtsc-blue text-dtsc-blue" : "border-transparent text-dtsc-muted hover:text-dtsc-ink"}`}>{t("announcements.views." + view)}</Link>)}
+        </nav>}
         {serverFeed ? <form action="/announcements" method="get" className="flex min-w-0 gap-2" role="search">
+          {serverFeed.view !== "feed" && <input type="hidden" name="view" value={serverFeed.view} />}
           <Input key={serverFeed.query} name="q" defaultValue={serverFeed.query} maxLength={120} aria-label={t("announcements.searchPlaceholder")} placeholder={t("announcements.searchPlaceholder")} className="min-w-0 flex-1" />
           <Button type="submit" variant="outline">{t("announcements.searchAction")}</Button>
         </form> : showComposer && announcements.length > 0 && (
@@ -556,6 +561,7 @@ export function AnnouncementWall({
           </div>
         )}
         {(serverFeed ? announcements : announcementList.paginatedItems).map((announcement) => {
+          const isPublished = announcement.status === "PUBLISHED" || announcement.status === "ACTIVE" || !announcement.status;
           const likes = announcement.reactions.filter((reaction) => reaction.value === 1).length;
           const dislikes = announcement.reactions.filter((reaction) => reaction.value === -1).length;
           const visibleComments = commentsForAnnouncement(announcement);
@@ -587,19 +593,23 @@ export function AnnouncementWall({
                     { key: "info", label: t("announcements.info"), icon: Info, onSelect: () => setInfoAnnouncement(announcement) },
                     ...(canEditAnnouncement ? [{ key: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => openAnnouncementEditor(announcement) }] : []),
                     ...(canModerateAnnouncement ? [{ key: "delete", label: t("common.delete"), icon: Trash2, destructive: true, onSelect: () => setDeletingAnnouncement(announcement) }] : []),
-                    { key: "copy", label: t("common.copy"), icon: Copy, onSelect: () => copyAnnouncement(announcement) },
-                    { key: "transfer", label: t("common.transfer"), icon: Send, onSelect: () => setTransferAnnouncement(announcement) },
-                    { key: "share", label: "Partager", icon: Share2, onSelect: () => void shareAnnouncement(announcement) },
+                    ...(isPublished && canPost && announcement.scope !== "GLOBAL_PRIVATE" ? [{ key: "copy", label: t("common.copy"), icon: Copy, onSelect: () => copyAnnouncement(announcement) }] : []),
+                    ...(isPublished && announcement.scope !== "GLOBAL_PRIVATE" && transferRecipients.some((recipient) => recipient.id !== currentUserId) ? [{ key: "transfer", label: t("common.transfer"), icon: Send, onSelect: () => setTransferAnnouncement(announcement) }] : []),
+                    ...(isPublished && announcement.scope !== "GLOBAL_PRIVATE" ? [{ key: "share", label: "Partager", icon: Share2, onSelect: () => void shareAnnouncement(announcement) }] : []),
                     { key: "metrics", label: t("announcements.indicators"), icon: BarChart3, onSelect: () => setMetricsAnnouncement(announcement) },
-                    { key: "report", label: t("announcements.report"), icon: Flag, onSelect: () => setReportAnnouncement(announcement) },
-                    ...(canModerateAnnouncement && announcement.status !== "ARCHIVED" ? [{ key: "archive", label: t("common.archive"), icon: Archive, onSelect: () => updateAnnouncementStatus(announcement, "ARCHIVE") }] : []),
+                    ...(isPublished ? [{ key: "report", label: t("announcements.report"), icon: Flag, onSelect: () => setReportAnnouncement(announcement) }] : []),
+                    ...(canModerateAnnouncement && isPublished ? [{ key: "archive", label: t("common.archive"), icon: Archive, onSelect: () => updateAnnouncementStatus(announcement, "ARCHIVE") }] : []),
                     ...(canModerateAnnouncement && announcement.status === "ARCHIVED" ? [{ key: "restore", label: t("common.restore"), icon: Undo2, onSelect: () => updateAnnouncementStatus(announcement, "RESTORE") }] : []),
-                    ...(canModerateAnnouncement && !announcement.pinnedAt ? [{ key: "pin", label: t("common.pin"), icon: Pin, onSelect: () => updateAnnouncementStatus(announcement, "PIN") }] : []),
-                    ...(canModerateAnnouncement && announcement.pinnedAt ? [{ key: "unpin", label: t("announcements.unpin"), icon: Pin, onSelect: () => updateAnnouncementStatus(announcement, "UNPIN") }] : []),
+                    ...(canModerateAnnouncement && isPublished && !announcement.pinnedAt ? [{ key: "pin", label: t("common.pin"), icon: Pin, onSelect: () => updateAnnouncementStatus(announcement, "PIN") }] : []),
+                    ...(canModerateAnnouncement && isPublished && announcement.pinnedAt ? [{ key: "unpin", label: t("announcements.unpin"), icon: Pin, onSelect: () => updateAnnouncementStatus(announcement, "UNPIN") }] : []),
                   ]}
                 />
               </div>
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
+              {!isPublished && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-dtsc-border pt-3">
+                <span className="text-sm font-medium text-dtsc-muted">{t(announcement.status === "DRAFT" ? "announcements.views.drafts" : "announcements.views.archives")}</span>
+                {announcement.status === "DRAFT" && canPost && announcement.author.id === currentUserId && allowedScopes.includes(announcement.scope || "") && <Button type="button" onClick={() => void updateAnnouncementStatus(announcement, "PUBLISH")} className="ml-auto">{t("announcements.publish")}</Button>}
+              </div>}
+              {isPublished && <div className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
                 <Button onClick={() => react(announcement.id, 1)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
                   <ThumbsUp className="h-4 w-4 text-blue-500" />
                   {likes}
@@ -618,8 +628,8 @@ export function AnnouncementWall({
                   <MessageCircle className="h-4 w-4 text-teal-500" />
                   {openCommentIds.includes(announcement.id) ? t("announcements.hideComments") : `${totalCommentCount} ${t("announcements.comments")}`}
                 </button>
-              </div>
-              {openCommentIds.includes(announcement.id) && (
+              </div>}
+              {isPublished && openCommentIds.includes(announcement.id) && (
                 <div className="mt-4">
                   {serverFeed && !loadedComments[announcement.id] && <Button type="button" variant="ghost" disabled={loadingOlderCommentsId === announcement.id} onClick={() => void loadOlderComments(announcement, true)}>{loadingOlderCommentsId === announcement.id ? t("announcements.loadingComments") : t("announcements.loadComments")}</Button>}
                    {hasOlderComments && (!serverFeed || loadedComments[announcement.id]) && (

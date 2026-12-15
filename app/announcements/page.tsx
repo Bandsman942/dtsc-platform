@@ -9,12 +9,12 @@ import { Button } from "@/components/ui/button";
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { getSession, requireUser } from "@/lib/auth";
 import { translate } from "@/lib/i18n";
-import { allowedAnnouncementScopes, announcementVisibilityWhere } from "@/lib/announcement-access";
+import { allowedAnnouncementScopes, announcementOwnWhere, announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
 
-export default async function AnnouncementsPage({ searchParams }: { searchParams?: Promise<{ comment?: string; q?: string; after?: string }> }) {
+export default async function AnnouncementsPage({ searchParams }: { searchParams?: Promise<{ comment?: string; q?: string; after?: string; view?: string }> }) {
   const user = await requireUser();
   const session = await getSession();
   const activeOrganizationId = getActiveOrganizationId(session);
@@ -22,8 +22,10 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   if (!session) return null;
   const visibilityWhere = announcementVisibilityWhere(session);
   const query = (typeof params?.q === "string" ? params.q : "").trim().slice(0, 120);
+  const view = params?.view === "drafts" || params?.view === "archives" || params?.view === "mine" ? params.view : "feed";
+  const viewWhere: Prisma.AnnouncementWhereInput = view === "drafts" ? { AND: [announcementOwnWhere(session), { status: "DRAFT" }] } : view === "archives" ? { AND: [announcementOwnWhere(session), { status: "ARCHIVED" }] } : view === "mine" ? { AND: [visibilityWhere, { authorId: user.id }] } : visibilityWhere;
   const announcementWhere: Prisma.AnnouncementWhereInput = {
-    AND: [visibilityWhere, ...(query ? [{ OR: [
+    AND: [viewWhere, ...(query ? [{ OR: [
       { title: { contains: query, mode: "insensitive" as const } },
       { content: { contains: query, mode: "insensitive" as const } },
       { author: { name: { contains: query, mode: "insensitive" as const } } },
@@ -80,6 +82,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   const feedHref = (after?: string) => {
     const search = new URLSearchParams();
     if (query) search.set("q", query);
+    if (view !== "feed") search.set("view", view);
     if (after) search.set("after", after);
     const suffix = search.toString();
     return suffix ? `/announcements?${suffix}` : "/announcements";
@@ -94,7 +97,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     return {
       ...announcement,
       capabilities: {
-        edit: contextualModerator || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000),
+        edit: contextualModerator || (author && announcement.status === "DRAFT") || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000),
         moderate: contextualModerator || author,
       },
     };
@@ -119,7 +122,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
               <AnnouncementMediaEnhancer />
               <AnnouncementWall
                 announcements={JSON.parse(JSON.stringify(announcementsWithCapabilities))}
-                serverFeed={{ query, hasMore, nextHref: hasMore ? feedHref(announcements[announcements.length - 1]?.id) : null, firstHref: anchor ? feedHref() : null }}
+                serverFeed={{ query, view, hasMore, nextHref: hasMore ? feedHref(announcements[announcements.length - 1]?.id) : null, firstHref: anchor ? feedHref() : null }}
                 allowedScopes={[...allowedAnnouncementScopes(session)]}
                 currentUserId={user.id}
                 role={user.role}

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
-import { canModerateAnnouncement } from "@/lib/announcement-access";
+import { allowedAnnouncementScopes, canModerateAnnouncement } from "@/lib/announcement-access";
 import { getSession } from "@/lib/auth";
+import { enqueueAnnouncementPublication } from "@/lib/announcement-notifications";
+import { getAppSettings } from "@/lib/settings";
+import { hasMeaningfulRichContent } from "@/lib/rich-content";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -23,13 +26,31 @@ export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
   const announcement = await prisma.announcement.findUnique({
     where: { id },
-    select: { id: true, authorId: true, organizationId: true, status: true, scope: true, moderationStatus: true, deletedAt: true },
+    select: { id: true, authorId: true, organizationId: true, status: true, scope: true, moderationStatus: true, deletedAt: true, title: true, content: true, version: true, publishedAt: true },
   });
   if (!announcement || !(await canModerateAnnouncement(session, announcement))) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
   const action = parsed.data.action;
+  if (action === "PUBLISH") {
+    const settings = await getAppSettings();
+    if (announcement.authorId !== session.userId || !settings.allowClientAnnouncements && !["ADMIN", "MANAGER", "SUPPORT"].includes(session.role) ||
+      !(allowedAnnouncementScopes(session) as readonly string[]).includes(announcement.scope)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    if (announcement.status === "PUBLISHED" && announcement.publishedAt && !announcement.deletedAt) return NextResponse.json({ ok: true, announcement, replayed: true });
+    if (announcement.status !== "DRAFT" || announcement.moderationStatus !== "DRAFT" || announcement.deletedAt || announcement.title.trim().length < 3 || !hasMeaningfulRichContent(announcement.content)) return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
+    const result = await prisma.$transaction(async (tx) => {
+      const changed = await tx.announcement.updateMany({ where: { id, authorId: session.userId, status: "DRAFT", moderationStatus: "DRAFT", deletedAt: null, version: announcement.version }, data: { status: "PUBLISHED", moderationStatus: "PUBLISHED", publishedAt: new Date(), lastAction: "Annonce publiée", version: { increment: 1 } } });
+      if (!changed.count) return null;
+      const published = await tx.announcement.findUniqueOrThrow({ where: { id } });
+      await enqueueAnnouncementPublication(tx, published);
+      return published;
+    }, { timeout: 30_000 });
+    if (!result) return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
+    await writeAuditLog({ userId: session.userId, action: "announcement.draft.publish", entity: "Announcement", entityId: id, request: req });
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
+    return NextResponse.json({ ok: true, announcement: result });
+  }
   const published = ["ACTIVE", "PUBLISHED"].includes(announcement.status) && announcement.moderationStatus === "PUBLISHED" && !announcement.deletedAt;
   const valid = action === "RESTORE" ? announcement.status === "ARCHIVED" && !announcement.deletedAt && announcement.moderationStatus === "PUBLISHED" : published;
   if (!valid) return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
