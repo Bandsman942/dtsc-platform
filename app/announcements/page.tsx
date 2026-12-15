@@ -76,13 +76,6 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     const targetAnnouncement = announcements.find((announcement) => announcement.id === targetedComment?.announcementId);
     if (targetedComment && targetAnnouncement) targetAnnouncement.comments.push(targetedComment);
   }
-  if (announcements.length) {
-    await prisma.announcement.updateMany({
-      where: { id: { in: announcements.map((announcement) => announcement.id) } },
-      data: { viewCount: { increment: 1 }, lastAction: "Annonce consultée" },
-    });
-  }
-
   const internalModerator = session?.activeContext === "DTSC_INTERNAL" && ["ADMIN", "SUPPORT"].includes(user.role);
   const organizationModerator = ["OWNER", "ADMIN"].includes(session?.activeOrganizationRole || "");
   const announcementsWithCapabilities = announcements.map((announcement) => {
