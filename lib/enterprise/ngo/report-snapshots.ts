@@ -83,6 +83,7 @@ export async function downloadNgoReport(tx:Prisma.TransactionClient,org:string,u
  const row=await tx.enterpriseNgoReportSnapshot.findFirst({where:{organizationId:org,...scope,id:reportId},select:{csvFr:true,csvEn:true,fingerprint:true,reference:true}});
  if(!row)throw new EnterpriseDomainError("NGO_REPORT_NOT_FOUND",404);
  if(hash(row.csvFr,row.csvEn)!==row.fingerprint)throw new EnterpriseDomainError("NGO_REPORT_INTEGRITY_INVALID",409);
+ await tx.auditLog.create({data:{organizationId:org,userId:user,action:"ENTERPRISE_NGO_REPORT_DOWNLOADED",entity:"EnterpriseNgoReportSnapshot",entityId:reportId,afterJson:{scopeKind:scope.scopeKind,scopeId:scope.scopeId,locale,fingerprint:row.fingerprint}}});
  return {csv:locale==="fr"?row.csvFr:row.csvEn,reference:row.reference,fingerprint:row.fingerprint};
 }
 

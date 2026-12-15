@@ -395,6 +395,9 @@ try {
   manage=false;await assert.rejects(register(),code("NGO_BENEFICIARY_ACCESS_DENIED"));manage=true;
   const created=await register(),replayed=await register();
   assert.equal(replayed.idempotent,true);assert.equal(replayed.beneficiary.id,created.beneficiary.id);
+  const replayActor=await prisma.user.create({data:{name:"Other registration actor",email:"ngo-replay-"+seed+"@example.test",passwordHash:"disabled-fixture"}});extraUsers.push(replayActor.id);
+  await assert.rejects(tx(t=>createBeneficiary(t,a,replayActor.id,registration)),code("REVISION_CONFLICT"));
+  assert.equal(await prisma.enterpriseNgoBeneficiaryProfile.count({where:{organizationId:a,registrationKey:registration.registrationKey}}),1);
   const profile=await prisma.enterpriseNgoBeneficiaryProfile.findUniqueOrThrow({where:{id:created.beneficiary.id},include:{party:{include:{roles:true}}}});
   assert.match(profile.party.code,/^BEN-/);assert.equal(profile.party.legalName,profile.party.code);
   assert.equal(profile.party.primaryEmail,null);assert.equal(profile.party.primaryPhone,null);
@@ -1153,6 +1156,8 @@ try {
   await assert.rejects(vote({...voteInput,registrationRevision:3}),code("REVISION_CONFLICT"));
   const recordedVote=await vote();assert.equal(recordedVote.result,"THRESHOLDS_MET");
   assert.equal((await decisions()).items[0].tally.stale,false);
+  assert.deepEqual((await decisions()).items[0].tally.coverage,{attending:20,accounted:20,unaccounted:0,complete:true});
+  await assert.rejects(tx(async t=>{const incomplete=await setStatutoryVote(t,a,user.id,statutoryVoteSchema.parse({...voteInput,revision:1,noVotes:4}));assert.equal(incomplete.result,"TALLY_INCOMPLETE");assert.equal(incomplete.coverage.unaccounted,1);throw Error("vote-coverage-rollback");}),/vote-coverage-rollback/);
   await assert.rejects(vote(),code("REVISION_CONFLICT"));
   assert.equal((await vote({...voteInput,revision:1,requiredQuorum:21})).result,"QUORUM_NOT_MET");
   assert.equal((await vote({...voteInput,revision:2,requiredYes:13})).result,"THRESHOLD_NOT_MET");

@@ -366,8 +366,9 @@ assert.equal(isAccountingTemplateAllowedForSector("NGO_ASBL",built.template),fal
 assert.deepEqual(buildReviewedSycebnlDraft(completeReview),built);
 assert.equal(built.review.eventReview.length,POSTING_EVENTS.length);
 assert.equal(built.review.accountReview.length,1133);
-assert.equal(built.review.accountReview.find(row=>row.code==="914").decision,"SEPARATE_REGISTER");
-assert.equal(built.review.accountReview.find(row=>row.code==="914").reviewEvidence,"Synthetic fixture classification");
+const classNineReviews=built.review.accountReview.filter(row=>row.code.startsWith("9"));
+assert.equal(classNineReviews.length,packet.accounts.filter(row=>row.code.startsWith("9")).length);
+assert.ok(classNineReviews.length>0&&classNineReviews.every(row=>row.decision==="SEPARATE_REGISTER"&&row.reviewEvidence==="Synthetic fixture classification"));
 assert.ok(built.review.eventReview.every(row=>!row.runtimeQualificationVerified));
 assert.deepEqual(built.review.semanticReview.map(row=>row.key),completeReview.mappings.map(row=>row.key));
 assert.equal(built.review.statementCoverage.regulatoryCompletenessVerified,false);

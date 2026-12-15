@@ -42,8 +42,8 @@ export async function getMembershipDueQualifiedCredits(tx:Prisma.TransactionClie
 }
 export function summarizeQualifiedMembershipDueCredits(row:{amount:Prisma.Decimal;status:string},amounts:ReturnType<typeof summarizeMembershipDueCredits>,proof?:Awaited<ReturnType<typeof getMembershipDueQualifiedCredits>> extends Map<string,infer P>?P:never){
  const qualified=new Prisma.Decimal(proof?.qualifiedCredits??"0");
- const comparable=amounts.comparable&&qualified.gte(0)&&qualified.lte(amounts.linked)&&qualified.lte(row.amount);
+ const comparable=amounts.comparable&&qualified.gte(0)&&qualified.lte(amounts.matched)&&qualified.lte(amounts.linked)&&qualified.lte(row.amount)&&(!amounts.linked.gt(0)||!!proof);
  return {qualifiedAmount:comparable?qualified.toFixed(6):null,
   remainingToVerify:comparable&&row.status==="PLANNED"?row.amount.minus(qualified).toFixed(6):null,
-  reconciliationReviewRequired:!comparable||!!proof?.unqualifiedLines};
+  reconciliationReviewRequired:!comparable||!!proof?.unqualifiedLines||qualified.lt(amounts.linked)};
 }

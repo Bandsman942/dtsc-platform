@@ -83,3 +83,6 @@ Preserve every reviewed account decision including class 9 evidence, not only co
 
 ## L2 documented fractional expense settlements
 Added partial settlement of existing documented debt cases, same qualified accounts and currency. Active drafts reserve capacity and final posting rechecks the limit. Added persisted QA assertions for two fractional payments, exact balance, replay and overpayment. No automatic event enabled; no full milestone credit yet.
+
+## Cross-lot integrity increment — 15 December 2026
+L6: registration replay is bound to the originating user, with a negative tenant-scoped fixture. This is not identity deduplication. L5: incomplete bank proof or conflicting totals now fail closed. L10: declared vote tally has explicit accounted/unaccounted voting units and cannot display a positive threshold result while votes are unexplained; historical figures are preserved, no legal certification. L9: successful integrity-checked snapshot download is audited, without recording CSV content. L1: test all class 9 decisions, rather than a single assumed code. Full milestone acceptance remains pending; no additional complete milestone credited. CI on prior SHA 42f1b009 passed governance and migration; Quality and other workflows still pending at inspection.

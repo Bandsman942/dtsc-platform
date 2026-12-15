@@ -45,8 +45,12 @@ export async function listBeneficiaries(tx:Prisma.TransactionClient,organization
 }
 export async function createBeneficiary(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof ngoBeneficiaryCreateSchema>){
   await assertBeneficiaryAccess(tx,organizationId,userId,"write");
-  const previous=await tx.enterpriseNgoBeneficiaryProfile.findUnique({where:{organizationId_registrationKey:{organizationId,registrationKey:input.registrationKey}},select:beneficiarySelect});
-  if(previous)return {beneficiary:previous,idempotent:true};
+  const previous=await tx.enterpriseNgoBeneficiaryProfile.findUnique({where:{organizationId_registrationKey:{organizationId,registrationKey:input.registrationKey}},select:{...beneficiarySelect,createdByUserId:true}});
+  if(previous){
+    const {createdByUserId,...beneficiary}=previous;
+    if(createdByUserId!==userId)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
+    return {beneficiary,idempotent:true};
+  }
   const code="BEN-"+randomUUID().toUpperCase();
   // The canonical party is a pseudonym, never a fabricated legal identity or customer.
   const party=await tx.enterpriseBusinessParty.create({data:{organizationId,partyType:"PERSON",code,legalName:code,normalizedName:code.toLowerCase(),createdByUserId:userId,roles:{create:[{roleCode:"BENEFICIARY",createdByUserId:userId}]}},select:{id:true}});
