@@ -455,8 +455,8 @@ try {
   assert.equal(await prisma.enterpriseStockMovement.count({where:{organizationId:a}}),1);
   const distributedView=await tx(t=>listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false));
   assert.equal(distributedView.metrics.distributed,1);
-  const delivered=distributedView.items.find(row=>row.status==="DISTRIBUTED");
-  assert.equal(delivered.physicalProof,"CONSISTENT");
+  const deliveredView=distributedView.items.find(row=>row.status==="DISTRIBUTED");
+  assert.equal(deliveredView.physicalProof,"CONSISTENT");
   await assert.rejects(tx(async t=>{
    await t.enterpriseStockMovement.update({where:{id:delivered.stockMovementId},data:{quantity:"1"}});
    const disputed=(await listDistributions(t,a,user.id,distributionEnrollment.id,1,"",false)).items.find(row=>row.id===delivered.id);
@@ -770,6 +770,9 @@ try {
     assert.equal(saved.framework.expectedOutcome,frame.expectedOutcome);
     const aggregate=await getProjectOutputSummary(t,a,user.id,pa.id,{periodStart:"9999-01-01",periodEnd:"9999-01-02"});
     assert.equal(aggregate.targetProgress.rows[0].baseline.value,1);
+    assert.equal(aggregate.targetProgress.rows[0].frameworkComplete,true);
+    const {getNgoTargetQuality}=load("@/lib/enterprise/ngo/project-indicators");
+    assert.deepEqual(getNgoTargetQuality(aggregate.targetProgress),{total:1,frameworkComplete:1,baselineAvailable:1,readyForReview:1,missingFramework:0,missingBaseline:0});
     assert.ok(projectOutputCsv(aggregate,"en").includes('"'+prior+'";"'+prior+'";"1"'));
     assert.ok(!projectOutputCsv(aggregate,"en").includes(frame.expectedOutcome));
     const recalculated=await set({...frame,revision:2,reason:"Explicit baseline recapture"});
@@ -786,6 +789,10 @@ try {
   assert.deepEqual(outputReport.byKind,indicators.byKind);
   assert.equal(outputReport.targetProgress.status,"READY");
   assert.equal(outputReport.targetProgress.rows.length,2);
+  const {getNgoTargetQuality}=load("@/lib/enterprise/ngo/project-indicators");
+  assert.deepEqual(getNgoTargetQuality(outputReport.targetProgress),{total:2,frameworkComplete:0,baselineAvailable:0,readyForReview:0,missingFramework:2,missingBaseline:2});
+  assert.equal(getNgoTargetQuality({status:"LIMIT_EXCEEDED",rows:[]}),null);
+  assert.ok(projectOutputCsv(outputReport,"en").includes('"Missing baseline";"2"'));
   assert.equal(outputReport.targetProgress.rows.find(x=>x.metric==="VERIFIED_INTERVENTIONS").progressPercent,50);
   assert.equal(outputReport.targetProgress.rows.find(x=>x.metric==="DISTINCT_SERVED_PROFILES").actual,1);
   assert.ok(projectOutputCsv(outputReport,"en").includes('"Active targets — fully included periods, no target summation"'));

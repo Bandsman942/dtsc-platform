@@ -17,7 +17,7 @@ Reuse ERP Core and existing sector adapters. Start with accounting qualification
 | L5 Members and dues | 10 | In progress | Shared canonical bank reconciliation proof for authorized dues; read-only verified credit amounts in administration and member space; PostgreSQL regression assertions added, not yet proven. Adhesion, receipts and rights still pending. |
 | L6 Confidentiality | 10 | In progress | Admission attachment digest revalidation before download, payment verification and paid approval; negative PostgreSQL assertions added. Field access, antivirus, confidential cases, retention/offline pending. |
 | L7 Stock and distribution | 6 | In progress | Distribution finalization requires exact movement coordinates, actor, quantity and idempotency; per-row physical proof exposed. Valuation and other movements pending. |
-| L8 MEAL | 6 | Pending | Qualified indicators, forms, evaluations, verified reports. |
+| L8 MEAL | 6 | In progress | Target quality checks for framework and baseline completeness, shared project/program summary and live/frozen CSV. Forms, evaluation and learning pending. |
 | L9 Donor portal | 5 | In progress | Current internal single-agreement financial CSV, server-side scope, permission check, audit and two-language UI; external sharing, portal authorization, versioning and remaining reports pending. |
 | L10 Governance | 4 | Pending | Statutory workflows, meetings, elections and records. |
 | L11 Design 2.0 and dashboard | 4 | Pending | Scoped real KPIs, UX, accessibility and AI. |
@@ -71,3 +71,6 @@ Weighted coding score = **9.9/100** (A 6.4/52, B 2/26, C 0.9/19, D 0.6/3). Compl
 
 ## L5/L7 increment — 15 December 2026
 Atomic bounded monthly schedules via the canonical dues planner; same per-period idempotency, overlap checks, serializable transaction and FR/EN UI. Exact stock issue matching is required before distribution finalization; a per-row consistency diagnostic is visible. New PostgreSQL assertions cover replay, overlap rollback, tenant scoping and disputed movement. No payments, posting or valuation activated.
+
+## L8 quality increment — 15 December 2026
+Completeness of the framework and baseline for included active targets is calculated from persisted data, exposed in the shared target panel and report CSV, and kept separate from impact or validation. Added positive and negative PostgreSQL assertions. Fixed a duplicate fixture variable in the preceding distribution proof test.
