@@ -193,6 +193,12 @@
     "privacyDescription": "Le calendrier utilise les membres actifs de l'entreprise. Les événements privés, participants et disponibilités ne sortent pas du contexte entreprise."
   },
   "announcements": {
+    "metricsReactions": "Réactions",
+    "metricsShares": "Partages",
+    "openReports": "Signalements ouverts",
+    "metricsEngagement": "Interactions enregistrées",
+    "expandArticle": "Lire la suite",
+    "collapseArticle": "Réduire",
     "revisionHistory": "Historique éditorial",
     "noRevisions": "Aucune ancienne version enregistrée depuis la refonte.",
     "reviewReports": "Traiter les signalements",

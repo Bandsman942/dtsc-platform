@@ -1,5 +1,6 @@
 ## 2026-12-15 — v1.32.0 candidat — Annonces 2.0 (#1283)
 
+- Tranches 4–6 non certifiées : autosave durable, planification conditionnelle, favoris, lecteurs uniques, réactions optimistes, historique privé, décisions de modération, Tiptap multimédia, registre de protection des anciennes images, agrégats et lecture compacte. Migrations additives engagement, programmation, révisions et médias historiques. Recette dédiée intégrée à la CI ; aucun E2E final acquis.
 - Troisième tranche non certifiée : publication transactionnelle anti-doublon, politique d'audience serveur, pagination/recherche serveur et commentaires à la demande, quatre espaces éditoriaux et publication de brouillons, profil Article Tiptap, nouvelles images privées avec liaison AnnouncementMedia. Régression locale réussie sur 183d3e8 ; CI de tête, E2E, migration historique des médias et lots restants obligatoires.
 - Candidat non livré : correction de la publication, limites provisoires, retours FR/EN, réduction des conteneurs et contrôles de copie/transfert. Compteurs de transfert et notifications atomiques ; retrait des vues artificielles du fil.
 - Tiptap 3.35.2 et Bundle Analyzer 15.3.8 épinglés avec lockfile pnpm 10.6.2 généré et vérifié. Le moteur éditorial structuré reste à intégrer ; rapport de bundles opt-in via `ANALYZE=true`.

@@ -231,3 +231,23 @@ export function introducesLegacyAnnouncementImage(content: string, previous = ""
   const allowed = new Set(legacyAnnouncementImagePaths(previous));
   return legacyAnnouncementImagePaths(content).some((path) => !allowed.has(path));
 }
+
+/** Excerpt only text-heavy posts; preserve visual and table-led publications. */
+export function richContentExcerpt(content: string, limit = 1000): string | null {
+  if (content.length <= limit) return null;
+  const root = parseFragment(hasHtmlMarkup(content) ? sanitizeRichHtml(content) : escapeHtml(content)) as unknown as RichNode;
+  let text = "";
+  let hasMedia = false;
+  function visit(node: RichNode) {
+    if (["img", "video", "table", "figure"].includes(node.tagName || "")) hasMedia = true;
+    if (node.nodeName === "#text") text += node.value || "";
+    if (node.tagName === "br") text += "\n";
+    for (const child of node.childNodes || []) visit(child);
+    if (["p", "div", "h1", "h2", "h3", "h4", "li", "blockquote"].includes(node.tagName || "")) text += "\n";
+  }
+  visit(root);
+  text = text.trim();
+  if (hasMedia || text.length <= limit) return null;
+  const end = text.slice(0, limit + 1).lastIndexOf(" ");
+  return text.slice(0, end >= limit * 0.8 ? end : limit).trimEnd() + "…";
+}

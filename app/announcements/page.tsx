@@ -12,6 +12,7 @@ import { translate } from "@/lib/i18n";
 import { allowedAnnouncementScopes, announcementOwnWhere, announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { announcementReactionCounts } from "@/lib/announcement-engagement";
 import { getAppSettings } from "@/lib/settings";
 import { announcementSchedulingAvailable } from "@/lib/announcement-scheduling";
 
@@ -56,11 +57,9 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
       ...(anchor ? { cursor: { id: anchor.id }, skip: 1 } : {}),
       include: {
         author: { select: { id: true, name: true, role: true, avatarUrl: true, jobTitle: true } },
-        _count: { select: { comments: true, readers: true } },
+        _count: { select: { comments: true, readers: true, reports: { where: { status: "OPEN" } } } },
         bookmarks: { where: { userId: user.id }, select: { userId: true } },
-        reactions: { select: { value: true, userId: true } },
-        shares: { select: { id: true } },
-        reports: { select: { id: true, status: true } },
+        reactions: { where: { userId: user.id }, select: { value: true } },
       },
       take: pageSize + 1,
     }),
@@ -80,6 +79,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     }),
   ]);
   const announcements = records.slice(0, pageSize).map((record) => ({ ...record, comments: [] }));
+  const reactionCounts = await announcementReactionCounts(announcements.map(({ id }) => id));
   const hasMore = records.length > pageSize;
   const feedHref = (after?: string) => {
     const search = new URLSearchParams();
@@ -100,8 +100,8 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
       ...announcement,
       bookmarks: undefined,
       saved: announcement.bookmarks.length > 0,
-      myReaction: announcement.reactions.find((reaction) => reaction.userId === user.id)?.value ?? 0,
-      reactions: announcement.reactions.map(({ value }) => ({ value })),
+      myReaction: announcement.reactions[0]?.value ?? 0,
+      reactionCounts: reactionCounts.get(announcement.id) ?? { likes: 0, dislikes: 0 },
       capabilities: {
         edit: announcement.status !== "SCHEDULED" && (contextualModerator || (author && announcement.status === "DRAFT") || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000)),
         moderate: contextualModerator || author,

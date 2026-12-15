@@ -18,7 +18,7 @@ import { useToastMessage } from "@/components/ui/use-toast-message";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 import { translate } from "@/lib/i18n";
 import { formatEnumLabel } from "@/lib/labels";
-import { enhanceRichContentHtml } from "@/lib/rich-content";
+import { enhanceRichContentHtml, richContentExcerpt } from "@/lib/rich-content";
 
 type Announcement = {
   id: string;
@@ -40,7 +40,8 @@ type Announcement = {
   createdAt: string;
   author: { id: string; name: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null };
   comments: Array<{ id: string; parentId: string | null; content: string; createdAt: string; editedAt?: string | null; deletedAt?: string | null; moderationStatus?: string; user: { id: string; name: string; role: UserRole; avatarUrl?: string | null }; reactions?: Array<{ id: string; userId: string; reactionType: string }>; mentions?: Array<{ mentionedUserId: string }> }>;
-  _count?: { comments: number; readers?: number };
+  _count?: { comments: number; readers?: number; reports?: number };
+  reactionCounts?: { likes: number; dislikes: number };
   saved?: boolean;
   myReaction?: number;
   reactions: Array<{ value: number }>;
@@ -757,8 +758,8 @@ export function AnnouncementWall({
           const isPublished = announcement.status === "PUBLISHED" || announcement.status === "ACTIVE" || !announcement.status;
           const originalReaction = announcement.myReaction ?? 0;
           const selectedReaction = reactionOverride[announcement.id] ?? originalReaction;
-          const likes = announcement.reactions.filter((reaction) => reaction.value === 1).length - Number(originalReaction === 1) + Number(selectedReaction === 1);
-          const dislikes = announcement.reactions.filter((reaction) => reaction.value === -1).length - Number(originalReaction === -1) + Number(selectedReaction === -1);
+          const likes = Math.max(0, (announcement.reactionCounts?.likes ?? announcement.reactions.filter((reaction) => reaction.value === 1).length) - Number(originalReaction === 1) + Number(selectedReaction === 1));
+          const dislikes = Math.max(0, (announcement.reactionCounts?.dislikes ?? announcement.reactions.filter((reaction) => reaction.value === -1).length) - Number(originalReaction === -1) + Number(selectedReaction === -1));
           const saved = savedOverride[announcement.id] ?? Boolean(announcement.saved);
           const visibleComments = commentsForAnnouncement(announcement);
           const totalCommentCount = announcement._count?.comments ?? visibleComments.length;
@@ -779,7 +780,7 @@ export function AnnouncementWall({
                     </div>
                   </div>
                   <h2 className="mt-3 break-words text-xl font-black leading-tight text-dtsc-ink sm:text-2xl">{announcement.title}</h2>
-                  <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} />
+                  <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} preview={showComposer && isPublished} readLabel={t("announcements.expandArticle")} collapseLabel={t("announcements.collapseArticle")} />
                 </div>
                 <ActionMenu
                   className="absolute right-4 top-4 sm:right-5 sm:top-5"
@@ -985,15 +986,15 @@ export function AnnouncementWall({
           </div>)}
         </div>
       </Dialog>
-      <Dialog open={Boolean(metricsAnnouncement)} title="Indicateurs de l'annonce" onClose={() => setMetricsAnnouncement(null)}>
+      <Dialog open={Boolean(metricsAnnouncement)} title={t("announcements.indicators")} onClose={() => setMetricsAnnouncement(null)}>
         {metricsAnnouncement && (
           <div className="grid gap-3 sm:grid-cols-2">
             <Metric label={t("announcements.uniqueReaders")} value={readersOverride[metricsAnnouncement.id] ?? metricsAnnouncement._count?.readers ?? 0} />
-            <Metric label="Réactions" value={metricsAnnouncement.reactions.length} />
-            <Metric label="Commentaires" value={(metricsAnnouncement._count?.comments ?? metricsAnnouncement.comments.length)} />
-            <Metric label="Partages" value={metricsAnnouncement.shareCount ?? metricsAnnouncement.shares?.length ?? 0} />
-            <Metric label="Signalements ouverts" value={metricsAnnouncement.reports?.filter((reportItem) => reportItem.status === "OPEN").length ?? metricsAnnouncement.reportCount ?? 0} />
-            <Metric label="Engagement" value={metricsAnnouncement.reactions.length + (metricsAnnouncement._count?.comments ?? metricsAnnouncement.comments.length) + (metricsAnnouncement.shareCount || 0)} />
+            <Metric label={t("announcements.metricsReactions")} value={metricsAnnouncement.reactionCounts ? metricsAnnouncement.reactionCounts.likes + metricsAnnouncement.reactionCounts.dislikes : metricsAnnouncement.reactions.length} />
+            <Metric label={t("announcements.comments")} value={(metricsAnnouncement._count?.comments ?? metricsAnnouncement.comments.length)} />
+            <Metric label={t("announcements.metricsShares")} value={metricsAnnouncement.shareCount ?? metricsAnnouncement.shares?.length ?? 0} />
+            {metricsAnnouncement.capabilities?.reviewReports && <Metric label={t("announcements.openReports")} value={metricsAnnouncement._count?.reports ?? 0} />}
+            <Metric label={t("announcements.metricsEngagement")} value={(metricsAnnouncement.reactionCounts ? metricsAnnouncement.reactionCounts.likes + metricsAnnouncement.reactionCounts.dislikes : metricsAnnouncement.reactions.length) + (metricsAnnouncement._count?.comments ?? metricsAnnouncement.comments.length) + (metricsAnnouncement.shareCount || 0)} />
           </div>
         )}
       </Dialog>
@@ -1289,7 +1290,10 @@ function transferSearchScore(searchable: string, tokens: string[]) {
   }, 0);
 }
 
-function RichAnnouncementContent({ content, onHashtagClick }: { content: string; onHashtagClick: (hashtag: string) => void }) {
+function RichAnnouncementContent({ content, onHashtagClick, preview = false, readLabel, collapseLabel }: { content: string; onHashtagClick: (hashtag: string) => void; preview?: boolean; readLabel?: string; collapseLabel?: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const excerpt = useMemo(() => preview ? richContentExcerpt(content, 1000) : null, [preview, content]);
+  const rendered = useMemo(() => !excerpt || expanded ? enhanceRichContentHtml(content) : "", [content, excerpt, expanded]);
   function handleClick(event: React.MouseEvent<HTMLDivElement>) {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-dtsc-hashtag]");
     if (!target) return;
@@ -1301,7 +1305,9 @@ function RichAnnouncementContent({ content, onHashtagClick }: { content: string;
     <div
       className="dtsc-publication-content dtsc-feed-content mt-3 whitespace-pre-wrap leading-7 text-dtsc-muted"
       onClick={handleClick}
-      dangerouslySetInnerHTML={{ __html: enhanceRichContentHtml(content) }}
-    />
+    >
+      {excerpt && !expanded ? <p className="whitespace-pre-wrap break-words">{excerpt}</p> : <div dangerouslySetInnerHTML={{ __html: rendered }} />}
+      {excerpt && <Button type="button" variant="ghost" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="mt-2 text-dtsc-blue">{expanded ? collapseLabel : readLabel}</Button>}
+    </div>
   );
 }

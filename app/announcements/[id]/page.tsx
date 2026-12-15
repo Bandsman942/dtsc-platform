@@ -9,6 +9,7 @@ import { allowedAnnouncementScopes, announcementVisibilityWhere } from "@/lib/an
 import { getSession, requireUser } from "@/lib/auth";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { announcementReactionCounts } from "@/lib/announcement-engagement";
 import { getAppSettings } from "@/lib/settings";
 
 type PageProps = {
@@ -53,11 +54,9 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
           take: 50,
           include: commentInclude,
         },
-        _count: { select: { comments: true, readers: true } },
+        _count: { select: { comments: true, readers: true, reports: { where: { status: "OPEN" } } } },
         bookmarks: { where: { userId: user.id }, select: { userId: true } },
-        reactions: { select: { value: true, userId: true } },
-        shares: { select: { id: true } },
-        reports: { select: { id: true, status: true } },
+        reactions: { where: { userId: user.id }, select: { value: true } },
       },
     }),
     prisma.user.findMany({
@@ -77,6 +76,7 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
   ]);
 
   if (!announcement) notFound();
+  const reactionCounts = await announcementReactionCounts([announcement.id]);
   announcement.comments.reverse();
 
   if (commentId && !announcement.comments.some((comment) => comment.id === commentId)) {
@@ -97,8 +97,8 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
     ...announcement,
     bookmarks: undefined,
     saved: announcement.bookmarks.length > 0,
-    myReaction: announcement.reactions.find((reaction) => reaction.userId === user.id)?.value ?? 0,
-    reactions: announcement.reactions.map(({ value }) => ({ value })),
+    myReaction: announcement.reactions[0]?.value ?? 0,
+    reactionCounts: reactionCounts.get(announcement.id) ?? { likes: 0, dislikes: 0 },
     capabilities: {
       edit: contextualModerator || (author && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000),
       moderate: contextualModerator || author,

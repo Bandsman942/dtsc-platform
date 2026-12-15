@@ -193,6 +193,12 @@
     "privacyDescription": "The calendar uses the company's active members. Private events, participants and availabilities never leave the enterprise context."
   },
   "announcements": {
+    "metricsReactions": "Reactions",
+    "metricsShares": "Shares",
+    "openReports": "Open reports",
+    "metricsEngagement": "Recorded interactions",
+    "expandArticle": "Read more",
+    "collapseArticle": "Show less",
     "revisionHistory": "Revision history",
     "noRevisions": "No prior version recorded since the redesign.",
     "reviewReports": "Review reports",

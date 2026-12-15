@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sanitizeRichHtml, hasMeaningfulRichContent, legacyAnnouncementImagePath, legacyAnnouncementImagePaths, introducesLegacyAnnouncementImage } from "../lib/rich-content.ts";
+import { richContentExcerpt, sanitizeRichHtml, hasMeaningfulRichContent, legacyAnnouncementImagePath, legacyAnnouncementImagePaths, introducesLegacyAnnouncementImage } from "../lib/rich-content.ts";
 
 test("keeps editorial formatting", () => {
   assert.equal(sanitizeRichHtml("<h2>Titre</h2><p><strong>Texte</strong> <em>utile</em>.</p>"), "<h2>Titre</h2><p><strong>Texte</strong> <em>utile</em>.</p>");
@@ -57,4 +57,14 @@ test("legacy image detection preserves previous references but rejects new legac
   assert.deepEqual(legacyAnnouncementImagePaths('<a href="' + src + '">Reference</a>'), []);
   assert.equal(introducesLegacyAnnouncementImage(img), true);
   assert.equal(introducesLegacyAnnouncementImage(img + "<p>edited</p>", img), false);
+});
+
+test("long announcement excerpts preserve visual posts and discard hostile markup", () => {
+  const body = "Texte clinique ".repeat(100);
+  const excerpt = richContentExcerpt("<p>" + body + "</p><script>hidden</script>", 100);
+  assert.ok(excerpt.endsWith("…"));
+  assert.ok(excerpt.length <= 101);
+  assert.ok(!excerpt.includes("<") && !excerpt.includes("hidden"));
+  assert.equal(richContentExcerpt("<p>" + body + "</p><img src='/img.webp'>", 100), null);
+  assert.equal(richContentExcerpt("<p>Court</p>", 100), null);
 });
