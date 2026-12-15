@@ -26,7 +26,7 @@ export async function reserveNativeMeetingRoomInTransaction(tx: Prisma.Transacti
     });
     if (!meeting?.collaborationGroupId) throw denied();
     const callType = nativeMeetingCallType(meeting.conferenceMode);
-    if (!callType) throw new EnterpriseCoreV2Error("Cette réunion ne prévoit pas d’appel natif.", 409, "MEETING_NATIVE_MODE_REQUIRED");
+    if (!callType) throw new EnterpriseCoreV2Error("Cette réunion ne prévoit pas d’appel DTSC.", 409, "MEETING_NATIVE_MODE_REQUIRED");
     const host = meeting.organizerUserId === session.userId;
     const delegated = meeting.participants.some(p => p.role === "COORGANIZER" && p.responseStatus === "ACCEPTED");
     if (!host && (!meeting.participants.length || meeting.participants[0].responseStatus === "DECLINED")) throw denied();

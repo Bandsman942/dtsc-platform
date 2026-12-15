@@ -126,7 +126,7 @@ function validationChecks() {
 function meetingChecks() {
   // #1280: visible meeting guidance must be plain-language in both locales.
   requireText("lib/enterprise/core-v2/meeting-media-grants.ts", ["return meetingMediaAcceptanceEnabled(organizationId) && cloudConfigured()"]);
-  requireText("app/api/enterprise/[organizationId]/meetings/route.ts", ["conferenceAvailability", "feature.allowed && meetingMediaAvailable(organizationId)", "private, no-store"]);
+  requireText("app/api/enterprise/[organizationId]/meetings/route.ts", ["conferenceAvailability", "collaboration && calls && meetingMediaAvailable(organizationId)", 'resolveFeatureAccessFromEntitlements(entitlements, "collaboration-calls")', "private, no-store"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["nativeBlocked", "preservingNative", "conferenceChoices", "conferenceAvailability=1"]);
   const guidanceKeys = ["meetings.conference.available", "meetings.conference.checking", "meetings.recurrence.none", "meetings.conference.pending", "meetings.lobby.mediaPending", "meetings.media.acceptance", "meetings.lobby.status.ADMITTED", "meetings.reminder.help", "meetings.recurrence.help", "meetings.form.only.active.organization.members.are.accepted.by.the"];
   for (const locale of ["fr", "en"]) {

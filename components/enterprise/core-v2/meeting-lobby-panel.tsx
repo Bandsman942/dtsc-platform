@@ -19,8 +19,12 @@ export function MeetingLobbyPanel({ organizationId, meetingId, conferenceMode, m
     setBusy(true); setMessage("");
     try {
       const response = await fetch(`/api/enterprise/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(meetingId)}/actions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "LOBBY", command: value }), cache: "no-store" });
-      const body = await response.json().catch(() => null) as { lobby?: Lobby; message?: string } | null;
-      if (!response.ok || !body?.lobby) { setLobby(null); setMessage(body?.message || t("error")); return; }
+      const body = await response.json().catch(() => null) as { lobby?: Lobby; error?: string } | null;
+      if (!response.ok || !body?.lobby) {
+        setLobby(null);
+        const key = body?.error === "MEETING_NOT_OPEN" ? "meetings.lobby.notOpen" : body?.error === "MEETING_HOST_REQUIRED" ? "meetings.lobby.hostRequired" : body?.error === "MEETING_ROOM_CLOSED" ? "meetings.lobby.status.CLOSED" : body?.error === "MEETING_LOBBY_REQUEST_CHANGED" ? "meetings.lobby.requestChanged" : "meetings.lobby.error";
+        setMessage(enterpriseCoreT(locale,key)); return;
+      }
       setLobby(body.lobby);
     } catch { setMessage(t("error")); }
     finally { setBusy(false); }

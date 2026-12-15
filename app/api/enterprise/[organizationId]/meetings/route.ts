@@ -15,7 +15,7 @@ import { checkVisibleCalendarConflicts } from "@/lib/enterprise/core-v2/meeting-
 import { checkMeetingSeriesPlanning, meetingPlanningSchema } from "@/lib/enterprise/core-v2/meeting-planning";
 import { withPublishedMeetingMinutes } from "@/lib/enterprise/core-v2/meeting-publication";
 import { assertGroupMemberForSession } from "@/lib/collaboration";
-import { canUseFeature } from "@/lib/billing/entitlements";
+import { canUseFeature, getOrganizationEntitlements, resolveFeatureAccessFromEntitlements } from "@/lib/billing/entitlements";
 import { eligibleMeetingGroupWhere } from "@/lib/enterprise/core-v2/meeting-group";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -35,8 +35,10 @@ export async function GET(req: Request, { params }: Params) {
     const headers = {"Cache-Control":"private, no-store"};
     const limited = await rateLimit(getRateLimitKey(req, `meeting-conference-availability:${session.userId}`), 60, 60 * 1000);
     if (!limited.ok) return NextResponse.json({error:"RATE_LIMITED"}, {status:429,headers});
-    const feature = await canUseFeature(organizationId, "collaborators");
-    return NextResponse.json({available: feature.allowed && meetingMediaAvailable(organizationId)}, {headers});
+    const entitlements = await getOrganizationEntitlements(organizationId);
+    const collaboration = resolveFeatureAccessFromEntitlements(entitlements, "collaborators").allowed;
+    const calls = resolveFeatureAccessFromEntitlements(entitlements, "collaboration-calls").allowed;
+    return NextResponse.json({available: collaboration && calls && meetingMediaAvailable(organizationId)}, {headers});
   }
   if(url.searchParams.get("draft")==="1"){
     const headers={"Cache-Control":"private, no-store"};

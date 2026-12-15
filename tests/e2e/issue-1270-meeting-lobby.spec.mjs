@@ -54,6 +54,14 @@ test("ERP #1270 shared lobby and canonical meeting admission", async ({ browser 
     const denied = await outside.request.post(action,{ headers, data:{action:"LOBBY",command:{action:"OPEN_OR_REQUEST"}} });
     expect(denied.status()).toBe(403);
     const page = await owner.newPage();
+    await page.goto(base + "/enterprise-modules/MEETINGS");
+    await page.getByRole("button",{name:/^(Nouvelle réunion|New meeting)$/i}).click();
+    const form = page.getByRole("dialog");
+    const conference = form.locator('select[name="conferenceMode"]');
+    await expect(form).toContainText(/appels DTSC programmés ne sont pas encore disponibles|Scheduled DTSC calls are not yet available/i);
+    await expect(conference).toHaveValue("EXTERNAL");
+    await expect(conference.locator('option[value="DTSC_AUDIO"],option[value="DTSC_VIDEO"]')).toHaveCount(0);
+    await expect(form).not.toContainText(/LiveKit|version candidate|candidate version/);
     await page.goto(base + "/enterprise-modules/MEETINGS?meeting=" + encodeURIComponent(meetingId));
     const lobby = page.locator("[data-meeting-lobby]");
     await expect(lobby).toBeVisible();
@@ -63,6 +71,7 @@ test("ERP #1270 shared lobby and canonical meeting admission", async ({ browser 
     await expect(lobby).not.toContainText(/LiveKit|version candidate|candidate version/);
     const room = await db.collaborationGroupCall.findUniqueOrThrow({ where:{enterpriseMeetingId:meetingId} });
     expect(await db.collaborationGroupCallParticipant.count({where:{callId:room.id}})).toBe(0);
+    expect((await outside.request.post(action,{headers,data:{action:"MEDIA_JOIN"}})).status()).toBe(403);
     const mediaDisabled=await owner.request.post(action,{headers,data:{action:"MEDIA_JOIN"}});
     expect(mediaDisabled.status()).toBe(503);expect((await mediaDisabled.json()).error).toBe("MEETING_MEDIA_DISABLED");
     expect(mediaDisabled.headers()["cache-control"]).toContain("no-store");
