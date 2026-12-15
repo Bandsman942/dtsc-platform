@@ -141,7 +141,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
   const nextActivity = activities.length > pageSize && lastActivity ? "/profile?" + new URLSearchParams({ ...activityParams, before: [lastActivity.createdAt,lastActivity.type,lastActivity.id].join("~") }).toString() : null;
   const contacts = contactPage.contacts;
   const presence = tab === "contacts" ? await getCollaborationPresenceMap(contacts.map(c => c.id)) : new Map<string, Date>();
-  const contactDtos = contacts.map(c => ({ id: c.id, name: c.name, email: c.email, avatarUrl: c.avatarUrl, jobTitle: c.jobTitle, lastSeenAt: (presence.get(c.id) || c.lastSeenAt)?.toISOString() || null, contactSince: c.contactSince?.toISOString() || null }));
+  const contactDtos = contacts.map(c => ({ id: c.id, name: c.name, email: c.email, avatarUrl: c.avatarUrl, jobTitle: c.jobTitle, sharedProfileAvailable: c.sharedProfileAvailable, lastSeenAt: (presence.get(c.id) || c.lastSeenAt)?.toISOString() || null, contactSince: c.contactSince?.toISOString() || null }));
   const pageHref = (next: number) => "/profile?" + new URLSearchParams({ tab, page: String(next), ...(query && tab === "contacts" ? { q: query } : {}) }).toString();
   const hasNext = tab === "contacts" ? offset + pageSize < contactPage.filteredCount : tab === "posts" ? offset + pageSize < postCount : tab === "career" ? memberships.length > pageSize : false;
   const info = [

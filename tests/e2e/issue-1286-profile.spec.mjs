@@ -13,7 +13,13 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
   const peer = await browser.newContext();
   const outsider = await browser.newContext();
   const ids = [];
-  let requestId, blockId, ownerId, original;
+  let requestId, blockId, ownerId, original, secondOrg;
+  const postIds = [];
+  const switchContext = async (ctx, organizationId) => {
+    const response = await ctx.request.post(base + "/api/account/context", {headers,data:{organizationId}});
+    expect(response.status()).toBe(200);
+    expect((await response.json()).context.activeOrganizationId || null).toBe(organizationId);
+  };
   const login = async (ctx,email,password,organizationId="") => {
     if(!email?.endsWith("@example.test") || !password) throw Error("Synthetic credentials required");
     const r=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email,password,organizationId,next:"/profile"}});
@@ -26,10 +32,34 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     const synthetic = randomUUID().slice(0,8);
     const b=await db.user.create({data:{email:"profile-peer-"+synthetic+"@example.test",name:"QA Profile peer",passwordHash:fixture.passwordHash,role:"CLIENT",status:"ACTIVE"}});ids.push(b.id);
     const c=await db.user.create({data:{email:"profile-outsider-"+synthetic+"@example.test",name:"QA Profile outsider",passwordHash:fixture.passwordHash,role:"CLIENT",status:"ACTIVE"}});ids.push(c.id);
+    secondOrg = "qa-profile-org-" + synthetic;
+    await db.organization.create({data:{id:secondOrg,name:"QA second workspace "+synthetic,slug:secondOrg,status:"ACTIVE",organizationType:"CLIENT",createdByDtscUserId:fixture.id}});
+    const plan = await db.organizationSubscription.findFirstOrThrow({where:{organizationId:org,status:"ACTIVE"},select:{planId:true}});
+    await db.organizationSubscription.create({data:{organizationId:secondOrg,planId:plan.planId,status:"ACTIVE",startedAt:new Date(),expiresAt:new Date(Date.now()+86400000)}});
+    await db.organizationMember.create({data:{organizationId:secondOrg,userId:fixture.id,role:"OWNER",status:"ACTIVE",joinedAt:new Date()}});
+    await db.organizationMember.create({data:{organizationId:secondOrg,userId:c.id,role:"MEMBER",status:"ACTIVE",joinedAt:new Date()}});
+    const labels = {a:"QA scope A "+synthetic,b:"QA scope B "+synthetic,personal:"QA personal "+synthetic,private:"QA owner only "+synthetic,draft:"QA unpublished "+synthetic};
+    for (const [key,organizationId,scope,status] of [["a",org,"ORGANIZATION_ONLY","PUBLISHED"],["b",secondOrg,"ORGANIZATION_ONLY","PUBLISHED"],["personal",null,"COMMUNITY","PUBLISHED"],["private",null,"GLOBAL_PRIVATE","PUBLISHED"],["draft",org,"ORGANIZATION_ONLY","DRAFT"]]) {
+      const post=await db.announcement.create({data:{authorId:fixture.id,organizationId,scope,title:labels[key],content:"<p>QA synthetic profile content</p>",status,moderationStatus:status==="DRAFT"?"DRAFT":"PUBLISHED",publishedAt:status==="PUBLISHED"?new Date():null}});
+      postIds.push(post.id);
+    }
     await login(owner,fixture.email,process.env.E2E_ADMIN_PASSWORD,org);
     await login(peer,b.email,process.env.E2E_ADMIN_PASSWORD);
     await login(outsider,c.email,process.env.E2E_ADMIN_PASSWORD);
     const page=await owner.newPage();
+    await page.goto(base+"/profile?tab=posts");
+    const assertPosts = async (visible, hidden) => {
+      for (const title of visible) await expect(page.getByText(title,{exact:true})).toBeVisible();
+      for (const title of hidden) await expect(page.getByText(title,{exact:true})).toHaveCount(0);
+    };
+    await assertPosts([labels.a],[labels.b,labels.personal,labels.private,labels.draft]);
+    await switchContext(owner,secondOrg);
+    await page.goto(base+"/profile?tab=posts");
+    await assertPosts([labels.b],[labels.a,labels.personal,labels.private,labels.draft]);
+    await switchContext(owner,null);
+    await page.goto(base+"/profile?tab=posts");
+    await assertPosts([labels.personal,labels.private],[labels.a,labels.b,labels.draft]);
+    await switchContext(owner,org);
     await page.goto(base+"/profile");
     await expect(page.locator("[data-profile-identity]")).toBeVisible();
     for(const width of [320,360,375,390,414,768,1024,1440]){
@@ -38,6 +68,18 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     }
     await page.setViewportSize({width:390,height:844});
     await page.screenshot({path:testInfo.outputPath("profile-mobile.png")});
+    for (const scheme of ["light","dark"]) {
+      await page.evaluate(value => localStorage.setItem("theme",value),scheme);
+      await page.reload();
+      await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+scheme+"\\b"));
+      await expect(page.locator("[data-profile-identity]")).toBeVisible();
+      await page.screenshot({path:testInfo.outputPath("profile-"+scheme+"-390.png")});
+    }
+    await page.setViewportSize({width:1440,height:1000});
+    await page.screenshot({path:testInfo.outputPath("profile-desktop-dark.png")});
+    await page.setViewportSize({width:720,height:500});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    await page.setViewportSize({width:390,height:844});
     await page.getByRole("button",{name:/Modifier le profil|Edit profile/}).first().click();
     const editor=page.getByRole("dialog",{name:/Modifier le profil|Edit profile/});
     await expect(editor).toBeVisible();
@@ -70,6 +112,21 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await expect(shared.getByText(patch.bio,{exact:true})).toBeVisible();
     await expect(shared.getByText(patch.phone,{exact:true})).toHaveCount(0);
     expect((await outsider.request.get(target)).status()).toBe(404);
+    await switchContext(outsider,secondOrg);
+    const sameCompany=await outsider.newPage();
+    await sameCompany.goto(target);
+    await expect(sameCompany.getByText(patch.bio,{exact:true})).toBeVisible();
+    await expect(sameCompany.getByText(patch.phone,{exact:true})).toHaveCount(0);
+    await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileSharedFields:["name","bio","posts"]}}).then(r=>expect(r.status()).toBe(200));
+    await sameCompany.reload();
+    await expect(sameCompany.getByText(labels.b,{exact:true})).toBeVisible();
+    for(const label of [labels.a,labels.personal,labels.private,labels.draft]) await expect(sameCompany.getByText(label,{exact:true})).toHaveCount(0);
+    await shared.reload();
+    await expect(shared.getByText(labels.personal,{exact:true})).toBeVisible();
+    for(const label of [labels.a,labels.b,labels.private,labels.draft]) await expect(shared.getByText(label,{exact:true})).toHaveCount(0);
+    await db.organizationMember.update({where:{organizationId_userId:{organizationId:secondOrg,userId:c.id}},data:{status:"REMOVED",removedAt:new Date()}});
+    await sameCompany.goto(target);
+    await expect(sameCompany.locator("[data-profile-shared]")).toHaveCount(0);
     const block=await db.collaborationUserBlock.create({data:{blockerId:fixture.id,blockedId:b.id}});blockId=block.id;
     expect((await peer.request.get(target)).status()).toBe(404);
     await db.collaborationUserBlock.delete({where:{id:blockId}});blockId=undefined;
@@ -86,6 +143,8 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     if(blockId) await db.collaborationUserBlock.deleteMany({where:{id:blockId}});
     if(requestId) await db.collaborationContactRequest.deleteMany({where:{id:requestId}});
     if(ownerId && original) await db.user.update({where:{id:ownerId},data:original});
+    if(postIds.length) await db.announcement.deleteMany({where:{id:{in:postIds}}});
+    if(secondOrg) await db.organization.deleteMany({where:{id:secondOrg}});
     await db.user.deleteMany({where:{id:{in:ids}}});
     await db.$disconnect();
   }

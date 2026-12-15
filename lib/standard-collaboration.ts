@@ -183,7 +183,7 @@ export async function getProfileContactPage(session: SessionPayload, options: { 
   };
   const query = options.query.trim().slice(0,120);
   const where: Prisma.UserWhereInput = query ? { AND: [base, { OR: [{ name: { contains: query, mode: "insensitive" } }, { jobTitle: { contains: query, mode: "insensitive" } }] }] } : base;
-  const select = { id: true, name: true, email: true, avatarUrl: true, jobTitle: true, lastSeenAt: true } as const;
+  const select = { id: true, name: true, email: true, avatarUrl: true, jobTitle: true, lastSeenAt: true, profileSharedFields: true } as const;
   const [total, filteredCount, rows, selected] = await Promise.all([
     prisma.user.count({ where: base }),
     query ? prisma.user.count({ where }) : Promise.resolve(null),
@@ -202,7 +202,7 @@ export async function getProfileContactPage(session: SessionPayload, options: { 
     const id = request.requesterId === session.userId ? request.targetUserId : request.requesterId;
     if (!dates.has(id)) dates.set(id, request.respondedAt || request.updatedAt);
   }
-  return { total, filteredCount: filteredCount ?? total, contacts: contacts.map(c => ({ ...c, contactSince: dates.get(c.id) || null })) };
+  return { total, filteredCount: filteredCount ?? total, contacts: contacts.map(({profileSharedFields,...c}) => ({ ...c, sharedProfileAvailable: profileSharedFields.includes("name"), contactSince: dates.get(c.id) || null })) };
 }
 
 export async function getAuthorizedCollaborators(session: SessionPayload, options: { query?: string; limit?: number } = {}) {

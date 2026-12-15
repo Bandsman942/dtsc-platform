@@ -1,5 +1,6 @@
 ## 2026-12-15 — v1.33.0 candidat — Profil 2.0 (#1286)
 
+- Profil : recette de cloisonnement entre deux entreprises et compte personnel, partage révocable, états clair/sombre et disponibilité explicite du profil partagé. Non certifié.
 - Profil : correctif du contrat QA historique du recadrage, revalidation du tenant avant partage et réessai couverture. Non certifié.
 - Profil : recadrage interactif des images, limites de saisie et erreurs FR/EN, tests navigateur du cadrage et validation média. Non certifié.
 - Profil : consolidation des trois routes candidates sans modification du budget ; couverture et avatar partagé gardent leurs contrôles dédiés. Non certifié.

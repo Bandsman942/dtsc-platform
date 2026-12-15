@@ -20,6 +20,7 @@ type ProfileContact = {
   role?: string | null;
   lastSeenAt?: string | null;
   contactSince?: string | null;
+  sharedProfileAvailable?: boolean;
 };
 
 function isOnline(lastSeenAt?: string | null) {
@@ -155,7 +156,7 @@ export function ProfileContacts({ contacts, locale, timezone = "UTC", initialSel
               </Button>
             </div>
 
-            <Button asChild variant="outline"><Link href={"/profile?profileId=" + encodeURIComponent(selected.id)}>{english ? "View shared profile" : "Voir le profil partagé"}</Link></Button>
+            {selected.sharedProfileAvailable ? <Button asChild variant="outline"><Link href={"/profile?profileId=" + encodeURIComponent(selected.id)}>{english ? "View shared profile" : "Voir le profil partagé"}</Link></Button> : <p className="text-sm text-dtsc-muted">{english ? "This contact has not enabled a shared profile." : "Ce contact n’a pas activé son profil partagé."}</p>}
             <section className="min-w-0 divide-y divide-dtsc-border rounded-2xl border border-dtsc-border bg-dtsc-surface">
               <div className="grid min-w-0 gap-1 px-4 py-3">
                 <span className="text-xs font-black uppercase tracking-[0.08em] text-dtsc-muted">{english ? "Email" : "Adresse e-mail"}</span>
