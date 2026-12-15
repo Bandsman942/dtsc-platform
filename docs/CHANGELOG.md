@@ -1,3 +1,10 @@
+## 2026-12-15 — complément NGO/ASBL #1277 / #1279 — candidat v1.32.0
+
+- Règlements fractionnés sur dettes documentées, contrôle de capacité et validation indépendante ; pas de posting intermodule automatique.
+- Conservation des décisions de revue SYCEBNL, export comparatif de travail, contrôle de complétude N/N-1 et couverture financière vérifiée des conventions.
+- Protection de la réutilisation des clés d'inscription bénéficiaire, contrôle de cohérence des preuves de cotisation et des votes, audit des téléchargements de rapports.
+- Correctif du calcul de dates civiles pour préserver les contrôles historiques. Recette complète requise.
+
 ## 2026-12-15 — NGO/ASBL #1277 / #1279 — v1.32.0 candidat
 
 - Échéancier de cotisations mensuelles par lot atomique, vérification de la preuve de distribution canonique et contrôle de complétude des objectifs MEAL.

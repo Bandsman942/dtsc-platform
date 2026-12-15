@@ -282,7 +282,7 @@ assert.equal(buildAssociationNotesReview([],noteTwo).documentedCount,0);
 console.log("SYCEBNL notes preparation checklist: OK");
 
 // Comparative continuity uses exact source balances, not current opening as a proxy for N-1.
-const {compareSycebnlPeriods}=load("@/lib/enterprise/accounting/sycebnl-association-dossier");
+const {compareSycebnlPeriods,compareSycebnlStatementRows}=load("@/lib/enterprise/accounting/sycebnl-association-dossier");
 const prev=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a","USD","0.000000","10.000000","0.000000","10.000000")],choices:[choice("a","USD","5211")]});
 const curr=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a","USD","10.000000","0.000000","1.000000","9.000000")],choices:[choice("a","USD","5211")]});
 assert.equal(compareSycebnlPeriods(curr,prev).continuityIssues,0);
@@ -290,6 +290,9 @@ assert.equal(compareSycebnlPeriods(curr,prev).mappingChanges,0);
 const remapped=buildSycebnlReclassificationPreview({...input,rows:[ledgerRow("a","USD","11.000000","0.000000","1.000000","10.000000")],choices:[choice("a","USD","571")]});
 assert.equal(compareSycebnlPeriods(remapped,prev).continuityIssues,1);
 assert.equal(compareSycebnlPeriods(remapped,prev).mappingChanges,1);
+const currentRow={code:"AA",fr:"Courant",en:"Current",amount:"0.000000"},priorRow={code:"ZZ",fr:"Antérieur",en:"Prior",amount:"3.000001"};
+assert.deepEqual(compareSycebnlStatementRows([currentRow],[priorRow],row=>row.amount),[{code:"AA",fr:"Courant",en:"Current",current:"0.000000",previous:null},{code:"ZZ",fr:"Antérieur",en:"Prior",current:null,previous:"3.000001"}]);
+assert.throws(()=>compareSycebnlStatementRows([currentRow,currentRow],[],row=>row.amount),error=>error?.code==="SYCEBNL_MIGRATION_REVIEW_INCOMPLETE");
 const {sycebnlAssociationDossierCsv}=load("@/lib/enterprise/accounting/sycebnl-association-dossier-csv");
 const workingCsv=sycebnlAssociationDossierCsv({reference:"TEST",dossierFingerprint:"fixture",current:{dateFrom:"2026-01-01",dateTo:"2026-12-31",checks:{independentReview:false}},previous:null,comparison:null,preparationComplete:false,publicationBlockers:["TEST_BLOCKED"],statements:[{currency:"CDF",balance:[{code:"AB",fr:"=FORMULA",en:"=FORMULA",current:"-15.000001",previous:null}],result:[],cash:[]}]},"en");
 assert.ok(workingCsv.includes('"AB";"\'=FORMULA";"-15.000001";""'));

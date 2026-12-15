@@ -837,6 +837,7 @@ try {
    assert.notEqual(second.fingerprint,first.fingerprint);
    assert.equal((await download()).csv,initial.csv);
    assert.ok((await downloadNgoReport(t,a,user.id,scope,second.id,"en")).csv.includes('"Total";"0";"0";"2"'));
+   assert.equal(await t.auditLog.count({where:{organizationId:a,entityId:second.id,userId:user.id,action:"ENTERPRISE_NGO_REPORT_DOWNLOADED"}}),1);
    const history=await listNgoReports(t,a,user.id,scope,1);assert.equal(history.pagination.total,2);assert.ok(!("csvFr" in history.items[0]));
    const programScope={scopeKind:"PROGRAM",scopeId:program.id};
    const programReport=await capture({...input,idempotencyKey:randomUUID()},a,programScope);
@@ -1592,6 +1593,9 @@ try {
     assert.equal((await proof()).qualifiedLines,1);assert.equal((await proof()).qualifiedNet,null);
     const debitMatch=await match(debit,outbound,"10");
     const complete=await proof();assert.equal(complete.complete,true);assert.equal(complete.qualifiedNet,"50.000000");
+    const {verifiedFundingCoverage}=load("@/lib/enterprise/ngo/bank-credit-links");
+    assert.equal(verifiedFundingCoverage(new Prisma.Decimal(100),new Prisma.Decimal(60),true,{...complete,qualifiedNet:"99.000000"}).status,"REVIEW_REQUIRED");
+    assert.equal(verifiedFundingCoverage(new Prisma.Decimal(100),new Prisma.Decimal(60),true,{...complete,qualifiedLines:0}).netVerified,null);
     const coverage=(await fundingAgreementSummary(t,a,user.id,ca.id)).verifiedCoverage;
     assert.equal(coverage.status,"COMPARABLE");assert.equal(coverage.netVerified,"50.000000");
     assert.equal(coverage.scope,"WHOLE_AGREEMENT_NO_TRANCHE_ALLOCATION");

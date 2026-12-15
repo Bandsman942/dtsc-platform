@@ -40,7 +40,7 @@ export async function bankCreditTotals(tx:Prisma.TransactionClient,organizationI
 // Read-only consolidated position; independent dimensions, never add planned amounts to bank credits.
 export function verifiedFundingCoverage(envelope:Prisma.Decimal|null,scheduled:Prisma.Decimal,comparable:boolean,proof:Awaited<ReturnType<typeof qualifyNgoBankReconciliation>>){
  const credits=new Prisma.Decimal(proof.qualifiedCredits),returns=new Prisma.Decimal(proof.qualifiedReturns);
- const valid=comparable&&proof.complete&&proof.qualifiedNet!==null&&!!envelope&&envelope.gt(0)&&scheduled.gte(0)&&scheduled.lte(envelope)&&credits.gte(0)&&credits.lte(envelope)&&returns.gte(0)&&returns.lte(credits);
+ const valid=comparable&&proof.complete&&proof.qualifiedNet!==null&&!!envelope&&envelope.gt(0)&&scheduled.gte(0)&&scheduled.lte(envelope)&&credits.gte(0)&&credits.lte(envelope)&&returns.gte(0)&&returns.lte(credits)&&proof.linkedLines>0&&proof.qualifiedLines===proof.linkedLines&&proof.unqualifiedLines===0&&credits.minus(returns).eq(proof.qualifiedNet);
  const net=valid?credits.minus(returns):null;
  return {status:valid?"COMPARABLE" as const:"REVIEW_REQUIRED" as const,
   netVerified:net?.toFixed(6)??null,contractNotCovered:net&&envelope?envelope.minus(net).toFixed(6):null,
@@ -66,7 +66,7 @@ export async function fundingAgreementSummary(tx:Prisma.TransactionClient,organi
  // Detailed analytical metrics follow the finance manager boundary; existing
  // summary dimensions remain accessible with their existing read rights.
  const expenseMetrics=budgets.canManage?await expenseAttributionMetrics(tx,organizationId,contractId,contract.currency,budgetAllocated):null;
- return {expenseMetrics,reconciliationProof,verifiedCoverage:verifiedFundingCoverage(envelope,scheduled,bank.comparable,reconciliationProof),currency:contract.currency,restrictionType:contract.ngoRestrictionType,contractualAmount:envelope?.toFixed(2)??null,
+ return {expenseMetrics,reconciliationProof,verifiedCoverage:verifiedFundingCoverage(envelope,scheduled,bank.comparable&&bank.linked.eq(bank.matched)&&bank.matched.eq(reconciliationProof.qualifiedCredits),reconciliationProof),currency:contract.currency,restrictionType:contract.ngoRestrictionType,contractualAmount:envelope?.toFixed(2)??null,
   scheduledAmount:scheduled.toFixed(2),unscheduledAmount:envelope?.minus(scheduled).toFixed(2)??null,
   projectAllocatedAmount:allocated.toFixed(2),projectUnallocatedAmount:envelope?.minus(allocated).toFixed(2)??null,
   budgetAllocatedAmount:budgetAllocated.toFixed(2),projectNotAssignedToLines:allocated.minus(budgetAllocated).toFixed(2),
