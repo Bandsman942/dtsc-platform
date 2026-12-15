@@ -58,3 +58,29 @@ Aucun merge avant E2E propriétaire. Aucun preview ou déploiement manuel de bra
 | OWNER_E2E | NOT_EXECUTED | requis, aucune validation reçue |
 
 Sandbox arrêté automatiquement après cinq minutes. Aucune modification de production ni déploiement Vercel. Tous les lots restent ouverts jusqu'à preuves finales.
+
+## Troisième tranche — publication, fil et sécurité (15 décembre 2026)
+
+- Création avec clé de réessai UUID liée à l'auteur, au scope et au contexte ; ID déterministe, contrôle du contenu au replay et réponse 409 en cas de conflit. La même clé est conservée dans la session de composition lors d'un réessai identique. Pas de promesse d'idempotence après effacement/rechargement de la page. Annonce, notifications inbox et Web Push outbox écrits dans la même transaction. Le plafond historique de 5 000 destinataires subsiste ; fan-out durable au-delà à réaliser (#1283).
+- Politique d'audience : le serveur refuse les scopes non proposés. Fil = statuts ACTIVE/PUBLISHED modérés, contexte de l'organisation exact. GLOBAL_PRIVATE historique restreint par prudence à l'auteur ; pas de nouvelle publication privée individuelle tant que les destinataires ne sont pas qualifiés. Vérifier l'impact sur données historiques avant livraison, sans migration automatique de visibilité. Les actions d'archivage/restauration ont des préconditions.
+- Recherche serveur sur titre, contenu et auteur autorisés, dix publications et une sentinelle, curseur vérifié dans le périmètre, ordre épinglé/date/id. Commentaires non préchargés dans le fil ; ouverture et pagination par date/id. Onglets Actualités, Mes publications, Brouillons, Archives, avec publication d'un brouillon via transition atomique. Sauvegarde automatique persistante, historique de versions, favoris et modération complète restant à livrer.
+- Profil Tiptap Article structuré intégré et chargé à la demande. Profil historique multimédia/tableaux conservé pour la parité ; le changement de profil est bloqué dès qu'un contenu existe. Ce n'est pas encore une migration totale de l'éditeur. Blocage de l'envoi pendant upload du compositeur.
+- Nouveaux fichiers : préfixe announcement-assets/ dans un bucket vérifié privé, validation des signatures, liaison AnnouncementMedia, lecture authentifiée selon la visibilité de l'annonce ou contexte auteur avant publication. Aucun accès anonyme à la nouvelle route. Les anciennes références publications/ restent inchangées et nécessitent inventaire/migration avec vérification des URLs publiques. Pas de changement du schéma Prisma dans cette tranche. Validation Supabase réelle, concurrence, copie/édition/archivage et lecture inter-tenant à tester. Suppression physique des médias orphelins non implémentée.
+- Les tests historiques de notifications et pagination ont été mis à jour pour couvrir le service partagé et le fil borné, sans neutralisation de gate.
+
+### Preuves de la troisième tranche
+
+| Contrôle | Statut | Preuve |
+|---|---|---|
+| Installation / Prisma | LOCAL_EXECUTED | sandbox Node 22, SHA e6804828, exit 0 des étapes |
+| Type-check | CI_PROVEN | SHA e6804828, run 49629576307 étape Type check success ; workflow ensuite annulé par nouveau commit |
+| Régression historique | LOCAL_EXECUTED | SHA 183d3e870d593ba951038416cb7bc22dfc6ff06e, pnpm qa:regression exit 0, 29.6 s |
+| QA Standard Modules 03, Annonces, Experience | LOCAL_EXECUTED | SHA 183d3e8, exit 0 |
+| Sécurité HTML | LOCAL_EXECUTED | SHA 183d3e8, node --experimental-strip-types --test tests/public-rich-content-safety.test.mjs : 8/8 |
+| ESLint ciblé | LOCAL_EXECUTED | SHA 183d3e8, exit 0 |
+| CI nouvelle tête, build et tests DB spécialisés Annonces | NOT_EXECUTED | run en cours au moment du relevé, aucune certification de résultat final |
+| Recette visuelle Impeccable, mesure de bundles, E2E propriétaire | NOT_EXECUTED | obligatoires avant livraison |
+
+### Restant à terminer pour le périmètre des onze lots
+
+Intégration complète Tiptap multimédia/tableaux, formats longs différenciés et autosave durable ; isolation et migration des anciens médias ; tests DB concurrents et sécurité ; interaction optimiste/rafraîchissement des commentaires modifiés, favoris, mentions et recherche des destinataires ; historique éditorial et modération ; planification seulement avec worker fiable ; statistiques de lectures uniques, engagement, dashboard ; budgets mesurés, vérifications FR/EN responsive clair/sombre et certification navigateur. Pas de merge ni de déploiement avant OWNER_E2E.
