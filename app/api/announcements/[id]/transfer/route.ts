@@ -6,7 +6,8 @@ import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { announcementNotificationTarget } from "@/lib/notification-targets";
-import { notifyUsers } from "@/lib/notifications";
+import { deterministicNotificationId } from "@/lib/notifications";
+import { buildWebPushDomainEventData } from "@/lib/push/queue";
 import { prisma } from "@/lib/prisma";
 import { announcementTransferSchema } from "@/lib/validators";
 
@@ -38,13 +39,13 @@ export async function POST(req: Request, { params }: Params) {
   const recipientIds = [...new Set(parsed.data.recipientIds)].filter((id) => id !== session.userId);
   const recipients = await prisma.user.findMany({
     where: { id: { in: recipientIds }, status: "ACTIVE", ...(announcement.organizationId ? { organizationMemberships: { some: { organizationId: announcement.organizationId, status: "ACTIVE", removedAt: null } } } : {}) },
-    select: { id: true },
+    select: { id: true, notifyBroadcastEnabled: true },
   });
   if (!recipients.length || recipients.length !== recipientIds.length) {
     return NextResponse.json({ error: "No recipient" }, { status: 400 });
   }
   const transferred = await prisma.$transaction(async (tx) => {
-    const created = await tx.announcementShare.createMany({
+    const created = await tx.announcementShare.createManyAndReturn({
       data: recipients.map((recipient) => ({
         announcementId: id,
         senderId: session.userId,
@@ -52,19 +53,30 @@ export async function POST(req: Request, { params }: Params) {
         message: parsed.data.message || null,
       })),
       skipDuplicates: true,
+      select: { id: true, recipientId: true },
     });
-    if (created.count) await tx.announcement.update({
+    if (!created.length) return 0;
+    await tx.announcement.update({
       where: { id },
-      data: { shareCount: { increment: created.count }, lastAction: "Annonce transférée" },
+      data: { shareCount: { increment: created.length }, lastAction: "Annonce transférée" },
     });
-    return created.count;
-  });
-  if (transferred > 0) await notifyUsers({
-    userIds: recipients.map((recipient) => recipient.id),
-    title: "Annonce DTSC transférée",
-    body: `${session.name} vous a transféré: ${announcement.title}`,
-    type: "ANNOUNCEMENT",
-    targetUrl: announcementNotificationTarget(announcement.id),
+    const enabled = new Set(recipients.filter((recipient) => recipient.notifyBroadcastEnabled).map((recipient) => recipient.id));
+    const notifications = created.filter((share) => enabled.has(share.recipientId)).map((share) => ({
+      id: deterministicNotificationId(`announcement:transfer:${share.id}`),
+      userId: share.recipientId,
+      organizationId: announcement.organizationId,
+      title: "Annonce DTSC transférée",
+      body: `${session.name} vous a transféré: ${announcement.title}`,
+      type: "ANNOUNCEMENT",
+      targetUrl: announcementNotificationTarget(announcement.id),
+    }));
+    if (notifications.length) {
+      await tx.notification.createMany({ data: notifications });
+      await tx.enterpriseDomainEvent.createMany({
+        data: notifications.map((notification) => buildWebPushDomainEventData({ notificationId: notification.id, organizationId: notification.organizationId })),
+      });
+    }
+    return created.length;
   });
   await writeAuditLog({ userId: session.userId, action: "announcement.transfer", entity: "Announcement", entityId: id, metadata: { recipients: transferred }, request: req });
   await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt });
