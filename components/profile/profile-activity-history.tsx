@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Bell, Bot, MessageSquare, Ticket } from "lucide-react";
 
 type ProfileActivityItem = {
@@ -5,6 +6,7 @@ type ProfileActivityItem = {
   type: "notification" | "conversation" | "ticket" | "group_message";
   title: string;
   detail: string;
+  href?: string;
   createdAt: string;
 };
 
@@ -41,7 +43,7 @@ export function ProfileActivityHistory({
                 <Icon className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-black text-dtsc-ink">{item.title}</p>
+                {item.href ? <Link href={item.href} className="block min-h-11 py-2 text-sm font-semibold text-dtsc-blue hover:underline focus-visible:ring-2 focus-visible:ring-cyan-400 [overflow-wrap:anywhere]">{item.title}</Link> : <p className="text-sm font-semibold text-dtsc-ink [overflow-wrap:anywhere]">{item.title}</p>}
                 <p className="line-clamp-2 text-xs leading-5 text-dtsc-muted">{item.detail}</p>
                 <p className="mt-1 text-[0.68rem] font-bold text-cyan-600">{new Date(item.createdAt).toLocaleString(en ? "en" : "fr", { timeZone: timezone })}</p>
               </div>

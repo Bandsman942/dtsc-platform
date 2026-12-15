@@ -21,7 +21,7 @@ import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
 import { getPendingEnterpriseInvitationCount } from "@/lib/enterprise-invitations";
-import { getPublicUrl } from "@/lib/domains";
+import { getPublicUrl, getSupportUrl } from "@/lib/domains";
 import { getProfileContactPage, getCollaborationPresenceMap } from "@/lib/standard-collaboration";
 import { announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
@@ -81,9 +81,9 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
   let timezone = user.timezone;
   try { new Intl.DateTimeFormat("en", { timeZone: timezone }); } catch { timezone = "UTC"; }
   const date = (value: Date) => new Intl.DateTimeFormat(en ? "en" : "fr", { dateStyle: "medium", timeZone: timezone }).format(value);
-  const privacy = await prisma.user.findUnique({ where: { id: user.id }, select: { profileSharedFields: true, profileCoverStoragePath: true } });
+  const privacy = await prisma.user.findUnique({ where: { id: user.id }, select: { profileSharedFields: true, profileCoverStoragePath: true, profileHandle: true } });
   const coverSrc = privacy?.profileCoverStoragePath ? "/api/users/" + encodeURIComponent(user.id) + "/avatar?kind=cover&v=" + encodeURIComponent(privacy.profileCoverStoragePath.split("/").pop() || "") : null;
-  const editorUser = { id: user.id, profileSharedFields: privacy?.profileSharedFields || [], name: user.name, email: user.email, companyName: user.companyName, phone: user.phone, jobTitle: user.jobTitle, bio: user.bio, location: user.location, website: user.website, avatarUrl: user.avatarUrl, publicProfileConsent: user.publicProfileConsent };
+  const editorUser = { id: user.id, profileHandle: privacy?.profileHandle ?? null, profileSharedFields: privacy?.profileSharedFields || [], name: user.name, email: user.email, companyName: user.companyName, phone: user.phone, jobTitle: user.jobTitle, bio: user.bio, location: user.location, website: user.website, avatarUrl: user.avatarUrl, publicProfileConsent: user.publicProfileConsent };
   const tabs = [
     ["overview", t("Aperçu", "Overview"), UserRound],
     ["posts", t("Publications", "Posts"), Newspaper],
@@ -129,13 +129,13 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
       includeActivity("notification") ? prisma.notification.findMany({ where: { AND: [notificationWhere, { createdAt: { gte: since } }, ...activityDateWhere("createdAt","notification")] }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, title: true, createdAt: true } }) : Promise.resolve([]),
       includeActivity("conversation") ? prisma.conversation.findMany({ where: { userId: user.id, organizationId, AND: activityDateWhere("updatedAt","conversation") }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, title: true, updatedAt: true } }) : Promise.resolve([]),
       includeActivity("ticket") ? prisma.supportTicket.findMany({ where: { userId: user.id, organizationId, AND: activityDateWhere("updatedAt","ticket") }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, subject: true, updatedAt: true } }) : Promise.resolve([]),
-      includeActivity("group_message") ? prisma.collaborationGroupMessage.findMany({ where: { authorId: user.id, deletedAt: null, group: { organizationId, status: "ACTIVE", members: { some: { userId: user.id, status: "ACTIVE", leftAt: null } } } , AND: activityDateWhere("createdAt","group_message") }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, createdAt: true } }) : Promise.resolve([]),
+      includeActivity("group_message") ? prisma.collaborationGroupMessage.findMany({ where: { authorId: user.id, deletedAt: null, group: { organizationId, status: "ACTIVE", members: { some: { userId: user.id, status: "ACTIVE", leftAt: null } } } , AND: activityDateWhere("createdAt","group_message") }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, groupId: true, createdAt: true } }) : Promise.resolve([]),
     ]);
     activities = [
       ...notifications.map(item => ({ id: item.id, type: "notification" as const, title: item.title, detail: t("Notification reçue", "Notification received"), createdAt: item.createdAt.toISOString() })),
-      ...conversations.map(item => ({ id: item.id, type: "conversation" as const, title: item.title, detail: t("Conversation privée", "Private conversation"), createdAt: item.updatedAt.toISOString() })),
-      ...tickets.map(item => ({ id: item.id, type: "ticket" as const, title: item.subject, detail: t("Ticket support", "Support ticket"), createdAt: item.updatedAt.toISOString() })),
-      ...messages.map(item => ({ id: item.id, type: "group_message" as const, title: t("Message de groupe", "Group message"), detail: t("Contribution personnelle", "Personal contribution"), createdAt: item.createdAt.toISOString() })),
+      ...conversations.map(item => ({ id: item.id, type: "conversation" as const, title: item.title, detail: t("Conversation privée", "Private conversation"), href: "/chat?conversationId=" + encodeURIComponent(item.id), createdAt: item.updatedAt.toISOString() })),
+      ...tickets.map(item => ({ id: item.id, type: "ticket" as const, title: item.subject, detail: t("Ticket support", "Support ticket"), href: getSupportUrl("/support?ticketId=" + encodeURIComponent(item.id)), createdAt: item.updatedAt.toISOString() })),
+      ...messages.map(item => ({ id: item.id, type: "group_message" as const, title: t("Message de groupe", "Group message"), detail: t("Contribution personnelle", "Personal contribution"), href: "/collaborators?groupId=" + encodeURIComponent(item.groupId) + "&messageId=" + encodeURIComponent(item.id), createdAt: item.createdAt.toISOString() })),
     ].sort((a,b) => b.createdAt.localeCompare(a.createdAt) || (a.type < b.type ? 1 : a.type > b.type ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
   }
   const lastActivity = activities[pageSize - 1];
@@ -173,6 +173,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
               <ProfileEditor user={editorUser} compact locale={user.locale} />
             </div>
             <h2 className="mt-2 break-words text-2xl font-semibold tracking-tight text-dtsc-ink">{user.name}</h2>
+            {privacy?.profileHandle && <p data-profile-handle className="text-sm text-dtsc-muted [overflow-wrap:anywhere]">@{privacy.profileHandle}</p>}
             {(officialTitle || user.jobTitle) && <p className="break-words text-sm font-medium text-dtsc-ink">{officialTitle || user.jobTitle}{!officialTitle && membership ? " · " + t("Fonction déclarée", "Self-declared title") : ""}</p>}
             <p className="mt-1 flex min-w-0 items-center gap-2 text-sm text-dtsc-muted"><Building2 className="size-4 shrink-0 text-dtsc-blue" aria-hidden="true" /><span className="break-words">{contextLabel}{roleLabel ? " · " + roleLabel : ""}</span></p>
             {user.bio && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-dtsc-ink [overflow-wrap:anywhere]">{user.bio}</p>}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { profileUpdateSchema } from "@/lib/validators";
@@ -32,19 +33,22 @@ export async function PATCH(req: Request) {
   }
   try {
     const result = await prisma.$transaction(async tx => {
-      const current = await tx.user.findFirst({ where: { id: session.userId, status: "ACTIVE" }, select: { avatarUrl: true, publicProfileConsent: true, profileSharedFields: true } });
+      const current = await tx.user.findFirst({ where: { id: session.userId, status: "ACTIVE" }, select: { avatarUrl: true, profileHandle: true, name: true, companyName: true, phone: true, jobTitle: true, bio: true, location: true, website: true, publicProfileConsent: true, profileSharedFields: true } });
       if (!current) return 401;
       // Photo ownership is exclusively managed by the upload endpoint. Accept an
       // unchanged legacy value from older clients, never a supplied foreign URL.
       if (input.avatarUrl !== undefined && (input.avatarUrl || null) !== current.avatarUrl) return 409;
       const changed = await tx.user.updateMany({
-        where: { id: session.userId, status: "ACTIVE", avatarUrl: current.avatarUrl, publicProfileConsent: current.publicProfileConsent, profileSharedFields: { equals: current.profileSharedFields } },
-        data: { name: input.name.trim(), companyName: input.companyName || null, phone: input.phone || null, jobTitle: input.jobTitle || null, bio: input.bio || null, location: input.location || null, website: input.website || null, publicProfileConsent: input.publicProfileConsent, ...(input.profileSharedFields !== undefined ? { profileSharedFields: [...new Set(input.profileSharedFields)] } : {}) },
+        where: { id: session.userId, status: "ACTIVE", avatarUrl: current.avatarUrl, profileHandle: current.profileHandle, name: current.name, companyName: current.companyName, phone: current.phone, jobTitle: current.jobTitle, bio: current.bio, location: current.location, website: current.website, publicProfileConsent: current.publicProfileConsent, profileSharedFields: { equals: current.profileSharedFields } },
+        data: { ...(input.profileHandle !== undefined ? { profileHandle: input.profileHandle || null } : {}), name: input.name.trim(), companyName: input.companyName || null, phone: input.phone || null, jobTitle: input.jobTitle || null, bio: input.bio || null, location: input.location || null, website: input.website || null, publicProfileConsent: input.publicProfileConsent, ...(input.profileSharedFields !== undefined ? { profileSharedFields: [...new Set(input.profileSharedFields)] } : {}) },
       });
       if (changed.count !== 1) return 409;
-      await tx.auditLog.create({ data: { userId: session.userId, action: "ACCOUNT_PROFILE_UPDATED", entity: "User", entityId: session.userId, metadata: { publicConsentChanged: current.publicProfileConsent !== input.publicProfileConsent, sharingUpdated: input.profileSharedFields !== undefined }, requestId: req.headers.get("x-request-id") || req.headers.get("x-vercel-id") } });
+      await tx.auditLog.create({ data: { userId: session.userId, action: "ACCOUNT_PROFILE_UPDATED", entity: "User", entityId: session.userId, metadata: { publicConsentChanged: current.publicProfileConsent !== input.publicProfileConsent, sharingUpdated: input.profileSharedFields !== undefined, handleChanged: input.profileHandle !== undefined && (input.profileHandle || null) !== current.profileHandle }, requestId: req.headers.get("x-request-id") || req.headers.get("x-vercel-id") } });
       return 200;
     });
     return reply(result, result === 200 ? "OK" : result === 401 ? "UNAUTHENTICATED" : "PROFILE_CONFLICT");
-  } catch { return reply(503, "PROFILE_UNAVAILABLE"); }
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" && String(error.meta?.target || "").includes("profileHandle")) return reply(409, "HANDLE_TAKEN");
+    return reply(503, "PROFILE_UNAVAILABLE");
+  }
 }

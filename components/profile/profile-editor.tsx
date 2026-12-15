@@ -25,6 +25,7 @@ type ProfileData = {
   avatarUrl: string | null;
   publicProfileConsent: boolean;
   profileSharedFields?: string[];
+  profileHandle?: string | null;
 };
 
 const optimizeAvatarFile = (canvas: HTMLCanvasElement) => encodeProfileCrop(canvas, "avatar");
@@ -85,7 +86,8 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...payload, publicProfileConsent: payload.publicProfileConsent === "on", ...(user.profileSharedFields ? { profileSharedFields: formData.getAll("sharedField") } : {}) }),
       });
-      setMessage(response.ok ? t("Profil mis à jour.", "Profile updated.") : response.status === 409 ? t("Le profil a changé. Actualisez puis réessayez.","The profile changed. Refresh and try again.") : response.status === 429 ? t("Trop de tentatives. Réessayez plus tard.","Too many attempts. Try again later.") : t("Impossible de mettre à jour le profil. Vérifiez les champs.", "Unable to update profile. Check the fields."));
+      const failure = response.ok ? null : await response.json().catch(() => null);
+      setMessage(response.ok ? t("Profil mis à jour.", "Profile updated.") : failure?.error === "HANDLE_TAKEN" ? t("Ce pseudo est déjà utilisé. Choisissez-en un autre.", "This handle is already in use. Choose another.") : response.status === 409 ? t("Le profil a changé. Actualisez puis réessayez.","The profile changed. Refresh and try again.") : response.status === 429 ? t("Trop de tentatives. Réessayez plus tard.","Too many attempts. Try again later.") : t("Impossible de mettre à jour le profil. Vérifiez les champs.", "Unable to update profile. Check the fields."));
       if (response.ok) { setEditorOpen(false); router.refresh(); }
     } catch {
       setMessage(t("Erreur réseau. Vos modifications sont conservées.", "Network error. Your changes are retained."));
@@ -201,6 +203,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
             <FormField label={t("Nom complet", "Full name")} hint={t("Nom affiché dans votre profil, vos messages et vos demandes.", "Name shown on your profile, messages and requests.")}>
               <Input name="name" defaultValue={user.name} required minLength={2} maxLength={120} />
             </FormField>
+            {user.profileHandle !== undefined && <FormField label={t("Pseudo (facultatif)", "Handle (optional)")} hint={t("3 à 30 caractères : lettres latines, chiffres ou _. Commencez par une lettre. Privé sauf partage explicite.", "3–30 characters: Latin letters, numbers or _. Start with a letter. Private unless explicitly shared.")}><Input name="profileHandle" defaultValue={user.profileHandle || ""} maxLength={30} pattern="[A-Za-z][A-Za-z0-9_]{2,29}" autoComplete="off" spellCheck={false} /></FormField>}
             <FormField label={t("Poste", "Job title")} hint={t("Votre fonction ou responsabilité principale.", "Your main job or responsibility.")}>
               <Input maxLength={140} name="jobTitle" defaultValue={user.jobTitle || ""} placeholder={t("Ex. Responsable opérations", "E.g. Operations manager")} />
             </FormField>
@@ -235,7 +238,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
               <legend className="font-semibold text-dtsc-ink">{t("Mon profil partagé", "My shared profile")}</legend>
               <p className="text-sm text-dtsc-muted">{t("Visible uniquement aux contacts acceptés et aux membres de votre organisation active. Activez le nom pour ouvrir le profil. Les autres champs restent privés par défaut. Ce réglage ne change pas le consentement des publications publiques.", "Only accepted contacts and members of your active organization may view this profile. Enable name to open the profile. Other fields are private by default. This does not change public publication consent.")}</p>
               {PROFILE_SHARED_FIELDS.map(field => {
-                const labels = { name: t("Nom", "Name"), avatar: t("Avatar", "Avatar"), cover: t("Couverture", "Cover"), jobTitle: t("Fonction déclarée", "Declared job title"), companyName: t("Entreprise déclarée", "Declared company"), bio: t("Biographie", "Biography"), location: t("Localisation", "Location"), website: t("Site web", "Website"), posts: t("Publications autorisées", "Authorized posts") };
+                const labels = { name: t("Nom", "Name"), handle: t("Pseudo", "Handle"), avatar: t("Avatar", "Avatar"), cover: t("Couverture", "Cover"), jobTitle: t("Fonction déclarée", "Declared job title"), companyName: t("Entreprise déclarée", "Declared company"), bio: t("Biographie", "Biography"), location: t("Localisation", "Location"), website: t("Site web", "Website"), posts: t("Publications autorisées", "Authorized posts") };
                 return <label key={field} className="flex min-h-11 items-center gap-3 text-sm text-dtsc-ink"><input type="checkbox" name="sharedField" value={field} defaultChecked={user.profileSharedFields?.includes(field)} className="size-4 accent-cyan-600"/>{labels[field]}</label>;
               })}
             </fieldset>}

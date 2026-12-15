@@ -1,4 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
@@ -29,7 +32,7 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
   try {
     const fixture = await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
     ownerId=fixture.id;
-    original={name:fixture.name,companyName:fixture.companyName,phone:fixture.phone,jobTitle:fixture.jobTitle,bio:fixture.bio,location:fixture.location,website:fixture.website,publicProfileConsent:fixture.publicProfileConsent,profileSharedFields:fixture.profileSharedFields,locale:fixture.locale};
+    original={profileHandle:fixture.profileHandle,name:fixture.name,companyName:fixture.companyName,phone:fixture.phone,jobTitle:fixture.jobTitle,bio:fixture.bio,location:fixture.location,website:fixture.website,publicProfileConsent:fixture.publicProfileConsent,profileSharedFields:fixture.profileSharedFields,locale:fixture.locale};
     const synthetic = randomUUID().slice(0,8);
     const b=await db.user.create({data:{email:"profile-peer-"+synthetic+"@example.test",name:"QA Profile peer",passwordHash:fixture.passwordHash,role:"CLIENT",status:"ACTIVE"}});ids.push(b.id);
     const c=await db.user.create({data:{email:"profile-outsider-"+synthetic+"@example.test",name:"QA Profile outsider",passwordHash:fixture.passwordHash,role:"CLIENT",status:"ACTIVE"}});ids.push(c.id);
@@ -150,10 +153,17 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     }
     expect(await db.user.findUniqueOrThrow({where:{id:fixture.id},select:mediaSelect})).toEqual(beforeMedia);
     expect(await db.auditLog.count({where:auditWhere})).toBe(beforeAudit);
-    const patch={name:fixture.name,bio:"QA profile biography "+synthetic,phone:"QA private "+synthetic,companyName:fixture.companyName||"",jobTitle:fixture.jobTitle||"",location:fixture.location||"",website:"",publicProfileConsent:false,profileSharedFields:[]};
+    const handle="qa_"+synthetic;
+    const patch={profileHandle:handle.toUpperCase(),name:fixture.name,bio:"QA profile biography "+synthetic,phone:"QA private "+synthetic,companyName:fixture.companyName||"",jobTitle:fixture.jobTitle||"",location:fixture.location||"",website:"",publicProfileConsent:false,profileSharedFields:[]};
     expect((await owner.request.patch(base+"/api/account/profile",{headers:{origin:"https://foreign.invalid"},data:patch})).status()).toBe(403);
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileSharedFields:["phone"]}})).status()).toBe(400);
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:patch})).status()).toBe(200);
+    expect((await db.user.findUniqueOrThrow({where:{id:fixture.id},select:{profileHandle:true}})).profileHandle).toBe(handle);
+    for (const bad of ["admin","dtsc_official","bad-name","ab","équipe"]) expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileHandle:bad}})).status()).toBe(400);
+    const collision=await peer.request.patch(base+"/api/account/profile",{headers,data:{name:b.name,publicProfileConsent:false,profileHandle:handle.toUpperCase()}});
+    expect(collision.status()).toBe(409);expect((await collision.json()).error).toBe("HANDLE_TAKEN");
+    await page.goto(base+"/profile");
+    await expect(page.locator("[data-profile-handle]")).toHaveText("@"+handle);
     const accepted=await db.collaborationContactRequest.create({data:{requesterId:b.id,targetUserId:fixture.id,status:"ACCEPTED",respondedAt:new Date()}});requestId=accepted.id;
     const target=base+"/profile?profileId="+encodeURIComponent(fixture.id);
     // Root loading.tsx streams the shell before asynchronous notFound().
@@ -168,6 +178,7 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
       }
       expect(body).not.toContain(patch.bio);
       expect(body).not.toContain(patch.phone);
+      expect(body).not.toContain("@"+handle);
       for (const label of Object.values(labels)) expect(body).not.toContain(label);
       const deniedPage = await ctx.newPage();
       try {
@@ -184,6 +195,10 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await expect(shared.locator("[data-profile-shared]")).toBeVisible();
     await expect(shared.getByText(patch.bio,{exact:true})).toBeVisible();
     await expect(shared.getByText(patch.phone,{exact:true})).toHaveCount(0);
+    await expect(shared.locator("[data-profile-handle]")).toHaveCount(0);
+    expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileSharedFields:["name","bio","handle"]}})).status()).toBe(200);
+    await shared.reload();
+    await expect(shared.locator("[data-profile-handle]")).toHaveText("@"+handle);
     await assertProfileDenied(outsider);
     await switchContext(outsider,secondOrg);
     const sameCompany=await outsider.newPage();
@@ -216,6 +231,8 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await db.collaborationUserBlock.delete({where:{id:blockId}});blockId=undefined;
     expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileSharedFields:[]}})).status()).toBe(200);
     await assertProfileDenied(peer);
+    expect((await owner.request.patch(base+"/api/account/profile",{headers,data:{...patch,profileHandle:""}})).status()).toBe(200);
+    expect((await db.user.findUniqueOrThrow({where:{id:fixture.id},select:{profileHandle:true}})).profileHandle).toBeNull();
     await page.goto(base+"/profile?tab=activity");
     await expect(page.getByRole("heading",{name:/Mon activité privée|My private activity/})).toBeVisible();
     await page.goto(base+"/profile?tab=contacts");
@@ -259,6 +276,7 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
       await expect(page.getByRole("heading",{name:heading,exact:true})).toBeVisible();
       await expect(page.locator("[data-profile-invitations]")).toContainText(label);
     }
+    await verifyBrowserZoom(owner,testInfo);
   } finally {
     await Promise.all([owner.close(),peer.close(),outsider.close()]);
     if(internalEmployeeId) await db.hrcfoEmployee.deleteMany({where:{id:internalEmployeeId}});
@@ -280,3 +298,32 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await db.$disconnect();
   }
 });
+
+// Real Chromium page zoom through the browser extension API (not CSS zoom or
+// a smaller synthetic viewport). No extension or persistent profile ships.
+async function verifyBrowserZoom(owner,testInfo) {
+  const work=await mkdtemp(join(tmpdir(),"dtsc-profile-zoom-"));
+  let context;
+  try {
+    const extension=join(work,"extension");await mkdir(extension);
+    await writeFile(join(extension,"manifest.json"),JSON.stringify({manifest_version:3,name:"Disposable profile zoom test",version:"1.0.0",permissions:["tabs"],background:{service_worker:"worker.js"}}));
+    await writeFile(join(extension,"worker.js"),"chrome.runtime.onInstalled.addListener(() => {});");
+    context=await chromium.launchPersistentContext(join(work,"browser"),{channel:"chromium",headless:true,viewport:null,args:["--window-size=1440,1000","--disable-extensions-except="+extension,"--load-extension="+extension]});
+    await context.addCookies(await owner.cookies(base));
+    const zoomPage=context.pages()[0] || await context.newPage();
+    await zoomPage.goto(base+"/profile");
+    await expect(zoomPage.locator("[data-profile-identity]")).toBeVisible();
+    const worker=context.serviceWorkers()[0] || await context.waitForEvent("serviceworker",{timeout:15000});
+    const originalWidth=await zoomPage.evaluate(()=>innerWidth);
+    const actual=await worker.evaluate(async url=>{const tabs=await chrome.tabs.query({url:url+"*"});const tab=tabs.find(t=>t.active)||tabs[0];if(tab?.id===undefined)throw Error("Missing test tab");await chrome.tabs.setZoomSettings(tab.id,{mode:"automatic",scope:"per-tab"});await chrome.tabs.setZoom(tab.id,2);return chrome.tabs.getZoom(tab.id);},base+"/profile");
+    expect(actual).toBe(2);
+    await expect.poll(()=>zoomPage.evaluate(()=>innerWidth)).toBeLessThanOrEqual(Math.ceil(originalWidth*0.55));
+    await expect.poll(()=>zoomPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    const button=zoomPage.getByRole("button",{name:/Modifier le profil|Edit profile/}).first();
+    await button.focus();await expect(button).toBeFocused();await zoomPage.keyboard.press("Enter");
+    await expect(zoomPage.getByRole("dialog",{name:/Modifier le profil|Edit profile/})).toBeVisible();
+    await zoomPage.screenshot({path:testInfo.outputPath("profile-native-zoom-200.png")});
+    await zoomPage.keyboard.press("Escape");
+    await expect(zoomPage.getByRole("dialog",{name:/Modifier le profil|Edit profile/})).not.toBeVisible();
+  } finally { await context?.close();await rm(work,{recursive:true,force:true}); }
+}
