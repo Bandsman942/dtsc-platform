@@ -15,6 +15,12 @@ export async function mayViewSharedProfile(session: SessionPayload, targetId: st
     if (!viewerMembership) return false;
   }
   if (session.userId === targetId) return true;
+  // A relationship or shared workspace is not consent. Require an active,
+  // explicitly shared identity before allowing any third-party profile surface.
+  const consent = await prisma.user.findFirst({ where: {
+    id: targetId, status: "ACTIVE", profileSharedFields: { has: "name" },
+  }, select: { id: true } });
+  if (!consent) return false;
   if (await isCollaborationBlocked(session.userId, targetId)) return false;
   if (organizationId) {
     const member = await prisma.organizationMember.findFirst({ where: {
