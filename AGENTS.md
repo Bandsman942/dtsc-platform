@@ -176,6 +176,7 @@ session
 - Les champs visibles utilisent des libellés métier traduits, jamais des codes techniques, enums bruts ou clés camelCase.
 - Toute interface réutilisable respecte i18n FR/EN, mode sombre, accessibilité clavier et cibles tactiles.
 - Aucun bouton ou bloc décoratif ne peut être un placeholder.
+- Une fonctionnalité dont le parcours principal reste désactivé en production ne peut pas être déclarée opérationnelle. Les contrôles de refus ne prouvent pas le fonctionnement du parcours autorisé. Présenter la disponibilité réelle et une alternative métier lorsque possible, sans jargon d'implémentation ni mention de version candidate côté utilisateur.
 
 ## 11. Documents, fichiers, notifications et PWA
 

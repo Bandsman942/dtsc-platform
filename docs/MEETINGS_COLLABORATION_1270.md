@@ -270,3 +270,7 @@ Modèle configurable dans Workflows (responsable département ou utilisateur dé
 ## Point 36 — récupération et obsolescence des revues
 
 La reprise explicite d'un circuit BLOCKED/FAILED est limitée à l'organisateur autorisé et au brouillon exact encore courant ; le mandat et la version figée sont revérifiés sous le verrou du moteur. Le retry canonique conserve les reçus et ses limites de tentatives. Le worker commun traite par lots bornés les revues actives supplantées, verrouille exécution puis réunion, annule uniquement leurs validations encore en attente, conserve les décisions historiques et journalise la transition système. Aucun ancien reçu ne peut publier une nouvelle version. QA PostgreSQL ajoutée : révocation/rétablissement du validateur, reprise refusée au tiers, concurrence de la récupération, ancien événement, historique et refus de décision obsolète. Aucune activation média ou production ; certification CI requise.
+
+## Hotfix P0 #1280 — activation des appels planifiés et UX 2.0
+
+Voir [dossier de recette #1280](MEETINGS_MEDIA_HOTFIX_1280.md). Première tranche : libellés métier FR/EN sur formulaire et salle d’attente, sans modification des autorisations. La sélection des appels programmés reste à rendre dépendante de la capacité réelle; aucun appel production n’est annoncé comme opérationnel. Le gate historique est conservé jusqu’à une recette réelle et une stratégie de révocation/fermeture éprouvée. Aucun changement API, Prisma ou secret dans cette tranche.

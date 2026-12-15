@@ -1,0 +1,37 @@
+# Hotfix P0 #1280 — Meetings Media Activation & UX 2.0
+
+Baseline: main `dfaff4a18d34b602c168d8f9fa7a120a48e1f495` (1.31.0). Suite de #1270 / #1271. Version candidate 1.31.1, aucune livraison production.
+
+## Tranche 1 — libellés métier
+- Dictionnaires canoniques FR/EN: formulaire, salle d'attente, participants, rappels, répétitions. Les appels programmés restent indisponibles en production; l'alternative externe est explicite. Le statut d'accès ne prétend pas qu'un média est connecté.
+- Aucune modification des règles de droits, du schéma, du flux d'appel classique ou de la configuration. Le gate sandbox, worker et webhook reste inchangé.
+- QA de non-régression ajoutée à la suite coordination du travail, sans supprimer d'assertion existante. JSON et clés modifiées contrôlés lors de la préparation; la suite complète n'a pas encore été exécutée sur le SHA final.
+- D2-02 et D2-05: aide concise, libellés métier; D2-01 et responsive visuel restent à certifier dans la refonte. D2-03/04/06 non concernés par cette tranche (aucun calcul, agrégation ou export modifié). D2-07: preuves distinctes, aucune promotion.
+
+## Restant à implémenter
+1. Activation contrôlée et source de disponibilité serveur commune aux choix, actions, salle d'attente et API; distinguer panne/configuration/plan/droits sans exposer de détails techniques. Préserver les réunions existantes, aucun faux succès.
+2. Réutiliser la chaîne collaborative et ses contrôles, sans double salle ou source de vérité; préserver COO et appels classiques.
+3. Vérifier révocation après perte de droits, expulsion, fermeture réelle, réessai durable, cadence/charge et mécanisme d'arrêt des nouvelles admissions indépendant du worker de fermeture.
+4. Audit transversal des messages et erreurs FR/EN, notamment codes bruts.
+5. Formulaire compact Design 2.0, disponibilité réelle, sauvegarde des saisies, mobile et clavier.
+6. Cohérence invitations, groupes, calendrier, notifications, présence observée et compte rendu canonique.
+7. Réseau faible, choix périphériques, micro, caméra, partage écran, minimisation, changement de contexte, reconnexion.
+8. Recette réelle Cloud isolée et CI finale, puis validation propriétaire.
+
+## Matrice OWNER_E2E (tous NOT_EXECUTED)
+| Scénario | Attendu |
+|---|---|
+| Planification et lien groupe existant / nouveau | Réunion unique, groupe et invitations corrects |
+| Appels audio / vidéo à deux comptes | Média réellement transmis dans les deux sens |
+| Micro coupé et réactivé | Son absent puis rétabli chez l'autre compte |
+| Caméra et partage d'écran | Flux réel, arrêt confirmé |
+| Attente / admission / refus | Seuls invités autorisés peuvent rejoindre |
+| Révocation et fin globale | Déconnexion réelle et ancien accès inutilisable |
+| Réseau interrompu / navigation | Reconnexion autorisée sans double salle |
+| Hors horaire, autre tenant, droits retirés | Refus serveur sans fuite |
+| Calendrier, rappels, groupe, compte rendu | Même réunion, aucun doublon |
+| Appels Mes collaborateurs / COO | Pas de régression |
+| FR/EN, clair/sombre, 320–1440 px, clavier | Aucun jargon, débordement ou option trompeuse |
+
+## Preuves exigées
+Environnement isolé, deux comptes synthétiques, base et projet LiveKit de test, worker planifié, webhook authentifié, preuve de média et de révocation effective. Une CI verte qui teste seulement le refus ne suffit pas. Aucun secret dans le dossier. Aucune fusion ni déploiement avant validation propriétaire. Rollback: interrompre l'admission sans empêcher le retrait et la fermeture des salles déjà ouvertes.

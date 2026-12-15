@@ -1,3 +1,8 @@
+## 2026-12-15 — v1.31.1 candidat — Réunions P0 (#1280)
+
+- Première tranche : libellés FR/EN des appels planifiés, salle d’attente, rappels et répétitions simplifiés; alternative par lien externe indiquée sans prétendre que les appels sont disponibles.
+- Le verrou média de production reste intact. Activation contrôlée, disponibilité réelle dans les choix, refonte et certification audio/vidéo restent obligatoires avant livraison. CI et OWNER_E2E non acquis.
+
 ## 2026-12-13 - v1.31.0 candidat - ERP ONG/ASBL (#1273)
 
 - Réconciliation avec le tableau de bord 1.30.0 et recette du circuit de revue SYCEBNL sur données de test. Les visas de recette portent sur le dossier de préparation.

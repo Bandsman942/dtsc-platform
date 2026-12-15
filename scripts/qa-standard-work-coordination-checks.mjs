@@ -124,6 +124,17 @@ function validationChecks() {
 }
 
 function meetingChecks() {
+  // #1280: visible meeting guidance must be plain-language in both locales.
+  const guidanceKeys = ["meetings.conference.pending", "meetings.lobby.mediaPending", "meetings.media.acceptance", "meetings.lobby.status.ADMITTED", "meetings.reminder.help", "meetings.recurrence.help", "meetings.form.only.active.organization.members.are.accepted.by.the"];
+  for (const locale of ["fr", "en"]) {
+    const relativePath = `locales/enterprise-core.${locale}.json`;
+    const copy = JSON.parse(read(relativePath));
+    for (const key of guidanceKeys) {
+      if (typeof copy[key] !== "string" || !copy[key].trim() || /livekit|version candidate|candidate version|recette|acceptance room|native joining|connexion native|côté serveur|by the server|\bpush\b|civil time|heure civile/i.test(copy[key])) {
+        failures.push(`${relativePath}: aide utilisateur manquante ou technique: ${key}`);
+      }
+    }
+  }
   requireText("lib/enterprise/core-v2/meeting-planning.ts",["checkMeetingSeriesPlanning","expandMeetingRecurrence","calendarFor","organization.timezone","occurrences"]);
   requireText("app/api/enterprise/[organizationId]/meetings/route.ts",["checkMeetingSeriesPlanning","meeting-series-planning:","recurrenceFrequency"]);
   requireText("components/enterprise/core-v2/meeting-planning-panel.tsx",["slots.map(slot","recurrenceCount","visibleConflicts"]);
