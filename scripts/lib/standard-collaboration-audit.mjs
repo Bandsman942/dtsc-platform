@@ -60,7 +60,9 @@ const scopes = {
     const messages = read("app/api/collaborators/groups/[id]/messages/route.ts");
     const announcements = read("app/api/announcements/route.ts");
     expect(errors, messages.includes("idempotencyKey") && messages.includes("collaboratorsNotificationTarget"), "Notification message précise/dédupliquée absente");
-    expect(errors, announcements.includes("idempotencyKey") && announcements.includes("announcementNotificationTarget"), "Notification annonce précise/dédupliquée absente");
+    const announcementNotifications = read("lib/announcement-notifications.ts");
+    const announcementStatus = read("app/api/announcements/[id]/status/route.ts");
+    expect(errors, announcements.includes("enqueueAnnouncementPublication(tx, created)") && announcementStatus.includes("enqueueAnnouncementPublication(tx, published)") && announcementNotifications.includes("deterministicNotificationId") && announcementNotifications.includes("announcementNotificationTarget(announcement.id)") && announcementNotifications.includes("tx.notification.createMany") && announcementNotifications.includes("tx.enterpriseDomainEvent.createMany"), "Notification annonce précise/dédupliquée et transactionnelle absente");
     return errors;
   },
   media: () => {
