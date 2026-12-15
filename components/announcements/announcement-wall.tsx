@@ -67,6 +67,7 @@ export function AnnouncementWall({
   transferRecipients,
   locale = "fr",
   showComposer = true,
+  allowedScopes = [],
 }: {
   announcements: Announcement[];
   currentUserId: string;
@@ -75,6 +76,7 @@ export function AnnouncementWall({
   commentEditWindowMinutes: number;
   locale?: string | null;
   showComposer?: boolean;
+  allowedScopes?: readonly string[];
   transferRecipients: Array<{ id: string; name: string; email: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null; departmentName?: string | null; positionTitle?: string | null }>;
 }) {
   const router = useRouter();
@@ -82,7 +84,7 @@ export function AnnouncementWall({
   const [feedback, setFeedback] = useState("");
   const [composerTitle, setComposerTitle] = useState("");
   const [composerOpen, setComposerOpen] = useState(false);
-  const [composerScope, setComposerScope] = useState("DTSC_OFFICIAL");
+  const [composerScope, setComposerScope] = useState(allowedScopes[0] || "COMMUNITY");
   const [composerMode, setComposerMode] = useState("PUBLISH");
   const [publishing, setPublishing] = useState(false);
   const publishingRef = useRef(false);
@@ -109,7 +111,7 @@ export function AnnouncementWall({
   const [loadingOlderCommentsId, setLoadingOlderCommentsId] = useState<string | null>(null);
   const announcementSearchRef = useRef<HTMLDivElement | null>(null);
   useToastMessage(feedback);
-  const canPost = canPublish(role, allowClientAnnouncements);
+  const canPost = allowedScopes.length > 0 && canPublish(role, allowClientAnnouncements);
   const isAdmin = role === "ADMIN";
   const filteredTransferRecipients = useMemo(() => {
     const queryTokens = normalizeSearchText(transferSearch).split(/\s+/).filter(Boolean);
@@ -479,7 +481,7 @@ export function AnnouncementWall({
               <form onSubmit={createAnnouncement} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 px-3 py-4 sm:px-6">
                 <Input name="title" value={composerTitle} onChange={(event) => setComposerTitle(event.target.value)} placeholder={t("announcements.titlePlaceholder")} minLength={3} maxLength={160} required />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">Audience<select name="scope" value={composerScope} onChange={(event) => setComposerScope(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="DTSC_OFFICIAL">DTSC officiel</option><option value="COMMUNITY">Communauté</option><option value="ORGANIZATION_ONLY">Organisation active</option><option value="GLOBAL_PRIVATE">Utilisateurs autorisés</option></select></label>
+                  <label className="grid gap-1 text-xs font-black text-dtsc-muted">{t("announcements.audienceLabel")}<select name="scope" value={allowedScopes.includes(composerScope) ? composerScope : allowedScopes[0]} onChange={(event) => setComposerScope(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink">{allowedScopes.map((scope) => <option key={scope} value={scope}>{t("announcements.audience." + scope)}</option>)}</select></label>
                   <label className="grid gap-1 text-xs font-black text-dtsc-muted">Publication<select name="publicationMode" value={composerMode} onChange={(event) => setComposerMode(event.target.value)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink"><option value="PUBLISH">Publier maintenant</option><option value="DRAFT">Enregistrer en brouillon</option></select></label>
                 </div>
                 <RichTextEditor

@@ -9,7 +9,7 @@ import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metri
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { getSession, requireUser } from "@/lib/auth";
 import { translate } from "@/lib/i18n";
-import { announcementVisibilityWhere } from "@/lib/announcement-access";
+import { allowedAnnouncementScopes, announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
@@ -19,7 +19,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   const session = await getSession();
   const activeOrganizationId = getActiveOrganizationId(session);
   const params = await searchParams;
-  const announcementWhere: Prisma.AnnouncementWhereInput = session ? announcementVisibilityWhere(session) : { deletedAt: null, moderationStatus: "PUBLISHED" };
+  const announcementWhere: Prisma.AnnouncementWhereInput = session ? announcementVisibilityWhere(session) : { id: { in: [] } };
   const transferRecipientWhere: Prisma.UserWhereInput = activeOrganizationId
     ? {
         status: "ACTIVE" as const,
@@ -122,6 +122,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
               <AnnouncementMediaEnhancer />
               <AnnouncementWall
                 announcements={JSON.parse(JSON.stringify(announcementsWithCapabilities))}
+                allowedScopes={session ? [...allowedAnnouncementScopes(session)] : []}
                 currentUserId={user.id}
                 role={user.role}
                 locale={user.locale}
