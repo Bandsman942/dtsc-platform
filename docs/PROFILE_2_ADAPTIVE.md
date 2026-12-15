@@ -1,0 +1,18 @@
+# Profil 2.0 — identité professionnelle adaptative (#1286)
+Date : 2026-12-15. Candidat 1.33.0, première tranche non certifiée.
+Base main : 65bde4deb5c659bb6c53765dc1418c6272245454.
+
+## Contrat
+Identité unique User ; contexte revalidé avec OrganizationMember actif ; poste DTSC HrcfoEmployee/DtscPosition et poste client EnterprisePosition actif. Ne jamais déduire des permissions du titre déclaré. Contacts acceptés distincts de la relation métier. Publications du profil limitées au contexte exact et à announcementVisibilityWhere. Informations privées jamais projetées vers un tiers. Pas de nouvelle dépendance : primitives Design 2.0, ConversationAvatar, Button, Dialog, ModuleWorkspace et liens Next.js. Couverture graphique neutre, pas de faux upload ni de pseudo inventé.
+
+## Première tranche
+- En-tête social plat, avatar, identité et contexte, compteurs distincts contacts globaux/publications et likes du contexte. Navigation URL par onglet, pas d'accordéons. Projection explicite de l'éditeur.
+- Contacts : comptage distinct serveur, filtre utilisateur actif et blocs, recherche et pagination bornée, lien contactId autorisé indépendamment de la page. Présence seulement sur les contacts rendus.
+- Publications : liste de titres et liens vers Annonces canoniques, sans réinterprétation HTML. Brouillons/favoris gérés par Annonces ; pas de duplication.
+- Parcours : memberships actifs paginés ; liens vers Entreprise et Relations. Pas de qualification historique.
+- Activité : lecture à la demande, notification canonique + rétention, conversation scoped, groupe actif avec membership et organisation exacte, pas de contenu de message ; historique récent encore borné à 30, non exhaustif.
+- Éditeur : bouton direct, Dialog editor mobileFullscreen, verrou synchrone, conservation de saisie sur erreur et distinction upload/sauvegarde. Copie presse-papiers confirmée. Traduction partielle : reste à centraliser tous les libellés.
+- D2-01/02/04/05 concernés ; D2-03/06 non concernés (aucun montant, quantité ou export). Pas de migration ni variable d'environnement.
+
+## Restant obligatoire avant fusion
+Couverture personnalisable et stockage privé, pseudo à qualifier, aperçu tiers et confidentialité fine, politique de blocage/cache avatar, sécurisation complète API profil/avatar (audit, same-origin, rate limit, intégrité stockage et concurrence), traduction exhaustive, recadrage, intégration des cartes médias Annonces, gestion des invitations, affectations Retail/sectorielles, résolution des postes et RH client plus complète, historique paginé et liens sécurisés, audit Impeccable visuel et performance, tests négatifs DB/API et navigateur multi-contextes, CI intégrale et OWNER_E2E. Aucun changement de production ; rollback applicatif. Toutes les dettes sont dans #1286.

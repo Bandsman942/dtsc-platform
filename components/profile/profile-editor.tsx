@@ -3,7 +3,7 @@
 import NextImage from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Camera, CheckCircle2, FolderOpen, Upload } from "lucide-react";
+import { Camera, CheckCircle2, FolderOpen, Pencil, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
@@ -88,7 +88,10 @@ async function optimizeAvatarFile(file: File) {
   }
 }
 
-export function ProfileEditor({ user }: { user: ProfileData }) {
+export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: ProfileData; compact?: boolean; locale?: string }) {
+  const t = (fr: string, en: string) => locale === "en" ? en : fr;
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || "");
@@ -136,20 +139,20 @@ export function ProfileEditor({ user }: { user: ProfileData }) {
     event.preventDefault();
     const form = event.currentTarget;
     const payload = Object.fromEntries(new FormData(form).entries());
-    const response = await fetch("/api/account/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...payload,
-        publicProfileConsent: payload.publicProfileConsent === "on",
-      }),
-    });
-
-    setMessage(response.ok ? "Profil mis à jour." : "Impossible de mettre à jour le profil.");
-    if (response.ok) {
-      setEditorOpen(false);
-      router.refresh();
-    }
+    if (busy.current || selectedFile) { if (selectedFile) setMessage(t("Envoyez d’abord la photo sélectionnée.", "Upload the selected photo first.")); return; }
+    busy.current = true;
+    setSaving(true);
+    try {
+      const response = await fetch("/api/account/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, publicProfileConsent: payload.publicProfileConsent === "on" }),
+      });
+      setMessage(response.ok ? t("Profil mis à jour.", "Profile updated.") : t("Impossible de mettre à jour le profil. Vérifiez les champs.", "Unable to update profile. Check the fields."));
+      if (response.ok) { setEditorOpen(false); router.refresh(); }
+    } catch {
+      setMessage(t("Erreur réseau. Vos modifications sont conservées.", "Network error. Your changes are retained."));
+    } finally { busy.current = false; setSaving(false); }
   }
 
   async function uploadAvatar() {
@@ -159,7 +162,10 @@ export function ProfileEditor({ user }: { user: ProfileData }) {
       return;
     }
 
+    if (busy.current) return;
+    busy.current = true;
     setUploading(true);
+    try {
     const data = new FormData();
     data.set("avatar", file);
     const response = await fetch("/api/account/avatar", {
@@ -167,9 +173,8 @@ export function ProfileEditor({ user }: { user: ProfileData }) {
       body: data,
     });
     const result = await response.json().catch(() => null);
-    setUploading(false);
     if (!response.ok) {
-      setMessage(result?.error || "Impossible d'envoyer cette photo. Vérifiez Supabase Storage.");
+      setMessage(t("Impossible d’envoyer cette photo. Réessayez.", "Unable to upload this photo. Try again."));
       return;
     }
     setAvatarUrl(result.avatarUrl);
@@ -177,14 +182,16 @@ export function ProfileEditor({ user }: { user: ProfileData }) {
     if (fileRef.current) {
       fileRef.current.value = "";
     }
-    setMessage("Photo de profil mise à jour.");
+    setMessage(t("Photo de profil mise à jour.", "Profile photo updated."));
     router.refresh();
+    } catch { setMessage(t("Erreur réseau. Réessayez.", "Network error. Try again.")); }
+    finally { busy.current = false; setUploading(false); }
   }
 
   return (
     <>
-      <div className="p-6 sm:p-8">
-        <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-5">
+      {compact ? <Button type="button" onClick={() => setEditorOpen(true)}><Pencil aria-hidden="true" />{t("Modifier le profil", "Edit profile")}</Button> : <div className="p-6 sm:p-8">
+        <div className="border-b border-dtsc-border p-3">
           <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">Profil public et professionnel</p>
           <h3 className="mt-1 text-xl font-black text-dtsc-ink">{user.name}</h3>
           <p className="mt-2 text-sm font-semibold text-dtsc-muted">{user.jobTitle || "Poste non renseigné"} · {user.companyName || "Entreprise non renseignée"}</p>
@@ -194,14 +201,14 @@ export function ProfileEditor({ user }: { user: ProfileData }) {
             Modifier le profil
           </Button>
         </div>
-      </div>
+      </div>}
 
-      <Dialog open={editorOpen} title="Modifier le profil" description="Mettez à jour votre identité professionnelle, votre photo et les informations visibles selon vos préférences." onClose={() => setEditorOpen(false)} className="h-[92dvh] max-w-5xl">
+      <Dialog open={editorOpen} title={t("Modifier le profil", "Edit profile")} description={t("Mettez à jour votre identité professionnelle et votre photo.", "Update your professional identity and photo.")} onClose={() => { if (!busy.current) setEditorOpen(false); }} presentation="editor" mobileFullscreen className="max-w-3xl">
       <form onSubmit={saveProfile} className="space-y-6">
         <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
           <section className="rounded-2xl border border-dtsc-border bg-dtsc-page p-5">
             <div className="flex flex-col items-center text-center">
-              <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl border border-dtsc-border bg-dtsc-soft text-3xl font-black text-dtsc-blue">
+              <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border border-dtsc-border bg-dtsc-soft text-3xl font-black text-dtsc-blue">
                 {(previewUrl || avatarUrl) && !imageBroken ? (
                   <NextImage
                     src={previewUrl || avatarUrl}
@@ -235,43 +242,43 @@ export function ProfileEditor({ user }: { user: ProfileData }) {
                 className="mt-4 w-full rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft"
               >
                 <FolderOpen className="h-4 w-4" />
-                Choisir une photo
+                {t("Choisir une photo", "Choose photo")}
               </Button>
               {selectedFile && (
                 <p className="mt-2 max-w-full truncate rounded-lg bg-dtsc-soft px-3 py-2 text-xs font-bold text-dtsc-blue" title={selectedFile.name}>
                   {selectedFile.name}
                 </p>
               )}
-              <Button type="button" onClick={uploadAvatar} disabled={uploading} className="mt-3 w-full rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+              <Button type="button" onClick={uploadAvatar} disabled={uploading || saving || !selectedFile} className="mt-3 w-full rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
                 <Upload className="h-4 w-4" />
-                {uploading ? "Envoi..." : "Envoyer la photo"}
+                {uploading ? t("Envoi…", "Uploading…") : t("Envoyer la photo", "Upload photo")}
               </Button>
             </div>
           </section>
 
           <section className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Nom complet" hint="Nom affiché dans votre profil, vos messages et vos demandes.">
+            <FormField label={t("Nom complet", "Full name")} hint="Nom affiché dans votre profil, vos messages et vos demandes.">
               <Input name="name" defaultValue={user.name} required />
             </FormField>
-            <FormField label="Poste" hint="Votre fonction ou responsabilité principale.">
+            <FormField label={t("Poste", "Job title")} hint="Votre fonction ou responsabilité principale.">
               <Input name="jobTitle" defaultValue={user.jobTitle || ""} placeholder="Ex: Responsable opérations" />
             </FormField>
-            <FormField label="Entreprise" hint="Organisation principale associée à votre profil.">
+            <FormField label={t("Entreprise", "Company")} hint="Organisation principale associée à votre profil.">
               <Input name="companyName" defaultValue={user.companyName || ""} />
             </FormField>
-            <FormField label="Téléphone" hint="Numéro utile pour les échanges autorisés et le support.">
+            <FormField label={t("Téléphone", "Phone")} hint="Numéro utile pour les échanges autorisés et le support.">
               <Input name="phone" defaultValue={user.phone || ""} />
             </FormField>
-            <FormField label="Localisation" hint="Ville et pays à afficher dans votre contexte professionnel.">
+            <FormField label={t("Localisation", "Location")} hint="Ville et pays à afficher dans votre contexte professionnel.">
               <Input name="location" defaultValue={user.location || ""} placeholder="Ville, pays" />
             </FormField>
-            <FormField label="Site ou portfolio" hint="Lien public vers votre site, portfolio ou profil professionnel.">
+            <FormField label={t("Site ou portfolio", "Website or portfolio")} hint="Lien public vers votre site, portfolio ou profil professionnel.">
               <Input name="website" defaultValue={user.website || ""} placeholder="https://..." />
             </FormField>
-            <FormField label="Photo via URL publique" hint="Utilisez seulement une URL publique que vous êtes autorisé à afficher." className="sm:col-span-2">
+            <FormField label={t("Photo via URL publique", "Public photo URL")} hint="Utilisez seulement une URL publique que vous êtes autorisé à afficher." className="sm:col-span-2">
               <Input name="avatarUrl" value={avatarUrl} onChange={(event) => setAvatarUrl(event.target.value)} placeholder="https://..." />
             </FormField>
-            <FormField label="Bio professionnelle" hint="Résumé court de votre rôle, vos responsabilités et votre expertise." className="sm:col-span-2">
+            <FormField label={t("Bio professionnelle", "Professional bio")} hint="Résumé court de votre rôle, vos responsabilités et votre expertise." className="sm:col-span-2">
               <textarea
                 name="bio"
                 defaultValue={user.bio || ""}
@@ -286,9 +293,9 @@ export function ProfileEditor({ user }: { user: ProfileData }) {
                 Cette option peut être retirée à tout moment.
               </span>
             </label>
-            <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736] sm:col-span-2">
+            <Button type="submit" disabled={saving || uploading || Boolean(selectedFile)} className="sm:col-span-2">
               <CheckCircle2 className="h-4 w-4" />
-              Enregistrer le profil
+              {saving ? t("Enregistrement…", "Saving…") : t("Enregistrer le profil", "Save profile")}
             </Button>
           </section>
         </div>

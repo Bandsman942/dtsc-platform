@@ -1,160 +1,184 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Building2, BriefcaseBusiness, CalendarDays, Globe, MapPin, Settings, ShieldCheck, Users, Newspaper, UserRound, History } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
+import { ConversationAvatar } from "@/components/chat/ConversationAvatar";
 import { ProfileActivityHistory, type ProfileActivityItem } from "@/components/profile/profile-activity-history";
-import { ProfileAccountInfo } from "@/components/profile/profile-account-info";
 import { ProfileContacts } from "@/components/profile/profile-contacts";
 import { ProfileEditor } from "@/components/profile/profile-editor";
-import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
-import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
-import { StatusBadge } from "@/components/workspace/status-badge";
 import { getSession, requireUser } from "@/lib/auth";
-import { formatDate } from "@/lib/format";
-import { formatEnumLabel } from "@/lib/labels";
+import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
-import { getAcceptedCollaborationContacts, getCollaborationPresenceMap } from "@/lib/standard-collaboration";
+import { getProfileContactPage, getCollaborationPresenceMap } from "@/lib/standard-collaboration";
+import { announcementVisibilityWhere } from "@/lib/announcement-access";
+import { getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
+import { getVisibleNotificationWhereForSession } from "@/lib/notification-access";
 
-export default async function ProfilePage({ searchParams }: { searchParams?: Promise<{ contactId?: string }> }) {
+type Params = { tab?: string; contactId?: string; q?: string; page?: string };
+const pageSize = 20;
+
+export default async function ProfilePage({ searchParams }: { searchParams?: Promise<Params> }) {
   const user = await requireUser();
   const session = await getSession();
+  if (!session) return null;
   const params = await searchParams;
-  if (!session) throw new Error("SESSION_REQUIRED");
-  const english = user.locale === "en";
-
-  const [settings, notifications, conversations, tickets, groupMessages, acceptedContacts] = await Promise.all([
-    getAppSettings(),
-    prisma.notification.findMany({
-      where: { userId: user.id },
-      orderBy: { createdAt: "desc" },
-      take: 12,
-      select: { id: true, title: true, body: true, createdAt: true },
-    }),
-    prisma.conversation.findMany({
-      where: { userId: user.id },
-      orderBy: { updatedAt: "desc" },
-      take: 8,
-      select: { id: true, title: true, updatedAt: true, _count: { select: { messages: true } } },
-    }),
-    prisma.supportTicket.findMany({
-      where: { userId: user.id },
-      orderBy: { updatedAt: "desc" },
-      take: 8,
-      select: { id: true, subject: true, status: true, updatedAt: true },
-    }),
-    prisma.collaborationGroupMessage.findMany({
-      where: { authorId: user.id, deletedAt: null },
-      orderBy: { createdAt: "desc" },
-      take: 8,
-      select: { id: true, content: true, createdAt: true, group: { select: { name: true } } },
-    }),
-    getAcceptedCollaborationContacts(session, 200),
+  const en = user.locale === "en";
+  const t = (fr: string, english: string) => en ? english : fr;
+  const tab = params?.contactId ? "contacts" : ["overview", "posts", "contacts", "career", "about", "activity"].includes(params?.tab || "") ? params!.tab! : "overview";
+  const query = typeof params?.q === "string" ? params.q.trim().slice(0, 120) : "";
+  const requestedPage = Number(params?.page);
+  const offset = Number.isSafeInteger(requestedPage) && requestedPage > 1 ? Math.min(requestedPage - 1, 10000) * pageSize : 0;
+  const organizationId = getActiveOrganizationId(session);
+  const membership = organizationId ? await prisma.organizationMember.findFirst({
+    where: { organizationId, userId: user.id, status: "ACTIVE", removedAt: null, organization: { status: "ACTIVE", deletedAt: null } },
+    select: { role: true, positionId: true, positionCode: true, joinedAt: true, organization: { select: { name: true, logoUrl: true, organizationType: true, sectorCode: true } } },
+  }) : null;
+  if (organizationId && (!membership || (isDtscInternalSession(session) ? membership.organization.organizationType !== "DTSC_INTERNAL" : membership.organization.organizationType !== "CLIENT"))) redirect("/dashboard");
+  const internal = Boolean(membership && isDtscInternalSession(session));
+  const position = internal ? await prisma.hrcfoEmployee.findFirst({
+    where: { userId: user.id, status: "ACTIVE", position: { status: "ACTIVE" } },
+    select: { position: { select: { title: true, department: { select: { name: true } } } }, departmentRef: { select: { name: true } } },
+  }) : null;
+  const enterprisePosition = organizationId && !internal && membership?.positionId ? await prisma.enterprisePosition.findFirst({
+    where: { organizationId, id: membership.positionId, isActive: true },
+    select: { labelFr: true, labelEn: true, departmentId: true },
+  }) : null;
+  const department = enterprisePosition?.departmentId && organizationId ? await prisma.enterpriseDepartment.findFirst({
+    where: { id: enterprisePosition.departmentId, organizationId, isActive: true }, select: { labelFr: true, labelEn: true },
+  }) : null;
+  const officialTitle = position?.position?.title || (enterprisePosition ? (en ? enterprisePosition.labelEn : enterprisePosition.labelFr) : null);
+  const departmentName = position?.departmentRef?.name || position?.position?.department?.name || (department ? (en ? department.labelEn : department.labelFr) : null);
+  const contextLabel = membership?.organization.name || t("Compte personnel", "Personal account");
+  const roleLabel = membership ? formatEnumLabelForLocale(membership.role, user.locale) : null;
+  const visibleOwn = { AND: [announcementVisibilityWhere(session), { authorId: user.id, organizationId }] };
+  const [contactPage, postCount, reactionCount] = await Promise.all([
+    getProfileContactPage(session, { query: tab === "contacts" ? query : "", offset: tab === "contacts" ? offset : 0, limit: tab === "contacts" ? pageSize : 0, selectedId: tab === "contacts" && typeof params?.contactId === "string" ? params.contactId.slice(0,120) : undefined }),
+    prisma.announcement.count({ where: visibleOwn }),
+    prisma.announcementReaction.count({ where: { value: 1, announcement: visibleOwn } }),
   ]);
-
-  const presenceMap = await getCollaborationPresenceMap(acceptedContacts.map((contact) => contact.id));
-  const contactsWithPresence = acceptedContacts.map((contact) => ({
-    ...contact,
-    lastSeenAt: presenceMap.get(contact.id) || contact.lastSeenAt,
-  }));
-
-  const activityItems: ProfileActivityItem[] = [
-    ...notifications.map((item) => ({
-      id: item.id,
-      type: "notification" as const,
-      title: item.title,
-      detail: item.body,
-      createdAt: item.createdAt.toISOString(),
-    })),
-    ...conversations.map((item) => ({
-      id: item.id,
-      type: "conversation" as const,
-      title: item.title,
-      detail: english ? `${item._count.messages} messages in the private chatbot.` : `${item._count.messages} messages dans le chatbot privé.`,
-      createdAt: item.updatedAt.toISOString(),
-    })),
-    ...tickets.map((item) => ({
-      id: item.id,
-      type: "ticket" as const,
-      title: item.subject,
-      detail: english ? `Support ticket ${formatEnumLabel(item.status)}.` : `Ticket support ${formatEnumLabel(item.status)}.`,
-      createdAt: item.updatedAt.toISOString(),
-    })),
-    ...groupMessages.map((item) => ({
-      id: item.id,
-      type: "group_message" as const,
-      title: item.group.name,
-      detail: item.content,
-      createdAt: item.createdAt.toISOString(),
-    })),
-  ]
-    .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())
-    .slice(0, 30);
+  const date = (value: Date) => new Intl.DateTimeFormat(en ? "en" : "fr", { dateStyle: "medium", timeZone: user.timezone }).format(value);
+  const editorUser = { id: user.id, name: user.name, email: user.email, companyName: user.companyName, phone: user.phone, jobTitle: user.jobTitle, bio: user.bio, location: user.location, website: user.website, avatarUrl: user.avatarUrl, publicProfileConsent: user.publicProfileConsent };
+  const tabs = [
+    ["overview", t("Aperçu", "Overview"), UserRound],
+    ["posts", t("Publications", "Posts"), Newspaper],
+    ["contacts", t("Contacts", "Contacts"), Users],
+    ["career", t("Parcours", "Career"), BriefcaseBusiness],
+    ["about", t("À propos", "About"), ShieldCheck],
+    ["activity", t("Activité", "Activity"), History],
+  ] as const;
+  const [posts, memberships, settings] = await Promise.all([
+    tab === "overview" || tab === "posts" ? prisma.announcement.findMany({ where: visibleOwn, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: tab === "posts" ? offset : 0, take: tab === "posts" ? pageSize : 3, select: { id: true, title: true, createdAt: true, _count: { select: { readers: true } } } }) : Promise.resolve([]),
+    tab === "career" ? prisma.organizationMember.findMany({ where: { userId: user.id, status: "ACTIVE", removedAt: null, organization: { status: "ACTIVE", deletedAt: null } }, orderBy: [{ organization: { name: "asc" } }, { id: "asc" }], take: pageSize + 1, skip: offset, select: { id: true, role: true, joinedAt: true, organization: { select: { id: true, name: true } } } }) : Promise.resolve([]),
+    tab === "activity" ? getAppSettings() : Promise.resolve(null),
+  ]);
+  let activities: ProfileActivityItem[] = [];
+  if (settings) {
+    const since = new Date(Date.now() - settings.notificationRetentionDays * 86400000);
+    const notificationWhere = await getVisibleNotificationWhereForSession(session);
+    const [notifications, conversations, tickets, messages] = await Promise.all([
+      prisma.notification.findMany({ where: { AND: [notificationWhere, { createdAt: { gte: since } }] }, orderBy: { createdAt: "desc" }, take: 12, select: { id: true, title: true, createdAt: true } }),
+      prisma.conversation.findMany({ where: { userId: user.id, organizationId }, orderBy: { updatedAt: "desc" }, take: 8, select: { id: true, title: true, updatedAt: true } }),
+      prisma.supportTicket.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, take: 8, select: { id: true, subject: true, updatedAt: true } }),
+      prisma.collaborationGroupMessage.findMany({ where: { authorId: user.id, deletedAt: null, group: { organizationId, status: "ACTIVE", members: { some: { userId: user.id, status: "ACTIVE", leftAt: null } } } }, orderBy: { createdAt: "desc" }, take: 8, select: { id: true, createdAt: true } }),
+    ]);
+    activities = [
+      ...notifications.map(item => ({ id: item.id, type: "notification" as const, title: item.title, detail: t("Notification reçue", "Notification received"), createdAt: item.createdAt.toISOString() })),
+      ...conversations.map(item => ({ id: item.id, type: "conversation" as const, title: item.title, detail: t("Conversation privée", "Private conversation"), createdAt: item.updatedAt.toISOString() })),
+      ...tickets.map(item => ({ id: item.id, type: "ticket" as const, title: item.subject, detail: t("Ticket support", "Support ticket"), createdAt: item.updatedAt.toISOString() })),
+      ...messages.map(item => ({ id: item.id, type: "group_message" as const, title: t("Message de groupe", "Group message"), detail: t("Contribution personnelle", "Personal contribution"), createdAt: item.createdAt.toISOString() })),
+    ].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0,30);
+  }
+  const contacts = contactPage.contacts;
+  const presence = tab === "contacts" ? await getCollaborationPresenceMap(contacts.map(c => c.id)) : new Map<string, Date>();
+  const contactDtos = contacts.map(c => ({ id: c.id, name: c.name, email: c.email, avatarUrl: c.avatarUrl, jobTitle: c.jobTitle, lastSeenAt: (presence.get(c.id) || c.lastSeenAt)?.toISOString() || null, contactSince: c.contactSince?.toISOString() || null }));
+  const pageHref = (next: number) => "/profile?" + new URLSearchParams({ tab, page: String(next), ...(query && tab === "contacts" ? { q: query } : {}) }).toString();
+  const hasNext = tab === "contacts" ? offset + pageSize < contactPage.filteredCount : tab === "posts" ? offset + pageSize < postCount : tab === "career" ? memberships.length > pageSize : false;
+  const info = [
+    [BriefcaseBusiness, t("Poste officiel", "Official position"), officialTitle],
+    [Building2, t("Organisation active", "Active organization"), membership?.organization.name],
+    [Users, t("Département", "Department"), departmentName],
+    [ShieldCheck, t("Rôle dans l’organisation", "Organization role"), roleLabel],
+    [MapPin, t("Localisation", "Location"), user.location],
+    [Globe, t("Site web", "Website"), user.website],
+  ] as const;
 
   return (
     <AppShell user={user}>
-      <ModuleWorkspace>
-        <ModuleHeader
-          eyebrow={english ? "Customer account" : "Compte client"}
-          title={english ? "User profile" : "Profil utilisateur"}
-          count={formatEnumLabel(user.role)}
-          description={english ? "Manage your personal identity, professional information, accepted contacts and recent account activity from one foldable profile workspace." : "Gérez votre identité personnelle, vos informations professionnelles, vos contacts acceptés et l’activité récente du compte depuis un espace Profil organisé en sections repliables."}
-          secondaryActions={(
-            <Button asChild variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-              <Link href="/help/standard?guide=profile">{english ? "Profile guide" : "Guide du Profil"}</Link>
-            </Button>
-          )}
-        />
-        <ModuleMetrics label={english ? "Profile indicators" : "Indicateurs du profil"}>
-          <ModuleMetric label={english ? "Contacts" : "Contacts"} value={contactsWithPresence.length} hint={english ? "Accepted relationships" : "Relations acceptées"} />
-          <ModuleMetric label={english ? "Recent notifications" : "Notifications récentes"} value={notifications.length} hint={english ? "Recorded activity" : "Activité enregistrée"} />
-          <ModuleMetric label={english ? "Support tickets" : "Tickets support"} value={tickets.length} hint={english ? "Tracked requests" : "Demandes suivies"} />
-          <ModuleMetric label={english ? "Group messages" : "Messages de groupe"} value={groupMessages.length} hint={english ? "Recent contributions" : "Contributions récentes"} />
-        </ModuleMetrics>
-        <ModuleContent>
-          <ModuleSection
-            title={english ? "Profile sections" : "Sections du profil"}
-            description={english ? `Open only the information you need. Activity history remains limited by the ${settings.notificationRetentionDays}-day retention policy.` : `Dépliez uniquement les informations utiles. L’historique reste limité selon la politique de rétention de ${settings.notificationRetentionDays} jours.`}
-          >
-            <Accordion>
-              <AccordionItem title={english ? "Account, visibility and responsibilities" : "Visibilité et responsabilités"} defaultOpen>
-                <div className="grid min-w-0 gap-5">
-                  <ProfileAccountInfo
-                    account={{
-                      name: user.name,
-                      email: user.email,
-                      companyName: user.companyName || (english ? "Not provided" : "Non renseignée"),
-                      phone: user.phone || (english ? "Not provided" : "Non renseigné"),
-                      role: formatEnumLabel(user.role),
-                      createdAt: formatDate(user.createdAt),
-                    }}
-                  />
-                  <BusinessList ariaLabel={english ? "Profile visibility policy" : "Politique de visibilité du profil"}>
-                    <BusinessListItem title={english ? "Email address" : "Adresse e-mail"} description={user.email} status={<StatusBadge tone="warning">{english ? "Primary identifier" : "Identifiant principal"}</StatusBadge>} />
-                    <BusinessListItem title={english ? "Public profile" : "Profil public"} description={user.publicProfileConsent ? (english ? "Consent granted for explicitly supported discovery surfaces." : "Consentement accordé pour les surfaces explicitement prévues.") : (english ? "No public profile discovery consent." : "Aucune visibilité publique consentie.")} status={<StatusBadge tone={user.publicProfileConsent ? "success" : "neutral"}>{user.publicProfileConsent ? (english ? "Allowed" : "Autorisé") : (english ? "Private" : "Privé")}</StatusBadge>} />
-                    <BusinessListItem title={english ? "Professional photo and information" : "Photo et informations professionnelles"} description={english ? "Used in navigation, messages and publications only when the applicable rights and preferences allow it." : "Utilisées dans la navigation, les messages et publications uniquement selon les droits et préférences applicables."} status={<StatusBadge>{english ? "Controlled" : "Contrôlé"}</StatusBadge>} />
-                  </BusinessList>
-                </div>
-              </AccordionItem>
-
-              <AccordionItem title={`${english ? "Contacts" : "Contacts"} (${contactsWithPresence.length})`}>
-                <ProfileContacts
-                  contacts={JSON.parse(JSON.stringify(contactsWithPresence))}
-                  locale={user.locale}
-                  initialSelectedContactId={params?.contactId || null}
-                />
-              </AccordionItem>
-
-              <AccordionItem title={english ? "Edit profile" : "Modifier le profil"}>
-                <ProfileEditor user={JSON.parse(JSON.stringify(user))} />
-              </AccordionItem>
-
-              <AccordionItem title={english ? "Activity history" : "Historique d’activité"}>
-                <ProfileActivityHistory items={activityItems} retentionDays={settings.notificationRetentionDays} />
-              </AccordionItem>
-            </Accordion>
-          </ModuleSection>
+      <ModuleWorkspace density="compact" className="mx-auto max-w-5xl">
+        <ModuleHeader compact title={t("Mon profil", "My profile")} secondaryActions={<Button asChild variant="ghost"><Link href="/settings"><Settings aria-hidden="true" />{t("Paramètres", "Settings")}</Link></Button>} />
+        <div data-profile-identity className="min-w-0 overflow-hidden rounded-xl bg-dtsc-surface">
+          <div aria-hidden="true" className="h-24 bg-gradient-to-br from-dtsc-blue via-dtsc-blue to-cyan-600 sm:h-36" />
+          <div className="relative px-3 pb-3 sm:px-6">
+            <div className="-mt-9 flex flex-wrap items-end justify-between gap-2">
+              <ConversationAvatar title={user.name} avatarUrl={user.avatarUrl} className="!size-20 border-4 border-dtsc-surface !text-2xl sm:!size-24" />
+              <ProfileEditor user={editorUser} compact locale={user.locale} />
+            </div>
+            <h2 className="mt-2 break-words text-2xl font-semibold tracking-tight text-dtsc-ink">{user.name}</h2>
+            {(officialTitle || user.jobTitle) && <p className="break-words text-sm font-medium text-dtsc-ink">{officialTitle || user.jobTitle}{!officialTitle && membership ? " · " + t("Fonction déclarée", "Self-declared title") : ""}</p>}
+            <p className="mt-1 flex min-w-0 items-center gap-2 text-sm text-dtsc-muted"><Building2 className="size-4 shrink-0 text-dtsc-blue" aria-hidden="true" /><span className="break-words">{contextLabel}{roleLabel ? " · " + roleLabel : ""}</span></p>
+            {user.bio && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-dtsc-ink [overflow-wrap:anywhere]">{user.bio}</p>}
+            <div className="mt-3 grid grid-cols-3 divide-x divide-dtsc-border border-y border-dtsc-border py-2 text-center">
+              {[[contactPage.total, t("Contacts", "Contacts"), "contacts"], [postCount, t("Publications", "Posts"), "posts"], [reactionCount, t("J’aime reçus", "Likes received"), "posts"]].map(([count,label,target]) => <Link key={String(label)} href={"/profile?tab=" + target} className="flex min-h-11 min-w-0 flex-col justify-center rounded-md px-1 focus-visible:ring-2 focus-visible:ring-cyan-400"><span className="text-xl font-semibold tabular-nums text-dtsc-ink">{Number(count).toLocaleString(user.locale)}</span><span className="break-words text-xs text-dtsc-muted">{label}</span></Link>)}
+            </div>
+            <p className="mt-1 text-xs text-dtsc-muted">{t("Contacts du compte · publications et réactions de l’espace actif", "Account contacts · posts and likes in the active workspace")}</p>
+          </div>
+          <nav aria-label={t("Sections du profil", "Profile sections")} className="flex overflow-x-auto border-t border-dtsc-border px-2">
+            {tabs.map(([id,label,Icon]) => <Link key={id} href={"/profile?tab=" + id} aria-current={tab === id ? "page" : undefined} className={"flex min-h-12 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400 " + (tab === id ? "border-dtsc-blue text-dtsc-blue" : "border-transparent text-dtsc-muted")}><Icon className="size-4" aria-hidden="true" />{label}</Link>)}
+          </nav>
+        </div>
+        <ModuleContent density="compact">
+          {(tab === "overview" || tab === "about") && <ModuleSection title={tab === "about" ? t("Visibilité et responsabilités", "Visibility and responsibilities") : t("En un coup d’œil", "At a glance")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
+            <BusinessList ariaLabel={t("Identité professionnelle", "Professional identity")}>
+              {info.filter(([, , value]) => Boolean(value)).map(([Icon,label,value]) => <BusinessListItem key={label} leading={<Icon className="size-4 text-dtsc-blue" aria-hidden="true" />} title={label} description={value} />)}
+              {tab === "about" && <>
+                <BusinessListItem title={t("Adresse e-mail privée", "Private email")} description={user.email} />
+                {user.phone && <BusinessListItem title={t("Téléphone privé", "Private phone")} description={user.phone} />}
+                <BusinessListItem title={t("Membre depuis", "Member since")} leading={<CalendarDays className="size-4 text-dtsc-blue" />} description={date(user.createdAt)} />
+                <BusinessListItem title={t("Consentement public", "Public consent")} description={user.publicProfileConsent ? t("Autorisé sur les surfaces prévues", "Allowed on supported surfaces") : t("Privé", "Private")} />
+              </>}
+            </BusinessList>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button asChild variant="outline"><Link href="/company">{t("Mes organisations", "My organizations")}</Link></Button>
+              <Button asChild variant="outline"><Link href="/enterprise-links">{t("Mes relations", "My relationships")}</Link></Button>
+              <Button asChild variant="ghost"><Link href="/help/standard?guide=profile">{t("Guide du Profil", "Profile guide")}</Link></Button>
+            </div>
+          </ModuleSection>}
+          {(tab === "overview" || tab === "posts") && <ModuleSection title={t("Mes publications", "My posts")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
+            <BusinessList ariaLabel={t("Publications de cet espace", "Posts in this workspace")}>
+              {posts.map(post => <BusinessListItem key={post.id} leading={<Newspaper className="size-4 text-dtsc-blue" />} title={<Link className="hover:underline" href={"/announcements/" + encodeURIComponent(post.id)}>{post.title}</Link>} meta={date(post.createdAt)} description={post._count.readers + " " + t("lecteurs uniques", "unique readers")} />)}
+            </BusinessList>
+            {!posts.length && <p className="py-3 text-sm text-dtsc-muted">{t("Aucune publication dans cet espace.", "No posts in this workspace.")}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {tab === "overview" && <Button asChild variant="outline"><Link href="/profile?tab=posts">{t("Voir tout", "See all")}</Link></Button>}
+              <Button asChild variant="outline"><Link href="/announcements?view=mine">{t("Gérer dans Annonces", "Manage in Announcements")}</Link></Button>
+              <Button asChild variant="ghost"><Link href="/announcements?view=drafts">{t("Brouillons", "Drafts")}</Link></Button>
+              <Button asChild variant="ghost"><Link href="/announcements?view=saved">{t("Favoris", "Saved")}</Link></Button>
+            </div>
+          </ModuleSection>}
+          {tab === "contacts" && <ModuleSection title={t("Mes contacts", "My contacts")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
+            <form action="/profile" className="mb-3 flex min-w-0 flex-wrap gap-2">
+              <input type="hidden" name="tab" value="contacts" />
+              <input name="q" defaultValue={query} maxLength={120} aria-label={t("Rechercher un contact", "Search contacts")} placeholder={t("Nom ou fonction", "Name or job title")} className="min-h-11 min-w-0 flex-1 rounded-md border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink focus-visible:ring-2 focus-visible:ring-cyan-400" />
+              <Button type="submit" variant="outline">{t("Rechercher", "Search")}</Button>
+              {query && <Button asChild variant="ghost"><Link href="/profile?tab=contacts">{t("Effacer", "Clear")}</Link></Button>}
+            </form>
+            <ProfileContacts key={query + ":" + offset + ":" + (params?.contactId || "")} contacts={contactDtos} locale={user.locale} initialSelectedContactId={typeof params?.contactId === "string" ? params.contactId : null} />
+            <Button asChild variant="ghost" className="mt-3"><Link href="/collaborators">{t("Gérer mes contacts dans Discussions", "Manage contacts in Discussions")}</Link></Button>
+          </ModuleSection>}
+          {tab === "career" && <ModuleSection title={t("Organisations rejointes", "Joined organizations")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
+            <BusinessList ariaLabel={t("Mes organisations", "My organizations")}>{memberships.slice(0,pageSize).map(m => <BusinessListItem key={m.id} leading={<Building2 className="size-4 text-dtsc-blue" />} title={m.organization.name} description={formatEnumLabelForLocale(m.role, user.locale)} meta={m.joinedAt ? date(m.joinedAt) : undefined} />)}</BusinessList>
+            {!memberships.length && <p className="py-3 text-sm text-dtsc-muted">{t("Aucune organisation rejointe.", "No joined organizations.")}</p>}
+            <Button asChild variant="outline" className="mt-3"><Link href="/company">{t("Voir mon espace entreprise", "Open company workspace")}</Link></Button>
+          </ModuleSection>}
+          {tab === "activity" && settings && <ModuleSection title={t("Mon activité privée", "My private activity")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent"><ProfileActivityHistory items={activities} retentionDays={settings.notificationRetentionDays} locale={user.locale} timezone={user.timezone} /></ModuleSection>}
+          {(hasNext || (offset > 0 && ["contacts", "posts", "career"].includes(tab))) && <nav aria-label={t("Pagination", "Pagination")} className="flex flex-wrap justify-between gap-2">
+            {offset > 0 && <Button asChild variant="outline"><Link href={pageHref(offset / pageSize)}>{t("Précédent", "Previous")}</Link></Button>}
+            {hasNext && <Button asChild variant="outline"><Link href={pageHref(offset / pageSize + 2)}>{t("Suivant", "Next")}</Link></Button>}
+          </nav>}
         </ModuleContent>
       </ModuleWorkspace>
     </AppShell>

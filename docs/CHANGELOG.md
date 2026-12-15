@@ -1,3 +1,7 @@
+## 2026-12-15 — v1.33.0 candidat — Profil 2.0 (#1286)
+
+- Première tranche : identité sociale contextuelle, onglets, compteurs réels, contacts paginés, projection Annonces, activité privée et édition mobile. Non certifiée, aucune livraison.
+
 ## 2026-12-15 — v1.32.0 candidat — Annonces 2.0 (#1283)
 
 - Tranches 4–6 non certifiées : autosave durable, planification conditionnelle, favoris, lecteurs uniques, réactions optimistes, historique privé, décisions de modération, Tiptap multimédia, registre de protection des anciennes images, agrégats et lecture compacte. Migrations additives engagement, programmation, révisions et médias historiques. Recette dédiée intégrée à la CI ; aucun E2E final acquis.

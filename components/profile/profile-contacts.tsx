@@ -65,14 +65,19 @@ export function ProfileContacts({ contacts, locale, initialSelectedContactId }: 
         return;
       }
       window.location.assign(`/collaborators?groupId=${encodeURIComponent(body.group.id)}`);
+    } catch {
+      setFeedback(english ? "Network error. Try again." : "Erreur réseau. Réessayez.");
     } finally {
       setOpeningConversationId(null);
     }
   }
 
-  function copyEmail(contact: ProfileContact) {
-    void navigator.clipboard?.writeText(contact.email);
-    setFeedback(english ? "Email copied." : "Adresse e-mail copiée.");
+  async function copyEmail(contact: ProfileContact) {
+    try {
+      if (!navigator.clipboard) throw new Error("CLIPBOARD_UNAVAILABLE");
+      await navigator.clipboard.writeText(contact.email);
+      setFeedback(english ? "Email copied." : "Adresse e-mail copiée.");
+    } catch { setFeedback(english ? "Unable to copy email." : "Impossible de copier l’adresse e-mail."); }
   }
 
   function emailContact(contact: ProfileContact) {
@@ -83,7 +88,7 @@ export function ProfileContacts({ contacts, locale, initialSelectedContactId }: 
     return [
       { key: "conversation", label: english ? "Open conversation" : "Ouvrir la conversation", icon: MessageCircle, onSelect: () => void openConversation(contact) },
       { key: "email", label: english ? "Send an email" : "Envoyer un e-mail", icon: Mail, onSelect: () => emailContact(contact) },
-      { key: "copy-email", label: english ? "Copy email" : "Copier l’adresse e-mail", icon: Copy, onSelect: () => copyEmail(contact) },
+      { key: "copy-email", label: english ? "Copy email" : "Copier l’adresse e-mail", icon: Copy, onSelect: () => void copyEmail(contact) },
     ];
   }
 
