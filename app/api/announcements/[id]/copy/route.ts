@@ -32,7 +32,7 @@ export async function POST(req: Request, { params }: Params) {
     where: { id, deletedAt: null },
     select: { title: true, content: true, category: true, visibility: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true, authorId: true, commentsEnabled: true },
   });
-  if (!source || !canReadAnnouncement(source, session) || source.status === "DRAFT" || source.status === "ARCHIVED" || (source.organizationId && source.organizationId !== getActiveOrganizationId(session)) || (source.scope === "GLOBAL_PRIVATE" && source.authorId !== session.userId)) {
+  if (!source || !canReadAnnouncement(source, session) || source.status === "DRAFT" || source.status === "ARCHIVED" || (source.organizationId && source.organizationId !== getActiveOrganizationId(session)) || source.scope === "GLOBAL_PRIVATE") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   const resolved = source.organizationId ? { scope: "ORGANIZATION_ONLY", organizationId: source.organizationId } : resolveAnnouncementScope(undefined, session);

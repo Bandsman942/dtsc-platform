@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { UserRole, UserStatus, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
-import { resolveAnnouncementScope } from "@/lib/announcement-access";
+import { allowedAnnouncementScopes, resolveAnnouncementScope } from "@/lib/announcement-access";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { announcementNotificationTarget } from "@/lib/notification-targets";
@@ -32,6 +32,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION_ERROR", issues: parsed.error.flatten() }, { status: 400 });
   if (parsed.data.scheduledAt) return NextResponse.json({ error: "SCHEDULING_NOT_AVAILABLE", message: "La programmation n’est pas activée tant qu’un service d’exécution fiable n’est pas configuré." }, { status: 409 });
 
+  if (parsed.data.scope && !(allowedAnnouncementScopes(session) as readonly string[]).includes(parsed.data.scope)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const resolved = resolveAnnouncementScope(parsed.data.scope, session);
   const content = parsed.data.contentHtml ? sanitizeRichHtml(parsed.data.contentHtml) : parsed.data.content.trim();
   if (!hasMeaningfulRichContent(content)) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
   if (resolved.scope === "ORGANIZATION_ONLY" && !resolved.organizationId) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const isDraft = parsed.data.publicationMode === "DRAFT";
   const now = new Date();
-  const audienceJson = (parsed.data.audience ?? {}) as Prisma.InputJsonValue;
+  const audienceJson = {} as Prisma.InputJsonValue;
   const data = {
       ...(id ? { id } : {}),
       authorId: session.userId,

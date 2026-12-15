@@ -25,7 +25,7 @@ export async function GET(req: Request, { params }: Params) {
   const { id } = await params;
   const announcement = await prisma.announcement.findUnique({
     where: { id },
-    select: { id: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true },
+    select: { id: true, authorId: true, scope: true, organizationId: true, moderationStatus: true, status: true, deletedAt: true },
   });
   if (!announcement || !canReadAnnouncement(announcement, session)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   const url = new URL(req.url);

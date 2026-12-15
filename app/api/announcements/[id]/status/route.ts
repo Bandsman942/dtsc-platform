@@ -23,12 +23,16 @@ export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
   const announcement = await prisma.announcement.findUnique({
     where: { id },
-    select: { id: true, authorId: true, organizationId: true },
+    select: { id: true, authorId: true, organizationId: true, status: true, scope: true, moderationStatus: true, deletedAt: true },
   });
   if (!announcement || !(await canModerateAnnouncement(session, announcement))) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
+  const action = parsed.data.action;
+  const published = ["ACTIVE", "PUBLISHED"].includes(announcement.status) && announcement.moderationStatus === "PUBLISHED" && !announcement.deletedAt;
+  const valid = action === "RESTORE" ? announcement.status === "ARCHIVED" && !announcement.deletedAt && announcement.moderationStatus === "PUBLISHED" : published;
+  if (!valid) return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
   const data = parsed.data.action === "ARCHIVE"
     ? { status: "ARCHIVED", archivedAt: new Date(), lastAction: "Annonce archivée" }
     : parsed.data.action === "RESTORE"
@@ -37,7 +41,9 @@ export async function PATCH(req: Request, { params }: Params) {
         ? { pinnedAt: new Date(), lastAction: "Annonce épinglée" }
         : { pinnedAt: null, lastAction: "Annonce désépinglée" };
 
-  const updated = await prisma.announcement.update({ where: { id }, data });
+  const changed = await prisma.announcement.updateMany({ where: { id, status: announcement.status, moderationStatus: announcement.moderationStatus, deletedAt: announcement.deletedAt }, data });
+  if (!changed.count) return NextResponse.json({ error: "INVALID_STATUS_TRANSITION" }, { status: 409 });
+  const updated = await prisma.announcement.findUnique({ where: { id } });
   await writeAuditLog({ userId: session.userId, action: `announcement.${parsed.data.action.toLowerCase()}`, entity: "Announcement", entityId: id, request: req });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({ ok: true, announcement: updated });

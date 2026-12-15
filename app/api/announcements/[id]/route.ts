@@ -3,9 +3,10 @@ import { canModerateAnnouncement, canReadAnnouncement } from "@/lib/announcement
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
+import { getActiveOrganizationId } from "@/lib/organizations";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { sanitizeRichHtml } from "@/lib/rich-content";
+import { sanitizeRichHtml, hasMeaningfulRichContent } from "@/lib/rich-content";
 import { getAppSettings } from "@/lib/settings";
 import { announcementUpdateSchema } from "@/lib/validators";
 
@@ -25,16 +26,18 @@ export async function PATCH(req: Request, { params }: Params) {
     getAppSettings(),
     prisma.announcement.findUnique({ where: { id } }),
   ]);
-  if (!announcement || (!canReadAnnouncement(announcement, session) && announcement.authorId !== session.userId)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if (!announcement || (announcement.organizationId && announcement.organizationId !== getActiveOrganizationId(session)) || (!canReadAnnouncement(announcement, session) && announcement.authorId !== session.userId)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   const moderator = await canModerateAnnouncement(session, announcement);
   const authorWindowOpen = announcement.authorId === session.userId && Date.now() <= announcement.createdAt.getTime() + settings.announcementEditWindowMinutes * 60 * 1000;
   if (!moderator && !authorWindowOpen) return NextResponse.json({ error: "EDIT_NOT_ALLOWED" }, { status: 403 });
   if (parsed.data.scheduledAt) return NextResponse.json({ error: "SCHEDULING_NOT_AVAILABLE" }, { status: 409 });
+  const content = parsed.data.contentHtml ? sanitizeRichHtml(parsed.data.contentHtml) : parsed.data.content.trim();
+  if (!hasMeaningfulRichContent(content)) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
   const updated = await prisma.announcement.update({
     where: { id },
     data: {
       title: parsed.data.title,
-      content: parsed.data.contentHtml ? sanitizeRichHtml(parsed.data.contentHtml) : parsed.data.content,
+      content,
       commentsEnabled: parsed.data.commentsEnabled ?? announcement.commentsEnabled,
       version: { increment: 1 },
       lastAction: "Annonce modifiée",
@@ -52,7 +55,7 @@ export async function DELETE(req: Request, { params }: Params) {
   if (!session) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   const announcement = await prisma.announcement.findUnique({ where: { id } });
-  if (!announcement || (!canReadAnnouncement(announcement, session) && announcement.authorId !== session.userId)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if (!announcement || (announcement.organizationId && announcement.organizationId !== getActiveOrganizationId(session)) || (!canReadAnnouncement(announcement, session) && announcement.authorId !== session.userId)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (!(await canModerateAnnouncement(session, announcement))) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   if (!announcement.deletedAt) {
     await prisma.announcement.update({ where: { id }, data: { status: "DELETED", deletedAt: new Date(), lastAction: "Annonce supprimée logiquement" } });

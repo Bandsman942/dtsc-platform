@@ -31,7 +31,7 @@ export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   const announcement = await prisma.announcement.findFirst({
     where: { id, deletedAt: null },
-    select: { id: true, title: true, scope: true, organizationId: true, status: true, moderationStatus: true, deletedAt: true },
+    select: { id: true, title: true, authorId: true, scope: true, organizationId: true, status: true, moderationStatus: true, deletedAt: true },
   });
   if (!announcement || !canReadAnnouncement(announcement, session) || announcement.status === "ARCHIVED" || announcement.status === "DRAFT" || announcement.scope === "GLOBAL_PRIVATE" || (announcement.organizationId && announcement.organizationId !== getActiveOrganizationId(session))) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
