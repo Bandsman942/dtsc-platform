@@ -93,6 +93,8 @@ model User {
   website                               String?
   avatarUrl                             String?
   avatarStoragePath                     String?
+  profileCoverStoragePath               String?
+  profileSharedFields                   String[]                          @default([])
   publicProfileConsent                  Boolean                           @default(false)
   preferredModel                        String?
   notifySupportEnabled                  Boolean                           @default(true)

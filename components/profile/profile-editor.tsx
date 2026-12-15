@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { PROFILE_SHARED_FIELDS } from "@/lib/profile/visibility-fields";
 
 type ProfileData = {
   id: string;
@@ -22,6 +23,7 @@ type ProfileData = {
   website: string | null;
   avatarUrl: string | null;
   publicProfileConsent: boolean;
+  profileSharedFields?: string[];
 };
 
 const avatarOutputSize = 512;
@@ -138,7 +140,8 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const payload = Object.fromEntries(new FormData(form).entries());
+    const formData = new FormData(form);
+    const payload = Object.fromEntries(formData.entries());
     if (busy.current || selectedFile) { if (selectedFile) setMessage(t("Envoyez d’abord la photo sélectionnée.", "Upload the selected photo first.")); return; }
     busy.current = true;
     setSaving(true);
@@ -146,7 +149,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
       const response = await fetch("/api/account/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, publicProfileConsent: payload.publicProfileConsent === "on" }),
+        body: JSON.stringify({ ...payload, publicProfileConsent: payload.publicProfileConsent === "on", ...(user.profileSharedFields ? { profileSharedFields: formData.getAll("sharedField") } : {}) }),
       });
       setMessage(response.ok ? t("Profil mis à jour.", "Profile updated.") : t("Impossible de mettre à jour le profil. Vérifiez les champs.", "Unable to update profile. Check the fields."));
       if (response.ok) { setEditorOpen(false); router.refresh(); }
@@ -289,6 +292,14 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
                 {t("J’autorise l’affichage de mon nom, de ma fonction et de ma photo sur les publications publiques DTSC dont je suis auteur. Cette option peut être retirée à tout moment.", "I allow my name, job title and photo to appear on public DTSC publications I author. This consent can be withdrawn at any time.")}
               </span>
             </label>
+            {user.profileSharedFields && <fieldset className="space-y-2 border-t border-dtsc-border pt-3 sm:col-span-2">
+              <legend className="font-semibold text-dtsc-ink">{t("Mon profil partagé", "My shared profile")}</legend>
+              <p className="text-sm text-dtsc-muted">{t("Visible uniquement aux contacts acceptés et aux membres de votre organisation active. Activez le nom pour ouvrir le profil. Les autres champs restent privés par défaut. Ce réglage ne change pas le consentement des publications publiques.", "Only accepted contacts and members of your active organization may view this profile. Enable name to open the profile. Other fields are private by default. This does not change public publication consent.")}</p>
+              {PROFILE_SHARED_FIELDS.map(field => {
+                const labels = { name: t("Nom", "Name"), avatar: t("Avatar", "Avatar"), cover: t("Couverture", "Cover"), jobTitle: t("Fonction déclarée", "Declared job title"), companyName: t("Entreprise déclarée", "Declared company"), bio: t("Biographie", "Biography"), location: t("Localisation", "Location"), website: t("Site web", "Website"), posts: t("Publications autorisées", "Authorized posts") };
+                return <label key={field} className="flex min-h-11 items-center gap-3 text-sm text-dtsc-ink"><input type="checkbox" name="sharedField" value={field} defaultChecked={user.profileSharedFields?.includes(field)} className="size-4 accent-cyan-600"/>{labels[field]}</label>;
+              })}
+            </fieldset>}
             <Button type="submit" disabled={saving || uploading || Boolean(selectedFile)} className="sm:col-span-2">
               <CheckCircle2 className="h-4 w-4" />
               {saving ? t("Enregistrement…", "Saving…") : t("Enregistrer le profil", "Save profile")}

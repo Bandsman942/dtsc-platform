@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Copy, Mail, MessageCircle, UserRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ConversationAvatar } from "@/components/chat/ConversationAvatar";
@@ -154,6 +155,7 @@ export function ProfileContacts({ contacts, locale, timezone = "UTC", initialSel
               </Button>
             </div>
 
+            <Button asChild variant="outline"><Link href={"/profile/" + encodeURIComponent(selected.id)}>{english ? "View shared profile" : "Voir le profil partagé"}</Link></Button>
             <section className="min-w-0 divide-y divide-dtsc-border rounded-2xl border border-dtsc-border bg-dtsc-surface">
               <div className="grid min-w-0 gap-1 px-4 py-3">
                 <span className="text-xs font-black uppercase tracking-[0.08em] text-dtsc-muted">{english ? "Email" : "Adresse e-mail"}</span>

@@ -6,6 +6,7 @@ import { ConversationAvatar } from "@/components/chat/ConversationAvatar";
 import { ProfileActivityHistory, type ProfileActivityItem } from "@/components/profile/profile-activity-history";
 import { ProfileContacts } from "@/components/profile/profile-contacts";
 import { ProfileEditor } from "@/components/profile/profile-editor";
+import { ProfileCover } from "@/components/profile/profile-cover";
 import { Button } from "@/components/ui/button";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
@@ -63,7 +64,9 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
   let timezone = user.timezone;
   try { new Intl.DateTimeFormat("en", { timeZone: timezone }); } catch { timezone = "UTC"; }
   const date = (value: Date) => new Intl.DateTimeFormat(en ? "en" : "fr", { dateStyle: "medium", timeZone: timezone }).format(value);
-  const editorUser = { id: user.id, name: user.name, email: user.email, companyName: user.companyName, phone: user.phone, jobTitle: user.jobTitle, bio: user.bio, location: user.location, website: user.website, avatarUrl: user.avatarUrl, publicProfileConsent: user.publicProfileConsent };
+  const privacy = await prisma.user.findUnique({ where: { id: user.id }, select: { profileSharedFields: true, profileCoverStoragePath: true } });
+  const coverSrc = privacy?.profileCoverStoragePath ? "/api/users/" + encodeURIComponent(user.id) + "/cover?v=" + encodeURIComponent(privacy.profileCoverStoragePath.split("/").pop() || "") : null;
+  const editorUser = { id: user.id, profileSharedFields: privacy?.profileSharedFields || [], name: user.name, email: user.email, companyName: user.companyName, phone: user.phone, jobTitle: user.jobTitle, bio: user.bio, location: user.location, website: user.website, avatarUrl: user.avatarUrl, publicProfileConsent: user.publicProfileConsent };
   const tabs = [
     ["overview", t("Aperçu", "Overview"), UserRound],
     ["posts", t("Publications", "Posts"), Newspaper],
@@ -114,7 +117,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
       <ModuleWorkspace density="compact" className="mx-auto max-w-5xl">
         <ModuleHeader compact title={t("Mon profil", "My profile")} secondaryActions={<Button asChild variant="ghost"><Link href="/settings"><Settings aria-hidden="true" />{t("Paramètres", "Settings")}</Link></Button>} />
         <div data-profile-identity className="min-w-0 overflow-hidden rounded-xl bg-dtsc-surface">
-          <div aria-hidden="true" className="h-24 bg-gradient-to-br from-dtsc-blue via-dtsc-blue to-cyan-600 sm:h-36" />
+          <ProfileCover src={coverSrc} locale={user.locale} editable />
           <div className="relative px-3 pb-3 sm:px-6">
             <div className="-mt-9 flex flex-wrap items-end justify-between gap-2">
               <ConversationAvatar title={user.name} avatarUrl={user.avatarUrl} className="!size-20 border-4 border-dtsc-surface !text-2xl sm:!size-24" />

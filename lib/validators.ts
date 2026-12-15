@@ -781,6 +781,7 @@ export const userRoleSchema = z.object({
 });
 
 export const profileUpdateSchema = z.object({
+  profileSharedFields: z.array(z.enum(["name", "avatar", "cover", "jobTitle", "companyName", "bio", "location", "website", "posts"])).max(9).optional(),
   name: z.string().min(2).max(120),
   companyName: z.string().max(160).optional().or(z.literal("")),
   phone: z.string().max(40).optional().or(z.literal("")),

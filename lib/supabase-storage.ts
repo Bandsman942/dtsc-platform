@@ -50,9 +50,11 @@ export async function uploadKnowledgeFileToSupabase({
 export async function uploadProfileAvatarToSupabase({
   userId,
   file,
+  kind = "avatar",
 }: {
   userId: string;
   file: File;
+  kind?: "avatar" | "cover";
 }) {
   if (!isSupabaseStorageConfigured()) {
     throw new Error("Supabase Storage is not configured");
@@ -62,7 +64,7 @@ export async function uploadProfileAvatarToSupabase({
   const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
   const bucket = await client.storage.getBucket(env.SUPABASE_STORAGE_BUCKET);
   if (bucket.error || bucket.data?.public !== false) throw new Error("AVATAR_STORAGE_UNAVAILABLE");
-  const storagePath = `avatars/${userId}/${randomUUID()}.${extension}`;
+  const storagePath = `${kind === "cover" ? "profile-covers" : "avatars"}/${userId}/${randomUUID()}.${extension}`;
   const buffer = Buffer.from(await file.arrayBuffer());
   const { data, error } = await client.storage.from(env.SUPABASE_STORAGE_BUCKET).upload(storagePath, buffer, {
     contentType: file.type || "image/jpeg",
