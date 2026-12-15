@@ -73,6 +73,7 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     await page.goto(base + "/announcements?view=saved&q=" + encodeURIComponent(title));
     const card = page.locator('[data-announcement-id="' + id + '"]');
     await expect(card).toBeVisible();
+    await expect.poll(async () => (await card.boundingBox())?.y ?? 9999).toBeLessThan(600);
     for (const width of [320, 360, 375, 390, 414, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);

@@ -1,5 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { translate } from "@/lib/i18n";
 import { AnnouncementDeepLinkActivator } from "@/components/announcements/announcement-deep-link-activator";
 import { AnnouncementMediaEnhancer } from "@/components/announcements/announcement-media-enhancer";
 import { AnnouncementWall } from "@/components/announcements/announcement-wall";
@@ -108,15 +112,10 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
 
   return (
     <AppShell user={user}>
-      <ModuleWorkspace>
-        <ModuleHeader
-          eyebrow="Annonce notifiée"
-          title={announcement.title}
-          count={`${announcement._count.comments} commentaire${announcement._count.comments > 1 ? "s" : ""}`}
-          description="Vous consultez directement l’annonce ou le commentaire à l’origine de la notification."
-        />
-        <ModuleContent>
-          <ModuleSection presentation="inline" className="border-0 bg-transparent p-0 sm:p-0" title="Publication" description="Les images peuvent être ouvertes en plein écran et les commentaires restent repliables.">
+      <ModuleWorkspace density="compact" className="mx-auto max-w-4xl">
+        <ModuleHeader compact hideBack title={translate(user.locale, "announcements.pageTitle")} primaryAction={<Button asChild variant="ghost" size="icon" className="min-h-11 min-w-11"><Link href="/announcements" aria-label={translate(user.locale, "announcements.firstPage")}><ArrowLeft className="h-5 w-5" /></Link></Button>} />
+        <ModuleContent density="compact">
+          <ModuleSection presentation="inline" hideHeading className="border-0 bg-transparent p-0 sm:p-0" title={announcement.title}>
             <div data-announcement-media-root className="min-w-0">
               <AnnouncementMediaEnhancer />
               <AnnouncementDeepLinkActivator commentId={commentId} />

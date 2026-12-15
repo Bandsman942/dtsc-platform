@@ -667,27 +667,14 @@ export function AnnouncementWall({
   }
 
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-4xl grid-cols-[minmax(0,1fr)] gap-4">
+    <div className="mx-auto grid w-full min-w-0 max-w-4xl grid-cols-[minmax(0,1fr)] gap-3">
       {showComposer && <aside className="min-w-0">
-        <section className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-4">
-          <div className="flex items-center gap-3">
-            <Megaphone className="h-5 w-5 text-cyan-500" />
-            <div>
-              <h2 className="font-black text-dtsc-ink">{t("announcements.publisher")}</h2>
-              <p className="text-sm text-dtsc-muted">
-                {canPost ? t("announcements.publisherAllowed") : t("announcements.publisherReadonly")}
-              </p>
-            </div>
-          </div>
-          {canPost && (
-            <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-dtsc-border pt-3">
-              <Button type="button" onClick={() => setComposerOpen(true)} className="min-h-11 flex-1 justify-start rounded-xl bg-dtsc-page text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink">
-                <Pencil className="h-4 w-4 shrink-0 text-violet-500" />{t(composerTitle || composerContent.html ? "announcements.resumeComposer" : "announcements.createNew")}
-              </Button>
-              <Button type="button" size="icon" onClick={() => setComposerOpen(true)} aria-label={t("announcements.createNew")} className="min-h-11 min-w-11 rounded-xl bg-dtsc-blue text-white"><Megaphone className="h-4 w-4" /></Button>
-            </div>
-          )}
-        </section>
+        {canPost ? <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-sm">
+          <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-300"><Megaphone className="size-5" /></span>
+          <Button type="button" onClick={() => setComposerOpen(true)} className="min-h-11 min-w-0 flex-1 justify-start whitespace-normal rounded-xl bg-dtsc-page text-left text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink">
+            <Pencil className="h-4 w-4 shrink-0 text-violet-500" />{t(composerTitle || composerContent.html ? "announcements.resumeComposer" : "announcements.createNew")}
+          </Button>
+        </div> : <p className="text-xs text-dtsc-muted">{t("announcements.publisherReadonly")}</p>}
       </aside>}
       {showComposer && canPost && <Dialog open={composerOpen} title={t("announcements.createNew")} onClose={() => { if (!publishing && !uploading && draftState !== "saving") setComposerOpen(false); }} presentation="editor" mobileFullscreen className="sm:max-w-4xl">
               <form data-announcement-composer onSubmit={createAnnouncement} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 px-3 py-4 sm:px-6">
@@ -732,9 +719,9 @@ export function AnnouncementWall({
               </form>
       </Dialog>}
 
-      <section className="min-w-0 space-y-5">
-        {serverFeed && <nav className="flex gap-1 overflow-x-auto border-b border-dtsc-border" aria-label={t("announcements.feedNavigation")}>
-          {(["feed", "mine", "drafts", "saved", "archives"] as const).map((view) => <Link key={view} aria-current={serverFeed.view === view ? "page" : undefined} href={view === "feed" ? "/announcements" : "/announcements?view=" + view} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold ${serverFeed.view === view ? "border-dtsc-blue text-dtsc-blue" : "border-transparent text-dtsc-muted hover:text-dtsc-ink"}`}>{t("announcements.views." + view)}</Link>)}
+      <section className="min-w-0 space-y-3 sm:space-y-4">
+        {serverFeed && <nav className="flex gap-1 overflow-x-auto border-b border-dtsc-border [scrollbar-width:thin]" aria-label={t("announcements.feedNavigation")}>
+          {(["feed", "mine", "drafts", "saved", "archives"] as const).map((view) => <Link key={view} aria-current={serverFeed.view === view ? "page" : undefined} href={view === "feed" ? "/announcements" : "/announcements?view=" + view} className={`shrink-0 border-b-2 px-3 py-2.5 text-sm font-semibold ${serverFeed.view === view ? "border-dtsc-blue text-dtsc-blue" : "border-transparent text-dtsc-muted hover:text-dtsc-ink"}`}>{t("announcements.views." + view)}</Link>)}
         </nav>}
         {serverFeed ? <form action="/announcements" method="get" className="flex min-w-0 gap-2" role="search">
           {serverFeed.view !== "feed" && <input type="hidden" name="view" value={serverFeed.view} />}
@@ -773,13 +760,13 @@ export function AnnouncementWall({
                   <div className="flex min-w-0 items-start gap-3 pr-12">
                     <AuthorAvatar name={announcement.author.name} avatarUrl={announcement.author.avatarUrl} />
                     <div className="min-w-0">
-                      <p className="break-words text-xs font-black uppercase tracking-[0.14em] text-dtsc-muted sm:tracking-[0.18em]">
-                        {announcement.author.name} · {formatEnumLabel(announcement.author.role)} · {new Date(announcement.createdAt).toLocaleString(locale === "en" ? "en-US" : "fr-FR")}
-                      </p>
+                      <p className="break-words text-sm font-bold text-dtsc-ink">{announcement.author.name}</p>
+                      <p className="mt-0.5 break-words text-xs text-dtsc-muted">{formatEnumLabel(announcement.author.role)} · {new Date(announcement.createdAt).toLocaleString(locale === "en" ? "en-US" : "fr-FR")}</p>
                       {announcement.author.jobTitle && <p className="mt-1 text-xs font-bold text-dtsc-blue">{announcement.author.jobTitle}</p>}
                     </div>
                   </div>
-                  <h2 className="mt-3 break-words text-xl font-black leading-tight text-dtsc-ink sm:text-2xl">{announcement.title}</h2>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">{announcement.pinnedAt && <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-1 font-semibold text-amber-700 dark:text-amber-300"><Pin className="size-3" />{t("announcements.pinnedLabel")}</span>}{announcement.scope && <span className="rounded-md bg-cyan-500/10 px-2 py-1 font-medium text-cyan-700 dark:text-cyan-300">{t("announcements.audience." + announcement.scope)}</span>}</div>
+                  <h2 className="mt-2 break-words text-xl font-bold leading-tight text-dtsc-ink sm:text-2xl">{announcement.title}</h2>
                   <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} preview={showComposer && isPublished} readLabel={t("announcements.expandArticle")} collapseLabel={t("announcements.collapseArticle")} />
                 </div>
                 <ActionMenu

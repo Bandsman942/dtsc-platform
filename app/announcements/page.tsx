@@ -112,19 +112,17 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
 
   return (
     <AppShell user={user}>
-      <ModuleWorkspace>
-        <ModuleHeader
-          eyebrow={t("announcements.feedEyebrow")}
+      <ModuleWorkspace density="compact" className="mx-auto max-w-4xl">
+        <ModuleHeader compact hideBack
           title={t("announcements.pageTitle")}
-          description={t("announcements.pageDescription")}
-          secondaryActions={
-            <Button asChild variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-              <Link href="/help/standard?guide=announcements"><BookOpen className="h-4 w-4" />Guide utilisateur</Link>
+          primaryAction={
+            <Button asChild variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-lg text-dtsc-blue">
+              <Link href="/help/standard?guide=announcements" aria-label={t("announcements.userGuide")} title={t("announcements.userGuide")}><BookOpen className="h-5 w-5" /></Link>
             </Button>
           }
         />
-        <ModuleContent>
-          <ModuleSection presentation="inline" className="border-0 bg-transparent p-0 sm:p-0" title="Fil d’actualité" description="Les commentaires restent repliables et chaque image publiée peut être ouverte en plein écran sans recadrage.">
+        <ModuleContent density="compact">
+          <ModuleSection presentation="inline" hideHeading className="border-0 bg-transparent p-0 sm:p-0" title={t("announcements.views.feed")}>
             <div data-announcement-media-root className="min-w-0">
               <AnnouncementMediaEnhancer />
               <AnnouncementWall

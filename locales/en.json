@@ -193,6 +193,8 @@
     "privacyDescription": "The calendar uses the company's active members. Private events, participants and availabilities never leave the enterprise context."
   },
   "announcements": {
+    "userGuide": "User guide",
+    "pinnedLabel": "Pinned",
     "metricsReactions": "Reactions",
     "metricsShares": "Shares",
     "openReports": "Open reports",
@@ -233,7 +235,7 @@
     "loadComments": "Load comments",
     "commentsLoadFailed": "Could not load comments. Try again.",
     "audienceLabel": "Audience",
-    "audience": {"DTSC_OFFICIAL":"Official DTSC","COMMUNITY":"Community","ORGANIZATION_ONLY":"Active organization"},
+    "audience": {"DTSC_OFFICIAL":"Official DTSC","COMMUNITY":"Community","ORGANIZATION_ONLY":"Active organization","GLOBAL_PUBLIC":"Public","GLOBAL_PRIVATE":"Private","GROUP_ONLY":"Group"},
     "resumeComposer": "Continue writing",
     "validationLimits": "Check the title (3–160 characters), text (up to 30,000 characters), or add valid media.",
     "sessionExpired": "Your session has expired. Sign in again before retrying.",
