@@ -34,7 +34,7 @@ const policyRoute = read("app/api/account/session-policy/route.ts");
 const guard = read("components/auth/session-timeout-guard.tsx");
 const settings = read("components/settings/session-and-push-settings.tsx");
 const settingsPage = read("app/settings/page.tsx");
-const legacySettingsCss = read("components/settings/legacy-settings-panel.module.css");
+const settingsPanel = read("components/settings/settings-panel.tsx");
 const migration = read("prisma/migrations/20260728113000_session_idle_timeout_policy/migration.sql");
 const repairMigration = read("prisma/migrations/20260728153000_repair_session_preference_storage/migration.sql");
 const sessionSchema = read("prisma/session-policy.prisma");
@@ -82,7 +82,7 @@ check("middleware ne renouvelle que la politique signée et conserve le contexte
 check("guard synchronise multi-onglets et sleep/resume", all(guard, ["BroadcastChannel", "localStorage", "ACTIVITY_BROADCAST_THROTTLE_MS", "visibilitychange", "pageshow", 'window.addEventListener("focus"', "heartbeat(true)", 'type: "logout"']));
 check("Rester connecté fait un heartbeat serveur forcé", guard.includes("await heartbeat(true)") && guard.includes("Rester connecté"));
 check("UI paramètres expose timeout et activation Push sur action explicite", all(settings, ["SESSION_IDLE_TIMEOUT_OPTIONS", "/api/account/session-policy", "enableCurrentDevicePush", "Activer sur cet appareil", "needsAppleHomeScreenGuidance"]));
-check("ancien toggle Push n'est plus une seconde source UX", settingsPage.includes("legacySettingsStyles.scope") && legacySettingsCss.includes('input[name="pushNotificationsEnabled"]'));
+check("Push reste une seule source UX par appareil", settingsPage.includes('view="notifications"') && !settingsPage.includes("legacySettingsStyles") && !settingsPanel.includes('name="pushNotificationsEnabled"') && !settingsPanel.includes("Notification.requestPermission"));
 check("activation Push enregistre explicitement le Service Worker", all(pushClient, ['navigator.serviceWorker.register("/sw.js"', "PushManager", "Notification.requestPermission", "pushManager.subscribe"]));
 check("état Activé vérifie navigateur, ownership serveur et préférence", all(pushClient, ["/api/push/subscriptions/current", "server.enabled && server.registered", "configuration-missing"]) && all(currentPushApi, ["isSameOriginRequest", "UserStatus.ACTIVE", "userId: user.id", "endpoint: parsed.data.endpoint", "registered: Boolean(subscription)"]));
 check("PushSubscription existant reste endpoint unique multi-device", baseSchema.includes("model PushSubscription") && /endpoint\s+String\s+@unique/.test(baseSchema) && baseSchema.includes("pushSubscriptions"));

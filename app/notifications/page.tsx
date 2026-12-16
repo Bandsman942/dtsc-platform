@@ -74,10 +74,10 @@ export default async function NotificationsPage({searchParams}: {
     return "/notifications"+(search.size?"?"+search.toString():"");
   };
   return <AppShell user={user}>
-    <ModuleWorkspace>
-      <ModuleHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description}
+    <ModuleWorkspace density="compact">
+      <ModuleHeader compact title={copy.title} description={copy.description}
         secondaryActions={<div data-responsive-actions className="flex flex-wrap gap-2">
-          <Button asChild variant="outline"><Link href="/settings#notification-preferences">{copy.preferences}</Link></Button>
+          <Button asChild variant="outline"><Link href="/settings?section=notifications">{copy.preferences}</Link></Button>
           <Button asChild variant="outline"><Link href="/help/standard?guide=notifications">{copy.guide}</Link></Button>
         </div>}/>
       <ModuleMetrics label={copy.summary}>
@@ -86,7 +86,7 @@ export default async function NotificationsPage({searchParams}: {
         <ModuleMetric label={copy.read} value={number.format(totalCount-unreadCount)} hint={copy.results}/>
         <ModuleMetric label={copy.retention} value={fillExperienceTemplate(copy.days,{days:settings.notificationRetentionDays})}/>
       </ModuleMetrics>
-      <ModuleContent>
+      <ModuleContent density="compact">
         {viewNav}
         <ModuleSection title={copy.feed} presentation="inline" hideHeading className="border-0 bg-transparent p-0 sm:p-0">
           <form action="/notifications" method="get" className="flex min-w-0 flex-wrap items-center gap-2">

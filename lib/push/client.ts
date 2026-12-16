@@ -149,16 +149,18 @@ export async function enableCurrentDevicePush(deviceLabel?: string) {
 }
 
 export async function revokeCurrentDevicePush() {
-  const subscription = await getCurrentPushSubscription().catch(() => null);
+  const subscription = await getCurrentPushSubscription();
   if (!subscription) return { ok: true, endpoint: null as string | null };
   const endpoint = subscription.endpoint;
-  await fetch("/api/push/subscriptions", {
+  const response = await fetch("/api/push/subscriptions", {
     method: "DELETE",
+    credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ endpoint }),
-  }).catch(() => undefined);
-  await subscription.unsubscribe().catch(() => false);
-  return { ok: true, endpoint };
+  });
+  if (!response.ok) return { ok: false, endpoint };
+  const unsubscribed=await subscription.unsubscribe().catch(()=>false);
+  return { ok: unsubscribed, endpoint };
 }
 
 export async function reconcileCurrentDevicePush(enabled: boolean) {

@@ -25,7 +25,7 @@ must("components/collaborators/collaborators-conversation-workspace.tsx", /markC
 must("components/calls/call-sounds.ts", /MELODIC: \[/, "Original melodic ringtone");
 must("components/calls/call-sounds.ts", /ringingTimeout = window.setTimeout\(stopCallRingtone, 18_500\)/, "Long controlled ringtone");
 must("components/settings/settings-panel.tsx", /data-account-preferences-workspace/, "DTSC 2.0 account preferences");
-must("components/settings/settings-panel.tsx", /name="incomingCallRingtone"/, "User ringtone selector");
+must("components/settings/settings-panel.tsx", /field\("incomingCallRingtone"/, "User ringtone selector");
 must("app/api/account/preferences/route.ts", /incomingCallRingtone: body.data.incomingCallRingtone/, "Ringtone persisted");
 must("app/api/account/preferences/route.ts", /pushNotificationsEnabled: body.data.pushNotificationsEnabled/, "Notification preference persisted");
 must("lib/ai/tools/executors/private-actions.ts", /calculateSupportSla\(priority, createdAt\)/, "Agent ticket reuses canonical SLA");

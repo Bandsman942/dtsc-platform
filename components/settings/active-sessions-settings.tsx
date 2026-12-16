@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Laptop, ShieldCheck, LogOut, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +49,7 @@ async function requestSessions(url: string, payload?: { action: string; sessionI
   return json;
 }
 
-export function ActiveSessionsSettings({ locale = "fr", embedded = false }: { locale?: string; embedded?: boolean }) {
+export function ActiveSessionsSettings({ locale = "fr", embedded = false, timezone = "UTC" }: { locale?: string; embedded?: boolean; timezone?:string }) {
   const t = locale === "en" ? copy.en : copy.fr;
   const [items, setItems] = useState<DeviceSession[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -57,14 +57,17 @@ export function ActiveSessionsSettings({ locale = "fr", embedded = false }: { lo
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [search, setSearch] = useState("");
+  const [appliedSearch,setAppliedSearch]=useState("");
   const [confirm, setConfirm] = useState<{ action: "revoke" | "revoke_others"; id?: string } | null>(null);
-  const date = (value: string) => new Date(value).toLocaleString(locale === "en" ? "en-GB" : "fr-FR");
-  const filtered = useMemo(() => items.filter((item) =>
-    item.device.toLocaleLowerCase().includes(search.toLocaleLowerCase())), [items, search]);
-  async function reload(nextCursor?: string) {
+  const date = (value:string) => { try{return new Date(value).toLocaleString(locale==="en"?"en-GB":"fr-FR",{timeZone:timezone});}catch{return new Date(value).toLocaleString(locale==="en"?"en-GB":"fr-FR",{timeZone:"UTC"});} };
+  async function reload(nextCursor?: string, query=appliedSearch) {
     setBusy(true);
     try {
-      const data: DeviceResult = await requestSessions("/api/account/security/sessions" + (nextCursor ? "?cursor=" + encodeURIComponent(nextCursor) : ""));
+      const params=new URLSearchParams();
+      if(query.trim())params.set("q",query.trim());
+      if(nextCursor)params.set("cursor",nextCursor);
+      const data:DeviceResult=await requestSessions("/api/account/security/sessions?"+params.toString());
+      setAppliedSearch(query.trim());
       setItems((old) => nextCursor ? [...old, ...data.sessions.filter((item) => !old.some((x) => x.id === item.id))] : data.sessions);
       setCursor(data.nextCursor);
       setRegistered(data.currentSessionRegistered);
@@ -105,15 +108,16 @@ export function ActiveSessionsSettings({ locale = "fr", embedded = false }: { lo
         </Button>
       </div>
       {!registered ? <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-dtsc-ink">{t.legacy}</p> : null}
-      <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
-        {t.search}
-        <span className="relative block"><Search className="absolute left-3 top-3 h-4 w-4 text-dtsc-muted" aria-hidden="true" />
-          <Input className="pl-10" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t.search} />
-        </span>
-      </label>
+      <form data-responsive-actions className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();void reload(undefined,search);}}>
+        <label className="grid min-w-0 flex-1 gap-2 text-sm font-semibold text-dtsc-ink">
+          {t.search}
+          <Input type="search" maxLength={120} disabled={busy} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.search}/>
+        </label>
+        <Button type="submit" variant="outline" disabled={busy}><Search className="size-4" aria-hidden="true"/>{locale==="en"?"Search":"Rechercher"}</Button>
+      </form>
       <div className="space-y-2" aria-live="polite">
-        {filtered.map((item) => (
-          <article key={item.id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4 sm:flex-row sm:items-center sm:justify-between">
+        {items.map((item) => (
+          <article key={item.id} className="flex min-w-0 flex-col gap-3 border-b border-dtsc-border py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-start gap-3">
               <Laptop className="mt-1 h-5 w-5 shrink-0 text-dtsc-blue" aria-hidden="true" />
               <div className="min-w-0">
@@ -127,7 +131,7 @@ export function ActiveSessionsSettings({ locale = "fr", embedded = false }: { lo
               onClick={() => setConfirm({ action: "revoke", id: item.id })}><LogOut className="mr-2 h-4 w-4" />{t.revoke}</Button>
           </article>
         ))}
-        {loaded && filtered.length === 0 ? <p className="rounded-xl border border-dashed border-dtsc-border p-4 text-sm text-dtsc-muted">{t.none}</p> : null}
+        {loaded && items.length === 0 ? <p className="rounded-xl border border-dashed border-dtsc-border p-4 text-sm text-dtsc-muted">{t.none}</p> : null}
         {!loaded && busy ? <p className="text-sm text-dtsc-muted">{t.loading}</p> : null}
       </div>
       {cursor ? <Button type="button" variant="outline" disabled={busy} onClick={() => void reload(cursor)}>{t.more}</Button> : null}

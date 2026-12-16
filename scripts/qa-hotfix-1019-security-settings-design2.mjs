@@ -9,11 +9,11 @@ const sessions = read("components/settings/active-sessions-settings.tsx");
 const browsers = read("components/settings/known-browsers-settings.tsx");
 const push = read("components/settings/session-and-push-settings.tsx");
 
-assert.ok(page.includes('<ModuleSection') && page.includes('id="account-security"'), "Security must reuse the canonical fullscreen ModuleSection");
-for (const marker of ["Sécurité du compte et notifications", "Account security and notifications", "<SecuritySettingsWorkspace", "currentSession={("]) {
+assert.ok(page.includes('<ModuleSection presentation="inline"') && page.includes('"account-security"'), "Security must reuse the canonical inline ModuleSection");
+for (const marker of ["<SettingsNavigation", "<SettingsBack", "<SecuritySettingsWorkspace", "currentSession={("]) {
   assert.ok(page.includes(marker), "Missing consolidated personal security: " + marker);
 }
-for (const label of ["overview", "mfa", "sessions", "browsers", "notifications"]) {
+for (const label of ["overview", "mfa", "sessions", "browsers", "policy"]) {
   assert.ok(workspace.includes('key: "' + label + '"'), "Missing account security area: " + label);
   assert.ok(workspace.includes('id="security-panel-' + label + '"'), "Missing dedicated panel: " + label);
   assert.ok(workspace.includes('hidden={active !== "' + label + '"}'), "Unselected sensitive panel must be hidden: " + label);

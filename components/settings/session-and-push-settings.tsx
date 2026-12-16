@@ -44,6 +44,7 @@ const copy = {
     apple: "Sur iPhone/iPad, ajoutez DTSC Platform à l’écran d’accueil puis ouvrez l’application installée pour activer les notifications si cette option n’est pas disponible dans Safari.",
     pushEnabled: "Notifications en arrière-plan activées.",
     pushDisabled: "Notifications désactivées sur cet appareil.",
+    pushDisableFailed: "Impossible de confirmer la désactivation sur cet appareil. Réessayez.",
     privacyTitle: "Contenu visible sur l’écran système",
     privacyHelp: "Choisissez ce que votre téléphone peut afficher quand DTSC Platform est en arrière-plan ou fermé.",
     privateLabel: "Masquer le contenu",
@@ -81,6 +82,7 @@ const copy = {
     apple: "On iPhone/iPad, add DTSC Platform to the Home Screen and open the installed app before enabling notifications if this option is unavailable in Safari.",
     pushEnabled: "Background notifications enabled.",
     pushDisabled: "Notifications disabled on this device.",
+    pushDisableFailed: "Could not confirm notifications were disabled on this device. Try again.",
     privacyTitle: "Content shown on the system screen",
     privacyHelp: "Choose what your phone can display when DTSC Platform is in the background or closed.",
     privateLabel: "Hide content",
@@ -106,7 +108,9 @@ export function SessionAndPushSettings({
   initialIdleTimeoutMinutes,
   initialPushNotificationContentMode,
   embedded = false,
+  view = "all",
 }: {
+  view?: "all" | "session" | "notifications";
   embedded?: boolean;
   initialIdleTimeoutMinutes: number;
   initialPushNotificationContentMode: PushNotificationContentMode;
@@ -126,8 +130,8 @@ export function SessionAndPushSettings({
   useToastMessage(message);
 
   useEffect(() => {
-    void getPushCapabilityState().then(setPushState).catch(() => setPushState("unsupported"));
-  }, []);
+    if(view!=="session")void getPushCapabilityState().then(setPushState).catch(() => setPushState("unsupported"));
+  }, [view]);
 
   const showAppleGuidance = useMemo(() => pushState === "unsupported" && needsAppleHomeScreenGuidance(), [pushState]);
   const canEnablePush = pushState === "permission-default" || pushState === "permission-granted";
@@ -193,7 +197,7 @@ export function SessionAndPushSettings({
       });
       const body = await response.json().catch(() => null) as { mode?: PushNotificationContentMode; code?: string } | null;
       if (!response.ok) {
-        setPrivacyMode(body?.mode === "DETAILED" ? "DETAILED" : previous);
+        setPrivacyMode(body?.mode === "DETAILED" || body?.mode === "PRIVATE" ? body.mode : previous);
         if (response.status === 401 || body?.code === "SESSION_EXPIRED") {
           setMessage(labels.sessionExpired);
           return;
@@ -234,10 +238,12 @@ export function SessionAndPushSettings({
   async function disablePush() {
     setPushBusy(true);
     setMessage("");
-    await revokeCurrentDevicePush();
-    setPushState(await getPushCapabilityState().catch(() => "unsupported" as const));
-    setPushBusy(false);
-    setMessage(labels.pushDisabled);
+    try {
+      const result=await revokeCurrentDevicePush();
+      setPushState(await getPushCapabilityState().catch(() => "unsupported" as const));
+      setMessage(result.ok?labels.pushDisabled:labels.pushDisableFailed);
+    }catch{setMessage(labels.pushDisableFailed);}
+    finally{setPushBusy(false);}
   }
 
   const privacyOptions: Array<{ mode: PushNotificationContentMode; label: string; help: string; icon: typeof Eye }> = [
@@ -247,17 +253,17 @@ export function SessionAndPushSettings({
 
   return (
     <section className={embedded ? "min-w-0 space-y-3" : "min-w-0 border-y border-dtsc-border bg-dtsc-surface px-4 py-5 sm:rounded-2xl sm:border sm:p-6"}>
-      <div className="flex min-w-0 items-start gap-3">
+      {view==="all"?<div className="flex min-w-0 items-start gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-cyan-400/12 text-cyan-600"><ShieldCheck className="h-5 w-5" /></span>
         <div className="min-w-0">
           <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{labels.eyebrow}</p>
           <h2 className={embedded ? "mt-0.5 text-base font-bold text-dtsc-ink" : "mt-1 text-xl font-black text-dtsc-ink"}>{labels.title}</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">{labels.description}</p>
         </div>
-      </div>
+      </div>:null}
 
-      <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-2">
-        <div className="min-w-0 border-t border-dtsc-border pt-4 lg:border-r lg:border-t-0 lg:pr-5">
+      <div className={"grid min-w-0 gap-5 "+(view==="all"?"lg:grid-cols-2":"")}>
+        {view!=="notifications"?<div className="min-w-0 border-t border-dtsc-border pt-4">
           <label className="grid min-w-0 gap-2 text-sm font-black text-dtsc-ink">
             {labels.timeout}
             <select value={idleTimeoutMinutes} disabled={savingSession} onChange={(event) => void updateTimeout(Number(event.target.value) as SessionIdleTimeoutMinutes)} className="h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-base text-dtsc-ink sm:text-sm">
@@ -266,9 +272,9 @@ export function SessionAndPushSettings({
           </label>
           <p className="mt-2 text-xs leading-5 text-dtsc-muted">{labels.timeoutHelp}</p>
           <div className="mt-4 flex items-start gap-2 text-xs leading-5 text-dtsc-muted"><Laptop className="mt-0.5 h-4 w-4 shrink-0" /><span><strong className="text-dtsc-ink">{labels.absolute} :</strong> {labels.absoluteHelp}</span></div>
-        </div>
+        </div>:null}
 
-        <div className="min-w-0 border-t border-dtsc-border pt-4 lg:border-t-0 lg:pl-1">
+        {view!=="session"?<div className="min-w-0 border-t border-dtsc-border pt-4">
           <div className="flex items-start gap-3">
             <BellRing className="mt-0.5 h-5 w-5 shrink-0 text-cyan-600" />
             <div className="min-w-0 flex-1">
@@ -298,7 +304,7 @@ export function SessionAndPushSettings({
               })}
             </div>
           </div>
-        </div>
+        </div>:null}
       </div>
     </section>
   );
