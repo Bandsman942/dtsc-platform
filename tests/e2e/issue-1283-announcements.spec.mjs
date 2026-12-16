@@ -83,7 +83,8 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     // media authorization is independently enforced by the existing image routes.
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j4ioAAAAASUVORK5CYII=", "base64");
     // Original synthetic VP8 clip: 64x48, 1.5 seconds, silent blue frame.
-    const videoBytes = Buffer.from("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAANUEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggM+7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAl3AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WITWa5drnwqcqcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgUC6gTCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WITWa5drnwqcpnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAxLjUwMDAwMDAwMAAfQ7Z1QZXngQCjwYEAAIBQAwCdASpAADAAAEcIhYWIhYSIAgICdaoD+AIHCNVnmY830gD+/00S//xYV/FhX8WFf/FhX/z8zu3F/OYAo5aBAGQA0QEAARAQABgAGFgv9AAIjAAAo5aBAMgA0QEAARAQABgAGFgv9AAIjAAAo5aBASwA0QEAARAQABgAGFgv9AAIjAAAo5aBAZAA0QEAARAQABgAGFgv9AAIjAAAo5aBAfQA0QEAARAQABgAGFgv9AAIjAAAo5aBAlgA0QEAARAQABgAGFgv9AAIjAAAo5WBArwAsQEAARAQFGAAYWC/0AAiMACjloEDIADRAQABEBAAGAAYWC/0AAiMAACjloEDhADRAQABEBAAGAAYWC/0AAiMAACjloED6ADRAQABEBAAGAAYWC/0AAiMAACjloEETADRAQABEBAAGAAYWC/0AAiMAACjloEEsADRAQABEBAAGAAYWC/0AAiMAACjloEFFADRAQABEBAAGAAYWC/0AAiMAACjloEFeADRAQABEBAAGAAYWC/0AAiMAAAcU7trkbuPs4EAt4r3gQHxggGj8IED", "base64");
+    const videoBytes = Buffer.from("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAANUEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggM+7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAl3AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WISzhTKoQpKTCcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgUC6gTCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WISzhTKoQpKTBnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAxLjUwMDAwMDAwMAAfQ7Z1QZXngQCjwYEAAIBQAwCdASpAADAAAEcIhYWIhYSIAgICdaoD+AIHCNVnmY830gD+/00S//xYV/FhX8WFf/FhX/z8zu3F/OYAo5aBAGQA0QEAARAQABgAGFgv9AAIjAAAo5aBAMgA0QEAARAQABgAGFgv9AAIjAAAo5aBASwA0QEAARAQABgAGFgv9AAIjAAAo5aBAZAA0QEAARAQABgAGFgv9AAIjAAAo5aBAfQA0QEAARAQABgAGFgv9AAIjAAAo5aBAlgA0QEAARAQABgAGFgv9AAIjAAAo5WBArwAsQEAARAQFGAAYWC/0AAiMACjloEDIADRAQABEBAAGAAYWC/0AAiMAACjloEDhADRAQABEBAAGAAYWC/0AAiMAACjloED6ADRAQABEBAAGAAYWC/0AAiMAACjloEETADRAQABEBAAGAAYWC/0AAiMAACjloEEsADRAQABEBAAGAAYWC/0AAiMAACjloEFFADRAQABEBAAGAAYWC/0AAiMAACjloEFeADRAQABEBAAGAAYWC/0AAiMAAAcU7trkbuPs4EAt4r3gQHxggGj8IED", "base64");
+    expect(videoBytes.length).toBe(900);
     await owner.route(mediaBase + "**", async route => {
       if (route.request().url().endsWith(".png")) return route.fulfill({ status: 200, contentType: "image/png", body: png });
       const match = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || "");
@@ -96,7 +97,20 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
       return route.fulfill({ status: 200, contentType: "video/webm", headers: { "Accept-Ranges": "bytes" }, body: videoBytes });
     });
     const page = await owner.newPage();
-    await page.goto(base + "/announcements?view=saved&q=" + encodeURIComponent(title));
+    const policyViolations = [];
+    await page.exposeFunction("recordAnnouncementMediaViolation", directive => policyViolations.push(directive));
+    await page.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", event => {
+        if (event.effectiveDirective === "media-src") void window.recordAnnouncementMediaViolation(event.effectiveDirective);
+      });
+    });
+    const feedResponse = await page.goto(base + "/announcements?view=saved&q=" + encodeURIComponent(title));
+    expect(feedResponse?.ok()).toBe(true);
+    const csp = feedResponse.headers()["content-security-policy"] || "";
+    expect(csp.split(";").map(value => value.trim())).toContain("media-src 'self' https:");
+    expect(csp.split(";").map(value => value.trim())).toContain("default-src 'self'");
+    expect(csp.split(";").map(value => value.trim())).toContain("object-src 'none'");
+    expect(csp.split(";").map(value => value.trim())).toContain("frame-ancestors 'none'");
     const card = page.locator('[data-announcement-id="' + id + '"]');
     await expect(card).toBeVisible();
     const excerpt = card.locator("[data-announcement-excerpt]");
@@ -117,6 +131,7 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     await expect.poll(() => player.evaluate(video => video.currentTime)).toBeGreaterThan(0.1);
     expect(await player.evaluate(video => ({ width: video.videoWidth, height: video.videoHeight }))).toEqual({ width: 64, height: 48 });
     await player.evaluate(video => video.pause());
+    expect(policyViolations).toEqual([]);
     await expect(gallery.locator("[data-announcement-more-media]")).toContainText("+1");
     await expect(gallery.locator("[data-announcement-more-media]")).toHaveAttribute("href", "/announcements/" + id);
     await expect(card.locator("table")).toHaveCount(0);

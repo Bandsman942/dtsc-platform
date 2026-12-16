@@ -61,6 +61,10 @@ const nextConfig: NextConfig = {
           "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob: https:",
+          // The rich announcement editors accept direct HTTPS video URLs.
+          // SPA navigation keeps the initial document CSP; media-only permission
+          // must be consistent across entry pages. Scripts/frames stay restricted.
+          "media-src 'self' https:",
           "font-src 'self' data:",
           "connect-src 'self' https://api.openai.com https://*.supabase.co https://*.upstash.io https://*.zoho.com https://*.maishapay.online https://marchand.maishapay.online https://*.livekit.cloud wss://*.livekit.cloud https://*.livekit.io wss://*.livekit.io",
           "frame-ancestors 'none'",
