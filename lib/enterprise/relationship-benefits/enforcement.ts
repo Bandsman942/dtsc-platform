@@ -164,6 +164,30 @@ export function matchesRelationshipBenefitConditions(
   return true;
 }
 
+/** Full-ledger quota read, using the caller's transaction when mutating. */
+export async function countRelationshipBenefitUsages(
+  db: Prisma.TransactionClient,
+  scope: { organizationId: string; benefitId: string; identityLinkId: string; userId: string; excludeUsageId?: string | null },
+  benefit: Pick<BenefitLike, "usageLimitTotal" | "usageLimitPerPeriod" | "usagePeriodDays">,
+  now: Date,
+): Promise<{ total: number; period: number }> {
+  if (benefit.usageLimitTotal === null && benefit.usageLimitPerPeriod === null) return { total: 0, period: 0 };
+  const periodStart = benefit.usageLimitPerPeriod !== null && benefit.usagePeriodDays
+    ? new Date(now.getTime() - benefit.usagePeriodDays * 24 * 60 * 60 * 1000) : null;
+  const [row] = await db.$queryRaw<Array<{ total: bigint; period: bigint }>>(Prisma.sql`
+    SELECT COUNT(*) AS total,
+      COUNT(*) FILTER (WHERE ${periodStart ? Prisma.sql`"requestedAt" >= ${periodStart}` : Prisma.sql`FALSE`}) AS period
+    FROM "EnterpriseRelationshipBenefitUsage"
+    WHERE "organizationId" = ${scope.organizationId}
+      AND "benefitId" = ${scope.benefitId}
+      AND "identityLinkId" = ${scope.identityLinkId}
+      AND "userId" = ${scope.userId}
+      AND "status" NOT IN ('REJECTED', 'CANCELLED')
+      ${scope.excludeUsageId ? Prisma.sql`AND "id" <> ${scope.excludeUsageId}` : Prisma.empty}
+  `);
+  return { total: Number(row?.total ?? 0), period: Number(row?.period ?? 0) };
+}
+
 export function evaluateRelationshipBenefitSnapshot(args: {
   benefit: BenefitLike;
   link: LinkLike;
@@ -359,7 +383,7 @@ export async function evaluateRelationshipBenefit(args: {
   }
 
   const now = contextDate(args.context, new Date());
-  const [benefit, link, assignment, usages] = await Promise.all([
+  const [benefit, link, assignment] = await Promise.all([
     prisma.enterpriseRelationshipBenefit.findFirst({
       where: { id: args.benefitId, organizationId: args.organizationId },
       include: { audiences: true },
@@ -380,17 +404,6 @@ export async function evaluateRelationshipBenefit(args: {
     prisma.enterpriseRelationshipBenefitAssignment.findFirst({
       where: { organizationId: args.organizationId, benefitId: args.benefitId, identityLinkId: args.identityLinkId },
       select: { benefitId: true, status: true, startsAt: true, endsAt: true },
-    }),
-    prisma.enterpriseRelationshipBenefitUsage.findMany({
-      where: {
-        organizationId: args.organizationId,
-        benefitId: args.benefitId,
-        identityLinkId: args.identityLinkId,
-        userId: args.userId,
-        ...(args.excludeUsageId ? { id: { not: args.excludeUsageId } } : {}),
-      },
-      select: { benefitId: true, status: true, requestedAt: true },
-      take: 100000,
     }),
   ]);
 
@@ -435,7 +448,8 @@ export async function evaluateRelationshipBenefit(args: {
       benefit,
       link,
       assignment,
-      usages,
+      usages: [],
+      usageCounts: await countRelationshipBenefitUsages(prisma, args, benefit, now),
       context: args.context,
       now,
       requireBusinessContext: args.requireBusinessContext,

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveEnterpriseIdentityRelationshipAccess } from "@/lib/enterprise/identity-links/access";
 import {
   calculateRetailRelationshipDiscount,
+  countRelationshipBenefitUsages,
   evaluateRelationshipBenefitSnapshot,
   type RelationshipBenefitExecutionContext,
 } from "@/lib/enterprise/relationship-benefits/enforcement";
@@ -159,17 +160,12 @@ export async function resolveGamingRelationshipBenefitTx(args: {
     const { benefit, link, discount } = candidate;
     const lock = `${args.organizationId}:${link.id}:${benefit.id}`;
     await args.tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lock})::bigint)`);
-    const usages = await args.tx.enterpriseRelationshipBenefitUsage.findMany({
-      where: {
-        organizationId: args.organizationId, identityLinkId: link.id, benefitId: benefit.id,
-        userId: link.userId!,
-      },
-      select: { benefitId: true, status: true, requestedAt: true },
-      take: 100000,
-    });
+    const usageCounts = await countRelationshipBenefitUsages(args.tx, {
+      organizationId: args.organizationId, identityLinkId: link.id, benefitId: benefit.id, userId: link.userId!,
+    }, benefit, now);
     const evaluation = evaluateRelationshipBenefitSnapshot({
       benefit, link, assignment: assignmentByKey.get(`${benefit.id}:${link.id}`) || null,
-      usages, context, now, requireBusinessContext: true,
+      usages: [], usageCounts, context, now, requireBusinessContext: true,
     });
     if (!evaluation.allowed) continue;
     return {

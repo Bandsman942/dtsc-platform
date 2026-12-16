@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { canUseModule } from "@/lib/billing/entitlements";
 import { resolveEnterpriseIdentityRelationshipAccess } from "@/lib/enterprise/identity-links/access";
-import { evaluateRelationshipBenefitSnapshot } from "@/lib/enterprise/relationship-benefits/enforcement";
+import { countRelationshipBenefitUsages, evaluateRelationshipBenefitSnapshot } from "@/lib/enterprise/relationship-benefits/enforcement";
 import { EnterpriseRelationshipBenefitError } from "@/lib/enterprise/relationship-benefits/service";
 import { notifyUser } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -136,14 +136,10 @@ export async function attestRelationshipDelivery(args: {
       ]);
       if (!party || !customer) reject("RELATIONSHIP_DELIVERY_CUSTOMER_MISMATCH", "La commande doit appartenir à un client actif explicitement relié à cette relation consentie.", 403);
 
-      const [assignment, usages, sameEffect] = await Promise.all([
+      const [assignment, sameEffect] = await Promise.all([
         tx.enterpriseRelationshipBenefitAssignment.findFirst({
           where: { organizationId, benefitId: usage.benefitId, identityLinkId: usage.identityLinkId },
           select: { benefitId: true, status: true, startsAt: true, endsAt: true },
-        }),
-        tx.enterpriseRelationshipBenefitUsage.findMany({
-          where: { organizationId, benefitId: usage.benefitId, identityLinkId: usage.identityLinkId, userId: usage.userId, id: { not: usage.id } },
-          select: { benefitId: true, status: true, requestedAt: true }, take: 100000,
         }),
         tx.enterpriseRelationshipBenefitUsage.findFirst({
           where: { organizationId, effectIdempotencyKey: effectKey, id: { not: usage.id } },
@@ -151,8 +147,10 @@ export async function attestRelationshipDelivery(args: {
         }),
       ]);
       if (sameEffect) reject("RELATIONSHIP_DELIVERY_DUPLICATE_PROOF", "Cette preuve de livraison a déjà servi pour le même avantage.");
+      const evaluationNow = new Date();
       const evaluation = evaluateRelationshipBenefitSnapshot({
-        benefit: usage.benefit, link, assignment, usages,
+        benefit: usage.benefit, link, assignment, usages: [],
+        usageCounts: await countRelationshipBenefitUsages(tx, { organizationId, benefitId: usage.benefitId, identityLinkId: usage.identityLinkId, userId: usage.userId, excludeUsageId: usage.id }, usage.benefit, evaluationNow),
         context: {
           moduleCode: "SALES_QUOTES_ORDERS",
           transactionAmount: Number(order.totalAmount),
@@ -160,7 +158,7 @@ export async function attestRelationshipDelivery(args: {
           businessPartyId: order.businessPartyId,
           occurredAt: fulfillment.fulfilledAt,
         },
-        now: new Date(),
+        now: evaluationNow,
         requireBusinessContext: true,
       });
       if (!evaluation.allowed) reject("RELATIONSHIP_DELIVERY_NOT_ELIGIBLE", evaluation.reason, 403);

@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { canUseModule } from "@/lib/billing/entitlements";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
-import { evaluateRelationshipBenefitSnapshot } from "@/lib/enterprise/relationship-benefits/enforcement";
+import { countRelationshipBenefitUsages, evaluateRelationshipBenefitSnapshot } from "@/lib/enterprise/relationship-benefits/enforcement";
 import type { RetailRelationshipCashbackEffect } from "@/lib/enterprise/relationship-benefits/retail-adapter";
 import { resolvePaidDeliveredOmnichannelOrderTx } from "@/lib/enterprise/relationship-benefits/omnichannel-payment-proof";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
@@ -64,7 +64,7 @@ export async function reserveRetailOmnichannelCashbackTx(args: {
           existing.executionMode !== MODE) reject("RELATIONSHIP_OMNI_CASHBACK_IDEMPOTENCY_COLLISION");
       continue;
     }
-    const [benefit, link, assignment, usages] = await Promise.all([
+    const [benefit, link, assignment] = await Promise.all([
       tx.enterpriseRelationshipBenefit.findFirst({ where: { id: effect.benefitId, organizationId }, include: { audiences: true } }),
       tx.enterpriseIdentityLink.findFirst({
         where: { id: effect.identityLinkId, organizationId, userId: effect.userId },
@@ -76,10 +76,6 @@ export async function reserveRetailOmnichannelCashbackTx(args: {
       tx.enterpriseRelationshipBenefitAssignment.findFirst({
         where: { organizationId, benefitId: effect.benefitId, identityLinkId: effect.identityLinkId },
         select: { benefitId: true, status: true, startsAt: true, endsAt: true },
-      }),
-      tx.enterpriseRelationshipBenefitUsage.findMany({
-        where: { organizationId, benefitId: effect.benefitId, identityLinkId: effect.identityLinkId, userId: effect.userId },
-        select: { benefitId: true, status: true, requestedAt: true }, take: 100000,
       }),
     ]);
     const linkedReference = link ? await tx.enterprisePersonBusinessReference.findFirst({
@@ -106,11 +102,14 @@ export async function reserveRetailOmnichannelCashbackTx(args: {
       .reduce((sum, item) => sum.plus(item.lineTotal), zero()));
     const value = money(eligible.times(benefit.valueDecimal).div(100));
     if (!eligible.gt(0) || eligible.gt(order.totalAmount) || !value.gt(0)) reject("RELATIONSHIP_OMNI_CASHBACK_AMOUNT_INVALID");
+    const evaluationNow = effect.context.occurredAt ? new Date(effect.context.occurredAt) : new Date();
     const evaluation = evaluateRelationshipBenefitSnapshot({
-      benefit, link, assignment, usages, context: {
+      benefit, link, assignment, usages: [],
+      usageCounts: await countRelationshipBenefitUsages(tx, { organizationId, benefitId: effect.benefitId, identityLinkId: effect.identityLinkId, userId: effect.userId }, benefit, evaluationNow),
+      context: {
         ...effect.context, moduleCode: "RETAIL_POS", transactionAmount: Number(order.totalAmount),
       },
-      now: effect.context.occurredAt ? new Date(effect.context.occurredAt) : new Date(),
+      now: evaluationNow,
       requireBusinessContext: true,
     });
     if (!evaluation.allowed) reject(`RELATIONSHIP_OMNI_CASHBACK_${evaluation.code}`);
@@ -176,7 +175,7 @@ export async function tryGrantRetailOmnichannelCashbackTx(args: {
   for (const usage of usages) {
     const data = metadata(usage.effectMetadataJson);
     const key = creditKey(orderId, usage.benefitId);
-    const [benefit, link, assignment, priorUsages, customer] = await Promise.all([
+    const [benefit, link, assignment, customer] = await Promise.all([
       tx.enterpriseRelationshipBenefit.findFirst({
         where: { organizationId, id: usage.benefitId }, include: { audiences: true },
       }),
@@ -191,14 +190,6 @@ export async function tryGrantRetailOmnichannelCashbackTx(args: {
       tx.enterpriseRelationshipBenefitAssignment.findFirst({
         where: { organizationId, benefitId: usage.benefitId, identityLinkId: usage.identityLinkId },
         select: { status: true, benefitId: true, startsAt: true, endsAt: true },
-      }),
-      tx.enterpriseRelationshipBenefitUsage.findMany({
-        where: {
-          organizationId, benefitId: usage.benefitId, identityLinkId: usage.identityLinkId,
-          userId: usage.userId, id: { not: usage.id },
-        },
-        select: { benefitId: true, status: true, requestedAt: true },
-        take: 100000,
       }),
       tx.enterpriseBusinessParty.findFirst({
         where: {
@@ -256,9 +247,11 @@ export async function tryGrantRetailOmnichannelCashbackTx(args: {
     // owns its slot. All OTHER active usages still count against the limit.
     // Revoked audience, removed assignment, expired benefit or changed
     // conditions must deny issuance even after the order was reserved.
+    const evaluationNow = new Date();
     const reevaluated = evaluateRelationshipBenefitSnapshot({
-      benefit, link, assignment, usages: priorUsages,
-      context: contexts, now: new Date(), requireBusinessContext: true,
+      benefit, link, assignment, usages: [],
+      usageCounts: await countRelationshipBenefitUsages(tx, { organizationId, benefitId: usage.benefitId, identityLinkId: usage.identityLinkId, userId: usage.userId, excludeUsageId: usage.id }, benefit, evaluationNow),
+      context: contexts, now: evaluationNow, requireBusinessContext: true,
     });
     if (!reevaluated.allowed) continue;
     const existingEntry = await tx.enterpriseRetailStoredValueEntry.findFirst({

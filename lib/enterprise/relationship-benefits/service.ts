@@ -7,6 +7,7 @@ import {
   automaticRetailEffectSupported,
   benefitConditionsSupported,
   evaluateRelationshipBenefit,
+  countRelationshipBenefitUsages,
   evaluateRelationshipBenefitSnapshot,
   type RelationshipBenefitExecutionContext,
 } from "@/lib/enterprise/relationship-benefits/enforcement";
@@ -1138,7 +1139,7 @@ export async function createRelationshipBenefitUsage({
         return { usage: retry, created: false };
       }
 
-      const [benefit, link, assignment, usages] = await Promise.all([
+      const [benefit, link, assignment] = await Promise.all([
         tx.enterpriseRelationshipBenefit.findFirst({
           where: { id: benefitId, organizationId },
           include: { audiences: true },
@@ -1160,11 +1161,6 @@ export async function createRelationshipBenefitUsage({
           where: { organizationId, benefitId, identityLinkId },
           select: { benefitId: true, status: true, startsAt: true, endsAt: true },
         }),
-        tx.enterpriseRelationshipBenefitUsage.findMany({
-          where: { organizationId, benefitId, identityLinkId, userId },
-          select: { benefitId: true, status: true, requestedAt: true },
-          take: 100000,
-        }),
       ]);
 
       if (!benefit || !link) {
@@ -1174,13 +1170,15 @@ export async function createRelationshipBenefitUsage({
           403,
         );
       }
+      const evaluationNow = context?.occurredAt ? new Date(context.occurredAt) : new Date();
       const evaluation = evaluateRelationshipBenefitSnapshot({
         benefit,
         link,
         assignment,
-        usages,
+        usages: [],
+        usageCounts: await countRelationshipBenefitUsages(tx, { organizationId, benefitId, identityLinkId, userId }, benefit, evaluationNow),
         context,
-        now: context?.occurredAt ? new Date(context.occurredAt) : new Date(),
+        now: evaluationNow,
         requireBusinessContext: Boolean(context),
       });
       if (!evaluation.allowed) {

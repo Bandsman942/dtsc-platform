@@ -884,6 +884,11 @@ test.describe.serial("Hotfix #786 relationship benefit enforcement", () => {
           expect(fullQuota.body.historyHasMore).toBe(true);
           expect(fullQuota.body.requests).toHaveLength(100);
           expect(fullQuota.body.items.some(item => item.id === manualBenefitId)).toBe(false);
+          const denied = await post(user, `/api/account/enterprise-relationships/${organizationId}/benefits`, {
+            identityLinkId: ids.identityLink, benefitId: manualBenefitId, idempotencyKey: requestKey + "-exhausted-" + totalLimit,
+          }, "/enterprise-links");
+          expect(denied.response.status(), JSON.stringify(denied.body)).toBe(409);
+          expect(await prisma.enterpriseRelationshipBenefitUsage.count({ where: { ...usageWhere, status: { notIn: ["REJECTED", "CANCELLED"] } } })).toBe(1);
         }
       } finally {
         await prisma.enterpriseRelationshipBenefitUsage.deleteMany({ where: { ...usageWhere, idempotencyKey: { startsWith: prefix } } });

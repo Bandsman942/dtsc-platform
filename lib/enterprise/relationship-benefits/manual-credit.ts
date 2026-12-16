@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
 import {
   evaluateRelationshipBenefit,
+  countRelationshipBenefitUsages,
   evaluateRelationshipBenefitSnapshot,
   type RelationshipBenefitExecutionContext,
 } from "@/lib/enterprise/relationship-benefits/enforcement";
@@ -50,7 +51,7 @@ async function grantEligibilityTx(tx: Prisma.TransactionClient, args: {
   currencyCode: string;
 }) {
   const { organizationId } = args;
-  const [benefit, link, assignment, usages, party, modules] = await Promise.all([
+  const [benefit, link, assignment, party, modules] = await Promise.all([
     tx.enterpriseRelationshipBenefit.findFirst({
       where: { organizationId, id: args.benefitId }, include: { audiences: true },
     }),
@@ -62,13 +63,6 @@ async function grantEligibilityTx(tx: Prisma.TransactionClient, args: {
     tx.enterpriseRelationshipBenefitAssignment.findFirst({
       where: { organizationId, benefitId: args.benefitId, identityLinkId: args.identityLinkId },
       select: { benefitId: true, status: true, startsAt: true, endsAt: true },
-    }),
-    tx.enterpriseRelationshipBenefitUsage.findMany({
-      where: {
-        organizationId, benefitId: args.benefitId, identityLinkId: args.identityLinkId, userId: args.userId,
-        ...(args.usageId ? { id: { not: args.usageId } } : {}),
-      },
-      select: { benefitId: true, status: true, requestedAt: true }, take: 100000,
     }),
 
     tx.enterpriseBusinessParty.findFirst({
@@ -92,10 +86,12 @@ async function grantEligibilityTx(tx: Prisma.TransactionClient, args: {
   }
   ensureShape(benefit);
   if (benefit.currencyCode !== args.currencyCode) failure("RELATIONSHIP_CREDIT_CURRENCY_INVALID", "La devise du crédit ne correspond plus à l'avantage.");
+  const evaluationNow = new Date();
   const evaluation = evaluateRelationshipBenefitSnapshot({
-    benefit, link, assignment, usages,
+    benefit, link, assignment, usages: [],
+    usageCounts: await countRelationshipBenefitUsages(tx, { organizationId, benefitId: args.benefitId, identityLinkId: args.identityLinkId, userId: args.userId, excludeUsageId: args.usageId }, benefit, evaluationNow),
     context: currencyContext(args.businessPartyId, args.currencyCode),
-    now: new Date(), requireBusinessContext: true,
+    now: evaluationNow, requireBusinessContext: true,
   });
   if (!evaluation.allowed) {
     failure("RELATIONSHIP_CREDIT_NOT_ELIGIBLE", evaluation.reason, 403);

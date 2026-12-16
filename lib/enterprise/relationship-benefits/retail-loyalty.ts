@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { evaluateRelationshipBenefitSnapshot } from "@/lib/enterprise/relationship-benefits/enforcement";
+import { countRelationshipBenefitUsages, evaluateRelationshipBenefitSnapshot } from "@/lib/enterprise/relationship-benefits/enforcement";
 import type { RetailRelationshipLoyaltyEffect } from "@/lib/enterprise/relationship-benefits/retail-adapter";
 
 // Retail POS persists totals at six decimal places; truncating at two would
@@ -43,7 +43,7 @@ export async function applyRetailRelationshipLoyaltyTx(args: {
       }
       continue;
     }
-    const [benefit, link, assignment, usages, program] = await Promise.all([
+    const [benefit, link, assignment, program] = await Promise.all([
       args.tx.enterpriseRelationshipBenefit.findFirst({ where: { organizationId: args.organizationId, id: effect.benefitId }, include: { audiences: true } }),
       args.tx.enterpriseIdentityLink.findFirst({
         where: { organizationId: args.organizationId, id: effect.identityLinkId, userId: effect.userId },
@@ -52,11 +52,6 @@ export async function applyRetailRelationshipLoyaltyTx(args: {
       args.tx.enterpriseRelationshipBenefitAssignment.findFirst({
         where: { organizationId: args.organizationId, benefitId: effect.benefitId, identityLinkId: effect.identityLinkId },
         select: { benefitId: true, status: true, startsAt: true, endsAt: true },
-      }),
-      args.tx.enterpriseRelationshipBenefitUsage.findMany({
-        where: { organizationId: args.organizationId, benefitId: effect.benefitId, identityLinkId: effect.identityLinkId, userId: effect.userId },
-        select: { benefitId: true, status: true, requestedAt: true },
-        take: 100000,
       }),
       args.tx.enterpriseRetailLoyaltyProgram.findFirst({
         where: { organizationId: args.organizationId, id: effect.programId, currencyCode: sale.currencyCode, status: "ACTIVE", archivedAt: null },
@@ -84,7 +79,9 @@ export async function applyRetailRelationshipLoyaltyTx(args: {
       throw new Error("RELATIONSHIP_LOYALTY_SALE_MISMATCH");
     }
     const evaluation = evaluateRelationshipBenefitSnapshot({
-      benefit, link, assignment, usages, context: effect.context, now: sale.soldAt, requireBusinessContext: true,
+      benefit, link, assignment, usages: [],
+      usageCounts: await countRelationshipBenefitUsages(args.tx, { organizationId: args.organizationId, benefitId: effect.benefitId, identityLinkId: effect.identityLinkId, userId: effect.userId }, benefit, sale.soldAt),
+      context: effect.context, now: sale.soldAt, requireBusinessContext: true,
     });
     if (!evaluation.allowed) throw new Error(`RELATIONSHIP_LOYALTY_${evaluation.code}`);
     const points = sale.grandTotal.times(benefit.valueDecimal).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
