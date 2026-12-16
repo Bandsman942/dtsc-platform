@@ -63,8 +63,13 @@ export async function getDashboardActions(
   selection: { kind?: DashboardActionKind; page: number } = { page: 1 },
   now = new Date(),
   timezone = "UTC",
+  options: { assignedWorkOnly?: boolean } = {},
 ) {
-  const allowed = new Set(enabled);
+  // The action inbox is stricter than the dashboard's informational agenda.
+  // Opt-in restriction does not change existing dashboard callers.
+  const allowed = new Set(options.assignedWorkOnly
+    ? enabled.filter(code => ["TASKS_OPERATIONS", "INTERNAL_REQUESTS", "VALIDATIONS"].includes(code))
+    : enabled);
   const userId = session.userId;
   const scope = { organizationId, userId, canSeeAll: false };
   const access = (kind: DashboardActionKind) => allowed.has(dashboardActionModules[kind])
@@ -92,9 +97,9 @@ export async function getDashboardActions(
     canCloseCash ? retailFinanceReadSiteScope(organizationId, userId, "CLOSE_CASH") : null,
   ]);
   const permitted: Record<DashboardActionKind, boolean> = {
-    task: Boolean(tasks),
-    request: Boolean(requests),
-    approval: Boolean(approvals),
+    task: Boolean(tasks && (!options.assignedWorkOnly || tasks.canWrite || tasks.canManage)),
+    request: Boolean(requests && (!options.assignedWorkOnly || requests.canWrite || requests.canManage)),
+    approval: Boolean(approvals && (!options.assignedWorkOnly || approvals.canApprove || approvals.canManage)),
     meeting: Boolean(meetings),
     invoice: Boolean(canIssueInvoice && invoiceSites === null),
     payment: Boolean(canConfirmPayment && paymentSites === null),
@@ -138,7 +143,13 @@ export async function getDashboardActions(
       return { count, items };
     })() : null,
     includes("approval") ? (async () => {
-      const where = { ...enterpriseApprovalVisibilityWhere(scope), status: "PENDING", approverUserId: userId };
+      const where = { AND: [
+        enterpriseApprovalVisibilityWhere(scope),
+        { status: "PENDING", approverUserId: userId },
+        ...(options.assignedWorkOnly ? [
+          { requestedByUserId: { not: userId }, targetEntityType: { in: ["EnterpriseTask", "EnterpriseRequest"] } },
+        ] : []),
+      ] };
       const [count, rows] = await Promise.all([
         prisma.enterpriseApproval.count({ where }),
         prisma.enterpriseApproval.findMany({ where, select: { id: true }, orderBy: [{ requestedAt: "asc" }, { id: "asc" }], skip, take: previewSize }),

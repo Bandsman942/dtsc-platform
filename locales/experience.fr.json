@@ -334,6 +334,28 @@
       "hr": "RH",
       "system": "Système",
       "critical": "Critiques"
-    }
+    },
+    "actions": "À traiter",
+    "actionsIntro": "Les décisions et travaux réellement en attente dans votre espace. Lire une notification ne termine pas une action.",
+    "events": "Notifications reçues",
+    "work": "Travaux attribués",
+    "invitations": "Invitations à rejoindre une entreprise",
+    "invitation": "Invitation",
+    "overview": "Vue d’ensemble",
+    "actionsEmpty": "Aucun travail attribué dans cet espace.",
+    "actionsUnavailable": "Les actions n’ont pas pu être chargées. Actualisez pour réessayer.",
+    "more": "Voir toutes les invitations",
+    "openAction": "Examiner",
+    "task": "Tâches",
+    "request": "Demandes",
+    "approval": "Validations",
+    "due": "Échéance",
+    "priorityHigh": "Priorité haute",
+    "priorityCritical": "Priorité critique",
+    "noDeadline": "Sans échéance",
+    "actionScope": "Travaux attribués et validations de tâches/demandes",
+    "actionCount": "{shown} affichées sur {total}",
+    "personalActions": "Invitations du compte",
+    "accountOnly": "Les travaux d’entreprise sont disponibles dans un espace d’organisation actif."
   }
 }

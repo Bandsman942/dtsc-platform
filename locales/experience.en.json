@@ -334,6 +334,28 @@
       "hr": "HR",
       "system": "System",
       "critical": "Critical"
-    }
+    },
+    "actions": "To do",
+    "actionsIntro": "Outstanding decisions and work in your space. Reading a notification does not complete an action.",
+    "events": "Received notifications",
+    "work": "Assigned work",
+    "invitations": "Invitations to join an organization",
+    "invitation": "Invitation",
+    "overview": "Overview",
+    "actionsEmpty": "No assigned work in this space.",
+    "actionsUnavailable": "Actions could not be loaded. Refresh to try again.",
+    "more": "View all invitations",
+    "openAction": "Review",
+    "task": "Tasks",
+    "request": "Requests",
+    "approval": "Approvals",
+    "due": "Due",
+    "priorityHigh": "High priority",
+    "priorityCritical": "Critical priority",
+    "noDeadline": "No due date",
+    "actionScope": "Assigned work and task/request approvals",
+    "actionCount": "{shown} shown of {total}",
+    "personalActions": "Account invitations",
+    "accountOnly": "Company work is available in an active organization space."
   }
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { AppShell } from "@/components/layout/app-shell";
 import { NotificationList } from "@/components/notifications/notification-list";
+import { ActionInbox } from "@/components/notifications/action-inbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
@@ -16,13 +17,22 @@ import { getAppSettings } from "@/lib/settings";
 const pageSize = 30;
 
 export default async function NotificationsPage({searchParams}: {
-  searchParams?: Promise<{ page?: string; q?: string; filter?: string }>;
+  searchParams?: Promise<{ page?: string; q?: string; filter?: string; view?: string; action?: string; actionPage?: string }>;
 }) {
   const user = await requireUser();
   const session = await getSession();
   const params = await searchParams;
   const copy = getExperienceCopy(user.locale).notificationCenter;
   const number = new Intl.NumberFormat(getIntlLocale(user.locale));
+  const actionView=params?.view==="actions" && Boolean(session);
+  const viewNav=<nav aria-label={copy.eyebrow} className="mb-3 flex min-w-0 flex-wrap gap-2">
+    <Button asChild variant={actionView?"outline":"default"}><Link href="/notifications" aria-current={!actionView?"page":undefined} prefetch={false}>{copy.events}</Link></Button>
+    {session?<Button asChild variant={actionView?"default":"outline"}><Link href="/notifications?view=actions" aria-current={actionView?"page":undefined} prefetch={false}>{copy.actions}</Link></Button>:null}
+  </nav>;
+  if(actionView&&session)return <AppShell user={user}><ModuleWorkspace>
+    <ModuleHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description}/>
+    <ModuleContent>{viewNav}<ActionInbox session={session} locale={user.locale} timezone={user.timezone} search={params??{}}/></ModuleContent>
+  </ModuleWorkspace></AppShell>;
   const requestedPage = Number(params?.page);
   const query = typeof params?.q === "string" ? params.q.trim().slice(0,120) : "";
   const filter = parseNotificationFilter(params?.filter);
@@ -69,6 +79,7 @@ export default async function NotificationsPage({searchParams}: {
         <ModuleMetric label={copy.retention} value={fillExperienceTemplate(copy.days,{days:settings.notificationRetentionDays})}/>
       </ModuleMetrics>
       <ModuleContent>
+        {viewNav}
         <ModuleSection title={copy.feed} presentation="inline" hideHeading className="border-0 bg-transparent p-0 sm:p-0">
           <form action="/notifications" method="get" className="flex min-w-0 flex-wrap items-center gap-2">
             {filter!=="all"?<input type="hidden" name="filter" value={filter}/>:null}
@@ -77,7 +88,7 @@ export default async function NotificationsPage({searchParams}: {
             {query||filter!=="all"?<Button asChild variant="outline"><Link href="/notifications">{copy.reset}</Link></Button>:null}
           </form>
           <nav aria-label={copy.filters} data-horizontal-rail className="mt-3 flex min-w-0 max-w-full touch-pan-x gap-2 overflow-x-auto overscroll-x-contain pb-2">
-            {notificationFilterIds.map(id=><Link key={id} href={href(id)} aria-current={filter===id?"page":undefined}
+            {notificationFilterIds.map(id=><Link key={id} href={href(id)} prefetch={false} aria-current={filter===id?"page":undefined}
               className={"inline-flex min-h-11 shrink-0 items-center rounded-full border px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 "+(filter===id?"border-dtsc-blue bg-dtsc-soft text-dtsc-blue":"border-dtsc-border text-dtsc-muted hover:bg-dtsc-soft")}>
               {copy.categories[id]}{id==="all"?" · "+number.format(totalCount):id==="unread"?" · "+number.format(unreadCount):id==="read"?" · "+number.format(totalCount-unreadCount):""}
             </Link>)}

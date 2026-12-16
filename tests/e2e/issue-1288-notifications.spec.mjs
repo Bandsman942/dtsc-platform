@@ -54,6 +54,16 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
       await page.setViewportSize({width,height:900});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
     }
+    // Account invitations are independent of notification read status.
+    await db.organizationMember.create({data:{organizationId:foreignOrg,userId:ownerId,status:"INVITED",role:"MEMBER"}});
+    await page.getByRole("link",{name:"À traiter",exact:true}).click();
+    await expect(page.locator("[data-notification-action-inbox]")).toBeVisible();
+    const invitation=page.locator('[data-action-kind="invitation"]').filter({hasText:token});
+    await expect(invitation).toBeVisible();
+    await invitation.getByRole("link",{name:"Examiner",exact:true}).click();
+    await expect(page).toHaveURL(/enterprise-invitations\?organizationId=/);
+    await expect(page.getByRole("dialog",{name:"Invitations reçues",exact:true}).getByRole("heading",{name:token,exact:true})).toBeVisible();
+    await page.goto(location);
     await db.user.update({where:{id:ownerId},data:{locale:"en"}});
     await page.reload();
     await expect(page.locator("[data-notification-result-count]")).toHaveText("Results : 32");
