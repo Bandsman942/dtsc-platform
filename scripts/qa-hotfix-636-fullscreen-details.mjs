@@ -43,7 +43,11 @@ requireToken(reportsPath, reports, 'generateFromCatalog(catalogDetail)', "la fic
 
 const identity = read(identityPath);
 requireToken(identityPath, identity, '<FullscreenEntityDetail', "les relations doivent s’ouvrir en détail plein écran");
-requireToken(identityPath, identity, 'onOpen={() => setDetailTarget({ kind: "link", link })}', "les lignes de relation doivent ouvrir leur fiche");
+requireToken(identityPath, identity, 'onOpen={() => setDetailTarget({ kind: "link", id: link.id })}', "les lignes de relation doivent ouvrir leur fiche par identifiant");
+requireToken(identityPath, identity, 'initialLinks.find((link) => link.id === detailTarget.id)', "la fiche doit relire la relation depuis la projection courante");
+requireToken(identityPath, identity, 'focusedLink?.id === detailTarget.id', "un lien profond doit être résolu depuis la projection serveur autorisée");
+requireToken(identityPath, identity, 'open={detailAvailable}', "une relation disparue de la projection ne doit pas rester affichée");
+forbidToken(identityPath, identity, 'setDetailTarget({ kind: "link", link })', "ne pas mémoriser une copie obsolète de la relation");
 requireToken(identityPath, identity, 'linkId: selectedLink.id, revision: selectedLink.revision', "une invitation liée au compte doit être décidée depuis sa fiche");
 requireToken(identityPath, identity, 'action: "REVOKE"', "la révocation d’une relation active doit rester disponible");
 forbidToken(identityPath, identity, 'Ouvrez la notification privée reçue pour retrouver l’action sécurisée', "la liste ne doit plus imposer de retrouver le token URL pour agir");

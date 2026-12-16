@@ -23,3 +23,6 @@ Lecture paginée par vue (20), recherche littérale bornée à 120 caractères s
 
 ## Recette tranche 2
 Tests synthétiques #1292 : 41 résultats sur trois pages, 20/20/1, ordre stable pour dates égales, caractères LIKE littéraux, faux positif et lien tiers exclus, deep link hors page, projection invitation sans condensat d'e-mail ou token, huit largeurs. Exécution via Quality gates sur PostgreSQL CI isolé. NOT_EXECUTED avant résultat réel.
+
+## Qualification — correctif QA historique #636
+Le workflow 49821041174 échoue sur le marqueur statique `setDetailTarget({ kind: "link", link })` alors que le détail est désormais résolu par identifiant depuis la projection courante. Assertion remplacée par cinq contrôles (ouverture par ID, données courantes, deep link autorisé, disparition de la fiche et interdiction de snapshot). Recette #1292 renforcée par ouverture réelle de la ligne. Les gardes de décision révisionnée, révocation, isolation et consentement ne sont pas modifiées. Migration et gouvernance réussies sur bbb2644 ; nouvelle tête à certifier, aucun E2E revendiqué.

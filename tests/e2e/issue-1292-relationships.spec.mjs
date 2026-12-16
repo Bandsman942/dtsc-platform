@@ -55,6 +55,12 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     let workspace=await openHistory();
     const rowIds=()=>workspace.locator('[id^="company-relationship-"]').evaluateAll(rows=>rows.map(row=>row.id.replace("company-relationship-","")));
     expect(await rowIds()).toEqual(links.slice(21,41).map(row=>row.id).reverse());
+    await workspace.locator('[id="company-relationship-'+links[40].id+'"]').getByRole("button").click();
+    await expect(detail).toBeVisible();
+    await expect(detail).toContainText("QA identity 40");
+    await expect(detail).toContainText(/Refusée|Refused/i);
+    // Keep a real opening assertion; the independent deep-link tests follow.
+
     await page.goto(listing+"&page=2");
     await expect(total).toHaveText(/41 (résultats|results) · Page 2\/3/);
     workspace=await openHistory();
