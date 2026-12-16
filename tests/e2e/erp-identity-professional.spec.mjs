@@ -277,13 +277,11 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     // An outstanding invitation (including an already expired fixture) never
     // grants capabilities before the user's explicit consent.
     await relationshipDecision(user, 403);
-    // Design 2.0 mounts the notification list only when its workspace is opened.
-    const notificationSection = user.getByRole("region", { name: "Centre de notifications", exact: true });
-    await expect(notificationSection).toBeVisible();
-    await notificationSection.getByRole("button", { name: /^centre de notifications/i }).click();
-    const notificationWorkspace = user.getByRole("dialog", { name: "Centre de notifications", exact: true });
-    await expect(notificationWorkspace).toBeVisible();
-    const invitationNotification = notificationWorkspace.getByRole("button", { name: /invitation à relier votre compte dtsc/i }).first();
+    // Notifications 2.0 renders the server-paginated feed inline, without
+    // the former workspace dialog. Exercise the actual notification CTA.
+    const notificationFeed = user.locator("[data-notification-feed]");
+    await expect(notificationFeed).toBeVisible();
+    const invitationNotification = notificationFeed.locator("[data-notification-id]").getByRole("button", { name: /invitation à relier votre compte dtsc/i }).first();
     await expect(invitationNotification).toBeVisible();
     await invitationNotification.click();
     await expect(user).toHaveURL(/\/enterprise-links\?token=/);
