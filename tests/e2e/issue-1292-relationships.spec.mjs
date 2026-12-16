@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
 
@@ -17,12 +18,15 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
   const emailDigestHolder={value:""};
   const people=[];
   const links=[];
+  let originalLocale;
+  let ownerId;
   try{
     const [owner,other]=await Promise.all([
-      db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL},select:{id:true,email:true}}),
+      db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL},select:{id:true,email:true,locale:true}}),
       db.user.findUniqueOrThrow({where:{email:process.env.E2E_USER_EMAIL},select:{id:true,email:true}})
     ]);
     if(!owner.email.endsWith("@example.test")||!other.email.endsWith("@example.test")||owner.id===other.id||!process.env.E2E_ADMIN_PASSWORD)throw Error("Synthetic accounts required");
+    ownerId=owner.id; originalLocale=owner.locale;
     const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:owner.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:"",next:"/enterprise-links"}});
     expect(login.status()).toBe(200);
     const stamp=new Date();
@@ -75,7 +79,11 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await expect(detail).toContainText("QA identity 40");
     await expect(detail).toContainText(/Refusée|Refused/i);
     const history = detail.locator("[data-identity-link-history]");
-    await history.getByRole("button",{name:/Historique des décisions|Decision history/}).click();
+    const historyToggle=history.getByRole("button",{name:/Historique des décisions|Decision history/});
+    await historyToggle.focus();
+    await expect(historyToggle).toBeFocused();
+    await historyToggle.press("Enter");
+    await expect(historyToggle).toHaveAttribute("aria-expanded","true");
     await expect(history.locator("[data-identity-history-total]")).toHaveText(/21 (événements|events) · Page 1\/2/);
     await expect(history.locator("li")).toHaveCount(20);
     await history.getByRole("button",{name:/Suivant|Next/}).click();
@@ -126,6 +134,24 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     expect(expired.status).toBe("EXPIRED");
     expect(expired.invitationTokenDigest).toBeNull();
     expect(await db.enterpriseIdentityLinkEvent.count({where:{identityLinkId:invitation.id,eventType:"INVITATION_EXPIRED"}})).toBe(1);
+    // Scope the accessibility gate to the new decision-history surface, without
+    // suppressing any WCAG rules. Verify actual hydrated themes and English labels.
+    const auditHistory=async (scheme, width, english)=>{
+      await page.setViewportSize({width,height:844});
+      await page.evaluate(value=>localStorage.setItem("theme",value),scheme);
+      await page.goto(listing+"&link="+encodeURIComponent(links[40].id));
+      await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+scheme+"\\b"));
+      const section=detail.locator("[data-identity-link-history]");
+      await section.getByRole("button",{name:english?"Decision history":"Historique des décisions",exact:true}).click();
+      await expect(section.locator("[data-identity-history-total]")).toHaveText(english?/21 events · Page 1\/2/:/21 événements · Page 1\/2/);
+      const result=await new AxeBuilder({page}).include("[data-identity-link-history]").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]).analyze();
+      expect(result.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),scheme+" decision history").toEqual([]);
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    };
+    await auditHistory("light",390,false);
+    const localeResponse=await ctx.request.patch(base+"/api/account/preferences?section=general",{headers:{origin:base,referer:base+"/settings"},data:{locale:"en"}});
+    expect(localeResponse.status()).toBe(200);
+    await auditHistory("dark",1280,true);
     await page.goto(listing);
     for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:844});
@@ -133,6 +159,7 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     }
   }finally{
     try{
+      if(ownerId && originalLocale !== undefined) await db.user.update({where:{id:ownerId},data:{locale:originalLocale}});
       await db.enterpriseIdentityLinkEvent.deleteMany({where:{organizationId:org,identityLinkId:{in:links.map(row=>row.id)}}});
       await db.enterpriseIdentityLink.deleteMany({where:{organizationId:org,id:{in:links.map(row=>row.id)}}});
       await db.enterprisePersonIdentity.deleteMany({where:{organizationId:org,id:{in:people.map(row=>row.id)}}});

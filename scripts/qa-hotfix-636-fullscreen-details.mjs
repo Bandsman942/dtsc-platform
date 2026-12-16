@@ -63,10 +63,21 @@ for (const token of [
   'invitationEmailDigest',
   'digest(normalizeEmail(user.email))',
   'status !== "INVITATION_PENDING"',
-  'expiresAt && link.expiresAt <= new Date()',
+  'await expireIdentityInvitationForDecision(link, userId)',
   'revision: link.revision',
 ]) {
   requireToken(accountDecisionPath, accountDecision, token, `garde de sécurité absente: ${token}`);
+}
+
+const identityServicePath = "lib/enterprise/identity-links/service.ts";
+const identityService = read(identityServicePath);
+const expiry = identityService.slice(identityService.indexOf("export async function expireIdentityInvitationForDecision("), identityService.indexOf("export async function acceptEnterpriseIdentityInvitation("));
+for (const token of ['link.status !== "INVITATION_PENDING"', '!link.expiresAt', 'link.expiresAt > new Date()', 'prisma.$transaction(async (tx)', 'updateLinkWithRevision(tx, link', 'invitationTokenDigest: null', 'recordEvent(tx,', 'eventType: "INVITATION_EXPIRED"', '410,']) {
+  requireToken(identityServicePath, expiry, token, "garde d’expiration atomique absente: " + token);
+}
+for (const [start, end] of [["acceptEnterpriseIdentityInvitation", "refuseEnterpriseIdentityInvitation"], ["refuseEnterpriseIdentityInvitation", "approveUserInitiatedIdentityRequest"]]) {
+  const decision = identityService.slice(identityService.indexOf("export async function " + start + "("), identityService.indexOf("export async function " + end + "("));
+  requireToken(identityServicePath, decision, "await expireIdentityInvitationForDecision(link, userId)", "expiration obligatoire avant " + start);
 }
 
 const accounting = read(accountingPath);

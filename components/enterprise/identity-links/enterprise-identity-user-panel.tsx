@@ -307,7 +307,7 @@ export function EnterpriseIdentityUserPanel({
   }
 
   return (
-    <ModuleWorkspace density="compact">
+    <ModuleWorkspace density="compact" className="relationship-account-workspace">
       <ModuleHeader
         eyebrow={english ? "Global account" : "Compte global"}
         title={english ? "Company relationships" : "Relations avec les entreprises"}

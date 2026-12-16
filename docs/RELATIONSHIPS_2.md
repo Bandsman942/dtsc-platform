@@ -53,3 +53,19 @@ CI 0f4c1aab : gouvernance, migrations et Shop2 SUCCESS ; Quality échec `qa-ente
 
 ## Tranche 11 — confidentialité et expiration atomique
 Suppression des condensats d'adresse et de jeton dans les listes API compte et administration, sans modifier les autres champs historiques ni le flux ONG. Contrat décision strict : token seul (acceptation/refus) ou lien + révision, jamais les deux. Expiration de décision centralisée avec écriture de l'état, révocation du jeton et événement dans une transaction, pour acceptation/refus par token et compte lié ; correction du refus par token qui ignorait l'échéance. Test #1292 : absence des deux digests dans la liste, référence ambiguë refusée, refus par token expiré et acceptation compte expirée 410 avec événement unique. Référence c8f86fa8 : gouvernance et migrations SUCCESS ; autres jobs à qualifier. Aucune migration, aucun droit supplémentaire, aucun déploiement. Accessibilité Axe et notifications résiduelles à qualifier.
+
+## Tranche 12 — qualification et notifications
+CI 3ac1da72 : migrations/gouvernance SUCCESS ; régression #636 via qa-enterprise-accounting-checks attendait encore le contrôle inline d'expiration. Assertion adaptée au helper réellement invoqué par les trois chemins, garde d'échéance, transaction et événement/jeton/410 vérifiés. Worker d'expiration : notification utilisateur ENTERPRISE_IDENTITY (visible sans adhésion à l'entreprise), lien direct historique et identifiant exact ; test navigateur existant renforcé par ouverture depuis la notification. Historique : aria-controls et clavier, tests Axe WCAG sans exclusions sur nouvelle surface historique, FR clair mobile et EN sombre desktop, restauration locale du compte synthétique. Recette zoom 200% du module entier, matrice commerciale complète #921 et éventuels écarts transverses restent NON_CERTIFIED ; pas de promotion commerciale. Dernière tête à certifier, aucune fusion/deploiement.
+
+## Matrice de livraison — état des preuves
+| Lot | Implémentation | Preuve disponible | Reste à qualifier |
+| --- | --- | --- | --- |
+| L1 audit | inventaire des chemins et risques historiques | inspection, docs | rapprochement des tickets sans fermeture automatique |
+| L2 UX | compte/admin et historique paginés, recherche, détail | #1292 sur 749066fc | nouveau design, Axe, zoom réel |
+| L3 identité | lien explicite, recherche métier, invitation | ERP identity sur 749066fc | nouvelle recherche serveur |
+| L4 sécurité | scope, révision, expiration, projection | tests code + historiques | nouvelle expiration, liste API et isolation historique |
+| L5 avantages | quota complet, verrou harmonisé, transactions existantes | Shop2 sur 0f4c1aab | rejouer sur HEAD ; matrice sectorielle distincte |
+| L6 CRM | projection et lecture quotas | recettes existantes | nouveau snapshot CRM et historique |
+| L7 audit | historique canonique, notifications privées | test historique écrit | exécution #1292 et notification expiration |
+| L8 certification | gates, docs, tests FR/EN et responsive | 13/13 sur 749066fc | CI HEAD complète + OWNER_E2E |
+| Annonces | extrait + détail | #1283 sur 749066fc | recette HEAD |

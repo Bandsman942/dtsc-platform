@@ -476,6 +476,17 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     });
     expect(rejected.ok(), "Le jeton expiré ne doit pas être accepté").toBeFalsy();
 
+    // Expiry notifications belong to the global account, not to an enterprise membership.
+    await user.goto("/notifications?q=" + encodeURIComponent("Invitation de liaison expirée"));
+    const expiryFeed = user.locator("[data-notification-feed]");
+    await expect(expiryFeed).toBeVisible();
+    const expiryNotice = expiryFeed.locator("[data-notification-id]").getByRole("button", { name: /invitation de liaison expirée/i }).first();
+    await expect(expiryNotice).toBeVisible();
+    await expiryNotice.click();
+    await expect(user).toHaveURL(/\/enterprise-links\?view=history&link=/);
+    await expect(relationshipDetail(user)).toBeVisible();
+    await expect(relationshipDetail(user).getByText("Expirée", { exact: true }).first()).toBeVisible();
+
     await user.goto("/enterprise-links?view=history");
     const historyWorkspace = await openSection(user, "Historique");
     const expiredRow = historyWorkspace.getByRole("listitem").filter({ hasText: "Vérifier automatiquement l’expiration périodique des invitations." });
