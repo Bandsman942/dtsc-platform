@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { RelationshipOverviewPanel } from "@/components/enterprise/identity-links/relationship-overview-panel";
+import { IdentityTargetSearch } from "@/components/enterprise/identity-links/identity-target-search";
 import { FullscreenEntityDetail } from "@/components/workspace/fullscreen-entity-detail";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { notifyToast } from "@/lib/client-toast";
@@ -43,10 +44,11 @@ export function IdentityAdminDetail({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [searchedTargets, setSearchedTargets] = useState<IdentityAdminTarget[] | null>(null);
   const candidates = useMemo(() => {
     if (!link) return [];
     const type = link.requestedRelationType;
-    return targets.filter((item) => {
+    return (searchedTargets ?? targets).filter((item) => {
       if (type === "SUPPLIER") return item.kind === "supplierId" || (
         item.kind === "businessPartyId" && item.partyType === "PERSON" && item.roleCodes?.includes("SUPPLIER")
       );
@@ -59,7 +61,7 @@ export function IdentityAdminDetail({
       }
       return item.kind === "businessPartyId" && item.partyType === "PERSON";
     });
-  }, [link, targets]);
+  }, [link, targets, searchedTargets]);
 
   async function decide(action: "APPROVE" | "REFUSE" | "CANCEL") {
     if (!link || busy) return;
@@ -145,6 +147,8 @@ export function IdentityAdminDetail({
             </div>
           ) : null}
           {link.status === "ORGANIZATION_APPROVAL_REQUIRED" ? (
+            <div className="grid min-w-0 gap-3">
+            <IdentityTargetSearch key={`${organizationId}:${link.id}`} organizationId={organizationId} onResults={items => { setSearchedTargets(items); setTargetKey(""); }} />
             <label className="text-sm font-bold text-dtsc-ink">
               {locale === "en" ? "Record to associate with the request" : "Fiche métier à associer à la demande"}
               <select className="mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"
@@ -164,6 +168,7 @@ export function IdentityAdminDetail({
                 </span>
               ) : null}
             </label>
+            </div>
           ) : null}
           {["ORGANIZATION_APPROVAL_REQUIRED", "INVITATION_PENDING", "REQUEST_PENDING", "USER_CONSENT_REQUIRED"].includes(link.status) ? (
             <label className="text-sm font-bold text-dtsc-ink">
@@ -175,7 +180,7 @@ export function IdentityAdminDetail({
           {error ? <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{error}</p> : null}
           {link.status === "ORGANIZATION_APPROVAL_REQUIRED" ? (
             <div data-responsive-actions className="flex min-w-0 flex-wrap gap-3">
-              <button type="button" disabled={busy || !targetKey} aria-busy={busy} onClick={() => void decide("APPROVE")}
+              <button type="button" disabled={busy || !candidates.some(item => `${item.kind}:${item.value}` === targetKey)} aria-busy={busy} onClick={() => void decide("APPROVE")}
                 className="min-h-11 rounded-xl bg-dtsc-blue px-4 text-sm font-bold text-white disabled:opacity-50">
                 {locale === "en" ? "Approve" : "Approuver"}
               </button>

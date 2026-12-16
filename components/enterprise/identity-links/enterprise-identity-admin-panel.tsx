@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { IdentityAdminDetail } from "@/components/enterprise/identity-links/identity-admin-detail";
+import { IdentityTargetSearch } from "@/components/enterprise/identity-links/identity-target-search";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { notifyToast } from "@/lib/client-toast";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
@@ -99,16 +100,12 @@ export function EnterpriseIdentityAdminPanel({
   const [selectedTarget, setSelectedTarget] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
-  const [targetSearch, setTargetSearch] = useState("");
-  const [targetKind, setTargetKind] = useState("");
+  const [searchedTargets, setSearchedTargets] = useState<IdentityTarget[] | null>(null);
   const [relationType, setRelationType] = useState<EnterpriseIdentityRelationType>("CUSTOMER");
-  const filteredTargets = useMemo(() => targets.filter((target) => {
-    const searchMatch = !targetSearch.trim() || `${target.label} ${target.suggestedEmail}`.toLocaleLowerCase("fr").includes(targetSearch.trim().toLocaleLowerCase("fr"));
-    return searchMatch && (!targetKind || target.kind === targetKind);
-  }), [targetKind, targetSearch, targets]);
+  const filteredTargets = searchedTargets ?? targets;
   const targetByComposite = useMemo(
-    () => new Map(targets.map((target) => [`${target.kind}:${target.value}`, target])),
-    [targets],
+    () => new Map(filteredTargets.map((target) => [`${target.kind}:${target.value}`, target])),
+    [filteredTargets],
   );
   const orderedLinks = useMemo(() => {
     if (!focusedLinkId) return links;
@@ -238,16 +235,7 @@ export function EnterpriseIdentityAdminPanel({
           description="La recherche est limitée à vos propres fiches métier. L’adresse exacte reçoit une réponse privée et neutre, qu’un compte DTSC existe déjà ou non."
         >
           <form onSubmit={submitInvitation} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-            <div className="grid gap-3 lg:col-span-2 sm:grid-cols-2">
-              <label className="min-w-0 text-sm font-black text-dtsc-ink">Rechercher une fiche
-                <input value={targetSearch} onChange={(event) => setTargetSearch(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-normal" placeholder="Nom, référence ou contact" />
-              </label>
-              <label className="min-w-0 text-sm font-black text-dtsc-ink">Type de fiche
-                <select value={targetKind} onChange={(event) => setTargetKind(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-normal">
-                  <option value="">Tous les types</option><option value="businessPartyId">Tiers</option><option value="businessPartyContactId">Contact de tiers</option><option value="supplierId">Fournisseur personne</option><option value="supplierContactId">Contact fournisseur</option><option value="employeeId">Employé ou collaborateur</option>
-                </select>
-              </label>
-            </div>
+            <div className="lg:col-span-2"><IdentityTargetSearch key={organizationId} organizationId={organizationId} onResults={items => { setSearchedTargets(items); applyTarget(""); }} /></div>
             <label className="min-w-0 text-sm font-black text-dtsc-ink lg:col-span-2">
               Fiche métier
               <select
@@ -263,7 +251,7 @@ export function EnterpriseIdentityAdminPanel({
                   </option>
                 ))}
               </select>
-              <p className="mt-2 text-xs font-normal text-dtsc-muted">{tr("La sélection porte sur les premières fiches chargées de chaque type. Si une fiche existante manque, ouvrez-la depuis son module métier.", "Selection covers the initial records loaded for each type. If an existing record is missing, open it from its business module.")}</p>
+              <p className="mt-2 text-xs font-normal text-dtsc-muted">{tr("Utilisez la recherche serveur pour retrouver une fiche au-delà de la sélection initiale.", "Use server search to find records beyond the initial selection.")}</p>
               {!filteredTargets.length ? <span className="mt-2 flex flex-wrap items-center gap-2 text-xs font-normal text-dtsc-muted">Aucune fiche correspondante. <Link className="font-black text-dtsc-blue underline" href={`/enterprise-modules/CRM_CUSTOMERS?action=create&returnTo=${encodeURIComponent("/enterprise-identity-admin")}`}>Créer une nouvelle fiche</Link></span> : null}
             </label>
             <label className="min-w-0 text-sm font-black text-dtsc-ink">
@@ -319,7 +307,7 @@ export function EnterpriseIdentityAdminPanel({
             <div data-responsive-actions className="lg:col-span-2">
               <button
                 type="submit"
-                disabled={busy !== null || !targets.length}
+                disabled={busy !== null || !targetByComposite.has(selectedTarget)}
                 className="min-h-11 rounded-xl bg-dtsc-blue px-4 py-2 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy === "invite" ? "Envoi…" : "Envoyer l’invitation privée"}

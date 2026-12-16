@@ -267,6 +267,11 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-modules/CRM_CUSTOMERS");
     invitedPartyName = `Recette Invitation ${Date.now()}`;
     const party = await api(admin, "POST", `/api/enterprise/${organizationId}/business-parties`, { partyType: "PERSON", legalName: invitedPartyName, primaryEmail: process.env.E2E_USER_EMAIL, roles: ["PROSPECT"], contacts: [], addresses: [] });
+    const searchPath = `/api/enterprise/${organizationId}/identity-link-targets`;
+    const found = await api(admin, "POST", searchPath, { query: party.party.id, kind: "businessPartyId", page: 1 });
+    expect(found.targets.map(item => item.value)).toEqual([party.party.id]);
+    const foreign = await admin.request.post("/api/enterprise/not-this-tenant/identity-link-targets", { data: { query: party.party.id, kind: "businessPartyId", page: 1 } });
+    expect(foreign.status()).toBe(403);
     const invite = await api(admin, "POST", `/api/enterprise/${organizationId}/identity-link-invitations`, { email: process.env.E2E_USER_EMAIL, displayName: party.party.legalName, businessPartyId: party.party.id, relationType: "PROSPECT", purpose: invitationPurpose });
     expect(invite.accepted).toBeTruthy();
     expect(invite).not.toHaveProperty("token");
@@ -348,7 +353,15 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     const approve = approvalDetail.getByRole("button", { name: "Approuver", exact: true });
     await expect(approve).toBeDisabled();
     await expect(targetSelect.locator("option").nth(1)).toBeAttached();
-    await targetSelect.selectOption({ index: 1 });
+    const selectedValue = await targetSelect.locator("option").nth(1).getAttribute("value");
+    expect(selectedValue).toBeTruthy();
+    const searchBox = approvalDetail.locator("[data-identity-target-search]");
+    await searchBox.getByLabel("Rechercher une fiche").fill(selectedValue.split(":").slice(1).join(":"));
+    const searchResponse = waitForDecision(admin, `/api/enterprise/${organizationId}/identity-link-targets`);
+    await searchBox.getByRole("button", { name: "Rechercher les fiches" }).click();
+    expect((await searchResponse).ok()).toBeTruthy();
+    await expect(targetSelect.locator(`option[value="${selectedValue}"]`)).toHaveCount(1);
+    await targetSelect.selectOption(selectedValue);
     await expect(approve).toBeEnabled();
     const approvalResponse = waitForDecision(admin, `/api/enterprise/${organizationId}/identity-links/${request.linkId}/decision`);
     await approve.click();
