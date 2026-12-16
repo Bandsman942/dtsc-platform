@@ -342,6 +342,12 @@ test.describe("ERP professionnel et identité relationnelle", () => {
 
     const admin = await browser.newPage();
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-identity-admin");
+    // Sign-in can resolve to the enterprise dashboard even with a next hint.
+    // Navigate as an authenticated admin and verify the protected route before
+    // looking for its workspace; do not confuse the dashboard with this page.
+    await admin.goto("/enterprise-identity-admin");
+    await expect(admin).toHaveURL(url => url.pathname === "/enterprise-identity-admin");
+    await expect(admin.getByRole("heading", { level: 1, name: "Identités et consentements", exact: true })).toBeVisible();
     // Design 2.0 mounts the list only when its workspace is opened.
     // First prove the filtered list is empty, then prove an authorized direct
     // detail is still resolved independently of that list.
