@@ -362,7 +362,7 @@
     "priorityHigh": "Priorité haute",
     "priorityCritical": "Priorité critique",
     "noDeadline": "Sans échéance",
-    "actionScope": "Travaux attribués et validations de tâches/demandes",
+    "actionScope": "Travaux attribués et validations en attente dans les domaines autorisés",
     "actionCount": "{shown} affichées sur {total}",
     "personalActions": "Invitations du compte",
     "accountOnly": "Les travaux d’entreprise sont disponibles dans un espace d’organisation actif.",
@@ -389,6 +389,9 @@
     "invalidDateRange": "Choisissez des dates valides et une période chronologique.",
     "deadlineAll": "Toutes les échéances",
     "overdue": "En retard",
-    "dueSoon": "Dans les prochaines 24 h"
+    "dueSoon": "Dans les prochaines 24 h",
+    "internalWork": "Travaux internes DTSC",
+    "internalScope": "Tâches COO dont vous êtes responsable ou exécutant et demandes collaboratives qui vous sont adressées.",
+    "plannedDate": "Date prévue"
   }
 }

@@ -40,6 +40,7 @@ export function ActivitiesDashboardV3({
   collaborators,
   operations,
   metrics,
+  initialFocus,
 }: {
   currentUserId: string;
   currentUserRole: string;
@@ -48,6 +49,7 @@ export function ActivitiesDashboardV3({
   collaborators: CollaboratorOption[];
   operations: CollaboratorOption[];
   metrics: { openTasks: number; completed: number; blocked: number };
+  initialFocus?: {entityType:"TASK"|"COLLAB_REQUEST";id:string};
 }) {
   const router = useRouter();
   const t = useCallback((key: ActivitiesKey) => translateActivities(locale, key), [locale]);
@@ -56,7 +58,14 @@ export function ActivitiesDashboardV3({
   const [defaultViewMode, setDefaultViewMode] = useState<ViewMode>("kanban");
   const [sectionViews, setSectionViews] = useState<Record<string, ViewMode>>({});
   const [sectionGroupings, setSectionGroupings] = useState<Record<string, GroupingKey>>({});
-  const [activeItem, setActiveItem] = useState<ActivityEntry | null>(null);
+  const [activeItem, setActiveItem] = useState<ActivityEntry | null>(() => {
+    if(!initialFocus)return null;
+    for(const section of sections){
+      const item=section.items.find(item=>item.entityType===initialFocus.entityType&&item.id===initialFocus.id);
+      if(item)return {section,item};
+    }
+    return null;
+  });
   const [requestOpen, setRequestOpen] = useState(false);
   const [requestContext, setRequestContext] = useState<ActivityItem | null>(null);
   const [workflowOpen, setWorkflowOpen] = useState(false);

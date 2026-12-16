@@ -29,6 +29,7 @@ export type DashboardAction = {
   kind: DashboardActionKind;
   dueAt: string | null;
   priority?: string;
+  targetEntityType?: string;
   inProgress?: boolean;
 };
 
@@ -63,7 +64,7 @@ export async function getDashboardActions(
   selection: { kind?: DashboardActionKind; page: number } = { page: 1 },
   now = new Date(),
   timezone = "UTC",
-  options: { assignedWorkOnly?: boolean; deadline?: "overdue" | "soon" } = {},
+  options: { assignedWorkOnly?: boolean; deadline?: "overdue" | "soon"; specializedApprovals?:boolean } = {},
 ) {
   // The action inbox is stricter than the dashboard's informational agenda.
   // Opt-in restriction does not change existing dashboard callers.
@@ -144,21 +145,34 @@ export async function getDashboardActions(
       return { count, items };
     })() : null,
     includes("approval") ? (async () => {
+      const auditedTargets = [
+        {moduleCode:"TASKS_OPERATIONS",types:["EnterpriseTask"]},
+        {moduleCode:"INTERNAL_REQUESTS",types:["EnterpriseRequest"]},
+        ...(options.specializedApprovals?[
+          {moduleCode:"SUPPLIERS_PURCHASES",types:["EnterprisePurchase"]},
+          {moduleCode:"FINANCE_BUDGETS",types:["EnterpriseBudget","EnterpriseExpense"]},
+        ]:[]),
+      ];
+      const eligibleTypes=options.assignedWorkOnly?(await Promise.all(auditedTargets.map(async entry=>{
+        const capability=await resolveEnterpriseModuleCapabilities({organizationId,userId,moduleCode:entry.moduleCode});
+        return capability.canRead&&capability.canApprove?entry.types:[];
+      }))).flat():[];
       const where = { AND: [
         enterpriseApprovalVisibilityWhere(scope),
         { status: "PENDING", approverUserId: userId },
         ...(options.assignedWorkOnly ? [
-          { requestedByUserId: { not: userId }, targetEntityType: { in: ["EnterpriseTask", "EnterpriseRequest"] } },
+          { requestedByUserId: { not: userId }, targetEntityType: { in: eligibleTypes } },
         ] : []),
       ] };
       const [count, rows] = await Promise.all([
         prisma.enterpriseApproval.count({ where }),
-        prisma.enterpriseApproval.findMany({ where, select: { id: true }, orderBy: [{ requestedAt: "asc" }, { id: "asc" }], skip, take: previewSize }),
+        prisma.enterpriseApproval.findMany({ where, select: { id: true, targetEntityType:true }, orderBy: [{ requestedAt: "asc" }, { id: "asc" }], skip, take: previewSize }),
       ]);
       const items: DashboardAction[] = rows.map((row) => ({
         href: workCoordinationDeepLink("APPROVAL", row.id),
         title: null,
         kind: "approval",
+        ...(options.assignedWorkOnly?{targetEntityType:row.targetEntityType}:{}),
         dueAt: null,
       }));
       return { count, items };

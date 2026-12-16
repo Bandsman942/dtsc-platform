@@ -63,3 +63,6 @@ Depuis Préférences, activez une plage quotidienne selon le fuseau du compte. L
 
 ## Dates et échéances (candidat 2.0)
 Les filtres Du/Au incluent les deux dates dans votre fuseau horaire. La boîte À traiter peut isoler les travaux attribués en retard ou attendus dans les 24 heures suivantes. Une alerte système ou erreur ne constitue pas nécessairement une urgence métier ; les priorités et délais des tâches proviennent des objets métier eux-mêmes.
+
+## Travaux internes DTSC (candidat 2.0)
+Dans le contexte interne actif, À traiter affiche les tâches COO et demandes collaboratives qui vous sont personnellement attribuées. Le bouton Examiner ouvre le dossier correspondant dans Activités. Les autres espaces ne présentent pas cette liste. Les validations communes restent liées à leur module d'origine et aux autorisations actuelles.

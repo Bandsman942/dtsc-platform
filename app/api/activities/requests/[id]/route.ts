@@ -86,7 +86,7 @@ export async function PATCH(req: Request, { params }: Params) {
 }
 
 async function notifyRequestUpdate(
-  request: { title: string; status: string; requesterUserId: string | null; targetUserId: string | null },
+  request: { id:string; title: string; status: string; requesterUserId: string | null; targetUserId: string | null },
   actorId: string
 ) {
   const recipients = [...new Set([request.requesterUserId, request.targetUserId].filter((id): id is string => Boolean(id) && id !== actorId))];
@@ -95,6 +95,6 @@ async function notifyRequestUpdate(
     title: "Demande collaborateur mise à jour",
     body: `${request.title} est maintenant ${request.status}.`,
     type: "COLLAB_REQUEST",
-    targetUrl: "/activities",
+    targetUrl: "/activities?"+new URLSearchParams({request:request.id}),
   });
 }

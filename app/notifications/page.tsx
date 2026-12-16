@@ -18,7 +18,7 @@ import { notificationDateRange, notificationLocalDate } from "@/lib/notification
 const pageSize = 30;
 
 export default async function NotificationsPage({searchParams}: {
-  searchParams?: Promise<{ page?: string; q?: string; filter?: string; view?: string; action?: string; actionPage?: string; from?: string; to?: string; deadline?: string }>;
+  searchParams?: Promise<{ page?: string; q?: string; filter?: string; view?: string; action?: string; actionPage?: string; from?: string; to?: string; deadline?: string; internalKind?: string; internalPage?: string }>;
 }) {
   const user = await requireUser();
   const session = await getSession();

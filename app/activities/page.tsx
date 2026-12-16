@@ -5,13 +5,13 @@ import { AppShell } from "@/components/layout/app-shell";
 import { getSession, requireUser } from "@/lib/auth";
 import { normalizePositionCode } from "@/lib/business-roles";
 import { formatEnumLabel } from "@/lib/labels";
-import { isDtscInternalSession } from "@/lib/organizations";
+import { isDtscInternalSession, requireActiveOrganizationMembership, DTSC_INTERNAL_ORGANIZATION_ID } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 
-export default async function ActivitiesPage() {
+export default async function ActivitiesPage({searchParams}: {searchParams?:Promise<{task?:string;request?:string}>}) {
   const user = await requireUser();
   const session = await getSession();
-  if (!isDtscInternalSession(session)) {
+  if (!session || !isDtscInternalSession(session) || !await requireActiveOrganizationMembership(session, DTSC_INTERNAL_ORGANIZATION_ID)) {
     redirect("/dashboard");
   }
   const employee = await prisma.hrcfoEmployee.findFirst({
@@ -22,6 +22,10 @@ export default async function ActivitiesPage() {
   if (!employee) {
     redirect("/dashboard");
   }
+  const params=await searchParams;
+  const safeId=(value:unknown)=>typeof value==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(value)?value:null;
+  const focusTask=safeId(params?.task);
+  const focusRequest=focusTask?null:safeId(params?.request);
   const positionCode = normalizePositionCode(employee.position?.code || employee.positionCode || employee.jobTitle);
   const isCeo = positionCode === "CEO";
   const isCoo = positionCode === "COO";
@@ -297,6 +301,16 @@ export default async function ActivitiesPage() {
     }),
   ]);
 
+  // A deep link may target an older record outside the normal bounded list.
+  // Resolve it using exactly the same visibility clauses, never by id alone.
+  if(focusTask&&!tasks.some(task=>task.id===focusTask)){
+    const row=await prisma.cooTask.findFirst({where:{id:focusTask,...(supervisesOperations?{}:{OR:[{assigneeEmployeeId:employee.id},{responsibleEmployeeId:employee.id}]})}});
+    if(row)tasks.push(row);
+  }
+  if(focusRequest&&!collaboratorRequests.some(request=>request.id===focusRequest)){
+    const row=await prisma.collaboratorRequest.findFirst({where:{id:focusRequest,OR:[{requesterEmployeeId:employee.id},{targetEmployeeId:employee.id}]}});
+    if(row)collaboratorRequests.push(row);
+  }
   const openTasks = tasks.filter((task: CooTask) => task.status !== "VALIDATED" && task.status !== "CANCELED").length;
   const blocked = [...tasks.filter((task: CooTask) => task.status === "BLOCKED"), ...blockers.filter((blocker: CooBlocker) => blocker.status !== "RESOLVED")].length;
   const completed = tasks.filter((task: CooTask) => task.status === "COMPLETED" || task.status === "VALIDATED").length;
@@ -752,6 +766,8 @@ export default async function ActivitiesPage() {
   return (
     <AppShell user={user}>
       <ActivitiesDashboard
+        key={focusTask?"task:"+focusTask:focusRequest?"request:"+focusRequest:"activities"}
+        initialFocus={focusTask?{entityType:"TASK",id:focusTask}:focusRequest?{entityType:"COLLAB_REQUEST",id:focusRequest}:undefined}
         currentUserId={user.id}
         currentUserRole={user.role}
         locale={user.locale}

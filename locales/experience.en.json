@@ -362,7 +362,7 @@
     "priorityHigh": "High priority",
     "priorityCritical": "Critical priority",
     "noDeadline": "No due date",
-    "actionScope": "Assigned work and task/request approvals",
+    "actionScope": "Assigned work and pending approvals in authorized domains",
     "actionCount": "{shown} shown of {total}",
     "personalActions": "Account invitations",
     "accountOnly": "Company work is available in an active organization space.",
@@ -389,6 +389,9 @@
     "invalidDateRange": "Choose valid dates in chronological order.",
     "deadlineAll": "All due dates",
     "overdue": "Overdue",
-    "dueSoon": "Within the next 24 hours"
+    "dueSoon": "Within the next 24 hours",
+    "internalWork": "DTSC internal work",
+    "internalScope": "COO tasks you own or execute and collaboration requests addressed to you.",
+    "plannedDate": "Planned date"
   }
 }
