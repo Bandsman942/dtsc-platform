@@ -1,3 +1,7 @@
+## 2026-12-16 — v1.35.0 candidat — Paramètres 2.0 (#1290)
+
+- Tranche 1 : contrat PATCH ciblé, strict, sans valeurs implicites ni écriture des autres rubriques ; Push par appareil exclu, contrôle IA canonique conservé, compatibilité de l'API historique. Recette synthétique API ajoutée, non exécutée. Interface et certification à poursuivre.
+
 ## 2026-12-16 — v1.34.0 candidat — Notifications & Action Center 2.0 (#1288)
 
 - Tranche 1 : fil directement visible, recherche et filtres serveur, pagination unique, totaux toutes pages, DTO minimal, FR/EN, dates selon fuseau utilisateur, retour d'erreur et verrou de mutation. Révalidation du membership actif et durcissement des cibles internes. CI et recette non exécutées à ce stade. Lots métier, favoris/archives, synchronisation et qualification encore ouverts.

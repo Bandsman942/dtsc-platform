@@ -1,3 +1,5 @@
+> **#1290 — Paramètres 2.0 candidat** : [cahier et qualification](SETTINGS_2.md). Le PATCH des préférences accepte une section explicite, valide les seuls champs autorisés, écrit uniquement les valeurs transmises. Pas de nouvelle route ni migration ; contrat historique et Dashboard inchangés. CI/OWNER_E2E non exécutés.
+
 > **#1286 — Profil 2.0 candidat** : [contrat et état de qualification](PROFILE_2_ADAPTIVE.md), candidat non certifié. PATCH profil et POST avatar : session, origine, quota, audit transactionnel, stockage avatar privé avec références immuables ; cache avatar no-store. Couverture privée et vue partagée explicite par champ ; migration additive, aucune exposition par défaut.
 
 > **#1274 - v1.31.0 candidat** : tableau de bord 1.30.0 conservé, vérification de la provenance du PDF SYCEBNL et recette authentifiée du circuit de préparation et de visa. Pour le secteur ONG/ASBL, `accounting-setup` renvoie aussi la recommandation SYCEBNL et les modèles publiés admissibles. La recommandation est affichée même lorsque le sélecteur d’adoption est vide. Voir [le dossier de qualification](SYCEBNL_CERTIFICATION_DOSSIER.md).

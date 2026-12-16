@@ -1,0 +1,9 @@
+# Paramètres 2.0 — #1290
+
+Base main e94385c8718c4de7b0846605a8bdf1d73638ef8a, v1.34.0 READY ; version candidate v1.35.0, PR brouillon. Maquettes approuvées : navigation unique Général, Apparence, Sécurité et connexions, Notifications, Audio et vidéo, Intelligence artificielle, Mon compte et confidentialité. Design 2.0 D2-01/02/07, réutilisation du shell et primitives, surfaces neutres, FR/EN, responsive 320–1440, zoom 200%. Pas de KPI artificiels.
+
+## Tranche 1 — intégrité des préférences
+PATCH /api/account/preferences?section=general|appearance|notifications|ai|calls. Validation stricte et partielle ; aucun champ absent n'est écrit. Refus des champs d'une autre section, des valeurs invalides, des chaînes pseudo-booléennes et de Push par appareil. Locale/fuseau validés, modèles contrôlés par catalogue, politique runtime et plan dans le contexte. Session, origine, quota, utilisateur actif et audit existants. GET et PATCH Dashboard, ancien PATCH sans section inchangés. Écriture concurrente de champs disjoints sans remplacement d'un snapshot complet ; les conflits sur même champ gardent le dernier enregistrement (pas de promesse de version CAS). Aucun nouveau schéma Prisma, nouvelle dépendance ou route.
+
+## Suite et preuves
+Interface : formulaires par section sans champs cachés, navigation recherchable et URL allow-list, source Profil 2.0 ; sécurité, appareils et Push canonique à conserver, chargement des sections à la demande sans perte des codes de secours, états/erreurs, appels, thèmes. Vérifier recherche sessions serveur, autorisations contextuelles, confidentialité et tranquillité. Recette API synthétique intégrée à la CI, NOT_EXECUTED. Tests navigateurs complets, documentation utilisateur et OWNER_E2E restant. Pas de fusion ni de déploiement avant certification. P0 #1164 reste prioritaire. Rollback : revert applicatif, aucune migration.
