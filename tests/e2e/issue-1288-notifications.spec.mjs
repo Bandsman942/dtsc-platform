@@ -73,6 +73,21 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:900});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      if(width<=414){
+        const row=page.locator("[data-notification-id]").first();
+        const bounds=await row.evaluate(el=>{
+          const p=el.querySelector("[data-notification-primary]").getBoundingClientRect();
+          const a=el.querySelector("[data-notification-row-actions]").getBoundingClientRect();
+          const r=el.getBoundingClientRect();
+          const visible=[...el.querySelectorAll("[data-notification-row-actions] button")].filter(b=>b.getClientRects().length);
+          return {primary:p.width,row:r.width,height:r.height,aligned:Math.abs(p.top-a.top)<=2,actions:visible.length,actionWidth:a.width};
+        });
+        expect(bounds.actions,"mobile actions "+width).toBe(1);
+        expect(bounds.aligned,"no wrapped action rail "+width).toBeTruthy();
+        expect(bounds.primary,"text column "+width).toBeGreaterThan(bounds.row*0.5);
+        expect(bounds.actionWidth).toBeLessThanOrEqual(46);
+        expect(bounds.height,"compact row "+width).toBeLessThanOrEqual(132);
+      }
     }
     // Test the actual feed with both themes, keyboard focus and a real
     // browser zoom level, not a CSS transform or emulated device scale.
@@ -114,7 +129,8 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await page.goto(location+"&filter=archives");
     await expect(page.locator("[data-notification-id]")).toHaveCount(1);
     const archivedRow=page.locator("[data-notification-id='"+olderUnread.id+"']");
-    await archivedRow.getByRole("button",{name:"Restaurer",exact:true}).click();
+    await archivedRow.getByRole("button",{name:"Voir les détails de la notification",exact:true}).click();
+    await page.getByRole("dialog").getByRole("button",{name:"Restaurer",exact:true}).click();
     await expect(page.locator("[data-notification-id]")).toHaveCount(0);
     await page.goto(location+"&filter=favorites");
     await expect(page.locator("[data-notification-id]")).toHaveCount(1);
@@ -125,7 +141,8 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
       await second.goto(location+"&filter=favorites");
       await expect(second.locator("[data-notification-id]")).toHaveCount(1);
       await page.bringToFront();
-      await page.locator("[data-notification-id='"+olderUnread.id+"']").getByRole("button",{name:"Retirer des favoris",exact:true}).click();
+      await page.locator("[data-notification-id='"+olderUnread.id+"']").getByRole("button",{name:"Voir les détails de la notification",exact:true}).click();
+      await page.getByRole("dialog").getByRole("button",{name:"Retirer des favoris",exact:true}).click();
       await expect(page.locator("[data-notification-id]")).toHaveCount(0);
       await second.bringToFront();
       await expect.poll(()=>second.evaluate(()=>document.visibilityState)).toBe("visible");

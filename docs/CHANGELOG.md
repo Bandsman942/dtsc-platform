@@ -1,5 +1,6 @@
 ## 2026-12-16 — v1.35.0 candidat — Paramètres 2.0 (#1290)
 
+- Notifications mobile : lignes compactes, largeur texte préservée, un seul accès aux détails et actions secondaires, heure courte, sélection et effacement regroupés. Lien Paramètres actualisé. Recette géométrique et actions à certifier.
 - Navigation à sept rubriques, formulaires partiels, sécurité et notification séparées, recherche sessions serveur, audit atomique des écritures ciblées et mot de passe protégé. Prévisualisation locale audio/vidéo, recette dédiée responsive/FR-EN/Axe. CI non certifiée.
 
 - Tranche 1 : contrat PATCH ciblé, strict, sans valeurs implicites ni écriture des autres rubriques ; Push par appareil exclu, contrôle IA canonique conservé, compatibilité de l'API historique. Recette synthétique API ajoutée, non exécutée. Interface et certification à poursuivre.
