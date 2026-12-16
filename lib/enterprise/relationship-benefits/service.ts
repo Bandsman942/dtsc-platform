@@ -12,6 +12,7 @@ import {
   type RelationshipBenefitExecutionContext,
 } from "@/lib/enterprise/relationship-benefits/enforcement";
 import { normalizeEnterpriseModuleCode } from "@/lib/enterprise/module-registry";
+import { withRetailTransactionRetry } from "@/lib/enterprise/retail/transaction-retry";
 import { automaticGamingEffectSupported } from "@/lib/enterprise/relationship-benefits/gaming-adapter";
 import { notifyUser, notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -1115,7 +1116,7 @@ export async function createRelationshipBenefitUsage({
   }
 
   const lockKey = `${organizationId}:relationship-benefit:${identityLinkId}:${benefitId}`;
-  const result = await prisma.$transaction(
+  const result = await withRetailTransactionRetry(() => prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`,
@@ -1223,7 +1224,7 @@ export async function createRelationshipBenefitUsage({
       maxWait: 10000,
       timeout: 30000,
     },
-  );
+  ));
 
   if (result.created) {
     const admins = await prisma.organizationMember.findMany({

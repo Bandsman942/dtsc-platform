@@ -158,7 +158,7 @@ export async function resolveGamingRelationshipBenefitTx(args: {
 
   for (const candidate of candidates) {
     const { benefit, link, discount } = candidate;
-    const lock = `${args.organizationId}:${link.id}:${benefit.id}`;
+    const lock = `${args.organizationId}:relationship-benefit:${link.id}:${benefit.id}`;
     await args.tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lock})::bigint)`);
     const usageCounts = await countRelationshipBenefitUsages(args.tx, {
       organizationId: args.organizationId, identityLinkId: link.id, benefitId: benefit.id, userId: link.userId!,

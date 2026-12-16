@@ -667,7 +667,7 @@ export async function applyRetailRelationshipBenefitEffectsTx(args: {
     const effectIdempotencyKey =
       `retail-sale:${args.saleId}:relationship-benefit:${effect.benefitId}`;
     await args.tx.$executeRaw(
-      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${args.organizationId + ":" + effect.identityLinkId + ":" + effect.benefitId})::bigint)`,
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${args.organizationId + ":relationship-benefit:" + effect.identityLinkId + ":" + effect.benefitId})::bigint)`,
     );
 
     const existing = await args.tx.enterpriseRelationshipBenefitUsage.findUnique({

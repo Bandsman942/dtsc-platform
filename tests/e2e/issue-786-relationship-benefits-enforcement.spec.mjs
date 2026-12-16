@@ -890,6 +890,14 @@ test.describe.serial("Hotfix #786 relationship benefit enforcement", () => {
           expect(denied.response.status(), JSON.stringify(denied.body)).toBe(409);
           expect(await prisma.enterpriseRelationshipBenefitUsage.count({ where: { ...usageWhere, status: { notIn: ["REJECTED", "CANCELLED"] } } })).toBe(1);
         }
+        // Two distinct requests compete for the single remaining quota slot.
+        await prisma.enterpriseRelationshipBenefit.update({ where: { id: manualBenefitId }, data: { usageLimitTotal: 2, usageLimitPerPeriod: null, usagePeriodDays: null } });
+        const compete = (suffix) => post(user, `/api/account/enterprise-relationships/${organizationId}/benefits`, {
+          identityLinkId: ids.identityLink, benefitId: manualBenefitId, idempotencyKey: prefix + "race-" + suffix,
+        }, "/enterprise-links");
+        const concurrentRequests = await Promise.all([compete("a"), compete("b")]);
+        expect(concurrentRequests.map(result => result.response.status()).sort((a,b)=>a-b), JSON.stringify(concurrentRequests.map(result=>result.body))).toEqual([201,409]);
+        expect(await prisma.enterpriseRelationshipBenefitUsage.count({ where: { ...usageWhere, status: { notIn: ["REJECTED", "CANCELLED"] } } })).toBe(2);
       } finally {
         await prisma.enterpriseRelationshipBenefitUsage.deleteMany({ where: { ...usageWhere, idempotencyKey: { startsWith: prefix } } });
         await prisma.enterpriseRelationshipBenefit.update({ where: { id: manualBenefitId }, data: { usageLimitTotal: null, usageLimitPerPeriod: null, usagePeriodDays: null } });
