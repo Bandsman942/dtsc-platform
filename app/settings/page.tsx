@@ -43,8 +43,8 @@ export default async function SettingsPage() {
     locale: user.locale,
     planCode: isInternalContext ? "ENTERPRISE" : usageLimits?.planCode,
   }), platformPolicy);
-  const experience = getExperienceCopy(user.locale);
-  const copy = experience.settings.page;
+  const copy = getExperienceCopy(user.locale).settings.page;
+  const notificationCopy = getExperienceCopy(user.locale).notificationCenter;
   const intlLocale = getIntlLocale(user.locale);
   const activeContext = session?.activeContext || "GLOBAL_CLIENT";
 
@@ -94,7 +94,7 @@ export default async function SettingsPage() {
               )}
             />
           </ModuleSection>
-          <ModuleSection id="notification-preferences" title={experience.notificationCenter.quietTitle} density="compact">
+          <ModuleSection id="notification-preferences" title={notificationCopy.quietTitle} density="compact">
             <NotificationQuietHoursSettings initial={quietHours??quietHoursDisabled} locale={user.locale} timezone={user.timezone}/>
           </ModuleSection>
           <ModuleSection title={copy.accountPreferences} description={copy.accountPreferencesDescription}>
