@@ -260,3 +260,81 @@ async function verifyNotificationZoom(owner,location,testInfo){
     await page.screenshot({path:testInfo.outputPath("notifications-native-zoom-200.png")});
   }finally{await context?.close();await rm(work,{recursive:true,force:true});}
 }
+
+
+test("Notifications 2.0: canonical ERP work, deadline and private meeting approval scope",async({browser})=>{
+  test.setTimeout(120000);
+  const url=new URL(process.env.DATABASE_URL||"postgresql://invalid.invalid/invalid");
+  if(process.env.CI!=="true"||!["localhost","127.0.0.1"].includes(url.hostname)||url.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org")throw Error("Disposable CI fixture required");
+  const db=new PrismaClient();const ctx=await browser.newContext({viewport:{width:390,height:844}});
+  const modules=[],tasks=[],meetings=[],approvals=[],notifications=[];
+  let owner;
+  try{
+    owner=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
+    const other=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_USER_EMAIL}});
+    if(!owner.email.endsWith("@example.test")||!process.env.E2E_ADMIN_PASSWORD)throw Error("Synthetic credentials required");
+    await db.user.update({where:{id:owner.id},data:{locale:"fr"}});
+    for(const moduleCode of ["TASKS_OPERATIONS","VALIDATIONS","MEETINGS"]){
+      const old=await db.enterpriseModule.findUnique({where:{organizationId_moduleCode:{organizationId:org,moduleCode}}});
+      modules.push({moduleCode,old});
+      await db.enterpriseModule.upsert({where:{organizationId_moduleCode:{organizationId:org,moduleCode}},update:{isEnabled:true,requiresPlanLevel:"BUSINESS"},create:{organizationId:org,moduleCode,labelFr:moduleCode,labelEn:moduleCode,moduleCategory:"E2E",isEnabled:true,requiresPlanLevel:"BUSINESS",sortOrder:999}});
+    }
+    const suffix=randomUUID().slice(0,8);
+    const task=async(title,assignedToUserId,dueAt,status="TODO")=>{
+      const row=await db.enterpriseTask.create({data:{organizationId:org,title:title+" "+suffix,createdByUserId:other.id,assignedToUserId,dueAt,status}});
+      tasks.push(row.id);return row;
+    };
+    const overdue=await task("QA overdue",owner.id,new Date(Date.now()-86400000));
+    const soon=await task("QA upcoming",owner.id,new Date(Date.now()+3600000));
+    const unrelated=await task("QA unrelated",other.id,new Date(Date.now()-86400000));
+    const terminal=await task("QA completed",owner.id,new Date(Date.now()-86400000),"COMPLETED");
+    const meeting=async(organizerUserId,linked)=>{
+      const row=await db.enterpriseMeeting.create({data:{organizationId:org,title:"QA private meeting "+suffix+(linked?" hidden":" visible"),organizerUserId,startAt:new Date(Date.now()+3600000),endAt:new Date(Date.now()+7200000),...(linked?{collaborationGroupId:"qa-group-"+suffix}:{})}});
+      meetings.push(row.id);return row;
+    };
+    const visibleMeeting=await meeting(owner.id,false);
+    const hiddenMeeting=await meeting(other.id,true);
+    const approval=async(targetEntityId,requestedByUserId=other.id)=>{
+      const row=await db.enterpriseApproval.create({data:{organizationId:org,targetEntityType:"EnterpriseMeeting",targetEntityId,requestedByUserId,approverUserId:owner.id,status:"PENDING"}});
+      approvals.push(row.id);return row;
+    };
+    const visible=await approval(visibleMeeting.id);
+    const hidden=await approval(hiddenMeeting.id);
+    const self=await approval(visibleMeeting.id,owner.id);
+    const event=await db.notification.create({data:{organizationId:org,userId:owner.id,type:"ENTERPRISE_TASK",title:"QA task event "+suffix,body:"Synthetic",targetUrl:"/enterprise-modules/TASKS_OPERATIONS?task="+overdue.id}});notifications.push(event.id);
+    const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:owner.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/notifications"}});
+    expect(login.status()).toBe(200);
+    const page=await ctx.newPage();
+    await page.goto(base+"/notifications?view=actions&action=task&deadline=overdue");
+    await expect(page.getByText(overdue.title,{exact:true})).toBeVisible();
+    for(const row of [soon,unrelated,terminal])await expect(page.getByText(row.title,{exact:true})).toHaveCount(0);
+    await page.goto(base+"/notifications?view=actions&action=task&deadline=soon");
+    await expect(page.getByText(soon.title,{exact:true})).toBeVisible();
+    await expect(page.getByText(overdue.title,{exact:true})).toHaveCount(0);
+    expect((await ctx.request.patch(base+"/api/notifications/"+event.id+"/read",{headers})).status()).toBe(200);
+    expect((await db.enterpriseTask.findUniqueOrThrow({where:{id:overdue.id}})).status).toBe("TODO");
+    await page.goto(base+"/notifications?view=actions&action=approval");
+    const target=id=>page.locator('a[href="/enterprise-modules/VALIDATIONS?approval='+id+'"]');
+    await expect(target(visible.id)).toBeVisible();
+    await expect(target(hidden.id)).toHaveCount(0);
+    await expect(target(self.id)).toHaveCount(0);
+    await expect(page.getByText(visibleMeeting.title,{exact:true})).toHaveCount(0);
+    await expect(page.getByText(hiddenMeeting.title,{exact:true})).toHaveCount(0);
+    await db.enterpriseModule.update({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"MEETINGS"}},data:{isEnabled:false}});
+    await page.reload();
+    await expect(target(visible.id)).toHaveCount(0);
+    expect((await db.enterpriseApproval.findUniqueOrThrow({where:{id:visible.id}})).status).toBe("PENDING");
+  }finally{
+    await ctx.close();
+    if(notifications.length)await db.notification.deleteMany({where:{id:{in:notifications}}});
+    if(approvals.length)await db.enterpriseApproval.deleteMany({where:{id:{in:approvals}}});
+    if(meetings.length)await db.enterpriseMeeting.deleteMany({where:{id:{in:meetings}}});
+    if(tasks.length)await db.enterpriseTask.deleteMany({where:{id:{in:tasks}}});
+    for(const {moduleCode,old} of modules){
+      if(old)await db.enterpriseModule.updateMany({where:{id:old.id},data:{isEnabled:old.isEnabled,requiresPlanLevel:old.requiresPlanLevel}});
+      else await db.enterpriseModule.deleteMany({where:{organizationId:org,moduleCode}});
+    }
+    if(owner)await db.user.update({where:{id:owner.id},data:{locale:owner.locale}});
+    await db.$disconnect();
+  }
+});

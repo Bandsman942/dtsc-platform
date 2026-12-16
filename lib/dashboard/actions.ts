@@ -14,6 +14,7 @@ import { retailFinanceReadSiteScope, retailInventoryVisibleSites } from "@/lib/e
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
+import type { Prisma } from "@prisma/client";
 import { openRequestStatuses, openTaskStatuses } from "./metrics";
 
 export const dashboardActionModules = {
@@ -157,11 +158,41 @@ export async function getDashboardActions(
         const capability=await resolveEnterpriseModuleCapabilities({organizationId,userId,moduleCode:entry.moduleCode});
         return capability.canRead&&capability.canApprove?entry.types:[];
       }))).flat():[];
-      const where = { AND: [
+      const targetScopes: Prisma.EnterpriseApprovalWhereInput[] = [{targetEntityType:{in:eligibleTypes}}];
+      if(options.assignedWorkOnly){
+        const pendingBase:Prisma.EnterpriseApprovalWhereInput={organizationId,approverUserId:userId,status:"PENDING",archivedAt:null,requestedByUserId:{not:userId}};
+        // Only invoke the heavier domain readers when there is an actual
+        // assigned approval to qualify. Reuse existing authorization contracts.
+        const special=await prisma.enterpriseApproval.findMany({where:{...pendingBase,targetEntityType:{in:["EnterpriseMeeting","EnterpriseSupplierReturnRequest","EnterpriseInventoryReturnRecoveryAssessment"]}},distinct:["targetEntityType"],select:{targetEntityType:true},take:3});
+        const pendingTypes=new Set(special.map(row=>row.targetEntityType));
+        const extra=await Promise.all([
+          pendingTypes.has("EnterpriseMeeting")?(async()=>{
+            const rights=await resolveEnterpriseModuleCapabilities({organizationId,userId,moduleCode:"MEETINGS"});
+            if(!rights.canRead||!rights.canApprove)return null;
+            const {visibleMeetingSourceIds}=await import("@/lib/enterprise/core-v2/meeting-source-access");
+            // The canonical reader excludes private linked meetings without
+            // a personal relationship, even for tenant administrators.
+            const ids=await visibleMeetingSourceIds(organizationId,userId);
+            return {targetEntityType:"EnterpriseMeeting",targetEntityId:{in:ids}} satisfies Prisma.EnterpriseApprovalWhereInput;
+          })().catch(()=>null):null,
+          pendingTypes.has("EnterpriseSupplierReturnRequest")?(async()=>{
+            const {requireSupplierReturnParticipantAccess,SUPPLIER_RETURN_TARGET}=await import("@/lib/enterprise/inventory/supplier-return-request-service");
+            await requireSupplierReturnParticipantAccess(organizationId,userId,true);
+            return {targetEntityType:SUPPLIER_RETURN_TARGET} satisfies Prisma.EnterpriseApprovalWhereInput;
+          })().catch(()=>null):null,
+          pendingTypes.has("EnterpriseInventoryReturnRecoveryAssessment")?(async()=>{
+            const {requireRecoveryParticipantAccess,RECOVERY_ASSESSMENT_TARGET}=await import("@/lib/enterprise/inventory/custody-recovery-assessment");
+            await requireRecoveryParticipantAccess(organizationId,userId,true);
+            return {targetEntityType:RECOVERY_ASSESSMENT_TARGET} satisfies Prisma.EnterpriseApprovalWhereInput;
+          })().catch(()=>null):null,
+        ]);
+        for(const entry of extra)if(entry)targetScopes.push(entry);
+      }
+      const where:Prisma.EnterpriseApprovalWhereInput = { AND: [
         enterpriseApprovalVisibilityWhere(scope),
         { status: "PENDING", approverUserId: userId },
         ...(options.assignedWorkOnly ? [
-          { requestedByUserId: { not: userId }, targetEntityType: { in: eligibleTypes } },
+          { requestedByUserId: { not: userId }, OR:targetScopes },
         ] : []),
       ] };
       const [count, rows] = await Promise.all([
