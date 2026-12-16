@@ -169,6 +169,7 @@ export function evaluateRelationshipBenefitSnapshot(args: {
   link: LinkLike;
   assignment: AssignmentLike | null;
   usages: UsageLike[];
+  usageCounts?: { total: number; period: number };
   context?: RelationshipBenefitExecutionContext | null;
   now?: Date;
   requireBusinessContext?: boolean;
@@ -247,11 +248,11 @@ export function evaluateRelationshipBenefitSnapshot(args: {
   const totalRemaining =
     benefit.usageLimitTotal === null
       ? null
-      : Math.max(0, benefit.usageLimitTotal - activeUsages.length);
+      : Math.max(0, benefit.usageLimitTotal - (args.usageCounts?.total ?? activeUsages.length));
   let periodRemaining: number | null = null;
   if (benefit.usageLimitPerPeriod !== null && benefit.usagePeriodDays) {
     const periodStart = new Date(now.getTime() - benefit.usagePeriodDays * 24 * 60 * 60 * 1000);
-    const periodUsed = activeUsages.filter((usage) => usage.requestedAt >= periodStart).length;
+    const periodUsed = args.usageCounts?.period ?? activeUsages.filter((usage) => usage.requestedAt >= periodStart).length;
     periodRemaining = Math.max(0, benefit.usageLimitPerPeriod - periodUsed);
   }
   if (totalRemaining !== null && totalRemaining <= 0) {

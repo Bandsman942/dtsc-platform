@@ -438,7 +438,7 @@ export function EnterpriseIdentityUserPanel({
               <DetailFact label={tr("Activée le", "Activated")} value={selectedLink ? readableDate(selectedLink.activatedAt, appLocale) : "—"} />
               <DetailFact label={tr("Dernière révision", "Latest revision")} value={selectedLink ? String(selectedLink.revision) : tr("Invitation privée", "Private invitation")} />
             </div>
-            {selectedLink?.status === "ACTIVE" && selectedLink.organizationId ? <RelationshipBenefitsUserPanel organizationId={selectedLink.organizationId} identityLinkId={selectedLink.id} /> : null}
+            {selectedLink?.status === "ACTIVE" && selectedLink.organizationId ? <RelationshipBenefitsUserPanel key={`${selectedLink.organizationId}:${selectedLink.id}:${selectedLink.revision}`} organizationId={selectedLink.organizationId} identityLinkId={selectedLink.id} /> : null}
             {detailStatus === "INVITATION_PENDING" ? <p className="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm leading-6 text-dtsc-muted">{tr("Votre consentement est requis. Utilisez le menu", "Your consent is required. Use the menu")} <strong className="text-dtsc-ink">…</strong> {tr("en haut de cette fiche pour accepter ou refuser. Le serveur vérifie votre compte, l’adresse invitée, l’expiration et la version de la relation avant toute décision.", "at the top of this record to accept or decline. The server verifies your account, invited address, expiry and relationship revision before any decision.")}</p> : null}
           </div>
         ) : null}

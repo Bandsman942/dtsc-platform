@@ -940,8 +940,8 @@ export async function resolveEnterpriseRelationshipBenefits({
         executedAt: true,
         benefit: { select: { nameFr: true, nameEn: true } },
       },
-      orderBy: { requestedAt: "desc" },
-      take: 1000,
+      orderBy: [{ requestedAt: "desc" }, { id: "desc" }],
+      take: 101,
     }),
     retailSnapshot(organizationId, link.personIdentityId),
   ]);
@@ -961,13 +961,22 @@ export async function resolveEnterpriseRelationshipBenefits({
   const assignmentByBenefitId = new Map(
     assignments.map((assignment) => [assignment.benefitId, assignment]),
   );
-  const usagesByBenefitId = new Map<string, Array<{ benefitId: string; status: string; requestedAt: Date }>>();
-  for (const usage of usages) {
-    usagesByBenefitId.set(usage.benefitId, [
-      ...(usagesByBenefitId.get(usage.benefitId) || []),
-      { benefitId: usage.benefitId, status: usage.status, requestedAt: usage.requestedAt },
-    ]);
-  }
+  // Quotas use the entire scoped usage ledger, never the bounded history preview.
+  const limitedBenefitIds = benefits.filter((benefit) => benefit.usageLimitTotal !== null || benefit.usageLimitPerPeriod !== null).map((benefit) => benefit.id);
+  const usageCounts = limitedBenefitIds.length ? await prisma.$queryRaw<Array<{ benefitId: string; total: bigint; period: bigint }>>(Prisma.sql`
+    SELECT usage."benefitId", COUNT(*) AS total,
+      COUNT(*) FILTER (WHERE benefit."usagePeriodDays" IS NOT NULL
+        AND usage."requestedAt" >= ${now} - (benefit."usagePeriodDays" * INTERVAL '24 hours')) AS period
+    FROM "EnterpriseRelationshipBenefitUsage" usage
+    JOIN "EnterpriseRelationshipBenefit" benefit
+      ON benefit."id" = usage."benefitId" AND benefit."organizationId" = usage."organizationId"
+    WHERE usage."organizationId" = ${organizationId}
+      AND usage."identityLinkId" = ${link.id} AND usage."userId" = ${userId}
+      AND usage."benefitId" IN (${Prisma.join(limitedBenefitIds)})
+      AND usage."status" NOT IN ('REJECTED', 'CANCELLED')
+    GROUP BY usage."benefitId"
+  `) : [];
+  const countsByBenefitId = new Map(usageCounts.map((row) => [row.benefitId, { total: Number(row.total), period: Number(row.period) }]));
 
   const items = benefits.flatMap((benefit) => {
     if (benefit.targetModuleCode) {
@@ -978,7 +987,8 @@ export async function resolveEnterpriseRelationshipBenefits({
       benefit,
       link,
       assignment: assignmentByBenefitId.get(benefit.id) || null,
-      usages: usagesByBenefitId.get(benefit.id) || [],
+      usages: [],
+      usageCounts: countsByBenefitId.get(benefit.id) ?? { total: 0, period: 0 },
       now,
       requireBusinessContext: false,
     });
@@ -1036,7 +1046,7 @@ export async function resolveEnterpriseRelationshipBenefits({
     canCancel: usage.executionMode === "REQUEST" && ["REQUESTED", "APPROVED"].includes(usage.status),
   }));
 
-  return { access, items, requests, retail };
+  return { access, items, requests, retail, historyHasMore: usages.length > 100 };
 }
 
 export async function createRelationshipBenefitUsage({

@@ -862,6 +862,35 @@ test.describe.serial("Hotfix #786 relationship benefit enforcement", () => {
     expect(approved.body.usage.executedAt).toBeNull();
     expect(approved.body.usage.effectEntityId).toBeNull();
 
+    // A long history of cancelled uses must not hide an older active usage
+    // when the account snapshot calculates the total or rolling-period quota.
+    const dbUrl = new URL(process.env.DATABASE_URL || "postgresql://invalid.invalid/invalid");
+    if (process.env.CI === "true" && ["localhost", "127.0.0.1"].includes(dbUrl.hostname) &&
+        ["/dtsc_shop2_behavioral", "/dtsc_browser_acceptance"].includes(dbUrl.pathname) &&
+        ["localhost", "127.0.0.1"].includes(new URL(baseUrl).hostname) &&
+        organizationId === "e2e-erp-professional-org" && userEmail.endsWith("@example.test")) {
+      const prefix = requestKey + "-quota-history-";
+      const usageWhere = { organizationId, benefitId: manualBenefitId, identityLinkId: ids.identityLink, userId: fixture.userId };
+      try {
+        await prisma.enterpriseRelationshipBenefit.update({ where: { id: manualBenefitId }, data: { usageLimitTotal: 1, usageLimitPerPeriod: 1, usagePeriodDays: 30 } });
+        const original = await prisma.enterpriseRelationshipBenefitUsage.findUniqueOrThrow({ where: { id: requested.body.usage.id } });
+        const after = new Date(original.requestedAt.getTime() + 1000);
+        await prisma.enterpriseRelationshipBenefitUsage.createMany({ data: Array.from({ length: 1001 }, (_, i) => ({ ...usageWhere, actionCode: "REQUEST", status: "CANCELLED", idempotencyKey: prefix + i, requestedAt: after, cancelledAt: after })) });
+        const url = `/api/account/enterprise-relationships/${organizationId}/benefits?identityLinkId=${ids.identityLink}`;
+        for (const totalLimit of [1, null]) {
+          await prisma.enterpriseRelationshipBenefit.update({ where: { id: manualBenefitId }, data: { usageLimitTotal: totalLimit } });
+          const fullQuota = await get(user, url);
+          expect(fullQuota.response.ok(), JSON.stringify(fullQuota.body)).toBeTruthy();
+          expect(fullQuota.body.historyHasMore).toBe(true);
+          expect(fullQuota.body.requests).toHaveLength(100);
+          expect(fullQuota.body.items.some(item => item.id === manualBenefitId)).toBe(false);
+        }
+      } finally {
+        await prisma.enterpriseRelationshipBenefitUsage.deleteMany({ where: { ...usageWhere, idempotencyKey: { startsWith: prefix } } });
+        await prisma.enterpriseRelationshipBenefit.update({ where: { id: manualBenefitId }, data: { usageLimitTotal: null, usageLimitPerPeriod: null, usagePeriodDays: null } });
+      }
+    }
+
     const fakeConsumed = await patch(
       admin,
       `/api/enterprise/${organizationId}/relationship-benefits/usages/${requested.body.usage.id}`,

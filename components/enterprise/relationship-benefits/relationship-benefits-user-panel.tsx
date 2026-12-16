@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BadgePercent,
   CircleDollarSign,
@@ -77,6 +77,7 @@ type Snapshot = {
   };
   items: BenefitItem[];
   requests: BenefitRequest[];
+  historyHasMore?: boolean;
   retail: null | {
     loyalty: Array<{
       id: string;
@@ -180,9 +181,15 @@ export function RelationshipBenefitsUserPanel({
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const generation = useRef(0);
+  const mutationLock = useRef(false);
 
   const load = useCallback(async () => {
+    const current = ++generation.current;
     setLoading(true);
+    setSnapshot(null);
+    setLoadError(false);
     try {
       const response = await fetch(
         `/api/account/enterprise-relationships/${encodeURIComponent(organizationId)}/benefits?identityLinkId=${encodeURIComponent(identityLinkId)}`,
@@ -195,8 +202,12 @@ export function RelationshipBenefitsUserPanel({
             (locale === "en" ? "Benefits could not be loaded." : "Les avantages n’ont pas pu être chargés."),
         );
       }
+      if (current !== generation.current) return;
+      if (!body || !("access" in body)) throw new Error("Invalid response");
       setSnapshot(body as Snapshot);
     } catch (error) {
+      if (current !== generation.current) return;
+      setLoadError(true);
       notifyToast(
         error instanceof Error
           ? error.message
@@ -207,15 +218,18 @@ export function RelationshipBenefitsUserPanel({
       );
       setSnapshot(null);
     } finally {
-      setLoading(false);
+      if (current === generation.current) setLoading(false);
     }
   }, [organizationId, identityLinkId, locale]);
 
   useEffect(() => {
     void load();
+    return () => { generation.current++; };
   }, [load]);
 
   async function requestBenefit(item: BenefitItem) {
+    if (mutationLock.current || loading || !snapshot?.access.allowed || !item.usable) return;
+    mutationLock.current = true;
     setBusyId(item.id);
     try {
       const response = await fetch(
@@ -252,11 +266,14 @@ export function RelationshipBenefitsUserPanel({
         "error",
       );
     } finally {
+      mutationLock.current = false;
       setBusyId(null);
     }
   }
 
   async function cancelRequest(request: BenefitRequest) {
+    if (mutationLock.current || loading || !snapshot?.access.allowed || !request.canCancel) return;
+    mutationLock.current = true;
     setBusyId(`request:${request.id}`);
     try {
       const response = await fetch(
@@ -293,6 +310,7 @@ export function RelationshipBenefitsUserPanel({
         "error",
       );
     } finally {
+      mutationLock.current = false;
       setBusyId(null);
     }
   }
@@ -310,7 +328,7 @@ export function RelationshipBenefitsUserPanel({
   const empty = useMemo(
     () =>
       !loading &&
-      snapshot &&
+      snapshot?.access.allowed &&
       snapshot.items.length === 0 &&
       snapshot.requests.length === 0 &&
       !hasRetail,
@@ -357,6 +375,10 @@ export function RelationshipBenefitsUserPanel({
           {locale === "en" ? "Resolving benefits…" : "Résolution des avantages…"}
         </div>
       ) : null}
+
+      {loadError ? <p role="alert" className="mt-4 break-words text-sm text-red-700 dark:text-red-300">{locale === "en" ? "Benefits could not be loaded. Refresh to retry." : "Les avantages n’ont pas pu être chargés. Actualisez pour réessayer."}</p> : null}
+      {snapshot && !snapshot.access.allowed ? <p role="status" className="mt-4 break-words text-sm text-dtsc-muted">{locale === "en" ? "This relationship does not currently grant access to benefits." : "Cette relation ne donne actuellement pas accès aux avantages."}</p> : null}
+      {snapshot?.historyHasMore ? <p className="mt-4 text-xs text-dtsc-muted">{locale === "en" ? "History is limited to the latest 100 entries; quotas include the full ledger." : "Historique limité aux 100 dernières entrées ; les quotas tiennent compte de tout le registre."}</p> : null}
 
       {capabilities.length ? (
         <div className="mt-5">
@@ -470,7 +492,7 @@ export function RelationshipBenefitsUserPanel({
                     <Button
                       type="button"
                       onClick={() => void requestBenefit(item)}
-                      disabled={!item.usable || busyId !== null}
+                      disabled={loading || !snapshot.access.allowed || !item.usable || busyId !== null}
                     >
                       {busyId === item.id ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -573,7 +595,7 @@ export function RelationshipBenefitsUserPanel({
                     type="button"
                     variant="outline"
                     onClick={() => void cancelRequest(request)}
-                    disabled={busyId !== null}
+                    disabled={loading || !snapshot.access.allowed || busyId !== null}
                   >
                     {busyId === `request:${request.id}` ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
