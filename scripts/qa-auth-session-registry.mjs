@@ -38,7 +38,14 @@ assert.ok(api.includes("isSameOriginRequest(req)"), "Mutations require same orig
 assert.ok(api.includes('failureMode: "closed"'), "Revocation rate limiting must fail closed");
 assert.ok(api.includes("revokeOtherSessions("), "API supports global account logout other devices");
 assert.ok(api.includes("revokeOneSession("), "API supports single session revocation");
-assert.ok(api.includes("where: { userId: session.userId"), "Lists scoped to current account");
+// The paginated registry uses one account-scoped predicate for both cursor and list.
+const sessionRead = api.slice(api.indexOf("export async function GET"), api.indexOf("export async function POST"));
+assert.match(sessionRead, /const session = await getSession\(\);\s*if \(!session\).*status: 401/, "Session listing requires authentication");
+assert.match(sessionRead, /const where: Prisma\.AuthSessionWhereInput = \{ userId: session\.userId, revokedAt: null, absoluteExpiresAt: \{ gt: new Date\(\) \}/, "Lists scoped to current account and active sessions");
+assert.match(sessionRead, /prisma\.authSession\.findFirst\(\{ where: \{ \.\.\.where, id: cursor \}/, "Cursor must resolve inside the same account and search predicate");
+assert.match(sessionRead, /prisma\.authSession\.findMany\(\{\s*where: \{ \.\.\.where,/, "Paginated list must reuse the account-scoped predicate");
+assert.match(sessionRead, /if \(cursor && !anchor\).*status: 400/, "Reject an unknown or foreign cursor");
+assert.match(sessionRead, /take: 21,/, "Session listing remains bounded");
 assert.ok(api.includes("writeAuditLog"), "Mutations audited");
 assert.ok(component.includes("requestSessions"), "UI must call real server actions");
 assert.ok(component.includes("setConfirm"), "Destructive UI must confirm");
