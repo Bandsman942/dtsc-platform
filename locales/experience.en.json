@@ -367,6 +367,15 @@
     "restore": "Restore",
     "favorite": "Add to favorites",
     "unfavorite": "Remove from favorites",
-    "updated": "Notifications updated."
+    "updated": "Notifications updated.",
+    "quietTitle": "Quiet hours",
+    "quietHelp": "During this daily period, DTSC does not display new system notification alerts. Events remain in your inbox; calls, business decisions and deadlines are not paused. Silenced alerts are not resent after the period.",
+    "quietEnable": "Enable quiet hours",
+    "quietStart": "Start",
+    "quietEnd": "End",
+    "quietTimezone": "Account time zone",
+    "quietInvalid": "Choose two valid, different times.",
+    "quietSave": "Save",
+    "quietSaved": "Quiet hours saved."
   }
 }

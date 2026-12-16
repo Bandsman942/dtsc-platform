@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { getVisibleNotificationWhereForSession } from "@/lib/notification-access";
 import { prisma } from "@/lib/prisma";
+import { isNotificationQuietHours } from "@/lib/notification-quiet-hours";
+import { normalizeNotificationTarget } from "@/lib/notification-targets";
 
 export async function GET() {
   const session = await getSession();
@@ -9,7 +11,13 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const notificationWhere = await getVisibleNotificationWhereForSession(session);
+  const [notificationWhere,preference,user]=await Promise.all([
+    getVisibleNotificationWhereForSession(session),
+    prisma.userSessionPreference.findUnique({where:{userId:session.userId},select:{notificationQuietStartMinute:true,notificationQuietEndMinute:true}}),
+    prisma.user.findUnique({where:{id:session.userId},select:{timezone:true,status:true}}),
+  ]);
+  if(user?.status!=="ACTIVE")return NextResponse.json({error:"Unauthorized"},{status:401});
+  if(isNotificationQuietHours(preference,user.timezone))return NextResponse.json({notifications:[]},{headers:{"Cache-Control":"private, no-store"}});
   const notifications = await prisma.notification.findMany({
     where: { ...notificationWhere, readAt: null, archivedAt: null },
     orderBy: { createdAt: "desc" },
@@ -17,5 +25,5 @@ export async function GET() {
     select: { id: true, title: true, body: true, targetUrl: true },
   });
 
-  return NextResponse.json({ notifications });
+  return NextResponse.json({ notifications:notifications.map(n=>({...n,targetUrl:normalizeNotificationTarget(n.targetUrl)})) },{headers:{"Cache-Control":"private, no-store"}});
 }

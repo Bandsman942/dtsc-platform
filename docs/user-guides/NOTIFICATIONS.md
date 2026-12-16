@@ -57,3 +57,6 @@ Supprimer une notification ne supprime jamais l’objet métier correspondant.
 - Actualisez la vue si une opération validée n’apparaît pas immédiatement.
 - Vérifiez le contexte d’organisation, les permissions, le statut du module et la connexion réseau.
 - En cas de refus persistant, conservez le message affiché et contactez le responsable du module ou le support DTSC sans partager de donnée sensible.
+
+## Période de tranquillité (candidat 2.0)
+Depuis Préférences, activez une plage quotidienne selon le fuseau du compte. Les alertes système de notifications sont silencieuses durant la plage, mais les événements restent dans le fil et les décisions métier restent disponibles. Aucune alerte silencieuse n'est automatiquement renvoyée à la fin de la plage. Les appels en temps réel ne sont pas désactivés par ce réglage.

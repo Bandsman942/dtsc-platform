@@ -9,6 +9,7 @@ import { toastError, toastSuccess } from "@/lib/client-toast";
 import { getExperienceCopy, getIntlLocale } from "@/lib/experience-i18n";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { normalizeNotificationTarget } from "@/lib/notification-targets";
+import { signalNotificationMutation } from "@/lib/client/notification-invalidation";
 
 type NotificationItem = {id:string;title:string;body:string;type:string;targetUrl:string|null;readAt:string|null;archivedAt:string|null;favoriteAt:string|null;createdAt:string};
 type BatchAction="read"|"unread"|"archive"|"restore"|"favorite"|"unfavorite";
@@ -57,6 +58,7 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
     try {
       const response=await fetch(path,{method,credentials:"same-origin",...(data?{headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}:{})});
       if(!response.ok)throw Error("notification mutation refused");
+      signalNotificationMutation();
       onSuccess();
     } catch {toastError(copy.error);}
     finally{lock.current=false;setBusy(false);}

@@ -2,6 +2,9 @@ import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
 import legacySettingsStyles from "@/components/settings/legacy-settings-panel.module.css";
 import { SettingsPanel } from "@/components/settings/settings-panel";
+import { NotificationQuietHoursSettings } from "@/components/settings/notification-quiet-hours";
+import { quietHoursDisabled } from "@/lib/notification-quiet-hours";
+import { prisma } from "@/lib/prisma";
 import { SecuritySettingsWorkspace } from "@/components/settings/security-settings-workspace";
 import { Button } from "@/components/ui/button";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
@@ -24,9 +27,10 @@ function sessionDate(value: number | undefined, intlLocale: string, unavailable:
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  const [session, pushNotificationContentMode] = await Promise.all([
+  const [session, pushNotificationContentMode, quietHours] = await Promise.all([
     getSession(),
     getUserPushNotificationContentMode(user.id),
+    prisma.userSessionPreference.findUnique({where:{userId:user.id},select:{notificationQuietStartMinute:true,notificationQuietEndMinute:true}}),
   ]);
   const isInternalContext = session?.activeContext === "DTSC_INTERNAL";
   const organizationId = !isInternalContext && session?.activeContext === "ORGANIZATION" ? getActiveOrganizationId(session) : null;
@@ -39,7 +43,8 @@ export default async function SettingsPage() {
     locale: user.locale,
     planCode: isInternalContext ? "ENTERPRISE" : usageLimits?.planCode,
   }), platformPolicy);
-  const copy = getExperienceCopy(user.locale).settings.page;
+  const experience = getExperienceCopy(user.locale);
+  const copy = experience.settings.page;
   const intlLocale = getIntlLocale(user.locale);
   const activeContext = session?.activeContext || "GLOBAL_CLIENT";
 
@@ -88,6 +93,9 @@ export default async function SettingsPage() {
                 </BusinessList>
               )}
             />
+          </ModuleSection>
+          <ModuleSection id="notification-preferences" title={experience.notificationCenter.quietTitle} density="compact">
+            <NotificationQuietHoursSettings initial={quietHours??quietHoursDisabled} locale={user.locale} timezone={user.timezone}/>
           </ModuleSection>
           <ModuleSection title={copy.accountPreferences} description={copy.accountPreferencesDescription}>
             <div className={legacySettingsStyles.scope}>

@@ -367,6 +367,15 @@
     "restore": "Restaurer",
     "favorite": "Ajouter aux favoris",
     "unfavorite": "Retirer des favoris",
-    "updated": "Notifications mises à jour."
+    "updated": "Notifications mises à jour.",
+    "quietTitle": "Période de tranquillité",
+    "quietHelp": "Durant cette plage quotidienne, DTSC n’affiche pas de nouvelles alertes système de notification. Les événements restent dans votre boîte ; les appels, décisions et échéances métier ne sont pas suspendus. Les alertes silencieuses ne sont pas renvoyées après la plage.",
+    "quietEnable": "Activer la période de tranquillité",
+    "quietStart": "Début",
+    "quietEnd": "Fin",
+    "quietTimezone": "Fuseau horaire du compte",
+    "quietInvalid": "Choisissez deux horaires valides et différents.",
+    "quietSave": "Enregistrer",
+    "quietSaved": "Période de tranquillité enregistrée."
   }
 }

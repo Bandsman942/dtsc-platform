@@ -9,10 +9,12 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
   const url=new URL(process.env.DATABASE_URL||"postgresql://invalid.invalid/invalid");
   if(process.env.CI!=="true"||!["localhost","127.0.0.1"].includes(url.hostname)||url.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org")throw Error("Disposable CI fixture required");
   const db=new PrismaClient();const ctx=await browser.newContext({viewport:{width:390,height:844}});
-  const ids=[];let ownerId,originalLocale,foreignOrg;
+  const ids=[];let ownerId,originalLocale,foreignOrg,originalQuiet,quietLoaded=false;
   try{
     const owner=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});ownerId=owner.id;originalLocale=owner.locale;
     const other=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_USER_EMAIL}});
+    originalQuiet=await db.userSessionPreference.findUnique({where:{userId:ownerId},select:{notificationQuietStartMinute:true,notificationQuietEndMinute:true}});
+    quietLoaded=true;
     await db.user.update({where:{id:ownerId},data:{locale:"fr"}});
     const token="QA1288-"+randomUUID().slice(0,8);
     foreignOrg=token.toLowerCase();
@@ -80,6 +82,20 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     expect((await batch("unfavorite",[olderUnread.id])).status()).toBe(200);
     expect((await batch("read",[olderUnread.id])).status()).toBe(200);
     expect((await batch("archive",Array(31).fill(olderUnread.id))).status()).toBe(400);
+    // Quiet hours use the account timezone and suppress only system alerts.
+    const parts=new Intl.DateTimeFormat("en-GB",{timeZone:owner.timezone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+    const localMinute=Number(parts.find(p=>p.type==="hour").value)*60+Number(parts.find(p=>p.type==="minute").value);
+    const quietPath=base+"/api/account/notification-quiet-hours";
+    expect((await ctx.request.post(quietPath,{headers,data:{enabled:true,start:60,end:60}})).status()).toBe(400);
+    expect((await ctx.request.post(quietPath,{headers:{origin:"https://foreign.invalid"},data:{enabled:false}})).status()).toBe(403);
+    expect((await ctx.request.post(quietPath,{headers,data:{enabled:true,start:(localMinute+1380)%1440,end:(localMinute+60)%1440}})).status()).toBe(200);
+    expect((await batch("unread",[olderUnread.id])).status()).toBe(200);
+    const muted=await ctx.request.get(base+"/api/notifications/foreground");
+    expect(muted.status()).toBe(200);
+    expect((await muted.json()).notifications).toEqual([]);
+    expect((await db.notification.findUniqueOrThrow({where:{id:olderUnread.id}})).readAt).toBeNull();
+    expect((await ctx.request.post(quietPath,{headers,data:{enabled:false}})).status()).toBe(200);
+    expect((await batch("read",[olderUnread.id])).status()).toBe(200);
     // Account invitations are independent of notification read status.
     await db.organizationMember.create({data:{organizationId:foreignOrg,userId:ownerId,status:"INVITED",role:"MEMBER"}});
     await page.getByRole("link",{name:"À traiter",exact:true}).click();
@@ -98,6 +114,7 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await ctx.close();
     if(ids.length)await db.notification.deleteMany({where:{id:{in:ids}}});
     if(foreignOrg)await db.organization.deleteMany({where:{id:foreignOrg}});
+    if(ownerId&&quietLoaded)await db.userSessionPreference.updateMany({where:{userId:ownerId},data:originalQuiet??{notificationQuietStartMinute:null,notificationQuietEndMinute:null}});
     if(ownerId&&originalLocale)await db.user.update({where:{id:ownerId},data:{locale:originalLocale}});
     await db.$disconnect();
   }

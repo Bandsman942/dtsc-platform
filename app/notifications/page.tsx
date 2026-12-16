@@ -70,7 +70,7 @@ export default async function NotificationsPage({searchParams}: {
     <ModuleWorkspace>
       <ModuleHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description}
         secondaryActions={<div data-responsive-actions className="flex flex-wrap gap-2">
-          <Button asChild variant="outline"><Link href="/settings">{copy.preferences}</Link></Button>
+          <Button asChild variant="outline"><Link href="/settings#notification-preferences">{copy.preferences}</Link></Button>
           <Button asChild variant="outline"><Link href="/help/standard?guide=notifications">{copy.guide}</Link></Button>
         </div>}/>
       <ModuleMetrics label={copy.summary}>
