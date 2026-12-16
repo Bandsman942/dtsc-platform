@@ -23,11 +23,8 @@ export async function GET(req: Request) {
   }
   const query = (url.searchParams.get("q") || "").trim();
   if (query.length > 120) return NextResponse.json({ error: "Recherche invalide." }, { status: 400 });
-  const where: Prisma.AuthSessionWhereInput = { userId: session.userId, revokedAt: null, absoluteExpiresAt: { gt: new Date() }, ...(query ? { userAgent: { contains: query.replace(/[\\%_]/g, "\\  const rows = await prisma.authSession.findMany({
-    where: { userId: session.userId, revokedAt: null, absoluteExpiresAt: { gt: new Date() } },
-    orderBy: [{ lastSeenAt: "desc" }, { id: "desc" }],
-    take: 21,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),"), mode: "insensitive" } } : {}) };
+  const literalQuery = query.replace(/[\\%_]/g, char => "\\" + char);
+  const where: Prisma.AuthSessionWhereInput = { userId: session.userId, revokedAt: null, absoluteExpiresAt: { gt: new Date() }, ...(query ? { userAgent: { contains: literalQuery, mode: "insensitive" } } : {}) };
   const anchor = cursor ? await prisma.authSession.findFirst({ where: { ...where, id: cursor }, select: { id: true, lastSeenAt: true } }) : null;
   if (cursor && !anchor) return NextResponse.json({ error: "Pagination invalide." }, { status: 400 });
   const rows = await prisma.authSession.findMany({

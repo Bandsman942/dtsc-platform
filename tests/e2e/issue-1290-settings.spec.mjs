@@ -38,11 +38,12 @@ test("Settings 2.0: scoped writes preserve unrelated settings and reject invalid
     await expect(page.locator("[data-settings-detail]")).toBeHidden();
     await page.locator('[data-settings-navigation] a[href="/settings?section=general"]').click();
     await expect(page.locator('[data-settings-form="general"]')).toBeVisible();
-    await page.locator('select[name="dateFormat"]').selectOption("ISO");
+    const nextFormat=user.dateFormat==="ISO"?"FR":"ISO";
+    await page.locator('select[name="dateFormat"]').selectOption(nextFormat);
     const response=page.waitForResponse(r=>r.url().includes("/api/account/preferences?section=general")&&r.request().method()==="PATCH");
     await page.locator('[data-settings-form="general"] button[type="submit"]').click();
     expect((await response).status()).toBe(200);
-    expect(await read()).toEqual({...expected,dateFormat:"ISO"});
+    expect(await read()).toEqual({...expected,dateFormat:nextFormat});
     await page.goto(base+"/settings?section=notifications");
     await expect(page.locator('[data-settings-form="notifications"]')).toBeVisible();
     await expect(page.locator("[data-notification-quiet-hours]")).toBeVisible();
