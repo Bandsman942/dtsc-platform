@@ -11,7 +11,7 @@ export async function GET() {
 
   const where = await getVisibleNotificationWhereForSession(session);
   const unreadCount = await prisma.notification.count({
-    where: { ...where, readAt: null },
+    where: { ...where, readAt: null, archivedAt: null },
   });
-  return NextResponse.json({ unreadCount });
+  return NextResponse.json({ unreadCount }, {headers:{"Cache-Control":"private, no-store","Vary":"Cookie"}});
 }

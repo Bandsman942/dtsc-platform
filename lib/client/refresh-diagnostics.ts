@@ -5,6 +5,7 @@ const EVENTS_KEY = "dtsc-refresh-diagnostics-events";
 const MAX_EVENTS = 40;
 const ALLOWED_EVENTS = new Set([
   "resume-unread-count-changed",
+  "notification-inbox-invalidated",
   "resume-session-expired",
   "heartbeat-session-expired",
   "session-sync-logout",
@@ -12,6 +13,7 @@ const ALLOWED_EVENTS = new Set([
 
 export type RefreshDiagnosticEvent =
   | "resume-unread-count-changed"
+  | "notification-inbox-invalidated"
   | "resume-session-expired"
   | "heartbeat-session-expired"
   | "session-sync-logout";

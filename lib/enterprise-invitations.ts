@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 
-export async function getPendingEnterpriseInvitationsForUser(userId: string) {
+export async function getPendingEnterpriseInvitationsForUser(userId: string, page?: {skip:number;take:number}) {
   return prisma.organizationMember.findMany({
     where: {
       userId,
@@ -24,7 +24,8 @@ export async function getPendingEnterpriseInvitationsForUser(userId: string) {
         },
       },
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    ...(page ? {skip:page.skip,take:page.take} : {}),
   });
 }
 

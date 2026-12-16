@@ -39,7 +39,11 @@ const notificationList = read("components/notifications/notification-list.tsx");
 const notificationTargets = read("lib/notification-targets.ts");
 const notificationService = read("lib/notifications.ts");
 expect(notificationList.includes("activateNotification") && notificationList.includes("router.push(targetFor(notification))"), "Notifications: le clic principal doit ouvrir la cible");
-expect(notificationList.includes("Ouvrir l&apos;élément"), "Notifications: libellé d’ouverture précise absent");
+const notificationPage = read("app/notifications/page.tsx");
+const notificationCopyFr = JSON.parse(read("locales/experience.fr.json")).notificationCenter;
+const notificationCopyEn = JSON.parse(read("locales/experience.en.json")).notificationCenter;
+expect(notificationList.includes("copy.open") && Boolean(notificationCopyFr?.open) && Boolean(notificationCopyEn?.open), "Notifications: libellé d’ouverture précise FR/EN absent");
+expect(notificationPage.includes('presentation="inline"') && notificationPage.includes("notificationFilterWhere(filter)") && notificationPage.includes("count({where})") && !notificationList.includes("useSmartList"), "Notifications: filtre serveur et pagination unique obligatoires");
 expect(notificationTargets.includes("announcementNotificationTarget") && notificationTargets.includes("supportNotificationTarget") && notificationTargets.includes("publicationNotificationTarget"), "Notifications: builders de cibles précises absents");
 expect(notificationService.includes("normalizeNotificationTarget") && notificationService.includes("resolvedTargetUrl"), "Notifications: normalisation centrale des cibles absente");
 

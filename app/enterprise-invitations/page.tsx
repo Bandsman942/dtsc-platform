@@ -85,7 +85,7 @@ export default async function EnterpriseInvitationsPage({
           <ModuleMetric label="Historique" value={invitationHistory.length} hint="30 événements récents" />
         </ModuleMetrics>
         <ModuleContent>
-          <ModuleSection title="Invitations reçues" description="L’acceptation et le refus sont protégés, audités et idempotents.">
+          <ModuleSection defaultOpen={invitationItems.some(item => item.highlighted)} title="Invitations reçues" description="L’acceptation et le refus sont protégés, audités et idempotents.">
             <EnterpriseInvitationsClient invitations={invitationItems} />
           </ModuleSection>
           <ModuleSection title="Historique récent" description="L’historique distingue les memberships actifs, refusés, retirés ou suspendus sans réactiver une ancienne invitation.">

@@ -5,6 +5,7 @@ import { webPushQueueOrganizationId } from "@/lib/push/constants";
 import { createDtscPushPayload } from "@/lib/push/payload";
 import { sendEncryptedWebPush } from "@/lib/push/web-push";
 import { resolvePushNotificationContentMode } from "@/lib/session-preference";
+import { isNotificationQuietHours } from "@/lib/notification-quiet-hours";
 
 export class WebPushDispatchError extends Error {
   constructor(
@@ -50,9 +51,11 @@ export async function dispatchStoredPushNotification({
       body: true,
       type: true,
       targetUrl: true,
+      archivedAt: true,
       user: {
         select: {
           status: true,
+          timezone: true,
           pushNotificationsEnabled: true,
           pushSubscriptions: {
             select: { id: true, endpoint: true, p256dh: true, auth: true },
@@ -72,6 +75,10 @@ export async function dispatchStoredPushNotification({
     throw new WebPushDispatchError("WEB_PUSH_QUEUE_SCOPE_MISMATCH", false);
   }
 
+  if (notification.archivedAt) {
+    return { outcome: "SKIPPED", delivered: 0, staleRemoved: 0, permanentFailures: 0 };
+  }
+
   const user = notification.user;
   if (user.status !== UserStatus.ACTIVE || !user.pushNotificationsEnabled || !user.pushSubscriptions.length) {
     return { outcome: "SKIPPED", delivered: 0, staleRemoved: 0, permanentFailures: 0 };
@@ -79,8 +86,11 @@ export async function dispatchStoredPushNotification({
 
   const preference = await prisma.userSessionPreference.findUnique({
     where: { userId: notification.userId },
-    select: { pushNotificationContentMode: true },
-  }).catch(() => null);
+    select: { pushNotificationContentMode: true, notificationQuietStartMinute: true, notificationQuietEndMinute: true },
+  });
+  if(isNotificationQuietHours(preference,user.timezone)){
+    return { outcome: "SKIPPED", delivered: 0, staleRemoved: 0, permanentFailures: 0 };
+  }
   const contentMode = resolvePushNotificationContentMode(preference?.pushNotificationContentMode);
   const payload = JSON.stringify(createDtscPushPayload({
     notificationId: notification.id,

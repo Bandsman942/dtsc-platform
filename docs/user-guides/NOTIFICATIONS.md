@@ -11,7 +11,7 @@ La recherche serveur filtre le titre, le contenu et le type avant le chargement.
 
 ## Filtres
 
-Les filtres rapides permettent de distinguer les éléments non lus, invitations, support, calendrier, activités, sécurité et autres catégories reconnues sur la page chargée.
+Dans le candidat 2.0, les filtres portent sur toutes les notifications accessibles dans la période conservée, avant pagination. Les types historiques non classifiables restent dans Toutes. Lire une notification ne valide jamais un objet métier.
 
 ## Lecture
 
@@ -24,6 +24,10 @@ Une notification actionnable doit viser l’objet précis lorsqu’il est connu.
 ## Invitations hors contexte
 
 Une invitation ou relation concernant une organisation non encore rejointe reste visible dans le compte personnel et ne dépend pas de l’activation préalable de cette organisation.
+
+## Classement (candidat 2.0)
+
+Les favoris conservent un repère personnel. Archiver masque la notification dans le fil courant et le compteur de non-lues ; la restauration remet l'élément dans le fil, avec son état de lecture et sa marque favorite conservés. Les sélections groupées concernent uniquement les lignes choisies sur la page affichée. Aucun de ces gestes ne change la décision métier.
 
 ## Suppression
 
@@ -53,3 +57,14 @@ Supprimer une notification ne supprime jamais l’objet métier correspondant.
 - Actualisez la vue si une opération validée n’apparaît pas immédiatement.
 - Vérifiez le contexte d’organisation, les permissions, le statut du module et la connexion réseau.
 - En cas de refus persistant, conservez le message affiché et contactez le responsable du module ou le support DTSC sans partager de donnée sensible.
+
+## Période de tranquillité (candidat 2.0)
+Depuis Préférences, activez une plage quotidienne selon le fuseau du compte. Les alertes système de notifications sont silencieuses durant la plage, mais les événements restent dans le fil et les décisions métier restent disponibles. Aucune alerte silencieuse n'est automatiquement renvoyée à la fin de la plage. Les appels en temps réel ne sont pas désactivés par ce réglage.
+
+## Dates et échéances (candidat 2.0)
+Les filtres Du/Au incluent les deux dates dans votre fuseau horaire. La boîte À traiter peut isoler les travaux attribués en retard ou attendus dans les 24 heures suivantes. Une alerte système ou erreur ne constitue pas nécessairement une urgence métier ; les priorités et délais des tâches proviennent des objets métier eux-mêmes.
+
+## Travaux internes DTSC (candidat 2.0)
+Dans le contexte interne actif, À traiter affiche les tâches COO et demandes collaboratives qui vous sont personnellement attribuées. Le bouton Examiner ouvre le dossier correspondant dans Activités. Les autres espaces ne présentent pas cette liste. Les validations communes restent liées à leur module d'origine et aux autorisations actuelles.
+
+Les validations spécialisées sont proposées uniquement lorsque l'affectation, les droits et le périmètre du dossier le permettent. Les validations de boutique soumises à un périmètre particulier et les opérations réservées à un écran spécialisé restent dans leur module d'origine. Aucun montant, salaire, dossier patient ou rapport d'incident n'est reproduit dans la boîte À traiter.

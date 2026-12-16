@@ -11,7 +11,7 @@ const report = read("scripts/load/build-scale7-certification-report.mjs");
 const independentIndex = workspace.indexOf("const independentWorkspaceReads = Promise.all([");
 const membershipAwaitIndex = workspace.indexOf("const membershipRows = await membershipRowsPromise;");
 const notificationIndex = workspace.indexOf("const notificationWhere = buildVisibleNotificationWhereForSession");
-const notificationFetchIndex = workspace.indexOf("prisma.notification.count({ where: { ...notificationWhere, readAt: null } })");
+const notificationFetchIndex = workspace.indexOf("prisma.notification.count({ where: { ...notificationWhere, readAt: null, archivedAt: null } })");
 
 expect(independentIndex >= 0, "Independent Dashboard workspace reads must be grouped explicitly.");
 expect(membershipAwaitIndex > independentIndex, "Independent workspace reads must start before waiting for memberships.");

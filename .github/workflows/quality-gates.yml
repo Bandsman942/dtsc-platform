@@ -634,6 +634,8 @@ jobs:
           test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
           test "$CI_REDIS_REST_TOKEN" = "$UPSTASH_REDIS_REST_TOKEN"
           curl --fail --silent --show-error -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" -H "Content-Type: application/json" --data '["FLUSHDB"]' http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
+      - name: Notifications 2.0 authenticated filtering and mutation acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1288-notifications.spec.mjs --browser=chromium --workers=1
       - name: Profil 2.0 authenticated identity and privacy acceptance
         run: pnpm exec playwright test tests/e2e/issue-1286-profile.spec.mjs --browser=chromium --workers=1
       - name: Reset disposable Redis after Profil 2.0 acceptance

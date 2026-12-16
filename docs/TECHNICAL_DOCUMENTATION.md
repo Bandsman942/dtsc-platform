@@ -1243,3 +1243,5 @@ Voir [dossier de recette #1280](MEETINGS_MEDIA_HOTFIX_1280.md). Première tranch
 - Nouvelles sélections audio/vidéo masquées tant que non disponibles; brouillons/duplicatas déjà sélectionnés doivent choisir un mode disponible avant soumission. Les réunions historiques peuvent conserver leur type sans modification silencieuse. Le contrat historique de planification API directe est conservé pour les clients/fixtures; il ne confère aucun accès média. La convergence de ces autres points d'entrée reste à traiter.
 - Formulaire borné, aide disponible/en vérification/indisponible, choix explicite de non-répétition. Salle d'attente n'affiche plus un faux état avant réponse. QA historique navigateur conserve tous les refus et vérifie désormais le message métier, pas la fuite du nom du fournisseur.
 - Aucun changement de gate production, de secret, de données ou migration. Le vrai média Cloud, le worker planifié et les autres lots restent à certifier. CI du nouveau SHA requise.
+
+- Notifications & Action Center 2.0 (#1288, candidat) : voir [NOTIFICATIONS_ACTION_CENTER_2.md](NOTIFICATIONS_ACTION_CENTER_2.md) pour contrats, preuves et limites.

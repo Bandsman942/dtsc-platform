@@ -51,7 +51,7 @@ const independentStart = workspace.indexOf("const independentWorkspaceReads = Pr
 const membershipAwait = workspace.indexOf("const membershipRows = await membershipRowsPromise;", independentStart);
 const independentReads = workspace.slice(independentStart, membershipAwait);
 const notificationScope = workspace.indexOf("const notificationWhere = buildVisibleNotificationWhereForSession", membershipAwait);
-const notificationFetch = workspace.indexOf("prisma.notification.count({ where: { ...notificationWhere, readAt: null } })", notificationScope);
+const notificationFetch = workspace.indexOf("prisma.notification.count({ where: { ...notificationWhere, readAt: null, archivedAt: null } })", notificationScope);
 const workspaceBody = workspace.slice(workspace.indexOf("export async function getPersonalWorkspaceSummary("));
 expect(
   independentStart >= 0 &&

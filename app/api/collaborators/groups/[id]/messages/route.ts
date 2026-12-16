@@ -352,7 +352,7 @@ export async function POST(req: Request, { params }: Params) {
     userId,
     title: mentionAll ? "Mention @tous dans une conversation DTSC" : mentionedUserIds.includes(userId) ? "Mention dans une conversation DTSC" : "Nouveau message professionnel",
     body: isPoll ? `${session.name} a publié un sondage.` : artifactShare ? `${session.name} a partagé une version du Studio.` : `${session.name}: ${parsed.data.content.slice(0, 160)}`,
-    type: "COLLABORATION",
+    type: mentionedUserIds.includes(userId)?"COLLABORATION_MENTION":"COLLABORATION",
     targetUrl: collaboratorsNotificationTarget(id, message.id),
     organizationId: member.group.organizationId,
     idempotencyKey: `collaboration:message:${message.id}:${userId}`,

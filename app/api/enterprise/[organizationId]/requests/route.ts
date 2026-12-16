@@ -8,6 +8,7 @@ import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors"
 import { createEnterpriseRequest } from "@/lib/enterprise/core-v2/service";
 import { enterpriseRequestCreateSchema } from "@/lib/enterprise/core-v2/validators";
 import { notifyUser } from "@/lib/notifications";
+import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -93,7 +94,7 @@ export async function POST(req: Request, { params }: Params) {
       initialStatus: "DRAFT",
     });
     if (requestRecord.assignedToUserId && requestRecord.assignedToUserId !== session.userId) {
-      await notifyUser({ userId: requestRecord.assignedToUserId, organizationId, type: "ENTERPRISE_REQUEST", title: "Nouvelle demande interne", body: requestRecord.title, targetUrl: "/enterprise-modules/INTERNAL_REQUESTS" });
+      await notifyUser({ userId: requestRecord.assignedToUserId, organizationId, type: "ENTERPRISE_REQUEST", title: "Nouvelle demande interne", body: requestRecord.title, targetUrl: workCoordinationDeepLink("REQUEST",requestRecord.id) });
     }
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_REQUEST_CREATED", entity: "EnterpriseRequest", entityId: requestRecord.id, request: req, metadata: { organizationId, requestType: requestRecord.requestType } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "requests" } });

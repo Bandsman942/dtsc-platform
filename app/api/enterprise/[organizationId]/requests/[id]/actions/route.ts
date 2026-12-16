@@ -6,6 +6,7 @@ import { EnterpriseCoreV2Error, normalizeEnterpriseCoreV2Error } from "@/lib/ent
 import { transitionEnterpriseRequest } from "@/lib/enterprise/core-v2/service";
 import { enterpriseRequestActionSchema } from "@/lib/enterprise/core-v2/validators";
 import { notifyUser } from "@/lib/notifications";
+import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -71,10 +72,10 @@ export async function POST(req: Request, { params }: Params) {
       : await transitionEnterpriseRequest({ organizationId, requestId: id, actorUserId: session.userId, action: data.action, revision: data.revision, comment: comment || undefined });
 
     if (data.action === "TAKE" && requestRecord.requestedByUserId !== session.userId) {
-      await notifyUser({ userId: requestRecord.requestedByUserId, organizationId, type: "ENTERPRISE_REQUEST", title: "Demande prise en charge", body: requestRecord.title, targetUrl: "/enterprise-modules/INTERNAL_REQUESTS" });
+      await notifyUser({ userId: requestRecord.requestedByUserId, organizationId, type: "ENTERPRISE_REQUEST", title: "Demande prise en charge", body: requestRecord.title, targetUrl: workCoordinationDeepLink("REQUEST",id) });
     }
     if ((data.action === "FULFILL" || data.action === "CANCEL") && requestRecord.requestedByUserId !== session.userId) {
-      await notifyUser({ userId: requestRecord.requestedByUserId, organizationId, type: "ENTERPRISE_REQUEST", title: data.action === "FULFILL" ? "Demande traitée" : "Demande annulée", body: requestRecord.title, targetUrl: "/enterprise-modules/INTERNAL_REQUESTS" });
+      await notifyUser({ userId: requestRecord.requestedByUserId, organizationId, type: "ENTERPRISE_REQUEST", title: data.action === "FULFILL" ? "Demande traitée" : "Demande annulée", body: requestRecord.title, targetUrl: workCoordinationDeepLink("REQUEST",id) });
     }
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_REQUEST_${data.action}`, entity: "EnterpriseRequest", entityId: id, request: req, metadata: { organizationId, fromStatus: requestRecord.status, toStatus: updated?.status, assignedToUserId: updated?.assignedToUserId, reason: comment || null } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "requests", requestId: id, action: data.action } });

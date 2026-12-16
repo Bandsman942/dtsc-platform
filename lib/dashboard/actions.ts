@@ -14,6 +14,7 @@ import { retailFinanceReadSiteScope, retailInventoryVisibleSites } from "@/lib/e
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
+import type { Prisma } from "@prisma/client";
 import { openRequestStatuses, openTaskStatuses } from "./metrics";
 
 export const dashboardActionModules = {
@@ -29,6 +30,7 @@ export type DashboardAction = {
   kind: DashboardActionKind;
   dueAt: string | null;
   priority?: string;
+  targetEntityType?: string;
   inProgress?: boolean;
 };
 
@@ -63,8 +65,13 @@ export async function getDashboardActions(
   selection: { kind?: DashboardActionKind; page: number } = { page: 1 },
   now = new Date(),
   timezone = "UTC",
+  options: { assignedWorkOnly?: boolean; deadline?: "overdue" | "soon"; specializedApprovals?:boolean } = {},
 ) {
-  const allowed = new Set(enabled);
+  // The action inbox is stricter than the dashboard's informational agenda.
+  // Opt-in restriction does not change existing dashboard callers.
+  const allowed = new Set(options.assignedWorkOnly
+    ? enabled.filter(code => ["TASKS_OPERATIONS", "INTERNAL_REQUESTS", "VALIDATIONS"].includes(code))
+    : enabled);
   const userId = session.userId;
   const scope = { organizationId, userId, canSeeAll: false };
   const access = (kind: DashboardActionKind) => allowed.has(dashboardActionModules[kind])
@@ -92,9 +99,9 @@ export async function getDashboardActions(
     canCloseCash ? retailFinanceReadSiteScope(organizationId, userId, "CLOSE_CASH") : null,
   ]);
   const permitted: Record<DashboardActionKind, boolean> = {
-    task: Boolean(tasks),
-    request: Boolean(requests),
-    approval: Boolean(approvals),
+    task: Boolean(tasks && (!options.assignedWorkOnly || tasks.canWrite || tasks.canManage)),
+    request: Boolean(requests && (!options.assignedWorkOnly || requests.canWrite || requests.canManage)),
+    approval: Boolean(approvals && (!options.assignedWorkOnly || approvals.canApprove || approvals.canManage)),
     meeting: Boolean(meetings),
     invoice: Boolean(canIssueInvoice && invoiceSites === null),
     payment: Boolean(canConfirmPayment && paymentSites === null),
@@ -103,12 +110,13 @@ export async function getDashboardActions(
   };
   const kinds = (Object.keys(permitted) as DashboardActionKind[]).filter((kind) => permitted[kind]);
   const selectedKind = selection.kind && permitted[selection.kind] ? selection.kind : undefined;
-  const includes = (kind: DashboardActionKind) => permitted[kind] && (!selectedKind || selectedKind === kind);
+  const includes = (kind: DashboardActionKind) => permitted[kind] && (!selectedKind || selectedKind === kind) && (!options.deadline || kind==="task" || kind==="request");
+  const deadlineWhere = options.deadline==="overdue"?{dueAt:{lt:now}}:options.deadline==="soon"?{dueAt:{gte:now,lte:new Date(now.getTime()+86400000)}}:{};
   const page = selectedKind ? selection.page : 1;
   const skip = (page - 1) * previewSize;
   const reads = await Promise.all([
     includes("task") ? (async () => {
-      const where = { ...enterpriseTaskVisibilityWhere(scope), status: { in: openTaskStatuses }, assignedToUserId: userId };
+      const where = { ...enterpriseTaskVisibilityWhere(scope), status: { in: openTaskStatuses }, assignedToUserId: userId, ...deadlineWhere };
       const [count, rows] = await Promise.all([
         prisma.enterpriseTask.count({ where }),
         prisma.enterpriseTask.findMany({ where, select: { id: true, title: true, dueAt: true, priority: true }, orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }], skip, take: previewSize }),
@@ -123,7 +131,7 @@ export async function getDashboardActions(
       return { count, items };
     })() : null,
     includes("request") ? (async () => {
-      const where = { ...enterpriseRequestVisibilityWhere(scope), status: { in: openRequestStatuses }, assignedToUserId: userId };
+      const where = { ...enterpriseRequestVisibilityWhere(scope), status: { in: openRequestStatuses }, assignedToUserId: userId, ...deadlineWhere };
       const [count, rows] = await Promise.all([
         prisma.enterpriseRequest.count({ where }),
         prisma.enterpriseRequest.findMany({ where, select: { id: true, title: true, dueAt: true, priority: true }, orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }], skip, take: previewSize }),
@@ -138,15 +146,66 @@ export async function getDashboardActions(
       return { count, items };
     })() : null,
     includes("approval") ? (async () => {
-      const where = { ...enterpriseApprovalVisibilityWhere(scope), status: "PENDING", approverUserId: userId };
+      const auditedTargets = [
+        {moduleCode:"TASKS_OPERATIONS",types:["EnterpriseTask"]},
+        {moduleCode:"INTERNAL_REQUESTS",types:["EnterpriseRequest"]},
+        ...(options.specializedApprovals?[
+          {moduleCode:"SUPPLIERS_PURCHASES",types:["EnterprisePurchase"]},
+          {moduleCode:"FINANCE_BUDGETS",types:["EnterpriseBudget","EnterpriseExpense"]},
+        ]:[]),
+      ];
+      const eligibleTypes=options.assignedWorkOnly?(await Promise.all(auditedTargets.map(async entry=>{
+        const capability=await resolveEnterpriseModuleCapabilities({organizationId,userId,moduleCode:entry.moduleCode});
+        return capability.canRead&&capability.canApprove?entry.types:[];
+      }))).flat():[];
+      const targetScopes: Prisma.EnterpriseApprovalWhereInput[] = [{targetEntityType:{in:eligibleTypes}}];
+      if(options.assignedWorkOnly){
+        const pendingBase:Prisma.EnterpriseApprovalWhereInput={organizationId,approverUserId:userId,status:"PENDING",archivedAt:null,requestedByUserId:{not:userId}};
+        // Only invoke the heavier domain readers when there is an actual
+        // assigned approval to qualify. Reuse existing authorization contracts.
+        const special=await prisma.enterpriseApproval.findMany({where:{...pendingBase,targetEntityType:{in:["EnterpriseMeeting","EnterpriseSupplierReturnRequest","EnterpriseInventoryReturnRecoveryAssessment"]}},distinct:["targetEntityType"],select:{targetEntityType:true},take:3});
+        const pendingTypes=new Set(special.map(row=>row.targetEntityType));
+        const extra=await Promise.all([
+          pendingTypes.has("EnterpriseMeeting")?(async()=>{
+            const rights=await resolveEnterpriseModuleCapabilities({organizationId,userId,moduleCode:"MEETINGS"});
+            if(!rights.canRead||!rights.canApprove)return null;
+            const {visibleMeetingSourceIds}=await import("@/lib/enterprise/core-v2/meeting-source-access");
+            // The canonical reader excludes private linked meetings without
+            // a personal relationship, even for tenant administrators.
+            const ids=await visibleMeetingSourceIds(organizationId,userId);
+            return {targetEntityType:"EnterpriseMeeting",targetEntityId:{in:ids}} satisfies Prisma.EnterpriseApprovalWhereInput;
+          })().catch(()=>null):null,
+          pendingTypes.has("EnterpriseSupplierReturnRequest")?(async()=>{
+            const {requireSupplierReturnParticipantAccess,SUPPLIER_RETURN_TARGET}=await import("@/lib/enterprise/inventory/supplier-return-request-service");
+            await requireSupplierReturnParticipantAccess(organizationId,userId,true);
+            return {targetEntityType:SUPPLIER_RETURN_TARGET} satisfies Prisma.EnterpriseApprovalWhereInput;
+          })().catch(()=>null):null,
+          pendingTypes.has("EnterpriseInventoryReturnRecoveryAssessment")?(async()=>{
+            const {requireRecoveryParticipantAccess,RECOVERY_ASSESSMENT_TARGET}=await import("@/lib/enterprise/inventory/custody-recovery-assessment");
+            await requireRecoveryParticipantAccess(organizationId,userId,true);
+            return {targetEntityType:RECOVERY_ASSESSMENT_TARGET} satisfies Prisma.EnterpriseApprovalWhereInput;
+          })().catch(()=>null):null,
+        ]);
+        for(const entry of extra)if(entry)targetScopes.push(entry);
+        const {specializedNotificationApprovalScopes}=await import("@/lib/notifications/specialized-approval-scope");
+        targetScopes.push(...await specializedNotificationApprovalScopes(organizationId,userId));
+      }
+      const where:Prisma.EnterpriseApprovalWhereInput = { AND: [
+        enterpriseApprovalVisibilityWhere(scope),
+        { status: "PENDING", approverUserId: userId },
+        ...(options.assignedWorkOnly ? [
+          { requestedByUserId: { not: userId }, OR:targetScopes },
+        ] : []),
+      ] };
       const [count, rows] = await Promise.all([
         prisma.enterpriseApproval.count({ where }),
-        prisma.enterpriseApproval.findMany({ where, select: { id: true }, orderBy: [{ requestedAt: "asc" }, { id: "asc" }], skip, take: previewSize }),
+        prisma.enterpriseApproval.findMany({ where, select: { id: true, targetEntityType:true }, orderBy: [{ requestedAt: "asc" }, { id: "asc" }], skip, take: previewSize }),
       ]);
       const items: DashboardAction[] = rows.map((row) => ({
         href: workCoordinationDeepLink("APPROVAL", row.id),
         title: null,
         kind: "approval",
+        ...(options.assignedWorkOnly?{targetEntityType:row.targetEntityType}:{}),
         dueAt: null,
       }));
       return { count, items };

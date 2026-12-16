@@ -95,7 +95,7 @@ export async function POST(req: Request) {
       title: "Nouvelle demande collaborateur",
       body: `${employee.fullName} vous a envoyé une demande: ${parsed.data.title}.`,
       type: "COLLAB_REQUEST",
-      targetUrl: "/activities",
+      targetUrl: "/activities?"+new URLSearchParams({request:collaboratorRequest.id}),
     });
   }
 

@@ -1,3 +1,7 @@
+## 2026-12-16 — v1.34.0 candidat — Notifications & Action Center 2.0 (#1288)
+
+- Tranche 1 : fil directement visible, recherche et filtres serveur, pagination unique, totaux toutes pages, DTO minimal, FR/EN, dates selon fuseau utilisateur, retour d'erreur et verrou de mutation. Révalidation du membership actif et durcissement des cibles internes. CI et recette non exécutées à ce stade. Lots métier, favoris/archives, synchronisation et qualification encore ouverts.
+
 ## 2026-12-15 — v1.33.0 candidat — Profil 2.0 (#1286)
 
 - Profil : recette de cloisonnement entre deux entreprises et compte personnel, partage révocable, états clair/sombre et disponibilité explicite du profil partagé. Non certifié.

@@ -20,7 +20,7 @@ export function buildVisibleNotificationWhereForSession(
     { type: { in: [...GLOBAL_ACCOUNT_NOTIFICATION_TYPES] } },
   ];
 
-  if (activeOrganizationId) {
+  if (activeOrganizationId && activeOrganizationIds.includes(activeOrganizationId)) {
     contextClauses.push({ organizationId: activeOrganizationId });
   }
   if (allowedInvitationOrganizationIds.length) {
@@ -36,8 +36,8 @@ export function buildVisibleNotificationWhereForSession(
   };
 }
 
-export async function getVisibleNotificationWhereForSession(session: SessionPayload): Promise<Prisma.NotificationWhereInput> {
-  const memberships = await prisma.organizationMember.findMany({
+export async function getVisibleNotificationWhereForSession(session: SessionPayload, db: Prisma.TransactionClient = prisma): Promise<Prisma.NotificationWhereInput> {
+  const memberships = await db.organizationMember.findMany({
     where: {
       userId: session.userId,
       status: { in: ["ACTIVE", "INVITED"] },
