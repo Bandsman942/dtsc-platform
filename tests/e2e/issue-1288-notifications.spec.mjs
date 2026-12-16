@@ -196,7 +196,7 @@ test("Notifications 2.0: DTSC internal assigned records and exact authorized dee
     const unrelated=await db.cooTask.create({data:{title:"QA hidden task "+suffix,status:"TODO"}});tasks.push(unrelated.id);
     const completed=await db.cooTask.create({data:{title:"QA completed task "+suffix,assigneeEmployeeId:employee.id,status:"COMPLETED",closedAt:new Date()}});tasks.push(completed.id);
     const requested=await db.collaboratorRequest.create({data:{title:"QA request assigned "+suffix,requesterEmployeeId:"qa-"+suffix,requesterName:"QA requester",targetEmployeeId:employee.id,targetName:person.name,targetUserId:person.id,message:"QA private request body "+suffix,status:"SUBMITTED"}});requests.push(requested.id);
-    const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:person.email,password:process.env.E2E_ADMIN_PASSWORD,next:"/notifications"}});
+    const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:person.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:"",next:"/notifications"}});
     expect(login.status()).toBe(200);
     const switched=await ctx.request.post(base+"/api/account/context",{headers,data:{organizationId:id}});
     expect(switched.status()).toBe(200);
@@ -288,8 +288,8 @@ test("Notifications 2.0: canonical ERP work, deadline and private meeting approv
     const soon=await task("QA upcoming",owner.id,new Date(Date.now()+3600000));
     const unrelated=await task("QA unrelated",other.id,new Date(Date.now()-86400000));
     const terminal=await task("QA completed",owner.id,new Date(Date.now()-86400000),"COMPLETED");
-    const meeting=async(organizerUserId,linked)=>{
-      const row=await db.enterpriseMeeting.create({data:{organizationId:org,title:"QA private meeting "+suffix+(linked?" hidden":" visible"),organizerUserId,startAt:new Date(Date.now()+3600000),endAt:new Date(Date.now()+7200000),...(linked?{collaborationGroupId:"qa-group-"+suffix}:{})}});
+    const meeting=async(organizerUserId,linked,label=linked?" hidden":" visible")=>{
+      const row=await db.enterpriseMeeting.create({data:{organizationId:org,title:"QA private meeting "+suffix+label,organizerUserId,startAt:new Date(Date.now()+3600000),endAt:new Date(Date.now()+7200000),...(linked?{collaborationGroupId:"qa-group-"+suffix}:{})}});
       meetings.push(row.id);return row;
     };
     const visibleMeeting=await meeting(owner.id,false);
@@ -300,7 +300,10 @@ test("Notifications 2.0: canonical ERP work, deadline and private meeting approv
     };
     const visible=await approval(visibleMeeting.id);
     const hidden=await approval(hiddenMeeting.id);
-    const self=await approval(visibleMeeting.id,owner.id);
+    // Each source may have only one pending validation. Test independence
+    // with a distinct source, not a duplicate pending assignment.
+    const selfMeeting=await meeting(owner.id,false," self");
+    const self=await approval(selfMeeting.id,owner.id);
     // Orphan specialized assignments must never appear as actionable work.
     const orphan=await db.enterpriseApproval.create({data:{organizationId:org,targetEntityType:"EnterpriseCashSession",targetEntityId:"missing-cash-"+suffix,requestedByUserId:other.id,approverUserId:owner.id,status:"PENDING"}});
     approvals.push(orphan.id);
