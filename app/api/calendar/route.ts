@@ -23,6 +23,7 @@ import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { internalCalendarEventSchema } from "@/lib/validators";
+import { parseCalendarPeriodEnvelope } from "@/lib/calendar-period";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
@@ -82,6 +83,25 @@ export async function GET(req: Request) {
         : {},
     ],
   };
+
+  // Lightweight period projection; preserve the same tenant and event ACL.
+  // Legacy callers still receive availability and collaborator data below.
+  if (url.searchParams.get("projection") === "events") {
+    const range = parseCalendarPeriodEnvelope(startParam, endParam);
+    const headers = { "Cache-Control": "private, no-store" };
+    if (!range || query.length > 120) {
+      await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
+      return NextResponse.json({ error: "CALENDAR_INVALID_PERIOD" }, { status: 400, headers });
+    }
+    const items = await prisma.internalCalendarEvent.findMany({
+      where: { AND: [where, { startDateTime: { lt: range.to }, endDateTime: { gte: range.from } }] },
+      include: calendarEventInclude(),
+      orderBy: [{ startDateTime: "asc" }, { id: "asc" }],
+      take: 301,
+    });
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
+    return NextResponse.json({ events: items.slice(0, 300), hasMore: items.length > 300, scope }, { headers });
+  }
 
   const [events, availabilities, collaborators] = await Promise.all([
     prisma.internalCalendarEvent.findMany({

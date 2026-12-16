@@ -199,5 +199,19 @@
   "noCompatibleSlots": "No compatible time slot found in this period.",
   "slotSearchFailed": "The time-slot search could not be completed.",
   "noActiveConflict": "No active conflict.",
-  "slotWarning": "Availability warning."
+  "slotWarning": "Availability warning.",
+  "periodCalendar": "Calendar by period",
+  "periodViews": "Calendar presentation",
+  "periodDay": "Day",
+  "periodWeek": "Week",
+  "periodMonth": "Month",
+  "periodYear": "Year",
+  "periodAgenda": "Agenda",
+  "previousPeriod": "Previous period",
+  "nextPeriod": "Next period",
+  "periodLoading": "Loading events for this period…",
+  "periodPartial": "Partial results: the 300-event limit has been reached. Choose a shorter period to refine the view.",
+  "periodLoaded": "loaded event(s)",
+  "periodSearchLoaded": "Search within loaded events",
+  "periodMore": "more events"
 }

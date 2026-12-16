@@ -12,9 +12,11 @@ import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { ITERATION04_USER_GUIDES } from "@/lib/user-guides/iteration04-guides";
 import { AvailabilityExplorer } from "./availability-view";
 import { EventFormDialog } from "./event-dialog";
-import { EventCard, EventDetail, InvitationList } from "./event-views";
+import { EventDetail, InvitationList } from "./event-views";
+import { CalendarPeriodView } from "./period-view";
+import { calendarCivilKey } from "@/lib/calendar-period";
 import { availabilityIntersectsRange, currentDateKey, resolveDateRange } from "./format";
-import { canManageEvent, collaboratorName, groupBy, isMyEvent } from "./helpers";
+import { collaboratorName, groupBy } from "./helpers";
 import { calendarWorkspaceText, serverFallback } from "./text";
 import type { AvailabilityView, CalendarContext, CalendarView, DatePreset, EventTemplate, ProfessionalAvailability, ProfessionalCalendarCollaborator, ProfessionalCalendarEvent } from "./types";
 
@@ -35,8 +37,10 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
   const [events, setEvents] = useState(initialEvents);
   const [invitations, setInvitations] = useState(initialInvitations);
   const [activeView, setActiveView] = useState<CalendarView>(searchParams.get("invitation") ? "invitations" : "mine");
-  const [selectedEventId, setSelectedEventId] = useState(initialEventId || initialEvents[0]?.id || initialInvitations[0]?.id || "");
+  const [selectedEventId, setSelectedEventId] = useState(initialEventId || "");
   const [query, setQuery] = useState("");
+  const [periodRevision, setPeriodRevision] = useState(0);
+  const [periodSelection, setPeriodSelection] = useState<ProfessionalCalendarEvent | null>(null);
   const [eventForm, setEventForm] = useState<{ event?: ProfessionalCalendarEvent; template?: EventTemplate } | null>(null);
   const [eventToDelete, setEventToDelete] = useState<ProfessionalCalendarEvent | null>(null);
   const [message, setMessage] = useState("");
@@ -47,21 +51,7 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
   const [availabilityStatus, setAvailabilityStatus] = useState("ALL");
   useToastMessage(message);
 
-  const acceptedMine = useMemo(() => events.filter((event) => isMyEvent(event, context)), [context, events]);
-  const visibleEvents = useMemo(() => {
-    const source = activeView === "team" && context.canViewGlobal ? events : acceptedMine;
-    const normalized = query.trim().toLocaleLowerCase();
-    return source.filter((event) => {
-      if (!normalized) return true;
-      return [event.title, event.description, event.eventType, event.status, event.priority, collaboratorName(collaborators, event.ownerCollaboratorId, text.collaborator)]
-        .filter(Boolean)
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(normalized);
-    });
-  }, [acceptedMine, activeView, collaborators, context.canViewGlobal, events, query, text.collaborator]);
-
-  const selectedEvent = useMemo(() => [...events, ...invitations].find((event) => event.id === selectedEventId) || null, [events, invitations, selectedEventId]);
+  const selectedEvent = useMemo(() => periodSelection?.id === selectedEventId ? periodSelection : [...events, ...invitations].find(event => event.id === selectedEventId) || null, [events, invitations, periodSelection, selectedEventId]);
   const departments = useMemo(() => {
     const values = new Map<string, string>();
     for (const collaborator of collaborators) values.set(collaborator.departmentId || collaborator.department || "UNASSIGNED", collaborator.department || text.department);
@@ -87,6 +77,8 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
       return;
     }
     setEvents(body.events || []);
+    setPeriodSelection(null);
+    setPeriodRevision(value => value + 1);
     setMessage(text.refreshSuccess);
   }
 
@@ -119,6 +111,8 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
       return;
     }
     setInvitations((current) => current.filter((item) => item.id !== event.id));
+    setPeriodSelection(null);
+    setPeriodRevision(value => value + 1);
     if (responseValue === "ACCEPT") {
       setEvents((current) => current.some((item) => item.id === event.id) ? current : [...current, event]);
       setActiveView("mine");
@@ -138,6 +132,8 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
       return;
     }
     setEvents((current) => current.filter((item) => item.id !== event.id));
+    setPeriodSelection(null);
+    setPeriodRevision(value => value + 1);
     setSelectedEventId("");
     setEventToDelete(null);
     setMessage(text.eventCancelled);
@@ -146,23 +142,25 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
   function upsertEvent(event: ProfessionalCalendarEvent) {
     setEvents((current) => current.some((item) => item.id === event.id) ? current.map((item) => item.id === event.id ? event : item) : [event, ...current]);
     setSelectedEventId(event.id);
+    setPeriodSelection(event);
+    setPeriodRevision(value => value + 1);
     setActiveView("mine");
   }
 
   return (
     <div className="min-w-0 space-y-6">
-      <section className="dtsc-panel min-w-0 overflow-hidden p-4 sm:p-6">
+      <section className="min-w-0 border-b border-dtsc-border pb-4">
         <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0"><p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{text.eyebrow}</p><h1 className="mt-1 break-words text-3xl font-black text-dtsc-ink sm:text-4xl">{text.title}</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">{text.description}</p></div>
+          <div className="min-w-0"><p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{text.eyebrow}</p><h1 className="mt-1 break-words text-2xl font-semibold text-dtsc-ink sm:text-3xl">{text.title}</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">{text.description}</p></div>
           <div className="flex min-w-0 flex-wrap gap-2"><ContextualUserGuide guide={ITERATION04_USER_GUIDES.CALENDAR} compact /><Button type="button" variant="outline" onClick={() => void refresh()} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue"><RefreshCcw className="h-4 w-4" /> {text.refresh}</Button><Button type="button" onClick={() => setEventForm({})} className="rounded-xl bg-dtsc-blue text-white"><Plus className="h-4 w-4" /> {text.newEvent}</Button></div>
         </div>
       </section>
 
-      <section className="dtsc-card min-w-0 overflow-hidden p-3">
+      <section className="min-w-0 border-b border-dtsc-border pb-2">
         <div className="flex min-w-0 gap-2 overflow-x-auto pb-1" aria-label={text.viewsAria}>
-          <ViewButton active={activeView === "mine"} onClick={() => setActiveView("mine")} icon={CalendarCheck2} label={text.myCalendar} count={acceptedMine.length} />
-          {context.canViewGlobal ? <ViewButton active={activeView === "team"} onClick={() => setActiveView("team")} icon={Users} label={text.teamCalendar} count={events.length} /> : null}
-          <ViewButton active={activeView === "invitations"} onClick={() => setActiveView("invitations")} icon={UserRoundPlus} label={text.invitations} count={invitations.length} />
+          <ViewButton active={activeView === "mine"} onClick={() => { setPeriodSelection(null); setSelectedEventId(""); setActiveView("mine"); }} icon={CalendarCheck2} label={text.myCalendar} count={undefined} />
+          {context.canViewGlobal ? <ViewButton active={activeView === "team"} onClick={() => { setPeriodSelection(null); setSelectedEventId(""); setActiveView("team"); }} icon={Users} label={text.teamCalendar} count={undefined} /> : null}
+          <ViewButton active={activeView === "invitations"} onClick={() => { setPeriodSelection(null); setSelectedEventId(""); setActiveView("invitations"); }} icon={UserRoundPlus} label={text.invitations} count={invitations.length} />
           <ViewButton active={activeView === "availability"} onClick={() => setActiveView("availability")} icon={CalendarClock} label={text.availability} count={filteredAvailabilities.length} />
         </div>
       </section>
@@ -172,12 +170,12 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
       ) : activeView === "invitations" ? (
         <InvitationList invitations={invitations} collaborators={collaborators} locale={locale} timezone={timezone} onSelect={setSelectedEventId} onRespond={(event, value) => void respondToInvitation(event, value)} />
       ) : (
-        <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <section className="dtsc-card min-w-0 overflow-hidden p-4">
+        <div className={selectedEvent ? "grid min-w-0 gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]" : "min-w-0"}>
+          <div className="min-w-0 space-y-3">
             <label className="relative block min-w-0"><span className="sr-only">{text.searchEvents}</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dtsc-muted" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text.searchEventsPlaceholder} className="h-11 rounded-xl bg-dtsc-page pl-10" /></label>
-            <div className="mt-4 max-h-[72dvh] min-w-0 space-y-3 overflow-y-auto pr-1">{visibleEvents.map((event) => <EventCard key={event.id} event={event} ownerName={collaboratorName(collaborators, event.ownerCollaboratorId, text.collaborator)} selected={selectedEventId === event.id} canEdit={canManageEvent(event, context)} locale={locale} timezone={timezone} onSelect={() => setSelectedEventId(event.id)} onEdit={() => setEventForm({ event })} onDelete={() => setEventToDelete(event)} />)}{!visibleEvents.length ? <p className="rounded-2xl border border-dashed border-dtsc-border bg-dtsc-page p-6 text-center text-sm text-dtsc-muted">{text.noEvents}</p> : null}</div>
-          </section>
-          <section className="dtsc-card min-w-0 overflow-hidden p-4">{selectedEvent ? <EventDetail event={selectedEvent} collaborators={collaborators} context={context} locale={locale} timezone={timezone} onEdit={() => setEventForm({ event: selectedEvent })} onDelete={() => setEventToDelete(selectedEvent)} /> : <p className="rounded-2xl border border-dashed border-dtsc-border bg-dtsc-page p-6 text-center text-sm text-dtsc-muted">{text.selectEvent}</p>}</section>
+            <CalendarPeriodView scope={activeView === "team" && context.canViewGlobal ? "team" : "mine"} revision={periodRevision} query={query} selectedId={selectedEventId} collaborators={collaborators} locale={locale} timezone={timezone} initialDate={initialEventId && selectedEvent ? calendarCivilKey(selectedEvent.startDateTime, timezone || "Africa/Kinshasa") : undefined} onSelect={event => { setPeriodSelection(event); setSelectedEventId(event.id); }} />
+          </div>
+          {selectedEvent ? <section className="min-w-0 border-t border-dtsc-border pt-4 2xl:border-l 2xl:border-t-0 2xl:pl-4 2xl:pt-0"><EventDetail event={selectedEvent} collaborators={collaborators} context={context} locale={locale} timezone={timezone} onEdit={() => setEventForm({ event: selectedEvent })} onDelete={() => setEventToDelete(selectedEvent)} /></section> : null}
         </div>
       )}
 
@@ -187,6 +185,6 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
   );
 }
 
-function ViewButton({ active, onClick, icon: Icon, label, count }: { active: boolean; onClick: () => void; icon: typeof CalendarCheck2; label: string; count: number }) {
-  return <button type="button" onClick={onClick} className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-black ${active ? "bg-cyan-400 text-[#001736]" : "border border-dtsc-border bg-dtsc-surface text-dtsc-muted"}`}><Icon className="h-4 w-4" />{label}<span className="rounded-full bg-black/10 px-2 py-0.5 text-xs">{count}</span></button>;
+function ViewButton({ active, onClick, icon: Icon, label, count }: { active: boolean; onClick: () => void; icon: typeof CalendarCheck2; label: string; count?: number }) {
+  return <button type="button" onClick={onClick} aria-pressed={active} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${active ? "bg-dtsc-blue/10 text-dtsc-blue" : "text-dtsc-muted hover:bg-dtsc-surface"}`}><Icon className="h-4 w-4" aria-hidden="true" />{label}{count !== undefined ? <span className="rounded-full bg-dtsc-page px-2 py-0.5 text-xs">{count}</span> : null}</button>;
 }

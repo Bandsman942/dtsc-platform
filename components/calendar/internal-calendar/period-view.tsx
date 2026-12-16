@@ -1,0 +1,132 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, List, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { userLocale, userTimeZone } from "@/lib/user-format";
+import { addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, calendarWeekday, isCalendarCivilDate, moveCalendarPeriod, type CalendarPeriodMode } from "@/lib/calendar-period";
+import { formatCalendarTime } from "./format";
+import { calendarWorkspaceText, eventStatusLabel, eventTypeLabel } from "./text";
+import { collaboratorName } from "./helpers";
+import type { ProfessionalCalendarCollaborator, ProfessionalCalendarEvent } from "./types";
+
+type PeriodResult = { key: string; events: ProfessionalCalendarEvent[]; hasMore: boolean; error: boolean };
+const modes = ["day", "week", "month", "year", "agenda"] as const;
+
+export function CalendarPeriodView({ scope, revision, query, selectedId, locale, timezone, initialDate, collaborators, onSelect }: {
+  scope: "mine" | "team"; revision: number; query: string; selectedId: string;
+  locale?: string | null; timezone?: string | null; initialDate?: string;
+  collaborators: ProfessionalCalendarCollaborator[];
+  onSelect: (event: ProfessionalCalendarEvent) => void;
+}) {
+  const text = calendarWorkspaceText(locale);
+  const zone = userTimeZone({ timezone });
+  const language = userLocale({ locale });
+  const today = calendarCivilKey(new Date(), zone);
+  const [mode, setMode] = useState<CalendarPeriodMode>("week");
+  const [anchor, setAnchor] = useState(() => initialDate && isCalendarCivilDate(initialDate) ? initialDate : today);
+  const [retry, setRetry] = useState(0);
+  const period = useMemo(() => calendarPeriod(anchor, mode), [anchor, mode]);
+  const envelope = useMemo(() => calendarPeriodEnvelope(period), [period]);
+  const requestKey = JSON.stringify([scope, envelope.start, envelope.end, revision, retry]);
+  const [result, setResult] = useState<PeriodResult | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ scope, projection: "events", start: envelope.start, end: envelope.end });
+    void (async () => {
+      try {
+        const response = await fetch("/api/calendar?" + params.toString(), { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("calendar-read");
+        const body = await response.json() as { events?: ProfessionalCalendarEvent[]; hasMore?: boolean };
+        if (!Array.isArray(body.events) || typeof body.hasMore !== "boolean") throw new Error("calendar-response");
+        if (!controller.signal.aborted) setResult({ key: requestKey, events: body.events, hasMore: body.hasMore, error: false });
+      } catch {
+        if (!controller.signal.aborted) setResult({ key: requestKey, events: [], hasMore: false, error: true });
+      }
+    })();
+    return () => controller.abort();
+  }, [scope, envelope.start, envelope.end, requestKey]);
+  const active = result?.key === requestKey ? result : null;
+  const filtered = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase(language);
+    return (active?.events || []).filter(event => !q || [event.title, event.description, eventTypeLabel(event.eventType, locale), eventStatusLabel(event.status, locale), event.priority, collaboratorName(collaborators, event.ownerCollaboratorId, "")].filter(Boolean).join(" ").toLocaleLowerCase(language).includes(q))
+      .map(event => ({ event, range: calendarEventCivilRange(event, zone) }))
+      .filter(item => item.range && item.range.start < period.end && item.range.last >= period.start);
+  }, [active, query, language, locale, zone, period, collaborators]);
+  const byDay = useMemo(() => {
+    const map = new Map<string, ProfessionalCalendarEvent[]>();
+    for (const day of calendarDays(period)) {
+      map.set(day, filtered.filter(item => item.range && item.range.start <= day && item.range.last >= day).map(item => item.event));
+    }
+    return map;
+  }, [period, filtered]);
+  const labels = { day: text.periodDay, week: text.periodWeek, month: text.periodMonth, year: text.periodYear, agenda: text.periodAgenda };
+  const dateLabel = (key: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(language, { ...options, timeZone: "UTC" }).format(new Date(key + "T00:00:00.000Z"));
+  const title = mode === "year" ? anchor.slice(0, 4) : mode === "month" ? dateLabel(anchor, { month: "long", year: "numeric" }) :
+    dateLabel(period.start, { day: "numeric", month: "short", year: "numeric" }) +
+    (mode === "day" ? "" : " – " + dateLabel(addCalendarDays(period.end, -1), { day: "numeric", month: "short", year: "numeric" }));
+  const grid = mode === "week" || mode === "month";
+  function showDay(day: string) { setAnchor(day); setMode("day"); }
+  function showMonth(day: string) { setAnchor(day); setMode("month"); }
+  return (
+    <section data-calendar-period aria-label={text.periodCalendar} className="min-w-0 overflow-hidden rounded-xl border border-dtsc-border bg-dtsc-surface">
+      <header className="space-y-3 border-b border-dtsc-border p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="min-w-0 text-lg font-semibold text-dtsc-ink sm:text-xl">{title}</h2>
+          <div className="flex flex-wrap items-center gap-1">
+            <Button type="button" variant="ghost" size="icon" aria-label={text.previousPeriod} onClick={() => setAnchor(value => moveCalendarPeriod(value, mode, -1))}><ChevronLeft aria-hidden="true" /></Button>
+            <Button type="button" variant="outline" onClick={() => setAnchor(today)}>{text.today}</Button>
+            <Button type="button" variant="ghost" size="icon" aria-label={text.nextPeriod} onClick={() => setAnchor(value => moveCalendarPeriod(value, mode, 1))}><ChevronRight aria-hidden="true" /></Button>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div role="group" aria-label={text.periodViews} className="flex min-w-0 flex-wrap gap-1">
+            {modes.map(value => <Button type="button" key={value} variant={mode === value ? "secondary" : "ghost"} aria-pressed={mode === value} onClick={() => setMode(value)} className={cn("min-h-11 rounded-lg", mode === value && "bg-dtsc-blue/10 text-dtsc-blue")}>{value === "agenda" ? <List aria-hidden="true" /> : null}{labels[value]}</Button>)}
+          </div>
+          <Input aria-label={text.specificDate} type="date" min="1900-01-01" max="2100-12-31" value={anchor} onChange={event => { if (isCalendarCivilDate(event.target.value)) setAnchor(event.target.value); }} className="min-h-11 w-auto max-w-full" />
+        </div>
+        <p className="flex items-center gap-1.5 text-xs text-dtsc-muted"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{zone}</p>
+      </header>
+      {!active ? <p role="status" className="p-4 text-sm text-dtsc-muted">{text.periodLoading}</p> : active.error ? (
+        <div role="alert" className="space-y-3 p-4"><p className="text-sm text-dtsc-muted">{text.refreshFailed}</p><Button type="button" variant="outline" onClick={() => setRetry(value => value + 1)}><RotateCcw aria-hidden="true" />{text.refresh}</Button></div>
+      ) : <>
+        {active.hasMore ? <p role="status" className="border-b border-dtsc-border bg-amber-500/10 px-3 py-2 text-xs text-dtsc-ink">{text.periodPartial}</p> : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-dtsc-muted"><span>{filtered.length} {text.periodLoaded}</span>{query.trim() ? <span>{text.periodSearchLoaded}</span> : null}</div>
+        {mode === "year" ? (
+          <div className="grid grid-cols-2 gap-px bg-dtsc-border sm:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: 12 }, (_, month) => {
+              const key = anchor.slice(0, 4) + "-" + String(month + 1).padStart(2, "0") + "-01";
+              const range = calendarPeriod(key, "month");
+              const count = filtered.filter(item => item.range && item.range.start < range.end && item.range.last >= range.start).length;
+              return <Button key={key} type="button" variant="ghost" onClick={() => showMonth(key)} className="min-h-24 flex-col items-start rounded-none bg-dtsc-surface p-3 text-left"><span className="capitalize">{dateLabel(key, { month: "long" })}</span><span className="text-xs text-dtsc-muted">{count} {text.periodLoaded}</span></Button>;
+            })}
+          </div>
+        ) : (
+          <div className={cn("grid gap-px bg-dtsc-border", grid && "lg:grid-cols-7")}>
+            {mode === "month" ? Array.from({ length: calendarWeekday(period.start) }, (_, index) => <div key={"pad-" + index} aria-hidden="true" className="hidden min-h-24 bg-dtsc-page lg:block" />) : null}
+            {[...byDay.entries()].filter(([day, events]) => mode !== "agenda" || day === anchor || events.length).map(([day, events]) => (
+              <div key={day} className={cn("min-w-0 bg-dtsc-surface p-2", grid && "lg:min-h-32")}>
+                <Button type="button" variant="ghost" aria-current={day === today ? "date" : undefined} onClick={() => showDay(day)} className={cn("mb-1 w-full justify-start rounded-lg px-2 text-left text-xs", day === today && "bg-dtsc-blue/10 text-dtsc-blue")}>
+                  {dateLabel(day, { weekday: "short", day: "numeric", month: "short" })}
+                </Button>
+                <div className="space-y-1.5">
+                  {(grid ? events.slice(0, 3) : events).map(event => (
+                    <button type="button" key={event.id} aria-pressed={selectedId === event.id} onClick={() => onSelect(event)} className={cn("block min-h-11 w-full min-w-0 rounded-md border-l-2 border-dtsc-blue bg-dtsc-blue/5 px-2 py-1.5 text-left text-xs text-dtsc-ink transition-colors hover:bg-dtsc-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none", event.status === "Annulé" && "border-dtsc-border bg-dtsc-page", selectedId === event.id && "ring-2 ring-dtsc-blue")}>
+                      <span className="block break-words font-semibold">{event.title}</span>
+                      <span className="block break-words text-dtsc-muted">{formatCalendarTime(event.startDateTime, locale, zone)} · {eventTypeLabel(event.eventType, locale)} · {eventStatusLabel(event.status, locale)}</span>
+                    </button>
+                  ))}
+                  {grid && events.length > 3 ? <Button type="button" variant="ghost" onClick={() => showDay(day)} className="w-full justify-start text-xs">+{events.length - 3} {text.periodMore}</Button> : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {!filtered.length && !active.hasMore ? <p role="status" className="flex items-center gap-2 p-4 text-sm text-dtsc-muted"><CalendarDays className="h-4 w-4" aria-hidden="true" />{text.noEvents}</p> : null}
+      </>}
+    </section>
+  );
+}

@@ -199,5 +199,19 @@
   "noCompatibleSlots": "Aucun créneau compatible trouvé dans cette période.",
   "slotSearchFailed": "La recherche de créneaux n’a pas pu être terminée.",
   "noActiveConflict": "Aucun conflit actif.",
-  "slotWarning": "Avertissement de disponibilité."
+  "slotWarning": "Avertissement de disponibilité.",
+  "periodCalendar": "Agenda par période",
+  "periodViews": "Présentation du calendrier",
+  "periodDay": "Jour",
+  "periodWeek": "Semaine",
+  "periodMonth": "Mois",
+  "periodYear": "Année",
+  "periodAgenda": "Agenda",
+  "previousPeriod": "Période précédente",
+  "nextPeriod": "Période suivante",
+  "periodLoading": "Chargement des événements de cette période…",
+  "periodPartial": "Affichage partiel : la limite de 300 événements est atteinte. Choisissez une période plus courte pour affiner.",
+  "periodLoaded": "événement(s) chargé(s)",
+  "periodSearchLoaded": "Recherche dans les événements chargés",
+  "periodMore": "autres événements"
 }

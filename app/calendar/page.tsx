@@ -173,6 +173,23 @@ export default async function CalendarPage() {
   return (
     <AppShell user={user}>
       <div className="min-w-0 space-y-7">
+        <InternalCalendarWorkspaceV2
+          initialEvents={events.map(serializeCalendarEvent)}
+          initialInvitations={invitations.map(serializeCalendarEvent)}
+          availabilityRecords={explorerRecords.map(serializeAvailability)}
+          collaborators={collaborators}
+          context={{
+            employeeId: context.calendarCollaboratorId,
+            userId: session.userId,
+            canViewGlobal: context.canViewGlobal,
+            canViewPeopleAvailability: context.canViewPeopleAvailability,
+            canOverrideConflicts: context.canOverrideConflicts,
+            dtscScheduleProjection: context.dtscInternal,
+          }}
+          locale={user.locale}
+          timezone={timezone}
+        />
+
         {context.dtscInternal ? (
           <DtscWorkSchedulePanel
             initialWeeklyAvailabilities={weeklyRecords.map(serializeWeeklyAvailability)}
@@ -192,23 +209,6 @@ export default async function CalendarPage() {
             timezone={timezone}
           />
         ) : null}
-
-        <InternalCalendarWorkspaceV2
-          initialEvents={events.map(serializeCalendarEvent)}
-          initialInvitations={invitations.map(serializeCalendarEvent)}
-          availabilityRecords={explorerRecords.map(serializeAvailability)}
-          collaborators={collaborators}
-          context={{
-            employeeId: context.calendarCollaboratorId,
-            userId: session.userId,
-            canViewGlobal: context.canViewGlobal,
-            canViewPeopleAvailability: context.canViewPeopleAvailability,
-            canOverrideConflicts: context.canOverrideConflicts,
-            dtscScheduleProjection: context.dtscInternal,
-          }}
-          locale={user.locale}
-          timezone={timezone}
-        />
 
         <CalendarAdvancedToolsSection
           context={context}
