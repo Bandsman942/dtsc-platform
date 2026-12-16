@@ -1,4 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
@@ -7,8 +10,8 @@ const base=process.env.E2E_BASE_URL||"http://127.0.0.1:3000";
 const org=process.env.E2E_ORGANIZATION_ID;
 const hash=value=>createHash("sha256").update(value).digest("hex");
 
-test("Relations 2.0: exact account totals, literal search, stable pages and private invitations",async({browser})=>{
-  test.setTimeout(180000);
+test("Relations 2.0: exact account totals, literal search, stable pages and private invitations",async({browser},testInfo)=>{
+  test.setTimeout(240000);
   const dbUrl=new URL(process.env.DATABASE_URL||"postgresql://invalid.invalid/invalid");
   if(process.env.CI!=="true"||!["localhost","127.0.0.1"].includes(dbUrl.hostname)||dbUrl.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org")throw Error("Disposable CI fixture required");
   const db=new PrismaClient();
@@ -27,6 +30,7 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     ]);
     if(!owner.email.endsWith("@example.test")||!other.email.endsWith("@example.test")||owner.id===other.id||!process.env.E2E_ADMIN_PASSWORD)throw Error("Synthetic accounts required");
     ownerId=owner.id; originalLocale=owner.locale;
+    await db.user.update({where:{id:owner.id},data:{locale:"fr"}});
     const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:owner.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:"",next:"/enterprise-links"}});
     expect(login.status()).toBe(200);
     const stamp=new Date();
@@ -157,6 +161,7 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
       await page.setViewportSize({width,height:844});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
     }
+    await verifyRelationshipZoom(ctx, listing, links[40].id, testInfo);
   }finally{
     try{
       if(ownerId && originalLocale !== undefined) await db.user.update({where:{id:ownerId},data:{locale:originalLocale}});
@@ -166,3 +171,40 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     }finally{try{await db.$disconnect();}finally{await ctx.close().catch(()=>{});}}
   }
 });
+
+// Actual browser zoom, not CSS zoom or a simulated device pixel ratio.
+async function verifyRelationshipZoom(owner, listing, linkId, testInfo) {
+  const work = await mkdtemp(join(tmpdir(), "dtsc-relations-zoom-"));
+  let context;
+  try {
+    const extension = join(work, "extension");
+    await mkdir(extension);
+    await writeFile(join(extension, "manifest.json"), JSON.stringify({manifest_version:3,name:"Disposable relationship zoom test",version:"1.0.0",permissions:["tabs"],background:{service_worker:"worker.js"}}));
+    await writeFile(join(extension, "worker.js"), "chrome.runtime.onInstalled.addListener(() => {});");
+    context = await chromium.launchPersistentContext(join(work,"browser"),{channel:"chromium",headless:true,viewport:null,args:["--window-size=1440,1000","--disable-extensions-except="+extension,"--load-extension="+extension]});
+    await context.addCookies(await owner.cookies(base));
+    const page = context.pages()[0] || await context.newPage();
+    await page.goto(listing);
+    await expect(page.locator("[data-relationship-total]")).toBeVisible();
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker",{timeout:15000});
+    const width = await page.evaluate(()=>innerWidth);
+    const actual = await worker.evaluate(async url=>{
+      const tabs = await chrome.tabs.query({url:url+"*"});
+      const tab = tabs.find(t=>t.active)||tabs[0];
+      if(tab?.id===undefined)throw Error("Missing relationship tab");
+      await chrome.tabs.setZoomSettings(tab.id,{mode:"automatic",scope:"per-tab"});
+      await chrome.tabs.setZoom(tab.id,2);
+      return chrome.tabs.getZoom(tab.id);
+    },base+"/enterprise-links");
+    expect(actual).toBe(2);
+    await expect.poll(()=>page.evaluate(()=>innerWidth)).toBeLessThanOrEqual(Math.ceil(width*0.55));
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    await page.screenshot({path:testInfo.outputPath("relations-native-zoom-200.png")});
+    await page.goto(listing+"&link="+encodeURIComponent(linkId));
+    const detail=page.getByRole("dialog").filter({has:page.locator("[data-dtsc-fullscreen-detail]")});
+    await expect(detail).toBeVisible();
+    await expect(detail).toContainText("QA identity 40");
+    await expect.poll(()=>detail.locator("[data-dtsc-fullscreen-detail]").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
+    await page.screenshot({path:testInfo.outputPath("relations-detail-native-zoom-200.png")});
+  } finally { await context?.close(); await rm(work,{recursive:true,force:true}); }
+}
