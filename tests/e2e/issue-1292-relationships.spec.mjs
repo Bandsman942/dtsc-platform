@@ -37,7 +37,21 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     emailDigestHolder.value=hash(owner.email.trim().toLowerCase());
     Object.assign(invitation,{origin:"ENTERPRISE",status:"INVITATION_PENDING",initiatedByUserId:other.id,invitationEmailDigest:emailDigestHolder.value,invitationTokenDigest:hash(token),expiresAt:new Date(Date.now()+3600000)});
     await db.enterprisePersonIdentity.createMany({data:people});
+    const secondToken = randomUUID()+randomUUID();
+    const secondInvitation = links[42];
+    Object.assign(secondInvitation,{origin:"ENTERPRISE",status:"INVITATION_PENDING",initiatedByUserId:other.id,invitationEmailDigest:emailDigestHolder.value,invitationTokenDigest:hash(secondToken),expiresAt:new Date(Date.now()-60000)});
     await db.enterpriseIdentityLink.createMany({data:links});
+    const listResponse = await ctx.request.get(base+"/api/account/identity-links",{headers:{origin:base}});
+    expect(listResponse.status()).toBe(200);
+    const listed = (await listResponse.json()).links.find(row=>row.id===invitation.id);
+    expect(listed).toBeTruthy();
+    expect(listed).not.toHaveProperty("invitationEmailDigest");
+    expect(listed).not.toHaveProperty("invitationTokenDigest");
+    const decide = data => ctx.request.post(base+"/api/account/identity-links/decision",{headers:{origin:base,referer:base+"/enterprise-links"},data});
+    expect((await decide({action:"ACCEPT",token,linkId:invitation.id,revision:1})).status()).toBe(400);
+    expect((await decide({action:"REFUSE",token:secondToken})).status()).toBe(410);
+    expect(await db.enterpriseIdentityLinkEvent.count({where:{identityLinkId:secondInvitation.id,eventType:"INVITATION_EXPIRED"}})).toBe(1);
+    expect((await db.enterpriseIdentityLink.findUnique({where:{id:secondInvitation.id}})).status).toBe("EXPIRED");
     await db.enterpriseIdentityLinkEvent.createMany({data:Array.from({length:21},(_,i)=>({id:marker+"-event-"+String(i).padStart(2,"0"),organizationId:org,identityLinkId:links[40].id,eventType:"USER_CONSENT_REFUSED",fromStatus:"INVITATION_PENDING",toStatus:"REFUSED",actorUserId:other.id,reason:"PRIVATE-INTERNAL-REASON",metadataJson:{secret:"PRIVATE-INTERNAL-METADATA"},createdAt:stamp}))});
     const page=await ctx.newPage();
     const listing=base+"/enterprise-links?"+new URLSearchParams({view:"history",q:marker+"%_"});
@@ -107,6 +121,11 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await page.goto(base+"/enterprise-links?view=action&link="+encodeURIComponent(invitation.id));
     await expect(detail.locator("[data-relationship-expired]")).toBeVisible();
     await expect(detail.locator("[data-relationship-consent]")).toHaveCount(0);
+    expect((await decide({action:"ACCEPT",linkId:invitation.id,revision:1})).status()).toBe(410);
+    const expired = await db.enterpriseIdentityLink.findUniqueOrThrow({where:{id:invitation.id}});
+    expect(expired.status).toBe("EXPIRED");
+    expect(expired.invitationTokenDigest).toBeNull();
+    expect(await db.enterpriseIdentityLinkEvent.count({where:{identityLinkId:invitation.id,eventType:"INVITATION_EXPIRED"}})).toBe(1);
     await page.goto(listing);
     for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:844});

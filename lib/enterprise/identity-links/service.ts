@@ -662,6 +662,27 @@ export async function createUserInitiatedIdentityRequest({
   return created;
 }
 
+/** Keep an expired invitation and its canonical event in the same transaction. */
+export async function expireIdentityInvitationForDecision(link: Pick<EnterpriseIdentityLink, "id" | "organizationId" | "revision" | "status" | "expiresAt">, actorUserId: string) {
+  if (link.status !== "INVITATION_PENDING" || !link.expiresAt || link.expiresAt > new Date()) return;
+  await prisma.$transaction(async (tx) => {
+    await updateLinkWithRevision(tx, link, { status: "EXPIRED", invitationTokenDigest: null });
+    await recordEvent(tx, {
+      organizationId: link.organizationId,
+      identityLinkId: link.id,
+      eventType: "INVITATION_EXPIRED",
+      fromStatus: link.status,
+      toStatus: "EXPIRED",
+      actorUserId,
+    });
+  });
+  throw new EnterpriseIdentityLinkError(
+    "IDENTITY_INVITATION_EXPIRED",
+    "Cette invitation a expiré. Demandez à l’entreprise d’en envoyer une nouvelle.",
+    410,
+  );
+}
+
 export async function acceptEnterpriseIdentityInvitation({
   token,
   userId,
@@ -696,29 +717,7 @@ export async function acceptEnterpriseIdentityInvitation({
     );
   }
   if (link.status === "ACTIVE" && link.userId === userId) return link;
-  if (link.expiresAt && link.expiresAt <= new Date()) {
-    if (link.status === "INVITATION_PENDING") {
-      await prisma.$transaction(async (tx) => {
-        await updateLinkWithRevision(tx, link, {
-          status: "EXPIRED",
-          invitationTokenDigest: null,
-        });
-        await recordEvent(tx, {
-          organizationId: link.organizationId,
-          identityLinkId: link.id,
-          eventType: "INVITATION_EXPIRED",
-          fromStatus: link.status,
-          toStatus: "EXPIRED",
-          actorUserId: userId,
-        });
-      });
-    }
-    throw new EnterpriseIdentityLinkError(
-      "IDENTITY_INVITATION_EXPIRED",
-      "Cette invitation a expiré. Demandez à l’entreprise d’en envoyer une nouvelle.",
-      410,
-    );
-  }
+  await expireIdentityInvitationForDecision(link, userId);
   assertTransition(link.status, "ACTIVE");
 
   const organization = await requireOrganization(link.organizationId);
@@ -788,6 +787,7 @@ export async function refuseEnterpriseIdentityInvitation({
   if ((link.userId && link.userId !== userId) || link.invitationEmailDigest !== digest(normalizeEmail(user.email))) {
     throw new EnterpriseIdentityLinkError("IDENTITY_INVITATION_WRONG_USER", "Cette invitation ne vous appartient pas.", 403);
   }
+  await expireIdentityInvitationForDecision(link, userId);
   assertTransition(link.status, "REFUSED");
   await prisma.$transaction(async (tx) => {
     await updateLinkWithRevision(tx, link, {

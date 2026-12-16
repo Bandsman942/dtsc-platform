@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { omitIdentityInvitationSecrets } from "@/lib/enterprise/identity-links/list-projection";
 import { writeApiLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -47,7 +48,7 @@ export async function GET(req: Request) {
     const links = await listUserIdentityLinks(session.userId);
     const associationAccounts = await prisma.$transaction(tx=>listMyAssociationAccounts(tx,session.userId),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
     await writeApiLog({ request: req, statusCode: 200, userId, startedAt });
-    return NextResponse.json({ links, associationAccounts },{headers:{"Cache-Control":"private, no-store"}});
+    return NextResponse.json({ links: links.map(omitIdentityInvitationSecrets), associationAccounts },{headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
     const response = identityLinkErrorResponse(error);
     response.headers.set("Cache-Control", "private, no-store");
