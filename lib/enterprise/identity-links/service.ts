@@ -1163,7 +1163,7 @@ export async function listUserIdentityLinksPage(userId: string, input: { view?: 
   const requestedPage = typeof input.page === "string" && /^\d{1,9}$/.test(input.page) ? Math.max(1, Number(input.page)) : 1;
   const focusedId = typeof input.focusedId === "string" && input.focusedId.length <= 191 ? input.focusedId : null;
   const pageSize = 20;
-  const matchesView = (value: RelationshipAccountView) => Prisma.sql`link."status" IN (${Prisma.join(RELATIONSHIP_ACCOUNT_STATUSES[value])})${value === "REQUESTS" ? Prisma.sql` AND link."origin" = 'USER'` : Prisma.empty}`;
+  const matchesView = (value: RelationshipAccountView) => Prisma.sql`link."status" IN (${Prisma.join([...RELATIONSHIP_ACCOUNT_STATUSES[value]])})${value === "REQUESTS" ? Prisma.sql` AND link."origin" = 'USER'` : Prisma.empty}`;
   // Wildcards are literal user input; every search term is a bound parameter.
   const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
   const source = Prisma.sql`

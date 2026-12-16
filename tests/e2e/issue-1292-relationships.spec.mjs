@@ -1,0 +1,92 @@
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+import { createHash, randomUUID } from "node:crypto";
+
+const base=process.env.E2E_BASE_URL||"http://127.0.0.1:3000";
+const org=process.env.E2E_ORGANIZATION_ID;
+const hash=value=>createHash("sha256").update(value).digest("hex");
+
+test("Relations 2.0: exact account totals, literal search, stable pages and private invitations",async({browser})=>{
+  test.setTimeout(180000);
+  const dbUrl=new URL(process.env.DATABASE_URL||"postgresql://invalid.invalid/invalid");
+  if(process.env.CI!=="true"||!["localhost","127.0.0.1"].includes(dbUrl.hostname)||dbUrl.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org")throw Error("Disposable CI fixture required");
+  const db=new PrismaClient();
+  const ctx=await browser.newContext({viewport:{width:390,height:844}});
+  const marker="relations-1292-"+randomUUID();
+  const token=randomUUID()+randomUUID();
+  const emailDigestHolder={value:""};
+  const people=[];
+  const links=[];
+  try{
+    const [owner,other]=await Promise.all([
+      db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL},select:{id:true,email:true}}),
+      db.user.findUniqueOrThrow({where:{email:process.env.E2E_USER_EMAIL},select:{id:true,email:true}})
+    ]);
+    if(!owner.email.endsWith("@example.test")||!other.email.endsWith("@example.test")||owner.id===other.id||!process.env.E2E_ADMIN_PASSWORD)throw Error("Synthetic accounts required");
+    const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:owner.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:"",next:"/enterprise-links"}});
+    expect(login.status()).toBe(200);
+    const stamp=new Date();
+    for(let index=0;index<44;index++){
+      const key=String(index).padStart(2,"0");
+      const personId=marker+"-person-"+key;
+      const linkId=marker+"-link-"+key;
+      people.push({id:personId,organizationId:org,displayName:"QA identity "+key,createdByUserId:owner.id});
+      links.push({id:linkId,organizationId:org,personIdentityId:personId,userId:index===41?other.id:owner.id,origin:"USER",requestedRelationType:"CUSTOMER",status:"REFUSED",initiatedByUserId:owner.id,purpose:index===42?marker+"AB":marker+"%_",consentTextVersion:"2026-08-01.v1",createdAt:stamp});
+    }
+    const invitation=links[43];
+    emailDigestHolder.value=hash(owner.email.trim().toLowerCase());
+    Object.assign(invitation,{origin:"ENTERPRISE",status:"INVITATION_PENDING",initiatedByUserId:other.id,invitationEmailDigest:emailDigestHolder.value,invitationTokenDigest:hash(token),expiresAt:new Date(Date.now()+3600000)});
+    await db.enterprisePersonIdentity.createMany({data:people});
+    await db.enterpriseIdentityLink.createMany({data:links});
+    const page=await ctx.newPage();
+    const listing=base+"/enterprise-links?"+new URLSearchParams({view:"history",q:marker+"%_"});
+    const detail=page.getByRole("dialog").filter({has:page.locator("[data-dtsc-fullscreen-detail]")});
+    const total=page.locator("[data-relationship-total]");
+    await page.goto(listing);
+    await expect(total).toHaveText(/41 (résultats|results) · Page 1\/3/);
+    const openHistory=async()=>{
+      const region=page.getByRole("region",{name:"Historique",exact:true});
+      await expect(region).toBeVisible();
+      await region.locator("[data-workspace-section-header]").click();
+      const workspace=page.getByRole("dialog",{name:"Historique",exact:true}).and(page.locator('[data-workspace-section-open="true"]'));
+      await expect(workspace).toBeVisible();
+      return workspace;
+    };
+    let workspace=await openHistory();
+    const rowIds=()=>workspace.locator('[id^="company-relationship-"]').evaluateAll(rows=>rows.map(row=>row.id.replace("company-relationship-","")));
+    expect(await rowIds()).toEqual(links.slice(21,41).map(row=>row.id).reverse());
+    await page.goto(listing+"&page=2");
+    await expect(total).toHaveText(/41 (résultats|results) · Page 2\/3/);
+    workspace=await openHistory();
+    expect(await rowIds()).toEqual(links.slice(1,21).map(row=>row.id).reverse());
+    await page.goto(listing+"&page=999");
+    await expect(total).toHaveText(/41 (résultats|results) · Page 3\/3/);
+    workspace=await openHistory();
+    expect(await rowIds()).toEqual([links[0].id]);
+    await page.goto(listing+"&page=3&link="+encodeURIComponent(links[40].id));
+    await expect(detail).toBeVisible();
+    await expect(detail).toContainText("QA identity 40");
+    await page.goto(listing+"&link="+encodeURIComponent(links[41].id));
+    await expect(total).toHaveText(/41 (résultats|results)/);
+    await expect(detail).toHaveCount(0);
+    const privateUrl=base+"/enterprise-links?token="+encodeURIComponent(token);
+    const response=await ctx.request.get(privateUrl);
+    expect(response.status()).toBe(200);
+    const html=await response.text();
+    expect(html).not.toContain(emailDigestHolder.value);
+    expect(html).not.toContain(hash(token));
+    await page.goto(privateUrl);
+    await expect(detail).toBeVisible();
+    await expect(detail).toContainText("QA identity 43");
+    await page.goto(listing);
+    for(const width of [320,360,375,390,414,768,1024,1440]){
+      await page.setViewportSize({width,height:844});
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    }
+  }finally{
+    try{
+      await db.enterpriseIdentityLink.deleteMany({where:{organizationId:org,id:{in:links.map(row=>row.id)}}});
+      await db.enterprisePersonIdentity.deleteMany({where:{organizationId:org,id:{in:people.map(row=>row.id)}}});
+    }finally{try{await db.$disconnect();}finally{await ctx.close().catch(()=>{});}}
+  }
+});

@@ -20,3 +20,6 @@ L1 audit initial partiel ; L2–L8 non certifiés. Première tranche L3/L4 et co
 
 ## Tranche 2 — liste serveur
 Lecture paginée par vue (20), recherche littérale bornée à 120 caractères sur nom entreprise/personne et finalité, compteurs exhaustifs du filtre, tri date + id, transaction RepeatableRead. Deep link rechargé dans le même userId même hors page. Projection personne et références fournisseur vérifient la paire organisation/identité. Ancienne API liste et ONG conservées ; aucun nouveau handler ni migration. Navigation URL et pagination, compteurs indiquent recherche active. Tests à ajouter et CI NOT_EXECUTED.
+
+## Recette tranche 2
+Tests synthétiques #1292 : 41 résultats sur trois pages, 20/20/1, ordre stable pour dates égales, caractères LIKE littéraux, faux positif et lien tiers exclus, deep link hors page, projection invitation sans condensat d'e-mail ou token, huit largeurs. Exécution via Quality gates sur PostgreSQL CI isolé. NOT_EXECUTED avant résultat réel.
