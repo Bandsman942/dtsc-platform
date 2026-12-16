@@ -98,16 +98,16 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     // Quiet hours use the account timezone and suppress only system alerts.
     const parts=new Intl.DateTimeFormat("en-GB",{timeZone:owner.timezone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
     const localMinute=Number(parts.find(p=>p.type==="hour").value)*60+Number(parts.find(p=>p.type==="minute").value);
-    const quietPath=base+"/api/account/notification-quiet-hours";
-    expect((await ctx.request.post(quietPath,{headers,data:{enabled:true,start:60,end:60}})).status()).toBe(400);
-    expect((await ctx.request.post(quietPath,{headers:{origin:"https://foreign.invalid"},data:{enabled:false}})).status()).toBe(403);
-    expect((await ctx.request.post(quietPath,{headers,data:{enabled:true,start:(localMinute+1380)%1440,end:(localMinute+60)%1440}})).status()).toBe(200);
+    const quietPath=base+"/api/account/notification-privacy";
+    expect((await ctx.request.patch(quietPath,{headers,data:{enabled:true,start:60,end:60}})).status()).toBe(400);
+    expect((await ctx.request.patch(quietPath,{headers:{origin:"https://foreign.invalid"},data:{enabled:false}})).status()).toBe(403);
+    expect((await ctx.request.patch(quietPath,{headers,data:{enabled:true,start:(localMinute+1380)%1440,end:(localMinute+60)%1440}})).status()).toBe(200);
     expect((await batch("unread",[olderUnread.id])).status()).toBe(200);
     const muted=await ctx.request.get(base+"/api/notifications/foreground");
     expect(muted.status()).toBe(200);
     expect((await muted.json()).notifications).toEqual([]);
     expect((await db.notification.findUniqueOrThrow({where:{id:olderUnread.id}})).readAt).toBeNull();
-    expect((await ctx.request.post(quietPath,{headers,data:{enabled:false}})).status()).toBe(200);
+    expect((await ctx.request.patch(quietPath,{headers,data:{enabled:false}})).status()).toBe(200);
     expect((await batch("read",[olderUnread.id])).status()).toBe(200);
     // Account invitations are independent of notification read status.
     await db.organizationMember.create({data:{organizationId:foreignOrg,userId:ownerId,status:"INVITED",role:"MEMBER"}});

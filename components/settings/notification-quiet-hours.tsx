@@ -20,7 +20,7 @@ export function NotificationQuietHoursSettings({initial,locale,timezone}:{initia
     if(lock.current||invalid)return;
     lock.current=true;setBusy(true);
     try{
-      const response=await fetch("/api/account/notification-quiet-hours",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(enabled?{enabled:true,start:a,end:b}:{enabled:false})});
+      const response=await fetch("/api/account/notification-privacy",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(enabled?{enabled:true,start:a,end:b}:{enabled:false})});
       if(!response.ok)throw Error("preference refused");
       toastSuccess(copy.quietSaved);
     }catch{toastError(copy.error);}
