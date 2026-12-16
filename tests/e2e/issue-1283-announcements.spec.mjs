@@ -51,7 +51,9 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     expect((await outside.request.get(route + "/comments")).status()).toBe(404);
     expect((await owner.request.post(route + "/read", { headers })).status()).toBe(404);
     expect((await owner.request.patch(route, { headers, data: { ...payload, expectedVersion: 999 } })).status()).toBe(409);
-    const edited = await owner.request.patch(route, { headers, data: { ...payload, contentHtml: "<p>Version modifiée QA</p>", expectedVersion: 1 } });
+    const finalMarker = "FIN-PUBLICATION-" + suffix;
+    const longContent = "<p>Version modifiée QA " + "Un article détaillé. ".repeat(80) + "</p><table><tbody><tr><td>Tableau complet QA</td></tr></tbody></table><p>" + finalMarker + "</p>";
+    const edited = await owner.request.patch(route, { headers, data: { ...payload, contentHtml: longContent, expectedVersion: 1 } });
     expect(edited.status()).toBe(200);
     const history = await owner.request.get(route + "/history");
     expect(history.status()).toBe(200);
@@ -77,6 +79,12 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     await page.goto(base + "/announcements?view=saved&q=" + encodeURIComponent(title));
     const card = page.locator('[data-announcement-id="' + id + '"]');
     await expect(card).toBeVisible();
+    const excerpt = card.locator("[data-announcement-excerpt]");
+    await expect(excerpt).toBeVisible();
+    await expect(excerpt).not.toContainText(finalMarker);
+    await expect(card.locator("table")).toHaveCount(0);
+    await expect(card.locator("[data-announcement-full-content]")).toHaveCount(0);
+    await expect(card.locator("[data-announcement-read-more]")).toHaveAttribute("href", "/announcements/" + id);
     await expect.poll(async () => (await card.boundingBox())?.y ?? 9999).toBeLessThan(600);
     for (const width of [320, 360, 375, 390, 414, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -84,7 +92,12 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: testInfo.outputPath("annonces-feed-mobile.png") });
-    await page.goto(base + "/announcements/" + id);
+    await card.locator("[data-announcement-read-more]").click();
+    await expect(page).toHaveURL(base + "/announcements/" + id);
+    const fullContent = page.locator("[data-announcement-full-content]");
+    await expect(fullContent).toContainText(finalMarker);
+    await expect(fullContent.locator("table")).toBeVisible();
+    await expect(page.locator("[data-announcement-read-more]")).toHaveCount(0);
     await expect.poll(() => db.announcementReader.count({ where: { announcementId: id, userId: actor.id } })).toBe(1);
     await page.reload();
     await expect.poll(() => db.announcementReader.count({ where: { announcementId: id, userId: actor.id } })).toBe(1);

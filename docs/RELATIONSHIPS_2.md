@@ -1,0 +1,19 @@
+# Relations entreprise 2.0 — #1292
+
+Baseline main 8667e74d6f471e93e0eeaeee21e6e5cbdc000012, v1.35.0 READY. Candidat v1.36.0. Autorisation propriétaire 16/12/2026. Refs #81 #1164 #785 #886 #920 #921.
+
+## Audit initial (inspection statique)
+- app/enterprise-links/page.tsx : route globale, requireUser, recherche invitation liée au compte. Le spread de preview transmettait digest e-mail et références internes inutilisées. Projection explicite désormais.
+- components/enterprise/identity-links/enterprise-identity-user-panel.tsx : 4 vues existantes, détail plein écran, snapshot de ligne susceptible d'être périmé après refresh ; détail désormais sélectionné par ID et résolu depuis les props courantes. Vue explicite après décision. FR/EN partiel, dates FR fixes, navigation et requêtes à consolider.
+- lib/enterprise/identity-links/service.ts : listUserIdentityLinks plafonné à 200, compteur UI limité à cette fenêtre, tri non stable pour dates égales. Pagination, recherche et totaux serveur à implémenter sans casser le contrat historique de l'API compte/ONG. Références par organisation et identité à auditer.
+- API account decision/cancel : session, origine, rate limit, révision et audit existants. Schémas/transition USER_CONSENT_REQUIRED à réconcilier avec services, ne pas ajouter d'action sans preuve. Aucune modification de ces mutations dans cette tranche.
+- Overview entreprise : service scoped, historique déjà paginé, CRM et adaptateurs à réconcilier. Aucun accès ERP implicite.
+
+## Réconciliation
+#785 : référentiel historique 22 devenu 23 types (contracts.ts), #916 QA 23 x 15; preuves distinctes des opérations économiques. #886 : adaptateurs existants POS/Omni/Gaming/loyalty/cashback/credit/delivery à auditer et tester par effet réel. #920 : sécurité et UX par route, tests cross-tenant. #921 : dernier lot, reste ouvert jusqu'à preuves des dépendances #917–#920. Aucune fermeture de parent ni promotion commerciale.
+
+## Maquette fonctionnelle
+Compte global : en-tête compact + action demander une relation, quatre indicateurs exhaustifs, barre recherche et filtres, rail À traiter / Actives / Demandes / Historique, liste plate paginée, détail plein écran sur mobile avec actions autorisées et preuves. Onglets résumé/avantages/historique réutilisent les sources canoniques. ONG existant préservé. Pas de nouvel annuaire.
+
+## Livraison
+L1 audit initial partiel ; L2–L8 non certifiés. Première tranche L3/L4 et complément Annonces : extrait 320 caractères environ, 4 lignes, lien détail autorisé, pas de rendu riche dans le fil publié. Tests historiques préservés, #1283 renforcé. Aucun schéma ni dépendance, rollback par PR. OWNER_E2E distinct requis avant fusion, CI NOT_EXECUTED. Aucun Preview, aucun déploiement manuel.

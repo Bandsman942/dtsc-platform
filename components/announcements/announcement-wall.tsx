@@ -18,7 +18,7 @@ import { useToastMessage } from "@/components/ui/use-toast-message";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 import { translate } from "@/lib/i18n";
 import { formatEnumLabel } from "@/lib/labels";
-import { enhanceRichContentHtml, richContentExcerpt } from "@/lib/rich-content";
+import { enhanceRichContentHtml, richContentSummary } from "@/lib/rich-content";
 
 type Announcement = {
   id: string;
@@ -767,7 +767,7 @@ export function AnnouncementWall({
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">{announcement.pinnedAt && <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-1 font-semibold text-amber-700 dark:text-amber-300"><Pin className="size-3" />{t("announcements.pinnedLabel")}</span>}{announcement.scope && <span className="rounded-md bg-cyan-500/10 px-2 py-1 font-medium text-cyan-700 dark:text-cyan-300">{t("announcements.audience." + announcement.scope)}</span>}</div>
                   <h2 className="mt-2 break-words text-xl font-bold leading-tight text-dtsc-ink sm:text-2xl">{announcement.title}</h2>
-                  <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} preview={showComposer && isPublished} readLabel={t("announcements.expandArticle")} collapseLabel={t("announcements.collapseArticle")} />
+                  <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} preview={showComposer && isPublished} detailHref={"/announcements/" + encodeURIComponent(announcement.id)} readLabel={locale === "en" ? "See more" : "Voir plus"} />
                 </div>
                 <ActionMenu
                   className="absolute right-4 top-4 sm:right-5 sm:top-5"
@@ -809,7 +809,7 @@ export function AnnouncementWall({
                   {dislikes}
                 </Button>
                 <Button type="button" variant="ghost" aria-pressed={saved} aria-label={t(saved ? "announcements.unsave" : "announcements.savePost")} disabled={pendingActions["bookmark:" + announcement.id]} onClick={() => void toggleBookmark(announcement)}><Bookmark className={`h-4 w-4 text-violet-500 ${saved ? "fill-current" : ""}`} /></Button>
-                {showComposer && <Button asChild variant="ghost"><Link href={"/announcements/" + encodeURIComponent(announcement.id)}>{t("announcements.readPost")}</Link></Button>}
+                {showComposer && !isPublished && <Button asChild variant="ghost"><Link href={"/announcements/" + encodeURIComponent(announcement.id)}>{t("announcements.readPost")}</Link></Button>}
                 <button
                   type="button"
                   onClick={() => toggleComments(announcement)}
@@ -1277,10 +1277,10 @@ function transferSearchScore(searchable: string, tokens: string[]) {
   }, 0);
 }
 
-function RichAnnouncementContent({ content, onHashtagClick, preview = false, readLabel, collapseLabel }: { content: string; onHashtagClick: (hashtag: string) => void; preview?: boolean; readLabel?: string; collapseLabel?: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const excerpt = useMemo(() => preview ? richContentExcerpt(content, 1000) : null, [preview, content]);
-  const rendered = useMemo(() => !excerpt || expanded ? enhanceRichContentHtml(content) : "", [content, excerpt, expanded]);
+function RichAnnouncementContent({ content, onHashtagClick, preview = false, readLabel, detailHref }: { content: string; onHashtagClick: (hashtag: string) => void; preview?: boolean; readLabel: string; detailHref: string }) {
+  // Feed previews never mount full rich HTML, even for media- or table-led posts.
+  const excerpt = useMemo(() => preview ? richContentSummary(content, 320).replace(/\s+/g, " ").trim() : "", [preview, content]);
+  const rendered = useMemo(() => preview ? "" : enhanceRichContentHtml(content), [preview, content]);
   function handleClick(event: React.MouseEvent<HTMLDivElement>) {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-dtsc-hashtag]");
     if (!target) return;
@@ -1293,8 +1293,12 @@ function RichAnnouncementContent({ content, onHashtagClick, preview = false, rea
       className="dtsc-publication-content dtsc-feed-content mt-3 whitespace-pre-wrap leading-7 text-dtsc-muted"
       onClick={handleClick}
     >
-      {excerpt && !expanded ? <p className="whitespace-pre-wrap break-words">{excerpt}</p> : <div dangerouslySetInnerHTML={{ __html: rendered }} />}
-      {excerpt && <Button type="button" variant="ghost" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="mt-2 text-dtsc-blue">{expanded ? collapseLabel : readLabel}</Button>}
+      {preview ? (
+        <div data-announcement-excerpt className="min-w-0">
+          {excerpt && <p className="line-clamp-4 break-words whitespace-normal text-sm leading-6">{excerpt}</p>}
+          <div className="flex justify-end"><Link data-announcement-read-more href={detailHref} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-dtsc-blue underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">{readLabel}</Link></div>
+        </div>
+      ) : <div data-announcement-full-content dangerouslySetInnerHTML={{ __html: rendered }} />}
     </div>
   );
 }

@@ -1,3 +1,8 @@
+## 2026-12-16 — v1.36.0 candidat — Relations entreprise 2.0 (#1292)
+
+- Première tranche : projection explicite des invitations privées, détail relation dérivé de la dernière réponse serveur et vue synchronisée après décision ; aucune nouvelle permission.
+- Annonces : extrait textuel de 320 caractères maximum environ, quatre lignes, lien Voir plus vers la publication complète ; le fil ne monte plus les médias/tableaux du corps des publications publiées. Recette #1283 renforcée. CI/OWNER_E2E non exécutés.
+
 ## 2026-12-16 — v1.35.0 candidat — Paramètres 2.0 (#1290)
 
 - Notifications mobile : lignes compactes, largeur texte préservée, un seul accès aux détails et actions secondaires, heure courte, sélection et effacement regroupés. Lien Paramètres actualisé. Recette géométrique et actions à certifier.

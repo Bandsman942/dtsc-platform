@@ -109,3 +109,7 @@ Intégration complète Tiptap multimédia/tableaux, formats longs différenciés
 ### Consolidation des routes — budget ROUTES-01
 
 Le build de production a réussi sur `a5fc889`, mais la vérification ROUTES-01 a mesuré 35 routes libérées au lieu des 40 minimales. Les six actions bookmark/read/history/moderation/reactions/status sont déplacées sans modification fonctionnelle vers `lib/announcements/actions/`, derrière un routeur dynamique à liste blanche. Les URL et méthodes historiques restent identiques ; les actions inconnues sont refusées et les méthodes non admises retournent 405. L'économie attendue est de cinq fichiers de route, sans modification du budget historique. La nouvelle tête doit être vérifiée par le contrôle de capacité et la recette navigateur. Le résultat Vercel effectif ne peut pas être déduit du seul inventaire source.
+
+## Complément #1292 — fil compact
+
+Le fil des publications publiées affiche un extrait texte borné (320 caractères environ, quatre lignes au plus) et « Voir plus » à droite vers `/announcements/[id]`. Les images, vidéos, tableaux et le corps intégral sont rendus uniquement dans le détail autorisé ; les originaux, l'édition, les interactions et les contrôles d'accès ne changent pas. Le test #1283 vérifie une publication longue avec tableau et marqueur final, le lien et le rendu intégral. CI non exécutée.

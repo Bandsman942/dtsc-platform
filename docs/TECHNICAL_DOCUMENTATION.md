@@ -1,3 +1,5 @@
+> **#1292 — Relations entreprise 2.0 candidat** : [cahier et audit](RELATIONSHIPS_2.md). Réduction de la projection d'invitation et sélection du détail par identifiant ; Annonces : résumé compact, lecture intégrale via route existante. Aucun nouveau modèle, migration ou droit. Qualification non exécutée.
+
 > **#1290 — Paramètres 2.0 candidat** : [cahier et qualification](SETTINGS_2.md). Le PATCH des préférences accepte une section explicite, valide les seuls champs autorisés, écrit uniquement les valeurs transmises. Pas de nouvelle route ni migration ; contrat historique et Dashboard inchangés. CI/OWNER_E2E non exécutés.
 
 > **#1286 — Profil 2.0 candidat** : [contrat et état de qualification](PROFILE_2_ADAPTIVE.md), candidat non certifié. PATCH profil et POST avatar : session, origine, quota, audit transactionnel, stockage avatar privé avec références immuables ; cache avatar no-store. Couverture privée et vue partagée explicite par champ ; migration additive, aucune exposition par défaut.

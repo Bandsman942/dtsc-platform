@@ -29,7 +29,15 @@ export default async function EnterpriseLinksPage({
         invitation={
           invitation
             ? {
-                ...invitation,
+                id: invitation.id,
+                requestedRelationType: invitation.requestedRelationType,
+                requestedRoleCode: invitation.requestedRoleCode,
+                status: invitation.status,
+                purpose: invitation.purpose,
+                consentTextVersion: invitation.consentTextVersion,
+                expired: invitation.expired,
+                organization: invitation.organization,
+                person: invitation.person,
                 expiresAt: invitation.expiresAt?.toISOString() || null,
               }
             : null
