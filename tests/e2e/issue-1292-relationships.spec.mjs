@@ -84,6 +84,13 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await page.goto(privateUrl);
     await expect(detail).toBeVisible();
     await expect(detail).toContainText("QA identity 43");
+    await expect(detail.locator("[data-relationship-consent]")).toBeVisible();
+    await expect(detail.locator("[data-relationship-consent]")).toContainText("2026-08-01.v1");
+    // An account-bound expired invitation must not offer consent actions.
+    await db.enterpriseIdentityLink.update({where:{id:invitation.id},data:{expiresAt:new Date(Date.now()-60000)}});
+    await page.goto(base+"/enterprise-links?view=action&link="+encodeURIComponent(invitation.id));
+    await expect(detail.locator("[data-relationship-expired]")).toBeVisible();
+    await expect(detail.locator("[data-relationship-consent]")).toHaveCount(0);
     await page.goto(listing);
     for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:844});

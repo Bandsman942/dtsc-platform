@@ -17,6 +17,7 @@ export default async function EnterpriseLinksPage({
     listUserIdentityLinksPage(user.id, { view: token ? "ACTION" : initialOrganizationCode ? "REQUESTS" : view, query: q, page, focusedId: link }),
     token ? getEnterpriseIdentityInvitationPreview({ token, userId: user.id }).catch(() => null) : Promise.resolve(null),
   ]);
+  const projectedAt = new Date();
   const project = (identityLink: (typeof listing.links)[number]) => ({
     id: identityLink.id,
     organizationId: identityLink.organizationId,
@@ -25,6 +26,8 @@ export default async function EnterpriseLinksPage({
     requestedRoleCode: identityLink.requestedRoleCode,
     status: identityLink.status,
     purpose: identityLink.purpose,
+    consentTextVersion: identityLink.consentTextVersion,
+    invitationExpired: identityLink.status === "INVITATION_PENDING" && Boolean(identityLink.expiresAt && identityLink.expiresAt <= projectedAt),
     revision: identityLink.revision,
     createdAt: identityLink.createdAt.toISOString(),
     expiresAt: identityLink.expiresAt?.toISOString() || null,
