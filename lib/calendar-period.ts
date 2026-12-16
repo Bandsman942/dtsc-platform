@@ -87,3 +87,47 @@ export function calendarEventCivilRange(event: { startDateTime: string; endDateT
   // An event ending at midnight belongs to the preceding day, not the next.
   return { start: calendarCivilKey(start, timezone), last: calendarCivilKey(new Date(Math.max(start.getTime(), end.getTime() - 1)), timezone) };
 }
+
+// Interpret a wall-clock input in the configured IANA zone, not the browser
+// or the server's default timezone. As with meeting recurrence, gaps and folds
+// are rejected rather than silently shifting the time.
+function calendarCivilFormatter(timezone: string) {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+}
+function calendarCivilStamp(instant: number, formatter: Intl.DateTimeFormat) {
+  const p = Object.fromEntries(formatter.formatToParts(new Date(instant)).map(part => [part.type, part.value]));
+  return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second), new Date(instant).getUTCMilliseconds());
+}
+export function calendarCivilDateTime(value: string | Date, timezone: string) {
+  try {
+    const date = typeof value === "string" ? new Date(value) : value;
+    if (!Number.isFinite(date.getTime())) return "";
+    return new Date(calendarCivilStamp(date.getTime(), calendarCivilFormatter(timezone))).toISOString().slice(0, 16);
+  } catch { return ""; }
+}
+export function resolveCalendarCivilInstant(value: string, timezone: string, existing?: string | null) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) || !isCalendarCivilDate(value.slice(0, 10))) return null;
+  const target = Date.parse(value + ":00.000Z");
+  if (!Number.isFinite(target) || new Date(target).toISOString().slice(0,16) !== value) return null;
+  try {
+    const formatter = calendarCivilFormatter(timezone);
+    // Retain the exact persisted instant (including seconds) when unchanged,
+    // even for an existing event inside a repeated DST hour.
+    if (existing && calendarCivilDateTime(existing, timezone) === value) return new Date(existing).toISOString();
+    const offsets = new Set<number>();
+    for (let delta = -172800000; delta <= 172800000; delta += 10800000) {
+      const sample = target + delta;
+      offsets.add(calendarCivilStamp(sample, formatter) - sample);
+    }
+    const matches = [...offsets].map(offset => target - offset).filter(instant => calendarCivilStamp(instant, formatter) === target);
+    return matches.length === 1 ? new Date(matches[0]).toISOString() : null;
+  } catch { return null; }
+}
+
+export function calendarEventHour(event: { startDateTime: string; endDateTime: string }, day: string, timezone: string) {
+  const range = calendarEventCivilRange(event, timezone);
+  if (!range || day < range.start || day > range.last) return null;
+  if (day !== range.start) return 0;
+  const civil = calendarCivilDateTime(event.startDateTime, timezone);
+  return civil ? Number(civil.slice(11, 13)) : null;
+}

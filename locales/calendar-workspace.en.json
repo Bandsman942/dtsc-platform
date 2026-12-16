@@ -213,5 +213,11 @@
   "periodPartial": "Partial results: the 300-event limit has been reached. Choose a shorter period to refine the view.",
   "periodLoaded": "loaded event(s)",
   "periodSearchLoaded": "Search within loaded events",
-  "periodMore": "more events"
+  "periodMore": "more events",
+  "periodInvalidTime": "Check the dates: the end must follow the start and the times must be valid and unambiguous in your timezone.",
+  "periodSaving": "Saving…",
+  "periodHourGrid": "Hourly grid",
+  "periodHourHint": "Events are grouped by start hour (or continuation at midnight). Empty cells do not establish availability.",
+  "periodTime": "Time",
+  "periodContinues": "Continues"
 }

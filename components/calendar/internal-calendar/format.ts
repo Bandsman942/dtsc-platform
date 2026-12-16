@@ -1,4 +1,5 @@
 import { userLocale, userTimeZone } from "@/lib/user-format";
+import { calendarCivilDateTime } from "@/lib/calendar-period";
 import { recurrenceLabel } from "./text";
 import type { CalendarWorkspaceText, DatePreset, ProfessionalAvailability } from "./types";
 
@@ -73,9 +74,6 @@ export function availabilityDateLabel(record: ProfessionalAvailability, locale: 
   return recurrenceLabel(record.recurrenceType, locale);
 }
 
-export function toDateTimeInput(value?: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
+export function toDateTimeInput(value?: string | null, timezone?: string | null) {
+  return value ? calendarCivilDateTime(value, userTimeZone({ timezone })) : "";
 }

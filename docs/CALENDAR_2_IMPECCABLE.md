@@ -13,3 +13,8 @@ Les événements, invitations, ressources, disponibilités, exceptions, réunion
 ## Restant avant clôture
 L1 audit complet; L2 polish et détail plein écran mobile; L3 grille horaire et limites/pagination; L4 récurrences/rappels et conversion civil/UTC; L5 sources ERP/déduplication; L6 disponibilité/conflits; L7 réunions; L8 confidentialité/agendas; L9 recherche serveur et mesure performance; L10 recette complète. Aucun pourcentage de certification acquis avant preuve. Règles #1164 et P0 conservées.
 Rollback : revert de la PR après validation, aucun changement de schéma ou de données. Production depuis main uniquement.
+
+## Tranche 2 — grille horaire et mutations civiles
+- Jour/semaine : grille de 24 heures, en-têtes de jour/heure persistants, scroll local, événements concurrents empilés dans l'heure de début, continuation multijour explicite, ajout prérempli à partir d'une case. La hauteur d'une case n'exprime pas la durée; les heures exactes sont libellées. Aucun statut libre/occupé inféré.
+- Formulaire événement : timezone utilisateur explicite, conversion civile → UTC ISO, rejet heures inexistantes/ambiguës (DST), maintien exact des instants historiques inchangés, validation début/fin, verrou de soumission et erreurs réseau. Aucun changement du contrat API ni des droits.
+- Tests purs ajoutés pour Kinshasa, DST de New York, instants historiques, dates invalides et continuation; CI et audit rendu encore requis. Grille proportionnelle/drag-and-drop, récurrences, rappels, synchronisation ERP et parcours mobile complet non certifiés.

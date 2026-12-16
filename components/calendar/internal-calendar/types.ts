@@ -76,7 +76,7 @@ export type CalendarContext = {
 };
 
 export type CalendarWorkspaceText = Record<CalendarWorkspaceKey, string>;
-export type EventTemplate = { eventType?: string; participantIds?: string[]; title?: string };
+export type EventTemplate = { eventType?: string; participantIds?: string[]; title?: string; startCivil?: string; endCivil?: string };
 export type DatePreset = "today" | "week" | "month" | "year" | "custom";
 export type AvailabilityView = "list" | "collaborators" | "statuses";
 export type CalendarView = "mine" | "team" | "invitations" | "availability";

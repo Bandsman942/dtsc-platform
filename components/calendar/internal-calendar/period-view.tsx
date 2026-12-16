@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { userLocale, userTimeZone } from "@/lib/user-format";
 import { addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, calendarWeekday, isCalendarCivilDate, moveCalendarPeriod, type CalendarPeriodMode } from "@/lib/calendar-period";
 import { formatCalendarTime } from "./format";
+import { CalendarTimeGrid } from "./time-grid";
 import { calendarWorkspaceText, eventStatusLabel, eventTypeLabel } from "./text";
 import { collaboratorName } from "./helpers";
 import type { ProfessionalCalendarCollaborator, ProfessionalCalendarEvent } from "./types";
@@ -15,11 +16,12 @@ import type { ProfessionalCalendarCollaborator, ProfessionalCalendarEvent } from
 type PeriodResult = { key: string; events: ProfessionalCalendarEvent[]; hasMore: boolean; error: boolean };
 const modes = ["day", "week", "month", "year", "agenda"] as const;
 
-export function CalendarPeriodView({ scope, revision, query, selectedId, locale, timezone, initialDate, collaborators, onSelect }: {
+export function CalendarPeriodView({ scope, revision, query, selectedId, locale, timezone, initialDate, collaborators, onSelect, onCreate }: {
   scope: "mine" | "team"; revision: number; query: string; selectedId: string;
   locale?: string | null; timezone?: string | null; initialDate?: string;
   collaborators: ProfessionalCalendarCollaborator[];
   onSelect: (event: ProfessionalCalendarEvent) => void;
+  onCreate: (day: string, hour: number) => void;
 }) {
   const text = calendarWorkspaceText(locale);
   const zone = userTimeZone({ timezone });
@@ -68,7 +70,7 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
   const title = mode === "year" ? anchor.slice(0, 4) : mode === "month" ? dateLabel(anchor, { month: "long", year: "numeric" }) :
     dateLabel(period.start, { day: "numeric", month: "short", year: "numeric" }) +
     (mode === "day" ? "" : " – " + dateLabel(addCalendarDays(period.end, -1), { day: "numeric", month: "short", year: "numeric" }));
-  const grid = mode === "week" || mode === "month";
+  const grid = mode === "month";
   function showDay(day: string) { setAnchor(day); setMode("day"); }
   function showMonth(day: string) { setAnchor(day); setMode("month"); }
   return (
@@ -95,7 +97,9 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
       ) : <>
         {active.hasMore ? <p role="status" className="border-b border-dtsc-border bg-amber-500/10 px-3 py-2 text-xs text-dtsc-ink">{text.periodPartial}</p> : null}
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-dtsc-muted"><span>{filtered.length} {text.periodLoaded}</span>{query.trim() ? <span>{text.periodSearchLoaded}</span> : null}</div>
-        {mode === "year" ? (
+        {mode === "day" || mode === "week" ? (
+          <CalendarTimeGrid days={calendarDays(period)} byDay={byDay} locale={locale} timezone={zone} today={today} selectedId={selectedId} onSelect={onSelect} onCreate={onCreate} onDay={showDay} />
+        ) : mode === "year" ? (
           <div className="grid grid-cols-2 gap-px bg-dtsc-border sm:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 12 }, (_, month) => {
               const key = anchor.slice(0, 4) + "-" + String(month + 1).padStart(2, "0") + "-01";

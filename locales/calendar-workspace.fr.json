@@ -213,5 +213,11 @@
   "periodPartial": "Affichage partiel : la limite de 300 événements est atteinte. Choisissez une période plus courte pour affiner.",
   "periodLoaded": "événement(s) chargé(s)",
   "periodSearchLoaded": "Recherche dans les événements chargés",
-  "periodMore": "autres événements"
+  "periodMore": "autres événements",
+  "periodInvalidTime": "Vérifiez les dates : la fin doit suivre le début et les heures doivent être valides et non ambiguës dans votre fuseau.",
+  "periodSaving": "Enregistrement…",
+  "periodHourGrid": "Grille horaire",
+  "periodHourHint": "Les événements sont classés par heure de début (ou continuation à minuit). Les cases vides ne prouvent pas une disponibilité.",
+  "periodTime": "Heure",
+  "periodContinues": "Suite"
 }

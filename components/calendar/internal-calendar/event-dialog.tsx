@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { resolveCalendarCivilInstant } from "@/lib/calendar-period";
+import { userTimeZone } from "@/lib/user-format";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
@@ -22,16 +24,20 @@ import {
 } from "./text";
 import type { CalendarContext, EventTemplate, ProfessionalCalendarCollaborator, ProfessionalCalendarEvent } from "./types";
 
-export function EventFormDialog({ event, template, collaborators, context, locale, onClose, onSaved }: {
+export function EventFormDialog({ event, template, collaborators, context, locale, timezone, onClose, onSaved }: {
   event?: ProfessionalCalendarEvent;
   template?: EventTemplate;
   collaborators: ProfessionalCalendarCollaborator[];
   context: CalendarContext;
   locale?: string | null;
+  timezone?: string | null;
   onClose: () => void;
   onSaved: (event: ProfessionalCalendarEvent) => void;
 }) {
   const text = calendarWorkspaceText(locale);
+  const zone = userTimeZone({ timezone });
+  const submitting = useRef(false);
+  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [conflicts, setConflicts] = useState<Array<{ message: string; severity: string }>>([]);
   const [allowConflicts, setAllowConflicts] = useState(false);
@@ -40,14 +46,21 @@ export function EventFormDialog({ event, template, collaborators, context, local
 
   async function submit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
+    if (submitting.current) return;
     const form = new FormData(formEvent.currentTarget);
+    const startDateTime = resolveCalendarCivilInstant(String(form.get("startDateTime") || ""), zone, event?.startDateTime);
+    const endDateTime = resolveCalendarCivilInstant(String(form.get("endDateTime") || ""), zone, event?.endDateTime);
+    if (!startDateTime || !endDateTime || Date.parse(endDateTime) <= Date.parse(startDateTime)) {
+      setMessage(text.periodInvalidTime);
+      return;
+    }
     const participantIds = form.getAll("participantIds").map(String).filter((id) => id !== context.employeeId);
     const payload = {
       title: String(form.get("title") || ""),
       description: String(form.get("description") || ""),
       eventType: String(form.get("eventType") || "Tâche"),
-      startDateTime: String(form.get("startDateTime") || ""),
-      endDateTime: String(form.get("endDateTime") || ""),
+      startDateTime,
+      endDateTime,
       priority: String(form.get("priority") || "Normale"),
       status: event?.status || "Planifié",
       locationMode: String(form.get("locationMode") || "Non défini"),
@@ -58,6 +71,9 @@ export function EventFormDialog({ event, template, collaborators, context, local
       allowConflicts,
     };
     const endpoint = event ? `/api/calendar/events/${event.id}` : "/api/calendar";
+    submitting.current = true;
+    setSaving(true);
+    try {
     const response = await fetch(endpoint, { method: event ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const body = (await response.json().catch(() => null)) as { event?: ProfessionalCalendarEvent; message?: string; conflicts?: Array<{ message: string; severity: string }> } | null;
     if (response.status === 409 && body?.conflicts) {
@@ -70,10 +86,16 @@ export function EventFormDialog({ event, template, collaborators, context, local
       return;
     }
     onSaved(body.event);
+    } catch {
+      setMessage(text.saveFailed);
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
   }
 
   return (
-    <Dialog open title={event ? text.editEvent : text.newEvent} description={text.eventDialogDescription} onClose={onClose} className="h-[94dvh] max-w-4xl">
+    <Dialog open title={event ? text.editEvent : text.newEvent} description={text.eventDialogDescription} onClose={() => { if (!submitting.current) onClose(); }} className="h-[94dvh] max-w-4xl">
       <form onSubmit={submit} className="grid min-h-0 min-w-0 gap-4 overflow-y-auto pr-1">
         <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-4 text-sm leading-6 text-cyan-900 dark:text-cyan-100">
           <strong>{text.ownerImmutablePrefix}</strong> {collaboratorName(collaborators, context.employeeId, text.collaborator)}. {text.ownerImmutableSuffix}
@@ -85,8 +107,8 @@ export function EventFormDialog({ event, template, collaborators, context, local
               {persistedEventTypes.map((value) => <option key={value} value={value}>{eventTypeLabel(value, locale)}</option>)}
             </select>
           </FormField>
-          <FormField label={text.start} hint={text.dateTimeHint}><Input name="startDateTime" type="datetime-local" required defaultValue={toDateTimeInput(event?.startDateTime)} className="h-12 rounded-xl bg-dtsc-page" /></FormField>
-          <FormField label={text.end} hint={text.dateTimeHint}><Input name="endDateTime" type="datetime-local" required defaultValue={toDateTimeInput(event?.endDateTime)} className="h-12 rounded-xl bg-dtsc-page" /></FormField>
+          <FormField label={text.start} hint={text.dateTimeHint + " · " + zone}><Input name="startDateTime" type="datetime-local" required defaultValue={event ? toDateTimeInput(event.startDateTime, zone) : template?.startCivil || ""} className="h-12 rounded-xl bg-dtsc-page" /></FormField>
+          <FormField label={text.end} hint={text.dateTimeHint + " · " + zone}><Input name="endDateTime" type="datetime-local" required defaultValue={event ? toDateTimeInput(event.endDateTime, zone) : template?.endCivil || ""} className="h-12 rounded-xl bg-dtsc-page" /></FormField>
           <FormField label={text.priority} hint={text.priorityHint}>
             <select name="priority" defaultValue={event?.priority || "Normale"} className="h-12 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink">
               {persistedPriorities.map((value) => <option key={value} value={value}>{priorityLabel(value, locale)}</option>)}
@@ -124,7 +146,7 @@ export function EventFormDialog({ event, template, collaborators, context, local
             <label className="mt-3 flex items-start gap-2 text-sm font-bold text-amber-900 dark:text-amber-100"><input type="checkbox" checked={allowConflicts} onChange={(inputEvent) => setAllowConflicts(inputEvent.target.checked)} className="mt-1 h-4 w-4 accent-amber-600" />{text.allowWarnings}</label>
           </section>
         ) : null}
-        <div className="flex flex-col justify-end gap-2 sm:flex-row"><Button type="button" variant="outline" onClick={onClose} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{text.cancel}</Button><Button type="submit" className="rounded-xl bg-dtsc-blue text-white">{text.saveAndNotify}</Button></div>
+        <div className="flex flex-col justify-end gap-2 sm:flex-row"><Button type="button" variant="outline" onClick={onClose} disabled={saving} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{text.cancel}</Button><Button type="submit" disabled={saving} aria-busy={saving} className="rounded-xl bg-dtsc-blue text-white">{saving ? text.periodSaving : text.saveAndNotify}</Button></div>
       </form>
     </Dialog>
   );
