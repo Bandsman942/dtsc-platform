@@ -767,7 +767,7 @@ export function AnnouncementWall({
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">{announcement.pinnedAt && <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-1 font-semibold text-amber-700 dark:text-amber-300"><Pin className="size-3" />{t("announcements.pinnedLabel")}</span>}{announcement.scope && <span className="rounded-md bg-cyan-500/10 px-2 py-1 font-medium text-cyan-700 dark:text-cyan-300">{t("announcements.audience." + announcement.scope)}</span>}</div>
                   <h2 className="mt-2 break-words text-xl font-bold leading-tight text-dtsc-ink sm:text-2xl">{announcement.title}</h2>
-                  <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} preview={showComposer && isPublished} detailHref={"/announcements/" + encodeURIComponent(announcement.id)} readLabel={locale === "en" ? "See more" : "Voir plus"} />
+                  <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} preview={showComposer && isPublished ? { detailHref: "/announcements/" + encodeURIComponent(announcement.id), readLabel: locale === "en" ? "See more" : "Voir plus" } : undefined} />
                 </div>
                 <ActionMenu
                   className="absolute right-4 top-4 sm:right-5 sm:top-5"
@@ -1277,7 +1277,7 @@ function transferSearchScore(searchable: string, tokens: string[]) {
   }, 0);
 }
 
-function RichAnnouncementContent({ content, onHashtagClick, preview = false, readLabel, detailHref }: { content: string; onHashtagClick: (hashtag: string) => void; preview?: boolean; readLabel: string; detailHref: string }) {
+function RichAnnouncementContent({ content, onHashtagClick, preview }: { content: string; onHashtagClick: (hashtag: string) => void; preview?: { readLabel: string; detailHref: string } }) {
   // Feed previews never mount full rich HTML, even for media- or table-led posts.
   const excerpt = useMemo(() => preview ? richContentSummary(content, 320).replace(/\s+/g, " ").trim() : "", [preview, content]);
   const rendered = useMemo(() => preview ? "" : enhanceRichContentHtml(content), [preview, content]);
@@ -1296,7 +1296,7 @@ function RichAnnouncementContent({ content, onHashtagClick, preview = false, rea
       {preview ? (
         <div data-announcement-excerpt className="min-w-0">
           {excerpt && <p className="line-clamp-4 break-words whitespace-normal text-sm leading-6">{excerpt}</p>}
-          <div className="flex justify-end"><Link data-announcement-read-more href={detailHref} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-dtsc-blue underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">{readLabel}</Link></div>
+          <div className="flex justify-end"><Link data-announcement-read-more href={preview.detailHref} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-dtsc-blue underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">{preview.readLabel}</Link></div>
         </div>
       ) : <div data-announcement-full-content dangerouslySetInnerHTML={{ __html: rendered }} />}
     </div>
