@@ -1,11 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 const base=process.env.E2E_BASE_URL||"http://127.0.0.1:3000";
 const org=process.env.E2E_ORGANIZATION_ID;
 const headers={origin:base,referer:base+"/notifications"};
-test("Notifications 2.0: server pagination, scope, read idempotency and mobile feed",async({browser})=>{
-  test.setTimeout(180000);
+test("Notifications 2.0: server pagination, scope, read idempotency and mobile feed",async({browser},testInfo)=>{
+  test.setTimeout(240000);
   const url=new URL(process.env.DATABASE_URL||"postgresql://invalid.invalid/invalid");
   if(process.env.CI!=="true"||!["localhost","127.0.0.1"].includes(url.hostname)||url.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org")throw Error("Disposable CI fixture required");
   const db=new PrismaClient();const ctx=await browser.newContext({viewport:{width:390,height:844}});
@@ -70,6 +74,28 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
       await page.setViewportSize({width,height:900});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
     }
+    // Test the actual feed with both themes, keyboard focus and a real
+    // browser zoom level, not a CSS transform or emulated device scale.
+    await page.setViewportSize({width:390,height:844});
+    for(const scheme of ["light","dark"]){
+      await page.evaluate(value=>localStorage.setItem("theme",value),scheme);
+      await page.reload();
+      await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+scheme+"\\b"));
+      await expect(page.locator("[data-notification-feed]")).toBeVisible();
+      await auditNotifications(page,"Feed "+scheme);
+      await page.screenshot({path:testInfo.outputPath("notifications-"+scheme+"-390.png")});
+    }
+    const firstRow=page.locator("[data-notification-id]").first();
+    const detail=firstRow.getByRole("button",{name:"Voir les détails de la notification",exact:true});
+    await detail.focus();
+    await expect(detail).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await auditNotifications(page,"Notification detail",true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(detail).toBeFocused();
+    await verifyNotificationZoom(ctx,location,testInfo);
     // Explicit batch state: a mixed unauthorized batch must change nothing.
     const batch=(action,ids)=>ctx.request.patch(base+"/api/notifications",{headers,data:{action,ids}});
     const forbidden=await batch("archive",[olderUnread.id,hidden.id]);
@@ -92,7 +118,20 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await expect(page.locator("[data-notification-id]")).toHaveCount(0);
     await page.goto(location+"&filter=favorites");
     await expect(page.locator("[data-notification-id]")).toHaveCount(1);
-    expect((await batch("unfavorite",[olderUnread.id])).status()).toBe(200);
+    // A favorite mutation changes no unread count. Verify the second tab
+    // converges on the authenticated server result after its actual resume.
+    const second=await ctx.newPage();
+    try{
+      await second.goto(location+"&filter=favorites");
+      await expect(second.locator("[data-notification-id]")).toHaveCount(1);
+      await page.bringToFront();
+      await page.locator("[data-notification-id='"+olderUnread.id+"']").getByRole("button",{name:"Retirer des favoris",exact:true}).click();
+      await expect(page.locator("[data-notification-id]")).toHaveCount(0);
+      await second.bringToFront();
+      await expect.poll(()=>second.evaluate(()=>document.visibilityState)).toBe("visible");
+      await expect(second.locator("[data-notification-id]")).toHaveCount(0,{timeout:20000});
+      expect((await db.notification.findUniqueOrThrow({where:{id:olderUnread.id}})).favoriteAt).toBeNull();
+    }finally{await second.close();}
     expect((await batch("read",[olderUnread.id])).status()).toBe(200);
     expect((await batch("archive",Array(31).fill(olderUnread.id))).status()).toBe(400);
     // Quiet hours use the account timezone and suppress only system alerts.
@@ -113,6 +152,8 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await db.organizationMember.create({data:{organizationId:foreignOrg,userId:ownerId,status:"INVITED",role:"MEMBER"}});
     await page.getByRole("link",{name:"À traiter",exact:true}).click();
     await expect(page.locator("[data-notification-action-inbox]")).toBeVisible();
+    await auditNotifications(page,"Action inbox");
+    await page.screenshot({path:testInfo.outputPath("notification-action-inbox.png")});
     const invitation=page.locator('[data-action-kind="invitation"]').filter({hasText:token});
     await expect(invitation).toBeVisible();
     await invitation.getByRole("link",{name:"Examiner",exact:true}).click();
@@ -191,3 +232,31 @@ test("Notifications 2.0: DTSC internal assigned records and exact authorized dee
     await db.$disconnect();
   }
 });
+
+async function auditNotifications(page,label,dialog=false){
+  const builder=new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]);
+  if(dialog)builder.include('[role="dialog"]');
+  const result=await builder.analyze();
+  expect(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,failureSummary:n.failureSummary}))})),label).toEqual([]);
+}
+
+async function verifyNotificationZoom(owner,location,testInfo){
+  const work=await mkdtemp(join(tmpdir(),"dtsc-notifications-zoom-"));
+  let context;
+  try{
+    const extension=join(work,"extension");await mkdir(extension);
+    await writeFile(join(extension,"manifest.json"),JSON.stringify({manifest_version:3,name:"Disposable notification zoom test",version:"1.0.0",permissions:["tabs"],background:{service_worker:"worker.js"}}));
+    await writeFile(join(extension,"worker.js"),"chrome.runtime.onInstalled.addListener(() => {});");
+    context=await chromium.launchPersistentContext(join(work,"browser"),{channel:"chromium",headless:true,viewport:null,args:["--window-size=1440,1000","--disable-extensions-except="+extension,"--load-extension="+extension]});
+    await context.addCookies(await owner.cookies(base));
+    const page=context.pages()[0]||await context.newPage();await page.goto(location);
+    await expect(page.locator("[data-notification-feed]")).toBeVisible();
+    const worker=context.serviceWorkers()[0]||await context.waitForEvent("serviceworker",{timeout:15000});
+    const width=await page.evaluate(()=>innerWidth);
+    const actual=await worker.evaluate(async url=>{const tabs=await chrome.tabs.query({url:url+"*"});const tab=tabs.find(t=>t.active)||tabs[0];if(tab?.id===undefined)throw Error("Missing test tab");await chrome.tabs.setZoomSettings(tab.id,{mode:"automatic",scope:"per-tab"});await chrome.tabs.setZoom(tab.id,2);return chrome.tabs.getZoom(tab.id);},base+"/notifications");
+    expect(actual).toBe(2);
+    await expect.poll(()=>page.evaluate(()=>innerWidth)).toBeLessThanOrEqual(Math.ceil(width*0.55));
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    await page.screenshot({path:testInfo.outputPath("notifications-native-zoom-200.png")});
+  }finally{await context?.close();await rm(work,{recursive:true,force:true});}
+}

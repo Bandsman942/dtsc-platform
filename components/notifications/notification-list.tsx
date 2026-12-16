@@ -36,7 +36,10 @@ function iconFor(type:string) {
 export function NotificationList({notifications,locale,timezone,hasFilter,canClear,archiveView}:{notifications:NotificationItem[];locale:string;timezone:string;hasFilter:boolean;canClear:boolean;archiveView:boolean}) {
   const router=useRouter();
   const copy=getExperienceCopy(locale).notificationCenter;
-  const [selected,setSelected]=useState<NotificationItem|null>(null);
+  const [selectedId,setSelectedId]=useState<string|null>(null);
+  // Never retain a notification body after the authorized server projection
+  // has removed that item (archive, deletion, context revocation, or refresh).
+  const selected=notifications.find(item=>item.id===selectedId)??null;
   const [clearOpen,setClearOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const [checked,setChecked]=useState<string[]>([]);
@@ -65,22 +68,22 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
   }
   async function batch(action:BatchAction,ids:string[]) {
     if(!ids.length)return;
-    await mutate("/api/notifications","PATCH",()=>{setChecked([]);setSelected(null);toastSuccess(copy.updated);router.refresh();},{ids,action});
+    await mutate("/api/notifications","PATCH",()=>{setChecked([]);setSelectedId(null);toastSuccess(copy.updated);router.refresh();},{ids,action});
   }
   async function markRead(id:string) {
     await mutate("/api/notifications/"+encodeURIComponent(id)+"/read","PATCH",()=>router.refresh());
   }
   async function activateNotification(notification:NotificationItem) {
     if(lock.current)return;
-    if(notification.readAt){setSelected(null);router.push(targetFor(notification));return;}
-    await mutate("/api/notifications/"+encodeURIComponent(notification.id)+"/read","PATCH",()=>{setSelected(null);router.push(targetFor(notification));router.refresh();});
+    if(notification.readAt){setSelectedId(null);router.push(targetFor(notification));return;}
+    await mutate("/api/notifications/"+encodeURIComponent(notification.id)+"/read","PATCH",()=>{setSelectedId(null);router.push(targetFor(notification));router.refresh();});
   }
   async function deleteNotification() {
     if(!selected)return;
-    await mutate("/api/notifications/"+encodeURIComponent(selected.id),"DELETE",()=>{setSelected(null);toastSuccess(copy.removeOk);router.refresh();});
+    await mutate("/api/notifications/"+encodeURIComponent(selected.id),"DELETE",()=>{setSelectedId(null);toastSuccess(copy.removeOk);router.refresh();});
   }
   async function clearNotifications() {
-    await mutate("/api/notifications","DELETE",()=>{setClearOpen(false);setSelected(null);toastSuccess(copy.clearOk);router.refresh();});
+    await mutate("/api/notifications","DELETE",()=>{setClearOpen(false);setSelectedId(null);toastSuccess(copy.clearOk);router.refresh();});
   }
   return <div className="w-full min-w-0 max-w-full space-y-2" aria-busy={busy}>
     {canClear?<div data-responsive-actions className="flex flex-wrap justify-end"><Button type="button" variant="ghost" disabled={busy} onClick={()=>setClearOpen(true)}><Trash2 className="h-4 w-4" aria-hidden="true"/>{copy.clear}</Button></div>:null}
@@ -101,8 +104,8 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
         return <Fragment key={notification.id}>
           {index===0||notification.localDay!==notifications[index-1]?.localDay?<h3 className="bg-dtsc-page px-2 py-3 text-sm font-semibold text-dtsc-muted"><time dateTime={notification.localDay}>{new Intl.DateTimeFormat(getIntlLocale(locale),{dateStyle:"long",timeZone:"UTC"}).format(new Date(notification.localDay+"T00:00:00Z"))}</time></h3>:null}
           <article data-notification-id={notification.id} data-unread={unread} className="flex min-w-0 flex-wrap items-start gap-2 py-3 sm:flex-nowrap">
-          <label className="flex h-11 w-6 shrink-0 items-center justify-center"><input type="checkbox" aria-label={copy.selectItem+" : "+notification.title} className="h-5 w-5 accent-cyan-600" disabled={busy} checked={selectedIds.includes(notification.id)} onChange={()=>toggle(notification.id)}/></label>
-          <button type="button" disabled={busy} onClick={()=>void activateNotification(notification)} className="group flex min-w-0 flex-1 items-start gap-3 rounded-lg p-2 text-start hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-60">
+          <label className="flex h-11 w-11 shrink-0 items-center justify-center"><input type="checkbox" aria-label={copy.selectItem+" : "+notification.title} className="h-5 w-5 accent-cyan-600" disabled={busy} checked={selectedIds.includes(notification.id)} onChange={()=>toggle(notification.id)}/></label>
+          <button type="button" disabled={busy} onClick={()=>void activateNotification(notification)} className="group flex min-w-0 flex-1 basis-40 items-start gap-3 rounded-lg p-2 text-start hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-60">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dtsc-soft text-dtsc-blue"><Icon className="h-5 w-5" aria-hidden="true"/></span>
             <span className="min-w-0 flex-1">
               <span className="flex min-w-0 flex-wrap items-baseline gap-2"><strong className={(unread?"font-bold":"font-medium")+" min-w-0 break-words [overflow-wrap:anywhere] text-dtsc-ink"}>{notification.title}</strong>{unread?<span className="text-xs font-semibold text-dtsc-blue">{copy.new}</span>:null}</span>
@@ -111,17 +114,17 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
               <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-dtsc-blue">{copy.open}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true"/></span>
             </span>
           </button>
-          <div data-responsive-actions className="ml-auto flex shrink-0 flex-wrap gap-1">
+          <div data-responsive-actions className="ml-auto flex max-w-full shrink-0 flex-wrap gap-1">
             <Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-pressed={Boolean(notification.favoriteAt)} aria-label={notification.favoriteAt?copy.unfavorite:copy.favorite} title={notification.favoriteAt?copy.unfavorite:copy.favorite} onClick={()=>void batch(notification.favoriteAt?"unfavorite":"favorite",[notification.id])}><Star className={"h-5 w-5 "+(notification.favoriteAt?"fill-current text-dtsc-blue":"")} aria-hidden="true"/></Button>
             <Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-label={notification.archivedAt?copy.restore:copy.archive} title={notification.archivedAt?copy.restore:copy.archive} onClick={()=>void batch(notification.archivedAt?"restore":"archive",[notification.id])}>{notification.archivedAt?<ArchiveRestore className="h-5 w-5" aria-hidden="true"/>:<Archive className="h-5 w-5" aria-hidden="true"/>}</Button>
             {unread?<Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-label={copy.markRead} title={copy.markRead} onClick={()=>void markRead(notification.id)}><CheckCircle2 className="h-5 w-5" aria-hidden="true"/></Button>:null}
-            <Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-label={copy.details} title={copy.details} onClick={()=>setSelected(notification)}><Info className="h-5 w-5" aria-hidden="true"/></Button>
+            <Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-label={copy.details} title={copy.details} onClick={()=>setSelectedId(notification.id)}><Info className="h-5 w-5" aria-hidden="true"/></Button>
           </div>
         </article></Fragment>;
       })}
     </div>
     {!notifications.length?<p className="py-10 text-center text-sm text-dtsc-muted">{hasFilter?copy.noResults:copy.empty}</p>:null}
-    <Dialog mobileFullscreen open={Boolean(selected)} title={selected?.title||copy.notification} description={selected?formatType(selected.type)+" · "+formatDate(selected.createdAt):undefined} onClose={()=>{if(!lock.current)setSelected(null);}}
+    <Dialog mobileFullscreen open={Boolean(selected)} title={selected?.title||copy.notification} description={selected?formatType(selected.type)+" · "+formatDate(selected.createdAt):undefined} onClose={()=>{if(!lock.current)setSelectedId(null);}}
       footer={selected?<><Button type="button" variant="destructive" disabled={busy} onClick={()=>void deleteNotification()}>{copy.remove}</Button><Button type="button" disabled={busy} onClick={()=>void activateNotification(selected)}>{copy.open}</Button></>:null}>
       {selected?<p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-7 text-dtsc-muted">{formatText(selected.body)}</p>:null}
     </Dialog>

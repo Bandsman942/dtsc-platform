@@ -80,6 +80,26 @@ export function AppResumeSync({ pushEnabled, initialUnreadCount }: { pushEnabled
   }, [pushEnabled, router]);
 
   useEffect(() => {
+    // Schedule only in response to an actual invalidation. A signal arriving
+    // during a request or throttle window must get one trailing revalidation.
+    // No recurring timer, and no automatic retries after failed requests.
+    let pendingTimer: ReturnType<typeof setTimeout> | undefined;
+    let disposed = false;
+    const scheduleInvalidation = () => {
+      if(disposed || pendingTimer!==undefined || expiredRef.current || document.visibilityState!=="visible")return;
+      const delay=Math.max(0,PUSH_MIN_INTERVAL_MS-(Date.now()-lastSyncRef.current))+20;
+      pendingTimer=setTimeout(async()=>{
+        pendingTimer=undefined;
+        if(disposed||expiredRef.current||document.visibilityState!=="visible")return;
+        const existing=syncPromiseRef.current;
+        if(existing) {
+          await existing;
+          if(!disposed&&dirtyRef.current!==acknowledgedRef.current)scheduleInvalidation();
+          return;
+        }
+        if(dirtyRef.current!==acknowledgedRef.current)await sync("mutation");
+      },delay);
+    };
     const onVisible = () => {
       if (document.visibilityState === "visible") void sync("resume");
     };
@@ -87,10 +107,10 @@ export function AppResumeSync({ pushEnabled, initialUnreadCount }: { pushEnabled
     const onPageShow = () => void sync("resume");
     const onOnline = () => void sync("resume");
     const onServiceWorkerMessage = (event: MessageEvent) => {
-      if (event.data?.type === "DTSC_PUSH_RECEIVED") {dirtyRef.current+=1;void sync("push");}
+      if (event.data?.type === "DTSC_PUSH_RECEIVED") {dirtyRef.current+=1;void sync("push");scheduleInvalidation();}
     };
     const onStorage = (event: StorageEvent) => {
-      if(event.key===NOTIFICATION_INVALIDATION_KEY&&event.newValue){dirtyRef.current+=1;void sync("mutation");}
+      if(event.key===NOTIFICATION_INVALIDATION_KEY&&event.newValue){dirtyRef.current+=1;scheduleInvalidation();}
     };
 
     document.addEventListener("visibilitychange", onVisible);
@@ -101,6 +121,8 @@ export function AppResumeSync({ pushEnabled, initialUnreadCount }: { pushEnabled
     navigator.serviceWorker?.addEventListener("message", onServiceWorkerMessage);
 
     return () => {
+      disposed=true;
+      if(pendingTimer!==undefined)clearTimeout(pendingTimer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("pageshow", onPageShow);
