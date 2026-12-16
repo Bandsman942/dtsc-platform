@@ -337,9 +337,10 @@ test.describe("ERP professionnel et identité relationnelle", () => {
 
     const admin = await browser.newPage();
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-identity-admin");
-    await admin.goto(`/enterprise-identity-admin?link=${encodeURIComponent(request.linkId)}&section=relations`);
+    await admin.goto(`/enterprise-identity-admin?link=${encodeURIComponent(request.linkId)}&q=${encodeURIComponent("QA-NON-MATCH-" + request.linkId)}&status=REFUSED`);
     const approvalDetail = relationshipDetail(admin);
     await expect(approvalDetail).toBeVisible();
+    await expect(admin.locator("[data-admin-relationship-pagination]")).toContainText(/0 résultats|0 results/);
     await expect(approvalDetail.getByText("Approbation de l’entreprise requise", { exact: true }).first()).toBeVisible();
     await expect(approvalDetail.getByText(customerRequestPurpose, { exact: false }).first()).toBeVisible();
     const targetSelect = approvalDetail.getByLabel(/fiche métier à associer à la demande/i);

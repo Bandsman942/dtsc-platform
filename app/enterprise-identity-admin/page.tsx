@@ -3,7 +3,7 @@ import { EnterpriseIdentityAdminPanel } from "@/components/enterprise/identity-l
 import { AppShell } from "@/components/layout/app-shell";
 import { getSession, requireUser } from "@/lib/auth";
 import { getDashboardUrl } from "@/lib/domains";
-import { listOrganizationIdentityLinks } from "@/lib/enterprise/identity-links/service";
+import { listOrganizationIdentityLinksPage } from "@/lib/enterprise/identity-links/service";
 import {
   canAccessOrganizationAdministration,
   requireActiveOrganizationMembership,
@@ -13,19 +13,21 @@ import { prisma } from "@/lib/prisma";
 export default async function EnterpriseIdentityAdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ link?: string; createdParty?: string }>;
+  searchParams: Promise<{ link?: string; createdParty?: string; q?: string; status?: string; page?: string }>;
 }) {
   const user = await requireUser();
   const session = await getSession();
-  const { link: focusedLinkId, createdParty: createdPartyId } = await searchParams;
+  const { link: rawLinkId, createdParty: rawPartyId, q, status, page } = await searchParams;
+  const focusedLinkId = typeof rawLinkId === "string" && rawLinkId.length <= 191 ? rawLinkId : undefined;
+  const createdPartyId = typeof rawPartyId === "string" && rawPartyId.length <= 191 ? rawPartyId : undefined;
   const organizationId = session?.activeContext === "ORGANIZATION" ? session.activeOrganizationId : null;
   if (!session || !organizationId) redirect(getDashboardUrl());
 
   const membership = await requireActiveOrganizationMembership(session, organizationId);
   if (!membership || !canAccessOrganizationAdministration(membership.role)) redirect(getDashboardUrl());
 
-  const [links, parties, contacts, employees, suppliers, supplierContacts] = await Promise.all([
-    listOrganizationIdentityLinks(organizationId),
+  const [listing, parties, contacts, employees, suppliers, supplierContacts] = await Promise.all([
+    listOrganizationIdentityLinksPage(organizationId, { query: q, status, page, focusedId: focusedLinkId }),
     prisma.enterpriseBusinessParty.findMany({
       where: { organizationId, status: "ACTIVE", archivedAt: null },
       select: {
@@ -123,15 +125,7 @@ export default async function EnterpriseIdentityAdminPage({
     })),
   ];
 
-  return (
-    <AppShell user={user}>
-      <EnterpriseIdentityAdminPanel
-        organizationId={organizationId}
-        organizationName={membership.organization.name}
-        targets={targets}
-        focusedLinkId={focusedLinkId}
-        focusedTargetKey={createdParty ? `businessPartyId:${createdParty.id}` : undefined}
-        links={links.map((link) => ({
+  const project = (link: (typeof listing.links)[number]) => ({
           id: link.id,
           requestedRelationType: link.requestedRelationType,
           requestedRoleCode: link.requestedRoleCode,
@@ -141,7 +135,20 @@ export default async function EnterpriseIdentityAdminPage({
           createdAt: link.createdAt.toISOString(),
           person: link.person,
           references: link.references,
-        }))}
+  });
+
+  return (
+    <AppShell user={user}>
+      <EnterpriseIdentityAdminPanel
+        organizationId={organizationId}
+        organizationName={membership.organization.name}
+        targets={targets}
+        focusedLinkId={focusedLinkId}
+        focusedTargetKey={createdParty ? `businessPartyId:${createdParty.id}` : undefined}
+        links={listing.links.map(project)}
+        focusedLink={listing.focused ? project(listing.focused) : null}
+        pagination={{ total: listing.total, page: listing.page, pageCount: listing.pageCount, query: listing.query, status: listing.status }}
+
       />
     </AppShell>
   );

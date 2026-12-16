@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { canUseModule } from "@/lib/billing/entitlements";
@@ -26,7 +27,8 @@ export async function GET(req: Request, { params }: Params) {
   const allowedStatuses = ["REQUESTED", "APPROVED", "REJECTED", "CONSUMED", "CANCELLED"] as const;
   const requestedStatus = url.searchParams.get("status");
   const status = requestedStatus && allowedStatuses.some((value) => value === requestedStatus) ? requestedStatus : null;
-  const page = Math.min(1000, Math.max(1, Number(url.searchParams.get("page") || 1) || 1));
+  const rawPage = url.searchParams.get("page") || "1";
+  const page = /^\d{1,9}$/.test(rawPage) ? Math.max(1, Math.min(1000, Number(rawPage))) : 1;
   const admin = await requireIdentityLinkOrganizationAdmin(req, organizationId).then(() => true).catch(() => false);
   if (!admin) {
     const access = await getEnterpriseCommonDomainAccess({
@@ -89,7 +91,7 @@ export async function GET(req: Request, { params }: Params) {
     }),
     prisma.enterpriseRelationshipBenefitUsage.findMany({
       where: { organizationId, identityLinkId: link.id, ...(status ? { status } : {}) },
-      orderBy: { requestedAt: "desc" },
+      orderBy: [{ requestedAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * 20,
       take: 20,
       select: {
@@ -104,15 +106,17 @@ export async function GET(req: Request, { params }: Params) {
 
   // Reuse the same eligibility, consent and quota evaluator as operational adapters.
   // A paginated history alone must not be used to calculate benefit consumption quotas.
-  const quotaUsages = benefits.length ? await prisma.enterpriseRelationshipBenefitUsage.findMany({
-    where: { organizationId, identityLinkId: link.id, benefitId: { in: benefits.map((benefit) => benefit.id) } },
-    select: { benefitId: true, status: true, requestedAt: true },
-    take: 100000,
-  }) : [];
-  const usagesByBenefitId = new Map<string, typeof quotaUsages>();
-  for (const usage of quotaUsages) {
-    usagesByBenefitId.set(usage.benefitId, [...(usagesByBenefitId.get(usage.benefitId) || []), usage]);
-  }
+  const limitedIds = benefits.filter(benefit => benefit.usageLimitTotal !== null || benefit.usageLimitPerPeriod !== null).map(benefit => benefit.id);
+  const quotaCounts = limitedIds.length && link.userId ? await prisma.$queryRaw<Array<{ benefitId: string; total: bigint; period: bigint }>>(Prisma.sql`
+    SELECT usage."benefitId", COUNT(*) AS total,
+      COUNT(*) FILTER (WHERE benefit."usagePeriodDays" IS NOT NULL AND usage."requestedAt" >= ${now} - (benefit."usagePeriodDays" * INTERVAL '24 hours')) AS period
+    FROM "EnterpriseRelationshipBenefitUsage" usage
+    JOIN "EnterpriseRelationshipBenefit" benefit ON benefit."id" = usage."benefitId" AND benefit."organizationId" = usage."organizationId"
+    WHERE usage."organizationId" = ${organizationId} AND usage."identityLinkId" = ${link.id} AND usage."userId" = ${link.userId}
+      AND usage."benefitId" IN (${Prisma.join(limitedIds)}) AND usage."status" NOT IN ('REJECTED', 'CANCELLED')
+    GROUP BY usage."benefitId"
+  `) : [];
+  const countsByBenefit = new Map(quotaCounts.map(row => [row.benefitId, { total: Number(row.total), period: Number(row.period) }]));
   const assignmentByBenefit = new Map(assignments.map((entry) => [entry.benefitId, entry]));
   const applicable = await Promise.all(benefits.map(async (benefit) => {
     const assignment = assignmentByBenefit.get(benefit.id);
@@ -120,7 +124,8 @@ export async function GET(req: Request, { params }: Params) {
       benefit,
       link,
       assignment: assignment ? { ...assignment, status: "ACTIVE" } : null,
-      usages: usagesByBenefitId.get(benefit.id) || [],
+      usages: [],
+      usageCounts: countsByBenefit.get(benefit.id) ?? { total: 0, period: 0 },
       now,
       requireBusinessContext: false,
     });

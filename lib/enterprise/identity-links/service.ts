@@ -6,6 +6,7 @@ import {
   buildEnterpriseIdentityRevocationStatement,
   canTransitionEnterpriseIdentityLink,
   ENTERPRISE_IDENTITY_INVITATION_TTL_DAYS,
+  ENTERPRISE_IDENTITY_LINK_STATUSES,
   RELATIONSHIP_ACCOUNT_STATUSES,
   normalizeRelationshipAccountView,
   type RelationshipAccountView,
@@ -1026,16 +1027,21 @@ export async function cancelEnterpriseIdentityLink({
 export async function listOrganizationIdentityLinks(organizationId: string) {
   const links = await prisma.enterpriseIdentityLink.findMany({
     where: { organizationId },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 200,
   });
+  return hydrateOrganizationIdentityLinks(prisma, organizationId, links);
+}
+
+async function hydrateOrganizationIdentityLinks(db: DatabaseClient, organizationId: string, links: EnterpriseIdentityLink[]) {
+  if (!links.length) return [];
   const personIds = [...new Set(links.map((link) => link.personIdentityId))];
   const [people, references] = await Promise.all([
-    prisma.enterprisePersonIdentity.findMany({
+    db.enterprisePersonIdentity.findMany({
       where: { organizationId, id: { in: personIds } },
       select: { id: true, displayName: true, status: true },
     }),
-    prisma.enterprisePersonBusinessReference.findMany({
+    db.enterprisePersonBusinessReference.findMany({
       where: { organizationId, personIdentityId: { in: personIds }, archivedAt: null },
       select: {
         id: true,
@@ -1057,6 +1063,40 @@ export async function listOrganizationIdentityLinks(organizationId: string) {
 
     references: references.filter((reference) => reference.personIdentityId === link.personIdentityId),
   }));
+}
+
+/** Tenant-scoped administrative list; legacy API retains its original contract. */
+export async function listOrganizationIdentityLinksPage(organizationId: string, input: { query?: unknown; status?: unknown; page?: unknown; focusedId?: unknown }) {
+  const query = typeof input.query === "string" ? input.query.trim().slice(0, 120) : "";
+  const status = typeof input.status === "string" && (ENTERPRISE_IDENTITY_LINK_STATUSES as readonly string[]).includes(input.status) ? input.status : "";
+  const requestedPage = typeof input.page === "string" && /^\d{1,9}$/.test(input.page) ? Math.max(1, Number(input.page)) : 1;
+  const focusedId = typeof input.focusedId === "string" && input.focusedId.length <= 191 ? input.focusedId : null;
+  const pageSize = 20;
+  const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
+  const source = Prisma.sql`
+    FROM "EnterpriseIdentityLink" link
+    LEFT JOIN "EnterprisePersonIdentity" person ON person."id" = link."personIdentityId" AND person."organizationId" = link."organizationId"
+    WHERE link."organizationId" = ${organizationId}
+    ${status ? Prisma.sql`AND link."status" = ${status}` : Prisma.empty}
+    ${query ? Prisma.sql`AND (person."displayName" ILIKE ${pattern} OR link."purpose" ILIKE ${pattern} OR link."requestedRoleCode" ILIKE ${pattern})` : Prisma.empty}
+  `;
+  return prisma.$transaction(async (tx) => {
+    const [count] = await tx.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`SELECT COUNT(*) AS total ${source}`);
+    const total = Number(count?.total ?? 0);
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, pageCount);
+    const keys = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT link."id" ${source} ORDER BY link."createdAt" DESC, link."id" DESC
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    `);
+    const ids = keys.map((row) => row.id);
+    const rows = await tx.enterpriseIdentityLink.findMany({
+      where: { organizationId, id: { in: focusedId ? [...new Set([...ids, focusedId])] : ids } },
+    });
+    const hydrated = await hydrateOrganizationIdentityLinks(tx, organizationId, rows);
+    const byId = new Map(hydrated.map((row) => [row.id, row]));
+    return { links: ids.flatMap((id) => { const row = byId.get(id); return row ? [row] : []; }), focused: focusedId ? byId.get(focusedId) ?? null : null, total, page, pageCount, query, status };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }
 
 export async function listUserIdentityLinksForWorkspace(userId: string) {
