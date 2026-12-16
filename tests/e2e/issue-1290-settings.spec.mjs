@@ -131,8 +131,15 @@ test("Settings 2.0: scoped writes preserve unrelated settings and reject invalid
     expect((await read()).callSoundVolume).toBe(changedVolume);
     await verifyWidth("calls");
     await page.goto(base+"/settings?section=appearance");
-    const themeBefore=await page.locator('button[aria-pressed="true"]').count();
-    expect(themeBefore).toBeGreaterThan(0);
+    const themes=page.locator('[data-settings-detail="appearance"] button[aria-pressed]');
+    await expect(themes).toHaveCount(3);
+    // next-themes resolves browser storage after hydration; assert the actual
+    // enabled selection instead of sampling the server-rendered false state.
+    await expect(themes.first()).toBeEnabled();
+    await expect(page.locator('[data-settings-detail="appearance"] button[aria-pressed="true"]')).toHaveCount(1);
+    await themes.nth(0).click();
+    await expect(themes.nth(0)).toHaveAttribute("aria-pressed","true");
+    await expect(page.locator("html")).toHaveClass(/\blight\b/);
     await verifyWidth("appearance");
     await page.goto(base+"/settings?section=ai");
     await expect(page.locator('select[name="preferredModel"]')).toBeVisible();
@@ -149,12 +156,16 @@ test("Settings 2.0: scoped writes preserve unrelated settings and reject invalid
     };
     await page.setViewportSize({width:390,height:844});
     await page.emulateMedia({colorScheme:"light"});
+    await expect(page.locator("html")).toHaveClass(/\blight\b/);
     await audit("general light mobile");
     await page.goto(base+"/settings?section=appearance");
-    await page.locator('[data-settings-detail="appearance"] button[aria-pressed]').nth(1).click();
-    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect(themes.nth(0)).toHaveAttribute("aria-pressed","true");
+    await themes.nth(1).click();
+    await expect(themes.nth(1)).toHaveAttribute("aria-pressed","true");
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await page.goto(base+"/settings?section=notifications");
     await verifyWidth("notifications");
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await audit("notifications dark desktop");
     expect((await patch("general",{locale:"en"})).status()).toBe(200);
     await page.goto(base+"/settings");
