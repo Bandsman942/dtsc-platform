@@ -187,6 +187,8 @@ export async function getDashboardActions(
           })().catch(()=>null):null,
         ]);
         for(const entry of extra)if(entry)targetScopes.push(entry);
+        const {specializedNotificationApprovalScopes}=await import("@/lib/notifications/specialized-approval-scope");
+        targetScopes.push(...await specializedNotificationApprovalScopes(organizationId,userId));
       }
       const where:Prisma.EnterpriseApprovalWhereInput = { AND: [
         enterpriseApprovalVisibilityWhere(scope),

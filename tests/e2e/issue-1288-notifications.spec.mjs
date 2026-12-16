@@ -301,6 +301,9 @@ test("Notifications 2.0: canonical ERP work, deadline and private meeting approv
     const visible=await approval(visibleMeeting.id);
     const hidden=await approval(hiddenMeeting.id);
     const self=await approval(visibleMeeting.id,owner.id);
+    // Orphan specialized assignments must never appear as actionable work.
+    const orphan=await db.enterpriseApproval.create({data:{organizationId:org,targetEntityType:"EnterpriseCashSession",targetEntityId:"missing-cash-"+suffix,requestedByUserId:other.id,approverUserId:owner.id,status:"PENDING"}});
+    approvals.push(orphan.id);
     const event=await db.notification.create({data:{organizationId:org,userId:owner.id,type:"ENTERPRISE_TASK",title:"QA task event "+suffix,body:"Synthetic",targetUrl:"/enterprise-modules/TASKS_OPERATIONS?task="+overdue.id}});notifications.push(event.id);
     const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:owner.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/notifications"}});
     expect(login.status()).toBe(200);
@@ -318,6 +321,7 @@ test("Notifications 2.0: canonical ERP work, deadline and private meeting approv
     await expect(target(visible.id)).toBeVisible();
     await expect(target(hidden.id)).toHaveCount(0);
     await expect(target(self.id)).toHaveCount(0);
+    await expect(target(orphan.id)).toHaveCount(0);
     await expect(page.getByText(visibleMeeting.title,{exact:true})).toHaveCount(0);
     await expect(page.getByText(hiddenMeeting.title,{exact:true})).toHaveCount(0);
     await db.enterpriseModule.update({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"MEETINGS"}},data:{isEnabled:false}});

@@ -66,3 +66,5 @@ Les filtres Du/Au incluent les deux dates dans votre fuseau horaire. La boîte �
 
 ## Travaux internes DTSC (candidat 2.0)
 Dans le contexte interne actif, À traiter affiche les tâches COO et demandes collaboratives qui vous sont personnellement attribuées. Le bouton Examiner ouvre le dossier correspondant dans Activités. Les autres espaces ne présentent pas cette liste. Les validations communes restent liées à leur module d'origine et aux autorisations actuelles.
+
+Les validations spécialisées sont proposées uniquement lorsque l'affectation, les droits et le périmètre du dossier le permettent. Les validations de boutique soumises à un périmètre particulier et les opérations réservées à un écran spécialisé restent dans leur module d'origine. Aucun montant, salaire, dossier patient ou rapport d'incident n'est reproduit dans la boîte À traiter.
