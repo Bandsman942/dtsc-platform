@@ -131,3 +131,46 @@ export function calendarEventHour(event: { startDateTime: string; endDateTime: s
   const civil = calendarCivilDateTime(event.startDateTime, timezone);
   return civil ? Number(civil.slice(11, 13)) : null;
 }
+
+// Candidate wall-clock slots: the search window is absolute, its working
+// hours are civil in the requesting user's zone. DST gaps/folds and slots
+// with a changed elapsed duration are skipped, never silently shifted.
+export function* calendarSlotCandidates(input: { from: Date; to: Date; timezone: string; startHour: number; endHour: number; durationMinutes: number; stepMinutes: number }) {
+  const { from, to, timezone, startHour, endHour, durationMinutes, stepMinutes } = input;
+  if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || to <= from || to.getTime() - from.getTime() > 14 * 86400000 ||
+      ![startHour,endHour,durationMinutes,stepMinutes].every(Number.isInteger) || startHour < 0 || endHour > 24 || endHour <= startHour || durationMinutes < 15 || durationMinutes > 480 || stepMinutes < 15 || stepMinutes > 120) return;
+  const first = calendarCivilKey(from, timezone), last = calendarCivilKey(to, timezone);
+  for (let day = first, count = 0; day <= last && count < 16; day = addCalendarDays(day,1), count++) {
+    if (calendarWeekday(day) === 6) continue; // existing Sunday policy
+    const midnight = Date.parse(day + "T00:00:00.000Z");
+    for (let minute = startHour * 60; minute + durationMinutes <= endHour * 60; minute += stepMinutes) {
+      const startCivil = new Date(midnight + minute * 60000).toISOString().slice(0,16);
+      const endCivil = new Date(midnight + (minute + durationMinutes) * 60000).toISOString().slice(0,16);
+      const start = resolveCalendarCivilInstant(startCivil, timezone), end = resolveCalendarCivilInstant(endCivil, timezone);
+      if (!start || !end) continue;
+      const startsAt = new Date(start), endsAt = new Date(end);
+      if (startsAt >= from && endsAt <= to && endsAt.getTime() - startsAt.getTime() === durationMinutes * 60000) yield { startsAt, endsAt };
+    }
+  }
+}
+
+export function calendarAvailabilityApplies(record: { specificDate?: string | null; recurrenceStart?: string | null; recurrenceUntil?: string | null; recurrenceType: string; recurrenceInterval?: number | null; dayOfWeek?: number | null }, day: string, multiDayException = false) {
+  if (!isCalendarCivilDate(day)) return false;
+  const specific = record.specificDate?.slice(0,10);
+  const start = record.recurrenceStart?.slice(0,10);
+  const until = record.recurrenceUntil?.slice(0,10);
+  if (specific) return multiDayException && record.recurrenceType === "Aucune" ? day >= specific && day <= (until || specific) : day === specific;
+  if ((start && day < start) || (until && day > until)) return false;
+  const interval = Math.max(1, record.recurrenceInterval || 1);
+  const date = new Date(day + "T00:00:00Z");
+  if (interval > 1 && !start) return false;
+  const elapsed = start ? (date.getTime() - Date.parse(start + "T00:00:00Z")) / 86400000 : 0;
+  if (record.recurrenceType === "Hebdomadaire") return record.dayOfWeek === date.getUTCDay() && Math.floor(elapsed/7) % interval === 0;
+  if (record.recurrenceType === "Quotidienne") return elapsed % interval === 0;
+  if (record.recurrenceType === "Mensuelle" && start) {
+    const anchor = new Date(start + "T00:00:00Z");
+    const months = (date.getUTCFullYear()-anchor.getUTCFullYear())*12+date.getUTCMonth()-anchor.getUTCMonth();
+    return months % interval === 0 && date.getUTCDate() === anchor.getUTCDate();
+  }
+  return record.recurrenceType === "Aucune" && record.dayOfWeek === date.getUTCDay();
+}

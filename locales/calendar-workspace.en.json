@@ -228,5 +228,10 @@
   "periodErpLoading": "Loading ERP deadlines…",
   "periodErpFailed": "ERP deadlines could not be loaded. Calendar events remain available.",
   "periodAllDay": "All-day / deadline",
-  "periodOpenSource": "Open in source module"
+  "periodOpenSource": "Open in source module",
+  "periodSlotRange": "Check the range: at most 14 days, with valid times in your timezone.",
+  "periodSlotDisclaimer": "Suggestions require verification: no slot guarantees participant availability or attendance.",
+  "periodSlotPartial": "Partial search: slot limit reached. Narrow the range to search further.",
+  "periodSlotConfirm": "Availability still needs confirmation.",
+  "periodSlotUnconfirmed": "No conflict detected by this check; availability is not guaranteed."
 }

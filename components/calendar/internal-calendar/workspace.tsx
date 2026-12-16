@@ -58,14 +58,14 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
     return [...values.entries()].sort((a, b) => a[1].localeCompare(b[1], locale || undefined));
   }, [collaborators, locale, text.department]);
   const statuses = useMemo(() => [...new Set(availabilityRecords.map((record) => record.availabilityStatus))].sort(), [availabilityRecords]);
-  const dateRange = useMemo(() => resolveDateRange(datePreset, customDate), [customDate, datePreset]);
+  const dateRange = useMemo(() => resolveDateRange(datePreset, customDate, timezone), [customDate, datePreset, timezone]);
   const filteredAvailabilities = useMemo(() => availabilityRecords.filter((record) => {
     const collaborator = collaborators.find((item) => item.id === record.collaboratorId);
     const collaboratorDepartment = collaborator?.departmentId || collaborator?.department || "UNASSIGNED";
     if (departmentId !== "ALL" && collaboratorDepartment !== departmentId) return false;
     if (availabilityStatus !== "ALL" && record.availabilityStatus !== availabilityStatus) return false;
-    return availabilityIntersectsRange(record, dateRange.start, dateRange.end);
-  }), [availabilityRecords, availabilityStatus, collaborators, dateRange.end, dateRange.start, departmentId]);
+    return availabilityIntersectsRange(record, dateRange.start, dateRange.end, Boolean(context.dtscScheduleProjection));
+  }), [availabilityRecords, availabilityStatus, collaborators, dateRange.end, dateRange.start, departmentId, context.dtscScheduleProjection]);
   const availabilityByCollaborator = useMemo(() => groupBy(filteredAvailabilities, (record) => record.collaboratorId), [filteredAvailabilities]);
   const availabilityByStatus = useMemo(() => groupBy(filteredAvailabilities, (record) => record.availabilityStatus), [filteredAvailabilities]);
 

@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import { addCalendarDays, isCalendarCivilDate, resolveCalendarCivilInstant } from "@/lib/calendar-period";
+import { userTimeZone } from "@/lib/user-format";
 import { CalendarSearch, CloudOff, Link2, Plus, RefreshCcw, Shapes, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -44,6 +46,9 @@ export function CalendarAdvancedToolsPanel({ initialResources, events, collabora
   const [resourceDialog, setResourceDialog] = useState(false);
   const [suggestionDialog, setSuggestionDialog] = useState(false);
   const [suggestions, setSuggestions] = useState<SlotSuggestion[]>([]);
+  const slotSubmitting = useRef(false);
+  const [slotPartial, setSlotPartial] = useState(false);
+  const [slotSearched, setSlotSearched] = useState(false);
   const [integrationMessage, setIntegrationMessage] = useState(featureStatuses.externalCalendar.available ? text.externalCalendarReady : text.externalCalendarUnavailable);
   const [saving, setSaving] = useState(false);
   const futureEvents = useMemo(() => events.filter((event) => new Date(event.endDateTime) >= new Date()), [events]);
@@ -111,29 +116,35 @@ export function CalendarAdvancedToolsPanel({ initialResources, events, collabora
 
   async function requestSuggestions(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true);
+    if (slotSubmitting.current) return;
     const form = new FormData(event.currentTarget);
-    const rangeStart = new Date(`${String(form.get("rangeStart"))}T00:00:00`).toISOString();
-    const rangeEnd = new Date(`${String(form.get("rangeEnd"))}T23:59:59.999`).toISOString();
-    const response = await fetch("/api/calendar/slot-suggestions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        participantIds: form.getAll("participantIds").map(String),
-        rangeStart,
-        rangeEnd,
-        durationMinutes: Number(form.get("durationMinutes") || 60),
-        workingDayStartHour: Number(form.get("workingDayStartHour") || 8),
-        workingDayEndHour: Number(form.get("workingDayEndHour") || 18),
-        stepMinutes: 30,
-      }),
-    });
-    const body = (await response.json().catch(() => null)) as { suggestions?: SlotSuggestion[]; message?: string } | null;
-    if (response.ok) {
-      setSuggestions(body?.suggestions || []);
-      toastInfo(body?.suggestions?.length ? text.compatibleSlots : text.noCompatibleSlots);
-    } else toastError(serverFallback(locale, body?.message, text.slotSearchFailed));
-    setSaving(false);
+    const zone = userTimeZone({ timezone });
+    const from = String(form.get("rangeStart") || ""), to = String(form.get("rangeEnd") || "");
+    setSuggestions([]); setSlotPartial(false); setSlotSearched(false);
+    if (!isCalendarCivilDate(from) || !isCalendarCivilDate(to) || to < from) { toastError(text.periodInvalidTime); return; }
+    const rangeStart = resolveCalendarCivilInstant(from + "T00:00", zone);
+    const rangeEnd = resolveCalendarCivilInstant(addCalendarDays(to, 1) + "T00:00", zone);
+    if (!rangeStart || !rangeEnd || Date.parse(rangeEnd)-Date.parse(rangeStart) > 14*86400000) { toastError(text.periodSlotRange); return; }
+    slotSubmitting.current = true; setSaving(true);
+    try {
+      const response = await fetch("/api/calendar/slot-suggestions", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          participantIds: form.getAll("participantIds").map(String), rangeStart, rangeEnd,
+          durationMinutes: Number(form.get("durationMinutes") || 60),
+          workingDayStartHour: Number(form.get("workingDayStartHour") || 8),
+          workingDayEndHour: Number(form.get("workingDayEndHour") || 18), stepMinutes: 30,
+        }),
+      });
+      const body = (await response.json().catch(() => null)) as { suggestions?: SlotSuggestion[]; partial?: boolean; message?: string } | null;
+      if (response.ok && Array.isArray(body?.suggestions)) {
+        setSuggestions(body.suggestions);
+        setSlotPartial(Boolean(body.partial));
+        setSlotSearched(true);
+        toastInfo(body.suggestions.length ? text.compatibleSlots : body.partial ? text.periodSlotPartial : text.noCompatibleSlots);
+      } else toastError(serverFallback(locale, body?.message, text.slotSearchFailed));
+    } catch { toastError(text.slotSearchFailed); }
+    finally { slotSubmitting.current = false; setSaving(false); }
   }
 
   async function requestExternalConnection(provider: "GOOGLE" | "MICROSOFT") {
@@ -153,7 +164,7 @@ export function CalendarAdvancedToolsPanel({ initialResources, events, collabora
     <section className="dtsc-card min-w-0 overflow-hidden p-4 sm:p-6">
       <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0"><p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{text.advancedEyebrow}</p><h2 className="mt-1 text-2xl font-black text-dtsc-ink">{text.advancedTitle}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">{text.advancedDescription}</p></div>
-        <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setSuggestionDialog(true)} disabled={!featureStatuses.slotSuggestions.available} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue"><CalendarSearch className="h-4 w-4" /> {text.suggestSlot}</Button>{canManageResources ? <Button type="button" onClick={() => setResourceDialog(true)} className="rounded-xl bg-dtsc-blue text-white"><Plus className="h-4 w-4" /> {text.newResource}</Button> : null}</div>
+        <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => { setSuggestions([]); setSlotPartial(false); setSlotSearched(false); setSuggestionDialog(true); }} disabled={!featureStatuses.slotSuggestions.available} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue"><CalendarSearch className="h-4 w-4" /> {text.suggestSlot}</Button>{canManageResources ? <Button type="button" onClick={() => setResourceDialog(true)} className="rounded-xl bg-dtsc-blue text-white"><Plus className="h-4 w-4" /> {text.newResource}</Button> : null}</div>
       </div>
 
       <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
@@ -182,10 +193,13 @@ export function CalendarAdvancedToolsPanel({ initialResources, events, collabora
         <form onSubmit={createResource} className="grid gap-3"><div className="grid gap-3 sm:grid-cols-2"><FormField label={text.name} hint={text.nameHint}><Input name="name" required minLength={2} maxLength={160} className="h-12 rounded-xl bg-dtsc-page" /></FormField><FormField label={text.type} hint={text.resourceTypeHint}><select name="resourceType" className="h-12 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink">{persistedResourceTypes.map((value) => <option key={value} value={value}>{resourceTypeLabel(value, locale)}</option>)}</select></FormField><FormField label={text.resourceLocation} hint={text.resourceLocationHint}><Input name="location" maxLength={300} className="h-12 rounded-xl bg-dtsc-page" /></FormField><FormField label={text.capacity} hint={text.capacityHint}><Input name="capacity" type="number" min={1} max={10000} className="h-12 rounded-xl bg-dtsc-page" /></FormField></div><FormField label={text.resourceDescription} hint={text.resourceDescriptionHint}><textarea name="description" maxLength={1000} className="min-h-24 rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink" /></FormField><div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setResourceDialog(false)} className="rounded-xl">{text.cancel}</Button><Button type="submit" disabled={saving} className="rounded-xl bg-dtsc-blue text-white">{text.create}</Button></div></form>
       </Dialog>
 
-      <Dialog open={suggestionDialog} title={text.suggestionTitle} description={text.suggestionDescription} onClose={() => setSuggestionDialog(false)} className="h-[94dvh] max-w-4xl">
+      <Dialog open={suggestionDialog} title={text.suggestionTitle} description={text.suggestionDescription} onClose={() => { if (!slotSubmitting.current) setSuggestionDialog(false); }} className="h-[94dvh] max-w-4xl">
         <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
           <form onSubmit={requestSuggestions} className="grid gap-3"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><FormField label={text.rangeStart} hint={text.rangeStartHint}><Input name="rangeStart" type="date" required defaultValue={currentDateKey(timezone)} className="h-12 rounded-xl bg-dtsc-page" /></FormField><FormField label={text.rangeEnd} hint={text.rangeEndHint}><Input name="rangeEnd" type="date" required defaultValue={addDaysKey(timezone, 7)} className="h-12 rounded-xl bg-dtsc-page" /></FormField><FormField label={text.duration} hint={text.durationHint}><Input name="durationMinutes" type="number" min={15} max={480} defaultValue={60} className="h-12 rounded-xl bg-dtsc-page" /></FormField><div className="grid grid-cols-2 gap-2"><FormField label={text.fromHour} hint={text.workingHourHint}><Input name="workingDayStartHour" type="number" min={0} max={23} defaultValue={8} className="h-12 rounded-xl bg-dtsc-page" /></FormField><FormField label={text.untilHour} hint={text.workingHourHint}><Input name="workingDayEndHour" type="number" min={1} max={24} defaultValue={18} className="h-12 rounded-xl bg-dtsc-page" /></FormField></div></div><section className="rounded-xl border border-dtsc-border bg-dtsc-page p-3"><h3 className="font-black text-dtsc-ink">{text.participants}</h3><div className="mt-3 grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">{collaborators.map((collaborator) => <label key={collaborator.id} className="flex items-start gap-3 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm"><input type="checkbox" name="participantIds" value={collaborator.id} className="mt-1 h-4 w-4 accent-cyan-500" /><span><span className="block font-black text-dtsc-ink">{collaborator.fullName}</span><span className="mt-1 block text-xs text-dtsc-muted">{collaborator.jobTitle} · {collaborator.department}</span></span></label>)}</div></section><Button type="submit" disabled={saving} className="rounded-xl bg-dtsc-blue text-white"><CalendarSearch className="h-4 w-4" /> {text.searchSlots}</Button></form>
-          <div className="grid gap-3 sm:grid-cols-2">{suggestions.map((suggestion) => <article key={suggestion.startsAt} className="rounded-xl border border-dtsc-border bg-dtsc-page p-4"><p className="font-black text-dtsc-ink">{formatCalendarDateTime(suggestion.startsAt, locale, timezone)} — {formatCalendarTime(suggestion.endsAt, locale, timezone)}</p>{suggestion.warnings.length ? <div className="mt-2 text-xs leading-5 text-amber-700">{suggestion.warnings.map((warning) => <p key={warning.message}>• {serverFallback(locale, warning.message, text.slotWarning)}</p>)}</div> : <p className="mt-2 text-xs font-bold text-emerald-700">{text.noActiveConflict}</p>}</article>)}</div>
+          <p className="text-xs text-dtsc-muted">{text.periodSlotDisclaimer} · {userTimeZone({ timezone })}</p>
+          {slotSearched && slotPartial ? <p role="status" className="text-sm text-dtsc-muted">{text.periodSlotPartial}</p> : null}
+          {slotSearched && !suggestions.length && !slotPartial ? <p role="status" className="text-sm text-dtsc-muted">{text.noCompatibleSlots}</p> : null}
+          <div className="grid gap-3 sm:grid-cols-2">{suggestions.map((suggestion) => <article key={suggestion.startsAt} className="rounded-xl border border-dtsc-border bg-dtsc-page p-4"><p className="font-black text-dtsc-ink">{formatCalendarDateTime(suggestion.startsAt, locale, timezone)} — {formatCalendarTime(suggestion.endsAt, locale, timezone)}</p>{suggestion.warnings.length ? <div className="mt-2 text-xs leading-5 text-amber-700"><p>{text.periodSlotConfirm}</p></div> : <p className="mt-2 text-xs font-bold text-emerald-700">{text.periodSlotUnconfirmed}</p>}</article>)}</div>
         </div>
       </Dialog>
     </section>

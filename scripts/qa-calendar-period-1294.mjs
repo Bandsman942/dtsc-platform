@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { calendarCivilDateTime, resolveCalendarCivilInstant, calendarEventHour, addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, isCalendarCivilDate, moveCalendarPeriod, parseCalendarPeriodEnvelope } from "../lib/calendar-period.ts";
+import { calendarSlotCandidates, calendarAvailabilityApplies, calendarCivilDateTime, resolveCalendarCivilInstant, calendarEventHour, addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, isCalendarCivilDate, moveCalendarPeriod, parseCalendarPeriodEnvelope } from "../lib/calendar-period.ts";
 assert.equal(isCalendarCivilDate("2028-02-29"), true);
 assert.equal(isCalendarCivilDate("2026-02-29"), false);
 assert.equal(isCalendarCivilDate("2026-04-31"), false);
@@ -49,3 +49,20 @@ for(const token of ["event.deepLink", "event.allDay", "calendarCivilKey", "sourc
 for(const token of ['projection: "erp"', "canonicalKeys.has", "erpByDay", "periodYearInternal", "periodErpFailed"]) assert.ok(ui.includes(token),token);
 assert.ok(unifiedApi.includes('projection") === "erp"') && unifiedApi.includes('scope") !== "mine"'));
 console.log("Calendar ERP overlay contract QA passed (static).");
+const slotInput={from:new Date("2026-12-17T00:00:00Z"),to:new Date("2026-12-18T00:00:00Z"),timezone:"Africa/Kinshasa",startHour:8,endHour:10,durationMinutes:60,stepMinutes:60};
+assert.deepEqual([...calendarSlotCandidates(slotInput)].map(x=>x.startsAt.toISOString()),["2026-12-17T07:00:00.000Z","2026-12-17T08:00:00.000Z"]);
+assert.equal([...calendarSlotCandidates({...slotInput,stepMinutes:0})].length,0);
+assert.equal([...calendarSlotCandidates({...slotInput,from:new Date("2026-12-20T00:00:00Z"),to:new Date("2026-12-20T20:00:00Z")})].length,0);
+const weekly={recurrenceType:"Hebdomadaire",recurrenceStart:"2026-12-07T00:00:00Z",recurrenceInterval:2,dayOfWeek:1};
+assert.equal(calendarAvailabilityApplies(weekly,"2026-12-14"),false);
+assert.equal(calendarAvailabilityApplies(weekly,"2026-12-21"),true);
+const absence={recurrenceType:"Aucune",specificDate:"2026-12-17",recurrenceUntil:"2026-12-19"};
+assert.equal(calendarAvailabilityApplies(absence,"2026-12-18",true),true);
+assert.equal(calendarAvailabilityApplies(absence,"2026-12-18",false),false);
+const monthly={recurrenceType:"Mensuelle",recurrenceStart:"2026-01-31",recurrenceInterval:1};
+assert.equal(calendarAvailabilityApplies(monthly,"2026-02-28"),false);
+assert.equal(calendarAvailabilityApplies(monthly,"2026-03-31"),true);
+const slotApi=fs.readFileSync("app/api/calendar/slot-suggestions/route.ts","utf8");
+for(const token of ["calendarSlotCandidates", "detectCalendarConflicts", "evaluated >= 180", "partial", "private, no-store"]) assert.ok(slotApi.includes(token),token);
+assert.ok(!slotApi.includes("message: conflict.message"));
+console.log("Calendar slot civil time and availability recurrence QA passed (pure/static).");

@@ -6,6 +6,7 @@ import { getEnterpriseWorkflowAccess } from "@/lib/enterprise/workflows/access";
 import { listReadableWorkflowEntityTypes } from "@/lib/enterprise/workflows/source-access";
 import { visibleMeetingSourceIds } from "@/lib/enterprise/core-v2/meeting-source-access";
 import type { SessionPayload } from "@/lib/session";
+import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
 import { enterpriseApprovalTargetLabel } from "@/lib/enterprise/approval-targets";
 import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
@@ -63,7 +64,8 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
   const { from, to } = normalizeUnifiedCalendarRange(input.from, input.to);
   // Both the initial page and the API use the same live module gates.
   // Calendar-wide visibility never implies a domain-wide grant.
-  if (input.session.userId !== input.userId || input.session.activeOrganizationId !== input.organizationId) throw new Error("INVALID_CALENDAR_CONTEXT");
+  const activeOrganizationId = getActiveOrganizationId(input.session) || (isDtscInternalSession(input.session) ? DTSC_INTERNAL_ORGANIZATION_ID : null);
+  if (input.session.userId !== input.userId || activeOrganizationId !== input.organizationId) throw new Error("INVALID_CALENDAR_CONTEXT");
   const requested = new Set(input.sources ?? SOURCE_ORDER);
   const { organizationId, userId, session } = input;
   const core = (source: CalendarSource, moduleCode: string) => requested.has(source)
