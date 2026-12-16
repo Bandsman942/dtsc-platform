@@ -87,8 +87,17 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     const invitationDisclosure=receivedInvitations.getByRole("button",{name:/^Invitations reçues/});
     await expect(invitationDisclosure).toHaveAttribute("aria-expanded","false");
     await invitationDisclosure.click();
-    await expect(receivedInvitations.getByRole("heading",{name:invitedName,exact:true})).toBeVisible();
-    await expect(receivedInvitations.getByRole("button",{name:"Accepter",exact:true}).first()).toBeEnabled();
+    // ModuleSection changes its accessible role from region to full-screen
+    // dialog on opening, at every viewport. Scope actions to the actual card.
+    const invitationDialog=page.getByRole("dialog",{name:"Invitations reçues",exact:true});
+    await expect(invitationDialog).toBeVisible();
+    const invitationCard=invitationDialog.getByRole("article").filter({has:page.getByRole("heading",{name:invitedName,exact:true})});
+    await expect(invitationCard.getByRole("heading",{name:invitedName,exact:true})).toBeVisible();
+    await expect(invitationCard.getByRole("button",{name:"Accepter",exact:true})).toBeEnabled();
+    await expect(invitationCard.getByRole("button",{name:"Refuser",exact:true})).toBeEnabled();
+    await invitationDialog.getByRole("button",{name:"Retour au module",exact:true}).click();
+    await expect(invitationDialog).toHaveCount(0);
+    await expect(invitationDisclosure).toHaveAttribute("aria-expanded","false");
     await page.goto(base+"/profile?tab=career");
     await expect(page.locator("[data-profile-invitations]")).toHaveAttribute("href","/enterprise-invitations");
     await expect(page.getByText(invitedName,{exact:true})).toHaveCount(0);
