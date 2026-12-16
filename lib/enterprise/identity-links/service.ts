@@ -1,11 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { Prisma } from "@prisma/client";
+import { Prisma, type EnterpriseIdentityLink } from "@prisma/client";
 import { buildUrlForHostType } from "@/lib/domains";
 import {
   buildEnterpriseIdentityConsentStatement,
   buildEnterpriseIdentityRevocationStatement,
   canTransitionEnterpriseIdentityLink,
   ENTERPRISE_IDENTITY_INVITATION_TTL_DAYS,
+  RELATIONSHIP_ACCOUNT_STATUSES,
+  normalizeRelationshipAccountView,
+  type RelationshipAccountView,
   type EnterpriseIdentityLinkStatus,
   type EnterpriseIdentityRelationType,
 } from "@/lib/enterprise/identity-links/contracts";
@@ -1093,22 +1096,27 @@ export async function listUserIdentityLinksForWorkspace(userId: string) {
 export async function listUserIdentityLinks(userId: string) {
   const links = await prisma.enterpriseIdentityLink.findMany({
     where: { userId },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 200,
   });
+  return hydrateAccountIdentityLinks(prisma, links);
+}
+
+async function hydrateAccountIdentityLinks(db: DatabaseClient, links: EnterpriseIdentityLink[]) {
+  if (!links.length) return [];
   const organizationIds = [...new Set(links.map((link) => link.organizationId))];
   const personIds = [...new Set(links.map((link) => link.personIdentityId))];
   const [organizations, people] = await Promise.all([
-    prisma.organization.findMany({
+    db.organization.findMany({
       where: { id: { in: organizationIds }, deletedAt: null },
       select: { id: true, name: true, logoUrl: true },
     }),
-    prisma.enterprisePersonIdentity.findMany({
-      where: { id: { in: personIds } },
-      select: { id: true, displayName: true },
+    db.enterprisePersonIdentity.findMany({
+      where: { id: { in: personIds }, organizationId: { in: organizationIds } },
+      select: { id: true, organizationId: true, displayName: true },
     }),
   ]);
-  const references = personIds.length ? await prisma.enterprisePersonBusinessReference.findMany({
+  const references = personIds.length ? await db.enterprisePersonBusinessReference.findMany({
     where: {
       personIdentityId: { in: personIds },
       organizationId: { in: organizationIds },
@@ -1121,29 +1129,74 @@ export async function listUserIdentityLinks(userId: string) {
   const partyIds = references.flatMap((ref) => ref.businessPartyId ? [ref.businessPartyId] : []);
   const supplierIds = references.flatMap((ref) => ref.supplierId ? [ref.supplierId] : []);
   const [supplierParties, personSuppliers] = await Promise.all([
-    partyIds.length ? prisma.enterpriseBusinessParty.findMany({
+    partyIds.length ? db.enterpriseBusinessParty.findMany({
       where: {
         id: { in: partyIds }, organizationId: { in: organizationIds }, partyType: "PERSON", archivedAt: null,
         roles: { some: { roleCode: "SUPPLIER", status: "ACTIVE", archivedAt: null } },
       },
-      select: { id: true },
+      select: { id: true, organizationId: true },
     }) : Promise.resolve([]),
-    supplierIds.length ? prisma.enterpriseSupplier.findMany({
+    supplierIds.length ? db.enterpriseSupplier.findMany({
       where: { id: { in: supplierIds }, organizationId: { in: organizationIds }, supplierType: "PERSON", archivedAt: null },
-      select: { id: true },
+      select: { id: true, organizationId: true },
     }) : Promise.resolve([]),
   ]);
-  const supplierPartySet = new Set(supplierParties.map((party) => party.id));
-  const personSupplierSet = new Set(personSuppliers.map((supplier) => supplier.id));
+  const supplierPartySet = new Set(supplierParties.map((party) => `${party.organizationId}:${party.id}`));
+  const personSupplierSet = new Set(personSuppliers.map((supplier) => `${supplier.organizationId}:${supplier.id}`));
   const supplierPersonKeys = new Set(references
-    .filter((ref) => Boolean((ref.businessPartyId && supplierPartySet.has(ref.businessPartyId)) || (ref.supplierId && personSupplierSet.has(ref.supplierId))))
+    .filter((ref) => Boolean((ref.businessPartyId && supplierPartySet.has(`${ref.organizationId}:${ref.businessPartyId}`)) || (ref.supplierId && personSupplierSet.has(`${ref.organizationId}:${ref.supplierId}`))))
     .map((ref) => `${ref.organizationId}:${ref.personIdentityId}`));
   const organizationById = new Map(organizations.map((organization) => [organization.id, organization]));
-  const personById = new Map(people.map((person) => [person.id, person]));
+  const personById = new Map(people.map(({ organizationId, ...person }) => [`${organizationId}:${person.id}`, person]));
   return links.map((link) => ({
     ...link,
     organization: organizationById.get(link.organizationId) || null,
-    person: personById.get(link.personIdentityId) || null,
+    person: personById.get(`${link.organizationId}:${link.personIdentityId}`) || null,
     businessRoleSupplier: supplierPersonKeys.has(`${link.organizationId}:${link.personIdentityId}`),
   }));
+}
+
+/** Account-global, bounded listing. Old API consumers retain the legacy list contract. */
+export async function listUserIdentityLinksPage(userId: string, input: { view?: unknown; query?: unknown; page?: unknown; focusedId?: unknown }) {
+  const view = normalizeRelationshipAccountView(input.view);
+  const query = typeof input.query === "string" ? input.query.trim().slice(0, 120) : "";
+  const requestedPage = typeof input.page === "string" && /^\d{1,9}$/.test(input.page) ? Math.max(1, Number(input.page)) : 1;
+  const focusedId = typeof input.focusedId === "string" && input.focusedId.length <= 191 ? input.focusedId : null;
+  const pageSize = 20;
+  const matchesView = (value: RelationshipAccountView) => Prisma.sql`link."status" IN (${Prisma.join(RELATIONSHIP_ACCOUNT_STATUSES[value])})${value === "REQUESTS" ? Prisma.sql` AND link."origin" = 'USER'` : Prisma.empty}`;
+  // Wildcards are literal user input; every search term is a bound parameter.
+  const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
+  const source = Prisma.sql`
+    FROM "EnterpriseIdentityLink" link
+    LEFT JOIN "Organization" org ON org."id" = link."organizationId" AND org."deletedAt" IS NULL
+    LEFT JOIN "EnterprisePersonIdentity" person ON person."id" = link."personIdentityId" AND person."organizationId" = link."organizationId"
+    WHERE link."userId" = ${userId}
+    ${query ? Prisma.sql`AND (org."name" ILIKE ${pattern} OR person."displayName" ILIKE ${pattern} OR link."purpose" ILIKE ${pattern})` : Prisma.empty}
+  `;
+  return prisma.$transaction(async (tx) => {
+    const [totals] = await tx.$queryRaw<Array<{ action: bigint; active: bigint; requests: bigint; history: bigint }>>(Prisma.sql`
+      SELECT COUNT(*) FILTER (WHERE ${matchesView("ACTION")}) AS action,
+        COUNT(*) FILTER (WHERE ${matchesView("ACTIVE")}) AS active,
+        COUNT(*) FILTER (WHERE ${matchesView("REQUESTS")}) AS requests,
+        COUNT(*) FILTER (WHERE ${matchesView("HISTORY")}) AS history
+      ${source}
+    `);
+    const counts = { ACTION: Number(totals?.action ?? 0), ACTIVE: Number(totals?.active ?? 0), REQUESTS: Number(totals?.requests ?? 0), HISTORY: Number(totals?.history ?? 0) };
+    const pageCount = Math.max(1, Math.ceil(counts[view] / pageSize));
+    const page = Math.min(requestedPage, pageCount);
+    const keys = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT link."id" ${source} AND (${matchesView(view)})
+      ORDER BY link."createdAt" DESC, link."id" DESC
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    `);
+    const ids = keys.map((row) => row.id);
+    // Deep links resolve an owned record outside the filter/page, never a foreign record.
+    const rows = await tx.enterpriseIdentityLink.findMany({
+      where: { userId, id: { in: focusedId ? [...new Set([...ids, focusedId])] : ids } },
+    });
+    const hydrated = await hydrateAccountIdentityLinks(tx, rows);
+    const byId = new Map(hydrated.map((row) => [row.id, row]));
+    const links = ids.flatMap((id) => { const row = byId.get(id); return row ? [row] : []; });
+    return { links, focused: focusedId ? byId.get(focusedId) ?? null : null, counts, page, pageCount, query, view };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }

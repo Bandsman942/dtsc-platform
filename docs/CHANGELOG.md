@@ -1,5 +1,6 @@
 ## 2026-12-16 — v1.36.0 candidat — Relations entreprise 2.0 (#1292)
 
+- Liste Relations : pagination et recherche serveur par vue, totaux du filtre, deep links hors page revalidés par utilisateur. CI non exécutée.
 - Première tranche : projection explicite des invitations privées, détail relation dérivé de la dernière réponse serveur et vue synchronisée après décision ; aucune nouvelle permission.
 - Annonces : extrait textuel de 320 caractères maximum environ, quatre lignes, lien Voir plus vers la publication complète ; le fil ne monte plus les médias/tableaux du corps des publications publiées. Recette #1283 renforcée. CI/OWNER_E2E non exécutés.
 

@@ -19,6 +19,9 @@ import { subscribeEnterpriseCrmUpdates } from "@/lib/enterprise/crm-sales/client
 import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
 import {
   ENTERPRISE_IDENTITY_RELATION_TYPES,
+  RELATIONSHIP_ACCOUNT_STATUSES,
+  normalizeRelationshipAccountView,
+  type RelationshipAccountView,
   getEnterpriseIdentityRelationLabel,
   getEnterpriseIdentityStatusLabel,
   type EnterpriseIdentityLinkStatus,
@@ -57,12 +60,12 @@ type InvitationPreview = {
   person: { id: string; displayName: string };
 };
 
-type RelationshipView = "ACTION" | "ACTIVE" | "REQUESTS" | "HISTORY";
+type RelationshipView = RelationshipAccountView;
 type DetailTarget = { kind: "link" | "invitation"; id: string };
 
-const USER_ACTION_STATUSES = new Set(["INVITATION_PENDING", "USER_CONSENT_REQUIRED"]);
-const USER_REQUEST_STATUSES = new Set(["REQUEST_PENDING", "ORGANIZATION_APPROVAL_REQUIRED"]);
-const HISTORY_STATUSES = new Set(["REFUSED", "EXPIRED", "REVOKED", "CANCELLED"]);
+const USER_ACTION_STATUSES = new Set<string>(RELATIONSHIP_ACCOUNT_STATUSES.ACTION);
+const USER_REQUEST_STATUSES = new Set<string>(RELATIONSHIP_ACCOUNT_STATUSES.REQUESTS);
+const HISTORY_STATUSES = new Set<string>(RELATIONSHIP_ACCOUNT_STATUSES.HISTORY);
 
 function statusTone(status: string): StatusBadgeTone {
   if (status === "ACTIVE") return "success";
@@ -77,14 +80,14 @@ function readableDate(value: string | null) {
 }
 
 function initialRelationshipView(value?: string) {
-  const normalized = value?.trim().toUpperCase();
-  return (["ACTION", "ACTIVE", "REQUESTS", "HISTORY"] as RelationshipView[]).includes(normalized as RelationshipView)
-    ? normalized as RelationshipView
-    : "ACTION";
+  return normalizeRelationshipAccountView(value);
 }
 
 export function EnterpriseIdentityUserPanel({
   initialLinks,
+  focusedLink,
+  pagination,
+  privateInvitationExtra,
   invitation,
   token,
   focusedLinkId,
@@ -92,6 +95,9 @@ export function EnterpriseIdentityUserPanel({
   initialOrganizationCode,
 }: {
   initialLinks: UserIdentityLink[];
+  focusedLink: UserIdentityLink | null;
+  pagination: { counts: Record<RelationshipView, number>; page: number; pageCount: number; query: string };
+  privateInvitationExtra: boolean;
   invitation: InvitationPreview | null;
   token?: string;
   focusedLinkId?: string;
@@ -100,7 +106,17 @@ export function EnterpriseIdentityUserPanel({
 }) {
   const router = useRouter();
   const appLocale = useAppLocale();
-  const [view, setView] = useState<RelationshipView>(token ? "ACTION" : initialRelationshipView(initialView));
+  const view = token ? "ACTION" : initialRelationshipView(initialView);
+  function viewHref(next: RelationshipView, page = 1, query = pagination.query) {
+    const params = new URLSearchParams({ view: next.toLowerCase() });
+    if (query) params.set("q", query);
+    if (page > 1) params.set("page", String(page));
+    return "/enterprise-links?" + params.toString();
+  }
+  function changeView(next: RelationshipView) {
+    setDetailTarget(null);
+    router.push(viewHref(next));
+  }
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -130,16 +146,15 @@ export function EnterpriseIdentityUserPanel({
   }, [initialLinks, router]);
 
 
+  const privateInvitationId = invitation?.id;
+  const resolvedFocusedId = focusedLink?.id;
   useEffect(() => {
-    if (invitation && token) {
-      setDetailTarget({ kind: "invitation", id: invitation.id });
-      setView("ACTION");
+    if (privateInvitationId && token) {
+      setDetailTarget({ kind: "invitation", id: privateInvitationId });
       return;
     }
-    if (!focusedLinkId) return;
-    const selected = initialLinks.find((link) => link.id === focusedLinkId);
-    if (selected) setDetailTarget({ kind: "link", id: selected.id });
-  }, [focusedLinkId, initialLinks, invitation, token]);
+    if (focusedLinkId && resolvedFocusedId === focusedLinkId) setDetailTarget({ kind: "link", id: resolvedFocusedId });
+  }, [focusedLinkId, resolvedFocusedId, privateInvitationId, token]);
 
   async function submitDecision(payload: Record<string, unknown>, busyKey: string, destination: "active" | "history") {
     setBusyId(busyKey);
@@ -155,7 +170,6 @@ export function EnterpriseIdentityUserPanel({
       if (!response.ok) throw new Error(data?.message || "L’action n’a pas pu être terminée.");
       notifyToast(english ? "Your decision was saved." : "Votre décision a été enregistrée.", "success");
       setDetailTarget(null);
-      setView(initialRelationshipView(destination));
       router.replace(`/enterprise-links?view=${destination}`);
       router.refresh();
     } catch (requestError) {
@@ -179,7 +193,7 @@ export function EnterpriseIdentityUserPanel({
       if (!response.ok) throw new Error(data?.message || "La demande n’a pas pu être annulée.");
       setDetailTarget(null);
       reportIdentitySuccess(english ? "The request was cancelled; its history is preserved." : "La demande a été annulée sans supprimer son historique.");
-      setView("HISTORY");
+      router.replace("/enterprise-links?view=history");
       router.refresh();
     } catch (requestError) {
       reportIdentityError(requestError instanceof Error ? requestError.message : "La demande n’a pas pu être annulée.");
@@ -221,7 +235,7 @@ export function EnterpriseIdentityUserPanel({
       }
       formElement.reset();
       reportIdentitySuccess(english ? "Your request was sent. The company must approve it before any benefits become available." : data?.message || "Votre demande a été envoyée à l’entreprise.");
-      setView("REQUESTS");
+      router.replace("/enterprise-links?view=requests");
       router.refresh();
     } catch (requestError) {
       reportIdentityError(requestError instanceof Error ? requestError.message : "La demande n’a pas pu être envoyée.");
@@ -231,14 +245,14 @@ export function EnterpriseIdentityUserPanel({
   }
 
   const tabs = [
-    { id: "ACTION", label: "À traiter", count: actionable.length + (invitation && token && !actionable.some((item) => item.id === invitation.id) ? 1 : 0) },
-    { id: "ACTIVE", label: "Relations actives", count: active.length },
-    { id: "REQUESTS", label: "Mes demandes", count: requests.length },
-    { id: "HISTORY", label: "Historique", count: history.length },
+    { id: "ACTION", label: english ? "To review" : "À traiter", count: pagination.counts.ACTION + Number(privateInvitationExtra) },
+    { id: "ACTIVE", label: english ? "Active relationships" : "Relations actives", count: pagination.counts.ACTIVE },
+    { id: "REQUESTS", label: english ? "My requests" : "Mes demandes", count: pagination.counts.REQUESTS },
+    { id: "HISTORY", label: english ? "History" : "Historique", count: pagination.counts.HISTORY },
   ];
 
   // The current server projection is authoritative after refresh, not a copied row.
-  const selectedLink = detailTarget?.kind === "link" ? initialLinks.find((link) => link.id === detailTarget.id) ?? null : null;
+  const selectedLink = detailTarget?.kind === "link" ? initialLinks.find((link) => link.id === detailTarget.id) ?? (focusedLink?.id === detailTarget.id ? focusedLink : null) : null;
   const selectedInvitation = detailTarget?.kind === "invitation" && invitation?.id === detailTarget.id ? invitation : null;
   const detailAvailable = Boolean(selectedLink || selectedInvitation);
   const detailStatus = selectedInvitation?.expired ? "EXPIRED" : selectedInvitation?.status || selectedLink?.status || "";
@@ -277,7 +291,7 @@ export function EnterpriseIdentityUserPanel({
         description={english
           ? "Manage invitations, requests and active company relationships, even without an active company. You stay in control of your consent."
           : "Traitez les invitations, suivez vos demandes et contrôlez vos relations actives, même sans entreprise active. Vous gardez le contrôle de votre consentement."}
-        count={`${initialLinks.length} relation${english ? "ship" : ""}${initialLinks.length !== 1 ? "s" : ""}`}
+        count={`${Object.values(pagination.counts).reduce((total, count) => total + count, 0)} ${pagination.query ? (english ? "results" : "résultats") : (english ? "relationships" : "relations")}`}
         primaryAction={(
           <Link href="/help/standard?guide=company-relationships" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">
             {english ? "Relationship guide" : "Guide des Relations"}
@@ -287,15 +301,21 @@ export function EnterpriseIdentityUserPanel({
 
       <NgoAssociationSelfPanel locale={english?"en":"fr"}/>
       <NgoAdmissionUserPanel locale={english?"en":"fr"} initialCode={initialOrganizationCode}/>
-      <ModuleMetrics label="Indicateurs des relations avec les entreprises">
-        <ModuleMetric label="Décisions attendues" value={actionable.length + (invitation && token && !actionable.some((item) => item.id === invitation.id) ? 1 : 0)} />
-        <ModuleMetric label="Relations actives" value={active.length} />
-        <ModuleMetric label="Demandes en cours" value={requests.length} />
-        <ModuleMetric label="Éléments historiques" value={history.length} />
+      <ModuleMetrics label={english ? "Relationship indicators" : "Indicateurs des relations avec les entreprises"}>
+        <ModuleMetric label={english ? "Decisions due" : "Décisions attendues"} value={pagination.counts.ACTION + Number(privateInvitationExtra)} />
+        <ModuleMetric label={english ? "Active relationships" : "Relations actives"} value={pagination.counts.ACTIVE} />
+        <ModuleMetric label={english ? "Pending requests" : "Demandes en cours"} value={pagination.counts.REQUESTS} />
+        <ModuleMetric label={english ? "History items" : "Éléments historiques"} value={pagination.counts.HISTORY} />
       </ModuleMetrics>
-      <ModuleToolbar
-        controls={<ProfessionalTabs value={view} onChange={(value) => setView(value as RelationshipView)} items={tabs} label="Vues des relations avec les entreprises" />}
-        summary="Les avantages ne sont accordés que par le résolveur serveur."
+      <ModuleToolbar density="compact"
+        search={<form action="/enterprise-links" className="flex min-w-0 flex-wrap items-end gap-2">
+          <input type="hidden" name="view" value={view.toLowerCase()} />
+          <label className="min-w-0 flex-1 text-sm font-medium">{english ? "Search your relationships" : "Rechercher dans vos relations"}<input key={pagination.query} name="q" defaultValue={pagination.query} maxLength={120} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-surface px-3" /></label>
+          <button type="submit" className="min-h-11 rounded-lg border border-dtsc-border px-3 text-sm font-semibold">{english ? "Search" : "Rechercher"}</button>
+          {pagination.query && <Link href={viewHref(view, 1, "")} className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue">{english ? "Clear" : "Effacer"}</Link>}
+        </form>}
+        controls={<ProfessionalTabs value={view} onChange={(value) => changeView(value as RelationshipView)} items={tabs} label={english ? "Relationship views" : "Vues des relations avec les entreprises"} />}
+        summary={pagination.query ? (english ? "Counts match your search" : "Compteurs correspondant à votre recherche") : (english ? "All your linked records" : "Toutes vos relations enregistrées")}
       />
 
 
@@ -364,6 +384,14 @@ export function EnterpriseIdentityUserPanel({
           </ModuleSection>
         ) : null}
       </ModuleContent>
+
+      <nav data-relationship-pagination aria-label={english ? "Relationship pages" : "Pages des relations"} className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-dtsc-border py-3 text-sm">
+        <span data-relationship-total>{pagination.counts[view]} {english ? "results" : "résultats"} · Page {pagination.page}/{pagination.pageCount}</span>
+        <div className="flex flex-wrap gap-2">
+          {pagination.page > 1 && <Link href={viewHref(view, pagination.page - 1)} className="inline-flex min-h-11 items-center rounded-lg border border-dtsc-border px-3">{english ? "Previous" : "Précédent"}</Link>}
+          {pagination.page < pagination.pageCount && <Link href={viewHref(view, pagination.page + 1)} className="inline-flex min-h-11 items-center rounded-lg border border-dtsc-border px-3">{english ? "Next" : "Suivant"}</Link>}
+        </div>
+      </nav>
 
       <FullscreenEntityDetail
         open={detailAvailable}

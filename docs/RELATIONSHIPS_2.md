@@ -17,3 +17,6 @@ Compte global : en-tête compact + action demander une relation, quatre indicate
 
 ## Livraison
 L1 audit initial partiel ; L2–L8 non certifiés. Première tranche L3/L4 et complément Annonces : extrait 320 caractères environ, 4 lignes, lien détail autorisé, pas de rendu riche dans le fil publié. Tests historiques préservés, #1283 renforcé. Aucun schéma ni dépendance, rollback par PR. OWNER_E2E distinct requis avant fusion, CI NOT_EXECUTED. Aucun Preview, aucun déploiement manuel.
+
+## Tranche 2 — liste serveur
+Lecture paginée par vue (20), recherche littérale bornée à 120 caractères sur nom entreprise/personne et finalité, compteurs exhaustifs du filtre, tri date + id, transaction RepeatableRead. Deep link rechargé dans le même userId même hors page. Projection personne et références fournisseur vérifient la paire organisation/identité. Ancienne API liste et ONG conservées ; aucun nouveau handler ni migration. Navigation URL et pagination, compteurs indiquent recherche active. Tests à ajouter et CI NOT_EXECUTED.
