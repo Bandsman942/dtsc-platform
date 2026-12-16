@@ -92,7 +92,7 @@ export function EnterpriseIdentityAdminPanel({
     if (pagination.query) params.set("q", pagination.query);
     if (pagination.status) params.set("status", pagination.status);
     if (page > 1) params.set("page", String(page));
-    return "/enterprise-identity-admin" + (params.size ? "?" + params.toString() : "");
+    return "/enterprise-identity-admin" + (params.size ? "?" + params.toString() : "") + "#identity-relations";
   }
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -316,16 +316,16 @@ export function EnterpriseIdentityAdminPanel({
           </form>
         </ModuleSection>
 
-        <ModuleSection density="compact"
+        <ModuleSection id="identity-relations" density="compact"
           title="Invitations, demandes et relations"
           description="Les actions impossibles dans l’état courant ne sont pas proposées. Les fiches métier restent conservées en cas de refus, expiration ou révocation."
           count={pagination.total}
         >
-          <form action="/enterprise-identity-admin" className="mb-3 flex min-w-0 flex-wrap items-end gap-2">
+          <form action="/enterprise-identity-admin#identity-relations" className="mb-3 flex min-w-0 flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-sm font-bold">{tr("Rechercher une relation", "Search relationships")}<input key={pagination.query} name="q" defaultValue={pagination.query} maxLength={120} className="mt-1 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3" /></label>
             <label className="min-w-0 text-sm font-bold">{tr("Statut", "Status")}<select key={pagination.status} name="status" defaultValue={pagination.status} className="mt-1 block min-h-11 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Tous", "All")}</option>{ENTERPRISE_IDENTITY_LINK_STATUSES.map(status => <option key={status} value={status}>{getEnterpriseIdentityStatusLabel(status, locale)}</option>)}</select></label>
             <button type="submit" className="min-h-11 rounded-xl border border-dtsc-border px-3 font-bold text-sm">{tr("Rechercher", "Search")}</button>
-            {(pagination.query || pagination.status) && <Link href="/enterprise-identity-admin" className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue">{tr("Effacer", "Clear")}</Link>}
+            {(pagination.query || pagination.status) && <Link href="/enterprise-identity-admin#identity-relations" className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue">{tr("Effacer", "Clear")}</Link>}
           </form>
           <nav data-admin-relationship-pagination aria-label={tr("Pages des relations", "Relationship pages")} className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{pagination.total} {tr("résultats", "results")} · Page {pagination.page}/{pagination.pageCount}</span><div className="flex gap-2">{pagination.page > 1 && <Link href={pageHref(pagination.page - 1)} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3">{tr("Précédent", "Previous")}</Link>}{pagination.page < pagination.pageCount && <Link href={pageHref(pagination.page + 1)} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3">{tr("Suivant", "Next")}</Link>}</div></nav>
           {links.length ? (
@@ -351,7 +351,9 @@ export function EnterpriseIdentityAdminPanel({
             </BusinessList>
           ) : (
             <div className="border-y border-dtsc-border py-10 text-center text-sm text-dtsc-muted">
-              {locale === "en" ? "No invitation or request has been created yet." : "Aucune invitation ou demande n’a encore été créée."}
+              {pagination.query || pagination.status
+                ? tr("Aucune relation ne correspond aux filtres.", "No relationships match the filters.")
+                : tr("Aucune invitation ou demande n’a encore été créée.", "No invitation or request has been created yet.")}
             </div>
           )}
         </ModuleSection>

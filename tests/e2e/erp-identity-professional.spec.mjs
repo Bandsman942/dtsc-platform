@@ -342,7 +342,21 @@ test.describe("ERP professionnel et identité relationnelle", () => {
 
     const admin = await browser.newPage();
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-identity-admin");
-    await admin.goto(`/enterprise-identity-admin?link=${encodeURIComponent(request.linkId)}&q=${encodeURIComponent("QA-NON-MATCH-" + request.linkId)}&status=REFUSED`);
+    // Design 2.0 mounts the list only when its workspace is opened.
+    // First prove the filtered list is empty, then prove an authorized direct
+    // detail is still resolved independently of that list.
+    const filterQuery = "QA-NON-MATCH-" + request.linkId;
+    const workspaceTitle = "Invitations, demandes et relations";
+    const listWorkspace = await openSection(admin, workspaceTitle);
+    await listWorkspace.getByLabel("Rechercher une relation", { exact: true }).fill(filterQuery);
+    await listWorkspace.getByLabel("Statut", { exact: true }).selectOption("REFUSED");
+    await listWorkspace.getByRole("button", { name: "Rechercher", exact: true }).click();
+    await expect(admin).toHaveURL(url => url.searchParams.get("q") === filterQuery && url.searchParams.get("status") === "REFUSED" && url.hash === "#identity-relations");
+    const filteredWorkspace = admin.getByRole("dialog", { name: workspaceTitle, exact: true }).and(admin.locator('[data-workspace-section-open="true"]'));
+    await expect(filteredWorkspace).toBeVisible();
+    await expect(filteredWorkspace.locator("[data-admin-relationship-pagination]")).toContainText(/0 résultats|0 results/);
+    await expect(filteredWorkspace.getByText("Aucune relation ne correspond aux filtres.", { exact: true })).toBeVisible();
+    await admin.goto(`/enterprise-identity-admin?link=${encodeURIComponent(request.linkId)}&q=${encodeURIComponent(filterQuery)}&status=REFUSED`);
     const identityRoute = `/api/enterprise/${organizationId}/identity-links/${request.linkId}`;
     expect((await admin.request.get(identityRoute + "/unknown-action")).status()).toBe(404);
     const wrongMethod = await admin.request.get(identityRoute + "/decision");
@@ -352,7 +366,6 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     expect((await admin.request.get(identityRoute + "/overview")).status()).toBe(200);
     const approvalDetail = relationshipDetail(admin);
     await expect(approvalDetail).toBeVisible();
-    await expect(admin.locator("[data-admin-relationship-pagination]")).toContainText(/0 résultats|0 results/);
     await expect(approvalDetail.getByText("Approbation de l’entreprise requise", { exact: true }).first()).toBeVisible();
     await expect(approvalDetail.getByText(customerRequestPurpose, { exact: false }).first()).toBeVisible();
     const targetSelect = approvalDetail.getByLabel(/fiche métier à associer à la demande/i);
