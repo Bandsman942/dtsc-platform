@@ -129,7 +129,20 @@ test.describe("ERP professionnel et identité relationnelle", () => {
   test("administration entreprise #475 : configuration, départements, sécurité et mobile", async ({ browser }) => {
     const admin = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-admin");
-    await admin.goto("/enterprise-admin");
+    // Exercise concurrent authenticated administration loads on the same tenant.
+    // Neither may crash during module reconciliation or hide a server exception.
+    const peer = await admin.context().newPage();
+    try {
+      const responses = await Promise.all([
+        admin.goto("/enterprise-admin"),
+        peer.goto("/enterprise-admin"),
+      ]);
+      for (const response of responses) expect(response?.ok()).toBe(true);
+      await expect(peer.getByRole("combobox", { name: /choisir une section/i })).toHaveValue("overview");
+      await expect(peer.getByText("Configuration globale de l’entreprise", { exact: true })).toBeVisible();
+    } finally {
+      await peer.close();
+    }
     await admin.waitForLoadState("networkidle");
 
     const navigation = admin.getByRole("navigation", { name: /sections administration entreprise/i });
