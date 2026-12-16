@@ -14,3 +14,6 @@ L1/L2 : dates et qualification géométrique, clavier, zoom. L3 : classification
 
 ## Preuves
 Inspection statique et implémentation candidate, NOT_EXECUTED pour tests locaux, CI et propriétaire. Ne pas fusionner avant couverture complète et validation explicite. Rollback applicatif, pas de migration dans la tranche.
+
+## Recette de fondations (codée, non exécutée)
+CI isolée : historique synthétique de 32 notifications visibles + deux refus, navigation deux pages, non-lues sur ancienne page, résultats exacts, refus inter-utilisateur/organisation et cross-origin, timestamp de lecture idempotent, 8 largeurs, FR/EN. La suite utilise les fixtures jetables déjà présentes. Aucun test de production ni OWNER_E2E.

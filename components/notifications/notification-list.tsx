@@ -94,11 +94,11 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
       })}
     </div>
     {!notifications.length?<p className="py-10 text-center text-sm text-dtsc-muted">{hasFilter?copy.noResults:copy.empty}</p>:null}
-    <Dialog open={Boolean(selected)} title={selected?.title||copy.notification} description={selected?formatType(selected.type)+" · "+formatDate(selected.createdAt):undefined} onClose={()=>{if(!lock.current)setSelected(null);}}
+    <Dialog mobileFullscreen open={Boolean(selected)} title={selected?.title||copy.notification} description={selected?formatType(selected.type)+" · "+formatDate(selected.createdAt):undefined} onClose={()=>{if(!lock.current)setSelected(null);}}
       footer={selected?<><Button type="button" variant="destructive" disabled={busy} onClick={()=>void deleteNotification()}>{copy.remove}</Button><Button type="button" disabled={busy} onClick={()=>void activateNotification(selected)}>{copy.open}</Button></>:null}>
       {selected?<p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-7 text-dtsc-muted">{formatText(selected.body)}</p>:null}
     </Dialog>
     <Dialog open={clearOpen} title={copy.clear} description={copy.clearConfirm} onClose={()=>{if(!lock.current)setClearOpen(false);}}
-      footer={<><Button type="button" variant="outline" disabled={busy} onClick={()=>setClearOpen(false)}>{copy.cancel}</Button><Button type="button" variant="destructive" disabled={busy} onClick={()=>void clearNotifications()}>{copy.clear}</Button></>}/>
+      footer={<><Button type="button" variant="outline" disabled={busy} onClick={()=>setClearOpen(false)}>{copy.cancel}</Button><Button type="button" variant="destructive" disabled={busy} onClick={()=>void clearNotifications()}>{copy.clear}</Button></>}><p className="sr-only">{copy.clearConfirm}</p></Dialog>
   </div>;
 }
