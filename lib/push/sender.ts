@@ -50,6 +50,7 @@ export async function dispatchStoredPushNotification({
       body: true,
       type: true,
       targetUrl: true,
+      archivedAt: true,
       user: {
         select: {
           status: true,
@@ -70,6 +71,10 @@ export async function dispatchStoredPushNotification({
 
   if (webPushQueueOrganizationId(notification.organizationId) !== expectedQueueOrganizationId) {
     throw new WebPushDispatchError("WEB_PUSH_QUEUE_SCOPE_MISMATCH", false);
+  }
+
+  if (notification.archivedAt) {
+    return { outcome: "SKIPPED", delivered: 0, staleRemoved: 0, permanentFailures: 0 };
   }
 
   const user = notification.user;

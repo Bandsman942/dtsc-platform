@@ -25,6 +25,10 @@ Une notification actionnable doit viser l’objet précis lorsqu’il est connu.
 
 Une invitation ou relation concernant une organisation non encore rejointe reste visible dans le compte personnel et ne dépend pas de l’activation préalable de cette organisation.
 
+## Classement (candidat 2.0)
+
+Les favoris conservent un repère personnel. Archiver masque la notification dans le fil courant et le compteur de non-lues ; la restauration remet l'élément dans le fil, avec son état de lecture et sa marque favorite conservés. Les sélections groupées concernent uniquement les lignes choisies sur la page affichée. Aucun de ces gestes ne change la décision métier.
+
 ## Suppression
 
 Supprimer une notification ne supprime jamais l’objet métier correspondant.

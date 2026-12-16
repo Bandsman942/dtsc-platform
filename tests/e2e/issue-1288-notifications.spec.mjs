@@ -23,6 +23,7 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     for(let i=0;i<31;i++)await add({title:token+" read "+i,readAt:new Date(),createdAt:new Date(Date.now()-i*1000),organizationId:org});
     const hidden=await add({title:token+" foreign organization",organizationId:foreignOrg});
     const otherUser=await add({title:token+" other user",userId:other.id,organizationId:null});
+    if(!owner.email.endsWith("@example.test")||!process.env.E2E_ADMIN_PASSWORD)throw Error("Synthetic credentials required");
     const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:owner.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/notifications"}});
     expect(login.status()).toBe(200);
     const page=await ctx.newPage();
