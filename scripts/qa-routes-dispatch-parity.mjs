@@ -87,3 +87,22 @@ assert.ok(gamingDispatcher.includes("methodNotAllowed") && gamingDispatcher.incl
 const baseline=JSON.parse(read("docs/routing/route-budget-baseline.json"));
 assert.equal(baseline.source.total,915);
 console.log("ROUTES-02/03 parity OK: 33 immutable handlers, 14 Finance URLs, 24 Gaming URLs preserved by dynamic route.");
+
+// #1292: consolidation preserves each handler byte-for-byte, including its distinct RBAC.
+const identityBase = "app/api/enterprise/[organizationId]/identity-links/[linkId]/";
+const identityOriginals = {
+  "decision": "ce7fd5a661ea94ab3e107f59c23fa4efe4157729",
+  "history": "ca5d74b8eff2ead8bad78c407a947abc61865534",
+  "overview": "fbae1ac2f6f56878e9c1578c704bb9951defffba"
+};
+const identityDispatcher = read(identityBase + "[action]/route.ts");
+for (const [name, sha] of Object.entries(identityOriginals)) {
+  const old = identityBase + name + "/route.ts";
+  const moved = identityBase + name + "/handler.ts";
+  assert.ok(!exists(old), "Identity legacy route still mounted: " + old);
+  assert.equal(blobSha(moved), sha, "Identity original handler changed: " + moved);
+  assert.ok(identityDispatcher.includes('from "../' + name + '/handler"'), "Missing explicit import: " + name);
+  assert.ok(identityDispatcher.includes('["' + name + '", { ' + (name === "decision" ? "POST" : "GET") + ': ' + name + '.' + (name === "decision" ? "POST" : "GET") + ' }]'), "Identity method parity: " + name);
+}
+assert.ok(identityDispatcher.includes('actions.get(action)') && identityDispatcher.includes('status: 404') && identityDispatcher.includes('status: 405'));
+console.log("Identity routes: 3 immutable handlers, 3 URLs, 2 route savings.");

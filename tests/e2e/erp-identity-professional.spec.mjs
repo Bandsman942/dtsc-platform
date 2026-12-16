@@ -343,6 +343,13 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     const admin = await browser.newPage();
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-identity-admin");
     await admin.goto(`/enterprise-identity-admin?link=${encodeURIComponent(request.linkId)}&q=${encodeURIComponent("QA-NON-MATCH-" + request.linkId)}&status=REFUSED`);
+    const identityRoute = `/api/enterprise/${organizationId}/identity-links/${request.linkId}`;
+    expect((await admin.request.get(identityRoute + "/unknown-action")).status()).toBe(404);
+    const wrongMethod = await admin.request.get(identityRoute + "/decision");
+    expect(wrongMethod.status()).toBe(405);
+    expect(wrongMethod.headers().allow).toContain("POST");
+    expect((await admin.request.get(identityRoute + "/history")).status()).toBe(200);
+    expect((await admin.request.get(identityRoute + "/overview")).status()).toBe(200);
     const approvalDetail = relationshipDetail(admin);
     await expect(approvalDetail).toBeVisible();
     await expect(admin.locator("[data-admin-relationship-pagination]")).toContainText(/0 résultats|0 results/);
