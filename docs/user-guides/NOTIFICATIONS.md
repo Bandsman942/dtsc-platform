@@ -11,7 +11,7 @@ La recherche serveur filtre le titre, le contenu et le type avant le chargement.
 
 ## Filtres
 
-Les filtres rapides permettent de distinguer les éléments non lus, invitations, support, calendrier, activités, sécurité et autres catégories reconnues sur la page chargée.
+Dans le candidat 2.0, les filtres portent sur toutes les notifications accessibles dans la période conservée, avant pagination. Les types historiques non classifiables restent dans Toutes. Lire une notification ne valide jamais un objet métier.
 
 ## Lecture
 

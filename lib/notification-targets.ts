@@ -51,6 +51,10 @@ export function calendarNotificationTarget(eventId: string) {
 
 export function normalizeNotificationTarget(targetUrl?: string | null, fallback = "/notifications") {
   const target = targetUrl?.trim();
-  if (!target || !target.startsWith("/") || target.startsWith("//")) return fallback;
+  if (!target || !target.startsWith("/") || target.startsWith("//") || /[\\\u0000-\u001f\u007f]/.test(target)) return fallback;
+  try {
+    const origin = "https://dtsc.invalid";
+    if (new URL(target, origin).origin !== origin) return fallback;
+  } catch { return fallback; }
   return target;
 }

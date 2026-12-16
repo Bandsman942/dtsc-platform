@@ -7,105 +7,91 @@ import { Input } from "@/components/ui/input";
 import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
 import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { getSession, requireUser } from "@/lib/auth";
+import { fillExperienceTemplate, getExperienceCopy, getIntlLocale } from "@/lib/experience-i18n";
 import { getVisibleNotificationWhereForSession } from "@/lib/notification-access";
+import { notificationFilterIds, notificationFilterWhere, parseNotificationFilter } from "@/lib/notification-filters";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
 
 const pageSize = 30;
 
-function positivePage(value: string | undefined) {
-  const parsed = Number.parseInt(value || "1", 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
-}
-
-export default async function NotificationsPage({
-  searchParams,
-}: {
-  searchParams?: Promise<{ page?: string; q?: string }>;
+export default async function NotificationsPage({searchParams}: {
+  searchParams?: Promise<{ page?: string; q?: string; filter?: string }>;
 }) {
   const user = await requireUser();
   const session = await getSession();
   const params = await searchParams;
-  const requestedPage = positivePage(params?.page);
-  const query = params?.q?.trim().slice(0, 120) || "";
-  const notificationWhere = session
-    ? await getVisibleNotificationWhereForSession(session)
-    : { userId: user.id, organizationId: null };
+  const copy = getExperienceCopy(user.locale).notificationCenter;
+  const number = new Intl.NumberFormat(getIntlLocale(user.locale));
+  const requestedPage = Number(params?.page);
+  const query = typeof params?.q === "string" ? params.q.trim().slice(0,120) : "";
+  const filter = parseNotificationFilter(params?.filter);
+  const notificationWhere = session ? await getVisibleNotificationWhereForSession(session) : {userId:user.id,organizationId:null};
   const settings = await getAppSettings();
   const retentionStart = new Date();
   retentionStart.setDate(retentionStart.getDate() - settings.notificationRetentionDays);
-  const searchWhere: Prisma.NotificationWhereInput = query
-    ? {
-        OR: [
-          { title: { contains: query, mode: "insensitive" } },
-          { body: { contains: query, mode: "insensitive" } },
-          { type: { contains: query, mode: "insensitive" } },
-        ],
-      }
-    : {};
-  const where: Prisma.NotificationWhereInput = {
-    AND: [notificationWhere, { createdAt: { gte: retentionStart } }, searchWhere],
-  };
-
-  const [totalCount, unreadCount, readCount] = await Promise.all([
-    prisma.notification.count({ where }),
-    prisma.notification.count({ where: { AND: [where, { readAt: null }] } }),
-    prisma.notification.count({ where: { AND: [where, { readAt: { not: null } }] } }),
+  const searchWhere: Prisma.NotificationWhereInput = query ? { OR: [
+    { title: { contains: query, mode: "insensitive" } },
+    { body: { contains: query, mode: "insensitive" } },
+    { type: { contains: query, mode: "insensitive" } },
+  ] } : {};
+  const baseWhere: Prisma.NotificationWhereInput = { AND: [notificationWhere, {createdAt:{gte:retentionStart}}, searchWhere] };
+  const where: Prisma.NotificationWhereInput = { AND: [baseWhere, notificationFilterWhere(filter)] };
+  const [totalCount, unreadCount, filteredCount] = await Promise.all([
+    prisma.notification.count({where:baseWhere}),
+    prisma.notification.count({where:{AND:[baseWhere,{readAt:null}]}}),
+    prisma.notification.count({where}),
   ]);
-  const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
-  const page = Math.min(requestedPage, pageCount);
+  const pageCount = Math.max(1,Math.ceil(filteredCount/pageSize));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage>0 ? Math.min(requestedPage,pageCount) : 1;
   const notifications = await prisma.notification.findMany({
-    where,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    skip: (page - 1) * pageSize,
-    take: pageSize,
+    where, orderBy:[{createdAt:"desc"},{id:"desc"}], skip: (page-1)*pageSize, take: pageSize,
+    select:{id:true,title:true,body:true,type:true,targetUrl:true,readAt:true,createdAt:true},
   });
-
-  const previousHref = `/notifications?page=${Math.max(1, page - 1)}${query ? `&q=${encodeURIComponent(query)}` : ""}`;
-  const nextHref = `/notifications?page=${Math.min(pageCount, page + 1)}${query ? `&q=${encodeURIComponent(query)}` : ""}`;
-
-  return (
-    <AppShell user={user}>
-      <ModuleWorkspace>
-        <ModuleHeader
-          eyebrow="Centre d’activité"
-          title="Notifications"
-          count={`${totalCount}`}
-          description="Retrouvez les événements autorisés de votre compte, y compris les invitations et relations visibles avant l’adhésion à une entreprise. Chaque notification actionnable doit viser l’objet précis."
-          secondaryActions={(
-            <Button asChild variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-              <Link href="/help/standard?guide=notifications">Guide des notifications</Link>
-            </Button>
-          )}
-        />
-        <ModuleMetrics label="Synthèse des notifications">
-          <ModuleMetric label="Résultats" value={totalCount} hint={query ? `Recherche « ${query} »` : "Période conservée"} />
-          <ModuleMetric label="Non lues" value={unreadCount} hint="À consulter" />
-          <ModuleMetric label="Lues" value={readCount} hint="Déjà consultées" />
-          <ModuleMetric label="Rétention" value={`${settings.notificationRetentionDays} j`} hint="Historique disponible" />
-        </ModuleMetrics>
-        <ModuleContent>
-          <ModuleSection title="Recherche serveur" description="La recherche et la pagination sont appliquées avant le chargement afin de ne pas lire tout l’historique en mémoire.">
-            <form action="/notifications" method="get" className="flex min-w-0 flex-col gap-2 sm:flex-row">
-              <Input name="q" defaultValue={query} placeholder="Rechercher par titre, catégorie ou contenu..." className="min-w-0 flex-1" />
-              <Button type="submit" className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Rechercher</Button>
-              {query ? <Button asChild variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft"><Link href="/notifications">Réinitialiser</Link></Button> : null}
-            </form>
-          </ModuleSection>
-          <ModuleSection title="Centre de notifications" description={`Page ${page} sur ${pageCount}. Les filtres rapides s’appliquent aux éléments déjà chargés sur cette page.`}>
-            <NotificationList notifications={JSON.parse(JSON.stringify(notifications))} />
-            <nav aria-label="Pagination des notifications" className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-dtsc-border pt-4">
-              <Button asChild={page > 1} disabled={page <= 1} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-                {page > 1 ? <Link href={previousHref}>Page précédente</Link> : <span>Page précédente</span>}
-              </Button>
-              <p className="text-sm font-bold text-dtsc-muted">{totalCount ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, totalCount)} sur ${totalCount}` : "Aucun résultat"}</p>
-              <Button asChild={page < pageCount} disabled={page >= pageCount} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-                {page < pageCount ? <Link href={nextHref}>Page suivante</Link> : <span>Page suivante</span>}
-              </Button>
-            </nav>
-          </ModuleSection>
-        </ModuleContent>
-      </ModuleWorkspace>
-    </AppShell>
-  );
+  const href = (nextFilter=filter,nextPage=1) => {
+    const search=new URLSearchParams();
+    if(nextFilter!=="all")search.set("filter",nextFilter);
+    if(query)search.set("q",query);
+    if(nextPage>1)search.set("page",String(nextPage));
+    return "/notifications"+(search.size?"?"+search.toString():"");
+  };
+  return <AppShell user={user}>
+    <ModuleWorkspace>
+      <ModuleHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description}
+        secondaryActions={<div data-responsive-actions className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><Link href="/settings">{copy.preferences}</Link></Button>
+          <Button asChild variant="outline"><Link href="/help/standard?guide=notifications">{copy.guide}</Link></Button>
+        </div>}/>
+      <ModuleMetrics label={copy.summary}>
+        <ModuleMetric label={copy.total} value={number.format(totalCount)} hint={copy.results}/>
+        <ModuleMetric label={copy.unread} value={number.format(unreadCount)} hint={copy.results}/>
+        <ModuleMetric label={copy.read} value={number.format(totalCount-unreadCount)} hint={copy.results}/>
+        <ModuleMetric label={copy.retention} value={fillExperienceTemplate(copy.days,{days:settings.notificationRetentionDays})}/>
+      </ModuleMetrics>
+      <ModuleContent>
+        <ModuleSection title={copy.feed} presentation="inline" hideHeading className="border-0 bg-transparent p-0 sm:p-0">
+          <form action="/notifications" method="get" className="flex min-w-0 flex-wrap items-center gap-2">
+            {filter!=="all"?<input type="hidden" name="filter" value={filter}/>:null}
+            <Input name="q" aria-label={copy.searchLabel} defaultValue={query} maxLength={120} placeholder={copy.search} className="min-w-0 flex-1 basis-40"/>
+            <Button type="submit">{copy.searchAction}</Button>
+            {query||filter!=="all"?<Button asChild variant="outline"><Link href="/notifications">{copy.reset}</Link></Button>:null}
+          </form>
+          <nav aria-label={copy.filters} data-horizontal-rail className="mt-3 flex min-w-0 max-w-full touch-pan-x gap-2 overflow-x-auto overscroll-x-contain pb-2">
+            {notificationFilterIds.map(id=><Link key={id} href={href(id)} aria-current={filter===id?"page":undefined}
+              className={"inline-flex min-h-11 shrink-0 items-center rounded-full border px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 "+(filter===id?"border-dtsc-blue bg-dtsc-soft text-dtsc-blue":"border-dtsc-border text-dtsc-muted hover:bg-dtsc-soft")}>
+              {copy.categories[id]}{id==="all"?" · "+number.format(totalCount):id==="unread"?" · "+number.format(unreadCount):id==="read"?" · "+number.format(totalCount-unreadCount):""}
+            </Link>)}
+          </nav>
+          <p role="status" data-notification-result-count className="my-3 text-sm text-dtsc-muted">{copy.results} : {number.format(filteredCount)}</p>
+          <NotificationList notifications={notifications.map(n=>({...n,createdAt:n.createdAt.toISOString(),readAt:n.readAt?.toISOString()??null}))}
+            locale={user.locale} timezone={user.timezone} hasFilter={Boolean(query||filter!=="all")} canClear={totalCount>0}/>
+          <nav aria-label={copy.pagination} className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dtsc-border pt-4">
+            <Button asChild={page>1} disabled={page<=1} variant="outline">{page>1?<Link href={href(filter,page-1)}>{copy.previous}</Link>:<span>{copy.previous}</span>}</Button>
+            <p className="text-sm text-dtsc-muted">{filteredCount?fillExperienceTemplate(copy.range,{first:number.format((page-1)*pageSize+1),last:number.format(Math.min(page*pageSize,filteredCount)),total:number.format(filteredCount)}):copy.noResults}</p>
+            <Button asChild={page<pageCount} disabled={page>=pageCount} variant="outline">{page<pageCount?<Link href={href(filter,page+1)}>{copy.next}</Link>:<span>{copy.next}</span>}</Button>
+          </nav>
+        </ModuleSection>
+      </ModuleContent>
+    </ModuleWorkspace>
+  </AppShell>;
 }

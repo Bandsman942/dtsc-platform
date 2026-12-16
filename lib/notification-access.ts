@@ -20,7 +20,7 @@ export function buildVisibleNotificationWhereForSession(
     { type: { in: [...GLOBAL_ACCOUNT_NOTIFICATION_TYPES] } },
   ];
 
-  if (activeOrganizationId) {
+  if (activeOrganizationId && activeOrganizationIds.includes(activeOrganizationId)) {
     contextClauses.push({ organizationId: activeOrganizationId });
   }
   if (allowedInvitationOrganizationIds.length) {
