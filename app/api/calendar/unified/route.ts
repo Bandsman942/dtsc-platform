@@ -7,7 +7,7 @@ import {
   getCalendarContext,
 } from "@/lib/internal-calendar";
 import { prisma } from "@/lib/prisma";
-import { calendarEventAccessWhere } from "@/lib/calendar-participation";
+import { calendarEventAccessWhere, calendarOwnedOrAcceptedWhere } from "@/lib/calendar-participation";
 import { loadUnifiedWorkCalendar } from "@/lib/standard-work-coordination/calendar";
 
 const DEFAULT_PAST_DAYS = 14;
@@ -38,6 +38,8 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
+  const erpOnly = url.searchParams.get("projection") === "erp";
+  const team = context.canViewGlobal && url.searchParams.get("scope") !== "mine";
   const now = new Date();
   const from = parseDate(url.searchParams.get("from"), new Date(now.getTime() - DEFAULT_PAST_DAYS * 86_400_000));
   const to = parseDate(url.searchParams.get("to"), new Date(now.getTime() + DEFAULT_FUTURE_DAYS * 86_400_000));
@@ -52,12 +54,13 @@ export async function GET(req: Request) {
       organizationId: context.activeOrganizationId,
       userId: session.userId,
       session,
-      canSeeAll: context.canViewGlobal,
+      canSeeAll: team,
+      ...(erpOnly ? { sources: ["tasks", "requests", "approvals", "meetings", "workflows", "documents"] } : {}),
       dtscInternal: context.dtscInternal,
       timezone: user?.timezone || "Africa/Kinshasa",
       from,
       to,
-      internalCalendarWhere: calendarEventAccessWhere(context),
+      internalCalendarWhere: team ? calendarEventAccessWhere(context) : calendarOwnedOrAcceptedWhere(context),
     });
     await writeApiLog({
       request: req,

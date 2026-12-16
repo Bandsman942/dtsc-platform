@@ -9,6 +9,8 @@ import { userLocale, userTimeZone } from "@/lib/user-format";
 import { addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, calendarWeekday, isCalendarCivilDate, moveCalendarPeriod, type CalendarPeriodMode } from "@/lib/calendar-period";
 import { formatCalendarTime } from "./format";
 import { CalendarTimeGrid } from "./time-grid";
+import { ErpCalendarEntry, erpCivilRange } from "./erp-entry";
+import { sourceLabel, type UnifiedWorkCalendarItem } from "../unified-work-calendar-panel";
 import { calendarWorkspaceText, eventStatusLabel, eventTypeLabel } from "./text";
 import { collaboratorName } from "./helpers";
 import type { ProfessionalCalendarCollaborator, ProfessionalCalendarEvent } from "./types";
@@ -30,6 +32,8 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
   const [mode, setMode] = useState<CalendarPeriodMode>("week");
   const [anchor, setAnchor] = useState(() => initialDate && isCalendarCivilDate(initialDate) ? initialDate : today);
   const [retry, setRetry] = useState(0);
+  const [source, setSource] = useState("ALL");
+  const [erp, setErp] = useState<{ key: string; events: UnifiedWorkCalendarItem[]; error: boolean } | null>(null);
   const period = useMemo(() => calendarPeriod(anchor, mode), [anchor, mode]);
   const envelope = useMemo(() => calendarPeriodEnvelope(period), [period]);
   const requestKey = JSON.stringify([scope, envelope.start, envelope.end, revision, retry]);
@@ -51,12 +55,41 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
     return () => controller.abort();
   }, [scope, envelope.start, envelope.end, requestKey]);
   const active = result?.key === requestKey ? result : null;
+  const erpEnabled = mode !== "year" && source !== "INTERNAL";
+  const erpKey = requestKey + ":erp";
+  useEffect(() => {
+    if (!erpEnabled) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ scope, projection: "erp", from: envelope.start, to: envelope.end });
+    void (async () => {
+      try {
+        const response = await fetch("/api/calendar/unified?" + params.toString(), { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("erp-calendar-read");
+        const body = await response.json() as { events?: UnifiedWorkCalendarItem[] };
+        if (!Array.isArray(body.events)) throw new Error("erp-calendar-response");
+        if (!controller.signal.aborted) setErp({ key: erpKey, events: body.events, error: false });
+      } catch {
+        if (!controller.signal.aborted) setErp({ key: erpKey, events: [], error: true });
+      }
+    })();
+    return () => controller.abort();
+  }, [erpEnabled, erpKey, scope, envelope.start, envelope.end]);
+  const erpActive = erpEnabled && erp?.key === erpKey ? erp : null;
+  const erpItems = useMemo(() => (erpActive?.events || []).map(event => ({ event, range: erpCivilRange(event, zone) }))
+    .filter(item => item.range && item.range.start < period.end && item.range.last >= period.start), [erpActive, zone, period]);
+  const canonicalKeys = useMemo(() => new Set(erpItems.map(({event}) => event.sourceType + ":" + event.sourceId)), [erpItems]);
+  const erpFiltered = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase(language);
+    return erpItems.filter(({event}) => (source === "ALL" || source === event.sourceType) &&
+      (!q || [event.title, event.description, sourceLabel(locale, event.sourceType)].filter(Boolean).join(" ").toLocaleLowerCase(language).includes(q)));
+  }, [erpItems, source, query, language, locale]);
+  const erpByDay = useMemo(() => new Map(calendarDays(period).map(day => [day, erpFiltered.filter(item => item.range && item.range.start <= day && item.range.last >= day).map(item => item.event)])), [period, erpFiltered]);
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase(language);
-    return (active?.events || []).filter(event => !q || [event.title, event.description, eventTypeLabel(event.eventType, locale), eventStatusLabel(event.status, locale), event.priority, collaboratorName(collaborators, event.ownerCollaboratorId, "")].filter(Boolean).join(" ").toLocaleLowerCase(language).includes(q))
+    return (source === "ALL" || source === "INTERNAL" || mode === "year" ? active?.events || [] : []).filter(event => !event.sourceEntityType || !event.sourceEntityId || !canonicalKeys.has(event.sourceEntityType + ":" + event.sourceEntityId)).filter(event => !q || [event.title, event.description, eventTypeLabel(event.eventType, locale), eventStatusLabel(event.status, locale), event.priority, collaboratorName(collaborators, event.ownerCollaboratorId, "")].filter(Boolean).join(" ").toLocaleLowerCase(language).includes(q))
       .map(event => ({ event, range: calendarEventCivilRange(event, zone) }))
       .filter(item => item.range && item.range.start < period.end && item.range.last >= period.start);
-  }, [active, query, language, locale, zone, period, collaborators]);
+  }, [active, query, language, locale, zone, period, collaborators, source, mode, canonicalKeys]);
   const byDay = useMemo(() => {
     const map = new Map<string, ProfessionalCalendarEvent[]>();
     for (const day of calendarDays(period)) {
@@ -86,19 +119,29 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div role="group" aria-label={text.periodViews} className="flex min-w-0 flex-wrap gap-1">
-            {modes.map(value => <Button type="button" key={value} variant={mode === value ? "secondary" : "ghost"} aria-pressed={mode === value} onClick={() => setMode(value)} className={cn("min-h-11 rounded-lg", mode === value && "bg-dtsc-blue/10 text-dtsc-blue")}>{value === "agenda" ? <List aria-hidden="true" /> : null}{labels[value]}</Button>)}
+            {modes.map(value => <Button type="button" key={value} variant={mode === value ? "secondary" : "ghost"} aria-pressed={mode === value} onClick={() => { if (value === "year") setSource("ALL"); setMode(value); }} className={cn("min-h-11 rounded-lg", mode === value && "bg-dtsc-blue/10 text-dtsc-blue")}>{value === "agenda" ? <List aria-hidden="true" /> : null}{labels[value]}</Button>)}
           </div>
           <Input aria-label={text.specificDate} type="date" min="1900-01-01" max="2100-12-31" value={anchor} onChange={event => { if (isCalendarCivilDate(event.target.value)) setAnchor(event.target.value); }} className="min-h-11 w-auto max-w-full" />
         </div>
+        {mode !== "year" ? <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="calendar-period-source" className="text-xs font-medium text-dtsc-muted">{text.periodSources}</label>
+          <select id="calendar-period-source" value={source} onChange={event => setSource(event.target.value)} className="min-h-11 max-w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-2 text-sm text-dtsc-ink">
+            <option value="ALL">{text.periodAllSources}</option><option value="INTERNAL">{text.periodInternalOnly}</option>
+            {["EnterpriseTask", "EnterpriseRequest", "EnterpriseApproval", "EnterpriseMeeting", "EnterpriseWorkflowRun", "EnterpriseDocument"].map(type => <option key={type} value={type}>{sourceLabel(locale, type)}</option>)}
+          </select>
+        </div> : <p className="text-xs text-dtsc-muted">{text.periodYearInternal}</p>}
         <p className="flex items-center gap-1.5 text-xs text-dtsc-muted"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{zone}</p>
       </header>
       {!active ? <p role="status" className="p-4 text-sm text-dtsc-muted">{text.periodLoading}</p> : active.error ? (
         <div role="alert" className="space-y-3 p-4"><p className="text-sm text-dtsc-muted">{text.refreshFailed}</p><Button type="button" variant="outline" onClick={() => setRetry(value => value + 1)}><RotateCcw aria-hidden="true" />{text.refresh}</Button></div>
       ) : <>
         {active.hasMore ? <p role="status" className="border-b border-dtsc-border bg-amber-500/10 px-3 py-2 text-xs text-dtsc-ink">{text.periodPartial}</p> : null}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-dtsc-muted"><span>{filtered.length} {text.periodLoaded}</span>{query.trim() ? <span>{text.periodSearchLoaded}</span> : null}</div>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-dtsc-muted"><span>{filtered.length + erpFiltered.length} {text.periodLoaded}</span>{query.trim() ? <span>{text.periodSearchLoaded}</span> : null}</div>
+        {erpEnabled ? <div className="px-3 pb-2 text-xs text-dtsc-muted">
+          {!erpActive ? <p role="status">{text.periodErpLoading}</p> : erpActive.error ? <div role="alert" className="flex flex-wrap items-center gap-2">{text.periodErpFailed}<Button type="button" variant="outline" onClick={() => setRetry(value => value + 1)}>{text.refresh}</Button></div> : <p>{text.periodSourceBound}</p>}
+        </div> : null}
         {mode === "day" || mode === "week" ? (
-          <CalendarTimeGrid days={calendarDays(period)} byDay={byDay} locale={locale} timezone={zone} today={today} selectedId={selectedId} onSelect={onSelect} onCreate={onCreate} onDay={showDay} />
+          <CalendarTimeGrid days={calendarDays(period)} byDay={byDay} erpByDay={erpByDay} locale={locale} timezone={zone} today={today} selectedId={selectedId} onSelect={onSelect} onCreate={onCreate} onDay={showDay} />
         ) : mode === "year" ? (
           <div className="grid grid-cols-2 gap-px bg-dtsc-border sm:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 12 }, (_, month) => {
@@ -111,7 +154,7 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
         ) : (
           <div className={cn("grid gap-px bg-dtsc-border", grid && "lg:grid-cols-7")}>
             {mode === "month" ? Array.from({ length: calendarWeekday(period.start) }, (_, index) => <div key={"pad-" + index} aria-hidden="true" className="hidden min-h-24 bg-dtsc-page lg:block" />) : null}
-            {[...byDay.entries()].filter(([day, events]) => mode !== "agenda" || day === anchor || events.length).map(([day, events]) => (
+            {[...byDay.entries()].filter(([day, events]) => mode !== "agenda" || day === anchor || events.length || (erpByDay.get(day)?.length || 0) > 0).map(([day, events]) => (
               <div key={day} className={cn("min-w-0 bg-dtsc-surface p-2", grid && "lg:min-h-32")}>
                 <Button type="button" variant="ghost" aria-current={day === today ? "date" : undefined} onClick={() => showDay(day)} className={cn("mb-1 w-full justify-start rounded-lg px-2 text-left text-xs", day === today && "bg-dtsc-blue/10 text-dtsc-blue")}>
                   {dateLabel(day, { weekday: "short", day: "numeric", month: "short" })}
@@ -123,13 +166,14 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
                       <span className="block break-words text-dtsc-muted">{formatCalendarTime(event.startDateTime, locale, zone)} · {eventTypeLabel(event.eventType, locale)} · {eventStatusLabel(event.status, locale)}</span>
                     </button>
                   ))}
-                  {grid && events.length > 3 ? <Button type="button" variant="ghost" onClick={() => showDay(day)} className="w-full justify-start text-xs">+{events.length - 3} {text.periodMore}</Button> : null}
+                  {(grid ? (erpByDay.get(day) || []).slice(0, Math.max(0, 3 - events.length)) : erpByDay.get(day) || []).map(event => <ErpCalendarEntry key={event.id} event={event} locale={locale} timezone={zone} />)}
+                  {grid && events.length + (erpByDay.get(day)?.length || 0) > 3 ? <Button type="button" variant="ghost" onClick={() => showDay(day)} className="w-full justify-start text-xs">+{events.length + (erpByDay.get(day)?.length || 0) - 3} {text.periodMore}</Button> : null}
                 </div>
               </div>
             ))}
           </div>
         )}
-        {!filtered.length && !active.hasMore ? <p role="status" className="flex items-center gap-2 p-4 text-sm text-dtsc-muted"><CalendarDays className="h-4 w-4" aria-hidden="true" />{text.noEvents}</p> : null}
+        {!filtered.length && !erpFiltered.length && !active.hasMore && (!erpEnabled || (erpActive && !erpActive.error)) ? <p role="status" className="flex items-center gap-2 p-4 text-sm text-dtsc-muted"><CalendarDays className="h-4 w-4" aria-hidden="true" />{text.noEvents}</p> : null}
       </>}
     </section>
   );

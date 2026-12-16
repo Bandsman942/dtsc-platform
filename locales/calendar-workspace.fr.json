@@ -220,5 +220,13 @@
   "periodHourHint": "Les événements sont classés par heure de début (ou continuation à minuit). Les cases vides ne prouvent pas une disponibilité.",
   "periodTime": "Heure",
   "periodContinues": "Suite",
-  "periodSourceBound": "Projection de lecture : jusqu’à 500 éléments par source, compteurs des éléments chargés uniquement. Les échéances et heures restent celles des modules d’origine."
+  "periodSourceBound": "Projection de lecture : jusqu’à 500 éléments par source, compteurs des éléments chargés uniquement. Les échéances et heures restent celles des modules d’origine.",
+  "periodSources": "Sources métier",
+  "periodAllSources": "Toutes les sources autorisées",
+  "periodInternalOnly": "Événements calendrier",
+  "periodYearInternal": "Vue annuelle : événements calendrier uniquement. Ouvrez un mois pour afficher les projections ERP.",
+  "periodErpLoading": "Chargement des échéances ERP…",
+  "periodErpFailed": "Les échéances ERP n’ont pas pu être chargées. Les événements calendrier restent accessibles.",
+  "periodAllDay": "Journée / échéance",
+  "periodOpenSource": "Ouvrir dans le module source"
 }

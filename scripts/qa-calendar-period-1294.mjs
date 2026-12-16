@@ -44,3 +44,8 @@ assert.ok(unifiedApi.includes("session,") && unifiedApi.includes("private, no-st
 const unifiedUi=fs.readFileSync("components/calendar/unified-work-calendar-panel.tsx","utf8");
 for(const token of ["calendarPeriodEnvelope", "periodSourceBound", "AbortController", "loaded?.key === key", "event.deepLink"]) assert.ok(unifiedUi.includes(token),token);
 console.log("Calendar ERP source authorization and bounded period contract QA passed (static).");
+const erpEntry=fs.readFileSync("components/calendar/internal-calendar/erp-entry.tsx","utf8");
+for(const token of ["event.deepLink", "event.allDay", "calendarCivilKey", "sourceLabel"]) assert.ok(erpEntry.includes(token),token);
+for(const token of ['projection: "erp"', "canonicalKeys.has", "erpByDay", "periodYearInternal", "periodErpFailed"]) assert.ok(ui.includes(token),token);
+assert.ok(unifiedApi.includes('projection") === "erp"') && unifiedApi.includes('scope") !== "mine"'));
+console.log("Calendar ERP overlay contract QA passed (static).");

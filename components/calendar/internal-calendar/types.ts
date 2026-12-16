@@ -30,6 +30,8 @@ export type ProfessionalCalendarEvent = {
   physicalLocation?: string | null;
   meetingLink?: string | null;
   sourceModule?: string | null;
+  sourceEntityType?: string | null;
+  sourceEntityId?: string | null;
   ownerCollaboratorId?: string | null;
   departmentId?: string | null;
   visibility: string;

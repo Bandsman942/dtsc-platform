@@ -9,9 +9,11 @@ import { userLocale } from "@/lib/user-format";
 import { formatCalendarRange, formatCalendarTime } from "./format";
 import { calendarWorkspaceText, eventStatusLabel, eventTypeLabel } from "./text";
 import type { ProfessionalCalendarEvent } from "./types";
+import type { UnifiedWorkCalendarItem } from "../unified-work-calendar-panel";
+import { ErpCalendarEntry } from "./erp-entry";
 
-export function CalendarTimeGrid({ days, byDay, locale, timezone, today, selectedId, onSelect, onCreate, onDay }: {
-  days: string[]; byDay: Map<string, ProfessionalCalendarEvent[]>; locale?: string | null;
+export function CalendarTimeGrid({ days, byDay, erpByDay, locale, timezone, today, selectedId, onSelect, onCreate, onDay }: {
+  days: string[]; byDay: Map<string, ProfessionalCalendarEvent[]>; erpByDay: Map<string, UnifiedWorkCalendarItem[]>; locale?: string | null;
   timezone: string; today: string; selectedId: string;
   onSelect: (event: ProfessionalCalendarEvent) => void;
   onCreate: (day: string, hour: number) => void;
@@ -46,6 +48,8 @@ export function CalendarTimeGrid({ days, byDay, locale, timezone, today, selecte
               <Button type="button" variant="ghost" aria-current={day === today ? "date" : undefined} onClick={() => onDay(day)} className={cn("w-full text-xs", day === today && "bg-dtsc-blue/10 text-dtsc-blue")}>{dayFormatter.format(new Date(day + "T00:00:00.000Z"))}</Button>
             </div>
           ))}
+          <div className="sticky left-0 z-[1] bg-dtsc-surface p-1 text-xs text-dtsc-muted">{text.periodAllDay}</div>
+          {days.map(day => <div key={"all-day-" + day} className="min-w-0 space-y-1 bg-dtsc-surface p-1">{(erpByDay.get(day) || []).filter(event => event.allDay).map(event => <ErpCalendarEntry key={event.id} event={event} locale={locale} timezone={timezone} />)}</div>)}
           {Array.from({ length: 24 }, (_, hour) => {
             const time = String(hour).padStart(2, "0") + ":00";
             return [
@@ -63,6 +67,7 @@ export function CalendarTimeGrid({ days, byDay, locale, timezone, today, selecte
                         <span className="block break-words text-dtsc-muted">{eventTypeLabel(event.eventType, locale)} · {eventStatusLabel(event.status, locale)}</span>
                       </button>;
                     })}
+                    {(erpByDay.get(day) || []).filter(event => !event.allDay && calendarEventHour({ startDateTime: event.startsAt, endDateTime: event.endsAt }, day, timezone) === hour).map(event => <ErpCalendarEntry key={event.id} event={event} locale={locale} timezone={timezone} />)}
                     <Button type="button" variant="ghost" aria-label={text.newEvent + " · " + dateLabel + " · " + time} onClick={() => onCreate(day, hour)} className={cn("min-h-11 w-full justify-center text-dtsc-muted hover:text-dtsc-blue", events.length ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 motion-reduce:transition-none" : "opacity-70")}><Plus aria-hidden="true" /></Button>
                   </div>
                 );

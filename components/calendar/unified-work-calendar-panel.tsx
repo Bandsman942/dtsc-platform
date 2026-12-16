@@ -159,7 +159,7 @@ export function UnifiedWorkCalendarPanel({ initialEvents, initialMonth, locale =
   );
 }
 
-function sourceLabel(locale: string | null | undefined, sourceType: string) {
+export function sourceLabel(locale: string | null | undefined, sourceType: string) {
   const key = SOURCE_LABEL_KEYS[sourceType];
   return key ? translateSharedWork(locale, key) : sourceType;
 }
