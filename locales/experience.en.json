@@ -306,7 +306,7 @@
     "remove": "Delete",
     "removeOk": "Notification deleted.",
     "clear": "Clear notifications",
-    "clearConfirm": "Delete all notifications accessible in this space, including account notifications and visible invitations? Related business items will not be deleted.",
+    "clearConfirm": "Delete all notifications accessible in this space, including archives, favorites, account notifications and visible invitations? Related business items will not be deleted.",
     "clearOk": "Notifications cleared.",
     "cancel": "Cancel",
     "error": "The action could not be completed. Check your connection and try again.",
@@ -333,7 +333,9 @@
       "legal": "Legal",
       "hr": "HR",
       "system": "System",
-      "critical": "Critical"
+      "critical": "Critical",
+      "favorites": "Favorites",
+      "archives": "Archives"
     },
     "actions": "To do",
     "actionsIntro": "Outstanding decisions and work in your space. Reading a notification does not complete an action.",
@@ -356,6 +358,15 @@
     "actionScope": "Assigned work and task/request approvals",
     "actionCount": "{shown} shown of {total}",
     "personalActions": "Account invitations",
-    "accountOnly": "Company work is available in an active organization space."
+    "accountOnly": "Company work is available in an active organization space.",
+    "selectPage": "Select this page",
+    "selectItem": "Select",
+    "selected": "selected",
+    "markUnread": "Mark as unread",
+    "archive": "Archive",
+    "restore": "Restore",
+    "favorite": "Add to favorites",
+    "unfavorite": "Remove from favorites",
+    "updated": "Notifications updated."
   }
 }

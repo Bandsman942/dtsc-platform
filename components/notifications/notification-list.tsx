@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Bell, CheckCircle2, ExternalLink, Info, Trash2, CalendarDays, Megaphone, Users, ShieldAlert, Headset } from "lucide-react";
+import { Bell, CheckCircle2, ExternalLink, Info, Trash2, CalendarDays, Megaphone, Users, ShieldAlert, Headset, Star, Archive, ArchiveRestore } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { toastError, toastSuccess } from "@/lib/client-toast";
@@ -10,7 +10,8 @@ import { getExperienceCopy, getIntlLocale } from "@/lib/experience-i18n";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { normalizeNotificationTarget } from "@/lib/notification-targets";
 
-type NotificationItem = {id:string;title:string;body:string;type:string;targetUrl:string|null;readAt:string|null;createdAt:string};
+type NotificationItem = {id:string;title:string;body:string;type:string;targetUrl:string|null;readAt:string|null;archivedAt:string|null;favoriteAt:string|null;createdAt:string};
+type BatchAction="read"|"unread"|"archive"|"restore"|"favorite"|"unfavorite";
 
 function fallbackTarget(type:string) {
   if(type==="SUPPORT")return "/support";
@@ -31,12 +32,17 @@ function iconFor(type:string) {
   if(type==="SUPPORT")return Headset;
   return Bell;
 }
-export function NotificationList({notifications,locale,timezone,hasFilter,canClear}:{notifications:NotificationItem[];locale:string;timezone:string;hasFilter:boolean;canClear:boolean}) {
+export function NotificationList({notifications,locale,timezone,hasFilter,canClear,archiveView}:{notifications:NotificationItem[];locale:string;timezone:string;hasFilter:boolean;canClear:boolean;archiveView:boolean}) {
   const router=useRouter();
   const copy=getExperienceCopy(locale).notificationCenter;
   const [selected,setSelected]=useState<NotificationItem|null>(null);
   const [clearOpen,setClearOpen]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [checked,setChecked]=useState<string[]>([]);
+  const visibleIds=notifications.map(n=>n.id);
+  const selectedIds=checked.filter(id=>visibleIds.includes(id));
+  const allChecked=visibleIds.length>0&&selectedIds.length===visibleIds.length;
+  const toggle=(id:string)=>setChecked(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id]);
   const lock=useRef(false);
   let formatter:Intl.DateTimeFormat;
   try{formatter=new Intl.DateTimeFormat(getIntlLocale(locale),{dateStyle:"medium",timeStyle:"short",timeZone:timezone});}
@@ -45,15 +51,19 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
   const formatType=(value:string)=>formatEnumLabelForLocale(value,locale);
   const formatText=(value:string)=>value.replace(/\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b/g,formatType);
   const preview=(value:string)=>{const text=formatText(value).replace(/\s+/g," ").trim();return text.length>190?text.slice(0,187)+"…":text;};
-  async function mutate(path:string,method:"PATCH"|"DELETE",onSuccess:()=>void) {
+  async function mutate(path:string,method:"PATCH"|"DELETE",onSuccess:()=>void,data?:{ids:string[];action:BatchAction}) {
     if(lock.current)return;
     lock.current=true;setBusy(true);
     try {
-      const response=await fetch(path,{method,credentials:"same-origin"});
+      const response=await fetch(path,{method,credentials:"same-origin",...(data?{headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}:{})});
       if(!response.ok)throw Error("notification mutation refused");
       onSuccess();
     } catch {toastError(copy.error);}
     finally{lock.current=false;setBusy(false);}
+  }
+  async function batch(action:BatchAction,ids:string[]) {
+    if(!ids.length)return;
+    await mutate("/api/notifications","PATCH",()=>{setChecked([]);setSelected(null);toastSuccess(copy.updated);router.refresh();},{ids,action});
   }
   async function markRead(id:string) {
     await mutate("/api/notifications/"+encodeURIComponent(id)+"/read","PATCH",()=>router.refresh());
@@ -72,11 +82,22 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
   }
   return <div className="w-full min-w-0 max-w-full space-y-2" aria-busy={busy}>
     {canClear?<div data-responsive-actions className="flex flex-wrap justify-end"><Button type="button" variant="ghost" disabled={busy} onClick={()=>setClearOpen(true)}><Trash2 className="h-4 w-4" aria-hidden="true"/>{copy.clear}</Button></div>:null}
+    {notifications.length?<div data-responsive-actions className="flex min-w-0 flex-wrap items-center gap-2 border-b border-dtsc-border py-2">
+      <label className="inline-flex min-h-11 items-center gap-2 text-sm text-dtsc-ink"><input type="checkbox" className="h-5 w-5 accent-cyan-600" checked={allChecked} disabled={busy} onChange={()=>setChecked(allChecked?[]:visibleIds)}/>{copy.selectPage}</label>
+      {selectedIds.length?<><span role="status" className="text-sm text-dtsc-muted">{selectedIds.length} {copy.selected}</span>
+        <Button variant="outline" disabled={busy} onClick={()=>void batch("read",selectedIds)}>{copy.markRead}</Button>
+        <Button variant="outline" disabled={busy} onClick={()=>void batch("unread",selectedIds)}>{copy.markUnread}</Button>
+        <Button variant="outline" disabled={busy} onClick={()=>void batch(archiveView?"restore":"archive",selectedIds)}>{archiveView?copy.restore:copy.archive}</Button>
+        <Button variant="outline" disabled={busy} onClick={()=>void batch("favorite",selectedIds)}>{copy.favorite}</Button>
+        <Button variant="outline" disabled={busy} onClick={()=>void batch("unfavorite",selectedIds)}>{copy.unfavorite}</Button>
+      </>:null}
+    </div>:null}
     {busy?<p role="status" className="text-sm text-dtsc-muted">{copy.busy}</p>:null}
     <div className="divide-y divide-dtsc-border" data-notification-feed>
       {notifications.map(notification=>{
         const unread=!notification.readAt;const Icon=iconFor(notification.type);
-        return <article key={notification.id} data-notification-id={notification.id} data-unread={unread} className="flex min-w-0 items-start gap-2 py-3">
+        return <article key={notification.id} data-notification-id={notification.id} data-unread={unread} className="flex min-w-0 flex-wrap items-start gap-2 py-3 sm:flex-nowrap">
+          <label className="flex h-11 w-6 shrink-0 items-center justify-center"><input type="checkbox" aria-label={copy.selectItem+" : "+notification.title} className="h-5 w-5 accent-cyan-600" disabled={busy} checked={selectedIds.includes(notification.id)} onChange={()=>toggle(notification.id)}/></label>
           <button type="button" disabled={busy} onClick={()=>void activateNotification(notification)} className="group flex min-w-0 flex-1 items-start gap-3 rounded-lg p-2 text-start hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-60">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dtsc-soft text-dtsc-blue"><Icon className="h-5 w-5" aria-hidden="true"/></span>
             <span className="min-w-0 flex-1">
@@ -86,7 +107,9 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
               <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-dtsc-blue">{copy.open}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true"/></span>
             </span>
           </button>
-          <div data-responsive-actions className="flex shrink-0 flex-col gap-1 sm:flex-row">
+          <div data-responsive-actions className="ml-auto flex shrink-0 flex-wrap gap-1">
+            <Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-pressed={Boolean(notification.favoriteAt)} aria-label={notification.favoriteAt?copy.unfavorite:copy.favorite} title={notification.favoriteAt?copy.unfavorite:copy.favorite} onClick={()=>void batch(notification.favoriteAt?"unfavorite":"favorite",[notification.id])}><Star className={"h-5 w-5 "+(notification.favoriteAt?"fill-current text-dtsc-blue":"")} aria-hidden="true"/></Button>
+            <Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-label={notification.archivedAt?copy.restore:copy.archive} title={notification.archivedAt?copy.restore:copy.archive} onClick={()=>void batch(notification.archivedAt?"restore":"archive",[notification.id])}>{notification.archivedAt?<ArchiveRestore className="h-5 w-5" aria-hidden="true"/>:<Archive className="h-5 w-5" aria-hidden="true"/>}</Button>
             {unread?<Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-label={copy.markRead} title={copy.markRead} onClick={()=>void markRead(notification.id)}><CheckCircle2 className="h-5 w-5" aria-hidden="true"/></Button>:null}
             <Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-label={copy.details} title={copy.details} onClick={()=>setSelected(notification)}><Info className="h-5 w-5" aria-hidden="true"/></Button>
           </div>

@@ -306,7 +306,7 @@
     "remove": "Supprimer",
     "removeOk": "Notification supprimée.",
     "clear": "Vider les notifications",
-    "clearConfirm": "Supprimer toutes les notifications accessibles dans cet espace, y compris les notifications du compte et les invitations visibles ? Les objets métier ne seront pas supprimés.",
+    "clearConfirm": "Supprimer toutes les notifications accessibles dans cet espace, y compris archives, favoris, notifications du compte et invitations visibles ? Les objets métier ne seront pas supprimés.",
     "clearOk": "Notifications vidées.",
     "cancel": "Annuler",
     "error": "L’action n’a pas abouti. Vérifiez votre connexion puis réessayez.",
@@ -333,7 +333,9 @@
       "legal": "Juridique",
       "hr": "RH",
       "system": "Système",
-      "critical": "Critiques"
+      "critical": "Critiques",
+      "favorites": "Favoris",
+      "archives": "Archives"
     },
     "actions": "À traiter",
     "actionsIntro": "Les décisions et travaux réellement en attente dans votre espace. Lire une notification ne termine pas une action.",
@@ -356,6 +358,15 @@
     "actionScope": "Travaux attribués et validations de tâches/demandes",
     "actionCount": "{shown} affichées sur {total}",
     "personalActions": "Invitations du compte",
-    "accountOnly": "Les travaux d’entreprise sont disponibles dans un espace d’organisation actif."
+    "accountOnly": "Les travaux d’entreprise sont disponibles dans un espace d’organisation actif.",
+    "selectPage": "Sélectionner cette page",
+    "selectItem": "Sélectionner",
+    "selected": "sélectionnées",
+    "markUnread": "Marquer non lu",
+    "archive": "Archiver",
+    "restore": "Restaurer",
+    "favorite": "Ajouter aux favoris",
+    "unfavorite": "Retirer des favoris",
+    "updated": "Notifications mises à jour."
   }
 }

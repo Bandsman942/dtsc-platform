@@ -36,8 +36,8 @@ export function buildVisibleNotificationWhereForSession(
   };
 }
 
-export async function getVisibleNotificationWhereForSession(session: SessionPayload): Promise<Prisma.NotificationWhereInput> {
-  const memberships = await prisma.organizationMember.findMany({
+export async function getVisibleNotificationWhereForSession(session: SessionPayload, db: Prisma.TransactionClient = prisma): Promise<Prisma.NotificationWhereInput> {
+  const memberships = await db.organizationMember.findMany({
     where: {
       userId: session.userId,
       status: { in: ["ACTIVE", "INVITED"] },

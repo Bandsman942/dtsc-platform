@@ -11,7 +11,7 @@ export async function GET() {
 
   const notificationWhere = await getVisibleNotificationWhereForSession(session);
   const notifications = await prisma.notification.findMany({
-    where: { ...notificationWhere, readAt: null },
+    where: { ...notificationWhere, readAt: null, archivedAt: null },
     orderBy: { createdAt: "desc" },
     take: 5,
     select: { id: true, title: true, body: true, targetUrl: true },

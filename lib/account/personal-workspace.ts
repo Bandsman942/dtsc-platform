@@ -285,9 +285,9 @@ export async function getPersonalWorkspaceSummary({
       organizationCommercialSummary,
     ],
   ] = await Promise.all([
-    prisma.notification.count({ where: { ...notificationWhere, readAt: null } }),
+    prisma.notification.count({ where: { ...notificationWhere, readAt: null, archivedAt: null } }),
     prisma.notification.findMany({
-      where: notificationWhere,
+      where: {...notificationWhere,archivedAt:null},
       orderBy: { createdAt: "desc" },
       take: 10,
       select: { id: true, title: true, body: true, type: true, targetUrl: true, organizationId: true, readAt: true, createdAt: true },

@@ -45,8 +45,9 @@ export default async function NotificationsPage({searchParams}: {
     { body: { contains: query, mode: "insensitive" } },
     { type: { contains: query, mode: "insensitive" } },
   ] } : {};
-  const baseWhere: Prisma.NotificationWhereInput = { AND: [notificationWhere, {createdAt:{gte:retentionStart}}, searchWhere] };
-  const where: Prisma.NotificationWhereInput = { AND: [baseWhere, notificationFilterWhere(filter)] };
+  const historyWhere: Prisma.NotificationWhereInput = { AND: [notificationWhere, {createdAt:{gte:retentionStart}}, searchWhere] };
+  const baseWhere: Prisma.NotificationWhereInput = { AND: [historyWhere, {archivedAt:null}] };
+  const where: Prisma.NotificationWhereInput = { AND: [filter==="archives"?historyWhere:baseWhere, notificationFilterWhere(filter)] };
   const [totalCount, unreadCount, filteredCount] = await Promise.all([
     prisma.notification.count({where:baseWhere}),
     prisma.notification.count({where:{AND:[baseWhere,{readAt:null}]}}),
@@ -56,7 +57,7 @@ export default async function NotificationsPage({searchParams}: {
   const page = Number.isSafeInteger(requestedPage) && requestedPage>0 ? Math.min(requestedPage,pageCount) : 1;
   const notifications = await prisma.notification.findMany({
     where, orderBy:[{createdAt:"desc"},{id:"desc"}], skip: (page-1)*pageSize, take: pageSize,
-    select:{id:true,title:true,body:true,type:true,targetUrl:true,readAt:true,createdAt:true},
+    select:{id:true,title:true,body:true,type:true,targetUrl:true,readAt:true,archivedAt:true,favoriteAt:true,createdAt:true},
   });
   const href = (nextFilter=filter,nextPage=1) => {
     const search=new URLSearchParams();
@@ -94,8 +95,8 @@ export default async function NotificationsPage({searchParams}: {
             </Link>)}
           </nav>
           <p role="status" data-notification-result-count className="my-3 text-sm text-dtsc-muted">{copy.results} : {number.format(filteredCount)}</p>
-          <NotificationList notifications={notifications.map(n=>({...n,createdAt:n.createdAt.toISOString(),readAt:n.readAt?.toISOString()??null}))}
-            locale={user.locale} timezone={user.timezone} hasFilter={Boolean(query||filter!=="all")} canClear={totalCount>0}/>
+          <NotificationList key={href(filter,page)} notifications={notifications.map(n=>({...n,createdAt:n.createdAt.toISOString(),readAt:n.readAt?.toISOString()??null,archivedAt:n.archivedAt?.toISOString()??null,favoriteAt:n.favoriteAt?.toISOString()??null}))}
+            locale={user.locale} timezone={user.timezone} hasFilter={Boolean(query||filter!=="all")} canClear={totalCount>0||filter==="archives"&&filteredCount>0} archiveView={filter==="archives"}/>
           <nav aria-label={copy.pagination} className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dtsc-border pt-4">
             <Button asChild={page>1} disabled={page<=1} variant="outline">{page>1?<Link href={href(filter,page-1)}>{copy.previous}</Link>:<span>{copy.previous}</span>}</Button>
             <p className="text-sm text-dtsc-muted">{filteredCount?fillExperienceTemplate(copy.range,{first:number.format((page-1)*pageSize+1),last:number.format(Math.min(page*pageSize,filteredCount)),total:number.format(filteredCount)}):copy.noResults}</p>

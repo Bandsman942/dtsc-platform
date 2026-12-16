@@ -54,6 +54,31 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
       await page.setViewportSize({width,height:900});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
     }
+    // Explicit batch state: a mixed unauthorized batch must change nothing.
+    const batch=(action,ids)=>ctx.request.patch(base+"/api/notifications",{headers,data:{action,ids}});
+    const forbidden=await batch("archive",[olderUnread.id,hidden.id]);
+    expect(forbidden.status()).toBe(404);
+    expect((await db.notification.findUniqueOrThrow({where:{id:olderUnread.id}})).archivedAt).toBeNull();
+    expect((await batch("favorite",[olderUnread.id])).status()).toBe(200);
+    const favoriteAt=(await db.notification.findUniqueOrThrow({where:{id:olderUnread.id}})).favoriteAt;
+    expect(favoriteAt).not.toBeNull();
+    expect((await batch("favorite",[olderUnread.id])).status()).toBe(200);
+    expect((await db.notification.findUniqueOrThrow({where:{id:olderUnread.id}})).favoriteAt).toEqual(favoriteAt);
+    expect((await batch("unread",[olderUnread.id])).status()).toBe(200);
+    const beforeArchive=await (await ctx.request.get(base+"/api/notifications/unread-count")).json();
+    expect((await batch("archive",[olderUnread.id])).status()).toBe(200);
+    const afterArchive=await (await ctx.request.get(base+"/api/notifications/unread-count")).json();
+    expect(afterArchive.unreadCount).toBe(beforeArchive.unreadCount-1);
+    await page.goto(location+"&filter=archives");
+    await expect(page.locator("[data-notification-id]")).toHaveCount(1);
+    const archivedRow=page.locator("[data-notification-id='"+olderUnread.id+"']");
+    await archivedRow.getByRole("button",{name:"Restaurer",exact:true}).click();
+    await expect(page.locator("[data-notification-id]")).toHaveCount(0);
+    await page.goto(location+"&filter=favorites");
+    await expect(page.locator("[data-notification-id]")).toHaveCount(1);
+    expect((await batch("unfavorite",[olderUnread.id])).status()).toBe(200);
+    expect((await batch("read",[olderUnread.id])).status()).toBe(200);
+    expect((await batch("archive",Array(31).fill(olderUnread.id))).status()).toBe(400);
     // Account invitations are independent of notification read status.
     await db.organizationMember.create({data:{organizationId:foreignOrg,userId:ownerId,status:"INVITED",role:"MEMBER"}});
     await page.getByRole("link",{name:"À traiter",exact:true}).click();

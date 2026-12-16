@@ -107,9 +107,9 @@ export async function AppShell({
     ? Promise.resolve(precomputed.unreadNotifications)
     : session
       ? getVisibleNotificationWhereForSession(session).then((notificationWhere) => prisma.notification.count({
-          where: { ...notificationWhere, readAt: null },
+          where: { ...notificationWhere, readAt: null, archivedAt: null },
         }))
-      : prisma.notification.count({ where: { userId: user.id, organizationId: null, readAt: null } });
+      : prisma.notification.count({ where: { userId: user.id, organizationId: null, readAt: null, archivedAt: null } });
   const pendingEnterpriseInvitationsPromise = precomputed?.pendingEnterpriseInvitations !== undefined
     ? Promise.resolve(precomputed.pendingEnterpriseInvitations)
     : getPendingEnterpriseInvitationCount(user.id);

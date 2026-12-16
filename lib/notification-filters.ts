@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 
-export const notificationFilterIds = ["all","unread","read","mentions","calls","groups","invitations","announcements","publications","support","calendar","activities","admin","workflows","legal","hr","system","critical"] as const;
+export const notificationFilterIds = ["all","unread","read","favorites","archives","mentions","calls","groups","invitations","announcements","publications","support","calendar","activities","admin","workflows","legal","hr","system","critical"] as const;
 export type NotificationFilter = typeof notificationFilterIds[number];
 
 export function parseNotificationFilter(value: unknown): NotificationFilter {
@@ -20,6 +20,8 @@ export function notificationFilterWhere(filter: NotificationFilter): Prisma.Noti
   switch (filter) {
     case "unread": return { readAt: null };
     case "read": return { readAt: { not: null } };
+    case "favorites": return { favoriteAt: { not: null } };
+    case "archives": return { archivedAt: { not: null } };
     case "mentions": return match("MENTION");
     case "calls": return match("CALL");
     case "groups": return { AND: [types("COLLABORATION"), target("/collaborators"), { NOT: match("CALL") }] };
