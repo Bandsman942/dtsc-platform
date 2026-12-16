@@ -127,11 +127,13 @@ test.describe("ERP professionnel et identité relationnelle", () => {
   });
 
   test("administration entreprise #475 : configuration, départements, sécurité et mobile", async ({ browser }) => {
-    const admin = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    // Explicit context supports multiple authenticated tabs sharing the same cookies.
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const admin = await context.newPage();
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-admin");
     // Exercise concurrent authenticated administration loads on the same tenant.
     // Neither may crash during module reconciliation or hide a server exception.
-    const peer = await admin.context().newPage();
+    const peer = await context.newPage();
     try {
       const responses = await Promise.all([
         admin.goto("/enterprise-admin"),
