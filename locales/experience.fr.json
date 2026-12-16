@@ -158,7 +158,8 @@
       "saved": "Modifications enregistrées.",
       "error": "Impossible d’enregistrer les modifications.",
       "blocked": "Action refusée. Vérifiez votre session ou réessayez.",
-      "searchKeywords": ""
+      "digestHint": "La fréquence est enregistrée ; l’envoi périodique n’est pas certifié.",
+      "devicePreviewHint": "Test local du microphone et de la caméra, sans connexion à un appel. Le choix de test ne modifie pas le périphérique utilisé par les futurs appels."
     },
     "page": {
       "eyebrow": "Configuration",

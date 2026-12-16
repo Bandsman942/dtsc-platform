@@ -158,7 +158,8 @@
       "saved": "Changes saved.",
       "error": "Unable to save changes.",
       "blocked": "Action refused. Check your session or retry.",
-      "searchKeywords": ""
+      "digestHint": "The frequency is saved; periodic delivery is not certified.",
+      "devicePreviewHint": "Local microphone and camera check, without joining a call. The test selection does not change the device used for future calls."
     },
     "page": {
       "eyebrow": "Configuration",

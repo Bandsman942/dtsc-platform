@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
 
 const base=process.env.E2E_BASE_URL||"http://127.0.0.1:3000";
@@ -6,6 +7,7 @@ const org=process.env.E2E_ORGANIZATION_ID;
 const headers={origin:base,referer:base+"/settings"};
 
 test("Settings 2.0: scoped writes preserve unrelated settings and reject invalid fields",async({browser})=>{
+  test.setTimeout(180000);
   const url=new URL(process.env.DATABASE_URL||"postgresql://invalid.invalid/invalid");
   if(process.env.CI!=="true"||!["localhost","127.0.0.1"].includes(url.hostname)||url.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org")throw Error("Disposable CI fixture required");
   const db=new PrismaClient();
@@ -57,10 +59,62 @@ test("Settings 2.0: scoped writes preserve unrelated settings and reject invalid
     expect((await sessionResponse.json()).sessions).toEqual([]);
     expect((await ctx.request.get(base+"/api/account/security/sessions?cursor=00000000-0000-4000-8000-000000000000",{headers})).status()).toBe(400);
     expect((await ctx.request.patch(base+"/api/account/password",{headers:{origin:"https://invalid.example"},data:{currentPassword:"invalid",newPassword:"SyntheticPassword1290!"}})).status()).toBe(403);
-    for(const width of [320,360,375,390,414,768,1024,1440]){
-      await page.setViewportSize({width,height:844});
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"width "+width).toBeTruthy();
-    }
+    const verifyWidth=async(section)=>{
+      for(const width of [320,360,375,390,414,768,1024,1440]){
+        await page.setViewportSize({width,height:844});
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),section+" width "+width).toBeTruthy();
+      }
+    };
+    await verifyWidth("security");
+    await page.goto(base+"/settings?section=calls");
+    await expect(page.locator("[data-meeting-device-preview]")).toBeVisible();
+    await expect(page.locator('select[name="incomingCallRingtone"]')).toBeVisible();
+    const originalVolume=user.callSoundVolume;
+    const changedVolume=originalVolume===75?35:75;
+    await page.locator('input[name="callSoundVolume"]').fill(String(changedVolume));
+    const callSave=page.waitForResponse(r=>r.url().includes("/api/account/preferences?section=calls")&&r.request().method()==="PATCH");
+    await page.locator('[data-settings-form="calls"] button[type="submit"]').click();
+    const saved=await callSave;
+    expect(saved.status()).toBe(200);
+    expect(saved.request().postDataJSON()).toEqual({callSoundVolume:changedVolume});
+    expect((await read()).callSoundVolume).toBe(changedVolume);
+    await verifyWidth("calls");
+    await page.goto(base+"/settings?section=appearance");
+    const themeBefore=await page.locator('button[aria-pressed="true"]').count();
+    expect(themeBefore).toBeGreaterThan(0);
+    await verifyWidth("appearance");
+    await page.goto(base+"/settings?section=ai");
+    await expect(page.locator('select[name="preferredModel"]')).toBeVisible();
+    await expect(page.locator('select[name="chatResponseStyle"]')).toBeVisible();
+    await verifyWidth("ai");
+    await page.goto(base+"/settings?section=account");
+    await expect(page.locator('a[href="/profile?tab=about"]')).toBeVisible();
+    await verifyWidth("account");
+    await page.goto(base+"/settings?section=general");
+    await verifyWidth("general");
+    const audit=async label=>{
+      const a=await new AxeBuilder({page}).include("[data-settings-2]").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]).analyze();
+      expect(a.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),label).toEqual([]);
+    };
+    await page.setViewportSize({width:390,height:844});
+    await page.emulateMedia({colorScheme:"light"});
+    await audit("general light mobile");
+    await page.goto(base+"/settings?section=appearance");
+    await page.locator('[data-settings-detail="appearance"] button[aria-pressed]').nth(1).click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.goto(base+"/settings?section=notifications");
+    await verifyWidth("notifications");
+    await audit("notifications dark desktop");
+    expect((await patch("general",{locale:"en"})).status()).toBe(200);
+    await page.goto(base+"/settings");
+    await page.setViewportSize({width:390,height:844});
+    await expect(page.locator("[data-settings-navigation]")).toBeVisible();
+    await page.locator("[data-settings-navigation] input").fill("security");
+    await expect(page.locator("[data-settings-navigation] a")).toHaveCount(1);
+    await expect(page.locator('[data-settings-navigation] a[href="/settings?section=security"]')).toBeVisible();
+    await page.locator("[data-settings-navigation] input").fill("");
+    await expect(page.locator("[data-settings-navigation] a")).toHaveCount(7);
+    await audit("settings directory English mobile");
   }finally{
     await ctx.close();
     if(owner){const {id,email,...data}=owner;await db.user.update({where:{id},data});}
