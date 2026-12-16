@@ -57,3 +57,6 @@ Les préférences de visibilité et consentement restent distinctes des permissi
 ## Actions flottantes
 
 L’application utilise un bouton flottant unique. Il ouvre verticalement les actions pertinentes du contexte, notamment la boîte à outils, le guide utilisateur et la navigation secondaire mobile, sans chevaucher la zone de saisie.
+
+## Paramètres 2.0 — candidat non encore livré (#1290)
+La liste Général, Apparence, Sécurité et connexions, Notifications, Audio et vidéo, Intelligence artificielle, Mon compte et confidentialité ouvre chaque rubrique directement. La recherche filtre les rubriques, le retour mobile revient à la liste. Enregistrer ne transmet que les champs modifiés ; Annuler restaure les valeurs initiales de la rubrique. Les contrôles de session, MFA, révocation et Push restent des actions indépendantes ; ne pas fermer la rubrique sécurité avant d'avoir conservé les codes de secours. Les notifications Push dépendent de l'appareil et les heures silencieuses suspendent les alertes système, pas la création d'une notification dans le centre. Le profil se modifie dans Profil, et le thème est local au navigateur. Recette en attente ; ne pas considérer cette section comme déjà en production.

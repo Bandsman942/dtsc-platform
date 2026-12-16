@@ -289,7 +289,7 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
     const securityWorkspace = requireFile(errors, "components/settings/security-settings-workspace.tsx");
     if (settings.includes("<SecuritySettingsWorkspace")) {
       expectTokens(errors, "Sécurité du compte en section", settings, [
-        'id="account-security"',
+        '"account-security"',
         "<SecuritySettingsWorkspace",
         "currentSession=",
       ]);

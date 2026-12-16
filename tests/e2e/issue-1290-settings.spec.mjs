@@ -31,6 +31,30 @@ test("Settings 2.0: scoped writes preserve unrelated settings and reject invalid
     }
     expect((await patch("general",{locale:"en"},{origin:"https://invalid.example",referer:"https://invalid.example/settings"})).status()).toBe(403);
     expect(await read()).toEqual(expected);
+    const page=await ctx.newPage();
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(base+"/settings");
+    await expect(page.locator("[data-settings-navigation]")).toBeVisible();
+    await expect(page.locator("[data-settings-detail]")).toBeHidden();
+    await page.locator('[data-settings-navigation] a[href="/settings?section=general"]').click();
+    await expect(page.locator('[data-settings-form="general"]')).toBeVisible();
+    await page.locator('select[name="dateFormat"]').selectOption("ISO");
+    const response=page.waitForResponse(r=>r.url().includes("/api/account/preferences?section=general")&&r.request().method()==="PATCH");
+    await page.locator('[data-settings-form="general"] button[type="submit"]').click();
+    expect((await response).status()).toBe(200);
+    expect(await read()).toEqual({...expected,dateFormat:"ISO"});
+    await page.goto(base+"/settings?section=notifications");
+    await expect(page.locator('[data-settings-form="notifications"]')).toBeVisible();
+    await expect(page.locator("[data-notification-quiet-hours]")).toBeVisible();
+    await expect(page.locator('[name="pushNotificationsEnabled"]')).toHaveCount(0);
+    await page.goto(base+"/settings?section=security");
+    await expect(page.locator("[data-account-security-workspace]")).toBeVisible();
+    await page.locator("#security-switch-sessions").click();
+    await expect(page.locator("#security-panel-sessions")).toBeVisible();
+    for(const width of [320,360,375,390,414,768,1024,1440]){
+      await page.setViewportSize({width,height:844});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"width "+width).toBeTruthy();
+    }
   }finally{
     await ctx.close();
     if(owner){const {id,email,...data}=owner;await db.user.update({where:{id},data});}
