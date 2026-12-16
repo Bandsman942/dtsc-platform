@@ -51,6 +51,11 @@ test("Settings 2.0: scoped writes preserve unrelated settings and reject invalid
     await expect(page.locator("[data-account-security-workspace]")).toBeVisible();
     await page.locator("#security-switch-sessions").click();
     await expect(page.locator("#security-panel-sessions")).toBeVisible();
+    const sessionResponse=await ctx.request.get(base+"/api/account/security/sessions?q=never-a-real-device-1290",{headers});
+    expect(sessionResponse.status()).toBe(200);
+    expect((await sessionResponse.json()).sessions).toEqual([]);
+    expect((await ctx.request.get(base+"/api/account/security/sessions?cursor=00000000-0000-4000-8000-000000000000",{headers})).status()).toBe(400);
+    expect((await ctx.request.patch(base+"/api/account/password",{headers:{origin:"https://invalid.example"},data:{currentPassword:"invalid",newPassword:"SyntheticPassword1290!"}})).status()).toBe(403);
     for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:844});
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"width "+width).toBeTruthy();

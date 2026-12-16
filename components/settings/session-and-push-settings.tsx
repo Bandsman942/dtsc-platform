@@ -44,6 +44,7 @@ const copy = {
     apple: "Sur iPhone/iPad, ajoutez DTSC Platform à l’écran d’accueil puis ouvrez l’application installée pour activer les notifications si cette option n’est pas disponible dans Safari.",
     pushEnabled: "Notifications en arrière-plan activées.",
     pushDisabled: "Notifications désactivées sur cet appareil.",
+    pushDisableFailed: "Impossible de confirmer la désactivation sur cet appareil. Réessayez.",
     privacyTitle: "Contenu visible sur l’écran système",
     privacyHelp: "Choisissez ce que votre téléphone peut afficher quand DTSC Platform est en arrière-plan ou fermé.",
     privateLabel: "Masquer le contenu",
@@ -81,6 +82,7 @@ const copy = {
     apple: "On iPhone/iPad, add DTSC Platform to the Home Screen and open the installed app before enabling notifications if this option is unavailable in Safari.",
     pushEnabled: "Background notifications enabled.",
     pushDisabled: "Notifications disabled on this device.",
+    pushDisableFailed: "Could not confirm notifications were disabled on this device. Try again.",
     privacyTitle: "Content shown on the system screen",
     privacyHelp: "Choose what your phone can display when DTSC Platform is in the background or closed.",
     privateLabel: "Hide content",
@@ -195,7 +197,7 @@ export function SessionAndPushSettings({
       });
       const body = await response.json().catch(() => null) as { mode?: PushNotificationContentMode; code?: string } | null;
       if (!response.ok) {
-        setPrivacyMode(body?.mode === "DETAILED" ? "DETAILED" : previous);
+        setPrivacyMode(body?.mode === "DETAILED" || body?.mode === "PRIVATE" ? body.mode : previous);
         if (response.status === 401 || body?.code === "SESSION_EXPIRED") {
           setMessage(labels.sessionExpired);
           return;
@@ -236,10 +238,12 @@ export function SessionAndPushSettings({
   async function disablePush() {
     setPushBusy(true);
     setMessage("");
-    await revokeCurrentDevicePush();
-    setPushState(await getPushCapabilityState().catch(() => "unsupported" as const));
-    setPushBusy(false);
-    setMessage(labels.pushDisabled);
+    try {
+      const result=await revokeCurrentDevicePush();
+      setPushState(await getPushCapabilityState().catch(() => "unsupported" as const));
+      setMessage(result.ok?labels.pushDisabled:labels.pushDisableFailed);
+    }catch{setMessage(labels.pushDisableFailed);}
+    finally{setPushBusy(false);}
   }
 
   const privacyOptions: Array<{ mode: PushNotificationContentMode; label: string; help: string; icon: typeof Eye }> = [

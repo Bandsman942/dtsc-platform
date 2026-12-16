@@ -8,7 +8,7 @@ import { getAiErrorMessage } from "@/lib/ai/i18n";
 import type { AiContextCode } from "@/lib/ai/types";
 import { getCanonicalAiUsageLimits } from "@/lib/billing/ai-usage-limits";
 import { invalidateCollaborationCallSettingsCache } from "@/lib/collaboration-call-event-inbox";
-import { getActiveOrganizationId } from "@/lib/organizations";
+import { getActiveOrganizationId, requireActiveOrganizationMembership } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { accountPreferencesSchema } from "@/lib/validators";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -33,7 +33,8 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const limit = await rateLimit(getRateLimitKey(req, `account-preferences:${session.userId}`), 60, 60 * 60 * 1000);
+  const section = new URL(req.url).searchParams.get("section");
+  const limit = await rateLimit(getRateLimitKey(req, `account-preferences:${session.userId}`), 60, 60 * 60 * 1000, section !== null ? { failureMode: "closed" } : undefined);
   if (!limit.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
 
   const user = await prisma.user.findUnique({
@@ -45,7 +46,6 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const raw = await req.json().catch(() => null);
-  const section = new URL(req.url).searchParams.get("section");
   if (section !== null) {
     const scoped = parseSettingsPreferencePatch(section, raw);
     if (!scoped) {
@@ -57,6 +57,10 @@ export async function PATCH(req: Request) {
     // Check only a model explicitly requested by the user. A general setting
     // must not be blocked by an older model preference unavailable here.
     if (requestedModel) {
+      const activeId = getActiveOrganizationId(session);
+      if ((session.activeContext === "DTSC_INTERNAL" || session.activeContext === "ORGANIZATION") && (!activeId || !await requireActiveOrganizationMembership(session, activeId))) {
+        return NextResponse.json({ reasonCode: "WORKSPACE_UNAVAILABLE" }, { status: 403 });
+      }
       const aiContext: AiContextCode = session.activeContext === "DTSC_INTERNAL" ? "DTSC_INTERNAL" : session.activeContext === "ORGANIZATION" ? "ORGANIZATION" : "PERSONAL";
       const organizationId = aiContext === "ORGANIZATION" ? getActiveOrganizationId(session) : null;
       const planCode = aiContext === "DTSC_INTERNAL" ? "ENTERPRISE" : (await getCanonicalAiUsageLimits({ userId: user.id, organizationId })).planCode;
@@ -73,10 +77,19 @@ export async function PATCH(req: Request) {
       ...(preferredVideoInputId !== undefined ? { preferredVideoInputId: preferredVideoInputId || null } : {}),
       ...(preferredAudioOutputId !== undefined ? { preferredAudioOutputId: preferredAudioOutputId || null } : {}),
     };
-    const saved = await prisma.user.updateMany({ where: { id: user.id, status: UserStatus.ACTIVE }, data });
-    if (saved.count !== 1) return NextResponse.json({ reasonCode: "ACCOUNT_UNAVAILABLE" }, { status: 403 });
+    try {
+      const saved = await prisma.$transaction(async tx => {
+        const result = await tx.user.updateMany({ where: { id: user.id, status: UserStatus.ACTIVE }, data });
+        if (result.count !== 1) return false;
+        await tx.auditLog.create({ data: { userId: user.id, action: "account.preferences.update", entity: "User", entityId: user.id, metadata: { section: scoped.section, fields: Object.keys(data), pushManagedSeparately: true }, requestId: req.headers.get("x-request-id") || req.headers.get("x-vercel-id") } });
+        return true;
+      });
+      if (!saved) return NextResponse.json({ reasonCode: "ACCOUNT_UNAVAILABLE" }, { status: 403 });
+    } catch {
+      await writeApiLog({ request: req, statusCode: 503, userId: user.id, startedAt });
+      return NextResponse.json({ reasonCode: "PREFERENCES_UNAVAILABLE" }, { status: 503 });
+    }
     if (scoped.section === "calls") await invalidateCollaborationCallSettingsCache(user.id);
-    await writeAuditLog({ userId: user.id, action: "account.preferences.update", entity: "User", entityId: user.id, metadata: { section: scoped.section, fields: Object.keys(data), pushManagedSeparately: true }, request: req });
     await writeApiLog({ request: req, statusCode: 200, userId: user.id, startedAt });
     return NextResponse.json({ ok: true, section: scoped.section, values: data }, { headers: { "Cache-Control": "private, no-store" } });
   }

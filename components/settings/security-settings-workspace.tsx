@@ -41,11 +41,13 @@ const labels = {
 
 export function SecuritySettingsWorkspace({
   locale = "fr",
+  timezone = "UTC",
   initialIdleTimeoutMinutes,
   initialPushNotificationContentMode,
   currentSession,
 }: {
   locale?: string;
+  timezone?: string;
   initialIdleTimeoutMinutes: number;
   initialPushNotificationContentMode: PushNotificationContentMode;
   currentSession: ReactNode;
@@ -95,7 +97,7 @@ export function SecuritySettingsWorkspace({
           {visited.includes("mfa")?<TotpSecuritySettings locale={locale} embedded />:null}
         </div>
         <div id="security-panel-sessions" aria-labelledby="security-switch-sessions" hidden={active !== "sessions"} className="min-w-0">
-          {visited.includes("sessions")?<ActiveSessionsSettings locale={locale} embedded />:null}
+          {visited.includes("sessions")?<ActiveSessionsSettings locale={locale} timezone={timezone} embedded />:null}
         </div>
         <div id="security-panel-browsers" aria-labelledby="security-switch-browsers" hidden={active !== "browsers"} className="min-w-0">
           {visited.includes("browsers")?<KnownBrowsersSettings locale={locale} embedded />:null}

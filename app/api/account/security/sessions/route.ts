@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { clearSessionCookie, getSession } from "@/lib/auth";
 import { revokeOneSession, revokeOtherSessions } from "@/lib/auth/session-registry";
 import { prisma } from "@/lib/prisma";
@@ -20,11 +21,19 @@ export async function GET(req: Request) {
   if (cursor && !z.string().uuid().safeParse(cursor).success) {
     return NextResponse.json({ error: "Pagination invalide." }, { status: 400 });
   }
-  const rows = await prisma.authSession.findMany({
+  const query = (url.searchParams.get("q") || "").trim();
+  if (query.length > 120) return NextResponse.json({ error: "Recherche invalide." }, { status: 400 });
+  const where: Prisma.AuthSessionWhereInput = { userId: session.userId, revokedAt: null, absoluteExpiresAt: { gt: new Date() }, ...(query ? { userAgent: { contains: query.replace(/[\\%_]/g, "\\  const rows = await prisma.authSession.findMany({
     where: { userId: session.userId, revokedAt: null, absoluteExpiresAt: { gt: new Date() } },
     orderBy: [{ lastSeenAt: "desc" }, { id: "desc" }],
     take: 21,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),"), mode: "insensitive" } } : {}) };
+  const anchor = cursor ? await prisma.authSession.findFirst({ where: { ...where, id: cursor }, select: { id: true, lastSeenAt: true } }) : null;
+  if (cursor && !anchor) return NextResponse.json({ error: "Pagination invalide." }, { status: 400 });
+  const rows = await prisma.authSession.findMany({
+    where: { ...where, ...(anchor ? { OR: [{ lastSeenAt: { lt: anchor.lastSeenAt } }, { lastSeenAt: anchor.lastSeenAt, id: { lt: anchor.id } }] } : {}) },
+    orderBy: [{ lastSeenAt: "desc" }, { id: "desc" }],
+    take: 21,
     select: { id: true, userAgent: true, createdAt: true, lastSeenAt: true, absoluteExpiresAt: true },
   });
   const more = rows.length > 20;

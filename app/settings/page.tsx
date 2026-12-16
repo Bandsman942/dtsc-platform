@@ -65,7 +65,7 @@ export default async function SettingsPage({searchParams}:{searchParams?:Promise
           <SettingsBack locale={user.locale}/>
           <ModuleSection presentation="inline" id={section==="security"?"account-security":section==="notifications"?"notification-preferences":undefined} density="compact" title={nav[section]} description={nav[`${section}Hint`]} className="!rounded-none !border-x-0 !bg-transparent">
             <SettingsPanel key={section} user={settingsUser} models={models} section={section}/>
-            {section==="security"?<SecuritySettingsWorkspace locale={user.locale} initialIdleTimeoutMinutes={user.sessionIdleTimeoutMinutes} initialPushNotificationContentMode={pushNotificationContentMode}
+            {section==="security"?<SecuritySettingsWorkspace locale={user.locale} timezone={user.timezone} initialIdleTimeoutMinutes={user.sessionIdleTimeoutMinutes} initialPushNotificationContentMode={pushNotificationContentMode}
               currentSession={(
                 <BusinessList ariaLabel={copy.currentSession}>
                   <BusinessListItem title={copy.accountPreferences} description={user.email} status={<StatusBadge tone="success">{copy.activeSession}</StatusBadge>}/>
