@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { PROFILE_SHARED_FIELDS } from "@/lib/profile/visibility-fields";
+import { isValidProfileHandle } from "@/lib/profile/handle";
 import { artifactShareSchema } from "@/lib/ai/assistant-artifact-contract";
 import { ENTERPRISE_INVITABLE_ROLES } from "@/lib/enterprise/member-invitation-roles";
 import {
@@ -781,6 +783,8 @@ export const userRoleSchema = z.object({
 });
 
 export const profileUpdateSchema = z.object({
+  profileHandle: z.string().max(64).trim().toLowerCase().refine(value => value === "" || isValidProfileHandle(value)).optional(),
+  profileSharedFields: z.array(z.enum(PROFILE_SHARED_FIELDS)).max(PROFILE_SHARED_FIELDS.length).optional(),
   name: z.string().min(2).max(120),
   companyName: z.string().max(160).optional().or(z.literal("")),
   phone: z.string().max(40).optional().or(z.literal("")),

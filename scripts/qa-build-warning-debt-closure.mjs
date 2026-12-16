@@ -41,7 +41,11 @@ for (const file of [
 
 const profile = read("components/profile/profile-editor.tsx");
 check(profile.includes('import NextImage from "next/image"'), "Profile preview must alias next/image so the browser Image constructor remains available.");
-check(profile.includes("const image = new Image()"), "Profile optimization must keep the browser Image constructor.");
+const profileCrop = read("components/profile/profile-image-crop.tsx");
+const profileCover = read("components/profile/profile-cover.tsx");
+check(profileCrop.includes("new window.Image()") && !profileCrop.includes('from "next/image"'), "Shared profile crop must keep the native browser Image constructor.");
+check(profile.includes("<ProfileImageCrop") && profile.includes("encodeProfileCrop") && profileCover.includes("<ProfileImageCrop") && profileCover.includes("encodeProfileCrop"), "Both profile photo flows must use the native shared crop.");
+check(profileCrop.includes("ctx.drawImage(") && profileCrop.includes("canvas.toBlob(") && profileCrop.includes("URL.revokeObjectURL(url)"), "Profile optimization must keep real canvas encoding and release object URLs.");
 check(profile.includes("<NextImage"), "Profile avatar preview must use the aliased Next Image component.");
 
 const viewer = read("components/announcements/announcement-media-enhancer.tsx");

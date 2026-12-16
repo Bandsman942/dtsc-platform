@@ -1,3 +1,15 @@
+## 2026-12-15 — v1.33.0 candidat — Profil 2.0 (#1286)
+
+- Profil : recette de cloisonnement entre deux entreprises et compte personnel, partage révocable, états clair/sombre et disponibilité explicite du profil partagé. Non certifié.
+- Profil : correctif du contrat QA historique du recadrage, revalidation du tenant avant partage et réessai couverture. Non certifié.
+- Profil : recadrage interactif des images, limites de saisie et erreurs FR/EN, tests navigateur du cadrage et validation média. Non certifié.
+- Profil : consolidation des trois routes candidates sans modification du budget ; couverture et avatar partagé gardent leurs contrôles dédiés. Non certifié.
+- Profil : historique privé filtrable par type/jour, pagination par curseur, extrait de publication texte sécurisé. Non certifié.
+- Profil : affectations professionnelles contextualisées, aperçu des publications avec médias protégés et compteurs réels, recette navigateur dédiée. Non certifié.
+- Couverture personnalisable et profil partagé authentifié : consentement par champ, migration additive, accès par contact ou organisation active, aucune ouverture publique par défaut. Non certifié.
+- Sécurité : mutations de profil et avatar protégées, audit atomique, uploads privés à chemin unique et cache avatar non partagé. Qualification CI et stockage réel en attente.
+- Première tranche : identité sociale contextuelle, onglets, compteurs réels, contacts paginés, projection Annonces, activité privée et édition mobile. Non certifiée, aucune livraison.
+
 ## 2026-12-15 — v1.32.0 candidat — Annonces 2.0 (#1283)
 
 - Tranches 4–6 non certifiées : autosave durable, planification conditionnelle, favoris, lecteurs uniques, réactions optimistes, historique privé, décisions de modération, Tiptap multimédia, registre de protection des anciennes images, agrégats et lecture compacte. Migrations additives engagement, programmation, révisions et médias historiques. Recette dédiée intégrée à la CI ; aucun E2E final acquis.

@@ -10,9 +10,10 @@ export async function canReadUserAvatar({
   targetUserId: string;
   publicProfileConsent: boolean;
 }) {
+  if (viewerUserId === targetUserId) return true;
+  if (viewerUserId && await isCollaborationBlocked(viewerUserId, targetUserId)) return false;
   if (publicProfileConsent) return true;
   if (!viewerUserId) return false;
-  if (viewerUserId === targetUserId) return true;
 
   const viewerMemberships = await prisma.organizationMember.findMany({
     where: {
@@ -51,5 +52,5 @@ export async function canReadUserAvatar({
   });
   if (!acceptedContact) return false;
 
-  return !(await isCollaborationBlocked(viewerUserId, targetUserId));
+  return true;
 }

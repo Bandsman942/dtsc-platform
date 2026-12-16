@@ -166,6 +166,45 @@ export async function getAcceptedCollaborationContacts(session: SessionPayload, 
     .sort((left, right) => left.name.localeCompare(right.name));
 }
 
+
+/** Exact distinct accepted contacts, excluding blocked/inactive accounts before paging. */
+export async function getProfileContactPage(session: SessionPayload, options: { query: string; offset: number; limit: number; selectedId?: string }) {
+  const blocks = await prisma.collaborationUserBlock.findMany({
+    where: { revokedAt: null, OR: [{ blockerId: session.userId }, { blockedId: session.userId }] },
+    select: { blockerId: true, blockedId: true },
+  });
+  const base: Prisma.UserWhereInput = {
+    status: UserStatus.ACTIVE,
+    id: { notIn: [session.userId, ...blocks.map(b => b.blockerId === session.userId ? b.blockedId : b.blockerId)] },
+    OR: [
+      { sentCollaborationContactRequests: { some: { targetUserId: session.userId, status: "ACCEPTED" } } },
+      { receivedCollaborationContactRequests: { some: { requesterId: session.userId, status: "ACCEPTED" } } },
+    ],
+  };
+  const query = options.query.trim().slice(0,120);
+  const where: Prisma.UserWhereInput = query ? { AND: [base, { OR: [{ name: { contains: query, mode: "insensitive" } }, { jobTitle: { contains: query, mode: "insensitive" } }] }] } : base;
+  const select = { id: true, name: true, email: true, avatarUrl: true, jobTitle: true, lastSeenAt: true, profileSharedFields: true } as const;
+  const [total, filteredCount, rows, selected] = await Promise.all([
+    prisma.user.count({ where: base }),
+    query ? prisma.user.count({ where }) : Promise.resolve(null),
+    options.limit > 0 ? prisma.user.findMany({ where, select, orderBy: [{ name: "asc" }, { id: "asc" }], skip: Math.max(0, options.offset), take: Math.min(50, options.limit) }) : Promise.resolve([]),
+    options.selectedId ? prisma.user.findFirst({ where: { AND: [base, { id: options.selectedId }] }, select }) : Promise.resolve(null),
+  ]);
+  const contacts = selected && !rows.some(row => row.id === selected.id) ? [selected, ...rows] : rows;
+  const ids = contacts.map(c => c.id);
+  const requests = ids.length ? await prisma.collaborationContactRequest.findMany({
+    where: { status: "ACCEPTED", OR: [{ requesterId: session.userId, targetUserId: { in: ids } }, { targetUserId: session.userId, requesterId: { in: ids } }] },
+    select: { requesterId: true, targetUserId: true, respondedAt: true, updatedAt: true },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+  }) : [];
+  const dates = new Map<string, Date>();
+  for (const request of requests) {
+    const id = request.requesterId === session.userId ? request.targetUserId : request.requesterId;
+    if (!dates.has(id)) dates.set(id, request.respondedAt || request.updatedAt);
+  }
+  return { total, filteredCount: filteredCount ?? total, contacts: contacts.map(({profileSharedFields,...c}) => ({ ...c, sharedProfileAvailable: profileSharedFields.includes("name"), contactSince: dates.get(c.id) || null })) };
+}
+
 export async function getAuthorizedCollaborators(session: SessionPayload, options: { query?: string; limit?: number } = {}) {
   const ids = await authorizedCollaboratorIds(session);
   if (!ids.length) return [] as AuthorizedCollaborator[];

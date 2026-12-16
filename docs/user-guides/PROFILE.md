@@ -5,9 +5,11 @@
 
 Ce guide explique l’utilisation opérationnelle de **Profil** dans DTSC Platform. Il décrit uniquement les actions disponibles dans l’application, leurs règles métier et les contrôles appliqués.
 
-## Sections pliables
+## Navigation du profil
 
-Le module Profil est organisé en sections qui peuvent être ouvertes et repliées afin de garder une lecture compacte sur mobile comme sur desktop : **Visibilité et responsabilités**, **Contacts**, **Modifier le profil** et **Historique d’activité**.
+L’en-tête affiche votre identité, votre photo, le contexte actif et les compteurs réels. Les onglets **Aperçu**, **Publications**, **Contacts**, **Parcours**, **À propos** et **Activité** ouvrent directement la section voulue. Le bouton **Modifier le profil** est accessible dans l’en-tête. Les postes officiels sont issus des référentiels actifs ; une fonction déclarée n’accorde aucun droit.
+
+Les contacts sont ceux du compte ; publications et réactions positives portent sur l’espace actif. Le parcours présente les organisations actuellement rejointes et non un historique de carrière certifié. Les publications s’ouvrent dans Annonces ; brouillons et favoris restent gérés par ce module.
 
 ## Informations personnelles
 
@@ -15,7 +17,7 @@ Le profil permet de modifier le nom affiché, le téléphone, la fonction, l’e
 
 ## Contacts
 
-La section **Contacts** affiche les relations de contact acceptées dans **Mes collaborateurs**. Elle ne maintient pas un carnet d’adresses séparé : la liste provient du même workflow de collaboration et respecte les blocages actifs.
+L’onglet **Contacts** permet de rechercher et de parcourir par pages les contacts autorisés. Il affiche les relations de contact acceptées dans **Mes collaborateurs**. Elle ne maintient pas un carnet d’adresses séparé : la liste provient du même workflow de collaboration et respecte les blocages actifs.
 
 Chaque contact apparaît en ligne compacte avec son avatar, sa fonction et son état de présence. Touchez la ligne pour ouvrir un détail immersif en plein écran sur mobile. Le menu `...` du détail contient uniquement des actions réellement disponibles :
 
@@ -65,3 +67,11 @@ Toute modification est réservée au propriétaire du profil et validée côté 
 - Actualisez la vue si une opération validée n’apparaît pas immédiatement.
 - Vérifiez le contexte d’organisation, les permissions, le statut du module et la connexion réseau.
 - En cas de refus persistant, conservez le message affiché et contactez le responsable du module ou le support DTSC sans partager de donnée sensible.
+
+## Profil partagé et couverture (candidat 1.33.0)
+La caméra de couverture permet de choisir et compresser une photo ; la suppression retire la référence affichée. Dans Modifier le profil, activez le nom puis choisissez les champs à partager avec les contacts acceptés ou les membres de l'organisation active. Le consentement public des publications reste distinct. Une personne bloquée ou non autorisée ne peut pas ouvrir ce profil. Les champs RH sensibles et l'activité privée ne sont jamais inclus. Les affectations et spécialités sont issues uniquement des référentiels actifs de l'espace courant. Fonctionnalités candidates, soumises à validation avant livraison.
+
+Le cadrage des avatars et couvertures propose un aperçu, le zoom et les positions horizontale et verticale ; utilisez Appliquer le cadrage avant l'envoi. Les photos sont compressées en WebP ; vous pouvez annuler avant envoi. La suppression d'une couverture demande confirmation.
+
+## Pseudo et raccourcis (candidat)
+Dans Modifier le profil, choisissez éventuellement un pseudo de 3 à 30 caractères (lettres latines, chiffres et trait de soulignement ; commencez par une lettre). Les majuscules sont normalisées. Un pseudo déjà pris ou réservé est refusé ; laissez le champ vide pour le supprimer. Il n'est pas une adresse publique et reste privé sauf partage explicite du nom et du pseudo dans Mon profil partagé. Aperçu, À propos et Parcours proposent les invitations reçues ; ouvrez la section Invitations reçues pour répondre. L'activité privée permet de retrouver une conversation, un ticket ou un message de groupe dans son module autorisé. Les fonctions candidates ne sont disponibles qu'après livraison validée.
