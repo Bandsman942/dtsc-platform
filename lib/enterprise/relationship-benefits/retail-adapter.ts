@@ -4,6 +4,7 @@ import { resolveEnterpriseIdentityRelationshipAccess } from "@/lib/enterprise/id
 import {
   automaticRetailEffectSupported,
   calculateRetailRelationshipDiscount,
+  countRelationshipBenefitUsages,
   evaluateRelationshipBenefitSnapshot,
   evaluateRelationshipBenefit,
   findActiveRelationshipsForBusinessParty,
@@ -377,7 +378,7 @@ export async function resolveRetailRelationshipBenefitPricing(args: {
 
   const benefitIds = retailBenefits.map((benefit) => benefit.id);
   const eligibleLinkIds = eligibleLinks.map((link) => link.id);
-  const eligibleUserIds = [...new Set(eligibleLinks.map((link) => link.userId))];
+  const limitedBenefitIds = retailBenefits.filter((benefit) => benefit.usageLimitTotal !== null || benefit.usageLimitPerPeriod !== null).map((benefit) => benefit.id);
   const [assignments, usages, catalogItems] = await Promise.all([
     prisma.enterpriseRelationshipBenefitAssignment.findMany({
       where: {
@@ -388,16 +389,21 @@ export async function resolveRetailRelationshipBenefitPricing(args: {
       select: { benefitId: true, identityLinkId: true, status: true, startsAt: true, endsAt: true },
       take: 2000,
     }),
-    prisma.enterpriseRelationshipBenefitUsage.findMany({
-      where: {
-        organizationId: args.organizationId,
-        identityLinkId: { in: eligibleLinkIds },
-        userId: { in: eligibleUserIds },
-        benefitId: { in: benefitIds },
-      },
-      select: { benefitId: true, identityLinkId: true, userId: true, status: true, requestedAt: true },
-      take: 100000,
-    }),
+    limitedBenefitIds.length ? prisma.$queryRaw<Array<{ benefitId: string; identityLinkId: string; total: bigint; period: bigint }>>(Prisma.sql`
+      SELECT usage."benefitId", usage."identityLinkId", COUNT(*) AS total,
+        COUNT(*) FILTER (WHERE benefit."usagePeriodDays" IS NOT NULL
+          AND usage."requestedAt" >= ${now} - (benefit."usagePeriodDays" * INTERVAL '24 hours')) AS period
+      FROM "EnterpriseRelationshipBenefitUsage" usage
+      JOIN "EnterpriseIdentityLink" link ON link."id" = usage."identityLinkId"
+        AND link."organizationId" = usage."organizationId" AND link."userId" = usage."userId"
+      JOIN "EnterpriseRelationshipBenefit" benefit ON benefit."id" = usage."benefitId"
+        AND benefit."organizationId" = usage."organizationId"
+      WHERE usage."organizationId" = ${args.organizationId}
+        AND usage."identityLinkId" IN (${Prisma.join(eligibleLinkIds)})
+        AND usage."benefitId" IN (${Prisma.join(limitedBenefitIds)})
+        AND usage."status" NOT IN ('REJECTED', 'CANCELLED')
+      GROUP BY usage."benefitId", usage."identityLinkId"
+    `) : Promise.resolve([]),
     prisma.enterpriseCatalogItem.findMany({
       where: {
         organizationId: args.organizationId,
@@ -416,14 +422,9 @@ export async function resolveRetailRelationshipBenefitPricing(args: {
       assignment,
     ]),
   );
-  const usagesByBenefitAndLink = new Map<string, typeof usages>();
-  for (const usage of usages) {
-    const key = `${usage.benefitId}:${usage.identityLinkId}`;
-    usagesByBenefitAndLink.set(key, [
-      ...(usagesByBenefitAndLink.get(key) || []),
-      usage,
-    ]);
-  }
+  const countsByBenefitAndLink = new Map(usages.map((usage) => [
+    `${usage.benefitId}:${usage.identityLinkId}`, { total: Number(usage.total), period: Number(usage.period) },
+  ]));
   const categoryByCatalogItemId = new Map(
     catalogItems.map((item) => [item.id, item.categoryId]),
   );
@@ -455,7 +456,8 @@ export async function resolveRetailRelationshipBenefitPricing(args: {
         benefit,
         link,
         assignment: assignmentByBenefitAndLink.get(key) || null,
-        usages: usagesByBenefitAndLink.get(key) || [],
+        usages: [],
+        usageCounts: countsByBenefitAndLink.get(key) ?? { total: 0, period: 0 },
         context,
         now,
         requireBusinessContext: true,
@@ -665,7 +667,7 @@ export async function applyRetailRelationshipBenefitEffectsTx(args: {
     const effectIdempotencyKey =
       `retail-sale:${args.saleId}:relationship-benefit:${effect.benefitId}`;
     await args.tx.$executeRaw(
-      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${args.organizationId + ":" + effect.identityLinkId + ":" + effect.benefitId})::bigint)`,
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${args.organizationId + ":relationship-benefit:" + effect.identityLinkId + ":" + effect.benefitId})::bigint)`,
     );
 
     const existing = await args.tx.enterpriseRelationshipBenefitUsage.findUnique({
@@ -689,7 +691,7 @@ export async function applyRetailRelationshipBenefitEffectsTx(args: {
       continue;
     }
 
-    const [benefit, link, assignment, usages] = await Promise.all([
+    const [benefit, link, assignment] = await Promise.all([
       args.tx.enterpriseRelationshipBenefit.findFirst({
         where: {
           id: effect.benefitId,
@@ -728,16 +730,6 @@ export async function applyRetailRelationshipBenefitEffectsTx(args: {
           endsAt: true,
         },
       }),
-      args.tx.enterpriseRelationshipBenefitUsage.findMany({
-        where: {
-          organizationId: args.organizationId,
-          benefitId: effect.benefitId,
-          identityLinkId: effect.identityLinkId,
-          userId: effect.userId,
-        },
-        select: { benefitId: true, status: true, requestedAt: true },
-        take: 100000,
-      }),
     ]);
 
     if (!benefit || !link || !automaticRetailEffectSupported(benefit)) {
@@ -756,17 +748,17 @@ export async function applyRetailRelationshipBenefitEffectsTx(args: {
     if (!businessReference) {
       throw new Error("RELATIONSHIP_BENEFIT_EFFECT_BUSINESS_PARTY_MISMATCH");
     }
+    const evaluationNow = effect.context.occurredAt
+      ? effect.context.occurredAt instanceof Date ? effect.context.occurredAt : new Date(effect.context.occurredAt)
+      : new Date();
     const evaluation = evaluateRelationshipBenefitSnapshot({
       benefit,
       link,
       assignment,
-      usages,
+      usages: [],
+      usageCounts: await countRelationshipBenefitUsages(args.tx, { organizationId: args.organizationId, benefitId: effect.benefitId, identityLinkId: effect.identityLinkId, userId: effect.userId }, benefit, evaluationNow),
       context: effect.context,
-      now: effect.context.occurredAt
-        ? effect.context.occurredAt instanceof Date
-          ? effect.context.occurredAt
-          : new Date(effect.context.occurredAt)
-        : new Date(),
+      now: evaluationNow,
       requireBusinessContext: true,
     });
     if (!evaluation.allowed) {

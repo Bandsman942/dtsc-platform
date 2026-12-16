@@ -46,8 +46,8 @@ export async function expireEnterpriseIdentityInvitations({ batchSize = 100 }: {
         organizationId: candidate.organizationId,
         title: "Invitation de liaison expirée",
         body: "Cette invitation n’est plus utilisable. Une nouvelle invitation sera nécessaire.",
-        type: "INFO",
-        targetUrl: `/enterprise-links?link=${encodeURIComponent(candidate.id)}&section=consent`,
+        type: "ENTERPRISE_IDENTITY",
+        targetUrl: `/enterprise-links?view=history&link=${encodeURIComponent(candidate.id)}&section=consent`,
         idempotencyKey: `identity-expired-user:${candidate.id}`,
       }));
     }

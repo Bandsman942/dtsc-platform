@@ -51,7 +51,13 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     expect((await outside.request.get(route + "/comments")).status()).toBe(404);
     expect((await owner.request.post(route + "/read", { headers })).status()).toBe(404);
     expect((await owner.request.patch(route, { headers, data: { ...payload, expectedVersion: 999 } })).status()).toBe(409);
-    const edited = await owner.request.patch(route, { headers, data: { ...payload, contentHtml: "<p>Version modifiée QA</p>", expectedVersion: 1 } });
+    const finalMarker = "FIN-PUBLICATION-" + suffix;
+    const mediaBase = "https://announcement-fixture.example.test/";
+    const mediaHtml = '<figure><img src="' + mediaBase + 'image-1.png" alt="Graphique QA"></figure>' +
+      '<video src="' + mediaBase + 'video.webm" controls></video>' +
+      [2,3,4].map(n => '<img src="' + mediaBase + 'image-' + n + '.png" alt="Image QA ' + n + '">').join("");
+    const longContent = "<p>Version modifiée QA " + "Un article détaillé. ".repeat(80) + "</p><table><tbody><tr><td>Tableau complet QA</td></tr></tbody></table><p>" + finalMarker + "</p>" + mediaHtml;
+    const edited = await owner.request.patch(route, { headers, data: { ...payload, contentHtml: longContent, expectedVersion: 1 } });
     expect(edited.status()).toBe(200);
     const history = await owner.request.get(route + "/history");
     expect(history.status()).toBe(200);
@@ -73,10 +79,64 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     }
     expect(await db.announcementBookmark.count({ where: { announcementId: id, userId: actor.id } })).toBe(1);
     expect(await db.announcementReaction.count({ where: { announcementId: id, userId: actor.id, value: 1 } })).toBe(1);
+    // Render real browser images without network/storage dependencies; production
+    // media authorization is independently enforced by the existing image routes.
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j4ioAAAAASUVORK5CYII=", "base64");
+    // Original synthetic VP8 clip: 64x48, 1.5 seconds, silent blue frame.
+    const videoBytes = Buffer.from("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAANUEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggM+7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAl3AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WISzhTKoQpKTCcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgUC6gTCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WISzhTKoQpKTBnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAxLjUwMDAwMDAwMAAfQ7Z1QZXngQCjwYEAAIBQAwCdASpAADAAAEcIhYWIhYSIAgICdaoD+AIHCNVnmY830gD+/00S//xYV/FhX8WFf/FhX/z8zu3F/OYAo5aBAGQA0QEAARAQABgAGFgv9AAIjAAAo5aBAMgA0QEAARAQABgAGFgv9AAIjAAAo5aBASwA0QEAARAQABgAGFgv9AAIjAAAo5aBAZAA0QEAARAQABgAGFgv9AAIjAAAo5aBAfQA0QEAARAQABgAGFgv9AAIjAAAo5aBAlgA0QEAARAQABgAGFgv9AAIjAAAo5WBArwAsQEAARAQFGAAYWC/0AAiMACjloEDIADRAQABEBAAGAAYWC/0AAiMAACjloEDhADRAQABEBAAGAAYWC/0AAiMAACjloED6ADRAQABEBAAGAAYWC/0AAiMAACjloEETADRAQABEBAAGAAYWC/0AAiMAACjloEEsADRAQABEBAAGAAYWC/0AAiMAACjloEFFADRAQABEBAAGAAYWC/0AAiMAACjloEFeADRAQABEBAAGAAYWC/0AAiMAAAcU7trkbuPs4EAt4r3gQHxggGj8IED", "base64");
+    expect(videoBytes.length).toBe(900);
+    await owner.route(mediaBase + "**", async route => {
+      if (route.request().url().endsWith(".png")) return route.fulfill({ status: 200, contentType: "image/png", body: png });
+      const match = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || "");
+      if (match) {
+        const start = Number(match[1]);
+        const end = Math.min(match[2] ? Number(match[2]) : videoBytes.length - 1, videoBytes.length - 1);
+        if (start > end) return route.fulfill({ status: 416, headers: { "Content-Range": "bytes */" + videoBytes.length } });
+        return route.fulfill({ status: 206, contentType: "video/webm", headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${videoBytes.length}` }, body: videoBytes.subarray(start, end + 1) });
+      }
+      return route.fulfill({ status: 200, contentType: "video/webm", headers: { "Accept-Ranges": "bytes" }, body: videoBytes });
+    });
     const page = await owner.newPage();
-    await page.goto(base + "/announcements?view=saved&q=" + encodeURIComponent(title));
+    const policyViolations = [];
+    await page.exposeFunction("recordAnnouncementMediaViolation", directive => policyViolations.push(directive));
+    await page.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", event => {
+        if (event.effectiveDirective === "media-src") void window.recordAnnouncementMediaViolation(event.effectiveDirective);
+      });
+    });
+    const feedResponse = await page.goto(base + "/announcements?view=saved&q=" + encodeURIComponent(title));
+    expect(feedResponse?.ok()).toBe(true);
+    const csp = feedResponse.headers()["content-security-policy"] || "";
+    expect(csp.split(";").map(value => value.trim())).toContain("media-src 'self' https:");
+    expect(csp.split(";").map(value => value.trim())).toContain("default-src 'self'");
+    expect(csp.split(";").map(value => value.trim())).toContain("object-src 'none'");
+    expect(csp.split(";").map(value => value.trim())).toContain("frame-ancestors 'none'");
     const card = page.locator('[data-announcement-id="' + id + '"]');
     await expect(card).toBeVisible();
+    const excerpt = card.locator("[data-announcement-excerpt]");
+    await expect(excerpt).toBeVisible();
+    await expect(excerpt).not.toContainText(finalMarker);
+    await expect(excerpt.locator("p")).toHaveCSS("-webkit-line-clamp", "4");
+    const gallery = card.locator("[data-announcement-media-preview]");
+    await expect(gallery).toBeVisible();
+    await expect(gallery.locator("img")).toHaveCount(3);
+    await expect(gallery.locator("img").first()).toBeVisible();
+    await expect.poll(() => gallery.locator("img").first().evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(gallery.locator("img").first()).toHaveAttribute("loading", "lazy");
+    await expect(gallery.locator("video")).toHaveAttribute("preload", "none");
+    await expect(gallery.locator("video")).toBeVisible();
+    expect(await gallery.locator("video").evaluate(video => video.controls && !video.autoplay && video.paused)).toBe(true);
+    const player = gallery.locator("video");
+    await player.evaluate(async video => { video.muted = true; await video.play(); });
+    await expect.poll(() => player.evaluate(video => video.currentTime)).toBeGreaterThan(0.1);
+    expect(await player.evaluate(video => ({ width: video.videoWidth, height: video.videoHeight }))).toEqual({ width: 64, height: 48 });
+    await player.evaluate(video => video.pause());
+    expect(policyViolations).toEqual([]);
+    await expect(gallery.locator("[data-announcement-more-media]")).toContainText("+1");
+    await expect(gallery.locator("[data-announcement-more-media]")).toHaveAttribute("href", "/announcements/" + id);
+    await expect(card.locator("table")).toHaveCount(0);
+    await expect(card.locator("[data-announcement-full-content]")).toHaveCount(0);
+    await expect(card.locator("[data-announcement-read-more]")).toHaveAttribute("href", "/announcements/" + id);
     await expect.poll(async () => (await card.boundingBox())?.y ?? 9999).toBeLessThan(600);
     for (const width of [320, 360, 375, 390, 414, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -84,7 +144,15 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: testInfo.outputPath("annonces-feed-mobile.png") });
-    await page.goto(base + "/announcements/" + id);
+    await card.locator("[data-announcement-read-more]").click();
+    await expect(page).toHaveURL(base + "/announcements/" + id);
+    const fullContent = page.locator("[data-announcement-full-content]");
+    await expect(fullContent).toContainText(finalMarker);
+    await expect(fullContent.locator("table")).toBeVisible();
+    await expect(fullContent.locator("img")).toHaveCount(4);
+    await expect(fullContent.locator("video")).toHaveCount(1);
+    await expect(page.locator("[data-announcement-media-preview]")).toHaveCount(0);
+    await expect(page.locator("[data-announcement-read-more]")).toHaveCount(0);
     await expect.poll(() => db.announcementReader.count({ where: { announcementId: id, userId: actor.id } })).toBe(1);
     await page.reload();
     await expect.poll(() => db.announcementReader.count({ where: { announcementId: id, userId: actor.id } })).toBe(1);

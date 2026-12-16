@@ -17,6 +17,7 @@ import {
   withRetailExtensionPreference,
 } from "@/lib/enterprise/retail/extension-policy";
 import { prisma } from "@/lib/prisma";
+import { withRetailTransactionRetry } from "@/lib/enterprise/retail/transaction-retry";
 
 export class EnterpriseModuleConfigurationError extends Error {
   status: number;
@@ -58,8 +59,8 @@ function isCurrentSubscriptionActive(subscription?: {
   return true;
 }
 
-async function getModuleContext(organizationId: string): Promise<ModuleContext> {
-  const organization = await prisma.organization.findFirst({
+async function getModuleContext(organizationId: string, db: Prisma.TransactionClient = prisma): Promise<ModuleContext> {
+  const organization = await db.organization.findFirst({
     where: { id: organizationId, deletedAt: null },
     select: {
       id: true,
@@ -83,9 +84,9 @@ async function getModuleContext(organizationId: string): Promise<ModuleContext> 
   }
   const [retailConfiguration, selection] = await Promise.all([
     organization.sectorCode === "COMMERCE_RETAIL"
-      ? prisma.enterpriseRetailConfiguration.findUnique({ where: { organizationId }, select: { settingsJson: true } })
+      ? db.enterpriseRetailConfiguration.findUnique({ where: { organizationId }, select: { settingsJson: true } })
       : Promise.resolve(null),
-    prisma.enterpriseBusinessSubtypeSelection.findUnique({
+    db.enterpriseBusinessSubtypeSelection.findUnique({
       where: { organizationId },
       select: { sectorCode: true, businessSubtypeCode: true },
     }),
@@ -316,52 +317,54 @@ export async function disableEnterpriseModule({ organizationId, moduleCode }: { 
 }
 
 export async function reconcileOrganizationModulesWithSubscription(organizationId: string) {
-  const context = await getModuleContext(organizationId);
-  const definitions = listEnterpriseModuleDefinitions({
-    statuses: ["ACTIVE", "BETA"],
-    sectorCode: context.organization.sectorCode,
-  })
-    .filter((definition) => definition.routeKind !== "ADMIN_SECTION" && definition.routeKind !== "HIDDEN")
-    .sort(compareEnterpriseModuleDefinitions);
+  // Administration loads may race with a refresh or another authorized request.
+  // Retry the entire serializable unit, including entitlement and preference reads.
+  return withRetailTransactionRetry(() => prisma.$transaction(async (tx) => {
+    const context = await getModuleContext(organizationId, tx);
+    const definitions = listEnterpriseModuleDefinitions({
+      statuses: ["ACTIVE", "BETA"],
+      sectorCode: context.organization.sectorCode,
+    })
+      .filter((definition) => definition.routeKind !== "ADMIN_SECTION" && definition.routeKind !== "HIDDEN")
+      .sort(compareEnterpriseModuleDefinitions);
 
-  const eligibleCodes = new Set(
-    definitions
-      .filter((definition) => !commercialAvailability(definition, context))
-      .filter((definition) => retailExtensionShouldBeEnabled(
-        context.retailSettings,
-        definition.code,
-        context.tenantModules.some((row) => normalizeEnterpriseModuleCode(row.moduleCode) === definition.code && row.isEnabled),
-      ))
-      .map((definition) => definition.code),
-  );
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const definition of definitions) {
-      if (!eligibleCodes.has(definition.code)) continue;
-      if (definition.dependencies.some((dependencyCode) => !eligibleCodes.has(normalizeEnterpriseModuleCode(dependencyCode)))) {
-        eligibleCodes.delete(definition.code);
-        changed = true;
+    const eligibleCodes = new Set(
+      definitions
+        .filter((definition) => !commercialAvailability(definition, context))
+        .filter((definition) => retailExtensionShouldBeEnabled(
+          context.retailSettings,
+          definition.code,
+          context.tenantModules.some((row) => normalizeEnterpriseModuleCode(row.moduleCode) === definition.code && row.isEnabled),
+        ))
+        .map((definition) => definition.code),
+    );
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const definition of definitions) {
+        if (!eligibleCodes.has(definition.code)) continue;
+        if (definition.dependencies.some((dependencyCode) => !eligibleCodes.has(normalizeEnterpriseModuleCode(dependencyCode)))) {
+          eligibleCodes.delete(definition.code);
+          changed = true;
+        }
       }
     }
-  }
 
-  const canonicalCodes = new Set(definitions.map((definition) => definition.code));
-  const rowsToDisable = context.tenantModules
-    .filter((tenantModule) => {
-      const canonicalCode = normalizeEnterpriseModuleCode(tenantModule.moduleCode);
-      const definition = getEnterpriseModuleDefinition(canonicalCode);
-      return (
-        tenantModule.isEnabled &&
-        (!definition ||
-          tenantModule.moduleCode !== canonicalCode ||
-          !canonicalCodes.has(canonicalCode) ||
-          !eligibleCodes.has(canonicalCode))
-      );
-    })
-    .map((tenantModule) => tenantModule.id);
+    const canonicalCodes = new Set(definitions.map((definition) => definition.code));
+    const rowsToDisable = context.tenantModules
+      .filter((tenantModule) => {
+        const canonicalCode = normalizeEnterpriseModuleCode(tenantModule.moduleCode);
+        const definition = getEnterpriseModuleDefinition(canonicalCode);
+        return (
+          tenantModule.isEnabled &&
+          (!definition ||
+            tenantModule.moduleCode !== canonicalCode ||
+            !canonicalCodes.has(canonicalCode) ||
+            !eligibleCodes.has(canonicalCode))
+        );
+      })
+      .map((tenantModule) => tenantModule.id);
 
-  await prisma.$transaction(async (tx) => {
     for (const definition of definitions) {
       const data = moduleWriteData(definition, organizationId, eligibleCodes.has(definition.code));
       await tx.enterpriseModule.upsert({
@@ -386,12 +389,12 @@ export async function reconcileOrganizationModulesWithSubscription(organizationI
       data: { isEnabled: false },
     });
     await syncRetailOperatorProvidersTx(tx, organizationId);
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-  return {
-    planCode: context.planCode,
-    subscriptionActive: context.subscriptionActive,
-    enabledModuleCodes: Array.from(eligibleCodes),
-    disabledLegacyOrExcludedRows: rowsToDisable.length,
-  };
+    return {
+      planCode: context.planCode,
+      subscriptionActive: context.subscriptionActive,
+      enabledModuleCodes: Array.from(eligibleCodes),
+      disabledLegacyOrExcludedRows: rowsToDisable.length,
+    };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }), { maxAttempts: 5, baseDelayMs: 50 });
 }

@@ -49,6 +49,20 @@ export const ENTERPRISE_IDENTITY_LINK_STATUSES = [
 
 export type EnterpriseIdentityLinkStatus = (typeof ENTERPRISE_IDENTITY_LINK_STATUSES)[number];
 
+export const RELATIONSHIP_ACCOUNT_VIEWS = ["ACTION", "ACTIVE", "REQUESTS", "HISTORY"] as const;
+export type RelationshipAccountView = (typeof RELATIONSHIP_ACCOUNT_VIEWS)[number];
+export const RELATIONSHIP_ACCOUNT_STATUSES: Record<RelationshipAccountView, readonly EnterpriseIdentityLinkStatus[]> = {
+  ACTION: ["INVITATION_PENDING", "USER_CONSENT_REQUIRED"],
+  ACTIVE: ["ACTIVE"],
+  REQUESTS: ["REQUEST_PENDING", "ORGANIZATION_APPROVAL_REQUIRED"],
+  HISTORY: ["REFUSED", "EXPIRED", "REVOKED", "CANCELLED"],
+};
+
+export function normalizeRelationshipAccountView(value: unknown): RelationshipAccountView {
+  const normalized = typeof value === "string" ? value.trim().toUpperCase() : "";
+  return RELATIONSHIP_ACCOUNT_VIEWS.find((view) => view === normalized) ?? "ACTION";
+}
+
 export const ENTERPRISE_IDENTITY_STATUS_TRANSITIONS: Record<
   EnterpriseIdentityLinkStatus,
   readonly EnterpriseIdentityLinkStatus[]

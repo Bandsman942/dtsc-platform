@@ -1,9 +1,10 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { IdentityAdminDetail } from "@/components/enterprise/identity-links/identity-admin-detail";
+import { IdentityTargetSearch } from "@/components/enterprise/identity-links/identity-target-search";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { notifyToast } from "@/lib/client-toast";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
@@ -11,6 +12,7 @@ import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/c
 import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
 import {
   ENTERPRISE_IDENTITY_RELATION_TYPES,
+  ENTERPRISE_IDENTITY_LINK_STATUSES,
   getEnterpriseIdentityRelationLabel,
   getEnterpriseIdentityStatusLabel,
   type EnterpriseIdentityLinkStatus,
@@ -64,6 +66,8 @@ export function EnterpriseIdentityAdminPanel({
   organizationId,
   organizationName,
   links,
+  focusedLink,
+  pagination,
   targets,
   focusedLinkId,
   focusedTargetKey,
@@ -71,29 +75,37 @@ export function EnterpriseIdentityAdminPanel({
   organizationId: string;
   organizationName: string;
   links: OrganizationIdentityLink[];
+  focusedLink: OrganizationIdentityLink | null;
+  pagination: { total: number; page: number; pageCount: number; query: string; status: string };
   targets: IdentityTarget[];
   focusedLinkId?: string;
   focusedTargetKey?: string;
 }) {
   const router = useRouter();
   const locale = useAppLocale() === "en" ? "en" : "fr";
-  const [openedId, setOpenedId] = useState<string | null>(focusedLinkId && links.some((link) => link.id === focusedLinkId) ? focusedLinkId : null);
+  const availableLinks = useMemo(() => focusedLink && !links.some(link => link.id === focusedLink.id) ? [...links, focusedLink] : links, [links, focusedLink]);
+  const [openedId, setOpenedId] = useState<string | null>(focusedLinkId && availableLinks.some((link) => link.id === focusedLinkId) ? focusedLinkId : null);
+  const mutationLock = useRef(false);
+  const tr = (fr: string, en: string) => locale === "en" ? en : fr;
+  function pageHref(page: number) {
+    const params = new URLSearchParams();
+    if (pagination.query) params.set("q", pagination.query);
+    if (pagination.status) params.set("status", pagination.status);
+    if (page > 1) params.set("page", String(page));
+    return "/enterprise-identity-admin" + (params.size ? "?" + params.toString() : "") + "#identity-relations";
+  }
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [selectedTarget, setSelectedTarget] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
-  const [targetSearch, setTargetSearch] = useState("");
-  const [targetKind, setTargetKind] = useState("");
+  const [searchedTargets, setSearchedTargets] = useState<IdentityTarget[] | null>(null);
   const [relationType, setRelationType] = useState<EnterpriseIdentityRelationType>("CUSTOMER");
-  const filteredTargets = useMemo(() => targets.filter((target) => {
-    const searchMatch = !targetSearch.trim() || `${target.label} ${target.suggestedEmail}`.toLocaleLowerCase("fr").includes(targetSearch.trim().toLocaleLowerCase("fr"));
-    return searchMatch && (!targetKind || target.kind === targetKind);
-  }), [targetKind, targetSearch, targets]);
+  const filteredTargets = searchedTargets ?? targets;
   const targetByComposite = useMemo(
-    () => new Map(targets.map((target) => [`${target.kind}:${target.value}`, target])),
-    [targets],
+    () => new Map(filteredTargets.map((target) => [`${target.kind}:${target.value}`, target])),
+    [filteredTargets],
   );
   const orderedLinks = useMemo(() => {
     if (!focusedLinkId) return links;
@@ -105,11 +117,16 @@ export function EnterpriseIdentityAdminPanel({
     const target = targetByComposite.get(composite);
     if (target) {
       setDisplayName(target.suggestedName);
-      if (target.suggestedEmail) setEmail(target.suggestedEmail);
+      setEmail(target.suggestedEmail || "");
+    } else {
+      setDisplayName("");
+      setEmail("");
     }
   }
 
   async function request(url: string, payload: Record<string, unknown>, busyKey: string) {
+    if (mutationLock.current) return;
+    mutationLock.current = true;
     setBusy(busyKey);
     setError(null);
     setSuccess(null);
@@ -130,6 +147,7 @@ export function EnterpriseIdentityAdminPanel({
       setError(message);
       notifyToast(message, "error");
     } finally {
+      mutationLock.current = false;
       setBusy(null);
     }
   }
@@ -160,11 +178,11 @@ export function EnterpriseIdentityAdminPanel({
     // Browser / Android / PWA Back closes only the uppermost relation detail.
     const synchronizeHistory = () => {
       const linkId = new URLSearchParams(window.location.search).get("link");
-      setOpenedId(linkId && links.some((item) => item.id === linkId) ? linkId : null);
+      setOpenedId(linkId && availableLinks.some((item) => item.id === linkId) ? linkId : null);
     };
     window.addEventListener("popstate", synchronizeHistory);
     return () => window.removeEventListener("popstate", synchronizeHistory);
-  }, [links]);
+  }, [availableLinks]);
 
   function openLink(id: string) {
     const url = new URL(window.location.href);
@@ -192,12 +210,12 @@ export function EnterpriseIdentityAdminPanel({
   }
 
   return (
-    <ModuleWorkspace>
+    <ModuleWorkspace density="compact">
       <ModuleHeader
         eyebrow={`Administration · ${organizationName}`}
         title={locale === "en" ? "Identities and consents" : "Identités et consentements"}
         description="Invitez une personne précise ou examinez ses demandes. La base globale des utilisateurs DTSC n’est jamais exposée."
-        count={`${links.length} opération${links.length > 1 ? "s" : ""}`}
+        count={`${pagination.total} ${tr("résultats", "results")}`}
       />
 
       {error ? (
@@ -211,22 +229,13 @@ export function EnterpriseIdentityAdminPanel({
         </div>
       ) : null}
 
-      <ModuleContent>
-        <ModuleSection
+      <ModuleContent density="compact">
+        <ModuleSection density="compact"
           title="Inviter une personne"
           description="La recherche est limitée à vos propres fiches métier. L’adresse exacte reçoit une réponse privée et neutre, qu’un compte DTSC existe déjà ou non."
         >
           <form onSubmit={submitInvitation} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-            <div className="grid gap-3 lg:col-span-2 sm:grid-cols-2">
-              <label className="min-w-0 text-sm font-black text-dtsc-ink">Rechercher une fiche
-                <input value={targetSearch} onChange={(event) => setTargetSearch(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-normal" placeholder="Nom, référence ou contact" />
-              </label>
-              <label className="min-w-0 text-sm font-black text-dtsc-ink">Type de fiche
-                <select value={targetKind} onChange={(event) => setTargetKind(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-normal">
-                  <option value="">Tous les types</option><option value="businessPartyId">Tiers</option><option value="businessPartyContactId">Contact de tiers</option><option value="supplierId">Fournisseur personne</option><option value="supplierContactId">Contact fournisseur</option><option value="employeeId">Employé ou collaborateur</option>
-                </select>
-              </label>
-            </div>
+            <div className="lg:col-span-2"><IdentityTargetSearch key={organizationId} organizationId={organizationId} onResults={items => { setSearchedTargets(items); applyTarget(""); }} /></div>
             <label className="min-w-0 text-sm font-black text-dtsc-ink lg:col-span-2">
               Fiche métier
               <select
@@ -242,12 +251,14 @@ export function EnterpriseIdentityAdminPanel({
                   </option>
                 ))}
               </select>
+              <p className="mt-2 text-xs font-normal text-dtsc-muted">{tr("Utilisez la recherche serveur pour retrouver une fiche au-delà de la sélection initiale.", "Use server search to find records beyond the initial selection.")}</p>
               {!filteredTargets.length ? <span className="mt-2 flex flex-wrap items-center gap-2 text-xs font-normal text-dtsc-muted">Aucune fiche correspondante. <Link className="font-black text-dtsc-blue underline" href={`/enterprise-modules/CRM_CUSTOMERS?action=create&returnTo=${encodeURIComponent("/enterprise-identity-admin")}`}>Créer une nouvelle fiche</Link></span> : null}
             </label>
             <label className="min-w-0 text-sm font-black text-dtsc-ink">
               Nom affiché
               <input
                 value={displayName}
+                minLength={2} maxLength={160}
                 onChange={(event) => setDisplayName(event.target.value)}
                 className="mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-normal"
                 required
@@ -278,7 +289,7 @@ export function EnterpriseIdentityAdminPanel({
             <label className="min-w-0 text-sm font-black text-dtsc-ink">
               Rôle dans la relation (facultatif)
               <input
-                name="roleCode"
+                name="roleCode" maxLength={80}
                 className="mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-normal"
                 placeholder="Ex. interlocuteur autorisé"
               />
@@ -286,8 +297,8 @@ export function EnterpriseIdentityAdminPanel({
             <label className="min-w-0 text-sm font-black text-dtsc-ink lg:col-span-2">
               Finalité précise
               <textarea
-                name="purpose"
-                rows={4}
+                name="purpose" minLength={10} maxLength={500}
+                rows={3}
                 className="mt-1.5 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base font-normal"
                 placeholder="Expliquez les services et accès rendus possibles par cette relation."
                 required
@@ -296,7 +307,7 @@ export function EnterpriseIdentityAdminPanel({
             <div data-responsive-actions className="lg:col-span-2">
               <button
                 type="submit"
-                disabled={busy !== null || !targets.length}
+                disabled={busy !== null || !targetByComposite.has(selectedTarget)}
                 className="min-h-11 rounded-xl bg-dtsc-blue px-4 py-2 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy === "invite" ? "Envoi…" : "Envoyer l’invitation privée"}
@@ -305,11 +316,18 @@ export function EnterpriseIdentityAdminPanel({
           </form>
         </ModuleSection>
 
-        <ModuleSection
+        <ModuleSection id="identity-relations" density="compact"
           title="Invitations, demandes et relations"
           description="Les actions impossibles dans l’état courant ne sont pas proposées. Les fiches métier restent conservées en cas de refus, expiration ou révocation."
-          count={links.length}
+          count={pagination.total}
         >
+          <form action="/enterprise-identity-admin#identity-relations" className="mb-3 flex min-w-0 flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1 text-sm font-bold">{tr("Rechercher une relation", "Search relationships")}<input key={pagination.query} name="q" defaultValue={pagination.query} maxLength={120} className="mt-1 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3" /></label>
+            <div className="min-w-0 text-sm font-bold"><label htmlFor="identity-relations-status">{tr("Statut", "Status")}</label><select id="identity-relations-status" key={pagination.status} name="status" defaultValue={pagination.status} className="mt-1 block min-h-11 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Tous", "All")}</option>{ENTERPRISE_IDENTITY_LINK_STATUSES.map(status => <option key={status} value={status}>{getEnterpriseIdentityStatusLabel(status, locale)}</option>)}</select></div>
+            <button type="submit" className="min-h-11 rounded-xl border border-dtsc-border px-3 font-bold text-sm">{tr("Rechercher", "Search")}</button>
+            {(pagination.query || pagination.status) && <Link href="/enterprise-identity-admin#identity-relations" className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue">{tr("Effacer", "Clear")}</Link>}
+          </form>
+          <nav data-admin-relationship-pagination aria-label={tr("Pages des relations", "Relationship pages")} className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{pagination.total} {tr("résultats", "results")} · Page {pagination.page}/{pagination.pageCount}</span><div className="flex gap-2">{pagination.page > 1 && <Link href={pageHref(pagination.page - 1)} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3">{tr("Précédent", "Previous")}</Link>}{pagination.page < pagination.pageCount && <Link href={pageHref(pagination.page + 1)} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3">{tr("Suivant", "Next")}</Link>}</div></nav>
           {links.length ? (
             <BusinessList ariaLabel="Gestion des consentements entreprise">
               {orderedLinks.map((link) => {
@@ -333,7 +351,9 @@ export function EnterpriseIdentityAdminPanel({
             </BusinessList>
           ) : (
             <div className="border-y border-dtsc-border py-10 text-center text-sm text-dtsc-muted">
-              {locale === "en" ? "No invitation or request has been created yet." : "Aucune invitation ou demande n’a encore été créée."}
+              {pagination.query || pagination.status
+                ? tr("Aucune relation ne correspond aux filtres.", "No relationships match the filters.")
+                : tr("Aucune invitation ou demande n’a encore été créée.", "No invitation or request has been created yet.")}
             </div>
           )}
         </ModuleSection>
@@ -341,7 +361,7 @@ export function EnterpriseIdentityAdminPanel({
       <IdentityAdminDetail
         key={openedId || "empty"}
         organizationId={organizationId}
-        link={links.find((link) => link.id === openedId) || null}
+        link={availableLinks.find((link) => link.id === openedId) || null}
         targets={targets}
         focusedTargetKey={focusedTargetKey}
         onClose={closeLink}

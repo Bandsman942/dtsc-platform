@@ -43,7 +43,11 @@ requireToken(reportsPath, reports, 'generateFromCatalog(catalogDetail)', "la fic
 
 const identity = read(identityPath);
 requireToken(identityPath, identity, '<FullscreenEntityDetail', "les relations doivent s’ouvrir en détail plein écran");
-requireToken(identityPath, identity, 'onOpen={() => setDetailTarget({ kind: "link", link })}', "les lignes de relation doivent ouvrir leur fiche");
+requireToken(identityPath, identity, 'onOpen={() => setDetailTarget({ kind: "link", id: link.id })}', "les lignes de relation doivent ouvrir leur fiche par identifiant");
+requireToken(identityPath, identity, 'initialLinks.find((link) => link.id === detailTarget.id)', "la fiche doit relire la relation depuis la projection courante");
+requireToken(identityPath, identity, 'focusedLink?.id === detailTarget.id', "un lien profond doit être résolu depuis la projection serveur autorisée");
+requireToken(identityPath, identity, 'open={detailAvailable}', "une relation disparue de la projection ne doit pas rester affichée");
+forbidToken(identityPath, identity, 'setDetailTarget({ kind: "link", link })', "ne pas mémoriser une copie obsolète de la relation");
 requireToken(identityPath, identity, 'linkId: selectedLink.id, revision: selectedLink.revision', "une invitation liée au compte doit être décidée depuis sa fiche");
 requireToken(identityPath, identity, 'action: "REVOKE"', "la révocation d’une relation active doit rester disponible");
 forbidToken(identityPath, identity, 'Ouvrez la notification privée reçue pour retrouver l’action sécurisée', "la liste ne doit plus imposer de retrouver le token URL pour agir");
@@ -59,10 +63,21 @@ for (const token of [
   'invitationEmailDigest',
   'digest(normalizeEmail(user.email))',
   'status !== "INVITATION_PENDING"',
-  'expiresAt && link.expiresAt <= new Date()',
+  'await expireIdentityInvitationForDecision(link, userId)',
   'revision: link.revision',
 ]) {
   requireToken(accountDecisionPath, accountDecision, token, `garde de sécurité absente: ${token}`);
+}
+
+const identityServicePath = "lib/enterprise/identity-links/service.ts";
+const identityService = read(identityServicePath);
+const expiry = identityService.slice(identityService.indexOf("export async function expireIdentityInvitationForDecision("), identityService.indexOf("export async function acceptEnterpriseIdentityInvitation("));
+for (const token of ['link.status !== "INVITATION_PENDING"', '!link.expiresAt', 'link.expiresAt > new Date()', 'prisma.$transaction(async (tx)', 'updateLinkWithRevision(tx, link', 'invitationTokenDigest: null', 'recordEvent(tx,', 'eventType: "INVITATION_EXPIRED"', '410,']) {
+  requireToken(identityServicePath, expiry, token, "garde d’expiration atomique absente: " + token);
+}
+for (const [start, end] of [["acceptEnterpriseIdentityInvitation", "refuseEnterpriseIdentityInvitation"], ["refuseEnterpriseIdentityInvitation", "approveUserInitiatedIdentityRequest"]]) {
+  const decision = identityService.slice(identityService.indexOf("export async function " + start + "("), identityService.indexOf("export async function " + end + "("));
+  requireToken(identityServicePath, decision, "await expireIdentityInvitationForDecision(link, userId)", "expiration obligatoire avant " + start);
 }
 
 const accounting = read(accountingPath);

@@ -5,7 +5,7 @@ import {
   type EnterpriseIdentityLinkStatus,
   type EnterpriseIdentityRelationType,
 } from "@/lib/enterprise/identity-links/contracts";
-import { EnterpriseIdentityLinkError } from "@/lib/enterprise/identity-links/service";
+import { EnterpriseIdentityLinkError, expireIdentityInvitationForDecision } from "@/lib/enterprise/identity-links/service";
 import { notifyUser } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
@@ -86,29 +86,7 @@ async function requireAccountBoundInvitation({
     );
   }
 
-  if (link.expiresAt && link.expiresAt <= new Date()) {
-    const expired = await prisma.enterpriseIdentityLink.updateMany({
-      where: { id: link.id, userId, revision: link.revision, status: "INVITATION_PENDING" },
-      data: { status: "EXPIRED", invitationTokenDigest: null, revision: { increment: 1 } },
-    });
-    if (expired.count === 1) {
-      await prisma.enterpriseIdentityLinkEvent.create({
-        data: {
-          organizationId: link.organizationId,
-          identityLinkId: link.id,
-          eventType: "INVITATION_EXPIRED",
-          fromStatus: "INVITATION_PENDING",
-          toStatus: "EXPIRED",
-          actorUserId: userId,
-        },
-      });
-    }
-    throw new EnterpriseIdentityLinkError(
-      "IDENTITY_INVITATION_EXPIRED",
-      "Cette invitation a expiré. Demandez à l’entreprise d’en envoyer une nouvelle.",
-      410,
-    );
-  }
+  await expireIdentityInvitationForDecision(link, userId);
 
   return { link, user, alreadyDecided: false as const };
 }

@@ -9,7 +9,7 @@ function check(ok, message) {
 const admin = read("components/enterprise/identity-links/enterprise-identity-admin-panel.tsx");
 const detail = read("components/enterprise/identity-links/identity-admin-detail.tsx");
 const relationships = read("components/enterprise/identity-links/relationship-overview-panel.tsx");
-const route = read("app/api/enterprise/[organizationId]/identity-links/[linkId]/overview/route.ts");
+const route = read("app/api/enterprise/[organizationId]/identity-links/[linkId]/overview/handler.ts");
 const parties = read("app/api/enterprise/[organizationId]/business-parties/route.ts");
 const crm = read("components/enterprise/professional/enterprise-customers-workspace.tsx");
 const back = read("components/workspace/contextual-back-button.tsx");

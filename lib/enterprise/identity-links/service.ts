@@ -1,11 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
-import { Prisma } from "@prisma/client";
+import { Prisma, type EnterpriseIdentityLink } from "@prisma/client";
 import { buildUrlForHostType } from "@/lib/domains";
 import {
   buildEnterpriseIdentityConsentStatement,
   buildEnterpriseIdentityRevocationStatement,
   canTransitionEnterpriseIdentityLink,
   ENTERPRISE_IDENTITY_INVITATION_TTL_DAYS,
+  ENTERPRISE_IDENTITY_LINK_STATUSES,
+  RELATIONSHIP_ACCOUNT_STATUSES,
+  normalizeRelationshipAccountView,
+  type RelationshipAccountView,
   type EnterpriseIdentityLinkStatus,
   type EnterpriseIdentityRelationType,
 } from "@/lib/enterprise/identity-links/contracts";
@@ -658,6 +662,27 @@ export async function createUserInitiatedIdentityRequest({
   return created;
 }
 
+/** Keep an expired invitation and its canonical event in the same transaction. */
+export async function expireIdentityInvitationForDecision(link: Pick<EnterpriseIdentityLink, "id" | "organizationId" | "revision" | "status" | "expiresAt">, actorUserId: string) {
+  if (link.status !== "INVITATION_PENDING" || !link.expiresAt || link.expiresAt > new Date()) return;
+  await prisma.$transaction(async (tx) => {
+    await updateLinkWithRevision(tx, link, { status: "EXPIRED", invitationTokenDigest: null });
+    await recordEvent(tx, {
+      organizationId: link.organizationId,
+      identityLinkId: link.id,
+      eventType: "INVITATION_EXPIRED",
+      fromStatus: link.status,
+      toStatus: "EXPIRED",
+      actorUserId,
+    });
+  });
+  throw new EnterpriseIdentityLinkError(
+    "IDENTITY_INVITATION_EXPIRED",
+    "Cette invitation a expiré. Demandez à l’entreprise d’en envoyer une nouvelle.",
+    410,
+  );
+}
+
 export async function acceptEnterpriseIdentityInvitation({
   token,
   userId,
@@ -692,29 +717,7 @@ export async function acceptEnterpriseIdentityInvitation({
     );
   }
   if (link.status === "ACTIVE" && link.userId === userId) return link;
-  if (link.expiresAt && link.expiresAt <= new Date()) {
-    if (link.status === "INVITATION_PENDING") {
-      await prisma.$transaction(async (tx) => {
-        await updateLinkWithRevision(tx, link, {
-          status: "EXPIRED",
-          invitationTokenDigest: null,
-        });
-        await recordEvent(tx, {
-          organizationId: link.organizationId,
-          identityLinkId: link.id,
-          eventType: "INVITATION_EXPIRED",
-          fromStatus: link.status,
-          toStatus: "EXPIRED",
-          actorUserId: userId,
-        });
-      });
-    }
-    throw new EnterpriseIdentityLinkError(
-      "IDENTITY_INVITATION_EXPIRED",
-      "Cette invitation a expiré. Demandez à l’entreprise d’en envoyer une nouvelle.",
-      410,
-    );
-  }
+  await expireIdentityInvitationForDecision(link, userId);
   assertTransition(link.status, "ACTIVE");
 
   const organization = await requireOrganization(link.organizationId);
@@ -784,6 +787,7 @@ export async function refuseEnterpriseIdentityInvitation({
   if ((link.userId && link.userId !== userId) || link.invitationEmailDigest !== digest(normalizeEmail(user.email))) {
     throw new EnterpriseIdentityLinkError("IDENTITY_INVITATION_WRONG_USER", "Cette invitation ne vous appartient pas.", 403);
   }
+  await expireIdentityInvitationForDecision(link, userId);
   assertTransition(link.status, "REFUSED");
   await prisma.$transaction(async (tx) => {
     await updateLinkWithRevision(tx, link, {
@@ -1023,16 +1027,21 @@ export async function cancelEnterpriseIdentityLink({
 export async function listOrganizationIdentityLinks(organizationId: string) {
   const links = await prisma.enterpriseIdentityLink.findMany({
     where: { organizationId },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 200,
   });
+  return hydrateOrganizationIdentityLinks(prisma, organizationId, links);
+}
+
+async function hydrateOrganizationIdentityLinks(db: DatabaseClient, organizationId: string, links: EnterpriseIdentityLink[]) {
+  if (!links.length) return [];
   const personIds = [...new Set(links.map((link) => link.personIdentityId))];
   const [people, references] = await Promise.all([
-    prisma.enterprisePersonIdentity.findMany({
+    db.enterprisePersonIdentity.findMany({
       where: { organizationId, id: { in: personIds } },
       select: { id: true, displayName: true, status: true },
     }),
-    prisma.enterprisePersonBusinessReference.findMany({
+    db.enterprisePersonBusinessReference.findMany({
       where: { organizationId, personIdentityId: { in: personIds }, archivedAt: null },
       select: {
         id: true,
@@ -1054,6 +1063,40 @@ export async function listOrganizationIdentityLinks(organizationId: string) {
 
     references: references.filter((reference) => reference.personIdentityId === link.personIdentityId),
   }));
+}
+
+/** Tenant-scoped administrative list; legacy API retains its original contract. */
+export async function listOrganizationIdentityLinksPage(organizationId: string, input: { query?: unknown; status?: unknown; page?: unknown; focusedId?: unknown }) {
+  const query = typeof input.query === "string" ? input.query.trim().slice(0, 120) : "";
+  const status = typeof input.status === "string" && (ENTERPRISE_IDENTITY_LINK_STATUSES as readonly string[]).includes(input.status) ? input.status : "";
+  const requestedPage = typeof input.page === "string" && /^\d{1,9}$/.test(input.page) ? Math.max(1, Number(input.page)) : 1;
+  const focusedId = typeof input.focusedId === "string" && input.focusedId.length <= 191 ? input.focusedId : null;
+  const pageSize = 20;
+  const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
+  const source = Prisma.sql`
+    FROM "EnterpriseIdentityLink" link
+    LEFT JOIN "EnterprisePersonIdentity" person ON person."id" = link."personIdentityId" AND person."organizationId" = link."organizationId"
+    WHERE link."organizationId" = ${organizationId}
+    ${status ? Prisma.sql`AND link."status" = ${status}` : Prisma.empty}
+    ${query ? Prisma.sql`AND (person."displayName" ILIKE ${pattern} OR link."purpose" ILIKE ${pattern} OR link."requestedRoleCode" ILIKE ${pattern})` : Prisma.empty}
+  `;
+  return prisma.$transaction(async (tx) => {
+    const [count] = await tx.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`SELECT COUNT(*) AS total ${source}`);
+    const total = Number(count?.total ?? 0);
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, pageCount);
+    const keys = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT link."id" ${source} ORDER BY link."createdAt" DESC, link."id" DESC
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    `);
+    const ids = keys.map((row) => row.id);
+    const rows = await tx.enterpriseIdentityLink.findMany({
+      where: { organizationId, id: { in: focusedId ? [...new Set([...ids, focusedId])] : ids } },
+    });
+    const hydrated = await hydrateOrganizationIdentityLinks(tx, organizationId, rows);
+    const byId = new Map(hydrated.map((row) => [row.id, row]));
+    return { links: ids.flatMap((id) => { const row = byId.get(id); return row ? [row] : []; }), focused: focusedId ? byId.get(focusedId) ?? null : null, total, page, pageCount, query, status };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }
 
 export async function listUserIdentityLinksForWorkspace(userId: string) {
@@ -1093,22 +1136,27 @@ export async function listUserIdentityLinksForWorkspace(userId: string) {
 export async function listUserIdentityLinks(userId: string) {
   const links = await prisma.enterpriseIdentityLink.findMany({
     where: { userId },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 200,
   });
+  return hydrateAccountIdentityLinks(prisma, links);
+}
+
+async function hydrateAccountIdentityLinks(db: DatabaseClient, links: EnterpriseIdentityLink[]) {
+  if (!links.length) return [];
   const organizationIds = [...new Set(links.map((link) => link.organizationId))];
   const personIds = [...new Set(links.map((link) => link.personIdentityId))];
   const [organizations, people] = await Promise.all([
-    prisma.organization.findMany({
+    db.organization.findMany({
       where: { id: { in: organizationIds }, deletedAt: null },
       select: { id: true, name: true, logoUrl: true },
     }),
-    prisma.enterprisePersonIdentity.findMany({
-      where: { id: { in: personIds } },
-      select: { id: true, displayName: true },
+    db.enterprisePersonIdentity.findMany({
+      where: { id: { in: personIds }, organizationId: { in: organizationIds } },
+      select: { id: true, organizationId: true, displayName: true },
     }),
   ]);
-  const references = personIds.length ? await prisma.enterprisePersonBusinessReference.findMany({
+  const references = personIds.length ? await db.enterprisePersonBusinessReference.findMany({
     where: {
       personIdentityId: { in: personIds },
       organizationId: { in: organizationIds },
@@ -1121,29 +1169,74 @@ export async function listUserIdentityLinks(userId: string) {
   const partyIds = references.flatMap((ref) => ref.businessPartyId ? [ref.businessPartyId] : []);
   const supplierIds = references.flatMap((ref) => ref.supplierId ? [ref.supplierId] : []);
   const [supplierParties, personSuppliers] = await Promise.all([
-    partyIds.length ? prisma.enterpriseBusinessParty.findMany({
+    partyIds.length ? db.enterpriseBusinessParty.findMany({
       where: {
         id: { in: partyIds }, organizationId: { in: organizationIds }, partyType: "PERSON", archivedAt: null,
         roles: { some: { roleCode: "SUPPLIER", status: "ACTIVE", archivedAt: null } },
       },
-      select: { id: true },
+      select: { id: true, organizationId: true },
     }) : Promise.resolve([]),
-    supplierIds.length ? prisma.enterpriseSupplier.findMany({
+    supplierIds.length ? db.enterpriseSupplier.findMany({
       where: { id: { in: supplierIds }, organizationId: { in: organizationIds }, supplierType: "PERSON", archivedAt: null },
-      select: { id: true },
+      select: { id: true, organizationId: true },
     }) : Promise.resolve([]),
   ]);
-  const supplierPartySet = new Set(supplierParties.map((party) => party.id));
-  const personSupplierSet = new Set(personSuppliers.map((supplier) => supplier.id));
+  const supplierPartySet = new Set(supplierParties.map((party) => `${party.organizationId}:${party.id}`));
+  const personSupplierSet = new Set(personSuppliers.map((supplier) => `${supplier.organizationId}:${supplier.id}`));
   const supplierPersonKeys = new Set(references
-    .filter((ref) => Boolean((ref.businessPartyId && supplierPartySet.has(ref.businessPartyId)) || (ref.supplierId && personSupplierSet.has(ref.supplierId))))
+    .filter((ref) => Boolean((ref.businessPartyId && supplierPartySet.has(`${ref.organizationId}:${ref.businessPartyId}`)) || (ref.supplierId && personSupplierSet.has(`${ref.organizationId}:${ref.supplierId}`))))
     .map((ref) => `${ref.organizationId}:${ref.personIdentityId}`));
   const organizationById = new Map(organizations.map((organization) => [organization.id, organization]));
-  const personById = new Map(people.map((person) => [person.id, person]));
+  const personById = new Map(people.map(({ organizationId, ...person }) => [`${organizationId}:${person.id}`, person]));
   return links.map((link) => ({
     ...link,
     organization: organizationById.get(link.organizationId) || null,
-    person: personById.get(link.personIdentityId) || null,
+    person: personById.get(`${link.organizationId}:${link.personIdentityId}`) || null,
     businessRoleSupplier: supplierPersonKeys.has(`${link.organizationId}:${link.personIdentityId}`),
   }));
+}
+
+/** Account-global, bounded listing. Old API consumers retain the legacy list contract. */
+export async function listUserIdentityLinksPage(userId: string, input: { view?: unknown; query?: unknown; page?: unknown; focusedId?: unknown }) {
+  const view = normalizeRelationshipAccountView(input.view);
+  const query = typeof input.query === "string" ? input.query.trim().slice(0, 120) : "";
+  const requestedPage = typeof input.page === "string" && /^\d{1,9}$/.test(input.page) ? Math.max(1, Number(input.page)) : 1;
+  const focusedId = typeof input.focusedId === "string" && input.focusedId.length <= 191 ? input.focusedId : null;
+  const pageSize = 20;
+  const matchesView = (value: RelationshipAccountView) => Prisma.sql`link."status" IN (${Prisma.join([...RELATIONSHIP_ACCOUNT_STATUSES[value]])})${value === "REQUESTS" ? Prisma.sql` AND link."origin" = 'USER'` : Prisma.empty}`;
+  // Wildcards are literal user input; every search term is a bound parameter.
+  const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
+  const source = Prisma.sql`
+    FROM "EnterpriseIdentityLink" link
+    LEFT JOIN "Organization" org ON org."id" = link."organizationId" AND org."deletedAt" IS NULL
+    LEFT JOIN "EnterprisePersonIdentity" person ON person."id" = link."personIdentityId" AND person."organizationId" = link."organizationId"
+    WHERE link."userId" = ${userId}
+    ${query ? Prisma.sql`AND (org."name" ILIKE ${pattern} OR person."displayName" ILIKE ${pattern} OR link."purpose" ILIKE ${pattern})` : Prisma.empty}
+  `;
+  return prisma.$transaction(async (tx) => {
+    const [totals] = await tx.$queryRaw<Array<{ action: bigint; active: bigint; requests: bigint; history: bigint }>>(Prisma.sql`
+      SELECT COUNT(*) FILTER (WHERE ${matchesView("ACTION")}) AS action,
+        COUNT(*) FILTER (WHERE ${matchesView("ACTIVE")}) AS active,
+        COUNT(*) FILTER (WHERE ${matchesView("REQUESTS")}) AS requests,
+        COUNT(*) FILTER (WHERE ${matchesView("HISTORY")}) AS history
+      ${source}
+    `);
+    const counts = { ACTION: Number(totals?.action ?? 0), ACTIVE: Number(totals?.active ?? 0), REQUESTS: Number(totals?.requests ?? 0), HISTORY: Number(totals?.history ?? 0) };
+    const pageCount = Math.max(1, Math.ceil(counts[view] / pageSize));
+    const page = Math.min(requestedPage, pageCount);
+    const keys = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT link."id" ${source} AND (${matchesView(view)})
+      ORDER BY link."createdAt" DESC, link."id" DESC
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    `);
+    const ids = keys.map((row) => row.id);
+    // Deep links resolve an owned record outside the filter/page, never a foreign record.
+    const rows = await tx.enterpriseIdentityLink.findMany({
+      where: { userId, id: { in: focusedId ? [...new Set([...ids, focusedId])] : ids } },
+    });
+    const hydrated = await hydrateAccountIdentityLinks(tx, rows);
+    const byId = new Map(hydrated.map((row) => [row.id, row]));
+    const links = ids.flatMap((id) => { const row = byId.get(id); return row ? [row] : []; });
+    return { links, focused: focusedId ? byId.get(focusedId) ?? null : null, counts, page, pageCount, query, view };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }

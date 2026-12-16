@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { omitIdentityInvitationSecrets } from "@/lib/enterprise/identity-links/list-projection";
 import { writeApiLog } from "@/lib/audit";
 import {
   identityLinkErrorResponse,
@@ -17,9 +18,10 @@ export async function GET(req: Request, { params }: Params) {
     userId = session.userId;
     const links = await listOrganizationIdentityLinks(organizationId);
     await writeApiLog({ request: req, statusCode: 200, userId, startedAt });
-    return NextResponse.json({ links });
+    return NextResponse.json({ links: links.map(omitIdentityInvitationSecrets) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const response = identityLinkErrorResponse(error);
+    response.headers.set("Cache-Control", "private, no-store");
     await writeApiLog({ request: req, statusCode: response.status, userId, startedAt });
     return response;
   }

@@ -127,9 +127,24 @@ test.describe("ERP professionnel et identité relationnelle", () => {
   });
 
   test("administration entreprise #475 : configuration, départements, sécurité et mobile", async ({ browser }) => {
-    const admin = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    // Explicit context supports multiple authenticated tabs sharing the same cookies.
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const admin = await context.newPage();
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-admin");
-    await admin.goto("/enterprise-admin");
+    // Exercise concurrent authenticated administration loads on the same tenant.
+    // Neither may crash during module reconciliation or hide a server exception.
+    const peer = await context.newPage();
+    try {
+      const responses = await Promise.all([
+        admin.goto("/enterprise-admin"),
+        peer.goto("/enterprise-admin"),
+      ]);
+      for (const response of responses) expect(response?.ok()).toBe(true);
+      await expect(peer.getByRole("combobox", { name: /choisir une section/i })).toHaveValue("overview");
+      await expect(peer.getByText("Configuration globale de l’entreprise", { exact: true })).toBeVisible();
+    } finally {
+      await peer.close();
+    }
     await admin.waitForLoadState("networkidle");
 
     const navigation = admin.getByRole("navigation", { name: /sections administration entreprise/i });
@@ -267,6 +282,11 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-modules/CRM_CUSTOMERS");
     invitedPartyName = `Recette Invitation ${Date.now()}`;
     const party = await api(admin, "POST", `/api/enterprise/${organizationId}/business-parties`, { partyType: "PERSON", legalName: invitedPartyName, primaryEmail: process.env.E2E_USER_EMAIL, roles: ["PROSPECT"], contacts: [], addresses: [] });
+    const searchPath = `/api/enterprise/${organizationId}/identity-link-targets`;
+    const found = await api(admin, "POST", searchPath, { query: party.party.id, kind: "businessPartyId", page: 1 });
+    expect(found.targets.map(item => item.value)).toEqual([party.party.id]);
+    const foreign = await admin.request.post("/api/enterprise/not-this-tenant/identity-link-targets", { data: { query: party.party.id, kind: "businessPartyId", page: 1 } });
+    expect(foreign.status()).toBe(403);
     const invite = await api(admin, "POST", `/api/enterprise/${organizationId}/identity-link-invitations`, { email: process.env.E2E_USER_EMAIL, displayName: party.party.legalName, businessPartyId: party.party.id, relationType: "PROSPECT", purpose: invitationPurpose });
     expect(invite.accepted).toBeTruthy();
     expect(invite).not.toHaveProperty("token");
@@ -337,7 +357,34 @@ test.describe("ERP professionnel et identité relationnelle", () => {
 
     const admin = await browser.newPage();
     await signIn(admin, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, "/enterprise-identity-admin");
-    await admin.goto(`/enterprise-identity-admin?link=${encodeURIComponent(request.linkId)}&section=relations`);
+    // Sign-in can resolve to the enterprise dashboard even with a next hint.
+    // Navigate as an authenticated admin and verify the protected route before
+    // looking for its workspace; do not confuse the dashboard with this page.
+    await admin.goto("/enterprise-identity-admin");
+    await expect(admin).toHaveURL(url => url.pathname === "/enterprise-identity-admin");
+    await expect(admin.getByRole("heading", { level: 1, name: "Identités et consentements", exact: true })).toBeVisible();
+    // Design 2.0 mounts the list only when its workspace is opened.
+    // First prove the filtered list is empty, then prove an authorized direct
+    // detail is still resolved independently of that list.
+    const filterQuery = "QA-NON-MATCH-" + request.linkId;
+    const workspaceTitle = "Invitations, demandes et relations";
+    const listWorkspace = await openSection(admin, workspaceTitle);
+    await listWorkspace.getByLabel("Rechercher une relation", { exact: true }).fill(filterQuery);
+    await listWorkspace.getByLabel("Statut", { exact: true }).selectOption("REFUSED");
+    await listWorkspace.getByRole("button", { name: "Rechercher", exact: true }).click();
+    await expect(admin).toHaveURL(url => url.searchParams.get("q") === filterQuery && url.searchParams.get("status") === "REFUSED" && url.hash === "#identity-relations");
+    const filteredWorkspace = admin.getByRole("dialog", { name: workspaceTitle, exact: true }).and(admin.locator('[data-workspace-section-open="true"]'));
+    await expect(filteredWorkspace).toBeVisible();
+    await expect(filteredWorkspace.locator("[data-admin-relationship-pagination]")).toContainText(/0 résultats|0 results/);
+    await expect(filteredWorkspace.getByText("Aucune relation ne correspond aux filtres.", { exact: true })).toBeVisible();
+    await admin.goto(`/enterprise-identity-admin?link=${encodeURIComponent(request.linkId)}&q=${encodeURIComponent(filterQuery)}&status=REFUSED`);
+    const identityRoute = `/api/enterprise/${organizationId}/identity-links/${request.linkId}`;
+    expect((await admin.request.get(identityRoute + "/unknown-action")).status()).toBe(404);
+    const wrongMethod = await admin.request.get(identityRoute + "/decision");
+    expect(wrongMethod.status()).toBe(405);
+    expect(wrongMethod.headers().allow).toContain("POST");
+    expect((await admin.request.get(identityRoute + "/history")).status()).toBe(200);
+    expect((await admin.request.get(identityRoute + "/overview")).status()).toBe(200);
     const approvalDetail = relationshipDetail(admin);
     await expect(approvalDetail).toBeVisible();
     await expect(approvalDetail.getByText("Approbation de l’entreprise requise", { exact: true }).first()).toBeVisible();
@@ -347,7 +394,15 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     const approve = approvalDetail.getByRole("button", { name: "Approuver", exact: true });
     await expect(approve).toBeDisabled();
     await expect(targetSelect.locator("option").nth(1)).toBeAttached();
-    await targetSelect.selectOption({ index: 1 });
+    const selectedValue = await targetSelect.locator("option").nth(1).getAttribute("value");
+    expect(selectedValue).toBeTruthy();
+    const searchBox = approvalDetail.locator("[data-identity-target-search]");
+    await searchBox.getByLabel("Rechercher une fiche").fill(selectedValue.split(":").slice(1).join(":"));
+    const searchResponse = waitForDecision(admin, `/api/enterprise/${organizationId}/identity-link-targets`);
+    await searchBox.getByRole("button", { name: "Rechercher les fiches" }).click();
+    expect((await searchResponse).ok()).toBeTruthy();
+    await expect(targetSelect.locator(`option[value="${selectedValue}"]`)).toHaveCount(1);
+    await targetSelect.selectOption(selectedValue);
     await expect(approve).toBeEnabled();
     const approvalResponse = waitForDecision(admin, `/api/enterprise/${organizationId}/identity-links/${request.linkId}/decision`);
     await approve.click();
@@ -461,6 +516,17 @@ test.describe("ERP professionnel et identité relationnelle", () => {
       data: { action: "ACCEPT", token: process.env.E2E_EXPIRED_INVITATION_TOKEN },
     });
     expect(rejected.ok(), "Le jeton expiré ne doit pas être accepté").toBeFalsy();
+
+    // Expiry notifications belong to the global account, not to an enterprise membership.
+    await user.goto("/notifications?q=" + encodeURIComponent("Invitation de liaison expirée"));
+    const expiryFeed = user.locator("[data-notification-feed]");
+    await expect(expiryFeed).toBeVisible();
+    const expiryNotice = expiryFeed.locator("[data-notification-id]").getByRole("button", { name: /invitation de liaison expirée/i }).first();
+    await expect(expiryNotice).toBeVisible();
+    await expiryNotice.click();
+    await expect(user).toHaveURL(/\/enterprise-links\?view=history&link=/);
+    await expect(relationshipDetail(user)).toBeVisible();
+    await expect(relationshipDetail(user).getByText("Expirée", { exact: true }).first()).toBeVisible();
 
     await user.goto("/enterprise-links?view=history");
     const historyWorkspace = await openSection(user, "Historique");

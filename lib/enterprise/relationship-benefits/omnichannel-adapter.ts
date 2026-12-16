@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import {
   automaticRetailEffectSupported,
   calculateRetailRelationshipDiscount,
+  countRelationshipBenefitUsages,
   evaluateRelationshipBenefitSnapshot,
 } from "@/lib/enterprise/relationship-benefits/enforcement";
 import type { RetailRelationshipBenefitEffect } from "@/lib/enterprise/relationship-benefits/retail-adapter";
@@ -59,7 +60,7 @@ export async function reserveRetailOmnichannelRelationshipBenefitsTx(args: {
     }
     const effectIdempotencyKey = `retail-order:${order.id}:relationship-benefit:${effect.benefitId}`;
     await args.tx.$executeRaw(
-      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${args.organizationId + ":" + effect.identityLinkId + ":" + effect.benefitId})::bigint)`,
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${args.organizationId + ":relationship-benefit:" + effect.identityLinkId + ":" + effect.benefitId})::bigint)`,
     );
     const existing = await args.tx.enterpriseRelationshipBenefitUsage.findUnique({
       where: {
@@ -80,7 +81,7 @@ export async function reserveRetailOmnichannelRelationshipBenefitsTx(args: {
       continue;
     }
 
-    const [benefit, link, assignment, usages] = await Promise.all([
+    const [benefit, link, assignment] = await Promise.all([
       args.tx.enterpriseRelationshipBenefit.findFirst({
         where: { id: effect.benefitId, organizationId: args.organizationId },
         include: { audiences: true },
@@ -101,16 +102,6 @@ export async function reserveRetailOmnichannelRelationshipBenefitsTx(args: {
         },
         select: { benefitId: true, status: true, startsAt: true, endsAt: true },
       }),
-      args.tx.enterpriseRelationshipBenefitUsage.findMany({
-        where: {
-          organizationId: args.organizationId,
-          benefitId: effect.benefitId,
-          identityLinkId: effect.identityLinkId,
-          userId: effect.userId,
-        },
-        select: { benefitId: true, status: true, requestedAt: true },
-        take: 100000,
-      }),
     ]);
     if (!benefit || !link || !automaticRetailEffectSupported(benefit)) {
       throw conflict("RELATIONSHIP_BENEFIT_OMNICHANNEL_EFFECT_UNSUPPORTED");
@@ -127,15 +118,15 @@ export async function reserveRetailOmnichannelRelationshipBenefitsTx(args: {
     });
     if (!reference) throw conflict("RELATIONSHIP_BENEFIT_OMNICHANNEL_PARTY_MISMATCH");
 
+    const evaluationNow = effect.context.occurredAt ? new Date(effect.context.occurredAt) : new Date();
     const evaluation = evaluateRelationshipBenefitSnapshot({
       benefit,
       link,
       assignment,
-      usages,
+      usages: [],
+      usageCounts: await countRelationshipBenefitUsages(args.tx, { organizationId: args.organizationId, benefitId: effect.benefitId, identityLinkId: effect.identityLinkId, userId: effect.userId }, benefit, evaluationNow),
       context: effect.context,
-      now: effect.context.occurredAt
-        ? new Date(effect.context.occurredAt)
-        : new Date(),
+      now: evaluationNow,
       requireBusinessContext: true,
     });
     if (!evaluation.allowed) {

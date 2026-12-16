@@ -64,9 +64,11 @@ export function RelationshipOverviewPanel({
   const [tab, setTab] = useState<"SUMMARY" | "BENEFITS" | "HISTORY">("SUMMARY");
   const [page, setPage] = useState(1);
   const [filterStatus, setFilterStatus] = useState("");
-  const [snapshot, setSnapshot] = useState<Overview | null>(null);
+  const [loaded, setLoaded] = useState<{ scope: string; data: Overview } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const currentStatus = links.find((item) => item.id === linkId)?.status || "";
+  const scope = JSON.stringify([organizationId, partyId ?? null, linkId, page, filterStatus, currentStatus, refreshKey]);
+  const snapshot = loaded?.scope === scope && loaded.data.relation.id === linkId && currentStatus ? loaded.data : null;
   const [expandedUsageId, setExpandedUsageId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -80,11 +82,13 @@ export function RelationshipOverviewPanel({
 
   useEffect(() => {
     if (!linkId) {
-      setSnapshot(null);
+      setLoaded(null);
       return;
     }
     const controller = new AbortController();
     setLoading(true);
+    setLoaded(null);
+    setExpandedUsageId(null);
     setError("");
     const params = new URLSearchParams({ page: String(page) });
     if (filterStatus) params.set("status", filterStatus);
@@ -96,19 +100,20 @@ export function RelationshipOverviewPanel({
       .then(async (response) => {
         const data = await response.json().catch(() => null);
         if (!response.ok) throw new Error(data?.message || copy.failed);
-        if (!controller.signal.aborted) setSnapshot(data as Overview);
+        if (!data || data.relation?.id !== linkId) throw new Error(copy.failed);
+        if (!controller.signal.aborted) setLoaded({ scope, data: data as Overview });
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
           setError(reason instanceof Error ? reason.message : copy.failed);
-          setSnapshot(null);
+          setLoaded(null);
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [organizationId, linkId, partyId, page, filterStatus, currentStatus, refreshKey, copy.failed]);
+  }, [organizationId, linkId, partyId, page, filterStatus, currentStatus, refreshKey, copy.failed, scope]);
 
   const fmtDate = (value: string | null) => value
     ? new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value))

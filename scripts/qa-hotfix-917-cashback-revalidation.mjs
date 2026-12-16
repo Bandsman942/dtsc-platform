@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const read = (p) => readFileSync(p, "utf8");
 const service = read("lib/enterprise/relationship-benefits/omnichannel-cashback.ts");
+const enforcement = read("lib/enterprise/relationship-benefits/enforcement.ts");
 const proof = read("lib/enterprise/relationship-benefits/omnichannel-payment-proof.ts");
 const execution = read("lib/enterprise/retail/omnichannel-returns.ts");
 const posting = read("lib/enterprise/accounting/sector-adapters/retail-relationship-credit.ts");
@@ -21,14 +22,21 @@ const expected = [
   ["canUseModule(organizationId, \"RELATIONSHIP_BENEFITS\")", "Relationship entitlement must be renewed at grant"],
   ["include: { audiences: true }", "Current benefit audiences required at grant"],
   ["enterpriseRelationshipBenefitAssignment.findFirst", "Current assignment required at grant"],
-  ["id: { not: usage.id }", "Current reserved quota must not self-block issuance"],
+  ["excludeUsageId: usage.id", "Current reserved quota must not self-block issuance"],
+  ["usageCounts: await countRelationshipBenefitUsages(tx,", "Quota must be calculated in the current transaction"],
   ["evaluateRelationshipBenefitSnapshot({", "Full eligibility must be revalidated at grant"],
-  ["context: contexts, now: new Date(), requireBusinessContext: true", "Use current date and immutable source context"],
+  ["const evaluationNow = new Date()", "Use current date for grant"],
+  ["context: contexts, now: evaluationNow, requireBusinessContext: true", "Use the same current date and immutable source context"],
   ["if (!reevaluated.allowed) continue", "Fail closed on withdrawn/expired benefits"],
   ["changeRelationalStoreCreditTx({", "Use canonical store credit ledger"],
   ["postBusinessEventTx(tx", "GL must be posted atomically with EARN"],
 ];
 for (const [needle, message] of expected) assert.ok(grant.includes(needle), message);
+const quotaRead = enforcement.slice(enforcement.indexOf("export async function countRelationshipBenefitUsages("), enforcement.indexOf("export function evaluateRelationshipBenefitSnapshot("));
+for (const field of ["organizationId", "benefitId", "identityLinkId", "userId"]) assert.ok(quotaRead.includes('"' + field + '" = ${scope.' + field + '}'), "Quota scope must include " + field);
+assert.ok(quotaRead.includes('AND "id" <> ${scope.excludeUsageId}'), "The current reservation must really be excluded from the aggregate");
+assert.ok(quotaRead.includes('"status" NOT IN (\'REJECTED\', \'CANCELLED\')'), "Rejected or cancelled usage must release its quota");
+assert.ok(!quotaRead.includes("LIMIT"), "The quota aggregate must not truncate the usage ledger");
 assert.ok(service.includes("reservationContext: {"), "Order must record a safe context snapshot");
 assert.ok(service.includes("effect.context.occurredAt.toISOString()"), "Store JSON-safe original timestamp");
 assert.ok(proof.includes('status: "PAID"') || proof.includes('status !== "PAID"'), "Real paid invoice proof required");

@@ -23,6 +23,10 @@ const decisionSchema = z.object({
   linkId: z.string().trim().min(1).max(191).optional(),
   revision: z.number().int().positive().optional(),
   reason: z.string().trim().min(3).max(500).optional(),
+}).strict().superRefine((input, context) => {
+  const byToken = Boolean(input.token) && !input.linkId && input.revision === undefined && input.action !== "REVOKE";
+  const byLink = !input.token && Boolean(input.linkId) && input.revision !== undefined;
+  if (!byToken && !byLink) context.addIssue({ code: "custom", message: "Une seule référence de décision valide est requise." });
 });
 
 export async function POST(req: Request) {
