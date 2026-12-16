@@ -60,3 +60,6 @@ Supprimer une notification ne supprime jamais l’objet métier correspondant.
 
 ## Période de tranquillité (candidat 2.0)
 Depuis Préférences, activez une plage quotidienne selon le fuseau du compte. Les alertes système de notifications sont silencieuses durant la plage, mais les événements restent dans le fil et les décisions métier restent disponibles. Aucune alerte silencieuse n'est automatiquement renvoyée à la fin de la plage. Les appels en temps réel ne sont pas désactivés par ce réglage.
+
+## Dates et échéances (candidat 2.0)
+Les filtres Du/Au incluent les deux dates dans votre fuseau horaire. La boîte À traiter peut isoler les travaux attribués en retard ou attendus dans les 24 heures suivantes. Une alerte système ou erreur ne constitue pas nécessairement une urgence métier ; les priorités et délais des tâches proviennent des objets métier eux-mêmes.

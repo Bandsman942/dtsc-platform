@@ -86,7 +86,7 @@ export async function PATCH(req: Request, { params }: Params) {
       userId,
       title: mentionAll ? "Mention @tous dans un message DTSC" : "Mention dans un message DTSC",
       body: parsed.data.content?.slice(0, 160) || "Vous avez été mentionné dans un groupe.",
-      type: "COLLABORATION",
+      type: "COLLABORATION_MENTION",
       targetUrl: collaboratorsNotificationTarget(message.groupId, message.id),
       organizationId: message.group.organizationId,
       idempotencyKey: `collaboration:message-edit-mention:${message.id}:${userId}`,

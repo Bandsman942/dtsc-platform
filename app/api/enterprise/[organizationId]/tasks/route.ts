@@ -9,6 +9,7 @@ import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors"
 import { createEnterpriseTask } from "@/lib/enterprise/core-v2/service";
 import { enterpriseTaskCreateSchema } from "@/lib/enterprise/core-v2/validators";
 import { notifyUser } from "@/lib/notifications";
+import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -106,7 +107,7 @@ export async function POST(req: Request, { params }: Params) {
       sourceEntityId: data.sourceEntityId || undefined,
     });
     if (task.assignedToUserId && task.assignedToUserId !== session.userId) {
-      await notifyUser({ userId: task.assignedToUserId, organizationId, type: "ENTERPRISE_TASK", title: "Nouvelle tâche assignée", body: task.title, targetUrl: "/enterprise-modules/TASKS_OPERATIONS" });
+      await notifyUser({ userId: task.assignedToUserId, organizationId, type: "ENTERPRISE_TASK", title: "Nouvelle tâche assignée", body: task.title, targetUrl: workCoordinationDeepLink("TASK",task.id) });
     }
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_TASK_CREATED", entity: "EnterpriseTask", entityId: task.id, request: req, metadata: { organizationId, assignedToUserId: task.assignedToUserId, taskType: task.taskType } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "tasks" } });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Bell, CheckCircle2, ExternalLink, Info, Trash2, CalendarDays, Megaphone, Users, ShieldAlert, Headset, Star, Archive, ArchiveRestore } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -11,7 +11,7 @@ import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { normalizeNotificationTarget } from "@/lib/notification-targets";
 import { signalNotificationMutation } from "@/lib/client/notification-invalidation";
 
-type NotificationItem = {id:string;title:string;body:string;type:string;targetUrl:string|null;readAt:string|null;archivedAt:string|null;favoriteAt:string|null;createdAt:string};
+type NotificationItem = {id:string;title:string;body:string;type:string;targetUrl:string|null;readAt:string|null;archivedAt:string|null;favoriteAt:string|null;createdAt:string;localDay:string};
 type BatchAction="read"|"unread"|"archive"|"restore"|"favorite"|"unfavorite";
 
 function fallbackTarget(type:string) {
@@ -49,7 +49,7 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
   try{formatter=new Intl.DateTimeFormat(getIntlLocale(locale),{dateStyle:"medium",timeStyle:"short",timeZone:timezone});}
   catch{formatter=new Intl.DateTimeFormat(getIntlLocale(locale),{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"});}
   const formatDate=(value:string)=>formatter.format(new Date(value));
-  const formatType=(value:string)=>formatEnumLabelForLocale(value,locale);
+  const formatType=(value:string)=>value==="COLLABORATION_MENTION"?copy.categories.mentions:formatEnumLabelForLocale(value,locale);
   const formatText=(value:string)=>value.replace(/\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b/g,formatType);
   const preview=(value:string)=>{const text=formatText(value).replace(/\s+/g," ").trim();return text.length>190?text.slice(0,187)+"…":text;};
   async function mutate(path:string,method:"PATCH"|"DELETE",onSuccess:()=>void,data?:{ids:string[];action:BatchAction}) {
@@ -96,9 +96,11 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
     </div>:null}
     {busy?<p role="status" className="text-sm text-dtsc-muted">{copy.busy}</p>:null}
     <div className="divide-y divide-dtsc-border" data-notification-feed>
-      {notifications.map(notification=>{
+      {notifications.map((notification,index)=>{
         const unread=!notification.readAt;const Icon=iconFor(notification.type);
-        return <article key={notification.id} data-notification-id={notification.id} data-unread={unread} className="flex min-w-0 flex-wrap items-start gap-2 py-3 sm:flex-nowrap">
+        return <Fragment key={notification.id}>
+          {index===0||notification.localDay!==notifications[index-1]?.localDay?<h3 className="bg-dtsc-page px-2 py-3 text-sm font-semibold text-dtsc-muted"><time dateTime={notification.localDay}>{new Intl.DateTimeFormat(getIntlLocale(locale),{dateStyle:"long",timeZone:"UTC"}).format(new Date(notification.localDay+"T00:00:00Z"))}</time></h3>:null}
+          <article data-notification-id={notification.id} data-unread={unread} className="flex min-w-0 flex-wrap items-start gap-2 py-3 sm:flex-nowrap">
           <label className="flex h-11 w-6 shrink-0 items-center justify-center"><input type="checkbox" aria-label={copy.selectItem+" : "+notification.title} className="h-5 w-5 accent-cyan-600" disabled={busy} checked={selectedIds.includes(notification.id)} onChange={()=>toggle(notification.id)}/></label>
           <button type="button" disabled={busy} onClick={()=>void activateNotification(notification)} className="group flex min-w-0 flex-1 items-start gap-3 rounded-lg p-2 text-start hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-60">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dtsc-soft text-dtsc-blue"><Icon className="h-5 w-5" aria-hidden="true"/></span>
@@ -115,7 +117,7 @@ export function NotificationList({notifications,locale,timezone,hasFilter,canCle
             {unread?<Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-label={copy.markRead} title={copy.markRead} onClick={()=>void markRead(notification.id)}><CheckCircle2 className="h-5 w-5" aria-hidden="true"/></Button>:null}
             <Button type="button" disabled={busy} variant="ghost" size="icon" className="h-11 w-11" aria-label={copy.details} title={copy.details} onClick={()=>setSelected(notification)}><Info className="h-5 w-5" aria-hidden="true"/></Button>
           </div>
-        </article>;
+        </article></Fragment>;
       })}
     </div>
     {!notifications.length?<p className="py-10 text-center text-sm text-dtsc-muted">{hasFilter?copy.noResults:copy.empty}</p>:null}

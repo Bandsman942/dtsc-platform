@@ -333,9 +333,16 @@
       "legal": "Juridique",
       "hr": "RH",
       "system": "Système",
-      "critical": "Critiques",
+      "critical": "Alertes et erreurs",
       "favorites": "Favoris",
-      "archives": "Archives"
+      "archives": "Archives",
+      "tasks": "Tâches",
+      "requests": "Demandes",
+      "approvals": "Validations",
+      "meetings": "Réunions",
+      "crm": "CRM",
+      "finance": "Finance",
+      "stock": "Stocks"
     },
     "actions": "À traiter",
     "actionsIntro": "Les décisions et travaux réellement en attente dans votre espace. Lire une notification ne termine pas une action.",
@@ -376,6 +383,12 @@
     "quietTimezone": "Fuseau horaire du compte",
     "quietInvalid": "Choisissez deux horaires valides et différents.",
     "quietSave": "Enregistrer",
-    "quietSaved": "Période de tranquillité enregistrée."
+    "quietSaved": "Période de tranquillité enregistrée.",
+    "dateFrom": "Du",
+    "dateTo": "Au",
+    "invalidDateRange": "Choisissez des dates valides et une période chronologique.",
+    "deadlineAll": "Toutes les échéances",
+    "overdue": "En retard",
+    "dueSoon": "Dans les prochaines 24 h"
   }
 }

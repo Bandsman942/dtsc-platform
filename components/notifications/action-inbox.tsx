@@ -11,20 +11,23 @@ import type { SessionPayload } from "@/lib/session";
 const workKinds = ["task","request","approval"] as const;
 type WorkKind = typeof workKinds[number];
 const isWorkKind = (kind:DashboardActionKind):kind is WorkKind => workKinds.some(value=>value===kind);
-export async function ActionInbox({session,locale,timezone,search}:{session:SessionPayload;locale:string;timezone:string;search:{action?:string;actionPage?:string}}) {
+export async function ActionInbox({session,locale,timezone,search}:{session:SessionPayload;locale:string;timezone:string;search:{action?:string;actionPage?:string;deadline?:string}}) {
   const copy=getExperienceCopy(locale).notificationCenter;
   const context=await resolveDashboardContext(session);
   const org=context?.client?context.membership?.organization:null;
-  const selection=readDashboardActionPage(search);
+  const deadline=search.deadline==="overdue"||search.deadline==="soon"?search.deadline:undefined;
+  const selection=readDashboardActionPage(deadline&&search.action==="approval"?{}:search);
+  const now=new Date();
   const [invitationCount,invitations,work]=await Promise.all([
     getPendingEnterpriseInvitationCount(session.userId),
     getPendingEnterpriseInvitationsForUser(session.userId,{skip:0,take:12}),
-    org?getDashboardActions(session,org.id,["TASKS_OPERATIONS","INTERNAL_REQUESTS","VALIDATIONS"],selection,new Date(),timezone,{assignedWorkOnly:true}).catch(()=>undefined):null,
+    org?getDashboardActions(session,org.id,["TASKS_OPERATIONS","INTERNAL_REQUESTS","VALIDATIONS"],selection,now,timezone,{assignedWorkOnly:true,deadline}).catch(()=>undefined):null,
   ]);
   let date:Intl.DateTimeFormat;
   try {date=new Intl.DateTimeFormat(getIntlLocale(locale),{dateStyle:"medium",timeZone:timezone});}
   catch {date=new Intl.DateTimeFormat(getIntlLocale(locale),{dateStyle:"medium",timeZone:"UTC"});}
-  const href=(kind?:WorkKind,page=1)=>"/notifications?"+new URLSearchParams({view:"actions",...(kind?{action:kind,actionPage:String(page)}:{})});
+  const href=(kind?:WorkKind,page=1)=>"/notifications?"+new URLSearchParams({view:"actions",...(kind?{action:kind,actionPage:String(page)}:{}),...(deadline?{deadline}:{})});
+  const deadlineHref=(value?:string)=>"/notifications?"+new URLSearchParams({view:"actions",...(value?{deadline:value}:{})});
   const number=new Intl.NumberFormat(getIntlLocale(locale));
   const items=work?.items.filter(item=>isWorkKind(item.kind))??[];
   return <ModuleSection title={copy.actions} presentation="inline" hideHeading className="border-0 bg-transparent p-0 sm:p-0">
@@ -36,13 +39,17 @@ export async function ActionInbox({session,locale,timezone,search}:{session:Sess
         {work===undefined?<p role="alert" className="mt-3 text-sm text-dtsc-muted">{copy.actionsUnavailable}</p>:null}
         {work?<><nav data-responsive-actions aria-label={copy.work} className="my-3 flex min-w-0 flex-wrap gap-2">
           <Button asChild variant={!work.selectedKind?"default":"outline"}><Link href={href()} prefetch={false} aria-current={!work.selectedKind?"page":undefined}>{copy.overview}</Link></Button>
-          {work.kinds.filter(isWorkKind).map(kind=><Button key={kind} asChild variant={work.selectedKind===kind?"default":"outline"}><Link href={href(kind)} prefetch={false} aria-current={work.selectedKind===kind?"page":undefined}>{copy[kind]}</Link></Button>)}
+          {work.kinds.filter(isWorkKind).filter(kind=>!deadline||kind!=="approval").map(kind=><Button key={kind} asChild variant={work.selectedKind===kind?"default":"outline"}><Link href={href(kind)} prefetch={false} aria-current={work.selectedKind===kind?"page":undefined}>{copy[kind]}</Link></Button>)}
+        </nav>
+        <nav aria-label={copy.due} data-responsive-actions className="mb-3 flex min-w-0 flex-wrap gap-2">
+          {([["",copy.deadlineAll],["overdue",copy.overdue],["soon",copy.dueSoon]] as const).map(([value,label])=><Button key={value} asChild variant={(deadline??"")===value?"default":"outline"}><Link href={deadlineHref(value)} prefetch={false} aria-current={(deadline??"")===value?"page":undefined}>{label}</Link></Button>)}
         </nav>
         <div className="divide-y divide-dtsc-border">
           {items.map(item=>{if(!isWorkKind(item.kind))return null;return <article key={item.href} data-action-kind={item.kind} className="flex min-w-0 flex-wrap items-center gap-2 py-3">
             <div className="min-w-0 flex-1 basis-40">
               <p className="break-words [overflow-wrap:anywhere] font-semibold text-dtsc-ink">{item.title||copy[item.kind]}</p>
               <p className="mt-1 flex flex-wrap gap-2 text-sm text-dtsc-muted">{copy[item.kind]} · {item.dueAt?copy.due+" : "+date.format(new Date(item.dueAt)):copy.noDeadline}</p>
+              {item.dueAt&&new Date(item.dueAt)<now?<StatusBadge tone="danger">{copy.overdue}</StatusBadge>:item.dueAt&&new Date(item.dueAt).getTime()<=now.getTime()+86400000?<StatusBadge tone="warning">{copy.dueSoon}</StatusBadge>:null}
               {item.priority==="CRITICAL"?<StatusBadge tone="danger">{copy.priorityCritical}</StatusBadge>:item.priority==="HIGH"?<StatusBadge tone="warning">{copy.priorityHigh}</StatusBadge>:null}
             </div>
             <Button asChild variant="outline" className="min-h-11"><Link href={item.href} prefetch={false}>{copy.openAction}</Link></Button>

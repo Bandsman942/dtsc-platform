@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 
-export const notificationFilterIds = ["all","unread","read","favorites","archives","mentions","calls","groups","invitations","announcements","publications","support","calendar","activities","admin","workflows","legal","hr","system","critical"] as const;
+export const notificationFilterIds = ["all","unread","read","favorites","archives","mentions","calls","groups","invitations","announcements","publications","support","calendar","activities","tasks","requests","approvals","meetings","crm","finance","stock","admin","workflows","legal","hr","system","critical"] as const;
 export type NotificationFilter = typeof notificationFilterIds[number];
 
 export function parseNotificationFilter(value: unknown): NotificationFilter {
@@ -24,13 +24,20 @@ export function notificationFilterWhere(filter: NotificationFilter): Prisma.Noti
     case "archives": return { archivedAt: { not: null } };
     case "mentions": return match("MENTION");
     case "calls": return match("CALL");
-    case "groups": return { AND: [types("COLLABORATION"), target("/collaborators"), { NOT: match("CALL") }] };
+    case "groups": return { AND: [types("COLLABORATION","COLLABORATION_MENTION"), target("/collaborators"), { NOT: match("CALL") }] };
     case "invitations": return any(types("ENTERPRISE_INVITATION", "ORGANIZATION_INVITATION"), target("/enterprise-invitations"));
     case "announcements": return any(types("ANNOUNCEMENT"), target("/announcements"));
     case "publications": return any(types("PUBLICATION"), target("/ressources"));
     case "support": return any(types("SUPPORT"), target("/support"));
     case "calendar": return any(types("CALENDAR"), prefix("CALENDAR_"), target("/calendar"));
     case "activities": return any(types("COLLAB_REQUEST","COO_TASK","COO_BLOCKER","COO_REPORT","COO_MEETING","COO_WORKFLOW"), target("/activities"));
+    case "tasks": return any(types("ENTERPRISE_TASK","COO_TASK"),target("/enterprise-modules/TASKS_OPERATIONS"));
+    case "requests": return any(types("ENTERPRISE_REQUEST","COLLAB_REQUEST"),target("/enterprise-modules/INTERNAL_REQUESTS"));
+    case "approvals": return any(types("ENTERPRISE_APPROVAL"),target("/enterprise-modules/VALIDATIONS"));
+    case "meetings": return any(types("ENTERPRISE_MEETING","COO_MEETING"),target("/enterprise-modules/MEETINGS"));
+    case "crm": return any(types("ENTERPRISE_CRM"),target("/enterprise-modules/CRM_PIPELINE"));
+    case "finance": return any(prefix("ENTERPRISE_FINANCE_"),target("/enterprise-modules/FINANCE_RECEIVABLES"),target("/enterprise-modules/FINANCE_PAYMENTS"),target("/enterprise-modules/FINANCE_CASH"),target("/billing"));
+    case "stock": return any(prefix("ENTERPRISE_INVENTORY_"),target("/enterprise-modules/INVENTORY_LOGISTICS"));
     case "admin": return any(types("BROADCAST","ADMIN","AUDIT","API_ERROR","ACCESS_DENIED","ROLE_CHANGE","PERMISSION_CHANGE"), prefix("ADMIN_"), prefix("AUDIT_"), target("/admin"));
     case "workflows": return any(types("COO_WORKFLOW"), { type: { endsWith: "_WORKFLOW", mode: "insensitive" } });
     case "legal": return any(prefix("LEGAL_"), prefix("LA_"), match("LEGAL"));

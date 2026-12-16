@@ -19,7 +19,7 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     const token="QA1288-"+randomUUID().slice(0,8);
     foreignOrg=token.toLowerCase();
     await db.organization.create({data:{id:foreignOrg,slug:foreignOrg,name:token,status:"ACTIVE",organizationType:"CLIENT"}});
-    const old=new Date(Date.now()-300000);
+    const old=new Date(Date.now()-2*86400000);
     const add=async(data)=>{const n=await db.notification.create({data:{userId:ownerId,title:token,body:"Synthetic notification",type:"INFO",...data}});ids.push(n.id);return n;};
     const olderUnread=await add({title:token+" older unread",createdAt:old,organizationId:null});
     for(let i=0;i<31;i++)await add({title:token+" read "+i,readAt:new Date(),createdAt:new Date(Date.now()-i*1000),organizationId:org});
@@ -35,6 +35,19 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await expect(page.locator("[data-notification-result-count]")).toHaveText("Résultats : 32");
     await expect(page.getByText(hidden.title,{exact:true})).toHaveCount(0);
     await expect(page.getByText(otherUser.title,{exact:true})).toHaveCount(0);
+    const oldDay=new Intl.DateTimeFormat("en-CA",{timeZone:owner.timezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(old);
+    const field=type=>oldDay.find(p=>p.type===type).value;
+    const exactDay=field("year")+"-"+field("month")+"-"+field("day");
+    await page.goto(location+"&from="+exactDay+"&to="+exactDay);
+    await expect(page.locator("[data-notification-id]")).toHaveCount(1);
+    await expect(page.locator("[data-notification-id='"+olderUnread.id+"']")).toBeVisible();
+    await page.goto(location+"&from=2026-02-30");
+    await expect(page.getByRole("alert").filter({hasText:"Choisissez des dates valides"})).toBeVisible();
+    await expect(page.locator("[data-notification-id]")).toHaveCount(0);
+    await db.notification.update({where:{id:olderUnread.id},data:{type:"COLLABORATION_MENTION"}});
+    await page.goto(location+"&filter=mentions");
+    await expect(page.locator("[data-notification-id]")).toHaveCount(1);
+    await page.goto(location);
     await page.getByRole("link",{name:"Page suivante",exact:true}).click();
     await expect(page.locator("[data-notification-id]")).toHaveCount(2);
     await expect(page.locator("[data-notification-id='"+olderUnread.id+"']")).toBeVisible();

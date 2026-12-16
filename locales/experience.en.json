@@ -333,9 +333,16 @@
       "legal": "Legal",
       "hr": "HR",
       "system": "System",
-      "critical": "Critical",
+      "critical": "Alerts and errors",
       "favorites": "Favorites",
-      "archives": "Archives"
+      "archives": "Archives",
+      "tasks": "Tasks",
+      "requests": "Requests",
+      "approvals": "Approvals",
+      "meetings": "Meetings",
+      "crm": "CRM",
+      "finance": "Finance",
+      "stock": "Inventory"
     },
     "actions": "To do",
     "actionsIntro": "Outstanding decisions and work in your space. Reading a notification does not complete an action.",
@@ -376,6 +383,12 @@
     "quietTimezone": "Account time zone",
     "quietInvalid": "Choose two valid, different times.",
     "quietSave": "Save",
-    "quietSaved": "Quiet hours saved."
+    "quietSaved": "Quiet hours saved.",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "invalidDateRange": "Choose valid dates in chronological order.",
+    "deadlineAll": "All due dates",
+    "overdue": "Overdue",
+    "dueSoon": "Within the next 24 hours"
   }
 }

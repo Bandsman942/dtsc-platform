@@ -63,7 +63,7 @@ export async function getDashboardActions(
   selection: { kind?: DashboardActionKind; page: number } = { page: 1 },
   now = new Date(),
   timezone = "UTC",
-  options: { assignedWorkOnly?: boolean } = {},
+  options: { assignedWorkOnly?: boolean; deadline?: "overdue" | "soon" } = {},
 ) {
   // The action inbox is stricter than the dashboard's informational agenda.
   // Opt-in restriction does not change existing dashboard callers.
@@ -108,12 +108,13 @@ export async function getDashboardActions(
   };
   const kinds = (Object.keys(permitted) as DashboardActionKind[]).filter((kind) => permitted[kind]);
   const selectedKind = selection.kind && permitted[selection.kind] ? selection.kind : undefined;
-  const includes = (kind: DashboardActionKind) => permitted[kind] && (!selectedKind || selectedKind === kind);
+  const includes = (kind: DashboardActionKind) => permitted[kind] && (!selectedKind || selectedKind === kind) && (!options.deadline || kind==="task" || kind==="request");
+  const deadlineWhere = options.deadline==="overdue"?{dueAt:{lt:now}}:options.deadline==="soon"?{dueAt:{gte:now,lte:new Date(now.getTime()+86400000)}}:{};
   const page = selectedKind ? selection.page : 1;
   const skip = (page - 1) * previewSize;
   const reads = await Promise.all([
     includes("task") ? (async () => {
-      const where = { ...enterpriseTaskVisibilityWhere(scope), status: { in: openTaskStatuses }, assignedToUserId: userId };
+      const where = { ...enterpriseTaskVisibilityWhere(scope), status: { in: openTaskStatuses }, assignedToUserId: userId, ...deadlineWhere };
       const [count, rows] = await Promise.all([
         prisma.enterpriseTask.count({ where }),
         prisma.enterpriseTask.findMany({ where, select: { id: true, title: true, dueAt: true, priority: true }, orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }], skip, take: previewSize }),
@@ -128,7 +129,7 @@ export async function getDashboardActions(
       return { count, items };
     })() : null,
     includes("request") ? (async () => {
-      const where = { ...enterpriseRequestVisibilityWhere(scope), status: { in: openRequestStatuses }, assignedToUserId: userId };
+      const where = { ...enterpriseRequestVisibilityWhere(scope), status: { in: openRequestStatuses }, assignedToUserId: userId, ...deadlineWhere };
       const [count, rows] = await Promise.all([
         prisma.enterpriseRequest.count({ where }),
         prisma.enterpriseRequest.findMany({ where, select: { id: true, title: true, dueAt: true, priority: true }, orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }], skip, take: previewSize }),
