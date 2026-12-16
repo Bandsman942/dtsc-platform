@@ -18,8 +18,24 @@ for (const file of files) {
 }
 
 const admin = read("components/enterprise/identity-links/enterprise-identity-admin-panel.tsx");
-for (const marker of ["Rechercher une fiche", "Créer une nouvelle fiche", "supplierContactId", "employeeId"]) {
-  if (!admin.includes(marker)) failures.push(`Sélecteur approbation: ${marker}`);
+const adminDetail = read("components/enterprise/identity-links/identity-admin-detail.tsx");
+const targetSearch = read("components/enterprise/identity-links/identity-target-search.tsx");
+const targetRoute = read("app/api/enterprise/[organizationId]/identity-link-targets/route.ts");
+const targetService = read("lib/enterprise/identity-links/target-search.ts");
+for (const marker of ["Créer une nouvelle fiche", "supplierContactId", "employeeId", "<IdentityTargetSearch"]) {
+  if (!admin.includes(marker)) failures.push(`Sélecteur invitation: ${marker}`);
+}
+for (const marker of ["<IdentityTargetSearch", "candidates.some", "searchedTargets ?? targets"]) {
+  if (!adminDetail.includes(marker)) failures.push(`Sélecteur approbation: ${marker}`);
+}
+for (const marker of ["Rechercher une fiche", "supplierContactId", "employeeId", "identity-link-targets", "abort.signal", "hasMore"]) {
+  if (!targetSearch.includes(marker)) failures.push(`Recherche partagée: ${marker}`);
+}
+for (const marker of ["requireIdentityLinkOrganizationAdmin(req, organizationId)", "rateLimit(", "schema.safeParse", "private, no-store"]) {
+  if (!targetRoute.includes(marker)) failures.push(`Route de recherche privée: ${marker}`);
+}
+for (const marker of ["organizationId", "pageSize + 1", "skip: (page - 1) * pageSize"]) {
+  if (!targetService.includes(marker)) failures.push(`Recherche serveur paginée: ${marker}`);
 }
 
 const notificationAccess = read("lib/notification-access.ts");

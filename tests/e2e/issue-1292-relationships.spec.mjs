@@ -38,6 +38,7 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     Object.assign(invitation,{origin:"ENTERPRISE",status:"INVITATION_PENDING",initiatedByUserId:other.id,invitationEmailDigest:emailDigestHolder.value,invitationTokenDigest:hash(token),expiresAt:new Date(Date.now()+3600000)});
     await db.enterprisePersonIdentity.createMany({data:people});
     await db.enterpriseIdentityLink.createMany({data:links});
+    await db.enterpriseIdentityLinkEvent.createMany({data:Array.from({length:21},(_,i)=>({id:marker+"-event-"+String(i).padStart(2,"0"),organizationId:org,identityLinkId:links[40].id,eventType:"USER_CONSENT_REFUSED",fromStatus:"INVITATION_PENDING",toStatus:"REFUSED",actorUserId:other.id,reason:"PRIVATE-INTERNAL-REASON",metadataJson:{secret:"PRIVATE-INTERNAL-METADATA"},createdAt:stamp}))});
     const page=await ctx.newPage();
     const listing=base+"/enterprise-links?"+new URLSearchParams({view:"history",q:marker+"%_"});
     const detail=page.getByRole("dialog").filter({has:page.locator("[data-dtsc-fullscreen-detail]")});
@@ -59,6 +60,21 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await expect(detail).toBeVisible();
     await expect(detail).toContainText("QA identity 40");
     await expect(detail).toContainText(/Refusée|Refused/i);
+    const history = detail.locator("[data-identity-link-history]");
+    await history.getByRole("button",{name:/Historique des décisions|Decision history/}).click();
+    await expect(history.locator("[data-identity-history-total]")).toHaveText(/21 (événements|events) · Page 1\/2/);
+    await expect(history.locator("li")).toHaveCount(20);
+    await history.getByRole("button",{name:/Suivant|Next/}).click();
+    await expect(history.locator("[data-identity-history-total]")).toHaveText(/21 (événements|events) · Page 2\/2/);
+    await expect(history.locator("li")).toHaveCount(1);
+    const historyUrl=base+"/api/account/identity-links?view=history&linkId=";
+    const historyResponse=await ctx.request.get(historyUrl+encodeURIComponent(links[40].id),{headers:{origin:base}});
+    expect(historyResponse.status()).toBe(200);
+    const eventBody=await historyResponse.json();
+    expect(eventBody.events[0].id).toBe(marker+"-event-20");
+    expect(JSON.stringify(eventBody)).not.toContain("PRIVATE-INTERNAL");
+    expect(eventBody.events[0]).not.toHaveProperty("actorUserId");
+    expect((await ctx.request.get(historyUrl+encodeURIComponent(links[41].id),{headers:{origin:base}})).status()).toBe(404);
     // Keep a real opening assertion; the independent deep-link tests follow.
 
     await page.goto(listing+"&page=2");
@@ -98,6 +114,7 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     }
   }finally{
     try{
+      await db.enterpriseIdentityLinkEvent.deleteMany({where:{organizationId:org,identityLinkId:{in:links.map(row=>row.id)}}});
       await db.enterpriseIdentityLink.deleteMany({where:{organizationId:org,id:{in:links.map(row=>row.id)}}});
       await db.enterprisePersonIdentity.deleteMany({where:{organizationId:org,id:{in:people.map(row=>row.id)}}});
     }finally{try{await db.$disconnect();}finally{await ctx.close().catch(()=>{});}}

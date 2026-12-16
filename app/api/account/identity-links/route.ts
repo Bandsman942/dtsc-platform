@@ -10,6 +10,7 @@ import {
   requireIdentityLinkSession,
 } from "@/lib/enterprise/identity-links/http";
 import { listUserIdentityLinks } from "@/lib/enterprise/identity-links/service";
+import { listIdentityLinkHistory, parseIdentityHistoryPage } from "@/lib/enterprise/identity-links/history";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
@@ -18,6 +19,16 @@ export async function GET(req: Request) {
     const session = await requireIdentityLinkSession(req);
     userId = session.userId;
     const url=new URL(req.url);
+    if (url.searchParams.get("view") === "history") {
+      const headers = { "Cache-Control": "private, no-store" };
+      const linkId = url.searchParams.get("linkId");
+      if (!linkId || linkId.length > 191) return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400, headers });
+      const limited = await rateLimit(getRateLimitKey(req, `identity-history-account:${session.userId}`), 120, 60000);
+      if (!limited.ok) return NextResponse.json({ error: "IDENTITY_LINK_RATE_LIMITED" }, { status: 429, headers });
+      const history = await listIdentityLinkHistory({ userId: session.userId }, linkId, parseIdentityHistoryPage(url.searchParams.get("page")));
+      await writeApiLog({ request: req, statusCode: 200, userId, startedAt });
+      return NextResponse.json(history, { headers });
+    }
     if(url.searchParams.get("view")==="association-detail"){
       const input=associationSelfDetailSchema.safeParse({linkId:url.searchParams.get("linkId"),section:url.searchParams.get("section"),page:Number(url.searchParams.get("page")||1)});
       const headers={"Cache-Control":"private, no-store"};
@@ -39,6 +50,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ links, associationAccounts },{headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
     const response = identityLinkErrorResponse(error);
+    response.headers.set("Cache-Control", "private, no-store");
     await writeApiLog({ request: req, statusCode: response.status, userId, startedAt });
     return response;
   }

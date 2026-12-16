@@ -1,5 +1,6 @@
 "use client";
 
+import { IdentityLinkHistory } from "@/components/enterprise/identity-links/identity-link-history";
 import { NgoAssociationSelfPanel } from "@/components/enterprise/identity-links/ngo-association-self-panel";
 import { NgoAdmissionUserPanel } from "@/components/enterprise/identity-links/ngo-admission-user-panel";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -443,6 +444,7 @@ export function EnterpriseIdentityUserPanel({
               <DetailFact label={tr("Activée le", "Activated")} value={selectedLink ? readableDate(selectedLink.activatedAt, appLocale) : "—"} />
               <DetailFact label={tr("Dernière révision", "Latest revision")} value={selectedLink ? String(selectedLink.revision) : tr("Invitation privée", "Private invitation")} />
             </div>
+            {selectedLink ? <IdentityLinkHistory key={selectedLink.id} linkId={selectedLink.id} revision={selectedLink.revision} /> : null}
             {selectedLink?.status === "ACTIVE" && selectedLink.organizationId ? <RelationshipBenefitsUserPanel key={`${selectedLink.organizationId}:${selectedLink.id}:${selectedLink.revision}`} organizationId={selectedLink.organizationId} identityLinkId={selectedLink.id} /> : null}
             {detailExpired ? <p data-relationship-expired role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm leading-6 text-dtsc-ink">{tr("Cette invitation a expiré. Demandez à l’entreprise d’en émettre une nouvelle ; aucune autorisation ne peut être accordée depuis cette fiche.", "This invitation has expired. Ask the company for a new invitation; no permission can be granted from this record.")}</p> : null}
             {!detailExpired && detailStatus === "INVITATION_PENDING" && (selectedInvitation || selectedLink?.origin === "ENTERPRISE") ? (

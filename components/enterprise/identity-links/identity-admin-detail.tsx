@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useAppLocale } from "@/components/i18n/locale-provider";
+import { IdentityLinkHistory } from "@/components/enterprise/identity-links/identity-link-history";
 import { RelationshipOverviewPanel } from "@/components/enterprise/identity-links/relationship-overview-panel";
 import { IdentityTargetSearch } from "@/components/enterprise/identity-links/identity-target-search";
 import { FullscreenEntityDetail } from "@/components/workspace/fullscreen-entity-detail";
@@ -133,6 +134,7 @@ export function IdentityAdminDetail({
             </p>
           </div>
           <RelationshipOverviewPanel organizationId={organizationId} links={[link]} />
+          <IdentityLinkHistory key={`${organizationId}:${link.id}`} organizationId={organizationId} linkId={link.id} revision={link.revision} />
           {link.references.length ? (
             <div className="grid gap-1 border-t border-dtsc-border pt-3">
               <p className="text-xs font-black uppercase text-dtsc-muted">
