@@ -108,12 +108,24 @@ test("Settings 2.0: scoped writes preserve unrelated settings and reject invalid
     await page.goto(base+"/settings?section=calls");
     await expect(page.locator("[data-meeting-device-preview]")).toBeVisible();
     await expect(page.locator('select[name="incomingCallRingtone"]')).toBeVisible();
-    const originalVolume=user.callSoundVolume;
-    const changedVolume=originalVolume===75?35:75;
-    await page.locator('input[name="callSoundVolume"]').fill(String(changedVolume));
-    const callSave=page.waitForResponse(r=>r.url().includes("/api/account/preferences?section=calls")&&r.request().method()==="PATCH");
-    await page.locator('[data-settings-form="calls"] button[type="submit"]').click();
-    const saved=await callSave;
+    const callsForm=page.locator('[data-settings-form="calls"]');
+    const slider=callsForm.locator('input[name="callSoundVolume"]');
+    const submit=callsForm.locator('button[type="submit"]');
+    const originalVolume=user.callSoundVolume??45;
+    const changedVolume=originalVolume===100?0:100;
+    await expect(slider).toHaveValue(String(originalVolume));
+    await expect(submit).toBeDisabled();
+    // Native keyboard interaction exercises React's controlled range change,
+    // rather than assigning its DOM value through Playwright fill().
+    await slider.focus();
+    await slider.press(changedVolume===100?"End":"Home");
+    await expect(slider).toHaveValue(String(changedVolume));
+    await expect(callsForm.locator("output")).toHaveText(changedVolume+"%");
+    await expect(submit).toBeEnabled();
+    const [saved]=await Promise.all([
+      page.waitForResponse(r=>r.url().includes("/api/account/preferences?section=calls")&&r.request().method()==="PATCH",{timeout:15000}),
+      submit.click()
+    ]);
     expect(saved.status()).toBe(200);
     expect(saved.request().postDataJSON()).toEqual({callSoundVolume:changedVolume});
     expect((await read()).callSoundVolume).toBe(changedVolume);
@@ -155,8 +167,11 @@ test("Settings 2.0: scoped writes preserve unrelated settings and reject invalid
     await expect(page.locator("[data-settings-navigation] a")).toHaveCount(7);
     await audit("settings directory English mobile");
   }finally{
-    await ctx.close();
-    if(owner){const {id,email,...data}=owner;await db.user.update({where:{id},data});}
-    await db.$disconnect();
+    // Restore the disposable DB even when Playwright has already closed its context.
+    try{
+      if(owner){const {id,email,...data}=owner;await db.user.update({where:{id},data});}
+    }finally{
+      try{await db.$disconnect();}finally{await ctx.close().catch(()=>{});}
+    }
   }
 });
