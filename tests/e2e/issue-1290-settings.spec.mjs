@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 
 const base=process.env.E2E_BASE_URL||"http://127.0.0.1:3000";
 const org=process.env.E2E_ORGANIZATION_ID;
@@ -58,6 +59,44 @@ test("Settings 2.0: scoped writes preserve unrelated settings and reject invalid
     expect(sessionResponse.status()).toBe(200);
     expect((await sessionResponse.json()).sessions).toEqual([]);
     expect((await ctx.request.get(base+"/api/account/security/sessions?cursor=00000000-0000-4000-8000-000000000000",{headers})).status()).toBe(400);
+    // Exercise real PostgreSQL rows, not just a nonexistent cursor.
+    const other=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_USER_EMAIL},select:{id:true,email:true}});
+    expect(other.id).not.toBe(user.id);
+    expect(other.email.endsWith("@example.test")).toBe(true);
+    const marker="settings-1290-"+randomUUID();
+    const now=Date.now();
+    const makeSession=(userId,userAgent,overrides={})=>({
+      id:randomUUID(),userId,userAgent,lastSeenAt:new Date(now-1000),
+      absoluteExpiresAt:new Date(now+3600000),...overrides
+    });
+    const owned=Array.from({length:21},()=>makeSession(user.id,marker+"%_"));
+    const foreign=makeSession(other.id,marker+"%_");
+    const wildcardDecoy=makeSession(user.id,marker+"AB");
+    const revoked=makeSession(user.id,marker+"%_",{revokedAt:new Date(now-500)});
+    const expired=makeSession(user.id,marker+"%_",{absoluteExpiresAt:new Date(now-500)});
+    const fixtures=[...owned,foreign,wildcardDecoy,revoked,expired];
+    const listSessions=(q,cursor)=>ctx.request.get(base+"/api/account/security/sessions?"+new URLSearchParams({q,...(cursor?{cursor}:{})}),{headers});
+    try{
+      await db.authSession.createMany({data:fixtures});
+      const first=await listSessions(marker+"%_");
+      expect(first.status()).toBe(200);
+      const firstBody=await first.json();
+      expect(firstBody.sessions).toHaveLength(20);
+      expect(firstBody.nextCursor).toBe(firstBody.sessions[19].id);
+      const second=await listSessions(marker+"%_",firstBody.nextCursor);
+      expect(second.status()).toBe(200);
+      const secondBody=await second.json();
+      expect(secondBody.sessions).toHaveLength(1);
+      expect(secondBody.nextCursor).toBeNull();
+      const seen=[...firstBody.sessions,...secondBody.sessions].map(row=>row.id);
+      expect(seen).toEqual(owned.map(row=>row.id).sort().reverse());
+      for(const invalid of [foreign,wildcardDecoy,revoked,expired]){
+        expect((await listSessions(marker+"%_",invalid.id)).status()).toBe(400);
+      }
+      expect((await listSessions("x".repeat(121))).status()).toBe(400);
+    }finally{
+      await db.authSession.deleteMany({where:{id:{in:fixtures.map(row=>row.id)},userId:{in:[user.id,other.id]}}});
+    }
     expect((await ctx.request.patch(base+"/api/account/password",{headers:{origin:"https://invalid.example"},data:{currentPassword:"invalid",newPassword:"SyntheticPassword1290!"}})).status()).toBe(403);
     const verifyWidth=async(section)=>{
       for(const width of [320,360,375,390,414,768,1024,1440]){
