@@ -232,19 +232,26 @@ export function introducesLegacyAnnouncementImage(content: string, previous = ""
   return legacyAnnouncementImagePaths(content).some((path) => !allowed.has(path));
 }
 
+export type RichFeedMedia = { kind: "image" | "video"; src: string; alt: string };
+
 function extractRichText(content: string) {
   const root = parseFragment(hasHtmlMarkup(content) ? sanitizeRichHtml(content) : escapeHtml(content)) as unknown as RichNode;
   let text = "";
   let hasMedia = false;
+  const media: RichFeedMedia[] = [];
   function visit(node: RichNode) {
     if (["img", "video", "table", "figure"].includes(node.tagName || "")) hasMedia = true;
+    if (node.tagName === "img" || node.tagName === "video") {
+      const src = node.attrs?.find(attr => attr.name === "src")?.value;
+      if (src) media.push({ kind: node.tagName === "img" ? "image" : "video", src, alt: node.attrs?.find(attr => attr.name === "alt")?.value || "" });
+    }
     if (node.nodeName === "#text") text += node.value || "";
     if (node.tagName === "br") text += "\n";
     for (const child of node.childNodes || []) visit(child);
     if (["p", "div", "h1", "h2", "h3", "h4", "li", "blockquote"].includes(node.tagName || "")) text += "\n";
   }
   visit(root);
-  return { text: text.trim(), hasMedia };
+  return { text: text.trim(), hasMedia, media };
 }
 function truncateRichText(text: string, limit: number) {
   if (text.length <= limit) return text;
@@ -260,4 +267,10 @@ export function richContentExcerpt(content: string, limit = 1000): string | null
 /** Plain text for compact cards, including short and media-led posts. */
 export function richContentSummary(content: string, limit = 240): string {
   return truncateRichText(extractRichText(content).text, limit);
+}
+
+/** Feed-only projection: safe visual media in source order, no full article DOM. */
+export function richContentFeedPreview(content: string) {
+  const { text, media } = extractRichText(content);
+  return { text: truncateRichText(text.replace(/\s+/g, " ").trim(), 320), media: media.slice(0, 4), remainingMedia: Math.max(0, media.length - 4) };
 }

@@ -52,7 +52,11 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     expect((await owner.request.post(route + "/read", { headers })).status()).toBe(404);
     expect((await owner.request.patch(route, { headers, data: { ...payload, expectedVersion: 999 } })).status()).toBe(409);
     const finalMarker = "FIN-PUBLICATION-" + suffix;
-    const longContent = "<p>Version modifiée QA " + "Un article détaillé. ".repeat(80) + "</p><table><tbody><tr><td>Tableau complet QA</td></tr></tbody></table><p>" + finalMarker + "</p>";
+    const mediaBase = "https://announcement-fixture.example.test/";
+    const mediaHtml = '<figure><img src="' + mediaBase + 'image-1.png" alt="Graphique QA"></figure>' +
+      '<video src="' + mediaBase + 'video.mp4" controls></video>' +
+      [2,3,4].map(n => '<img src="' + mediaBase + 'image-' + n + '.png" alt="Image QA ' + n + '">').join("");
+    const longContent = "<p>Version modifiée QA " + "Un article détaillé. ".repeat(80) + "</p><table><tbody><tr><td>Tableau complet QA</td></tr></tbody></table><p>" + finalMarker + "</p>" + mediaHtml;
     const edited = await owner.request.patch(route, { headers, data: { ...payload, contentHtml: longContent, expectedVersion: 1 } });
     expect(edited.status()).toBe(200);
     const history = await owner.request.get(route + "/history");
@@ -75,6 +79,12 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     }
     expect(await db.announcementBookmark.count({ where: { announcementId: id, userId: actor.id } })).toBe(1);
     expect(await db.announcementReaction.count({ where: { announcementId: id, userId: actor.id, value: 1 } })).toBe(1);
+    // Render real browser images without network/storage dependencies; production
+    // media authorization is independently enforced by the existing image routes.
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j4ioAAAAASUVORK5CYII=", "base64");
+    await owner.route(mediaBase + "**", route => route.request().url().endsWith(".png")
+      ? route.fulfill({ status: 200, contentType: "image/png", body: png })
+      : route.fulfill({ status: 200, contentType: "video/mp4", body: Buffer.alloc(0) }));
     const page = await owner.newPage();
     await page.goto(base + "/announcements?view=saved&q=" + encodeURIComponent(title));
     const card = page.locator('[data-announcement-id="' + id + '"]');
@@ -82,6 +92,18 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     const excerpt = card.locator("[data-announcement-excerpt]");
     await expect(excerpt).toBeVisible();
     await expect(excerpt).not.toContainText(finalMarker);
+    await expect(excerpt.locator("p")).toHaveCSS("-webkit-line-clamp", "4");
+    const gallery = card.locator("[data-announcement-media-preview]");
+    await expect(gallery).toBeVisible();
+    await expect(gallery.locator("img")).toHaveCount(3);
+    await expect(gallery.locator("img").first()).toBeVisible();
+    await expect.poll(() => gallery.locator("img").first().evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(gallery.locator("img").first()).toHaveAttribute("loading", "lazy");
+    await expect(gallery.locator("video")).toHaveAttribute("preload", "none");
+    await expect(gallery.locator("video")).toBeVisible();
+    expect(await gallery.locator("video").evaluate(video => video.controls && !video.autoplay)).toBe(true);
+    await expect(gallery.locator("[data-announcement-more-media]")).toContainText("+1");
+    await expect(gallery.locator("[data-announcement-more-media]")).toHaveAttribute("href", "/announcements/" + id);
     await expect(card.locator("table")).toHaveCount(0);
     await expect(card.locator("[data-announcement-full-content]")).toHaveCount(0);
     await expect(card.locator("[data-announcement-read-more]")).toHaveAttribute("href", "/announcements/" + id);
@@ -97,6 +119,9 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     const fullContent = page.locator("[data-announcement-full-content]");
     await expect(fullContent).toContainText(finalMarker);
     await expect(fullContent.locator("table")).toBeVisible();
+    await expect(fullContent.locator("img")).toHaveCount(4);
+    await expect(fullContent.locator("video")).toHaveCount(1);
+    await expect(page.locator("[data-announcement-media-preview]")).toHaveCount(0);
     await expect(page.locator("[data-announcement-read-more]")).toHaveCount(0);
     await expect.poll(() => db.announcementReader.count({ where: { announcementId: id, userId: actor.id } })).toBe(1);
     await page.reload();

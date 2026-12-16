@@ -69,3 +69,6 @@ CI 3ac1da72 : migrations/gouvernance SUCCESS ; régression #636 via qa-enterpris
 | L7 audit | historique canonique, notifications privées | test historique écrit | exécution #1292 et notification expiration |
 | L8 certification | gates, docs, tests FR/EN et responsive | 13/13 sur 749066fc | CI HEAD complète + OWNER_E2E |
 | Annonces | extrait + détail | #1283 sur 749066fc | recette HEAD |
+
+## Complément Annonces — tranche 13
+Demande propriétaire : conserver quatre lignes et Voir plus mais afficher les médias dans le fil comme un réseau social. Projection sécurisée `richContentFeedPreview` : texte normalisé, images/vidéos dans ordre source, 4 aperçus maximum, +N vers détail, images lazy et vidéos sans autoplay/preload. Aucun corps riche/table dans fil ; détail intégral et droits inchangés. Tests unitaires + #1283 enrichi avec médias simulés HTTP et vérification des quatre lignes. Pas de nouvelle dépendance ni migration. Vidéo fixture non jouable et stockage réel non vérifiés par ce scénario. CI b2d265a7 migrations/gouvernance SUCCESS, Quality type-check en cours au dernier relevé ; nouvelle tête à qualifier.

@@ -18,7 +18,7 @@ import { useToastMessage } from "@/components/ui/use-toast-message";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 import { translate } from "@/lib/i18n";
 import { formatEnumLabel } from "@/lib/labels";
-import { enhanceRichContentHtml, richContentSummary } from "@/lib/rich-content";
+import { enhanceRichContentHtml, richContentFeedPreview } from "@/lib/rich-content";
 
 type Announcement = {
   id: string;
@@ -767,7 +767,7 @@ export function AnnouncementWall({
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">{announcement.pinnedAt && <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-1 font-semibold text-amber-700 dark:text-amber-300"><Pin className="size-3" />{t("announcements.pinnedLabel")}</span>}{announcement.scope && <span className="rounded-md bg-cyan-500/10 px-2 py-1 font-medium text-cyan-700 dark:text-cyan-300">{t("announcements.audience." + announcement.scope)}</span>}</div>
                   <h2 className="mt-2 break-words text-xl font-bold leading-tight text-dtsc-ink sm:text-2xl">{announcement.title}</h2>
-                  <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} preview={showComposer && isPublished ? { detailHref: "/announcements/" + encodeURIComponent(announcement.id), readLabel: locale === "en" ? "See more" : "Voir plus" } : undefined} />
+                  <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} preview={showComposer && isPublished ? { detailHref: "/announcements/" + encodeURIComponent(announcement.id), readLabel: locale === "en" ? "See more" : "Voir plus", locale: locale === "en" ? "en" : "fr" } : undefined} />
                 </div>
                 <ActionMenu
                   className="absolute right-4 top-4 sm:right-5 sm:top-5"
@@ -1277,10 +1277,11 @@ function transferSearchScore(searchable: string, tokens: string[]) {
   }, 0);
 }
 
-function RichAnnouncementContent({ content, onHashtagClick, preview }: { content: string; onHashtagClick: (hashtag: string) => void; preview?: { readLabel: string; detailHref: string } }) {
-  // Feed previews never mount full rich HTML, even for media- or table-led posts.
-  const excerpt = useMemo(() => preview ? richContentSummary(content, 320).replace(/\s+/g, " ").trim() : "", [preview, content]);
-  const rendered = useMemo(() => preview ? "" : enhanceRichContentHtml(content), [preview, content]);
+function RichAnnouncementContent({ content, onHashtagClick, preview }: { content: string; onHashtagClick: (hashtag: string) => void; preview?: { readLabel: string; detailHref: string; locale: "fr" | "en" } }) {
+  // Text stays compact; a bounded projection of sanitized visual media remains visible.
+  const isPreview = Boolean(preview);
+  const excerpt = useMemo(() => isPreview ? richContentFeedPreview(content) : null, [isPreview, content]);
+  const rendered = useMemo(() => isPreview ? "" : enhanceRichContentHtml(content), [isPreview, content]);
   function handleClick(event: React.MouseEvent<HTMLDivElement>) {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-dtsc-hashtag]");
     if (!target) return;
@@ -1290,13 +1291,38 @@ function RichAnnouncementContent({ content, onHashtagClick, preview }: { content
 
   return (
     <div
-      className="dtsc-publication-content dtsc-feed-content mt-3 whitespace-pre-wrap leading-7 text-dtsc-muted"
+      className={preview ? "dtsc-feed-content mt-3 min-w-0 text-dtsc-muted" : "dtsc-publication-content dtsc-feed-content mt-3 whitespace-pre-wrap leading-7 text-dtsc-muted"}
       onClick={handleClick}
     >
-      {preview ? (
-        <div data-announcement-excerpt className="min-w-0">
-          {excerpt && <p className="line-clamp-4 break-words whitespace-normal text-sm leading-6">{excerpt}</p>}
-          <div className="flex justify-end"><Link data-announcement-read-more href={preview.detailHref} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-dtsc-blue underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">{preview.readLabel}</Link></div>
+      {preview && excerpt ? (
+        <div className="min-w-0">
+          <div data-announcement-excerpt className="min-w-0">
+            {excerpt.text && <p className="line-clamp-4 break-words whitespace-normal text-sm leading-6">{excerpt.text}</p>}
+            <div className="flex justify-end"><Link data-announcement-read-more href={preview.detailHref} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-dtsc-blue underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">{preview.readLabel}</Link></div>
+          </div>
+          {excerpt.media.length > 0 && (
+            <div data-announcement-media-preview className="grid min-w-0 gap-1.5 overflow-hidden rounded-xl" aria-label={preview.locale === "en" ? "Publication media" : "Médias de la publication"}>
+              <div className={excerpt.media.length === 1 ? "grid min-w-0 grid-cols-1 gap-1" : "grid min-w-0 grid-cols-2 gap-1"}>
+                {excerpt.media.map((item, index) => {
+                  const wide = excerpt.media.length === 1 || (excerpt.media.length === 3 && index === 0);
+                  const tileClass = `relative min-w-0 overflow-hidden rounded-lg bg-dtsc-soft ${wide ? "col-span-full aspect-[4/3] max-h-[420px] sm:aspect-video" : "aspect-square max-h-[220px]"}`;
+                  const label = item.alt || (preview.locale === "en" ? `Image ${index + 1} of the publication` : `Image ${index + 1} de la publication`);
+                  return item.kind === "image" ? (
+                    <Link key={index} href={preview.detailHref} aria-label={label} className={tileClass + " block focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue"}>
+                      {/* Native image: preserve the authenticated media URL and existing image viewer. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={item.src} alt={label} loading="lazy" decoding="async" className={"block h-full w-full " + (wide ? "object-contain" : "object-cover")} />
+                    </Link>
+                  ) : (
+                    <div key={index} className={tileClass + " bg-[#071427]"}>
+                      <video src={item.src} controls playsInline preload="none" aria-label={preview.locale === "en" ? `Video ${index + 1}` : `Vidéo ${index + 1}`} className="block h-full w-full object-contain" />
+                    </div>
+                  );
+                })}
+              </div>
+              {excerpt.remainingMedia > 0 && <Link href={preview.detailHref} data-announcement-more-media className="inline-flex min-h-11 items-center justify-center rounded-lg bg-dtsc-soft px-3 text-sm font-bold text-dtsc-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">+{excerpt.remainingMedia} {preview.locale === "en" ? "more media" : "autres médias"}</Link>}
+            </div>
+          )}
         </div>
       ) : <div data-announcement-full-content dangerouslySetInnerHTML={{ __html: rendered }} />}
     </div>

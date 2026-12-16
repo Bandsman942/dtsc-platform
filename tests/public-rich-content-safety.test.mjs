@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { richContentExcerpt, sanitizeRichHtml, hasMeaningfulRichContent, legacyAnnouncementImagePath, legacyAnnouncementImagePaths, introducesLegacyAnnouncementImage } from "../lib/rich-content.ts";
+import { richContentExcerpt, richContentFeedPreview, sanitizeRichHtml, hasMeaningfulRichContent, legacyAnnouncementImagePath, legacyAnnouncementImagePaths, introducesLegacyAnnouncementImage } from "../lib/rich-content.ts";
 
 test("keeps editorial formatting", () => {
   assert.equal(sanitizeRichHtml("<h2>Titre</h2><p><strong>Texte</strong> <em>utile</em>.</p>"), "<h2>Titre</h2><p><strong>Texte</strong> <em>utile</em>.</p>");
@@ -67,4 +67,21 @@ test("long announcement excerpts preserve visual posts and discard hostile marku
   assert.ok(!excerpt.includes("<") && !excerpt.includes("hidden"));
   assert.equal(richContentExcerpt("<p>" + body + "</p><img src='/img.webp'>", 100), null);
   assert.equal(richContentExcerpt("<p>Court</p>", 100), null);
+});
+
+test("feed preview projects safe media independently of the text excerpt", () => {
+  const input = '<p>' + 'Texte clinique '.repeat(100) + '</p><table><tr><td>Fin du tableau</td></tr></table><p>FIN</p>' +
+    '<script><img src="/unsafe.png"></script><img src="javascript:alert(1)"><img src="/first.webp" alt="Graphique" onerror="evil()">' +
+    '<video src="https://media.example.test/video.mp4" autoplay></video><img src="/second.png"><img src="/third.jpg"><img src="/fourth.webp">';
+  const preview = richContentFeedPreview(input);
+  assert.ok(preview.text.length <= 321 && !preview.text.includes("FIN") && !preview.text.includes("Fin du tableau"));
+  assert.deepEqual(preview.media, [
+    { kind: "image", src: "/first.webp", alt: "Graphique" },
+    { kind: "video", src: "https://media.example.test/video.mp4", alt: "" },
+    { kind: "image", src: "/second.png", alt: "" },
+    { kind: "image", src: "/third.jpg", alt: "" },
+  ]);
+  assert.equal(preview.remainingMedia, 1);
+  assert.deepEqual(richContentFeedPreview('<figure><img src="/api/announcements/images/global/author/123.webp"></figure>'), { text: "", media: [{ kind: "image", src: "/api/announcements/images/global/author/123.webp", alt: "" }], remainingMedia: 0 });
+  assert.equal(richContentFeedPreview('<p>' + ' '.repeat(400) + 'Texte utile</p>').text, "Texte utile");
 });
