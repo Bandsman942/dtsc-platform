@@ -219,5 +219,6 @@
   "periodHourGrid": "Grille horaire",
   "periodHourHint": "Les événements sont classés par heure de début (ou continuation à minuit). Les cases vides ne prouvent pas une disponibilité.",
   "periodTime": "Heure",
-  "periodContinues": "Suite"
+  "periodContinues": "Suite",
+  "periodSourceBound": "Projection de lecture : jusqu’à 500 éléments par source, compteurs des éléments chargés uniquement. Les échéances et heures restent celles des modules d’origine."
 }

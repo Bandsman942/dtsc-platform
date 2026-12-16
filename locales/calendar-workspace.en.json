@@ -219,5 +219,6 @@
   "periodHourGrid": "Hourly grid",
   "periodHourHint": "Events are grouped by start hour (or continuation at midnight). Empty cells do not establish availability.",
   "periodTime": "Time",
-  "periodContinues": "Continues"
+  "periodContinues": "Continues",
+  "periodSourceBound": "Read-only projection: up to 500 items per source; counts cover loaded items only. Dates and times remain those of the source modules."
 }

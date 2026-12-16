@@ -37,3 +37,10 @@ for(const token of ["calendarOwnedOrAcceptedWhere(context)", "calendarEventAcces
 const ui=fs.readFileSync("components/calendar/internal-calendar/period-view.tsx","utf8");
 for(const token of ["AbortController","controller.abort()","result?.key === requestKey","periodPartial","aria-pressed","userTimeZone","calendarWorkspaceText"]) assert.ok(ui.includes(token),token);
 console.log("Calendar 2.0 civil period and contract QA passed.");
+const unified=fs.readFileSync("lib/standard-work-coordination/calendar.ts","utf8");
+for(const token of ["getEnterpriseCoreV2Access", "getEnterpriseWorkflowAccess", "getEnterpriseProcurementAccess", "enterpriseApprovalVisibilityWhere", "enterpriseDocumentDetailVisibilityWhere", "listReadableWorkflowEntityTypes", "visibleMeetingSourceIds", "if (linkedSource) continue", "input.canSeeAll && Boolean(access?.canSeeAll)"]) assert.ok(unified.includes(token),token);
+const unifiedApi=fs.readFileSync("app/api/calendar/unified/route.ts","utf8");
+assert.ok(unifiedApi.includes("session,") && unifiedApi.includes("private, no-store"));
+const unifiedUi=fs.readFileSync("components/calendar/unified-work-calendar-panel.tsx","utf8");
+for(const token of ["calendarPeriodEnvelope", "periodSourceBound", "AbortController", "loaded?.key === key", "event.deepLink"]) assert.ok(unifiedUi.includes(token),token);
+console.log("Calendar ERP source authorization and bounded period contract QA passed (static).");

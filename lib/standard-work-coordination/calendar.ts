@@ -1,6 +1,11 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { enterpriseMeetingVisibilityWhere } from "@/lib/enterprise/core-v2/access";
+import { enterpriseApprovalVisibilityWhere, enterpriseMeetingVisibilityWhere, enterpriseRequestVisibilityWhere, enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
+import { enterpriseDocumentDetailVisibilityWhere, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
+import { getEnterpriseWorkflowAccess } from "@/lib/enterprise/workflows/access";
+import { listReadableWorkflowEntityTypes } from "@/lib/enterprise/workflows/source-access";
+import { visibleMeetingSourceIds } from "@/lib/enterprise/core-v2/meeting-source-access";
+import type { SessionPayload } from "@/lib/session";
 import { enterpriseApprovalTargetLabel } from "@/lib/enterprise/approval-targets";
 import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
@@ -36,6 +41,7 @@ export type UnifiedCalendarInput = {
   from: Date;
   to: Date;
   sources?: CalendarSource[];
+  session: SessionPayload;
   internalCalendarWhere: Prisma.InternalCalendarEventWhereInput;
 };
 
@@ -55,17 +61,29 @@ export function normalizeUnifiedCalendarRange(from: Date, to: Date) {
 
 export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
   const { from, to } = normalizeUnifiedCalendarRange(input.from, input.to);
-  const requested = new Set(input.sources?.length ? input.sources : SOURCE_ORDER);
-  const visibility = input.canSeeAll
-    ? {}
-    : { OR: [{ createdByUserId: input.userId }, { assignedToUserId: input.userId }] };
-  const requestVisibility = input.canSeeAll
-    ? {}
-    : { OR: [{ requestedByUserId: input.userId }, { assignedToUserId: input.userId }] };
-  const approvalVisibility = input.canSeeAll
-    ? {}
-    : { OR: [{ requestedByUserId: input.userId }, { approverUserId: input.userId }] };
-  const meetingVisibility = enterpriseMeetingVisibilityWhere({ organizationId: input.organizationId, userId: input.userId, canSeeAll: input.canSeeAll });
+  // Both the initial page and the API use the same live module gates.
+  // Calendar-wide visibility never implies a domain-wide grant.
+  if (input.session.userId !== input.userId || input.session.activeOrganizationId !== input.organizationId) throw new Error("INVALID_CALENDAR_CONTEXT");
+  const requested = new Set(input.sources ?? SOURCE_ORDER);
+  const { organizationId, userId, session } = input;
+  const core = (source: CalendarSource, moduleCode: string) => requested.has(source)
+    ? getEnterpriseCoreV2Access({ session, organizationId, moduleCode, action: "read" }) : Promise.resolve(null);
+  const [taskAccess, requestAccess, approvalAccess, meetingAccess, workflowAccess, documentAccess] = await Promise.all([
+    core("tasks", "TASKS_OPERATIONS"), core("requests", "INTERNAL_REQUESTS"),
+    core("approvals", "VALIDATIONS"), core("meetings", "MEETINGS"),
+    requested.has("workflows") ? getEnterpriseWorkflowAccess(session, organizationId) : Promise.resolve(null),
+    requested.has("documents") ? getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "DOCUMENTS", action: "read" }) : Promise.resolve(null),
+  ]);
+  const scope = (access: { canSeeAll: boolean } | null) => ({ organizationId, userId, canSeeAll: input.canSeeAll && Boolean(access?.canSeeAll) });
+  const [meetingIds, workflowEntityTypes, documentVisibility] = await Promise.all([
+    approvalAccess || workflowAccess?.canRead ? visibleMeetingSourceIds(organizationId, userId) : Promise.resolve([]),
+    workflowAccess?.canRead ? listReadableWorkflowEntityTypes(userId, organizationId) : Promise.resolve([]),
+    documentAccess ? enterpriseDocumentDetailVisibilityWhere({ organizationId, userId, canManage: input.canSeeAll && documentAccess.canManage }) : Promise.resolve(null),
+  ]);
+  const visibility = enterpriseTaskVisibilityWhere(scope(taskAccess));
+  const requestVisibility = enterpriseRequestVisibilityWhere(scope(requestAccess));
+  const approvalVisibility = enterpriseApprovalVisibilityWhere(scope(approvalAccess));
+  const meetingVisibility = enterpriseMeetingVisibilityWhere(scope(meetingAccess));
 
   const [calendarEvents, tasks, requests, approvals, meetings, workflowRuns, documents] = await Promise.all([
     requested.has("calendar")
@@ -90,7 +108,7 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
           take: 500,
         })
       : Promise.resolve([]),
-    requested.has("tasks")
+    taskAccess
       ? prisma.enterpriseTask.findMany({
           where: {
             organizationId: input.organizationId,
@@ -103,7 +121,7 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
           take: 500,
         })
       : Promise.resolve([]),
-    requested.has("requests")
+    requestAccess
       ? prisma.enterpriseRequest.findMany({
           where: { organizationId: input.organizationId, archivedAt: null, status: { in: ACTIVE_REQUEST_STATUSES }, dueAt: { gte: from, lte: to }, AND: [requestVisibility] },
           select: { id: true, title: true, description: true, dueAt: true, status: true, priority: true, assignedToUserId: true, requestedByUserId: true },
@@ -111,15 +129,15 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
           take: 500,
         })
       : Promise.resolve([]),
-    requested.has("approvals")
+    approvalAccess
       ? prisma.enterpriseApproval.findMany({
-          where: { organizationId: input.organizationId, archivedAt: null, status: { in: ACTIVE_APPROVAL_STATUSES }, requestedAt: { gte: from, lte: to }, AND: [approvalVisibility] },
+          where: { organizationId: input.organizationId, archivedAt: null, status: { in: ACTIVE_APPROVAL_STATUSES }, requestedAt: { gte: from, lte: to }, AND: [approvalVisibility, { OR: [{ targetEntityType: { not: "EnterpriseMeeting" } }, { targetEntityType: "EnterpriseMeeting", targetEntityId: { in: meetingIds } }] }] },
           select: { id: true, targetEntityType: true, targetEntityId: true, status: true, requestedAt: true, approverUserId: true, requestedByUserId: true },
           orderBy: { requestedAt: "asc" },
           take: 500,
         })
       : Promise.resolve([]),
-    requested.has("meetings")
+    meetingAccess
       ? prisma.enterpriseMeeting.findMany({
           where: { organizationId: input.organizationId, archivedAt: null, startAt: { lte: to }, endAt: { gte: from }, AND: [meetingVisibility] },
           select: { id: true, title: true, agenda: true, startAt: true, endAt: true, status: true, organizerUserId: true, participants: { select: { userId: true } } },
@@ -127,16 +145,18 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
           take: 500,
         })
       : Promise.resolve([]),
-    requested.has("workflows")
+    workflowAccess?.canRead
       ? prisma.enterpriseWorkflowRun.findMany({
           where: {
             organizationId: input.organizationId,
             status: { in: ACTIVE_WORKFLOW_STATUSES },
             AND: [
               { OR: [{ resumeAt: { gte: from, lte: to } }, { resumeAt: null, startedAt: { gte: from, lte: to } }] },
-              ...(input.canSeeAll
+              { sourceEntityType: { in: workflowEntityTypes } },
+              { OR: [{ sourceEntityType: { not: "EnterpriseMeeting" } }, { sourceEntityType: "EnterpriseMeeting", sourceEntityId: { in: meetingIds } }] },
+              ...(input.canSeeAll && workflowAccess?.canViewAllRuns
                 ? []
-                : [{ OR: [{ startedByUserId: input.userId }, { decisionActorUserId: input.userId }, { stepRuns: { some: { assignedUserId: input.userId } } }] }]),
+                : [{ OR: [{ startedByUserId: input.userId }, { stepRuns: { some: { assignedUserId: input.userId } } }] }]),
             ],
           },
           select: { id: true, sourceEntityType: true, sourceEntityId: true, status: true, resumeAt: true, startedAt: true, startedByUserId: true, decisionActorUserId: true },
@@ -144,13 +164,13 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
           take: 500,
         })
       : Promise.resolve([]),
-    requested.has("documents")
+    documentVisibility
       ? prisma.enterpriseDocument.findMany({
           where: {
             organizationId: input.organizationId,
             archivedAt: null,
             expiresAt: { gte: from, lte: to },
-            ...(input.canSeeAll ? {} : { OR: [{ createdByUserId: input.userId }, { ownerUserId: input.userId }, { access: { some: { userId: input.userId } } }] }),
+            AND: [documentVisibility],
           },
           select: { id: true, title: true, description: true, status: true, expiresAt: true, ownerUserId: true, currentVersion: true },
           orderBy: { expiresAt: "asc" },
@@ -164,8 +184,11 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
 
   for (const event of calendarEvents) {
     const linkedSource = resolveLinkedCalendarSource(event.sourceEntityType, event.sourceEntityId);
-    const sourceType = linkedSource?.sourceType || "InternalCalendarEvent";
-    const sourceId = linkedSource?.sourceId || event.id;
+    // A historical copy cannot re-expose a canonical source that was denied,
+    // archived or outside this period. Direct authorized source rows win.
+    if (linkedSource) continue;
+    const sourceType = "InternalCalendarEvent";
+    const sourceId = event.id;
     events.push({
       id: `${sourceType}:${sourceId}`,
       sourceType,
@@ -182,9 +205,9 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
       organizationId: event.organizationId || input.organizationId,
       ownerId: event.ownerCollaboratorId,
       participantIds: event.participants.map((participant) => participant.collaboratorId),
-      deepLink: linkedSource?.deepLink || workCoordinationDeepLink("CALENDAR_EVENT", event.id),
-      canEdit: !linkedSource && (!event.sourceEntityId || event.sourceModule === "CALENDAR"),
-      canDelete: !linkedSource && (!event.sourceEntityId || event.sourceModule === "CALENDAR"),
+      deepLink: workCoordinationDeepLink("CALENDAR_EVENT", event.id),
+      canEdit: false,
+      canDelete: false,
     });
   }
 

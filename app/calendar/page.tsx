@@ -21,22 +21,11 @@ import {
 } from "@/lib/internal-calendar";
 import { SaasAccessNotice } from "@/components/enterprise/saas-access-notice";
 import { getOrganizationEntitlements } from "@/lib/billing/entitlements";
-import { canAccessEnterpriseModule } from "@/lib/enterprise-sector-templates";
+import { calendarCivilKey, calendarPeriod, calendarPeriodEnvelope } from "@/lib/calendar-period";
 import { translateCalendarWorkspace } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
 import { loadUnifiedWorkCalendar } from "@/lib/standard-work-coordination/calendar";
 import { serializeScheduleException, serializeWeeklyAvailability, todayDateKey } from "@/lib/work-schedule";
-
-const CALENDAR_SOURCE_MODULES = [
-  ["tasks", "TASKS_OPERATIONS"],
-  ["requests", "INTERNAL_REQUESTS"],
-  ["approvals", "VALIDATIONS"],
-  ["meetings", "MEETINGS"],
-  ["workflows", "WORKFLOWS"],
-  ["documents", "DOCUMENTS"],
-] as const;
-
-type CalendarProjectionSource = "calendar" | "tasks" | "requests" | "approvals" | "meetings" | "workflows" | "documents";
 
 export default async function CalendarPage() {
   const user = await requireUser();
@@ -65,19 +54,10 @@ export default async function CalendarPage() {
     ? { organizationId: context.activeOrganizationId, collaboratorId: context.calendarCollaboratorId, deletedAt: null }
     : collaboratorAvailabilityWhere(context);
   const teamReadAllowed = context.dtscInternal && context.canViewOrganizationAvailability;
-  const sourceAccess = await Promise.all(
-    CALENDAR_SOURCE_MODULES.map(async ([source, moduleCode]) => ({
-      source,
-      allowed: await canAccessEnterpriseModule(session.userId, context.activeOrganizationId || "", moduleCode, "read"),
-    })),
-  );
-  const allowedSources: CalendarProjectionSource[] = [
-    "calendar",
-    ...sourceAccess.filter((entry) => entry.allowed).map((entry) => entry.source),
-  ];
-  const now = new Date();
-  const unifiedFrom = new Date(now.getTime() - 14 * 86_400_000);
-  const unifiedTo = new Date(now.getTime() + 60 * 86_400_000);
+  const unifiedMonth = calendarCivilKey(new Date(), user.timezone || "Africa/Kinshasa").slice(0, 7) + "-01";
+  const unifiedEnvelope = calendarPeriodEnvelope(calendarPeriod(unifiedMonth, "month"));
+  const unifiedFrom = new Date(unifiedEnvelope.start);
+  const unifiedTo = new Date(unifiedEnvelope.end);
 
   const [
     events,
@@ -147,12 +127,12 @@ export default async function CalendarPage() {
     loadUnifiedWorkCalendar({
       organizationId: context.activeOrganizationId,
       userId: session.userId,
+      session,
       canSeeAll: context.canViewGlobal,
       dtscInternal: context.dtscInternal,
       timezone: user.timezone || "Africa/Kinshasa",
       from: unifiedFrom,
       to: unifiedTo,
-      sources: allowedSources,
       internalCalendarWhere: calendarEventAccessWhere(context),
     }),
   ]);
@@ -230,7 +210,7 @@ export default async function CalendarPage() {
           timezone={timezone}
         />
 
-        <UnifiedWorkCalendarPanel initialEvents={unifiedEvents.map(serializeUnifiedEvent)} locale={user.locale} />
+        <UnifiedWorkCalendarPanel initialEvents={unifiedEvents.map(serializeUnifiedEvent)} initialMonth={unifiedMonth} locale={user.locale} timezone={timezone} />
       </div>
     </AppShell>
   );
