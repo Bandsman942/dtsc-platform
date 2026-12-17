@@ -12,6 +12,7 @@ import { ContextualUserGuide } from "@/components/user-guides/contextual-user-gu
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { ITERATION04_USER_GUIDES } from "@/lib/user-guides/iteration04-guides";
 import { AvailabilityExplorer } from "./availability-view";
+import { TeamScheduleComparison } from "./team-schedule-comparison";
 import { EventFormDialog } from "./event-dialog";
 import { CalendarSeriesDialog } from "./series-dialog";
 import { EventDetail, InvitationList } from "./event-views";
@@ -175,7 +176,7 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
       </section>
 
       {activeView === "availability" ? (
-        <AvailabilityExplorer records={filteredAvailabilities} collaborators={collaborators} departments={departments} statuses={statuses} datePreset={datePreset} customDate={customDate} departmentId={departmentId} availabilityStatus={availabilityStatus} view={availabilityView} range={dateRange} byCollaborator={availabilityByCollaborator} byStatus={availabilityByStatus} onDatePreset={setDatePreset} onCustomDate={setCustomDate} onDepartment={setDepartmentId} onStatus={setAvailabilityStatus} onView={setAvailabilityView} onInvite={(collaboratorId) => setEventForm({ template: { participantIds: [collaboratorId], title: `${text.eventWith} ${collaboratorName(collaborators, collaboratorId, text.collaborator)}` } })} locale={locale} timezone={timezone} />
+        <div className="min-w-0 space-y-4">{context.dtscScheduleProjection&&context.canViewPeopleAvailability?<TeamScheduleComparison collaborators={collaborators} locale={locale} timezone={timezone} revision={periodRevision}/>:null}<AvailabilityExplorer records={filteredAvailabilities} collaborators={collaborators} departments={departments} statuses={statuses} datePreset={datePreset} customDate={customDate} departmentId={departmentId} availabilityStatus={availabilityStatus} view={availabilityView} range={dateRange} byCollaborator={availabilityByCollaborator} byStatus={availabilityByStatus} onDatePreset={setDatePreset} onCustomDate={setCustomDate} onDepartment={setDepartmentId} onStatus={setAvailabilityStatus} onView={setAvailabilityView} onInvite={(collaboratorId) => setEventForm({ template: { participantIds: [collaboratorId], title: `${text.eventWith} ${collaboratorName(collaborators, collaboratorId, text.collaborator)}` } })} locale={locale} timezone={timezone} /></div>
       ) : activeView === "invitations" ? (
         <InvitationList invitations={invitations} collaborators={collaborators} locale={locale} timezone={timezone} onSelect={setSelectedEventId} onRespond={(event, value) => void respondToInvitation(event, value)} />
       ) : (

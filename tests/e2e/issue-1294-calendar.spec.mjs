@@ -44,6 +44,7 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
     expect(await list(member)).toEqual(expect.arrayContaining([publicEvent.id,invitedEvent.id]));
     expect((await member.request.get(base+"/api/calendar?projection=own-schedule&scope=team&collaboratorId="+adminMembership.id)).status()).toBe(403);
     expect((await owner.request.get(base+"/api/calendar?projection=events&start=invalid&end="+to.toISOString())).status()).toBe(400);
+    for(const ctx of [owner,member])expect((await ctx.request.get(base+"/api/calendar?projection=team-schedule&collaboratorId="+adminMembership.id+"&start="+from.toISOString().slice(0,10)+"&end="+to.toISOString().slice(0,10))).status()).toBe(403);
     const seriesStart=new Date(tomorrow.getTime()+10*86400000);
     const payload={requestId:randomUUID(),title:marker+" series",startDateTime:seriesStart.toISOString(),endDateTime:new Date(seriesStart.getTime()+3600000).toISOString(),recurrence:{frequency:"WEEKLY",interval:1,count:2},allowConflicts:true};
     const created=await owner.request.post(base+"/api/calendar/series",{headers,data:payload});expect(created.status(),await created.text()).toBe(201);

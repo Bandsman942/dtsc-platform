@@ -273,5 +273,10 @@
   "periodReminderSave": "Enregistrer le rappel",
   "periodReminderSaved": "Rappel enregistré.",
   "periodSharedCalendar": "Agenda partagé",
-  "periodSharedHint": "Événements internes partagés selon vos droits actuels. Les événements privés et les projections ERP sont exclus de cette vue."
+  "periodSharedHint": "Événements internes partagés selon vos droits actuels. Les événements privés et les projections ERP sont exclus de cette vue.",
+  "periodTeamSchedule": "Disponibilités effectives de l’équipe",
+  "periodTeamScheduleHint": "Comparez jusqu’à trois collaborateurs DTSC internes sur sept jours. Les horaires sont affichés dans le fuseau propre à chacun. Lecture seule, sans motif d’absence ni garantie de présence.",
+  "periodTeamScheduleChoose": "Ajouter un collaborateur (3 maximum)",
+  "periodTeamPreviousWeek": "Semaine précédente",
+  "periodTeamNextWeek": "Semaine suivante"
 }

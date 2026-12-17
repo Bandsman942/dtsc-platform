@@ -311,6 +311,10 @@ export async function loadOwnDtscScheduleDays(context: WorkScheduleContext, star
   // Revalidate ownership from the authenticated user, not a caller-provided ID.
   const employee = await prisma.hrcfoEmployee.findFirst({where:{id:context.calendarCollaboratorId,userId:context.userId,status:{not:"EXITED"}},select:{id:true,user:{select:{timezone:true}}}});
   if (!employee) throw new Error("INVALID_SCHEDULE_CONTEXT");
+  return loadDtscScheduleProjection(employee,start,end);
+}
+
+async function loadDtscScheduleProjection(employee:{id:string;user:{timezone:string|null}|null},start:string,end:string) {
   const timezone=employee.user?.timezone || "Africa/Kinshasa";
   const dates=enumerateDateKeys(start,end);
   if(!dates.length||dates.length>7)throw new Error("INVALID_SCHEDULE_RANGE");
@@ -326,6 +330,21 @@ export async function loadOwnDtscScheduleDays(context: WorkScheduleContext, star
     const resolved=resolveScheduleDay(weekly,exceptions,legacy,day);
     return {day,available:clean(resolved.effectiveIntervals),blocked:clean(resolved.blockersForDay)};
   })};
+}
+
+// Read-only comparison. Permission is checked from the server-resolved context,
+ // never from a role, organization or employee supplied by the browser.
+export async function loadTeamDtscScheduleDays(context:WorkScheduleContext,ids:string[],start:string,end:string){
+  if(!context.dtscInternal||context.activeOrganizationId!==DTSC_INTERNAL_ORGANIZATION_ID||!context.calendarCollaboratorId||!canViewOrganizationAvailability(context))throw new Error("FORBIDDEN_SCHEDULE_SCOPE");
+  const unique=[...new Set(ids)];
+  if(!unique.length||unique.length>3||unique.some(id=>!id||id.length>160))throw new Error("INVALID_SCHEDULE_TARGETS");
+  const employees=await prisma.hrcfoEmployee.findMany({where:{id:{in:unique},status:{not:"EXITED"}},select:{id:true,user:{select:{timezone:true}}}});
+  if(employees.length!==unique.length)throw new Error("SCHEDULE_TARGET_NOT_FOUND");
+  const schedules=await Promise.all(unique.map(async id=>{
+    const employee=employees.find(value=>value.id===id)!;
+    return {collaboratorId:id,...await loadDtscScheduleProjection(employee,start,end)};
+  }));
+  return {schedules};
 }
 
 export async function resolveDtscEffectiveAvailability({

@@ -273,5 +273,10 @@
   "periodReminderSave": "Save reminder",
   "periodReminderSaved": "Reminder saved.",
   "periodSharedCalendar": "Shared calendar",
-  "periodSharedHint": "Internal events shared under your existing permissions. Private events and ERP projections are excluded from this view."
+  "periodSharedHint": "Internal events shared under your existing permissions. Private events and ERP projections are excluded from this view.",
+  "periodTeamSchedule": "Effective team availability",
+  "periodTeamScheduleHint": "Compare up to three DTSC internal collaborators over seven days. Times are shown in each person's timezone. Read-only, without absence reasons or attendance guarantees.",
+  "periodTeamScheduleChoose": "Add a collaborator (up to 3)",
+  "periodTeamPreviousWeek": "Previous week",
+  "periodTeamNextWeek": "Next week"
 }

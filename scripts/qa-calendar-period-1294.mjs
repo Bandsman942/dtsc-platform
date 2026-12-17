@@ -114,3 +114,6 @@ for(const token of ["calendarSharedWhere","calendarEventAccessWhere(context)",'[
 assert.ok(api.includes('scope === "shared" ? calendarSharedWhere(context)'));
 assert.ok(ui.includes('scope !== "shared" && mode !== "year"'));
 console.log("Calendar shared lens contract QA passed (static).");
+for(const token of ["loadTeamDtscScheduleDays","canViewOrganizationAvailability(context)","unique.length>3","loadDtscScheduleProjection(employee,start,end)"])assert.ok(scheduleLib.includes(token),token);
+assert.ok(api.includes('projection")==="team-schedule"')&&api.includes("!context.dtscInternal||!context.canViewOrganizationAvailability"));
+console.log("Calendar collective schedule scope QA passed (static).");

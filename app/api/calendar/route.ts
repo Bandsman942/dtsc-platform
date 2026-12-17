@@ -25,7 +25,7 @@ import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { internalCalendarEventSchema } from "@/lib/validators";
 import { isCalendarCivilDate, parseCalendarPeriodEnvelope } from "@/lib/calendar-period";
-import { loadOwnDtscScheduleDays } from "@/lib/work-schedule";
+import { loadOwnDtscScheduleDays, loadTeamDtscScheduleDays } from "@/lib/work-schedule";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
@@ -52,6 +52,24 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
+  if(url.searchParams.get("projection")==="team-schedule"){
+    const headers={"Cache-Control":"private, no-store"};
+    if(!context.dtscInternal||!context.canViewOrganizationAvailability)return NextResponse.json({error:"FORBIDDEN_SCHEDULE_SCOPE"},{status:403,headers});
+    const start=url.searchParams.get("start")||"",end=url.searchParams.get("end")||"";
+    const ids=url.searchParams.getAll("collaboratorId");
+    if(!ids.length||ids.length>3||new Set(ids).size!==ids.length||ids.some(id=>!id||id.length>160)||!isCalendarCivilDate(start)||!isCalendarCivilDate(end)||end<start||Date.parse(end)-Date.parse(start)>6*86400000)return NextResponse.json({error:"INVALID_SCHEDULE_RANGE"},{status:400,headers});
+    const limited=await rateLimit(getRateLimitKey(req,"calendar-team-schedule:"+session.userId),60,60*60*1000);
+    if(!limited.ok)return NextResponse.json({error:"RATE_LIMITED"},{status:429,headers});
+    try{
+      const result=await loadTeamDtscScheduleDays(context,ids,start,end);
+      await writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{projection:"team-schedule",count:ids.length}});
+      return NextResponse.json(result,{headers});
+    }catch(error){
+      if(error instanceof Error&&error.message==="SCHEDULE_TARGET_NOT_FOUND")return NextResponse.json({error:"NOT_FOUND"},{status:404,headers});
+      if(error instanceof Error&&error.message==="FORBIDDEN_SCHEDULE_SCOPE")return NextResponse.json({error:"FORBIDDEN_SCHEDULE_SCOPE"},{status:403,headers});
+      throw error;
+    }
+  }
   // Own DTSC schedule only. This is not a free/busy or payroll projection.
   if (url.searchParams.get("projection") === "own-schedule") {
     const headers = { "Cache-Control": "private, no-store" };
