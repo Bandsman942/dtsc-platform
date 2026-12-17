@@ -1,3 +1,7 @@
+## 2026-12-17 — v1.38.1 candidat — Finition Relations 2.0 (#1292)
+
+- Première tranche : en-tête compact, retour dans le flux, indicateurs navigables, listes directes, vie associative secondaire, surfaces détail/avantages allégées ; recette historique adaptée sans retrait des assertions métier. CI à certifier.
+
 ## 2026-12-17 — v1.38.0 candidat — Abonnement 2.0 (#1299)
 
 - Tranche 10 : correction du contraste WCAG du sélecteur d'offres et recette Axe des deux états actifs/inactifs dans les deux thèmes.

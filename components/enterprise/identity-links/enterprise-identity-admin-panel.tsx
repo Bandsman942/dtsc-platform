@@ -211,10 +211,10 @@ export function EnterpriseIdentityAdminPanel({
 
   return (
     <ModuleWorkspace density="compact">
-      <ModuleHeader
+      <ModuleHeader compact
         eyebrow={`Administration · ${organizationName}`}
         title={locale === "en" ? "Identities and consents" : "Identités et consentements"}
-        description="Invitez une personne précise ou examinez ses demandes. La base globale des utilisateurs DTSC n’est jamais exposée."
+        description={tr("La base globale des utilisateurs DTSC n’est jamais exposée.", "The global DTSC user database is never exposed.")}
         count={`${pagination.total} ${tr("résultats", "results")}`}
       />
 

@@ -70,10 +70,10 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     const openHistory=async()=>{
       const region=page.getByRole("region",{name:"Historique",exact:true});
       await expect(region).toBeVisible();
-      await region.locator("[data-workspace-section-header]").click();
-      const workspace=page.getByRole("dialog",{name:"Historique",exact:true}).and(page.locator('[data-workspace-section-open="true"]'));
-      await expect(workspace).toBeVisible();
-      return workspace;
+      await expect(region.and(page.locator("[data-workspace-section-inline]"))).toBeVisible();
+      await expect(region.locator("[data-workspace-section-body]")).toBeVisible();
+      await expect(page.locator('[role="dialog"][data-workspace-section]')).toHaveCount(0);
+      return region;
     };
     let workspace=await openHistory();
     const rowIds=()=>workspace.locator('[id^="company-relationship-"]').evaluateAll(rows=>rows.map(row=>row.id.replace("company-relationship-","")));
@@ -157,9 +157,19 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     expect(localeResponse.status()).toBe(200);
     await auditHistory("dark",1280,true);
     await page.goto(listing);
+    const root=page.locator(".relationship-account-workspace");
+    const header=root.locator("[data-workspace-module-header]");
+    await expect(header.locator("[data-compact-header-actions]")).toBeVisible();
+    await expect(header.locator("[data-workspace-inline-back] button")).toBeVisible();
+    await expect(header.locator("[data-workspace-back-action]")).toHaveCount(0);
+    await expect(root.locator("[data-relationship-metric]")).toHaveCount(4);
+    await expect(root.locator("[data-relationship-associations] [data-workspace-section-inline]")).toHaveCount(2);
+    expect(await root.evaluate(el=>Boolean(el.querySelector("[data-relationship-total]").compareDocumentPosition(el.querySelector("[data-relationship-associations]")) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:844});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      expect(await header.locator("[data-workspace-inline-back]").evaluate(el=>getComputedStyle(el).position)).not.toBe("fixed");
+      await page.screenshot({path:testInfo.outputPath("relations-layout-"+width+".png"),fullPage:true});
     }
     await verifyRelationshipZoom(ctx, listing, links[40].id, testInfo);
   }finally{

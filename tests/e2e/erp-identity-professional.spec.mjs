@@ -24,6 +24,11 @@ const customerRequestPurpose = "Accéder aux services client autorisés";
 async function openSection(page, title, scope = page) {
   const region = scope.getByRole("region", { name: title, exact: true });
   await expect(region).toBeVisible();
+  if (new URL(page.url()).pathname === "/enterprise-links") {
+    await expect(region.and(page.locator("[data-workspace-section-inline]"))).toBeVisible();
+    await expect(region.locator("[data-workspace-section-body]")).toBeVisible();
+    return region;
+  }
   await region.locator("[data-workspace-section-header]").click();
   const workspace = page.getByRole("dialog", { name: title, exact: true }).and(page.locator('[data-workspace-section-open="true"]'));
   await expect(workspace).toBeVisible();

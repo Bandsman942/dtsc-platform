@@ -336,7 +336,7 @@ export function RelationshipBenefitsUserPanel({
   );
 
   return (
-    <section className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:p-5">
+    <section className="min-w-0 border-y border-dtsc-border py-3">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-black uppercase tracking-[0.08em] text-cyan-600">
@@ -420,7 +420,7 @@ export function RelationshipBenefitsUserPanel({
             return (
               <article
                 key={item.id}
-                className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page/60 p-4"
+                className="min-w-0 border-b border-dtsc-border py-3"
               >
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -521,7 +521,7 @@ export function RelationshipBenefitsUserPanel({
           {snapshot.requests.map((request) => (
             <article
               key={request.id}
-              className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page/60 p-4"
+              className="min-w-0 border-b border-dtsc-border py-3"
             >
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -619,7 +619,7 @@ export function RelationshipBenefitsUserPanel({
           {snapshot.retail.loyalty.map((account) => (
             <div
               key={account.id}
-              className="rounded-xl border border-dtsc-border bg-dtsc-page/60 p-4"
+              className="min-w-0 border-b border-dtsc-border py-3"
             >
               <div className="flex items-center gap-2">
                 <Gift className="h-4 w-4 text-cyan-600" />
@@ -645,7 +645,7 @@ export function RelationshipBenefitsUserPanel({
           {snapshot.retail.storedValue.map((account) => (
             <div
               key={account.id}
-              className="rounded-xl border border-dtsc-border bg-dtsc-page/60 p-4"
+              className="min-w-0 border-b border-dtsc-border py-3"
             >
               <div className="flex items-center gap-2">
                 <CircleDollarSign className="h-4 w-4 text-cyan-600" />
