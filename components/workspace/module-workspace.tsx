@@ -70,7 +70,6 @@ export function ModuleHeader({
         className,
       )}
     >
-      {!hideBack ? <div data-workspace-back-action className="min-w-0"><ContextualBackButton /></div> : null}
       <div className={cn("flex min-w-0 max-w-full", compact ? "flex-row items-center justify-between gap-2" : "flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4")}>
         <div className={cn("min-w-0 max-w-4xl", compact ? "flex-1" : "border-l-[3px] border-cyan-500 pl-3 lg:flex-[1_1_16rem]")}>
           {eyebrow ? (
@@ -116,6 +115,7 @@ export function ModuleHeader({
           {primaryAction ? <div data-workspace-primary-action className={cn("min-w-0", compact && "!w-auto")}>{primaryAction}</div> : null}
         </div>
       </div>
+      {!hideBack ? <div data-workspace-back-action className="min-w-0"><ContextualBackButton /></div> : null}
     </header>
   );
 }

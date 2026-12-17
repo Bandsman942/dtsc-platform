@@ -266,3 +266,5 @@ Le workspace `/collaborators` active `desktopWorkspaceMode="conversation"` et ut
 Contrat QA dédié : `scripts/qa-hotfix-1061-desktop-sidebar.mjs` ; E2E Playwright : `tests/e2e/issue-1061-desktop-sidebar.spec.mjs` ; détails et rollback : `docs/HOTFIX_1061_DESKTOP_NAVIGATION_COLLABORATORS.md`.
 
 Qualification #1302 : la recette mobile est lancée sur une tête de PR portant déjà le label `area:mobile` (l'événement d'ouverture avant étiquetage peut ignorer le job navigateur). Les captures Chromium et WebKit utilisent deux répertoires de sortie indépendants et sont publiées immédiatement ; une réussite du workflow sans exécution du job authentifié ne constitue pas une recette UI. Contrôles complémentaires : agrandissement synthétique du dock et action retour clavier vers la destination interne explicite.
+
+Le retour flottant reste le dernier enfant du header, en dehors de sa ligne de contenu ; la ligne historique reste le premier enfant pour préserver les styles responsive existants (Relations et administration des relations). La recette vérifie explicitement ce contrat à 320–414 px.

@@ -125,6 +125,11 @@ test.describe("#1264 module launcher and safe return", () => {
         await expect(relationHeader).toHaveCount(1);
         await expect(relationHeader.locator("[data-compact-header-actions]")).toBeVisible();
         await expect(relationHeader.locator("[data-workspace-back-action] > button")).toBeVisible();
+        // Preserve the header layout contract used by Relations 2.0 at <=420px.
+        await expect(relationHeader.locator(":scope > div:first-child h1")).toBeVisible();
+        if (width <= 414) {
+          await expect.poll(()=>relationHeader.locator(":scope > div:first-child").evaluate(el=>getComputedStyle(el).flexWrap)).toBe("wrap");
+        }
         await assertFloatingBack(page);
         await expect(page.getByRole("heading", { level: 1, name: "Relations avec les entreprises", exact: true })).toHaveCount(1);
         await expect(relationHeader.getByRole("link", { name: "Guide des Relations", exact: true })).toHaveAttribute("href", "/help/standard?guide=company-relationships");
@@ -146,7 +151,9 @@ test.describe("#1264 module launcher and safe return", () => {
             await page.evaluate(()=>window.scrollTo(0,0));
             const dock=page.locator("[data-mobile-bottom-nav]");
             await expect(dock).toBeVisible();
+            await assertFloatingBack(page);
             const before=await back.boundingBox();
+            expect(before).not.toBeNull();
             const oldPadding=await dock.evaluate(el=>{const old=el.style.paddingTop;el.style.paddingTop="40px";return old;});
             try {
               await assertFloatingBack(page);
