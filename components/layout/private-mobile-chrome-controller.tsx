@@ -58,7 +58,8 @@ export function PrivateMobileChromeController() {
       if (height > 0) root.style.setProperty("--dtsc-mobile-nav-height", `${Math.ceil(height)}px`);
     };
     const dockObserver = bottomNav && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureBottomNav) : null;
-    if (bottomNav) dockObserver?.observe(bottomNav);
+    // The floating control uses the dock’s full height, including padding and borders.
+    if (bottomNav) dockObserver?.observe(bottomNav, { box: "border-box" });
     measureBottomNav();
     media.addEventListener("change", measureBottomNav);
     let navHidden = false;
