@@ -232,7 +232,7 @@ export function EnterpriseIdentityAdminPanel({
       ) : null}
 
       <ModuleContent density="compact">
-        <ModuleSection id="identity-relations" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0"
+        <ModuleSection id="identity-relations" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0 [&>[data-workspace-section-header]]:border-l-0 [&>[data-workspace-section-header]]:pl-0 [&>[data-workspace-section-header]_h2]:text-base"
           title={tr("Invitations, demandes et relations", "Invitations, requests and relationships")}
           description={tr("Les actions impossibles dans l’état courant ne sont pas proposées. Les fiches métier restent conservées en cas de refus, expiration ou révocation.", "Only actions available for the current state are shown. Business records are retained after refusal, expiry or withdrawal.")}
           count={pagination.total}

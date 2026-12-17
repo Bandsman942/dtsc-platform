@@ -197,12 +197,22 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await expect(historyList.locator('[id="company-relationship-'+invitation.id+'"]')).toBeVisible();
     await expect(historyList.locator('[id="company-relationship-'+links[41].id+'"]')).toHaveCount(0);
     await expect(historyList.locator('[id="company-relationship-'+secondInvitation.id+'"]')).toHaveCount(0);
+    // Prove exact membership across all three pages, not merely the first page.
+    const afterExpiryIds=[];
+    for(const number of [1,2,3]){
+      await page.goto(listing+"&page="+number);
+      await expect(total).toHaveText(new RegExp("42 results · Page "+number+"/3"));
+      afterExpiryIds.push(...await historyList.locator('[id^="company-relationship-"]').evaluateAll(rows=>rows.map(row=>row.id.replace("company-relationship-",""))));
+    }
+    expect(afterExpiryIds).toEqual([invitation.id,...links.slice(0,41).map(row=>row.id).reverse()]);
+    await page.goto(listing);
     await expect(root.locator("[data-relationship-associations] [data-workspace-section-inline]")).toHaveCount(2);
     expect(await root.evaluate(el=>Boolean(el.querySelector("[data-relationship-total]").compareDocumentPosition(el.querySelector("[data-relationship-associations]")) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:844});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
       expect(await header.locator("[data-workspace-inline-back]").evaluate(el=>getComputedStyle(el).position)).not.toBe("fixed");
+      expect(await header.locator("[data-workspace-inline-back] button").evaluate(el=>{const rect=el.getBoundingClientRect();return rect.width>=44&&rect.height>=44&&rect.left>=0&&rect.right<=innerWidth+2;})).toBe(true);
       await page.screenshot({path:testInfo.outputPath("relations-layout-"+width+".png"),fullPage:true});
     }
     // Audit the rendered account workspace in both themes and languages.
@@ -223,8 +233,10 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     // Association and admission views are read only here: a single disclosure
     // opens each real account endpoint, without initiating an application/payment.
     const associations=root.locator("[data-relationship-associations]");
-    const affiliation=associations.getByRole("button",{name:"My association records",exact:true});
-    const admissions=associations.getByRole("button",{name:"Open admissions",exact:true});
+    const affiliation=associations.locator("[data-ngo-affiliation-toggle]");
+    const admissions=associations.locator("[data-ngo-admission-toggle]");
+    await expect(affiliation).toHaveAccessibleName("My association records");
+    await expect(admissions).toHaveAccessibleName("Open admissions");
     await expect(affiliation).toHaveAttribute("aria-expanded","false");
     await expect(admissions).toHaveAttribute("aria-expanded","false");
     const affiliationRead=page.waitForResponse(res=>new URL(res.url()).pathname==="/api/account/identity-links"&&res.request().method()==="GET");
@@ -233,7 +245,8 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await expect(affiliation).toHaveAttribute("aria-expanded","true");
     await expect(associations.getByText("Ask the administrator to correct the record.",{exact:false})).toBeVisible();
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
-    await associations.getByRole("button",{name:"Close",exact:true}).click();
+    await expect(affiliation).toHaveAccessibleName("Close");
+    await affiliation.click();
     await expect(affiliation).toHaveAttribute("aria-expanded","false");
     const admissionRead=page.waitForResponse(res=>{const u=new URL(res.url());return u.pathname==="/api/account/identity-link-requests"&&u.searchParams.get("ngoOperation")==="admissions"&&u.searchParams.get("view")==="mine"&&res.request().method()==="GET";});
     await admissions.click();
@@ -243,7 +256,9 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await expect(associations.getByLabel("Organization code (required)",{exact:true})).toBeVisible();
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
     await page.screenshot({path:testInfo.outputPath("relations-ngo-disclosure.png"),fullPage:true});
-    await associations.getByRole("button",{name:"Close",exact:true}).click();
+    await expect(admissions).toHaveAccessibleName("Close");
+    await admissions.click();
+    await expect(admissions).toHaveAttribute("aria-expanded","false");
     // Separate session for the organization administration. Keep the account
     // session untouched and use only the synthetic data created above.
     const adminContext=await browser.newContext({viewport:{width:390,height:844}});
