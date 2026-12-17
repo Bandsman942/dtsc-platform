@@ -1263,3 +1263,5 @@ Tranche 4 : agrégat temporel Payment (PAID et paidAt renseigné) borné six moi
 Tranche 5 : `getEnterpriseAiOrganizationUsage` partagé avec l'endpoint IA ; affichage Abonnement en lecture seule conditionné au rôle de gestion IA, au module et à l'assistant existant. Pas de provisionnement. Les quotas ERP non mesurables restent des plafonds.
 
 Tranche 6 : recherches de renouvellement ouvertes et dernières par périmètre, logique pure de seuil/date dans `lib/billing/workspace-state.ts`, tests de régression exécutables sans DB. Plafonds ERP sans métrique consolidée indiqués explicitement.
+
+Tranche 7 : recette authentifiée dédiée `tests/e2e/issue-1299-billing.spec.mjs` exécutée via Quality gates sur environnement synthétique isolé ; résultat du nouveau commit à vérifier. Aucun PSP réel.

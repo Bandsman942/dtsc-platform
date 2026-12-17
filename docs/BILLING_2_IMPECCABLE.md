@@ -48,3 +48,8 @@ L1 audit 10 ; L2 overview 20 ; L3 catalogue 15 ; L4 facturation 15 ; L5 renouvel
 - Plafonds métier non mesurés explicitement identifiés. Audit : EnterpriseDocument et ses versions ne couvrent pas à eux seuls les documents sectoriels, stockage partagé ou les appels (durée de salle et chevauchement mensuel non assimilables à facturation). Pas de ratio ERP trompeur. Pas de modification de contrat commercial.
 - Fonctions pures partagées pour dates, échéance et jauges ; assertions exécutables sur seuils et dates dans la QA catalogue, en plus de contrôles statiques. Test historique #1001 aligné sur le contrôle renforcé paymentAvailable && canManage.
 - Estimation L1 95%, L2 95%, L3 85%, L4 85%, L5 90%, L6 90%, L7 90%, L8 65% = 88,75% pondéré. Recette navigateur authentifiée, tests PostgreSQL d'isolation et CI du commit restent à confirmer ; aucun OWNER_E2E, merge ou déploiement.
+
+## Tranche 7 — 17/12/2026
+- CI 2357dd94 : gouvernance/migrations OK, Type check TS2322 (days nullable). Correction explicite du narrowing et de la date invalide. Comparateur : labels sur une ligne séparée aux petites largeurs, stockage Mo/Go, formulaire historique resynchronisé après navigation.
+- Recette Playwright dédiée #1299 ajoutée au job authentifié existant, sans déploiement. Fixtures exclusivement PostgreSQL CI : propriétaire/membre, factures et paiements USD/CDF, pagination, PDF autorisé/refusé, comparaison clavier, huit largeurs, thèmes et FR/EN, Axe et captures. Aucun appel PSP réel. Exécution à confirmer ; zoom natif 200% et test multi-tenant distinct à compléter si non couverts.
+- Estimation L1 95%, L2 95%, L3 95%, L4 90%, L5 95%, L6 90%, L7 95%, L8 75% = 92,50% pondéré. Aucun OWNER_E2E, aucune fusion ni déploiement.

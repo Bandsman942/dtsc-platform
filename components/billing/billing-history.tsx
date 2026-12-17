@@ -34,7 +34,7 @@ export async function BillingHistory({ params, userId, organizationId, canManage
   const status = (allowed as string[]).includes(rawStatus) ? rawStatus : "";
   const from = parseBillingUtcDay(params.historyFrom);
   const to = parseBillingUtcDay(params.historyTo);
-  const invalidRange = Boolean((scalar(params.historyFrom) && !from) || (scalar(params.historyTo) && !to) || (from && to && from > to));
+  const invalidRange = Boolean((params.historyFrom && !from) || (params.historyTo && !to) || (from && to && from > to));
   const until = to ? new Date(to.getTime() + 86_400_000) : null;
   const period = { ...(from ? { gte: from } : {}), ...(until ? { lt: until } : {}) };
   const dateFilter = from || to ? period : undefined;
@@ -77,7 +77,7 @@ export async function BillingHistory({ params, userId, organizationId, canManage
   const controlClass = "min-h-11 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-surface px-2 text-sm text-dtsc-ink";
   return (
     <ModuleSection id="billing-history" presentation="inline" density="compact" title={t("history")} description={t("historyDateNote")} className="rounded-none border-x-0 border-t-0 bg-transparent px-0">
-      <form action="/billing#billing-history" method="get" className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <form key={JSON.stringify([kind, scope, q, status, params.historyFrom, params.historyTo])} action="/billing#billing-history" method="get" className="grid min-w-0 gap-3 sm:grid-cols-2">
         {typeof params.manualApproval === "string" ? <input type="hidden" name="manualApproval" value={params.manualApproval} /> : null}
         <label className="grid min-w-0 gap-1 text-xs text-dtsc-muted">{t("historyKind")}<select className={controlClass} name="historyKind" defaultValue={kind}><option value="invoice">{t("invoiceCount")}</option><option value="payment">{t("payments")}</option></select></label>
         <label className="grid min-w-0 gap-1 text-xs text-dtsc-muted">{t("historyScope")}<select className={controlClass} name="historyScope" defaultValue={scope}><option value="personal">{t("personal")}</option>{organizationId ? <option value="organization">{t("organizationPlans")}</option> : null}</select></label>

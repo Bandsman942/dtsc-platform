@@ -1,5 +1,7 @@
 ## 2026-12-17 — v1.38.0 candidat — Abonnement 2.0 (#1299)
 
+- Tranche 7 : correction du typage renouvellement, comparateur mobile, synchronisation filtres et recette navigateur isolée #1299 intégrée à la CI.
+
 - Tranche 6 : suivi fiable des demandes de renouvellement, soumission protégée, états et dates partagés, tests de seuils exécutables, limites ERP non mesurées signalées.
 
 - Tranche 5 : capacités IA Entreprise mensuelles et stockage IA avec contrôles d'accès, jauges partagées, traductions et simplification des libellés historiques, validation dates/retours paiement.

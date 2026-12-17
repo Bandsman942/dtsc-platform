@@ -66,11 +66,11 @@ export function SubscriptionRenewalActions({ scope, expiresAt, status, paidPlan,
   return (
     <div className={`min-w-0 max-w-full border-l-2 pl-3 py-2 ${expired ? "border-red-500" : expiring ? "border-amber-500" : "border-cyan-500"}`}>
       <div className="flex min-w-0 items-start gap-3">
-        {expired ? <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" /> : <CalendarClock className={`mt-0.5 h-5 w-5 shrink-0 ${expiring ? "text-amber-600 dark:text-amber-300" : "text-cyan-600 dark:text-cyan-300"}`} aria-hidden="true" />}
+        {expired ? <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-300" aria-hidden="true" /> : <CalendarClock className={`mt-0.5 h-5 w-5 shrink-0 ${expiring ? "text-amber-600 dark:text-amber-300" : "text-cyan-600 dark:text-cyan-300"}`} aria-hidden="true" />}
         <div className="min-w-0 flex-1 space-y-2">
-          <h3 className="break-words text-sm font-black text-dtsc-ink sm:text-base">{expired ? copy.expiresTitle : expiring ? fillExperienceTemplate(copy.expiresIn, { days }) : copy.followupTitle}</h3>
+          <h3 className="break-words text-sm font-black text-dtsc-ink sm:text-base">{expired ? copy.expiresTitle : expiring && days !== null ? fillExperienceTemplate(copy.expiresIn, { days }) : copy.followupTitle}</h3>
           <p className="break-words text-sm leading-5 text-dtsc-muted">
-            {paidPlan ? <>{fillExperienceTemplate(copy.paidPlan, { plan: paidPlan })}{" "}{expiresAt ? fillExperienceTemplate(copy.dateEnd, { date: new Date(expiresAt).toLocaleDateString(intlLocale) }) : copy.dateMissing}{" "}{expired ? copy.expiredHelp : copy.activeHelp}</> : copy.paidRequired}
+            {paidPlan ? <>{fillExperienceTemplate(copy.paidPlan, { plan: paidPlan })}{" "}{expiresAt && days !== null ? fillExperienceTemplate(copy.dateEnd, { date: new Date(expiresAt).toLocaleDateString(intlLocale) }) : copy.dateMissing}{" "}{expired ? copy.expiredHelp : copy.activeHelp}</> : copy.paidRequired}
           </p>
           <p className="text-xs leading-5 text-dtsc-muted">{paidPlan ? copy.oneTimeNotice : copy.newSubscriptionHelp}</p>
           {shownRequest ? (

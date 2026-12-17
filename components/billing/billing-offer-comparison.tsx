@@ -30,7 +30,7 @@ export function BillingOfferComparison({ offers, initialAudience, personalPlanId
   const value = (offer: Offer, key: keyof Offer) => {
     const raw = offer[key];
     if (raw === null || typeof raw !== "number") return t("unknown");
-    return key === "maxStorageMb" ? `${numbers.format(raw / 1024)} ${t("gb")}` : numbers.format(raw);
+    return key === "maxStorageMb" ? `${numbers.format(raw >= 1024 ? raw / 1024 : raw)} ${t(raw >= 1024 ? "gb" : "mb")}` : numbers.format(raw);
   };
   return (
     <div className="min-w-0 max-w-full space-y-3">
@@ -41,7 +41,7 @@ export function BillingOfferComparison({ offers, initialAudience, personalPlanId
         ))}
       </div>
       {!left ? <p role="status" className="text-sm text-dtsc-muted">{t("noOffers")}</p> : <>
-        <div className="grid min-w-0 grid-cols-2 gap-2">
+        <div className="grid min-w-0 grid-cols-2 gap-2 sm:ml-[40%]">
           {[left, right].map((offer, index) => offer ? (
             <div key={index} className="min-w-0 space-y-2 border-b border-dtsc-border pb-2">
               <label className="grid min-w-0 gap-1 text-xs text-dtsc-muted">
@@ -61,8 +61,8 @@ export function BillingOfferComparison({ offers, initialAudience, personalPlanId
             ["messagesDaily", "dailyMessageLimit"], ["tokensDaily", "dailyTokenLimit"], ["sources", "maxKnowledgeSources"],
             ...(audience === "ORGANIZATION" ? [["users", "maxUsers"], ["businessDocuments", "maxDocuments"], ["storage", "maxStorageMb"]] : []),
           ] as [string, keyof Offer][]).map(([label, key]) => (
-            <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,0.7fr)] items-center gap-2 py-2 text-sm">
-              <dt className="min-w-0 break-words text-dtsc-muted">{t(label)}</dt>
+            <div key={key} className="grid min-w-0 grid-cols-2 items-center gap-2 py-2 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)]">
+              <dt className="col-span-2 min-w-0 break-words text-dtsc-muted sm:col-span-1">{t(label)}</dt>
               <dd className="min-w-0 break-words text-right font-semibold tabular-nums text-dtsc-ink">{value(left, key)}</dd>
               <dd className="min-w-0 break-words text-right font-semibold tabular-nums text-dtsc-ink">{right ? value(right, key) : "—"}</dd>
             </div>
