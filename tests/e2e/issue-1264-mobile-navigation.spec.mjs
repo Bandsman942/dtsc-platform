@@ -141,11 +141,38 @@ test.describe("#1264 module launcher and safe return", () => {
             await expect(back).toBeHidden();
             await input.blur();
             await assertFloatingBack(page);
+            // A taller dock must move the floating return, not cover it.
+            // This synthetic geometry exercise complements the real viewports.
+            await page.evaluate(()=>window.scrollTo(0,0));
+            const dock=page.locator("[data-mobile-bottom-nav]");
+            await expect(dock).toBeVisible();
+            const before=await back.boundingBox();
+            const oldPadding=await dock.evaluate(el=>{const old=el.style.paddingTop;el.style.paddingTop="40px";return old;});
+            try {
+              await assertFloatingBack(page);
+              await expect.poll(async()=> (await back.boundingBox()).y).toBeLessThan(before.y-16);
+              await page.screenshot({path:testInfo.outputPath("floating-back-tall-dock.png")});
+            } finally { await dock.evaluate((el,value)=>{el.style.paddingTop=value;},oldPadding); }
+            await assertFloatingBack(page);
           }
         }
       } finally { await context.close(); }
     });
   }
+
+  test("floating return follows the requested internal destination", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState, hasTouch: true });
+    try {
+      const page = await context.newPage();
+      const destination="/modules?group=PILOTAGE";
+      await page.goto(baseUrl+"/notifications?returnTo="+encodeURIComponent(destination));
+      const back=await assertFloatingBack(page);
+      await back.focus();
+      await expect(back).toBeFocused();
+      await back.press("Enter");
+      await expect(page).toHaveURL(baseUrl+destination);
+    } finally { await context.close(); }
+  });
 
   test("inline renewal deep link and modal return remain reachable", async ({ browser }, testInfo) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState, hasTouch: true });
