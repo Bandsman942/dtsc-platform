@@ -34,13 +34,14 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:owner.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:"",next:"/enterprise-links"}});
     expect(login.status()).toBe(200);
     const stamp=new Date();
-    for(let index=0;index<44;index++){
+    for(let index=0;index<45;index++){
       const key=String(index).padStart(2,"0");
       const personId=marker+"-person-"+key;
       const linkId=marker+"-link-"+key;
       people.push({id:personId,organizationId:org,displayName:"QA identity "+key,createdByUserId:owner.id});
       links.push({id:linkId,organizationId:org,personIdentityId:personId,userId:index===41?other.id:owner.id,origin:"USER",requestedRelationType:"CUSTOMER",status:"REFUSED",initiatedByUserId:owner.id,purpose:index===42?marker+"AB":marker+"%_",consentTextVersion:"2026-08-01.v1",createdAt:stamp});
     }
+    Object.assign(links[44], { status:"ACTIVE", purpose:marker+"-active-only", activatedAt:stamp });
     const invitation=links[43];
     emailDigestHolder.value=hash(owner.email.trim().toLowerCase());
     Object.assign(invitation,{origin:"ENTERPRISE",status:"INVITATION_PENDING",initiatedByUserId:other.id,invitationEmailDigest:emailDigestHolder.value,invitationTokenDigest:hash(token),expiresAt:new Date(Date.now()+3600000)});
@@ -70,10 +71,10 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     const openHistory=async()=>{
       const region=page.getByRole("region",{name:"Historique",exact:true});
       await expect(region).toBeVisible();
-      await region.locator("[data-workspace-section-header]").click();
-      const workspace=page.getByRole("dialog",{name:"Historique",exact:true}).and(page.locator('[data-workspace-section-open="true"]'));
-      await expect(workspace).toBeVisible();
-      return workspace;
+      await expect(region.and(page.locator("[data-workspace-section-inline]"))).toBeVisible();
+      await expect(region.locator("[data-workspace-section-body]")).toBeVisible();
+      await expect(page.locator('[role="dialog"][data-workspace-section]')).toHaveCount(0);
+      return region;
     };
     let workspace=await openHistory();
     const rowIds=()=>workspace.locator('[id^="company-relationship-"]').evaluateAll(rows=>rows.map(row=>row.id.replace("company-relationship-","")));
@@ -82,12 +83,12 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await expect(detail).toBeVisible();
     await expect(detail).toContainText("QA identity 40");
     await expect(detail).toContainText(/Refusée|Refused/i);
-    const history = detail.locator("[data-identity-link-history]");
-    const historyToggle=history.getByRole("button",{name:/Historique des décisions|Decision history/});
+    const historyToggle=detail.locator("[data-relationship-detail-nav]").getByRole("button",{name:"Historique",exact:true});
     await historyToggle.focus();
     await expect(historyToggle).toBeFocused();
     await historyToggle.press("Enter");
-    await expect(historyToggle).toHaveAttribute("aria-expanded","true");
+    await expect(historyToggle).toHaveAttribute("aria-pressed","true");
+    const history = detail.locator("[data-identity-link-history]");
     await expect(history.locator("[data-identity-history-total]")).toHaveText(/21 (événements|events) · Page 1\/2/);
     await expect(history.locator("li")).toHaveCount(20);
     await history.getByRole("button",{name:/Suivant|Next/}).click();
@@ -138,6 +139,24 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     expect(expired.status).toBe("EXPIRED");
     expect(expired.invitationTokenDigest).toBeNull();
     expect(await db.enterpriseIdentityLinkEvent.count({where:{identityLinkId:invitation.id,eventType:"INVITATION_EXPIRED"}})).toBe(1);
+    // An active relationship must not request benefits before its dedicated section is opened.
+    let benefitReads=0;
+    const countBenefits=request=>{if(request.method()==="GET"&&new URL(request.url()).pathname.endsWith("/benefits"))benefitReads++;};
+    page.on("request",countBenefits);
+    await page.goto(base+"/enterprise-links?view=active&link="+encodeURIComponent(links[44].id));
+    await expect(detail.locator("[data-relationship-summary]")).toBeVisible();
+    await expect(detail.locator("[data-relationship-benefits]")).toHaveCount(0);
+    expect(benefitReads).toBe(0);
+    const benefitResponse=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith("/benefits")&&response.request().method()==="GET");
+    await detail.locator("[data-relationship-detail-nav]").getByRole("button",{name:"Avantages",exact:true}).click();
+    expect((await benefitResponse).ok()).toBe(true);
+    await expect(detail.locator("[data-relationship-benefits]")).toBeVisible();
+    await expect(detail.locator("[data-relationship-detail-nav]").getByRole("button",{name:"Avantages",exact:true})).toHaveAttribute("aria-pressed","true");
+    await detail.locator("[data-relationship-detail-nav]").getByRole("button",{name:"Résumé",exact:true}).click();
+    await expect(detail.locator("[data-relationship-summary]")).toBeVisible();
+    await expect(detail.locator("[data-relationship-benefits]")).toBeHidden();
+    expect(benefitReads).toBe(1);
+    page.off("request",countBenefits);
     // Scope the accessibility gate to the new decision-history surface, without
     // suppressing any WCAG rules. Verify actual hydrated themes and English labels.
     const auditHistory=async (scheme, width, english)=>{
@@ -145,8 +164,8 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
       await page.evaluate(value=>localStorage.setItem("theme",value),scheme);
       await page.goto(listing+"&link="+encodeURIComponent(links[40].id));
       await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+scheme+"\\b"));
+      await detail.locator("[data-relationship-detail-nav]").getByRole("button",{name:english?"History":"Historique",exact:true}).click();
       const section=detail.locator("[data-identity-link-history]");
-      await section.getByRole("button",{name:english?"Decision history":"Historique des décisions",exact:true}).click();
       await expect(section.locator("[data-identity-history-total]")).toHaveText(english?/21 events · Page 1\/2/:/21 événements · Page 1\/2/);
       const result=await new AxeBuilder({page}).include("[data-identity-link-history]").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]).analyze();
       expect(result.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),scheme+" decision history").toEqual([]);
@@ -157,10 +176,113 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     expect(localeResponse.status()).toBe(200);
     await auditHistory("dark",1280,true);
     await page.goto(listing);
+    const root=page.locator(".relationship-account-workspace");
+    const header=root.locator("[data-workspace-module-header]");
+    await expect(header.locator("[data-compact-header-actions]")).toBeVisible();
+    await expect(header.locator("[data-workspace-inline-back] button")).toBeVisible();
+    await expect(header.locator("[data-workspace-back-action]")).toHaveCount(0);
+    await expect(root.locator("[data-relationship-metric]")).toHaveCount(4);
+    const activeMetric=root.locator('[data-relationship-metric="ACTIVE"]');
+    await activeMetric.focus();
+    await activeMetric.press("Enter");
+    await expect(page).toHaveURL(url=>url.searchParams.get("view")==="active"&&url.searchParams.get("q")===marker+"%_");
+    await expect(activeMetric).toHaveAttribute("aria-current","page");
+    await expect(root.getByRole("region",{name:"Active relationships",exact:true}).and(root.locator("[data-workspace-section-inline]"))).toBeVisible();
+    await root.locator('[data-relationship-metric="HISTORY"]').click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("view")==="history");
+    // The previously matching invitation #43 has now expired: 41 refused + 1 expired.
+    // #42 has a different literal purpose; #41 belongs to another user.
+    await expect(total).toHaveText(/42 results · Page 1\/3/);
+    const historyList=root.getByRole("region",{name:"History",exact:true});
+    await expect(historyList.locator('[id="company-relationship-'+invitation.id+'"]')).toBeVisible();
+    await expect(historyList.locator('[id="company-relationship-'+links[41].id+'"]')).toHaveCount(0);
+    await expect(historyList.locator('[id="company-relationship-'+secondInvitation.id+'"]')).toHaveCount(0);
+    // Prove exact membership across all three pages, not merely the first page.
+    const afterExpiryIds=[];
+    for(const number of [1,2,3]){
+      await page.goto(listing+"&page="+number);
+      await expect(total).toHaveText(new RegExp("42 results · Page "+number+"/3"));
+      afterExpiryIds.push(...await historyList.locator('[id^="company-relationship-"]').evaluateAll(rows=>rows.map(row=>row.id.replace("company-relationship-",""))));
+    }
+    expect(afterExpiryIds).toEqual([invitation.id,...links.slice(0,41).map(row=>row.id).reverse()]);
+    await page.goto(listing);
+    await expect(root.locator("[data-relationship-associations] [data-workspace-section-inline]")).toHaveCount(2);
+    expect(await root.evaluate(el=>Boolean(el.querySelector("[data-relationship-total]").compareDocumentPosition(el.querySelector("[data-relationship-associations]")) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:844});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      expect(await header.locator("[data-workspace-inline-back]").evaluate(el=>getComputedStyle(el).position)).not.toBe("fixed");
+      expect(await header.locator("[data-workspace-inline-back] button").evaluate(el=>{const rect=el.getBoundingClientRect();return rect.width>=44&&rect.height>=44&&rect.left>=0&&rect.right<=innerWidth+2;})).toBe(true);
+      await page.screenshot({path:testInfo.outputPath("relations-layout-"+width+".png"),fullPage:true});
     }
+    // Audit the rendered account workspace in both themes and languages.
+    for(const language of ["fr","en"]){
+      const change=await ctx.request.patch(base+"/api/account/preferences?section=general",{headers:{origin:base,referer:base+"/settings"},data:{locale:language}});
+      expect(change.status()).toBe(200);
+      for(const scheme of ["light","dark"]){
+        await page.setViewportSize({width:390,height:844});
+        await page.evaluate(value=>localStorage.setItem("theme",value),scheme);
+        await page.goto(listing);
+        await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+scheme+"\\b"));
+        await expect(root.getByRole("heading",{level:1,name:language==="fr"?"Relations avec les entreprises":"Company relationships",exact:true})).toBeVisible();
+        const audit=await new AxeBuilder({page}).include(".relationship-account-workspace").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+        expect(audit.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),language+"/"+scheme+" account workspace").toEqual([]);
+        await page.screenshot({path:testInfo.outputPath("relationships-"+language+"-"+scheme+".png"),fullPage:true});
+      }
+    }
+    // Association and admission views are read only here: a single disclosure
+    // opens each real account endpoint, without initiating an application/payment.
+    const associations=root.locator("[data-relationship-associations]");
+    const affiliation=associations.locator("[data-ngo-affiliation-toggle]");
+    const admissions=associations.locator("[data-ngo-admission-toggle]");
+    await expect(affiliation).toHaveAccessibleName("My association records");
+    await expect(admissions).toHaveAccessibleName("Open admissions");
+    await expect(affiliation).toHaveAttribute("aria-expanded","false");
+    await expect(admissions).toHaveAttribute("aria-expanded","false");
+    const affiliationRead=page.waitForResponse(res=>new URL(res.url()).pathname==="/api/account/identity-links"&&res.request().method()==="GET");
+    await affiliation.click();
+    expect((await affiliationRead).ok()).toBe(true);
+    await expect(affiliation).toHaveAttribute("aria-expanded","true");
+    await expect(associations.getByText("Ask the administrator to correct the record.",{exact:false})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    await expect(affiliation).toHaveAccessibleName("Close");
+    await affiliation.click();
+    await expect(affiliation).toHaveAttribute("aria-expanded","false");
+    const admissionRead=page.waitForResponse(res=>{const u=new URL(res.url());return u.pathname==="/api/account/identity-link-requests"&&u.searchParams.get("ngoOperation")==="admissions"&&u.searchParams.get("view")==="mine"&&res.request().method()==="GET";});
+    await admissions.click();
+    expect((await admissionRead).ok()).toBe(true);
+    await expect(admissions).toHaveAttribute("aria-expanded","true");
+    await expect(associations.getByRole("heading",{name:"My NGO applications",exact:true})).toBeVisible();
+    await expect(associations.getByLabel("Organization code (required)",{exact:true})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    await page.screenshot({path:testInfo.outputPath("relations-ngo-disclosure.png"),fullPage:true});
+    await expect(admissions).toHaveAccessibleName("Close");
+    await admissions.click();
+    await expect(admissions).toHaveAttribute("aria-expanded","false");
+    // Separate session for the organization administration. Keep the account
+    // session untouched and use only the synthetic data created above.
+    const adminContext=await browser.newContext({viewport:{width:390,height:844}});
+    try {
+      const adminLogin=await adminContext.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:owner.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/enterprise-identity-admin"}});
+      expect(adminLogin.status()).toBe(200);
+      const admin=await adminContext.newPage();
+      await admin.goto(base+"/enterprise-identity-admin?"+new URLSearchParams({q:marker+"%_",status:"REFUSED"}));
+      const adminRoot=admin.locator(".relationship-admin-workspace");
+      const adminList=adminRoot.locator("#identity-relations[data-workspace-section-inline]");
+      await expect(adminList).toBeVisible();
+      await expect(adminList.locator("[data-admin-relationship-pagination]")).toBeVisible();
+      await expect(adminRoot.locator("#identity-invite [data-workspace-section-header]")).toBeVisible();
+      expect(await adminRoot.evaluate(el=>Boolean(el.querySelector("#identity-relations").compareDocumentPosition(el.querySelector("#identity-invite"))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+      await expect.poll(()=>admin.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      await admin.screenshot({path:testInfo.outputPath("relations-admin-390.png"),fullPage:true});
+      await adminRoot.getByRole("link",{name:"Invite a person",exact:true}).click();
+      const invite=admin.getByRole("dialog",{name:"Invite a person",exact:true}).and(admin.locator('[data-workspace-section-open="true"]'));
+      await expect(invite).toBeVisible();
+      await expect(invite.getByLabel("Exact email address",{exact:true})).toBeVisible();
+      await admin.keyboard.press("Escape");
+      await expect(invite).toHaveCount(0);
+      await expect(adminList).toBeVisible();
+    }finally{await adminContext.close();}
     await verifyRelationshipZoom(ctx, listing, links[40].id, testInfo);
   }finally{
     try{

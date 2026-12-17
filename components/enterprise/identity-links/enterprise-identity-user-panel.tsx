@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { notifyToast } from "@/lib/client-toast";
-import { Building2, Check, CheckCircle2, Clock3, History, RotateCcw, Send, ShieldCheck, X } from "lucide-react";
+import { BookOpen, Building2, Check, CheckCircle2, Clock3, History, Plus, RotateCcw, Search, Send, ShieldCheck, X } from "lucide-react";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { type BusinessContextAction } from "@/components/workspace/context-actions";
 import { FullscreenEntityDetail } from "@/components/workspace/fullscreen-entity-detail";
@@ -123,6 +123,7 @@ export function EnterpriseIdentityUserPanel({
     router.push(viewHref(next));
   }
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
+  const [detailNav, setDetailNav] = useState<{ scope: string; section: "SUMMARY" | "BENEFITS" | "HISTORY"; benefitsVisited: boolean } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const mutationLock = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -286,6 +287,17 @@ export function EnterpriseIdentityUserPanel({
   const detailPurpose = selectedInvitation?.purpose || selectedLink?.purpose || "—";
   const detailExpiresAt = selectedInvitation?.expiresAt || selectedLink?.expiresAt || null;
 
+  const detailScope = detailTarget ? `${detailTarget.kind}:${detailTarget.id}:${selectedLink?.revision ?? "private"}` : "";
+  const hasBenefits = selectedLink?.status === "ACTIVE" && Boolean(selectedLink.organizationId);
+  type DetailSection = "SUMMARY" | "BENEFITS" | "HISTORY";
+  const detailTabs: Array<{id: DetailSection; label: string}> = [
+    {id: "SUMMARY", label: tr("Résumé", "Overview")},
+    ...(hasBenefits ? [{id: "BENEFITS" as const, label: tr("Avantages", "Benefits")}] : []),
+    ...(selectedLink ? [{id: "HISTORY" as const, label: tr("Historique", "History")}] : []),
+  ];
+  const detailSection = detailNav && detailNav.scope === detailScope && detailTabs.some(tab => tab.id === detailNav.section) ? detailNav.section : "SUMMARY";
+  const benefitsVisited = detailNav?.scope === detailScope && detailNav.benefitsVisited;
+
   const detailActions: BusinessContextAction[] = [];
   if (selectedInvitation && token && !selectedInvitation.expired && selectedInvitation.status === "INVITATION_PENDING") {
     detailActions.push(
@@ -308,33 +320,35 @@ export function EnterpriseIdentityUserPanel({
 
   return (
     <ModuleWorkspace density="compact" className="relationship-account-workspace">
-      <ModuleHeader
+      <ModuleHeader compact className="max-[420px]:[&>div:first-child]:flex-wrap max-[420px]:[&>div:first-child>div:first-child]:basis-full"
         eyebrow={english ? "Global account" : "Compte global"}
         title={english ? "Company relationships" : "Relations avec les entreprises"}
         description={english
-          ? "Manage invitations, requests and active company relationships, even without an active company. You stay in control of your consent."
-          : "Traitez les invitations, suivez vos demandes et contrôlez vos relations actives, même sans entreprise active. Vous gardez le contrôle de votre consentement."}
+          ? "You stay in control of your consent."
+          : "Vous gardez le contrôle de votre consentement."}
         count={`${Object.values(pagination.counts).reduce((total, count) => total + count, 0)} ${pagination.query ? (english ? "results" : "résultats") : (english ? "relationships" : "relations")}`}
         primaryAction={(
-          <Link href="/help/standard?guide=company-relationships" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">
-            {english ? "Relationship guide" : "Guide des Relations"}
+          <Link href="/help/standard?guide=company-relationships" aria-label={tr("Guide des Relations", "Relationship guide")} title={tr("Guide des Relations", "Relationship guide")} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+            <BookOpen className="h-5 w-5" aria-hidden="true" />
           </Link>
         )}
       />
 
-      <NgoAssociationSelfPanel locale={english?"en":"fr"}/>
-      <NgoAdmissionUserPanel locale={english?"en":"fr"} initialCode={initialOrganizationCode}/>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 text-xs text-dtsc-muted">{tr("Relations privées, indépendantes de l’entreprise active.", "Private relationships, independent of the active company.")}</p>
+        <Link href={view === "REQUESTS" ? "#relationship-request" : viewHref("REQUESTS", 1, "") + "#relationship-request"} className="inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg bg-dtsc-blue px-3 text-sm font-semibold text-white focus-visible:ring-2 focus-visible:ring-cyan-400"><Plus className="h-4 w-4 shrink-0" aria-hidden="true" />{tr("Nouvelle demande", "New request")}</Link>
+      </div>
       <ModuleMetrics label={english ? "Relationship indicators" : "Indicateurs des relations avec les entreprises"}>
-        <ModuleMetric icon={<Clock3 className="h-4 w-4 text-amber-600 dark:text-amber-300" />} label={english ? "Decisions due" : "Décisions attendues"} value={pagination.counts.ACTION + Number(privateInvitationExtra)} />
-        <ModuleMetric icon={<ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />} label={english ? "Active relationships" : "Relations actives"} value={pagination.counts.ACTIVE} />
-        <ModuleMetric icon={<Send className="h-4 w-4 text-dtsc-blue" />} label={english ? "Pending requests" : "Demandes en cours"} value={pagination.counts.REQUESTS} />
-        <ModuleMetric icon={<History className="h-4 w-4 text-violet-600 dark:text-violet-300" />} label={english ? "History items" : "Éléments historiques"} value={pagination.counts.HISTORY} />
+        <Link prefetch={false} data-relationship-metric="ACTION" href={viewHref("ACTION")} aria-current={view === "ACTION" ? "page" : undefined} className={`shrink-0 snap-start rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue ${view === "ACTION" ? "bg-dtsc-soft/70" : "hover:bg-dtsc-soft/50"}`}><ModuleMetric icon={<Clock3 className="h-4 w-4 text-amber-600 dark:text-amber-300" />} label={english ? "Decisions due" : "Décisions attendues"} value={pagination.counts.ACTION + Number(privateInvitationExtra)} /></Link>
+        <Link prefetch={false} data-relationship-metric="ACTIVE" href={viewHref("ACTIVE")} aria-current={view === "ACTIVE" ? "page" : undefined} className={`shrink-0 snap-start rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue ${view === "ACTIVE" ? "bg-dtsc-soft/70" : "hover:bg-dtsc-soft/50"}`}><ModuleMetric icon={<ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />} label={english ? "Active relationships" : "Relations actives"} value={pagination.counts.ACTIVE} /></Link>
+        <Link prefetch={false} data-relationship-metric="REQUESTS" href={viewHref("REQUESTS")} aria-current={view === "REQUESTS" ? "page" : undefined} className={`shrink-0 snap-start rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue ${view === "REQUESTS" ? "bg-dtsc-soft/70" : "hover:bg-dtsc-soft/50"}`}><ModuleMetric icon={<Send className="h-4 w-4 text-dtsc-blue" />} label={english ? "Pending requests" : "Demandes en cours"} value={pagination.counts.REQUESTS} /></Link>
+        <Link prefetch={false} data-relationship-metric="HISTORY" href={viewHref("HISTORY")} aria-current={view === "HISTORY" ? "page" : undefined} className={`shrink-0 snap-start rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue ${view === "HISTORY" ? "bg-dtsc-soft/70" : "hover:bg-dtsc-soft/50"}`}><ModuleMetric icon={<History className="h-4 w-4 text-violet-600 dark:text-violet-300" />} label={english ? "History items" : "Éléments historiques"} value={pagination.counts.HISTORY} /></Link>
       </ModuleMetrics>
-      <ModuleToolbar density="compact"
-        search={<form action="/enterprise-links" className="flex min-w-0 flex-wrap items-end gap-2">
+      <ModuleToolbar density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0 [&>[data-workspace-section-header]]:border-l-0 [&>[data-workspace-section-header]]:pl-0 [&>[data-workspace-section-header]_h2]:text-base"
+        search={<form action="/enterprise-links" role="search" data-navigation-filter-form className="flex min-w-0 flex-wrap items-end gap-2">
           <input type="hidden" name="view" value={view.toLowerCase()} />
-          <label className="min-w-0 flex-1 text-sm font-medium">{english ? "Search your relationships" : "Rechercher dans vos relations"}<input key={pagination.query} name="q" defaultValue={pagination.query} maxLength={120} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-surface px-3" /></label>
-          <button type="submit" className="min-h-11 rounded-lg border border-dtsc-border px-3 text-sm font-semibold">{english ? "Search" : "Rechercher"}</button>
+          <label className="min-w-0 flex-1 text-sm font-medium">{english ? "Search your relationships" : "Rechercher dans vos relations"}<input type="search" key={pagination.query} name="q" defaultValue={pagination.query} maxLength={120} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-surface px-3" /></label>
+          <button type="submit" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-dtsc-border px-3 text-sm font-semibold" aria-label={tr("Rechercher", "Search")} title={tr("Rechercher", "Search")}><Search className="h-4 w-4" aria-hidden="true" /></button>
           {pagination.query && <Link href={viewHref(view, 1, "")} className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue">{english ? "Clear" : "Effacer"}</Link>}
         </form>}
         controls={<ProfessionalTabs value={view} onChange={(value) => changeView(value as RelationshipView)} items={tabs} label={english ? "Relationship views" : "Vues des relations avec les entreprises"} />}
@@ -344,7 +358,7 @@ export function EnterpriseIdentityUserPanel({
 
       <ModuleContent density="compact">
         {view === "ACTION" ? (
-          <ModuleSection density="compact" title={tr("À traiter", "To review")} description={tr("Ouvrez une relation pour lire son détail et utiliser les actions réellement autorisées.", "Open a relationship to review its details and available actions.")}>
+          <ModuleSection presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0 [&>[data-workspace-section-header]]:border-l-0 [&>[data-workspace-section-header]]:pl-0 [&>[data-workspace-section-header]_h2]:text-base" title={tr("À traiter", "To review")} description={tr("Ouvrez une relation pour lire son détail et utiliser les actions réellement autorisées.", "Open a relationship to review its details and available actions.")}>
             {invitation && token && !actionable.some((item) => item.id === invitation.id) ? (
               <BusinessList ariaLabel={tr("Invitation privée reçue", "Private invitation")}>
                 <BusinessListItem
@@ -368,7 +382,7 @@ export function EnterpriseIdentityUserPanel({
         ) : null}
 
         {view === "ACTIVE" ? (
-          <ModuleSection density="compact" title={tr("Relations actives", "Active relationships")} description={tr("Ouvrez une relation pour consulter son périmètre ou retirer votre autorisation depuis le menu d’actions.", "Open a relationship to review its scope or withdraw consent from the actions menu.")}>
+          <ModuleSection presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0 [&>[data-workspace-section-header]]:border-l-0 [&>[data-workspace-section-header]]:pl-0 [&>[data-workspace-section-header]_h2]:text-base" title={tr("Relations actives", "Active relationships")} description={tr("Ouvrez une relation pour consulter son périmètre ou retirer votre autorisation depuis le menu d’actions.", "Open a relationship to review its scope or withdraw consent from the actions menu.")}>
             {active.length ? (
               <BusinessList ariaLabel={tr("Relations actives avec des entreprises", "Active company relationships")}>
                 {active.map((link) => <RelationshipListItem key={link.id} link={link} focused={focusedLinkId === link.id} descriptionSuffix={`${tr("Activée le", "Activated")} ${readableDate(link.activatedAt, appLocale)} · ${tr("Avantages disponibles uniquement selon les services autorisés.", "Benefits depend on authorized services.")}`} onOpen={() => setDetailTarget({ kind: "link", id: link.id })} />)}
@@ -379,14 +393,14 @@ export function EnterpriseIdentityUserPanel({
 
         {view === "REQUESTS" ? (
           <>
-            <ModuleSection density="compact" title={tr("Mes demandes", "My requests")} description={tr("Ouvrez une demande pour consulter son état ou l’annuler tant qu’elle n’a pas été décidée.", "Open a request to review its status or cancel it before a decision.")}>
+            <ModuleSection presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0 [&>[data-workspace-section-header]]:border-l-0 [&>[data-workspace-section-header]]:pl-0 [&>[data-workspace-section-header]_h2]:text-base" title={tr("Mes demandes", "My requests")} description={tr("Ouvrez une demande pour consulter son état ou l’annuler tant qu’elle n’a pas été décidée.", "Open a request to review its status or cancel it before a decision.")}>
               {requests.length ? (
                 <BusinessList ariaLabel={tr("Demandes de relation initiées par l’utilisateur", "User-initiated relationship requests")}>
                   {requests.map((link) => <RelationshipListItem key={link.id} link={link} focused={focusedLinkId === link.id} descriptionSuffix={`${tr("Envoyée le", "Sent")} ${readableDate(link.createdAt, appLocale)} · ${tr("L’entreprise doit encore examiner la demande.", "The company must still review your request.")}`} onOpen={() => setDetailTarget({ kind: "link", id: link.id })} />)}
                 </BusinessList>
               ) : <EmptyRelationship icon={Clock3} title={tr("Aucune demande en cours", "No pending requests")} description={tr("Vos demandes en attente d’examen apparaîtront ici.", "Your requests awaiting review appear here.")} />}
             </ModuleSection>
-            <ModuleSection density="compact" title={tr("Demander une relation", "Request a relationship")} description={tr("Saisissez le code exact communiqué par l’entreprise. DTSC ne propose pas d’annuaire public des entreprises ou utilisateurs.", "Enter the exact code supplied by the company. DTSC has no public directory of companies or users.")}>
+            <ModuleSection id="relationship-request" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0 [&>[data-workspace-section-header]]:border-l-0 [&>[data-workspace-section-header]]:pl-0 [&>[data-workspace-section-header]_h2]:text-base" title={tr("Demander une relation", "Request a relationship")} description={tr("Saisissez le code exact communiqué par l’entreprise. DTSC ne propose pas d’annuaire public des entreprises ou utilisateurs.", "Enter the exact code supplied by the company. DTSC has no public directory of companies or users.")}>
               <form onSubmit={submitUserRequest} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
                 <label className="min-w-0 text-sm font-black text-dtsc-ink">{tr("Code de l’entreprise", "Company code")}<input name="organizationCode" maxLength={120} key={initialOrganizationCode || "manual"} defaultValue={initialOrganizationCode || ""} autoComplete="off" pattern="[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*" placeholder={tr("exemple-entreprise", "example-company")} className="mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-normal" required /><span className="mt-1 block text-xs font-normal leading-5 text-dtsc-muted">{tr("Demandez ce code directement à l’entreprise concernée.", "Ask the company directly for this code.")}</span></label>
                 <label className="min-w-0 text-sm font-black text-dtsc-ink">{tr("Relation demandée", "Requested relationship")}<select name="relationType" defaultValue="CUSTOMER" className="mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-normal">{ENTERPRISE_IDENTITY_RELATION_TYPES.map((relationType) => <option key={relationType} value={relationType}>{getEnterpriseIdentityRelationLabel(relationType, appLocale)}</option>)}</select></label>
@@ -402,7 +416,7 @@ export function EnterpriseIdentityUserPanel({
         ) : null}
 
         {view === "HISTORY" ? (
-          <ModuleSection density="compact" title={tr("Historique", "History")} description={tr("Les refus, expirations, révocations et annulations restent traçables sans réactiver d’accès.", "Declined, expired, revoked and cancelled relationships remain traceable without restoring access.")}>
+          <ModuleSection presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0 [&>[data-workspace-section-header]]:border-l-0 [&>[data-workspace-section-header]]:pl-0 [&>[data-workspace-section-header]_h2]:text-base" title={tr("Historique", "History")} description={tr("Les refus, expirations, révocations et annulations restent traçables sans réactiver d’accès.", "Declined, expired, revoked and cancelled relationships remain traceable without restoring access.")}>
             {history.length ? <BusinessList ariaLabel={tr("Historique des relations avec les entreprises", "Company relationship history")}>{history.map((link) => <RelationshipListItem key={link.id} link={link} focused={focusedLinkId === link.id} descriptionSuffix={`${tr("Dernier état enregistré le", "Last status recorded")} ${readableDate(link.cancelledAt || link.revokedAt || link.expiresAt || link.createdAt, appLocale)}.`} onOpen={() => setDetailTarget({ kind: "link", id: link.id })} />)}</BusinessList> : <EmptyRelationship icon={History} title={tr("Aucun historique", "No history")} description={tr("Les relations terminées ou refusées apparaîtront ici.", "Closed or declined relationships appear here.")} />}
           </ModuleSection>
         ) : null}
@@ -416,17 +430,25 @@ export function EnterpriseIdentityUserPanel({
         </div>
       </nav>
 
+      <section data-relationship-associations aria-label={tr("Vie associative", "Association life")} className="min-w-0 space-y-2 border-t border-dtsc-border pt-3">
+        <h2 className="text-sm font-semibold text-dtsc-ink">{tr("Vie associative", "Association life")}</h2>
+        <NgoAssociationSelfPanel locale={english?"en":"fr"}/>
+        <NgoAdmissionUserPanel locale={english?"en":"fr"} initialCode={initialOrganizationCode}/>
+      </section>
+
       <FullscreenEntityDetail
         open={detailAvailable}
-        onClose={() => setDetailTarget(null)}
+        onClose={() => { setDetailTarget(null); setDetailNav(null); }}
         title={detailOrganization}
         description={`${detailBusinessRoleLabel && detailRelationType === "OTHER" ? `${detailBusinessRoleLabel} (${appLocale === "en" ? "business role" : "rôle métier"}) · ${appLocale === "en" ? "Other relationship (consent)" : "Autre relation (consentement)"}` : getEnterpriseIdentityRelationLabel(detailRelationType as EnterpriseIdentityRelationType, appLocale)} · ${detailPerson}`}
         actions={detailActions}
         actionLabel={tr("Actions de la relation", "Relationship actions")}
       >
         {detailAvailable ? (
-          <div className="grid min-w-0 gap-5">
-            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page/60 p-4">
+          <div className="grid min-w-0 gap-3" data-relationship-detail>
+            {detailTabs.length > 1 ? <div data-relationship-detail-nav><ProfessionalTabs<DetailSection> label={tr("Sections de la relation", "Relationship sections")} items={detailTabs} value={detailSection} onChange={section => setDetailNav({scope: detailScope, section, benefitsVisited: Boolean(benefitsVisited || section === "BENEFITS")})}/></div> : null}
+            {detailSection === "SUMMARY" ? <div data-relationship-summary className="grid min-w-0 gap-3">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-dtsc-border pb-3">
               <div className="min-w-0">
                 <p className="text-xs font-black uppercase tracking-[0.08em] text-dtsc-muted">{tr("Fiche reliée", "Linked record")}</p>
                 <p className="mt-1 break-words text-lg font-black text-dtsc-ink">{detailPerson}</p>
@@ -434,7 +456,7 @@ export function EnterpriseIdentityUserPanel({
               </div>
               <StatusBadge tone={statusTone(detailStatus)}>{detailStatus ? getEnterpriseIdentityStatusLabel(detailStatus as EnterpriseIdentityLinkStatus, appLocale) : "—"}</StatusBadge>
             </div>
-            <section className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:p-5">
+            <section className="border-b border-dtsc-border pb-3">
               <h3 className="font-black text-dtsc-ink">{tr("Finalité déclarée", "Declared purpose")}</h3>
               <p className="mt-2 break-words text-sm leading-6 text-dtsc-muted">{detailPurpose}</p>
             </section>
@@ -444,8 +466,6 @@ export function EnterpriseIdentityUserPanel({
               <DetailFact label={tr("Activée le", "Activated")} value={selectedLink ? readableDate(selectedLink.activatedAt, appLocale) : "—"} />
               <DetailFact label={tr("Dernière révision", "Latest revision")} value={selectedLink ? String(selectedLink.revision) : tr("Invitation privée", "Private invitation")} />
             </div>
-            {selectedLink ? <IdentityLinkHistory key={selectedLink.id} linkId={selectedLink.id} revision={selectedLink.revision} /> : null}
-            {selectedLink?.status === "ACTIVE" && selectedLink.organizationId ? <RelationshipBenefitsUserPanel key={`${selectedLink.organizationId}:${selectedLink.id}:${selectedLink.revision}`} organizationId={selectedLink.organizationId} identityLinkId={selectedLink.id} /> : null}
             {detailExpired ? <p data-relationship-expired role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm leading-6 text-dtsc-ink">{tr("Cette invitation a expiré. Demandez à l’entreprise d’en émettre une nouvelle ; aucune autorisation ne peut être accordée depuis cette fiche.", "This invitation has expired. Ask the company for a new invitation; no permission can be granted from this record.")}</p> : null}
             {!detailExpired && detailStatus === "INVITATION_PENDING" && (selectedInvitation || selectedLink?.origin === "ENTERPRISE") ? (
               <section data-relationship-consent className="grid gap-2 border-y border-dtsc-border py-3">
@@ -456,6 +476,9 @@ export function EnterpriseIdentityUserPanel({
             ) : null}
             {selectedLink?.status === "ACTIVE" ? <p data-relationship-revocation className="border-t border-dtsc-border pt-3 text-sm leading-6 text-dtsc-muted">{buildEnterpriseIdentityRevocationStatement(appLocale)}</p> : null}
             {detailStatus === "INVITATION_PENDING" ? <p className="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm leading-6 text-dtsc-muted">{tr("Votre consentement est requis. Utilisez le menu", "Your consent is required. Use the menu")} <strong className="text-dtsc-ink">…</strong> {tr("en haut de cette fiche pour accepter ou refuser. Le serveur vérifie votre compte, l’adresse invitée, l’expiration et la version de la relation avant toute décision.", "at the top of this record to accept or decline. The server verifies your account, invited address, expiry and relationship revision before any decision.")}</p> : null}
+            </div> : null}
+            {selectedLink && detailSection === "HISTORY" ? <IdentityLinkHistory key={detailScope} linkId={selectedLink.id} revision={selectedLink.revision} expandedByDefault standalone /> : null}
+            {selectedLink?.status === "ACTIVE" && selectedLink.organizationId && (benefitsVisited || detailSection === "BENEFITS") ? <div className={detailSection === "BENEFITS" ? "min-w-0" : "hidden"}><RelationshipBenefitsUserPanel key={`${selectedLink.organizationId}:${selectedLink.id}:${selectedLink.revision}`} organizationId={selectedLink.organizationId} identityLinkId={selectedLink.id} /></div> : null}
           </div>
         ) : null}
       </FullscreenEntityDetail>
@@ -481,9 +504,9 @@ function RelationshipListItem({ link, focused, descriptionSuffix, onOpen }: { li
 }
 
 function DetailFact({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page/60 p-4"><span className="text-xs font-black uppercase tracking-[0.05em] text-dtsc-muted">{label}</span><strong className="mt-1 block break-words text-sm text-dtsc-ink">{value}</strong></div>;
+  return <div className="min-w-0 border-b border-dtsc-border py-2"><span className="text-xs font-black uppercase tracking-[0.05em] text-dtsc-muted">{label}</span><strong className="mt-1 block break-words text-sm text-dtsc-ink">{value}</strong></div>;
 }
 
 function EmptyRelationship({ icon: Icon, title, description }: { icon: typeof CheckCircle2; title: string; description: string }) {
-  return <div className="flex min-h-48 flex-col items-center justify-center border-y border-dashed border-dtsc-border px-4 py-10 text-center"><Icon className="h-8 w-8 text-dtsc-muted" /><h3 className="mt-3 font-black text-dtsc-ink">{title}</h3><p className="mt-1 max-w-xl text-sm leading-6 text-dtsc-muted">{description}</p></div>;
+  return <div className="flex min-h-28 flex-col items-center justify-center border-y border-dashed border-dtsc-border px-3 py-5 text-center"><Icon className="h-8 w-8 text-dtsc-muted" /><h3 className="mt-3 font-black text-dtsc-ink">{title}</h3><p className="mt-1 max-w-xl text-sm leading-6 text-dtsc-muted">{description}</p></div>;
 }

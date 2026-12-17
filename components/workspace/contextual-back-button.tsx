@@ -162,7 +162,8 @@ export function ContextualBackButton({ compact = false }: { compact?: boolean })
     const requested = safeInternalPath(new URLSearchParams(window.location.search).get("returnTo"));
     const stack = readStack();
     const previous = stack.length > 1 ? stack[stack.length - 2] : null;
-    const fallback = pathname.startsWith("/billing") ? "/modules?group=ORGANIZATION_ERP" :
+    const fallback = pathname === "/enterprise-links" ? "/modules" :
+      pathname.startsWith("/billing") ? "/modules?group=ORGANIZATION_ERP" :
       pathname.startsWith("/admin") ? "/admin" :
       pathname.startsWith("/enterprise-") || pathname.startsWith("/enterprise-modules") ? "/enterprise-admin" :
       pathname.startsWith("/support") ? "/support" : "/modules";

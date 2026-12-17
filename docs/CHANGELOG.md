@@ -1,3 +1,15 @@
+## 2026-12-17 — v1.38.1 candidat — Finition Relations 2.0 (#1292)
+
+- Tranche 5 : sections inline sans rail cyan, KPI sans préchargement anticipé, sélecteurs ONG robustes, preuve exhaustive de pagination et cibles tactiles. CI à qualifier.
+
+- Tranche 4 : correction du total historique après expiration, liste admin prioritaire, accès invitation compact, tests de lecture ONG et administration sur session isolée. Nouvelle CI à certifier.
+
+- Tranche 3 : fiche à sections selon statut, avantages chargés à la demande, historique direct, divulgations ONG accessibles et recette réseau/onglets. CI non certifiée.
+
+- Tranche 2 : administration inline, détails CRM et ONG allégés, recette Axe complète du compte dans quatre combinaisons et navigation KPI au clavier. Aucune preuve d’exécution déclarée.
+
+- Première tranche : en-tête compact, retour dans le flux, indicateurs navigables, listes directes, vie associative secondaire, surfaces détail/avantages allégées ; recette historique adaptée sans retrait des assertions métier. CI à certifier.
+
 ## 2026-12-17 — v1.38.0 candidat — Abonnement 2.0 (#1299)
 
 - Tranche 10 : correction du contraste WCAG du sélecteur d'offres et recette Axe des deux états actifs/inactifs dans les deux thèmes.

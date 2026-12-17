@@ -1,3 +1,5 @@
+> **#1292 — Finition Relations 2.0 (v1.38.1 candidat)** : [contrat de reprise](RELATIONSHIPS_2.md). Interface compacte et directe, retour compte global, ONG secondaires et métriques liées aux vues serveur ; aucun changement API ou permissions. CI et OWNER_E2E non exécutés sur la nouvelle tranche.
+
 > **#1292 — Relations entreprise 2.0 candidat** : [cahier et audit](RELATIONSHIPS_2.md). Réduction de la projection d'invitation et sélection du détail par identifiant ; Annonces : résumé compact, lecture intégrale via route existante. Aucun nouveau modèle, migration ou droit. Qualification non exécutée.
 
 > **#1290 — Paramètres 2.0 candidat** : [cahier et qualification](SETTINGS_2.md). Le PATCH des préférences accepte une section explicite, valide les seuls champs autorisés, écrit uniquement les valeurs transmises. Pas de nouvelle route ni migration ; contrat historique et Dashboard inchangés. CI/OWNER_E2E non exécutés.

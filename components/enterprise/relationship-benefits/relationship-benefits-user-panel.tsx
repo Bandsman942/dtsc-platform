@@ -336,10 +336,10 @@ export function RelationshipBenefitsUserPanel({
   );
 
   return (
-    <section className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:p-5">
+    <section data-relationship-benefits className="min-w-0 border-y border-dtsc-border py-3">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-black uppercase tracking-[0.08em] text-cyan-600">
+          <p className="text-xs font-black uppercase tracking-[0.08em] text-cyan-700 dark:text-cyan-300">
             {locale === "en" ? "Relationship benefits" : "Avantages de la relation"}
           </p>
           <h3 className="mt-1 text-lg font-black text-dtsc-ink">
@@ -357,6 +357,8 @@ export function RelationshipBenefitsUserPanel({
           type="button"
           variant="outline"
           onClick={() => void load()}
+          aria-label={locale === "en" ? "Refresh benefits" : "Actualiser les avantages"}
+          aria-busy={loading}
           disabled={loading || busyId !== null}
         >
           {loading ? (
@@ -393,7 +395,7 @@ export function RelationshipBenefitsUserPanel({
                   key={code}
                   className="inline-flex min-w-0 items-center gap-2 rounded-full border border-dtsc-border bg-dtsc-page/60 px-3 py-2 text-xs font-bold text-dtsc-ink"
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-cyan-600" />
+                  <Icon className="h-3.5 w-3.5 shrink-0 text-cyan-700 dark:text-cyan-300" />
                   <span className="break-words">{locale === "en" ? copy.en : copy.fr}</span>
                 </span>
               );
@@ -403,7 +405,7 @@ export function RelationshipBenefitsUserPanel({
       ) : null}
 
       {empty ? (
-        <div className="mt-5 rounded-xl border border-dashed border-dtsc-border p-5 text-sm leading-6 text-dtsc-muted">
+        <div className="mt-3 border-y border-dashed border-dtsc-border py-3 text-sm leading-6 text-dtsc-muted">
           {locale === "en"
             ? "No benefit is currently available for this active relationship."
             : "Aucun avantage n’est actuellement disponible pour cette relation active."}
@@ -411,7 +413,7 @@ export function RelationshipBenefitsUserPanel({
       ) : null}
 
       {snapshot?.items.length ? (
-        <div className="mt-5 grid min-w-0 gap-3">
+        <div className="mt-4 grid min-w-0 gap-2">
           <h4 className="font-black text-dtsc-ink">
             {locale === "en" ? "Available benefits" : "Avantages disponibles"}
           </h4>
@@ -420,12 +422,12 @@ export function RelationshipBenefitsUserPanel({
             return (
               <article
                 key={item.id}
-                className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page/60 p-4"
+                className="min-w-0 border-b border-dtsc-border py-3"
               >
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex min-w-0 items-center gap-2">
-                      <BadgePercent className="h-4 w-4 shrink-0 text-cyan-600" />
+                      <BadgePercent className="h-4 w-4 shrink-0 text-cyan-700 dark:text-cyan-300" />
                       <h5 className="break-words font-black text-dtsc-ink">
                         {locale === "en" ? item.nameEn : item.nameFr}
                       </h5>
@@ -475,13 +477,13 @@ export function RelationshipBenefitsUserPanel({
                   ) : null}
                 </div>
                 {item.executionMode === "AUTO_RETAIL" ? (
-                  <p className="mt-3 rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-3 text-xs font-semibold leading-5 text-dtsc-muted">
+                  <p className="mt-2 border-l-2 border-cyan-500/50 pl-2 text-xs font-semibold leading-5 text-dtsc-muted">
                     {locale === "en"
                       ? "This benefit is applied automatically by the server at Retail POS when the transaction meets its conditions. No separate claim is required."
                       : "Cet avantage est appliqué automatiquement par le serveur au point de vente Retail lorsque l’opération respecte ses conditions. Aucune demande séparée n’est nécessaire."}
                   </p>
                 ) : item.requiresBusinessContext ? (
-                  <p className="mt-3 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-xs font-semibold leading-5 text-dtsc-muted">
+                  <p className="mt-2 border-l-2 border-dtsc-border pl-2 text-xs font-semibold leading-5 text-dtsc-muted">
                     {locale === "en"
                       ? "Final eligibility depends on the business operation. The server checks the module, amount, currency and conditions again before execution."
                       : "L’éligibilité finale dépend de l’opération métier. Le serveur revérifie le module, le montant, la devise et les conditions avant exécution."}
@@ -514,19 +516,19 @@ export function RelationshipBenefitsUserPanel({
       ) : null}
 
       {snapshot?.requests.length ? (
-        <div className="mt-5 grid min-w-0 gap-3">
+        <div className="mt-4 grid min-w-0 gap-2">
           <h4 className="font-black text-dtsc-ink">
             {locale === "en" ? "My benefit requests" : "Mes demandes d’avantages"}
           </h4>
           {snapshot.requests.map((request) => (
             <article
               key={request.id}
-              className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page/60 p-4"
+              className="min-w-0 border-b border-dtsc-border py-3"
             >
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center gap-2">
-                    <Clock3 className="h-4 w-4 shrink-0 text-cyan-600" />
+                    <Clock3 className="h-4 w-4 shrink-0 text-cyan-700 dark:text-cyan-300" />
                     <h5 className="break-words font-black text-dtsc-ink">
                       {locale === "en" ? request.benefitNameEn : request.benefitNameFr}
                     </h5>
@@ -612,17 +614,17 @@ export function RelationshipBenefitsUserPanel({
       ) : null}
 
       {snapshot?.retail?.loyalty.length ? (
-        <div className="mt-5 grid min-w-0 gap-3">
+        <div className="mt-4 grid min-w-0 gap-2">
           <h4 className="font-black text-dtsc-ink">
             {locale === "en" ? "Retail loyalty" : "Fidélité Retail"}
           </h4>
           {snapshot.retail.loyalty.map((account) => (
             <div
               key={account.id}
-              className="rounded-xl border border-dtsc-border bg-dtsc-page/60 p-4"
+              className="min-w-0 border-b border-dtsc-border py-3"
             >
               <div className="flex items-center gap-2">
-                <Gift className="h-4 w-4 text-cyan-600" />
+                <Gift className="h-4 w-4 text-cyan-700 dark:text-cyan-300" />
                 <strong className="text-dtsc-ink">
                   {locale === "en" ? account.programNameEn : account.programNameFr}
                 </strong>
@@ -638,17 +640,17 @@ export function RelationshipBenefitsUserPanel({
       ) : null}
 
       {snapshot?.retail?.storedValue.length ? (
-        <div className="mt-5 grid min-w-0 gap-3">
+        <div className="mt-4 grid min-w-0 gap-2">
           <h4 className="font-black text-dtsc-ink">
             {locale === "en" ? "Gift cards and credits" : "Cartes-cadeaux et avoirs"}
           </h4>
           {snapshot.retail.storedValue.map((account) => (
             <div
               key={account.id}
-              className="rounded-xl border border-dtsc-border bg-dtsc-page/60 p-4"
+              className="min-w-0 border-b border-dtsc-border py-3"
             >
               <div className="flex items-center gap-2">
-                <CircleDollarSign className="h-4 w-4 text-cyan-600" />
+                <CircleDollarSign className="h-4 w-4 text-cyan-700 dark:text-cyan-300" />
                 <strong className="text-dtsc-ink">{account.displayCode}</strong>
               </div>
               <p className="mt-2 text-sm text-dtsc-muted">

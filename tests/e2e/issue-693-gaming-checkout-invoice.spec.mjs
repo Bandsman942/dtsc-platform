@@ -1262,12 +1262,10 @@ test.describe.serial("Issue #693 Gaming checkout invoice nested write", () => {
             }, { message: `#884 horizontal overflow at ${width}px`, timeout: 15_000 })
               .toBeLessThanOrEqual(2);
 
-            // Modules are collapsed by default. Enter the real full-screen workspace section
-            // before interacting with a list row (the list does not exist while collapsed).
+            // The administration list is directly visible; the entity detail remains full-screen.
             const relationshipsSection = page.locator("[data-workspace-section]")
               .filter({ hasText: "Invitations, demandes et relations" });
-            await relationshipsSection.locator("[data-workspace-section-header]").click();
-            await expect(relationshipsSection).toHaveAttribute("data-workspace-section-open", "true");
+            await expect(relationshipsSection.and(page.locator("[data-workspace-section-inline]"))).toBeVisible();
             const row = relationshipsSection.locator("[data-business-list-item]").filter({ hasText: personLabel });
             await expect(row).toHaveCount(1);
             await row.getByRole("button", { name: /Ouvrir les détails|Open relationship details/i }).click();
@@ -1280,7 +1278,7 @@ test.describe.serial("Issue #693 Gaming checkout invoice nested write", () => {
             await expect(page.getByRole("button", { name: /Approuver|Approve/i })).toBeDisabled();
             await page.keyboard.press("Escape");
             await expect(page.locator("[data-dtsc-fullscreen-detail]")).toHaveCount(0);
-            await expect(relationshipsSection).toHaveAttribute("data-workspace-section-open", "true");
+            await expect(relationshipsSection.and(page.locator("[data-workspace-section-inline]"))).toBeVisible();
             await row.getByRole("button", { name: /Ouvrir les détails|Open relationship details/i }).click();
             await expect(page.locator("[data-dtsc-fullscreen-detail]")).toBeVisible();
             await expect(page).toHaveURL(new RegExp(`[?&]link=${linkId}`));

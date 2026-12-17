@@ -24,6 +24,11 @@ const customerRequestPurpose = "Accéder aux services client autorisés";
 async function openSection(page, title, scope = page) {
   const region = scope.getByRole("region", { name: title, exact: true });
   await expect(region).toBeVisible();
+  if (new URL(page.url()).pathname === "/enterprise-links" || (new URL(page.url()).pathname === "/enterprise-identity-admin" && title === "Invitations, demandes et relations")) {
+    await expect(region.and(page.locator("[data-workspace-section-inline]"))).toBeVisible();
+    await expect(region.locator("[data-workspace-section-body]")).toBeVisible();
+    return region;
+  }
   await region.locator("[data-workspace-section-header]").click();
   const workspace = page.getByRole("dialog", { name: title, exact: true }).and(page.locator('[data-workspace-section-open="true"]'));
   await expect(workspace).toBeVisible();
@@ -383,7 +388,7 @@ test.describe("ERP professionnel et identité relationnelle", () => {
     await listWorkspace.getByLabel("Statut", { exact: true }).selectOption("REFUSED");
     await listWorkspace.getByRole("button", { name: "Rechercher", exact: true }).click();
     await expect(admin).toHaveURL(url => url.searchParams.get("q") === filterQuery && url.searchParams.get("status") === "REFUSED" && url.hash === "#identity-relations");
-    const filteredWorkspace = admin.getByRole("dialog", { name: workspaceTitle, exact: true }).and(admin.locator('[data-workspace-section-open="true"]'));
+    const filteredWorkspace = admin.getByRole("region", { name: workspaceTitle, exact: true }).and(admin.locator("[data-workspace-section-inline]"));
     await expect(filteredWorkspace).toBeVisible();
     await expect(filteredWorkspace.locator("[data-admin-relationship-pagination]")).toContainText(/0 résultats|0 results/);
     await expect(filteredWorkspace.getByText("Aucune relation ne correspond aux filtres.", { exact: true })).toBeVisible();

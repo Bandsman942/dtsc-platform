@@ -21,11 +21,11 @@ const labels: Record<string, [string, string]> = {
   IDENTITY_LINK_CANCELLED: ["Relation annulée", "Relationship cancelled"],
 };
 
-export function IdentityLinkHistory({ linkId, organizationId, revision }: { linkId: string; organizationId?: string; revision: number }) {
+export function IdentityLinkHistory({ linkId, organizationId, revision, expandedByDefault = false, standalone = false }: { linkId: string; organizationId?: string; revision: number; expandedByDefault?: boolean; standalone?: boolean }) {
   const locale = useAppLocale() === "en" ? "en" : "fr";
   const tr = (fr: string, en: string) => locale === "en" ? en : fr;
   const contentId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(expandedByDefault || standalone);
   const [page, setPage] = useState(1);
   const [refresh, setRefresh] = useState(0);
   const scope = JSON.stringify([linkId, organizationId, revision, page, refresh]);
@@ -51,10 +51,10 @@ export function IdentityLinkHistory({ linkId, organizationId, revision }: { link
   const status = (value: string | null) => value && (ENTERPRISE_IDENTITY_LINK_STATUSES as readonly string[]).includes(value)
     ? getEnterpriseIdentityStatusLabel(value as EnterpriseIdentityLinkStatus, locale) : "—";
   return <section data-identity-link-history className="grid min-w-0 gap-2 border-t border-dtsc-border pt-3">
-    <button type="button" aria-expanded={open} aria-controls={contentId} onClick={() => setOpen(value => !value)} className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-bold text-dtsc-blue">
+    {standalone ? <h3 className="flex items-center gap-2 text-sm font-semibold text-dtsc-ink"><History className="h-4 w-4 shrink-0" aria-hidden="true"/>{tr("Historique des décisions", "Decision history")}</h3> : <button type="button" aria-expanded={open} aria-controls={contentId} onClick={() => setOpen(value => !value)} className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-bold text-dtsc-blue">
       <History className="h-4 w-4 shrink-0" aria-hidden="true"/>{tr("Historique des décisions", "Decision history")}
-    </button>
-    <div id={contentId} hidden={!open} className="grid min-w-0 gap-2">
+    </button>}
+    <div id={contentId} hidden={!open} className={open ? "grid min-w-0 gap-2" : "hidden"}>
     {open && <>
       {failure === scope ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">{tr("Impossible de charger l’historique.", "Unable to load history.")}</p> : !data ? <p role="status" className="text-sm text-dtsc-muted">{tr("Chargement…", "Loading…")}</p> : <>
         <p data-identity-history-total className="text-xs text-dtsc-muted">{data.pagination.total} {tr("événements", "events")} · Page {data.pagination.page}/{data.pagination.pageCount}</p>
