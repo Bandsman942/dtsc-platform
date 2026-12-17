@@ -102,3 +102,10 @@ assert.ok(!seriesApi.includes("createCalendarLinkedSource")&&!seriesApi.includes
 const seriesMigration=fs.readFileSync("prisma/migrations/20261217010000_calendar_personal_series/migration.sql","utf8");
 assert.ok(seriesMigration.includes("InternalCalendarEvent_series_occurrence_key")&&seriesMigration.includes("BETWEEN 2 AND 8"));
 console.log("Calendar autonomous recurrence contract QA passed (static).");
+const reminderLib=fs.readFileSync("lib/calendar-reminders.ts","utf8");
+for(const token of ["CALENDAR_REMINDER_TYPE","FOR UPDATE","getOrganizationEntitlements(row.organizationId,tx)","deterministicNotificationId","buildWebPushDomainEventData","skipDuplicates:true","status:\"SENT\""])assert.ok(reminderLib.includes(token),token);
+assert.ok(!reminderLib.includes("event.title")&&!reminderLib.includes("event.description"));
+const reminderWorker=fs.readFileSync("app/api/internal/workflows/process/route.ts","utf8");
+for(const token of ["CALENDAR_REMINDER_WORKER_SECRET","CALENDAR_REMINDER_WORKER_ENABLED","CALENDAR_REMINDER_CRON_ENABLED","processCalendarReminders"])assert.ok(reminderWorker.includes(token),token);
+assert.ok(JSON.parse(fs.readFileSync("vercel.json","utf8")).crons.some(cron=>cron.path==="/api/internal/workflows/process?calendarReminders=1"));
+console.log("Calendar owner reminder queue and activation contract QA passed (static).");

@@ -265,5 +265,11 @@
   "periodSeriesInvalid": "Invalid dates or recurrence: duration under 24 hours, valid dates and unambiguous times required.",
   "periodSeriesRegistered": "This series request was already registered. Refresh the calendar.",
   "periodCreateSeries": "Create series",
-  "periodSeriesSaved": "Series saved"
+  "periodSeriesSaved": "Series saved",
+  "periodReminderNone": "No reminder",
+  "periodReminderOwnerHint": "Reminder for you only, before the start. Delivery depends on the notification service.",
+  "periodReminderUnavailable": "Reminder service is currently unavailable.",
+  "periodReminderTooLate": "This reminder time has passed. Choose a shorter interval or future date.",
+  "periodReminderSave": "Save reminder",
+  "periodReminderSaved": "Reminder saved."
 }

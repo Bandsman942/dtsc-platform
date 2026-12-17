@@ -35,6 +35,7 @@ export type ProfessionalCalendarEvent = {
   recurrenceIndex?: number | null;
   recurrenceCount?: number | null;
   recurrenceTimezone?: string | null;
+  reminderMinutes?: number | null;
   ownerCollaboratorId?: string | null;
   departmentId?: string | null;
   visibility: string;
@@ -76,6 +77,7 @@ export type CalendarContext = {
   userId: string;
   canViewGlobal: boolean;
   canScheduleEnterpriseMeeting?: boolean;
+  calendarReminderAvailable?: boolean;
   canViewPeopleAvailability?: boolean;
   canOverrideConflicts: boolean;
   dtscScheduleProjection?: boolean;

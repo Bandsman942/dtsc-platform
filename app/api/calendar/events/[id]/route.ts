@@ -16,6 +16,7 @@ import {
   invitedParticipantCreate,
 } from "@/lib/calendar-participation";
 import { prisma } from "@/lib/prisma";
+import { lockCalendarReminderEvent,syncCalendarReminders } from "@/lib/calendar-reminders";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { internalCalendarEventUpdateSchema } from "@/lib/validators";
@@ -116,11 +117,12 @@ export async function PATCH(req: Request, { params }: Params) {
   const existingByCollaborator = new Map(existing.participants.map((participant) => [participant.collaboratorId, participant]));
   const newlyInvitedIds = requestedInvitees.filter((participantId) => !existingByCollaborator.has(participantId));
   const event = await prisma.$transaction(async (tx) => {
+    await lockCalendarReminderEvent(tx,context.activeOrganizationId!,id);
     if (participantIds) {
       await tx.internalCalendarEventParticipant.deleteMany({ where: { eventId: id } });
     }
     await tx.internalCalendarConflict.deleteMany({ where: { eventId: id, resolved: false } });
-    return tx.internalCalendarEvent.update({
+    const updated=await tx.internalCalendarEvent.update({
       where: { id },
       data: {
         ...data,
@@ -158,6 +160,8 @@ export async function PATCH(req: Request, { params }: Params) {
       },
       include: calendarEventInclude(),
     });
+    await syncCalendarReminders(tx,context.activeOrganizationId!,id);
+    return updated;
   });
 
   if (newlyInvitedIds.length) {
@@ -201,7 +205,12 @@ export async function DELETE(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Forbidden", message: "Seul le créateur responsable peut annuler cet événement." }, { status: 403 });
   }
 
-  const event = await prisma.internalCalendarEvent.update({ where: { id }, data: { status: "Annulé", deletedAt: new Date() } });
+  const event=await prisma.$transaction(async tx=>{
+    await lockCalendarReminderEvent(tx,context.activeOrganizationId!,id);
+    const updated=await tx.internalCalendarEvent.update({where:{id},data:{status:"Annulé",deletedAt:new Date()}});
+    await syncCalendarReminders(tx,context.activeOrganizationId!,id);
+    return updated;
+  });
   await writeAuditLog({ userId: session.userId, action: "INTERNAL_CALENDAR_EVENT_CANCELED", entity: "InternalCalendarEvent", entityId: event.id, request: req });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({ ok: true });

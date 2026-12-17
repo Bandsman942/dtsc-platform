@@ -265,5 +265,11 @@
   "periodSeriesInvalid": "Dates ou répétition invalides : durée inférieure à 24 h, dates possibles et heures non ambiguës requises.",
   "periodSeriesRegistered": "Cette demande de série a déjà été enregistrée. Actualisez le calendrier.",
   "periodCreateSeries": "Créer la série",
-  "periodSeriesSaved": "Série enregistrée"
+  "periodSeriesSaved": "Série enregistrée",
+  "periodReminderNone": "Aucun rappel",
+  "periodReminderOwnerHint": "Rappel uniquement pour vous, avant le début. Le délai dépend du service de notifications.",
+  "periodReminderUnavailable": "Service de rappels indisponible actuellement.",
+  "periodReminderTooLate": "Ce délai de rappel est déjà dépassé. Choisissez un délai plus court ou une date future.",
+  "periodReminderSave": "Enregistrer le rappel",
+  "periodReminderSaved": "Rappel enregistré."
 }

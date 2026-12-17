@@ -24,6 +24,7 @@ import { getOrganizationEntitlements } from "@/lib/billing/entitlements";
 import { calendarCivilKey, calendarPeriod, calendarPeriodEnvelope } from "@/lib/calendar-period";
 import { translateCalendarWorkspace } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
+import { calendarReminderAvailable } from "@/lib/calendar-reminders";
 import { loadUnifiedWorkCalendar } from "@/lib/standard-work-coordination/calendar";
 import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { serializeScheduleException, serializeWeeklyAvailability, todayDateKey } from "@/lib/work-schedule";
@@ -165,6 +166,7 @@ export default async function CalendarPage() {
             employeeId: context.calendarCollaboratorId,
             userId: session.userId,
             canViewGlobal: context.canViewGlobal,
+            calendarReminderAvailable:calendarReminderAvailable(),
             canScheduleEnterpriseMeeting: Boolean(meetingAccess?.canCreate),
             canViewPeopleAvailability: context.canViewPeopleAvailability,
             canOverrideConflicts: context.canOverrideConflicts,
@@ -241,6 +243,7 @@ function serializeCalendarEvent(event: CalendarEventRecord): ProfessionalCalenda
     recurrenceIndex:event.recurrenceIndex,
     recurrenceCount:event.recurrenceCount,
     recurrenceTimezone:event.recurrenceTimezone,
+    reminderMinutes:event.reminderMinutes,
     ownerCollaboratorId: event.ownerCollaboratorId,
     departmentId: event.departmentId,
     visibility: event.visibility,

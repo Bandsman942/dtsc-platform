@@ -11,6 +11,8 @@ import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { userTimeZone } from "@/lib/user-format";
+import { CALENDAR_REMINDER_MINUTES } from "@/lib/calendar-reminder-contract";
+import { calendarReminderAvailable,syncCalendarReminders } from "@/lib/calendar-reminders";
 
 const inputSchema=z.strictObject({
   requestId:z.string().uuid(),
@@ -19,6 +21,7 @@ const inputSchema=z.strictObject({
   startDateTime:z.string().datetime({offset:true}),
   endDateTime:z.string().datetime({offset:true}),
   recurrence:z.strictObject({frequency:z.enum(["DAILY","WEEKLY","MONTHLY"]),interval:z.number().int().min(1).max(4),count:z.number().int().min(2).max(8)}),
+  reminderMinutes:z.number().int().refine(value=>CALENDAR_REMINDER_MINUTES.some(minutes=>minutes===value)).default(0),
   allowConflicts:z.boolean().default(false),
 });
 const hash=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -40,11 +43,12 @@ export async function POST(req:Request){
   if(!limit.ok)return failure("RATE_LIMITED",429);
   const parsed=inputSchema.safeParse(await req.json().catch(()=>null));
   if(!parsed.success)return failure("INVALID_SERIES",400);
-  const {requestId,title,description,startDateTime,endDateTime,recurrence,allowConflicts}=parsed.data;
+  const {requestId,title,description,startDateTime,endDateTime,recurrence,reminderMinutes,allowConflicts}=parsed.data;
+  if(reminderMinutes>0&&!calendarReminderAvailable())return failure("REMINDER_DISABLED",503);
   const profile=await prisma.user.findUnique({where:{id:session.userId},select:{timezone:true}});
   const timezone=userTimeZone(profile||undefined);
   const seriesId=hash(["calendar-series-v1",organizationId,session.userId,requestId]);
-  const requestHash=hash([title,description,startDateTime,endDateTime,recurrence.frequency,recurrence.interval,recurrence.count,timezone]);
+  const requestHash=hash([title,description,startDateTime,endDateTime,recurrence.frequency,recurrence.interval,recurrence.count,timezone,...(reminderMinutes>0?[reminderMinutes]:[])]);
   const existing=await prisma.internalCalendarEvent.findMany({where:{organizationId,recurrenceSeriesId:seriesId,createdBy:session.userId,ownerCollaboratorId},orderBy:{recurrenceIndex:"asc"},include:calendarEventInclude()});
   // A replay never creates a replacement for a cancelled or edited occurrence.
   if(existing.length){
@@ -55,7 +59,8 @@ export async function POST(req:Request){
   try{occurrences=expandMeetingRecurrence(new Date(startDateTime),new Date(endDateTime),timezone,recurrence);}catch{return failure("INVALID_SERIES",400);}
   // Use the same canonical availability checks as a single event. No participant
   // or source ID is accepted, no invitation or ERP object is created.
-  const checked=[];
+  if(reminderMinutes>0&&occurrences.some(occurrence=>occurrence.startAt.getTime()-reminderMinutes*60000<=Date.now()))return failure("REMINDER_TOO_LATE",409);
+  const checked:Array<{occurrence:(typeof occurrences)[number];conflicts:Awaited<ReturnType<typeof detectCalendarConflicts>>}>=[];
   for(const occurrence of occurrences){
     const conflicts=await detectCalendarConflicts({context,participantIds:[ownerCollaboratorId],startDateTime:occurrence.startAt,endDateTime:occurrence.endAt});
     if(conflicts.some(conflict=>conflict.severity==="Bloquant"&&!context.canOverrideConflicts)||(!allowConflicts&&conflicts.length)){
@@ -67,14 +72,17 @@ export async function POST(req:Request){
     const events=await prisma.$transaction(async tx=>{
       const result=[];
       for(const [index,{occurrence,conflicts}] of checked.entries()){
-        result.push(await tx.internalCalendarEvent.create({data:{
+        const event=await tx.internalCalendarEvent.create({data:{
           organizationId,ownerCollaboratorId,createdBy:session.userId,title,description,
           eventType:"Autre",status:"Planifié",priority:"Normale",locationMode:"Non défini",visibility:"Privé",
           sourceModule:"CALENDAR",startDateTime:occurrence.startAt,endDateTime:occurrence.endAt,
+          reminderMinutes,
           recurrenceSeriesId:seriesId,recurrenceIndex:index+1,recurrenceCount:recurrence.count,recurrenceTimezone:timezone,recurrenceRequestHash:requestHash,
           participants:{create:[creatorParticipantCreate(ownerCollaboratorId)]},
           conflicts:{create:conflicts.map(conflict=>({collaboratorId:ownerCollaboratorId,conflictType:"Conflit de planification",severity:conflict.severity,message:"Conflit de planification à vérifier."}))},
-        },include:calendarEventInclude()}));
+        },include:calendarEventInclude()});
+        if(reminderMinutes>0)await syncCalendarReminders(tx,organizationId,event.id);
+        result.push(event);
       }
       return result;
     },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
