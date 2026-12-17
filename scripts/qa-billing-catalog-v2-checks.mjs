@@ -115,7 +115,7 @@ containsAll(entitlements, [
 expect(!entitlements.includes("maxDocuments: documents"), "projection des limites: le quota de sources IA ne doit jamais remplacer les documents métier");
 
 containsAll(pricingPage, ["getPublishedBillingCatalog", "catalog.offers.filter", "sources de connaissance IA", "documents métier", "storageLabel", "offer.positioningFr"], "site public /tarifs");
-containsAll(billingPage, ["getPublishedBillingCatalog", "catalog.releaseId", "Sources de connaissance IA", "Documents métier", "Sources IA", "description: plan.positioningFr"], "/billing");
+containsAll(billingPage, ["getPublishedBillingCatalog", "catalog.releaseId", "Sources de connaissance IA", "Documents métier", 't("sources")', "description: plan.positioningFr"], "/billing");
 containsAll(consoleBilling, ["getPublishedBillingCatalog({ includeInactive: true })", "publishedById", "catalogReleaseId", "aiModeFr", "publishedOffer?.positioningFr || plan.description"], "Console DTSC");
 containsAll(billingManager, [
   "catalogReleaseId",

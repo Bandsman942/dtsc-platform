@@ -23,3 +23,9 @@ L1 audit 10 ; L2 overview 20 ; L3 catalogue 15 ; L4 facturation 15 ; L5 renouvel
 - Répartition des factures par statut issue d'un groupBy serveur dans le périmètre autorisé, toutes pages, sans sommer les devises. Historiques encore bornés à 10 ; filtres/pagination et agrégats monétaires restent ouverts.
 - Sections inline, raccourcis vers factures/paiements, suppression des accordéons historiques ; ancres de renouvellement conservées. Nouveaux libellés FR/EN ; historique résiduel à traduire.
 - Estimation L1 70%, L2 65%, L3 55%, L4 40%, L5 15%, L6 45%, L7 25%, L8 15% : 45,75% pondéré. Aucun lot certifié, tests locaux non exécutés, aucun merge ni déploiement.
+
+## Tranche 3 — 17/12/2026
+- CI afe26706 : échec gouvernance sur milestone actif absent de la PR, rattachement au milestone 1 effectué. Aucun résultat de compilation à ce SHA.
+- Historique SaaS unifié, filtres serveur par périmètre/type/statut/référence/période UTC, pagination stable 10 lignes, plafond de navigation 1000 pages annoncé ; agrégats par devise/statut sur toutes les lignes filtrées, sans confusion entre montants en attente et reçus. Payment est la source canonique ; BillingRecord reste registre historique séparé (10 entrées, pas de total). Non-admin organisation : factures dont il est propriétaire, paiements personnels uniquement. Les anciennes routes restent inchangées.
+- Échéance effective et jours restants, couleurs sémantiques, lien vers renouvellement personnel ; aucun prélèvement automatique. QA statiques historiques alignées sur les nouveaux libellés i18n et composants, sans retirer le contrôle de présence de la fonction métier.
+- Progression estimative L1 80%, L2 75%, L3 55%, L4 70%, L5 55%, L6 55%, L7 45%, L8 25% = 61,25% pondéré. Tests locaux non exécutés, pas de certification. Restent graphiques temporels, quotas collectifs vérifiables, checkout et historique legacy, FR/EN complet, recette et CI.

@@ -1,5 +1,7 @@
 ## 2026-12-17 — v1.38.0 candidat — Abonnement 2.0 (#1299)
 
+- Tranche 3 : historique SaaS filtré et paginé côté serveur, sous-totaux exacts par devise et statut, source Payment distincte du registre historique, échéance et jours restants. QA en attente.
+
 - Tranche 2 : comparateur interactif des offres publiées, répartition serveur des factures par statut, sections visibles sans accordéon, raccourcis et statuts colorés ; CI à certifier.
 
 - Tranche 1 : en-tête compact, état de l’offre, échéance, jauges d’usage IA individuelles, raccourcis, correction de la source de comptage des messages et contrôle d’adhésion avant lectures organisation. Les dossiers financiers organisation ne sont plus listés sans rôle de gestion, sauf factures appartenant à l’utilisateur.
