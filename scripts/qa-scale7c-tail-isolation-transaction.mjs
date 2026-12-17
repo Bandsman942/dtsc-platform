@@ -25,7 +25,7 @@ expect(
   auth.includes("getCurrentUser(sessionOverride?: SessionPayload)") &&
   auth.includes("const [user, sessionIdleTimeoutMinutes] = await Promise.all([") &&
   auth.includes("getUserSessionIdleTimeoutMinutes(session.userId)") &&
-  dashboard.includes("const user = await requireUser(session);"),
+  /const \[user, context\] = await Promise\.all\(\[\s*requireUser\(session\),\s*resolveDashboardContext\(session\),\s*\]\);\s*if \(!context\) redirect/.test(dashboard),
   "Dashboard reuses its verified session and parallelizes user/session-preference reads",
 );
 expect(
