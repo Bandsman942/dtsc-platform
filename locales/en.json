@@ -2217,6 +2217,7 @@
     "manualApprovals": "Manual payment approvals",
     "manualApprovalsNote": "Review payments assigned to you, according to your permissions.",
     "status_TRIAL": "Trial",
-    "paymentAlreadyConfirmed": "Payment already confirmed. Reference:"
+    "paymentAlreadyConfirmed": "Payment already confirmed. Reference:",
+    "commercialLimitsNote": "Allowances included in your plan. Consolidated usage for ERP storage, business documents and calls is not yet measured here."
   }
 }

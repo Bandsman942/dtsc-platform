@@ -1261,3 +1261,5 @@ Tranche 3 : historique SaaS canonique Invoice/Payment avec filtres et pagination
 Tranche 4 : agrégat temporel Payment (PAID et paidAt renseigné) borné six mois UTC, SQL paramétré et droits organisation recontrôlés, montants par devise. Jauges adhésions actives/modules activés pour gestionnaires. Aucun changement du moteur PSP.
 
 Tranche 5 : `getEnterpriseAiOrganizationUsage` partagé avec l'endpoint IA ; affichage Abonnement en lecture seule conditionné au rôle de gestion IA, au module et à l'assistant existant. Pas de provisionnement. Les quotas ERP non mesurables restent des plafonds.
+
+Tranche 6 : recherches de renouvellement ouvertes et dernières par périmètre, logique pure de seuil/date dans `lib/billing/workspace-state.ts`, tests de régression exécutables sans DB. Plafonds ERP sans métrique consolidée indiqués explicitement.

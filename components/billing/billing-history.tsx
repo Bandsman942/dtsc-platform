@@ -8,18 +8,13 @@ import { ModuleSection } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { translate } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
+import { parseBillingUtcDay } from "@/lib/billing/workspace-state";
 
 export type BillingHistoryParams = { historyScope?: string; historyKind?: string; historyStatus?: string; historySearch?: string; historyFrom?: string; historyTo?: string; historyPage?: string; manualApproval?: string };
 const invoiceStates: InvoiceStatus[] = ["DRAFT", "ISSUED", "PAID", "CANCELED"];
 const paymentStates: PaymentStatus[] = ["PENDING", "ACCEPTED", "PAID", "FAILED", "CANCELED"];
 const pageSize = 10;
 function scalar(value: unknown) { return typeof value === "string" ? value : ""; }
-function day(value: unknown) {
-  const raw = scalar(value);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
-  const parsed = new Date(raw + "T00:00:00.000Z");
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === raw ? parsed : null;
-}
 function tone(status: string) {
   return status === "PAID" ? "success" : status === "FAILED" || status === "CANCELED" ? "danger" : status === "PENDING" ? "warning" : status === "ISSUED" || status === "ACCEPTED" ? "info" : "neutral";
 }
@@ -37,8 +32,8 @@ export async function BillingHistory({ params, userId, organizationId, canManage
   const rawStatus = scalar(params.historyStatus);
   const allowed = kind === "invoice" ? invoiceStates : paymentStates;
   const status = (allowed as string[]).includes(rawStatus) ? rawStatus : "";
-  const from = day(params.historyFrom);
-  const to = day(params.historyTo);
+  const from = parseBillingUtcDay(params.historyFrom);
+  const to = parseBillingUtcDay(params.historyTo);
   const invalidRange = Boolean((scalar(params.historyFrom) && !from) || (scalar(params.historyTo) && !to) || (from && to && from > to));
   const until = to ? new Date(to.getTime() + 86_400_000) : null;
   const period = { ...(from ? { gte: from } : {}), ...(until ? { lt: until } : {}) };

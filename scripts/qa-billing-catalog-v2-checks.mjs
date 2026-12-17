@@ -205,7 +205,7 @@ const paymentTrend = read("components/billing/billing-payment-trend.tsx");
 containsAll(billingUsage, ["isManagerRole(membership.role)", 'canAccessEnterpriseModule(userId, organizationId, ENTERPRISE_AI_MODULE_CODE, "read")', "settings?.enabled === false", "getEnterpriseAiOrganizationUsage(organizationId, periodStart)"], "Abonnement : usage IA autorisé");
 expect(!/await\s+getEnterpriseAiAccess\s*\(/.test(billingUsage), "Abonnement : aucun provisionnement IA depuis la page");
 containsAll(canonicalUsage, ["getEnterpriseAiOrganizationUsage(organizationId, periodStart)", 'archivedAt: null, status: { not: "ARCHIVED" }'], "Abonnement : compteurs IA communs");
-containsAll(capacityMeter, ['role="meter"', "aria-valuetext", "ratio >= 0.8", 'limit === 0 ? t("zeroAllowance")'], "Abonnement : jauges accessibles");
+containsAll(capacityMeter, ['role="meter"', "aria-valuetext", "getBillingCapacityState(used, limit)", 'limit === 0 ? t("zeroAllowance")'], "Abonnement : jauges accessibles");
 containsAll(billingHistory, ['by: ["currency", "status"]', 'organizationId: null, userId', "canManageOrganization", "invalidRange", "take: pageSize"], "Abonnement : historique borné et cloisonné");
 containsAll(paymentTrend, ["p.status = 'PAID'", 'p."paidAt"', "GROUP BY 1, 2", 'm."removedAt" IS NULL', 'm."role" IN'], "Abonnement : paiements confirmés par devise");
 for (const source of [billingUsage, capacityMeter, billingHistory, paymentTrend, billingPage, personalBillingCards, organizationBillingCards, read("components/billing/billing-offer-comparison.tsx")]) {
@@ -213,6 +213,23 @@ for (const source of [billingUsage, capacityMeter, billingHistory, paymentTrend,
     expect(typeof workspaceFr[key] === "string" && typeof workspaceEn[key] === "string", "Abonnement : traduction manquante " + key);
   }
 }
+
+
+// Execute pure production rules rather than only inspecting source tokens.
+const { getBillingRenewalState, getBillingCapacityState, parseBillingUtcDay } = await import("data:text/javascript;base64," + Buffer.from((await import("typescript")).default.transpileModule(read("lib/billing/workspace-state.ts"), { compilerOptions: { module: 99, target: 9 } }).outputText).toString("base64"));
+const now = Date.parse("2026-12-17T12:00:00.000Z");
+expect(getBillingRenewalState("2027-01-16T12:00:00.000Z", "ACTIVE", now).expiring, "Renewal: 30 days threshold");
+expect(!getBillingRenewalState("2027-01-17T12:00:00.000Z", "ACTIVE", now).expiring, "Renewal: 31 days threshold");
+expect(getBillingRenewalState("2026-12-17T12:00:00.000Z", "ACTIVE", now).expired, "Renewal: exact expiry");
+expect(getBillingRenewalState(null, "SUSPENDED", now).expired, "Renewal: suspended");
+expect(getBillingRenewalState("bad", "ACTIVE", now).days === null, "Renewal: invalid expiry");
+expect(getBillingCapacityState(79, 100).tone === "info", "Capacity: 79%");
+expect(getBillingCapacityState(80, 100).tone === "warning", "Capacity: 80%");
+expect(getBillingCapacityState(101, 100).tone === "danger" && getBillingCapacityState(101, 100).percent === 100, "Capacity: exceeded quota");
+expect(getBillingCapacityState(0, 0).ratio === null && getBillingCapacityState(0, null).ratio === null, "Capacity: zero and unknown");
+expect(parseBillingUtcDay("2024-02-29")?.toISOString() === "2024-02-29T00:00:00.000Z", "History: leap day");
+expect(parseBillingUtcDay("2026-02-29") === null && parseBillingUtcDay("2026-12-32") === null && parseBillingUtcDay(["2026-12-17"]) === null, "History: malformed filters");
+containsAll(billingPage, ["personalOpenRenewal", "organizationOpenRenewal", "...personalRenewalWhere, ...openRenewalStatus", "...organizationRenewalWhere, ...openRenewalStatus"], "Renewal: independent open request lookup");
 
 if (failures.length) {
   console.error(`Billing Catalog v2 QA failed:\n- ${failures.join("\n- ")}`);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Prisma } from "@prisma/client";
 import { AppShell } from "@/components/layout/app-shell";
 import { BillingPlans } from "@/components/billing/billing-plans";
 import { OrganizationBillingPlans } from "@/components/billing/organization-billing-plans";
@@ -46,7 +47,11 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   const params = await searchParams ?? {};
   const focusedApprovalId = typeof params.manualApproval === "string" ? params.manualApproval : undefined;
   const canSeeManualApprovals = isDtscInternalSession(session) || Boolean(focusedApprovalId && await prisma.user.findFirst({ where: { id: user.id, status: "ACTIVE", hrcfoEmployee: { is: { status: "ACTIVE" } }, organizationMemberships: { some: { organizationId: DTSC_INTERNAL_ORGANIZATION_ID, status: "ACTIVE", removedAt: null } } }, select: { id: true } }));
-  const [catalog, latestSubscription, organizationEntitlements, personalCommercialContext, organizationBillingRecords, messagesToday, usageToday, knowledgeSourceCount, lastPaidPersonal, lastPaidOrganization, recentRenewals] = await Promise.all([
+  const renewalSelect = { id: true, userId: true, organizationId: true, status: true, createdAt: true, updatedAt: true, resolution: true } as const;
+  const personalRenewalWhere: Prisma.SupportTicketWhereInput = { source: "SAAS_SUBSCRIPTION_RENEWAL", userId: user.id, organizationId: null };
+  const organizationRenewalWhere: Prisma.SupportTicketWhereInput = { source: "SAAS_SUBSCRIPTION_RENEWAL", organizationId: activeOrganizationId, organization: { members: { some: { userId: user.id, status: "ACTIVE", removedAt: null, role: { in: ["OWNER", "ADMIN"] } } } } };
+  const openRenewalStatus = { status: { in: ["OPEN", "IN_PROGRESS"] as ("OPEN" | "IN_PROGRESS")[] } };
+  const [catalog, latestSubscription, organizationEntitlements, personalCommercialContext, organizationBillingRecords, messagesToday, usageToday, knowledgeSourceCount, lastPaidPersonal, lastPaidOrganization, personalLatestRenewal, personalOpenRenewal, organizationLatestRenewal, organizationOpenRenewal] = await Promise.all([
     getPublishedBillingCatalog(),
     prisma.subscription.findFirst({
       where: { userId: user.id },
@@ -72,7 +77,10 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
     prisma.knowledgeDocument.count({ where: { userId: user.id, organizationId: activeOrganizationId } }),
     prisma.subscription.findFirst({ where: { userId: user.id, plan: { priceUsd: { gt: 0 } }, payments: { some: { status: "PAID" } } }, orderBy: { createdAt: "desc" }, include: { plan: true } }),
     activeOrganizationId ? prisma.organizationSubscription.findFirst({ where: { organizationId: activeOrganizationId, plan: { priceUsd: { gt: 0 } }, payments: { some: { status: "PAID" } } }, orderBy: { createdAt: "desc" }, include: { plan: true } }) : null,
-    prisma.supportTicket.findMany({ where: { source: "SAAS_SUBSCRIPTION_RENEWAL", OR: [{ userId: user.id, organizationId: null }, ...(activeOrganizationId ? [{ organizationId: activeOrganizationId, organization: { members: { some: { userId: user.id, status: "ACTIVE", removedAt: null, role: { in: ["OWNER", "ADMIN"] } } } } }] : [])] }, select: { id: true, userId: true, organizationId: true, status: true, createdAt: true, updatedAt: true, resolution: true }, orderBy: { createdAt: "desc" }, take: 20 }),
+    prisma.supportTicket.findFirst({ where: personalRenewalWhere, select: renewalSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
+    prisma.supportTicket.findFirst({ where: { ...personalRenewalWhere, ...openRenewalStatus }, select: renewalSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
+    activeOrganizationId && canManageOrganizationSubscription ? prisma.supportTicket.findFirst({ where: organizationRenewalWhere, select: renewalSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }) : null,
+    activeOrganizationId && canManageOrganizationSubscription ? prisma.supportTicket.findFirst({ where: { ...organizationRenewalWhere, ...openRenewalStatus }, select: renewalSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }) : null,
   ]);
 
   const personalPlans = catalog.offers.filter((offer) => offer.audience === "PERSONAL");
@@ -99,7 +107,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
     const translated = translate(user.locale, key);
     return translated === key ? formatEnumLabel(status) : translated;
   };
-  const toRenewalSummary = (ticket: (typeof recentRenewals)[number] | undefined): RenewalRequestSummary | null => ticket ? ({
+  const toRenewalSummary = (ticket: typeof personalLatestRenewal): RenewalRequestSummary | null => ticket ? ({
     id: ticket.id,
     status: ticket.status,
     createdAt: ticket.createdAt.toISOString(),
@@ -107,10 +115,6 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
     resolution: ticket.userId === user.id ? ticket.resolution : null,
     canViewInSupport: ticket.userId === user.id,
   }) : null;
-  const personalRenewals = recentRenewals.filter((ticket) => !ticket.organizationId);
-  const organizationRenewals = recentRenewals.filter((ticket) => ticket.organizationId === activeOrganizationId && Boolean(activeOrganizationId));
-  const personalOpenRenewal = personalRenewals.find((ticket) => ticket.status === "OPEN" || ticket.status === "IN_PROGRESS");
-  const organizationOpenRenewal = organizationRenewals.find((ticket) => ticket.status === "OPEN" || ticket.status === "IN_PROGRESS");
   const contextualOfferLabel = hasClientOrganizationContext
     ? organizationEntitlements?.offerName || t("noOrganizationOffer")
     : personalCommercialContext.offer?.name || t("personalAccess");
@@ -129,7 +133,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   const contextualDailyTokenLimit = hasClientOrganizationContext
     ? organizationEntitlements?.dailyTokenLimit || 0
     : personalCommercialContext.dailyTokenLimit;
-  const effectiveExpiry = hasClientOrganizationContext ? (organizationEntitlements?.subscriptionStatus === "TRIAL" ? organizationEntitlements.trialEndsAt || orgExpiresAt : orgExpiresAt) : personalCommercialContext.expiresAt?.toISOString() ?? null;
+  const effectiveExpiry = hasClientOrganizationContext ? (organizationEntitlements?.subscriptionStatus === "TRIAL" ? organizationEntitlements.trialEndsAt || organizationEntitlements.expiresAt : organizationEntitlements?.expiresAt ?? null) : personalCommercialContext.expiresAt?.toISOString() ?? null;
   const daysRemaining = effectiveExpiry ? Math.max(0, Math.ceil((new Date(effectiveExpiry).getTime() - nowMs) / 86_400_000)) : null;
   const contextualMaxKnowledgeSources = hasClientOrganizationContext
     ? organizationEntitlements?.maxDocuments || 0
@@ -219,7 +223,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
                   paymentAvailable={paymentAvailable}
                   nowMs={nowMs}
                   openRequest={toRenewalSummary(organizationOpenRenewal)}
-                  latestRequest={toRenewalSummary(organizationRenewals[0])}
+                  latestRequest={toRenewalSummary(organizationLatestRenewal)}
                   onlineOffersId="offres-renouvellement-entreprise"
                 />
                 <div id="offres-renouvellement-entreprise" className="min-w-0 space-y-3 scroll-mt-24">
@@ -266,7 +270,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
           </ModuleSection>
 
           <ModuleSection id="billing-personal" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("personalSubscription")}>
-              {lastPaidPersonal ? <SubscriptionRenewalActions scope="PERSONAL" paidPlan={lastPaidPersonal.plan.name} expiresAt={personalExpiresAt} status={lastPaidPersonal.status} canManage paymentAvailable={paymentAvailable} nowMs={nowMs} openRequest={toRenewalSummary(personalOpenRenewal)} latestRequest={toRenewalSummary(personalRenewals[0])} onlineOffersId="offres-renouvellement-personnel" /> : null}
+              {lastPaidPersonal ? <SubscriptionRenewalActions scope="PERSONAL" paidPlan={lastPaidPersonal.plan.name} expiresAt={personalExpiresAt} status={lastPaidPersonal.status} canManage paymentAvailable={paymentAvailable} nowMs={nowMs} openRequest={toRenewalSummary(personalOpenRenewal)} latestRequest={toRenewalSummary(personalLatestRenewal)} onlineOffersId="offres-renouvellement-personnel" /> : null}
               {latestSubscription ? (
                 <BusinessList ariaLabel={t("personalSubscription")}>
                   <BusinessListItem title={t("planLabel")} description={latestSubscription.plan.name} status={<StatusBadge tone={statusTone(latestSubscription.status)}>{statusLabel(latestSubscription.status)}</StatusBadge>} />
@@ -280,7 +284,8 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
 
             {organizationEntitlements && !organizationEntitlements.isDtscInternal ? (
               <ModuleSection id="billing-organization" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("organizationSubscription")}>
-                <div className="min-w-0 space-y-6">
+                <div className="min-w-0 space-y-4">
+                  <p className="text-xs text-dtsc-muted">{t("commercialLimitsNote")}</p>
                   <BusinessList ariaLabel={t("organizationCapacity")}>
                     {[
                       [t("planLabel"), organizationEntitlements.offerName || t("noOrganizationOffer")],

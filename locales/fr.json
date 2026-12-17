@@ -2217,6 +2217,7 @@
     "manualApprovals": "Validations des paiements manuels",
     "manualApprovalsNote": "Traitez les paiements qui vous ont été attribués, selon vos permissions.",
     "status_TRIAL": "Essai",
-    "paymentAlreadyConfirmed": "Paiement déjà confirmé. Référence :"
+    "paymentAlreadyConfirmed": "Paiement déjà confirmé. Référence :",
+    "commercialLimitsNote": "Plafonds inclus dans l’offre. Les consommations consolidées du stockage ERP, des documents métier et des appels ne sont pas encore mesurées ici."
   }
 }
