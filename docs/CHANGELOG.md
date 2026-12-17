@@ -1,5 +1,7 @@
 ## 2026-12-17 — v1.38.0 candidat — Abonnement 2.0 (#1299)
 
+- Tranche 8 : correction du test mobile historique #1264 pour la navigation inline ; recette multi-tenant et zoom navigateur natif 200% ajoutés à #1299.
+
 - Tranche 7 : correction du typage renouvellement, comparateur mobile, synchronisation filtres et recette navigateur isolée #1299 intégrée à la CI.
 
 - Tranche 6 : suivi fiable des demandes de renouvellement, soumission protégée, états et dates partagés, tests de seuils exécutables, limites ERP non mesurées signalées.

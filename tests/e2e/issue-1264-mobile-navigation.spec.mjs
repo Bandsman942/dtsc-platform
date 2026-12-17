@@ -111,12 +111,26 @@ test.describe("#1264 module launcher and safe return", () => {
     });
   }
 
-  test("renewal return is reachable at the bottom, stays reachable on scroll and closes the section", async ({ browser }, testInfo) => {
+  test("inline renewal deep link and modal return remain reachable", async ({ browser }, testInfo) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState, hasTouch: true });
     try {
       const page = await context.newPage();
       await page.goto(`${baseUrl}/billing#renouvellement-entreprise`, { waitUntil: "domcontentloaded" });
-      const section = page.locator('[data-workspace-section-open="true"]#renouvellement-entreprise');
+      const renewal = page.locator("#renouvellement-entreprise[data-workspace-section-inline]");
+      await expect(renewal).toBeVisible();
+      await expect(renewal).toHaveAttribute("id", "renouvellement-entreprise");
+      await expect(renewal.locator("[data-workspace-section-body]")).toBeVisible();
+      await expect(renewal.locator("[data-workspace-section-back]")).toHaveCount(0);
+      await expect(page.locator('[role="dialog"][data-workspace-section]')).toHaveCount(0);
+      const quickLink = page.locator('a[href="#renouvellement-entreprise"]');
+      await expect(quickLink).toBeVisible();
+      await quickLink.click();
+      await expect(page).toHaveURL(/#renouvellement-entreprise$/);
+      await expect.poll(() => renewal.evaluate(el => { const r = el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; })).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath("renewal-inline.png") });
+      // Preserve the original generic modal return contract on a module still using workspace presentation.
+      await page.goto(`${baseUrl}/support#new-ticket`, { waitUntil: "domcontentloaded" });
+      const section = page.locator('[data-workspace-section-open="true"]#new-ticket');
       await expect(section).toBeVisible();
       const back = section.locator("[data-workspace-section-back]");
       await expect(back).toBeVisible();
@@ -132,12 +146,12 @@ test.describe("#1264 module launcher and safe return", () => {
         })).toBe(true);
       }
       await assertReachable();
-      await page.screenshot({ path: testInfo.outputPath("renewal-return.png") });
+      await page.screenshot({ path: testInfo.outputPath("support-workspace-return.png") });
       await section.evaluate(el => { el.scrollTop = el.scrollHeight; });
       await assertReachable();
       await back.click();
       await expect(section).toHaveCount(0);
-      await expect(page.locator("#renouvellement-entreprise")).toBeVisible();
+      await expect(page.locator("#new-ticket")).toBeVisible();
     } finally { await context.close(); }
   });
 });

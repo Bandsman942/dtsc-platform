@@ -1,4 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -14,7 +17,7 @@ test("Abonnement 2.0: financial scopes, filters, comparison and responsive accep
   const member = await browser.newContext();
   const marker = "QA1299-" + randomUUID();
   const invoiceIds = [], paymentIds = [];
-  let ownerId, otherId, oldLocale, oldMember, createdMember = false;
+  let ownerId, otherId, oldLocale, oldMember, createdMember = false, secondOrgId;
   try {
     const admin = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_ADMIN_EMAIL } });
     const other = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_USER_EMAIL } });
@@ -29,6 +32,13 @@ test("Abonnement 2.0: financial scopes, filters, comparison and responsive accep
       expect(login.status(), await login.text()).toBe(200);
     }
     const issuedAt = new Date();
+    const secondOrg = await db.organization.create({data:{name:marker+" separate tenant",slug:marker.toLowerCase(),organizationType:"CLIENT",status:"ACTIVE",ownerUserId:otherId}});
+    secondOrgId=secondOrg.id;
+    await db.organizationMember.create({data:{organizationId:secondOrgId,userId:otherId,role:"OWNER",status:"ACTIVE",joinedAt:issuedAt}});
+    const foreignInvoice=await db.invoice.create({data:{number:marker+"-foreign",userId:otherId,organizationId:secondOrgId,category:"ORGANIZATION_SUBSCRIPTION",planName:"Synthetic foreign tenant",amount:999,currency:"USD",status:"PAID",issuedAt}});
+    invoiceIds.push(foreignInvoice.id);
+    const foreignPayment=await db.payment.create({data:{userId:otherId,organizationId:secondOrgId,reference:marker+"-foreign-payment",amount:999,currency:"USD",status:"PAID",paidAt:issuedAt}});
+    paymentIds.push(foreignPayment.id);
     for (let i = 0; i < 12; i++) {
       const row = await db.invoice.create({ data: { number: marker + "-org-" + String(i).padStart(2,"0"), userId: ownerId, organizationId: org, category: "ORGANIZATION_SUBSCRIPTION", planName: "Synthetic QA", amount: i === 0 ? 2000 : 10, currency: i === 0 ? "CDF" : "USD", status: "PAID", issuedAt } });
       invoiceIds.push(row.id);
@@ -49,6 +59,8 @@ test("Abonnement 2.0: financial scopes, filters, comparison and responsive accep
     await expect(history).toContainText("13");
     await expect(history.getByRole("link",{name:"Suivant",exact:true})).toBeVisible();
     await expect(history).not.toContainText(personal.number);
+    await expect(history).not.toContainText(foreignInvoice.number);
+    expect((await owner.request.get(base+"/api/invoices/"+foreignInvoice.id+"/pdf")).status()).toBe(404);
     await history.getByRole("link",{name:"Suivant",exact:true}).click();
     await expect(history).toContainText("2 / 2");
     await expect(history).toContainText("13");
@@ -65,6 +77,7 @@ test("Abonnement 2.0: financial scopes, filters, comparison and responsive accep
     await expect(otherPage.locator("#billing-history")).not.toContainText(marker+"-payment-");
     await page.goto(base + "/billing?" + query);
     await expect(page.locator("#billing-history")).toContainText(marker+"-payment-USD");
+    await expect(page.locator("#billing-history")).not.toContainText(foreignPayment.reference);
     await expect(page.locator("#billing-payment-trend")).toContainText("CDF");
     await expect(page.locator("#billing-payment-trend")).toContainText("USD");
     const comparison = page.locator("#billing-comparison");
@@ -76,7 +89,8 @@ test("Abonnement 2.0: financial scopes, filters, comparison and responsive accep
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
     }
     for (const [theme,locale] of [["light","fr"],["dark","en"]]) {
-      await db.user.update({where:{id:ownerId},data:{locale}});
+      const localeChange=await owner.request.patch(base+"/api/account/preferences?section=general",{headers:{origin:base,referer:base+"/settings"},data:{locale}});
+      expect(localeChange.status(),await localeChange.text()).toBe(200);
       await page.evaluate(value=>localStorage.setItem("theme",value),theme);
       await page.setViewportSize({width:390,height:844});
       await page.goto(base+"/billing?"+query);
@@ -86,12 +100,51 @@ test("Abonnement 2.0: financial scopes, filters, comparison and responsive accep
       expect(result.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))).toEqual([]);
       await testInfo.attach("billing-"+theme+"-"+locale,{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
     }
+    await verifyNativeZoom(owner,base,query,testInfo);
   } finally {
     await db.invoice.deleteMany({where:{id:{in:invoiceIds}}});
     await db.payment.deleteMany({where:{id:{in:paymentIds}}});
+    if(secondOrgId) await db.organization.delete({where:{id:secondOrgId}});
     if (ownerId && oldLocale) await db.user.update({where:{id:ownerId},data:{locale:oldLocale}});
     if (otherId && oldMember) await db.organizationMember.update({where:{id:oldMember.id},data:{role:oldMember.role,status:oldMember.status,removedAt:oldMember.removedAt}});
     else if (otherId && createdMember) await db.organizationMember.deleteMany({where:{organizationId:org,userId:otherId}});
     await owner.close(); await member.close(); await db.$disconnect();
   }
 });
+
+async function verifyNativeZoom(owner,base,query,testInfo) {
+  const work=await mkdtemp(join(tmpdir(),"dtsc-billing-zoom-"));
+  let context;
+  try {
+    const extension=join(work,"extension");
+    await mkdir(extension);
+    await writeFile(join(extension,"manifest.json"),JSON.stringify({manifest_version:3,name:"Disposable billing zoom test",version:"1.0.0",permissions:["tabs"],background:{service_worker:"worker.js"}}));
+    await writeFile(join(extension,"worker.js"),"chrome.runtime.onInstalled.addListener(() => {});");
+    context=await chromium.launchPersistentContext(join(work,"browser"),{channel:"chromium",headless:true,viewport:null,args:["--window-size=1440,1000","--disable-extensions-except="+extension,"--load-extension="+extension]});
+    await context.addCookies(await owner.cookies(base));
+    const page=context.pages()[0]||await context.newPage();
+    await page.goto(base+"/billing?"+query);
+    const comparison=page.locator("#billing-comparison");
+    await expect(comparison).toBeVisible();
+    const worker=context.serviceWorkers()[0]||await context.waitForEvent("serviceworker",{timeout:15000});
+    const width=await page.evaluate(()=>innerWidth);
+    const actual=await worker.evaluate(async url=>{
+      const tabs=await chrome.tabs.query({url:url+"*"});
+      const tab=tabs.find(item=>item.active)||tabs[0];
+      if(tab?.id===undefined)throw Error("Missing billing tab");
+      await chrome.tabs.setZoomSettings(tab.id,{mode:"automatic",scope:"per-tab"});
+      await chrome.tabs.setZoom(tab.id,2);
+      return chrome.tabs.getZoom(tab.id);
+    },base+"/billing");
+    expect(actual).toBe(2);
+    await expect.poll(()=>page.evaluate(()=>innerWidth)).toBeLessThanOrEqual(Math.ceil(width*0.55));
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    await expect(comparison.getByRole("button",{name:"Personal account",exact:true})).toBeVisible();
+    await comparison.getByRole("button",{name:"Personal account",exact:true}).click();
+    await expect(comparison.getByRole("button",{name:"Personal account",exact:true})).toHaveAttribute("aria-pressed","true");
+    await expect(page.locator("#billing-history")).toBeVisible();
+    await testInfo.attach("billing-native-zoom-200",{body:await page.screenshot(),contentType:"image/png"});
+  } finally {
+    try{await context?.close();}finally{await rm(work,{recursive:true,force:true});}
+  }
+}

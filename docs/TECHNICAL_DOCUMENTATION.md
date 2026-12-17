@@ -1265,3 +1265,5 @@ Tranche 5 : `getEnterpriseAiOrganizationUsage` partagé avec l'endpoint IA ; aff
 Tranche 6 : recherches de renouvellement ouvertes et dernières par périmètre, logique pure de seuil/date dans `lib/billing/workspace-state.ts`, tests de régression exécutables sans DB. Plafonds ERP sans métrique consolidée indiqués explicitement.
 
 Tranche 7 : recette authentifiée dédiée `tests/e2e/issue-1299-billing.spec.mjs` exécutée via Quality gates sur environnement synthétique isolé ; résultat du nouveau commit à vérifier. Aucun PSP réel.
+
+Tranche 8 : contrat mobile #1264 préserve le retour des sections modales sur Support et contrôle l'ancre inline Abonnement. Recette #1299 étendue à l'isolation inter-organisations et zoom natif 200%. Résultats du nouveau SHA à vérifier.
