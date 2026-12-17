@@ -123,6 +123,7 @@ export function EnterpriseIdentityUserPanel({
     router.push(viewHref(next));
   }
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
+  const [detailNav, setDetailNav] = useState<{ scope: string; section: "SUMMARY" | "BENEFITS" | "HISTORY"; benefitsVisited: boolean } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const mutationLock = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -286,6 +287,17 @@ export function EnterpriseIdentityUserPanel({
   const detailPurpose = selectedInvitation?.purpose || selectedLink?.purpose || "—";
   const detailExpiresAt = selectedInvitation?.expiresAt || selectedLink?.expiresAt || null;
 
+  const detailScope = detailTarget ? `${detailTarget.kind}:${detailTarget.id}:${selectedLink?.revision ?? "private"}` : "";
+  const hasBenefits = selectedLink?.status === "ACTIVE" && Boolean(selectedLink.organizationId);
+  type DetailSection = "SUMMARY" | "BENEFITS" | "HISTORY";
+  const detailTabs: Array<{id: DetailSection; label: string}> = [
+    {id: "SUMMARY", label: tr("Résumé", "Overview")},
+    ...(hasBenefits ? [{id: "BENEFITS" as const, label: tr("Avantages", "Benefits")}] : []),
+    ...(selectedLink ? [{id: "HISTORY" as const, label: tr("Historique", "History")}] : []),
+  ];
+  const detailSection = detailNav && detailNav.scope === detailScope && detailTabs.some(tab => tab.id === detailNav.section) ? detailNav.section : "SUMMARY";
+  const benefitsVisited = detailNav?.scope === detailScope && detailNav.benefitsVisited;
+
   const detailActions: BusinessContextAction[] = [];
   if (selectedInvitation && token && !selectedInvitation.expired && selectedInvitation.status === "INVITATION_PENDING") {
     detailActions.push(
@@ -308,7 +320,7 @@ export function EnterpriseIdentityUserPanel({
 
   return (
     <ModuleWorkspace density="compact" className="relationship-account-workspace">
-      <ModuleHeader compact
+      <ModuleHeader compact className="max-[420px]:[&>div:first-child]:flex-wrap max-[420px]:[&>div:first-child>div:first-child]:basis-full"
         eyebrow={english ? "Global account" : "Compte global"}
         title={english ? "Company relationships" : "Relations avec les entreprises"}
         description={english
@@ -336,7 +348,7 @@ export function EnterpriseIdentityUserPanel({
         search={<form action="/enterprise-links" role="search" data-navigation-filter-form className="flex min-w-0 flex-wrap items-end gap-2">
           <input type="hidden" name="view" value={view.toLowerCase()} />
           <label className="min-w-0 flex-1 text-sm font-medium">{english ? "Search your relationships" : "Rechercher dans vos relations"}<input type="search" key={pagination.query} name="q" defaultValue={pagination.query} maxLength={120} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-surface px-3" /></label>
-          <button type="submit" className="min-h-11 rounded-lg border border-dtsc-border px-3 text-sm font-semibold" aria-label={tr("Rechercher", "Search")} title={tr("Rechercher", "Search")}><Search className="h-4 w-4" aria-hidden="true" /></button>
+          <button type="submit" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-dtsc-border px-3 text-sm font-semibold" aria-label={tr("Rechercher", "Search")} title={tr("Rechercher", "Search")}><Search className="h-4 w-4" aria-hidden="true" /></button>
           {pagination.query && <Link href={viewHref(view, 1, "")} className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue">{english ? "Clear" : "Effacer"}</Link>}
         </form>}
         controls={<ProfessionalTabs value={view} onChange={(value) => changeView(value as RelationshipView)} items={tabs} label={english ? "Relationship views" : "Vues des relations avec les entreprises"} />}
@@ -426,14 +438,16 @@ export function EnterpriseIdentityUserPanel({
 
       <FullscreenEntityDetail
         open={detailAvailable}
-        onClose={() => setDetailTarget(null)}
+        onClose={() => { setDetailTarget(null); setDetailNav(null); }}
         title={detailOrganization}
         description={`${detailBusinessRoleLabel && detailRelationType === "OTHER" ? `${detailBusinessRoleLabel} (${appLocale === "en" ? "business role" : "rôle métier"}) · ${appLocale === "en" ? "Other relationship (consent)" : "Autre relation (consentement)"}` : getEnterpriseIdentityRelationLabel(detailRelationType as EnterpriseIdentityRelationType, appLocale)} · ${detailPerson}`}
         actions={detailActions}
         actionLabel={tr("Actions de la relation", "Relationship actions")}
       >
         {detailAvailable ? (
-          <div className="grid min-w-0 gap-5">
+          <div className="grid min-w-0 gap-3" data-relationship-detail>
+            {detailTabs.length > 1 ? <div data-relationship-detail-nav><ProfessionalTabs<DetailSection> label={tr("Sections de la relation", "Relationship sections")} items={detailTabs} value={detailSection} onChange={section => setDetailNav({scope: detailScope, section, benefitsVisited: Boolean(benefitsVisited || section === "BENEFITS")})}/></div> : null}
+            {detailSection === "SUMMARY" ? <div data-relationship-summary className="grid min-w-0 gap-3">
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-dtsc-border pb-3">
               <div className="min-w-0">
                 <p className="text-xs font-black uppercase tracking-[0.08em] text-dtsc-muted">{tr("Fiche reliée", "Linked record")}</p>
@@ -452,8 +466,6 @@ export function EnterpriseIdentityUserPanel({
               <DetailFact label={tr("Activée le", "Activated")} value={selectedLink ? readableDate(selectedLink.activatedAt, appLocale) : "—"} />
               <DetailFact label={tr("Dernière révision", "Latest revision")} value={selectedLink ? String(selectedLink.revision) : tr("Invitation privée", "Private invitation")} />
             </div>
-            {selectedLink ? <IdentityLinkHistory key={selectedLink.id} linkId={selectedLink.id} revision={selectedLink.revision} /> : null}
-            {selectedLink?.status === "ACTIVE" && selectedLink.organizationId ? <RelationshipBenefitsUserPanel key={`${selectedLink.organizationId}:${selectedLink.id}:${selectedLink.revision}`} organizationId={selectedLink.organizationId} identityLinkId={selectedLink.id} /> : null}
             {detailExpired ? <p data-relationship-expired role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm leading-6 text-dtsc-ink">{tr("Cette invitation a expiré. Demandez à l’entreprise d’en émettre une nouvelle ; aucune autorisation ne peut être accordée depuis cette fiche.", "This invitation has expired. Ask the company for a new invitation; no permission can be granted from this record.")}</p> : null}
             {!detailExpired && detailStatus === "INVITATION_PENDING" && (selectedInvitation || selectedLink?.origin === "ENTERPRISE") ? (
               <section data-relationship-consent className="grid gap-2 border-y border-dtsc-border py-3">
@@ -464,6 +476,9 @@ export function EnterpriseIdentityUserPanel({
             ) : null}
             {selectedLink?.status === "ACTIVE" ? <p data-relationship-revocation className="border-t border-dtsc-border pt-3 text-sm leading-6 text-dtsc-muted">{buildEnterpriseIdentityRevocationStatement(appLocale)}</p> : null}
             {detailStatus === "INVITATION_PENDING" ? <p className="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm leading-6 text-dtsc-muted">{tr("Votre consentement est requis. Utilisez le menu", "Your consent is required. Use the menu")} <strong className="text-dtsc-ink">…</strong> {tr("en haut de cette fiche pour accepter ou refuser. Le serveur vérifie votre compte, l’adresse invitée, l’expiration et la version de la relation avant toute décision.", "at the top of this record to accept or decline. The server verifies your account, invited address, expiry and relationship revision before any decision.")}</p> : null}
+            </div> : null}
+            {selectedLink && detailSection === "HISTORY" ? <IdentityLinkHistory key={detailScope} linkId={selectedLink.id} revision={selectedLink.revision} expandedByDefault standalone /> : null}
+            {selectedLink?.status === "ACTIVE" && selectedLink.organizationId && (benefitsVisited || detailSection === "BENEFITS") ? <div className={detailSection === "BENEFITS" ? "min-w-0" : "hidden"}><RelationshipBenefitsUserPanel key={`${selectedLink.organizationId}:${selectedLink.id}:${selectedLink.revision}`} organizationId={selectedLink.organizationId} identityLinkId={selectedLink.id} /></div> : null}
           </div>
         ) : null}
       </FullscreenEntityDetail>

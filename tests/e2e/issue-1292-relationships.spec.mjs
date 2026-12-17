@@ -34,13 +34,14 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:owner.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:"",next:"/enterprise-links"}});
     expect(login.status()).toBe(200);
     const stamp=new Date();
-    for(let index=0;index<44;index++){
+    for(let index=0;index<45;index++){
       const key=String(index).padStart(2,"0");
       const personId=marker+"-person-"+key;
       const linkId=marker+"-link-"+key;
       people.push({id:personId,organizationId:org,displayName:"QA identity "+key,createdByUserId:owner.id});
       links.push({id:linkId,organizationId:org,personIdentityId:personId,userId:index===41?other.id:owner.id,origin:"USER",requestedRelationType:"CUSTOMER",status:"REFUSED",initiatedByUserId:owner.id,purpose:index===42?marker+"AB":marker+"%_",consentTextVersion:"2026-08-01.v1",createdAt:stamp});
     }
+    Object.assign(links[44], { status:"ACTIVE", purpose:marker+"-active-only", activatedAt:stamp });
     const invitation=links[43];
     emailDigestHolder.value=hash(owner.email.trim().toLowerCase());
     Object.assign(invitation,{origin:"ENTERPRISE",status:"INVITATION_PENDING",initiatedByUserId:other.id,invitationEmailDigest:emailDigestHolder.value,invitationTokenDigest:hash(token),expiresAt:new Date(Date.now()+3600000)});
@@ -82,12 +83,12 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await expect(detail).toBeVisible();
     await expect(detail).toContainText("QA identity 40");
     await expect(detail).toContainText(/Refusée|Refused/i);
-    const history = detail.locator("[data-identity-link-history]");
-    const historyToggle=history.getByRole("button",{name:/Historique des décisions|Decision history/});
+    const historyToggle=detail.locator("[data-relationship-detail-nav]").getByRole("button",{name:"Historique",exact:true});
     await historyToggle.focus();
     await expect(historyToggle).toBeFocused();
     await historyToggle.press("Enter");
-    await expect(historyToggle).toHaveAttribute("aria-expanded","true");
+    await expect(historyToggle).toHaveAttribute("aria-pressed","true");
+    const history = detail.locator("[data-identity-link-history]");
     await expect(history.locator("[data-identity-history-total]")).toHaveText(/21 (événements|events) · Page 1\/2/);
     await expect(history.locator("li")).toHaveCount(20);
     await history.getByRole("button",{name:/Suivant|Next/}).click();
@@ -138,6 +139,24 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     expect(expired.status).toBe("EXPIRED");
     expect(expired.invitationTokenDigest).toBeNull();
     expect(await db.enterpriseIdentityLinkEvent.count({where:{identityLinkId:invitation.id,eventType:"INVITATION_EXPIRED"}})).toBe(1);
+    // An active relationship must not request benefits before its dedicated section is opened.
+    let benefitReads=0;
+    const countBenefits=request=>{if(request.method()==="GET"&&new URL(request.url()).pathname.endsWith("/benefits"))benefitReads++;};
+    page.on("request",countBenefits);
+    await page.goto(base+"/enterprise-links?view=active&link="+encodeURIComponent(links[44].id));
+    await expect(detail.locator("[data-relationship-summary]")).toBeVisible();
+    await expect(detail.locator("[data-relationship-benefits]")).toHaveCount(0);
+    expect(benefitReads).toBe(0);
+    const benefitResponse=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith("/benefits")&&response.request().method()==="GET");
+    await detail.locator("[data-relationship-detail-nav]").getByRole("button",{name:"Avantages",exact:true}).click();
+    expect((await benefitResponse).ok()).toBe(true);
+    await expect(detail.locator("[data-relationship-benefits]")).toBeVisible();
+    await expect(detail.locator("[data-relationship-detail-nav]").getByRole("button",{name:"Avantages",exact:true})).toHaveAttribute("aria-pressed","true");
+    await detail.locator("[data-relationship-detail-nav]").getByRole("button",{name:"Résumé",exact:true}).click();
+    await expect(detail.locator("[data-relationship-summary]")).toBeVisible();
+    await expect(detail.locator("[data-relationship-benefits]")).toBeHidden();
+    expect(benefitReads).toBe(1);
+    page.off("request",countBenefits);
     // Scope the accessibility gate to the new decision-history surface, without
     // suppressing any WCAG rules. Verify actual hydrated themes and English labels.
     const auditHistory=async (scheme, width, english)=>{
@@ -145,8 +164,8 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
       await page.evaluate(value=>localStorage.setItem("theme",value),scheme);
       await page.goto(listing+"&link="+encodeURIComponent(links[40].id));
       await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+scheme+"\\b"));
+      await detail.locator("[data-relationship-detail-nav]").getByRole("button",{name:english?"History":"Historique",exact:true}).click();
       const section=detail.locator("[data-identity-link-history]");
-      await section.getByRole("button",{name:english?"Decision history":"Historique des décisions",exact:true}).click();
       await expect(section.locator("[data-identity-history-total]")).toHaveText(english?/21 events · Page 1\/2/:/21 événements · Page 1\/2/);
       const result=await new AxeBuilder({page}).include("[data-identity-link-history]").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]).analyze();
       expect(result.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),scheme+" decision history").toEqual([]);
