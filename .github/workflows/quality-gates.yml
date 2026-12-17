@@ -902,7 +902,7 @@ jobs:
           sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443 >/dev/null
           echo "DTSC_PUSH_TEST_DIR=$dir" >> "$GITHUB_ENV"
           echo "NODE_EXTRA_CA_CERTS=$dir/cert.pem" >> "$GITHUB_ENV"
-          node --input-type=module -e 'import {createECDH} from "node:crypto"; import {appendFileSync} from "node:fs"; const key=createECDH("prime256v1");key.generateKeys();const priv=key.getPrivateKey().toString("base64url");console.log("::add-mask::"+priv);appendFileSync(process.env.GITHUB_ENV,"NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY="+key.getPublicKey().toString("base64url")+"\\nWEB_PUSH_VAPID_PRIVATE_KEY="+priv+"\\nWEB_PUSH_SUBJECT=mailto:qa1294@example.test\\n")'
+          node --input-type=module -e 'import {createECDH} from "node:crypto"; import {appendFileSync} from "node:fs"; const key=createECDH("prime256v1");key.generateKeys();const raw=key.getPrivateKey();const priv=Buffer.concat([Buffer.alloc(32-raw.length),raw]).toString("base64url");console.log("::add-mask::"+priv);appendFileSync(process.env.GITHUB_ENV,"NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY="+key.getPublicKey().toString("base64url")+"\nWEB_PUSH_VAPID_PRIVATE_KEY="+priv+"\nWEB_PUSH_SUBJECT=mailto:qa1294@example.test\n")'
       - name: Build
         # This job needs a successful Quality job on the same checkout. Reuse
         # its mandatory Type check / Lint proof; avoid the known duplicate

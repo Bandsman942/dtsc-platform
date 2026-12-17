@@ -49,10 +49,10 @@ const server=createServer({key:await readFile(dir+"/key.pem"),cert:await readFil
     assert.equal(wire[20],65);
     const ephemeral=wire.subarray(21,86), encrypted=wire.subarray(86);
     const shared=target.ecdh.computeSecret(ephemeral);
-    const info=Buffer.concat([Buffer.from("WebPush: info\\0"),target.ecdh.getPublicKey(),ephemeral]);
+    const info=Buffer.concat([Buffer.from("WebPush: info\0"),target.ecdh.getPublicKey(),ephemeral]);
     const ikm=kdf(shared,target.auth,info,32);
-    const cek=kdf(ikm,wire.subarray(0,16),Buffer.from("Content-Encoding: aes128gcm\\0"),16);
-    const nonce=kdf(ikm,wire.subarray(0,16),Buffer.from("Content-Encoding: nonce\\0"),12);
+    const cek=kdf(ikm,wire.subarray(0,16),Buffer.from("Content-Encoding: aes128gcm\0"),16);
+    const nonce=kdf(ikm,wire.subarray(0,16),Buffer.from("Content-Encoding: nonce\0"),12);
     const decipher=createDecipheriv("aes-128-gcm",cek,nonce);
     decipher.setAuthTag(encrypted.subarray(-16));
     const plain=Buffer.concat([decipher.update(encrypted.subarray(0,-16)),decipher.final()]);
