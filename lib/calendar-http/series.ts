@@ -28,7 +28,7 @@ const hash=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).d
 const headers={"Cache-Control":"private, no-store"};
 const failure=(error:string,status:number)=>NextResponse.json({error},{status,headers});
 
-export async function POST(req:Request){
+export async function createCalendarSeries(req:Request){
   const startedAt=Date.now();
   if(!isSameOriginRequest(req))return failure("FORBIDDEN",403);
   const session=await getSession();

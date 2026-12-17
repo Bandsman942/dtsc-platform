@@ -13,7 +13,7 @@ export function CalendarReminderControl({event,available,locale,onSaved}:{event:
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(pending.current)return;pending.current=true;setSaving(true);
     try{
-      const response=await fetch("/api/calendar/events/"+encodeURIComponent(event.id)+"/reminder",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({minutes})});
+      const response=await fetch("/api/calendar/events/"+encodeURIComponent(event.id)+"?calendarOperation=reminder",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({minutes})});
       const body=await response.json().catch(()=>null) as {event?:ProfessionalCalendarEvent;error?:string}|null;
       if(response.ok&&body?.event){onSaved(body.event);return;}
       setMessage(body?.error==="REMINDER_TOO_LATE"?text.periodReminderTooLate:body?.error==="REMINDER_DISABLED"?text.periodReminderUnavailable:text.saveFailed);

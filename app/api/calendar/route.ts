@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createCalendarSeries } from "@/lib/calendar-http/series";
 import type { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
@@ -165,6 +166,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  if (new URL(req.url).searchParams.get("calendarOperation") === "series") return createCalendarSeries(req);
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) {
     await writeApiLog({ request: req, statusCode: 403, startedAt, metadata: { action: "calendar_event_origin_denied" } });

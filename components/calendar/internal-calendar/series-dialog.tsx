@@ -31,7 +31,7 @@ export function CalendarSeriesDialog({locale,timezone,reminderAvailable,onClose,
     if(key.current?.payload!==serialized){key.current={payload:serialized,id:crypto.randomUUID()};}
     pending.current=true;setSaving(true);setMessage("");
     try{
-      const response=await fetch("/api/calendar/series",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,requestId:key.current.id,allowConflicts:override&&allow})});
+      const response=await fetch("/api/calendar?calendarOperation=series",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,requestId:key.current.id,allowConflicts:override&&allow})});
       const body=await response.json().catch(()=>null) as {event?:ProfessionalCalendarEvent;count?:number;error?:string;occurrence?:number;canOverride?:boolean}|null;
       if(response.ok&&body?.event&&typeof body.count==="number"){onSaved(body.event,body.count);return;}
       if(body?.error==="SERIES_CONFLICT"){setOverride(Boolean(body.canOverride));setAllow(false);setMessage(text.periodSeriesConflict+" "+(body.occurrence||""));return;}

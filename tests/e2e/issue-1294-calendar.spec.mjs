@@ -49,15 +49,15 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
     for(const ctx of [owner,member])expect((await ctx.request.get(base+"/api/calendar?projection=team-schedule&collaboratorId="+adminMembership.id+"&start="+from.toISOString().slice(0,10)+"&end="+to.toISOString().slice(0,10))).status()).toBe(403);
     const seriesStart=new Date(tomorrow.getTime()+10*86400000);
     const payload={requestId:randomUUID(),title:marker+" series",startDateTime:seriesStart.toISOString(),endDateTime:new Date(seriesStart.getTime()+3600000).toISOString(),recurrence:{frequency:"WEEKLY",interval:1,count:2},allowConflicts:true};
-    const created=await owner.request.post(base+"/api/calendar/series",{headers,data:payload});expect(created.status(),await created.text()).toBe(201);
+    const created=await owner.request.post(base+"/api/calendar?calendarOperation=series",{headers,data:payload});expect(created.status(),await created.text()).toBe(201);
     const first=(await created.json()).event;
-    const replay=await owner.request.post(base+"/api/calendar/series",{headers,data:payload});expect(replay.status(),await replay.text()).toBe(200);expect((await replay.json()).event.id).toBe(first.id);
+    const replay=await owner.request.post(base+"/api/calendar?calendarOperation=series",{headers,data:payload});expect(replay.status(),await replay.text()).toBe(200);expect((await replay.json()).event.id).toBe(first.id);
     expect(await db.internalCalendarEvent.count({where:{organizationId:org,recurrenceSeriesId:first.recurrenceSeriesId}})).toBe(2);
-    expect((await member.request.patch(base+"/api/calendar/events/"+first.id+"/reminder",{headers,data:{minutes:0}})).status()).toBe(404);
+    expect((await member.request.patch(base+"/api/calendar/events/"+first.id+"?calendarOperation=reminder",{headers,data:{minutes:0}})).status()).toBe(404);
     // Exercise real scheduling and queue reconciliation, not a mocked API.
     const reminderType="CALENDAR_OWNER_START_1294";
     const reminderScope=entityId=>({organizationId:org,entityType:"InternalCalendarEvent",entityId,reminderType});
-    const reminder=entityId=>base+"/api/calendar/events/"+entityId+"/reminder";
+    const reminder=entityId=>base+"/api/calendar/events/"+entityId+"?calendarOperation=reminder";
     const setting=await owner.request.patch(reminder(first.id),{headers,data:{minutes:30}});
     expect(setting.status(),await setting.text()).toBe(200);
     let scheduled=await db.enterpriseWorkReminder.findMany({where:{...reminderScope(first.id),status:"SCHEDULED"}});

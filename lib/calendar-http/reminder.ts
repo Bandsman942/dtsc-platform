@@ -11,7 +11,7 @@ import { isSameOriginRequest } from "@/lib/request-security";
 const headers={"Cache-Control":"private, no-store"};
 const failure=(error:string,status:number)=>NextResponse.json({error},{status,headers});
 const schema=z.strictObject({minutes:z.number().int().refine(value=>CALENDAR_REMINDER_MINUTES.some(minutes=>minutes===value))});
-export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
+export async function updateCalendarReminder(req:Request,{params}:{params:Promise<{id:string}>}){
   const startedAt=Date.now();
   if(!isSameOriginRequest(req))return failure("FORBIDDEN",403);
   const session=await getSession();

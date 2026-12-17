@@ -96,7 +96,7 @@ for(const token of ['projection") === "own-schedule"','url.searchParams.has("col
 assert.ok(ui.includes("scheduleEnabled")&&ui.includes("body.timezone!==zone"));
 assert.ok(grid.includes("scheduleSummary(day)")&&grid.includes("pointer-events-none"));
 console.log("Calendar own effective schedule projection contract QA passed (static).");
-const seriesApi=fs.readFileSync("app/api/calendar/series/route.ts","utf8");
+const seriesApi=fs.readFileSync("lib/calendar-http/series.ts","utf8");
 for(const token of ["z.strictObject","expandMeetingRecurrence","detectCalendarConflicts","prisma.$transaction","recurrenceRequestHash","existing.length","visibility:\"Privé\"","creatorParticipantCreate(ownerCollaboratorId)","Prisma.TransactionIsolationLevel.Serializable"])assert.ok(seriesApi.includes(token),token);
 assert.ok(!seriesApi.includes("createCalendarLinkedSource")&&!seriesApi.includes("notifyCalendarParticipants"));
 const seriesMigration=fs.readFileSync("prisma/migrations/20261217010000_calendar_personal_series/migration.sql","utf8");
@@ -126,3 +126,11 @@ assert.deepEqual(calendarProjectionCivilRange({startsAt:"2026-12-17T00:00:00Z",e
 assert.ok(unified.includes('moduleCode:"PROJECTS_SERVICES"')&&unified.includes('sourceType:"EnterpriseProject"')&&unified.includes('workCoordinationDeepLink("PROJECT",project.id)'));
 assert.ok(!unified.includes("plusMinutes("));
 console.log("Calendar project civil deadline and no synthetic duration QA passed (pure/static).");
+// Both new mutations delegate through already-budgeted HTTP entries.
+assert.ok(api.includes('searchParams.get("calendarOperation") === "series") return createCalendarSeries(req)'));
+assert.ok(eventMutation.includes('searchParams.get("calendarOperation") === "reminder") return updateCalendarReminder(req, { params })'));
+assert.ok(!fs.existsSync("app/api/calendar/series/route.ts"));
+assert.ok(!fs.existsSync("app/api/calendar/events/[id]/reminder/route.ts"));
+const reminderHandler=fs.readFileSync("lib/calendar-http/reminder.ts","utf8");
+for(const token of ["isSameOriginRequest","getSession","canUseInternalCalendarFeature","lockCalendarReminderEvent","syncCalendarReminders","ownerCollaboratorId","createdBy:session.userId"])assert.ok(reminderHandler.includes(token),token);
+console.log("Calendar consolidated mutation routing budget QA passed (static).");

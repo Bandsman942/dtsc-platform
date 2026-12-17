@@ -79,3 +79,7 @@ Jour/semaine/mois/agenda : lecture ERP distincte et bornée, filtre par source, 
 
 ## Tranche 15 — remédiation CI
 - SHA 81adde47 : Quality échoue sur git diff --check (ligne blanche EOF dans calendar.ts), les suites régression échouent sur l'assertion historique calendarCivilKey dans erp-entry, déplacée vers calendarProjectionCivilRange. Correction EOF et assertion de délégation au helper, conservation des tests comportementaux de date civile (dont New York). Migration et gouvernance SUCCESS sur 81adde47 ; navigateur authentifié SKIPPED après échec Quality. Nouveau SHA à certifier, pas de neutralisation de test.
+
+## Tranche 16 — budget de routes et consolidation HTTP
+- CI 0065466e : Diff checks, TypeScript, Regression QA, Lint, Build et migrations SUCCESS. ROUTES-01 échoue : 877 sources pour plafond effectif 875, 38 récupérées au lieu de 40 ; navigateur authentifié ignoré. Capacité effective Vercel non mesurée.
+- Les deux nouvelles mutations non déployées sont consolidées : POST /api/calendar?calendarOperation=series et PATCH /api/calendar/events/{id}?calendarOperation=reminder. Corps des handlers déplacés sans modification fonctionnelle dans lib/calendar-http, seul le nom exporté change. Dispatch explicite avant la logique historique ; autorisations, rate limits, transactions et retours d'origine conservés. Clients et tests mis à jour. Deux entrées App Router retirées ; 875 sources attendues, à confirmer en CI. Aucun changement du seuil ni des contrats historiques. Aucun besoin de compatibilité pour ces deux routes candidates jamais déployées.

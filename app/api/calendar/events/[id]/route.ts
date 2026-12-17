@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { updateCalendarReminder } from "@/lib/calendar-http/reminder";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import {
@@ -60,6 +61,7 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 export async function PATCH(req: Request, { params }: Params) {
+  if (new URL(req.url).searchParams.get("calendarOperation") === "reminder") return updateCalendarReminder(req, { params });
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();
