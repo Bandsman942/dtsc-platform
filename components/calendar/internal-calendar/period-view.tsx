@@ -20,7 +20,7 @@ type PeriodResult = { key: string; events: ProfessionalCalendarEvent[]; hasMore:
 const modes = ["day", "week", "month", "year", "agenda"] as const;
 
 export function CalendarPeriodView({ scope, revision, query, selectedId, locale, timezone, initialDate, collaborators, ownScheduleSupported, onSelect, onCreate }: {
-  scope: "mine" | "team"; revision: number; query: string; selectedId: string;
+  scope: "mine" | "shared" | "team"; revision: number; query: string; selectedId: string;
   locale?: string | null; timezone?: string | null; initialDate?: string;
   collaborators: ProfessionalCalendarCollaborator[];
   ownScheduleSupported?: boolean;
@@ -79,7 +79,7 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
   },[scheduleEnabled,scheduleKey,period.start,period.end,zone]);
   const scheduleActive=scheduleEnabled&&schedule?.key===scheduleKey?schedule:null;
 
-  const erpEnabled = mode !== "year" && source !== "INTERNAL";
+  const erpEnabled = scope !== "shared" && mode !== "year" && source !== "INTERNAL";
   const erpKey = requestKey + ":erp";
   useEffect(() => {
     if (!erpEnabled) return;
@@ -110,10 +110,10 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
   const erpByDay = useMemo(() => new Map(calendarDays(period).map(day => [day, erpFiltered.filter(item => item.range && item.range.start <= day && item.range.last >= day).map(item => item.event)])), [period, erpFiltered]);
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase(language);
-    return (source === "ALL" || source === "INTERNAL" || mode === "year" ? active?.events || [] : []).filter(event => !event.sourceEntityType || !event.sourceEntityId || !canonicalKeys.has(event.sourceEntityType + ":" + event.sourceEntityId)).filter(event => !q || [event.title, event.description, eventTypeLabel(event.eventType, locale), eventStatusLabel(event.status, locale), event.priority, collaboratorName(collaborators, event.ownerCollaboratorId, "")].filter(Boolean).join(" ").toLocaleLowerCase(language).includes(q))
+    return (scope === "shared" || source === "ALL" || source === "INTERNAL" || mode === "year" ? active?.events || [] : []).filter(event => !event.sourceEntityType || !event.sourceEntityId || !canonicalKeys.has(event.sourceEntityType + ":" + event.sourceEntityId)).filter(event => !q || [event.title, event.description, eventTypeLabel(event.eventType, locale), eventStatusLabel(event.status, locale), event.priority, collaboratorName(collaborators, event.ownerCollaboratorId, "")].filter(Boolean).join(" ").toLocaleLowerCase(language).includes(q))
       .map(event => ({ event, range: calendarEventCivilRange(event, zone) }))
       .filter(item => item.range && item.range.start < period.end && item.range.last >= period.start);
-  }, [active, query, language, locale, zone, period, collaborators, source, mode, canonicalKeys]);
+  }, [active, query, language, locale, zone, period, collaborators, source, mode, canonicalKeys, scope]);
   const byDay = useMemo(() => {
     const map = new Map<string, ProfessionalCalendarEvent[]>();
     for (const day of calendarDays(period)) {
@@ -147,7 +147,7 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
           </div>
           <Input aria-label={text.specificDate} type="date" min="1900-01-01" max="2100-12-31" value={anchor} onChange={event => { if (isCalendarCivilDate(event.target.value)) setAnchor(event.target.value); }} className="min-h-11 w-auto max-w-full" />
         </div>
-        {mode !== "year" ? <div className="flex flex-wrap items-center gap-2">
+        {scope === "shared" ? <p className="text-xs text-dtsc-muted">{text.periodSharedHint}</p> : mode !== "year" ? <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="calendar-period-source" className="text-xs font-medium text-dtsc-muted">{text.periodSources}</label>
           <select id="calendar-period-source" value={source} onChange={event => setSource(event.target.value)} className="min-h-11 max-w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-2 text-sm text-dtsc-ink">
             <option value="ALL">{text.periodAllSources}</option><option value="INTERNAL">{text.periodInternalOnly}</option>

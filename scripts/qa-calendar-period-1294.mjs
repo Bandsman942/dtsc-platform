@@ -109,3 +109,8 @@ const reminderWorker=fs.readFileSync("app/api/internal/workflows/process/route.t
 for(const token of ["CALENDAR_REMINDER_WORKER_SECRET","CALENDAR_REMINDER_WORKER_ENABLED","CALENDAR_REMINDER_CRON_ENABLED","processCalendarReminders"])assert.ok(reminderWorker.includes(token),token);
 assert.ok(JSON.parse(fs.readFileSync("vercel.json","utf8")).crons.some(cron=>cron.path==="/api/internal/workflows/process?calendarReminders=1"));
 console.log("Calendar owner reminder queue and activation contract QA passed (static).");
+const sharedAcl=fs.readFileSync("lib/calendar-participation.ts","utf8");
+for(const token of ["calendarSharedWhere","calendarEventAccessWhere(context)",'["Public interne", "Département", "Participants"]'])assert.ok(sharedAcl.includes(token),token);
+assert.ok(api.includes('scope === "shared" ? calendarSharedWhere(context)'));
+assert.ok(ui.includes('scope !== "shared" && mode !== "year"'));
+console.log("Calendar shared lens contract QA passed (static).");

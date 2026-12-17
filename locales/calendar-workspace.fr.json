@@ -271,5 +271,7 @@
   "periodReminderUnavailable": "Service de rappels indisponible actuellement.",
   "periodReminderTooLate": "Ce délai de rappel est déjà dépassé. Choisissez un délai plus court ou une date future.",
   "periodReminderSave": "Enregistrer le rappel",
-  "periodReminderSaved": "Rappel enregistré."
+  "periodReminderSaved": "Rappel enregistré.",
+  "periodSharedCalendar": "Agenda partagé",
+  "periodSharedHint": "Événements internes partagés selon vos droits actuels. Les événements privés et les projections ERP sont exclus de cette vue."
 }

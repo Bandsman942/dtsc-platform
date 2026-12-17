@@ -271,5 +271,7 @@
   "periodReminderUnavailable": "Reminder service is currently unavailable.",
   "periodReminderTooLate": "This reminder time has passed. Choose a shorter interval or future date.",
   "periodReminderSave": "Save reminder",
-  "periodReminderSaved": "Reminder saved."
+  "periodReminderSaved": "Reminder saved.",
+  "periodSharedCalendar": "Shared calendar",
+  "periodSharedHint": "Internal events shared under your existing permissions. Private events and ERP projections are excluded from this view."
 }

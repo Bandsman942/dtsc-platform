@@ -38,7 +38,12 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
   const initialEventId = searchParams.get("event") || searchParams.get("invitation");
   const [events, setEvents] = useState(initialEvents);
   const [invitations, setInvitations] = useState(initialInvitations);
-  const [activeView, setActiveView] = useState<CalendarView>(searchParams.get("invitation") ? "invitations" : "mine");
+  const [activeView, setActiveView] = useState<CalendarView>(() => {
+    if(searchParams.get("invitation"))return "invitations";
+    const linked=initialEvents.find(event=>event.id===initialEventId);
+    if(!linked||linked.createdBy===context.userId||linked.ownerCollaboratorId===context.employeeId||linked.participants.some(p=>p.collaboratorId===context.employeeId&&p.participantStatus==="Actif"&&p.responseStatus==="Accepté"))return "mine";
+    return linked.visibility==="Privé"&&context.canViewGlobal?"team":"shared";
+  });
   const [selectedEventId, setSelectedEventId] = useState(initialEventId || "");
   const [query, setQuery] = useState("");
   const [periodRevision, setPeriodRevision] = useState(0);
@@ -73,7 +78,7 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
   const availabilityByStatus = useMemo(() => groupBy(filteredAvailabilities, (record) => record.availabilityStatus), [filteredAvailabilities]);
 
   async function refresh() {
-    const response = await fetch(`/api/calendar?scope=${context.canViewGlobal && activeView === "team" ? "team" : "mine"}`, { cache: "no-store" });
+    const response = await fetch(`/api/calendar?scope=${activeView==="shared"?"shared":context.canViewGlobal && activeView === "team" ? "team" : "mine"}`, { cache: "no-store" });
     const body = (await response.json().catch(() => null)) as { events?: ProfessionalCalendarEvent[]; message?: string } | null;
     if (!response.ok || !body) {
       setMessage(serverFallback(locale, body?.message, text.refreshFailed));
@@ -162,6 +167,7 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
       <section className="min-w-0 border-b border-dtsc-border pb-2">
         <div className="flex min-w-0 gap-2 overflow-x-auto pb-1" aria-label={text.viewsAria}>
           <ViewButton active={activeView === "mine"} onClick={() => { setPeriodSelection(null); setSelectedEventId(""); setActiveView("mine"); }} icon={CalendarCheck2} label={text.myCalendar} count={undefined} />
+          <ViewButton active={activeView === "shared"} onClick={()=>{setPeriodSelection(null);setSelectedEventId("");setActiveView("shared");}} icon={Users} label={text.periodSharedCalendar} />
           {context.canViewGlobal ? <ViewButton active={activeView === "team"} onClick={() => { setPeriodSelection(null); setSelectedEventId(""); setActiveView("team"); }} icon={Users} label={text.teamCalendar} count={undefined} /> : null}
           <ViewButton active={activeView === "invitations"} onClick={() => { setPeriodSelection(null); setSelectedEventId(""); setActiveView("invitations"); }} icon={UserRoundPlus} label={text.invitations} count={invitations.length} />
           <ViewButton active={activeView === "availability"} onClick={() => setActiveView("availability")} icon={CalendarClock} label={text.availability} count={filteredAvailabilities.length} />
@@ -176,7 +182,7 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
         <div className={selectedEvent ? "grid min-w-0 gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]" : "min-w-0"}>
           <div className="min-w-0 space-y-3">
             <label className="relative block min-w-0"><span className="sr-only">{text.searchEvents}</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dtsc-muted" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text.searchEventsPlaceholder} className="h-11 rounded-xl bg-dtsc-page pl-10" /></label>
-            <CalendarPeriodView scope={activeView === "team" && context.canViewGlobal ? "team" : "mine"} revision={periodRevision} query={query} selectedId={selectedEventId} collaborators={collaborators} ownScheduleSupported={context.dtscScheduleProjection} locale={locale} timezone={timezone} initialDate={initialEventId && selectedEvent ? calendarCivilKey(selectedEvent.startDateTime, timezone || "Africa/Kinshasa") : undefined} onSelect={event => { setPeriodSelection(event); setSelectedEventId(event.id); }} onCreate={(day, hour) => { const startCivil = day + "T" + String(hour).padStart(2, "0") + ":00"; const end = new Date(startCivil + ":00.000Z"); end.setUTCHours(end.getUTCHours() + 1); setEventForm({ template: { startCivil, endCivil: end.toISOString().slice(0, 16) } }); }} />
+            <CalendarPeriodView scope={activeView==="shared"?"shared":activeView === "team" && context.canViewGlobal ? "team" : "mine"} revision={periodRevision} query={query} selectedId={selectedEventId} collaborators={collaborators} ownScheduleSupported={context.dtscScheduleProjection} locale={locale} timezone={timezone} initialDate={initialEventId && selectedEvent ? calendarCivilKey(selectedEvent.startDateTime, timezone || "Africa/Kinshasa") : undefined} onSelect={event => { setPeriodSelection(event); setSelectedEventId(event.id); }} onCreate={(day, hour) => { const startCivil = day + "T" + String(hour).padStart(2, "0") + ":00"; const end = new Date(startCivil + ":00.000Z"); end.setUTCHours(end.getUTCHours() + 1); setEventForm({ template: { startCivil, endCivil: end.toISOString().slice(0, 16) } }); }} />
           </div>
           {selectedEvent ? <section className="min-w-0 border-t border-dtsc-border pt-4 2xl:border-l 2xl:border-t-0 2xl:pl-4 2xl:pt-0"><EventDetail event={selectedEvent} collaborators={collaborators} context={context} locale={locale} timezone={timezone} onReminderSaved={(event)=>{upsertEvent(event);setMessage(text.periodReminderSaved);}} onEdit={() => setEventForm({ event: selectedEvent })} onDelete={() => setEventToDelete(selectedEvent)} /></section> : null}
         </div>

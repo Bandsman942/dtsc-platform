@@ -16,6 +16,7 @@ import {
 import {
   calendarEventAccessWhere,
   calendarOwnedOrAcceptedWhere,
+  calendarSharedWhere,
   creatorParticipantCreate,
   invitedParticipantCreate,
 } from "@/lib/calendar-participation";
@@ -65,8 +66,9 @@ export async function GET(req: Request) {
   const endParam = url.searchParams.get("end");
   const collaboratorId = url.searchParams.get("collaboratorId") || "";
   const query = (url.searchParams.get("q") || "").trim();
-  const scope = url.searchParams.get("scope") === "team" && context.canViewGlobal ? "team" : "mine";
-  const accessWhere = scope === "team" ? calendarEventAccessWhere(context) : calendarOwnedOrAcceptedWhere(context);
+  if (query.length>120 || (startParam && !Number.isFinite(Date.parse(startParam))) || (endParam && !Number.isFinite(Date.parse(endParam))) || (startParam && endParam && Date.parse(startParam)>=Date.parse(endParam))) return NextResponse.json({error:"CALENDAR_INVALID_PERIOD"},{status:400,headers:{"Cache-Control":"private, no-store"}});
+  const scope = url.searchParams.get("scope") === "shared" ? "shared" : url.searchParams.get("scope") === "team" && context.canViewGlobal ? "team" : "mine";
+  const accessWhere = scope === "shared" ? calendarSharedWhere(context) : scope === "team" ? calendarEventAccessWhere(context) : calendarOwnedOrAcceptedWhere(context);
 
   const where: Prisma.InternalCalendarEventWhereInput = {
     AND: [
@@ -141,7 +143,7 @@ export async function GET(req: Request) {
       canViewPeopleAvailability: context.canViewPeopleAvailability,
       canManagePeople: context.canManagePeople,
     },
-  });
+  }, {headers:{"Cache-Control":"private, no-store"}});
 }
 
 export async function POST(req: Request) {

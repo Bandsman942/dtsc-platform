@@ -29,7 +29,7 @@ import { loadUnifiedWorkCalendar } from "@/lib/standard-work-coordination/calend
 import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { serializeScheduleException, serializeWeeklyAvailability, todayDateKey } from "@/lib/work-schedule";
 
-export default async function CalendarPage() {
+export default async function CalendarPage({searchParams}:{searchParams:Promise<{event?:string|string[];invitation?:string|string[]}>}) {
   const user = await requireUser();
   const session = await getSession();
   if (!session || !canAccessInternalCalendar(user, session)) redirect("/dashboard");
@@ -52,6 +52,8 @@ export default async function CalendarPage() {
     );
   }
 
+  const params=await searchParams;
+  const requestedEventId=typeof params.event==="string"&&params.event.length<=160?params.event:null;
   const ownAvailabilityWhere = context.dtscInternal
     ? { organizationId: context.activeOrganizationId, collaboratorId: context.calendarCollaboratorId, deletedAt: null }
     : collaboratorAvailabilityWhere(context);
@@ -72,6 +74,7 @@ export default async function CalendarPage() {
     teamExceptionRecords,
     unifiedEvents,
     meetingAccess,
+    linkedEvent,
   ] = await Promise.all([
     prisma.internalCalendarEvent.findMany({
       where: calendarEventAccessWhere(context),
@@ -139,6 +142,7 @@ export default async function CalendarPage() {
       internalCalendarWhere: calendarEventAccessWhere(context),
     }),
     !context.dtscInternal ? getEnterpriseCoreV2Access({session,organizationId:context.activeOrganizationId,moduleCode:"MEETINGS",action:"submit"}) : Promise.resolve(null),
+    requestedEventId ? prisma.internalCalendarEvent.findFirst({where:{AND:[calendarEventAccessWhere(context),{id:requestedEventId}]},include:calendarEventInclude()}) : Promise.resolve(null),
   ]);
 
   const today = todayDateKey(user.timezone || "Africa/Kinshasa");
@@ -158,7 +162,7 @@ export default async function CalendarPage() {
     <AppShell user={user}>
       <div className="min-w-0 space-y-7">
         <InternalCalendarWorkspaceV2
-          initialEvents={events.map(serializeCalendarEvent)}
+          initialEvents={(linkedEvent&&!events.some(event=>event.id===linkedEvent.id)?[linkedEvent,...events]:events).map(serializeCalendarEvent)}
           initialInvitations={invitations.map(serializeCalendarEvent)}
           availabilityRecords={explorerRecords.map(serializeAvailability)}
           collaborators={collaborators}
