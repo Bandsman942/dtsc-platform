@@ -1,10 +1,13 @@
-import {expect,test} from "@playwright/test";
+import {chromium,expect,test} from "@playwright/test";
+import {mkdtemp,mkdir,writeFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {PrismaClient} from "@prisma/client";
 import {createHash,randomUUID} from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 
 test("Calendar 2.0: authenticated shared scope, private isolation, series replay and responsive period navigation",async({browser},testInfo)=>{
-  test.setTimeout(180000);
+  test.setTimeout(240000);
   const base=process.env.E2E_BASE_URL||"";
   const database=new URL(process.env.DATABASE_URL||"postgresql://invalid/invalid");
   const org=process.env.E2E_ORGANIZATION_ID;
@@ -126,7 +129,7 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
     }
     await page.getByRole("button",{name:"Agenda partagé",exact:true}).click();
     await expect(calendar).toContainText("Les événements privés et les projections ERP sont exclus");
-    for(const width of [320,360,390,768,1024,1440]){
+    for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:844});
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"page width "+width).toBe(true);
     }
@@ -136,6 +139,42 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
     const audit=await new AxeBuilder({page}).include("[data-calendar-period]").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
     expect(audit.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)}))).toEqual([]);
     await testInfo.attach("calendar-shared-mobile",{body:await page.screenshot(),contentType:"image/png"});
+    // Exercise actual hydrated theme and translation rather than just dictionary keys.
+    const auditPeriod=async(theme,english,width)=>{
+      await page.setViewportSize({width,height:844});
+      await page.evaluate(value=>localStorage.setItem("theme",value),theme);
+      await page.goto(base+"/calendar?event="+encodeURIComponent(first.id));
+      await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+theme+"\\b"));
+      await expect(calendar).toBeVisible();
+      await expect(page.getByRole("heading",{level:2,name:payload.title,exact:true})).toBeVisible();
+      const labels=english?["Day","Week","Month","Year","Agenda"]:["Jour","Semaine","Mois","Année","Agenda"];
+      for(const label of labels){
+        const control=calendar.getByRole("button",{name:label,exact:true});
+        await control.focus();
+        await expect(control).toBeFocused();
+        await control.press("Enter");
+        await expect(control).toHaveAttribute("aria-pressed","true");
+        await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      }
+      await calendar.getByRole("button",{name:labels[0],exact:true}).click();
+      const previous=calendar.getByRole("button",{name:english?"Previous period":"Période précédente",exact:true});
+      const next=calendar.getByRole("button",{name:english?"Next period":"Période suivante",exact:true});
+      // Native date input has no stable textbox role across engines; locate by label.
+      const anchor=calendar.getByLabel(english?"Specific date":"Date précise",{exact:true});
+      const old=await anchor.inputValue();
+      await previous.click();
+      await expect(anchor).not.toHaveValue(old);
+      await next.click();
+      await expect(anchor).toHaveValue(old);
+      const result=await new AxeBuilder({page}).include("[data-calendar-period]").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+      expect(result.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)})),theme+" calendar").toEqual([]);
+      await testInfo.attach("calendar-"+theme+"-"+(english?"en":"fr"),{body:await page.screenshot(),contentType:"image/png"});
+    };
+    await auditPeriod("light",false,390);
+    const languageChange=await owner.request.patch(base+"/api/account/preferences?section=general",{headers:{origin:base,referer:base+"/settings"},data:{locale:"en"}});
+    expect(languageChange.status(),await languageChange.text()).toBe(200);
+    await auditPeriod("dark",true,1280);
+    await verifyNativeCalendarZoom(owner,base,first.id,payload.title,testInfo);
   }finally{
     const fixtureEvents=await db.internalCalendarEvent.findMany({where:{organizationId:org,title:{startsWith:marker}},select:{id:true}});
     await db.enterpriseWorkReminder.deleteMany({where:{organizationId:org,entityType:"InternalCalendarEvent",entityId:{in:fixtureEvents.map(event=>event.id)}}});
@@ -147,3 +186,44 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
     await owner.close();await member.close();await db.$disconnect();
   }
 });
+
+// Reuse the already qualified Chromium extension approach from Relations #1292.
+// Native browser zoom is asserted independently of viewport/device emulation.
+async function verifyNativeCalendarZoom(owner,base,eventId,title,testInfo){
+  const work=await mkdtemp(join(tmpdir(),"dtsc-calendar-zoom-"));
+  let context;
+  try{
+    const extension=join(work,"extension");
+    await mkdir(extension);
+    await writeFile(join(extension,"manifest.json"),JSON.stringify({manifest_version:3,name:"Disposable calendar zoom test",version:"1.0.0",permissions:["tabs"],background:{service_worker:"worker.js"}}));
+    await writeFile(join(extension,"worker.js"),"chrome.runtime.onInstalled.addListener(() => {});");
+    context=await chromium.launchPersistentContext(join(work,"browser"),{channel:"chromium",headless:true,viewport:null,args:["--window-size=1440,1000","--disable-extensions-except="+extension,"--load-extension="+extension]});
+    await context.addCookies(await owner.cookies(base));
+    const page=context.pages()[0]||await context.newPage();
+    await page.goto(base+"/calendar?event="+encodeURIComponent(eventId));
+    const calendar=page.locator("[data-calendar-period]");
+    await expect(calendar).toBeVisible();
+    await expect(page.getByRole("heading",{level:2,name:title,exact:true})).toBeVisible();
+    const worker=context.serviceWorkers()[0]||await context.waitForEvent("serviceworker",{timeout:15000});
+    const width=await page.evaluate(()=>innerWidth);
+    const actual=await worker.evaluate(async url=>{
+      const tabs=await chrome.tabs.query({url:url+"*"});
+      const tab=tabs.find(item=>item.active)||tabs[0];
+      if(tab?.id===undefined)throw Error("Missing calendar tab");
+      await chrome.tabs.setZoomSettings(tab.id,{mode:"automatic",scope:"per-tab"});
+      await chrome.tabs.setZoom(tab.id,2);
+      return chrome.tabs.getZoom(tab.id);
+    },base+"/calendar");
+    expect(actual).toBe(2);
+    await expect.poll(()=>page.evaluate(()=>innerWidth)).toBeLessThanOrEqual(Math.ceil(width*0.55));
+    for(const label of ["Day","Week","Month","Year","Agenda"]){
+      await calendar.getByRole("button",{name:label,exact:true}).click();
+      await expect(calendar.getByRole("button",{name:label,exact:true})).toHaveAttribute("aria-pressed","true");
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    }
+    await expect(page.getByRole("heading",{level:2,name:title,exact:true})).toBeVisible();
+    await testInfo.attach("calendar-native-zoom-200",{body:await page.screenshot(),contentType:"image/png"});
+  }finally{
+    try{await context?.close();}finally{await rm(work,{recursive:true,force:true});}
+  }
+}
