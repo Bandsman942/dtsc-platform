@@ -1,5 +1,7 @@
 ## 2026-12-17 — v1.38.1 candidat — Finition Relations 2.0 (#1292)
 
+- Tranche 4 : correction du total historique après expiration, liste admin prioritaire, accès invitation compact, tests de lecture ONG et administration sur session isolée. Nouvelle CI à certifier.
+
 - Tranche 3 : fiche à sections selon statut, avantages chargés à la demande, historique direct, divulgations ONG accessibles et recette réseau/onglets. CI non certifiée.
 
 - Tranche 2 : administration inline, détails CRM et ONG allégés, recette Axe complète du compte dans quatre combinaisons et navigation KPI au clavier. Aucune preuve d’exécution déclarée.

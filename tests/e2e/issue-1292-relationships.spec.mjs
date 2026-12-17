@@ -190,7 +190,13 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await expect(root.getByRole("region",{name:"Active relationships",exact:true}).and(root.locator("[data-workspace-section-inline]"))).toBeVisible();
     await root.locator('[data-relationship-metric="HISTORY"]').click();
     await expect(page).toHaveURL(url=>url.searchParams.get("view")==="history");
-    await expect(total).toHaveText(/41 results · Page 1\/3/);
+    // The previously matching invitation #43 has now expired: 41 refused + 1 expired.
+    // #42 has a different literal purpose; #41 belongs to another user.
+    await expect(total).toHaveText(/42 results · Page 1\/3/);
+    const historyList=root.getByRole("region",{name:"History",exact:true});
+    await expect(historyList.locator('[id="company-relationship-'+invitation.id+'"]')).toBeVisible();
+    await expect(historyList.locator('[id="company-relationship-'+links[41].id+'"]')).toHaveCount(0);
+    await expect(historyList.locator('[id="company-relationship-'+secondInvitation.id+'"]')).toHaveCount(0);
     await expect(root.locator("[data-relationship-associations] [data-workspace-section-inline]")).toHaveCount(2);
     expect(await root.evaluate(el=>Boolean(el.querySelector("[data-relationship-total]").compareDocumentPosition(el.querySelector("[data-relationship-associations]")) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     for(const width of [320,360,375,390,414,768,1024,1440]){
@@ -214,6 +220,54 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
         await page.screenshot({path:testInfo.outputPath("relationships-"+language+"-"+scheme+".png"),fullPage:true});
       }
     }
+    // Association and admission views are read only here: a single disclosure
+    // opens each real account endpoint, without initiating an application/payment.
+    const associations=root.locator("[data-relationship-associations]");
+    const affiliation=associations.getByRole("button",{name:"My association records",exact:true});
+    const admissions=associations.getByRole("button",{name:"Open admissions",exact:true});
+    await expect(affiliation).toHaveAttribute("aria-expanded","false");
+    await expect(admissions).toHaveAttribute("aria-expanded","false");
+    const affiliationRead=page.waitForResponse(res=>new URL(res.url()).pathname==="/api/account/identity-links"&&res.request().method()==="GET");
+    await affiliation.click();
+    expect((await affiliationRead).ok()).toBe(true);
+    await expect(affiliation).toHaveAttribute("aria-expanded","true");
+    await expect(associations.getByText("Ask the administrator to correct the record.",{exact:false})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    await associations.getByRole("button",{name:"Close",exact:true}).click();
+    await expect(affiliation).toHaveAttribute("aria-expanded","false");
+    const admissionRead=page.waitForResponse(res=>{const u=new URL(res.url());return u.pathname==="/api/account/identity-link-requests"&&u.searchParams.get("ngoOperation")==="admissions"&&u.searchParams.get("view")==="mine"&&res.request().method()==="GET";});
+    await admissions.click();
+    expect((await admissionRead).ok()).toBe(true);
+    await expect(admissions).toHaveAttribute("aria-expanded","true");
+    await expect(associations.getByRole("heading",{name:"My NGO applications",exact:true})).toBeVisible();
+    await expect(associations.getByLabel("Organization code (required)",{exact:true})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+    await page.screenshot({path:testInfo.outputPath("relations-ngo-disclosure.png"),fullPage:true});
+    await associations.getByRole("button",{name:"Close",exact:true}).click();
+    // Separate session for the organization administration. Keep the account
+    // session untouched and use only the synthetic data created above.
+    const adminContext=await browser.newContext({viewport:{width:390,height:844}});
+    try {
+      const adminLogin=await adminContext.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:owner.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/enterprise-identity-admin"}});
+      expect(adminLogin.status()).toBe(200);
+      const admin=await adminContext.newPage();
+      await admin.goto(base+"/enterprise-identity-admin?"+new URLSearchParams({q:marker+"%_",status:"REFUSED"}));
+      const adminRoot=admin.locator(".relationship-admin-workspace");
+      const adminList=adminRoot.locator("#identity-relations[data-workspace-section-inline]");
+      await expect(adminList).toBeVisible();
+      await expect(adminList.locator("[data-admin-relationship-pagination]")).toBeVisible();
+      await expect(adminRoot.locator("#identity-invite [data-workspace-section-header]")).toBeVisible();
+      expect(await adminRoot.evaluate(el=>Boolean(el.querySelector("#identity-relations").compareDocumentPosition(el.querySelector("#identity-invite"))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+      await expect.poll(()=>admin.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      await admin.screenshot({path:testInfo.outputPath("relations-admin-390.png"),fullPage:true});
+      await adminRoot.getByRole("link",{name:"Invite a person",exact:true}).click();
+      const invite=admin.getByRole("dialog",{name:"Invite a person",exact:true}).and(admin.locator('[data-workspace-section-open="true"]'));
+      await expect(invite).toBeVisible();
+      await expect(invite.getByLabel("Exact email address",{exact:true})).toBeVisible();
+      await admin.keyboard.press("Escape");
+      await expect(invite).toHaveCount(0);
+      await expect(adminList).toBeVisible();
+    }finally{await adminContext.close();}
     await verifyRelationshipZoom(ctx, listing, links[40].id, testInfo);
   }finally{
     try{

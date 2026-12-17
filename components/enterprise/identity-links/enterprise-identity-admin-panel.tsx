@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { IdentityAdminDetail } from "@/components/enterprise/identity-links/identity-admin-detail";
 import { IdentityTargetSearch } from "@/components/enterprise/identity-links/identity-target-search";
@@ -210,12 +211,13 @@ export function EnterpriseIdentityAdminPanel({
   }
 
   return (
-    <ModuleWorkspace density="compact">
-      <ModuleHeader compact
+    <ModuleWorkspace density="compact" className="relationship-admin-workspace">
+      <ModuleHeader compact className="max-[420px]:[&>div:first-child]:flex-wrap max-[420px]:[&>div:first-child>div:first-child]:basis-full"
         eyebrow={`Administration · ${organizationName}`}
         title={locale === "en" ? "Identities and consents" : "Identités et consentements"}
         description={tr("La base globale des utilisateurs DTSC n’est jamais exposée.", "The global DTSC user database is never exposed.")}
         count={`${pagination.total} ${tr("résultats", "results")}`}
+        primaryAction={<a href="#identity-invite" aria-label={tr("Inviter une personne", "Invite a person")} title={tr("Inviter une personne", "Invite a person")} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-dtsc-blue text-white focus-visible:ring-2 focus-visible:ring-cyan-400"><UserPlus className="h-5 w-5" aria-hidden="true"/></a>}
       />
 
       {error ? (
@@ -230,6 +232,44 @@ export function EnterpriseIdentityAdminPanel({
       ) : null}
 
       <ModuleContent density="compact">
+        <ModuleSection id="identity-relations" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0"
+          title={tr("Invitations, demandes et relations", "Invitations, requests and relationships")}
+          description={tr("Les actions impossibles dans l’état courant ne sont pas proposées. Les fiches métier restent conservées en cas de refus, expiration ou révocation.", "Only actions available for the current state are shown. Business records are retained after refusal, expiry or withdrawal.")}
+          count={pagination.total}
+        >
+          <form action="/enterprise-identity-admin#identity-relations" role="search" data-navigation-filter-form className="mb-3 flex min-w-0 flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1 text-sm font-bold">{tr("Rechercher une relation", "Search relationships")}<input type="search" key={pagination.query} name="q" defaultValue={pagination.query} maxLength={120} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-surface px-3" /></label>
+            <div className="min-w-0 text-sm font-bold"><label htmlFor="identity-relations-status">{tr("Statut", "Status")}</label><select id="identity-relations-status" key={pagination.status} name="status" defaultValue={pagination.status} className="mt-1 block min-h-11 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Tous", "All")}</option>{ENTERPRISE_IDENTITY_LINK_STATUSES.map(status => <option key={status} value={status}>{getEnterpriseIdentityStatusLabel(status, locale)}</option>)}</select></div>
+            <button type="submit" className="min-h-11 rounded-xl border border-dtsc-border px-3 font-bold text-sm">{tr("Rechercher", "Search")}</button>
+            {(pagination.query || pagination.status) && <Link href="/enterprise-identity-admin#identity-relations" className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue">{tr("Effacer", "Clear")}</Link>}
+          </form>
+          <nav data-admin-relationship-pagination aria-label={tr("Pages des relations", "Relationship pages")} className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm"><span>{pagination.total} {tr("résultats", "results")} · Page {pagination.page}/{pagination.pageCount}</span><div className="flex gap-2">{pagination.page > 1 && <Link href={pageHref(pagination.page - 1)} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3">{tr("Précédent", "Previous")}</Link>}{pagination.page < pagination.pageCount && <Link href={pageHref(pagination.page + 1)} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3">{tr("Suivant", "Next")}</Link>}</div></nav>
+          {links.length ? (
+            <BusinessList ariaLabel={tr("Gestion des consentements entreprise", "Company consent management")}>
+              {orderedLinks.map((link) => {
+                const status = link.status as EnterpriseIdentityLinkStatus;
+                return (
+                  <BusinessListItem
+                    key={link.id}
+                    title={link.person?.displayName || (locale === "en" ? "Business record unavailable" : "Fiche métier indisponible")}
+                    status={<StatusBadge tone={statusTone(link.status)}>{getEnterpriseIdentityStatusLabel(status, locale)}</StatusBadge>}
+                    meta={`${getEnterpriseIdentityRelationLabel(link.requestedRelationType as EnterpriseIdentityRelationType, locale)} · ${new Date(link.createdAt).toLocaleDateString(locale === "en" ? "en-GB" : "fr-FR")}`}
+                    description={link.purpose}
+                    onOpen={() => openLink(link.id)}
+                    openLabel={locale === "en" ? "Open relationship details" : "Ouvrir les détails de cette relation"}
+                  />
+                );
+              })}
+            </BusinessList>
+          ) : (
+            <div className="border-y border-dtsc-border py-10 text-center text-sm text-dtsc-muted">
+              {pagination.query || pagination.status
+                ? tr("Aucune relation ne correspond aux filtres.", "No relationships match the filters.")
+                : tr("Aucune invitation ou demande n’a encore été créée.", "No invitation or request has been created yet.")}
+            </div>
+          )}
+        </ModuleSection>
+
         <ModuleSection id="identity-invite" density="compact"
           title={tr("Inviter une personne", "Invite a person")}
           description={tr("La recherche est limitée à vos propres fiches métier. L’adresse exacte reçoit une réponse privée et neutre, qu’un compte DTSC existe déjà ou non.", "Search is limited to your own business records. The exact email address receives a private, neutral response whether or not a DTSC account already exists.")}
@@ -316,43 +356,6 @@ export function EnterpriseIdentityAdminPanel({
           </form>
         </ModuleSection>
 
-        <ModuleSection id="identity-relations" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0"
-          title={tr("Invitations, demandes et relations", "Invitations, requests and relationships")}
-          description={tr("Les actions impossibles dans l’état courant ne sont pas proposées. Les fiches métier restent conservées en cas de refus, expiration ou révocation.", "Only actions available for the current state are shown. Business records are retained after refusal, expiry or withdrawal.")}
-          count={pagination.total}
-        >
-          <form action="/enterprise-identity-admin#identity-relations" role="search" data-navigation-filter-form className="mb-3 flex min-w-0 flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-1 text-sm font-bold">{tr("Rechercher une relation", "Search relationships")}<input type="search" key={pagination.query} name="q" defaultValue={pagination.query} maxLength={120} className="mt-1 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3" /></label>
-            <div className="min-w-0 text-sm font-bold"><label htmlFor="identity-relations-status">{tr("Statut", "Status")}</label><select id="identity-relations-status" key={pagination.status} name="status" defaultValue={pagination.status} className="mt-1 block min-h-11 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Tous", "All")}</option>{ENTERPRISE_IDENTITY_LINK_STATUSES.map(status => <option key={status} value={status}>{getEnterpriseIdentityStatusLabel(status, locale)}</option>)}</select></div>
-            <button type="submit" className="min-h-11 rounded-xl border border-dtsc-border px-3 font-bold text-sm">{tr("Rechercher", "Search")}</button>
-            {(pagination.query || pagination.status) && <Link href="/enterprise-identity-admin#identity-relations" className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue">{tr("Effacer", "Clear")}</Link>}
-          </form>
-          <nav data-admin-relationship-pagination aria-label={tr("Pages des relations", "Relationship pages")} className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{pagination.total} {tr("résultats", "results")} · Page {pagination.page}/{pagination.pageCount}</span><div className="flex gap-2">{pagination.page > 1 && <Link href={pageHref(pagination.page - 1)} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3">{tr("Précédent", "Previous")}</Link>}{pagination.page < pagination.pageCount && <Link href={pageHref(pagination.page + 1)} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3">{tr("Suivant", "Next")}</Link>}</div></nav>
-          {links.length ? (
-            <BusinessList ariaLabel={tr("Gestion des consentements entreprise", "Company consent management")}>
-              {orderedLinks.map((link) => {
-                const status = link.status as EnterpriseIdentityLinkStatus;
-                return (
-                  <BusinessListItem
-                    key={link.id}
-                    title={link.person?.displayName || (locale === "en" ? "Business record unavailable" : "Fiche métier indisponible")}
-                    status={<StatusBadge tone={statusTone(link.status)}>{getEnterpriseIdentityStatusLabel(status, locale)}</StatusBadge>}
-                    meta={`${getEnterpriseIdentityRelationLabel(link.requestedRelationType as EnterpriseIdentityRelationType, locale)} · ${new Date(link.createdAt).toLocaleDateString(locale === "en" ? "en-GB" : "fr-FR")}`}
-                    description={link.purpose}
-                    onOpen={() => openLink(link.id)}
-                    openLabel={locale === "en" ? "Open relationship details" : "Ouvrir les détails de cette relation"}
-                  />
-                );
-              })}
-            </BusinessList>
-          ) : (
-            <div className="border-y border-dtsc-border py-10 text-center text-sm text-dtsc-muted">
-              {pagination.query || pagination.status
-                ? tr("Aucune relation ne correspond aux filtres.", "No relationships match the filters.")
-                : tr("Aucune invitation ou demande n’a encore été créée.", "No invitation or request has been created yet.")}
-            </div>
-          )}
-        </ModuleSection>
       </ModuleContent>
       <IdentityAdminDetail
         key={openedId || "empty"}

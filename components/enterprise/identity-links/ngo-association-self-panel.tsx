@@ -22,11 +22,12 @@ type Section="dues"|"mandates"|"assignments";
 type Detail={reference:string;status:string;role?:string;periodStart?:string;periodEnd?:string;dueDate?:string;amount?:string;currencyCode?:string;attributedAmount?:string|null;matchedAmount?:string|null;creditReviewRequired?:boolean;unattributedAmount?:string|null;validFrom?:string;validUntil?:string;effectiveStatus?:string;assignedAt?:string;endedAt?:string|null;project?:{name:string;reference:string;archived:boolean}};
 function AssociationDetails({row,locale}:{row:RecordRow;locale:"fr"|"en"}){
  const tr=(fr:string,en:string)=>locale==="en"?en:fr;
+ const detailId=useId();
  const [open,setOpen]=useState(false);
  const member=row.affiliations.some(a=>a.kind==="MEMBER"),volunteer=row.affiliations.some(a=>a.kind==="VOLUNTEER");
  const tabs:{id:Section;label:string}[]=[...(member?[{id:"dues" as const,label:tr("Cotisations","Dues")},{id:"mandates" as const,label:tr("Mandats","Mandates")}]:[]),...(volunteer?[{id:"assignments" as const,label:tr("Affectations","Assignments")}]:[])];
  const [section,setSection]=useState<Section>(member?"dues":"assignments");
- return <div className="grid min-w-0 gap-2"><Button type="button" variant="outline" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer le détail","Close details"):tr("Consulter mon dossier","View my record")}</Button>{open&&tabs.length?<><ProfessionalTabs<Section> value={section} onChange={setSection} items={tabs} label={tr("Dossier associatif personnel","Personal association record")}/><DetailList key={row.id+":"+section} linkId={row.id} section={section} locale={locale}/></>:null}</div>;
+ return <div className="grid min-w-0 gap-2"><Button type="button" variant="outline" aria-expanded={open} aria-controls={detailId} onClick={()=>setOpen(v=>!v)}>{open?tr("Fermer le détail","Close details"):tr("Consulter mon dossier","View my record")}</Button><div id={detailId} hidden={!open} className={open?"grid min-w-0 gap-2":"hidden"}>{open&&tabs.length?<><ProfessionalTabs<Section> value={section} onChange={setSection} items={tabs} label={tr("Dossier associatif personnel","Personal association record")}/><DetailList key={row.id+":"+section} linkId={row.id} section={section} locale={locale}/></>:null}</div></div>;
 }
 function DetailList({linkId,section,locale}:{linkId:string;section:Section;locale:"fr"|"en"}){
  const tr=(fr:string,en:string)=>locale==="en"?en:fr;
