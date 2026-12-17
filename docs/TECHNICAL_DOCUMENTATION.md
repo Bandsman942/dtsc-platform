@@ -1259,3 +1259,5 @@ Tranche 2 : comparateur en lecture seule à partir du catalogue publié, distrib
 Tranche 3 : historique SaaS canonique Invoice/Payment avec filtres et pagination serveur, groupe devise/statut, registre historique BillingRecord séparé sans agrégation concurrente. Échéance effective sans garantie de renouvellement automatique.
 
 Tranche 4 : agrégat temporel Payment (PAID et paidAt renseigné) borné six mois UTC, SQL paramétré et droits organisation recontrôlés, montants par devise. Jauges adhésions actives/modules activés pour gestionnaires. Aucun changement du moteur PSP.
+
+Tranche 5 : `getEnterpriseAiOrganizationUsage` partagé avec l'endpoint IA ; affichage Abonnement en lecture seule conditionné au rôle de gestion IA, au module et à l'assistant existant. Pas de provisionnement. Les quotas ERP non mesurables restent des plafonds.

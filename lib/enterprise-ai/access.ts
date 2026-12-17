@@ -41,7 +41,7 @@ function enterpriseActionFor(action: EnterpriseAiAccessAction) {
   return "read" as const;
 }
 
-function isManagerRole(role: string) {
+export function isManagerRole(role: string) {
   return ENTERPRISE_AI_MANAGER_ROLES.has(role);
 }
 

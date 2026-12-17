@@ -39,7 +39,7 @@ export async function BillingHistory({ params, userId, organizationId, canManage
   const status = (allowed as string[]).includes(rawStatus) ? rawStatus : "";
   const from = day(params.historyFrom);
   const to = day(params.historyTo);
-  const invalidRange = Boolean(from && to && from > to);
+  const invalidRange = Boolean((scalar(params.historyFrom) && !from) || (scalar(params.historyTo) && !to) || (from && to && from > to));
   const until = to ? new Date(to.getTime() + 86_400_000) : null;
   const period = { ...(from ? { gte: from } : {}), ...(until ? { lt: until } : {}) };
   const dateFilter = from || to ? period : undefined;

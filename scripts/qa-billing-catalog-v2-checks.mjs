@@ -115,7 +115,7 @@ containsAll(entitlements, [
 expect(!entitlements.includes("maxDocuments: documents"), "projection des limites: le quota de sources IA ne doit jamais remplacer les documents métier");
 
 containsAll(pricingPage, ["getPublishedBillingCatalog", "catalog.offers.filter", "sources de connaissance IA", "documents métier", "storageLabel", "offer.positioningFr"], "site public /tarifs");
-containsAll(billingPage, ["getPublishedBillingCatalog", "catalog.releaseId", "Sources de connaissance IA", "Documents métier", 't("sources")', "description: plan.positioningFr"], "/billing");
+containsAll(billingPage, ["getPublishedBillingCatalog", "catalog.releaseId", 't("sources")', 't("businessDocuments")', "description: plan.positioningFr"], "/billing");
 containsAll(consoleBilling, ["getPublishedBillingCatalog({ includeInactive: true })", "publishedById", "catalogReleaseId", "aiModeFr", "publishedOffer?.positioningFr || plan.description"], "Console DTSC");
 containsAll(billingManager, [
   "catalogReleaseId",
@@ -191,6 +191,28 @@ containsAll(enterpriseAgent, [
 ], "modes outils IA Entreprise");
 
 expect(regressionAdapter.includes('await import("./qa-billing-catalog-v2-checks.mjs")'), "qa:regression: Billing Catalog v2 n’est pas intégré à la gate canonique");
+
+
+// Abonnement 2.0: protect the shared usage contract, authorized scope and i18n.
+const workspaceFr = JSON.parse(read("locales/fr.json")).billingWorkspace;
+const workspaceEn = JSON.parse(read("locales/en.json")).billingWorkspace;
+expect(Object.keys(workspaceFr).sort().join("|") === Object.keys(workspaceEn).sort().join("|"), "Abonnement 2.0: parité des clés FR/EN");
+const billingUsage = read("components/billing/billing-enterprise-ai-usage.tsx");
+const canonicalUsage = read("lib/enterprise-ai/usage.ts");
+const capacityMeter = read("components/billing/billing-capacity-meter.tsx");
+const billingHistory = read("components/billing/billing-history.tsx");
+const paymentTrend = read("components/billing/billing-payment-trend.tsx");
+containsAll(billingUsage, ["isManagerRole(membership.role)", 'canAccessEnterpriseModule(userId, organizationId, ENTERPRISE_AI_MODULE_CODE, "read")', "settings?.enabled === false", "getEnterpriseAiOrganizationUsage(organizationId, periodStart)"], "Abonnement : usage IA autorisé");
+expect(!/await\s+getEnterpriseAiAccess\s*\(/.test(billingUsage), "Abonnement : aucun provisionnement IA depuis la page");
+containsAll(canonicalUsage, ["getEnterpriseAiOrganizationUsage(organizationId, periodStart)", 'archivedAt: null, status: { not: "ARCHIVED" }'], "Abonnement : compteurs IA communs");
+containsAll(capacityMeter, ['role="meter"', "aria-valuetext", "ratio >= 0.8", 'limit === 0 ? t("zeroAllowance")'], "Abonnement : jauges accessibles");
+containsAll(billingHistory, ['by: ["currency", "status"]', 'organizationId: null, userId', "canManageOrganization", "invalidRange", "take: pageSize"], "Abonnement : historique borné et cloisonné");
+containsAll(paymentTrend, ["p.status = 'PAID'", 'p."paidAt"', "GROUP BY 1, 2", 'm."removedAt" IS NULL', 'm."role" IN'], "Abonnement : paiements confirmés par devise");
+for (const source of [billingUsage, capacityMeter, billingHistory, paymentTrend, billingPage, personalBillingCards, organizationBillingCards, read("components/billing/billing-offer-comparison.tsx")]) {
+  for (const [, key] of source.matchAll(/\bt\("([A-Za-z][A-Za-z0-9_]*)"\)/g)) {
+    expect(typeof workspaceFr[key] === "string" && typeof workspaceEn[key] === "string", "Abonnement : traduction manquante " + key);
+  }
+}
 
 if (failures.length) {
   console.error(`Billing Catalog v2 QA failed:\n- ${failures.join("\n- ")}`);

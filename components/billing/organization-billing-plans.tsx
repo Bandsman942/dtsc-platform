@@ -66,12 +66,12 @@ export function OrganizationBillingPlans({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planId, walletId, provider, requestId: checkoutRequestIdRef.current }),
       });
-      const body = (await response.json().catch(() => null)) as { message?: string; error?: string; paymentReference?: string } | null;
-      if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { message?: string; error?: string; paymentReference?: string; status?: string } | null;
+      if (!response.ok || !body?.paymentReference) {
         toastError(t("checkoutFailure"));
         return;
       }
-      toastInfo(t("paymentInitiated") + (body?.paymentReference ? " " + body.paymentReference : ""));
+      toastInfo(t(body.status === "PAID" ? "paymentAlreadyConfirmed" : "paymentInitiated") + " " + body.paymentReference);
       checkoutRequestIdRef.current = "";
     } catch {
       toastError(t("checkoutNetworkError"));

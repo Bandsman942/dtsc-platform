@@ -1,4 +1,3 @@
-import { CreditCard, ReceiptText, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
 import { BillingPlans } from "@/components/billing/billing-plans";
@@ -6,6 +5,8 @@ import { OrganizationBillingPlans } from "@/components/billing/organization-bill
 import { SubscriptionRenewalActions, type RenewalRequestSummary } from "@/components/billing/subscription-renewal-actions";
 import { ManualSubscriptionPaymentsAdmin } from "@/components/admin/manual-subscription-payments-admin";
 import { BillingOfferComparison } from "@/components/billing/billing-offer-comparison";
+import { BillingEnterpriseAiUsage } from "@/components/billing/billing-enterprise-ai-usage";
+import { BillingCapacityMeter } from "@/components/billing/billing-capacity-meter";
 import { BillingPaymentTrend } from "@/components/billing/billing-payment-trend";
 import { BillingHistory, type BillingHistoryParams } from "@/components/billing/billing-history";
 import { Button } from "@/components/ui/button";
@@ -25,16 +26,6 @@ import { isMaishaPayConfigured } from "@/lib/maishapay";
 import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 
-function dateLabel(value: Date | string | null | undefined) {
-  if (!value) return "Non définie";
-  return new Date(value).toLocaleDateString("fr-FR");
-}
-
-function storageLabel(maxStorageMb: number) {
-  if (maxStorageMb >= 1024) return `${Math.round(maxStorageMb / 1024)} Go`;
-  return `${maxStorageMb} Mo`;
-}
-
 export default async function BillingPage({ searchParams }: { searchParams?: Promise<BillingHistoryParams & { manualApproval?: string }> }) {
   const user = await requireUser();
   const session = await getSession();
@@ -47,6 +38,8 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   const canManageOrganizationSubscription = organizationMembership?.role === "OWNER" || organizationMembership?.role === "ADMIN";
   const t = (key: string) => translate(user.locale, `billingWorkspace.${key}`);
   const numberFormat = new Intl.NumberFormat(user.locale === "en" ? "en-US" : "fr-FR");
+  const dateLabel = (value: Date | string | null | undefined) => value ? new Intl.DateTimeFormat(user.locale === "en" ? "en-US" : "fr-FR", { dateStyle: "medium" }).format(new Date(value)) : t("unknown");
+  const storageLabel = (mb: number) => numberFormat.format(mb >= 1024 ? mb / 1024 : mb) + " " + t(mb >= 1024 ? "gb" : "mb");
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const paymentAvailable = isMaishaPayConfigured();
@@ -119,10 +112,10 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   const personalOpenRenewal = personalRenewals.find((ticket) => ticket.status === "OPEN" || ticket.status === "IN_PROGRESS");
   const organizationOpenRenewal = organizationRenewals.find((ticket) => ticket.status === "OPEN" || ticket.status === "IN_PROGRESS");
   const contextualOfferLabel = hasClientOrganizationContext
-    ? organizationEntitlements?.offerName || "Aucune offre organisation active"
-    : personalCommercialContext.offer?.name || "Accès personnel";
+    ? organizationEntitlements?.offerName || t("noOrganizationOffer")
+    : personalCommercialContext.offer?.name || t("personalAccess");
   const contextualCapabilityLabel = hasClientOrganizationContext
-    ? organizationEntitlements?.capabilityLabel || "Essentiel"
+    ? organizationEntitlements?.capabilityLabel || t("unknown")
     : personalCommercialContext.capabilityLabel;
   const contextualStatus = hasClientOrganizationContext
     ? organizationEntitlements?.subscriptionStatus || "MISSING"
@@ -168,29 +161,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
             { label: t("messages"), used: messagesToday, limit: contextualDailyMessageLimit },
             { label: t("tokens"), used: usageToday._sum.totalTokens ?? 0, limit: contextualDailyTokenLimit },
             { label: t("sources"), used: knowledgeSourceCount, limit: contextualMaxKnowledgeSources },
-          ].map(({ label, used, limit }) => {
-            // Internal DTSC and organization-wide document quotas need their own verified denominator.
-            const comparable = limit > 0 && !isDtscInternalSession(session) && (!hasClientOrganizationContext || label !== t("sources"));
-            const ratio = comparable ? used / limit : null;
-            const tone = ratio === null ? "neutral" : ratio >= 1 ? "danger" : ratio >= 0.8 ? "warning" : "info";
-            const color = tone === "danger" ? "bg-red-500" : tone === "warning" ? "bg-amber-500" : "bg-cyan-500";
-            return (
-              <div key={label} className="min-w-0 space-y-1.5">
-                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-sm">
-                  <span className="font-medium text-dtsc-ink">{label}</span>
-                  <span className="tabular-nums text-dtsc-muted">{numberFormat.format(used)}{comparable ? ` / ${numberFormat.format(limit)}` : ""}</span>
-                </div>
-                {ratio !== null ? (
-                  <div className="flex min-w-0 items-center gap-2">
-                    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(ratio * 100))} aria-valuetext={`${numberFormat.format(used)} / ${numberFormat.format(limit)}`} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-dtsc-soft">
-                      <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }} />
-                    </div>
-                    <StatusBadge tone={tone}>{ratio >= 1 ? t("limitReached") : ratio >= 0.8 ? t("nearLimit") : t("available")}</StatusBadge>
-                  </div>
-                ) : <p className="text-xs text-dtsc-muted">{t("limitUnavailable")}</p>}
-              </div>
-            );
-          })}
+          ].map(({ label, used, limit }) => <BillingCapacityMeter key={label} label={label} used={used} limit={isDtscInternalSession(session) || (hasClientOrganizationContext && label === t("sources")) ? null : limit} locale={user.locale} />)}
         </section>
         <nav aria-label={t("actions")} data-responsive-actions className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {(hasClientOrganizationContext || lastPaidPersonal) ? <Button asChild variant="outline"><a href={hasClientOrganizationContext ? "#renouvellement-entreprise" : "#billing-personal"}>{t("renew")}</a></Button> : null}
@@ -223,16 +194,10 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
               {[
                 { label: t("activeMembers"), used: activeMembersCount, limit: organizationEntitlements.limits.maxUsers },
                 { label: t("enabledModules"), used: organizationEntitlements.modules.filter(module => module.isEnabled).length, limit: organizationEntitlements.limits.maxActiveModules },
-              ].map(({ label, used, limit }) => {
-                const ratio = limit > 0 ? used / limit : null;
-                const tone = ratio === null ? "neutral" : ratio >= 1 ? "danger" : ratio >= 0.8 ? "warning" : "info";
-                return <div key={label} className="mb-3 min-w-0 space-y-1.5">
-                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm"><span className="text-dtsc-ink">{label}</span><span className="tabular-nums text-dtsc-muted">{numberFormat.format(used)}{ratio !== null ? " / " + numberFormat.format(limit) : ""}</span></div>
-                  {ratio !== null ? <><div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(ratio * 100))} aria-valuetext={numberFormat.format(used) + " / " + numberFormat.format(limit)} className="h-2 min-w-0 rounded-full bg-dtsc-soft"><div className={`h-full rounded-full ${tone === "danger" ? "bg-red-500" : tone === "warning" ? "bg-amber-500" : "bg-cyan-500"}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} /></div><StatusBadge tone={tone}>{ratio >= 1 ? t("limitReached") : ratio >= 0.8 ? t("nearLimit") : t("available")}</StatusBadge></> : <p className="text-xs text-dtsc-muted">{t("limitUnavailable")}</p>}
-                </div>;
-              })}
+              ].map(metric => <div key={metric.label} className="mb-3"><BillingCapacityMeter {...metric} locale={user.locale} /></div>)}
             </ModuleSection>
           ) : null}
+          {hasClientOrganizationContext && organizationEntitlements && activeOrganizationId ? <BillingEnterpriseAiUsage organizationId={activeOrganizationId} userId={user.id} limits={organizationEntitlements.limits} locale={user.locale} /> : null}
           <ModuleSection id="billing-comparison" presentation="inline" density="compact" title={t("compare")} className="rounded-none border-x-0 border-t-0 bg-transparent px-0">
             <BillingOfferComparison offers={catalog.offers.map(offer => ({
               id: offer.id, name: offer.name, audience: offer.audience, priceUsd: offer.priceUsd,
@@ -281,13 +246,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
               </div>
             </ModuleSection>
           ) : null}
-          <ModuleSection title="Source de vérité commerciale" description={`Catalogue publié ${catalog.releaseId}. Les offres, prix et quotas affichés proviennent du même resolver commercial que le site public et l’IA DTSC.`}>
-            <BusinessList ariaLabel="Résumé commercial">
-              <BusinessListItem leading={<CreditCard className="h-5 w-5 text-cyan-600" />} title="Offre, niveau et statut" description={`Offre ${contextualOfferLabel} · Niveau ${contextualCapabilityLabel} · ${formatEnumLabel(contextualStatus)}`} status={<StatusBadge tone={contextualActive ? "success" : "warning"}>{contextualActive ? "Actif" : "À vérifier"}</StatusBadge>} />
-              <BusinessListItem leading={<ShieldCheck className="h-5 w-5 text-cyan-600" />} title="Autorité serveur" description="Une offre fixe les plafonds commerciaux; les accès réels restent soumis au tenant, au rôle, aux permissions, aux modules et au secteur." status={<StatusBadge>Entitlements canoniques</StatusBadge>} />
-              <BusinessListItem leading={<ReceiptText className="h-5 w-5 text-cyan-600" />} title="Trois limites distinctes" description="Sources de connaissance IA, documents métier ERP et stockage sont comptés séparément et ne se remplacent jamais mutuellement." status={<StatusBadge>Contrat clarifié</StatusBadge>} />
-            </BusinessList>
-          </ModuleSection>
+          <p className="min-w-0 break-words text-xs text-dtsc-muted">{t("catalogNote")} · {catalog.releaseId}</p>
 
           <ModuleSection id="offres-renouvellement-personnel" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("offers")} description={paymentAvailable ? t("checkoutAvailable") : t("checkoutUnavailable")}>
             <BillingPlans
@@ -309,33 +268,33 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
           <ModuleSection id="billing-personal" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("personalSubscription")}>
               {lastPaidPersonal ? <SubscriptionRenewalActions scope="PERSONAL" paidPlan={lastPaidPersonal.plan.name} expiresAt={personalExpiresAt} status={lastPaidPersonal.status} canManage paymentAvailable={paymentAvailable} nowMs={nowMs} openRequest={toRenewalSummary(personalOpenRenewal)} latestRequest={toRenewalSummary(personalRenewals[0])} onlineOffersId="offres-renouvellement-personnel" /> : null}
               {latestSubscription ? (
-                <BusinessList ariaLabel="Détails de l’abonnement personnel">
-                  <BusinessListItem title="Offre" description={latestSubscription.plan.name} status={<StatusBadge tone={statusTone(latestSubscription.status)}>{statusLabel(latestSubscription.status)}</StatusBadge>} />
-                  <BusinessListItem title="Niveau de capacité appliqué" description={personalCommercialContext.capabilityLabel} />
-                  <BusinessListItem title="Début de période" description={dateLabel(latestSubscription.currentPeriodStart)} />
-                  <BusinessListItem title="Fin de période" description={dateLabel(latestSubscription.currentPeriodEnd)} />
-                  <BusinessListItem title="Renouvellement" description={latestSubscription.cancelAtPeriodEnd ? "Annulation programmée en fin de période" : "Aucun renouvellement automatique garanti : paiement ou demande DTSC nécessaire à l’échéance"} status={<StatusBadge tone="warning">À suivre</StatusBadge>} />
+                <BusinessList ariaLabel={t("personalSubscription")}>
+                  <BusinessListItem title={t("planLabel")} description={latestSubscription.plan.name} status={<StatusBadge tone={statusTone(latestSubscription.status)}>{statusLabel(latestSubscription.status)}</StatusBadge>} />
+                  <BusinessListItem title={t("capability")} description={personalCommercialContext.capabilityLabel} />
+                  <BusinessListItem title={t("periodStart")} description={dateLabel(latestSubscription.currentPeriodStart)} />
+                  <BusinessListItem title={t("periodEnd")} description={dateLabel(latestSubscription.currentPeriodEnd)} />
+                  <BusinessListItem title={t("renew")} description={latestSubscription.cancelAtPeriodEnd ? t("cancelScheduled") : t("renewalNotice")} status={<StatusBadge tone="warning">{t("followUp")}</StatusBadge>} />
                 </BusinessList>
-              ) : <EmptyState compact title={`Offre appliquée : ${personalCommercialContext.offer?.name || "Découverte"}`} description="Aucun abonnement personnel payant n’est enregistré. Les capacités gratuites appliquées par le serveur restent disponibles." />}
+              ) : <EmptyState compact title={personalCommercialContext.offer?.name || t("personalAccess")} description={t("noPaidPersonal")} />}
           </ModuleSection>
 
             {organizationEntitlements && !organizationEntitlements.isDtscInternal ? (
               <ModuleSection id="billing-organization" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("organizationSubscription")}>
                 <div className="min-w-0 space-y-6">
-                  <BusinessList ariaLabel="Limites de l’abonnement organisation">
+                  <BusinessList ariaLabel={t("organizationCapacity")}>
                     {[
-                      ["Offre", organizationEntitlements.offerName || "Aucune offre organisation active"],
-                      ["Niveau de capacité", organizationEntitlements.capabilityLabel],
-                      ["Statut", formatEnumLabel(organizationEntitlements.subscriptionStatus)],
-                      ["Modules autorisés", `${organizationEntitlements.modules.filter((enterpriseModule) => enterpriseModule.allowed).length}/${organizationEntitlements.modules.length}`],
-                      ["Utilisateurs", String(organizationEntitlements.limits.maxUsers)],
-                      ["Sources de connaissance IA", String(organizationEntitlements.maxDocuments)],
-                      ["Documents métier", String(organizationEntitlements.limits.maxDocuments)],
-                      ["Stockage", storageLabel(organizationEntitlements.limits.maxStorageMb)],
-                      ["Appels", `${organizationEntitlements.limits.maxMonthlyCallMinutes} min/mois`],
-                      ["Support", organizationEntitlements.limits.supportLevel],
-                      ["Expiration", dateLabel(organizationEntitlements.expiresAt)],
-                      ["Fin d’essai", dateLabel(organizationEntitlements.trialEndsAt)],
+                      [t("planLabel"), organizationEntitlements.offerName || t("noOrganizationOffer")],
+                      [t("capability"), organizationEntitlements.capabilityLabel],
+                      [t("historyStatus"), statusLabel(organizationEntitlements.subscriptionStatus)],
+                      [t("allowedModules"), `${organizationEntitlements.modules.filter((enterpriseModule) => enterpriseModule.allowed).length}/${organizationEntitlements.modules.length}`],
+                      [t("users"), String(organizationEntitlements.limits.maxUsers)],
+                      [t("sources"), String(organizationEntitlements.maxDocuments)],
+                      [t("businessDocuments"), String(organizationEntitlements.limits.maxDocuments)],
+                      [t("storage"), storageLabel(organizationEntitlements.limits.maxStorageMb)],
+                      [t("calls"), numberFormat.format(organizationEntitlements.limits.maxMonthlyCallMinutes) + " " + t("minutesMonth")],
+                      [t("support"), t("support_" + organizationEntitlements.limits.supportLevel)],
+                      [t("expiry"), dateLabel(organizationEntitlements.expiresAt)],
+                      [t("trialEnd"), dateLabel(organizationEntitlements.trialEndsAt)],
                     ].map(([label, value]) => <BusinessListItem key={label} title={label} status={<StatusBadge>{value}</StatusBadge>} />)}
                   </BusinessList>
                   {organizationBillingRecords.length ? (
@@ -344,10 +303,10 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
                         <BusinessListItem
                           key={record.id}
                           title={record.reference || t("referenceUnavailable")}
-                          description={`${Number(record.amount).toFixed(2)} ${record.currency} · ${record.paymentMethod || "Moyen non renseigné"}`}
-                          meta={record.createdAt.toLocaleDateString("fr-FR")}
+                          description={`${record.amount.toFixed(2)} ${record.currency} · ${record.paymentMethod || t("paymentMethodUnknown")}`}
+                          meta={dateLabel(record.createdAt)}
                           status={<StatusBadge tone={statusTone(record.status)}>{statusLabel(record.status)}</StatusBadge>}
-                          actions={record.invoiceUrl ? <Link href={record.invoiceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-black text-dtsc-blue hover:bg-dtsc-soft">Ouvrir le document</Link> : undefined}
+                          actions={record.invoiceUrl ? <Link href={record.invoiceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-black text-dtsc-blue hover:bg-dtsc-soft">{t("openDocument")}</Link> : undefined}
                         />
                       ))}
                     </BusinessList></div>
@@ -358,7 +317,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
 
           <BillingHistory params={params} userId={user.id} organizationId={hasClientOrganizationContext ? activeOrganizationId : null} canManageOrganization={canManageOrganizationSubscription} locale={user.locale} />
           {canSeeManualApprovals ? (
-            <ModuleSection title="Validations des paiements manuels" description="Les collaborateurs DTSC habilités peuvent traiter ici les paiements qui leur ont été attribués, y compris depuis une notification.">
+            <ModuleSection title={t("manualApprovals")} description={t("manualApprovalsNote")}>
               <ManualSubscriptionPaymentsAdmin canManage={false} currentUserId={user.id} focusId={focusedApprovalId} />
             </ModuleSection>
           ) : null}

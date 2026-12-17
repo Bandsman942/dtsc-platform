@@ -5,13 +5,9 @@ export function currentEnterpriseAiPeriod(now = new Date()) {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
-export async function getEnterpriseAiUsageSnapshot(organizationId: string, userId: string, access: EnterpriseAiAccess) {
-  const periodStart = currentEnterpriseAiPeriod();
-  const [userUsage, organizationUsage, sourceCount, sourceStorage] = await Promise.all([
-    prisma.enterpriseAiUsage.findUnique({
-      where: { organizationId_userId_periodStart: { organizationId, userId, periodStart } },
-      select: { messageCount: true, inputTokens: true, outputTokens: true, totalTokens: true },
-    }),
+// Read-only canonical organization counters shared by the AI usage endpoint and billing.
+export async function getEnterpriseAiOrganizationUsage(organizationId: string, periodStart = currentEnterpriseAiPeriod()) {
+  const [organizationUsage, sourceCount, sourceStorage] = await Promise.all([
     prisma.enterpriseAiUsage.aggregate({
       where: { organizationId, periodStart },
       _sum: { messageCount: true, inputTokens: true, outputTokens: true, totalTokens: true },
@@ -22,10 +18,25 @@ export async function getEnterpriseAiUsageSnapshot(organizationId: string, userI
       _sum: { sizeBytes: true },
     }),
   ]);
+  return {
+    messageCount: organizationUsage._sum.messageCount || 0,
+    inputTokens: organizationUsage._sum.inputTokens || 0,
+    outputTokens: organizationUsage._sum.outputTokens || 0,
+    totalTokens: organizationUsage._sum.totalTokens || 0,
+    knowledgeSources: sourceCount,
+    storageMb: Math.ceil((sourceStorage._sum.sizeBytes || 0) / (1024 * 1024)),
+  };
+}
 
-  const usedMessages = organizationUsage._sum.messageCount || 0;
-  const usedStorageMb = Math.ceil((sourceStorage._sum.sizeBytes || 0) / (1024 * 1024));
-
+export async function getEnterpriseAiUsageSnapshot(organizationId: string, userId: string, access: EnterpriseAiAccess) {
+  const periodStart = currentEnterpriseAiPeriod();
+  const [userUsage, organization] = await Promise.all([
+    prisma.enterpriseAiUsage.findUnique({
+      where: { organizationId_userId_periodStart: { organizationId, userId, periodStart } },
+      select: { messageCount: true, inputTokens: true, outputTokens: true, totalTokens: true },
+    }),
+    getEnterpriseAiOrganizationUsage(organizationId, periodStart),
+  ]);
   return {
     periodStart: periodStart.toISOString(),
     user: {
@@ -34,14 +45,7 @@ export async function getEnterpriseAiUsageSnapshot(organizationId: string, userI
       outputTokens: userUsage?.outputTokens || 0,
       totalTokens: userUsage?.totalTokens || 0,
     },
-    organization: {
-      messageCount: usedMessages,
-      inputTokens: organizationUsage._sum.inputTokens || 0,
-      outputTokens: organizationUsage._sum.outputTokens || 0,
-      totalTokens: organizationUsage._sum.totalTokens || 0,
-      knowledgeSources: sourceCount,
-      storageMb: usedStorageMb,
-    },
+    organization,
     limits: {
       monthlyMessages: access.limits.maxEnterpriseAiMonthlyMessages,
       monthlyTokens: access.limits.maxEnterpriseAiMonthlyTokens,
@@ -51,10 +55,10 @@ export async function getEnterpriseAiUsageSnapshot(organizationId: string, userI
       actionDraftsEnabled: access.canUseActionDrafts,
     },
     remaining: {
-      monthlyMessages: Math.max(access.limits.maxEnterpriseAiMonthlyMessages - usedMessages, 0),
-      monthlyTokens: Math.max(access.limits.maxEnterpriseAiMonthlyTokens - (organizationUsage._sum.totalTokens || 0), 0),
-      knowledgeSources: Math.max(access.limits.maxEnterpriseAiKnowledgeSources - sourceCount, 0),
-      storageMb: Math.max(access.limits.maxEnterpriseAiStorageMb - usedStorageMb, 0),
+      monthlyMessages: Math.max(access.limits.maxEnterpriseAiMonthlyMessages - organization.messageCount, 0),
+      monthlyTokens: Math.max(access.limits.maxEnterpriseAiMonthlyTokens - organization.totalTokens, 0),
+      knowledgeSources: Math.max(access.limits.maxEnterpriseAiKnowledgeSources - organization.knowledgeSources, 0),
+      storageMb: Math.max(access.limits.maxEnterpriseAiStorageMb - organization.storageMb, 0),
     },
   };
 }
