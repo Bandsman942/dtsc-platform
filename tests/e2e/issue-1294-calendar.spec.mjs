@@ -104,7 +104,8 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
     await page.goto(base+"/calendar?event="+first.id);
     const calendar=page.locator("[data-calendar-period]");
     await expect(calendar).toBeVisible();
-    await expect(page.getByRole("heading",{name:payload.title,exact:true})).toBeVisible();
+    // The event detail is an h2; the same occurrence may also be listed as an h3 in the unified agenda.
+    await expect(page.getByRole("heading",{level:2,name:payload.title,exact:true})).toBeVisible();
     for(const label of ["Jour","Semaine","Mois","Année","Agenda"]){
       await calendar.getByRole("button",{name:label,exact:true}).click();
       await expect(calendar.getByRole("button",{name:label,exact:true})).toHaveAttribute("aria-pressed","true");
