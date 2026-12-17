@@ -3,7 +3,7 @@ import {mkdtemp,mkdir,writeFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {PrismaClient} from "@prisma/client";
-import {createHash,randomUUID} from "node:crypto";
+import {createHash,randomUUID,randomBytes,pbkdf2Sync} from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 
 test("Calendar 2.0: authenticated shared scope, private isolation, series replay and responsive period navigation",async({browser},testInfo)=>{
@@ -227,3 +227,85 @@ async function verifyNativeCalendarZoom(owner,base,eventId,title,testInfo){
     try{await context?.close();}finally{await rm(work,{recursive:true,force:true});}
   }
 }
+
+// Positive DTSC internal path, separate from the client-organization fixture above.
+test("Calendar 2.0: authorized internal availability comparison, effective intervals and privacy",async({browser})=>{
+  test.setTimeout(120000);
+  const base=process.env.E2E_BASE_URL||"";
+  const database=new URL(process.env.DATABASE_URL||"postgresql://invalid/invalid");
+  if(process.env.CI!=="true"||!["localhost","127.0.0.1"].includes(database.hostname)||database.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||process.env.E2E_ORGANIZATION_ID!=="e2e-erp-professional-org")throw Error("Isolated synthetic acceptance required");
+  const db=new PrismaClient(), manager=await browser.newContext(), employee=await browser.newContext();
+  const marker="QA1294-schedule-"+randomUUID();
+  const org="dtsc-internal";
+  const ids=[],employees=[],records=[];
+  let createdOrg=false;
+  const password=randomBytes(24).toString("base64url")+"!Aa1";
+  const salt=randomBytes(16).toString("base64url");
+  const passwordHash="pbkdf2:210000:"+salt+":"+pbkdf2Sync(password,salt,210000,32,"sha256").toString("base64url");
+  try{
+    const internal=await db.organization.findUnique({where:{id:org}});
+    if(!internal){
+      await db.organization.create({data:{id:org,name:"DTSC internal synthetic calendar",slug:org,organizationType:"DTSC_INTERNAL",status:"ACTIVE",timezone:"Africa/Kinshasa"}});
+      createdOrg=true;
+    }else{
+      expect(internal.organizationType).toBe("DTSC_INTERNAL");
+      expect(internal.status).toBe("ACTIVE");
+      expect(internal.deletedAt).toBeNull();
+    }
+    // No mutation of global MFA policy, existing users, or existing HR records.
+    for(const [role,timezone,ctx] of [["ADMIN","Africa/Kinshasa",manager],["SUPPORT","Africa/Lubumbashi",employee]]){
+      const user=await db.user.create({data:{name:marker+" "+role,email:marker.toLowerCase()+"-"+role.toLowerCase()+"@example.test",passwordHash,role,status:"ACTIVE",locale:"fr",timezone}});
+      ids.push(user.id);
+      const hr=await db.hrcfoEmployee.create({data:{userId:user.id,fullName:user.name,email:user.email,department:"Synthetic calendar",jobTitle:"Collaborateur",status:"ACTIVE"}});
+      employees.push(hr.id);
+      await db.organizationMember.create({data:{organizationId:org,userId:user.id,role:"MEMBER",status:"ACTIVE",joinedAt:new Date()}});
+      const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/calendar"},data:{email:user.email,password,organizationId:org,next:"/calendar"}});
+      expect(login.status()).toBe(200);
+      const response=await login.json();
+      expect(Boolean(response.mfaRequired||response.mfaEnrollmentRequired)).toBe(false);
+    }
+    const day=new Date(Date.now()+7*86400000);day.setUTCHours(0,0,0,0);
+    const date=day.toISOString().slice(0,10);
+    const next=new Date(day.getTime()+86400000).toISOString().slice(0,10);
+    for(const [index,id] of employees.entries()){
+      const weekly=await db.collaboratorAvailability.create({data:{organizationId:org,collaboratorId:id,dayOfWeek:day.getUTCDay(),startTime:index===0?"08:00":"09:00",endTime:"17:00",availabilityStatus:"Disponible",recurrenceType:"Hebdomadaire",notes:marker+" weekly private"}});
+      records.push(weekly.id);
+    }
+    const absence=await db.collaboratorAvailability.create({data:{organizationId:org,collaboratorId:employees[1],specificDate:day,startTime:"12:00",endTime:"14:00",availabilityStatus:"Absence personnelle",recurrenceType:"Aucune",notes:marker+" private reason"}});
+    records.push(absence.id);
+    const path=(projection,targets,start=date,end=next)=>{
+      const params=new URLSearchParams({projection,start,end});
+      for(const id of targets)params.append("collaboratorId",id);
+      return base+"/api/calendar?"+params;
+    };
+    const response=await manager.request.get(path("team-schedule",employees));
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    const result=await response.json();
+    expect(result.schedules).toEqual([
+      {collaboratorId:employees[0],timezone:"Africa/Kinshasa",partial:false,days:[{day:date,available:[{start:480,end:1020}],blocked:[]},{day:next,available:[],blocked:[]}]},
+      {collaboratorId:employees[1],timezone:"Africa/Lubumbashi",partial:false,days:[{day:date,available:[{start:540,end:720},{start:840,end:1020}],blocked:[{start:720,end:840}]},{day:next,available:[],blocked:[]}]}
+    ]);
+    expect(JSON.stringify(result)).not.toContain(marker);
+    expect(JSON.stringify(result)).not.toContain("Absence personnelle");
+    for(const id of records)expect(JSON.stringify(result)).not.toContain(id);
+    const own=await employee.request.get(path("own-schedule",[]));
+    expect(own.status()).toBe(200);
+    const {collaboratorId,...ownExpected}=result.schedules[1];
+    expect(await own.json()).toEqual(ownExpected);
+    expect((await employee.request.get(path("team-schedule",employees))).status()).toBe(403);
+    expect((await manager.request.get(path("team-schedule",[employees[0],employees[0]]))).status()).toBe(400);
+    expect((await manager.request.get(path("team-schedule",["unknown-"+randomUUID()]))).status()).toBe(404);
+    expect((await manager.request.get(path("team-schedule",employees,date,new Date(day.getTime()+7*86400000).toISOString().slice(0,10)))).status()).toBe(400);
+    // Prove the comparison remains read-only and source records unchanged.
+    expect(await db.collaboratorAvailability.count({where:{id:{in:records},deletedAt:null}})).toBe(3);
+  }finally{
+    try{
+      await db.collaboratorAvailability.deleteMany({where:{id:{in:records}}});
+      await db.organizationMember.deleteMany({where:{organizationId:org,userId:{in:ids}}});
+      await db.hrcfoEmployee.deleteMany({where:{id:{in:employees}}});
+      await db.user.deleteMany({where:{id:{in:ids}}});
+      if(createdOrg)await db.organization.delete({where:{id:org}});
+    }finally{await manager.close();await employee.close();await db.$disconnect();}
+  }
+});
