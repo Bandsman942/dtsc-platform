@@ -39,10 +39,13 @@ test("Abonnement 2.0: financial scopes, filters, comparison and responsive accep
     invoiceIds.push(foreignInvoice.id);
     const foreignPayment=await db.payment.create({data:{userId:otherId,organizationId:secondOrgId,reference:marker+"-foreign-payment",amount:999,currency:"USD",status:"PAID",paidAt:issuedAt}});
     paymentIds.push(foreignPayment.id);
+    let organizationInvoiceId;
     for (let i = 0; i < 12; i++) {
       const row = await db.invoice.create({ data: { number: marker + "-org-" + String(i).padStart(2,"0"), userId: ownerId, organizationId: org, category: "ORGANIZATION_SUBSCRIPTION", planName: "Synthetic QA", amount: i === 0 ? 2000 : 10, currency: i === 0 ? "CDF" : "USD", status: "PAID", issuedAt } });
       invoiceIds.push(row.id);
+      if (i === 0) organizationInvoiceId = row.id;
     }
+    expect(organizationInvoiceId).toBeTruthy();
     const personal = await db.invoice.create({ data: { number: marker + "-personal", userId: ownerId, category: "PERSONAL_SUBSCRIPTION", planName: "Synthetic QA", amount: 5, currency: "USD", status: "ISSUED", issuedAt } });
     invoiceIds.push(personal.id);
     const owned = await db.invoice.create({ data: { number: marker + "-member", userId: otherId, organizationId: org, category: "ORGANIZATION_SUBSCRIPTION", planName: "Synthetic QA", amount: 10, currency: "USD", status: "PAID", issuedAt } });
@@ -56,22 +59,33 @@ test("Abonnement 2.0: financial scopes, filters, comparison and responsive accep
     await page.goto(base + "/billing?" + query);
     const history = page.locator("#billing-history");
     await expect(history).toBeVisible();
-    await expect(history).toContainText("13");
+    await expect(history.getByText("Résultats filtrés : 13",{exact:true})).toBeVisible();
     await expect(history.getByRole("link",{name:"Suivant",exact:true})).toBeVisible();
     await expect(history).not.toContainText(personal.number);
     await expect(history).not.toContainText(foreignInvoice.number);
     expect((await owner.request.get(base+"/api/invoices/"+foreignInvoice.id+"/pdf")).status()).toBe(404);
     await history.getByRole("link",{name:"Suivant",exact:true}).click();
     await expect(history).toContainText("2 / 2");
-    await expect(history).toContainText("13");
+    await expect(history.getByText("Résultats filtrés : 13",{exact:true})).toBeVisible();
     await expect(history).toContainText("CDF");
     await expect(history).toContainText("USD");
     const otherPage = await member.newPage();
     await otherPage.goto(base + "/billing?" + query);
     await expect(otherPage.locator("#billing-history")).toContainText(owned.number);
     await expect(otherPage.locator("#billing-history")).not.toContainText(marker+"-org-");
-    expect((await member.request.get(base+"/api/invoices/"+invoiceIds[0]+"/pdf")).status()).toBe(404);
-    expect((await owner.request.get(base+"/api/invoices/"+invoiceIds[0]+"/pdf")).status()).toBe(200);
+    expect((await member.request.get(base+"/api/invoices/"+organizationInvoiceId+"/pdf")).status()).toBe(404);
+    expect((await owner.request.get(base+"/api/invoices/"+organizationInvoiceId+"/pdf")).status()).toBe(200);
+    expect((await member.request.get(base+"/api/invoices/"+owned.id+"/pdf")).status()).toBe(200);
+    // Exercise date filtering and personal context separately from organization results.
+    const personalQuery = new URLSearchParams({historyScope:"personal",historyKind:"invoice",historySearch:marker,historyStatus:"ISSUED",historyFrom:issuedAt.toISOString().slice(0,10),historyTo:issuedAt.toISOString().slice(0,10)});
+    await page.goto(base+"/billing?"+personalQuery);
+    await expect(history.getByText("Résultats filtrés : 1",{exact:true})).toBeVisible();
+    await expect(history).toContainText(personal.number);
+    await expect(history).not.toContainText(marker+"-org-");
+    personalQuery.set("historyFrom","2026-02-30");
+    await page.goto(base+"/billing?"+personalQuery);
+    await expect(history.getByRole("alert")).toBeVisible();
+    await expect(history).not.toContainText(personal.number);
     query.set("historyKind","payment");
     await otherPage.goto(base + "/billing?" + query);
     await expect(otherPage.locator("#billing-history")).not.toContainText(marker+"-payment-");

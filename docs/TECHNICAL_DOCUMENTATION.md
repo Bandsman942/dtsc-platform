@@ -1267,3 +1267,5 @@ Tranche 6 : recherches de renouvellement ouvertes et dernières par périmètre,
 Tranche 7 : recette authentifiée dédiée `tests/e2e/issue-1299-billing.spec.mjs` exécutée via Quality gates sur environnement synthétique isolé ; résultat du nouveau commit à vérifier. Aucun PSP réel.
 
 Tranche 8 : contrat mobile #1264 préserve le retour des sections modales sur Support et contrôle l'ancre inline Abonnement. Recette #1299 étendue à l'isolation inter-organisations et zoom natif 200%. Résultats du nouveau SHA à vérifier.
+
+Tranche 9 : les assertions PDF utilisent les identifiants explicites des factures locales/étrangères, non l'ordre de nettoyage des fixtures ; ajout d'assertions du périmètre personnel et des dates UTC. Certification CI requise.
