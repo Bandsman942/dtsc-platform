@@ -1257,3 +1257,5 @@ Voir [contrat de refonte et recette](BILLING_2_IMPECCABLE.md). Les jauges initia
 Tranche 2 : comparateur en lecture seule à partir du catalogue publié, distribution des factures par statut via groupBy sur périmètre autorisé ; historiques bornés, aucun agrégat monétaire multi-devise ni mutation. Contrôles d'achat existants préservés.
 
 Tranche 3 : historique SaaS canonique Invoice/Payment avec filtres et pagination serveur, groupe devise/statut, registre historique BillingRecord séparé sans agrégation concurrente. Échéance effective sans garantie de renouvellement automatique.
+
+Tranche 4 : agrégat temporel Payment (PAID et paidAt renseigné) borné six mois UTC, SQL paramétré et droits organisation recontrôlés, montants par devise. Jauges adhésions actives/modules activés pour gestionnaires. Aucun changement du moteur PSP.

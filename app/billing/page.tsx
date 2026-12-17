@@ -6,6 +6,7 @@ import { OrganizationBillingPlans } from "@/components/billing/organization-bill
 import { SubscriptionRenewalActions, type RenewalRequestSummary } from "@/components/billing/subscription-renewal-actions";
 import { ManualSubscriptionPaymentsAdmin } from "@/components/admin/manual-subscription-payments-admin";
 import { BillingOfferComparison } from "@/components/billing/billing-offer-comparison";
+import { BillingPaymentTrend } from "@/components/billing/billing-payment-trend";
 import { BillingHistory, type BillingHistoryParams } from "@/components/billing/billing-history";
 import { Button } from "@/components/ui/button";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
@@ -90,13 +91,13 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   const organizationExpired = Boolean(orgExpiresAt && new Date(orgExpiresAt).getTime() <= nowMs) || ["EXPIRED", "PAST_DUE", "SUSPENDED", "CANCELED"].includes(organizationEntitlements?.subscriptionStatus || "");
   const hasClientOrganizationContext = Boolean(organizationEntitlements && !organizationEntitlements.isDtscInternal);
   const renewalCopy = getExperienceCopy(user.locale).renewal;
-  const invoiceGroups = await prisma.invoice.groupBy({
+  const [invoiceGroups, activeMembersCount] = await Promise.all([prisma.invoice.groupBy({
     by: ["status"],
     where: hasClientOrganizationContext && activeOrganizationId
       ? { organizationId: activeOrganizationId, category: "ORGANIZATION_SUBSCRIPTION", ...(canManageOrganizationSubscription ? {} : { userId: user.id }) }
-      : { userId: user.id, category: "PERSONAL_SUBSCRIPTION" },
+      : { userId: user.id, organizationId: null, category: "PERSONAL_SUBSCRIPTION" },
     _count: { _all: true },
-  });
+  }), hasClientOrganizationContext && activeOrganizationId && canManageOrganizationSubscription ? prisma.organizationMember.count({ where: { organizationId: activeOrganizationId, status: "ACTIVE", removedAt: null } }) : null]);
   const invoiceTotal = invoiceGroups.reduce((sum, row) => sum + row._count._all, 0);
   const statusTone = (status: string): "success" | "warning" | "danger" | "info" | "neutral" =>
     ["PAID", "ACTIVE"].includes(status) ? "success" : ["FAILED", "CANCELED", "EXPIRED", "PAST_DUE", "SUSPENDED"].includes(status) ? "danger" : ["PENDING", "PENDING_PAYMENT"].includes(status) ? "warning" : ["ISSUED", "ACCEPTED"].includes(status) ? "info" : "neutral";
@@ -135,7 +136,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   const contextualDailyTokenLimit = hasClientOrganizationContext
     ? organizationEntitlements?.dailyTokenLimit || 0
     : personalCommercialContext.dailyTokenLimit;
-  const effectiveExpiry = hasClientOrganizationContext ? orgExpiresAt : personalCommercialContext.expiresAt?.toISOString() ?? null;
+  const effectiveExpiry = hasClientOrganizationContext ? (organizationEntitlements?.subscriptionStatus === "TRIAL" ? organizationEntitlements.trialEndsAt || orgExpiresAt : orgExpiresAt) : personalCommercialContext.expiresAt?.toISOString() ?? null;
   const daysRemaining = effectiveExpiry ? Math.max(0, Math.ceil((new Date(effectiveExpiry).getTime() - nowMs) / 86_400_000)) : null;
   const contextualMaxKnowledgeSources = hasClientOrganizationContext
     ? organizationEntitlements?.maxDocuments || 0
@@ -216,13 +217,29 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
               </div>
             )}
           </ModuleSection>
+          {(!hasClientOrganizationContext || canManageOrganizationSubscription) ? <BillingPaymentTrend userId={user.id} organizationId={hasClientOrganizationContext ? activeOrganizationId : null} locale={user.locale} nowMs={nowMs} /> : null}
+          {hasClientOrganizationContext && organizationEntitlements && activeMembersCount !== null ? (
+            <ModuleSection id="billing-organization-capacity" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("organizationCapacity")} description={t("organizationCapacityNote")}>
+              {[
+                { label: t("activeMembers"), used: activeMembersCount, limit: organizationEntitlements.limits.maxUsers },
+                { label: t("enabledModules"), used: organizationEntitlements.modules.filter(module => module.isEnabled).length, limit: organizationEntitlements.limits.maxActiveModules },
+              ].map(({ label, used, limit }) => {
+                const ratio = limit > 0 ? used / limit : null;
+                const tone = ratio === null ? "neutral" : ratio >= 1 ? "danger" : ratio >= 0.8 ? "warning" : "info";
+                return <div key={label} className="mb-3 min-w-0 space-y-1.5">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm"><span className="text-dtsc-ink">{label}</span><span className="tabular-nums text-dtsc-muted">{numberFormat.format(used)}{ratio !== null ? " / " + numberFormat.format(limit) : ""}</span></div>
+                  {ratio !== null ? <><div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(ratio * 100))} aria-valuetext={numberFormat.format(used) + " / " + numberFormat.format(limit)} className="h-2 min-w-0 rounded-full bg-dtsc-soft"><div className={`h-full rounded-full ${tone === "danger" ? "bg-red-500" : tone === "warning" ? "bg-amber-500" : "bg-cyan-500"}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} /></div><StatusBadge tone={tone}>{ratio >= 1 ? t("limitReached") : ratio >= 0.8 ? t("nearLimit") : t("available")}</StatusBadge></> : <p className="text-xs text-dtsc-muted">{t("limitUnavailable")}</p>}
+                </div>;
+              })}
+            </ModuleSection>
+          ) : null}
           <ModuleSection id="billing-comparison" presentation="inline" density="compact" title={t("compare")} className="rounded-none border-x-0 border-t-0 bg-transparent px-0">
             <BillingOfferComparison offers={catalog.offers.map(offer => ({
               id: offer.id, name: offer.name, audience: offer.audience, priceUsd: offer.priceUsd,
               dailyMessageLimit: offer.dailyMessageLimit, dailyTokenLimit: offer.dailyTokenLimit, maxKnowledgeSources: offer.maxKnowledgeSources,
               maxUsers: offer.organizationLimits?.maxUsers ?? null, maxDocuments: offer.organizationLimits?.maxDocuments ?? null,
               maxStorageMb: offer.organizationLimits?.maxStorageMb ?? null,
-            }))} initialAudience={hasClientOrganizationContext ? "ORGANIZATION" : "PERSONAL"} personalPlanId={personalCommercialContext.offer?.id ?? null} organizationPlanId={organizationEntitlements?.offerId ?? null} organizationCheckoutAvailable={hasClientOrganizationContext} />
+            }))} initialAudience={hasClientOrganizationContext ? "ORGANIZATION" : "PERSONAL"} personalPlanId={personalCommercialContext.offer?.id ?? null} organizationPlanId={organizationEntitlements?.offerId ?? null} organizationCheckoutAvailable={hasClientOrganizationContext && canManageOrganizationSubscription} />
           </ModuleSection>
           {hasClientOrganizationContext && organizationEntitlements ? (
             <ModuleSection id="renouvellement-entreprise" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={renewalCopy.enterpriseSectionTitle} description={renewalCopy.enterpriseSectionDescription}>
@@ -272,7 +289,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
             </BusinessList>
           </ModuleSection>
 
-          <ModuleSection id="offres-renouvellement-personnel" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title="Offres individuelles disponibles" description={paymentAvailable ? "Sélectionnez une offre uniquement lorsque le changement est réellement supporté par le fournisseur de paiement." : "Le catalogue reste consultable; aucune action de paiement fictive n’est présentée lorsque le fournisseur n’est pas configuré."}>
+          <ModuleSection id="offres-renouvellement-personnel" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("offers")} description={paymentAvailable ? t("checkoutAvailable") : t("checkoutUnavailable")}>
             <BillingPlans
               activePlanId={personalCommercialContext.offer?.id}
               renewablePlanId={personalExpired ? lastPaidPersonal?.planId : undefined}

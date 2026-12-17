@@ -1,5 +1,7 @@
 ## 2026-12-17 — v1.38.0 candidat — Abonnement 2.0 (#1299)
 
+- Tranche 4 : graphiques de paiements confirmés par devise sur six mois, jauges membres/modules, cartes d'offres compactes, messages de paiement bilingues et garde de soumission locale. CI du nouveau SHA à certifier.
+
 - Tranche 3 : historique SaaS filtré et paginé côté serveur, sous-totaux exacts par devise et statut, source Payment distincte du registre historique, échéance et jours restants. QA en attente.
 
 - Tranche 2 : comparateur interactif des offres publiées, répartition serveur des factures par statut, sections visibles sans accordéon, raccourcis et statuts colorés ; CI à certifier.
