@@ -233,5 +233,13 @@
   "periodSlotDisclaimer": "Suggestions à vérifier : aucun créneau ne garantit la disponibilité ou la présence des participants.",
   "periodSlotPartial": "Recherche partielle : limite de créneaux atteinte. Réduisez la période pour approfondir.",
   "periodSlotConfirm": "Une disponibilité reste à confirmer.",
-  "periodSlotUnconfirmed": "Aucun conflit détecté par la vérification effectuée ; disponibilité non garantie."
+  "periodSlotUnconfirmed": "Aucun conflit détecté par la vérification effectuée ; disponibilité non garantie.",
+  "periodMiniCalendar": "Mini-calendrier",
+  "periodPreviousMonth": "Mois précédent",
+  "periodNextMonth": "Mois suivant",
+  "periodScheduleMeeting": "Planifier une réunion ERP",
+  "periodOccurrence": "Occurrence",
+  "periodReminderConfigured": "Rappel configuré",
+  "periodVideoMeeting": "Vidéo DTSC",
+  "periodAudioMeeting": "Audio DTSC"
 }

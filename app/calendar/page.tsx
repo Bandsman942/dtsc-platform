@@ -25,6 +25,7 @@ import { calendarCivilKey, calendarPeriod, calendarPeriodEnvelope } from "@/lib/
 import { translateCalendarWorkspace } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
 import { loadUnifiedWorkCalendar } from "@/lib/standard-work-coordination/calendar";
+import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { serializeScheduleException, serializeWeeklyAvailability, todayDateKey } from "@/lib/work-schedule";
 
 export default async function CalendarPage() {
@@ -69,6 +70,7 @@ export default async function CalendarPage() {
     teamWeeklyRecords,
     teamExceptionRecords,
     unifiedEvents,
+    meetingAccess,
   ] = await Promise.all([
     prisma.internalCalendarEvent.findMany({
       where: calendarEventAccessWhere(context),
@@ -135,6 +137,7 @@ export default async function CalendarPage() {
       to: unifiedTo,
       internalCalendarWhere: calendarEventAccessWhere(context),
     }),
+    !context.dtscInternal ? getEnterpriseCoreV2Access({session,organizationId:context.activeOrganizationId,moduleCode:"MEETINGS",action:"submit"}) : Promise.resolve(null),
   ]);
 
   const today = todayDateKey(user.timezone || "Africa/Kinshasa");
@@ -162,6 +165,7 @@ export default async function CalendarPage() {
             employeeId: context.calendarCollaboratorId,
             userId: session.userId,
             canViewGlobal: context.canViewGlobal,
+            canScheduleEnterpriseMeeting: Boolean(meetingAccess?.canCreate),
             canViewPeopleAvailability: context.canViewPeopleAvailability,
             canOverrideConflicts: context.canOverrideConflicts,
             dtscScheduleProjection: context.dtscInternal,
@@ -232,6 +236,8 @@ function serializeCalendarEvent(event: CalendarEventRecord): ProfessionalCalenda
     physicalLocation: event.physicalLocation,
     meetingLink: event.meetingLink,
     sourceModule: event.sourceModule,
+    sourceEntityType: event.sourceEntityType,
+    sourceEntityId: event.sourceEntityId,
     ownerCollaboratorId: event.ownerCollaboratorId,
     departmentId: event.departmentId,
     visibility: event.visibility,

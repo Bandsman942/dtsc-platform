@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { Bell, ExternalLink, Repeat2, Video, Mic } from "lucide-react";
 import { calendarCivilKey, calendarEventCivilRange } from "@/lib/calendar-period";
 import { cn } from "@/lib/utils";
 import { sourceLabel, type UnifiedWorkCalendarItem } from "../unified-work-calendar-panel";
@@ -31,5 +31,10 @@ export function ErpCalendarEntry({ event, locale, timezone }: { event: UnifiedWo
   return <Link href={event.deepLink} aria-label={event.title + " · " + source + " · " + text.periodOpenSource} className={cn("block min-h-11 min-w-0 rounded-md border-l-2 px-2 py-1.5 text-left text-xs text-dtsc-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", accents[event.sourceType] || "border-dtsc-blue bg-dtsc-page")}>
     <span className="flex items-start gap-1 font-semibold"><span className="min-w-0 break-words">{event.title}</span><ExternalLink className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /></span>
     <span className="block break-words text-dtsc-muted">{source} · {event.allDay ? text.periodAllDay : formatCalendarTime(event.startsAt, locale, timezone)}</span>
+    {event.meeting ? <span className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-dtsc-muted">
+      {event.meeting.recurrenceIndex && event.meeting.recurrenceCount ? <span className="inline-flex items-center gap-1"><Repeat2 className="h-3 w-3" aria-hidden="true"/>{text.periodOccurrence} {event.meeting.recurrenceIndex}/{event.meeting.recurrenceCount}</span> : null}
+      {event.meeting.reminderMinutes && event.meeting.reminderMinutes>0 ? <span className="inline-flex items-center gap-1"><Bell className="h-3 w-3" aria-hidden="true"/>{text.periodReminderConfigured} {event.meeting.reminderMinutes} min</span> : null}
+      {event.meeting.conferenceMode==="DTSC_VIDEO" ? <span className="inline-flex items-center gap-1"><Video className="h-3 w-3" aria-hidden="true"/>{text.periodVideoMeeting}</span> : event.meeting.conferenceMode==="DTSC_AUDIO" ? <span className="inline-flex items-center gap-1"><Mic className="h-3 w-3" aria-hidden="true"/>{text.periodAudioMeeting}</span> : null}
+    </span> : null}
   </Link>;
 }

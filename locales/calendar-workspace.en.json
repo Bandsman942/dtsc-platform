@@ -233,5 +233,13 @@
   "periodSlotDisclaimer": "Suggestions require verification: no slot guarantees participant availability or attendance.",
   "periodSlotPartial": "Partial search: slot limit reached. Narrow the range to search further.",
   "periodSlotConfirm": "Availability still needs confirmation.",
-  "periodSlotUnconfirmed": "No conflict detected by this check; availability is not guaranteed."
+  "periodSlotUnconfirmed": "No conflict detected by this check; availability is not guaranteed.",
+  "periodMiniCalendar": "Mini calendar",
+  "periodPreviousMonth": "Previous month",
+  "periodNextMonth": "Next month",
+  "periodScheduleMeeting": "Schedule ERP meeting",
+  "periodOccurrence": "Occurrence",
+  "periodReminderConfigured": "Reminder configured",
+  "periodVideoMeeting": "DTSC video",
+  "periodAudioMeeting": "DTSC audio"
 }

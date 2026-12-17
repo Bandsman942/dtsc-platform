@@ -72,6 +72,7 @@ export type CalendarContext = {
   employeeId: string;
   userId: string;
   canViewGlobal: boolean;
+  canScheduleEnterpriseMeeting?: boolean;
   canViewPeopleAvailability?: boolean;
   canOverrideConflicts: boolean;
   dtscScheduleProjection?: boolean;

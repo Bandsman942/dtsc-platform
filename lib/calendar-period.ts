@@ -174,3 +174,10 @@ export function calendarAvailabilityApplies(record: { specificDate?: string | nu
   }
   return record.recurrenceType === "Aucune" && record.dayOfWeek === date.getUTCDay();
 }
+
+// A complete Monday-first six-week mini-calendar, with adjacent-month days.
+export function calendarMiniMonth(anchor: string) {
+  const month = calendarPeriod(anchor, "month");
+  const start = addCalendarDays(month.start, -calendarWeekday(month.start));
+  return Array.from({length:42}, (_, index) => addCalendarDays(start,index));
+}

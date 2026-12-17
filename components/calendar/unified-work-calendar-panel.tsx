@@ -30,6 +30,7 @@ export type UnifiedWorkCalendarItem = {
   deepLink: string;
   canEdit: boolean;
   canDelete: boolean;
+  meeting?: { recurrenceIndex: number | null; recurrenceCount: number | null; recurrenceTimezone: string | null; reminderMinutes: number | null; conferenceMode: string | null };
 };
 
 const SOURCE_LABEL_KEYS: Record<string, SharedWorkKey> = {

@@ -9,6 +9,7 @@ import { userLocale, userTimeZone } from "@/lib/user-format";
 import { addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, calendarWeekday, isCalendarCivilDate, moveCalendarPeriod, type CalendarPeriodMode } from "@/lib/calendar-period";
 import { formatCalendarTime } from "./format";
 import { CalendarTimeGrid } from "./time-grid";
+import { CalendarMiniNavigation } from "./mini-navigation";
 import { ErpCalendarEntry, erpCivilRange } from "./erp-entry";
 import { sourceLabel, type UnifiedWorkCalendarItem } from "../unified-work-calendar-panel";
 import { calendarWorkspaceText, eventStatusLabel, eventTypeLabel } from "./text";
@@ -33,6 +34,7 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
   const [anchor, setAnchor] = useState(() => initialDate && isCalendarCivilDate(initialDate) ? initialDate : today);
   const [retry, setRetry] = useState(0);
   const [source, setSource] = useState("ALL");
+  const [miniOpen, setMiniOpen] = useState(false);
   const [erp, setErp] = useState<{ key: string; events: UnifiedWorkCalendarItem[]; error: boolean } | null>(null);
   const period = useMemo(() => calendarPeriod(anchor, mode), [anchor, mode]);
   const envelope = useMemo(() => calendarPeriodEnvelope(period), [period]);
@@ -132,6 +134,12 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
         </div> : <p className="text-xs text-dtsc-muted">{text.periodYearInternal}</p>}
         <p className="flex items-center gap-1.5 text-xs text-dtsc-muted"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{zone}</p>
       </header>
+      <div className="grid min-w-0 xl:grid-cols-[216px_minmax(0,1fr)]">
+        <aside className="min-w-0 border-b border-dtsc-border p-3 xl:border-b-0 xl:border-r">
+          <Button type="button" variant="outline" aria-expanded={miniOpen} aria-controls="calendar-mini-navigation" onClick={()=>setMiniOpen(value=>!value)} className="w-full xl:hidden"><CalendarDays aria-hidden="true"/>{text.periodMiniCalendar}</Button>
+          <div id="calendar-mini-navigation" className={cn("mt-3 xl:mt-0 xl:block",miniOpen?"block":"hidden")}><CalendarMiniNavigation anchor={anchor} today={today} locale={locale} onChange={setAnchor}/></div>
+        </aside>
+        <div className="min-w-0">
       {!active ? <p role="status" className="p-4 text-sm text-dtsc-muted">{text.periodLoading}</p> : active.error ? (
         <div role="alert" className="space-y-3 p-4"><p className="text-sm text-dtsc-muted">{text.refreshFailed}</p><Button type="button" variant="outline" onClick={() => setRetry(value => value + 1)}><RotateCcw aria-hidden="true" />{text.refresh}</Button></div>
       ) : <>
@@ -175,6 +183,8 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
         )}
         {!filtered.length && !erpFiltered.length && !active.hasMore && (!erpEnabled || (erpActive && !erpActive.error)) ? <p role="status" className="flex items-center gap-2 p-4 text-sm text-dtsc-muted"><CalendarDays className="h-4 w-4" aria-hidden="true" />{text.noEvents}</p> : null}
       </>}
+        </div>
+      </div>
     </section>
   );
 }

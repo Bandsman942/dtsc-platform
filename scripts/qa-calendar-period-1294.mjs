@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { calendarSlotCandidates, calendarAvailabilityApplies, calendarCivilDateTime, resolveCalendarCivilInstant, calendarEventHour, addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, isCalendarCivilDate, moveCalendarPeriod, parseCalendarPeriodEnvelope } from "../lib/calendar-period.ts";
+import { calendarMiniMonth, calendarSlotCandidates, calendarAvailabilityApplies, calendarCivilDateTime, resolveCalendarCivilInstant, calendarEventHour, addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, isCalendarCivilDate, moveCalendarPeriod, parseCalendarPeriodEnvelope } from "../lib/calendar-period.ts";
 assert.equal(isCalendarCivilDate("2028-02-29"), true);
 assert.equal(isCalendarCivilDate("2026-02-29"), false);
 assert.equal(isCalendarCivilDate("2026-04-31"), false);
@@ -66,3 +66,14 @@ const slotApi=fs.readFileSync("app/api/calendar/slot-suggestions/route.ts","utf8
 for(const token of ["calendarSlotCandidates", "detectCalendarConflicts", "evaluated >= 180", "partial", "private, no-store"]) assert.ok(slotApi.includes(token),token);
 assert.ok(!slotApi.includes("message: conflict.message"));
 console.log("Calendar slot civil time and availability recurrence QA passed (pure/static).");
+const mini=calendarMiniMonth("2026-12-17");
+assert.equal(mini.length,42);
+assert.equal(mini[0],"2026-11-30");
+assert.equal(mini.at(-1),"2027-01-10");
+assert.ok(calendarMiniMonth("2028-02-29").includes("2028-02-29"));
+assert.ok(ui.includes("CalendarMiniNavigation") && ui.includes("aria-expanded={miniOpen}"));
+for(const token of ["recurrenceIndex: true","reminderMinutes: true","conferenceMode: true","workCoordinationDeepLink(\"MEETING\", meeting.id)"]) assert.ok(unified.includes(token),token);
+const meetingWorkspace=fs.readFileSync("components/enterprise/core-v2/enterprise-meetings-workspace.tsx","utf8");
+assert.ok(meetingWorkspace.includes("canCreate && (schedulingGroupId || calendarCreateRequested)"));
+assert.ok(erpEntry.includes("periodReminderConfigured") && erpEntry.includes("periodOccurrence"));
+console.log("Calendar mini navigation and canonical meeting projection QA passed (pure/static).");

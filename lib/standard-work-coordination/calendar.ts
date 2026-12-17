@@ -29,6 +29,7 @@ export type UnifiedCalendarEvent = {
   deepLink: string;
   canEdit: boolean;
   canDelete: boolean;
+  meeting?: { recurrenceIndex: number | null; recurrenceCount: number | null; recurrenceTimezone: string | null; reminderMinutes: number | null; conferenceMode: string | null };
 };
 
 type CalendarSource = "calendar" | "tasks" | "requests" | "approvals" | "meetings" | "workflows" | "documents";
@@ -142,7 +143,7 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
     meetingAccess
       ? prisma.enterpriseMeeting.findMany({
           where: { organizationId: input.organizationId, archivedAt: null, startAt: { lte: to }, endAt: { gte: from }, AND: [meetingVisibility] },
-          select: { id: true, title: true, agenda: true, startAt: true, endAt: true, status: true, organizerUserId: true, participants: { select: { userId: true } } },
+          select: { id: true, title: true, agenda: true, startAt: true, endAt: true, status: true, organizerUserId: true, recurrenceIndex: true, recurrenceCount: true, recurrenceTimezone: true, reminderMinutes: true, conferenceMode: true, participants: { select: { userId: true } } },
           orderBy: { startAt: "asc" },
           take: 500,
         })
@@ -304,6 +305,7 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
       ownerId: meeting.organizerUserId,
       participantIds: meeting.participants.map((participant) => participant.userId),
       deepLink: workCoordinationDeepLink("MEETING", meeting.id),
+      meeting: {recurrenceIndex:meeting.recurrenceIndex,recurrenceCount:meeting.recurrenceCount,recurrenceTimezone:meeting.recurrenceTimezone,reminderMinutes:meeting.reminderMinutes,conferenceMode:meeting.conferenceMode},
       canEdit: false,
       canDelete: false,
     });

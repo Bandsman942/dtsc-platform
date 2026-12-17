@@ -39,6 +39,7 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
   const searchParams = useSearchParams();
   const deepLinkedMeetingId = searchParams.get("meeting");
   const schedulingGroupId = searchParams.get("scheduleGroup");
+  const calendarCreateRequested = searchParams.get("create") === "1";
   const [view, setView] = useState("upcoming");
   const [search, setSearch] = useState("");
   const [participant, setParticipant] = useState("");
@@ -48,7 +49,7 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName =
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [createOpen, setCreateOpen] = useState(Boolean(canCreate && schedulingGroupId));
+  const [createOpen, setCreateOpen] = useState(Boolean(canCreate && (schedulingGroupId || calendarCreateRequested)));
   const [duplicateMeeting,setDuplicateMeeting]=useState<Meeting|null>(null);
   const [draft,setDraft]=useState<(MeetingDraftReference&{payload:MeetingDraftPayload;organizationId:string})|null>(null);
   const activeDraft=draft?.organizationId===organizationId?draft:null;
