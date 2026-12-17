@@ -2068,5 +2068,30 @@
     "exportDisplayedAggregateCsv": "Exporter les agrégats affichés CSV",
     "forExactLongDecimalsImportTheDecimalValueColumnAsTextJsonRetainsTheCompleteValidatedEvidence": "Pour les décimales longues exactes, importez la colonne decimal_value comme texte. Le JSON conserve les preuves validées complètes.",
     "clearReport": "Effacer le résultat"
+  },
+  "billingWorkspace": {
+    "title": "Abonnement",
+    "organization": "Organisation active",
+    "personal": "Compte personnel",
+    "intro": "Suivez votre offre, vos capacités et votre facturation.",
+    "metrics": "Indicateurs de l’abonnement",
+    "capability": "Niveau de capacité",
+    "expiry": "Échéance",
+    "unknown": "Non renseignée",
+    "invoices": "Factures récentes",
+    "recentOnly": "10 dernières au maximum",
+    "usage": "Vos capacités IA",
+    "usageScope": "Votre utilisation dans le contexte actif. Messages et jetons : journée du service ; sources : nombre actuel.",
+    "messages": "Messages",
+    "tokens": "Jetons",
+    "sources": "Sources de connaissance",
+    "limitReached": "Limite atteinte",
+    "nearLimit": "Limite proche",
+    "available": "Disponible",
+    "limitUnavailable": "Plafond comparable non disponible",
+    "actions": "Accès rapides",
+    "renew": "Renouvellement",
+    "offers": "Offres individuelles",
+    "guide": "Guide"
   }
 }

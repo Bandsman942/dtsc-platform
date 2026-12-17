@@ -1,0 +1,18 @@
+# Abonnement 2.0 — #1299
+
+Base `main` b14d6469a9040c710db8d2841820b09fbcd188d1 (1.37.1), candidat 1.38.0. Impeccable D2-08 : shape/critique, layout, typeset, colorize, adapt, harden, optimize, polish et audit. Méthode appliquée manuellement ; aucune commande skill exécutée. D2-01 à D2-07 restent opposables.
+
+## Audit initial et première tranche
+- `app/billing/page.tsx` : en-tête volumineux, sections en tiroirs et accordéons, duplication offre/capacité, KPI factures mélangeant deux scopes, 10 résultats par liste, libellés FR techniques et bouton retour flottant. En-tête compact, état nommé, métriques non mélangées, jauges avec limites comparables, liens réels et retour du header.
+- Message(role=user) est le compteur utilisé par les routes Chat ; UsageLog fournit la somme des jetons. Période : minuit serveur identique au contrat Chat existant. Les mesures sont individuelles, non collectives ; les sources de connaissance de l'organisation ne sont pas comparées à un plafond collectif. DTSC interne : aucun ratio, limites administrées par utilisateur à qualifier séparément. Le seuil de proximité de 80 % est un signal UX, pas un seuil d'enforcement.
+- Catalogue publié, `resolvePersonalCommercialContext`, `getOrganizationEntitlements`, `getCanonicalAiUsageLimits` inspectés ; les prix et quotas viennent de la base, jamais des maquettes. Facturation historique : contrôle membership actif avant requêtes organisation ; billing records réservés OWNER/ADMIN ; factures du propriétaire ou OWNER/ADMIN. Route `/api/invoices/[id]/pdf` inspectée ; politique historique ADMIN et propriétaire de facture non modifiée. Vérifier l’ensemble des routes, la sémantique des factures et l'isolation en CI avant enrichissement.
+- Préserver composants BillingPlans, OrganizationBillingPlans, SubscriptionRenewalActions, ManualSubscriptionPaymentsAdmin et ancres. Ne pas activer de PSP ou auto-renouvellement non certifié. Aucune somme de devises, aucun historique estimé. Ne pas mélanger quota sources IA, documents ERP, stockage ou support.
+
+## Suite des lots pondérés
+L1 audit 10 ; L2 overview 20 ; L3 catalogue 15 ; L4 facturation 15 ; L5 renouvellement 10 ; L6 graphiques 15 ; L7 UX/accessibilité 10 ; L8 QA 5. Progression estimée au commit : L1 60%, L2 35%, L3 0%, L4 10%, L5 0%, L6 25%, L7 10%, L8 10% = 19,75% pondéré ; aucun lot certifié.
+
+## Recette à exécuter (NOT_EXECUTED)
+- Contrôle des accès membre actif/retiré, OWNER/ADMIN, membre ordinaire, deux organisations, compte personnel et DTSC interne ; absence de fuite factures/records, deep link de validation manuelle et PDF autorisé/refus.
+- Exactitude message/jeton et limites zéro, inconnues, dépassement ; scope, période, locale, nombres longs ; rapprochement du catalogue et de l'interface de paiement réelle.
+- Huit largeurs 320/360/375/390/414/768/1024/1440, zoom 200%, FR/EN, clair/sombre, clavier, Axe, navigation, safe areas ; aucun débordement global. Préserver QA historiques. Diff check, Prisma, type-check, lint, regression, build, Quality Gates, tests PostgreSQL/navigateur. Aucun test local exécuté via connecteur.
+- OWNER_E2E explicite avant squash main ; Vercel READY et release native après fusion. Rollback par revert de PR (aucune migration, aucun changement environnement).

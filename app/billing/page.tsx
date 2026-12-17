@@ -17,6 +17,7 @@ import { getPublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
 import { resolvePersonalCommercialContext } from "@/lib/billing/commercial-context";
 import { getOrganizationEntitlements } from "@/lib/billing/entitlements";
 import { getExperienceCopy } from "@/lib/experience-i18n";
+import { translate } from "@/lib/i18n";
 import { formatEnumLabel } from "@/lib/labels";
 import { isMaishaPayConfigured } from "@/lib/maishapay";
 import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
@@ -35,11 +36,21 @@ function storageLabel(maxStorageMb: number) {
 export default async function BillingPage({ searchParams }: { searchParams?: Promise<{ manualApproval?: string }> }) {
   const user = await requireUser();
   const session = await getSession();
-  const activeOrganizationId = getActiveOrganizationId(session);
+  const requestedOrganizationId = getActiveOrganizationId(session);
+  const organizationMembership = requestedOrganizationId ? await prisma.organizationMember.findFirst({
+    where: { organizationId: requestedOrganizationId, userId: user.id, status: "ACTIVE", removedAt: null },
+    select: { role: true },
+  }) : null;
+  const activeOrganizationId = organizationMembership ? requestedOrganizationId : null;
+  const canManageOrganizationSubscription = organizationMembership?.role === "OWNER" || organizationMembership?.role === "ADMIN";
+  const t = (key: string) => translate(user.locale, `billingWorkspace.${key}`);
+  const numberFormat = new Intl.NumberFormat(user.locale === "en" ? "en-US" : "fr-FR");
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const paymentAvailable = isMaishaPayConfigured();
   const focusedApprovalId = (await searchParams)?.manualApproval;
   const canSeeManualApprovals = isDtscInternalSession(session) || Boolean(focusedApprovalId && await prisma.user.findFirst({ where: { id: user.id, status: "ACTIVE", hrcfoEmployee: { is: { status: "ACTIVE" } }, organizationMemberships: { some: { organizationId: DTSC_INTERNAL_ORGANIZATION_ID, status: "ACTIVE", removedAt: null } } }, select: { id: true } }));
-  const [catalog, latestSubscription, recentInvoices, recentPayments, organizationEntitlements, personalCommercialContext, organizationBillingRecords, organizationInvoices, organizationMembership, usageToday, knowledgeSourceCount, lastPaidPersonal, lastPaidOrganization, recentRenewals] = await Promise.all([
+  const [catalog, latestSubscription, recentInvoices, recentPayments, organizationEntitlements, personalCommercialContext, organizationBillingRecords, organizationInvoices, messagesToday, usageToday, knowledgeSourceCount, lastPaidPersonal, lastPaidOrganization, recentRenewals] = await Promise.all([
     getPublishedBillingCatalog(),
     prisma.subscription.findFirst({
       where: { userId: user.id },
@@ -59,27 +70,23 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
     }),
     getOrganizationEntitlements(activeOrganizationId),
     resolvePersonalCommercialContext(user.id),
-    activeOrganizationId ? prisma.billingRecord.findMany({
+    activeOrganizationId && canManageOrganizationSubscription ? prisma.billingRecord.findMany({
       where: { organizationId: activeOrganizationId },
       orderBy: { createdAt: "desc" },
       take: 10,
     }) : [],
     activeOrganizationId ? prisma.invoice.findMany({
-      where: { organizationId: activeOrganizationId, category: "ORGANIZATION_SUBSCRIPTION" },
+      where: { organizationId: activeOrganizationId, category: "ORGANIZATION_SUBSCRIPTION", ...(canManageOrganizationSubscription ? {} : { userId: user.id }) },
       orderBy: { issuedAt: "desc" },
       take: 10,
     }) : [],
-    activeOrganizationId ? prisma.organizationMember.findFirst({
-      where: { organizationId: activeOrganizationId, userId: user.id, status: "ACTIVE", removedAt: null },
-      select: { role: true },
-    }) : null,
+    prisma.message.count({ where: { userId: user.id, organizationId: activeOrganizationId, role: "user", createdAt: { gte: today } } }),
     prisma.usageLog.aggregate({
       where: {
         userId: user.id,
         organizationId: activeOrganizationId,
-        createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+        createdAt: { gte: today },
       },
-      _count: { _all: true },
       _sum: { totalTokens: true },
     }),
     prisma.knowledgeDocument.count({ where: { userId: user.id, organizationId: activeOrganizationId } }),
@@ -90,7 +97,6 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
 
   const personalPlans = catalog.offers.filter((offer) => offer.audience === "PERSONAL");
   const organizationPlans = catalog.offers.filter((offer) => offer.audience === "ORGANIZATION");
-  const canManageOrganizationSubscription = organizationMembership?.role === "OWNER" || organizationMembership?.role === "ADMIN";
   const nowMs = Date.now();
   const personalExpiresAt = lastPaidPersonal?.currentPeriodEnd?.toISOString() || null;
   const orgExpiresAt = organizationEntitlements?.expiresAt || lastPaidOrganization?.expiresAt?.toISOString() || null;
@@ -133,29 +139,61 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
     : personalCommercialContext.maxDocuments;
 
   return (
-    <AppShell user={user}>
-      <ModuleWorkspace>
-        <ModuleHeader
-          eyebrow="Abonnement SaaS"
-          title="Offres, capacités et facturation DTSC"
-          count={`Offre ${contextualOfferLabel}`}
-          description="Cette page utilise le même catalogue commercial publié que le site public, la Console DTSC et les résolveurs backend. Elle distingue l’offre souscrite, les sources de connaissance IA, les documents métier ERP et le stockage."
-          secondaryActions={(
-            <Button asChild variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-              <Link href="/help/standard?guide=billing">Guide de l’Abonnement</Link>
-            </Button>
-          )}
-        />
-        <ModuleMetrics label="Indicateurs de l’abonnement">
-          <ModuleMetric label="Offre appliquée" value={contextualOfferLabel} hint={hasClientOrganizationContext ? "Organisation active" : "Compte personnel"} />
-          <ModuleMetric label="Niveau de capacité" value={contextualCapabilityLabel} hint="Essentiel · Professionnel · Entreprise" />
-          <ModuleMetric label="Statut" value={formatEnumLabel(contextualStatus)} hint={contextualActive ? "Capacités actives" : "Intervention requise"} />
-          <ModuleMetric label="Messages aujourd’hui" value={usageToday._count._all} hint={`Limite ${contextualDailyMessageLimit}`} />
-          <ModuleMetric label="Tokens aujourd’hui" value={usageToday._sum.totalTokens || 0} hint={`Limite ${contextualDailyTokenLimit}`} />
-          <ModuleMetric label="Sources IA" value={knowledgeSourceCount} hint={`Limite ${contextualMaxKnowledgeSources}`} />
-          <ModuleMetric label="Factures SaaS" value={recentInvoices.length + organizationInvoices.length} hint="Historique récent" />
+    <AppShell user={user} hideContextualBack>
+      <ModuleWorkspace density="compact">
+        <ModuleHeader compact title={t("title")} />
+        <div className="min-w-0 border-b border-dtsc-border pb-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-dtsc-muted">{hasClientOrganizationContext ? t("organization") : t("personal")}</span>
+            <StatusBadge tone={contextualActive ? "success" : ["EXPIRED", "PAST_DUE", "SUSPENDED", "CANCELED"].includes(contextualStatus) ? "danger" : "warning"}>{formatEnumLabel(contextualStatus)}</StatusBadge>
+          </div>
+          <h2 className="mt-1 break-words text-xl font-semibold tracking-tight text-dtsc-ink [overflow-wrap:anywhere]">{contextualOfferLabel}</h2>
+          <p className="mt-1 text-sm text-dtsc-muted">{t("intro")}</p>
+        </div>
+        <ModuleMetrics label={t("metrics")}>
+          <ModuleMetric label={t("capability")} value={contextualCapabilityLabel} className="border-l-violet-500" />
+          <ModuleMetric label={t("expiry")} value={(hasClientOrganizationContext ? orgExpiresAt : personalExpiresAt) ? new Intl.DateTimeFormat(user.locale === "en" ? "en-US" : "fr-FR", { dateStyle: "medium" }).format(new Date((hasClientOrganizationContext ? orgExpiresAt : personalExpiresAt)!)) : t("unknown")} />
+          <ModuleMetric label={t("invoices")} value={hasClientOrganizationContext ? organizationInvoices.length : recentInvoices.length} hint={t("recentOnly")} />
         </ModuleMetrics>
-        <ModuleContent>
+        <section aria-label={t("usage")} className="min-w-0 space-y-3 border-b border-dtsc-border pb-4">
+          <div>
+            <h2 className="text-base font-semibold text-dtsc-ink">{t("usage")}</h2>
+            <p className="text-xs leading-5 text-dtsc-muted">{t("usageScope")}</p>
+          </div>
+          {[
+            { label: t("messages"), used: messagesToday, limit: contextualDailyMessageLimit },
+            { label: t("tokens"), used: usageToday._sum.totalTokens ?? 0, limit: contextualDailyTokenLimit },
+            { label: t("sources"), used: knowledgeSourceCount, limit: contextualMaxKnowledgeSources },
+          ].map(({ label, used, limit }) => {
+            // Internal DTSC and organization-wide document quotas need their own verified denominator.
+            const comparable = limit > 0 && !isDtscInternalSession(session) && (!hasClientOrganizationContext || label !== t("sources"));
+            const ratio = comparable ? used / limit : null;
+            const tone = ratio === null ? "neutral" : ratio >= 1 ? "danger" : ratio >= 0.8 ? "warning" : "info";
+            const color = tone === "danger" ? "bg-red-500" : tone === "warning" ? "bg-amber-500" : "bg-cyan-500";
+            return (
+              <div key={label} className="min-w-0 space-y-1.5">
+                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-sm">
+                  <span className="font-medium text-dtsc-ink">{label}</span>
+                  <span className="tabular-nums text-dtsc-muted">{numberFormat.format(used)}{comparable ? ` / ${numberFormat.format(limit)}` : ""}</span>
+                </div>
+                {ratio !== null ? (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(ratio * 100))} aria-valuetext={`${numberFormat.format(used)} / ${numberFormat.format(limit)}`} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-dtsc-soft">
+                      <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }} />
+                    </div>
+                    <StatusBadge tone={tone}>{ratio >= 1 ? t("limitReached") : ratio >= 0.8 ? t("nearLimit") : t("available")}</StatusBadge>
+                  </div>
+                ) : <p className="text-xs text-dtsc-muted">{t("limitUnavailable")}</p>}
+              </div>
+            );
+          })}
+        </section>
+        <nav aria-label={t("actions")} data-responsive-actions className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {hasClientOrganizationContext ? <Button asChild variant="outline"><a href="#renouvellement-entreprise">{t("renew")}</a></Button> : null}
+          <Button asChild variant="outline"><a href="#offres-renouvellement-personnel">{t("offers")}</a></Button>
+          <Button asChild variant="outline"><Link href="/help/standard?guide=billing">{t("guide")}</Link></Button>
+        </nav>
+        <ModuleContent density="compact">
           {hasClientOrganizationContext && organizationEntitlements ? (
             <ModuleSection id="renouvellement-entreprise" title={renewalCopy.enterpriseSectionTitle} description={renewalCopy.enterpriseSectionDescription}>
               <div className="min-w-0 space-y-4">

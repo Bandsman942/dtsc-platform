@@ -1249,3 +1249,7 @@ Voir [dossier de recette #1280](MEETINGS_MEDIA_HOTFIX_1280.md). Première tranch
 - Aucun changement de gate production, de secret, de données ou migration. Le vrai média Cloud, le worker planifié et les autres lots restent à certifier. CI du nouveau SHA requise.
 
 - Notifications & Action Center 2.0 (#1288, candidat) : voir [NOTIFICATIONS_ACTION_CENTER_2.md](NOTIFICATIONS_ACTION_CENTER_2.md) pour contrats, preuves et limites.
+
+## Abonnement 2.0 — #1299 (candidat)
+
+Voir [contrat de refonte et recette](BILLING_2_IMPECCABLE.md). Les jauges initiales réutilisent les données serveur existantes ; Message(role=user) plutôt que le nombre de journaux UsageLog. Les limites non comparables restent indisponibles. Les lectures des documents SaaS organisation sont limitées par l'adhésion active et le rôle ; la route d'impression reste indépendante. Aucun changement de politique de paiement ni de modèle financier.

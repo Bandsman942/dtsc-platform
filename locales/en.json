@@ -2068,5 +2068,30 @@
     "exportDisplayedAggregateCsv": "Export displayed aggregate CSV",
     "forExactLongDecimalsImportTheDecimalValueColumnAsTextJsonRetainsTheCompleteValidatedEvidence": "For exact long decimals, import the decimal_value column as text. JSON retains the complete validated evidence.",
     "clearReport": "Clear report"
+  },
+  "billingWorkspace": {
+    "title": "Subscription",
+    "organization": "Active organization",
+    "personal": "Personal account",
+    "intro": "Track your plan, allowances and billing.",
+    "metrics": "Subscription indicators",
+    "capability": "Capability level",
+    "expiry": "Expiry",
+    "unknown": "Not specified",
+    "invoices": "Recent invoices",
+    "recentOnly": "Up to 10 latest",
+    "usage": "Your AI allowances",
+    "usageScope": "Your usage in the active context. Messages and tokens: service day; sources: current count.",
+    "messages": "Messages",
+    "tokens": "Tokens",
+    "sources": "Knowledge sources",
+    "limitReached": "Limit reached",
+    "nearLimit": "Near limit",
+    "available": "Available",
+    "limitUnavailable": "Comparable limit unavailable",
+    "actions": "Quick links",
+    "renew": "Renewal",
+    "offers": "Personal plans",
+    "guide": "Guide"
   }
 }
