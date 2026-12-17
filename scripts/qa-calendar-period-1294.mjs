@@ -96,3 +96,9 @@ for(const token of ['projection") === "own-schedule"','url.searchParams.has("col
 assert.ok(ui.includes("scheduleEnabled")&&ui.includes("body.timezone!==zone"));
 assert.ok(grid.includes("scheduleSummary(day)")&&grid.includes("pointer-events-none"));
 console.log("Calendar own effective schedule projection contract QA passed (static).");
+const seriesApi=fs.readFileSync("app/api/calendar/series/route.ts","utf8");
+for(const token of ["z.strictObject","expandMeetingRecurrence","detectCalendarConflicts","prisma.$transaction","recurrenceRequestHash","existing.length","visibility:\"Privé\"","creatorParticipantCreate(ownerCollaboratorId)","Prisma.TransactionIsolationLevel.Serializable"])assert.ok(seriesApi.includes(token),token);
+assert.ok(!seriesApi.includes("createCalendarLinkedSource")&&!seriesApi.includes("notifyCalendarParticipants"));
+const seriesMigration=fs.readFileSync("prisma/migrations/20261217010000_calendar_personal_series/migration.sql","utf8");
+assert.ok(seriesMigration.includes("InternalCalendarEvent_series_occurrence_key")&&seriesMigration.includes("BETWEEN 2 AND 8"));
+console.log("Calendar autonomous recurrence contract QA passed (static).");

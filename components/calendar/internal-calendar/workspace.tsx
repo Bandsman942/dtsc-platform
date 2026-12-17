@@ -13,6 +13,7 @@ import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { ITERATION04_USER_GUIDES } from "@/lib/user-guides/iteration04-guides";
 import { AvailabilityExplorer } from "./availability-view";
 import { EventFormDialog } from "./event-dialog";
+import { CalendarSeriesDialog } from "./series-dialog";
 import { EventDetail, InvitationList } from "./event-views";
 import { CalendarPeriodView } from "./period-view";
 import { calendarCivilKey } from "@/lib/calendar-period";
@@ -43,6 +44,7 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
   const [periodRevision, setPeriodRevision] = useState(0);
   const [periodSelection, setPeriodSelection] = useState<ProfessionalCalendarEvent | null>(null);
   const [eventForm, setEventForm] = useState<{ event?: ProfessionalCalendarEvent; template?: EventTemplate } | null>(null);
+  const [seriesOpen,setSeriesOpen]=useState(false);
   const [eventToDelete, setEventToDelete] = useState<ProfessionalCalendarEvent | null>(null);
   const [message, setMessage] = useState("");
   const [datePreset, setDatePreset] = useState<DatePreset>("month");
@@ -153,7 +155,7 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
       <section className="min-w-0 border-b border-dtsc-border pb-4">
         <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0"><p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{text.eyebrow}</p><h1 className="mt-1 break-words text-2xl font-semibold text-dtsc-ink sm:text-3xl">{text.title}</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">{text.description}</p></div>
-          <div className="flex min-w-0 flex-wrap gap-2"><ContextualUserGuide guide={ITERATION04_USER_GUIDES.CALENDAR} compact /><Button type="button" variant="outline" onClick={() => void refresh()} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue"><RefreshCcw className="h-4 w-4" /> {text.refresh}</Button>{context.canScheduleEnterpriseMeeting ? <Link href="/enterprise-modules/MEETINGS?create=1" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-blue/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Video className="h-4 w-4" aria-hidden="true"/>{text.periodScheduleMeeting}</Link> : null}<Button type="button" onClick={() => setEventForm({})} className="rounded-xl bg-dtsc-blue text-white"><Plus className="h-4 w-4" /> {text.newEvent}</Button></div>
+          <div className="flex min-w-0 flex-wrap gap-2"><ContextualUserGuide guide={ITERATION04_USER_GUIDES.CALENDAR} compact /><Button type="button" variant="outline" onClick={() => void refresh()} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue"><RefreshCcw className="h-4 w-4" /> {text.refresh}</Button>{context.canScheduleEnterpriseMeeting ? <Link href="/enterprise-modules/MEETINGS?create=1" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-blue/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Video className="h-4 w-4" aria-hidden="true"/>{text.periodScheduleMeeting}</Link> : null}<Button type="button" variant="outline" onClick={()=>setSeriesOpen(true)}>{text.periodNewSeries}</Button><Button type="button" onClick={() => setEventForm({})} className="rounded-xl bg-dtsc-blue text-white"><Plus className="h-4 w-4" /> {text.newEvent}</Button></div>
         </div>
       </section>
 
@@ -180,6 +182,7 @@ export function InternalCalendarWorkspaceV2({ initialEvents, initialInvitations,
         </div>
       )}
 
+      {seriesOpen?<CalendarSeriesDialog locale={locale} timezone={timezone} onClose={()=>setSeriesOpen(false)} onSaved={(event,count)=>{upsertEvent(event);setSeriesOpen(false);setMessage(text.periodSeriesSaved+" ("+count+")");}}/>:null}
       {eventForm ? <EventFormDialog event={eventForm.event} template={eventForm.template} collaborators={collaborators} context={context} locale={locale} timezone={timezone} onClose={() => setEventForm(null)} onSaved={(event) => { upsertEvent(event); setEventForm(null); setMessage(eventForm.event ? text.eventUpdated : text.eventCreated); }} /> : null}
       {eventToDelete ? <Dialog open title={text.cancelEventTitle} description={eventToDelete.title} onClose={() => setEventToDelete(null)} className="max-w-lg"><p className="text-sm leading-6 text-dtsc-muted">{text.cancelEventDescription}</p><div className="mt-5 flex flex-col justify-end gap-2 sm:flex-row"><Button type="button" variant="outline" onClick={() => setEventToDelete(null)} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{text.keepEvent}</Button><Button type="button" onClick={() => void deleteEvent(eventToDelete)} className="rounded-xl bg-red-600 text-white">{text.cancelEventAction}</Button></div></Dialog> : null}
     </div>

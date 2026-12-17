@@ -32,6 +32,9 @@ export type ProfessionalCalendarEvent = {
   sourceModule?: string | null;
   sourceEntityType?: string | null;
   sourceEntityId?: string | null;
+  recurrenceIndex?: number | null;
+  recurrenceCount?: number | null;
+  recurrenceTimezone?: string | null;
   ownerCollaboratorId?: string | null;
   departmentId?: string | null;
   visibility: string;

@@ -251,5 +251,19 @@
   "periodScheduleLegend": "Green: declared effective availability. Amber: unavailable. Unspecified periods remain unknown; no worked time or attendance guarantee.",
   "periodScheduleAvailable": "Declared available:",
   "periodScheduleBlocked": "Unavailable:",
-  "periodScheduleNoAvailability": "No effective availability declared for this day."
+  "periodScheduleNoAvailability": "No effective availability declared for this day.",
+  "periodNewSeries": "Personal series",
+  "periodSeriesHelp": "Create 2 to 8 standalone personal events, with no participants or ERP object. Existing calendar read permissions apply. Use ERP Meetings for recurring meetings.",
+  "periodSeriesIndividual": "Edit this occurrence only",
+  "periodSeriesFrequency": "Frequency",
+  "periodSeriesDaily": "Daily",
+  "periodSeriesWeekly": "Weekly",
+  "periodSeriesMonthly": "Monthly",
+  "periodSeriesInterval": "Interval (1–4)",
+  "periodSeriesCount": "Occurrences (2–8)",
+  "periodSeriesConflict": "Scheduling conflict at occurrence",
+  "periodSeriesInvalid": "Invalid dates or recurrence: duration under 24 hours, valid dates and unambiguous times required.",
+  "periodSeriesRegistered": "This series request was already registered. Refresh the calendar.",
+  "periodCreateSeries": "Create series",
+  "periodSeriesSaved": "Series saved"
 }

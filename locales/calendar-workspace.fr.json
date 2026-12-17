@@ -251,5 +251,19 @@
   "periodScheduleLegend": "Vert : disponibilité effective déclarée. Ambre : indisponibilité. Les plages non renseignées restent inconnues ; aucun temps travaillé ni présence garantie.",
   "periodScheduleAvailable": "Disponible déclaré :",
   "periodScheduleBlocked": "Indisponible :",
-  "periodScheduleNoAvailability": "Aucune disponibilité effective déclarée pour ce jour."
+  "periodScheduleNoAvailability": "Aucune disponibilité effective déclarée pour ce jour.",
+  "periodNewSeries": "Série personnelle",
+  "periodSeriesHelp": "Créez 2 à 8 événements personnels autonomes, sans participant ni objet ERP. Les droits de lecture habituels du calendrier s'appliquent. Pour une réunion récurrente, utilisez Réunions ERP.",
+  "periodSeriesIndividual": "Modification de cette occurrence uniquement",
+  "periodSeriesFrequency": "Fréquence",
+  "periodSeriesDaily": "Quotidienne",
+  "periodSeriesWeekly": "Hebdomadaire",
+  "periodSeriesMonthly": "Mensuelle",
+  "periodSeriesInterval": "Intervalle (1–4)",
+  "periodSeriesCount": "Occurrences (2–8)",
+  "periodSeriesConflict": "Conflit de planification à l’occurrence",
+  "periodSeriesInvalid": "Dates ou répétition invalides : durée inférieure à 24 h, dates possibles et heures non ambiguës requises.",
+  "periodSeriesRegistered": "Cette demande de série a déjà été enregistrée. Actualisez le calendrier.",
+  "periodCreateSeries": "Créer la série",
+  "periodSeriesSaved": "Série enregistrée"
 }

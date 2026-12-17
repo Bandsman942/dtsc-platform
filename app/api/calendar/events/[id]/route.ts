@@ -92,6 +92,9 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "OWNER_IMMUTABLE", message: "Le responsable d'un événement reste son créateur." }, { status: 400 });
   }
 
+  if (existing.recurrenceSeriesId && ((data.eventType!==undefined&&data.eventType!=="Autre")||(data.visibility!==undefined&&data.visibility!=="Privé")||participantIds?.some(value=>value!==context.calendarCollaboratorId)||data.sourceModule!==undefined||data.sourceEntityType!==undefined||data.sourceEntityId!==undefined||data.departmentId!==undefined||data.meetingLink)) {
+    return NextResponse.json({error:"SERIES_SCOPE_IMMUTABLE",message:"Une occurrence personnelle reste un événement autonome sans invitation."},{status:400});
+  }
   const ownerCollaboratorId = existing.ownerCollaboratorId || context.calendarCollaboratorId;
   const requestedInvitees = participantIds
     ? [...new Set(participantIds.filter((participantId) => participantId && participantId !== ownerCollaboratorId))]
@@ -103,6 +106,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
   const startDateTime = data.startDateTime || existing.startDateTime;
   const endDateTime = data.endDateTime || existing.endDateTime;
+  if(endDateTime<=startDateTime)return NextResponse.json({error:"INVALID_EVENT_RANGE"},{status:400});
   const conflicts = await detectCalendarConflicts({ context, participantIds: allCollaboratorIds, startDateTime, endDateTime, excludeEventId: id });
   const hasBlockingConflict = conflicts.some((conflict) => conflict.severity === "Bloquant");
   if ((hasBlockingConflict && !context.canOverrideConflicts) || (conflicts.length > 0 && !allowConflicts)) {
@@ -189,6 +193,8 @@ export async function DELETE(req: Request, { params }: Params) {
   const { id } = await params;
   const context = await getCalendarContext({ id: session.userId, role: session.role }, session);
   if (!context.activeOrganizationId || !context.calendarCollaboratorId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const access=await canUseInternalCalendarFeature(context);
+  if(!access.allowed)return NextResponse.json({error:access.code,message:access.message},{status:access.code==="PLAN_REQUIRED"||access.code==="SUBSCRIPTION_REQUIRED"?402:403});
   const existing = await prisma.internalCalendarEvent.findFirst({ where: { id, organizationId: context.activeOrganizationId, deletedAt: null } });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (existing.createdBy !== session.userId || existing.ownerCollaboratorId !== context.calendarCollaboratorId) {
