@@ -163,6 +163,15 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     await expect(header.locator("[data-workspace-inline-back] button")).toBeVisible();
     await expect(header.locator("[data-workspace-back-action]")).toHaveCount(0);
     await expect(root.locator("[data-relationship-metric]")).toHaveCount(4);
+    const activeMetric=root.locator('[data-relationship-metric="ACTIVE"]');
+    await activeMetric.focus();
+    await activeMetric.press("Enter");
+    await expect(page).toHaveURL(url=>url.searchParams.get("view")==="active"&&url.searchParams.get("q")===marker+"%_");
+    await expect(activeMetric).toHaveAttribute("aria-current","page");
+    await expect(root.getByRole("region",{name:"Active relationships",exact:true}).and(root.locator("[data-workspace-section-inline]"))).toBeVisible();
+    await root.locator('[data-relationship-metric="HISTORY"]').click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("view")==="history");
+    await expect(total).toHaveText(/41 results · Page 1\/3/);
     await expect(root.locator("[data-relationship-associations] [data-workspace-section-inline]")).toHaveCount(2);
     expect(await root.evaluate(el=>Boolean(el.querySelector("[data-relationship-total]").compareDocumentPosition(el.querySelector("[data-relationship-associations]")) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     for(const width of [320,360,375,390,414,768,1024,1440]){
@@ -170,6 +179,21 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
       expect(await header.locator("[data-workspace-inline-back]").evaluate(el=>getComputedStyle(el).position)).not.toBe("fixed");
       await page.screenshot({path:testInfo.outputPath("relations-layout-"+width+".png"),fullPage:true});
+    }
+    // Audit the rendered account workspace in both themes and languages.
+    for(const language of ["fr","en"]){
+      const change=await ctx.request.patch(base+"/api/account/preferences?section=general",{headers:{origin:base,referer:base+"/settings"},data:{locale:language}});
+      expect(change.status()).toBe(200);
+      for(const scheme of ["light","dark"]){
+        await page.setViewportSize({width:390,height:844});
+        await page.evaluate(value=>localStorage.setItem("theme",value),scheme);
+        await page.goto(listing);
+        await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+scheme+"\\b"));
+        await expect(root.getByRole("heading",{level:1,name:language==="fr"?"Relations avec les entreprises":"Company relationships",exact:true})).toBeVisible();
+        const audit=await new AxeBuilder({page}).include(".relationship-account-workspace").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+        expect(audit.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),language+"/"+scheme+" account workspace").toEqual([]);
+        await page.screenshot({path:testInfo.outputPath("relationships-"+language+"-"+scheme+".png"),fullPage:true});
+      }
     }
     await verifyRelationshipZoom(ctx, listing, links[40].id, testInfo);
   }finally{

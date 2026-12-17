@@ -87,8 +87,7 @@ test.describe("#884 DTSC relationships, benefits and contextual return", () => {
       await expect(page.locator("[data-contextual-module-back]:visible")).toHaveCount(1);
       const relationshipsSection = page.locator("[data-workspace-section]")
         .filter({ hasText: "Invitations, demandes et relations" });
-      await relationshipsSection.locator("[data-workspace-section-header]").click();
-      await expect(relationshipsSection).toHaveAttribute("data-workspace-section-open", "true");
+      await expect(relationshipsSection.and(page.locator("[data-workspace-section-inline]"))).toBeVisible();
       const row = relationshipsSection.locator("[data-business-list-item]")
         .filter({ hasText: "Personne E2E relation #884" }).first();
       await expect(row).toBeVisible();
@@ -102,7 +101,7 @@ test.describe("#884 DTSC relationships, benefits and contextual return", () => {
         await expect(page.getByRole("button", { name: /Approuver|Approve/i })).toBeDisabled();
         await page.keyboard.press("Escape");
         await expect(page.locator("[data-dtsc-fullscreen-detail]")).toHaveCount(0);
-        await expect(relationshipsSection).toHaveAttribute("data-workspace-section-open", "true");
+        await expect(relationshipsSection.and(page.locator("[data-workspace-section-inline]"))).toBeVisible();
         await row.getByRole("button", { name: /Ouvrir les détails|Open relationship details/i }).click();
         await expect(page.locator("[data-dtsc-fullscreen-detail]")).toBeVisible();
       await page.goBack();

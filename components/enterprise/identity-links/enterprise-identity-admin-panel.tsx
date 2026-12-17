@@ -230,21 +230,21 @@ export function EnterpriseIdentityAdminPanel({
       ) : null}
 
       <ModuleContent density="compact">
-        <ModuleSection density="compact"
-          title="Inviter une personne"
-          description="La recherche est limitée à vos propres fiches métier. L’adresse exacte reçoit une réponse privée et neutre, qu’un compte DTSC existe déjà ou non."
+        <ModuleSection id="identity-invite" density="compact"
+          title={tr("Inviter une personne", "Invite a person")}
+          description={tr("La recherche est limitée à vos propres fiches métier. L’adresse exacte reçoit une réponse privée et neutre, qu’un compte DTSC existe déjà ou non.", "Search is limited to your own business records. The exact email address receives a private, neutral response whether or not a DTSC account already exists.")}
         >
           <form onSubmit={submitInvitation} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             <div className="lg:col-span-2"><IdentityTargetSearch key={organizationId} organizationId={organizationId} onResults={items => { setSearchedTargets(items); applyTarget(""); }} /></div>
             <label className="min-w-0 text-sm font-black text-dtsc-ink lg:col-span-2">
-              Fiche métier
+              {tr("Fiche métier", "Business record")}
               <select
                 value={selectedTarget}
                 onChange={(event) => applyTarget(event.target.value)}
                 className="mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-normal"
                 required
               >
-                <option value="">Sélectionner une fiche</option>
+                <option value="">{tr("Sélectionner une fiche", "Select a record")}</option>
                 {filteredTargets.map((target) => (
                   <option key={`${target.kind}:${target.value}`} value={`${target.kind}:${target.value}`}>
                     {target.label}
@@ -252,10 +252,10 @@ export function EnterpriseIdentityAdminPanel({
                 ))}
               </select>
               <p className="mt-2 text-xs font-normal text-dtsc-muted">{tr("Utilisez la recherche serveur pour retrouver une fiche au-delà de la sélection initiale.", "Use server search to find records beyond the initial selection.")}</p>
-              {!filteredTargets.length ? <span className="mt-2 flex flex-wrap items-center gap-2 text-xs font-normal text-dtsc-muted">Aucune fiche correspondante. <Link className="font-black text-dtsc-blue underline" href={`/enterprise-modules/CRM_CUSTOMERS?action=create&returnTo=${encodeURIComponent("/enterprise-identity-admin")}`}>Créer une nouvelle fiche</Link></span> : null}
+              {!filteredTargets.length ? <span className="mt-2 flex flex-wrap items-center gap-2 text-xs font-normal text-dtsc-muted">{tr("Aucune fiche correspondante.", "No matching record.")} <Link className="font-black text-dtsc-blue underline" href={`/enterprise-modules/CRM_CUSTOMERS?action=create&returnTo=${encodeURIComponent("/enterprise-identity-admin")}`}>{tr("Créer une nouvelle fiche", "Create a new record")}</Link></span> : null}
             </label>
             <label className="min-w-0 text-sm font-black text-dtsc-ink">
-              Nom affiché
+              {tr("Nom affiché", "Display name")}
               <input
                 value={displayName}
                 minLength={2} maxLength={160}
@@ -265,7 +265,7 @@ export function EnterpriseIdentityAdminPanel({
               />
             </label>
             <label className="min-w-0 text-sm font-black text-dtsc-ink">
-              Adresse exacte de la personne
+              {tr("Adresse exacte de la personne", "Exact email address")}
               <input
                 type="email"
                 value={email}
@@ -275,7 +275,7 @@ export function EnterpriseIdentityAdminPanel({
               />
             </label>
             <label className="min-w-0 text-sm font-black text-dtsc-ink">
-              Type de relation
+              {tr("Type de relation", "Relationship type")}
               <select
                 value={relationType}
                 onChange={(event) => setRelationType(event.target.value as EnterpriseIdentityRelationType)}
@@ -287,20 +287,20 @@ export function EnterpriseIdentityAdminPanel({
               </select>
             </label>
             <label className="min-w-0 text-sm font-black text-dtsc-ink">
-              Rôle dans la relation (facultatif)
+              {tr("Rôle dans la relation (facultatif)", "Relationship role (optional)")}
               <input
                 name="roleCode" maxLength={80}
                 className="mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base font-normal"
-                placeholder="Ex. interlocuteur autorisé"
+                placeholder={tr("Ex. interlocuteur autorisé", "E.g. authorized contact")}
               />
             </label>
             <label className="min-w-0 text-sm font-black text-dtsc-ink lg:col-span-2">
-              Finalité précise
+              {tr("Finalité précise", "Specific purpose")}
               <textarea
                 name="purpose" minLength={10} maxLength={500}
                 rows={3}
                 className="mt-1.5 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base font-normal"
-                placeholder="Expliquez les services et accès rendus possibles par cette relation."
+                placeholder={tr("Expliquez les services et accès rendus possibles par cette relation.", "Explain the services and access enabled by this relationship.")}
                 required
               />
             </label>
@@ -310,26 +310,26 @@ export function EnterpriseIdentityAdminPanel({
                 disabled={busy !== null || !targetByComposite.has(selectedTarget)}
                 className="min-h-11 rounded-xl bg-dtsc-blue px-4 py-2 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {busy === "invite" ? "Envoi…" : "Envoyer l’invitation privée"}
+                {busy === "invite" ? tr("Envoi…", "Sending…") : tr("Envoyer l’invitation privée", "Send private invitation")}
               </button>
             </div>
           </form>
         </ModuleSection>
 
-        <ModuleSection id="identity-relations" density="compact"
-          title="Invitations, demandes et relations"
-          description="Les actions impossibles dans l’état courant ne sont pas proposées. Les fiches métier restent conservées en cas de refus, expiration ou révocation."
+        <ModuleSection id="identity-relations" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0"
+          title={tr("Invitations, demandes et relations", "Invitations, requests and relationships")}
+          description={tr("Les actions impossibles dans l’état courant ne sont pas proposées. Les fiches métier restent conservées en cas de refus, expiration ou révocation.", "Only actions available for the current state are shown. Business records are retained after refusal, expiry or withdrawal.")}
           count={pagination.total}
         >
-          <form action="/enterprise-identity-admin#identity-relations" className="mb-3 flex min-w-0 flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-1 text-sm font-bold">{tr("Rechercher une relation", "Search relationships")}<input key={pagination.query} name="q" defaultValue={pagination.query} maxLength={120} className="mt-1 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3" /></label>
+          <form action="/enterprise-identity-admin#identity-relations" role="search" data-navigation-filter-form className="mb-3 flex min-w-0 flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1 text-sm font-bold">{tr("Rechercher une relation", "Search relationships")}<input type="search" key={pagination.query} name="q" defaultValue={pagination.query} maxLength={120} className="mt-1 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3" /></label>
             <div className="min-w-0 text-sm font-bold"><label htmlFor="identity-relations-status">{tr("Statut", "Status")}</label><select id="identity-relations-status" key={pagination.status} name="status" defaultValue={pagination.status} className="mt-1 block min-h-11 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Tous", "All")}</option>{ENTERPRISE_IDENTITY_LINK_STATUSES.map(status => <option key={status} value={status}>{getEnterpriseIdentityStatusLabel(status, locale)}</option>)}</select></div>
             <button type="submit" className="min-h-11 rounded-xl border border-dtsc-border px-3 font-bold text-sm">{tr("Rechercher", "Search")}</button>
             {(pagination.query || pagination.status) && <Link href="/enterprise-identity-admin#identity-relations" className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue">{tr("Effacer", "Clear")}</Link>}
           </form>
           <nav data-admin-relationship-pagination aria-label={tr("Pages des relations", "Relationship pages")} className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{pagination.total} {tr("résultats", "results")} · Page {pagination.page}/{pagination.pageCount}</span><div className="flex gap-2">{pagination.page > 1 && <Link href={pageHref(pagination.page - 1)} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3">{tr("Précédent", "Previous")}</Link>}{pagination.page < pagination.pageCount && <Link href={pageHref(pagination.page + 1)} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3">{tr("Suivant", "Next")}</Link>}</div></nav>
           {links.length ? (
-            <BusinessList ariaLabel="Gestion des consentements entreprise">
+            <BusinessList ariaLabel={tr("Gestion des consentements entreprise", "Company consent management")}>
               {orderedLinks.map((link) => {
                 const status = link.status as EnterpriseIdentityLinkStatus;
                 return (
@@ -341,10 +341,6 @@ export function EnterpriseIdentityAdminPanel({
                     description={link.purpose}
                     onOpen={() => openLink(link.id)}
                     openLabel={locale === "en" ? "Open relationship details" : "Ouvrir les détails de cette relation"}
-                    actions={<button type="button" onClick={() => openLink(link.id)}
-                      className="min-h-11 rounded-xl border border-dtsc-border px-3 text-xs font-black text-dtsc-blue">
-                      {locale === "en" ? "View details" : "Voir détails"}
-                    </button>}
                   />
                 );
               })}

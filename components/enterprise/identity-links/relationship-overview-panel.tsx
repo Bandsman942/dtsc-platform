@@ -164,7 +164,7 @@ export function RelationshipOverviewPanel({
       {loading ? <p role="status" className="text-sm text-dtsc-muted">{copy.loading}</p> : null}
       {error ? <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{error}</p> : null}
       {tab === "SUMMARY" && snapshot ? (
-        <div role="tabpanel" className="grid gap-3 rounded-xl border border-dtsc-border p-3 text-sm">
+        <div role="tabpanel" className="grid min-w-0 gap-3 border-b border-dtsc-border pb-3 text-sm">
           <div className="flex flex-wrap gap-2">
             <StatusBadge tone={currentLink?.status === "ACTIVE" ? "success" : "neutral"}>
               {getEnterpriseIdentityStatusLabel(snapshot.relation.status as EnterpriseIdentityLinkStatus, locale)}
@@ -174,9 +174,9 @@ export function RelationshipOverviewPanel({
           <p className="break-words text-dtsc-ink">{copy.purpose} : {snapshot.relation.purpose}</p>
           <p className="text-dtsc-muted">{copy.requested} : {fmtDate(snapshot.relation.createdAt)}</p>
           {snapshot.relation.activatedAt ? <p className="text-dtsc-muted">{copy.started} : {fmtDate(snapshot.relation.activatedAt)}</p> : null}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg bg-dtsc-page p-3 font-bold">{copy.benefits} : {snapshot.benefits.length}</div>
-            <div className="rounded-lg bg-dtsc-page p-3 font-bold">{copy.history} : {snapshot.pagination.total}</div>
+          <div className="grid min-w-0 grid-cols-2 gap-3">
+            <div className="min-w-0 break-words border-l border-dtsc-border pl-3 text-sm font-semibold">{copy.benefits} : {snapshot.benefits.length}</div>
+            <div className="min-w-0 break-words border-l border-dtsc-border pl-3 text-sm font-semibold">{copy.history} : {snapshot.pagination.total}</div>
           </div>
           <p className="text-xs text-dtsc-muted">{copy.noGuaranteedConsumption}</p>
         </div>
