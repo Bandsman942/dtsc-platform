@@ -28,7 +28,7 @@ assert.match(renewal, /\?ticketId=\$\{encodeURIComponent\(shownRequest\.id\)\}/)
 assert.match(renewal, /optimisticPending/);
 assert.match(renewal, /canViewInSupport: body\.canViewInSupport === true/);
 assert.match(renewal, /getSupportUrl/);
-assert.match(plans, /paymentAvailable \? <div/);
+assert.match(plans, /paymentAvailable && canManage \? <div/);
 assert.match(api, /isSameOriginRequest/);
 assert.match(api, /ORGANIZATION_ADMIN_REQUIRED/);
 assert.match(api, /pg_advisory_xact_lock/);

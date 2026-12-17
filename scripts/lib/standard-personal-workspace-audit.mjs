@@ -162,12 +162,13 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
       "getOrganizationEntitlements",
       "usageLog.aggregate",
       "knowledgeDocument.count",
-      "Offre appliquée",
-      "Niveau de capacité",
+      "contextualOfferLabel",
+      't("capability")',
       "contextualDailyMessageLimit",
       "contextualDailyTokenLimit",
-      "Factures SaaS",
-      "Guide de l’Abonnement",
+      't("invoiceCount")',
+      '/help/standard?guide=billing',
+      "BillingHistory",
     ]);
     expectTokens(errors, "Contexte commercial canonique", commercialContext, [
       "resolveOrganizationCommercialContext",

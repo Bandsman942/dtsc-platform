@@ -1,11 +1,15 @@
-import { CreditCard, ReceiptText, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import type { Prisma } from "@prisma/client";
 import { AppShell } from "@/components/layout/app-shell";
 import { BillingPlans } from "@/components/billing/billing-plans";
 import { OrganizationBillingPlans } from "@/components/billing/organization-billing-plans";
 import { SubscriptionRenewalActions, type RenewalRequestSummary } from "@/components/billing/subscription-renewal-actions";
 import { ManualSubscriptionPaymentsAdmin } from "@/components/admin/manual-subscription-payments-admin";
-import { Accordion, AccordionItem } from "@/components/ui/accordion";
+import { BillingOfferComparison } from "@/components/billing/billing-offer-comparison";
+import { BillingEnterpriseAiUsage } from "@/components/billing/billing-enterprise-ai-usage";
+import { BillingCapacityMeter } from "@/components/billing/billing-capacity-meter";
+import { BillingPaymentTrend } from "@/components/billing/billing-payment-trend";
+import { BillingHistory, type BillingHistoryParams } from "@/components/billing/billing-history";
 import { Button } from "@/components/ui/button";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { EmptyState } from "@/components/workspace/empty-state";
@@ -17,80 +21,70 @@ import { getPublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
 import { resolvePersonalCommercialContext } from "@/lib/billing/commercial-context";
 import { getOrganizationEntitlements } from "@/lib/billing/entitlements";
 import { getExperienceCopy } from "@/lib/experience-i18n";
+import { translate } from "@/lib/i18n";
 import { formatEnumLabel } from "@/lib/labels";
 import { isMaishaPayConfigured } from "@/lib/maishapay";
 import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 
-function dateLabel(value: Date | string | null | undefined) {
-  if (!value) return "Non définie";
-  return new Date(value).toLocaleDateString("fr-FR");
-}
-
-function storageLabel(maxStorageMb: number) {
-  if (maxStorageMb >= 1024) return `${Math.round(maxStorageMb / 1024)} Go`;
-  return `${maxStorageMb} Mo`;
-}
-
-export default async function BillingPage({ searchParams }: { searchParams?: Promise<{ manualApproval?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams?: Promise<BillingHistoryParams & { manualApproval?: string }> }) {
   const user = await requireUser();
   const session = await getSession();
-  const activeOrganizationId = getActiveOrganizationId(session);
+  const requestedOrganizationId = getActiveOrganizationId(session);
+  const organizationMembership = requestedOrganizationId ? await prisma.organizationMember.findFirst({
+    where: { organizationId: requestedOrganizationId, userId: user.id, status: "ACTIVE", removedAt: null },
+    select: { role: true },
+  }) : null;
+  const activeOrganizationId = organizationMembership ? requestedOrganizationId : null;
+  const canManageOrganizationSubscription = organizationMembership?.role === "OWNER" || organizationMembership?.role === "ADMIN";
+  const t = (key: string) => translate(user.locale, `billingWorkspace.${key}`);
+  const numberFormat = new Intl.NumberFormat(user.locale === "en" ? "en-US" : "fr-FR");
+  const dateLabel = (value: Date | string | null | undefined) => value ? new Intl.DateTimeFormat(user.locale === "en" ? "en-US" : "fr-FR", { dateStyle: "medium" }).format(new Date(value)) : t("unknown");
+  const storageLabel = (mb: number) => numberFormat.format(mb >= 1024 ? mb / 1024 : mb) + " " + t(mb >= 1024 ? "gb" : "mb");
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const paymentAvailable = isMaishaPayConfigured();
-  const focusedApprovalId = (await searchParams)?.manualApproval;
+  const params = await searchParams ?? {};
+  const focusedApprovalId = typeof params.manualApproval === "string" ? params.manualApproval : undefined;
   const canSeeManualApprovals = isDtscInternalSession(session) || Boolean(focusedApprovalId && await prisma.user.findFirst({ where: { id: user.id, status: "ACTIVE", hrcfoEmployee: { is: { status: "ACTIVE" } }, organizationMemberships: { some: { organizationId: DTSC_INTERNAL_ORGANIZATION_ID, status: "ACTIVE", removedAt: null } } }, select: { id: true } }));
-  const [catalog, latestSubscription, recentInvoices, recentPayments, organizationEntitlements, personalCommercialContext, organizationBillingRecords, organizationInvoices, organizationMembership, usageToday, knowledgeSourceCount, lastPaidPersonal, lastPaidOrganization, recentRenewals] = await Promise.all([
+  const renewalSelect = { id: true, userId: true, organizationId: true, status: true, createdAt: true, updatedAt: true, resolution: true } as const;
+  const personalRenewalWhere: Prisma.SupportTicketWhereInput = { source: "SAAS_SUBSCRIPTION_RENEWAL", userId: user.id, organizationId: null };
+  const organizationRenewalWhere: Prisma.SupportTicketWhereInput = { source: "SAAS_SUBSCRIPTION_RENEWAL", organizationId: activeOrganizationId, organization: { members: { some: { userId: user.id, status: "ACTIVE", removedAt: null, role: { in: ["OWNER", "ADMIN"] } } } } };
+  const openRenewalStatus = { status: { in: ["OPEN", "IN_PROGRESS"] as ("OPEN" | "IN_PROGRESS")[] } };
+  const [catalog, latestSubscription, organizationEntitlements, personalCommercialContext, organizationBillingRecords, messagesToday, usageToday, knowledgeSourceCount, lastPaidPersonal, lastPaidOrganization, personalLatestRenewal, personalOpenRenewal, organizationLatestRenewal, organizationOpenRenewal] = await Promise.all([
     getPublishedBillingCatalog(),
     prisma.subscription.findFirst({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       include: { plan: true },
     }),
-    prisma.invoice.findMany({
-      where: { userId: user.id, category: "PERSONAL_SUBSCRIPTION" },
-      orderBy: { issuedAt: "desc" },
-      take: 10,
-    }),
-    prisma.payment.findMany({
-      where: { userId: user.id, organizationId: null },
-      orderBy: { createdAt: "desc" },
-      take: 10,
-      select: { id: true, reference: true, providerReference: true, provider: true, amount: true, currency: true, status: true, paidAt: true, createdAt: true },
-    }),
     getOrganizationEntitlements(activeOrganizationId),
     resolvePersonalCommercialContext(user.id),
-    activeOrganizationId ? prisma.billingRecord.findMany({
+    activeOrganizationId && canManageOrganizationSubscription ? prisma.billingRecord.findMany({
       where: { organizationId: activeOrganizationId },
       orderBy: { createdAt: "desc" },
       take: 10,
     }) : [],
-    activeOrganizationId ? prisma.invoice.findMany({
-      where: { organizationId: activeOrganizationId, category: "ORGANIZATION_SUBSCRIPTION" },
-      orderBy: { issuedAt: "desc" },
-      take: 10,
-    }) : [],
-    activeOrganizationId ? prisma.organizationMember.findFirst({
-      where: { organizationId: activeOrganizationId, userId: user.id, status: "ACTIVE", removedAt: null },
-      select: { role: true },
-    }) : null,
+    prisma.message.count({ where: { userId: user.id, organizationId: activeOrganizationId, role: "user", createdAt: { gte: today } } }),
     prisma.usageLog.aggregate({
       where: {
         userId: user.id,
         organizationId: activeOrganizationId,
-        createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+        createdAt: { gte: today },
       },
-      _count: { _all: true },
       _sum: { totalTokens: true },
     }),
     prisma.knowledgeDocument.count({ where: { userId: user.id, organizationId: activeOrganizationId } }),
     prisma.subscription.findFirst({ where: { userId: user.id, plan: { priceUsd: { gt: 0 } }, payments: { some: { status: "PAID" } } }, orderBy: { createdAt: "desc" }, include: { plan: true } }),
     activeOrganizationId ? prisma.organizationSubscription.findFirst({ where: { organizationId: activeOrganizationId, plan: { priceUsd: { gt: 0 } }, payments: { some: { status: "PAID" } } }, orderBy: { createdAt: "desc" }, include: { plan: true } }) : null,
-    prisma.supportTicket.findMany({ where: { source: "SAAS_SUBSCRIPTION_RENEWAL", OR: [{ userId: user.id, organizationId: null }, ...(activeOrganizationId ? [{ organizationId: activeOrganizationId, organization: { members: { some: { userId: user.id, status: "ACTIVE", removedAt: null, role: { in: ["OWNER", "ADMIN"] } } } } }] : [])] }, select: { id: true, userId: true, organizationId: true, status: true, createdAt: true, updatedAt: true, resolution: true }, orderBy: { createdAt: "desc" }, take: 20 }),
+    prisma.supportTicket.findFirst({ where: personalRenewalWhere, select: renewalSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
+    prisma.supportTicket.findFirst({ where: { ...personalRenewalWhere, ...openRenewalStatus }, select: renewalSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
+    activeOrganizationId && canManageOrganizationSubscription ? prisma.supportTicket.findFirst({ where: organizationRenewalWhere, select: renewalSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }) : null,
+    activeOrganizationId && canManageOrganizationSubscription ? prisma.supportTicket.findFirst({ where: { ...organizationRenewalWhere, ...openRenewalStatus }, select: renewalSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }) : null,
   ]);
 
   const personalPlans = catalog.offers.filter((offer) => offer.audience === "PERSONAL");
   const organizationPlans = catalog.offers.filter((offer) => offer.audience === "ORGANIZATION");
-  const canManageOrganizationSubscription = organizationMembership?.role === "OWNER" || organizationMembership?.role === "ADMIN";
   const nowMs = Date.now();
   const personalExpiresAt = lastPaidPersonal?.currentPeriodEnd?.toISOString() || null;
   const orgExpiresAt = organizationEntitlements?.expiresAt || lastPaidOrganization?.expiresAt?.toISOString() || null;
@@ -98,7 +92,22 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   const organizationExpired = Boolean(orgExpiresAt && new Date(orgExpiresAt).getTime() <= nowMs) || ["EXPIRED", "PAST_DUE", "SUSPENDED", "CANCELED"].includes(organizationEntitlements?.subscriptionStatus || "");
   const hasClientOrganizationContext = Boolean(organizationEntitlements && !organizationEntitlements.isDtscInternal);
   const renewalCopy = getExperienceCopy(user.locale).renewal;
-  const toRenewalSummary = (ticket: (typeof recentRenewals)[number] | undefined): RenewalRequestSummary | null => ticket ? ({
+  const [invoiceGroups, activeMembersCount] = await Promise.all([prisma.invoice.groupBy({
+    by: ["status"],
+    where: hasClientOrganizationContext && activeOrganizationId
+      ? { organizationId: activeOrganizationId, category: "ORGANIZATION_SUBSCRIPTION", ...(canManageOrganizationSubscription ? {} : { userId: user.id }) }
+      : { userId: user.id, organizationId: null, category: "PERSONAL_SUBSCRIPTION" },
+    _count: { _all: true },
+  }), hasClientOrganizationContext && activeOrganizationId && canManageOrganizationSubscription ? prisma.organizationMember.count({ where: { organizationId: activeOrganizationId, status: "ACTIVE", removedAt: null } }) : null]);
+  const invoiceTotal = invoiceGroups.reduce((sum, row) => sum + row._count._all, 0);
+  const statusTone = (status: string): "success" | "warning" | "danger" | "info" | "neutral" =>
+    ["PAID", "ACTIVE"].includes(status) ? "success" : ["FAILED", "CANCELED", "EXPIRED", "PAST_DUE", "SUSPENDED"].includes(status) ? "danger" : ["PENDING", "PENDING_PAYMENT"].includes(status) ? "warning" : ["ISSUED", "ACCEPTED"].includes(status) ? "info" : "neutral";
+  const statusLabel = (status: string) => {
+    const key = `billingWorkspace.status_${status}`;
+    const translated = translate(user.locale, key);
+    return translated === key ? formatEnumLabel(status) : translated;
+  };
+  const toRenewalSummary = (ticket: typeof personalLatestRenewal): RenewalRequestSummary | null => ticket ? ({
     id: ticket.id,
     status: ticket.status,
     createdAt: ticket.createdAt.toISOString(),
@@ -106,15 +115,11 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
     resolution: ticket.userId === user.id ? ticket.resolution : null,
     canViewInSupport: ticket.userId === user.id,
   }) : null;
-  const personalRenewals = recentRenewals.filter((ticket) => !ticket.organizationId);
-  const organizationRenewals = recentRenewals.filter((ticket) => ticket.organizationId === activeOrganizationId && Boolean(activeOrganizationId));
-  const personalOpenRenewal = personalRenewals.find((ticket) => ticket.status === "OPEN" || ticket.status === "IN_PROGRESS");
-  const organizationOpenRenewal = organizationRenewals.find((ticket) => ticket.status === "OPEN" || ticket.status === "IN_PROGRESS");
   const contextualOfferLabel = hasClientOrganizationContext
-    ? organizationEntitlements?.offerName || "Aucune offre organisation active"
-    : personalCommercialContext.offer?.name || "Accès personnel";
+    ? organizationEntitlements?.offerName || t("noOrganizationOffer")
+    : personalCommercialContext.offer?.name || t("personalAccess");
   const contextualCapabilityLabel = hasClientOrganizationContext
-    ? organizationEntitlements?.capabilityLabel || "Essentiel"
+    ? organizationEntitlements?.capabilityLabel || t("unknown")
     : personalCommercialContext.capabilityLabel;
   const contextualStatus = hasClientOrganizationContext
     ? organizationEntitlements?.subscriptionStatus || "MISSING"
@@ -128,36 +133,85 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   const contextualDailyTokenLimit = hasClientOrganizationContext
     ? organizationEntitlements?.dailyTokenLimit || 0
     : personalCommercialContext.dailyTokenLimit;
+  const effectiveExpiry = hasClientOrganizationContext ? (organizationEntitlements?.subscriptionStatus === "TRIAL" ? organizationEntitlements.trialEndsAt || organizationEntitlements.expiresAt : organizationEntitlements?.expiresAt ?? null) : personalCommercialContext.expiresAt?.toISOString() ?? null;
+  const daysRemaining = effectiveExpiry ? Math.max(0, Math.ceil((new Date(effectiveExpiry).getTime() - nowMs) / 86_400_000)) : null;
   const contextualMaxKnowledgeSources = hasClientOrganizationContext
     ? organizationEntitlements?.maxDocuments || 0
     : personalCommercialContext.maxDocuments;
 
   return (
-    <AppShell user={user}>
-      <ModuleWorkspace>
-        <ModuleHeader
-          eyebrow="Abonnement SaaS"
-          title="Offres, capacités et facturation DTSC"
-          count={`Offre ${contextualOfferLabel}`}
-          description="Cette page utilise le même catalogue commercial publié que le site public, la Console DTSC et les résolveurs backend. Elle distingue l’offre souscrite, les sources de connaissance IA, les documents métier ERP et le stockage."
-          secondaryActions={(
-            <Button asChild variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-              <Link href="/help/standard?guide=billing">Guide de l’Abonnement</Link>
-            </Button>
-          )}
-        />
-        <ModuleMetrics label="Indicateurs de l’abonnement">
-          <ModuleMetric label="Offre appliquée" value={contextualOfferLabel} hint={hasClientOrganizationContext ? "Organisation active" : "Compte personnel"} />
-          <ModuleMetric label="Niveau de capacité" value={contextualCapabilityLabel} hint="Essentiel · Professionnel · Entreprise" />
-          <ModuleMetric label="Statut" value={formatEnumLabel(contextualStatus)} hint={contextualActive ? "Capacités actives" : "Intervention requise"} />
-          <ModuleMetric label="Messages aujourd’hui" value={usageToday._count._all} hint={`Limite ${contextualDailyMessageLimit}`} />
-          <ModuleMetric label="Tokens aujourd’hui" value={usageToday._sum.totalTokens || 0} hint={`Limite ${contextualDailyTokenLimit}`} />
-          <ModuleMetric label="Sources IA" value={knowledgeSourceCount} hint={`Limite ${contextualMaxKnowledgeSources}`} />
-          <ModuleMetric label="Factures SaaS" value={recentInvoices.length + organizationInvoices.length} hint="Historique récent" />
+    <AppShell user={user} hideContextualBack>
+      <ModuleWorkspace density="compact">
+        <ModuleHeader compact title={t("title")} />
+        <div className="min-w-0 border-b border-dtsc-border pb-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-dtsc-muted">{hasClientOrganizationContext ? t("organization") : t("personal")}</span>
+            <StatusBadge tone={contextualActive ? "success" : ["EXPIRED", "PAST_DUE", "SUSPENDED", "CANCELED"].includes(contextualStatus) ? "danger" : "warning"}>{statusLabel(contextualStatus)}</StatusBadge>
+          </div>
+          <h2 className="mt-1 break-words text-xl font-semibold tracking-tight text-dtsc-ink [overflow-wrap:anywhere]">{contextualOfferLabel}</h2>
+          <p className="mt-1 text-sm text-dtsc-muted">{t("intro")}</p>
+        </div>
+        <ModuleMetrics label={t("metrics")}>
+          <ModuleMetric label={t("capability")} value={contextualCapabilityLabel} className="border-l-violet-500" />
+          <ModuleMetric label={t("expiry")} value={effectiveExpiry ? new Intl.DateTimeFormat(user.locale === "en" ? "en-US" : "fr-FR", { dateStyle: "medium" }).format(new Date(effectiveExpiry)) : t("unknown")} hint={daysRemaining === null ? undefined : <StatusBadge tone={daysRemaining === 0 ? "danger" : daysRemaining <= 30 ? "warning" : "info"}>{daysRemaining === 0 ? t("expiryReached") : `${numberFormat.format(daysRemaining)} ${t("daysRemaining")}`}</StatusBadge>} />
+          <ModuleMetric label={t("invoiceCount")} value={numberFormat.format(invoiceTotal)} hint={t("allAuthorized")} />
         </ModuleMetrics>
-        <ModuleContent>
+        <section aria-label={t("usage")} className="min-w-0 space-y-3 border-b border-dtsc-border pb-4">
+          <div>
+            <h2 className="text-base font-semibold text-dtsc-ink">{t("usage")}</h2>
+            <p className="text-xs leading-5 text-dtsc-muted">{t("usageScope")}</p>
+          </div>
+          {[
+            { label: t("messages"), used: messagesToday, limit: contextualDailyMessageLimit },
+            { label: t("tokens"), used: usageToday._sum.totalTokens ?? 0, limit: contextualDailyTokenLimit },
+            { label: t("sources"), used: knowledgeSourceCount, limit: contextualMaxKnowledgeSources },
+          ].map(({ label, used, limit }) => <BillingCapacityMeter key={label} label={label} used={used} limit={isDtscInternalSession(session) || (hasClientOrganizationContext && label === t("sources")) ? null : limit} locale={user.locale} />)}
+        </section>
+        <nav aria-label={t("actions")} data-responsive-actions className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {(hasClientOrganizationContext || lastPaidPersonal) ? <Button asChild variant="outline"><a href={hasClientOrganizationContext ? "#renouvellement-entreprise" : "#billing-personal"}>{t("renew")}</a></Button> : null}
+          <Button asChild variant="outline"><a href="#billing-comparison">{t("compare")}</a></Button>
+          <Button asChild variant="outline"><Link href={`/billing?historyScope=${hasClientOrganizationContext ? "organization" : "personal"}&historyKind=invoice#billing-history`}>{t("invoices")}</Link></Button>
+          <Button asChild variant="outline"><Link href={`/billing?historyScope=${hasClientOrganizationContext && canManageOrganizationSubscription ? "organization" : "personal"}&historyKind=payment#billing-history`}>{t("payments")}</Link></Button>
+          <Button asChild variant="outline"><Link href="/help/standard?guide=billing">{t("guide")}</Link></Button>
+        </nav>
+        <ModuleContent density="compact">
+          <ModuleSection id="billing-invoice-summary" presentation="inline" density="compact" title={t("invoiceDistribution")} description={t("allAuthorized")} className="rounded-none border-x-0 border-t-0 bg-transparent px-0">
+            {invoiceTotal === 0 ? <EmptyState compact title={t("noInvoices")} /> : (
+              <div className="min-w-0 space-y-3">
+                {invoiceGroups.map((group) => {
+                  const tone = statusTone(group.status);
+                  const color = tone === "success" ? "bg-emerald-500" : tone === "danger" ? "bg-red-500" : tone === "warning" ? "bg-amber-500" : tone === "info" ? "bg-cyan-500" : "bg-slate-400";
+                  return <div key={group.status} className="min-w-0 space-y-1">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm">
+                      <StatusBadge tone={tone}>{statusLabel(group.status)}</StatusBadge>
+                      <span className="tabular-nums text-dtsc-ink">{numberFormat.format(group._count._all)}</span>
+                    </div>
+                    <div aria-hidden="true" className="h-2 rounded-full bg-dtsc-soft"><div className={`h-full rounded-full ${color}`} style={{ width: `${group._count._all / invoiceTotal * 100}%` }} /></div>
+                  </div>;
+                })}
+              </div>
+            )}
+          </ModuleSection>
+          {(!hasClientOrganizationContext || canManageOrganizationSubscription) ? <BillingPaymentTrend userId={user.id} organizationId={hasClientOrganizationContext ? activeOrganizationId : null} locale={user.locale} nowMs={nowMs} /> : null}
+          {hasClientOrganizationContext && organizationEntitlements && activeMembersCount !== null ? (
+            <ModuleSection id="billing-organization-capacity" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("organizationCapacity")} description={t("organizationCapacityNote")}>
+              {[
+                { label: t("activeMembers"), used: activeMembersCount, limit: organizationEntitlements.limits.maxUsers },
+                { label: t("enabledModules"), used: organizationEntitlements.modules.filter(module => module.isEnabled).length, limit: organizationEntitlements.limits.maxActiveModules },
+              ].map(metric => <div key={metric.label} className="mb-3"><BillingCapacityMeter {...metric} locale={user.locale} /></div>)}
+            </ModuleSection>
+          ) : null}
+          {hasClientOrganizationContext && organizationEntitlements && activeOrganizationId ? <BillingEnterpriseAiUsage organizationId={activeOrganizationId} userId={user.id} limits={organizationEntitlements.limits} locale={user.locale} /> : null}
+          <ModuleSection id="billing-comparison" presentation="inline" density="compact" title={t("compare")} className="rounded-none border-x-0 border-t-0 bg-transparent px-0">
+            <BillingOfferComparison offers={catalog.offers.map(offer => ({
+              id: offer.id, name: offer.name, audience: offer.audience, priceUsd: offer.priceUsd,
+              dailyMessageLimit: offer.dailyMessageLimit, dailyTokenLimit: offer.dailyTokenLimit, maxKnowledgeSources: offer.maxKnowledgeSources,
+              maxUsers: offer.organizationLimits?.maxUsers ?? null, maxDocuments: offer.organizationLimits?.maxDocuments ?? null,
+              maxStorageMb: offer.organizationLimits?.maxStorageMb ?? null,
+            }))} initialAudience={hasClientOrganizationContext ? "ORGANIZATION" : "PERSONAL"} personalPlanId={personalCommercialContext.offer?.id ?? null} organizationPlanId={organizationEntitlements?.offerId ?? null} organizationCheckoutAvailable={hasClientOrganizationContext && canManageOrganizationSubscription} />
+          </ModuleSection>
           {hasClientOrganizationContext && organizationEntitlements ? (
-            <ModuleSection id="renouvellement-entreprise" title={renewalCopy.enterpriseSectionTitle} description={renewalCopy.enterpriseSectionDescription}>
+            <ModuleSection id="renouvellement-entreprise" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={renewalCopy.enterpriseSectionTitle} description={renewalCopy.enterpriseSectionDescription}>
               <div className="min-w-0 space-y-4">
                 <SubscriptionRenewalActions
                   key={activeOrganizationId}
@@ -169,7 +223,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
                   paymentAvailable={paymentAvailable}
                   nowMs={nowMs}
                   openRequest={toRenewalSummary(organizationOpenRenewal)}
-                  latestRequest={toRenewalSummary(organizationRenewals[0])}
+                  latestRequest={toRenewalSummary(organizationLatestRenewal)}
                   onlineOffersId="offres-renouvellement-entreprise"
                 />
                 <div id="offres-renouvellement-entreprise" className="min-w-0 space-y-3 scroll-mt-24">
@@ -196,15 +250,9 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
               </div>
             </ModuleSection>
           ) : null}
-          <ModuleSection title="Source de vérité commerciale" description={`Catalogue publié ${catalog.releaseId}. Les offres, prix et quotas affichés proviennent du même resolver commercial que le site public et l’IA DTSC.`}>
-            <BusinessList ariaLabel="Résumé commercial">
-              <BusinessListItem leading={<CreditCard className="h-5 w-5 text-cyan-600" />} title="Offre, niveau et statut" description={`Offre ${contextualOfferLabel} · Niveau ${contextualCapabilityLabel} · ${formatEnumLabel(contextualStatus)}`} status={<StatusBadge tone={contextualActive ? "success" : "warning"}>{contextualActive ? "Actif" : "À vérifier"}</StatusBadge>} />
-              <BusinessListItem leading={<ShieldCheck className="h-5 w-5 text-cyan-600" />} title="Autorité serveur" description="Une offre fixe les plafonds commerciaux; les accès réels restent soumis au tenant, au rôle, aux permissions, aux modules et au secteur." status={<StatusBadge>Entitlements canoniques</StatusBadge>} />
-              <BusinessListItem leading={<ReceiptText className="h-5 w-5 text-cyan-600" />} title="Trois limites distinctes" description="Sources de connaissance IA, documents métier ERP et stockage sont comptés séparément et ne se remplacent jamais mutuellement." status={<StatusBadge>Contrat clarifié</StatusBadge>} />
-            </BusinessList>
-          </ModuleSection>
+          <p className="min-w-0 break-words text-xs text-dtsc-muted">{t("catalogNote")} · {catalog.releaseId}</p>
 
-          <ModuleSection id="offres-renouvellement-personnel" title="Offres individuelles disponibles" description={paymentAvailable ? "Sélectionnez une offre uniquement lorsque le changement est réellement supporté par le fournisseur de paiement." : "Le catalogue reste consultable; aucune action de paiement fictive n’est présentée lorsque le fournisseur n’est pas configuré."}>
+          <ModuleSection id="offres-renouvellement-personnel" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("offers")} description={paymentAvailable ? t("checkoutAvailable") : t("checkoutUnavailable")}>
             <BillingPlans
               activePlanId={personalCommercialContext.offer?.id}
               renewablePlanId={personalExpired ? lastPaidPersonal?.planId : undefined}
@@ -221,106 +269,60 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
             />
           </ModuleSection>
 
-          <Accordion>
-            <AccordionItem title="Abonnement personnel" defaultOpen>
-              {lastPaidPersonal ? <SubscriptionRenewalActions scope="PERSONAL" paidPlan={lastPaidPersonal.plan.name} expiresAt={personalExpiresAt} status={lastPaidPersonal.status} canManage paymentAvailable={paymentAvailable} nowMs={nowMs} openRequest={toRenewalSummary(personalOpenRenewal)} latestRequest={toRenewalSummary(personalRenewals[0])} onlineOffersId="offres-renouvellement-personnel" /> : null}
+          <ModuleSection id="billing-personal" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("personalSubscription")}>
+              {lastPaidPersonal ? <SubscriptionRenewalActions scope="PERSONAL" paidPlan={lastPaidPersonal.plan.name} expiresAt={personalExpiresAt} status={lastPaidPersonal.status} canManage paymentAvailable={paymentAvailable} nowMs={nowMs} openRequest={toRenewalSummary(personalOpenRenewal)} latestRequest={toRenewalSummary(personalLatestRenewal)} onlineOffersId="offres-renouvellement-personnel" /> : null}
               {latestSubscription ? (
-                <BusinessList ariaLabel="Détails de l’abonnement personnel">
-                  <BusinessListItem title="Offre" description={latestSubscription.plan.name} status={<StatusBadge>{formatEnumLabel(latestSubscription.status)}</StatusBadge>} />
-                  <BusinessListItem title="Niveau de capacité appliqué" description={personalCommercialContext.capabilityLabel} />
-                  <BusinessListItem title="Début de période" description={dateLabel(latestSubscription.currentPeriodStart)} />
-                  <BusinessListItem title="Fin de période" description={dateLabel(latestSubscription.currentPeriodEnd)} />
-                  <BusinessListItem title="Renouvellement" description={latestSubscription.cancelAtPeriodEnd ? "Annulation programmée en fin de période" : "Aucun renouvellement automatique garanti : paiement ou demande DTSC nécessaire à l’échéance"} status={<StatusBadge tone="warning">À suivre</StatusBadge>} />
+                <BusinessList ariaLabel={t("personalSubscription")}>
+                  <BusinessListItem title={t("planLabel")} description={latestSubscription.plan.name} status={<StatusBadge tone={statusTone(latestSubscription.status)}>{statusLabel(latestSubscription.status)}</StatusBadge>} />
+                  <BusinessListItem title={t("capability")} description={personalCommercialContext.capabilityLabel} />
+                  <BusinessListItem title={t("periodStart")} description={dateLabel(latestSubscription.currentPeriodStart)} />
+                  <BusinessListItem title={t("periodEnd")} description={dateLabel(latestSubscription.currentPeriodEnd)} />
+                  <BusinessListItem title={t("renew")} description={latestSubscription.cancelAtPeriodEnd ? t("cancelScheduled") : t("renewalNotice")} status={<StatusBadge tone="warning">{t("followUp")}</StatusBadge>} />
                 </BusinessList>
-              ) : <EmptyState compact title={`Offre appliquée : ${personalCommercialContext.offer?.name || "Découverte"}`} description="Aucun abonnement personnel payant n’est enregistré. Les capacités gratuites appliquées par le serveur restent disponibles." />}
-            </AccordionItem>
+              ) : <EmptyState compact title={personalCommercialContext.offer?.name || t("personalAccess")} description={t("noPaidPersonal")} />}
+          </ModuleSection>
 
             {organizationEntitlements && !organizationEntitlements.isDtscInternal ? (
-              <AccordionItem title="Abonnement de l’organisation active">
-                <div className="min-w-0 space-y-6">
-                  <BusinessList ariaLabel="Limites de l’abonnement organisation">
+              <ModuleSection id="billing-organization" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("organizationSubscription")}>
+                <div className="min-w-0 space-y-4">
+                  <p className="text-xs text-dtsc-muted">{t("commercialLimitsNote")}</p>
+                  <BusinessList ariaLabel={t("organizationCapacity")}>
                     {[
-                      ["Offre", organizationEntitlements.offerName || "Aucune offre organisation active"],
-                      ["Niveau de capacité", organizationEntitlements.capabilityLabel],
-                      ["Statut", formatEnumLabel(organizationEntitlements.subscriptionStatus)],
-                      ["Modules autorisés", `${organizationEntitlements.modules.filter((enterpriseModule) => enterpriseModule.allowed).length}/${organizationEntitlements.modules.length}`],
-                      ["Utilisateurs", String(organizationEntitlements.limits.maxUsers)],
-                      ["Sources de connaissance IA", String(organizationEntitlements.maxDocuments)],
-                      ["Documents métier", String(organizationEntitlements.limits.maxDocuments)],
-                      ["Stockage", storageLabel(organizationEntitlements.limits.maxStorageMb)],
-                      ["Appels", `${organizationEntitlements.limits.maxMonthlyCallMinutes} min/mois`],
-                      ["Support", organizationEntitlements.limits.supportLevel],
-                      ["Expiration", dateLabel(organizationEntitlements.expiresAt)],
-                      ["Fin d’essai", dateLabel(organizationEntitlements.trialEndsAt)],
+                      [t("planLabel"), organizationEntitlements.offerName || t("noOrganizationOffer")],
+                      [t("capability"), organizationEntitlements.capabilityLabel],
+                      [t("historyStatus"), statusLabel(organizationEntitlements.subscriptionStatus)],
+                      [t("allowedModules"), `${organizationEntitlements.modules.filter((enterpriseModule) => enterpriseModule.allowed).length}/${organizationEntitlements.modules.length}`],
+                      [t("users"), String(organizationEntitlements.limits.maxUsers)],
+                      [t("sources"), String(organizationEntitlements.maxDocuments)],
+                      [t("businessDocuments"), String(organizationEntitlements.limits.maxDocuments)],
+                      [t("storage"), storageLabel(organizationEntitlements.limits.maxStorageMb)],
+                      [t("calls"), numberFormat.format(organizationEntitlements.limits.maxMonthlyCallMinutes) + " " + t("minutesMonth")],
+                      [t("support"), t("support_" + organizationEntitlements.limits.supportLevel)],
+                      [t("expiry"), dateLabel(organizationEntitlements.expiresAt)],
+                      [t("trialEnd"), dateLabel(organizationEntitlements.trialEndsAt)],
                     ].map(([label, value]) => <BusinessListItem key={label} title={label} status={<StatusBadge>{value}</StatusBadge>} />)}
                   </BusinessList>
-                  {organizationInvoices.length ? (
-                    <BusinessList ariaLabel="Factures SaaS de l’organisation">
-                      {organizationInvoices.map((invoice) => (
-                        <BusinessListItem
-                          key={invoice.id}
-                          title={invoice.number}
-                          description={`${invoice.planName} · ${Number(invoice.amount).toFixed(2)} ${invoice.currency}`}
-                          meta={`Émise le ${invoice.issuedAt.toLocaleDateString("fr-FR")}${invoice.emailSentAt ? " · E-mail envoyé" : " · Envoi e-mail à vérifier"}`}
-                          status={<StatusBadge>{formatEnumLabel(invoice.status)}</StatusBadge>}
-                          actions={<Link href={`/api/invoices/${invoice.id}/pdf`} target="_blank" className="inline-flex min-h-11 items-center rounded-xl bg-[#002b5b] px-3 text-xs font-black text-white hover:bg-[#001736]">Télécharger</Link>}
-                        />
-                      ))}
-                    </BusinessList>
-                  ) : <EmptyState compact title="Aucune facture entreprise" />}
                   {organizationBillingRecords.length ? (
-                    <BusinessList ariaLabel="Paiements SaaS de l’organisation">
+                    <div className="min-w-0 space-y-2"><h3 className="text-sm font-semibold text-dtsc-ink">{t("legacyRecords")}</h3><p className="text-xs text-dtsc-muted">{t("legacyNote")}</p><BusinessList ariaLabel={t("legacyRecords")}>
                       {organizationBillingRecords.map((record) => (
                         <BusinessListItem
                           key={record.id}
-                          title={record.reference || `Facturation ${record.id.slice(-8)}`}
-                          description={`${Number(record.amount).toFixed(2)} ${record.currency} · ${record.paymentMethod || "Moyen non renseigné"}`}
-                          meta={record.createdAt.toLocaleDateString("fr-FR")}
-                          status={<StatusBadge>{formatEnumLabel(record.status)}</StatusBadge>}
-                          actions={record.invoiceUrl ? <Link href={record.invoiceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-black text-dtsc-blue hover:bg-dtsc-soft">Ouvrir le document</Link> : undefined}
+                          title={record.reference || t("referenceUnavailable")}
+                          description={`${record.amount.toFixed(2)} ${record.currency} · ${record.paymentMethod || t("paymentMethodUnknown")}`}
+                          meta={dateLabel(record.createdAt)}
+                          status={<StatusBadge tone={statusTone(record.status)}>{statusLabel(record.status)}</StatusBadge>}
+                          actions={record.invoiceUrl ? <Link href={record.invoiceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-black text-dtsc-blue hover:bg-dtsc-soft">{t("openDocument")}</Link> : undefined}
                         />
                       ))}
-                    </BusinessList>
-                  ) : <EmptyState compact title="Aucune facturation organisation" />}
+                    </BusinessList></div>
+                  ) : null}
                 </div>
-              </AccordionItem>
+              </ModuleSection>
             ) : null}
 
-            <AccordionItem title="Factures personnelles récentes">
-              {recentInvoices.length ? (
-                <BusinessList ariaLabel="Factures SaaS personnelles récentes">
-                  {recentInvoices.map((invoice) => (
-                    <BusinessListItem
-                      key={invoice.id}
-                      title={invoice.number}
-                      description={`${invoice.planName} · ${Number(invoice.amount).toFixed(2)} ${invoice.currency}`}
-                      meta={`Émise le ${invoice.issuedAt.toLocaleDateString("fr-FR")}${invoice.dueAt ? ` · Échéance ${invoice.dueAt.toLocaleDateString("fr-FR")}` : ""}`}
-                      status={<StatusBadge>{formatEnumLabel(invoice.status)}</StatusBadge>}
-                      actions={<Link href={`/api/invoices/${invoice.id}/pdf`} target="_blank" className="inline-flex min-h-11 items-center rounded-xl bg-[#002b5b] px-3 text-xs font-black text-white hover:bg-[#001736]">Télécharger</Link>}
-                    />
-                  ))}
-                </BusinessList>
-              ) : <EmptyState compact title="Aucune facture personnelle" description="Aucune facture SaaS n’est disponible pour le moment." />}
-            </AccordionItem>
-
-            <AccordionItem title="Paiements récents">
-              {recentPayments.length ? (
-                <BusinessList ariaLabel="Paiements SaaS récents">
-                  {recentPayments.map((payment) => (
-                    <BusinessListItem
-                      key={payment.id}
-                      title={payment.reference}
-                      description={`${Number(payment.amount).toFixed(2)} ${payment.currency} · ${payment.provider}`}
-                      meta={`${payment.providerReference || "Référence fournisseur non disponible"} · ${dateLabel(payment.paidAt || payment.createdAt)}`}
-                      status={<StatusBadge>{formatEnumLabel(payment.status)}</StatusBadge>}
-                    />
-                  ))}
-                </BusinessList>
-              ) : <EmptyState compact title="Aucun paiement récent" />}
-            </AccordionItem>
-          </Accordion>
+          <BillingHistory params={params} userId={user.id} organizationId={hasClientOrganizationContext ? activeOrganizationId : null} canManageOrganization={canManageOrganizationSubscription} locale={user.locale} />
           {canSeeManualApprovals ? (
-            <ModuleSection title="Validations des paiements manuels" description="Les collaborateurs DTSC habilités peuvent traiter ici les paiements qui leur ont été attribués, y compris depuis une notification.">
+            <ModuleSection title={t("manualApprovals")} description={t("manualApprovalsNote")}>
               <ManualSubscriptionPaymentsAdmin canManage={false} currentUserId={user.id} focusId={focusedApprovalId} />
             </ModuleSection>
           ) : null}

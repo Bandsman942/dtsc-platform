@@ -1249,3 +1249,25 @@ Voir [dossier de recette #1280](MEETINGS_MEDIA_HOTFIX_1280.md). Première tranch
 - Aucun changement de gate production, de secret, de données ou migration. Le vrai média Cloud, le worker planifié et les autres lots restent à certifier. CI du nouveau SHA requise.
 
 - Notifications & Action Center 2.0 (#1288, candidat) : voir [NOTIFICATIONS_ACTION_CENTER_2.md](NOTIFICATIONS_ACTION_CENTER_2.md) pour contrats, preuves et limites.
+
+## Abonnement 2.0 — #1299 (candidat)
+
+Voir [contrat de refonte et recette](BILLING_2_IMPECCABLE.md). Les jauges initiales réutilisent les données serveur existantes ; Message(role=user) plutôt que le nombre de journaux UsageLog. Les limites non comparables restent indisponibles. Les lectures des documents SaaS organisation sont limitées par l'adhésion active et le rôle ; la route d'impression reste indépendante. Aucun changement de politique de paiement ni de modèle financier.
+
+Tranche 2 : comparateur en lecture seule à partir du catalogue publié, distribution des factures par statut via groupBy sur périmètre autorisé ; historiques bornés, aucun agrégat monétaire multi-devise ni mutation. Contrôles d'achat existants préservés.
+
+Tranche 3 : historique SaaS canonique Invoice/Payment avec filtres et pagination serveur, groupe devise/statut, registre historique BillingRecord séparé sans agrégation concurrente. Échéance effective sans garantie de renouvellement automatique.
+
+Tranche 4 : agrégat temporel Payment (PAID et paidAt renseigné) borné six mois UTC, SQL paramétré et droits organisation recontrôlés, montants par devise. Jauges adhésions actives/modules activés pour gestionnaires. Aucun changement du moteur PSP.
+
+Tranche 5 : `getEnterpriseAiOrganizationUsage` partagé avec l'endpoint IA ; affichage Abonnement en lecture seule conditionné au rôle de gestion IA, au module et à l'assistant existant. Pas de provisionnement. Les quotas ERP non mesurables restent des plafonds.
+
+Tranche 6 : recherches de renouvellement ouvertes et dernières par périmètre, logique pure de seuil/date dans `lib/billing/workspace-state.ts`, tests de régression exécutables sans DB. Plafonds ERP sans métrique consolidée indiqués explicitement.
+
+Tranche 7 : recette authentifiée dédiée `tests/e2e/issue-1299-billing.spec.mjs` exécutée via Quality gates sur environnement synthétique isolé ; résultat du nouveau commit à vérifier. Aucun PSP réel.
+
+Tranche 8 : contrat mobile #1264 préserve le retour des sections modales sur Support et contrôle l'ancre inline Abonnement. Recette #1299 étendue à l'isolation inter-organisations et zoom natif 200%. Résultats du nouveau SHA à vérifier.
+
+Tranche 9 : les assertions PDF utilisent les identifiants explicites des factures locales/étrangères, non l'ordre de nettoyage des fixtures ; ajout d'assertions du périmètre personnel et des dates UTC. Certification CI requise.
+
+Tranche 10 : correction ciblée du contraste du sélecteur d'audience ; contrôle Axe des deux états dans chaque thème, sans exclusion ni modification des seuils. Preuve précédente : job 154406669329, erreur color-contrast ; nouveau SHA à certifier.

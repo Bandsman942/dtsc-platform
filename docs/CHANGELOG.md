@@ -1,3 +1,26 @@
+## 2026-12-17 — v1.38.0 candidat — Abonnement 2.0 (#1299)
+
+- Tranche 10 : correction du contraste WCAG du sélecteur d'offres et recette Axe des deux états actifs/inactifs dans les deux thèmes.
+
+- Tranche 9 : correction du ciblage des fixtures PDF et extension des assertions exactes de périmètre personnel et dates UTC.
+
+- Tranche 8 : correction du test mobile historique #1264 pour la navigation inline ; recette multi-tenant et zoom navigateur natif 200% ajoutés à #1299.
+
+- Tranche 7 : correction du typage renouvellement, comparateur mobile, synchronisation filtres et recette navigateur isolée #1299 intégrée à la CI.
+
+- Tranche 6 : suivi fiable des demandes de renouvellement, soumission protégée, états et dates partagés, tests de seuils exécutables, limites ERP non mesurées signalées.
+
+- Tranche 5 : capacités IA Entreprise mensuelles et stockage IA avec contrôles d'accès, jauges partagées, traductions et simplification des libellés historiques, validation dates/retours paiement.
+
+- Tranche 4 : graphiques de paiements confirmés par devise sur six mois, jauges membres/modules, cartes d'offres compactes, messages de paiement bilingues et garde de soumission locale. CI du nouveau SHA à certifier.
+
+- Tranche 3 : historique SaaS filtré et paginé côté serveur, sous-totaux exacts par devise et statut, source Payment distincte du registre historique, échéance et jours restants. QA en attente.
+
+- Tranche 2 : comparateur interactif des offres publiées, répartition serveur des factures par statut, sections visibles sans accordéon, raccourcis et statuts colorés ; CI à certifier.
+
+- Tranche 1 : en-tête compact, état de l’offre, échéance, jauges d’usage IA individuelles, raccourcis, correction de la source de comptage des messages et contrôle d’adhésion avant lectures organisation. Les dossiers financiers organisation ne sont plus listés sans rôle de gestion, sauf factures appartenant à l’utilisateur.
+- Aucun changement de prix, paiement, activation MaishaPay, migration ou nouvelle dépendance. Historique complet, comparateur, métriques collectives, parité i18n résiduelle et recette à poursuivre. CI et OWNER_E2E non exécutés au commit.
+
 ## 2026-12-17 — v1.37.1 candidat — SCALE-7 Dashboard (#788)
 
 - Chevauchement des lectures indépendantes du Dashboard sans changement d’accès ni d’interface ; agrégats exacts messages/jetons dans un seul parcours de `UsageLog`. Les seuils du test demeurent inchangés.
