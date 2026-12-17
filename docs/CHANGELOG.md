@@ -1,3 +1,8 @@
+## 2026-12-17 — v1.37.1 candidat — SCALE-7 Dashboard (#788)
+
+- Chevauchement des lectures indépendantes du Dashboard sans changement d’accès ni d’interface ; agrégats exacts messages/jetons dans un seul parcours de `UsageLog`. Les seuils du test demeurent inchangés.
+- Tranche candidate : gain P95 en production et origine des transactions inactives non certifiés. Aucun palier au-delà de 500 autorisé par ce changement.
+
 ## 2026-12-17 — v1.37.0 candidat — Calendrier 2.0 (#1294)
 
 - Première tranche : contrat normatif D2-08 Impeccable, navigation civile jour/semaine/mois/année/agenda, projection serveur bornée légère avec états explicites, réutilisation des services et primitives existants. CI/OWNER_E2E non exécutés.

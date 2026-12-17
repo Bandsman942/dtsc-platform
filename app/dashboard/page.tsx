@@ -172,16 +172,22 @@ async function AgendaSections({ workspace, session, user, timezone, hasMeetings 
   const dashboard = getDashboardCopy(user.locale);
   const now = new Date();
   const organizationId = workspace.context.organizationId;
-  const calendar = canAccessInternalCalendar(user, session) && Boolean(organizationId)
-    ? await getCalendarContext(user, session) : null;
-  const allowed = calendar && (await canUseInternalCalendarFeature(calendar)).allowed && (calendar.dtscInternal || Boolean(calendar.organizationMember));
-  const [events, meetings, conversations] = await Promise.all([
-    allowed && calendar ? prisma.internalCalendarEvent.findMany({
-      where: { ...calendarOwnedOrAcceptedWhere(calendar), endDateTime: { gte: now } },
-      select: { id: true, title: true, startDateTime: true },
-      orderBy: [{ startDateTime: "asc" }, { id: "asc" }],
-      take: 5,
-    }).catch(() => null) : [],
+  const calendarPromise = canAccessInternalCalendar(user, session) && Boolean(organizationId)
+    ? getCalendarContext(user, session) : null;
+  // Meetings and conversations do not depend on the calendar entitlement.
+  // Start all three branches now; calendar events still wait for its own ACL.
+  const [{ allowed, events }, meetings, conversations] = await Promise.all([
+    (async () => {
+      const calendar = await calendarPromise;
+      const allowed = calendar && (await canUseInternalCalendarFeature(calendar)).allowed && (calendar.dtscInternal || Boolean(calendar.organizationMember));
+      const events = allowed && calendar ? await prisma.internalCalendarEvent.findMany({
+        where: { ...calendarOwnedOrAcceptedWhere(calendar), endDateTime: { gte: now } },
+        select: { id: true, title: true, startDateTime: true },
+        orderBy: [{ startDateTime: "asc" }, { id: "asc" }],
+        take: 5,
+      }).catch(() => null) : [];
+      return { allowed, events };
+    })(),
     hasMeetings && organizationId ? getDashboardMeetings(session, organizationId, now).catch(() => null) : [],
     getDashboardConversations(session).catch(() => null),
   ]);
@@ -233,8 +239,12 @@ async function AgendaSections({ workspace, session, user, timezone, hasMeetings 
 export default async function DashboardPage({ searchParams }: { searchParams?: Promise<{ action?: string | string[]; actionPage?: string | string[] }> }) {
   const session = await getSession();
   if (!session) redirect("/auth/sign-in");
-  const user = await requireUser(session);
-  const context = await resolveDashboardContext(session);
+  // These reads are independent. Do not start any workspace query until
+  // both active-user and organization-context checks have completed.
+  const [user, context] = await Promise.all([
+    requireUser(session),
+    resolveDashboardContext(session),
+  ]);
   if (!context) redirect("/company");
 
   const copy = getExperienceCopy(user.locale).dashboard;

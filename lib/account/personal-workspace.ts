@@ -103,20 +103,8 @@ async function getWorkspaceBillingUsageSnapshot(
 ): Promise<WorkspaceBillingUsageRow> {
   const rows = await prisma.$queryRaw<WorkspaceBillingUsageRow[]>`
     SELECT
-      (
-        SELECT COUNT(*)::int
-        FROM "UsageLog"
-        WHERE "userId" = ${userId}
-          AND "organizationId" IS NOT DISTINCT FROM ${organizationId}
-          AND "createdAt" >= ${today}
-      ) AS "usedMessagesToday",
-      (
-        SELECT COALESCE(SUM("totalTokens"), 0)::float8
-        FROM "UsageLog"
-        WHERE "userId" = ${userId}
-          AND "organizationId" IS NOT DISTINCT FROM ${organizationId}
-          AND "createdAt" >= ${today}
-      ) AS "usedTokensToday",
+      usage."usedMessagesToday",
+      usage."usedTokensToday",
       (
         SELECT COUNT(*)::int
         FROM "KnowledgeDocument"
@@ -133,6 +121,15 @@ async function getWorkspaceBillingUsageSnapshot(
       latest."planDailyTokenLimit",
       latest."planMaxDocuments"
     FROM (VALUES (1)) AS seed(value)
+    CROSS JOIN LATERAL (
+      SELECT
+        COUNT(*)::int AS "usedMessagesToday",
+        COALESCE(SUM("totalTokens"), 0)::float8 AS "usedTokensToday"
+      FROM "UsageLog"
+      WHERE "userId" = ${userId}
+        AND "organizationId" IS NOT DISTINCT FROM ${organizationId}
+        AND "createdAt" >= ${today}
+    ) AS usage
     LEFT JOIN LATERAL (
       SELECT
         subscription."id" AS "subscriptionId",
