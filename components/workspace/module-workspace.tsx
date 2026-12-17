@@ -70,6 +70,7 @@ export function ModuleHeader({
         className,
       )}
     >
+      {!hideBack ? <div data-workspace-back-action className="min-w-0"><ContextualBackButton /></div> : null}
       <div className={cn("flex min-w-0 max-w-full", compact ? "flex-row items-center justify-between gap-2" : "flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4")}>
         <div className={cn("min-w-0 max-w-4xl", compact ? "flex-1" : "border-l-[3px] border-cyan-500 pl-3 lg:flex-[1_1_16rem]")}>
           {eyebrow ? (
@@ -94,7 +95,6 @@ export function ModuleHeader({
           ) : null}
         </div>
         <div data-responsive-actions={compact ? undefined : true} data-compact-header-actions={compact ? true : undefined} className={cn("relative items-center lg:shrink-0 lg:justify-end", compact && "flex min-w-0 shrink-0 flex-nowrap gap-1 [&>*]:shrink-0")}>
-          {!hideBack ? <div data-workspace-back-action={compact ? undefined : true} data-workspace-inline-back={compact ? true : undefined} className="min-w-0"><ContextualBackButton compact={compact} /></div> : null}
           <div data-workspace-refresh-action className="min-w-0"><ModuleRefreshButton compact /></div>
           {secondaryActions ? (
             <>

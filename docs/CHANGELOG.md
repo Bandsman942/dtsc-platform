@@ -1,3 +1,7 @@
+## 2026-12-17 — v1.38.2 candidat — Hotfix #1302
+
+- Retour flottant canonique rétabli pour les modules standards, y compris headers compacts, desktop et fallback ; dégagement mesuré de la barre basse, safe areas, exceptions modales et immersives. Tests #1264/#1292 actualisés sans retrait des assertions métier, archive visuelle dédiée. CI à qualifier.
+
 ## 2026-12-17 — v1.38.1 candidat — Finition Relations 2.0 (#1292)
 
 - Tranche 5 : sections inline sans rail cyan, KPI sans préchargement anticipé, sélecteurs ONG robustes, preuve exhaustive de pagination et cibles tactiles. CI à qualifier.

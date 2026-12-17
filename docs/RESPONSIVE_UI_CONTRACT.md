@@ -140,6 +140,9 @@ Le même compteur ne doit pas être reproduit artificiellement dans plusieurs co
 
 Le contenu principal doit conserver une marge basse suffisante pour ne jamais être recouvert par la barre fixe, y compris avec les safe areas.
 
+### Retour flottant des modules (#1302)
+Le contrôle ContextualBackButton est flottant à gauche au-dessus de la barre basse visible, dont le contrôleur de chrome mesure la hauteur via ResizeObserver (sans polling ni réseau). Lorsque la barre est masquée ou absente, il revient au bas de la safe area. Desktop : bord du contenu, hors sidebar. Le retour est unique, hors rail du header et masqué pendant le clavier mobile et les dialogues ; les retours propres aux vues plein écran restent accessibles. Voir D2-09 et la recette #1264.
+
 ## Navigation gestuelle entre grands groupes
 
 Sur mobile, un balayage horizontal peut compléter la barre inférieure pour passer au groupe précédent/suivant. Il ne remplace jamais les liens canoniques `/modules?group=...` et n'accorde aucun droit supplémentaire.
