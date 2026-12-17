@@ -800,3 +800,136 @@ jobs:
           name: ux-06-visual-evidence
           if-no-files-found: ignore
           path: test-results/**/*.png
+
+  calendar-push-https-acceptance:
+    name: Calendar encrypted HTTPS push acceptance
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    needs: [quality, migration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dtsc_browser_acceptance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d dtsc_browser_acceptance"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public
+      AUTH_SECRET: e2e-auth-secret-with-more-than-thirty-two-characters-2026
+      APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_PUBLIC_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_CONSOLE_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_ACCOUNT_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_SUPPORT_URL: http://127.0.0.1:3000
+      UPSTASH_REDIS_REST_URL: http://127.0.0.1:8079
+      UPSTASH_REDIS_REST_TOKEN: dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      CI_REDIS_REST_TOKEN: dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      CRON_SECRET: e2e-cron-secret-with-more-than-twenty-four-characters
+      E2E_BASE_URL: http://127.0.0.1:3000
+      E2E_ORGANIZATION_ID: e2e-erp-professional-org
+      E2E_ORGANIZATION_CODE: e2e-erp-professional
+      E2E_ADMIN_EMAIL: erp-admin@example.test
+      E2E_ADMIN_PASSWORD: E2eAdmin2026!
+      E2E_USER_EMAIL: erp-user@example.test
+      E2E_USER_PASSWORD: E2eUser2026!
+      E2E_CRON_SECRET: e2e-cron-secret-with-more-than-twenty-four-characters
+      ANNOUNCEMENT_SCHEDULING_ENABLED: "true"
+      ANNOUNCEMENT_SCHEDULING_CRON_ENABLED: "true"
+      CALENDAR_REMINDER_WORKER_ENABLED: "true"
+      CALENDAR_REMINDER_CRON_ENABLED: "true"
+      E2E_EXPIRED_INVITATION_TOKEN: e2e-expired-invitation-token
+      DEFAULT_ADMIN_BOOTSTRAP_ENABLED: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Start isolated Redis REST proxy
+        run: |
+          nohup node scripts/ci-upstash-redis-rest-proxy.mjs >/tmp/dtsc-ci-redis-rest.log 2>&1 &
+          echo $! >/tmp/dtsc-ci-redis-rest.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error \
+              -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+              http://127.0.0.1:8079/healthz >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/dtsc-ci-redis-rest.log
+          exit 1
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate Prisma client
+        run: pnpm prisma:generate
+      - name: Apply migrations
+        run: pnpm prisma:deploy
+      - name: Configure disposable HTTPS push receiver
+        run: |
+          test "$CI" = "true"
+          test "$E2E_BASE_URL" = "http://127.0.0.1:3000"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          dir="$(mktemp -d)"
+          chmod 700 "$dir"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout "$dir/key.pem" -out "$dir/cert.pem" -subj "/CN=push-1294.example.test" -addext "subjectAltName=DNS:push-1294.example.test" -addext "basicConstraints=critical,CA:TRUE" >/dev/null 2>&1
+          chmod 600 "$dir/key.pem"
+          echo "127.0.0.1 push-1294.example.test" | sudo tee -a /etc/hosts >/dev/null
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443 >/dev/null
+          echo "DTSC_PUSH_TEST_DIR=$dir" >> "$GITHUB_ENV"
+          echo "NODE_EXTRA_CA_CERTS=$dir/cert.pem" >> "$GITHUB_ENV"
+          node --input-type=module -e 'import {createECDH} from "node:crypto"; import {appendFileSync} from "node:fs"; const key=createECDH("prime256v1");key.generateKeys();const priv=key.getPrivateKey().toString("base64url");console.log("::add-mask::"+priv);appendFileSync(process.env.GITHUB_ENV,"NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY="+key.getPublicKey().toString("base64url")+"\\nWEB_PUSH_VAPID_PRIVATE_KEY="+priv+"\\nWEB_PUSH_SUBJECT=mailto:qa1294@example.test\\n")'
+      - name: Build
+        # This job needs a successful Quality job on the same checkout. Reuse
+        # its mandatory Type check / Lint proof; avoid the known duplicate
+        # Next.js checker OOM. Match the successful Quality build heap limit.
+        run: pnpm build
+        env:
+          DTSC_CI_STATIC_CHECKS_PASSED: "true"
+          NODE_OPTIONS: --max-old-space-size=8192
+      - name: Seed isolated authenticated ERP acceptance
+        run: node scripts/seed-erp-professional-e2e.mjs
+      - name: Start application for browser acceptance
+        run: |
+          nohup pnpm exec next start -H 127.0.0.1 -p 3000 >/tmp/dtsc-next.log 2>&1 &
+          echo $! >/tmp/dtsc-next.pid
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent --show-error http://127.0.0.1:3000/auth/sign-in >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/dtsc-next.log
+          exit 1
+      - name: Calendar Web Push encrypted delivery through actual HTTPS
+        run: node scripts/qa-calendar-push-https-1294.mjs
+      - name: Stop disposable processes and erase TLS material
+        if: always()
+        run: |
+          if [ -f /tmp/dtsc-next.pid ]; then kill "$(cat /tmp/dtsc-next.pid)" || true; fi
+          if [ -f /tmp/dtsc-ci-redis-rest.pid ]; then kill "$(cat /tmp/dtsc-ci-redis-rest.pid)" || true; fi
+          if [ -n "$DTSC_PUSH_TEST_DIR" ]; then rm -f "$DTSC_PUSH_TEST_DIR/key.pem" "$DTSC_PUSH_TEST_DIR/cert.pem"; rmdir "$DTSC_PUSH_TEST_DIR"; fi
