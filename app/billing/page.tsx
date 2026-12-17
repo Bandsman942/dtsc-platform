@@ -5,7 +5,7 @@ import { BillingPlans } from "@/components/billing/billing-plans";
 import { OrganizationBillingPlans } from "@/components/billing/organization-billing-plans";
 import { SubscriptionRenewalActions, type RenewalRequestSummary } from "@/components/billing/subscription-renewal-actions";
 import { ManualSubscriptionPaymentsAdmin } from "@/components/admin/manual-subscription-payments-admin";
-import { Accordion, AccordionItem } from "@/components/ui/accordion";
+import { BillingOfferComparison } from "@/components/billing/billing-offer-comparison";
 import { Button } from "@/components/ui/button";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { EmptyState } from "@/components/workspace/empty-state";
@@ -104,6 +104,21 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   const organizationExpired = Boolean(orgExpiresAt && new Date(orgExpiresAt).getTime() <= nowMs) || ["EXPIRED", "PAST_DUE", "SUSPENDED", "CANCELED"].includes(organizationEntitlements?.subscriptionStatus || "");
   const hasClientOrganizationContext = Boolean(organizationEntitlements && !organizationEntitlements.isDtscInternal);
   const renewalCopy = getExperienceCopy(user.locale).renewal;
+  const invoiceGroups = await prisma.invoice.groupBy({
+    by: ["status"],
+    where: hasClientOrganizationContext && activeOrganizationId
+      ? { organizationId: activeOrganizationId, category: "ORGANIZATION_SUBSCRIPTION", ...(canManageOrganizationSubscription ? {} : { userId: user.id }) }
+      : { userId: user.id, category: "PERSONAL_SUBSCRIPTION" },
+    _count: { _all: true },
+  });
+  const invoiceTotal = invoiceGroups.reduce((sum, row) => sum + row._count._all, 0);
+  const statusTone = (status: string): "success" | "warning" | "danger" | "info" | "neutral" =>
+    ["PAID", "ACTIVE"].includes(status) ? "success" : ["FAILED", "CANCELED", "EXPIRED", "PAST_DUE", "SUSPENDED"].includes(status) ? "danger" : ["PENDING", "PENDING_PAYMENT"].includes(status) ? "warning" : ["ISSUED", "ACCEPTED"].includes(status) ? "info" : "neutral";
+  const statusLabel = (status: string) => {
+    const key = `billingWorkspace.status_${status}`;
+    const translated = translate(user.locale, key);
+    return translated === key ? formatEnumLabel(status) : translated;
+  };
   const toRenewalSummary = (ticket: (typeof recentRenewals)[number] | undefined): RenewalRequestSummary | null => ticket ? ({
     id: ticket.id,
     status: ticket.status,
@@ -153,7 +168,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
         <ModuleMetrics label={t("metrics")}>
           <ModuleMetric label={t("capability")} value={contextualCapabilityLabel} className="border-l-violet-500" />
           <ModuleMetric label={t("expiry")} value={(hasClientOrganizationContext ? orgExpiresAt : personalExpiresAt) ? new Intl.DateTimeFormat(user.locale === "en" ? "en-US" : "fr-FR", { dateStyle: "medium" }).format(new Date((hasClientOrganizationContext ? orgExpiresAt : personalExpiresAt)!)) : t("unknown")} />
-          <ModuleMetric label={t("invoices")} value={hasClientOrganizationContext ? organizationInvoices.length : recentInvoices.length} hint={t("recentOnly")} />
+          <ModuleMetric label={t("invoiceCount")} value={numberFormat.format(invoiceTotal)} hint={t("allAuthorized")} />
         </ModuleMetrics>
         <section aria-label={t("usage")} className="min-w-0 space-y-3 border-b border-dtsc-border pb-4">
           <div>
@@ -190,12 +205,39 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
         </section>
         <nav aria-label={t("actions")} data-responsive-actions className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {hasClientOrganizationContext ? <Button asChild variant="outline"><a href="#renouvellement-entreprise">{t("renew")}</a></Button> : null}
-          <Button asChild variant="outline"><a href="#offres-renouvellement-personnel">{t("offers")}</a></Button>
+          <Button asChild variant="outline"><a href="#billing-comparison">{t("compare")}</a></Button>
+          <Button asChild variant="outline"><a href={hasClientOrganizationContext ? "#billing-organization" : "#billing-personal-invoices"}>{t("invoices")}</a></Button>
+          <Button asChild variant="outline"><a href={hasClientOrganizationContext ? "#billing-organization" : "#billing-personal-payments"}>{t("payments")}</a></Button>
           <Button asChild variant="outline"><Link href="/help/standard?guide=billing">{t("guide")}</Link></Button>
         </nav>
         <ModuleContent density="compact">
+          <ModuleSection id="billing-invoice-summary" presentation="inline" density="compact" title={t("invoiceDistribution")} description={t("allAuthorized")} className="rounded-none border-x-0 border-t-0 bg-transparent px-0">
+            {invoiceTotal === 0 ? <EmptyState compact title={t("noInvoices")} /> : (
+              <div className="min-w-0 space-y-3">
+                {invoiceGroups.map((group) => {
+                  const tone = statusTone(group.status);
+                  const color = tone === "success" ? "bg-emerald-500" : tone === "danger" ? "bg-red-500" : tone === "warning" ? "bg-amber-500" : tone === "info" ? "bg-cyan-500" : "bg-slate-400";
+                  return <div key={group.status} className="min-w-0 space-y-1">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm">
+                      <StatusBadge tone={tone}>{statusLabel(group.status)}</StatusBadge>
+                      <span className="tabular-nums text-dtsc-ink">{numberFormat.format(group._count._all)}</span>
+                    </div>
+                    <div aria-hidden="true" className="h-2 rounded-full bg-dtsc-soft"><div className={`h-full rounded-full ${color}`} style={{ width: `${group._count._all / invoiceTotal * 100}%` }} /></div>
+                  </div>;
+                })}
+              </div>
+            )}
+          </ModuleSection>
+          <ModuleSection id="billing-comparison" presentation="inline" density="compact" title={t("compare")} className="rounded-none border-x-0 border-t-0 bg-transparent px-0">
+            <BillingOfferComparison offers={catalog.offers.map(offer => ({
+              id: offer.id, name: offer.name, audience: offer.audience, priceUsd: offer.priceUsd,
+              dailyMessageLimit: offer.dailyMessageLimit, dailyTokenLimit: offer.dailyTokenLimit, maxKnowledgeSources: offer.maxKnowledgeSources,
+              maxUsers: offer.organizationLimits?.maxUsers ?? null, maxDocuments: offer.organizationLimits?.maxDocuments ?? null,
+              maxStorageMb: offer.organizationLimits?.maxStorageMb ?? null,
+            }))} initialAudience={hasClientOrganizationContext ? "ORGANIZATION" : "PERSONAL"} personalPlanId={personalCommercialContext.offer?.id ?? null} organizationPlanId={organizationEntitlements?.offerId ?? null} organizationCheckoutAvailable={hasClientOrganizationContext} />
+          </ModuleSection>
           {hasClientOrganizationContext && organizationEntitlements ? (
-            <ModuleSection id="renouvellement-entreprise" title={renewalCopy.enterpriseSectionTitle} description={renewalCopy.enterpriseSectionDescription}>
+            <ModuleSection id="renouvellement-entreprise" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={renewalCopy.enterpriseSectionTitle} description={renewalCopy.enterpriseSectionDescription}>
               <div className="min-w-0 space-y-4">
                 <SubscriptionRenewalActions
                   key={activeOrganizationId}
@@ -242,7 +284,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
             </BusinessList>
           </ModuleSection>
 
-          <ModuleSection id="offres-renouvellement-personnel" title="Offres individuelles disponibles" description={paymentAvailable ? "Sélectionnez une offre uniquement lorsque le changement est réellement supporté par le fournisseur de paiement." : "Le catalogue reste consultable; aucune action de paiement fictive n’est présentée lorsque le fournisseur n’est pas configuré."}>
+          <ModuleSection id="offres-renouvellement-personnel" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title="Offres individuelles disponibles" description={paymentAvailable ? "Sélectionnez une offre uniquement lorsque le changement est réellement supporté par le fournisseur de paiement." : "Le catalogue reste consultable; aucune action de paiement fictive n’est présentée lorsque le fournisseur n’est pas configuré."}>
             <BillingPlans
               activePlanId={personalCommercialContext.offer?.id}
               renewablePlanId={personalExpired ? lastPaidPersonal?.planId : undefined}
@@ -259,22 +301,21 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
             />
           </ModuleSection>
 
-          <Accordion>
-            <AccordionItem title="Abonnement personnel" defaultOpen>
+          <ModuleSection id="billing-personal" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("personalSubscription")}>
               {lastPaidPersonal ? <SubscriptionRenewalActions scope="PERSONAL" paidPlan={lastPaidPersonal.plan.name} expiresAt={personalExpiresAt} status={lastPaidPersonal.status} canManage paymentAvailable={paymentAvailable} nowMs={nowMs} openRequest={toRenewalSummary(personalOpenRenewal)} latestRequest={toRenewalSummary(personalRenewals[0])} onlineOffersId="offres-renouvellement-personnel" /> : null}
               {latestSubscription ? (
                 <BusinessList ariaLabel="Détails de l’abonnement personnel">
-                  <BusinessListItem title="Offre" description={latestSubscription.plan.name} status={<StatusBadge>{formatEnumLabel(latestSubscription.status)}</StatusBadge>} />
+                  <BusinessListItem title="Offre" description={latestSubscription.plan.name} status={<StatusBadge tone={statusTone(latestSubscription.status)}>{statusLabel(latestSubscription.status)}</StatusBadge>} />
                   <BusinessListItem title="Niveau de capacité appliqué" description={personalCommercialContext.capabilityLabel} />
                   <BusinessListItem title="Début de période" description={dateLabel(latestSubscription.currentPeriodStart)} />
                   <BusinessListItem title="Fin de période" description={dateLabel(latestSubscription.currentPeriodEnd)} />
                   <BusinessListItem title="Renouvellement" description={latestSubscription.cancelAtPeriodEnd ? "Annulation programmée en fin de période" : "Aucun renouvellement automatique garanti : paiement ou demande DTSC nécessaire à l’échéance"} status={<StatusBadge tone="warning">À suivre</StatusBadge>} />
                 </BusinessList>
               ) : <EmptyState compact title={`Offre appliquée : ${personalCommercialContext.offer?.name || "Découverte"}`} description="Aucun abonnement personnel payant n’est enregistré. Les capacités gratuites appliquées par le serveur restent disponibles." />}
-            </AccordionItem>
+          </ModuleSection>
 
             {organizationEntitlements && !organizationEntitlements.isDtscInternal ? (
-              <AccordionItem title="Abonnement de l’organisation active">
+              <ModuleSection id="billing-organization" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("organizationSubscription")}>
                 <div className="min-w-0 space-y-6">
                   <BusinessList ariaLabel="Limites de l’abonnement organisation">
                     {[
@@ -300,8 +341,8 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
                           title={invoice.number}
                           description={`${invoice.planName} · ${Number(invoice.amount).toFixed(2)} ${invoice.currency}`}
                           meta={`Émise le ${invoice.issuedAt.toLocaleDateString("fr-FR")}${invoice.emailSentAt ? " · E-mail envoyé" : " · Envoi e-mail à vérifier"}`}
-                          status={<StatusBadge>{formatEnumLabel(invoice.status)}</StatusBadge>}
-                          actions={<Link href={`/api/invoices/${invoice.id}/pdf`} target="_blank" className="inline-flex min-h-11 items-center rounded-xl bg-[#002b5b] px-3 text-xs font-black text-white hover:bg-[#001736]">Télécharger</Link>}
+                          status={<StatusBadge tone={statusTone(invoice.status)}>{statusLabel(invoice.status)}</StatusBadge>}
+                          actions={<Link href={`/api/invoices/${invoice.id}/pdf`} target="_blank" className="inline-flex min-h-11 items-center rounded-xl bg-[#002b5b] px-3 text-xs font-black text-white hover:bg-[#001736]">{t("openInvoice")}</Link>}
                         />
                       ))}
                     </BusinessList>
@@ -311,20 +352,20 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
                       {organizationBillingRecords.map((record) => (
                         <BusinessListItem
                           key={record.id}
-                          title={record.reference || `Facturation ${record.id.slice(-8)}`}
+                          title={record.reference || t("referenceUnavailable")}
                           description={`${Number(record.amount).toFixed(2)} ${record.currency} · ${record.paymentMethod || "Moyen non renseigné"}`}
                           meta={record.createdAt.toLocaleDateString("fr-FR")}
-                          status={<StatusBadge>{formatEnumLabel(record.status)}</StatusBadge>}
+                          status={<StatusBadge tone={statusTone(record.status)}>{statusLabel(record.status)}</StatusBadge>}
                           actions={record.invoiceUrl ? <Link href={record.invoiceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-black text-dtsc-blue hover:bg-dtsc-soft">Ouvrir le document</Link> : undefined}
                         />
                       ))}
                     </BusinessList>
                   ) : <EmptyState compact title="Aucune facturation organisation" />}
                 </div>
-              </AccordionItem>
+              </ModuleSection>
             ) : null}
 
-            <AccordionItem title="Factures personnelles récentes">
+            <ModuleSection id="billing-personal-invoices" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("personalInvoices")}>
               {recentInvoices.length ? (
                 <BusinessList ariaLabel="Factures SaaS personnelles récentes">
                   {recentInvoices.map((invoice) => (
@@ -333,15 +374,15 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
                       title={invoice.number}
                       description={`${invoice.planName} · ${Number(invoice.amount).toFixed(2)} ${invoice.currency}`}
                       meta={`Émise le ${invoice.issuedAt.toLocaleDateString("fr-FR")}${invoice.dueAt ? ` · Échéance ${invoice.dueAt.toLocaleDateString("fr-FR")}` : ""}`}
-                      status={<StatusBadge>{formatEnumLabel(invoice.status)}</StatusBadge>}
-                      actions={<Link href={`/api/invoices/${invoice.id}/pdf`} target="_blank" className="inline-flex min-h-11 items-center rounded-xl bg-[#002b5b] px-3 text-xs font-black text-white hover:bg-[#001736]">Télécharger</Link>}
+                      status={<StatusBadge tone={statusTone(invoice.status)}>{statusLabel(invoice.status)}</StatusBadge>}
+                      actions={<Link href={`/api/invoices/${invoice.id}/pdf`} target="_blank" className="inline-flex min-h-11 items-center rounded-xl bg-[#002b5b] px-3 text-xs font-black text-white hover:bg-[#001736]">{t("openInvoice")}</Link>}
                     />
                   ))}
                 </BusinessList>
               ) : <EmptyState compact title="Aucune facture personnelle" description="Aucune facture SaaS n’est disponible pour le moment." />}
-            </AccordionItem>
+          </ModuleSection>
 
-            <AccordionItem title="Paiements récents">
+          <ModuleSection id="billing-personal-payments" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("personalPayments")}>
               {recentPayments.length ? (
                 <BusinessList ariaLabel="Paiements SaaS récents">
                   {recentPayments.map((payment) => (
@@ -350,13 +391,12 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
                       title={payment.reference}
                       description={`${Number(payment.amount).toFixed(2)} ${payment.currency} · ${payment.provider}`}
                       meta={`${payment.providerReference || "Référence fournisseur non disponible"} · ${dateLabel(payment.paidAt || payment.createdAt)}`}
-                      status={<StatusBadge>{formatEnumLabel(payment.status)}</StatusBadge>}
+                      status={<StatusBadge tone={statusTone(payment.status)}>{statusLabel(payment.status)}</StatusBadge>}
                     />
                   ))}
                 </BusinessList>
               ) : <EmptyState compact title="Aucun paiement récent" />}
-            </AccordionItem>
-          </Accordion>
+          </ModuleSection>
           {canSeeManualApprovals ? (
             <ModuleSection title="Validations des paiements manuels" description="Les collaborateurs DTSC habilités peuvent traiter ici les paiements qui leur ont été attribués, y compris depuis une notification.">
               <ManualSubscriptionPaymentsAdmin canManage={false} currentUserId={user.id} focusId={focusedApprovalId} />

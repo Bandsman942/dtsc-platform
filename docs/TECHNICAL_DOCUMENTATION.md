@@ -1253,3 +1253,5 @@ Voir [dossier de recette #1280](MEETINGS_MEDIA_HOTFIX_1280.md). Première tranch
 ## Abonnement 2.0 — #1299 (candidat)
 
 Voir [contrat de refonte et recette](BILLING_2_IMPECCABLE.md). Les jauges initiales réutilisent les données serveur existantes ; Message(role=user) plutôt que le nombre de journaux UsageLog. Les limites non comparables restent indisponibles. Les lectures des documents SaaS organisation sont limitées par l'adhésion active et le rôle ; la route d'impression reste indépendante. Aucun changement de politique de paiement ni de modèle financier.
+
+Tranche 2 : comparateur en lecture seule à partir du catalogue publié, distribution des factures par statut via groupBy sur périmètre autorisé ; historiques bornés, aucun agrégat monétaire multi-devise ni mutation. Contrôles d'achat existants préservés.

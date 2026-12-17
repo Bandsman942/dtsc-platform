@@ -1,5 +1,7 @@
 ## 2026-12-17 — v1.38.0 candidat — Abonnement 2.0 (#1299)
 
+- Tranche 2 : comparateur interactif des offres publiées, répartition serveur des factures par statut, sections visibles sans accordéon, raccourcis et statuts colorés ; CI à certifier.
+
 - Tranche 1 : en-tête compact, état de l’offre, échéance, jauges d’usage IA individuelles, raccourcis, correction de la source de comptage des messages et contrôle d’adhésion avant lectures organisation. Les dossiers financiers organisation ne sont plus listés sans rôle de gestion, sauf factures appartenant à l’utilisateur.
 - Aucun changement de prix, paiement, activation MaishaPay, migration ou nouvelle dépendance. Historique complet, comparateur, métriques collectives, parité i18n résiduelle et recette à poursuivre. CI et OWNER_E2E non exécutés au commit.
 

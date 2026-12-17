@@ -16,3 +16,10 @@ L1 audit 10 ; L2 overview 20 ; L3 catalogue 15 ; L4 facturation 15 ; L5 renouvel
 - Exactitude message/jeton et limites zéro, inconnues, dépassement ; scope, période, locale, nombres longs ; rapprochement du catalogue et de l'interface de paiement réelle.
 - Huit largeurs 320/360/375/390/414/768/1024/1440, zoom 200%, FR/EN, clair/sombre, clavier, Axe, navigation, safe areas ; aucun débordement global. Préserver QA historiques. Diff check, Prisma, type-check, lint, regression, build, Quality Gates, tests PostgreSQL/navigateur. Aucun test local exécuté via connecteur.
 - OWNER_E2E explicite avant squash main ; Vercel READY et release native après fusion. Rollback par revert de PR (aucune migration, aucun changement environnement).
+
+## Tranche 2 — 17/12/2026
+- CI précédente : 10/10 workflows échec ; Quality gates bloqué sur labels PR et case CONTRIBUTING exacte. Métadonnées corrigées sans neutraliser les gates.
+- Comparateur interactif deux offres, audience personnel/organisation, USD formaté et limites du catalogue. Pas de lien de souscription organisation sans contexte client. Actions existantes préservées.
+- Répartition des factures par statut issue d'un groupBy serveur dans le périmètre autorisé, toutes pages, sans sommer les devises. Historiques encore bornés à 10 ; filtres/pagination et agrégats monétaires restent ouverts.
+- Sections inline, raccourcis vers factures/paiements, suppression des accordéons historiques ; ancres de renouvellement conservées. Nouveaux libellés FR/EN ; historique résiduel à traduire.
+- Estimation L1 70%, L2 65%, L3 55%, L4 40%, L5 15%, L6 45%, L7 25%, L8 15% : 45,75% pondéré. Aucun lot certifié, tests locaux non exécutés, aucun merge ni déploiement.
