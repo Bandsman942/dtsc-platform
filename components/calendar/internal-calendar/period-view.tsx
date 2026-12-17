@@ -151,7 +151,7 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
           <label htmlFor="calendar-period-source" className="text-xs font-medium text-dtsc-muted">{text.periodSources}</label>
           <select id="calendar-period-source" value={source} onChange={event => setSource(event.target.value)} className="min-h-11 max-w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-2 text-sm text-dtsc-ink">
             <option value="ALL">{text.periodAllSources}</option><option value="INTERNAL">{text.periodInternalOnly}</option>
-            {["EnterpriseTask", "EnterpriseRequest", "EnterpriseApproval", "EnterpriseMeeting", "EnterpriseWorkflowRun", "EnterpriseDocument"].map(type => <option key={type} value={type}>{sourceLabel(locale, type)}</option>)}
+            {["EnterpriseTask", "EnterpriseRequest", "EnterpriseApproval", "EnterpriseMeeting", "EnterpriseWorkflowRun", "EnterpriseDocument", "EnterpriseProject"].map(type => <option key={type} value={type}>{sourceLabel(locale, type)}</option>)}
           </select>
         </div> : <p className="text-xs text-dtsc-muted">{text.periodYearInternal}</p>}
         {ownScheduleSupported&&scope==="mine"&&(mode==="day"||mode==="week")?<label className="flex min-h-11 items-center gap-2 text-sm text-dtsc-ink"><input type="checkbox" checked={showSchedule} onChange={event=>setShowSchedule(event.target.checked)} className="h-4 w-4 accent-emerald-600"/>{text.periodOwnSchedule}</label>:null}

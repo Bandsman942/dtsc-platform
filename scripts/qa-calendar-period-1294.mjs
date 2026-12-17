@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { calendarTimelineDay, calendarTimelineSegment, packCalendarTimeline, calendarMiniMonth, calendarSlotCandidates, calendarAvailabilityApplies, calendarCivilDateTime, resolveCalendarCivilInstant, calendarEventHour, addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, isCalendarCivilDate, moveCalendarPeriod, parseCalendarPeriodEnvelope } from "../lib/calendar-period.ts";
+import { calendarProjectionCivilRange, calendarTimelineDay, calendarTimelineSegment, packCalendarTimeline, calendarMiniMonth, calendarSlotCandidates, calendarAvailabilityApplies, calendarCivilDateTime, resolveCalendarCivilInstant, calendarEventHour, addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, isCalendarCivilDate, moveCalendarPeriod, parseCalendarPeriodEnvelope } from "../lib/calendar-period.ts";
 assert.equal(isCalendarCivilDate("2028-02-29"), true);
 assert.equal(isCalendarCivilDate("2026-02-29"), false);
 assert.equal(isCalendarCivilDate("2026-04-31"), false);
@@ -121,3 +121,8 @@ const eventMutation=fs.readFileSync("app/api/calendar/events/[id]/route.ts","utf
 assert.equal(eventMutation.split("current.updatedAt.getTime()!==existing.updatedAt.getTime()").length-1,2);
 assert.ok(eventMutation.includes("CALENDAR_STALE_EVENT"));
 console.log("Calendar event concurrent revision contract QA passed (static).");
+assert.deepEqual(calendarProjectionCivilRange({startsAt:"2026-12-17T00:00:00Z",endsAt:"2026-12-17T00:00:00Z",allDay:true,civilDate:"2026-12-17"},"America/New_York"),{start:"2026-12-17",last:"2026-12-17"});
+assert.deepEqual(calendarProjectionCivilRange({startsAt:"2026-12-17T00:00:00Z",endsAt:"2026-12-17T00:00:00Z",allDay:true},"America/New_York"),{start:"2026-12-16",last:"2026-12-16"});
+assert.ok(unified.includes('moduleCode:"PROJECTS_SERVICES"')&&unified.includes('sourceType:"EnterpriseProject"')&&unified.includes('workCoordinationDeepLink("PROJECT",project.id)'));
+assert.ok(!unified.includes("plusMinutes("));
+console.log("Calendar project civil deadline and no synthetic duration QA passed (pure/static).");

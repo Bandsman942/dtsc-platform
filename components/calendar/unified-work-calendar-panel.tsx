@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Filter, RefreshCcw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { calendarCivilKey, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, moveCalendarPeriod } from "@/lib/calendar-period";
+import { calendarCivilKey, calendarProjectionCivilRange, calendarPeriod, calendarPeriodEnvelope, moveCalendarPeriod } from "@/lib/calendar-period";
 import { useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/workspace/status-badge";
@@ -20,6 +20,7 @@ export type UnifiedWorkCalendarItem = {
   startsAt: string;
   endsAt: string;
   allDay: boolean;
+  civilDate?: string;
   timezone: string;
   status: string;
   priority: string;
@@ -41,6 +42,7 @@ const SOURCE_LABEL_KEYS: Record<string, SharedWorkKey> = {
   EnterpriseMeeting: "calendar.source.EnterpriseMeeting",
   EnterpriseWorkflowRun: "calendar.source.EnterpriseWorkflowRun",
   EnterpriseDocument: "calendar.source.EnterpriseDocument",
+  EnterpriseProject: "calendar.source.EnterpriseProject",
 };
 
 export function UnifiedWorkCalendarPanel({ initialEvents, initialMonth, locale = "fr", timezone }: { initialEvents: UnifiedWorkCalendarItem[]; initialMonth?: string; locale?: string | null; timezone?: string | null }) {
@@ -75,7 +77,7 @@ export function UnifiedWorkCalendarPanel({ initialEvents, initialMonth, locale =
     return () => controller.abort();
   }, [month, key, useInitial]);
   const periodEvents = useMemo(() => current.filter(event => {
-    const range = calendarEventCivilRange({ startDateTime: event.startsAt, endDateTime: event.endsAt }, zone);
+    const range = calendarProjectionCivilRange(event, zone);
     return range && range.start < period.end && range.last >= period.start;
   }), [current, period, zone]);
   const [query, setQuery] = useState("");
@@ -172,9 +174,9 @@ function filterClass(active: boolean) {
 function formatRange(event: UnifiedWorkCalendarItem, locale?: string | null) {
   const language = userLocale({ locale });
   const options: Intl.DateTimeFormatOptions = event.allDay
-    ? { dateStyle: "medium", timeZone: event.timezone }
+    ? { dateStyle: "medium", timeZone: event.civilDate ? "UTC" : event.timezone }
     : { dateStyle: "medium", timeStyle: "short", timeZone: event.timezone };
-  const startsAt = new Intl.DateTimeFormat(language, options).format(new Date(event.startsAt));
+  const startsAt = new Intl.DateTimeFormat(language, options).format(new Date(event.civilDate ? event.civilDate+"T00:00:00Z" : event.startsAt));
   if (event.allDay) return startsAt;
   const endsAt = new Intl.DateTimeFormat(language, { timeStyle: "short", timeZone: event.timezone }).format(new Date(event.endsAt));
   return `${startsAt} — ${endsAt}`;

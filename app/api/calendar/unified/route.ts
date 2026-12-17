@@ -56,7 +56,7 @@ export async function GET(req: Request) {
       userId: session.userId,
       session,
       canSeeAll: team,
-      ...(shared ? {sources: erpOnly ? [] : ["calendar"]} : erpOnly ? { sources: ["tasks", "requests", "approvals", "meetings", "workflows", "documents"] } : {}),
+      ...(shared ? {sources: erpOnly ? [] : ["calendar"]} : erpOnly ? { sources: ["tasks", "requests", "approvals", "meetings", "workflows", "documents", "projects"] } : {}),
       dtscInternal: context.dtscInternal,
       timezone: user?.timezone || "Africa/Kinshasa",
       from,

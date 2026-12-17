@@ -216,3 +216,13 @@ export function packCalendarTimeline<T>(items: Array<{id:string; start:number; e
   if(group.length)flush();
   return result;
 }
+
+// Date-only sources (e.g. project targetEndDate) preserve the registered civil
+// date, while timestamped milestones keep the user's viewing timezone.
+export function calendarProjectionCivilRange(event:{startsAt:string;endsAt:string;allDay:boolean;civilDate?:string},timezone:string){
+  if(event.allDay){
+    const start=event.civilDate&&isCalendarCivilDate(event.civilDate)?event.civilDate:calendarCivilKey(event.startsAt,timezone);
+    return {start,last:start};
+  }
+  return calendarEventCivilRange({startDateTime:event.startsAt,endDateTime:event.endsAt},timezone);
+}

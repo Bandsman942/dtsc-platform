@@ -2,18 +2,14 @@
 
 import Link from "next/link";
 import { Bell, ExternalLink, Repeat2, Video, Mic } from "lucide-react";
-import { calendarCivilKey, calendarEventCivilRange } from "@/lib/calendar-period";
+import { calendarProjectionCivilRange } from "@/lib/calendar-period";
 import { cn } from "@/lib/utils";
 import { sourceLabel, type UnifiedWorkCalendarItem } from "../unified-work-calendar-panel";
 import { formatCalendarTime } from "./format";
 import { calendarWorkspaceText } from "./text";
 
 export function erpCivilRange(event: UnifiedWorkCalendarItem, timezone: string) {
-  if (event.allDay) {
-    const day = calendarCivilKey(event.startsAt, timezone);
-    return { start: day, last: day };
-  }
-  return calendarEventCivilRange({ startDateTime: event.startsAt, endDateTime: event.endsAt }, timezone);
+  return calendarProjectionCivilRange(event,timezone);
 }
 
 const accents: Record<string, string> = {
@@ -23,6 +19,7 @@ const accents: Record<string, string> = {
   EnterpriseMeeting: "border-violet-600 bg-violet-500/5",
   EnterpriseWorkflowRun: "border-indigo-600 bg-indigo-500/5",
   EnterpriseDocument: "border-slate-500 bg-slate-500/5",
+  EnterpriseProject: "border-teal-600 bg-teal-500/5",
 };
 
 export function ErpCalendarEntry({ event, locale, timezone, compact = false }: { event: UnifiedWorkCalendarItem; locale?: string | null; timezone: string; compact?: boolean }) {

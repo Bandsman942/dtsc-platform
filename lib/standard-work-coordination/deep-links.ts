@@ -13,7 +13,8 @@ export type WorkCoordinationEntityType =
   | "APPROVAL"
   | "MEETING"
   | "WORKFLOW_RUN"
-  | "DOCUMENT";
+  | "DOCUMENT"
+  | "PROJECT";
 
 export function workCoordinationDeepLink(type: WorkCoordinationEntityType, id: string, secondaryId?: string | null) {
   const objectId = safeId(id);
@@ -23,6 +24,7 @@ export function workCoordinationDeepLink(type: WorkCoordinationEntityType, id: s
   if (type === "REQUEST") return `/enterprise-modules/INTERNAL_REQUESTS?request=${objectId}`;
   if (type === "APPROVAL") return `/enterprise-modules/VALIDATIONS?approval=${objectId}`;
   if (type === "MEETING") return `/enterprise-modules/MEETINGS?meeting=${objectId}`;
+  if (type === "PROJECT") return `/enterprise-modules/PROJECTS_SERVICES?project=${objectId}`;
   if (type === "WORKFLOW_RUN") return `/enterprise-modules/WORKFLOWS?run=${objectId}`;
   const version = secondaryId ? `?version=${safeId(secondaryId)}` : "";
   return `/enterprise-modules/DOCUMENTS?document=${objectId}${version}`;

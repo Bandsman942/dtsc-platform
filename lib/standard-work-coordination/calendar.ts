@@ -7,6 +7,7 @@ import { listReadableWorkflowEntityTypes } from "@/lib/enterprise/workflows/sour
 import { visibleMeetingSourceIds } from "@/lib/enterprise/core-v2/meeting-source-access";
 import type { SessionPayload } from "@/lib/session";
 import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
+import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { enterpriseApprovalTargetLabel } from "@/lib/enterprise/approval-targets";
 import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
@@ -19,6 +20,7 @@ export type UnifiedCalendarEvent = {
   startsAt: Date;
   endsAt: Date;
   allDay: boolean;
+  civilDate?: string;
   timezone: string;
   status: string;
   priority: string;
@@ -32,7 +34,7 @@ export type UnifiedCalendarEvent = {
   meeting?: { recurrenceIndex: number | null; recurrenceCount: number | null; recurrenceTimezone: string | null; reminderMinutes: number | null; conferenceMode: string | null };
 };
 
-type CalendarSource = "calendar" | "tasks" | "requests" | "approvals" | "meetings" | "workflows" | "documents";
+type CalendarSource = "calendar" | "tasks" | "requests" | "approvals" | "meetings" | "workflows" | "documents" | "projects";
 
 export type UnifiedCalendarInput = {
   organizationId: string;
@@ -47,7 +49,7 @@ export type UnifiedCalendarInput = {
   internalCalendarWhere: Prisma.InternalCalendarEventWhereInput;
 };
 
-const SOURCE_ORDER: CalendarSource[] = ["calendar", "tasks", "requests", "approvals", "meetings", "workflows", "documents"];
+const SOURCE_ORDER: CalendarSource[] = ["calendar", "tasks", "requests", "approvals", "meetings", "workflows", "documents", "projects"];
 const ACTIVE_TASK_STATUSES = ["TODO", "IN_PROGRESS", "BLOCKED", "SUBMITTED", "PENDING_APPROVAL", "CORRECTION_REQUESTED"];
 const ACTIVE_REQUEST_STATUSES = ["DRAFT", "SUBMITTED", "TRIAGED", "ASSIGNED", "IN_PROGRESS", "WAITING_REQUESTER", "WAITING_APPROVAL", "CORRECTION_REQUESTED", "REOPENED"];
 const ACTIVE_APPROVAL_STATUSES = ["PENDING", "IN_REVIEW", "CORRECTION_REQUESTED"];
@@ -71,11 +73,12 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
   const { organizationId, userId, session } = input;
   const core = (source: CalendarSource, moduleCode: string) => requested.has(source)
     ? getEnterpriseCoreV2Access({ session, organizationId, moduleCode, action: "read" }) : Promise.resolve(null);
-  const [taskAccess, requestAccess, approvalAccess, meetingAccess, workflowAccess, documentAccess] = await Promise.all([
+  const [taskAccess, requestAccess, approvalAccess, meetingAccess, workflowAccess, documentAccess, projectAccess] = await Promise.all([
     core("tasks", "TASKS_OPERATIONS"), core("requests", "INTERNAL_REQUESTS"),
     core("approvals", "VALIDATIONS"), core("meetings", "MEETINGS"),
     requested.has("workflows") ? getEnterpriseWorkflowAccess(session, organizationId) : Promise.resolve(null),
     requested.has("documents") ? getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "DOCUMENTS", action: "read" }) : Promise.resolve(null),
+    requested.has("projects") && !input.dtscInternal ? getEnterpriseCommonDomainAccess({session,organizationId,moduleCode:"PROJECTS_SERVICES",action:"read",includeMutationCapabilities:false}) : Promise.resolve(null),
   ]);
   const scope = (access: { canSeeAll: boolean } | null) => ({ organizationId, userId, canSeeAll: input.canSeeAll && Boolean(access?.canSeeAll) });
   const [meetingIds, workflowEntityTypes, documentVisibility] = await Promise.all([
@@ -88,7 +91,8 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
   const approvalVisibility = enterpriseApprovalVisibilityWhere(scope(approvalAccess));
   const meetingVisibility = enterpriseMeetingVisibilityWhere(scope(meetingAccess));
 
-  const [calendarEvents, tasks, requests, approvals, meetings, workflowRuns, documents] = await Promise.all([
+  const projectMember=projectAccess&&!input.canSeeAll?await prisma.organizationMember.findFirst({where:{organizationId,userId,status:"ACTIVE",removedAt:null},select:{id:true}}):null;
+  const [calendarEvents, tasks, requests, approvals, meetings, workflowRuns, documents, projects] = await Promise.all([
     requested.has("calendar")
       ? prisma.internalCalendarEvent.findMany({
           where: { AND: [input.internalCalendarWhere, { startDateTime: { lte: to }, endDateTime: { gte: from } }] },
@@ -180,6 +184,12 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
           take: 500,
         })
       : Promise.resolve([]),
+    projectAccess ? prisma.enterpriseProject.findMany({
+      where:{organizationId,archivedAt:null,status:{notIn:["COMPLETED","CLOSED","CANCELLED"]},targetEndDate:{gte:from,lte:to},
+        ...(input.canSeeAll?{}:{OR:[{ownerUserId:userId},{createdByUserId:userId},...(projectMember?[{members:{some:{organizationId,status:"ACTIVE",employee:{organizationId,organizationMemberId:projectMember.id,archivedAt:null}}}}]:[])]})},
+      select:{id:true,name:true,reference:true,targetEndDate:true,status:true,ownerUserId:true,createdByUserId:true},
+      orderBy:[{targetEndDate:"asc"},{id:"asc"}],take:500,
+    }):Promise.resolve([]),
   ]);
 
   const contextType = input.dtscInternal ? "DTSC_INTERNAL" as const : "ORGANIZATION" as const;
@@ -224,8 +234,8 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
       title: task.title,
       description: task.description,
       startsAt,
-      endsAt: task.dueAt && task.dueAt > startsAt ? task.dueAt : plusMinutes(startsAt, 30),
-      allDay: !task.startAt,
+      endsAt: task.dueAt && task.dueAt > startsAt ? task.dueAt : startsAt,
+      allDay: !task.startAt || !task.dueAt || task.dueAt <= startsAt,
       timezone: input.timezone,
       status: task.status,
       priority: task.priority,
@@ -248,7 +258,7 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
       title: request.title,
       description: request.description,
       startsAt: request.dueAt,
-      endsAt: plusMinutes(request.dueAt, 30),
+      endsAt: request.dueAt,
       allDay: true,
       timezone: input.timezone,
       status: request.status,
@@ -272,8 +282,8 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
       title: `Validation · ${targetLabel}`,
       description: `Décision attendue : ${targetLabel.toLocaleLowerCase("fr")}.`,
       startsAt: approval.requestedAt,
-      endsAt: plusMinutes(approval.requestedAt, 30),
-      allDay: false,
+      endsAt: approval.requestedAt,
+      allDay: true,
       timezone: input.timezone,
       status: approval.status,
       priority: "HIGH",
@@ -320,8 +330,8 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
       title: "Workflow en cours",
       description: "Instance de workflow liée à une opération métier.",
       startsAt,
-      endsAt: plusMinutes(startsAt, 30),
-      allDay: false,
+      endsAt: startsAt,
+      allDay: true,
       timezone: input.timezone,
       status: run.status,
       priority: run.status === "RETRY_SCHEDULED" ? "HIGH" : "NORMAL",
@@ -344,7 +354,7 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
       title: `Document à échéance · ${document.title}`,
       description: document.description,
       startsAt: document.expiresAt,
-      endsAt: plusMinutes(document.expiresAt, 30),
+      endsAt: document.expiresAt,
       allDay: true,
       timezone: input.timezone,
       status: document.status,
@@ -357,6 +367,14 @@ export async function loadUnifiedWorkCalendar(input: UnifiedCalendarInput) {
       canEdit: false,
       canDelete: false,
     });
+  }
+
+  for(const project of projects){
+    if(!project.targetEndDate)continue;
+    events.push({id:"project:"+project.id,sourceType:"EnterpriseProject",sourceId:project.id,title:project.reference+" · "+project.name,description:null,
+      startsAt:project.targetEndDate,endsAt:project.targetEndDate,allDay:true,civilDate:project.targetEndDate.toISOString().slice(0,10),
+      timezone:"UTC",status:project.status,priority:"NORMAL",contextType,organizationId,ownerId:project.ownerUserId||project.createdByUserId,
+      participantIds:[],deepLink:workCoordinationDeepLink("PROJECT",project.id),canEdit:false,canDelete:false});
   }
 
   const deduplicated = new Map<string, UnifiedCalendarEvent>();
@@ -373,11 +391,9 @@ function resolveLinkedCalendarSource(entityType: string | null, entityId: string
   if (entityType === "EnterpriseApproval") return { sourceType: entityType, sourceId: entityId, deepLink: workCoordinationDeepLink("APPROVAL", entityId) };
   if (entityType === "EnterpriseMeeting") return { sourceType: entityType, sourceId: entityId, deepLink: workCoordinationDeepLink("MEETING", entityId) };
   if (entityType === "EnterpriseWorkflowRun") return { sourceType: entityType, sourceId: entityId, deepLink: workCoordinationDeepLink("WORKFLOW_RUN", entityId) };
+  if (entityType === "EnterpriseProject") return { sourceType: entityType, sourceId: entityId, deepLink: workCoordinationDeepLink("PROJECT", entityId) };
   if (entityType === "EnterpriseDocument") return { sourceType: entityType, sourceId: entityId, deepLink: workCoordinationDeepLink("DOCUMENT", entityId) };
   if (entityType === "EnterpriseActivityRequest") return { sourceType: entityType, sourceId: entityId, deepLink: workCoordinationDeepLink("ACTIVITY", entityId) };
   return null;
 }
 
-function plusMinutes(value: Date, minutes: number) {
-  return new Date(value.getTime() + minutes * 60_000);
-}

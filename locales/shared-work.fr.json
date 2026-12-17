@@ -123,5 +123,6 @@
   "calendar.sourceFilters": "Filtres par source",
   "calendar.all": "Tout",
   "calendar.openSource": "Ouvrir la source",
-  "calendar.empty": "Aucun objet de travail autorisé ne correspond à ces filtres."
+  "calendar.empty": "Aucun objet de travail autorisé ne correspond à ces filtres.",
+  "calendar.source.EnterpriseProject": "Projets"
 }
