@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { calendarInvitationWhere } from "@/lib/calendar-participation";
-import { canAccessInternalCalendar, canUseInternalCalendarFeature, calendarEventInclude, getCalendarContext } from "@/lib/internal-calendar";
+import { canAccessInternalCalendar, canUseInternalCalendarFeature, calendarEventInclude, publicCalendarEvent, getCalendarContext } from "@/lib/internal-calendar";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(req: Request) {
@@ -36,7 +36,7 @@ export async function GET(req: Request) {
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({
     invitations: events.map((event) => ({
-      ...event,
+      ...publicCalendarEvent(event),
       currentParticipant: event.participants.find((participant) => participant.collaboratorId === context.calendarCollaboratorId) || null,
     })),
   });

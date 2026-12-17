@@ -200,6 +200,18 @@ export function calendarEventInclude() {
   };
 }
 
+// Never return stored conflict descriptions or foreign record identifiers.
+ // Historical conflict rows may contain private titles or absence reasons.
+export function publicCalendarConflict(conflict:{id:string;collaboratorId:string;conflictType:string;severity:string;resolved:boolean}){
+  const overlap=conflict.conflictType==="Chevauchement événement";
+  return {id:conflict.id,collaboratorId:conflict.collaboratorId,severity:conflict.severity,resolved:conflict.resolved,
+    conflictType:overlap?"Chevauchement événement":"Conflit de disponibilité",
+    message:overlap?"Un événement chevauche ce créneau.":conflict.severity==="Bloquant"?"Ce créneau est indisponible.":"Disponibilité à vérifier pour ce créneau."};
+}
+export function publicCalendarEvent<T extends {conflicts:Array<Parameters<typeof publicCalendarConflict>[0]>}>(event:T){
+  return {...event,conflicts:event.conflicts.map(publicCalendarConflict)};
+}
+
 export async function detectCalendarConflicts({
   context,
   participantIds,
@@ -229,16 +241,18 @@ export async function detectCalendarConflicts({
     where: {
       organizationId: calendarContext.activeOrganizationId,
       deletedAt: null,
+      status: { in: ["Planifié","En cours","Confirmé"] },
       ...(excludeEventId ? { id: { not: excludeEventId } } : {}),
       startDateTime: { lt: endDateTime },
       endDateTime: { gt: startDateTime },
       OR: [
         { ownerCollaboratorId: { in: uniqueIds } },
-        { participants: { some: { collaboratorId: { in: uniqueIds }, participantStatus: "Actif" } } },
+        { participants: { some: { collaboratorId: { in: uniqueIds }, participantStatus: "Actif", responseStatus: "Accepté" } } },
       ],
     },
-    include: { participants: true },
-    take: 80,
+    select: { id:true, ownerCollaboratorId:true, participants:{where:{collaboratorId:{in:uniqueIds},participantStatus:"Actif",responseStatus:"Accepté"},select:{collaboratorId:true}} },
+    orderBy:[{startDateTime:"asc"},{id:"asc"}],
+    take: 81,
   });
   const collaboratorNames = await calendarCollaboratorNames(calendarContext, uniqueIds);
 
@@ -271,10 +285,13 @@ export async function detectCalendarConflicts({
       conflicts.push({
         collaboratorId,
         conflictType: "Chevauchement événement",
-        conflictWithEventId: overlappingEvent.id,
         severity: "Avertissement",
-        message: `${name} a déjà « ${overlappingEvent.title} » sur ce créneau.`,
+        message: `${name} a déjà un événement sur ce créneau.`,
       });
+    }
+
+    if(existingEvents.length>80&&!overlappingEvent){
+      conflicts.push({collaboratorId,conflictType:"Vérification incomplète",severity:"Avertissement",message:"La vérification des chevauchements est incomplète pour ce créneau."});
     }
 
     if (calendarContext.dtscInternal) {
@@ -284,10 +301,9 @@ export async function detectCalendarConflicts({
       if (firstBlocking) {
         conflicts.push({
           collaboratorId,
-          conflictType: firstBlocking.status,
-          conflictWithAvailabilityId: firstBlocking.id,
+          conflictType: "Conflit de disponibilité",
           severity: "Bloquant",
-          message: `${name} est indisponible sur ce créneau (${firstBlocking.status}, ${firstBlocking.startTime}-${firstBlocking.endTime}).`,
+          message: `${name} est indisponible sur ce créneau.`,
         });
         continue;
       }
@@ -295,10 +311,9 @@ export async function detectCalendarConflicts({
       if (firstWarning) {
         conflicts.push({
           collaboratorId,
-          conflictType: firstWarning.status,
-          conflictWithAvailabilityId: firstWarning.id,
+          conflictType: "Conflit de disponibilité",
           severity: "Avertissement",
-          message: `${name} a une exception opérationnelle « ${firstWarning.status} » sur ce créneau.`,
+          message: `${name} a une exception de disponibilité sur ce créneau.`,
         });
       }
       if (effective.outsideAvailability) {
@@ -326,10 +341,9 @@ export async function detectCalendarConflicts({
       const name = collaboratorNames.get(collaboratorId) || "Ce collaborateur";
       conflicts.push({
         collaboratorId,
-        conflictType: blockingAvailability.availabilityStatus,
-        conflictWithAvailabilityId: blockingAvailability.id,
+        conflictType: "Conflit de disponibilité",
         severity: blockingAvailability.availabilityStatus === "Congé" || blockingAvailability.availabilityStatus === "Absent" ? "Bloquant" : "Avertissement",
-        message: `${name} sera indisponible: disponibilité marquée « ${blockingAvailability.availabilityStatus} » pour ce jour (${blockingAvailability.startTime}-${blockingAvailability.endTime}).`,
+        message: `${name} est indisponible sur ce créneau.`,
       });
       continue;
     }

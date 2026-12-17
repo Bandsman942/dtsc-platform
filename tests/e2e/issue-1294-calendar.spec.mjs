@@ -34,6 +34,20 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
     const publicEvent=await db.internalCalendarEvent.create({data:{...common,title:marker+" public",visibility:"Public interne"}});
     const privateEvent=await db.internalCalendarEvent.create({data:{...common,title:marker+" private",visibility:"Privé"}});
     const invitedEvent=await db.internalCalendarEvent.create({data:{...common,title:marker+" pending",visibility:"Participants",participants:{create:{collaboratorId:ordinary.id,participantStatus:"Actif",responseStatus:"En attente"}}}});
+    // A historical conflict on a visible event must not reveal a private event or reason.
+    await db.internalCalendarConflict.create({data:{eventId:publicEvent.id,collaboratorId:adminMembership.id,conflictType:"Chevauchement événement",conflictWithEventId:privateEvent.id,severity:"Avertissement",message:marker+" secret legacy title"}});
+    const publicDetail=await member.request.get(base+"/api/calendar/events/"+publicEvent.id);
+    expect(publicDetail.status()).toBe(200);
+    const detail=(await publicDetail.json()).event;
+    expect(detail.conflicts).toHaveLength(1);
+    expect(JSON.stringify(detail.conflicts)).not.toContain(marker);
+    expect(JSON.stringify(detail.conflicts)).not.toContain(privateEvent.id);
+    const overlap=await member.request.post(base+"/api/calendar",{headers,data:{title:marker+" overlap check",eventType:"Autre",startDateTime:tomorrow.toISOString(),endDateTime:end.toISOString(),participantIds:[adminMembership.id],allowConflicts:false}});
+    expect(overlap.status(),await overlap.text()).toBe(409);
+    const warning=(await overlap.json()).conflicts;
+    expect(warning.some(conflict=>conflict.conflictType==="Chevauchement événement")).toBe(true);
+    expect(JSON.stringify(warning)).not.toContain(marker);
+    expect(JSON.stringify(warning)).not.toContain(privateEvent.id);
     const from=new Date(tomorrow);from.setUTCHours(0,0,0,0);
     const to=new Date(from.getTime()+3*86400000);
     const query=new URLSearchParams({projection:"events",scope:"shared",start:from.toISOString(),end:to.toISOString(),q:marker});

@@ -14,6 +14,7 @@ import { calendarEventAccessWhere, calendarInvitationWhere } from "@/lib/calenda
 import {
   canAccessInternalCalendar,
   calendarEventInclude,
+  publicCalendarConflict,
   canUseInternalCalendarFeature,
   collaboratorAvailabilityWhere,
   getCalendarCollaborators,
@@ -261,14 +262,7 @@ function serializeCalendarEvent(event: CalendarEventRecord): ProfessionalCalenda
       responseStatus: participant.responseStatus,
       role: participant.role,
     })),
-    conflicts: event.conflicts.map((conflict) => ({
-      id: conflict.id,
-      collaboratorId: conflict.collaboratorId,
-      conflictType: conflict.conflictType,
-      severity: conflict.severity,
-      message: conflict.message,
-      resolved: conflict.resolved,
-    })),
+    conflicts:event.conflicts.map(publicCalendarConflict),
   };
 }
 

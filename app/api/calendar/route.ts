@@ -7,6 +7,7 @@ import {
   canAccessInternalCalendar,
   canUseInternalCalendarFeature,
   calendarEventInclude,
+  publicCalendarEvent,
   collaboratorAvailabilityWhere,
   detectCalendarConflicts,
   getCalendarCollaborators,
@@ -132,7 +133,7 @@ export async function GET(req: Request) {
       take: 301,
     });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
-    return NextResponse.json({ events: items.slice(0, 300), hasMore: items.length > 300, scope }, { headers });
+    return NextResponse.json({ events: items.slice(0, 300).map(publicCalendarEvent), hasMore: items.length > 300, scope }, { headers });
   }
 
   const [events, availabilities, collaborators] = await Promise.all([
@@ -152,7 +153,7 @@ export async function GET(req: Request) {
 
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({
-    events,
+    events:events.map(publicCalendarEvent),
     availabilities,
     collaborators,
     scope,
@@ -271,7 +272,7 @@ export async function POST(req: Request) {
     metadata: { conflictCount: conflicts.length, invitedParticipantCount: invitedParticipantIds.length, ownerCollaboratorId },
   });
   await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { conflictCount: conflicts.length } });
-  return NextResponse.json({ ok: true, event }, { status: 201 });
+  return NextResponse.json({ ok: true, event:publicCalendarEvent(event) }, { status: 201 });
 }
 
 async function createCalendarLinkedSource({

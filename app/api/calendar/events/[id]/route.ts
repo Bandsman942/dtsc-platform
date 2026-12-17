@@ -5,6 +5,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import {
   canAccessInternalCalendar,
   calendarEventInclude,
+  publicCalendarEvent,
   canUseInternalCalendarFeature,
   detectCalendarConflicts,
   getCalendarContext,
@@ -46,7 +47,7 @@ export async function GET(req: Request, { params }: Params) {
 
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({
-    event,
+    event:publicCalendarEvent(event),
     capabilities: {
       canEdit: event.createdBy === session.userId && event.ownerCollaboratorId === context.calendarCollaboratorId,
       canDelete: event.createdBy === session.userId && event.ownerCollaboratorId === context.calendarCollaboratorId,
@@ -188,7 +189,7 @@ export async function PATCH(req: Request, { params }: Params) {
     metadata: { conflictCount: conflicts.length, newlyInvitedCount: newlyInvitedIds.length, ownerImmutable: true },
   });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { conflictCount: conflicts.length } });
-  return NextResponse.json({ ok: true, event });
+  return NextResponse.json({ ok: true, event:publicCalendarEvent(event) });
 }
 
 export async function DELETE(req: Request, { params }: Params) {

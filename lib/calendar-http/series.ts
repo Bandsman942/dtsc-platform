@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
-import { canAccessInternalCalendar, canUseInternalCalendarFeature, calendarEventInclude, detectCalendarConflicts, getCalendarContext, validateCalendarCollaborators } from "@/lib/internal-calendar";
+import { canAccessInternalCalendar, canUseInternalCalendarFeature, calendarEventInclude, publicCalendarEvent, detectCalendarConflicts, getCalendarContext, validateCalendarCollaborators } from "@/lib/internal-calendar";
 import { creatorParticipantCreate } from "@/lib/calendar-participation";
 import { expandMeetingRecurrence } from "@/lib/enterprise/core-v2/meeting-recurrence";
 import { prisma } from "@/lib/prisma";
@@ -53,7 +53,7 @@ export async function createCalendarSeries(req:Request){
   // A replay never creates a replacement for a cancelled or edited occurrence.
   if(existing.length){
     if(existing.length!==recurrence.count||existing.some(event=>event.recurrenceRequestHash!==requestHash)||existing[0].deletedAt)return failure("SERIES_ALREADY_REGISTERED",409);
-    return NextResponse.json({ok:true,event:existing[0],count:existing.length,replayed:true},{headers});
+    return NextResponse.json({ok:true,event:publicCalendarEvent(existing[0]),count:existing.length,replayed:true},{headers});
   }
   let occurrences:ReturnType<typeof expandMeetingRecurrence>;
   try{occurrences=expandMeetingRecurrence(new Date(startDateTime),new Date(endDateTime),timezone,recurrence);}catch{return failure("INVALID_SERIES",400);}
@@ -88,7 +88,7 @@ export async function createCalendarSeries(req:Request){
     },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     await writeAuditLog({userId:session.userId,action:"INTERNAL_CALENDAR_SERIES_CREATED",entity:"InternalCalendarEvent",entityId:events[0].id,request:req,metadata:{seriesId,count:events.length,timezone}});
     await writeApiLog({request:req,statusCode:201,userId:session.userId,startedAt,metadata:{count:events.length}});
-    return NextResponse.json({ok:true,event:events[0],count:events.length},{status:201,headers});
+    return NextResponse.json({ok:true,event:publicCalendarEvent(events[0]),count:events.length},{status:201,headers});
   }catch(error){
     if(error instanceof Prisma.PrismaClientKnownRequestError&&["P2002","P2034"].includes(error.code))return failure("SERIES_RETRY",409);
     throw error;

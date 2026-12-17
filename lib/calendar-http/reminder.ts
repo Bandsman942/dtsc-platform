@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { writeApiLog,writeAuditLog } from "@/lib/audit";
-import { canAccessInternalCalendar,canUseInternalCalendarFeature,calendarEventInclude,getCalendarContext } from "@/lib/internal-calendar";
+import { canAccessInternalCalendar,canUseInternalCalendarFeature,calendarEventInclude,publicCalendarEvent,getCalendarContext } from "@/lib/internal-calendar";
 import { calendarReminderAvailable,lockCalendarReminderEvent,syncCalendarReminders } from "@/lib/calendar-reminders";
 import { CALENDAR_REMINDER_MINUTES,isAutonomousCalendarEvent } from "@/lib/calendar-reminder-contract";
 import { prisma } from "@/lib/prisma";
@@ -41,5 +41,5 @@ export async function updateCalendarReminder(req:Request,{params}:{params:Promis
   if("error" in result)return failure(result.error!,result.status!);
   await writeAuditLog({userId:session.userId,action:"INTERNAL_CALENDAR_REMINDER_UPDATED",entity:"InternalCalendarEvent",entityId:id,request:req,metadata:{minutes}});
   await writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt});
-  return NextResponse.json({ok:true,event:result.event},{headers});
+  return NextResponse.json({ok:true,event:publicCalendarEvent(result.event)},{headers});
 }
