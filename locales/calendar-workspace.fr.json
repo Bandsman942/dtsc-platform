@@ -241,5 +241,7 @@
   "periodOccurrence": "Occurrence",
   "periodReminderConfigured": "Rappel configuré",
   "periodVideoMeeting": "Vidéo DTSC",
-  "periodAudioMeeting": "Audio DTSC"
+  "periodAudioMeeting": "Audio DTSC",
+  "periodTimelineHint": "Position et hauteur selon l’heure et la durée ; les événements très courts ont une hauteur minimale. Les cases vides ne prouvent pas une disponibilité.",
+  "periodTimelineFallback": "Affichage en liste : journée à changement d’heure, événement ponctuel ou chevauchements nombreux."
 }

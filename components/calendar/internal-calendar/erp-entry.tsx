@@ -25,13 +25,13 @@ const accents: Record<string, string> = {
   EnterpriseDocument: "border-slate-500 bg-slate-500/5",
 };
 
-export function ErpCalendarEntry({ event, locale, timezone }: { event: UnifiedWorkCalendarItem; locale?: string | null; timezone: string }) {
+export function ErpCalendarEntry({ event, locale, timezone, compact = false }: { event: UnifiedWorkCalendarItem; locale?: string | null; timezone: string; compact?: boolean }) {
   const text = calendarWorkspaceText(locale);
   const source = sourceLabel(locale, event.sourceType);
-  return <Link href={event.deepLink} aria-label={event.title + " · " + source + " · " + text.periodOpenSource} className={cn("block min-h-11 min-w-0 rounded-md border-l-2 px-2 py-1.5 text-left text-xs text-dtsc-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", accents[event.sourceType] || "border-dtsc-blue bg-dtsc-page")}>
-    <span className="flex items-start gap-1 font-semibold"><span className="min-w-0 break-words">{event.title}</span><ExternalLink className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /></span>
+  return <Link href={event.deepLink} aria-label={event.title + " · " + source + " · " + (event.allDay ? text.periodAllDay : formatCalendarTime(event.startsAt, locale, timezone) + " – " + formatCalendarTime(event.endsAt, locale, timezone)) + " · " + text.periodOpenSource} className={cn("block min-h-11 min-w-0 rounded-md border-l-2 px-2 py-1.5 text-left text-xs text-dtsc-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", accents[event.sourceType] || "border-dtsc-blue bg-dtsc-page", compact && "h-full min-h-0 overflow-hidden px-1 py-0.5")}>
+    <span className="flex items-start gap-1 font-semibold"><span className={cn("min-w-0 break-words",compact&&"line-clamp-1")}>{event.title}</span><ExternalLink className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /></span>
     <span className="block break-words text-dtsc-muted">{source} · {event.allDay ? text.periodAllDay : formatCalendarTime(event.startsAt, locale, timezone)}</span>
-    {event.meeting ? <span className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-dtsc-muted">
+    {event.meeting && !compact ? <span className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-dtsc-muted">
       {event.meeting.recurrenceIndex && event.meeting.recurrenceCount ? <span className="inline-flex items-center gap-1"><Repeat2 className="h-3 w-3" aria-hidden="true"/>{text.periodOccurrence} {event.meeting.recurrenceIndex}/{event.meeting.recurrenceCount}</span> : null}
       {event.meeting.reminderMinutes && event.meeting.reminderMinutes>0 ? <span className="inline-flex items-center gap-1"><Bell className="h-3 w-3" aria-hidden="true"/>{text.periodReminderConfigured} {event.meeting.reminderMinutes} min</span> : null}
       {event.meeting.conferenceMode==="DTSC_VIDEO" ? <span className="inline-flex items-center gap-1"><Video className="h-3 w-3" aria-hidden="true"/>{text.periodVideoMeeting}</span> : event.meeting.conferenceMode==="DTSC_AUDIO" ? <span className="inline-flex items-center gap-1"><Mic className="h-3 w-3" aria-hidden="true"/>{text.periodAudioMeeting}</span> : null}

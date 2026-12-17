@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { calendarMiniMonth, calendarSlotCandidates, calendarAvailabilityApplies, calendarCivilDateTime, resolveCalendarCivilInstant, calendarEventHour, addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, isCalendarCivilDate, moveCalendarPeriod, parseCalendarPeriodEnvelope } from "../lib/calendar-period.ts";
+import { calendarTimelineDay, calendarTimelineSegment, packCalendarTimeline, calendarMiniMonth, calendarSlotCandidates, calendarAvailabilityApplies, calendarCivilDateTime, resolveCalendarCivilInstant, calendarEventHour, addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, isCalendarCivilDate, moveCalendarPeriod, parseCalendarPeriodEnvelope } from "../lib/calendar-period.ts";
 assert.equal(isCalendarCivilDate("2028-02-29"), true);
 assert.equal(isCalendarCivilDate("2026-02-29"), false);
 assert.equal(isCalendarCivilDate("2026-04-31"), false);
@@ -77,3 +77,16 @@ const meetingWorkspace=fs.readFileSync("components/enterprise/core-v2/enterprise
 assert.ok(meetingWorkspace.includes("canCreate && (schedulingGroupId || calendarCreateRequested)"));
 assert.ok(erpEntry.includes("periodReminderConfigured") && erpEntry.includes("periodOccurrence"));
 console.log("Calendar mini navigation and canonical meeting projection QA passed (pure/static).");
+const bounds=calendarTimelineDay("2026-12-17","Africa/Kinshasa");
+assert.deepEqual(bounds,{start:Date.parse("2026-12-16T23:00:00Z"),end:Date.parse("2026-12-17T23:00:00Z")});
+assert.equal(calendarTimelineDay("2026-03-08","America/New_York"),null);
+assert.equal(calendarTimelineDay("2026-11-01","America/New_York"),null);
+assert.deepEqual(calendarTimelineSegment({startDateTime:"2026-12-16T22:00:00Z",endDateTime:"2026-12-17T01:30:00Z"},bounds),{start:0,end:150});
+assert.deepEqual(calendarTimelineSegment({startDateTime:"2026-12-17T08:15:00Z",endDateTime:"2026-12-17T09:45:00Z"},bounds),{start:555,end:645});
+const packed=packCalendarTimeline([{id:"a",start:540,end:600,value:1},{id:"b",start:570,end:630,value:2},{id:"c",start:630,end:690,value:3}]);
+assert.deepEqual(packed.map(x=>[x.id,x.lane,x.lanes]),[["a",0,2],["b",1,2],["c",0,1]]);
+const short=packCalendarTimeline([{id:"a",start:540,end:545,value:1},{id:"b",start:545,end:550,value:2},{id:"c",start:1439,end:1440,value:3}]);
+assert.equal(short[0].visualEnd,576);assert.equal(short[1].lane,1);assert.equal(short[2].visualEnd,1440);assert.equal(short[2].visualStart,1404);
+const grid=fs.readFileSync("components/calendar/internal-calendar/time-grid.tsx","utf8");
+for(const token of ["packCalendarTimeline","calendarTimelineDay","periodTimelineFallback","lg:hidden","onCreate(day,hour)"])assert.ok(grid.includes(token),token);
+console.log("Calendar proportional timeline QA passed (pure/static).");

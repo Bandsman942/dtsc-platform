@@ -181,3 +181,38 @@ export function calendarMiniMonth(anchor: string) {
   const start = addCalendarDays(month.start, -calendarWeekday(month.start));
   return Array.from({length:42}, (_, index) => addCalendarDays(start,index));
 }
+
+// A civil timeline is proportional only on a day with a unique, 24-hour
+// wall-clock axis. On offset transitions use the accessible chronological list.
+export function calendarTimelineDay(day: string, timezone: string) {
+  const start=resolveCalendarCivilInstant(day+"T00:00",timezone);
+  const end=resolveCalendarCivilInstant(addCalendarDays(day,1)+"T00:00",timezone);
+  if (!start || !end || Date.parse(end)-Date.parse(start)!==86400000) return null;
+  return { start:Date.parse(start), end:Date.parse(end) };
+}
+
+export function calendarTimelineSegment(event: { startDateTime: string; endDateTime: string }, bounds: {start:number;end:number}) {
+  const start=Date.parse(event.startDateTime),end=Date.parse(event.endDateTime);
+  if (!Number.isFinite(start)||!Number.isFinite(end)||end<=start||start>=bounds.end||end<=bounds.start) return null;
+  return { start:(Math.max(start,bounds.start)-bounds.start)/60000, end:(Math.min(end,bounds.end)-bounds.start)/60000 };
+}
+
+// Deterministic interval partitioning. The visible interval includes the
+// minimum hit area; adjacent short events must not cover each other's controls.
+export function packCalendarTimeline<T>(items: Array<{id:string; start:number; end:number; value:T}>, minMinutes=36) {
+  const valid=items.filter(item=>Number.isFinite(item.start)&&Number.isFinite(item.end)&&item.start>=0&&item.end<=1440&&item.end>item.start)
+    .map(item=>({...item,visualStart:Math.min(item.start,1440-minMinutes),visualEnd:Math.max(item.end,Math.min(1440,item.start+minMinutes))}))
+    .sort((a,b)=>a.visualStart-b.visualStart||a.visualEnd-b.visualEnd||a.id.localeCompare(b.id));
+  const result: Array<(typeof valid)[number]&{lane:number;lanes:number}>=[];
+  let group: typeof result=[], laneEnds:number[]=[], groupEnd=-1;
+  const flush=()=>{ for(const item of group)result.push({...item,lanes:laneEnds.length});group=[];laneEnds=[];groupEnd=-1; };
+  for(const item of valid){
+    if(item.visualStart>=groupEnd&&group.length)flush();
+    let lane=laneEnds.findIndex(end=>end<=item.visualStart);
+    if(lane<0)lane=laneEnds.length;
+    laneEnds[lane]=item.visualEnd;groupEnd=Math.max(groupEnd,item.visualEnd);
+    group.push({...item,lane,lanes:0});
+  }
+  if(group.length)flush();
+  return result;
+}

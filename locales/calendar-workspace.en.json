@@ -241,5 +241,7 @@
   "periodOccurrence": "Occurrence",
   "periodReminderConfigured": "Reminder configured",
   "periodVideoMeeting": "DTSC video",
-  "periodAudioMeeting": "DTSC audio"
+  "periodAudioMeeting": "DTSC audio",
+  "periodTimelineHint": "Position and height reflect time and duration; very short events have a minimum height. Empty slots do not establish availability.",
+  "periodTimelineFallback": "List view: clock-change day, point event or dense overlaps."
 }
