@@ -278,5 +278,6 @@
   "periodTeamScheduleHint": "Compare up to three DTSC internal collaborators over seven days. Times are shown in each person's timezone. Read-only, without absence reasons or attendance guarantees.",
   "periodTeamScheduleChoose": "Add a collaborator (up to 3)",
   "periodTeamPreviousWeek": "Previous week",
-  "periodTeamNextWeek": "Next week"
+  "periodTeamNextWeek": "Next week",
+  "periodStaleEvent": "This event has changed. Close the form, refresh the calendar and reopen the event."
 }

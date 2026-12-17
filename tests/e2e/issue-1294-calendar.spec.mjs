@@ -1,6 +1,7 @@
 import {expect,test} from "@playwright/test";
 import {PrismaClient} from "@prisma/client";
-import {randomUUID} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 
 test("Calendar 2.0: authenticated shared scope, private isolation, series replay and responsive period navigation",async({browser},testInfo)=>{
   test.setTimeout(180000);
@@ -12,6 +13,7 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
   const marker="QA1294-"+randomUUID();
   const headers={origin:base,referer:base+"/calendar"};
   let temporaryMemberId, priorMember, originalLocale, originalZone, adminId;
+  const reminderIds=[];
   try{
     const admin=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
     const other=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_USER_EMAIL}});
@@ -52,6 +54,52 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
     const replay=await owner.request.post(base+"/api/calendar/series",{headers,data:payload});expect(replay.status(),await replay.text()).toBe(200);expect((await replay.json()).event.id).toBe(first.id);
     expect(await db.internalCalendarEvent.count({where:{organizationId:org,recurrenceSeriesId:first.recurrenceSeriesId}})).toBe(2);
     expect((await member.request.patch(base+"/api/calendar/events/"+first.id+"/reminder",{headers,data:{minutes:0}})).status()).toBe(404);
+    // Exercise real scheduling and queue reconciliation, not a mocked API.
+    const reminderType="CALENDAR_OWNER_START_1294";
+    const reminderScope=entityId=>({organizationId:org,entityType:"InternalCalendarEvent",entityId,reminderType});
+    const reminder=entityId=>base+"/api/calendar/events/"+entityId+"/reminder";
+    const setting=await owner.request.patch(reminder(first.id),{headers,data:{minutes:30}});
+    expect(setting.status(),await setting.text()).toBe(200);
+    let scheduled=await db.enterpriseWorkReminder.findMany({where:{...reminderScope(first.id),status:"SCHEDULED"}});
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0].remindAt.getTime()).toBe(new Date(first.startDateTime).getTime()-30*60000);
+    expect((await owner.request.patch(reminder(first.id),{headers,data:{minutes:60}})).status()).toBe(200);
+    expect(await db.enterpriseWorkReminder.count({where:{...reminderScope(first.id),status:"CANCELLED"}})).toBe(1);
+    expect(await db.enterpriseWorkReminder.count({where:{...reminderScope(first.id),status:"SCHEDULED"}})).toBe(1);
+    expect((await owner.request.patch(reminder(first.id),{headers,data:{minutes:0}})).status()).toBe(200);
+    expect(await db.enterpriseWorkReminder.count({where:{...reminderScope(first.id),status:"SCHEDULED"}})).toBe(0);
+
+    const worker=base+"/api/internal/workflows/process?calendarReminders=1";
+    expect((await owner.request.get(worker)).status()).toBe(401);
+    expect((await owner.request.get(worker,{headers:{authorization:"Bearer invalid-qa-secret"}})).status()).toBe(401);
+    const workerHeaders={authorization:"Bearer "+process.env.E2E_CRON_SECRET};
+    expect((await owner.request.post(worker,{headers:workerHeaders})).status()).toBe(403);
+    // Make two due rows on the disposable clock without waiting 15 minutes.
+    // Both match the durable queue format, but the second is stale by cancellation.
+    const upcoming=new Date(Date.now()+10*60000);
+    for(const cancelled of [false,true]){
+      const event=await db.internalCalendarEvent.create({data:{...common,title:marker+(cancelled?" cancelled reminder":" private reminder"),description:marker+" secret",visibility:"Privé",startDateTime:upcoming,endDateTime:new Date(upcoming.getTime()+3600000),reminderMinutes:15,...(cancelled?{status:"Annulé",deletedAt:new Date()}: {})}});
+      const idempotencyKey=JSON.stringify([reminderType,org,event.id,admin.id,upcoming.toISOString(),15]);
+      const id="wf_"+createHash("sha256").update(idempotencyKey).digest("hex").slice(0,48);
+      reminderIds.push(id);
+      const row=await db.enterpriseWorkReminder.create({data:{...reminderScope(event.id),userId:admin.id,idempotencyKey,remindAt:new Date(upcoming.getTime()-15*60000),status:"SCHEDULED"}});
+      expect(row.status).toBe("SCHEDULED");
+    }
+    const dispatch=()=>owner.request.get(worker,{headers:workerHeaders});
+    const responses=await Promise.all([dispatch(),dispatch()]);
+    for(const response of responses)expect(response.status(),await response.text()).toBe(200);
+    const notice=await db.notification.findUniqueOrThrow({where:{id:reminderIds[0]}});
+    expect(notice.userId).toBe(admin.id);
+    expect(notice.organizationId).toBe(org);
+    expect(notice.title).toBe("Rappel calendrier");
+    expect(notice.body).not.toContain(marker);
+    expect(await db.notification.count({where:{id:reminderIds[0]}})).toBe(1);
+    expect(await db.notification.count({where:{id:reminderIds[1]}})).toBe(0);
+    expect(await db.enterpriseDomainEvent.count({where:{idempotencyKey:"platform:web-push:"+reminderIds[0]}})).toBe(1);
+    expect(await db.enterpriseWorkReminder.count({where:{organizationId:org,reminderType,status:"SENT",entityId:notice.targetUrl.split("=")[1]}})).toBe(1);
+    const repeat=await dispatch();expect(repeat.status()).toBe(200);
+    expect(await db.notification.count({where:{id:{in:reminderIds}}})).toBe(1);
+
     const page=await owner.newPage();
     await page.goto(base+"/calendar?event="+first.id);
     const calendar=page.locator("[data-calendar-period]");
@@ -67,8 +115,17 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
       await page.setViewportSize({width,height:844});
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"page width "+width).toBe(true);
     }
+    await page.setViewportSize({width:390,height:844});
+    await calendar.getByRole("button",{name:"Jour",exact:true}).click();
+    await expect(calendar.getByRole("button",{name:"Jour",exact:true})).toHaveAttribute("aria-pressed","true");
+    const audit=await new AxeBuilder({page}).include("[data-calendar-period]").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+    expect(audit.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)}))).toEqual([]);
     await testInfo.attach("calendar-shared-mobile",{body:await page.screenshot(),contentType:"image/png"});
   }finally{
+    const fixtureEvents=await db.internalCalendarEvent.findMany({where:{organizationId:org,title:{startsWith:marker}},select:{id:true}});
+    await db.enterpriseWorkReminder.deleteMany({where:{organizationId:org,entityType:"InternalCalendarEvent",entityId:{in:fixtureEvents.map(event=>event.id)}}});
+    await db.enterpriseDomainEvent.deleteMany({where:{organizationId:org,idempotencyKey:{in:reminderIds.map(id=>"platform:web-push:"+id)}}});
+    await db.notification.deleteMany({where:{organizationId:org,id:{in:reminderIds}}});
     await db.internalCalendarEvent.deleteMany({where:{organizationId:org,title:{startsWith:marker}}});
     if(temporaryMemberId){if(priorMember)await db.organizationMember.update({where:{id:temporaryMemberId},data:{role:priorMember.role,status:priorMember.status,removedAt:priorMember.removedAt}});else await db.organizationMember.delete({where:{id:temporaryMemberId}});}
     if(adminId)await db.user.update({where:{id:adminId},data:{locale:originalLocale,timezone:originalZone}});

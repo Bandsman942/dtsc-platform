@@ -117,3 +117,7 @@ console.log("Calendar shared lens contract QA passed (static).");
 for(const token of ["loadTeamDtscScheduleDays","canViewOrganizationAvailability(context)","unique.length>3","loadDtscScheduleProjection(employee,start,end)"])assert.ok(scheduleLib.includes(token),token);
 assert.ok(api.includes('projection")==="team-schedule"')&&api.includes("!context.dtscInternal||!context.canViewOrganizationAvailability"));
 console.log("Calendar collective schedule scope QA passed (static).");
+const eventMutation=fs.readFileSync("app/api/calendar/events/[id]/route.ts","utf8");
+assert.equal(eventMutation.split("current.updatedAt.getTime()!==existing.updatedAt.getTime()").length-1,2);
+assert.ok(eventMutation.includes("CALENDAR_STALE_EVENT"));
+console.log("Calendar event concurrent revision contract QA passed (static).");

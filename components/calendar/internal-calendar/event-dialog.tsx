@@ -75,7 +75,8 @@ export function EventFormDialog({ event, template, collaborators, context, local
     setSaving(true);
     try {
     const response = await fetch(endpoint, { method: event ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    const body = (await response.json().catch(() => null)) as { event?: ProfessionalCalendarEvent; message?: string; conflicts?: Array<{ message: string; severity: string }> } | null;
+    const body = (await response.json().catch(() => null)) as { event?: ProfessionalCalendarEvent; error?: string; message?: string; conflicts?: Array<{ message: string; severity: string }> } | null;
+    if (response.status === 409 && body?.error === "CALENDAR_STALE_EVENT") { setMessage(text.periodStaleEvent); return; }
     if (response.status === 409 && body?.conflicts) {
       setConflicts(body.conflicts);
       setMessage(serverFallback(locale, body.message, text.eventSaveConflict));

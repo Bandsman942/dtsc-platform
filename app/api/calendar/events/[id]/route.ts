@@ -56,7 +56,7 @@ export async function GET(req: Request, { params }: Params) {
         participant.participantStatus === "Actif"
       ),
     },
-  });
+  },{headers:{"Cache-Control":"private, no-store"}});
 }
 
 export async function PATCH(req: Request, { params }: Params) {
@@ -118,6 +118,9 @@ export async function PATCH(req: Request, { params }: Params) {
   const newlyInvitedIds = requestedInvitees.filter((participantId) => !existingByCollaborator.has(participantId));
   const event = await prisma.$transaction(async (tx) => {
     await lockCalendarReminderEvent(tx,context.activeOrganizationId!,id);
+    // Do not apply a conflict check or participant snapshot to a newer revision.
+    const current=await tx.internalCalendarEvent.findFirst({where:{id,organizationId:context.activeOrganizationId,createdBy:session.userId,ownerCollaboratorId,deletedAt:null},select:{updatedAt:true}});
+    if(!current||current.updatedAt.getTime()!==existing.updatedAt.getTime())return null;
     if (participantIds) {
       await tx.internalCalendarEventParticipant.deleteMany({ where: { eventId: id } });
     }
@@ -164,6 +167,7 @@ export async function PATCH(req: Request, { params }: Params) {
     return updated;
   });
 
+  if (!event) return NextResponse.json({error:"CALENDAR_STALE_EVENT",message:"L’événement a changé. Actualisez le calendrier avant de réessayer."},{status:409,headers:{"Cache-Control":"private, no-store"}});
   if (newlyInvitedIds.length) {
     await notifyCalendarParticipants({
       context,
@@ -207,10 +211,13 @@ export async function DELETE(req: Request, { params }: Params) {
 
   const event=await prisma.$transaction(async tx=>{
     await lockCalendarReminderEvent(tx,context.activeOrganizationId!,id);
+    const current=await tx.internalCalendarEvent.findFirst({where:{id,organizationId:context.activeOrganizationId,createdBy:session.userId,ownerCollaboratorId:context.calendarCollaboratorId,deletedAt:null},select:{updatedAt:true}});
+    if(!current||current.updatedAt.getTime()!==existing.updatedAt.getTime())return null;
     const updated=await tx.internalCalendarEvent.update({where:{id},data:{status:"Annulé",deletedAt:new Date()}});
     await syncCalendarReminders(tx,context.activeOrganizationId!,id);
     return updated;
   });
+  if(!event)return NextResponse.json({error:"CALENDAR_STALE_EVENT"},{status:409,headers:{"Cache-Control":"private, no-store"}});
   await writeAuditLog({ userId: session.userId, action: "INTERNAL_CALENDAR_EVENT_CANCELED", entity: "InternalCalendarEvent", entityId: event.id, request: req });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({ ok: true });
