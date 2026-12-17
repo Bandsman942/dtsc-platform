@@ -17,6 +17,8 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
   const headers={origin:base,referer:base+"/calendar"};
   let temporaryMemberId, priorMember, originalLocale, originalZone, adminId;
   const reminderIds=[];
+  const projectIds=[];
+  let priorProjectModule, projectModuleId;
   try{
     const admin=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_ADMIN_EMAIL}});
     const other=await db.user.findUniqueOrThrow({where:{email:process.env.E2E_USER_EMAIL}});
@@ -64,6 +66,36 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
     expect((await member.request.get(base+"/api/calendar?projection=own-schedule&scope=team&collaboratorId="+adminMembership.id)).status()).toBe(403);
     expect((await owner.request.get(base+"/api/calendar?projection=events&start=invalid&end="+to.toISOString())).status()).toBe(400);
     for(const ctx of [owner,member])expect((await ctx.request.get(base+"/api/calendar?projection=team-schedule&collaboratorId="+adminMembership.id+"&start="+from.toISOString().slice(0,10)+"&end="+to.toISOString().slice(0,10))).status()).toBe(403);
+    // Canonical project deadline, not a writable calendar copy. The project
+    // module is independent (STARTER, no registry dependencies).
+    priorProjectModule=await db.enterpriseModule.findUnique({where:{organizationId_moduleCode:{organizationId:org,moduleCode:"PROJECTS_SERVICES"}}});
+    const projectModule=await db.enterpriseModule.upsert({
+      where:{organizationId_moduleCode:{organizationId:org,moduleCode:"PROJECTS_SERVICES"}},
+      update:{isEnabled:true,requiresPlanLevel:"STARTER"},
+      create:{organizationId:org,moduleCode:"PROJECTS_SERVICES",labelFr:"Projets & services",labelEn:"Projects & services",moduleCategory:"E2E",isEnabled:true,isCore:false,requiresPlanLevel:"STARTER",sortOrder:900},
+    });
+    projectModuleId=projectModule.id;
+    const projectDate=new Date(from.getTime()+86400000);
+    for(const [suffix,status,archivedAt] of [["active","ACTIVE",null],["closed","CLOSED",null],["archived","ACTIVE",new Date()]]){
+      const project=await db.enterpriseProject.create({data:{organizationId:org,reference:marker+"-"+suffix,name:marker+" "+suffix,status,archivedAt,targetEndDate:projectDate,ownerUserId:admin.id,createdByUserId:admin.id}});
+      projectIds.push(project.id);
+    }
+    const unifiedPath=(scope,projection="erp")=>base+"/api/calendar/unified?"+new URLSearchParams({scope,projection,from:from.toISOString(),to:to.toISOString()});
+    const projectEvents=async(ctx,scope)=>{
+      const response=await ctx.request.get(unifiedPath(scope));
+      expect(response.status(),await response.text()).toBe(200);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      return (await response.json()).events.filter(item=>item.sourceType==="EnterpriseProject"&&projectIds.includes(item.sourceId));
+    };
+    for(const scope of ["mine","team"]){
+      const events=await projectEvents(owner,scope);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({sourceType:"EnterpriseProject",sourceId:projectIds[0],organizationId:org,allDay:true,civilDate:projectDate.toISOString().slice(0,10),startsAt:projectDate.toISOString(),endsAt:projectDate.toISOString(),timezone:"UTC",deepLink:"/enterprise-modules/PROJECTS_SERVICES?project="+projectIds[0],canEdit:false,canDelete:false});
+    }
+    expect(await projectEvents(member,"mine")).toEqual([]);
+    expect(await projectEvents(owner,"shared")).toEqual([]);
+    expect(await db.enterpriseProject.count({where:{organizationId:org,id:{in:projectIds}}})).toBe(3);
+    expect(await db.internalCalendarEvent.count({where:{organizationId:org,sourceEntityType:"EnterpriseProject",sourceEntityId:{in:projectIds}}})).toBe(0);
     const seriesStart=new Date(tomorrow.getTime()+10*86400000);
     const payload={requestId:randomUUID(),title:marker+" series",startDateTime:seriesStart.toISOString(),endDateTime:new Date(seriesStart.getTime()+3600000).toISOString(),recurrence:{frequency:"WEEKLY",interval:1,count:2},allowConflicts:true};
     const created=await owner.request.post(base+"/api/calendar?calendarOperation=series",{headers,data:payload});expect(created.status(),await created.text()).toBe(201);
@@ -176,6 +208,11 @@ test("Calendar 2.0: authenticated shared scope, private isolation, series replay
     await auditPeriod("dark",true,1280);
     await verifyNativeCalendarZoom(owner,base,first.id,payload.title,testInfo);
   }finally{
+    await db.enterpriseProject.deleteMany({where:{organizationId:org,id:{in:projectIds}}});
+    if(projectModuleId){
+      if(priorProjectModule)await db.enterpriseModule.update({where:{id:projectModuleId},data:{isEnabled:priorProjectModule.isEnabled,requiresPlanLevel:priorProjectModule.requiresPlanLevel}});
+      else await db.enterpriseModule.delete({where:{id:projectModuleId}});
+    }
     const fixtureEvents=await db.internalCalendarEvent.findMany({where:{organizationId:org,title:{startsWith:marker}},select:{id:true}});
     await db.enterpriseWorkReminder.deleteMany({where:{organizationId:org,entityType:"InternalCalendarEvent",entityId:{in:fixtureEvents.map(event=>event.id)}}});
     await db.enterpriseDomainEvent.deleteMany({where:{organizationId:org,idempotencyKey:{in:reminderIds.map(id=>"platform:web-push:"+id)}}});
