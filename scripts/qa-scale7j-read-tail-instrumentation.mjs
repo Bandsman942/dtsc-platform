@@ -8,7 +8,7 @@ const sales=read("app/api/enterprise/[organizationId]/retail/sales/route.ts");
 const tasks=read("app/api/enterprise/[organizationId]/tasks/route.ts");
 const load=read("scripts/load/scale7-staged-certification.js");
 const report=read("scripts/load/build-scale7-certification-report.mjs");
-check(dash.includes("verifiedSession={session}") && dash.includes("const user = await requireUser(session);") &&
+check(dash.includes("verifiedSession={session}") && /const \[user, context\] = await Promise\.all\(\[\s*requireUser\(session\),\s*resolveDashboardContext\(session\),\s*\]\);\s*if \(!context\) redirect/.test(dash) &&
   shell.includes("verifiedSession?: SessionPayload;") && shell.includes("verifiedSession ?? await getSession()"), "verified Dashboard session reuse, fallback elsewhere");
 for (const [label,src,auth] of [
   ["Shop",sales,"authorizeRetailRequest(req, organizationId"],

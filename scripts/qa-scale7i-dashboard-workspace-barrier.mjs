@@ -8,6 +8,24 @@ const workspace = read("lib/account/personal-workspace.ts");
 const load = read("scripts/load/scale7-staged-certification.js");
 const report = read("scripts/load/build-scale7-certification-report.mjs");
 
+const dashboardPage = read("app/dashboard/page.tsx");
+const usageQuery = workspace.slice(workspace.indexOf("async function getWorkspaceBillingUsageSnapshot"), workspace.indexOf("function resolveContext"));
+expect((usageQuery.match(/FROM "UsageLog"/g) ?? []).length === 1 &&
+  usageQuery.includes('COUNT(*)::int AS "usedMessagesToday"') &&
+  usageQuery.includes('COALESCE(SUM("totalTokens"), 0)::float8 AS "usedTokensToday"') &&
+  usageQuery.includes('"organizationId" IS NOT DISTINCT FROM') &&
+  usageQuery.includes('"createdAt" >='),
+"message and token totals share one exact, tenant-scoped usage scan");
+expect(/const \[user, context\] = await Promise\.all\(\[\s*requireUser\(session\),\s*resolveDashboardContext\(session\),\s*\]\);\s*if \(!context\) redirect/.test(dashboardPage),
+"dashboard overlaps independent authorization reads but waits for both before rendering");
+const agenda = dashboardPage.slice(dashboardPage.indexOf("async function AgendaSections"), dashboardPage.indexOf("export default async function DashboardPage"));
+expect(agenda.indexOf("await Promise.all") < agenda.indexOf("await canUseInternalCalendarFeature") &&
+  agenda.indexOf("await canUseInternalCalendarFeature") < agenda.indexOf("prisma.internalCalendarEvent.findMany") &&
+  agenda.includes("calendarOwnedOrAcceptedWhere(calendar)") &&
+  agenda.includes("getDashboardMeetings(session, organizationId, now)") &&
+  agenda.includes("getDashboardConversations(session)"),
+"calendar retains its visibility gate while independent agenda workloads overlap");
+
 const independentIndex = workspace.indexOf("const independentWorkspaceReads = Promise.all([");
 const membershipAwaitIndex = workspace.indexOf("const membershipRows = await membershipRowsPromise;");
 const notificationIndex = workspace.indexOf("const notificationWhere = buildVisibleNotificationWhereForSession");

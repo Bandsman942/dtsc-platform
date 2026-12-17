@@ -1,5 +1,15 @@
 # SCALE-7 — Staged load certification
 
+## Reprise du 17 décembre — Dashboard 500-ramp (#788)
+
+Run [50007635170](https://github.com/Bandsman942/dtsc-platform/actions/runs/50007635170) en Production sur `47df53c` : FAIL, P95 Dashboard 1 073,55 ms (limite 1 000), global 864,51 ms, 35 936 requêtes, échecs HTTP 0 %, isolation 100 %. L’artefact contient 51 échantillons DB ; trois ont vu une connexion inactive dans une transaction en attente Client et aucune observation n’atteint 100 ms. Ce signal n’attribue la transaction ni au Dashboard ni à une tâche de fond. Le seuil de zéro est inchangé.
+
+Première correction candidate : lectures de l’utilisateur actif et du contexte organisationnel chevauchées, sans lecture de données du workspace avant validation des deux ; réunions et conversations n’attendent plus le contrôle Calendrier, lequel reste obligatoire pour les événements de l’agenda ; messages et jetons sur un seul scan `UsageLog` avec filtres inchangés. Aucune migration, modification des permissions, réduction de la réponse attendue, modification du profil de charge ni du pool.
+
+Validation : QA SCALE-7F/G/I et recette Dashboard sur le candidat, puis revue et validation propriétaire avant merge. Vérifier Vercel Production READY sur le SHA de fusion et déclencher un seul 500-ramp officiel à la fois. Contrôler P95 Dashboard et les échantillons d’attente PostgreSQL ; obtenir une attribution anonymisée avant de modifier une transaction métier. Même un échantillon à zéro ne prouve pas à lui seul la disparition de la cause. Pour chaque palier 500 → 1 000 → 2 500 → 5 000, appliquer les profils ramp, soak puis spike et les preuves exigées par le workflow existant. Revert applicatif si nécessaire.
+
+Le [run CI 50017615919](https://github.com/Bandsman942/dtsc-platform/actions/runs/50017615919) sur `5996e4e` valide les contrôles de qualité, de migration et de livraison. La recette navigateur authentifiée n’a pas été exécutée sur ce SHA. La PR porte désormais le label Collaboration pour inclure cette recette : les lectures des réunions et conversations de l’agenda sont directement concernées. Le benchmark en production et l’origine de la transaction inactive ne sont pas démontrés.
+
 ## SCALE-7K-A — Diagnostic temporel du 500-soak et des transactions courtes (#795)
 
 Sur `main@cc111ffa6733a3ba42340cf42302bd52deb4c08f`, 500-ramp #38068564282 PASS, mais 500-soak #38128821947, #38133052922 et #38364600810 FAIL. Le dernier : global P95/P99 1 134,73/2 504,76 ms, Dashboard 1 427,43/3 133,67 ms, Enterprise/Shop/Collaboration P99 2 154,37/2 266,86/2 340,07 ms et idle-in-transaction max 1 (<100 ms). Isolation 100 %, Redis OK, DB max 7,55 % connexions. Ces résultats suggèrent une instabilité de queue au plateau, sans prouver un mécanisme unique.
