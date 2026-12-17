@@ -243,5 +243,13 @@
   "periodVideoMeeting": "Vidéo DTSC",
   "periodAudioMeeting": "Audio DTSC",
   "periodTimelineHint": "Position et hauteur selon l’heure et la durée ; les événements très courts ont une hauteur minimale. Les cases vides ne prouvent pas une disponibilité.",
-  "periodTimelineFallback": "Affichage en liste : journée à changement d’heure, événement ponctuel ou chevauchements nombreux."
+  "periodTimelineFallback": "Affichage en liste : journée à changement d’heure, événement ponctuel ou chevauchements nombreux.",
+  "periodOwnSchedule": "Afficher mes disponibilités effectives (DTSC interne)",
+  "periodScheduleLoading": "Chargement du planning personnel…",
+  "periodScheduleFailed": "Planning personnel indisponible. Aucun créneau ne peut être confirmé.",
+  "periodSchedulePartial": "Planning trop volumineux : projection non affichée pour éviter un résultat incomplet.",
+  "periodScheduleLegend": "Vert : disponibilité effective déclarée. Ambre : indisponibilité. Les plages non renseignées restent inconnues ; aucun temps travaillé ni présence garantie.",
+  "periodScheduleAvailable": "Disponible déclaré :",
+  "periodScheduleBlocked": "Indisponible :",
+  "periodScheduleNoAvailability": "Aucune disponibilité effective déclarée pour ce jour."
 }

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { userLocale, userTimeZone } from "@/lib/user-format";
 import { addCalendarDays, calendarCivilKey, calendarDays, calendarEventCivilRange, calendarPeriod, calendarPeriodEnvelope, calendarWeekday, isCalendarCivilDate, moveCalendarPeriod, type CalendarPeriodMode } from "@/lib/calendar-period";
 import { formatCalendarTime } from "./format";
-import { CalendarTimeGrid } from "./time-grid";
+import { CalendarTimeGrid, type OwnScheduleDay } from "./time-grid";
 import { CalendarMiniNavigation } from "./mini-navigation";
 import { ErpCalendarEntry, erpCivilRange } from "./erp-entry";
 import { sourceLabel, type UnifiedWorkCalendarItem } from "../unified-work-calendar-panel";
@@ -19,10 +19,11 @@ import type { ProfessionalCalendarCollaborator, ProfessionalCalendarEvent } from
 type PeriodResult = { key: string; events: ProfessionalCalendarEvent[]; hasMore: boolean; error: boolean };
 const modes = ["day", "week", "month", "year", "agenda"] as const;
 
-export function CalendarPeriodView({ scope, revision, query, selectedId, locale, timezone, initialDate, collaborators, onSelect, onCreate }: {
+export function CalendarPeriodView({ scope, revision, query, selectedId, locale, timezone, initialDate, collaborators, ownScheduleSupported, onSelect, onCreate }: {
   scope: "mine" | "team"; revision: number; query: string; selectedId: string;
   locale?: string | null; timezone?: string | null; initialDate?: string;
   collaborators: ProfessionalCalendarCollaborator[];
+  ownScheduleSupported?: boolean;
   onSelect: (event: ProfessionalCalendarEvent) => void;
   onCreate: (day: string, hour: number) => void;
 }) {
@@ -35,6 +36,8 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
   const [retry, setRetry] = useState(0);
   const [source, setSource] = useState("ALL");
   const [miniOpen, setMiniOpen] = useState(false);
+  const [showSchedule,setShowSchedule]=useState(false);
+  const [schedule,setSchedule]=useState<{key:string;days:OwnScheduleDay[];partial:boolean;error:boolean}|null>(null);
   const [erp, setErp] = useState<{ key: string; events: UnifiedWorkCalendarItem[]; error: boolean } | null>(null);
   const period = useMemo(() => calendarPeriod(anchor, mode), [anchor, mode]);
   const envelope = useMemo(() => calendarPeriodEnvelope(period), [period]);
@@ -57,6 +60,25 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
     return () => controller.abort();
   }, [scope, envelope.start, envelope.end, requestKey]);
   const active = result?.key === requestKey ? result : null;
+  const scheduleEnabled=Boolean(ownScheduleSupported&&scope==="mine"&&showSchedule&&(mode==="day"||mode==="week"));
+  const scheduleKey=requestKey+":"+zone+":schedule";
+  useEffect(()=>{
+    if(!scheduleEnabled)return;
+    const controller=new AbortController();
+    const params=new URLSearchParams({projection:"own-schedule",scope:"mine",start:period.start,end:addCalendarDays(period.end,-1)});
+    void(async()=>{
+      try{
+        const response=await fetch("/api/calendar?"+params,{cache:"no-store",signal:controller.signal});
+        if(!response.ok)throw Error("schedule-read");
+        const body=await response.json() as {timezone?:string;days?:OwnScheduleDay[];partial?:boolean};
+        if(body.timezone!==zone||!Array.isArray(body.days)||typeof body.partial!=="boolean")throw Error("schedule-response");
+        if(!controller.signal.aborted)setSchedule({key:scheduleKey,days:body.days,partial:body.partial,error:false});
+      }catch{if(!controller.signal.aborted)setSchedule({key:scheduleKey,days:[],partial:false,error:true});}
+    })();
+    return()=>controller.abort();
+  },[scheduleEnabled,scheduleKey,period.start,period.end,zone]);
+  const scheduleActive=scheduleEnabled&&schedule?.key===scheduleKey?schedule:null;
+
   const erpEnabled = mode !== "year" && source !== "INTERNAL";
   const erpKey = requestKey + ":erp";
   useEffect(() => {
@@ -132,6 +154,8 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
             {["EnterpriseTask", "EnterpriseRequest", "EnterpriseApproval", "EnterpriseMeeting", "EnterpriseWorkflowRun", "EnterpriseDocument"].map(type => <option key={type} value={type}>{sourceLabel(locale, type)}</option>)}
           </select>
         </div> : <p className="text-xs text-dtsc-muted">{text.periodYearInternal}</p>}
+        {ownScheduleSupported&&scope==="mine"&&(mode==="day"||mode==="week")?<label className="flex min-h-11 items-center gap-2 text-sm text-dtsc-ink"><input type="checkbox" checked={showSchedule} onChange={event=>setShowSchedule(event.target.checked)} className="h-4 w-4 accent-emerald-600"/>{text.periodOwnSchedule}</label>:null}
+        {scheduleEnabled?<div className="text-xs text-dtsc-muted" role="status">{!scheduleActive?text.periodScheduleLoading:scheduleActive.error?text.periodScheduleFailed:scheduleActive.partial?text.periodSchedulePartial:text.periodScheduleLegend}</div>:null}
         <p className="flex items-center gap-1.5 text-xs text-dtsc-muted"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{zone}</p>
       </header>
       <div className="grid min-w-0 xl:grid-cols-[216px_minmax(0,1fr)]">
@@ -149,7 +173,7 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
           {!erpActive ? <p role="status">{text.periodErpLoading}</p> : erpActive.error ? <div role="alert" className="flex flex-wrap items-center gap-2">{text.periodErpFailed}<Button type="button" variant="outline" onClick={() => setRetry(value => value + 1)}>{text.refresh}</Button></div> : <p>{text.periodSourceBound}</p>}
         </div> : null}
         {mode === "day" || mode === "week" ? (
-          <CalendarTimeGrid days={calendarDays(period)} byDay={byDay} erpByDay={erpByDay} locale={locale} timezone={zone} today={today} selectedId={selectedId} onSelect={onSelect} onCreate={onCreate} onDay={showDay} />
+          <CalendarTimeGrid days={calendarDays(period)} byDay={byDay} erpByDay={erpByDay} scheduleDays={scheduleActive&&!scheduleActive.error&&!scheduleActive.partial?scheduleActive.days:undefined} locale={locale} timezone={zone} today={today} selectedId={selectedId} onSelect={onSelect} onCreate={onCreate} onDay={showDay} />
         ) : mode === "year" ? (
           <div className="grid grid-cols-2 gap-px bg-dtsc-border sm:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 12 }, (_, month) => {

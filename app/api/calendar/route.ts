@@ -23,7 +23,8 @@ import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { internalCalendarEventSchema } from "@/lib/validators";
-import { parseCalendarPeriodEnvelope } from "@/lib/calendar-period";
+import { isCalendarCivilDate, parseCalendarPeriodEnvelope } from "@/lib/calendar-period";
+import { loadOwnDtscScheduleDays } from "@/lib/work-schedule";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
@@ -50,6 +51,16 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
+  // Own DTSC schedule only. This is not a free/busy or payroll projection.
+  if (url.searchParams.get("projection") === "own-schedule") {
+    const headers = { "Cache-Control": "private, no-store" };
+    if (!context.dtscInternal || url.searchParams.has("collaboratorId") || url.searchParams.get("scope") === "team") return NextResponse.json({error:"FORBIDDEN_SCHEDULE_SCOPE"},{status:403,headers});
+    const start=url.searchParams.get("start")||"",end=url.searchParams.get("end")||"";
+    if(!isCalendarCivilDate(start)||!isCalendarCivilDate(end)||end<start||Date.parse(end)-Date.parse(start)>6*86400000) return NextResponse.json({error:"INVALID_SCHEDULE_RANGE"},{status:400,headers});
+    const schedule=await loadOwnDtscScheduleDays(context,start,end);
+    await writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt});
+    return NextResponse.json(schedule,{headers});
+  }
   const startParam = url.searchParams.get("start");
   const endParam = url.searchParams.get("end");
   const collaboratorId = url.searchParams.get("collaboratorId") || "";

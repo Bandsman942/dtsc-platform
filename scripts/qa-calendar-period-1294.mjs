@@ -90,3 +90,9 @@ assert.equal(short[0].visualEnd,576);assert.equal(short[1].lane,1);assert.equal(
 const grid=fs.readFileSync("components/calendar/internal-calendar/time-grid.tsx","utf8");
 for(const token of ["packCalendarTimeline","calendarTimelineDay","periodTimelineFallback","lg:hidden","onCreate(day,hour)"])assert.ok(grid.includes(token),token);
 console.log("Calendar proportional timeline QA passed (pure/static).");
+const scheduleLib=fs.readFileSync("lib/work-schedule.ts","utf8");
+for(const token of ["resolveScheduleDay(weekly, exceptions, legacy, dateKey)","resolveScheduleDay(weekly,exceptions,legacy,day)","userId:context.userId","take:501","partial:true,days:[]","available:clean(resolved.effectiveIntervals)"])assert.ok(scheduleLib.includes(token),token);
+for(const token of ['projection") === "own-schedule"','url.searchParams.has("collaboratorId")','loadOwnDtscScheduleDays(context,start,end)'])assert.ok(api.includes(token),token);
+assert.ok(ui.includes("scheduleEnabled")&&ui.includes("body.timezone!==zone"));
+assert.ok(grid.includes("scheduleSummary(day)")&&grid.includes("pointer-events-none"));
+console.log("Calendar own effective schedule projection contract QA passed (static).");
