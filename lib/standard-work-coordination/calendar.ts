@@ -396,4 +396,3 @@ function resolveLinkedCalendarSource(entityType: string | null, entityId: string
   if (entityType === "EnterpriseActivityRequest") return { sourceType: entityType, sourceId: entityId, deepLink: workCoordinationDeepLink("ACTIVITY", entityId) };
   return null;
 }
-
