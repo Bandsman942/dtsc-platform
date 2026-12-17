@@ -281,6 +281,72 @@ export function isPastDateKey(value: string, timezone: string) {
   return value < todayDateKey(timezone);
 }
 
+// Shared daily resolver for conflict checks and the own-schedule projection.
+function resolveScheduleDay(weekly: CollaboratorAvailability[], exceptions: CollaboratorAvailability[], legacy: CollaboratorAvailability[], dateKey: string) {
+  const dayOfWeek = new Date(`${dateKey}T00:00:00.000Z`).getUTCDay();
+  const weeklyForDay = weekly.filter((record) => record.dayOfWeek === dayOfWeek && recordEffectiveOnDate(record, dateKey));
+  const exceptionsForDay = exceptions.filter((record) => exceptionAppliesOnDate(record, dateKey));
+  const legacyForDay = legacy.filter((record) => legacyAvailabilityAppliesToDateKey(record, dateKey));
+  const baseIntervals = weeklyForDay.map((record) => interval(record.startTime, record.endTime, record.id));
+  const extraIntervals = exceptionsForDay
+    .filter((record) => scheduleExceptionTypeForStatus(record.availabilityStatus) === "EXTRA_AVAILABILITY")
+    .map((record) => intervalForExceptionDay(record, dateKey));
+  const legacyAvailableIntervals = legacyForDay
+    .filter((record) => ["Disponible", "Télétravail", "Sur site"].includes(record.availabilityStatus))
+    .map((record) => interval(record.startTime, record.endTime, record.id));
+  const availableIntervals = [...baseIntervals, ...extraIntervals, ...legacyAvailableIntervals];
+  const relevantExceptions = [...exceptionsForDay, ...legacyForDay];
+  const blockersForDay = relevantExceptions
+    .filter((record) => isBlockingScheduleStatus(record.availabilityStatus))
+    .map((record) => isDtscScheduleException(record) ? intervalForExceptionDay(record, dateKey) : interval(record.startTime, record.endTime, record.id));
+  const effectiveIntervals = blockersForDay.reduce<Array<{ id?: string; start: number; end: number }>>(
+    (current, blocker) => subtractIntervalList(current, blocker),
+    availableIntervals,
+  );
+  return { availableIntervals, effectiveIntervals, relevantExceptions, blockersForDay };
+}
+
+export async function loadOwnDtscScheduleDays(context: WorkScheduleContext, start: string, end: string) {
+  if (!context.dtscInternal || context.activeOrganizationId !== DTSC_INTERNAL_ORGANIZATION_ID || !context.calendarCollaboratorId) throw new Error("INVALID_SCHEDULE_CONTEXT");
+  // Revalidate ownership from the authenticated user, not a caller-provided ID.
+  const employee = await prisma.hrcfoEmployee.findFirst({where:{id:context.calendarCollaboratorId,userId:context.userId,status:{not:"EXITED"}},select:{id:true,user:{select:{timezone:true}}}});
+  if (!employee) throw new Error("INVALID_SCHEDULE_CONTEXT");
+  return loadDtscScheduleProjection(employee,start,end);
+}
+
+async function loadDtscScheduleProjection(employee:{id:string;user:{timezone:string|null}|null},start:string,end:string) {
+  const timezone=employee.user?.timezone || "Africa/Kinshasa";
+  const dates=enumerateDateKeys(start,end);
+  if(!dates.length||dates.length>7)throw new Error("INVALID_SCHEDULE_RANGE");
+  const records=await prisma.collaboratorAvailability.findMany({
+    where:{organizationId:DTSC_INTERNAL_ORGANIZATION_ID,collaboratorId:employee.id,deletedAt:null},
+    orderBy:[{dayOfWeek:"asc"},{specificDate:"asc"},{startTime:"asc"},{id:"asc"}],take:501,
+  });
+  if(records.length>500)return {timezone,partial:true,days:[]};
+  const weekly=records.filter(isDtscWeeklyAvailability), exceptions=records.filter(isDtscScheduleException);
+  const legacy=records.filter(record=>!isDtscWeeklyAvailability(record)&&!isDtscScheduleException(record));
+  const clean=(ranges:Array<{start:number;end:number}>)=>ranges.filter(range=>Number.isFinite(range.start)&&Number.isFinite(range.end)&&range.start>=0&&range.end<=1440&&range.end>range.start).map(({start,end})=>({start,end}));
+  return {timezone,partial:false,days:dates.map(day=>{
+    const resolved=resolveScheduleDay(weekly,exceptions,legacy,day);
+    return {day,available:clean(resolved.effectiveIntervals),blocked:clean(resolved.blockersForDay)};
+  })};
+}
+
+// Read-only comparison. Permission is checked from the server-resolved context,
+ // never from a role, organization or employee supplied by the browser.
+export async function loadTeamDtscScheduleDays(context:WorkScheduleContext,ids:string[],start:string,end:string){
+  if(!context.dtscInternal||context.activeOrganizationId!==DTSC_INTERNAL_ORGANIZATION_ID||!context.calendarCollaboratorId||!canViewOrganizationAvailability(context))throw new Error("FORBIDDEN_SCHEDULE_SCOPE");
+  const unique=[...new Set(ids)];
+  if(!unique.length||unique.length>3||unique.some(id=>!id||id.length>160))throw new Error("INVALID_SCHEDULE_TARGETS");
+  const employees=await prisma.hrcfoEmployee.findMany({where:{id:{in:unique},status:{not:"EXITED"}},select:{id:true,user:{select:{timezone:true}}}});
+  if(employees.length!==unique.length)throw new Error("SCHEDULE_TARGET_NOT_FOUND");
+  const schedules=await Promise.all(unique.map(async id=>{
+    const employee=employees.find(value=>value.id===id)!;
+    return {collaboratorId:id,...await loadDtscScheduleProjection(employee,start,end)};
+  }));
+  return {schedules};
+}
+
 export async function resolveDtscEffectiveAvailability({
   collaboratorId,
   startDateTime,
@@ -319,21 +385,9 @@ export async function resolveDtscEffectiveAvailability({
   for (const dateKey of dateKeys) {
     const eventStart = dateKey === startKey ? localMinutesForInstant(startDateTime, timezone) : 0;
     const eventEnd = dateKey === endKey ? localMinutesForInstant(endDateTime, timezone) : 1440;
-    const dayOfWeek = new Date(`${dateKey}T00:00:00.000Z`).getUTCDay();
-    const weeklyForDay = weekly.filter((record) => record.dayOfWeek === dayOfWeek && recordEffectiveOnDate(record, dateKey));
-    const exceptionsForDay = exceptions.filter((record) => exceptionAppliesOnDate(record, dateKey));
-    const legacyForDay = legacy.filter((record) => legacyAvailabilityAppliesToDateKey(record, dateKey));
-    const baseIntervals = weeklyForDay.map((record) => interval(record.startTime, record.endTime, record.id));
-    const extraIntervals = exceptionsForDay
-      .filter((record) => scheduleExceptionTypeForStatus(record.availabilityStatus) === "EXTRA_AVAILABILITY")
-      .map((record) => intervalForExceptionDay(record, dateKey));
-    const legacyAvailableIntervals = legacyForDay
-      .filter((record) => ["Disponible", "Télétravail", "Sur site"].includes(record.availabilityStatus))
-      .map((record) => interval(record.startTime, record.endTime, record.id));
-    const availableIntervals = [...baseIntervals, ...extraIntervals, ...legacyAvailableIntervals];
+    const { availableIntervals, effectiveIntervals, relevantExceptions } = resolveScheduleDay(weekly, exceptions, legacy, dateKey);
     hasDeclaredAvailability = hasDeclaredAvailability || availableIntervals.length > 0;
 
-    const relevantExceptions = [...exceptionsForDay, ...legacyForDay];
     for (const record of relevantExceptions) {
       const range = isDtscScheduleException(record) ? intervalForExceptionDay(record, dateKey) : interval(record.startTime, record.endTime, record.id);
       if (!intervalsOverlap(range.start, range.end, eventStart, eventEnd)) continue;
@@ -344,13 +398,6 @@ export async function resolveDtscEffectiveAvailability({
       }
     }
 
-    const blockersForDay = relevantExceptions
-      .filter((record) => isBlockingScheduleStatus(record.availabilityStatus))
-      .map((record) => isDtscScheduleException(record) ? intervalForExceptionDay(record, dateKey) : interval(record.startTime, record.endTime, record.id));
-    const effectiveIntervals = blockersForDay.reduce<Array<{ id?: string; start: number; end: number }>>(
-      (current, blocker) => subtractIntervalList(current, blocker),
-      availableIntervals,
-    );
     if (availableIntervals.length > 0 && !effectiveIntervals.some((item) => item.start <= eventStart && item.end >= eventEnd)) {
       outsideAvailability = true;
     }

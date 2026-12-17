@@ -1,7 +1,8 @@
 "use client";
 import {NgoProjectZonesPanel} from "@/components/enterprise/professional/ngo-project-zones-panel";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2, CircleStop, Eye, Flag, PauseCircle, PlayCircle, Plus, ShieldAlert, UserPlus, XCircle } from "lucide-react";
 import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
 import {NGO_FIELD_ISSUE_TYPES} from "@/lib/enterprise/ngo/field-feedback-policy";
@@ -117,6 +118,8 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [overview, setOverview] = useState<ProjectOverview | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
+  const overviewRequest=useRef(0);
+  const linkedProject=useSearchParams().get("project");
   const [subform, setSubform] = useState<Subform | null>(null);
   const [transition, setTransition] = useState<{ action: ProjectAction; project: ProjectOverview } | null>(null);
   const [transitionComment, setTransitionComment] = useState("");
@@ -161,20 +164,27 @@ export function EnterpriseProjectsServicesWorkspace({ organizationId, organizati
   const priorityItems = PRIORITIES.map((id) => ({ id, label: professionalErpEnumLabel(locale, "priority", id) }));
   const filteredContracts = selectedPartyId ? lookups.contracts.filter((contract) => contract.businessPartyId === selectedPartyId) : lookups.contracts;
 
-  async function openProject(project: ProjectListItem) {
+  async function openProject(project: Pick<ProjectListItem,"id">) {
+    const request=++overviewRequest.current;
     setOverviewLoading(true);
     try {
       const response = await fetch(`/api/enterprise/${organizationId}/projects/${project.id}/overview`, { cache: "no-store" });
       const body = await response.json().catch(() => null) as { project?: ProjectOverview; message?: string } | null;
       if (!response.ok || !body?.project) throw new Error(body?.message || t("projects.openFailed"));
+      if(request!==overviewRequest.current)return;
       setOverview(body.project);
       setAssignedProgram(body.project.program ?? null);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t("projects.openFailed"));
+      if(request===overviewRequest.current)setMessage(error instanceof Error ? error.message : t("projects.openFailed"));
     } finally {
-      setOverviewLoading(false);
+      if(request===overviewRequest.current)setOverviewLoading(false);
     }
   }
+
+  useEffect(()=>{
+    if(linkedProject&&/^[A-Za-z0-9_-]{1,160}$/.test(linkedProject))void openProject({id:linkedProject});
+    return ()=>{overviewRequest.current++;};
+  },[organizationId,linkedProject]);
 
   async function reloadOverview() {
     if (!overview) return;

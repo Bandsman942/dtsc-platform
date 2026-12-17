@@ -3,7 +3,7 @@
 import { CalendarClock, Filter, UserRoundPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { availabilityDateLabel, formatCalendarDate } from "./format";
+import { availabilityDateLabel, formatAvailabilityCivilDate } from "./format";
 import { availabilityStatusLabel, calendarWorkspaceText, recurrenceLabel, workModeLabel } from "./text";
 import type { AvailabilityView, DatePreset, ProfessionalAvailability, ProfessionalCalendarCollaborator } from "./types";
 
@@ -44,15 +44,15 @@ export function AvailabilityExplorer({ records, collaborators, departments, stat
   ];
 
   return (
-    <section className="dtsc-card min-w-0 overflow-hidden p-4 sm:p-6">
+    <section className="min-w-0 border-t border-dtsc-border pt-4">
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{text.availabilityEyebrow}</p>
-          <h2 className="mt-1 text-2xl font-black text-dtsc-ink">{text.availabilityTitle}</h2>
-          <p className="mt-2 text-sm leading-6 text-dtsc-muted">{text.periodFrom} {formatCalendarDate(range.start, locale, timezone)} {text.periodTo} {formatCalendarDate(range.end, locale, timezone)} · {records.length} {text.matchingSlots}</p>
+          <h2 className="mt-1 text-xl font-semibold text-dtsc-ink">{text.availabilityTitle}</h2>
+          <p className="mt-2 text-sm leading-6 text-dtsc-muted">{text.periodFrom} {formatAvailabilityCivilDate(range.start, locale)} {text.periodTo} {formatAvailabilityCivilDate(range.end, locale)} · {records.length} {text.matchingSlots}</p>
         </div>
         <div className="flex min-w-0 gap-2 overflow-x-auto pb-1" aria-label={text.availabilityViewsAria}>
-          {views.map((item) => <button key={item.id} type="button" onClick={() => onView(item.id)} className={railClass(view === item.id)}>{item.label}</button>)}
+          {views.map((item) => <button key={item.id} type="button" onClick={() => onView(item.id)} aria-pressed={view === item.id} className={railClass(view === item.id)}>{item.label}</button>)}
         </div>
       </div>
 
@@ -60,24 +60,24 @@ export function AvailabilityExplorer({ records, collaborators, departments, stat
         <div>
           <p className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted"><CalendarClock className="h-4 w-4" /> {text.period}</p>
           <div className="flex min-w-0 gap-2 overflow-x-auto pb-2" aria-label={text.periodFiltersAria}>
-            {periods.map((item) => <button key={item.id} type="button" onClick={() => onDatePreset(item.id)} className={railClass(datePreset === item.id)}>{item.label}</button>)}
+            {periods.map((item) => <button key={item.id} type="button" onClick={() => onDatePreset(item.id)} aria-pressed={datePreset === item.id} className={railClass(datePreset === item.id)}>{item.label}</button>)}
           </div>
-          {datePreset === "custom" ? <Input type="date" value={customDate} onChange={(event) => onCustomDate(event.target.value)} className="mt-2 h-11 max-w-xs rounded-xl bg-dtsc-page" /> : null}
+          {datePreset === "custom" ? <Input aria-label={text.specificDate} type="date" value={customDate} onChange={(event) => onCustomDate(event.target.value)} className="mt-2 h-11 max-w-xs rounded-xl bg-dtsc-page" /> : null}
         </div>
 
         <div>
           <p className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted"><Users className="h-4 w-4" /> {text.department}</p>
           <div className="flex min-w-0 gap-2 overflow-x-auto pb-2" aria-label={text.departmentFiltersAria}>
-            <button type="button" onClick={() => onDepartment("ALL")} className={railClass(departmentId === "ALL")}>{text.all}</button>
-            {departments.map(([id, label]) => <button key={id} type="button" onClick={() => onDepartment(id)} className={railClass(departmentId === id)}>{label}</button>)}
+            <button type="button" onClick={() => onDepartment("ALL")} aria-pressed={departmentId === "ALL"} className={railClass(departmentId === "ALL")}>{text.all}</button>
+            {departments.map(([id, label]) => <button key={id} type="button" onClick={() => onDepartment(id)} aria-pressed={departmentId === id} className={railClass(departmentId === id)}>{label}</button>)}
           </div>
         </div>
 
         <div>
           <p className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted"><Filter className="h-4 w-4" /> {text.status}</p>
           <div className="flex min-w-0 gap-2 overflow-x-auto pb-2" aria-label={text.statusFiltersAria}>
-            <button type="button" onClick={() => onStatus("ALL")} className={railClass(availabilityStatus === "ALL")}>{text.all}</button>
-            {statuses.map((status) => <button key={status} type="button" onClick={() => onStatus(status)} className={railClass(availabilityStatus === status)}>{availabilityStatusLabel(status, locale)}</button>)}
+            <button type="button" onClick={() => onStatus("ALL")} aria-pressed={availabilityStatus === "ALL"} className={railClass(availabilityStatus === "ALL")}>{text.all}</button>
+            {statuses.map((status) => <button key={status} type="button" onClick={() => onStatus(status)} aria-pressed={availabilityStatus === status} className={railClass(availabilityStatus === status)}>{availabilityStatusLabel(status, locale)}</button>)}
           </div>
         </div>
       </div>
@@ -125,7 +125,7 @@ function AvailabilityCard({ record, collaborator, locale, timezone, onInvite }: 
           <h3 className="mt-3 break-words text-lg font-black text-dtsc-ink">{collaborator?.fullName || text.collaborator}</h3>
           <p className="mt-1 text-xs font-bold text-dtsc-muted">{collaborator?.jobTitle} · {collaborator?.department}</p>
           <p className="mt-3 text-sm font-bold text-dtsc-muted">{availabilityDateLabel(record, locale, timezone, text)} · {record.startTime}–{record.endTime}</p>
-          {record.notes ? <p className="mt-2 text-sm leading-6 text-dtsc-muted">{record.notes}</p> : null}
+          {/* Availability records are scheduling data; private reasons are not displayed here. */}
         </div>
         <Button type="button" variant="outline" size="icon" onClick={onInvite} className="shrink-0 rounded-xl border-dtsc-border text-dtsc-blue" aria-label={`${text.inviteCollaborator} ${collaborator?.fullName || text.collaborator}`}><UserRoundPlus className="h-4 w-4" /></Button>
       </div>

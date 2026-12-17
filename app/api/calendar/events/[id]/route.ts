@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { updateCalendarReminder } from "@/lib/calendar-http/reminder";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import {
   canAccessInternalCalendar,
   calendarEventInclude,
+  publicCalendarEvent,
   canUseInternalCalendarFeature,
   detectCalendarConflicts,
   getCalendarContext,
@@ -16,6 +18,7 @@ import {
   invitedParticipantCreate,
 } from "@/lib/calendar-participation";
 import { prisma } from "@/lib/prisma";
+import { lockCalendarReminderEvent,syncCalendarReminders } from "@/lib/calendar-reminders";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { internalCalendarEventUpdateSchema } from "@/lib/validators";
@@ -44,7 +47,7 @@ export async function GET(req: Request, { params }: Params) {
 
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({
-    event,
+    event:publicCalendarEvent(event),
     capabilities: {
       canEdit: event.createdBy === session.userId && event.ownerCollaboratorId === context.calendarCollaboratorId,
       canDelete: event.createdBy === session.userId && event.ownerCollaboratorId === context.calendarCollaboratorId,
@@ -55,10 +58,11 @@ export async function GET(req: Request, { params }: Params) {
         participant.participantStatus === "Actif"
       ),
     },
-  });
+  },{headers:{"Cache-Control":"private, no-store"}});
 }
 
 export async function PATCH(req: Request, { params }: Params) {
+  if (new URL(req.url).searchParams.get("calendarOperation") === "reminder") return updateCalendarReminder(req, { params });
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const session = await getSession();
@@ -92,6 +96,9 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "OWNER_IMMUTABLE", message: "Le responsable d'un événement reste son créateur." }, { status: 400 });
   }
 
+  if (existing.recurrenceSeriesId && ((data.eventType!==undefined&&data.eventType!=="Autre")||(data.visibility!==undefined&&data.visibility!=="Privé")||participantIds?.some(value=>value!==context.calendarCollaboratorId)||data.sourceModule!==undefined||data.sourceEntityType!==undefined||data.sourceEntityId!==undefined||data.departmentId!==undefined||data.meetingLink)) {
+    return NextResponse.json({error:"SERIES_SCOPE_IMMUTABLE",message:"Une occurrence personnelle reste un événement autonome sans invitation."},{status:400});
+  }
   const ownerCollaboratorId = existing.ownerCollaboratorId || context.calendarCollaboratorId;
   const requestedInvitees = participantIds
     ? [...new Set(participantIds.filter((participantId) => participantId && participantId !== ownerCollaboratorId))]
@@ -103,6 +110,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
   const startDateTime = data.startDateTime || existing.startDateTime;
   const endDateTime = data.endDateTime || existing.endDateTime;
+  if(endDateTime<=startDateTime)return NextResponse.json({error:"INVALID_EVENT_RANGE"},{status:400});
   const conflicts = await detectCalendarConflicts({ context, participantIds: allCollaboratorIds, startDateTime, endDateTime, excludeEventId: id });
   const hasBlockingConflict = conflicts.some((conflict) => conflict.severity === "Bloquant");
   if ((hasBlockingConflict && !context.canOverrideConflicts) || (conflicts.length > 0 && !allowConflicts)) {
@@ -112,11 +120,15 @@ export async function PATCH(req: Request, { params }: Params) {
   const existingByCollaborator = new Map(existing.participants.map((participant) => [participant.collaboratorId, participant]));
   const newlyInvitedIds = requestedInvitees.filter((participantId) => !existingByCollaborator.has(participantId));
   const event = await prisma.$transaction(async (tx) => {
+    await lockCalendarReminderEvent(tx,context.activeOrganizationId!,id);
+    // Do not apply a conflict check or participant snapshot to a newer revision.
+    const current=await tx.internalCalendarEvent.findFirst({where:{id,organizationId:context.activeOrganizationId,createdBy:session.userId,ownerCollaboratorId,deletedAt:null},select:{updatedAt:true}});
+    if(!current||current.updatedAt.getTime()!==existing.updatedAt.getTime())return null;
     if (participantIds) {
       await tx.internalCalendarEventParticipant.deleteMany({ where: { eventId: id } });
     }
     await tx.internalCalendarConflict.deleteMany({ where: { eventId: id, resolved: false } });
-    return tx.internalCalendarEvent.update({
+    const updated=await tx.internalCalendarEvent.update({
       where: { id },
       data: {
         ...data,
@@ -154,8 +166,11 @@ export async function PATCH(req: Request, { params }: Params) {
       },
       include: calendarEventInclude(),
     });
+    await syncCalendarReminders(tx,context.activeOrganizationId!,id);
+    return updated;
   });
 
+  if (!event) return NextResponse.json({error:"CALENDAR_STALE_EVENT",message:"L’événement a changé. Actualisez le calendrier avant de réessayer."},{status:409,headers:{"Cache-Control":"private, no-store"}});
   if (newlyInvitedIds.length) {
     await notifyCalendarParticipants({
       context,
@@ -174,7 +189,7 @@ export async function PATCH(req: Request, { params }: Params) {
     metadata: { conflictCount: conflicts.length, newlyInvitedCount: newlyInvitedIds.length, ownerImmutable: true },
   });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { conflictCount: conflicts.length } });
-  return NextResponse.json({ ok: true, event });
+  return NextResponse.json({ ok: true, event:publicCalendarEvent(event) });
 }
 
 export async function DELETE(req: Request, { params }: Params) {
@@ -189,13 +204,23 @@ export async function DELETE(req: Request, { params }: Params) {
   const { id } = await params;
   const context = await getCalendarContext({ id: session.userId, role: session.role }, session);
   if (!context.activeOrganizationId || !context.calendarCollaboratorId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const access=await canUseInternalCalendarFeature(context);
+  if(!access.allowed)return NextResponse.json({error:access.code,message:access.message},{status:access.code==="PLAN_REQUIRED"||access.code==="SUBSCRIPTION_REQUIRED"?402:403});
   const existing = await prisma.internalCalendarEvent.findFirst({ where: { id, organizationId: context.activeOrganizationId, deletedAt: null } });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (existing.createdBy !== session.userId || existing.ownerCollaboratorId !== context.calendarCollaboratorId) {
     return NextResponse.json({ error: "Forbidden", message: "Seul le créateur responsable peut annuler cet événement." }, { status: 403 });
   }
 
-  const event = await prisma.internalCalendarEvent.update({ where: { id }, data: { status: "Annulé", deletedAt: new Date() } });
+  const event=await prisma.$transaction(async tx=>{
+    await lockCalendarReminderEvent(tx,context.activeOrganizationId!,id);
+    const current=await tx.internalCalendarEvent.findFirst({where:{id,organizationId:context.activeOrganizationId,createdBy:session.userId,ownerCollaboratorId:context.calendarCollaboratorId,deletedAt:null},select:{updatedAt:true}});
+    if(!current||current.updatedAt.getTime()!==existing.updatedAt.getTime())return null;
+    const updated=await tx.internalCalendarEvent.update({where:{id},data:{status:"Annulé",deletedAt:new Date()}});
+    await syncCalendarReminders(tx,context.activeOrganizationId!,id);
+    return updated;
+  });
+  if(!event)return NextResponse.json({error:"CALENDAR_STALE_EVENT"},{status:409,headers:{"Cache-Control":"private, no-store"}});
   await writeAuditLog({ userId: session.userId, action: "INTERNAL_CALENDAR_EVENT_CANCELED", entity: "InternalCalendarEvent", entityId: event.id, request: req });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({ ok: true });

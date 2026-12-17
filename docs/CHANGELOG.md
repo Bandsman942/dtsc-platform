@@ -1,3 +1,7 @@
+## 2026-12-17 — v1.37.0 candidat — Calendrier 2.0 (#1294)
+
+- Première tranche : contrat normatif D2-08 Impeccable, navigation civile jour/semaine/mois/année/agenda, projection serveur bornée légère avec états explicites, réutilisation des services et primitives existants. CI/OWNER_E2E non exécutés.
+
 ## 2026-12-16 — v1.36.0 candidat — Relations entreprise 2.0 (#1292)
 
 - Correctif transversal : reprise bornée des conflits de sérialisation de la réconciliation ERP avec relecture transactionnelle du contexte commercial. Recette navigateur concurrente ajoutée, non certifiée.

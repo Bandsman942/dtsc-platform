@@ -30,6 +30,12 @@ export type ProfessionalCalendarEvent = {
   physicalLocation?: string | null;
   meetingLink?: string | null;
   sourceModule?: string | null;
+  sourceEntityType?: string | null;
+  sourceEntityId?: string | null;
+  recurrenceIndex?: number | null;
+  recurrenceCount?: number | null;
+  recurrenceTimezone?: string | null;
+  reminderMinutes?: number | null;
   ownerCollaboratorId?: string | null;
   departmentId?: string | null;
   visibility: string;
@@ -70,13 +76,15 @@ export type CalendarContext = {
   employeeId: string;
   userId: string;
   canViewGlobal: boolean;
+  canScheduleEnterpriseMeeting?: boolean;
+  calendarReminderAvailable?: boolean;
   canViewPeopleAvailability?: boolean;
   canOverrideConflicts: boolean;
   dtscScheduleProjection?: boolean;
 };
 
 export type CalendarWorkspaceText = Record<CalendarWorkspaceKey, string>;
-export type EventTemplate = { eventType?: string; participantIds?: string[]; title?: string };
+export type EventTemplate = { eventType?: string; participantIds?: string[]; title?: string; startCivil?: string; endCivil?: string };
 export type DatePreset = "today" | "week" | "month" | "year" | "custom";
 export type AvailabilityView = "list" | "collaborators" | "statuses";
-export type CalendarView = "mine" | "team" | "invitations" | "availability";
+export type CalendarView = "mine" | "shared" | "team" | "invitations" | "availability";

@@ -61,3 +61,6 @@ L'API vérifie session, contexte actif, accès au calendrier, entitlement et vis
 - L'agenda unifié est une liste professionnelle filtrable ; les grilles jour/semaine/mois restent assurées par le calendrier existant.
 - Les ressources partagées et la proposition automatique de créneaux ne sont pas annoncées comme disponibles.
 - Les échéances ERP apparaissent uniquement lorsqu'elles sont déjà exposées par une source canonique intégrée ; aucune synchronisation implicite n'est ajoutée.
+
+## Candidat Calendrier 2.0 (#1294)
+Page et API réutilisent les mêmes contrôles de module et de visibilité canonique (Core v2, ACL détail documents, workflow types lisibles et réunions visibles). Les copies reconnues ne sont plus utilisées pour remplacer une source canonique non retournée : elle pourrait être inaccessible, archivée ou hors fenêtre. Les événements autonomes restent autorisés par leur ACL calendrier. Agenda unifié mensuel avec liens source, maximum 500 par source, recherche et compteurs limités aux éléments chargés ; navigation côté client par requête bornée et annulable. Toutes les projections unifiées sont en lecture seule. Certification HTTP/DB et navigateur à réaliser avant livraison.

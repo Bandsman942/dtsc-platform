@@ -42,6 +42,10 @@
       "schedule": "*/15 * * * *"
     },
     {
+      "path": "/api/internal/workflows/process?calendarReminders=1",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/internal/workflows/process?meetingReminders=1",
       "schedule": "* * * * *"
     },

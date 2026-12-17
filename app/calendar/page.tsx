@@ -14,6 +14,7 @@ import { calendarEventAccessWhere, calendarInvitationWhere } from "@/lib/calenda
 import {
   canAccessInternalCalendar,
   calendarEventInclude,
+  publicCalendarConflict,
   canUseInternalCalendarFeature,
   collaboratorAvailabilityWhere,
   getCalendarCollaborators,
@@ -21,24 +22,15 @@ import {
 } from "@/lib/internal-calendar";
 import { SaasAccessNotice } from "@/components/enterprise/saas-access-notice";
 import { getOrganizationEntitlements } from "@/lib/billing/entitlements";
-import { canAccessEnterpriseModule } from "@/lib/enterprise-sector-templates";
+import { calendarCivilKey, calendarPeriod, calendarPeriodEnvelope } from "@/lib/calendar-period";
 import { translateCalendarWorkspace } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
+import { calendarReminderAvailable } from "@/lib/calendar-reminders";
 import { loadUnifiedWorkCalendar } from "@/lib/standard-work-coordination/calendar";
+import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { serializeScheduleException, serializeWeeklyAvailability, todayDateKey } from "@/lib/work-schedule";
 
-const CALENDAR_SOURCE_MODULES = [
-  ["tasks", "TASKS_OPERATIONS"],
-  ["requests", "INTERNAL_REQUESTS"],
-  ["approvals", "VALIDATIONS"],
-  ["meetings", "MEETINGS"],
-  ["workflows", "WORKFLOWS"],
-  ["documents", "DOCUMENTS"],
-] as const;
-
-type CalendarProjectionSource = "calendar" | "tasks" | "requests" | "approvals" | "meetings" | "workflows" | "documents";
-
-export default async function CalendarPage() {
+export default async function CalendarPage({searchParams}:{searchParams:Promise<{event?:string|string[];invitation?:string|string[]}>}) {
   const user = await requireUser();
   const session = await getSession();
   if (!session || !canAccessInternalCalendar(user, session)) redirect("/dashboard");
@@ -61,23 +53,16 @@ export default async function CalendarPage() {
     );
   }
 
+  const params=await searchParams;
+  const requestedEventId=typeof params.event==="string"&&params.event.length<=160?params.event:null;
   const ownAvailabilityWhere = context.dtscInternal
     ? { organizationId: context.activeOrganizationId, collaboratorId: context.calendarCollaboratorId, deletedAt: null }
     : collaboratorAvailabilityWhere(context);
   const teamReadAllowed = context.dtscInternal && context.canViewOrganizationAvailability;
-  const sourceAccess = await Promise.all(
-    CALENDAR_SOURCE_MODULES.map(async ([source, moduleCode]) => ({
-      source,
-      allowed: await canAccessEnterpriseModule(session.userId, context.activeOrganizationId || "", moduleCode, "read"),
-    })),
-  );
-  const allowedSources: CalendarProjectionSource[] = [
-    "calendar",
-    ...sourceAccess.filter((entry) => entry.allowed).map((entry) => entry.source),
-  ];
-  const now = new Date();
-  const unifiedFrom = new Date(now.getTime() - 14 * 86_400_000);
-  const unifiedTo = new Date(now.getTime() + 60 * 86_400_000);
+  const unifiedMonth = calendarCivilKey(new Date(), user.timezone || "Africa/Kinshasa").slice(0, 7) + "-01";
+  const unifiedEnvelope = calendarPeriodEnvelope(calendarPeriod(unifiedMonth, "month"));
+  const unifiedFrom = new Date(unifiedEnvelope.start);
+  const unifiedTo = new Date(unifiedEnvelope.end);
 
   const [
     events,
@@ -89,6 +74,8 @@ export default async function CalendarPage() {
     teamWeeklyRecords,
     teamExceptionRecords,
     unifiedEvents,
+    meetingAccess,
+    linkedEvent,
   ] = await Promise.all([
     prisma.internalCalendarEvent.findMany({
       where: calendarEventAccessWhere(context),
@@ -147,14 +134,16 @@ export default async function CalendarPage() {
     loadUnifiedWorkCalendar({
       organizationId: context.activeOrganizationId,
       userId: session.userId,
+      session,
       canSeeAll: context.canViewGlobal,
       dtscInternal: context.dtscInternal,
       timezone: user.timezone || "Africa/Kinshasa",
       from: unifiedFrom,
       to: unifiedTo,
-      sources: allowedSources,
       internalCalendarWhere: calendarEventAccessWhere(context),
     }),
+    !context.dtscInternal ? getEnterpriseCoreV2Access({session,organizationId:context.activeOrganizationId,moduleCode:"MEETINGS",action:"submit"}) : Promise.resolve(null),
+    requestedEventId ? prisma.internalCalendarEvent.findFirst({where:{AND:[calendarEventAccessWhere(context),{id:requestedEventId}]},include:calendarEventInclude()}) : Promise.resolve(null),
   ]);
 
   const today = todayDateKey(user.timezone || "Africa/Kinshasa");
@@ -173,6 +162,25 @@ export default async function CalendarPage() {
   return (
     <AppShell user={user}>
       <div className="min-w-0 space-y-7">
+        <InternalCalendarWorkspaceV2
+          initialEvents={(linkedEvent&&!events.some(event=>event.id===linkedEvent.id)?[linkedEvent,...events]:events).map(serializeCalendarEvent)}
+          initialInvitations={invitations.map(serializeCalendarEvent)}
+          availabilityRecords={explorerRecords.map(serializeAvailability)}
+          collaborators={collaborators}
+          context={{
+            employeeId: context.calendarCollaboratorId,
+            userId: session.userId,
+            canViewGlobal: context.canViewGlobal,
+            calendarReminderAvailable:calendarReminderAvailable(),
+            canScheduleEnterpriseMeeting: Boolean(meetingAccess?.canCreate),
+            canViewPeopleAvailability: context.canViewPeopleAvailability,
+            canOverrideConflicts: context.canOverrideConflicts,
+            dtscScheduleProjection: context.dtscInternal,
+          }}
+          locale={user.locale}
+          timezone={timezone}
+        />
+
         {context.dtscInternal ? (
           <DtscWorkSchedulePanel
             initialWeeklyAvailabilities={weeklyRecords.map(serializeWeeklyAvailability)}
@@ -192,23 +200,6 @@ export default async function CalendarPage() {
             timezone={timezone}
           />
         ) : null}
-
-        <InternalCalendarWorkspaceV2
-          initialEvents={events.map(serializeCalendarEvent)}
-          initialInvitations={invitations.map(serializeCalendarEvent)}
-          availabilityRecords={explorerRecords.map(serializeAvailability)}
-          collaborators={collaborators}
-          context={{
-            employeeId: context.calendarCollaboratorId,
-            userId: session.userId,
-            canViewGlobal: context.canViewGlobal,
-            canViewPeopleAvailability: context.canViewPeopleAvailability,
-            canOverrideConflicts: context.canOverrideConflicts,
-            dtscScheduleProjection: context.dtscInternal,
-          }}
-          locale={user.locale}
-          timezone={timezone}
-        />
 
         <CalendarAdvancedToolsSection
           context={context}
@@ -230,7 +221,7 @@ export default async function CalendarPage() {
           timezone={timezone}
         />
 
-        <UnifiedWorkCalendarPanel initialEvents={unifiedEvents.map(serializeUnifiedEvent)} locale={user.locale} />
+        <UnifiedWorkCalendarPanel initialEvents={unifiedEvents.map(serializeUnifiedEvent)} initialMonth={unifiedMonth} locale={user.locale} timezone={timezone} />
       </div>
     </AppShell>
   );
@@ -252,6 +243,12 @@ function serializeCalendarEvent(event: CalendarEventRecord): ProfessionalCalenda
     physicalLocation: event.physicalLocation,
     meetingLink: event.meetingLink,
     sourceModule: event.sourceModule,
+    sourceEntityType: event.sourceEntityType,
+    sourceEntityId: event.sourceEntityId,
+    recurrenceIndex:event.recurrenceIndex,
+    recurrenceCount:event.recurrenceCount,
+    recurrenceTimezone:event.recurrenceTimezone,
+    reminderMinutes:event.reminderMinutes,
     ownerCollaboratorId: event.ownerCollaboratorId,
     departmentId: event.departmentId,
     visibility: event.visibility,
@@ -265,14 +262,7 @@ function serializeCalendarEvent(event: CalendarEventRecord): ProfessionalCalenda
       responseStatus: participant.responseStatus,
       role: participant.role,
     })),
-    conflicts: event.conflicts.map((conflict) => ({
-      id: conflict.id,
-      collaboratorId: conflict.collaboratorId,
-      conflictType: conflict.conflictType,
-      severity: conflict.severity,
-      message: conflict.message,
-      resolved: conflict.resolved,
-    })),
+    conflicts:event.conflicts.map(publicCalendarConflict),
   };
 }
 

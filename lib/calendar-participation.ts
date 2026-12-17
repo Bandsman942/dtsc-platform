@@ -54,6 +54,12 @@ export function calendarOwnedOrAcceptedWhere(context: CalendarContext): Prisma.I
   };
 }
 
+// A separate shared lens, never a new grant. Even global readers do not
+// receive private events in this lens; the existing team ACL is unchanged.
+export function calendarSharedWhere(context: CalendarContext): Prisma.InternalCalendarEventWhereInput {
+  return { AND: [calendarEventAccessWhere(context), { visibility: { in: ["Public interne", "Département", "Participants"] } }] };
+}
+
 export function calendarInvitationWhere(context: CalendarContext): Prisma.InternalCalendarEventWhereInput {
   const collaboratorId = context.calendarCollaboratorId || "__no_collaborator__";
   return {

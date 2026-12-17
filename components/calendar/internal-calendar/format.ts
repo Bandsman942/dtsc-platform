@@ -1,4 +1,5 @@
 import { userLocale, userTimeZone } from "@/lib/user-format";
+import { calendarCivilDateTime, calendarAvailabilityApplies, calendarCivilKey, calendarDays, calendarPeriod, addCalendarDays, isCalendarCivilDate } from "@/lib/calendar-period";
 import { recurrenceLabel } from "./text";
 import type { CalendarWorkspaceText, DatePreset, ProfessionalAvailability } from "./types";
 
@@ -24,58 +25,34 @@ export function currentDateKey(timezone?: string | null) {
   return `${value("year")}-${value("month")}-${value("day")}`;
 }
 
-export function resolveDateRange(preset: DatePreset, customDate: string) {
-  const now = preset === "custom" ? new Date(`${customDate}T00:00:00`) : new Date();
-  const start = new Date(now);
-  const end = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  end.setHours(23, 59, 59, 999);
-  if (preset === "week") {
-    const day = (start.getDay() + 6) % 7;
-    start.setDate(start.getDate() - day);
-    end.setTime(start.getTime());
-    end.setDate(end.getDate() + 6);
-    end.setHours(23, 59, 59, 999);
-  }
-  if (preset === "month") { start.setDate(1); end.setMonth(end.getMonth() + 1, 0); }
-  if (preset === "year") { start.setMonth(0, 1); end.setMonth(11, 31); }
-  return { start, end };
+// Civil dates are represented as UTC date-only sentinels, not instants.
+export function resolveDateRange(preset: DatePreset, customDate: string, timezone?: string | null) {
+  const today = calendarCivilKey(new Date(), userTimeZone({ timezone }));
+  const anchor = preset === "custom" && isCalendarCivilDate(customDate) ? customDate : today;
+  const period = calendarPeriod(anchor, preset === "today" || preset === "custom" ? "day" : preset);
+  return { start: new Date(period.start + "T00:00:00Z"), end: new Date(addCalendarDays(period.end,-1) + "T23:59:59.999Z") };
+}
+export function availabilityIntersectsRange(record: ProfessionalAvailability, start: Date, end: Date, multiDayException = false) {
+  const days = calendarDays({start:start.toISOString().slice(0,10),end:addCalendarDays(end.toISOString().slice(0,10),1)});
+  return days.some(day => calendarAvailabilityApplies(record, day, multiDayException));
+}
+export function formatAvailabilityCivilDate(value: string | Date, locale?: string | null) {
+  const key = typeof value === "string" ? value.slice(0,10) : value.toISOString().slice(0,10);
+  return new Intl.DateTimeFormat(userLocale({ locale }), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(key + "T00:00:00Z"));
 }
 
-export function availabilityIntersectsRange(record: ProfessionalAvailability, start: Date, end: Date) {
-  const rangeStart = start.toISOString().slice(0, 10);
-  const rangeEnd = end.toISOString().slice(0, 10);
-  if (record.specificDate) {
-    const date = record.specificDate.slice(0, 10);
-    return date >= rangeStart && date <= rangeEnd;
-  }
-  const recurrenceStart = record.recurrenceStart?.slice(0, 10) || "0000-01-01";
-  const recurrenceUntil = record.recurrenceUntil?.slice(0, 10) || "9999-12-31";
-  if (recurrenceStart > rangeEnd || recurrenceUntil < rangeStart) return false;
-  if (record.recurrenceType !== "Hebdomadaire" || typeof record.dayOfWeek !== "number") return true;
-  const cursor = new Date(start);
-  while (cursor <= end) {
-    if (cursor.getDay() === record.dayOfWeek) return true;
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return false;
-}
-
-export function availabilityDateLabel(record: ProfessionalAvailability, locale: string | null | undefined, timezone: string | null | undefined, text: CalendarWorkspaceText) {
-  if (record.specificDate) return formatCalendarDate(record.specificDate, locale, timezone);
+export function availabilityDateLabel(record: ProfessionalAvailability, locale: string | null | undefined, _timezone: string | null | undefined, text: CalendarWorkspaceText) {
+  if (record.specificDate) return formatAvailabilityCivilDate(record.specificDate, locale);
   if (record.recurrenceType === "Hebdomadaire" && typeof record.dayOfWeek === "number") {
     const formatter = new Intl.DateTimeFormat(userLocale({ locale }), { weekday: "long", timeZone: "UTC" });
     const weekday = formatter.format(new Date(Date.UTC(2026, 0, 4 + record.dayOfWeek)));
-    const start = record.recurrenceStart ? `${text.since} ${formatCalendarDate(record.recurrenceStart, locale, timezone)}` : text.recurring;
-    const until = record.recurrenceUntil ? ` ${text.until} ${formatCalendarDate(record.recurrenceUntil, locale, timezone)}` : "";
+    const start = record.recurrenceStart ? `${text.since} ${formatAvailabilityCivilDate(record.recurrenceStart, locale)}` : text.recurring;
+    const until = record.recurrenceUntil ? ` ${text.until} ${formatAvailabilityCivilDate(record.recurrenceUntil, locale)}` : "";
     return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} · ${start}${until}`;
   }
   return recurrenceLabel(record.recurrenceType, locale);
 }
 
-export function toDateTimeInput(value?: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
+export function toDateTimeInput(value?: string | null, timezone?: string | null) {
+  return value ? calendarCivilDateTime(value, userTimeZone({ timezone })) : "";
 }

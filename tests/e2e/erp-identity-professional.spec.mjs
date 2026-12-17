@@ -41,6 +41,16 @@ async function chooseRelationshipAction(page, detail, label) {
   // ActionMenu portals its menu outside the detail dialog.
   const item = page.getByRole("menu").getByRole("menuitem", { name: label, exact: true });
   await expect(item).toBeVisible();
+  // A real viewport resize while a portalled menu is open must not consume the
+  // pending user action. This exercises the shared component, not a forced click.
+  const viewport = page.viewportSize();
+  if (viewport) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height - 24 });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(item).toBeVisible();
+    await page.setViewportSize(viewport);
+  }
   await item.click();
 }
 

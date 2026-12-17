@@ -1,0 +1,45 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getSession } from "@/lib/auth";
+import { writeApiLog,writeAuditLog } from "@/lib/audit";
+import { canAccessInternalCalendar,canUseInternalCalendarFeature,calendarEventInclude,publicCalendarEvent,getCalendarContext } from "@/lib/internal-calendar";
+import { calendarReminderAvailable,lockCalendarReminderEvent,syncCalendarReminders } from "@/lib/calendar-reminders";
+import { CALENDAR_REMINDER_MINUTES,isAutonomousCalendarEvent } from "@/lib/calendar-reminder-contract";
+import { prisma } from "@/lib/prisma";
+import { getRateLimitKey,rateLimit } from "@/lib/rate-limit";
+import { isSameOriginRequest } from "@/lib/request-security";
+const headers={"Cache-Control":"private, no-store"};
+const failure=(error:string,status:number)=>NextResponse.json({error},{status,headers});
+const schema=z.strictObject({minutes:z.number().int().refine(value=>CALENDAR_REMINDER_MINUTES.some(minutes=>minutes===value))});
+export async function updateCalendarReminder(req:Request,{params}:{params:Promise<{id:string}>}){
+  const startedAt=Date.now();
+  if(!isSameOriginRequest(req))return failure("FORBIDDEN",403);
+  const session=await getSession();
+  if(!session)return failure("UNAUTHORIZED",401);
+  if(!canAccessInternalCalendar({role:session.role},session))return failure("FORBIDDEN",403);
+  const context=await getCalendarContext({id:session.userId,role:session.role},session);
+  const organizationId=context.activeOrganizationId,ownerCollaboratorId=context.calendarCollaboratorId;
+  if(!organizationId||!ownerCollaboratorId)return failure("FORBIDDEN",403);
+  const access=await canUseInternalCalendarFeature(context);
+  if(!access.allowed)return failure(access.code,access.code==="PLAN_REQUIRED"||access.code==="SUBSCRIPTION_REQUIRED"?402:403);
+  const limited=await rateLimit(getRateLimitKey(req,"calendar-reminder:"+session.userId),60,60*60*1000);
+  if(!limited.ok)return failure("RATE_LIMITED",429);
+  const parsed=schema.safeParse(await req.json().catch(()=>null));
+  if(!parsed.success)return failure("INVALID_REMINDER",400);
+  const minutes=parsed.data.minutes;
+  if(minutes>0&&!calendarReminderAvailable())return failure("REMINDER_DISABLED",503);
+  const {id}=await params;
+  const result=await prisma.$transaction(async tx=>{
+    await lockCalendarReminderEvent(tx,organizationId,id);
+    const existing=await tx.internalCalendarEvent.findFirst({where:{id,organizationId,createdBy:session.userId,ownerCollaboratorId,deletedAt:null}});
+    if(!existing||!isAutonomousCalendarEvent(existing))return {error:"NOT_FOUND",status:404} as const;
+    if(minutes>0&&(existing.status!=="Planifié"||existing.startDateTime.getTime()-minutes*60000<=Date.now()))return {error:"REMINDER_TOO_LATE",status:409} as const;
+    const event=await tx.internalCalendarEvent.update({where:{id},data:{reminderMinutes:minutes},include:calendarEventInclude()});
+    await syncCalendarReminders(tx,organizationId,id);
+    return {event} as const;
+  });
+  if("error" in result)return failure(result.error!,result.status!);
+  await writeAuditLog({userId:session.userId,action:"INTERNAL_CALENDAR_REMINDER_UPDATED",entity:"InternalCalendarEvent",entityId:id,request:req,metadata:{minutes}});
+  await writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt});
+  return NextResponse.json({ok:true,event:publicCalendarEvent(result.event)},{headers});
+}

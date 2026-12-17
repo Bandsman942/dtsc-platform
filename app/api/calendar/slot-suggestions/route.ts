@@ -4,6 +4,8 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { canAccessInternalCalendar, canUseInternalCalendarFeature, detectCalendarConflicts, getCalendarContext, validateCalendarCollaborators } from "@/lib/internal-calendar";
 import { prisma } from "@/lib/prisma";
+import { calendarSlotCandidates } from "@/lib/calendar-period";
+import { userTimeZone } from "@/lib/user-format";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -45,26 +47,25 @@ export async function POST(req: Request) {
 
   const rangeStart = new Date(parsed.data.rangeStart);
   const rangeEnd = new Date(parsed.data.rangeEnd);
+  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { timezone: true } });
+  const timezone = userTimeZone(user || undefined);
   const suggestions: Array<{ startsAt: string; endsAt: string; warnings: Array<{ message: string; severity: string }> }> = [];
   let evaluated = 0;
-  for (let day = startOfDay(rangeStart); day <= rangeEnd && suggestions.length < 12; day = addDays(day, 1)) {
-    const weekday = day.getDay();
-    if (weekday === 0) continue;
-    for (let minutes = parsed.data.workingDayStartHour * 60; minutes + parsed.data.durationMinutes <= parsed.data.workingDayEndHour * 60 && suggestions.length < 12; minutes += parsed.data.stepMinutes) {
-      const startsAt = new Date(day);
-      startsAt.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
-      const endsAt = new Date(startsAt.getTime() + parsed.data.durationMinutes * 60_000);
-      if (startsAt < rangeStart || endsAt > rangeEnd) continue;
-      evaluated += 1;
-      if (evaluated > 180) break;
-      const conflicts = await detectCalendarConflicts({ context, participantIds, startDateTime: startsAt, endDateTime: endsAt });
-      if (conflicts.some((conflict) => conflict.severity === "Bloquant" || conflict.conflictType === "Chevauchement événement")) continue;
-      suggestions.push({
-        startsAt: startsAt.toISOString(),
-        endsAt: endsAt.toISOString(),
-        warnings: conflicts.filter((conflict) => conflict.severity !== "Bloquant").map((conflict) => ({ message: conflict.message, severity: conflict.severity })),
-      });
-    }
+  let partial = false;
+  for (const { startsAt, endsAt } of calendarSlotCandidates({
+    from: rangeStart, to: rangeEnd, timezone,
+    startHour: parsed.data.workingDayStartHour, endHour: parsed.data.workingDayEndHour,
+    durationMinutes: parsed.data.durationMinutes, stepMinutes: parsed.data.stepMinutes,
+  })) {
+    if (evaluated >= 180 || suggestions.length >= 12) { partial = true; break; }
+    evaluated += 1;
+    const conflicts = await detectCalendarConflicts({ context, participantIds, startDateTime: startsAt, endDateTime: endsAt });
+    if (conflicts.some(conflict => conflict.severity === "Bloquant" || conflict.conflictType === "Chevauchement événement")) continue;
+    // Never expose private event titles, absence reasons, or collaborator-specific
+    // availability information in a slot suggestion or its persisted snapshot.
+    const warnings = [...new Set(conflicts.map(conflict => conflict.severity === "Info" ? "Info" : "Avertissement"))]
+      .map(severity => ({ severity, message: "Disponibilité à confirmer auprès des participants." }));
+    suggestions.push({ startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), warnings });
   }
 
   const record = await prisma.calendarSlotSuggestion.create({
@@ -82,17 +83,5 @@ export async function POST(req: Request) {
   });
   await writeAuditLog({ userId: session.userId, action: "CALENDAR_SLOT_SUGGESTIONS_GENERATED", entity: "CalendarSlotSuggestion", entityId: record.id, request: req, metadata: { participantCount: participantIds.length, evaluated, suggestionCount: suggestions.length } });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { evaluated, suggestionCount: suggestions.length } });
-  return NextResponse.json({ suggestions, evaluated, status: record.status });
-}
-
-function startOfDay(value: Date) {
-  const date = new Date(value);
-  date.setHours(0, 0, 0, 0);
-  return date;
-}
-
-function addDays(value: Date, days: number) {
-  const date = new Date(value);
-  date.setDate(date.getDate() + days);
-  return date;
+  return NextResponse.json({ suggestions, evaluated, partial, timezone, status: record.status }, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -5,9 +5,9 @@ import {
   canAccessInternalCalendar,
   canUseInternalCalendarFeature,
   getCalendarContext,
-  internalCalendarAccessWhere,
 } from "@/lib/internal-calendar";
 import { prisma } from "@/lib/prisma";
+import { calendarEventAccessWhere, calendarOwnedOrAcceptedWhere, calendarSharedWhere } from "@/lib/calendar-participation";
 import { loadUnifiedWorkCalendar } from "@/lib/standard-work-coordination/calendar";
 
 const DEFAULT_PAST_DAYS = 14;
@@ -38,21 +38,30 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
+  const erpOnly = url.searchParams.get("projection") === "erp";
+  const shared = url.searchParams.get("scope") === "shared";
+  const team = context.canViewGlobal && url.searchParams.get("scope") !== "mine" && !shared;
   const now = new Date();
   const from = parseDate(url.searchParams.get("from"), new Date(now.getTime() - DEFAULT_PAST_DAYS * 86_400_000));
   const to = parseDate(url.searchParams.get("to"), new Date(now.getTime() + DEFAULT_FUTURE_DAYS * 86_400_000));
+  if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime())) {
+    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
+    return NextResponse.json({ error: "INVALID_CALENDAR_RANGE" }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+  }
   const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { timezone: true } });
 
   try {
     const events = await loadUnifiedWorkCalendar({
       organizationId: context.activeOrganizationId,
       userId: session.userId,
-      canSeeAll: context.canViewGlobal,
+      session,
+      canSeeAll: team,
+      ...(shared ? {sources: erpOnly ? [] : ["calendar"]} : erpOnly ? { sources: ["tasks", "requests", "approvals", "meetings", "workflows", "documents", "projects"] } : {}),
       dtscInternal: context.dtscInternal,
       timezone: user?.timezone || "Africa/Kinshasa",
       from,
       to,
-      internalCalendarWhere: internalCalendarAccessWhere(context),
+      internalCalendarWhere: shared ? calendarSharedWhere(context) : team ? calendarEventAccessWhere(context) : calendarOwnedOrAcceptedWhere(context),
     });
     await writeApiLog({
       request: req,
@@ -65,7 +74,7 @@ export async function GET(req: Request) {
       events: events.map((event) => ({ ...event, startsAt: event.startsAt.toISOString(), endsAt: event.endsAt.toISOString() })),
       range: { from: from.toISOString(), to: to.toISOString() },
       capabilities: { canCreate: true, canOverrideConflicts: context.canOverrideConflicts, canViewOrganization: context.canViewGlobal },
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const code = error instanceof Error ? error.message : "INTERNAL_ERROR";
     const status = code === "INVALID_CALENDAR_RANGE" || code === "CALENDAR_RANGE_TOO_LARGE" ? 400 : 500;
@@ -77,5 +86,5 @@ export async function GET(req: Request) {
 function parseDate(value: string | null, fallback: Date) {
   if (!value) return fallback;
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? fallback : parsed;
+  return parsed;
 }

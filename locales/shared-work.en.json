@@ -123,5 +123,6 @@
   "calendar.sourceFilters": "Source filters",
   "calendar.all": "All",
   "calendar.openSource": "Open source",
-  "calendar.empty": "No authorized work item matches these filters."
+  "calendar.empty": "No authorized work item matches these filters.",
+  "calendar.source.EnterpriseProject": "Projects"
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createCalendarSeries } from "@/lib/calendar-http/series";
 import type { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
@@ -6,6 +7,7 @@ import {
   canAccessInternalCalendar,
   canUseInternalCalendarFeature,
   calendarEventInclude,
+  publicCalendarEvent,
   collaboratorAvailabilityWhere,
   detectCalendarConflicts,
   getCalendarCollaborators,
@@ -16,6 +18,7 @@ import {
 import {
   calendarEventAccessWhere,
   calendarOwnedOrAcceptedWhere,
+  calendarSharedWhere,
   creatorParticipantCreate,
   invitedParticipantCreate,
 } from "@/lib/calendar-participation";
@@ -23,6 +26,8 @@ import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { internalCalendarEventSchema } from "@/lib/validators";
+import { isCalendarCivilDate, parseCalendarPeriodEnvelope } from "@/lib/calendar-period";
+import { loadOwnDtscScheduleDays, loadTeamDtscScheduleDays } from "@/lib/work-schedule";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
@@ -49,12 +54,41 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
+  if(url.searchParams.get("projection")==="team-schedule"){
+    const headers={"Cache-Control":"private, no-store"};
+    if(!context.dtscInternal||!context.canViewOrganizationAvailability)return NextResponse.json({error:"FORBIDDEN_SCHEDULE_SCOPE"},{status:403,headers});
+    const start=url.searchParams.get("start")||"",end=url.searchParams.get("end")||"";
+    const ids=url.searchParams.getAll("collaboratorId");
+    if(!ids.length||ids.length>3||new Set(ids).size!==ids.length||ids.some(id=>!id||id.length>160)||!isCalendarCivilDate(start)||!isCalendarCivilDate(end)||end<start||Date.parse(end)-Date.parse(start)>6*86400000)return NextResponse.json({error:"INVALID_SCHEDULE_RANGE"},{status:400,headers});
+    const limited=await rateLimit(getRateLimitKey(req,"calendar-team-schedule:"+session.userId),60,60*60*1000);
+    if(!limited.ok)return NextResponse.json({error:"RATE_LIMITED"},{status:429,headers});
+    try{
+      const result=await loadTeamDtscScheduleDays(context,ids,start,end);
+      await writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{projection:"team-schedule",count:ids.length}});
+      return NextResponse.json(result,{headers});
+    }catch(error){
+      if(error instanceof Error&&error.message==="SCHEDULE_TARGET_NOT_FOUND")return NextResponse.json({error:"NOT_FOUND"},{status:404,headers});
+      if(error instanceof Error&&error.message==="FORBIDDEN_SCHEDULE_SCOPE")return NextResponse.json({error:"FORBIDDEN_SCHEDULE_SCOPE"},{status:403,headers});
+      throw error;
+    }
+  }
+  // Own DTSC schedule only. This is not a free/busy or payroll projection.
+  if (url.searchParams.get("projection") === "own-schedule") {
+    const headers = { "Cache-Control": "private, no-store" };
+    if (!context.dtscInternal || url.searchParams.has("collaboratorId") || url.searchParams.get("scope") === "team") return NextResponse.json({error:"FORBIDDEN_SCHEDULE_SCOPE"},{status:403,headers});
+    const start=url.searchParams.get("start")||"",end=url.searchParams.get("end")||"";
+    if(!isCalendarCivilDate(start)||!isCalendarCivilDate(end)||end<start||Date.parse(end)-Date.parse(start)>6*86400000) return NextResponse.json({error:"INVALID_SCHEDULE_RANGE"},{status:400,headers});
+    const schedule=await loadOwnDtscScheduleDays(context,start,end);
+    await writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt});
+    return NextResponse.json(schedule,{headers});
+  }
   const startParam = url.searchParams.get("start");
   const endParam = url.searchParams.get("end");
   const collaboratorId = url.searchParams.get("collaboratorId") || "";
   const query = (url.searchParams.get("q") || "").trim();
-  const scope = url.searchParams.get("scope") === "team" && context.canViewGlobal ? "team" : "mine";
-  const accessWhere = scope === "team" ? calendarEventAccessWhere(context) : calendarOwnedOrAcceptedWhere(context);
+  if (query.length>120 || (startParam && !Number.isFinite(Date.parse(startParam))) || (endParam && !Number.isFinite(Date.parse(endParam))) || (startParam && endParam && Date.parse(startParam)>=Date.parse(endParam))) return NextResponse.json({error:"CALENDAR_INVALID_PERIOD"},{status:400,headers:{"Cache-Control":"private, no-store"}});
+  const scope = url.searchParams.get("scope") === "shared" ? "shared" : url.searchParams.get("scope") === "team" && context.canViewGlobal ? "team" : "mine";
+  const accessWhere = scope === "shared" ? calendarSharedWhere(context) : scope === "team" ? calendarEventAccessWhere(context) : calendarOwnedOrAcceptedWhere(context);
 
   const where: Prisma.InternalCalendarEventWhereInput = {
     AND: [
@@ -83,6 +117,25 @@ export async function GET(req: Request) {
     ],
   };
 
+  // Lightweight period projection; preserve the same tenant and event ACL.
+  // Legacy callers still receive availability and collaborator data below.
+  if (url.searchParams.get("projection") === "events") {
+    const range = parseCalendarPeriodEnvelope(startParam, endParam);
+    const headers = { "Cache-Control": "private, no-store" };
+    if (!range || query.length > 120) {
+      await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
+      return NextResponse.json({ error: "CALENDAR_INVALID_PERIOD" }, { status: 400, headers });
+    }
+    const items = await prisma.internalCalendarEvent.findMany({
+      where: { AND: [where, { startDateTime: { lt: range.to }, endDateTime: { gte: range.from } }] },
+      include: calendarEventInclude(),
+      orderBy: [{ startDateTime: "asc" }, { id: "asc" }],
+      take: 301,
+    });
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
+    return NextResponse.json({ events: items.slice(0, 300).map(publicCalendarEvent), hasMore: items.length > 300, scope }, { headers });
+  }
+
   const [events, availabilities, collaborators] = await Promise.all([
     prisma.internalCalendarEvent.findMany({
       where,
@@ -100,7 +153,7 @@ export async function GET(req: Request) {
 
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({
-    events,
+    events:events.map(publicCalendarEvent),
     availabilities,
     collaborators,
     scope,
@@ -110,10 +163,11 @@ export async function GET(req: Request) {
       canViewPeopleAvailability: context.canViewPeopleAvailability,
       canManagePeople: context.canManagePeople,
     },
-  });
+  }, {headers:{"Cache-Control":"private, no-store"}});
 }
 
 export async function POST(req: Request) {
+  if (new URL(req.url).searchParams.get("calendarOperation") === "series") return createCalendarSeries(req);
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) {
     await writeApiLog({ request: req, statusCode: 403, startedAt, metadata: { action: "calendar_event_origin_denied" } });
@@ -218,7 +272,7 @@ export async function POST(req: Request) {
     metadata: { conflictCount: conflicts.length, invitedParticipantCount: invitedParticipantIds.length, ownerCollaboratorId },
   });
   await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { conflictCount: conflicts.length } });
-  return NextResponse.json({ ok: true, event }, { status: 201 });
+  return NextResponse.json({ ok: true, event:publicCalendarEvent(event) }, { status: 201 });
 }
 
 async function createCalendarLinkedSource({
