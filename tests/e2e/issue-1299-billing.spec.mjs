@@ -110,8 +110,16 @@ test("Abonnement 2.0: financial scopes, filters, comparison and responsive accep
       await page.goto(base+"/billing?"+query);
       await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+theme+"\\b"));
       await expect(comparison.getByRole("button",{name:locale==="fr"?"Compte personnel":"Personal account",exact:true})).toBeVisible();
-      const result = await new AxeBuilder({page}).include("#billing-comparison").include("#billing-history").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
-      expect(result.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))).toEqual([]);
+      const tabs = comparison.getByRole("group").getByRole("button");
+      await expect(tabs).toHaveCount(2);
+      for (let index = 0; index < 2; index++) {
+        await tabs.nth(index).focus();
+        await tabs.nth(index).press("Enter");
+        await expect(tabs.nth(index)).toHaveAttribute("aria-pressed","true");
+        await expect(tabs.nth(1-index)).toHaveAttribute("aria-pressed","false");
+        const result = await new AxeBuilder({page}).include("#billing-comparison").include("#billing-history").withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+        expect(result.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})), theme + "/" + locale + "/audience " + index).toEqual([]);
+      }
       await testInfo.attach("billing-"+theme+"-"+locale,{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
     }
     await verifyNativeZoom(owner,base,query,testInfo);

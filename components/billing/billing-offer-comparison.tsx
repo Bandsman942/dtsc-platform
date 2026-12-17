@@ -34,10 +34,10 @@ export function BillingOfferComparison({ offers, initialAudience, personalPlanId
   };
   return (
     <div className="min-w-0 max-w-full space-y-3">
-      <div role="group" aria-label={t("compare")} className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-dtsc-soft p-1">
+      <div role="group" aria-label={t("compare")} className="grid min-w-0 grid-cols-2 gap-1 rounded-xl border border-dtsc-border bg-dtsc-surface p-1">
         {(["PERSONAL", "ORGANIZATION"] as const).map(item => (
           <button key={item} type="button" aria-pressed={audience === item} onClick={() => { setAudience(item); setLeftId(""); setRightId(""); }}
-            className={`min-h-11 min-w-0 break-words rounded-lg px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${audience === item ? "bg-dtsc-surface text-dtsc-ink shadow-sm" : "text-dtsc-muted"}`}>{item === "PERSONAL" ? t("personal") : t("organizationPlans")}</button>
+            className={`min-h-11 min-w-0 break-words rounded-lg border px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 focus-visible:ring-offset-dtsc-surface ${audience === item ? "border-blue-800 bg-blue-800 text-white dark:border-sky-300 dark:bg-sky-300 dark:text-slate-950" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:underline underline-offset-4"}`}>{item === "PERSONAL" ? t("personal") : t("organizationPlans")}</button>
         ))}
       </div>
       {!left ? <p role="status" className="text-sm text-dtsc-muted">{t("noOffers")}</p> : <>
