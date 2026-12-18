@@ -10,8 +10,8 @@ function assertIsolated() {
   if (process.env.CI !== "true" || base !== "http://127.0.0.1:3000" || !["localhost", "127.0.0.1"].includes(db.hostname) || db.pathname !== "/dtsc_browser_acceptance" || org !== "e2e-erp-professional-org" || !process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test") || !process.env.E2E_USER_EMAIL?.endsWith("@example.test")) throw Error("QA1306 requires isolated synthetic CI acceptance");
 }
 
-async function login(context, email, password) {
-  const response = await context.request.post(base + "/api/auth/sign-in", { headers, data: { email, password, organizationId: org, next: "/chat" } });
+async function login(context, email, password, organizationId) {
+  const response = await context.request.post(base + "/api/auth/sign-in", { headers, data: { email, password, organizationId: organizationId || "", next: "/chat" } });
   expect(response.ok()).toBeTruthy();
   const auth = await response.json();
   expect(auth.ok).toBe(true);
@@ -27,8 +27,8 @@ test("QA1306 unified chat and Agent, history filters, isolation, persisted conte
   const ids = [];
   const unique = "QA1306-" + crypto.randomUUID();
   try {
-    await login(owner, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD);
-    await login(outsider, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD);
+    await login(owner, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, org);
+    await login(outsider, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD, "");
     const create = async title => {
       const response = await owner.request.post(base + "/api/conversations", { headers });
       expect(response.ok()).toBeTruthy();
