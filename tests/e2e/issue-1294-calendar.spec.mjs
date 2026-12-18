@@ -359,7 +359,12 @@ test("Calendar 2.0: authorized internal availability comparison, effective inter
     await contextMenu.click();
     const popup=page.getByRole("menu").filter({has:page.getByRole("menuitem",{name:"Modifier",exact:true})});
     await expect(popup).toBeVisible();
-    await expect(popup.getByRole("menuitem",{name:"Modifier",exact:true})).toBeFocused();
+    const editSlot=popup.getByRole("menuitem",{name:"Modifier",exact:true});
+    await expect(editSlot).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(popup.getByRole("menuitem").nth(1)).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(editSlot).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(popup).toBeHidden();
     await expect(contextMenu).toBeFocused();

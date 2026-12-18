@@ -273,8 +273,11 @@ export function ModuleSection({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const frame = window.requestAnimationFrame(() => {
-      if (isTopmostModal(sectionRef.current)) {
-        sectionRef.current?.querySelector<HTMLButtonElement>("[data-workspace-section-back]")?.focus({ preventScroll: true });
+      const section = sectionRef.current;
+      const active = document.activeElement;
+      // Do not steal focus from an already engaged control or its portalled menu.
+      if (section && isTopmostModal(section) && !section.contains(active) && !active?.closest('[role="menu"]')) {
+        section.querySelector<HTMLButtonElement>("[data-workspace-section-back]")?.focus({ preventScroll: true });
       }
     });
     const handleKeyDown = (event: KeyboardEvent) => {

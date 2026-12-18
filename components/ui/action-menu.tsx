@@ -69,13 +69,13 @@ export function ActionMenu({
     if (open) positionMenu();
   }, [open, positionMenu, visibleItems.length]);
 
-  useEffect(() => {
-    if (!open) return;
-    const frame = window.requestAnimationFrame(() => {
-      menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [open]);
+  const menuIsPositioned = menuPosition !== null;
+  useLayoutEffect(() => {
+    if (!open || !menuIsPositioned) return;
+    // Focus only after the visible position is committed, once per opening;
+    // viewport repositioning must not reset keyboard selection.
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+  }, [open, menuIsPositioned]);
 
   useEffect(() => {
     if (!open) return;

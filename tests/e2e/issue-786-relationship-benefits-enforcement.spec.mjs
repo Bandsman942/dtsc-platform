@@ -659,7 +659,12 @@ test.describe.serial("Hotfix #786 relationship benefit enforcement", () => {
     const userContext = await browser.newContext({ baseURL: baseUrl, viewport: { width: 390, height: 844 } });
     const user = await userContext.newPage();
     await signIn(user, userEmail, userPassword, `/enterprise-links?link=${ids.identityLink}&view=ACTIVE`);
-    await expect(user.getByText(/Vos services et avantages disponibles|Your available services and benefits/i)).toBeVisible();
+    const detail = user.locator("[data-relationship-detail]");
+    await expect(detail.locator("[data-relationship-summary]")).toBeVisible();
+    const benefitsTab = detail.getByRole("button", { name: /^(Avantages|Benefits)$/i });
+    await benefitsTab.click();
+    await expect(benefitsTab).toHaveAttribute("aria-pressed", "true");
+    await expect(detail.getByText(/Vos services et avantages disponibles|Your available services and benefits/i)).toBeVisible();
     // The same benefit name can legitimately appear in both the available
     // benefits catalogue and the consumption history. Assert the catalogue
     // card through its description instead of matching both headings.
