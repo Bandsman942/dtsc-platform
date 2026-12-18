@@ -76,10 +76,14 @@ export function useImmersiveConversationViewport(reserveMobileChrome = false) {
         const viewportLeft = Math.round((keyboardOpen ? viewport?.offsetLeft || 0 : 0) * 100) / 100;
         const viewportWidth = Math.round((keyboardOpen ? visualWidth : layoutWidth) * 100) / 100;
         const viewportHeight = Math.round((keyboardOpen ? visualHeight : layoutHeight) * 100) / 100;
-        // Enterprise keeps the ERP navigation available. Reserve its measured
-        // space instead of covering it or letting it intercept chat controls.
-        const mainTop = topNav ? Math.max(viewportTop, topNavHeight) : viewportTop;
-        const mainBottom = bottomNav ? Math.min(viewportTop + viewportHeight, layoutHeight - bottomNavInset) : viewportTop + viewportHeight;
+        // The chrome controller hides both navigation bars on immersive gestures
+        // and focus. Their DOM boxes still have a height while hidden; reserving
+        // those boxes leaves large empty bands instead of more reading space.
+        const chromeVisible = reserveMobileChrome && !keyboardOpen
+          && root.dataset.privateMobileNav !== "hidden"
+          && root.dataset.dtscMobileInput !== "active";
+        const mainTop = chromeVisible && topNav ? Math.max(viewportTop, topNavHeight) : viewportTop;
+        const mainBottom = chromeVisible && bottomNav ? Math.min(viewportTop + viewportHeight, layoutHeight - bottomNavInset) : viewportTop + viewportHeight;
         const mainHeight = Math.max(0, mainBottom - mainTop);
         const signature = `${mainTop}:${viewportLeft}:${viewportWidth}:${mainHeight}:${keyboardOpen ? "keyboard" : "layout"}`;
         if (signature === lastViewportSignature) return;
@@ -90,13 +94,8 @@ export function useImmersiveConversationViewport(reserveMobileChrome = false) {
         privateMainElement.style.right = "auto";
         privateMainElement.style.bottom = "auto";
         privateMainElement.style.width = `${viewportWidth}px`;
-        if (reserveMobileChrome) {
-          privateMainElement.style.top = `${mainTop}px`;
-          privateMainElement.style.height = `${mainHeight}px`;
-        } else {
-          privateMainElement.style.top = `${viewportTop}px`;
-          privateMainElement.style.height = `${viewportHeight}px`;
-        }
+        privateMainElement.style.top = `${mainTop}px`;
+        privateMainElement.style.height = `${mainHeight}px`;
         privateMainElement.style.minHeight = "0";
         privateMainElement.style.overflow = "hidden";
         privateMainElement.style.padding = "0";
@@ -143,11 +142,22 @@ export function useImmersiveConversationViewport(reserveMobileChrome = false) {
     const chromeObserver = reserveMobileChrome && typeof ResizeObserver !== "undefined" ? new ResizeObserver(refreshMobileChrome) : null;
     if (topNav) chromeObserver?.observe(topNav);
     if (bottomNav) chromeObserver?.observe(bottomNav);
+    // A visibility transition changes no measured size, so ResizeObserver alone
+    // cannot reclaim the hidden bars. Follow the controller's authoritative state
+    // without polling or watching the style attributes written by this hook.
+    const chromeStateObserver = reserveMobileChrome && typeof MutationObserver !== "undefined"
+      ? new MutationObserver(syncViewport)
+      : null;
+    chromeStateObserver?.observe(root, {
+      attributes: true,
+      attributeFilter: ["data-private-mobile-nav", "data-dtsc-mobile-input"],
+    });
     refreshMobileChrome();
     scheduleSettledSync();
 
     return () => {
       chromeObserver?.disconnect();
+      chromeStateObserver?.disconnect();
       window.cancelAnimationFrame(viewportFrameId);
       settleTimeoutIds.forEach((timeoutId) => window.clearTimeout(timeoutId));
       settleTimeoutIds.clear();

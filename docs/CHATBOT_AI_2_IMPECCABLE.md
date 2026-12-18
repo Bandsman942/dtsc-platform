@@ -46,3 +46,10 @@ Suite au run 50371642854, la QA historique #1244 attendait exactement 19 clés a
 
 ## Tranche 10 — motion design, attente de réponse
 Feedback indéterminé et local au fil : trois points cyan en pulsation décalée et libellé FR/EN « L’IA prépare sa réponse… », dès l’envoi Discussion ou le lancement/la reprise Agent général et jusqu’au premier fragment non blanc. Aucun faux pourcentage, aucune exposition du raisonnement privé, aucune temporisation artificielle ; disparition au premier texte ou à la fin/erreur/arrêt. Une confirmation humaine n’est pas une réflexion. Le statut de réception existant du compositeur ne double pas le nouveau statut pendant l’attente initiale. `prefers-reduced-motion` garde les points statiques et le texte accessible (`role=status`, annonce polie). CSS/Tailwind uniquement, sans dépendance ni requête, aucun changement au dock IA Entreprise ou au serveur. Recette navigateur avec requêtes synthétiques volontairement retenues, succès, erreur et arrêt, préférence de mouvement modifiée à chaud, huit largeurs et Axe ; aucun fournisseur hébergé. CI et OWNER_E2E restent à qualifier sur le dernier SHA.
+
+
+## Hotfix #1308 — espace utile mobile (candidat v1.39.1)
+
+- Cause : #1307 a réservé la hauteur du chrome dans les deux variantes du shell, mais les barres masquées gardent leurs dimensions DOM. Le fil subissait donc une réduction même en mode immersif.
+- Contrat : la réservation ne s'applique qu'au chrome visible ; observation des attributs de visibilité/focus du contrôleur, mesures existantes via ResizeObserver, synchronisation VisualViewport et restauration lors de la sortie. Le chatbot hérite d'une seule hauteur et le composer réutilise la densité compacte (menu d'outils accessible, réglages et arrêt conservés).
+- Aucune nouvelle dépendance, route, migration ou permission. Rollback : revert du correctif, sans migration. CI complète puis OWNER_E2E sur appareil Android/iOS exigés avant fusion.

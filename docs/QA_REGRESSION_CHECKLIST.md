@@ -767,3 +767,10 @@ Documenter dans le ticket ou la PR:
 - [ ] Seuil de proximité à 80 % de la fenêtre connue (réserve incluse), rien si fenêtre inconnue ou seuil franchi ; métadonnée de la réponse normale conservée après rechargement, conseil de continuation visible dans les deux modes, composer non bloqué ; saturation et quota restent distincts. Vérifier le choix Auto plus large et la restitution après reprise Agent.
 
 - [ ] Attente initiale Discussion/Agent : délai synthétique contrôlé, statut FR/EN visible et points animés uniquement si mouvement autorisé ; premier texte, erreur, arrêt, confirmation et fin suppriment l’état d’attente, sans annonce de progression fictive ; huit largeurs, deux thèmes, Axe, aucune requête supplémentaire. Vérifier le rendu réel et l’OWNER_E2E.
+
+
+## #1308 — Chatbot mobile : hauteur utile
+
+- [ ] En Discussion, vérifier que les barres visibles ne couvrent ni le header ni le composer, puis masquer/réafficher par geste et mesurer que les bandes vides disparaissent sans rechargement.
+- [ ] Focus composer, clavier réel Android/iOS, fermeture, rotation, PWA et navigateur : fil scrollable, envoi/arrêt accessibles et safe areas respectées ; conserver le brouillon. Vérifier Discussion/Agent, FR/EN et clair/sombre.
+- [ ] QA1306 géométrie et animation, QA1258 Agent et suite navigateur complète sur SHA final ; OWNER_E2E mobile explicite avant fusion. Les dimensions réduites simulées ne constituent pas une preuve de clavier natif.

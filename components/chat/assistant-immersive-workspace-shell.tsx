@@ -66,6 +66,13 @@ export function AssistantImmersiveWorkspaceShell({
         }
 
         @media (max-width: 1023px) {
+          /* The full-height workspace owns the system safe area when the global
+             top bar is hidden. The composer already owns the bottom safe area. */
+          html[data-private-mobile-nav="hidden"] [data-assistant-immersive-root][data-assistant-immersive-variant="chatbot"],
+          html[data-dtsc-mobile-input="active"] [data-assistant-immersive-root][data-assistant-immersive-variant="chatbot"] {
+            padding-top: env(safe-area-inset-top, 0px);
+          }
+
           [data-assistant-immersive-root]:not([data-assistant-immersive-variant="enterprise"]) > :last-child,
         [data-assistant-immersive-root] > [data-enterprise-ai-shell] {
             width: 100% !important;
