@@ -1,5 +1,7 @@
 ## 2026-12-18 — v1.38.3 candidat — Hotfix #1304
 
+- Annonces : zoom de l’image à 200 % en touchant le pourcentage, pincement sur mobile et déplacement dans l’image agrandie. La visionneuse réutilise la source existante ; les vidéos conservent leur lecteur natif.
+
 - Les actions secondaires d’un en-tête s’ouvrent sous celui-ci sans comprimer le titre sur mobile. Le déclencheur « … » est sans contour sur les menus partagés et hérités, avec cible tactile et focus visibles.
 - « Actualiser » redemande la route sans quitter le module. Notifications relit liste et compteurs ; les disponibilités internes suivent les nouvelles données serveur après actualisation ou mutation, sans réinitialiser les brouillons et filtres. Les caches serveur et les modules à chargement propre ne sont pas invalidés globalement.
 

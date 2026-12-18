@@ -223,6 +223,7 @@
     "unsave": "Remove from saved",
     "readPost": "Read",
     "uniqueReaders": "Unique readers since redesign",
+    "imageViewer": {"preview": "Image preview", "fallback": "Announcement image", "out": "Zoom out", "in": "Zoom in", "detail": "Zoom to 200%", "fit": "Return to 100%", "reset": "Reset zoom", "close": "Close"},
     "interactionFailed": "Action not confirmed. Try again.",
     "editor": {"profile":"Writing mode","multimedia":"Media and tables","article":"Structured article","body":"Article body","loading":"Loading editor…","toolbar":"Formatting","bold":"Bold","italic":"Italic","underline":"Underline","strike":"Strikethrough","h2":"Heading","h3":"Subheading","bullet":"Bulleted list","ordered":"Numbered list","quote":"Quote","undo":"Undo","redo":"Redo","uploading":"Uploading image…","table":"Insert table","link":"Link","video":"MP4/WebM/OGG video (HTTPS)","image":"Add image","insert":"Insert","cancel":"Cancel","mediaError":"Media not added. Check format, address or connection.","addRowAfter":"Add row","addColumnAfter":"Add column","deleteRow":"Delete row","deleteColumn":"Delete column","deleteTable":"Delete table"},
     "feedNavigation": "Announcements navigation",
