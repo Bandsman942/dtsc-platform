@@ -94,8 +94,14 @@ export function useImmersiveConversationViewport(reserveMobileChrome = false) {
         privateMainElement.style.right = "auto";
         privateMainElement.style.bottom = "auto";
         privateMainElement.style.width = `${viewportWidth}px`;
-        privateMainElement.style.top = `${mainTop}px`;
-        privateMainElement.style.height = `${mainHeight}px`;
+        if (chromeVisible) {
+          privateMainElement.style.top = `${mainTop}px`;
+          privateMainElement.style.height = `${mainHeight}px`;
+        } else {
+          // Collaborators and hidden chrome use the full visual viewport directly.
+          privateMainElement.style.top = `${viewportTop}px`;
+          privateMainElement.style.height = `${viewportHeight}px`;
+        }
         privateMainElement.style.minHeight = "0";
         privateMainElement.style.overflow = "hidden";
         privateMainElement.style.padding = "0";
