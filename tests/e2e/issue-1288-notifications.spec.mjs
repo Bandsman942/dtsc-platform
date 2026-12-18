@@ -39,6 +39,18 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await expect(page.locator("[data-notification-result-count]")).toHaveText("Résultats : 32");
     await expect(page.getByText(hidden.title,{exact:true})).toHaveCount(0);
     await expect(page.getByText(otherUser.title,{exact:true})).toHaveCount(0);
+    const newOnServer=await add({title:token+" refreshed from server",organizationId:org});
+    const newRow=page.locator(`[data-notification-id="${newOnServer.id}"]`);
+    await expect(newRow).toHaveCount(0);
+    const moduleRefresh=page.locator("[data-workspace-refresh-action] button");
+    await moduleRefresh.click();
+    await expect(newRow).toBeVisible();
+    await expect(page).toHaveURL(location);
+    await expect(page.locator("[data-notification-result-count]")).toHaveText("Résultats : 33");
+    await db.notification.delete({where:{id:newOnServer.id}});
+    await moduleRefresh.click();
+    await expect(newRow).toHaveCount(0);
+    await expect(page.locator("[data-notification-result-count]")).toHaveText("Résultats : 32");
     const oldDay=new Intl.DateTimeFormat("en-CA",{timeZone:owner.timezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(old);
     const field=type=>oldDay.find(p=>p.type===type).value;
     const exactDay=field("year")+"-"+field("month")+"-"+field("day");
