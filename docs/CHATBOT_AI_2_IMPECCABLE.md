@@ -35,3 +35,6 @@ Une exécution synthétique en attente, liée à son fil source et à son messag
 - La recette mobile retient la vraie requête de recherche serveur jusqu’à l’affichage de l’état d’attente, puis la libère et vérifie le résultat, l’absence de faux état vide, le clavier et l’analyse Axe WCAG A/AA du tiroir et du sélecteur de mode. Verdict à lire sur le commit candidat.
 
 La CI sur `43cbc8e` a exécuté et réussi le cas PostgreSQL de reprise concurrente sans rejeu. Un lien direct ouvre le fil sans recouvrir l’écran avec l’historique ; la recette mobile emprunte donc le bouton Retour aux conversations au clavier et contrôle le retour du focus après Échap.
+
+## Tranche 8 — sélection Auto et vraie route de saturation
+Auto peut choisir une fenêtre autorisée plus large ; un modèle explicitement choisi et trop étroit déclenche une notice. Une seconde instance CI dotée d’un catalogue synthétique de 32 jetons teste l’API, la persistence PostgreSQL, l’absence de facturation et le brouillon non envoyé. Le fournisseur fictif ne peut joindre que la boucle locale ; le test ne certifie aucun fournisseur hébergé.

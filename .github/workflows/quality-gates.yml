@@ -721,6 +721,32 @@ jobs:
             http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Chatbot IA 2.0 authenticated history and context acceptance
         run: pnpm exec playwright test tests/e2e/issue-1306-chatbot-ai.spec.mjs --browser=chromium --workers=1
+      - name: Verify Chatbot context warning with an isolated model catalog
+        env:
+          QA1306_CONTEXT_FIXTURE_KEY: synthetic-local-context-test-only
+          AI_PROVIDER_CATALOG_JSON: '[{"code":"QA1306_LOCAL","labelKey":"QA1306","descriptionKey":"QA1306","protocol":"OPENAI_RESPONSES","baseUrl":"http://127.0.0.1:1/v1","apiKeyEnv":"QA1306_CONTEXT_FIXTURE_KEY","status":"ACTIVE","regions":[],"dataPolicyCode":"INHERIT_PROVIDER","supportsStreaming":true}]'
+          AI_MODEL_CATALOG_JSON: '[{"code":"qa1306-small-window","providerCode":"QA1306_LOCAL","providerModelId":"qa1306-small-window","labelKey":"QA1306 small window","descriptionKey":"QA1306","status":"ACTIVE","profileCodes":["BALANCED"],"capabilities":{"text":true},"supportsStreaming":true,"allowedContexts":["PERSONAL"],"allowedLocales":["fr","en"],"minimumPlan":null,"dataPolicyCode":"INHERIT_PROVIDER","fallbackModelCodes":[],"contextWindow":32,"maximumOutputTokens":4}]'
+          APP_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_PUBLIC_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_APP_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_ACCOUNT_URL: http://127.0.0.1:3001
+          E2E_BASE_URL: http://127.0.0.1:3001
+        run: |
+          test "$CI" = "true"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          pnpm exec next start -H 127.0.0.1 -p 3001 >/tmp/dtsc-qa1306-context.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:3001/auth/sign-in >/dev/null; then
+              if pnpm exec playwright test tests/e2e/issue-1306-context-routing.spec.mjs --browser=chromium --workers=1; then exit 0; fi
+              cat /tmp/dtsc-qa1306-context.log
+              exit 1
+            fi
+            sleep 2
+          done
+          cat /tmp/dtsc-qa1306-context.log
+          exit 1
       - name: Reset disposable Redis after Chatbot IA 2.0 acceptance
         run: |
           test "$CI" = "true"
