@@ -163,3 +163,77 @@ test("QA1306 history pagination is stable across equal dates and scoped to the a
     }
   }
 });
+
+test("QA1306 reopens the exact Agent conversation and rejects the recovered confirmation without execution", async ({ browser }) => {
+  assertIsolated();
+  const db = new PrismaClient();
+  const owner = await browser.newContext({ viewport: { width: 1260, height: 860 } });
+  const outsider = await browser.newContext();
+  const runId = crypto.randomUUID();
+  const confirmationId = crypto.randomUUID();
+  const marker = "QA1306 recovery " + crypto.randomUUID();
+  const conversations = [];
+  try {
+    await login(owner, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, org);
+    await login(outsider, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD, "");
+    for (const suffix of [" source", " other"]) {
+      const response = await owner.request.post(base + "/api/conversations", { headers });
+      expect(response.ok()).toBeTruthy();
+      const id = (await response.json()).conversation.id;
+      conversations.push(id);
+      expect((await owner.request.patch(base + "/api/conversations/" + id, { headers, data: { action: "update", title: marker + suffix } })).ok()).toBeTruthy();
+    }
+    const [source, other] = conversations;
+    const {userId, organizationId} = await db.conversation.findUniqueOrThrow({where:{id:source},select:{userId:true,organizationId:true}});
+    const prompt = await db.message.create({data:{conversationId:source,organizationId,role:"user",content:marker+" prompt"}});
+    const args = {subject: marker, message: "Synthetic preview only. This test never approves or executes the action.", priority: "LOW"};
+    // Synthetic persisted predecessor. Confirmation and run are recovered through their real server routes.
+    await db.aiToolConfirmation.create({data:{id:confirmationId,userId,organizationId,conversationId:source,toolCode:"SUPPORT_TICKET_CREATE",
+      argumentsHash:"a".repeat(64),argumentsJson:args,status:"PENDING",expiresAt:new Date(Date.now()+600_000)}});
+    await db.aiAgentRun.create({data:{id:runId,userId,organizationId,scope:"GLOBAL_CHAT",executionClass:"INTERACTIVE",contextCode:"PERSONAL",
+      conversationId:source,status:"WAITING_CONFIRMATION",pendingConfirmationId:confirmationId,maxSteps:3,maxToolCalls:1,maxTokens:512,maxEstimatedCost:0.01,
+      maxDurationMs:30000,allowedToolModesJson:["READ","MUTATE"],metadataJson:{sourceMessageId:prompt.id}}});
+    const active = base + "/api/ai/agent/runs/active?variant=chatbot";
+    const detail = base + "/api/ai/agent/runs/" + runId;
+    const pending = base + "/api/ai/tools/pending?confirmationId=" + confirmationId;
+    expect(await (await owner.request.get(active)).json()).toEqual({runId,status:"WAITING_CONFIRMATION",conversationId:source});
+    expect((await outsider.request.get(detail)).status()).toBe(404);
+    expect((await outsider.request.get(pending,{headers})).status()).toBe(200);
+    expect((await (await outsider.request.get(pending,{headers})).json()).confirmations).toEqual([]);
+    expect((await outsider.request.post(detail+"/resume",{headers})).status()).toBe(404);
+    expect((await owner.request.post(detail+"/resume",{headers})).status()).toBe(409);
+    expect(await db.aiToolExecution.count({where:{confirmationId}})).toBe(0);
+
+    const page = await owner.newPage();
+    await page.goto(base + "/chat?conversationId=" + other);
+    const mode = page.locator("[data-chat-mode-switch]");
+    await mode.getByRole("button",{name:"Agent"}).click();
+    const reopen = page.getByRole("button",{name:/Ouvrir la conversation|Open conversation/i,exact:true});
+    await expect(reopen).toBeVisible();
+    await expect(page.getByLabel(/Texte intégral à valider|Full text to approve/)).toHaveCount(0);
+    await reopen.click();
+    await expect(page).toHaveURL(new RegExp("conversationId=" + source));
+    await expect(page.locator("[data-assistant-message-pane]")).toContainText(marker+" prompt");
+    const preview = page.getByLabel(/Texte intégral à valider|Full text to approve/);
+    await expect(preview).toHaveText(args.message);
+    await page.reload();
+    await mode.getByRole("button",{name:"Agent"}).click();
+    await expect(preview).toHaveText(args.message);
+    expect(await db.aiToolExecution.count({where:{confirmationId}})).toBe(0);
+    const rejected = page.waitForResponse(response => response.url().endsWith("/api/ai/tools/cancel") && response.request().method()==="POST");
+    await page.locator("[data-agent-inline]").getByRole("button",{name:/^(Refuser|Reject)$/i}).click();
+    expect((await rejected).ok()).toBeTruthy();
+    await expect(preview).toHaveCount(0);
+    expect((await db.aiAgentRun.findUniqueOrThrow({where:{id:runId}})).status).toBe("CANCELLED");
+    expect((await db.aiToolConfirmation.findUniqueOrThrow({where:{id:confirmationId}})).status).toBe("CANCELLED");
+    expect(await db.aiToolExecution.count({where:{confirmationId}})).toBe(0);
+  } finally {
+    try {
+      await db.aiAgentRun.deleteMany({where:{id:runId}});
+      await db.aiToolConfirmation.deleteMany({where:{id:confirmationId}});
+      if (conversations.length) await db.conversation.deleteMany({where:{id:{in:conversations}}});
+    } finally {
+      await Promise.all([owner.close(),outsider.close(),db.$disconnect()]);
+    }
+  }
+});

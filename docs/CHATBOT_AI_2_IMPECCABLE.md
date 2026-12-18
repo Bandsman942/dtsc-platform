@@ -26,3 +26,6 @@ Le menu de chaque ligne permet aussi de renommer/classer et supprimer sans chang
 - La navigation mobile est rendue au-dessus du chrome global ; Échap, parcours Tab et restauration du focus sont pris en charge. Le fil et le compositeur réservent l'espace de la navigation mobile. Rien ne change dans le comportement IA Entreprise.
 - La pagination est testée sur 42 conversations actives de même date et une conversation archivée : ordre stable par ID, épinglage, pages sans doublon ni omission, non-visibilité pour un autre compte.
 - QA1306 exécute les deux adaptateurs réels avec réponses synthétiques isolées : HTTP 400 de contexte distinct de HTTP 429, et flux CRLF fractionné avec une erreur de contexte. Cette preuve ne prétend pas tester les fournisseurs en ligne ni leur tokenizer.
+
+## Tranche 6 — recette de récupération Agent
+Une exécution synthétique en attente, liée à son fil source et à son message d'origine, est récupérée par les routes serveur et l'interface Agent. Recette : depuis un autre fil, lien vers le bon historique, aperçu intégral après rechargement, propriétaire seul, reprise refusée avant validation, rejet explicite des deux états et aucune exécution d'outil. Cette recette ne déclenche ni une mutation métier ni un appel de modèle en ligne ; elle ne prouve pas le chemin positif de reprise après consommation.
