@@ -84,7 +84,10 @@ export async function resumeAiAgentRun(input: {
   if (run.status !== "READY_TO_RESUME" || !run.pendingConfirmationId) throw new AiAgentResumeError("AGENT_RUN_NOT_READY_TO_RESUME", 409);
 
   const confirmationId = run.pendingConfirmationId;
-  const execution = await getConfirmedAiToolExecutionForRun({ runId: run.id, confirmationId, userId: input.session.userId, organizationId: input.organizationId });
+  const execution = await getConfirmedAiToolExecutionForRun({
+    runId: run.id, confirmationId, userId: input.session.userId, organizationId: input.organizationId,
+    ...(run.scope === "GLOBAL_CHAT" && run.conversationId ? { expectedConversationId: run.conversationId } : {}),
+  });
   if (!execution) throw new AiAgentResumeError("AGENT_CONFIRMED_EXECUTION_NOT_FOUND", 409);
 
   const contextCode = asContextCode(run.contextCode);

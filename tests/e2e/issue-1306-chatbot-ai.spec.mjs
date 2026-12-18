@@ -237,3 +237,61 @@ test("QA1306 reopens the exact Agent conversation and rejects the recovered conf
     }
   }
 });
+
+test("QA1306 resumes an approved run once with its original prompt and does not replay the tool", async ({ browser }) => {
+  assertIsolated();
+  const db = new PrismaClient();
+  const owner = await browser.newContext();
+  const runId = crypto.randomUUID();
+  const confirmationId = crypto.randomUUID();
+  const executionId = crypto.randomUUID();
+  let conversationId;
+  try {
+    await login(owner, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, org);
+    const created = await owner.request.post(base + "/api/conversations", {headers});
+    expect(created.ok()).toBeTruthy();
+    conversationId = (await created.json()).conversation.id;
+    const { userId, organizationId } = await db.conversation.findUniqueOrThrow({where:{id:conversationId},select:{userId:true,organizationId:true}});
+    expect((await owner.request.patch(base + "/api/conversations/" + conversationId, {headers,data:{action:"update",useKnowledge:false}})).ok()).toBeTruthy();
+    const now = Date.now();
+    const source = await db.message.create({data:{conversationId,userId,organizationId,role:"user",content:"QA1306 original approved prompt",createdAt:new Date(now-5000)}});
+    // A different but valid newer user prompt must not replace the immutable source.
+    const newer = await db.message.create({data:{conversationId,userId,organizationId,role:"user",content:"QA1306 later unrelated question",createdAt:new Date(now-3000)}});
+    const hash = "a".repeat(64);
+    const turnId = runId + ":1:1";
+    const toolCode = "SUPPORT_TICKET_CREATE";
+    await db.aiToolConfirmation.create({data:{id:confirmationId,userId,organizationId,conversationId,turnId,toolCode,
+      argumentsHash:hash,status:"CONSUMED",expiresAt:new Date(now+600000),confirmedAt:new Date(now-1000),consumedAt:new Date(now-500)}});
+    await db.aiToolExecution.create({data:{id:executionId,userId,organizationId,conversationId,turnId,toolCode,toolMode:"MUTATE",argumentsHash:hash,
+      confirmationId,idempotencyScopeKey:"qa1306-"+executionId,status:"SUCCESS",auditLevel:"STANDARD",resultJson:{reference:"synthetic-only"},completedAt:new Date(now-500)}});
+    await db.aiAgentRun.create({data:{id:runId,userId,organizationId,scope:"GLOBAL_CHAT",executionClass:"INTERACTIVE",contextCode:"PERSONAL",
+      conversationId,status:"READY_TO_RESUME",pendingConfirmationId:confirmationId,maxSteps:1,maxToolCalls:1,maxTokens:512,maxEstimatedCost:0.01,
+      maxDurationMs:30000,currentStep:1,allowedToolModesJson:["READ"],metadataJson:{sourceMessageId:source.id},createdAt:new Date(now-4000)}});
+    // Keep later history large enough that a regression to using the newest prompt,
+    // or loading the full updated thread, hits the 256-message guard before resume.
+    await db.message.createMany({data:Array.from({length:256},(_,i)=>({conversationId,organizationId,role:"assistant",
+      content:"QA1306 later message "+i,createdAt:new Date(now-3500+i)}))});
+    const active = await owner.request.get(base + "/api/ai/agent/runs/active?variant=chatbot");
+    expect(await active.json()).toEqual({runId,status:"READY_TO_RESUME",conversationId});
+    const endpoint = base + "/api/ai/agent/runs/" + runId + "/resume";
+    const attempts = await Promise.all([owner.request.post(endpoint,{headers}),owner.request.post(endpoint,{headers})]);
+    expect(attempts.map(response=>response.status()).sort()).toEqual([200,409]);
+    const resumed = attempts.find(response=>response.ok());
+    expect(resumed.headers()["x-ai-execution"]).toBe("AGENT_RESUME_V1");
+    expect(resumed.headers()["x-ai-agent-run-id"]).toBe(runId);
+    expect(await resumed.text()).toMatch(/limite d’exécution|execution budget/i);
+    expect((await db.aiAgentRun.findUniqueOrThrow({where:{id:runId}})).status).toBe("BUDGET_EXHAUSTED");
+    expect(await db.aiAgentStep.count({where:{runId,kind:"CONFIRMATION",status:"CONSUMED"}})).toBe(1);
+    expect(await db.aiToolExecution.count({where:{confirmationId}})).toBe(1);
+    expect((await db.message.findUniqueOrThrow({where:{id:newer.id}})).content).toBe("QA1306 later unrelated question");
+  } finally {
+    try {
+      await db.aiAgentRun.deleteMany({where:{id:runId}});
+      await db.aiToolExecution.deleteMany({where:{id:executionId}});
+      await db.aiToolConfirmation.deleteMany({where:{id:confirmationId}});
+      if (conversationId) await db.conversation.deleteMany({where:{id:conversationId}});
+    } finally {
+      await Promise.all([owner.close(),db.$disconnect()]);
+    }
+  }
+});
