@@ -74,5 +74,11 @@ assert.match(renderer,/parseCollaborationMath\(expression\)/);
 assert.match(renderer,/aria-pressed=\{active===date\}/);
 assert.match(renderer,/data-horizontal-rail data-no-group-swipe/);
 assert.doesNotMatch(renderer,/dangerouslySetInnerHTML|fetch\(|eval\(/);
-for (const locale of ["fr","en"]) assert.equal(Object.keys(JSON.parse(fs.readFileSync("locales/"+locale+".json","utf8")).assistantRich).length,19);
+// Preserve every existing label and require both new contextual warnings in both languages.
+const assistantRichKeys = ["allEvents","criterion","danger","events","formulaText","generated","historyChoose","historyRead","historyReadError","historyRefresh","historySaved","historyStopped","historyUncertain","info","label","modelContextNear","modelContextNearDetail","noEvents","reusePrompt","showData","warning"];
+for (const locale of ["fr","en"]) {
+  const dictionary = JSON.parse(fs.readFileSync("locales/"+locale+".json","utf8")).assistantRich;
+  assert.deepEqual(Object.keys(dictionary).sort(), assistantRichKeys, `assistantRich key contract: ${locale}`);
+  for (const key of assistantRichKeys) assert.ok(typeof dictionary[key] === "string" && dictionary[key].trim(), `missing translation ${locale}:${key}`);
+}
 console.log("QA #1244 bounded rich response schemas, inert widgets, fallback and FR/EN: PASS");
