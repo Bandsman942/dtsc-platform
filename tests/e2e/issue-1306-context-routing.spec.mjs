@@ -18,8 +18,10 @@ test("QA1306 a model context overflow persists a warning and opens an unsent con
     const auth = await ctx.request.post(base + "/api/auth/sign-in", { headers, data: {
       email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD, organizationId: "", next: "/chat",
     } });
-    expect(auth.ok()).toBeTruthy();
-    expect((await auth.json()).ok).toBe(true);
+    const loginBody = await auth.json();
+    expect(auth.status(), loginBody.error || "Expected isolated test sign-in").toBe(200);
+    expect(loginBody.ok).toBe(true);
+    expect(Boolean(loginBody.mfaRequired || loginBody.mfaEnrollmentRequired)).toBe(false);
     const created = await ctx.request.post(base + "/api/conversations", { headers });
     expect(created.ok()).toBeTruthy();
     const { id } = (await created.json()).conversation;
