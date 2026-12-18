@@ -116,3 +116,50 @@ test("QA1306 unified chat and Agent, history filters, isolation, persisted conte
     await Promise.all([owner.close(), outsider.close(), db.$disconnect()]);
   }
 });
+
+test("QA1306 history pagination is stable across equal dates and scoped to the authenticated owner", async ({ browser }) => {
+  assertIsolated();
+  const db = new PrismaClient();
+  const owner = await browser.newContext();
+  const outsider = await browser.newContext();
+  const prefix = "QA1306-page-" + crypto.randomUUID();
+  const date = new Date("2026-01-01T12:00:00Z");
+  const ids = Array.from({ length: 43 }, (_, i) => prefix + "-" + String(i).padStart(2, "0"));
+  let anchorId;
+  try {
+    await login(owner, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, org);
+    await login(outsider, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD, "");
+    const created = await owner.request.post(base + "/api/conversations", { headers });
+    expect(created.ok()).toBeTruthy();
+    anchorId = (await created.json()).conversation.id;
+    const scope = await db.conversation.findUniqueOrThrow({ where: { id: anchorId }, select: { userId: true, organizationId: true } });
+    await db.conversation.createMany({ data: ids.map(id => ({ ...scope, id, title: prefix, createdAt: date, updatedAt: date })) });
+    const mutate = (id, action) => owner.request.patch(base + "/api/conversations/" + id, { headers, data: { action } });
+    expect((await mutate(ids[0], "pin")).ok()).toBeTruthy();
+    expect((await mutate(ids[1], "archive")).ok()).toBeTruthy();
+    const path = base + "/api/conversations?history=1&q=" + encodeURIComponent(prefix);
+    const read = async (context, suffix = "") => {
+      const result = await context.request.get(path + suffix);
+      expect(result.ok()).toBeTruthy();
+      return await result.json();
+    };
+    const first = await read(owner);
+    expect(first.hasMore).toBe(true);
+    expect(first.nextOffset).toBe(40);
+    const last = await read(owner, "&offset=" + first.nextOffset);
+    expect(last.hasMore).toBe(false);
+    const order = [ids[0], ...ids.slice(2).reverse()];
+    expect(first.conversations.map(row => row.id)).toEqual(order.slice(0, 40));
+    expect(last.conversations.map(row => row.id)).toEqual(order.slice(40));
+    expect((await read(owner, "&filter=ARCHIVED")).conversations.map(row => row.id)).toEqual([ids[1]]);
+    expect((await read(owner, "&filter=PINNED")).conversations.map(row => row.id)).toEqual([ids[0]]);
+    expect((await read(outsider)).conversations).toEqual([]);
+    expect((await owner.request.get(path + "&offset=-1")).status()).toBe(400);
+  } finally {
+    try {
+      await db.conversation.deleteMany({ where: { id: { in: anchorId ? [...ids, anchorId] : ids } } });
+    } finally {
+      await Promise.all([owner.close(), outsider.close(), db.$disconnect()]);
+    }
+  }
+});
