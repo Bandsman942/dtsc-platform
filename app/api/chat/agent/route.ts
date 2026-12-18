@@ -20,6 +20,7 @@ import { DTSC_SYSTEM_PROMPT, type OpenAIInputMessage } from "@/lib/openai";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { appendGlobalChatPrompt } from "@/lib/ai/chat-history-write";
+import { MODEL_CONTEXT_NOTICE } from "@/lib/ai/chat-context-budget";
 import { rateLimit } from "@/lib/rate-limit";
 import { retrieveKnowledgeContext } from "@/lib/rag";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -178,6 +179,7 @@ export async function POST(req: Request) {
       taskType,
       assistantCode: preparedTurn.routePolicy.assistantCode,
       conversationId,
+      sourceMessageId: appended.promptId,
       requestedModel,
       dataClassifications: preparedTurn.routePolicy.dataClassifications,
       explicitPublicUserRequest: data.content,
@@ -186,8 +188,8 @@ export async function POST(req: Request) {
       tags: ["feature:global-chat", "execution:agent-v1", `assistant:${preparedTurn.executionContext.profile.code}`, `locale:${locale}`],
       onFinished: async (result) => {
         const model = result.modelCode || requestedModel || "AGENT_V1";
-        const writes: Promise<unknown>[] = [
-          prisma.usageLog.create({
+        const writes: Promise<unknown>[] = [];
+        if (result.usage.totalTokens > 0 || result.usage.estimatedCost > 0) writes.push(prisma.usageLog.create({
             data: {
               userId: sessionUserId,
               organizationId,
@@ -198,8 +200,7 @@ export async function POST(req: Request) {
               totalTokens: result.usage.totalTokens,
               estimatedCost: result.usage.estimatedCost,
             },
-          }),
-        ];
+          }));
         if (result.content.trim()) {
           writes.push(
             prisma.message.create({
@@ -208,6 +209,7 @@ export async function POST(req: Request) {
                 organizationId,
                 role: "assistant",
                 content: result.content,
+                noticeCode: result.reasonCode === "CONTEXT_TOO_LARGE" ? MODEL_CONTEXT_NOTICE : null,
                 model,
                 tokensUsed: result.usage.totalTokens,
               },

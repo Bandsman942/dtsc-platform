@@ -72,6 +72,7 @@ type PendingConfirmation = {
 };
 
 type AgentFailureResponse = {
+  reasonCode?: string;
   message?: string;
   failureCategory?: AiAgentClientFailureCategory | null;
 };
@@ -165,11 +166,12 @@ async function readTextStream(response: Response, onChunk: (chunk: string) => vo
   }
 }
 
-export function AiAgentRunDock({ variant, inline = false, selectedConversationId, onRefreshHistory, onOpenConversation, onActiveChange, disabled = false }: {
+export function AiAgentRunDock({ variant, inline = false, selectedConversationId, onRefreshHistory, onHistoryLimit, onOpenConversation, onActiveChange, disabled = false }: {
   variant: AgentVariant;
   inline?: boolean;
   selectedConversationId?: string;
   onRefreshHistory?: (id: string) => Promise<boolean>;
+  onHistoryLimit?: (id: string, prompt: string) => void;
   onOpenConversation?: (id: string) => void;
   onActiveChange?: (active: boolean) => void;
   disabled?: boolean;
@@ -307,6 +309,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null) as AgentFailureResponse | null;
+        if (inline && selectedConversationId && body?.reasonCode === "CONVERSATION_HISTORY_FULL") onHistoryLimit?.(selectedConversationId, content);
         throw new Error(safeFailureMessage(body, locale));
       }
 
@@ -421,9 +424,9 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   const footer = (
 <div data-agent-footer className="col-span-2 w-full min-w-0">
            {snapshot?.status === "READY_TO_RESUME" ? (
-            <Button type="button" onClick={() => void resumeRun()} disabled={busy} className="w-full rounded-xl">
+            <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => void resumeRun()} disabled={busy} className="flex-1 rounded-xl">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{en ? "Resume agent" : "Reprendre l’agent"}
-            </Button>
+            </Button><Button type="button" variant="outline" onClick={() => void cancelRun()} disabled={busy || confirmBusy}>{en ? "Stop agent" : "Arrêter l’agent"}</Button></div>
           ) : (
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
               <label className="text-xs font-semibold text-dtsc-ink" htmlFor="dtsc-agent-goal">{copy("goal")}</label>

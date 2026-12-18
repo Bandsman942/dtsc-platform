@@ -1278,4 +1278,4 @@ Tranche 10 : correction ciblée du contraste du sélecteur d'audience ; contrôl
 
 
 ## Chatbot IA générale 2.0 — #1306 (candidat)
-Voir [contrat de refonte et recette](CHATBOT_AI_2_IMPECCABLE.md). Même historique Conversation/Message et mêmes services d'Agent ; nouveau contrôle explicite de la projection de 24 messages, non assimilé à une fenêtre token. Aucun transfert automatique ni élargissement de droits. Candidat initial, OWNER_E2E NOT_EXECUTED.
+Voir [contrat de refonte et recette](CHATBOT_AI_2_IMPECCABLE.md). Même historique Conversation/Message et mêmes services d'Agent ; contrôle applicatif 256 messages / 4 Mio, et garde de contexte estimée selon le catalogue et les codes structurés fournisseur. Nouvelle colonne nullable Message.noticeCode (migration additive) ; notification durable hors projection et séparation des quotas. Reprise Agent liée au prompt source, pas au dernier prompt. Aucun transfert automatique ni élargissement de droits. OWNER_E2E NOT_EXECUTED.

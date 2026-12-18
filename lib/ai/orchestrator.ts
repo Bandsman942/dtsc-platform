@@ -3,6 +3,7 @@ import { buildApplicationInterfaceContext } from "@/lib/ai/application-interface
 import { getAiModelDefinition, getAiProviderDefinition, listAvailableAiModels } from "@/lib/ai/catalog";
 import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { estimateAiCost } from "@/lib/ai/costs";
+import { chatContextFit, estimateChatContextInput } from "@/lib/ai/chat-context-budget";
 import { acquireAiConcurrencyLease, releaseAiConcurrencyLease, withAiConcurrencyLease, type AiConcurrencyLease } from "@/lib/ai/concurrency";
 import { AiProviderError, toAiReasonCode } from "@/lib/ai/errors";
 import { getAiRuntimeHealth, type AiRuntimeHealth } from "@/lib/ai/health";
@@ -28,7 +29,7 @@ type RankedCandidate = {
 
 async function rankCandidates(request: AiRouteRequest): Promise<RankedCandidate[]> {
   const runtimePolicy = await getAiPlatformPolicy();
-  const available = listAvailableAiModels({
+  const policyAvailable = listAvailableAiModels({
     context: request.context,
     locale: request.locale,
     taskType: request.taskType,
@@ -41,7 +42,7 @@ async function rankCandidates(request: AiRouteRequest): Promise<RankedCandidate[
   const requested = getAiModelDefinition(request.requestedModel);
 
   if (request.requestedModel) {
-    const requestedAllowed = requested && available.some((candidate) => candidate.code === requested.code);
+    const requestedAllowed = requested && policyAvailable.some((candidate) => candidate.code === requested.code);
     if (!requestedAllowed) {
       throw new AiProviderError({
         reasonCode: "MODEL_UNAVAILABLE",
@@ -51,6 +52,14 @@ async function rankCandidates(request: AiRouteRequest): Promise<RankedCandidate[
     }
   }
 
+  // Only the general personal chat and its Agent participate in this guard.
+  // Policy, entitled models and provider health remain authoritative.
+  const contextGuard = request.context === "PERSONAL" && request.tags?.includes("feature:global-chat");
+  const estimatedInput = contextGuard ? estimateChatContextInput(request) : null;
+  const available = estimatedInput === null ? policyAvailable : policyAvailable.filter(model => chatContextFit(estimatedInput, model).fits);
+  if (estimatedInput !== null && ((requested && !available.some(model => model.code === requested.code)) || (policyAvailable.length > 0 && available.length === 0))) {
+    throw new AiProviderError({ reasonCode: "CONTEXT_TOO_LARGE", message: "Estimated general-chat context exceeds the available model window", statusCode: 413 });
+  }
   const ranked = (
     await Promise.all(
       available.map(async (model) => {

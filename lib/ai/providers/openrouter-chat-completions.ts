@@ -1,4 +1,5 @@
 import { AiProviderError, classifyProviderHttpError } from "@/lib/ai/errors";
+import { isProviderContextError } from "@/lib/ai/chat-context-budget";
 import type { AiProviderEvent } from "@/lib/ai/provider-events";
 import { buildChatCompletionsMessages } from "@/lib/ai/providers/message-format";
 import type { AiModelDefinition, AiProviderDefinition, AiProviderInputMessage, AiProviderToolDefinition, AiRoutingConstraints } from "@/lib/ai/types";
@@ -15,6 +16,7 @@ type ToolCallAccumulator = { id?: string; name?: string; argumentsText: string }
 function classifyOpenRouterStreamError(chunk: OpenRouterChunk): AiProviderEvent {
   const errorType = chunk.error?.metadata?.error_type?.toLowerCase() || "";
   const code = Number(chunk.error?.code);
+  if (code === 413 || isProviderContextError(chunk.error?.code, errorType)) return { type: "ERROR", reasonCode: "CONTEXT_TOO_LARGE" };
   if (code === 429 || errorType.includes("rate")) return { type: "ERROR", reasonCode: "RATE_LIMITED" };
   if (code === 401 || code === 403 || errorType.includes("auth")) return { type: "ERROR", reasonCode: "AUTHENTICATION_FAILED" };
   if (code === 408 || code === 504 || errorType.includes("timeout")) return { type: "ERROR", reasonCode: "TIMEOUT" };
@@ -115,7 +117,14 @@ export async function createOpenRouterChatCompletionsEventStream({
     throw new AiProviderError({ reasonCode: interrupted ? "STREAM_INTERRUPTED" : "PROVIDER_UNAVAILABLE", message: interrupted ? "AI provider request interrupted" : "AI provider request failed", retryable: !interrupted, statusCode: interrupted ? 499 : 502, providerCode: provider.code, modelCode: model.code });
   }
   if (!response.ok || !response.body) {
-    const classified = classifyProviderHttpError(response.status);
+    let fingerprint = "";
+    if (response.status === 400 || response.status === 422) {
+      try {
+        const parsed = JSON.parse((await response.text()).slice(0, 8000)) as OpenRouterChunk;
+        fingerprint = [parsed.error?.code, parsed.error?.metadata?.error_type].filter(value => typeof value === "string").join(":");
+      } catch { /* No raw upstream error content is retained. */ }
+    }
+    const classified = classifyProviderHttpError(response.status, fingerprint);
     throw new AiProviderError({ ...classified, message: `${provider.code} response ${response.status}`, providerCode: provider.code, modelCode: model.code, upstreamStatusCode: response.status });
   }
 

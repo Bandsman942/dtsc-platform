@@ -1,8 +1,9 @@
-## 2026-12-18 — v1.39.0 candidat — Chatbot IA générale 2.0 (#1306), tranche initiale
+## 2026-12-18 — v1.39.0 candidat — Chatbot IA générale 2.0 (#1306), candidat
 
 - Navigation mobile compacte, titre lisible, projets identifiés par ID et projets vides visibles, filtre explicite.
 - Mode Agent général intégré au chat, réutilisation du runtime et de l'historique personnels ; périmètre IA Entreprise inchangé.
-- Garde de la projection d'historique actuelle (24 messages), notification et préparation d'un brouillon de continuation avec extraits partiels ; ne représente pas la fenêtre de jetons du modèle. Aucun envoi ni transfert automatique.
+- Fenêtre de contexte des modèles : estimation du volume d'entrée et réserve de réponse, détection structurée des refus fournisseurs, notice persistée dans le fil, distincte du quota quotidien. Garde applicative 256 messages / 4 Mio ; brouillon de continuation partiel et éditable, sans envoi ni transfert automatique.
+- Agent : source du prompt conservée dans le run, reprise confinée à ce tour ; migration additive de la colonne Message.noticeCode, sans suppression de données. Recette authentifiée isolée ajoutée à la CI.
 - Titre du fil créé explicitement initialisé au premier message si générique ; aucune migration.
 - Tranche 2 : recherche serveur dans titre, projet et messages autorisés, pagination de 40, regroupement civil et actions directes épingler/archiver/restaurer.
 - Candidat partiel : vraie limite token, audit DB et rendu, CI et OWNER_E2E à compléter.

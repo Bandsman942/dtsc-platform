@@ -757,7 +757,9 @@ Documenter dans le ticket ou la PR:
 
 
 ### #1306 — Chatbot IA générale 2.0 (candidat)
-- [ ] 19/20/23/24/25 messages : seuil distinct du quota ; prompt hors limite refusé avant persistence, conversations historiques lisibles, extraits proposés dans le brouillon explicite de continuation, jamais d'envoi automatique.
+- [ ] Fenêtre estimée du modèle (instructions, historique, outils et réserve réponse), refus CODE contexte distinct de quota/crédits, notice persistée et reprise explicite sans envoi, y compris après rechargement. Test synthétique CI séparé de la validation réelle des fournisseurs.
+- [ ] Agent : source du run immuable, pas de réutilisation du dernier prompt d'un autre tour ; reçus/approbations confinés au run, annulation et reprise canoniques ; pas de doublon.
+- [ ] 223/224/255/256/257 messages et borne de 4 Mio : seuil distinct du quota ; prompt hors limite refusé avant persistence, conversations historiques lisibles, extraits proposés dans le brouillon explicite de continuation, jamais d'envoi automatique.
 - [ ] Contexte modèle trop grand : signal distinct du quota, reprise d'historique si statut incertain ; confirmer les limites token effectives côté fournisseur.
 - [ ] Discussion / Agent dans le même fil, historique persistant après fin, changement de fil pendant une session, récupération après rechargement, confirmation/annulation/reprise sans replay.
 - [ ] Navigation mobile 320/360/375/390/414/768/1024/1440px, zoom 200%, FR/EN, clair/sombre, clavier, Axe, erreurs réseau, isolation propriétaire/tenant, quotas inchangés. Pas d'E2E propriétaire déclaré avant validation explicite.

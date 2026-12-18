@@ -1,0 +1,98 @@
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+
+const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
+const org = process.env.E2E_ORGANIZATION_ID;
+const headers = { origin: base, referer: base + "/chat" };
+
+function assertIsolated() {
+  const db = new URL(process.env.DATABASE_URL || "postgresql://invalid.invalid/invalid");
+  if (process.env.CI !== "true" || base !== "http://127.0.0.1:3000" || !["localhost", "127.0.0.1"].includes(db.hostname) || db.pathname !== "/dtsc_browser_acceptance" || org !== "e2e-erp-professional-org" || !process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test") || !process.env.E2E_USER_EMAIL?.endsWith("@example.test")) throw Error("QA1306 requires isolated synthetic CI acceptance");
+}
+
+async function login(context, email, password) {
+  const response = await context.request.post(base + "/api/auth/sign-in", { headers, data: { email, password, organizationId: org, next: "/chat" } });
+  expect(response.ok()).toBeTruthy();
+  const auth = await response.json();
+  expect(auth.ok).toBe(true);
+  expect(auth.mfaRequired || auth.mfaEnrollmentRequired || false).toBe(false);
+}
+
+test("QA1306 unified chat and Agent, history filters, isolation, persisted context notice and explicit continuation", async ({ browser }) => {
+  assertIsolated();
+  test.setTimeout(120_000);
+  const db = new PrismaClient();
+  const owner = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const outsider = await browser.newContext();
+  const ids = [];
+  const unique = "QA1306-" + crypto.randomUUID();
+  try {
+    await login(owner, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD);
+    await login(outsider, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD);
+    const create = async title => {
+      const response = await owner.request.post(base + "/api/conversations", { headers });
+      expect(response.ok()).toBeTruthy();
+      const conversation = (await response.json()).conversation;
+      ids.push(conversation.id);
+      expect((await owner.request.patch(base + "/api/conversations/" + conversation.id, { headers, data: { action: "update", title } })).ok()).toBeTruthy();
+      return conversation;
+    };
+    const chat = await create(unique + " chat");
+    const message = text => ({ conversationId: chat.id, organizationId: chat.organizationId, role: "assistant", content: text });
+    await db.message.create({ data: message(unique + " private message") });
+    const search = async (context, filter = "ALL") => {
+      const response = await context.request.get(base + "/api/conversations?history=1&filter=" + filter + "&q=" + encodeURIComponent(unique + " private message"));
+      expect(response.ok()).toBeTruthy();
+      return (await response.json()).conversations.map(item => item.id);
+    };
+    expect(await search(owner)).toContain(chat.id);
+    expect(await search(outsider)).not.toContain(chat.id);
+    expect((await outsider.request.get(base + "/api/conversations/" + chat.id)).status()).toBe(404);
+    for (const [action, filter] of [["pin", "PINNED"], ["archive", "ARCHIVED"], ["restore", "ALL"]]) {
+      expect((await owner.request.patch(base + "/api/conversations/" + chat.id, { headers, data: { action } })).ok()).toBeTruthy();
+      expect(await search(owner, filter)).toContain(chat.id);
+    }
+    const page = await owner.newPage();
+    await page.goto(base + "/chat?conversationId=" + chat.id);
+    const mode = page.locator("[data-chat-mode-switch]");
+    await expect(mode).toBeVisible();
+    await mode.getByRole("button", { name: "Agent" }).click();
+    await expect(page.locator("[data-agent-inline]")).toBeVisible();
+    await expect(page.locator("[data-assistant-message-pane]")).toContainText(unique + " private message");
+    await mode.getByRole("button", { name: /chat|discussion/i }).click();
+    await expect(page.locator("[data-agent-inline]")).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+    // Seed a representative persisted provider notice, not an external model call.
+    await db.message.create({ data: { ...message("QA1306 persisted context notice"), noticeCode: "MODEL_CONTEXT_LIMIT", createdAt: new Date(Date.now() + 1000) } });
+    await page.reload();
+    const banner = page.locator("[data-chat-history-limit]");
+    await expect(banner).toBeVisible();
+    await expect(page.locator("[data-assistant-message-pane]")).toContainText("QA1306 persisted context notice");
+    const createResponse = page.waitForResponse(response => response.url().endsWith("/api/conversations") && response.request().method() === "POST");
+    await banner.getByRole("button", { name: /continue|continuer/i }).click();
+    const response = await createResponse;
+    expect(response.ok()).toBeTruthy();
+    const next = (await response.json()).conversation;
+    ids.push(next.id);
+    expect(next.id).not.toBe(chat.id);
+    const composer = page.locator("[data-assistant-message-pane] textarea:visible").first();
+    await expect(composer).toHaveValue(new RegExp(unique + " private message"));
+    await expect(composer).not.toHaveValue(/QA1306 persisted context notice/);
+    expect(await db.message.count({ where: { conversationId: next.id } })).toBe(0);
+    expect(await db.message.count({ where: { conversationId: chat.id, noticeCode: "MODEL_CONTEXT_LIMIT" } })).toBe(1);
+
+    // Exact server boundary: no prompt insertion, no external request.
+    const full = await create(unique + " bounded");
+    await db.message.createMany({ data: Array.from({ length: 256 }, (_, i) => ({ conversationId: full.id, organizationId: full.organizationId, role: "assistant", content: "fixture " + i })) });
+    for (const route of ["/api/chat/v2", "/api/chat/agent"]) {
+      const rejection = await owner.request.post(base + route, { headers, data: { conversationId: full.id, content: "QA1306 boundary prompt" } });
+      expect(rejection.status()).toBe(409);
+      expect((await rejection.json()).reasonCode).toBe("CONVERSATION_HISTORY_FULL");
+      expect(await db.message.count({ where: { conversationId: full.id } })).toBe(256);
+    }
+  } finally {
+    if (ids.length) await db.conversation.deleteMany({ where: { id: { in: ids } } });
+    await Promise.all([owner.close(), outsider.close(), db.$disconnect()]);
+  }
+});

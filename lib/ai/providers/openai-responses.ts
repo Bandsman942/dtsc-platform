@@ -1,4 +1,5 @@
 import { AiProviderError, classifyProviderHttpError } from "@/lib/ai/errors";
+import { isProviderContextError } from "@/lib/ai/chat-context-budget";
 import type { AiProviderEvent } from "@/lib/ai/provider-events";
 import { buildOpenAiResponsesInput } from "@/lib/ai/providers/message-format";
 import type { AiModelDefinition, AiProviderDefinition, AiProviderInputMessage, AiProviderToolDefinition, AiReasoningEffort } from "@/lib/ai/types";
@@ -21,6 +22,7 @@ type NativeOpenAiEvent = {
     encrypted_content?: string;
   };
   response?: {
+    error?: { code?: string; type?: string };
     usage?: {
       input_tokens?: number;
       output_tokens?: number;
@@ -91,7 +93,7 @@ function normalizeNativeEvent(event: NativeOpenAiEvent, toolCallIds: Map<string,
     }
     return events;
   }
-  if (event.type === "error" || event.type === "response.failed") return [{ type: "ERROR", reasonCode: "UNKNOWN_PROVIDER_ERROR" }];
+  if (event.type === "error" || event.type === "response.failed") return [{ type: "ERROR", reasonCode: isProviderContextError(event.code, event.response?.error?.code, event.response?.error?.type) ? "CONTEXT_TOO_LARGE" : "UNKNOWN_PROVIDER_ERROR" }];
   if (event.type === "response.completed") {
     const usage = event.response?.usage;
     const events: AiProviderEvent[] = [];
@@ -187,8 +189,8 @@ export async function createOpenAiResponsesEventStream({
   }
 
   if (!response.ok) {
-    const classified = classifyProviderHttpError(response.status);
     const fingerprint = await readProviderErrorFingerprint(response);
+    const classified = classifyProviderHttpError(response.status, fingerprint);
     throw new AiProviderError({
       ...classified,
       message: `${provider.code} response ${response.status}${fingerprint ? ` (${fingerprint})` : ""}`,

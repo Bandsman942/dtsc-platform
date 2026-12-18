@@ -1,6 +1,7 @@
-/** Current effective DTSC global conversation history projection. This is not a provider token window or subscription quota. */
-export const GLOBAL_CHAT_HISTORY_LIMIT = 24;
-export const GLOBAL_CHAT_HISTORY_WARNING = 20;
+/** Hard application resource bounds (independent of model tokens and plan quotas). All accepted messages are projected; no silent truncation. */
+export const GLOBAL_CHAT_HISTORY_LIMIT = 256;
+export const GLOBAL_CHAT_HISTORY_WARNING = 224;
+export const GLOBAL_CHAT_HISTORY_MAX_BYTES = 4 * 1024 * 1024;
 export function globalChatHistoryState(messageCount: number): "available" | "near" | "full" {
   // Reserve one position for the new user prompt. The response itself may be
   // stored afterwards; only subsequent turns need to fit the history projection.
