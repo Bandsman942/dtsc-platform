@@ -239,7 +239,18 @@ export function PrivateMobileChromeController() {
     }
 
     function updateSettledScrollState() {
-      if (isMobileFormControl(document.activeElement)) return;
+      if (!media.matches) {
+        window.clearTimeout(focusRestoreTimer);
+        focusRestoreTimer = undefined;
+        updateScrollState({ settled: true });
+        return;
+      }
+      if (isMobileFormControl(document.activeElement)) {
+        // A focused composer stays focused across a desktop-to-mobile resize.
+        // Synchronize the dock even when the browser doesn't emit a new focusin.
+        setFormControlActive(true);
+        return;
+      }
       if (formControlActive) {
         if (focusRestoreTimer === undefined) scheduleFormControlRelease();
         return;
