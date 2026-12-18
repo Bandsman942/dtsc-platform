@@ -17,7 +17,8 @@ export function AssistantImmersiveWorkspaceShell({
   variant: AssistantWorkspaceVariant;
   className?: string;
 }) {
-  useImmersiveConversationViewport(variant === "enterprise");
+  // The assistant controls must stay clear of the visible mobile navigation.
+  useImmersiveConversationViewport(true);
 
   return (
     <div

@@ -2,6 +2,8 @@
 
 import { Archive, Bot, Copy, Download, FolderKanban, FolderPlus, Info, Pencil, Pin, PinOff, Plus, Search, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { containModalTab, isTopmostModal } from "@/lib/client-focus-management";
 import { AssistantMemoryDialog } from "@/components/chat/assistant-memory-dialog";
 import { AssistantArtifactStudio, AssistantArtifactOpen } from "@/components/chat/assistant-artifact-studio";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
@@ -94,6 +96,36 @@ export function ChatWorkspaceV2({
   const [input, setInput, setDraftForScope] = useScopedAssistantDraft(activeConversationId);
   const [isStreaming, setIsStreaming] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(!initialConversationId);
+  const historyDialogRef = useRef<HTMLDivElement>(null);
+  const historyCloseRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const mobile = window.matchMedia("(max-width: 1023px)");
+    let opener: HTMLElement | null = null;
+    function focusDrawer() {
+      const dialog = historyDialogRef.current;
+      if (!mobile.matches || !dialog || dialog.contains(document.activeElement)) return;
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      historyCloseRef.current?.focus({ preventScroll: true });
+    }
+    function onKey(event: KeyboardEvent) {
+      const dialog = historyDialogRef.current;
+      if (!mobile.matches || !dialog || !isTopmostModal(dialog) || event.defaultPrevented || document.activeElement?.closest('[role="menu"]')) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setHistoryOpen(false);
+      } else if (event.key === "Tab") containModalTab(event, dialog);
+    }
+    focusDrawer();
+    mobile.addEventListener("change", focusDrawer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      mobile.removeEventListener("change", focusDrawer);
+      document.removeEventListener("keydown", onKey);
+      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
+    };
+  }, [historyOpen]);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
   const [historyPage, setHistoryPage] = useState<{ key: string; ids: string[]; hasMore: boolean; nextOffset: number } | null>(null);
@@ -483,7 +515,17 @@ export function ChatWorkspaceV2({
   return (
     <div data-ai-conversation-design2 className="relative grid h-[calc(100dvh-7.25rem)] min-h-0 min-w-0 max-w-full overflow-hidden bg-dtsc-surface sm:h-[calc(100dvh-8rem)] lg:h-full lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
       <aside data-assistant-history-pane className="hidden min-h-0 min-w-0 overflow-hidden border-r border-dtsc-border lg:block">{sidebar}</aside>
-      {historyOpen ? <div className="fixed inset-0 z-[80] flex h-dvh min-h-0 flex-col bg-dtsc-surface pt-[env(safe-area-inset-top)] lg:hidden"><div className="flex min-h-12 shrink-0 items-center justify-between border-b border-dtsc-border px-3"><strong className="text-sm text-dtsc-ink">{en ? "Conversations" : "Conversations"}</strong><Button type="button" size="icon" variant="ghost" className="rounded-full" onClick={() => setHistoryOpen(false)} aria-label={en ? "Close conversations" : "Fermer les conversations"}><X className="h-4 w-4" /></Button></div><div className="min-h-0 flex-1 overflow-hidden">{sidebar}</div></div> : null}
+      {historyOpen && typeof document !== "undefined" ? createPortal(
+        <div ref={historyDialogRef} role="dialog" aria-modal="true" aria-label="Conversations" data-chat-mobile-history
+          className="fixed inset-0 z-[80] flex h-dvh min-h-0 flex-col bg-dtsc-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:hidden">
+          <div className="flex min-h-12 shrink-0 items-center justify-between border-b border-dtsc-border px-3">
+            <strong className="text-sm text-dtsc-ink">Conversations</strong>
+            <Button ref={historyCloseRef} type="button" size="icon" variant="ghost" className="min-h-11 min-w-11 rounded-full" onClick={() => setHistoryOpen(false)} aria-label={en ? "Close conversations" : "Fermer les conversations"}><X className="h-4 w-4" /></Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden">{sidebar}</div>
+        </div>,
+        document.body
+      ) : null}
       <main data-immersive-conversation="true" data-assistant-message-pane className="flex min-h-0 min-w-0 max-w-full flex-col overflow-hidden bg-dtsc-surface">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-dtsc-border/70 px-2.5 sm:px-4"><AssistantThreadBackButton onBack={() => setHistoryOpen(true)} locale={locale} /><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-600"><Bot className="h-4 w-4" /></span><button type="button" onClick={() => setInfoOpen(true)} className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm font-black text-dtsc-ink">{activeConversation?.title || "Assistant DTSC"}</strong><span className="block truncate text-[0.68rem] font-semibold text-dtsc-muted">{activePreference.archivedAt ? (en ? "Archived conversation" : "Conversation archivée") : `${modelLabel} · ${en ? "ready" : "prêt"}`}</span></button><ContextualUserGuide guide={getIteration05UserGuide("GLOBAL_CHATBOT", locale)} compact /><Button type="button" variant="ghost" size="icon" onClick={() => void createConversation()} className="hidden h-10 w-10 rounded-full sm:inline-flex" aria-label="New"><Plus className="h-4 w-4" /></Button>{!agentActive && !isStreaming ? <ActionMenu label="Conversation actions" items={menuItems} orientation="horizontal" /> : null}</header>
         <div className="flex shrink-0 items-center gap-1 border-b border-dtsc-border px-3 py-1" data-chat-mode-switch aria-label={en ? "Conversation mode" : "Mode de conversation"}>
