@@ -356,11 +356,32 @@ test("Calendar 2.0: authorized internal availability comparison, effective inter
     await expect(section.getByText(marker+" refreshed availability",{exact:true})).toBeVisible();
     const contextMenu=section.locator('button[aria-haspopup="menu"]').first();
     await expect(contextMenu).toHaveCSS("border-top-width","0px");
+    await page.evaluate(() => {
+      window.__calendarMenuFocusTrace = [];
+      document.addEventListener("focusin", ({target}) => {
+        if (window.__calendarMenuFocusTrace.length >= 20) return;
+        window.__calendarMenuFocusTrace.push([target.tagName, target.getAttribute("role"), target.getAttribute("aria-label"), target.hasAttribute("data-workspace-section-back")]);
+      }, true);
+    });
     await contextMenu.click();
     const popup=page.getByRole("menu").filter({has:page.getByRole("menuitem",{name:"Modifier",exact:true})});
     await expect(popup).toBeVisible();
     const editSlot=popup.getByRole("menuitem",{name:"Modifier",exact:true});
-    await expect(editSlot).toBeFocused();
+    try {
+      await expect(editSlot).toBeFocused();
+    } catch (error) {
+      const focus = await editSlot.evaluate(item => {
+        const active = document.activeElement;
+        return {
+          active: active && [active.tagName, active.getAttribute("role"), active.getAttribute("aria-label"), active.hasAttribute("data-workspace-section-back")],
+          item: [item.tabIndex, item.disabled, getComputedStyle(item).visibility, item.closest("[inert]") !== null],
+          withinSection: item.closest("[data-workspace-section-open]") !== null,
+          events: window.__calendarMenuFocusTrace,
+        };
+      });
+      console.error("Calendar menu focus diagnostics", JSON.stringify(focus));
+      throw error;
+    }
     await page.keyboard.press("ArrowDown");
     await expect(popup.getByRole("menuitem").nth(1)).toBeFocused();
     await page.keyboard.press("ArrowUp");

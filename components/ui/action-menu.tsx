@@ -74,11 +74,21 @@ export function ActionMenu({
     if (!open || !menuIsPositioned) return;
     // Let the opening click and the parent workspace settle before transferring
     // focus. Repositioning an open menu must not reset keyboard selection.
-    const frame = window.requestAnimationFrame(() => {
+    let frame = 0;
+    let attempts = 0;
+    const focusFirstItem = () => {
       const menu = menuRef.current;
-      if (!menu || menu.contains(document.activeElement)) return;
-      menu.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
-    });
+      const trigger = triggerRef.current;
+      if (!menu?.isConnected || menu.contains(document.activeElement)) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== trigger && !active.matches("[data-workspace-section-back]")) return;
+      const first = menu.querySelector<HTMLButtonElement>('button[role="menuitem"]');
+      first?.focus({ preventScroll: true });
+      // A focus change requested by the opening interaction can land in the
+      // following frame. Never keep retrying or steal focus from another control.
+      if (++attempts < 3) frame = window.requestAnimationFrame(focusFirstItem);
+    };
+    frame = window.requestAnimationFrame(focusFirstItem);
     return () => window.cancelAnimationFrame(frame);
   }, [open, menuIsPositioned]);
 
