@@ -21,7 +21,7 @@ import { useAppLocale } from "@/components/i18n/locale-provider";
 import { toastError, toastInfo, toastSuccess } from "@/lib/client-toast";
 import { formatRelativeUserDateTime, formatUserDateTime, type UserDatePreferences } from "@/lib/user-format";
 import { cn } from "@/lib/utils";
-import { globalChatHistoryState } from "@/lib/ai/chat-history-window";
+import { chatHistoryBucket, globalChatHistoryState } from "@/lib/ai/chat-history-window";
 import { getIteration05UserGuide } from "@/lib/user-guides/iteration05-guides";
 
 type Preference = AssistantPreferenceState & { pinnedAt: string | null; archivedAt: string | null };
@@ -95,6 +95,11 @@ export function ChatWorkspaceV2({
   const [historyOpen, setHistoryOpen] = useState(!initialConversationId);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
+  const [historyPage, setHistoryPage] = useState<{ key: string; ids: string[]; hasMore: boolean; nextOffset: number } | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const historyRequestRef = useRef<AbortController | null>(null);
   const [historyFullId, setHistoryFullId] = useState("");
   const [providerContextId, setProviderContextId] = useState("");
   const [creating, setCreating] = useState(false);
@@ -117,14 +122,34 @@ export function ChatWorkspaceV2({
 
   const activeConversation = useMemo(() => conversations.find((item) => item.id === activeConversationId) || null, [activeConversationId, conversations]);
   const activePreference = activeConversation?.preference || EMPTY_PREFERENCE;
+  const historyKey = JSON.stringify([filter, query.trim(), historyRefreshKey]);
+  const pageMatches = historyPage?.key === historyKey;
   const visibleConversations = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase(locale);
-    return conversations
-      .filter((conversation) => filter === "ARCHIVED" ? Boolean(conversation.preference?.archivedAt) : !conversation.preference?.archivedAt)
-      .filter((conversation) => filter !== "PINNED" || Boolean(conversation.preference?.pinnedAt))
-      .filter((conversation) => !needle || `${conversation.title} ${conversation.project?.name || conversation.projectName || ""}`.toLocaleLowerCase(locale).includes(needle))
-      .sort((a, b) => Number(Boolean(b.preference?.pinnedAt)) - Number(Boolean(a.preference?.pinnedAt)) || new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-  }, [conversations, filter, locale, query]);
+    if (!pageMatches || !historyPage) return [];
+    const byId = new Map(conversations.map(item => [item.id, item]));
+    return historyPage.ids.flatMap(id => { const item = byId.get(id); return item ? [item] : []; });
+  }, [conversations, historyPage, pageMatches]);
+  const fetchHistory = useCallback(async (offset = 0) => {
+    historyRequestRef.current?.abort();
+    const controller = new AbortController();
+    historyRequestRef.current = controller;
+    setHistoryLoading(true); setHistoryError(false);
+    try {
+      const params = new URLSearchParams({ history: "1", filter, q: query.trim(), offset: String(offset) });
+      const response = await fetch("/api/conversations?" + params.toString(), { cache: "no-store", signal: controller.signal });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(body?.conversations)) throw new Error("HISTORY_UNAVAILABLE");
+      if (controller.signal.aborted) return;
+      const page = (body.conversations as ConversationSummary[]).map(withDefaultPreference);
+      setConversations(current => { const byId = new Map(current.map(item => [item.id, item])); page.forEach(item => byId.set(item.id, item)); return Array.from(byId.values()); });
+      setHistoryPage(current => ({ key: historyKey, ids: Array.from(new Set([...(offset && current?.key === historyKey ? current.ids : []), ...page.map(item => item.id)])), hasMore: body.hasMore === true, nextOffset: Number(body.nextOffset) || offset + page.length }));
+    } catch { if (!controller.signal.aborted) setHistoryError(true); }
+    finally { if (historyRequestRef.current === controller) { historyRequestRef.current = null; setHistoryLoading(false); } }
+  }, [filter, query, historyKey]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void fetchHistory(), query.trim() ? 250 : 0);
+    return () => { window.clearTimeout(timer); historyRequestRef.current?.abort(); };
+  }, [fetchHistory, query]);
   const grouped = useMemo(() => {
     const groups = new Map<string, { label: string; project?: ConversationProject; items: ConversationSummary[] }>();
     for (const project of projects) {
@@ -133,19 +158,21 @@ export function ChatWorkspaceV2({
     for (const conversation of visibleConversations) {
       const projectId = conversation.project?.id || conversation.projectId;
       const project = projects.find(item => item.id === projectId);
-      const key = projectId ? "project:" + projectId : conversation.projectName ? "legacy:" + conversation.projectName : "unfiled";
-      const group = groups.get(key) || { label: conversation.project?.name || conversation.projectName || (en ? "Unfiled" : "Sans projet"), project, items: [] };
+      const bucket = chatHistoryBucket(conversation.updatedAt, new Date(), userPreferences.timezone, en);
+      const key = projectId ? "project:" + projectId : conversation.projectName ? "legacy:" + conversation.projectName : "date:" + bucket.key;
+      const group = groups.get(key) || { label: conversation.project?.name || conversation.projectName || bucket.label, project, items: [] };
       group.items.push(conversation);
       groups.set(key, group);
     }
     return Array.from(groups.entries());
-  }, [en, filter, projects, query, visibleConversations]);
+  }, [en, filter, projects, query, userPreferences.timezone, visibleConversations]);
 
   async function refreshConversations(nextId?: string) {
     const [conversationResponse, projectResponse] = await Promise.all([fetch("/api/conversations"), fetch("/api/conversation-projects")]);
     const conversationBody = await conversationResponse.json().catch(() => null);
     const projectBody = await projectResponse.json().catch(() => null);
-    if (conversationResponse.ok) setConversations((conversationBody?.conversations || []).map(withDefaultPreference));
+    if (conversationResponse.ok) setConversations(current => { const byId = new Map(current.map(item => [item.id, item])); (conversationBody?.conversations || []).map(withDefaultPreference).forEach((item: ConversationSummary) => byId.set(item.id, item)); return Array.from(byId.values()); });
+    setHistoryRefreshKey(current => current + 1);
     if (projectResponse.ok) setProjects(projectBody?.projects || []);
     if (nextId) setActiveConversationId(nextId);
   }
@@ -158,7 +185,12 @@ export function ChatWorkspaceV2({
     if (historyEpochRef.current !== epoch || activeConversationIdRef.current !== id || (requestRef.current && !reconcile)) return false;
     if (!response.ok || !Array.isArray(body?.conversation?.messages)) { toastError(en ? "Unable to load this conversation." : "Impossible de charger cette conversation."); return false; }
     setMessages(body?.conversation?.messages || []);
-    if (body?.conversation?.preference) setConversations((current) => current.map((item) => item.id === id ? { ...item, preference: { ...EMPTY_PREFERENCE, ...body.conversation.preference } } : item));
+    if (body?.conversation?.preference) setConversations(current => {
+      const previous = current.find(item => item.id === id);
+      const { messages: loadedMessages, ...summary } = body.conversation;
+      const next = withDefaultPreference({ ...previous, ...summary, _count: { messages: loadedMessages.length } });
+      return [...current.filter(item => item.id !== id), next];
+    });
     return true;
   }, [en]);
 
@@ -226,13 +258,13 @@ export function ChatWorkspaceV2({
     } finally { setCreating(false); }
   }
 
-  async function patchConversation(payload: Record<string, unknown>, success?: string) {
-    if (!activeConversation) return false;
-    const response = await fetch(`/api/conversations/${encodeURIComponent(activeConversation.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  async function patchConversation(payload: Record<string, unknown>, success?: string, targetId = activeConversation?.id) {
+    if (!targetId) return false;
+    const response = await fetch(`/api/conversations/${encodeURIComponent(targetId)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const body = await response.json().catch(() => null);
     if (!response.ok) { toastError(body?.error || (en ? "Action failed." : "Action impossible.")); return false; }
     if (success) toastSuccess(success);
-    await refreshConversations(activeConversation.id);
+    await refreshConversations();
     return true;
   }
 
@@ -258,7 +290,7 @@ export function ChatWorkspaceV2({
     if (!activeConversation) return;
     const response = await fetch(`/api/conversations/${encodeURIComponent(activeConversation.id)}`, { method: "DELETE" });
     if (!response.ok) return toastError(en ? "Unable to delete the conversation." : "Impossible de supprimer la conversation.");
-    setDeleteOpen(false); setMessages([]); setActiveConversationId(""); await refreshConversations();
+    setDeleteOpen(false); setMessages([]); setConversations(current => current.filter(item => item.id !== activeConversation.id)); setActiveConversationId(""); await refreshConversations();
   }
 
   async function saveProject(event: FormEvent<HTMLFormElement>) {
@@ -402,19 +434,25 @@ export function ChatWorkspaceV2({
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-dtsc-surface pb-[env(safe-area-inset-bottom)] lg:pb-0">
       <div className="shrink-0 px-3 pb-2 pt-2">
         <Button type="button" className="min-h-11 w-full gap-2" onClick={() => void createConversation()} disabled={creating || isStreaming}><Plus className="h-4 w-4" />{en ? "New conversation" : "Nouvelle conversation"}</Button>
-        <div className="relative mt-3"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dtsc-muted" /><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={en ? "Search conversations" : "Rechercher les conversations"} placeholder={en ? "Search chats" : "Rechercher"} className="h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-page pl-9 pr-3 text-sm font-semibold outline-none focus:border-cyan-400" /></div>
+        <div className="relative mt-3"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dtsc-muted" /><input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={160} aria-label={en ? "Search conversations" : "Rechercher les conversations"} placeholder={en ? "Search chats" : "Rechercher"} className="h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-page pl-9 pr-3 text-sm font-semibold outline-none focus:border-cyan-400" /></div>
         <div className="mt-2 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{(["ALL", "PINNED", "ARCHIVED"] as Filter[]).map((item) => <button key={item} type="button" onClick={() => setFilter(item)} aria-pressed={filter === item} className={cn("min-h-11 shrink-0 rounded-lg px-3 text-xs font-medium", filter === item ? "bg-dtsc-blue text-white" : "text-dtsc-muted hover:bg-dtsc-page")}>{item === "ALL" ? (en ? "All" : "Toutes") : item === "PINNED" ? (en ? "Pinned" : "Épinglées") : (en ? "Archived" : "Archivées")}</button>)}</div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
-        {grouped.map(([groupKey, {label: projectName, project, items}]) => <div key={groupKey} className="mb-3"><div className="group flex items-center justify-between px-2 py-1 text-[0.68rem] font-black uppercase tracking-[0.1em] text-dtsc-muted"><span className="flex min-w-0 items-center gap-1.5"><FolderKanban className="h-3.5 w-3.5" /><span className="truncate">{projectName}</span></span>{project ? <ActionMenu label="Project" className="shrink-0" items={[{ key: "rename", label: en ? "Rename project" : "Renommer le projet", icon: Pencil, onSelect: () => { setSelectedProject(project); setProjectDialog("rename"); } }, { key: "delete", label: en ? "Delete project" : "Supprimer le projet", icon: Trash2, destructive: true, onSelect: () => { setSelectedProject(project); setProjectDialog("delete"); } }]} /> : null}</div>{items.map((conversation) => <button key={conversation.id} type="button" onClick={() => {
+        {grouped.map(([groupKey, {label: projectName, project, items}]) => <div key={groupKey} className="mb-3"><div className="group flex items-center justify-between px-2 py-1 text-[0.68rem] font-black uppercase tracking-[0.1em] text-dtsc-muted"><span className="flex min-w-0 items-center gap-1.5">{!groupKey.startsWith("date:") ? <FolderKanban className="h-3.5 w-3.5" /> : null}<span className="truncate">{projectName}</span></span>{project ? <ActionMenu label="Project" className="shrink-0" items={[{ key: "rename", label: en ? "Rename project" : "Renommer le projet", icon: Pencil, onSelect: () => { setSelectedProject(project); setProjectDialog("rename"); } }, { key: "delete", label: en ? "Delete project" : "Supprimer le projet", icon: Trash2, destructive: true, onSelect: () => { setSelectedProject(project); setProjectDialog("delete"); } }]} /> : null}</div>{items.map((conversation) => <div key={conversation.id} className="flex min-w-0 items-center gap-1"><button type="button" onClick={() => {
           const url = new URL(window.location.href);
           if (url.searchParams.get("conversationId") !== conversation.id) {
             url.searchParams.set("conversationId", conversation.id);
             window.history.pushState(window.history.state, "", url.pathname + url.search);
           }
           setActiveConversationId(conversation.id); setHistoryOpen(false);
-        }} className={cn("group flex w-full items-center gap-2 min-h-11 rounded-lg px-2.5 py-1.5 text-left transition", activeConversationId === conversation.id ? "bg-cyan-500/10" : "hover:bg-dtsc-page")}><span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><strong className="min-w-0 truncate text-sm font-medium text-dtsc-ink">{conversation.title.trim() || (en ? "Untitled conversation" : "Conversation sans titre")}</strong>{conversation.preference?.pinnedAt ? <Pin className="h-3 w-3 shrink-0 text-cyan-600" /> : null}</span><span className="mt-0.5 block truncate text-[0.68rem] font-semibold text-dtsc-muted">{conversation._count?.messages || 0} {en ? "messages" : "messages"} · {formatRelativeUserDateTime(conversation.updatedAt, userPreferences)}</span></span></button>)}</div>)}
-        {!grouped.length ? <p className="px-4 py-6 text-center text-sm text-dtsc-muted">{query.trim() ? (en ? "No matching conversations." : "Aucune conversation correspondante.") : (en ? "No conversations in this view." : "Aucune conversation dans cette vue.")}</p> : null}
+        }} className={cn("group flex min-w-0 flex-1 items-center gap-2 min-h-11 rounded-lg px-2.5 py-1.5 text-left transition", activeConversationId === conversation.id ? "bg-cyan-500/10" : "hover:bg-dtsc-page")}><span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><strong className="min-w-0 truncate text-sm font-medium text-dtsc-ink">{conversation.title.trim() || (en ? "Untitled conversation" : "Conversation sans titre")}</strong>{conversation.preference?.pinnedAt ? <Pin className="h-3 w-3 shrink-0 text-cyan-600" /> : null}</span><span className="mt-0.5 block truncate text-[0.68rem] font-semibold text-dtsc-muted">{conversation._count?.messages || 0} {en ? "messages" : "messages"} · {formatRelativeUserDateTime(conversation.updatedAt, userPreferences)}</span></span></button>{!agentActive && !isStreaming ? <ActionMenu label={en ? "Conversation actions" : "Actions de la conversation"} items={[
+          { key: "pin", label: conversation.preference?.pinnedAt ? (en ? "Unpin" : "Désépingler") : (en ? "Pin" : "Épingler"), icon: conversation.preference?.pinnedAt ? PinOff : Pin, onSelect: () => void patchConversation({action: conversation.preference?.pinnedAt ? "unpin" : "pin"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) },
+          { key: "archive", label: conversation.preference?.archivedAt ? (en ? "Restore" : "Restaurer") : (en ? "Archive" : "Archiver"), icon: Archive, onSelect: () => void patchConversation({action: conversation.preference?.archivedAt ? "restore" : "archive"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) }
+        ]} /> : null}</div>)}</div>)}
+        {historyError ? <div role="alert" className="p-3 text-sm text-dtsc-muted">{en ? "Unable to load conversations." : "Impossible de charger les conversations."}<Button type="button" size="sm" variant="outline" onClick={() => void fetchHistory()}>{en ? "Retry" : "Réessayer"}</Button></div> : null}
+        {historyLoading || !pageMatches && !historyError ? <p role="status" className="p-3 text-xs text-dtsc-muted">{en ? "Loading conversations…" : "Chargement des conversations…"}</p> : null}
+        {!grouped.length && pageMatches && !historyLoading && !historyError ? <p className="px-4 py-6 text-center text-sm text-dtsc-muted">{query.trim() ? (en ? "No matching conversations." : "Aucune conversation correspondante.") : (en ? "No conversations in this view." : "Aucune conversation dans cette vue.")}</p> : null}
+        {pageMatches && historyPage?.hasMore && !historyError ? <Button type="button" variant="outline" size="sm" className="my-2 min-h-11 w-full" disabled={historyLoading} onClick={() => void fetchHistory(historyPage.nextOffset)}>{en ? "Load more" : "Charger plus"}</Button> : null}
       </div>
       <div className="shrink-0 border-t border-dtsc-border px-3 pt-2"><button type="button" onClick={() => { setSelectedProject(null); setProjectDialog("create"); }} className="flex h-9 w-full items-center gap-2 rounded-xl px-2 text-xs font-black text-dtsc-muted hover:bg-dtsc-page"><FolderPlus className="h-4 w-4" />{en ? "New project" : "Nouveau projet"}</button><p className="px-2 pt-1 text-[0.65rem] font-semibold text-dtsc-muted">{dailyUsage.messagesToday}/{dailyUsage.dailyMessageLimit} {en ? "messages today" : "messages aujourd’hui"}</p></div>
     </div>
@@ -437,7 +475,7 @@ export function ChatWorkspaceV2({
       <aside data-assistant-history-pane className="hidden min-h-0 min-w-0 overflow-hidden border-r border-dtsc-border lg:block">{sidebar}</aside>
       {historyOpen ? <div className="fixed inset-0 z-[80] flex h-dvh min-h-0 flex-col bg-dtsc-surface pt-[env(safe-area-inset-top)] lg:hidden"><div className="flex min-h-12 shrink-0 items-center justify-between border-b border-dtsc-border px-3"><strong className="text-sm text-dtsc-ink">{en ? "Conversations" : "Conversations"}</strong><Button type="button" size="icon" variant="ghost" className="rounded-full" onClick={() => setHistoryOpen(false)} aria-label={en ? "Close conversations" : "Fermer les conversations"}><X className="h-4 w-4" /></Button></div><div className="min-h-0 flex-1 overflow-hidden">{sidebar}</div></div> : null}
       <main data-immersive-conversation="true" data-assistant-message-pane className="flex min-h-0 min-w-0 max-w-full flex-col overflow-hidden bg-dtsc-surface">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-dtsc-border/70 px-2.5 sm:px-4"><AssistantThreadBackButton onBack={() => setHistoryOpen(true)} locale={locale} /><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-600"><Bot className="h-4 w-4" /></span><button type="button" onClick={() => setInfoOpen(true)} className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm font-black text-dtsc-ink">{activeConversation?.title || "Assistant DTSC"}</strong><span className="block truncate text-[0.68rem] font-semibold text-dtsc-muted">{activePreference.archivedAt ? (en ? "Archived conversation" : "Conversation archivée") : `${modelLabel} · ${en ? "ready" : "prêt"}`}</span></button><ContextualUserGuide guide={getIteration05UserGuide("GLOBAL_CHATBOT", locale)} compact /><Button type="button" variant="ghost" size="icon" onClick={() => void createConversation()} className="hidden h-10 w-10 rounded-full sm:inline-flex" aria-label="New"><Plus className="h-4 w-4" /></Button><ActionMenu label="Conversation actions" items={menuItems} orientation="horizontal" /></header>
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-dtsc-border/70 px-2.5 sm:px-4"><AssistantThreadBackButton onBack={() => setHistoryOpen(true)} locale={locale} /><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-600"><Bot className="h-4 w-4" /></span><button type="button" onClick={() => setInfoOpen(true)} className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm font-black text-dtsc-ink">{activeConversation?.title || "Assistant DTSC"}</strong><span className="block truncate text-[0.68rem] font-semibold text-dtsc-muted">{activePreference.archivedAt ? (en ? "Archived conversation" : "Conversation archivée") : `${modelLabel} · ${en ? "ready" : "prêt"}`}</span></button><ContextualUserGuide guide={getIteration05UserGuide("GLOBAL_CHATBOT", locale)} compact /><Button type="button" variant="ghost" size="icon" onClick={() => void createConversation()} className="hidden h-10 w-10 rounded-full sm:inline-flex" aria-label="New"><Plus className="h-4 w-4" /></Button>{!agentActive && !isStreaming ? <ActionMenu label="Conversation actions" items={menuItems} orientation="horizontal" /> : null}</header>
         <div className="flex shrink-0 items-center gap-1 border-b border-dtsc-border px-3 py-1" data-chat-mode-switch aria-label={en ? "Conversation mode" : "Mode de conversation"}>
           {(["chat", "agent"] as const).map(tab => <Button key={tab} type="button" size="sm" variant={mode === tab ? "default" : "ghost"} aria-pressed={mode === tab} disabled={isStreaming && tab === "agent"} onClick={() => setMode(tab)} className="min-h-11">{tab === "chat" ? (en ? "Chat" : "Discussion") : (en ? "Agent" : "Agent")}{tab === "agent" && agentActive ? <span className="ml-1 text-xs">{en ? "Active" : "Actif"}</span> : null}</Button>)}
         </div>

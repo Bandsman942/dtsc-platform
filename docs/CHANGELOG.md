@@ -4,7 +4,8 @@
 - Mode Agent général intégré au chat, réutilisation du runtime et de l'historique personnels ; périmètre IA Entreprise inchangé.
 - Garde de la projection d'historique actuelle (24 messages), notification et préparation d'un brouillon de continuation avec extraits partiels ; ne représente pas la fenêtre de jetons du modèle. Aucun envoi ni transfert automatique.
 - Titre du fil créé explicitement initialisé au premier message si générique ; aucune migration.
-- Candidat partiel : CI, vraie limite token, recherche/pagination serveur, audit de rendu et OWNER_E2E à compléter.
+- Tranche 2 : recherche serveur dans titre, projet et messages autorisés, pagination de 40, regroupement civil et actions directes épingler/archiver/restaurer.
+- Candidat partiel : vraie limite token, audit DB et rendu, CI et OWNER_E2E à compléter.
 
 ## 2026-12-18 — v1.38.3 candidat — Hotfix #1304
 

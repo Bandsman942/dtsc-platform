@@ -16,6 +16,7 @@ export async function appendGlobalChatPrompt(input: { conversationId: string; us
       const count = await tx.message.count({ where: { conversationId: input.conversationId } });
       if (globalChatHistoryState(count) === "full") return { status: "full" as const };
       const record = await tx.message.create({ data: { conversationId: input.conversationId, userId: input.userId, organizationId: input.organizationId, role: "user", content: input.content, model: input.model } });
+      await tx.conversation.updateMany({ where: scope, data: { updatedAt: new Date() } });
       if (count === 0) await tx.conversation.updateMany({ where: { ...scope, title: "Nouvelle conversation" }, data: { title: truncate(input.content.replace(/\s+/g, " ").trim(), 72) } });
       const history = await tx.message.findMany({ where: { conversationId: input.conversationId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: GLOBAL_CHAT_HISTORY_LIMIT + 1 });
       // An asynchronous historical writer must not make the latest prompt disappear.
