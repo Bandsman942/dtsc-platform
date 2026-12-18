@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MoreVertical, X, type LucideIcon } from "lucide-react";
+import { MoreHorizontal, MoreVertical, X, type LucideIcon } from "lucide-react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { getCurrentHostType, type HostType } from "@/lib/domains";
 import { cn } from "@/lib/utils";
@@ -144,7 +144,8 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
                       action.onSelect();
                     }}
                     className={cn(
-                      "group inline-flex min-h-12 max-w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-2xl border border-cyan-300/45 bg-[#001736]/96 px-3 py-2 text-left text-white shadow-[0_14px_38px_rgba(0,23,54,0.3)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-[#002b5b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300",
+                      "group inline-flex min-h-12 max-w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-2xl bg-[#001736]/96 px-3 py-2 text-left text-white shadow-[0_14px_38px_rgba(0,23,54,0.3)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-[#002b5b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300",
+                      Icon === MoreHorizontal ? "border-0" : "border border-cyan-300/45",
                       action.mobileOnly && "lg:hidden",
                     )}
                   >
@@ -162,7 +163,7 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
             onClick={() => setOpen((current) => !current)}
             aria-expanded={open}
             aria-label={open ? (locale === "en" ? "Close quick actions" : "Fermer les actions rapides") : (locale === "en" ? "Open quick actions" : "Ouvrir les actions rapides")}
-            className="grid h-14 w-14 place-items-center rounded-full border border-cyan-300/55 bg-[#002b5b] text-white shadow-[0_18px_45px_rgba(0,43,91,0.35)] transition hover:-translate-y-0.5 hover:bg-[#001736] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300/45"
+            className="dtsc-overflow-trigger h-14 w-14 rounded-full bg-dtsc-surface/95 text-dtsc-blue transition hover:bg-dtsc-soft"
           >
             {open ? <X className="h-6 w-6" aria-hidden="true" /> : <MoreVertical className="h-6 w-6" aria-hidden="true" />}
           </button>

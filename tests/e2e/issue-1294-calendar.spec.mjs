@@ -336,6 +336,61 @@ test("Calendar 2.0: authorized internal availability comparison, effective inter
     expect((await manager.request.get(path("team-schedule",employees,date,new Date(day.getTime()+7*86400000).toISOString().slice(0,10)))).status()).toBe(400);
     // Prove the comparison remains read-only and source records unchanged.
     expect(await db.collaboratorAvailability.count({where:{id:{in:records},deletedAt:null}})).toBe(3);
+    // The shared module refresh must replace stale server-backed lists without a page reload.
+    const page=await employee.newPage();
+    const calendarUrl=base+"/calendar";
+    await page.goto(calendarUrl);
+    const section=page.locator("#weekly-availability");
+    const ownSchedule=page.locator("[data-module-workspace]").filter({has:section});
+    await expect(ownSchedule).toHaveCount(1);
+    await section.locator("button[data-workspace-section-header]").click();
+    await expect(section.getByText(marker+" weekly private",{exact:true})).toBeVisible();
+    await section.locator("[data-workspace-section-back]").click();
+    await db.collaboratorAvailability.update({where:{id:records[1]},data:{notes:marker+" refreshed availability"}});
+    const refreshed=page.waitForResponse(response=>response.request().headers().rsc==="1" && new URL(response.url()).pathname==="/calendar");
+    await ownSchedule.locator("[data-workspace-refresh-action] button").click();
+    expect((await refreshed).ok()).toBe(true);
+    await expect(ownSchedule.locator("[data-workspace-refresh-action] button")).toBeEnabled();
+    await expect(page).toHaveURL(calendarUrl);
+    await section.locator("button[data-workspace-section-header]").click();
+    await expect(section.getByText(marker+" refreshed availability",{exact:true})).toBeVisible();
+    const contextMenu=section.locator('button[aria-haspopup="menu"]').first();
+    await expect(contextMenu).toHaveCSS("border-top-width","0px");
+    await page.evaluate(() => {
+      window.__calendarMenuFocusTrace = [];
+      document.addEventListener("focusin", ({target}) => {
+        if (window.__calendarMenuFocusTrace.length >= 20) return;
+        window.__calendarMenuFocusTrace.push([target.tagName, target.getAttribute("role"), target.getAttribute("aria-label"), target.hasAttribute("data-workspace-section-back")]);
+      }, true);
+    });
+    await contextMenu.click();
+    const popup=page.getByRole("menu").filter({has:page.getByRole("menuitem",{name:"Modifier",exact:true})});
+    await expect(popup).toBeVisible();
+    const editSlot=popup.getByRole("menuitem",{name:"Modifier",exact:true});
+    try {
+      await expect(editSlot).toBeFocused();
+    } catch (error) {
+      const focus = await editSlot.evaluate(item => {
+        const active = document.activeElement;
+        return {
+          active: active && [active.tagName, active.getAttribute("role"), active.getAttribute("aria-label"), active.hasAttribute("data-workspace-section-back")],
+          item: [item.tabIndex, item.disabled, getComputedStyle(item).visibility, item.closest("[inert]") !== null],
+          withinSection: item.closest("[data-workspace-section-open]") !== null,
+          events: window.__calendarMenuFocusTrace,
+        };
+      });
+      console.error("Calendar menu focus diagnostics", JSON.stringify(focus));
+      throw error;
+    }
+    await page.keyboard.press("ArrowDown");
+    await expect(popup.getByRole("menuitem").nth(1)).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(editSlot).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(popup).toBeHidden();
+    await expect(contextMenu).toBeFocused();
+    await expect(section.getByText(marker+" weekly private",{exact:true})).toHaveCount(0);
+
   }finally{
     try{
       await db.collaboratorAvailability.deleteMany({where:{id:{in:records}}});

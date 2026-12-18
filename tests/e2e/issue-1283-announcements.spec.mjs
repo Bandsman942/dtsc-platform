@@ -6,7 +6,7 @@ const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const organizationId = process.env.E2E_ORGANIZATION_ID;
 const headers = { origin: base, referer: base + "/announcements" };
 
-test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile editor", async ({ browser }, testInfo) => {
+test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile editor", async ({ browser, browserName }, testInfo) => {
   test.setTimeout(180_000);
   const dbUrl = new URL(process.env.DATABASE_URL || "postgresql://invalid.invalid/invalid");
   if (process.env.CI !== "true" || !["localhost", "127.0.0.1"].includes(dbUrl.hostname) ||
@@ -86,6 +86,10 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     const videoBytes = Buffer.from("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAANUEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggM+7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAl3AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WISzhTKoQpKTCcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgUC6gTCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WISzhTKoQpKTBnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAxLjUwMDAwMDAwMAAfQ7Z1QZXngQCjwYEAAIBQAwCdASpAADAAAEcIhYWIhYSIAgICdaoD+AIHCNVnmY830gD+/00S//xYV/FhX8WFf/FhX/z8zu3F/OYAo5aBAGQA0QEAARAQABgAGFgv9AAIjAAAo5aBAMgA0QEAARAQABgAGFgv9AAIjAAAo5aBASwA0QEAARAQABgAGFgv9AAIjAAAo5aBAZAA0QEAARAQABgAGFgv9AAIjAAAo5aBAfQA0QEAARAQABgAGFgv9AAIjAAAo5aBAlgA0QEAARAQABgAGFgv9AAIjAAAo5WBArwAsQEAARAQFGAAYWC/0AAiMACjloEDIADRAQABEBAAGAAYWC/0AAiMAACjloEDhADRAQABEBAAGAAYWC/0AAiMAACjloED6ADRAQABEBAAGAAYWC/0AAiMAACjloEETADRAQABEBAAGAAYWC/0AAiMAACjloEEsADRAQABEBAAGAAYWC/0AAiMAACjloEFFADRAQABEBAAGAAYWC/0AAiMAACjloEFeADRAQABEBAAGAAYWC/0AAiMAAAcU7trkbuPs4EAt4r3gQHxggGj8IED", "base64");
     expect(videoBytes.length).toBe(900);
     await owner.route(mediaBase + "**", async route => {
+      if (route.request().url().endsWith("image-1.png")) return route.fulfill({
+        status: 200, contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600"><rect width="1200" height="1600" fill="#113355"/><circle cx="600" cy="600" r="250" fill="white"/></svg>',
+      });
       if (route.request().url().endsWith(".png")) return route.fulfill({ status: 200, contentType: "image/png", body: png });
       const match = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || "");
       if (match) {
@@ -153,6 +157,62 @@ test("Annonces 2.0: publication, isolation, idempotence, engagement and mobile e
     await expect(fullContent.locator("video")).toHaveCount(1);
     await expect(page.locator("[data-announcement-media-preview]")).toHaveCount(0);
     await expect(page.locator("[data-announcement-read-more]")).toHaveCount(0);
+    // Verify zoom in the existing viewer, on a media large enough to exercise real overflow.
+    const source = fullContent.getByRole("img", { name: "Graphique QA" });
+    await expect.poll(() => source.evaluate(image => image.naturalWidth)).toBe(1200);
+    await source.click();
+    const viewer = page.locator("[data-announcement-image-viewer]");
+    const zoomToggle = viewer.locator("[data-announcement-zoom-toggle]");
+    const viewport = viewer.locator("[data-announcement-image-viewport]");
+    const viewingImage = viewer.getByRole("img", { name: "Graphique QA" });
+    await expect(viewer).toBeVisible();
+    await expect(zoomToggle).toHaveText("100%");
+    const widthAtOne = (await viewingImage.boundingBox()).width;
+    await expect(viewingImage).toHaveAttribute("src", mediaBase + "image-1.png");
+    await zoomToggle.click();
+    await expect(zoomToggle).toHaveText("200%");
+    await expect.poll(async () => Math.abs((await viewingImage.boundingBox()).width - 2 * widthAtOne)).toBeLessThan(2);
+    await expect.poll(() => viewport.evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(100);
+    await expect.poll(() => viewport.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(20);
+    // Overflow exists on both axes and can be traversed to the actual corners, not just painted by a transform.
+    const edges = await viewport.evaluate(el => {
+      el.scrollTo({ left: 0, top: 0 }); const near = [el.scrollLeft, el.scrollTop];
+      el.scrollTo({ left: el.scrollWidth, top: el.scrollHeight }); return { near, far: [el.scrollLeft, el.scrollTop] };
+    });
+    expect(edges.near).toEqual([0, 0]);
+    expect(edges.far[0]).toBeGreaterThan(100);
+    expect(edges.far[1]).toBeGreaterThan(20);
+    await zoomToggle.click();
+    await expect(zoomToggle).toHaveText("100%");
+    if (browserName === "chromium") {
+      const touch = await owner.newCDPSession(page);
+      const bounds = await viewport.boundingBox();
+      const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+      const points = spread => [-1, 1].map((side, id) => ({ x: x + side * spread, y, id }));
+      const pageScale = await page.evaluate(() => visualViewport.scale);
+      try {
+        await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+        await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(30) });
+        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(60) });
+        await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await expect(zoomToggle).toHaveText("200%");
+        expect(await page.evaluate(() => visualViewport.scale)).toBe(pageScale);
+      } finally {
+        await touch.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await touch.detach();
+      }
+    } else {
+      await zoomToggle.click();
+    }
+    await expect(zoomToggle).toHaveText("200%");
+    await page.screenshot({ path: testInfo.outputPath("annonces-image-zoom-200.png") });
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    await source.click();
+    await expect(zoomToggle).toHaveText("100%");
+    await viewer.getByRole("button", { name: /^(Fermer|Close)$/ }).click();
+    await expect(viewer).toHaveCount(0);
+
     await expect.poll(() => db.announcementReader.count({ where: { announcementId: id, userId: actor.id } })).toBe(1);
     await page.reload();
     await expect.poll(() => db.announcementReader.count({ where: { announcementId: id, userId: actor.id } })).toBe(1);

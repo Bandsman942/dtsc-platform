@@ -45,6 +45,11 @@ Le hub ne devient pas une nouvelle autorité d’accès. Une destination ERP n�
 
 L’action utilise `router.refresh()` afin de redemander les Server Components sans changer d’URL.
 
+Le menu secondaire mobile est positionné sous l’en-tête hors du flux horizontal, borné à sa largeur. Les déclencheurs « … » partagent le style sans contour `dtsc-overflow-trigger` ; conserver une cible d’au moins 44 px et un focus visible. Un menu ouvert peut être fermé par Échap (avec retour du focus) ou par un tap à l’extérieur. La surface du panneau reste distincte du déclencheur.
+
+Le rafraîchissement de route ne vide pas les caches serveur et ne recharge pas magiquement les données conservées par le navigateur. Ne pas copier les listes serveur dans un état local permanent lorsque les props peuvent rester la source de vérité (ex. disponibilités internes). Après une mutation de ce panneau, rappeler la route pour actualiser aussi les totaux. Lorsqu’un module possède un chargeur client métier, conserver son mécanisme ciblé ; ne pas ajouter de rafraîchissement global ou de polling.
+
+
 ## Changement de contexte
 
 `OrganizationContextSwitcher` continue d’utiliser `POST /api/account/context`. Le navigateur ne recharge la page qu’après une réponse serveur réussie.

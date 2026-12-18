@@ -69,13 +69,28 @@ export function ActionMenu({
     if (open) positionMenu();
   }, [open, positionMenu, visibleItems.length]);
 
+  const menuIsPositioned = menuPosition !== null;
   useEffect(() => {
-    if (!open) return;
-    const frame = window.requestAnimationFrame(() => {
-      menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
-    });
+    if (!open || !menuIsPositioned) return;
+    // Let the opening click and the parent workspace settle before transferring
+    // focus. Repositioning an open menu must not reset keyboard selection.
+    let frame = 0;
+    let attempts = 0;
+    const focusFirstItem = () => {
+      const menu = menuRef.current;
+      const trigger = triggerRef.current;
+      if (!menu?.isConnected || menu.contains(document.activeElement)) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== trigger && !active.matches("[data-workspace-section-back]")) return;
+      const first = menu.querySelector<HTMLButtonElement>('button[role="menuitem"]');
+      first?.focus({ preventScroll: true });
+      // A focus change requested by the opening interaction can land in the
+      // following frame. Never keep retrying or steal focus from another control.
+      if (++attempts < 3) frame = window.requestAnimationFrame(focusFirstItem);
+    };
+    frame = window.requestAnimationFrame(focusFirstItem);
     return () => window.cancelAnimationFrame(frame);
-  }, [open]);
+  }, [open, menuIsPositioned]);
 
   useEffect(() => {
     if (!open) return;
@@ -147,18 +162,21 @@ export function ActionMenu({
 
   if (!visibleItems.length) return null;
 
+  // Keep an action menu inside its fullscreen section's modal focus boundary.
+  const workspaceOverlay = open ? triggerRef.current?.closest('[data-workspace-section-open="true"]') : null;
+
   return (
     <div ref={rootRef} className={cn("relative inline-flex", className)}>
       <button
         ref={triggerRef}
         type="button"
         onClick={toggleMenu}
-        className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface text-dtsc-blue shadow-[0_4px_20px_rgba(0,43,91,0.05)] transition hover:border-cyan-300 hover:bg-dtsc-soft focus:outline-none focus:ring-2 focus:ring-cyan-300 sm:h-10 sm:w-10"
+        className="dtsc-overflow-trigger h-11 w-11 transition"
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        {orientation === "horizontal" ? <MoreHorizontal className="h-5 w-5" /> : <MoreVertical className="h-5 w-5" />}
+        {orientation === "horizontal" ? <MoreHorizontal className="h-5 w-5" aria-hidden="true" /> : <MoreVertical className="h-5 w-5" aria-hidden="true" />}
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div
@@ -176,13 +194,14 @@ export function ActionMenu({
                 <button
                   type="button"
                   role="menuitem"
+                  tabIndex={-1}
                   onClick={() => {
                     setOpen(false);
                     triggerRef.current?.focus({ preventScroll: true });
                     item.onSelect();
                   }}
                   className={cn(
-                    "flex min-h-11 w-full touch-manipulation items-center gap-3 rounded-xl px-3 py-2.5 text-left text-base font-bold transition sm:text-sm",
+                    "flex min-h-11 w-full touch-manipulation items-center gap-3 rounded-xl px-3 py-2.5 text-left text-base font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-400 sm:text-sm",
                     item.destructive
                       ? "text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
                       : "text-dtsc-ink hover:bg-dtsc-soft"
@@ -195,7 +214,7 @@ export function ActionMenu({
             );
           })}
         </div>,
-        document.body
+        workspaceOverlay ?? document.body
       )}
     </div>
   );

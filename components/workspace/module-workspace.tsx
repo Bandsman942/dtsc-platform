@@ -61,6 +61,32 @@ export function ModuleHeader({
   const locale = useAppLocale();
   const copy = getExperienceCopy(locale).workspace;
 
+  const moreRef = useRef<HTMLDetailsElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => {
+    const disclosure = moreRef.current;
+    if (!moreOpen || !disclosure) return;
+    const details: HTMLDetailsElement = disclosure;
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !details.contains(event.target)) {
+        details.open = false;
+      }
+    }
+    function dismissWithEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || !details.open) return;
+      event.preventDefault();
+      details.open = false;
+      details.querySelector("summary")?.focus({ preventScroll: true });
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissWithEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissWithEscape);
+    };
+  }, [moreOpen]);
+
   return (
     <header
       data-workspace-module-header
@@ -93,20 +119,28 @@ export function ModuleHeader({
             </div>
           ) : null}
         </div>
-        <div data-responsive-actions={compact ? undefined : true} data-compact-header-actions={compact ? true : undefined} className={cn("relative items-center lg:shrink-0 lg:justify-end", compact && "flex min-w-0 shrink-0 flex-nowrap gap-1 [&>*]:shrink-0")}>
+        <div data-responsive-actions={compact ? undefined : true} data-compact-header-actions={compact ? true : undefined} className={cn("items-center sm:relative lg:shrink-0 lg:justify-end", compact && "flex min-w-0 shrink-0 flex-nowrap gap-1 [&>*]:shrink-0")}>
           <div data-workspace-refresh-action className="min-w-0"><ModuleRefreshButton compact /></div>
           {secondaryActions ? (
             <>
               <div className="hidden min-w-0 sm:contents">{secondaryActions}</div>
-              <details className="group min-w-0 sm:hidden open:col-span-2">
+              <details className="group w-11 min-w-0 sm:hidden" ref={moreRef} onToggle={(event) => setMoreOpen(event.currentTarget.open)} data-module-overflow>
                 <summary
                   aria-label={copy.moreActions}
                   title={copy.moreActions}
-                  className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 [&::-webkit-details-marker]:hidden"
+                  className="dtsc-overflow-trigger w-11"
                 >
                   <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
                 </summary>
-                <div className="mt-2 min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-[0_14px_40px_rgba(0,23,54,0.14)]">
+                <div
+                  data-module-overflow-panel
+                  onClick={(event) => {
+                    if (event.target instanceof Element && event.target.closest("a[href]") && moreRef.current) {
+                      moreRef.current.open = false;
+                    }
+                  }}
+                  className="absolute end-0 top-full z-40 mt-1 w-full min-w-0 max-w-72 rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-[0_14px_40px_rgba(0,23,54,0.14)]"
+                >
                   <div className="grid min-w-0 gap-2 [&>*]:w-full">{secondaryActions}</div>
                 </div>
               </details>
@@ -239,8 +273,11 @@ export function ModuleSection({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const frame = window.requestAnimationFrame(() => {
-      if (isTopmostModal(sectionRef.current)) {
-        sectionRef.current?.querySelector<HTMLButtonElement>("[data-workspace-section-back]")?.focus({ preventScroll: true });
+      const section = sectionRef.current;
+      const active = document.activeElement;
+      // Do not steal focus from an already engaged control or its portalled menu.
+      if (section && isTopmostModal(section) && !section.contains(active) && !active?.closest('[role="menu"]')) {
+        section.querySelector<HTMLButtonElement>("[data-workspace-section-back]")?.focus({ preventScroll: true });
       }
     });
     const handleKeyDown = (event: KeyboardEvent) => {

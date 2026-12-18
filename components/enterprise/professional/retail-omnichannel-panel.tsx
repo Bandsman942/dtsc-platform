@@ -500,7 +500,7 @@ export function RetailOmnichannelPanel({ organizationId, locale }: Props) {
                 <div className="flex flex-wrap items-start gap-2 sm:flex-col sm:items-end">
                   <p className="text-xs font-semibold text-dtsc-muted">{new Date(row.context.createdAt).toLocaleString(locale === "en" ? "en-US" : "fr-FR")}</p>
                   <details className="relative text-xs">
-                    <summary aria-label={locale === "en" ? "Order actions" : "Actions de la commande"} className="min-h-10 cursor-pointer list-none rounded-xl border border-dtsc-border px-3 py-2 font-black text-dtsc-blue">⋯ {locale === "en" ? "Actions" : "Actions"}</summary>
+                    <summary aria-label={locale === "en" ? "Order actions" : "Actions de la commande"} className="dtsc-overflow-trigger px-2.5 font-bold">⋯ {locale === "en" ? "Actions" : "Actions"}</summary>
                     <div className="absolute right-0 z-20 mt-1 min-w-60 space-y-2 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 shadow-lg">
                       <p className="text-xs font-semibold text-dtsc-muted">{locale === "en" ? "Reservations" : "Réservations de stock"} : {row.reservations.length}</p>
                       {canCancel ? (

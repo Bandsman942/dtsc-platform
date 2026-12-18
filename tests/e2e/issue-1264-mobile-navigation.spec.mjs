@@ -73,6 +73,63 @@ test.describe("#1264 module launcher and safe return", () => {
     }
   });
 
+  test("#1304 mobile notification actions open without shifting the header", async ({ browser }, testInfo) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState, hasTouch: true });
+    try {
+      const page = await context.newPage();
+      await page.goto(baseUrl + "/notifications");
+      const header = page.locator("[data-workspace-module-header]").first();
+      const summary = header.locator("[data-module-overflow] > summary");
+      const panel = header.locator("[data-module-overflow-panel]");
+      const title = header.locator("h1");
+      for (const width of [320, 360, 375, 390, 414, 639]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(summary).toBeVisible();
+        await expect(panel).toBeHidden();
+        const before = await title.boundingBox();
+        const headerBefore = await header.boundingBox();
+        await summary.tap();
+        await expect(panel).toBeVisible();
+        const after = await title.boundingBox();
+        const headerAfter = await header.boundingBox();
+        const popup = await panel.boundingBox();
+        expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(headerAfter.height - headerBefore.height)).toBeLessThanOrEqual(1);
+        expect(popup.x).toBeGreaterThanOrEqual(0);
+        expect(popup.x + popup.width).toBeLessThanOrEqual(width);
+        expect(popup.y).toBeGreaterThanOrEqual(headerAfter.y + headerAfter.height - 1);
+        await expect(summary).toHaveCSS("border-top-width", "0px");
+        await expect.poll(async () => (await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
+        for (const href of ["/settings?section=notifications", "/help/standard?guide=notifications"]) {
+          const action = panel.locator(`a[href="${href}"]`);
+          await expect(action).toBeVisible();
+          const hit = await action.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+          });
+          expect(hit, href).toBe(true);
+        }
+        if (width === 390) await page.screenshot({ path: testInfo.outputPath("overflow-1304-390.png") });
+        await page.keyboard.press("Escape");
+        await expect(panel).toBeHidden();
+        await expect(summary).toBeFocused();
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await summary.tap();
+      await title.tap();
+      await expect(panel).toBeHidden();
+      await summary.tap();
+      await panel.locator('a[href="/help/standard?guide=notifications"]').tap();
+      await expect(page).toHaveURL(/\/help\/standard\?guide=notifications/);
+      await page.setViewportSize({ width: 1024, height: 844 });
+      await page.goto(baseUrl + "/notifications");
+      await expect(summary).toBeHidden();
+      await expect(header.locator('a[href="/settings?section=notifications"]:visible')).toHaveCount(1);
+    } finally {
+      await context.close();
+    }
+  });
+
   for (const width of [320, 360, 375, 390, 414, 768, 1024, 1440]) {
     test(`direct launcher links at ${width}px`, async ({ browser }, testInfo) => {
       const context = await browser.newContext({ viewport: { width, height: 844 }, storageState, hasTouch: width < 1024 });
