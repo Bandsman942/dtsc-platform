@@ -239,22 +239,36 @@ export function PrivateMobileChromeController() {
     }
 
     function updateSettledScrollState() {
-      if (formControlActive || isMobileFormControl(document.activeElement)) return;
+      if (isMobileFormControl(document.activeElement)) return;
+      if (formControlActive) {
+        if (focusRestoreTimer === undefined) scheduleFormControlRelease();
+        return;
+      }
       updateScrollState({ settled: true });
     }
 
     function onFocusIn(event: FocusEvent) {
-      if (!media.matches || !isMobileFormControl(event.target)) return;
+      if (!media.matches) return;
+      if (!isMobileFormControl(event.target)) {
+        if (formControlActive) scheduleFormControlRelease();
+        return;
+      }
       window.clearTimeout(focusRestoreTimer);
+      focusRestoreTimer = undefined;
       immersiveGesture = null;
       setFormControlActive(true);
     }
 
-    function onFocusOut() {
+    function onControlBlur(event: FocusEvent) {
+      if (formControlActive && isMobileFormControl(event.target)) scheduleFormControlRelease();
+    }
+
+    function scheduleFormControlRelease() {
       window.clearTimeout(focusRestoreTimer);
       // Wait until WebKit finishes the keyboard/picker dismissal animation and
       // avoid flashing the nav when focus moves directly to the next control.
       focusRestoreTimer = window.setTimeout(() => {
+        focusRestoreTimer = undefined;
         if (isMobileFormControl(document.activeElement)) {
           setFormControlActive(true);
           return;
@@ -273,7 +287,8 @@ export function PrivateMobileChromeController() {
     document.addEventListener("pointerup", onPointerUp, { passive: true });
     document.addEventListener("pointercancel", onPointerCancel, { passive: true });
     document.addEventListener("focusin", onFocusIn);
-    document.addEventListener("focusout", onFocusOut);
+    // Capture blur directly: WebKit may not deliver the delegated focusout on dismissal.
+    document.addEventListener("blur", onControlBlur, true);
     media.addEventListener("change", updateSettledScrollState);
     return () => {
       dockObserver?.disconnect();
@@ -286,7 +301,7 @@ export function PrivateMobileChromeController() {
       document.removeEventListener("pointerup", onPointerUp);
       document.removeEventListener("pointercancel", onPointerCancel);
       document.removeEventListener("focusin", onFocusIn);
-      document.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("blur", onControlBlur, true);
       media.removeEventListener("change", updateSettledScrollState);
       window.clearTimeout(scrollEndTimer);
       window.clearTimeout(focusRestoreTimer);
