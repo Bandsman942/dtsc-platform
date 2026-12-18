@@ -287,7 +287,8 @@ export function PrivateMobileChromeController() {
     document.addEventListener("pointerup", onPointerUp, { passive: true });
     document.addEventListener("pointercancel", onPointerCancel, { passive: true });
     document.addEventListener("focusin", onFocusIn);
-    // Capture blur directly: WebKit may not deliver the delegated focusout on dismissal.
+    // Keep delegated focusout and capture blur as a fallback on WebKit.
+    document.addEventListener("focusout", onControlBlur);
     document.addEventListener("blur", onControlBlur, true);
     media.addEventListener("change", updateSettledScrollState);
     return () => {
@@ -301,6 +302,7 @@ export function PrivateMobileChromeController() {
       document.removeEventListener("pointerup", onPointerUp);
       document.removeEventListener("pointercancel", onPointerCancel);
       document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onControlBlur);
       document.removeEventListener("blur", onControlBlur, true);
       media.removeEventListener("change", updateSettledScrollState);
       window.clearTimeout(scrollEndTimer);
