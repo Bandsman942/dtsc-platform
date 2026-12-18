@@ -54,4 +54,7 @@ assert.match(read("lib/ai/agent/resume.ts"), /metadata\?\.sourceMessageId/);
 assert.match(read("app/api/chat/agent/route.ts"), /sourceMessageId: appended\.promptId/);
 assert.match(read("lib/ai/orchestrator.ts"), /chatContextFit\(estimatedInput, model\)/);
 assert.match(personal, /noticeCode === MODEL_CONTEXT_NOTICE/);
+assert.match(personal, /setRenameTarget\(conversation\)/);
+assert.match(personal, /setDeleteTarget\(conversation\)/);
+assert.match(personal, /activeConversationIdRef\.current === id/);
 console.log("PASS #1306: context estimate, error codes, history boundary and integrated agent source contracts (not browser or DB E2E)");

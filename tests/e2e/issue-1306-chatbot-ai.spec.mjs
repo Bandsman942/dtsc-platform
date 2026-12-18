@@ -52,8 +52,28 @@ test("QA1306 unified chat and Agent, history filters, isolation, persisted conte
       expect((await owner.request.patch(base + "/api/conversations/" + chat.id, { headers, data: { action } })).ok()).toBeTruthy();
       expect(await search(owner, filter)).toContain(chat.id);
     }
+    const alternate = await create(unique + " alternate");
     const page = await owner.newPage();
     await page.goto(base + "/chat?conversationId=" + chat.id);
+    // Direct history actions target the selected row without switching the open thread.
+    const row = page.locator('[data-assistant-history-pane] [data-conversation-id="' + alternate.id + '"]');
+    const actions = row.getByRole("button", {name: /Conversation actions|Actions de la conversation/i});
+    await expect(row).toBeVisible();
+    await actions.click();
+    await page.getByRole("menuitem", {name: /Rename|Renommer/i}).click();
+    const rename = page.getByRole("dialog", {name: /Rename and organize|Renommer et classer/i});
+    await rename.getByLabel(/Title|Titre/i).fill(unique + " renamed");
+    await rename.getByRole("button", {name: /Save|Enregistrer/i}).click();
+    await expect(row).toContainText(unique + " renamed");
+    await expect(page).toHaveURL(new RegExp("conversationId=" + chat.id));
+    await actions.click();
+    await page.getByRole("menuitem", {name: /Delete|Supprimer/i}).click();
+    const remove = page.getByRole("dialog", {name: /Delete conversation|Supprimer la conversation/i});
+    await expect(remove).toContainText(unique + " renamed");
+    await remove.getByRole("button", {name: /Delete|Supprimer/i}).click();
+    await expect(row).toHaveCount(0);
+    expect((await owner.request.get(base + "/api/conversations/" + alternate.id)).status()).toBe(404);
+    await expect(page).toHaveURL(new RegExp("conversationId=" + chat.id));
     const mode = page.locator("[data-chat-mode-switch]");
     await expect(mode).toBeVisible();
     await mode.getByRole("button", { name: "Agent" }).click();

@@ -109,8 +109,8 @@ export function ChatWorkspaceV2({
   const [agentActive, setAgentActive] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsDraft, setSettingsDraft] = useState<AssistantPreferenceState>(EMPTY_PREFERENCE);
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<ConversationSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ConversationSummary | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const [shareToGroupOpen, setShareToGroupOpen] = useState(false);
   const [projectDialog, setProjectDialog] = useState<"create" | "rename" | "delete" | null>(null);
@@ -284,15 +284,20 @@ export function ChatWorkspaceV2({
   async function renameConversation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const ok = await patchConversation({ action: "update", title: String(form.get("title") || ""), projectId: String(form.get("projectId") || "") });
-    if (ok) setRenameOpen(false);
+    if (!renameTarget) return;
+    const ok = await patchConversation({ action: "update", title: String(form.get("title") || ""), projectId: String(form.get("projectId") || "") }, en ? "Conversation updated." : "Conversation actualisée.", renameTarget.id);
+    if (ok) setRenameTarget(null);
   }
 
   async function deleteConversation() {
-    if (!activeConversation) return;
-    const response = await fetch(`/api/conversations/${encodeURIComponent(activeConversation.id)}`, { method: "DELETE" });
+    if (!deleteTarget) return;
+    const id = deleteTarget.id;
+    const response = await fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!response.ok) return toastError(en ? "Unable to delete the conversation." : "Impossible de supprimer la conversation.");
-    setDeleteOpen(false); setMessages([]); setConversations(current => current.filter(item => item.id !== activeConversation.id)); setActiveConversationId(""); await refreshConversations();
+    setDeleteTarget(null); setConversations(current => current.filter(item => item.id !== id));
+    if (activeConversationIdRef.current === id) { setMessages([]); setActiveConversationId(""); }
+    await refreshConversations();
+    toastSuccess(en ? "Conversation deleted." : "Conversation supprimée.");
   }
 
   async function saveProject(event: FormEvent<HTMLFormElement>) {
@@ -441,7 +446,7 @@ export function ChatWorkspaceV2({
         <div className="mt-2 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{(["ALL", "PINNED", "ARCHIVED"] as Filter[]).map((item) => <button key={item} type="button" onClick={() => setFilter(item)} aria-pressed={filter === item} className={cn("min-h-11 shrink-0 rounded-lg px-3 text-xs font-medium", filter === item ? "bg-dtsc-blue text-white" : "text-dtsc-muted hover:bg-dtsc-page")}>{item === "ALL" ? (en ? "All" : "Toutes") : item === "PINNED" ? (en ? "Pinned" : "Épinglées") : (en ? "Archived" : "Archivées")}</button>)}</div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
-        {grouped.map(([groupKey, {label: projectName, project, items}]) => <div key={groupKey} className="mb-3"><div className="group flex items-center justify-between px-2 py-1 text-[0.68rem] font-black uppercase tracking-[0.1em] text-dtsc-muted"><span className="flex min-w-0 items-center gap-1.5">{!groupKey.startsWith("date:") ? <FolderKanban className="h-3.5 w-3.5" /> : null}<span className="truncate">{projectName}</span></span>{project ? <ActionMenu label="Project" className="shrink-0" items={[{ key: "rename", label: en ? "Rename project" : "Renommer le projet", icon: Pencil, onSelect: () => { setSelectedProject(project); setProjectDialog("rename"); } }, { key: "delete", label: en ? "Delete project" : "Supprimer le projet", icon: Trash2, destructive: true, onSelect: () => { setSelectedProject(project); setProjectDialog("delete"); } }]} /> : null}</div>{items.map((conversation) => <div key={conversation.id} className="flex min-w-0 items-center gap-1"><button type="button" onClick={() => {
+        {grouped.map(([groupKey, {label: projectName, project, items}]) => <div key={groupKey} className="mb-3"><div className="group flex items-center justify-between px-2 py-1 text-[0.68rem] font-black uppercase tracking-[0.1em] text-dtsc-muted"><span className="flex min-w-0 items-center gap-1.5">{!groupKey.startsWith("date:") ? <FolderKanban className="h-3.5 w-3.5" /> : null}<span className="truncate">{projectName}</span></span>{project ? <ActionMenu label="Project" className="shrink-0" items={[{ key: "rename", label: en ? "Rename project" : "Renommer le projet", icon: Pencil, onSelect: () => { setSelectedProject(project); setProjectDialog("rename"); } }, { key: "delete", label: en ? "Delete project" : "Supprimer le projet", icon: Trash2, destructive: true, onSelect: () => { setSelectedProject(project); setProjectDialog("delete"); } }]} /> : null}</div>{items.map((conversation) => <div key={conversation.id} data-conversation-id={conversation.id} className="flex min-w-0 items-center gap-1"><button type="button" aria-current={activeConversationId === conversation.id ? "page" : undefined} onClick={() => {
           const url = new URL(window.location.href);
           if (url.searchParams.get("conversationId") !== conversation.id) {
             url.searchParams.set("conversationId", conversation.id);
@@ -450,7 +455,9 @@ export function ChatWorkspaceV2({
           setActiveConversationId(conversation.id); setHistoryOpen(false);
         }} className={cn("group flex min-w-0 flex-1 items-center gap-2 min-h-11 rounded-lg px-2.5 py-1.5 text-left transition", activeConversationId === conversation.id ? "bg-cyan-500/10" : "hover:bg-dtsc-page")}><span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><strong className="min-w-0 truncate text-sm font-medium text-dtsc-ink">{conversation.title.trim() || (en ? "Untitled conversation" : "Conversation sans titre")}</strong>{conversation.preference?.pinnedAt ? <Pin className="h-3 w-3 shrink-0 text-cyan-600" /> : null}</span><span className="mt-0.5 block truncate text-[0.68rem] font-semibold text-dtsc-muted">{conversation._count?.messages || 0} {en ? "messages" : "messages"} · {formatRelativeUserDateTime(conversation.updatedAt, userPreferences)}</span></span></button>{!agentActive && !isStreaming ? <ActionMenu label={en ? "Conversation actions" : "Actions de la conversation"} items={[
           { key: "pin", label: conversation.preference?.pinnedAt ? (en ? "Unpin" : "Désépingler") : (en ? "Pin" : "Épingler"), icon: conversation.preference?.pinnedAt ? PinOff : Pin, onSelect: () => void patchConversation({action: conversation.preference?.pinnedAt ? "unpin" : "pin"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) },
-          { key: "archive", label: conversation.preference?.archivedAt ? (en ? "Restore" : "Restaurer") : (en ? "Archive" : "Archiver"), icon: Archive, onSelect: () => void patchConversation({action: conversation.preference?.archivedAt ? "restore" : "archive"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) }
+          { key: "archive", label: conversation.preference?.archivedAt ? (en ? "Restore" : "Restaurer") : (en ? "Archive" : "Archiver"), icon: Archive, onSelect: () => void patchConversation({action: conversation.preference?.archivedAt ? "restore" : "archive"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) },
+          { key: "rename", label: en ? "Rename / move" : "Renommer / classer", icon: Pencil, onSelect: () => setRenameTarget(conversation) },
+          { key: "delete", label: en ? "Delete" : "Supprimer", icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => setDeleteTarget(conversation) }
         ]} /> : null}</div>)}</div>)}
         {historyError ? <div role="alert" className="p-3 text-sm text-dtsc-muted">{en ? "Unable to load conversations." : "Impossible de charger les conversations."}<Button type="button" size="sm" variant="outline" onClick={() => void fetchHistory()}>{en ? "Retry" : "Réessayer"}</Button></div> : null}
         {historyLoading || !pageMatches && !historyError ? <p role="status" className="p-3 text-xs text-dtsc-muted">{en ? "Loading conversations…" : "Chargement des conversations…"}</p> : null}
@@ -465,12 +472,12 @@ export function ChatWorkspaceV2({
     { key: "settings", label: en ? "Conversation settings" : "Configurer la conversation", icon: Settings2, onSelect: () => setSettingsOpen(true) },
     { key: "pin", label: activePreference.pinnedAt ? (en ? "Unpin" : "Désépingler") : (en ? "Pin" : "Épingler"), icon: activePreference.pinnedAt ? PinOff : Pin, onSelect: () => void patchConversation({ action: activePreference.pinnedAt ? "unpin" : "pin" }) },
     { key: "archive", label: activePreference.archivedAt ? (en ? "Restore" : "Restaurer") : (en ? "Archive" : "Archiver"), icon: Archive, onSelect: () => void patchConversation({ action: activePreference.archivedAt ? "restore" : "archive" }) },
-    { key: "rename", label: en ? "Rename / move" : "Renommer / classer", icon: Pencil, onSelect: () => setRenameOpen(true) },
+    { key: "rename", label: en ? "Rename / move" : "Renommer / classer", icon: Pencil, onSelect: () => setRenameTarget(activeConversation) },
     { key: "share-group", label: en ? "Share to a group" : "Partager dans un groupe", icon: Share2, onSelect: () => setShareToGroupOpen(true) },
     { key: "copy-link", label: en ? "Copy link" : "Copier le lien", icon: Copy, onSelect: () => void copyText(`${window.location.origin}/chat?conversationId=${activeConversation.id}`) },
     { key: "export", label: en ? "Export Markdown" : "Exporter en Markdown", icon: Download, onSelect: exportConversation },
     { key: "info", label: en ? "Conversation info" : "Infos de la conversation", icon: Info, onSelect: () => setInfoOpen(true) },
-    { key: "delete", label: en ? "Delete" : "Supprimer", icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => setDeleteOpen(true) },
+    { key: "delete", label: en ? "Delete" : "Supprimer", icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => setDeleteTarget(activeConversation) },
   ] : [];
 
   return (
@@ -495,8 +502,8 @@ export function ChatWorkspaceV2({
       {artifactSource && artifactSource.conversationId === activeConversationId ? <AssistantArtifactStudio key={artifactSource.messageId} scope="personal" messageId={artifactSource.messageId} locale={locale} onClose={() => setArtifactSource(null)} /> : null}
 
       <AssistantConversationSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} title={en ? "General chatbot settings" : "Paramètres du chatbot général"} preference={settingsDraft} onChange={setSettingsDraft} onSave={() => void saveSettings()} models={models} locale={locale} sourceOptions={[{ key: "useKnowledge", label: en ? "Personal documents" : "Documents personnels", description: en ? "Uses only your personal authorized documents; enterprise ERP data remains in Enterprise AI." : "Utilise uniquement vos documents personnels autorisés ; les données ERP restent réservées à IA Entreprise." }]} />
-      <Dialog open={renameOpen} title={en ? "Rename and organize" : "Renommer et classer"} onClose={() => setRenameOpen(false)}>{activeConversation ? <form onSubmit={renameConversation} className="grid gap-3"><Input name="title" defaultValue={activeConversation.title} required /><select name="projectId" defaultValue={activeConversation.projectId || ""} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold"><option value="">{en ? "No project" : "Sans projet"}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><Button type="submit">{en ? "Save" : "Enregistrer"}</Button></form> : null}</Dialog>
-      <Dialog open={deleteOpen} title={en ? "Delete conversation" : "Supprimer la conversation"} onClose={() => setDeleteOpen(false)} footer={<><Button variant="outline" onClick={() => setDeleteOpen(false)}>{en ? "Cancel" : "Annuler"}</Button><Button variant="destructive" onClick={() => void deleteConversation()}>{en ? "Delete" : "Supprimer"}</Button></>}><p className="text-sm text-dtsc-muted">{en ? "This permanently deletes this private chatbot conversation." : "Cette action supprime définitivement cette conversation chatbot privée."}</p></Dialog>
+      <Dialog open={Boolean(renameTarget)} title={en ? "Rename and organize" : "Renommer et classer"} onClose={() => setRenameTarget(null)}>{renameTarget ? <form key={renameTarget.id} onSubmit={renameConversation} className="grid gap-3"><label className="grid gap-1 text-sm text-dtsc-ink">{en ? "Title" : "Titre"}<Input name="title" defaultValue={renameTarget.title} required /></label><label className="grid gap-1 text-sm text-dtsc-ink">{en ? "Project" : "Projet"}<select name="projectId" defaultValue={renameTarget.projectId || ""} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold"><option value="">{en ? "No project" : "Sans projet"}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label><Button type="submit">{en ? "Save" : "Enregistrer"}</Button></form> : null}</Dialog>
+      <Dialog open={Boolean(deleteTarget)} title={en ? "Delete conversation" : "Supprimer la conversation"} onClose={() => setDeleteTarget(null)} footer={<><Button variant="outline" onClick={() => setDeleteTarget(null)}>{en ? "Cancel" : "Annuler"}</Button><Button variant="destructive" onClick={() => void deleteConversation()}>{en ? "Delete" : "Supprimer"}</Button></>}><p className="text-sm text-dtsc-muted">{en ? "This permanently deletes this private chatbot conversation." : "Cette action supprime définitivement cette conversation chatbot privée."}</p>{deleteTarget ? <p className="mt-2 break-words font-medium text-dtsc-ink">{deleteTarget.title}</p> : null}</Dialog>
       <Dialog open={infoOpen} title={en ? "Conversation info" : "Infos de la conversation"} onClose={() => setInfoOpen(false)}>{activeConversation ? <div className="grid gap-2 text-sm"><InfoLine label={en ? "Title" : "Titre"} value={activeConversation.title} /><InfoLine label={en ? "Project" : "Projet"} value={activeConversation.project?.name || activeConversation.projectName || (en ? "None" : "Aucun")} /><InfoLine label={en ? "Messages" : "Messages"} value={String(activeConversation._count?.messages || messages.length)} /><InfoLine label={en ? "Last activity" : "Dernière activité"} value={formatUserDateTime(activeConversation.updatedAt, userPreferences)} /></div> : null}</Dialog>
       <Dialog open={shareToGroupOpen} title={en ? "Share to a group" : "Partager dans un groupe"} onClose={() => setShareToGroupOpen(false)}>{activeConversation ? <form onSubmit={shareToGroup} className="grid gap-3"><select name="groupId" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold"><option value="">{en ? "Choose a group" : "Choisir un groupe"}</option>{collaborationGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select><Input name="content" defaultValue={en ? `Shared conversation: ${activeConversation.title}` : `Conversation partagée : ${activeConversation.title}`} /><Button type="submit">{en ? "Share" : "Partager"}</Button></form> : null}</Dialog>
       <Dialog open={projectDialog === "create" || projectDialog === "rename"} title={projectDialog === "rename" ? (en ? "Rename project" : "Renommer le projet") : (en ? "New project" : "Nouveau projet")} onClose={() => { setProjectDialog(null); setSelectedProject(null); }}><form onSubmit={saveProject} className="grid gap-3"><Input name="name" defaultValue={selectedProject?.name || ""} required /><Button type="submit">{en ? "Save" : "Enregistrer"}</Button></form></Dialog>
