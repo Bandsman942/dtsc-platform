@@ -19,6 +19,7 @@ import { truncate } from "@/lib/format";
 import { DTSC_SYSTEM_PROMPT, type OpenAIInputMessage } from "@/lib/openai";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { appendGlobalChatPrompt } from "@/lib/ai/chat-history-write";
 import { rateLimit } from "@/lib/rate-limit";
 import { retrieveKnowledgeContext } from "@/lib/rag";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -116,18 +117,10 @@ export async function POST(req: Request) {
     return safeAgentStartResponse(req, "MODEL_UNAVAILABLE", 400, locale);
   }
 
-  await prisma.message.create({
-    data: {
-      conversationId: conversation.id,
-      userId: session.userId,
-      organizationId,
-      role: "user",
-      content: data.content,
-      model: requestedModel || null,
-    },
-  });
-
-  const history = await prisma.message.findMany({ where: { conversationId: conversation.id }, orderBy: { createdAt: "asc" }, take: 24 });
+  const appended = await appendGlobalChatPrompt({ conversationId: conversation.id, userId: session.userId, organizationId, content: data.content, model: requestedModel || null });
+  if (appended.status === "missing") return safeAgentStartResponse(req, "CONVERSATION_NOT_FOUND", 404, locale);
+  if (appended.status === "full") return NextResponse.json({ reasonCode: "CONVERSATION_HISTORY_FULL", message: locale === "en" ? "This conversation has reached the assistant history limit. Start a new conversation to continue." : "Cette conversation a atteint la limite d’historique de l’assistant. Ouvrez une nouvelle conversation pour continuer." }, { status: 409 });
+  const history = appended.history;
   // Global Agent has the same PERSONAL/ERP boundary as the regular Chatbot.
   // Organization membership grants no implicit business-data access here.
   const useKnowledge = preference?.useKnowledge ?? true;

@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { globalChatHistoryState, GLOBAL_CHAT_HISTORY_LIMIT } from "../lib/ai/chat-history-window.ts";
+assert.equal(globalChatHistoryState(0), "available");
+assert.equal(globalChatHistoryState(19), "available");
+assert.equal(globalChatHistoryState(20), "near");
+assert.equal(globalChatHistoryState(GLOBAL_CHAT_HISTORY_LIMIT - 1), "near");
+assert.equal(globalChatHistoryState(GLOBAL_CHAT_HISTORY_LIMIT), "full");
+assert.equal(globalChatHistoryState(200), "full");
+const read = path => readFileSync(path, "utf8");
+const personal = read("components/chat/chat-workspace-v2.tsx");
+const dock = read("components/chat/ai-agent-run-dock.tsx");
+const writer = read("lib/ai/chat-history-write.ts");
+for (const route of ["app/api/chat/v2/route.ts", "app/api/chat/agent/route.ts"]) {
+  assert.match(read(route), /appendGlobalChatPrompt/);
+  assert.match(read(route), /CONVERSATION_HISTORY_FULL/);
+}
+assert.match(writer, /FOR UPDATE/);
+assert.match(writer, /"userId" =/);
+assert.match(writer, /"organizationId" IS NOT DISTINCT FROM/);
+assert.match(writer, /history\.length > GLOBAL_CHAT_HISTORY_LIMIT/);
+assert.match(personal, /data-chat-history-limit/);
+assert.match(personal, /createConversation\(prepareContinuation\(\)\)/);
+assert.match(personal, /setDraftForScope\(body\.conversation\.id, continuationDraft\)/);
+assert.match(personal, /data-chat-mode-switch/);
+assert.match(personal, /selectedConversationId=\{activeConversationId\}/);
+assert.match(dock, /inline \? selectedConversationId : conversationId/);
+assert.match(dock, /onRefreshHistory\?\.\(nextConversationId\)/);
+assert.match(dock, /inline && otherConversation/);
+console.log("PASS #1306 tranche 1: history boundary and integrated agent source contracts (not browser or DB E2E)");

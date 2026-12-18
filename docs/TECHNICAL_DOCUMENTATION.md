@@ -1275,3 +1275,7 @@ Tranche 8 : contrat mobile #1264 préserve le retour des sections modales sur Su
 Tranche 9 : les assertions PDF utilisent les identifiants explicites des factures locales/étrangères, non l'ordre de nettoyage des fixtures ; ajout d'assertions du périmètre personnel et des dates UTC. Certification CI requise.
 
 Tranche 10 : correction ciblée du contraste du sélecteur d'audience ; contrôle Axe des deux états dans chaque thème, sans exclusion ni modification des seuils. Preuve précédente : job 154406669329, erreur color-contrast ; nouveau SHA à certifier.
+
+
+## Chatbot IA générale 2.0 — #1306 (candidat)
+Voir [contrat de refonte et recette](CHATBOT_AI_2_IMPECCABLE.md). Même historique Conversation/Message et mêmes services d'Agent ; nouveau contrôle explicite de la projection de 24 messages, non assimilé à une fenêtre token. Aucun transfert automatique ni élargissement de droits. Candidat initial, OWNER_E2E NOT_EXECUTED.

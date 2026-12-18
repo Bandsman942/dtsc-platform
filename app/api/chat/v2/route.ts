@@ -35,6 +35,7 @@ import { getActiveOrganizationId } from "@/lib/organizations";
 import { getCanonicalAiUsageLimits } from "@/lib/billing/ai-usage-limits";
 import { performPrivateChatActionFromHistory } from "@/lib/private-chat-actions";
 import { prisma } from "@/lib/prisma";
+import { appendGlobalChatPrompt } from "@/lib/ai/chat-history-write";
 import { rateLimit } from "@/lib/rate-limit";
 import { retrieveKnowledgeContext } from "@/lib/rag";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -162,10 +163,10 @@ export async function POST(req: Request) {
   }
   const provisionalModel = requestedDefinition?.code || null;
 
-  await prisma.message.create({
-    data: { conversationId: conversation.id, userId: session.userId, organizationId, role: "user", content: body.data.content, model: provisionalModel },
-  });
-  const history = await prisma.message.findMany({ where: { conversationId: conversation.id }, orderBy: { createdAt: "asc" }, take: 24 });
+  const appended = await appendGlobalChatPrompt({ conversationId: conversation.id, userId: session.userId, organizationId, content: body.data.content, model: provisionalModel });
+  if (appended.status === "missing") return NextResponse.json({ reasonCode: "CONVERSATION_NOT_FOUND" }, { status: 404 });
+  if (appended.status === "full") return NextResponse.json({ error: "CONVERSATION_HISTORY_FULL", reasonCode: "CONVERSATION_HISTORY_FULL" }, { status: 409 });
+  const history = appended.history;
 
   const privateAction = await performPrivateChatActionFromHistory({ history, userId: session.userId, organizationId, request: req }).catch((error) => {
     console.error("Private chat action failed", error);

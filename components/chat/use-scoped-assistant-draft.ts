@@ -8,14 +8,15 @@ import { useCallback, useState } from "react";
 export function useScopedAssistantDraft(scope: string) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(() => new Map());
   const value = drafts.get(scope) || "";
-  const setValue = useCallback((next: string) => {
+  const setDraftForScope = useCallback((targetScope: string, next: string) => {
     setDrafts(current => {
-      if ((current.get(scope) || "") === next) return current;
+      if ((current.get(targetScope) || "") === next) return current;
       const updated = new Map(current);
-      updated.delete(scope);
-      if (next) updated.set(scope, next);
+      updated.delete(targetScope);
+      if (next) updated.set(targetScope, next);
       return updated;
     });
-  }, [scope]);
-  return [value, setValue] as const;
+  }, []);
+  const setValue = useCallback((next: string) => setDraftForScope(scope, next), [scope, setDraftForScope]);
+  return [value, setValue, setDraftForScope] as const;
 }

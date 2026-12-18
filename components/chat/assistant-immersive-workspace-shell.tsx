@@ -78,7 +78,7 @@ export function AssistantImmersiveWorkspaceShell({
       `}</style>
       {children}
       {variant === "enterprise" ? <EnterpriseAiToolConfirmationBridge /> : null}
-      <AiAgentRunDock variant={variant} />
+      {variant === "enterprise" ? <AiAgentRunDock variant={variant} /> : null}
     </div>
   );
 }

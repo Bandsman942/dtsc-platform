@@ -754,3 +754,10 @@ Documenter dans le ticket ou la PR:
 - [ ] Annulation de vente sans retour : réversion complète ; annulation après retour confirmé refusée ; pas de duplication au rejeu.
 - [ ] Les écrans POS, liste client, historique membre et configuration Cashback présentent des montants exacts et accessibles en FR/EN et sur mobile.
 - [ ] Contrats, types, lint, build et CI sont prouvés sur la PR ; E2E du propriétaire est consigné dans `docs/OWNER_E2E_908_RETAIL_CASHBACK.md` avant merge.
+
+
+### #1306 — Chatbot IA générale 2.0 (candidat)
+- [ ] 19/20/23/24/25 messages : seuil distinct du quota ; prompt hors limite refusé avant persistence, conversations historiques lisibles, extraits proposés dans le brouillon explicite de continuation, jamais d'envoi automatique.
+- [ ] Contexte modèle trop grand : signal distinct du quota, reprise d'historique si statut incertain ; confirmer les limites token effectives côté fournisseur.
+- [ ] Discussion / Agent dans le même fil, historique persistant après fin, changement de fil pendant une session, récupération après rechargement, confirmation/annulation/reprise sans replay.
+- [ ] Navigation mobile 320/360/375/390/414/768/1024/1440px, zoom 200%, FR/EN, clair/sombre, clavier, Axe, erreurs réseau, isolation propriétaire/tenant, quotas inchangés. Pas d'E2E propriétaire déclaré avant validation explicite.

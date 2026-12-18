@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
+import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { translate } from "@/lib/i18n";
 import { Streamdown } from "streamdown";
 import { useFloatingAction } from "@/components/floating-actions/floating-action-hub";
@@ -164,13 +165,24 @@ async function readTextStream(response: Response, onChunk: (chunk: string) => vo
   }
 }
 
-export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
+export function AiAgentRunDock({ variant, inline = false, selectedConversationId, onRefreshHistory, onOpenConversation, onActiveChange, disabled = false }: {
+  variant: AgentVariant;
+  inline?: boolean;
+  selectedConversationId?: string;
+  onRefreshHistory?: (id: string) => Promise<boolean>;
+  onOpenConversation?: (id: string) => void;
+  onActiveChange?: (active: boolean) => void;
+  disabled?: boolean;
+}) {
   const locale = useAppLocale() || "fr";
   const en = locale === "en";
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(true);
-  const [prompt, setPrompt] = useState("");
+  const [localPrompt, setLocalPrompt] = useState("");
+  const [scopedPrompt, setScopedPrompt] = useScopedAssistantDraft(selectedConversationId || "");
+  const prompt = inline ? scopedPrompt : localPrompt;
+  const setPrompt = inline ? setScopedPrompt : setLocalPrompt;
   const [answer, setAnswer] = useState("");
   const [runId, setRunId] = useState("");
   const [conversationId, setConversationId] = useState("");
@@ -246,7 +258,7 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
   }, [refreshRun, runId, snapshotStatus]);
 
   const endpoint = variant === "enterprise" ? "/api/enterprise/ai/agent" : "/api/chat/agent";
-  const canStart = recoveryLoaded && (variant === "chatbot" || Boolean(organizationId && contextLoaded));
+  const canStart = recoveryLoaded && !disabled && (variant === "chatbot" || Boolean(organizationId && contextLoaded));
   const chosenProfile=profiles.find(item=>item.code===profile);
   const isActive = busy || Boolean(runId && (!snapshot || !TERMINAL_STATUSES.has(snapshot.status)));
   const latestSteps = useMemo(() => [...(snapshot?.steps || [])].sort((a, b) => a.stepIndex - b.stepIndex).slice(-6), [snapshot?.steps]);
@@ -258,7 +270,14 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
     && (confirmation.toolCode !== "SUPPORT_TICKET_CREATE" || humanPriorityLabel(confirmation.preview?.priority, en)),
   );
 
-  useFloatingAction({
+  const otherConversation = inline && Boolean(conversationId && conversationId !== selectedConversationId);
+  useEffect(() => { onActiveChange?.(isActive); }, [isActive, onActiveChange]);
+  useEffect(() => {
+    if (!inline || isActive || !otherConversation) return;
+    setRunId(""); setConversationId(""); setSnapshot(null); setConfirmation(null); setAnswer("");
+  }, [inline, isActive, otherConversation]);
+
+  useFloatingAction(inline ? null : {
     id: `ai-agent-mode-${variant}`,
     label: isActive
       ? (en ? "Agent mode · active" : "Mode agent · actif")
@@ -271,7 +290,7 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
   async function startAgent() {
     const content = prompt.trim();
     if (!content || isActive) return;
-    if (!canStart) return toastError(en ? "No active company context is available." : "Aucun contexte d’entreprise actif n’est disponible.");
+    if (!canStart || (inline && otherConversation)) return toastError(en ? "The agent is not available in this conversation." : "L’agent n’est pas disponible dans cette conversation.");
 
     setBusy(true);
     setAnswer("");
@@ -280,7 +299,7 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
     try {
       const payload = variant === "enterprise"
         ? { organizationId, conversationId: conversationId || undefined, content, useKnowledge: !profile, useTools: true, ...(profile?{intelligenceProfile:profile}:{}) }
-        : { conversationId: conversationId || undefined, content };
+        : { conversationId: (inline ? selectedConversationId : conversationId) || undefined, content };
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -292,7 +311,7 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
       }
 
       const nextRunId = response.headers.get("X-AI-Agent-Run-Id") || "";
-      const nextConversationId = response.headers.get("X-Conversation-Id") || conversationId;
+      const nextConversationId = response.headers.get("X-Conversation-Id") || (inline ? selectedConversationId : conversationId) || "";
       if (nextRunId) setRunId(nextRunId);
       if (nextConversationId) setConversationId(nextConversationId);
       const returnedProfile=response.headers.get("X-AI-Intelligence-Profile");
@@ -300,6 +319,7 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
       setPrompt("");
       await readTextStream(response, (chunk) => setAnswer((current) => current + chunk));
       if (nextRunId) await refreshRun(nextRunId);
+      if (inline && nextConversationId && await onRefreshHistory?.(nextConversationId)) setAnswer("");
     } catch (error) {
       toastError(error instanceof Error ? error.message : getAiAgentClientFailureMessage("UNAVAILABLE", locale));
     } finally {
@@ -379,6 +399,7 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
       }
       await readTextStream(response, (chunk) => setAnswer((current) => current + chunk));
       await refreshRun(runId);
+      if (inline && conversationId && await onRefreshHistory?.(conversationId)) setAnswer("");
     } catch (error) {
       toastError(error instanceof Error ? error.message : getAiAgentClientFailureMessage("UNAVAILABLE", locale));
     } finally {
@@ -386,23 +407,19 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
     }
   }
 
-  if (!mounted || !open) return null;
+  if (!mounted || (!inline && !open)) return null;
 
   const copy = (key: string) => translate(locale, "ai.agentUi." + key);
   const toolCopy = (key: string, fallback: string) => {
     const value = translate(locale, key);
     return !value || value === key ? fallback : value;
   };
-  return (
-    <Dialog
-      open={open}
-      title={copy("title")}
-      description={snapshot ? statusLabel(snapshot.status, en) : copy("subtitle")}
-      onClose={() => setOpen(false)}
-      presentation="editor"
-      mobileFullscreen
-      className="sm:ml-auto sm:w-[min(100%,40rem)]"
-      footer={<div data-agent-footer className="col-span-2 w-full min-w-0">
+  if (inline && otherConversation) return <div role="status" className="flex flex-wrap items-center gap-2 border-t border-dtsc-border p-3 text-sm text-dtsc-muted">
+    {en ? "Another conversation holds the agent session." : "Une autre conversation contient la session Agent."}
+    <Button type="button" size="sm" onClick={() => onOpenConversation?.(conversationId)}>{en ? "Open conversation" : "Ouvrir la conversation"}</Button>
+  </div>;
+  const footer = (
+<div data-agent-footer className="col-span-2 w-full min-w-0">
            {snapshot?.status === "READY_TO_RESUME" ? (
             <Button type="button" onClick={() => void resumeRun()} disabled={busy} className="w-full rounded-xl">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{en ? "Resume agent" : "Reprendre l’agent"}
@@ -419,8 +436,9 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
               </div>
             </div>
           )}
-      </div>}
-    >
+      </div>
+  );
+  const content = (
       <div data-ai-agent-run-dock data-no-group-swipe className="min-w-0 max-w-full space-y-3 p-3 sm:p-4">
         {!canStart && !runId ? <p role="status" className="rounded-lg border border-dtsc-border p-3 text-sm text-dtsc-muted">{copy(recoveryLoaded && (variant === "chatbot" || contextLoaded) ? "unavailable" : "loading")}</p> : null}
           <div className="rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm leading-relaxed text-dtsc-muted">
@@ -526,6 +544,19 @@ export function AiAgentRunDock({ variant }: { variant: AgentVariant }) {
             </div>
           ) : null}
       </div>
-    </Dialog>
+
+  );
+  if (inline) return <section data-agent-inline className="flex min-h-0 max-h-[55dvh] shrink-0 flex-col border-t border-dtsc-border bg-dtsc-surface"><div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{content}</div><div className="shrink-0 border-t border-dtsc-border px-3 py-2">{footer}</div></section>;
+  return (
+    <Dialog
+      open={open}
+      title={copy("title")}
+      description={snapshot ? statusLabel(snapshot.status, en) : copy("subtitle")}
+      onClose={() => setOpen(false)}
+      presentation="editor"
+      mobileFullscreen
+      className="sm:ml-auto sm:w-[min(100%,40rem)]"
+      footer={footer}
+    >{content}</Dialog>
   );
 }

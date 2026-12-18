@@ -1,3 +1,11 @@
+## 2026-12-18 — v1.39.0 candidat — Chatbot IA générale 2.0 (#1306), tranche initiale
+
+- Navigation mobile compacte, titre lisible, projets identifiés par ID et projets vides visibles, filtre explicite.
+- Mode Agent général intégré au chat, réutilisation du runtime et de l'historique personnels ; périmètre IA Entreprise inchangé.
+- Garde de la projection d'historique actuelle (24 messages), notification et préparation d'un brouillon de continuation avec extraits partiels ; ne représente pas la fenêtre de jetons du modèle. Aucun envoi ni transfert automatique.
+- Titre du fil créé explicitement initialisé au premier message si générique ; aucune migration.
+- Candidat partiel : CI, vraie limite token, recherche/pagination serveur, audit de rendu et OWNER_E2E à compléter.
+
 ## 2026-12-18 — v1.38.3 candidat — Hotfix #1304
 
 - Annonces : zoom de l’image à 200 % en touchant le pourcentage, pincement sur mobile et déplacement dans l’image agrandie. La visionneuse réutilise la source existante ; les vidéos conservent leur lecteur natif.
