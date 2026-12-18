@@ -492,11 +492,15 @@ test("QA1258 Agent dock keeps the composer reachable with expanded eligible tool
    await page.goto(base+"/chat");
    await expect(page.locator("html")).toHaveClass(new RegExp("(^| )"+theme+"( |$)"));
    // General AI uses an inline tab. Enterprise AI retains its modal.
-   const closeHistory=page.getByRole("button",{name:/Fermer les conversations|Close conversations/i});
-   if(await closeHistory.isVisible()) await closeHistory.click();
+   const history=page.getByRole("dialog",{name:"Conversations",exact:true});
+   await expect(history).toBeVisible();
+   await history.getByRole("button",{name:/Fermer les conversations|Close conversations/i}).click();
+   await expect(history).toHaveCount(0);
    const mode=page.locator("[data-chat-mode-switch]");
    await expect(mode).toBeVisible();
-   await mode.getByRole("button",{name:"Agent"}).click();
+   const agentTab=mode.getByRole("button",{name:"Agent"});
+   await agentTab.click();
+   await expect(agentTab).toHaveAttribute("aria-pressed","true");
    const inline=page.locator("[data-agent-inline]");
    await expect(inline).toBeVisible();
    await expect(inline.locator("[data-agent-intelligence-profile]")).toHaveCount(0);

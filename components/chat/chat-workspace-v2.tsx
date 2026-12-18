@@ -1,7 +1,7 @@
 "use client";
 
 import { Archive, Bot, Copy, Download, FolderKanban, FolderPlus, Info, Pencil, Pin, PinOff, Plus, Search, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { containModalTab, isTopmostModal } from "@/lib/client-focus-management";
 import { AssistantMemoryDialog } from "@/components/chat/assistant-memory-dialog";
@@ -33,6 +33,10 @@ type ConversationProject = { id: string; name: string; _count?: { conversations:
 type ChatMessage = { id: string; localOnly?: boolean; role: "user" | "assistant" | "system"; content: string; createdAt?: string; feedbackValue?: number | null; noticeCode?: string | null };
 type Filter = "ALL" | "PINNED" | "ARCHIVED";
 type AssistantErrorBody = { reasonCode?: string; error?: string; code?: string } | null;
+
+const subscribeToHydration = () => () => {};
+const clientHydrationSnapshot = () => true;
+const serverHydrationSnapshot = () => false;
 
 const EMPTY_PREFERENCE: Preference = { pinnedAt: null, archivedAt: null, modelOverride: null, responseStyle: null, responseLength: null, reasoningEffort: "AUTO", useCompanyContext: false, useKnowledge: true, customInstructions: null };
 
@@ -95,12 +99,13 @@ export function ChatWorkspaceV2({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput, setDraftForScope] = useScopedAssistantDraft(activeConversationId);
   const [isStreaming, setIsStreaming] = useState(false);
+  const hydrated = useSyncExternalStore(subscribeToHydration, clientHydrationSnapshot, serverHydrationSnapshot);
   const [historyOpen, setHistoryOpen] = useState(!initialConversationId);
   const historyDialogRef = useRef<HTMLDivElement>(null);
   const historyCloseRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!historyOpen) return;
+    if (!historyOpen || !hydrated) return;
     const mobile = window.matchMedia("(max-width: 1023px)");
     let opener: HTMLElement | null = null;
     function focusDrawer() {
@@ -125,7 +130,7 @@ export function ChatWorkspaceV2({
       document.removeEventListener("keydown", onKey);
       if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
     };
-  }, [historyOpen]);
+  }, [historyOpen, hydrated]);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
   const [historyPage, setHistoryPage] = useState<{ key: string; ids: string[]; hasMore: boolean; nextOffset: number } | null>(null);
@@ -515,7 +520,7 @@ export function ChatWorkspaceV2({
   return (
     <div data-ai-conversation-design2 className="relative grid h-[calc(100dvh-7.25rem)] min-h-0 min-w-0 max-w-full overflow-hidden bg-dtsc-surface sm:h-[calc(100dvh-8rem)] lg:h-full lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
       <aside data-assistant-history-pane className="hidden min-h-0 min-w-0 overflow-hidden border-r border-dtsc-border lg:block">{sidebar}</aside>
-      {historyOpen && typeof document !== "undefined" ? createPortal(
+      {historyOpen && hydrated ? createPortal(
         <div ref={historyDialogRef} role="dialog" aria-modal="true" aria-label="Conversations" data-chat-mobile-history
           className="fixed inset-0 z-[80] flex h-dvh min-h-0 flex-col bg-dtsc-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:hidden">
           <div className="flex min-h-12 shrink-0 items-center justify-between border-b border-dtsc-border px-3">
@@ -529,7 +534,7 @@ export function ChatWorkspaceV2({
       <main data-immersive-conversation="true" data-assistant-message-pane className="flex min-h-0 min-w-0 max-w-full flex-col overflow-hidden bg-dtsc-surface">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-dtsc-border/70 px-2.5 sm:px-4"><AssistantThreadBackButton onBack={() => setHistoryOpen(true)} locale={locale} /><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-600"><Bot className="h-4 w-4" /></span><button type="button" onClick={() => setInfoOpen(true)} className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm font-black text-dtsc-ink">{activeConversation?.title || "Assistant DTSC"}</strong><span className="block truncate text-[0.68rem] font-semibold text-dtsc-muted">{activePreference.archivedAt ? (en ? "Archived conversation" : "Conversation archivée") : `${modelLabel} · ${en ? "ready" : "prêt"}`}</span></button><ContextualUserGuide guide={getIteration05UserGuide("GLOBAL_CHATBOT", locale)} compact /><Button type="button" variant="ghost" size="icon" onClick={() => void createConversation()} className="hidden h-10 w-10 rounded-full sm:inline-flex" aria-label="New"><Plus className="h-4 w-4" /></Button>{!agentActive && !isStreaming ? <ActionMenu label="Conversation actions" items={menuItems} orientation="horizontal" /> : null}</header>
         <div className="flex shrink-0 items-center gap-1 border-b border-dtsc-border px-3 py-1" data-chat-mode-switch aria-label={en ? "Conversation mode" : "Mode de conversation"}>
-          {(["chat", "agent"] as const).map(tab => <Button key={tab} type="button" size="sm" variant={mode === tab ? "default" : "ghost"} aria-pressed={mode === tab} disabled={isStreaming && tab === "agent"} onClick={() => setMode(tab)} className="min-h-11">{tab === "chat" ? (en ? "Chat" : "Discussion") : (en ? "Agent" : "Agent")}{tab === "agent" && agentActive ? <span className="ml-1 text-xs">{en ? "Active" : "Actif"}</span> : null}</Button>)}
+          {(["chat", "agent"] as const).map(tab => <Button key={tab} type="button" size="sm" variant={mode === tab ? "default" : "ghost"} aria-pressed={mode === tab} disabled={!hydrated || (isStreaming && tab === "agent")} onClick={() => setMode(tab)} className="min-h-11">{tab === "chat" ? (en ? "Chat" : "Discussion") : (en ? "Agent" : "Agent")}{tab === "agent" && agentActive ? <span className="ml-1 text-xs">{en ? "Active" : "Actif"}</span> : null}</Button>)}
         </div>
         <div ref={messageScrollRef} onScroll={(event) => { const node = event.currentTarget; followOutputRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-dtsc-page py-2">
           {!messages.length ? <AssistantEmptyState title={en ? "What can I help you with?" : "Comment puis-je vous aider ?"} description={en ? "Ask DTSC Assistant to clarify a need, analyze your private business context or work from your authorized documents." : "Demandez à l’Assistant DTSC de cadrer un besoin, d’analyser votre contexte d’entreprise privé ou de travailler à partir de vos documents autorisés."} suggestions={suggestions} onSuggestion={setInput} /> : messages.map((chatMessage) => <AssistantMessage key={chatMessage.id} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={chatMessage.role === "user" && !chatMessage.localOnly && !isStreaming ? <AssistantReusePrompt locale={locale} disabled={Boolean(input.trim()) || Boolean(historyRecovery) || recoveringHistory || Boolean(activePreference.archivedAt) || limitReached} onReuse={() => { if (!input.trim() && !requestRef.current && !historyRecovery) setInput(chatMessage.content); }} /> : chatMessage.role === "assistant" && !chatMessage.noticeCode && chatMessage.content && !chatMessage.localOnly && !isStreaming ? <><AssistantArtifactOpen locale={locale} onOpen={() => { if (activeConversationId) setArtifactSource({conversationId:activeConversationId,messageId:chatMessage.id}); }} /><button type="button" onClick={() => void reactToMessage(chatMessage, 1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === 1 ? "bg-cyan-500/12 text-cyan-700" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Like"><ThumbsUp className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void reactToMessage(chatMessage, -1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === -1 ? "bg-rose-500/10 text-rose-700" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Dislike"><ThumbsDown className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void copyText(chatMessage.content, chatMessage.id)} className="rounded-full p-2 text-dtsc-muted hover:bg-dtsc-soft" aria-label="Copy"><Copy className="h-3.5 w-3.5" /></button><span className="text-[0.65rem] font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? (en ? "Copied" : "Copié") : ""}</span></> : undefined}>{chatMessage.role === "assistant" ? <AssistantResponseBody locale={locale} enabled={!chatMessage.localOnly}>{chatMessage.content || "…"}</AssistantResponseBody> : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>}</AssistantMessage>)}
