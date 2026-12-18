@@ -321,6 +321,11 @@ test("QA1306 mobile history remains usable during a delayed server search and pa
     });
     await page.goto(base + "/chat?conversationId=" + conversationId);
     const drawer = page.getByRole("dialog", { name: "Conversations", exact: true });
+    const openHistory = page.getByRole("button", { name: /Back to conversations|Retour aux conversations/i });
+    // A deep link opens the conversation, not the history drawer. Open it as a keyboard user.
+    await expect(drawer).toHaveCount(0);
+    await openHistory.focus();
+    await page.keyboard.press("Enter");
     await expect(drawer).toBeVisible();
     const close = drawer.getByRole("button", { name: /Close conversations|Fermer les conversations/i });
     await expect(close).toBeFocused();
@@ -341,6 +346,7 @@ test("QA1306 mobile history remains usable during a delayed server search and pa
     await accessibility("[data-chat-mobile-history]");
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
+    await expect(openHistory).toBeFocused();
     const mode = page.locator("[data-chat-mode-switch]");
     const agent = mode.getByRole("button", { name: "Agent" });
     await agent.focus();
