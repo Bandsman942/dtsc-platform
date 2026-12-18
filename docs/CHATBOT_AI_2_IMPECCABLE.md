@@ -29,3 +29,7 @@ Le menu de chaque ligne permet aussi de renommer/classer et supprimer sans chang
 
 ## Tranche 6 — recette de récupération Agent
 Une exécution synthétique en attente, liée à son fil source et à son message d'origine, est récupérée par les routes serveur et l'interface Agent. Recette : depuis un autre fil, lien vers le bon historique, aperçu intégral après rechargement, propriétaire seul, reprise refusée avant validation, rejet explicite des deux états et aucune exécution d'outil. Cette recette ne déclenche ni une mutation métier ni un appel de modèle en ligne ; elle ne prouve pas le chemin positif de reprise après consommation.
+
+## Tranche 7 — reprise consommée, accessibilité et attente réseau
+- Une reprise globale n’accepte que la confirmation consommée du même run, fil, tour et outil. Recette sur PostgreSQL isolé : deux reprises simultanées, une seule admise, reprise du prompt d’origine malgré un historique ultérieur saturé, aucun rejeu du reçu ni appel au fournisseur (budget volontairement épuisé).
+- La recette mobile retient la vraie requête de recherche serveur jusqu’à l’affichage de l’état d’attente, puis la libère et vérifie le résultat, l’absence de faux état vide, le clavier et l’analyse Axe WCAG A/AA du tiroir et du sélecteur de mode. Verdict à lire sur le commit candidat.

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
@@ -293,5 +294,63 @@ test("QA1306 resumes an approved run once with its original prompt and does not 
     } finally {
       await Promise.all([owner.close(),db.$disconnect()]);
     }
+  }
+});
+
+
+test("QA1306 mobile history remains usable during a delayed server search and passes scoped Axe checks", async ({ browser }) => {
+  assertIsolated();
+  test.setTimeout(75_000);
+  const db = new PrismaClient();
+  const owner = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const needle = "QA1306 slow " + crypto.randomUUID();
+  let conversationId;
+  let releaseSearch = () => {};
+  const held = new Promise(resolve => { releaseSearch = resolve; });
+  try {
+    await login(owner, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, org);
+    const create = await owner.request.post(base + "/api/conversations", { headers });
+    expect(create.ok()).toBeTruthy();
+    conversationId = (await create.json()).conversation.id;
+    expect((await owner.request.patch(base + "/api/conversations/" + conversationId, { headers, data: { action: "update", title: needle } })).ok()).toBeTruthy();
+
+    const page = await owner.newPage();
+    await page.route(url => url.origin === base && url.pathname === "/api/conversations" && url.searchParams.get("history") === "1" && url.searchParams.get("q") === needle, async route => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(base + "/chat?conversationId=" + conversationId);
+    const drawer = page.getByRole("dialog", { name: "Conversations", exact: true });
+    await expect(drawer).toBeVisible();
+    const close = drawer.getByRole("button", { name: /Close conversations|Fermer les conversations/i });
+    await expect(close).toBeFocused();
+    const search = drawer.getByRole("textbox", { name: /Search conversations|Rechercher les conversations/i });
+    await search.fill(needle);
+    await expect(drawer.getByRole("status")).toContainText(/Loading conversations|Chargement des conversations/i);
+    await expect(search).toBeFocused();
+    await expect(drawer.getByText(/No matching conversations|Aucune conversation correspondante/i)).toHaveCount(0);
+    releaseSearch();
+    await expect(drawer.getByRole("button", { name: new RegExp(needle) })).toBeVisible();
+    await expect(drawer.getByRole("status")).toHaveCount(0);
+
+    const accessibility = async selector => {
+      const result = await new AxeBuilder({ page }).include(selector)
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }))).toEqual([]);
+    };
+    await accessibility("[data-chat-mobile-history]");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    const mode = page.locator("[data-chat-mode-switch]");
+    const agent = mode.getByRole("button", { name: "Agent" });
+    await agent.focus();
+    await page.keyboard.press("Enter");
+    await expect(agent).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("[data-agent-inline]")).toBeVisible();
+    await accessibility("[data-chat-mode-switch]");
+  } finally {
+    releaseSearch();
+    if (conversationId) await db.conversation.deleteMany({ where: { id: conversationId } });
+    await Promise.all([owner.close(), db.$disconnect()]);
   }
 });
