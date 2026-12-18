@@ -204,8 +204,9 @@ function AnnouncementImageViewer({ image, onClose }: { image: ActiveImage; onClo
           <img ref={imageRef} src={image.src} alt={image.alt || copy("fallback")} draggable={false}
             onLoad={(event) => setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
             onDoubleClick={(event) => changeZoom(zoomRef.current === DETAIL_ZOOM ? 1 : DETAIL_ZOOM, anchorAt({ x: event.clientX, y: event.clientY }))}
-            className="block shrink-0 max-w-none select-none object-contain"
-            style={{ width, height }}
+            className="block shrink-0 select-none object-contain"
+            // The responsive root caps ordinary media; this scroller must let zoomed media overflow.
+            style={{ width, height, maxWidth: "none" }}
           />
         </div>
       </div>
