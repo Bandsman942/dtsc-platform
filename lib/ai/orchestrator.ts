@@ -3,7 +3,7 @@ import { buildApplicationInterfaceContext } from "@/lib/ai/application-interface
 import { getAiModelDefinition, getAiProviderDefinition, listAvailableAiModels } from "@/lib/ai/catalog";
 import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { estimateAiCost } from "@/lib/ai/costs";
-import { chatContextFit, estimateChatContextInput } from "@/lib/ai/chat-context-budget";
+import { filterChatContextModels, estimateChatContextInput } from "@/lib/ai/chat-context-budget";
 import { acquireAiConcurrencyLease, releaseAiConcurrencyLease, withAiConcurrencyLease, type AiConcurrencyLease } from "@/lib/ai/concurrency";
 import { AiProviderError, toAiReasonCode } from "@/lib/ai/errors";
 import { getAiRuntimeHealth, type AiRuntimeHealth } from "@/lib/ai/health";
@@ -39,7 +39,7 @@ async function rankCandidates(request: AiRouteRequest): Promise<RankedCandidate[
     maximumContextTokens: request.maximumContextTokens,
     allowSensitiveExternalModel: request.policyFlags?.allowSensitiveExternalModel,
   }).filter((model) => !runtimePolicy.disabledModelCodes.includes(model.code) && !runtimePolicy.disabledProviderCodes.includes(model.providerCode));
-  const requested = getAiModelDefinition(request.requestedModel);
+  const requested = request.requestedModel ? getAiModelDefinition(request.requestedModel) : null;
 
   if (request.requestedModel) {
     const requestedAllowed = requested && policyAvailable.some((candidate) => candidate.code === requested.code);
@@ -56,8 +56,8 @@ async function rankCandidates(request: AiRouteRequest): Promise<RankedCandidate[
   // Policy, entitled models and provider health remain authoritative.
   const contextGuard = request.context === "PERSONAL" && request.tags?.includes("feature:global-chat");
   const estimatedInput = contextGuard ? estimateChatContextInput(request) : null;
-  const available = estimatedInput === null ? policyAvailable : policyAvailable.filter(model => chatContextFit(estimatedInput, model).fits);
-  if (estimatedInput !== null && ((requested && !available.some(model => model.code === requested.code)) || (policyAvailable.length > 0 && available.length === 0))) {
+  const { available, rejected } = filterChatContextModels(policyAvailable, estimatedInput, requested?.code);
+  if (rejected) {
     throw new AiProviderError({ reasonCode: "CONTEXT_TOO_LARGE", message: "Estimated general-chat context exceeds the available model window", statusCode: 413 });
   }
   const ranked = (

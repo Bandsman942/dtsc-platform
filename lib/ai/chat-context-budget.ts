@@ -19,6 +19,15 @@ export function chatContextFit(estimatedInput: number, model: { contextWindow?: 
   return { fits: required <= window, known: true, required };
 }
 
+/** A pinned model may report saturation, but Auto can try any entitled model that fits. */
+export function filterChatContextModels<T extends { code: string; contextWindow?: number | null; maximumOutputTokens?: number | null }>(
+  models: readonly T[], estimatedInput: number | null, requestedCode?: string,
+): { available: readonly T[]; rejected: boolean } {
+  if (estimatedInput === null) return { available: models, rejected: false };
+  const available = models.filter(model => chatContextFit(estimatedInput, model).fits);
+  return { available, rejected: models.length > 0 && (!available.length || Boolean(requestedCode && !available.some(model => model.code === requestedCode))) };
+}
+
 const CONTEXT_ERROR_CODES = new Set(["context_length_exceeded", "context_window_exceeded", "max_context_length_exceeded", "maximum_context_length_exceeded", "context_too_large"]);
 export function isProviderContextError(...values: unknown[]): boolean {
   return values.some(value => typeof value === "string" && value.toLowerCase().split(":").some(code => CONTEXT_ERROR_CODES.has(code.trim())));
