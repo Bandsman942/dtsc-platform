@@ -754,3 +754,16 @@ Documenter dans le ticket ou la PR:
 - [ ] Annulation de vente sans retour : réversion complète ; annulation après retour confirmé refusée ; pas de duplication au rejeu.
 - [ ] Les écrans POS, liste client, historique membre et configuration Cashback présentent des montants exacts et accessibles en FR/EN et sur mobile.
 - [ ] Contrats, types, lint, build et CI sont prouvés sur la PR ; E2E du propriétaire est consigné dans `docs/OWNER_E2E_908_RETAIL_CASHBACK.md` avant merge.
+
+
+### #1306 — Chatbot IA générale 2.0 (candidat)
+- [ ] Menu direct : renommer, déplacer ou supprimer un autre fil sans changer le fil actif ; confirmation explicite du titre ciblé. QA1258 : ancien menu Agent général remplacé par onglet en conservant les checks de mobilité/portée.
+- [ ] Fenêtre estimée du modèle (instructions, historique, outils et réserve réponse), refus CODE contexte distinct de quota/crédits, notice persistée et reprise explicite sans envoi, y compris après rechargement. Test synthétique CI séparé de la validation réelle des fournisseurs.
+- [ ] Agent : source du run immuable, pas de réutilisation du dernier prompt d'un autre tour ; reçus/approbations confinés au run, annulation et reprise canoniques ; pas de doublon.
+- [ ] 223/224/255/256/257 messages et borne de 4 Mio : seuil distinct du quota ; prompt hors limite refusé avant persistence, conversations historiques lisibles, extraits proposés dans le brouillon explicite de continuation, jamais d'envoi automatique.
+- [ ] Contexte modèle trop grand : signal distinct du quota, reprise d'historique si statut incertain ; confirmer les limites token effectives côté fournisseur.
+- [ ] Discussion / Agent dans le même fil, historique persistant après fin, changement de fil pendant une session, récupération après rechargement, confirmation/annulation/reprise sans replay.
+- [ ] Navigation mobile 320/360/375/390/414/768/1024/1440px, zoom 200%, FR/EN, clair/sombre, clavier, Axe, erreurs réseau, isolation propriétaire/tenant, quotas inchangés. Pas d'E2E propriétaire déclaré avant validation explicite.
+- [ ] Seuil de proximité à 80 % de la fenêtre connue (réserve incluse), rien si fenêtre inconnue ou seuil franchi ; métadonnée de la réponse normale conservée après rechargement, conseil de continuation visible dans les deux modes, composer non bloqué ; saturation et quota restent distincts. Vérifier le choix Auto plus large et la restitution après reprise Agent.
+
+- [ ] Attente initiale Discussion/Agent : délai synthétique contrôlé, statut FR/EN visible et points animés uniquement si mouvement autorisé ; premier texte, erreur, arrêt, confirmation et fin suppriment l’état d’attente, sans annonce de progression fictive ; huit largeurs, deux thèmes, Axe, aucune requête supplémentaire. Vérifier le rendu réel et l’OWNER_E2E.

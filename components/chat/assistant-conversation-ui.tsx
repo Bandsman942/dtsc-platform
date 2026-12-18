@@ -114,6 +114,7 @@ export function AssistantComposer({
   placeholder,
   disabled,
   sending,
+  showSendingStatus = true,
   contextChips,
   modelLabel,
   onSettings,
@@ -128,6 +129,7 @@ export function AssistantComposer({
   placeholder: string;
   disabled?: boolean;
   sending?: boolean;
+  showSendingStatus?: boolean;
   contextChips?: Array<{ key: string; label: string; active: boolean; disabled?: boolean; onClick: () => void }>;
   modelLabel?: string;
   onSettings?: () => void;
@@ -195,7 +197,7 @@ export function AssistantComposer({
           )}
         </div>
       </form>
-      {sending ? <p role="status" className="mx-auto mt-1 max-w-3xl text-center text-xs text-dtsc-muted">{locale === "en" ? "Receiving response…" : "Réponse en cours…"}</p> : null}
+      {sending && showSendingStatus ? <p role="status" className="mx-auto mt-1 max-w-3xl text-center text-xs text-dtsc-muted">{locale === "en" ? "Receiving response…" : "Réponse en cours…"}</p> : null}
       {helper ? <p className={cn("mx-auto mt-1.5 max-w-3xl px-3 text-center text-[0.65rem] font-semibold text-dtsc-muted", compact && "mt-0.5 leading-tight break-words")}>{helper}</p> : null}
     </div>
   );

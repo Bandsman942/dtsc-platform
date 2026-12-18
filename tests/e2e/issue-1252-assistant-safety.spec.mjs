@@ -491,12 +491,31 @@ test("QA1258 Agent dock keeps the composer reachable with expanded eligible tool
    await page.setViewportSize({width:360,height:640});
    await page.goto(base+"/chat");
    await expect(page.locator("html")).toHaveClass(new RegExp("(^| )"+theme+"( |$)"));
-   await hub.click();await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
-   await expect(dialog).toBeVisible();await expect(dialog.locator("[data-agent-intelligence-profile]")).toHaveCount(0);
-   await dialog.locator("[data-agent-goal]").fill("QA personal agent, no execution");
-   await expect(dialog.locator("[data-agent-start]")).toBeEnabled();
-   await expect.poll(async()=>dialog.locator("[data-agent-start]").evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=(window.visualViewport?.height||innerHeight)+1;})).toBe(true);
-   await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);
+   // General AI uses an inline tab. Enterprise AI retains its modal.
+   const history=page.getByRole("dialog",{name:"Conversations",exact:true});
+   await expect(history).toBeVisible();
+   await history.getByRole("button",{name:/Fermer les conversations|Close conversations/i}).click();
+   await expect(history).toHaveCount(0);
+   const mode=page.locator("[data-chat-mode-switch]");
+   await expect(mode).toBeVisible();
+   const agentTab=mode.getByRole("button",{name:"Agent"});
+   await agentTab.click();
+   await expect(agentTab).toHaveAttribute("aria-pressed","true");
+   const inline=page.locator("[data-agent-inline]");
+   await expect(inline).toBeVisible();
+   await expect(inline.locator("[data-agent-intelligence-profile]")).toHaveCount(0);
+   await inline.locator("[data-agent-goal]").fill("QA personal agent, no execution");
+   await expect(inline.locator("[data-agent-start]")).toBeEnabled();
+   for(const width of [320,360,375,390,414,768,1024,1440]){
+    await page.setViewportSize({width,height:width<768?640:900});
+    await expect.poll(async()=>inline.locator("[data-agent-start]").evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=(window.visualViewport?.height||innerHeight)+1&&r.left>=0&&r.right<=innerWidth+1;})).toBe(true);
+   }
+   await mode.getByRole("button",{name:/Chat|Discussion/i}).click();
+   await expect(inline).toBeHidden();
+   await mode.getByRole("button",{name:"Agent"}).click();
+   await expect(inline.locator("[data-agent-goal]")).toHaveValue("QA personal agent, no execution");
+   await mode.getByRole("button",{name:/Chat|Discussion/i}).click();
+   await expect(inline).toBeHidden();
   }
   console.log("QA1258 Agent actual light/dark root classes, reduced-height viewport, both assistants; no external execution.");
  }finally{await context.close();}

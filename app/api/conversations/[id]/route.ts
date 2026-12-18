@@ -23,7 +23,7 @@ export async function GET(req: Request, { params }: Params) {
   const organizationId = getActiveOrganizationId(session);
   const conversation = await prisma.conversation.findFirst({
     where: { id, userId: session.userId, organizationId },
-    include: { messages: { orderBy: { createdAt: "asc" } } },
+    include: { messages: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
   });
   if (!conversation) return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
 

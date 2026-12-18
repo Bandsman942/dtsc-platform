@@ -62,7 +62,9 @@ assert(failures.includes("buildAiAgentClientFailurePayload") && failures.include
 
 assert(persistence.includes("providerToolCallId") && persistence.includes("argumentsJson") && persistence.includes("runId: string"), "Confirmed resume must recover original tool id and arguments without a schema change");
 assert(resume.includes("resumedToolCallId") && resume.includes("resumedToolMessages") && resume.includes('role: "tool"'), "Confirmed agent resume must reconstruct the structural tool call/result pair");
-assert(resume.includes("getConfirmedAiToolExecutionForRun({ runId: run.id") && !resume.includes('{ role: "user", content: canonicalResultMessage }'), "Confirmed resume must not fall back to a fake user tool result");
+assert(/getConfirmedAiToolExecutionForRun\(\{\s*runId:\s*run\.id\b/.test(resume) && !resume.includes('{ role: "user", content: canonicalResultMessage }'), "Confirmed resume must not fall back to a fake user tool result");
+
+assert(resume.includes("expectedConversationId: run.conversationId") && persistence.includes('confirmation.status !== "CONSUMED"') && persistence.includes("confirmation.turnId !== execution.turnId"), "Global resume must use a consumed confirmation matching the original conversation and turn");
 
 assert(globalAgentRoute.includes("safeAgentStartResponse") && globalAgentRoute.includes("buildAiAgentClientFailurePayload"), "Global Agent start API must return safe categorized failures");
 assert(!globalAgentRoute.includes("return NextResponse.json({ error:") && !globalAgentRoute.includes("return NextResponse.json({ error: reasonCode"), "Global Agent start API must not return raw reasonCode failures to the client");

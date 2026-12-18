@@ -18,11 +18,12 @@ const technicalDoc = read("docs/TECHNICAL_DOCUMENTATION.md");
 const failures = [];
 const check = (condition, message) => { if (!condition) failures.push(message); };
 
-check(shell.includes("AiAgentRunDock") && shell.includes("variant={variant}"), "Immersive chatbot and Enterprise assistant shells must expose the opt-in agent dock");
-check(dock.includes("useFloatingAction") && dock.includes("order: 5") && dock.includes("Mode agent") && dock.includes("Agent mode"), "Agent mode must register in the shared floating action hub with a higher priority than the toolbox");
+const globalChat = read("components/chat/chat-workspace-v2.tsx");
+check(shell.includes('variant === "enterprise" ? <AiAgentRunDock variant={variant}') && globalChat.includes('<AiAgentRunDock variant="chatbot" inline') && globalChat.includes("data-chat-mode-switch"), "Enterprise retains opt-in dock; general Agent is integrated by mode in chat");
+check(dock.includes("useFloatingAction(inline ? null :") && dock.includes("order: 5") && dock.includes("Mode agent") && dock.includes("Agent mode"), "Agent mode must register in the shared floating action hub with a higher priority than the toolbox");
 check(toolbox.includes('id: "professional-toolbox"') && toolbox.includes("order: 10"), "Professional toolbox must remain the lower action below Agent mode in the shared hub");
 check(floatingHub.includes("sortedActions") && floatingHub.includes("role=\"menuitem\""), "Agent and toolbox actions must use the common floating action menu rather than independent launch buttons");
-check(dock.includes("if (!mounted || !open) return null") && !dock.includes("Open DTSC agent mode"), "Agent mode must not render a second standalone floating launcher outside the shared hub");
+check(dock.includes("if (!mounted || (!inline && !open)) return null") && !dock.includes("Open DTSC agent mode"), "Agent mode must not render a second standalone floating launcher outside the shared hub");
 check(dock.includes('variant === "enterprise" ? "/api/enterprise/ai/agent" : "/api/chat/agent"'), "Agent UI must use the certified global and Enterprise agent endpoints");
 check(dock.includes("X-AI-Agent-Run-Id") && dock.includes("X-Conversation-Id"), "Agent UI must bind streamed responses to canonical run and conversation ids");
 check(dock.includes("/api/ai/agent/runs/") && dock.includes("/cancel") && dock.includes("/resume"), "Agent UI must expose status, cancellation and canonical resume controls");
@@ -35,7 +36,7 @@ check(floatingHub.includes('[role="dialog"][aria-modal="true"]') && floatingHub.
 const profileSource = read("lib/ai/agent/intelligence-profiles.ts").split("// A profile")[1].split("/** Operational")[0];
 const profileTools = [...new Set((profileSource.match(/"[A-Z_]+_READ"/g) || []).map(value => JSON.parse(value)))];
 for (const lang of ["fr", "en"]) { const dict = JSON.parse(read("locales/" + lang + ".json")); for (const code of profileTools) check(typeof dict.assistantPrivateResearch["source_" + code] === "string" && dict.assistantPrivateResearch["source_" + code] !== code, "Missing localized specialist tool label: " + lang + " " + code); }
-check(dock.includes('presentation="editor"') && dock.includes("mobileFullscreen") && dock.includes("data-agent-footer") && dock.includes("data-agent-start") && sharedDialog.includes("visualViewport") && sharedDialog.includes("safe-area-inset-bottom") && sharedDialog.includes("data-dtsc-dialog-scroll"), "Agent must use the viewport-aware fullscreen shared dialog and compact persistent composer");
+check(dock.includes("data-agent-inline") && dock.includes('presentation="editor"') && dock.includes("mobileFullscreen") && dock.includes("data-agent-footer") && dock.includes("data-agent-start") && sharedDialog.includes("visualViewport") && sharedDialog.includes("safe-area-inset-bottom") && sharedDialog.includes("data-dtsc-dialog-scroll"), "Agent must use the viewport-aware fullscreen shared dialog and compact persistent composer");
 check(dock.includes("data-agent-tool-details") && !dock.includes("tool.requiredModules.join") && !dock.includes(">{tool.code}<") && dock.includes("tool.labelKey") && dock.includes("tool.descriptionKey"), "Agent profiles must present canonical human labels and no raw tool or module codes");
 check(dock.indexOf("data-agent-tool-details") > dock.indexOf("data-ai-agent-run-dock") && !dock.includes("max-h-40 overflow-auto"), "Profile tools must scroll in the body, never consume persistent footer height");
 check(dock.includes("recoveryLoaded &&") && dock.includes("if (!content || isActive) return"), "Do not start a new mission while pending recovery or an active run is unresolved");

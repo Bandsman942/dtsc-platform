@@ -14,11 +14,14 @@
     "historySaved": "Fin de réponse confirmée, historique à actualiser.",
     "historyStopped": "Réception arrêtée localement. L'état côté serveur reste à vérifier.",
     "historyUncertain": "Réponse non confirmée. Vérifiez l’historique avant un nouvel envoi.",
+    "modelContextNear": "Limite de contexte du modèle bientôt atteinte",
+    "modelContextNearDetail": "Le dernier tour approchait la limite estimée du modèle. Vous pouvez encore poursuivre ici ou préparer une nouvelle discussion. La limite réelle peut varier selon le modèle et les sources.",
     "historyRefresh": "Vérifier l’historique",
     "historyRead": "Historique relu. Une réponse absente peut encore être en cours d’enregistrement.",
     "historyChoose": "Historique relu. Sélectionnez la conversation concernée.",
     "historyReadError": "Lecture de l’historique impossible. Réessayez sans renvoyer la demande.",
-    "reusePrompt": "Réutiliser et modifier"
+    "reusePrompt": "Réutiliser et modifier",
+    "thinking": "L’IA prépare sa réponse…"
   },
   "enterpriseActivities": {
     "unavailableTitle": "Activités entreprise indisponibles"

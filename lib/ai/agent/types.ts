@@ -45,6 +45,7 @@ export type AiAgentCompletion = {
   pendingConfirmationId?: string | null;
   providerCode?: string | null;
   modelCode?: string | null;
+  contextWindowNear?: boolean | null;
   usage: AiAgentUsage;
 };
 

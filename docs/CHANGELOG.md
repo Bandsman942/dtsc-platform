@@ -1,3 +1,16 @@
+## 2026-12-18 — v1.39.0 candidat — Chatbot IA générale 2.0 (#1306), candidat
+
+- Navigation mobile compacte, titre lisible, projets identifiés par ID et projets vides visibles, filtre explicite.
+- Mode Agent général intégré au chat, réutilisation du runtime et de l'historique personnels ; périmètre IA Entreprise inchangé.
+- Fenêtre de contexte des modèles : estimation du volume d'entrée et réserve de réponse, détection structurée des refus fournisseurs, notice persistée dans le fil, distincte du quota quotidien. Garde applicative 256 messages / 4 Mio ; brouillon de continuation partiel et éditable, sans envoi ni transfert automatique.
+- Menu de l'historique : renommage/classement et suppression confirmée sans changer le fil actif ; recette historique QA1258 adaptée au nouvel onglet (huit largeurs, thèmes, brouillon).
+- Agent : source du prompt conservée dans le run, reprise confinée à ce tour ; migration additive de la colonne Message.noticeCode, sans suppression de données. Recette authentifiée isolée ajoutée à la CI.
+- Titre du fil créé explicitement initialisé au premier message si générique ; aucune migration.
+- Tranche 2 : recherche serveur dans titre, projet et messages autorisés, pagination de 40, regroupement civil et actions directes épingler/archiver/restaurer.
+- Avertissement non bloquant, FR/EN, lorsque le dernier tour du modèle sélectionné approchait sa fenêtre estimée (80 % avec réserve de sortie), persistant après rechargement en Discussion et Agent. Indépendant du quota et de la limite d’historique.
+- Indicateur de préparation de réponse animé en Discussion et Agent général, réduit à un état statique selon la préférence d’accessibilité ; disparition au premier texte ou à la fin de la demande, sans requête ni dépendance supplémentaire.
+- Candidat partiel : vraie limite token, audit DB et rendu, CI et OWNER_E2E à compléter.
+
 ## 2026-12-18 — v1.38.3 candidat — Hotfix #1304
 
 - Annonces : zoom de l’image à 200 % en touchant le pourcentage, pincement sur mobile et déplacement dans l’image agrandie. La visionneuse réutilise la source existante ; les vidéos conservent leur lecteur natif.

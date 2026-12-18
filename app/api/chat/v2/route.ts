@@ -35,6 +35,7 @@ import { getActiveOrganizationId } from "@/lib/organizations";
 import { getCanonicalAiUsageLimits } from "@/lib/billing/ai-usage-limits";
 import { performPrivateChatActionFromHistory } from "@/lib/private-chat-actions";
 import { prisma } from "@/lib/prisma";
+import { appendGlobalChatPrompt, persistGlobalChatContextNotice } from "@/lib/ai/chat-history-write";
 import { rateLimit } from "@/lib/rate-limit";
 import { retrieveKnowledgeContext } from "@/lib/rag";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -162,10 +163,10 @@ export async function POST(req: Request) {
   }
   const provisionalModel = requestedDefinition?.code || null;
 
-  await prisma.message.create({
-    data: { conversationId: conversation.id, userId: session.userId, organizationId, role: "user", content: body.data.content, model: provisionalModel },
-  });
-  const history = await prisma.message.findMany({ where: { conversationId: conversation.id }, orderBy: { createdAt: "asc" }, take: 24 });
+  const appended = await appendGlobalChatPrompt({ conversationId: conversation.id, userId: session.userId, organizationId, content: body.data.content, model: provisionalModel });
+  if (appended.status === "missing") return NextResponse.json({ reasonCode: "CONVERSATION_NOT_FOUND" }, { status: 404 });
+  if (appended.status === "full") return NextResponse.json({ error: "CONVERSATION_HISTORY_FULL", reasonCode: "CONVERSATION_HISTORY_FULL" }, { status: 409 });
+  const history = appended.history;
 
   const privateAction = await performPrivateChatActionFromHistory({ history, userId: session.userId, organizationId, request: req }).catch((error) => {
     console.error("Private chat action failed", error);
@@ -306,6 +307,11 @@ export async function POST(req: Request) {
   } catch (error) {
     const reasonCode = toAiReasonCode(error);
     const statusCode = error instanceof AiProviderError ? error.statusCode : 502;
+    if (reasonCode === "CONTEXT_TOO_LARGE") {
+      const notice = await persistGlobalChatContextNotice({ conversationId: conversation.id, userId: session.userId, organizationId, locale });
+      await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { action: "chat_context_notice", reasonCode, conversationId: conversation.id, taskType, requestedModel, ...preparedTurn.auditMetadata } });
+      return completedAssistantResponse(notice, streamFormat, { "Cache-Control": "no-cache, no-transform", "X-Conversation-Id": conversation.id, "X-DTSC-Context-Limit": "model" });
+    }
     console.error("AI orchestration failed", reasonCode);
     await writeApiLog({ request: req, statusCode, userId: session.userId, startedAt, metadata: { reasonCode, taskType, requestedModel, ...preparedTurn.auditMetadata } });
     return NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode });
@@ -339,7 +345,7 @@ export async function POST(req: Request) {
     ];
     if (result.content.trim()) {
       writes.push(
-        prisma.message.create({ data: { conversationId, organizationId, role: "assistant", content: result.content, model: routed.modelCode, tokensUsed: totalTokens } }),
+        prisma.message.create({ data: { conversationId, organizationId, role: "assistant", content: result.content, model: routed.modelCode, tokensUsed: totalTokens, contextWindowNear: completed ? routed.contextWindowNear ?? null : null } }),
         prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } }),
       );
     }
@@ -366,9 +372,11 @@ export async function POST(req: Request) {
     onCompleted: (result) => persistAssistant(result, true),
     onInterrupted: (result) => persistAssistant(result, false),
     onFailed: async (error, result) => {
-      console.error("AI streaming failed", error);
-      await failAiModelCall(modelCall.id, "STREAM_INTERRUPTED", result.durationMs);
-      await writeApiLog({ request: req, statusCode: 502, userId: sessionUserId, startedAt, metadata: { conversationId, reasonCode: "STREAM_INTERRUPTED", providerCode: routed.providerCode, modelCode: routed.modelCode, ...preparedTurn.auditMetadata } });
+      const reasonCode = toAiReasonCode(error);
+      console.error("AI streaming failed", reasonCode);
+      await failAiModelCall(modelCall.id, reasonCode, result.durationMs);
+      if (reasonCode === "CONTEXT_TOO_LARGE") await persistGlobalChatContextNotice({ conversationId, userId: sessionUserId, organizationId, locale });
+      await writeApiLog({ request: req, statusCode: 502, userId: sessionUserId, startedAt, metadata: { conversationId, reasonCode, providerCode: routed.providerCode, modelCode: routed.modelCode, ...preparedTurn.auditMetadata } });
     },
   });
 

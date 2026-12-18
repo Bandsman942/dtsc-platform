@@ -112,11 +112,12 @@ async function createAgentLoopStream(input: AgentLoopInput) {
       let usage: AiAgentUsage = { ...input.usage };
       let lastProviderCode: string | null = null;
       let lastModelCode: string | null = null;
+      let lastContextWindowNear: boolean | null = null;
       let hasStructuredToolContext = messages.some((message) => message.role === "tool");
       const successfulPlannedReads = new Set<string>();
       const activeElapsed = () => (input.activeDurationMs || 0) + (Date.now() - segmentStartedAt);
       const finish = async (result: AiAgentCompletion) => {
-        await input.onFinished?.(result);
+        await input.onFinished?.({ ...result, contextWindowNear: lastContextWindowNear });
         if (result.content) controller.enqueue(encoder.encode(result.content));
         controller.close();
       };
@@ -213,6 +214,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
 
           lastProviderCode = turn.providerCode;
           lastModelCode = turn.modelCode;
+          lastContextWindowNear = routed.contextWindowNear ?? null;
           const cost = estimateAiCost({ model: routed.selection.selectedModel, inputTokens: turn.usage.inputTokens, outputTokens: turn.usage.outputTokens, cachedInputTokens: turn.usage.cachedInputTokens }).amount || 0;
           currentStep += 1;
           usage = { inputTokens: usage.inputTokens + turn.usage.inputTokens, outputTokens: usage.outputTokens + turn.usage.outputTokens, totalTokens: usage.totalTokens + turn.usage.totalTokens, estimatedCost: usage.estimatedCost + cost };
@@ -354,13 +356,14 @@ export async function createInteractiveAiAgentStream(input: {
   messages: OpenAIInputMessage[]; instructions: string; taskType: AiTaskType; assistantCode?: string | null; conversationId?: string | null; enterpriseConversationId?: string | null;
   requestedModel?: string | null; dataClassifications: AiDataClassification[]; budgetRequest?: AiAgentBudgetRequest | null; request?: Request | null; signal?: AbortSignal; tags?: string[];
   explicitPublicUserRequest?: string | null;
+  sourceMessageId?: string | null;
   reasoningEffort?: AiReasoningEffort | null;
   onFinished?: (result: AiAgentCompletion) => Promise<void> | void;
 }) {
   const planCode = await resolvePlanCode(input.userId, input.organizationId, input.contextCode);
   const platformPolicy = await getAiPlatformPolicy();
   const budget = resolveAiAgentBudget({ planCode, requested: input.budgetRequest, dataClassifications: input.dataClassifications, runtimeCeilings: platformPolicy.agentCeilings[planCode] });
-  const run = await createAiAgentRun({ userId: input.userId, organizationId: input.organizationId, scope: input.scope, executionClass: "INTERACTIVE", contextCode: input.contextCode, assistantCode: input.assistantCode, conversationId: input.conversationId, enterpriseConversationId: input.enterpriseConversationId, budget, metadata: { locale: input.locale, taskType: input.taskType, tags: input.tags || [], planCode, requestedModel: input.requestedModel || null } });
+  const run = await createAiAgentRun({ userId: input.userId, organizationId: input.organizationId, scope: input.scope, executionClass: "INTERACTIVE", contextCode: input.contextCode, assistantCode: input.assistantCode, conversationId: input.conversationId, enterpriseConversationId: input.enterpriseConversationId, budget, metadata: { locale: input.locale, taskType: input.taskType, tags: input.tags || [], planCode, requestedModel: input.requestedModel || null, ...(input.scope === "GLOBAL_CHAT" && input.sourceMessageId ? { sourceMessageId: input.sourceMessageId } : {}) } });
   return createAgentLoopStream({ runId: run.id, session: input.session, userId: input.userId, organizationId: input.organizationId, sourceConversationId: input.enterpriseConversationId || input.conversationId || null, contextCode: input.contextCode, locale: input.locale, messages: input.messages, instructions: input.instructions, taskType: input.taskType, assistantCode: input.assistantCode, requestedModel: input.requestedModel, reasoningEffort: input.reasoningEffort, dataClassifications: input.dataClassifications, explicitPublicUserRequest: input.explicitPublicUserRequest, budget, currentStep: 0, toolCallCount: 0, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: 0 }, request: input.request, signal: input.signal, tags: input.tags, onFinished: input.onFinished });
 }
 

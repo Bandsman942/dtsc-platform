@@ -213,6 +213,7 @@ export async function getConfirmedAiToolExecutionForRun(input: {
   confirmationId: string;
   userId: string;
   organizationId?: string | null;
+  expectedConversationId?: string;
 }) {
   const [execution, confirmation, latestToolStep, latestModelStep] = await Promise.all([
     prisma.aiToolExecution.findFirst({
@@ -223,7 +224,7 @@ export async function getConfirmedAiToolExecutionForRun(input: {
         status: "SUCCESS",
       },
       orderBy: { completedAt: "desc" },
-      select: { id: true, toolCode: true, resultJson: true, reasonCode: true, completedAt: true },
+      select: { id: true, toolCode: true, resultJson: true, reasonCode: true, completedAt: true, conversationId: true, turnId: true },
     }),
     prisma.aiToolConfirmation.findFirst({
       where: {
@@ -231,7 +232,7 @@ export async function getConfirmedAiToolExecutionForRun(input: {
         userId: input.userId,
         organizationId: input.organizationId || null,
       },
-      select: { toolCode: true, argumentsJson: true },
+      select: { toolCode: true, argumentsJson: true, status: true, conversationId: true, turnId: true },
     }),
     prisma.aiAgentStep.findFirst({
       where: { runId: input.runId, kind: "TOOL" },
@@ -245,6 +246,9 @@ export async function getConfirmedAiToolExecutionForRun(input: {
     }),
   ]);
   if (!execution) return null;
+  if (input.expectedConversationId && (!confirmation || confirmation.status !== "CONSUMED" || confirmation.toolCode !== execution.toolCode
+    || confirmation.conversationId !== input.expectedConversationId || execution.conversationId !== input.expectedConversationId
+    || confirmation.turnId !== execution.turnId)) return null;
   return {
     ...execution,
     argumentsJson: confirmation?.toolCode === execution.toolCode ? confirmation.argumentsJson : null,

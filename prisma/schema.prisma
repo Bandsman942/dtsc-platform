@@ -621,6 +621,8 @@ model Message {
   content           String
   model             String?
   tokensUsed        Int?
+  noticeCode        String?
+  contextWindowNear Boolean?
   feedbackValue     Int?
   feedbackUpdatedAt DateTime?
   createdAt         DateTime     @default(now())

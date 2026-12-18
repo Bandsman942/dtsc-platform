@@ -19,6 +19,8 @@ import { truncate } from "@/lib/format";
 import { DTSC_SYSTEM_PROMPT, type OpenAIInputMessage } from "@/lib/openai";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { appendGlobalChatPrompt } from "@/lib/ai/chat-history-write";
+import { MODEL_CONTEXT_NOTICE } from "@/lib/ai/chat-context-budget";
 import { rateLimit } from "@/lib/rate-limit";
 import { retrieveKnowledgeContext } from "@/lib/rag";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -116,18 +118,10 @@ export async function POST(req: Request) {
     return safeAgentStartResponse(req, "MODEL_UNAVAILABLE", 400, locale);
   }
 
-  await prisma.message.create({
-    data: {
-      conversationId: conversation.id,
-      userId: session.userId,
-      organizationId,
-      role: "user",
-      content: data.content,
-      model: requestedModel || null,
-    },
-  });
-
-  const history = await prisma.message.findMany({ where: { conversationId: conversation.id }, orderBy: { createdAt: "asc" }, take: 24 });
+  const appended = await appendGlobalChatPrompt({ conversationId: conversation.id, userId: session.userId, organizationId, content: data.content, model: requestedModel || null });
+  if (appended.status === "missing") return safeAgentStartResponse(req, "CONVERSATION_NOT_FOUND", 404, locale);
+  if (appended.status === "full") return NextResponse.json({ reasonCode: "CONVERSATION_HISTORY_FULL", message: locale === "en" ? "This conversation has reached the assistant history limit. Start a new conversation to continue." : "Cette conversation a atteint la limite d’historique de l’assistant. Ouvrez une nouvelle conversation pour continuer." }, { status: 409 });
+  const history = appended.history;
   // Global Agent has the same PERSONAL/ERP boundary as the regular Chatbot.
   // Organization membership grants no implicit business-data access here.
   const useKnowledge = preference?.useKnowledge ?? true;
@@ -185,6 +179,7 @@ export async function POST(req: Request) {
       taskType,
       assistantCode: preparedTurn.routePolicy.assistantCode,
       conversationId,
+      sourceMessageId: appended.promptId,
       requestedModel,
       dataClassifications: preparedTurn.routePolicy.dataClassifications,
       explicitPublicUserRequest: data.content,
@@ -193,8 +188,8 @@ export async function POST(req: Request) {
       tags: ["feature:global-chat", "execution:agent-v1", `assistant:${preparedTurn.executionContext.profile.code}`, `locale:${locale}`],
       onFinished: async (result) => {
         const model = result.modelCode || requestedModel || "AGENT_V1";
-        const writes: Promise<unknown>[] = [
-          prisma.usageLog.create({
+        const writes: Promise<unknown>[] = [];
+        if (result.usage.totalTokens > 0 || result.usage.estimatedCost > 0) writes.push(prisma.usageLog.create({
             data: {
               userId: sessionUserId,
               organizationId,
@@ -205,8 +200,7 @@ export async function POST(req: Request) {
               totalTokens: result.usage.totalTokens,
               estimatedCost: result.usage.estimatedCost,
             },
-          }),
-        ];
+          }));
         if (result.content.trim()) {
           writes.push(
             prisma.message.create({
@@ -215,6 +209,8 @@ export async function POST(req: Request) {
                 organizationId,
                 role: "assistant",
                 content: result.content,
+                noticeCode: result.reasonCode === "CONTEXT_TOO_LARGE" ? MODEL_CONTEXT_NOTICE : null,
+                contextWindowNear: result.status === "COMPLETED" || result.status === "WAITING_CONFIRMATION" ? result.contextWindowNear ?? null : null,
                 model,
                 tokensUsed: result.usage.totalTokens,
               },

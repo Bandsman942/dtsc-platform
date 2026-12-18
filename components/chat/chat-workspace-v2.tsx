@@ -1,15 +1,19 @@
 "use client";
 
 import { Archive, Bot, Copy, Download, FolderKanban, FolderPlus, Info, Pencil, Pin, PinOff, Plus, Search, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { containModalTab, isTopmostModal } from "@/lib/client-focus-management";
 import { AssistantMemoryDialog } from "@/components/chat/assistant-memory-dialog";
 import { AssistantArtifactStudio, AssistantArtifactOpen } from "@/components/chat/assistant-artifact-studio";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
+import { AssistantThinkingIndicator } from "@/components/chat/assistant-thinking-indicator";
 import { ASSISTANT_EVENT_MEDIA_TYPE, readAssistantResponse } from "@/lib/ai/assistant-text-stream";
 import { translate } from "@/lib/i18n";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyState, AssistantHistoryRecovery, AssistantMessage, AssistantReusePrompt, type AssistantPreferenceState } from "@/components/chat/assistant-conversation-ui";
+import { AiAgentRunDock } from "@/components/chat/ai-agent-run-dock";
 import { AiToolConfirmationDock } from "@/components/chat/ai-tool-confirmation-dock";
 import { AssistantThreadBackButton } from "@/components/chat/assistant-thread-back-button";
 import { Button } from "@/components/ui/button";
@@ -20,14 +24,20 @@ import { useAppLocale } from "@/components/i18n/locale-provider";
 import { toastError, toastInfo, toastSuccess } from "@/lib/client-toast";
 import { formatRelativeUserDateTime, formatUserDateTime, type UserDatePreferences } from "@/lib/user-format";
 import { cn } from "@/lib/utils";
+import { chatHistoryBucket, globalChatHistoryState } from "@/lib/ai/chat-history-window";
+import { MODEL_CONTEXT_NOTICE } from "@/lib/ai/chat-context-budget";
 import { getIteration05UserGuide } from "@/lib/user-guides/iteration05-guides";
 
 type Preference = AssistantPreferenceState & { pinnedAt: string | null; archivedAt: string | null };
 type ConversationSummary = { id: string; title: string; projectId: string | null; projectName: string | null; project?: { id: string; name: string } | null; updatedAt: string; _count?: { messages: number }; preference?: Preference };
 type ConversationProject = { id: string; name: string; _count?: { conversations: number } };
-type ChatMessage = { id: string; localOnly?: boolean; role: "user" | "assistant" | "system"; content: string; createdAt?: string; feedbackValue?: number | null };
+type ChatMessage = { id: string; localOnly?: boolean; role: "user" | "assistant" | "system"; content: string; createdAt?: string; feedbackValue?: number | null; noticeCode?: string | null; contextWindowNear?: boolean | null };
 type Filter = "ALL" | "PINNED" | "ARCHIVED";
 type AssistantErrorBody = { reasonCode?: string; error?: string; code?: string } | null;
+
+const subscribeToHydration = () => () => {};
+const clientHydrationSnapshot = () => true;
+const serverHydrationSnapshot = () => false;
 
 const EMPTY_PREFERENCE: Preference = { pinnedAt: null, archivedAt: null, modelOverride: null, responseStyle: null, responseLength: null, reasoningEffort: "AUTO", useCompanyContext: false, useKnowledge: true, customInstructions: null };
 
@@ -88,15 +98,58 @@ export function ChatWorkspaceV2({
   }, []);
   useEffect(() => () => requestRef.current?.abort(), []);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useScopedAssistantDraft(activeConversationId);
+  const [input, setInput, setDraftForScope] = useScopedAssistantDraft(activeConversationId);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [thinkingMessageId, setThinkingMessageId] = useState<string | null>(null);
+  const hydrated = useSyncExternalStore(subscribeToHydration, clientHydrationSnapshot, serverHydrationSnapshot);
   const [historyOpen, setHistoryOpen] = useState(!initialConversationId);
+  const historyDialogRef = useRef<HTMLDivElement>(null);
+  const historyCloseRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!historyOpen || !hydrated) return;
+    const mobile = window.matchMedia("(max-width: 1023px)");
+    let opener: HTMLElement | null = null;
+    function focusDrawer() {
+      const dialog = historyDialogRef.current;
+      if (!mobile.matches || !dialog || dialog.contains(document.activeElement)) return;
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      historyCloseRef.current?.focus({ preventScroll: true });
+    }
+    function onKey(event: KeyboardEvent) {
+      const dialog = historyDialogRef.current;
+      if (!mobile.matches || !dialog || !isTopmostModal(dialog) || event.defaultPrevented || document.activeElement?.closest('[role="menu"]')) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setHistoryOpen(false);
+      } else if (event.key === "Tab") containModalTab(event, dialog);
+    }
+    focusDrawer();
+    mobile.addEventListener("change", focusDrawer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      mobile.removeEventListener("change", focusDrawer);
+      document.removeEventListener("keydown", onKey);
+      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
+    };
+  }, [historyOpen, hydrated]);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
+  const [historyPage, setHistoryPage] = useState<{ key: string; ids: string[]; hasMore: boolean; nextOffset: number } | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const historyRequestRef = useRef<AbortController | null>(null);
+  const [historyFullId, setHistoryFullId] = useState("");
+  const [providerContextId, setProviderContextId] = useState("");
+  const [agentContinuation, setAgentContinuation] = useState<{ id: string; prompt: string } | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [mode, setMode] = useState<"chat" | "agent">("chat");
+  const [agentActive, setAgentActive] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsDraft, setSettingsDraft] = useState<AssistantPreferenceState>(EMPTY_PREFERENCE);
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<ConversationSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ConversationSummary | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const [shareToGroupOpen, setShareToGroupOpen] = useState(false);
   const [projectDialog, setProjectDialog] = useState<"create" | "rename" | "delete" | null>(null);
@@ -110,25 +163,57 @@ export function ChatWorkspaceV2({
 
   const activeConversation = useMemo(() => conversations.find((item) => item.id === activeConversationId) || null, [activeConversationId, conversations]);
   const activePreference = activeConversation?.preference || EMPTY_PREFERENCE;
+  const historyKey = JSON.stringify([filter, query.trim(), historyRefreshKey]);
+  const pageMatches = historyPage?.key === historyKey;
   const visibleConversations = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase(locale);
-    return conversations
-      .filter((conversation) => filter === "ARCHIVED" ? Boolean(conversation.preference?.archivedAt) : !conversation.preference?.archivedAt)
-      .filter((conversation) => filter !== "PINNED" || Boolean(conversation.preference?.pinnedAt))
-      .filter((conversation) => !needle || `${conversation.title} ${conversation.project?.name || conversation.projectName || ""}`.toLocaleLowerCase(locale).includes(needle))
-      .sort((a, b) => Number(Boolean(b.preference?.pinnedAt)) - Number(Boolean(a.preference?.pinnedAt)) || new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-  }, [conversations, filter, locale, query]);
-  const grouped = useMemo(() => visibleConversations.reduce<Record<string, ConversationSummary[]>>((acc, conversation) => {
-    const key = conversation.project?.name || conversation.projectName || (en ? "Unfiled" : "Sans projet");
-    (acc[key] ||= []).push(conversation);
-    return acc;
-  }, {}), [en, visibleConversations]);
+    if (!pageMatches || !historyPage) return [];
+    const byId = new Map(conversations.map(item => [item.id, item]));
+    return historyPage.ids.flatMap(id => { const item = byId.get(id); return item ? [item] : []; });
+  }, [conversations, historyPage, pageMatches]);
+  const fetchHistory = useCallback(async (offset = 0) => {
+    historyRequestRef.current?.abort();
+    const controller = new AbortController();
+    historyRequestRef.current = controller;
+    setHistoryLoading(true); setHistoryError(false);
+    try {
+      const params = new URLSearchParams({ history: "1", filter, q: query.trim(), offset: String(offset) });
+      const response = await fetch("/api/conversations?" + params.toString(), { cache: "no-store", signal: controller.signal });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(body?.conversations)) throw new Error("HISTORY_UNAVAILABLE");
+      if (controller.signal.aborted) return;
+      const page = (body.conversations as ConversationSummary[]).map(withDefaultPreference);
+      setConversations(current => { const byId = new Map(current.map(item => [item.id, item])); page.forEach(item => byId.set(item.id, item)); return Array.from(byId.values()); });
+      setHistoryPage(current => ({ key: historyKey, ids: Array.from(new Set([...(offset && current?.key === historyKey ? current.ids : []), ...page.map(item => item.id)])), hasMore: body.hasMore === true, nextOffset: Number(body.nextOffset) || offset + page.length }));
+    } catch { if (!controller.signal.aborted) setHistoryError(true); }
+    finally { if (historyRequestRef.current === controller) { historyRequestRef.current = null; setHistoryLoading(false); } }
+  }, [filter, query, historyKey]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void fetchHistory(), query.trim() ? 250 : 0);
+    return () => { window.clearTimeout(timer); historyRequestRef.current?.abort(); };
+  }, [fetchHistory, query]);
+  const grouped = useMemo(() => {
+    const groups = new Map<string, { label: string; project?: ConversationProject; items: ConversationSummary[] }>();
+    for (const project of projects) {
+      if (filter === "ALL" && !query.trim()) groups.set("project:" + project.id, { label: project.name, project, items: [] });
+    }
+    for (const conversation of visibleConversations) {
+      const projectId = conversation.project?.id || conversation.projectId;
+      const project = projects.find(item => item.id === projectId);
+      const bucket = chatHistoryBucket(conversation.updatedAt, new Date(), userPreferences.timezone, en);
+      const key = projectId ? "project:" + projectId : conversation.projectName ? "legacy:" + conversation.projectName : "date:" + bucket.key;
+      const group = groups.get(key) || { label: conversation.project?.name || conversation.projectName || bucket.label, project, items: [] };
+      group.items.push(conversation);
+      groups.set(key, group);
+    }
+    return Array.from(groups.entries());
+  }, [en, filter, projects, query, userPreferences.timezone, visibleConversations]);
 
   async function refreshConversations(nextId?: string) {
     const [conversationResponse, projectResponse] = await Promise.all([fetch("/api/conversations"), fetch("/api/conversation-projects")]);
     const conversationBody = await conversationResponse.json().catch(() => null);
     const projectBody = await projectResponse.json().catch(() => null);
-    if (conversationResponse.ok) setConversations((conversationBody?.conversations || []).map(withDefaultPreference));
+    if (conversationResponse.ok) setConversations(current => { const byId = new Map(current.map(item => [item.id, item])); (conversationBody?.conversations || []).map(withDefaultPreference).forEach((item: ConversationSummary) => byId.set(item.id, item)); return Array.from(byId.values()); });
+    setHistoryRefreshKey(current => current + 1);
     if (projectResponse.ok) setProjects(projectBody?.projects || []);
     if (nextId) setActiveConversationId(nextId);
   }
@@ -141,7 +226,12 @@ export function ChatWorkspaceV2({
     if (historyEpochRef.current !== epoch || activeConversationIdRef.current !== id || (requestRef.current && !reconcile)) return false;
     if (!response.ok || !Array.isArray(body?.conversation?.messages)) { toastError(en ? "Unable to load this conversation." : "Impossible de charger cette conversation."); return false; }
     setMessages(body?.conversation?.messages || []);
-    if (body?.conversation?.preference) setConversations((current) => current.map((item) => item.id === id ? { ...item, preference: { ...EMPTY_PREFERENCE, ...body.conversation.preference } } : item));
+    if (body?.conversation?.preference) setConversations(current => {
+      const previous = current.find(item => item.id === id);
+      const { messages: loadedMessages, ...summary } = body.conversation;
+      const next = withDefaultPreference({ ...previous, ...summary, _count: { messages: loadedMessages.length } });
+      return [...current.filter(item => item.id !== id), next];
+    });
     return true;
   }, [en]);
 
@@ -183,22 +273,39 @@ export function ChatWorkspaceV2({
     });
   }, [activeConversationId, activePreference.modelOverride, activePreference.responseStyle, activePreference.responseLength, activePreference.reasoningEffort, activePreference.useKnowledge, activePreference.customInstructions, assistantDefaults.responseLength, assistantDefaults.responseStyle]);
 
-  async function createConversation() {
-    const response = await fetch("/api/conversations", { method: "POST" });
-    const body = await response.json().catch(() => null);
-    if (!response.ok || !body?.conversation?.id) return toastError(en ? "Unable to create a conversation." : "Impossible de créer la conversation.");
-    await refreshConversations(body.conversation.id);
-    setMessages([]);
-    setHistoryOpen(false);
+  async function refreshAgentHistory(id: string) {
+    try {
+      if (!activeConversationIdRef.current) setActiveConversationId(id);
+      await refreshConversations();
+      return activeConversationIdRef.current === id ? await loadConversation(id) : false;
+    } catch { return false; }
   }
 
-  async function patchConversation(payload: Record<string, unknown>, success?: string) {
-    if (!activeConversation) return false;
-    const response = await fetch(`/api/conversations/${encodeURIComponent(activeConversation.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  async function createConversation(continuationDraft?: string) {
+    if (creating || isStreaming) return;
+    setCreating(true);
+    try {
+      const response = await fetch("/api/conversations", { method: "POST" });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body?.conversation?.id) throw new Error("CREATE_FAILED");
+      if (continuationDraft) { setDraftForScope(body.conversation.id, continuationDraft); setMode("chat"); }
+      await refreshConversations(body.conversation.id);
+      setMessages([]);
+      setFilter("ALL");
+      setQuery("");
+      setHistoryOpen(false);
+    } catch {
+      toastError(en ? "Unable to create a conversation." : "Impossible de créer la conversation.");
+    } finally { setCreating(false); }
+  }
+
+  async function patchConversation(payload: Record<string, unknown>, success?: string, targetId = activeConversation?.id) {
+    if (!targetId) return false;
+    const response = await fetch(`/api/conversations/${encodeURIComponent(targetId)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const body = await response.json().catch(() => null);
     if (!response.ok) { toastError(body?.error || (en ? "Action failed." : "Action impossible.")); return false; }
     if (success) toastSuccess(success);
-    await refreshConversations(activeConversation.id);
+    await refreshConversations();
     return true;
   }
 
@@ -216,15 +323,20 @@ export function ChatWorkspaceV2({
   async function renameConversation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const ok = await patchConversation({ action: "update", title: String(form.get("title") || ""), projectId: String(form.get("projectId") || "") });
-    if (ok) setRenameOpen(false);
+    if (!renameTarget) return;
+    const ok = await patchConversation({ action: "update", title: String(form.get("title") || ""), projectId: String(form.get("projectId") || "") }, en ? "Conversation updated." : "Conversation actualisée.", renameTarget.id);
+    if (ok) setRenameTarget(null);
   }
 
   async function deleteConversation() {
-    if (!activeConversation) return;
-    const response = await fetch(`/api/conversations/${encodeURIComponent(activeConversation.id)}`, { method: "DELETE" });
+    if (!deleteTarget) return;
+    const id = deleteTarget.id;
+    const response = await fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!response.ok) return toastError(en ? "Unable to delete the conversation." : "Impossible de supprimer la conversation.");
-    setDeleteOpen(false); setMessages([]); setActiveConversationId(""); await refreshConversations();
+    setDeleteTarget(null); setConversations(current => current.filter(item => item.id !== id));
+    if (activeConversationIdRef.current === id) { setMessages([]); setActiveConversationId(""); }
+    await refreshConversations();
+    toastSuccess(en ? "Conversation deleted." : "Conversation supprimée.");
   }
 
   async function saveProject(event: FormEvent<HTMLFormElement>) {
@@ -272,7 +384,7 @@ export function ChatWorkspaceV2({
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = input.trim();
-    if (!content || isStreaming || requestRef.current || recoveryReadRef.current || historyRecovery || activePreference.archivedAt) return;
+    if (!content || agentActive || isStreaming || requestRef.current || recoveryReadRef.current || historyRecovery || activePreference.archivedAt || historyState === "full") return;
     const controller = new AbortController();
     requestRef.current = controller;
     const epoch = ++historyEpochRef.current;
@@ -281,11 +393,18 @@ export function ChatWorkspaceV2({
     const userMessage: ChatMessage = { id: crypto.randomUUID(), localOnly: true, role: "user", content, createdAt: new Date().toISOString() };
     const assistantId = crypto.randomUUID();
     setMessages((current) => [...current, userMessage, { id: assistantId, localOnly: true, role: "assistant", content: "", createdAt: new Date().toISOString() }]);
-    setInput(""); setIsStreaming(true); followOutputRef.current = true;
+    setInput(""); setThinkingMessageId(assistantId); setIsStreaming(true); followOutputRef.current = true;
     try {
       const response = await fetch("/api/chat/v2", { method: "POST", headers: { "Content-Type": "application/json", Accept: ASSISTANT_EVENT_MEDIA_TYPE }, signal: controller.signal, body: JSON.stringify({ conversationId: activeConversationId || undefined, content }) });
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null) as AssistantErrorBody;
+        if (body?.reasonCode === "CONVERSATION_HISTORY_FULL" && historyEpochRef.current === epoch) {
+          setHistoryFullId(turnConversationId);
+          setMessages(current => current.filter(item => item.id !== userMessage.id && item.id !== assistantId));
+          setInput(content);
+          return;
+        }
+        if (body?.reasonCode === "CONTEXT_TOO_LARGE" && historyEpochRef.current === epoch) setProviderContextId(turnConversationId);
         throw new Error(getAssistantRequestError(body, en));
       }
       const createdId = response.headers.get("X-Conversation-Id");
@@ -295,10 +414,13 @@ export function ChatWorkspaceV2({
         activeConversationIdRef.current = createdId;
         setActiveConversationIdState(createdId);
       }
+      if (response.headers.get("X-DTSC-Context-Limit") === "model") setProviderContextId(turnConversationId);
       const terminal = await readAssistantResponse(response, controller.signal, chunk => {
+        if (chunk.trim()) setThinkingMessageId(null);
         setMessages(current => current.map(item => item.id === assistantId ? {...item, content: item.content + chunk} : item));
       });
       controller.signal.throwIfAborted();
+      setThinkingMessageId(null);
       confirmed = terminal === "completed";
       setDailyUsage((current) => ({ ...current, messagesToday: Math.min(current.dailyMessageLimit, current.messagesToday + 1) }));
       const persistedId = createdId || activeConversationId;
@@ -317,6 +439,7 @@ export function ChatWorkspaceV2({
       }
     } finally {
       if (requestRef.current === controller) requestRef.current = null;
+      setThinkingMessageId(null);
       setIsStreaming(false);
     }
   }
@@ -348,26 +471,43 @@ export function ChatWorkspaceV2({
 
   const currentModel = activePreference.modelOverride || assistantDefaults.preferredModel || "";
   const modelLabel = models.find((model) => model.id === currentModel)?.label || (en ? "Automatic" : "Automatique");
+  const prepareContinuation = () => {
+    const recent = messages.filter(message => !message.localOnly && !message.noticeCode && (message.role === "user" || message.role === "assistant")).slice(-4).map(message => `${message.role === "user" ? (en ? "You" : "Vous") : "Assistant DTSC"}: ${message.content.slice(0, 1200)}${message.content.length > 1200 ? "…" : ""}`).join("\n\n");
+    return `${en ? "Continue from these excerpts of my previous conversation (partial context; verify before sending):" : "Poursuivre à partir de ces extraits de ma conversation précédente (contexte partiel à vérifier avant envoi) :"}\n\n${recent}\n\n${en ? "My next question:" : "Ma prochaine question :"}\n${input.slice(0, 2500)}${agentContinuation?.id === activeConversationId ? `\n\n${en ? "Unsent agent goal:" : "Objectif Agent non envoyé :"}\n${agentContinuation.prompt.slice(0, 1000)}` : ""}`;
+  };
+  const providerContextReached = Boolean(activeConversationId && (providerContextId === activeConversationId || messages.filter(message => !message.localOnly).at(-1)?.noticeCode === MODEL_CONTEXT_NOTICE));
+  const historyState = (providerContextReached || historyFullId === activeConversationId && activeConversationId) ? "full" : globalChatHistoryState(Math.max(activeConversation?._count?.messages ?? 0, messages.filter(message => !message.localOnly && !message.noticeCode).length));
+  // Persisted on a real selected-model response; the next turn may use a different
+  // model or additional sources, so this is advisory, never a quota or hard block.
+  const modelContextNear = !providerContextReached && messages.filter(message => !message.localOnly && message.role === "assistant").at(-1)?.contextWindowNear === true;
   const limitReached = dailyUsage.messagesToday >= dailyUsage.dailyMessageLimit || dailyUsage.tokensToday >= dailyUsage.dailyTokenLimit;
   const suggestions = en ? ["Summarize my current business priorities", "Help me structure a digital project", "Compare two implementation options", "Draft an actionable plan for this week"] : ["Résume mes priorités d’entreprise actuelles", "Aide-moi à structurer un projet numérique", "Compare deux options de mise en œuvre", "Prépare un plan d’action pour cette semaine"];
 
   const sidebar = (
-    <div className="flex h-full min-h-0 flex-col bg-dtsc-surface pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-3">
-      <div className="shrink-0 px-3 pb-2 pt-3">
-        <div className="flex items-center gap-2"><span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#002b5b] text-white"><Bot className="h-5 w-5" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-black text-dtsc-ink">Assistant DTSC</p><p className="text-[0.68rem] font-semibold text-dtsc-muted">{en ? "Your AI conversations" : "Vos conversations IA"}</p></div><Button type="button" size="icon" variant="ghost" className="h-9 w-9 rounded-full" onClick={() => void createConversation()} aria-label="New conversation"><Plus className="h-4 w-4" /></Button></div>
-        <div className="relative mt-3"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dtsc-muted" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={en ? "Search chats" : "Rechercher"} className="h-10 w-full rounded-xl border border-dtsc-border bg-dtsc-page pl-9 pr-3 text-sm font-semibold outline-none focus:border-cyan-400" /></div>
-        <div className="mt-2 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{(["ALL", "PINNED", "ARCHIVED"] as Filter[]).map((item) => <button key={item} type="button" onClick={() => setFilter(item)} className={cn("shrink-0 rounded-full px-3 py-1.5 text-[0.7rem] font-black", filter === item ? "bg-dtsc-ink text-dtsc-surface" : "text-dtsc-muted hover:bg-dtsc-page")}>{item === "ALL" ? (en ? "All" : "Toutes") : item === "PINNED" ? (en ? "Pinned" : "Épinglées") : (en ? "Archived" : "Archivées")}</button>)}</div>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-dtsc-surface pb-[env(safe-area-inset-bottom)] lg:pb-0">
+      <div className="shrink-0 px-3 pb-2 pt-2">
+        <Button type="button" className="min-h-11 w-full gap-2" onClick={() => void createConversation()} disabled={creating || isStreaming}><Plus className="h-4 w-4" />{en ? "New conversation" : "Nouvelle conversation"}</Button>
+        <div className="relative mt-3"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dtsc-muted" /><input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={160} aria-label={en ? "Search conversations" : "Rechercher les conversations"} placeholder={en ? "Search chats" : "Rechercher"} className="h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-page pl-9 pr-3 text-sm font-semibold outline-none focus:border-cyan-400" /></div>
+        <div className="mt-2 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{(["ALL", "PINNED", "ARCHIVED"] as Filter[]).map((item) => <button key={item} type="button" onClick={() => setFilter(item)} aria-pressed={filter === item} className={cn("min-h-11 shrink-0 rounded-lg px-3 text-xs font-medium", filter === item ? "bg-dtsc-blue text-white" : "text-dtsc-muted hover:bg-dtsc-page")}>{item === "ALL" ? (en ? "All" : "Toutes") : item === "PINNED" ? (en ? "Pinned" : "Épinglées") : (en ? "Archived" : "Archivées")}</button>)}</div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2">
-        {Object.entries(grouped).map(([projectName, items]) => <div key={projectName} className="mb-3"><div className="group flex items-center justify-between px-2 py-1 text-[0.68rem] font-black uppercase tracking-[0.1em] text-dtsc-muted"><span className="flex min-w-0 items-center gap-1.5"><FolderKanban className="h-3.5 w-3.5" /><span className="truncate">{projectName}</span></span>{projects.find((project) => project.name === projectName) ? <ActionMenu label="Project" className="scale-75" items={[{ key: "rename", label: en ? "Rename project" : "Renommer le projet", icon: Pencil, onSelect: () => { const project = projects.find((entry) => entry.name === projectName)!; setSelectedProject(project); setProjectDialog("rename"); } }, { key: "delete", label: en ? "Delete project" : "Supprimer le projet", icon: Trash2, destructive: true, onSelect: () => { const project = projects.find((entry) => entry.name === projectName)!; setSelectedProject(project); setProjectDialog("delete"); } }]} /> : null}</div>{items.map((conversation) => <button key={conversation.id} type="button" onClick={() => {
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+        {grouped.map(([groupKey, {label: projectName, project, items}]) => <div key={groupKey} className="mb-3"><div className="group flex items-center justify-between px-2 py-1 text-[0.68rem] font-black uppercase tracking-[0.1em] text-dtsc-muted"><span className="flex min-w-0 items-center gap-1.5">{!groupKey.startsWith("date:") ? <FolderKanban className="h-3.5 w-3.5" /> : null}<span className="truncate">{projectName}</span></span>{project ? <ActionMenu label="Project" className="shrink-0" items={[{ key: "rename", label: en ? "Rename project" : "Renommer le projet", icon: Pencil, onSelect: () => { setSelectedProject(project); setProjectDialog("rename"); } }, { key: "delete", label: en ? "Delete project" : "Supprimer le projet", icon: Trash2, destructive: true, onSelect: () => { setSelectedProject(project); setProjectDialog("delete"); } }]} /> : null}</div>{items.map((conversation) => <div key={conversation.id} data-conversation-id={conversation.id} className="flex min-w-0 items-center gap-1"><button type="button" aria-current={activeConversationId === conversation.id ? "page" : undefined} onClick={() => {
           const url = new URL(window.location.href);
           if (url.searchParams.get("conversationId") !== conversation.id) {
             url.searchParams.set("conversationId", conversation.id);
             window.history.pushState(window.history.state, "", url.pathname + url.search);
           }
           setActiveConversationId(conversation.id); setHistoryOpen(false);
-        }} className={cn("group flex w-full items-center gap-2 rounded-xl px-2.5 py-2.5 text-left transition", activeConversationId === conversation.id ? "bg-cyan-500/10" : "hover:bg-dtsc-page")}><span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><strong className="truncate text-sm text-dtsc-ink">{conversation.title}</strong>{conversation.preference?.pinnedAt ? <Pin className="h-3 w-3 shrink-0 text-cyan-600" /> : null}</span><span className="mt-0.5 block truncate text-[0.68rem] font-semibold text-dtsc-muted">{conversation._count?.messages || 0} {en ? "messages" : "messages"} · {formatRelativeUserDateTime(conversation.updatedAt, userPreferences)}</span></span></button>)}</div>)}
-        {!visibleConversations.length ? <p className="px-4 py-10 text-center text-sm font-semibold text-dtsc-muted">{en ? "No conversations here." : "Aucune conversation ici."}</p> : null}
+        }} className={cn("group flex min-w-0 flex-1 items-center gap-2 min-h-11 rounded-lg px-2.5 py-1.5 text-left transition", activeConversationId === conversation.id ? "bg-cyan-500/10" : "hover:bg-dtsc-page")}><span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><strong className="min-w-0 truncate text-sm font-medium text-dtsc-ink">{conversation.title.trim() || (en ? "Untitled conversation" : "Conversation sans titre")}</strong>{conversation.preference?.pinnedAt ? <Pin className="h-3 w-3 shrink-0 text-cyan-600" /> : null}</span><span className="mt-0.5 block truncate text-[0.68rem] font-semibold text-dtsc-muted">{conversation._count?.messages || 0} {en ? "messages" : "messages"} · {formatRelativeUserDateTime(conversation.updatedAt, userPreferences)}</span></span></button>{!agentActive && !isStreaming ? <ActionMenu label={en ? "Conversation actions" : "Actions de la conversation"} items={[
+          { key: "pin", label: conversation.preference?.pinnedAt ? (en ? "Unpin" : "Désépingler") : (en ? "Pin" : "Épingler"), icon: conversation.preference?.pinnedAt ? PinOff : Pin, onSelect: () => void patchConversation({action: conversation.preference?.pinnedAt ? "unpin" : "pin"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) },
+          { key: "archive", label: conversation.preference?.archivedAt ? (en ? "Restore" : "Restaurer") : (en ? "Archive" : "Archiver"), icon: Archive, onSelect: () => void patchConversation({action: conversation.preference?.archivedAt ? "restore" : "archive"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) },
+          { key: "rename", label: en ? "Rename / move" : "Renommer / classer", icon: Pencil, onSelect: () => setRenameTarget(conversation) },
+          { key: "delete", label: en ? "Delete" : "Supprimer", icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => setDeleteTarget(conversation) }
+        ]} /> : null}</div>)}</div>)}
+        {historyError ? <div role="alert" className="p-3 text-sm text-dtsc-muted">{en ? "Unable to load conversations." : "Impossible de charger les conversations."}<Button type="button" size="sm" variant="outline" onClick={() => void fetchHistory()}>{en ? "Retry" : "Réessayer"}</Button></div> : null}
+        {historyLoading || !pageMatches && !historyError ? <p role="status" className="p-3 text-xs text-dtsc-muted">{en ? "Loading conversations…" : "Chargement des conversations…"}</p> : null}
+        {!grouped.length && pageMatches && !historyLoading && !historyError ? <p className="px-4 py-6 text-center text-sm text-dtsc-muted">{query.trim() ? (en ? "No matching conversations." : "Aucune conversation correspondante.") : (en ? "No conversations in this view." : "Aucune conversation dans cette vue.")}</p> : null}
+        {pageMatches && historyPage?.hasMore && !historyError ? <Button type="button" variant="outline" size="sm" className="my-2 min-h-11 w-full" disabled={historyLoading} onClick={() => void fetchHistory(historyPage.nextOffset)}>{en ? "Load more" : "Charger plus"}</Button> : null}
       </div>
       <div className="shrink-0 border-t border-dtsc-border px-3 pt-2"><button type="button" onClick={() => { setSelectedProject(null); setProjectDialog("create"); }} className="flex h-9 w-full items-center gap-2 rounded-xl px-2 text-xs font-black text-dtsc-muted hover:bg-dtsc-page"><FolderPlus className="h-4 w-4" />{en ? "New project" : "Nouveau projet"}</button><p className="px-2 pt-1 text-[0.65rem] font-semibold text-dtsc-muted">{dailyUsage.messagesToday}/{dailyUsage.dailyMessageLimit} {en ? "messages today" : "messages aujourd’hui"}</p></div>
     </div>
@@ -377,33 +517,48 @@ export function ChatWorkspaceV2({
     { key: "settings", label: en ? "Conversation settings" : "Configurer la conversation", icon: Settings2, onSelect: () => setSettingsOpen(true) },
     { key: "pin", label: activePreference.pinnedAt ? (en ? "Unpin" : "Désépingler") : (en ? "Pin" : "Épingler"), icon: activePreference.pinnedAt ? PinOff : Pin, onSelect: () => void patchConversation({ action: activePreference.pinnedAt ? "unpin" : "pin" }) },
     { key: "archive", label: activePreference.archivedAt ? (en ? "Restore" : "Restaurer") : (en ? "Archive" : "Archiver"), icon: Archive, onSelect: () => void patchConversation({ action: activePreference.archivedAt ? "restore" : "archive" }) },
-    { key: "rename", label: en ? "Rename / move" : "Renommer / classer", icon: Pencil, onSelect: () => setRenameOpen(true) },
+    { key: "rename", label: en ? "Rename / move" : "Renommer / classer", icon: Pencil, onSelect: () => setRenameTarget(activeConversation) },
     { key: "share-group", label: en ? "Share to a group" : "Partager dans un groupe", icon: Share2, onSelect: () => setShareToGroupOpen(true) },
     { key: "copy-link", label: en ? "Copy link" : "Copier le lien", icon: Copy, onSelect: () => void copyText(`${window.location.origin}/chat?conversationId=${activeConversation.id}`) },
     { key: "export", label: en ? "Export Markdown" : "Exporter en Markdown", icon: Download, onSelect: exportConversation },
     { key: "info", label: en ? "Conversation info" : "Infos de la conversation", icon: Info, onSelect: () => setInfoOpen(true) },
-    { key: "delete", label: en ? "Delete" : "Supprimer", icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => setDeleteOpen(true) },
+    { key: "delete", label: en ? "Delete" : "Supprimer", icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => setDeleteTarget(activeConversation) },
   ] : [];
 
   return (
     <div data-ai-conversation-design2 className="relative grid h-[calc(100dvh-7.25rem)] min-h-0 min-w-0 max-w-full overflow-hidden bg-dtsc-surface sm:h-[calc(100dvh-8rem)] lg:h-full lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
       <aside data-assistant-history-pane className="hidden min-h-0 min-w-0 overflow-hidden border-r border-dtsc-border lg:block">{sidebar}</aside>
-      {historyOpen ? <div className="fixed inset-0 z-[80] bg-dtsc-surface lg:hidden"><div className="flex h-12 items-center justify-between border-b border-dtsc-border px-3"><strong className="text-sm text-dtsc-ink">{en ? "Conversations" : "Conversations"}</strong><Button type="button" size="icon" variant="ghost" className="rounded-full" onClick={() => setHistoryOpen(false)}><X className="h-4 w-4" /></Button></div><div className="h-[calc(100dvh-3rem)]">{sidebar}</div></div> : null}
+      {historyOpen && hydrated ? createPortal(
+        <div ref={historyDialogRef} role="dialog" aria-modal="true" aria-label="Conversations" data-chat-mobile-history
+          className="fixed inset-0 z-[80] flex h-dvh min-h-0 flex-col bg-dtsc-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:hidden">
+          <div className="flex min-h-12 shrink-0 items-center justify-between border-b border-dtsc-border px-3">
+            <strong className="text-sm text-dtsc-ink">Conversations</strong>
+            <Button ref={historyCloseRef} type="button" size="icon" variant="ghost" className="min-h-11 min-w-11 rounded-full" onClick={() => setHistoryOpen(false)} aria-label={en ? "Close conversations" : "Fermer les conversations"}><X className="h-4 w-4" /></Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden">{sidebar}</div>
+        </div>,
+        document.body
+      ) : null}
       <main data-immersive-conversation="true" data-assistant-message-pane className="flex min-h-0 min-w-0 max-w-full flex-col overflow-hidden bg-dtsc-surface">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-dtsc-border/70 px-2.5 sm:px-4"><AssistantThreadBackButton onBack={() => setHistoryOpen(true)} locale={locale} /><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-600"><Bot className="h-4 w-4" /></span><button type="button" onClick={() => setInfoOpen(true)} className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm font-black text-dtsc-ink">{activeConversation?.title || "Assistant DTSC"}</strong><span className="block truncate text-[0.68rem] font-semibold text-dtsc-muted">{activePreference.archivedAt ? (en ? "Archived conversation" : "Conversation archivée") : `${modelLabel} · ${en ? "ready" : "prêt"}`}</span></button><ContextualUserGuide guide={getIteration05UserGuide("GLOBAL_CHATBOT", locale)} compact /><Button type="button" variant="ghost" size="icon" onClick={() => void createConversation()} className="hidden h-10 w-10 rounded-full sm:inline-flex" aria-label="New"><Plus className="h-4 w-4" /></Button><ActionMenu label="Conversation actions" items={menuItems} orientation="horizontal" /></header>
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-dtsc-border/70 px-2.5 sm:px-4"><AssistantThreadBackButton onBack={() => setHistoryOpen(true)} locale={locale} /><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-600"><Bot className="h-4 w-4" /></span><button type="button" onClick={() => setInfoOpen(true)} className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm font-black text-dtsc-ink">{activeConversation?.title || "Assistant DTSC"}</strong><span className="block truncate text-[0.68rem] font-semibold text-dtsc-muted">{activePreference.archivedAt ? (en ? "Archived conversation" : "Conversation archivée") : `${modelLabel} · ${en ? "ready" : "prêt"}`}</span></button><ContextualUserGuide guide={getIteration05UserGuide("GLOBAL_CHATBOT", locale)} compact /><Button type="button" variant="ghost" size="icon" onClick={() => void createConversation()} className="hidden h-10 w-10 rounded-full sm:inline-flex" aria-label="New"><Plus className="h-4 w-4" /></Button>{!agentActive && !isStreaming ? <ActionMenu label="Conversation actions" items={menuItems} orientation="horizontal" /> : null}</header>
+        <div className="flex shrink-0 items-center gap-1 border-b border-dtsc-border px-3 py-1" data-chat-mode-switch role="group" aria-label={en ? "Conversation mode" : "Mode de conversation"}>
+          {(["chat", "agent"] as const).map(tab => <button key={tab} type="button" aria-pressed={mode === tab} disabled={!hydrated || (isStreaming && tab === "agent")} onClick={() => setMode(tab)} className={cn("inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 disabled:cursor-not-allowed dark:focus-visible:outline-sky-300", mode === tab ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950" : "bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700")}>{tab === "chat" ? (en ? "Chat" : "Discussion") : (en ? "Agent" : "Agent")}{tab === "agent" && agentActive ? <span className="ml-1 text-xs">{en ? "Active" : "Actif"}</span> : null}</button>)}
+        </div>
         <div ref={messageScrollRef} onScroll={(event) => { const node = event.currentTarget; followOutputRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-dtsc-page py-2">
-          {!messages.length ? <AssistantEmptyState title={en ? "What can I help you with?" : "Comment puis-je vous aider ?"} description={en ? "Ask DTSC Assistant to clarify a need, analyze your private business context or work from your authorized documents." : "Demandez à l’Assistant DTSC de cadrer un besoin, d’analyser votre contexte d’entreprise privé ou de travailler à partir de vos documents autorisés."} suggestions={suggestions} onSuggestion={setInput} /> : messages.map((chatMessage) => <AssistantMessage key={chatMessage.id} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={chatMessage.role === "user" && !chatMessage.localOnly && !isStreaming ? <AssistantReusePrompt locale={locale} disabled={Boolean(input.trim()) || Boolean(historyRecovery) || recoveringHistory || Boolean(activePreference.archivedAt) || limitReached} onReuse={() => { if (!input.trim() && !requestRef.current && !historyRecovery) setInput(chatMessage.content); }} /> : chatMessage.role === "assistant" && chatMessage.content && !chatMessage.localOnly && !isStreaming ? <><AssistantArtifactOpen locale={locale} onOpen={() => { if (activeConversationId) setArtifactSource({conversationId:activeConversationId,messageId:chatMessage.id}); }} /><button type="button" onClick={() => void reactToMessage(chatMessage, 1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === 1 ? "bg-cyan-500/12 text-cyan-700" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Like"><ThumbsUp className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void reactToMessage(chatMessage, -1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === -1 ? "bg-rose-500/10 text-rose-700" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Dislike"><ThumbsDown className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void copyText(chatMessage.content, chatMessage.id)} className="rounded-full p-2 text-dtsc-muted hover:bg-dtsc-soft" aria-label="Copy"><Copy className="h-3.5 w-3.5" /></button><span className="text-[0.65rem] font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? (en ? "Copied" : "Copié") : ""}</span></> : undefined}>{chatMessage.role === "assistant" ? <AssistantResponseBody locale={locale} enabled={!chatMessage.localOnly}>{chatMessage.content || "…"}</AssistantResponseBody> : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>}</AssistantMessage>)}
+          {!messages.length ? <AssistantEmptyState title={en ? "What can I help you with?" : "Comment puis-je vous aider ?"} description={en ? "Ask DTSC Assistant to clarify a need, analyze your private business context or work from your authorized documents." : "Demandez à l’Assistant DTSC de cadrer un besoin, d’analyser votre contexte d’entreprise privé ou de travailler à partir de vos documents autorisés."} suggestions={suggestions} onSuggestion={setInput} /> : messages.map((chatMessage) => <AssistantMessage key={chatMessage.id} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={chatMessage.role === "user" && !chatMessage.localOnly && !isStreaming ? <AssistantReusePrompt locale={locale} disabled={Boolean(input.trim()) || Boolean(historyRecovery) || recoveringHistory || Boolean(activePreference.archivedAt) || limitReached} onReuse={() => { if (!input.trim() && !requestRef.current && !historyRecovery) setInput(chatMessage.content); }} /> : chatMessage.role === "assistant" && !chatMessage.noticeCode && chatMessage.content && !chatMessage.localOnly && !isStreaming ? <><AssistantArtifactOpen locale={locale} onOpen={() => { if (activeConversationId) setArtifactSource({conversationId:activeConversationId,messageId:chatMessage.id}); }} /><button type="button" onClick={() => void reactToMessage(chatMessage, 1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === 1 ? "bg-cyan-500/12 text-cyan-700" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Like"><ThumbsUp className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void reactToMessage(chatMessage, -1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === -1 ? "bg-rose-500/10 text-rose-700" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Dislike"><ThumbsDown className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void copyText(chatMessage.content, chatMessage.id)} className="rounded-full p-2 text-dtsc-muted hover:bg-dtsc-soft" aria-label="Copy"><Copy className="h-3.5 w-3.5" /></button><span className="text-[0.65rem] font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? (en ? "Copied" : "Copié") : ""}</span></> : undefined}>{chatMessage.role === "assistant" ? (isStreaming && chatMessage.localOnly && chatMessage.id === thinkingMessageId && !chatMessage.content.trim() ? <AssistantThinkingIndicator locale={locale} /> : <AssistantResponseBody locale={locale} enabled={!chatMessage.localOnly}>{chatMessage.content || "…"}</AssistantResponseBody>) : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>}</AssistantMessage>)}
         </div>
         {historyRecovery ? <AssistantHistoryRecovery state={historyRecovery.state} locale={locale} busy={isStreaming || recoveringHistory} onRead={() => void recoverHistory()} /> : null}
-        <AssistantComposer value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={limitReached || Boolean(activePreference.archivedAt) || Boolean(historyRecovery) || recoveringHistory} sending={isStreaming} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsOpen(true)} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "docs", label: en ? "Personal documents" : "Documents personnels", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }]} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "General help only. Use Enterprise AI for authorized ERP data and Agent mode for actions." : "Aide générale uniquement. Utilisez IA Entreprise pour les données ERP autorisées et le mode Agent pour agir.")} />
+        {(historyState !== "available" || modelContextNear) && !isStreaming ? <div role="status" data-chat-history-limit className="mx-3 my-2 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink"><div className="min-w-0 flex-1"><strong className="font-semibold">{providerContextReached ? (en ? "Model context limit reached" : "Limite de contexte du modèle atteinte") : historyState === "full" ? (en ? "Conversation history limit reached" : "Limite d’historique atteinte") : modelContextNear ? translate(locale, "assistantRich.modelContextNear") : (en ? "Approaching the conversation history limit" : "Limite d’historique bientôt atteinte")}</strong><p className="text-xs text-dtsc-muted">{modelContextNear && historyState !== "full" ? translate(locale, "assistantRich.modelContextNearDetail") : (en ? "Start a new conversation to continue. Your old conversation and draft remain available. Review the prepared excerpts before sending." : "Ouvrez une nouvelle conversation pour poursuivre. L’ancienne discussion et son brouillon restent disponibles. Vérifiez les extraits proposés avant de les envoyer.")}</p></div><Button type="button" size="sm" onClick={() => void createConversation(prepareContinuation())} disabled={creating || agentActive || Boolean(historyRecovery) || recoveringHistory}>{en ? "Continue in a new chat" : "Continuer dans un nouveau chat"}</Button></div> : null}
+        {mode === "chat" ? <AssistantComposer value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={agentActive || limitReached || historyState === "full" || Boolean(activePreference.archivedAt) || Boolean(historyRecovery) || recoveringHistory} sending={isStreaming} showSendingStatus={!thinkingMessageId} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsOpen(true)} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "docs", label: en ? "Personal documents" : "Documents personnels", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }]} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "General help only. Use Enterprise AI for authorized ERP data and Agent mode for actions." : "Aide générale uniquement. Utilisez IA Entreprise pour les données ERP autorisées et le mode Agent pour agir.")} /> : null}
+        <div hidden={mode !== "agent"}><AiAgentRunDock variant="chatbot" inline selectedConversationId={activeConversationId} disabled={isStreaming || limitReached || historyState === "full" || Boolean(activePreference.archivedAt) || Boolean(historyRecovery)} onRefreshHistory={refreshAgentHistory} onHistoryLimit={(id, prompt) => { setHistoryFullId(id); setAgentContinuation({ id, prompt }); }} onOpenConversation={id => { setActiveConversationId(id); setHistoryOpen(false); }} onActiveChange={setAgentActive} /></div>
       </main>
-      <AiToolConfirmationDock conversationId={activeConversationId || null} locale={locale} />
+      {mode === "chat" && !agentActive ? <AiToolConfirmationDock conversationId={activeConversationId || null} locale={locale} /> : null}
       {memoryOpen ? <AssistantMemoryDialog scope="personal" locale={locale} onClose={() => setMemoryOpen(false)} canInsert={!input.trim() && !isStreaming && !limitReached && !activePreference.archivedAt && !historyRecovery && !recoveringHistory} onInsert={value => { if (!input.trim() && !requestRef.current && !historyRecovery && !activePreference.archivedAt && !limitReached && !recoveringHistory) { setInput(value); setMemoryOpen(false); } }} /> : null}
       {artifactSource && artifactSource.conversationId === activeConversationId ? <AssistantArtifactStudio key={artifactSource.messageId} scope="personal" messageId={artifactSource.messageId} locale={locale} onClose={() => setArtifactSource(null)} /> : null}
 
       <AssistantConversationSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} title={en ? "General chatbot settings" : "Paramètres du chatbot général"} preference={settingsDraft} onChange={setSettingsDraft} onSave={() => void saveSettings()} models={models} locale={locale} sourceOptions={[{ key: "useKnowledge", label: en ? "Personal documents" : "Documents personnels", description: en ? "Uses only your personal authorized documents; enterprise ERP data remains in Enterprise AI." : "Utilise uniquement vos documents personnels autorisés ; les données ERP restent réservées à IA Entreprise." }]} />
-      <Dialog open={renameOpen} title={en ? "Rename and organize" : "Renommer et classer"} onClose={() => setRenameOpen(false)}>{activeConversation ? <form onSubmit={renameConversation} className="grid gap-3"><Input name="title" defaultValue={activeConversation.title} required /><select name="projectId" defaultValue={activeConversation.projectId || ""} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold"><option value="">{en ? "No project" : "Sans projet"}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><Button type="submit">{en ? "Save" : "Enregistrer"}</Button></form> : null}</Dialog>
-      <Dialog open={deleteOpen} title={en ? "Delete conversation" : "Supprimer la conversation"} onClose={() => setDeleteOpen(false)} footer={<><Button variant="outline" onClick={() => setDeleteOpen(false)}>{en ? "Cancel" : "Annuler"}</Button><Button variant="destructive" onClick={() => void deleteConversation()}>{en ? "Delete" : "Supprimer"}</Button></>}><p className="text-sm text-dtsc-muted">{en ? "This permanently deletes this private chatbot conversation." : "Cette action supprime définitivement cette conversation chatbot privée."}</p></Dialog>
+      <Dialog open={Boolean(renameTarget)} title={en ? "Rename and organize" : "Renommer et classer"} onClose={() => setRenameTarget(null)}>{renameTarget ? <form key={renameTarget.id} onSubmit={renameConversation} className="grid gap-3"><label className="grid gap-1 text-sm text-dtsc-ink">{en ? "Title" : "Titre"}<Input name="title" defaultValue={renameTarget.title} required /></label><label className="grid gap-1 text-sm text-dtsc-ink">{en ? "Project" : "Projet"}<select name="projectId" defaultValue={renameTarget.projectId || ""} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold"><option value="">{en ? "No project" : "Sans projet"}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label><Button type="submit">{en ? "Save" : "Enregistrer"}</Button></form> : null}</Dialog>
+      <Dialog open={Boolean(deleteTarget)} title={en ? "Delete conversation" : "Supprimer la conversation"} onClose={() => setDeleteTarget(null)} footer={<><Button variant="outline" onClick={() => setDeleteTarget(null)}>{en ? "Cancel" : "Annuler"}</Button><Button variant="destructive" onClick={() => void deleteConversation()}>{en ? "Delete" : "Supprimer"}</Button></>}><p className="text-sm text-dtsc-muted">{en ? "This permanently deletes this private chatbot conversation." : "Cette action supprime définitivement cette conversation chatbot privée."}</p>{deleteTarget ? <p className="mt-2 break-words font-medium text-dtsc-ink">{deleteTarget.title}</p> : null}</Dialog>
       <Dialog open={infoOpen} title={en ? "Conversation info" : "Infos de la conversation"} onClose={() => setInfoOpen(false)}>{activeConversation ? <div className="grid gap-2 text-sm"><InfoLine label={en ? "Title" : "Titre"} value={activeConversation.title} /><InfoLine label={en ? "Project" : "Projet"} value={activeConversation.project?.name || activeConversation.projectName || (en ? "None" : "Aucun")} /><InfoLine label={en ? "Messages" : "Messages"} value={String(activeConversation._count?.messages || messages.length)} /><InfoLine label={en ? "Last activity" : "Dernière activité"} value={formatUserDateTime(activeConversation.updatedAt, userPreferences)} /></div> : null}</Dialog>
       <Dialog open={shareToGroupOpen} title={en ? "Share to a group" : "Partager dans un groupe"} onClose={() => setShareToGroupOpen(false)}>{activeConversation ? <form onSubmit={shareToGroup} className="grid gap-3"><select name="groupId" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold"><option value="">{en ? "Choose a group" : "Choisir un groupe"}</option>{collaborationGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select><Input name="content" defaultValue={en ? `Shared conversation: ${activeConversation.title}` : `Conversation partagée : ${activeConversation.title}`} /><Button type="submit">{en ? "Share" : "Partager"}</Button></form> : null}</Dialog>
       <Dialog open={projectDialog === "create" || projectDialog === "rename"} title={projectDialog === "rename" ? (en ? "Rename project" : "Renommer le projet") : (en ? "New project" : "Nouveau projet")} onClose={() => { setProjectDialog(null); setSelectedProject(null); }}><form onSubmit={saveProject} className="grid gap-3"><Input name="name" defaultValue={selectedProject?.name || ""} required /><Button type="submit">{en ? "Save" : "Enregistrer"}</Button></form></Dialog>

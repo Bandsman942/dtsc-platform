@@ -1275,3 +1275,11 @@ Tranche 8 : contrat mobile #1264 préserve le retour des sections modales sur Su
 Tranche 9 : les assertions PDF utilisent les identifiants explicites des factures locales/étrangères, non l'ordre de nettoyage des fixtures ; ajout d'assertions du périmètre personnel et des dates UTC. Certification CI requise.
 
 Tranche 10 : correction ciblée du contraste du sélecteur d'audience ; contrôle Axe des deux états dans chaque thème, sans exclusion ni modification des seuils. Preuve précédente : job 154406669329, erreur color-contrast ; nouveau SHA à certifier.
+
+
+## Chatbot IA générale 2.0 — #1306 (candidat)
+Voir [contrat de refonte et recette](CHATBOT_AI_2_IMPECCABLE.md). Même historique Conversation/Message et mêmes services d'Agent ; contrôle applicatif 256 messages / 4 Mio, et garde de contexte estimée selon le catalogue et les codes structurés fournisseur. Nouvelle colonne nullable Message.noticeCode (migration additive) ; notification durable hors projection et séparation des quotas. Reprise Agent liée au prompt source, pas au dernier prompt. Aucun transfert automatique ni élargissement de droits. OWNER_E2E NOT_EXECUTED.
+
+Tranche 9 : en Discussion et Agent général, le routeur réutilise l’estimation du tour complet et de la fenêtre du modèle choisi ; seuil indicatif de 80 % avec réserve de sortie, fenêtre inconnue = null. Le résultat est persisté sur la réponse normale dans Message.contextWindowNear (migration additive, sans backfill) ; GET conversation existant restitue ce champ uniquement dans le périmètre propriétaire/organisation. Alerte non bloquante, distincte de Message.noticeCode et des quotas ; aucune requête ou usage additionnel.
+
+Tranche 10 : `AssistantThinkingIndicator` réutilise les états de requête Discussion / Agent général (`thinkingMessageId`, `awaitingResponse`) et le dictionnaire `assistantRich.thinking`. Pulsations CSS conditionnées à la préférence système, sans timer, polling, appel IA ou écriture supplémentaire ; statut accessible pendant l’attente, distinct de la réception, de la confirmation humaine et de l’erreur. Aucun impact IA Entreprise (le compositeur conserve par défaut son statut historique). Les fixtures navigateur contrôlent des requêtes retenues sans appeler de fournisseur hébergé ; certification CI et OWNER_E2E requises.

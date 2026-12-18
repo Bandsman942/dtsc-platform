@@ -202,6 +202,8 @@ export type AiStreamResult = {
   providerCode: string;
   modelCode: string;
   providerModelId: string;
+  /** Server estimate for the selected model; null for unknown/non-global contexts. */
+  contextWindowNear?: boolean | null;
   fallbackUsed: boolean;
   attempts: Array<{ providerCode: string; modelCode: string; outcome: "SUCCESS" | "FAILED"; reasonCode?: AiProviderErrorCode }>;
 };

@@ -14,11 +14,14 @@
     "historySaved": "Response completion confirmed; refresh history.",
     "historyStopped": "Reception stopped locally. Server status is still unverified.",
     "historyUncertain": "Response not confirmed. Check history before sending again.",
+    "modelContextNear": "Approaching the model context limit",
+    "modelContextNearDetail": "The previous turn was close to the estimated model limit. You can still continue here or prepare a new conversation. The actual limit may vary with the model and sources.",
     "historyRefresh": "Check history",
     "historyRead": "History reloaded. A missing response may still be saving.",
     "historyChoose": "History reloaded. Select the relevant conversation.",
     "historyReadError": "Unable to read history. Retry without resending the request.",
-    "reusePrompt": "Reuse and edit"
+    "reusePrompt": "Reuse and edit",
+    "thinking": "AI is preparing a response…"
   },
   "enterpriseActivities": {
     "unavailableTitle": "Enterprise activities unavailable"

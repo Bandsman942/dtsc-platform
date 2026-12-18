@@ -13,6 +13,8 @@ import { resumeInteractiveAiAgentStream } from "@/lib/ai/agent/runtime";
 import { buildAgentToolResultMessage } from "@/lib/ai/agent/tool-result";
 import { prepareAiTurn } from "@/lib/ai/assistant-runtime";
 import { classifyAiTask } from "@/lib/ai/classifier";
+import { GLOBAL_CHAT_HISTORY_LIMIT, GLOBAL_CHAT_HISTORY_MAX_BYTES } from "@/lib/ai/chat-history-window";
+import { MODEL_CONTEXT_NOTICE } from "@/lib/ai/chat-context-budget";
 import {
   buildAssistantResponsePreferencePrompt,
   getChatConversationPreference,
@@ -82,7 +84,10 @@ export async function resumeAiAgentRun(input: {
   if (run.status !== "READY_TO_RESUME" || !run.pendingConfirmationId) throw new AiAgentResumeError("AGENT_RUN_NOT_READY_TO_RESUME", 409);
 
   const confirmationId = run.pendingConfirmationId;
-  const execution = await getConfirmedAiToolExecutionForRun({ runId: run.id, confirmationId, userId: input.session.userId, organizationId: input.organizationId });
+  const execution = await getConfirmedAiToolExecutionForRun({
+    runId: run.id, confirmationId, userId: input.session.userId, organizationId: input.organizationId,
+    ...(run.scope === "GLOBAL_CHAT" && run.conversationId ? { expectedConversationId: run.conversationId } : {}),
+  });
   if (!execution) throw new AiAgentResumeError("AGENT_CONFIRMED_EXECUTION_NOT_FOUND", 409);
 
   const contextCode = asContextCode(run.contextCode);
@@ -152,14 +157,21 @@ export async function resumeAiAgentRun(input: {
     const locale = user.locale === "en" ? "en" : "fr";
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    const metadata = run.metadataJson && typeof run.metadataJson === "object" && !Array.isArray(run.metadataJson) ? run.metadataJson : null;
+    const sourceId = typeof metadata?.sourceMessageId === "string" ? metadata.sourceMessageId : null;
+    // Resume against the immutable source prompt, never a newer question in this shared conversation.
+    // For historical runs without a source ID, restrict the fallback to prompts before run creation.
+    const source = await prisma.message.findFirst({ where: { conversationId: run.conversationId, userId: input.session.userId, organizationId: input.organizationId, role: "user", ...(sourceId ? { id: sourceId } : { createdAt: { lte: run.createdAt } }) }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+    if (!source) throw new AiAgentResumeError("AGENT_SOURCE_MESSAGE_MISSING", 409);
     const [tokenAggregate, limits, history] = await Promise.all([
       prisma.usageLog.aggregate({ where: { userId: input.session.userId, organizationId: input.organizationId, createdAt: { gte: today } }, _sum: { totalTokens: true } }),
       getCanonicalAiUsageLimits({ userId: input.session.userId, organizationId: input.organizationId }),
-      prisma.message.findMany({ where: { conversationId: run.conversationId }, orderBy: { createdAt: "asc" }, take: 24 }),
+      prisma.message.findMany({ where: { conversationId: run.conversationId, noticeCode: null, OR: [{ createdAt: { lt: source.createdAt } }, { createdAt: source.createdAt, id: { lte: source.id } }] }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: GLOBAL_CHAT_HISTORY_LIMIT + 1 }),
     ]);
     if ((tokenAggregate._sum.totalTokens || 0) >= limits.dailyTokenLimit) throw new AiAgentResumeError("DAILY_LIMIT_REACHED", 429);
-    const latestUserContent = [...history].reverse().find((message) => message.role === "user")?.content || "";
-    if (!latestUserContent) throw new AiAgentResumeError("AGENT_SOURCE_MESSAGE_MISSING", 409);
+    if (history.length > GLOBAL_CHAT_HISTORY_LIMIT || history.reduce((sum, message) => sum + new TextEncoder().encode(message.content).length, 0) > GLOBAL_CHAT_HISTORY_MAX_BYTES) throw new AiAgentResumeError("CONTEXT_TOO_LARGE", 413);
+    if (!history.some(message => message.id === source.id)) throw new AiAgentResumeError("AGENT_SOURCE_MESSAGE_MISSING", 409);
+    const latestUserContent = source.content;
 
     const preparedTurn = await prepareAiTurn({ userId: input.session.userId, contextCode: "PERSONAL", organizationId: null, assistantCode: "DTSC_GENERAL" });
     const useKnowledge = preference?.useKnowledge ?? true;
@@ -203,7 +215,7 @@ export async function resumeAiAgentRun(input: {
         }
         if (result.content.trim()) {
           writes.push(
-            prisma.message.create({ data: { conversationId, organizationId: input.organizationId, role: "assistant", content: result.content, model, tokensUsed: delta.totalTokens } }),
+            prisma.message.create({ data: { conversationId, organizationId: input.organizationId, role: "assistant", content: result.content, noticeCode: result.reasonCode === "CONTEXT_TOO_LARGE" ? MODEL_CONTEXT_NOTICE : null, contextWindowNear: result.status === "COMPLETED" || result.status === "WAITING_CONFIRMATION" ? result.contextWindowNear ?? null : null, model, tokensUsed: delta.totalTokens } }),
             prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } }),
           );
         }
