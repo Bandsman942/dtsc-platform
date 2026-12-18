@@ -21,3 +21,8 @@ Les conversations sans projet sont regroupées par jour civil/fuseau utilisateur
 
 ## Tranche 4 — actions directes et alignement de la recette historique
 Le menu de chaque ligne permet aussi de renommer/classer et supprimer sans changer le fil ouvert. Les dialogues portent la cible explicite (y compris le titre à confirmer pour la suppression). Ajout des assertions navigateur de renommage/suppression d'un autre fil sans changer celui ouvert. L'ancienne recette #1258 cherchait l'Agent général dans le menu flottant supprimé : elle est adaptée au nouvel onglet, conserve intégralement la recette IA Entreprise et vérifie sur huit largeurs les contrôles Agent général, les deux thèmes et la conservation du brouillon lors de la bascule d'onglet. Aucun contournement de test.
+
+## Tranche 5 — navigation mobile et qualification transport IA
+- La navigation mobile est rendue au-dessus du chrome global ; Échap, parcours Tab et restauration du focus sont pris en charge. Le fil et le compositeur réservent l'espace de la navigation mobile. Rien ne change dans le comportement IA Entreprise.
+- La pagination est testée sur 42 conversations actives de même date et une conversation archivée : ordre stable par ID, épinglage, pages sans doublon ni omission, non-visibilité pour un autre compte.
+- QA1306 exécute les deux adaptateurs réels avec réponses synthétiques isolées : HTTP 400 de contexte distinct de HTTP 429, et flux CRLF fractionné avec une erreur de contexte. Cette preuve ne prétend pas tester les fournisseurs en ligne ni leur tokenizer.

@@ -228,7 +228,7 @@ export async function createOpenAiResponsesEventStream({
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
-          const blocks = buffer.split("\n\n");
+          const blocks = buffer.split(/\r?\n\r?\n/);
           buffer = blocks.pop() ?? "";
           for (const block of blocks) emitBlock(controller, block, toolCallIds);
         }

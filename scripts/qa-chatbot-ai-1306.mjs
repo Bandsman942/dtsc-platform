@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { estimateChatContextInput, chatContextFit, isProviderContextError } from "../lib/ai/chat-context-budget.ts";
 import { chatHistoryBucket, globalChatHistoryState, GLOBAL_CHAT_HISTORY_LIMIT, GLOBAL_CHAT_HISTORY_WARNING, GLOBAL_CHAT_HISTORY_MAX_BYTES } from "../lib/ai/chat-history-window.ts";
@@ -58,3 +59,62 @@ assert.match(personal, /setRenameTarget\(conversation\)/);
 assert.match(personal, /setDeleteTarget\(conversation\)/);
 assert.match(personal, /activeConversationIdRef\.current === id/);
 console.log("PASS #1306: context estimate, error codes, history boundary and integrated agent source contracts (not browser or DB E2E)");
+
+/* Execute both real adapter transports against strictly local synthetic responses.
+ * No provider key, remote fetch, real model inference, or product configuration. */
+const aliasHooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "@/lib/env") return { url: "data:text/javascript,export%20const%20env%3D%7B%7D", shortCircuit: true };
+    if (specifier.startsWith("@/")) return nextResolve(new URL("../" + specifier.slice(2) + ".ts", import.meta.url).href, context);
+    return nextResolve(specifier, context);
+  },
+});
+const apiKeyName = "QA1306_SYNTHETIC_PROVIDER_KEY";
+const previousKey = process.env[apiKeyName];
+const originalFetch = globalThis.fetch;
+try {
+  process.env[apiKeyName] = "qa1306-fake-key";
+  const adapters = [
+    { path: "/responses", run: (await import("../lib/ai/providers/openai-responses.ts")).createOpenAiResponsesEventStream,
+      delta: { type: "response.output_text.delta", delta: "QA" }, event: { type: "response.failed", response: { error: { code: "context_length_exceeded" } } } },
+    { path: "/chat/completions", run: (await import("../lib/ai/providers/openrouter-chat-completions.ts")).createOpenRouterChatCompletionsEventStream,
+      delta: { choices: [{ delta: { content: "QA" } }] }, event: { error: { code: "context_length_exceeded" } } },
+  ];
+  for (const {path, run, delta, event} of adapters) {
+    const origin = "https://qa1306-provider.example.test";
+    const input = { provider: {baseUrl: origin, code: "QA1306", apiKeyEnv: apiKeyName},
+      model: {code: "qa1306", providerModelId: "qa1306", capabilities: {}}, instructions: "Synthetic QA only", messages: [] };
+    const replyWith = (build) => async (url, init) => {
+      assert.equal(url, origin + path);
+      assert.equal(init.method, "POST");
+      assert.equal(JSON.parse(init.body).stream, true);
+      return build();
+    };
+    for (const [status, reasonCode] of [[400, "CONTEXT_TOO_LARGE"], [429, "RATE_LIMITED"]]) {
+      globalThis.fetch = replyWith(() => Response.json({error: { code: status === 400 ? "context_length_exceeded" : "rate_limit_exceeded" }}, {status}));
+      await assert.rejects(run(input), error => error.reasonCode === reasonCode);
+    }
+    globalThis.fetch = replyWith(() => {
+      const first = "data: " + JSON.stringify(delta) + "\r\n\r\n";
+      const wire = first + "data: " + JSON.stringify(event) + "\r\n\r\n";
+      const bytes = new TextEncoder().encode(wire);
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(bytes.slice(0, first.length - 1));
+          controller.enqueue(bytes.slice(first.length - 1));
+          controller.close();
+        }
+      }), {headers: {"content-type": "text/event-stream"}});
+    });
+    const reader = (await run(input)).getReader();
+    const seen = [];
+    for (let step = await reader.read(); !step.done; step = await reader.read()) seen.push(step.value);
+    assert.ok(seen.some(entry => entry.type === "ERROR" && entry.reasonCode === "CONTEXT_TOO_LARGE"), path + " SSE must report context exhaustion");
+  }
+  console.log("QA1306: OpenAI and OpenRouter adapter HTTP/SSE context and quota contracts passed (synthetic transport)");
+} finally {
+  globalThis.fetch = originalFetch;
+  if (previousKey === undefined) delete process.env[apiKeyName];
+  else process.env[apiKeyName] = previousKey;
+  aliasHooks.deregister();
+}
