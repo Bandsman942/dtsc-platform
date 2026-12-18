@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CalendarClock, CalendarOff, ClipboardCopy, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
@@ -31,8 +32,8 @@ import {
 } from "@/components/calendar/dtsc-work-schedule/model";
 
 export function DtscWorkSchedulePanel({
-  initialWeeklyAvailabilities,
-  initialExceptions,
+  initialWeeklyAvailabilities: weekly,
+  initialExceptions: exceptions,
   teamWeeklyAvailabilities,
   teamExceptions,
   collaborators,
@@ -55,8 +56,7 @@ export function DtscWorkSchedulePanel({
 }) {
   const text = useMemo(() => scheduleText(locale), [locale]);
   const weekdays = useMemo(() => calendarWeekdays(locale), [locale]);
-  const [weekly, setWeekly] = useState(initialWeeklyAvailabilities);
-  const [exceptions, setExceptions] = useState(initialExceptions);
+  const router = useRouter();
   const [weeklyDraft, setWeeklyDraft] = useState<DtscWeeklyAvailabilityItem | "new" | null>(null);
   const [exceptionDraft, setExceptionDraft] = useState<{ mode: "exception" | "absence"; record?: DtscScheduleExceptionItem } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
@@ -70,18 +70,6 @@ export function DtscWorkSchedulePanel({
   const selectedTeamWeekly = teamWeeklyAvailabilities.filter((item) => item.collaboratorId === teamCollaboratorId);
   const selectedTeamExceptions = teamExceptions.filter((item) => item.collaboratorId === teamCollaboratorId);
 
-  function upsertWeekly(saved: DtscWeeklyAvailabilityItem) {
-    setWeekly((current) => current.some((item) => item.id === saved.id)
-      ? current.map((item) => item.id === saved.id ? saved : item)
-      : [...current, saved].sort(sortWeekly));
-  }
-
-  function upsertException(saved: DtscScheduleExceptionItem) {
-    setExceptions((current) => current.some((item) => item.id === saved.id)
-      ? current.map((item) => item.id === saved.id ? saved : item)
-      : [saved, ...current]);
-  }
-
   async function deleteRecord() {
     if (!deleteTarget) return;
     const endpoint = deleteTarget.kind === "weekly"
@@ -93,13 +81,9 @@ export function DtscWorkSchedulePanel({
       setMessage(body?.message || text.deleteFailed);
       return;
     }
-    if (deleteTarget.kind === "weekly") {
-      setWeekly((current) => current.filter((item) => item.id !== deleteTarget.id));
-    } else {
-      setExceptions((current) => current.filter((item) => item.id !== deleteTarget.id));
-    }
     setDeleteTarget(null);
     setMessage(text.deleted);
+    router.refresh();
   }
 
   return (
@@ -244,8 +228,8 @@ export function DtscWorkSchedulePanel({
           locale={locale}
           timezone={timezone}
           onClose={() => setWeeklyDraft(null)}
-          onSaved={(saved) => {
-            upsertWeekly(saved);
+          onSaved={() => {
+            router.refresh();
             setWeeklyDraft(null);
             setMessage(text.saved);
           }}
@@ -260,8 +244,8 @@ export function DtscWorkSchedulePanel({
           text={text}
           timezone={timezone}
           onClose={() => setExceptionDraft(null)}
-          onSaved={(saved) => {
-            upsertException(saved);
+          onSaved={() => {
+            router.refresh();
             setExceptionDraft(null);
             setMessage(text.saved);
           }}

@@ -2,16 +2,19 @@
 
 import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useSyncExternalStore, useTransition } from "react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { getExperienceCopy } from "@/lib/experience-i18n";
 import { cn } from "@/lib/utils";
+
+const subscribeToHydration = () => () => {};
 
 export function ModuleRefreshButton({ compact = false, className }: { compact?: boolean; className?: string }) {
   const router = useRouter();
   const locale = useAppLocale();
   const copy = getExperienceCopy(locale).workspace;
   const [pending, startTransition] = useTransition();
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const label = copy.refresh;
   const pendingLabel = copy.refreshing;
 
@@ -19,7 +22,7 @@ export function ModuleRefreshButton({ compact = false, className }: { compact?: 
     <button
       type="button"
       onClick={() => startTransition(() => router.refresh())}
-      disabled={pending}
+      disabled={!hydrated || pending}
       aria-label={pending ? pendingLabel : label}
       title={pending ? pendingLabel : label}
       className={cn(

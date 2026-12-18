@@ -125,6 +125,41 @@
   max-width: 100%;
 }
 
+/* Shared chrome for icon-only “…” and labelled disclosures, not their menus.
+ * Keep this independent of the responsive action grid and native markers. */
+.dtsc-overflow-trigger {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  border: 0;
+  box-shadow: none;
+}
+@layer components {
+  .dtsc-overflow-trigger {
+    align-items: center;
+    background: transparent;
+    border-radius: 0.75rem;
+    color: var(--dtsc-blue);
+    cursor: pointer;
+    display: inline-flex;
+    gap: 0.375rem;
+    justify-content: center;
+    list-style: none;
+    touch-action: manipulation;
+  }
+  :where(.dtsc-overflow-trigger):hover,
+  :where(details[open] > .dtsc-overflow-trigger),
+  :where(.dtsc-overflow-trigger[aria-expanded="true"]) {
+    background: var(--dtsc-soft);
+  }
+}
+.dtsc-overflow-trigger:focus-visible {
+  outline: 2px solid var(--dtsc-blue);
+  outline-offset: 2px;
+}
+.dtsc-overflow-trigger::-webkit-details-marker {
+  display: none;
+}
+
 [data-responsive-actions] {
   display: flex;
   min-width: 0;
@@ -213,6 +248,7 @@
     grid-template-columns: minmax(0, auto) minmax(0, 1fr);
   }
 
+  [data-workspace-module-header] [data-module-overflow],
   [data-workspace-module-header] [data-workspace-refresh-action] {
     width: auto;
   }
@@ -236,10 +272,6 @@
     min-width: 0;
     max-width: 100%;
     white-space: normal;
-  }
-
-  [data-workspace-module-header] details {
-    grid-column: 1 / -1;
   }
 
   [data-business-list-actions] {

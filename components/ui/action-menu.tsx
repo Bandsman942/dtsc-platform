@@ -153,12 +153,12 @@ export function ActionMenu({
         ref={triggerRef}
         type="button"
         onClick={toggleMenu}
-        className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface text-dtsc-blue shadow-[0_4px_20px_rgba(0,43,91,0.05)] transition hover:border-cyan-300 hover:bg-dtsc-soft focus:outline-none focus:ring-2 focus:ring-cyan-300 sm:h-10 sm:w-10"
+        className="dtsc-overflow-trigger h-11 w-11 transition"
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        {orientation === "horizontal" ? <MoreHorizontal className="h-5 w-5" /> : <MoreVertical className="h-5 w-5" />}
+        {orientation === "horizontal" ? <MoreHorizontal className="h-5 w-5" aria-hidden="true" /> : <MoreVertical className="h-5 w-5" aria-hidden="true" />}
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div
