@@ -153,8 +153,9 @@
   }
 }
 .dtsc-overflow-trigger:focus-visible {
+  /* Keep the ring visible at the clipped edge of a workspace. */
   outline: 2px solid var(--dtsc-blue);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .dtsc-overflow-trigger::-webkit-details-marker {
   display: none;
