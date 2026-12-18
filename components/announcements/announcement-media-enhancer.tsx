@@ -199,7 +199,7 @@ function AnnouncementImageViewer({ image, onClose }: { image: ActiveImage; onClo
       </div>
       <div ref={viewportRef} data-announcement-image-viewport tabIndex={0} role="region" aria-label={copy("preview")} className="min-h-0 flex-1 overflow-auto [touch-action:pan-x_pan-y] overscroll-contain" style={{ marginBottom: "env(safe-area-inset-bottom, 0px)" }}>
         <div className="flex min-h-full min-w-full items-center justify-center" style={{ width: width + 2 * GUTTER, height: height + 2 * GUTTER }}>
-          {/* Use the image's existing browser source, without recompression or a new endpoint. */}
+          {/* Native image is intentional: reuse the existing browser source without recompression or a new endpoint. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img ref={imageRef} src={image.src} alt={image.alt || copy("fallback")} draggable={false}
             onLoad={(event) => setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
