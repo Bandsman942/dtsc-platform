@@ -70,11 +70,16 @@ export function ActionMenu({
   }, [open, positionMenu, visibleItems.length]);
 
   const menuIsPositioned = menuPosition !== null;
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!open || !menuIsPositioned) return;
-    // Focus only after the visible position is committed, once per opening;
-    // viewport repositioning must not reset keyboard selection.
-    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    // Let the opening click and the parent workspace settle before transferring
+    // focus. Repositioning an open menu must not reset keyboard selection.
+    const frame = window.requestAnimationFrame(() => {
+      const menu = menuRef.current;
+      if (!menu || menu.contains(document.activeElement)) return;
+      menu.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [open, menuIsPositioned]);
 
   useEffect(() => {
@@ -147,6 +152,9 @@ export function ActionMenu({
 
   if (!visibleItems.length) return null;
 
+  // Keep an action menu inside its fullscreen section's modal focus boundary.
+  const workspaceOverlay = open ? triggerRef.current?.closest('[data-workspace-section-open="true"]') : null;
+
   return (
     <div ref={rootRef} className={cn("relative inline-flex", className)}>
       <button
@@ -176,13 +184,14 @@ export function ActionMenu({
                 <button
                   type="button"
                   role="menuitem"
+                  tabIndex={-1}
                   onClick={() => {
                     setOpen(false);
                     triggerRef.current?.focus({ preventScroll: true });
                     item.onSelect();
                   }}
                   className={cn(
-                    "flex min-h-11 w-full touch-manipulation items-center gap-3 rounded-xl px-3 py-2.5 text-left text-base font-bold transition sm:text-sm",
+                    "flex min-h-11 w-full touch-manipulation items-center gap-3 rounded-xl px-3 py-2.5 text-left text-base font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-400 sm:text-sm",
                     item.destructive
                       ? "text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
                       : "text-dtsc-ink hover:bg-dtsc-soft"
@@ -195,7 +204,7 @@ export function ActionMenu({
             );
           })}
         </div>,
-        document.body
+        workspaceOverlay ?? document.body
       )}
     </div>
   );
