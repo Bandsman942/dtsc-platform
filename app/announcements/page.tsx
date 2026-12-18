@@ -113,7 +113,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   return (
     <AppShell user={user}>
       <ModuleWorkspace density="compact" className="mx-auto max-w-4xl">
-        <ModuleHeader compact hideBack
+        <ModuleHeader compact
           title={t("announcements.pageTitle")}
           primaryAction={
             <Button asChild variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-lg text-dtsc-blue">

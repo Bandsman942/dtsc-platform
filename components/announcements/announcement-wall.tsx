@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { UserRole } from "@prisma/client";
 import { Archive, BarChart3, Bookmark, Copy, History, ShieldCheck, Flag, Info, MessageCircle, Megaphone, Pencil, Pin, Send, Share2, ThumbsDown, ThumbsUp, Trash2, Undo2 } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -66,6 +66,11 @@ function isInsideEditWindow(createdAt: string, windowMinutes: number) {
   return Date.now() <= new Date(createdAt).getTime() + windowMinutes * 60 * 1000;
 }
 
+// A server-rendered button must not accept clicks before React attaches its handler.
+function subscribeToHydration() {
+  return () => {};
+}
+
 export function AnnouncementWall({
   announcements,
   currentUserId,
@@ -92,6 +97,7 @@ export function AnnouncementWall({
   transferRecipients: Array<{ id: string; name: string; email: string; role: UserRole; avatarUrl?: string | null; jobTitle?: string | null; departmentName?: string | null; positionTitle?: string | null }>;
 }) {
   const router = useRouter();
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const t = (key: string) => translate(locale, key);
   const [feedback, setFeedback] = useState("");
   const [reactionOverride, setReactionOverride] = useState<Record<string, number>>({});
@@ -812,6 +818,7 @@ export function AnnouncementWall({
                 {showComposer && !isPublished && <Button asChild variant="ghost"><Link href={"/announcements/" + encodeURIComponent(announcement.id)}>{t("announcements.readPost")}</Link></Button>}
                 <button
                   type="button"
+                  disabled={!hydrated}
                   onClick={() => toggleComments(announcement)}
                    aria-expanded={openCommentIds.includes(announcement.id)}
                    data-announcement-comments-toggle

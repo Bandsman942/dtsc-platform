@@ -140,6 +140,9 @@ Le même compteur ne doit pas être reproduit artificiellement dans plusieurs co
 
 Le contenu principal doit conserver une marge basse suffisante pour ne jamais être recouvert par la barre fixe, y compris avec les safe areas.
 
+### Retour flottant des modules (#1302)
+Le contrôle ContextualBackButton est flottant à gauche au-dessus de la barre basse visible, dont le contrôleur de chrome mesure la hauteur via ResizeObserver (sans polling ni réseau). Lorsque la barre est masquée ou absente, il revient au bas de la safe area. Desktop : bord du contenu, hors sidebar. Le retour est unique, hors rail du header et masqué pendant le clavier mobile et les dialogues ; les retours propres aux vues plein écran restent accessibles. Voir D2-09 et la recette #1264.
+
 ## Navigation gestuelle entre grands groupes
 
 Sur mobile, un balayage horizontal peut compléter la barre inférieure pour passer au groupe précédent/suivant. Il ne remplace jamais les liens canoniques `/modules?group=...` et n'accorde aucun droit supplémentaire.
@@ -261,3 +264,7 @@ Sur desktop (>= 1024 px), le shell privé DTSC possède désormais un menu princ
 Le workspace `/collaborators` active `desktopWorkspaceMode="conversation"` et utilise la hauteur utile sous l'en-tête pour former la disposition rail DTSC / discussions / fil de messages. Les scrolls de la liste et du fil restent indépendants. Sur mobile, aucun comportement du sélecteur, des gestes, du composer ou du contrôleur VisualViewport n'est modifié.
 
 Contrat QA dédié : `scripts/qa-hotfix-1061-desktop-sidebar.mjs` ; E2E Playwright : `tests/e2e/issue-1061-desktop-sidebar.spec.mjs` ; détails et rollback : `docs/HOTFIX_1061_DESKTOP_NAVIGATION_COLLABORATORS.md`.
+
+Qualification #1302 : la recette mobile est lancée sur une tête de PR portant déjà le label `area:mobile` (l'événement d'ouverture avant étiquetage peut ignorer le job navigateur). Les captures Chromium et WebKit utilisent deux répertoires de sortie indépendants et sont publiées immédiatement ; une réussite du workflow sans exécution du job authentifié ne constitue pas une recette UI. Contrôles complémentaires : agrandissement synthétique du dock et action retour clavier vers la destination interne explicite.
+
+Le retour flottant reste le dernier enfant du header, en dehors de sa ligne de contenu ; la ligne historique reste le premier enfant pour préserver les styles responsive existants (Relations et administration des relations). La recette vérifie explicitement ce contrat à 320–414 px.

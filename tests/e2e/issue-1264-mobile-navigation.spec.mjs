@@ -6,6 +6,26 @@ const email = process.env.E2E_ADMIN_EMAIL;
 const password = process.env.E2E_ADMIN_PASSWORD;
 let storageState;
 
+async function assertFloatingBack(page) {
+  const back = page.locator("[data-contextual-module-back]:visible");
+  await expect(back).toHaveCount(1);
+  await expect(page.locator("[data-compact-header-actions] [data-contextual-module-back]")).toHaveCount(0);
+  await expect.poll(() => back.evaluate(el => {
+    const wrapper = el.parentElement, rect = el.getBoundingClientRect();
+    const nav = document.querySelector("[data-mobile-bottom-nav]");
+    const sidebar = document.querySelector(".dtsc-desktop-sidebar");
+    const visible = node => node && getComputedStyle(node).visibility !== "hidden" && getComputedStyle(node).display !== "none" && node.getBoundingClientRect().height > 0;
+    const dockTop = visible(nav) ? nav.getBoundingClientRect().top : innerHeight;
+    const left = visible(sidebar) ? sidebar.getBoundingClientRect().right : 0;
+    return getComputedStyle(wrapper).position === "fixed" &&
+      rect.width >= 44 && rect.height >= 44 &&
+      rect.left >= left && rect.left <= left + 32 && rect.right <= innerWidth &&
+      rect.bottom <= dockTop - 4 && dockTop - rect.bottom < 80 &&
+      el.contains(document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2));
+  })).toBe(true);
+  return back;
+}
+
 async function assertWholeWords(launcher) {
   const failures = await launcher.locator("[data-module-launcher-label]").evaluateAll(labels =>
     labels.flatMap(label => {
@@ -104,15 +124,62 @@ test.describe("#1264 module launcher and safe return", () => {
         const relationHeader = page.locator("[data-workspace-module-header]");
         await expect(relationHeader).toHaveCount(1);
         await expect(relationHeader.locator("[data-compact-header-actions]")).toBeVisible();
-        await expect(relationHeader.locator("[data-workspace-inline-back] button")).toBeVisible();
-        await expect(relationHeader.locator("[data-workspace-back-action]")).toHaveCount(0);
+        await expect(relationHeader.locator("[data-workspace-back-action] > button")).toBeVisible();
+        // Preserve the header layout contract used by Relations 2.0 at <=420px.
+        await expect(relationHeader.locator(":scope > div:first-child h1")).toBeVisible();
+        if (width <= 414) {
+          await expect.poll(()=>relationHeader.locator(":scope > div:first-child").evaluate(el=>getComputedStyle(el).flexWrap)).toBe("wrap");
+        }
+        await assertFloatingBack(page);
         await expect(page.getByRole("heading", { level: 1, name: "Relations avec les entreprises", exact: true })).toHaveCount(1);
         await expect(relationHeader.getByRole("link", { name: "Guide des Relations", exact: true })).toHaveAttribute("href", "/help/standard?guide=company-relationships");
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
         if (width === 390) await page.screenshot({ path: testInfo.outputPath("relationships-single-header.png"), fullPage: true });
+        for (const route of ["/notifications", "/billing", "/announcements"]) {
+          await page.goto(baseUrl + route, { waitUntil: "domcontentloaded" });
+          const back = await assertFloatingBack(page);
+          await expect(page.locator("[data-workspace-module-header] [data-workspace-back-action] > button")).toBeVisible();
+          if (width === 390 || width === 1440) await page.screenshot({path:testInfo.outputPath("floating-back-"+route.slice(1)+"-"+width+".png")});
+          if (route === "/notifications" && width === 390) {
+            const input = page.locator("form input[name=q]").first();
+            await input.focus();
+            await expect(back).toBeHidden();
+            await input.blur();
+            await assertFloatingBack(page);
+            // A taller dock must move the floating return, not cover it.
+            // This synthetic geometry exercise complements the real viewports.
+            await page.evaluate(()=>window.scrollTo(0,0));
+            const dock=page.locator("[data-mobile-bottom-nav]");
+            await expect(dock).toBeVisible();
+            await assertFloatingBack(page);
+            const before=await back.boundingBox();
+            expect(before).not.toBeNull();
+            const oldPadding=await dock.evaluate(el=>{const old=el.style.paddingTop;el.style.paddingTop="40px";return old;});
+            try {
+              await assertFloatingBack(page);
+              await expect.poll(async()=> (await back.boundingBox()).y).toBeLessThan(before.y-16);
+              await page.screenshot({path:testInfo.outputPath("floating-back-tall-dock.png")});
+            } finally { await dock.evaluate((el,value)=>{el.style.paddingTop=value;},oldPadding); }
+            await assertFloatingBack(page);
+          }
+        }
       } finally { await context.close(); }
     });
   }
+
+  test("floating return follows the requested internal destination", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState, hasTouch: true });
+    try {
+      const page = await context.newPage();
+      const destination="/modules?group=PILOTAGE";
+      await page.goto(baseUrl+"/notifications?returnTo="+encodeURIComponent(destination));
+      const back=await assertFloatingBack(page);
+      await back.focus();
+      await expect(back).toBeFocused();
+      await back.press("Enter");
+      await expect(page).toHaveURL(baseUrl+destination);
+    } finally { await context.close(); }
+  });
 
   test("inline renewal deep link and modal return remain reachable", async ({ browser }, testInfo) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState, hasTouch: true });
@@ -137,6 +204,7 @@ test.describe("#1264 module launcher and safe return", () => {
       await expect(section).toBeVisible();
       const back = section.locator("[data-workspace-section-back]");
       await expect(back).toBeVisible();
+      await expect(page.locator("[data-contextual-module-back]:visible")).toHaveCount(0);
       async function assertReachable() {
         const bounds = await back.boundingBox();
         expect(bounds).not.toBeNull();
@@ -155,6 +223,7 @@ test.describe("#1264 module launcher and safe return", () => {
       await back.click();
       await expect(section).toHaveCount(0);
       await expect(page.locator("#new-ticket")).toBeVisible();
+      await assertFloatingBack(page);
     } finally { await context.close(); }
   });
 });

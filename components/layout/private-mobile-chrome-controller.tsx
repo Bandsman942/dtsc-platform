@@ -46,6 +46,22 @@ export function PrivateMobileChromeController() {
   useEffect(() => {
     const root = document.documentElement;
     const media = window.matchMedia("(max-width: 1023px)");
+    // One local geometry observer, no polling or network. The dock can grow
+    // with zoom, language, safe areas and the number of authorized groups.
+    const bottomNav = document.querySelector<HTMLElement>("[data-mobile-bottom-nav]");
+    const measureBottomNav = () => {
+      if (!media.matches || !bottomNav?.isConnected) {
+        root.style.removeProperty("--dtsc-mobile-nav-height");
+        return;
+      }
+      const height = bottomNav.getBoundingClientRect().height;
+      if (height > 0) root.style.setProperty("--dtsc-mobile-nav-height", `${Math.ceil(height)}px`);
+    };
+    const dockObserver = bottomNav && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureBottomNav) : null;
+    // The floating control uses the dock’s full height, including padding and borders.
+    if (bottomNav) dockObserver?.observe(bottomNav, { box: "border-box" });
+    measureBottomNav();
+    media.addEventListener("change", measureBottomNav);
     let navHidden = false;
     let formControlActive = false;
     let ticking = false;
@@ -260,6 +276,9 @@ export function PrivateMobileChromeController() {
     document.addEventListener("focusout", onFocusOut);
     media.addEventListener("change", updateSettledScrollState);
     return () => {
+      dockObserver?.disconnect();
+      media.removeEventListener("change", measureBottomNav);
+      root.style.removeProperty("--dtsc-mobile-nav-height");
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", updateSettledScrollState);
       document.removeEventListener("pointerdown", onPointerDown);

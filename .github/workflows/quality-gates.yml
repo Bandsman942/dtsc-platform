@@ -610,8 +610,15 @@ jobs:
       - name: Mobile navigation authenticated Chromium and WebKit acceptance
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'area:mobile')
         run: |
-          pnpm exec playwright test tests/e2e/issue-1264-mobile-navigation.spec.mjs --browser=chromium --workers=1
-          pnpm exec playwright test tests/e2e/issue-1264-mobile-navigation.spec.mjs --browser=webkit --workers=1
+          pnpm exec playwright test tests/e2e/issue-1264-mobile-navigation.spec.mjs --browser=chromium --workers=1 --output=artifacts/floating-back/chromium
+          pnpm exec playwright test tests/e2e/issue-1264-mobile-navigation.spec.mjs --browser=webkit --workers=1 --output=artifacts/floating-back/webkit
+      - name: Preserve floating back browser evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hotfix-1302-floating-back-visual-evidence
+          if-no-files-found: warn
+          path: artifacts/floating-back/**/*.png
       - name: Reset disposable Redis after mobile navigation acceptance
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'area:mobile')
         run: |
