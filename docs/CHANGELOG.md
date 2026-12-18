@@ -7,6 +7,7 @@
 - Agent : source du prompt conservée dans le run, reprise confinée à ce tour ; migration additive de la colonne Message.noticeCode, sans suppression de données. Recette authentifiée isolée ajoutée à la CI.
 - Titre du fil créé explicitement initialisé au premier message si générique ; aucune migration.
 - Tranche 2 : recherche serveur dans titre, projet et messages autorisés, pagination de 40, regroupement civil et actions directes épingler/archiver/restaurer.
+- Avertissement non bloquant, FR/EN, lorsque le dernier tour du modèle sélectionné approchait sa fenêtre estimée (80 % avec réserve de sortie), persistant après rechargement en Discussion et Agent. Indépendant du quota et de la limite d’historique.
 - Candidat partiel : vraie limite token, audit DB et rendu, CI et OWNER_E2E à compléter.
 
 ## 2026-12-18 — v1.38.3 candidat — Hotfix #1304

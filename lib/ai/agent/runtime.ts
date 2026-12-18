@@ -112,11 +112,12 @@ async function createAgentLoopStream(input: AgentLoopInput) {
       let usage: AiAgentUsage = { ...input.usage };
       let lastProviderCode: string | null = null;
       let lastModelCode: string | null = null;
+      let lastContextWindowNear: boolean | null = null;
       let hasStructuredToolContext = messages.some((message) => message.role === "tool");
       const successfulPlannedReads = new Set<string>();
       const activeElapsed = () => (input.activeDurationMs || 0) + (Date.now() - segmentStartedAt);
       const finish = async (result: AiAgentCompletion) => {
-        await input.onFinished?.(result);
+        await input.onFinished?.({ ...result, contextWindowNear: lastContextWindowNear });
         if (result.content) controller.enqueue(encoder.encode(result.content));
         controller.close();
       };
@@ -213,6 +214,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
 
           lastProviderCode = turn.providerCode;
           lastModelCode = turn.modelCode;
+          lastContextWindowNear = routed.contextWindowNear ?? null;
           const cost = estimateAiCost({ model: routed.selection.selectedModel, inputTokens: turn.usage.inputTokens, outputTokens: turn.usage.outputTokens, cachedInputTokens: turn.usage.cachedInputTokens }).amount || 0;
           currentStep += 1;
           usage = { inputTokens: usage.inputTokens + turn.usage.inputTokens, outputTokens: usage.outputTokens + turn.usage.outputTokens, totalTokens: usage.totalTokens + turn.usage.totalTokens, estimatedCost: usage.estimatedCost + cost };

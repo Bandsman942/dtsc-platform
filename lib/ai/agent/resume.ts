@@ -215,7 +215,7 @@ export async function resumeAiAgentRun(input: {
         }
         if (result.content.trim()) {
           writes.push(
-            prisma.message.create({ data: { conversationId, organizationId: input.organizationId, role: "assistant", content: result.content, noticeCode: result.reasonCode === "CONTEXT_TOO_LARGE" ? MODEL_CONTEXT_NOTICE : null, model, tokensUsed: delta.totalTokens } }),
+            prisma.message.create({ data: { conversationId, organizationId: input.organizationId, role: "assistant", content: result.content, noticeCode: result.reasonCode === "CONTEXT_TOO_LARGE" ? MODEL_CONTEXT_NOTICE : null, contextWindowNear: result.status === "COMPLETED" || result.status === "WAITING_CONFIRMATION" ? result.contextWindowNear ?? null : null, model, tokensUsed: delta.totalTokens } }),
             prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } }),
           );
         }

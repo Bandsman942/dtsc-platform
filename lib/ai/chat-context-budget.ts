@@ -19,6 +19,15 @@ export function chatContextFit(estimatedInput: number, model: { contextWindow?: 
   return { fits: required <= window, known: true, required };
 }
 
+/** Warning on the same effective request and model as the routing guard.
+ * Unknown windows stay unknown. This estimate is not a provider tokenizer.
+ */
+export function chatContextNear(estimatedInput: number, model: { contextWindow?: number | null; maximumOutputTokens?: number | null }): boolean | null {
+  const fit = chatContextFit(estimatedInput, model);
+  if (!fit.known || fit.required === null || !model.contextWindow) return null;
+  return fit.fits && fit.required >= model.contextWindow * 0.8;
+}
+
 /** A pinned model may report saturation, but Auto can try any entitled model that fits. */
 export function filterChatContextModels<T extends { code: string; contextWindow?: number | null; maximumOutputTokens?: number | null }>(
   models: readonly T[], estimatedInput: number | null, requestedCode?: string,

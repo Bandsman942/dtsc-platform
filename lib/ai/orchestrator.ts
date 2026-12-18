@@ -3,7 +3,7 @@ import { buildApplicationInterfaceContext } from "@/lib/ai/application-interface
 import { getAiModelDefinition, getAiProviderDefinition, listAvailableAiModels } from "@/lib/ai/catalog";
 import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { estimateAiCost } from "@/lib/ai/costs";
-import { filterChatContextModels, estimateChatContextInput } from "@/lib/ai/chat-context-budget";
+import { filterChatContextModels, estimateChatContextInput, chatContextNear } from "@/lib/ai/chat-context-budget";
 import { acquireAiConcurrencyLease, releaseAiConcurrencyLease, withAiConcurrencyLease, type AiConcurrencyLease } from "@/lib/ai/concurrency";
 import { AiProviderError, toAiReasonCode } from "@/lib/ai/errors";
 import { getAiRuntimeHealth, type AiRuntimeHealth } from "@/lib/ai/health";
@@ -27,7 +27,11 @@ type RankedCandidate = {
   score: AiCandidateScore;
 };
 
-async function rankCandidates(request: AiRouteRequest): Promise<RankedCandidate[]> {
+function globalChatEstimatedInput(request: AiRouteRequest): number | null {
+  return request.context === "PERSONAL" && request.tags?.includes("feature:global-chat") ? estimateChatContextInput(request) : null;
+}
+
+async function rankCandidates(request: AiRouteRequest, estimatedInput: number | null): Promise<RankedCandidate[]> {
   const runtimePolicy = await getAiPlatformPolicy();
   const policyAvailable = listAvailableAiModels({
     context: request.context,
@@ -54,8 +58,6 @@ async function rankCandidates(request: AiRouteRequest): Promise<RankedCandidate[
 
   // Only the general personal chat and its Agent participate in this guard.
   // Policy, entitled models and provider health remain authoritative.
-  const contextGuard = request.context === "PERSONAL" && request.tags?.includes("feature:global-chat");
-  const estimatedInput = contextGuard ? estimateChatContextInput(request) : null;
   const { available, rejected } = filterChatContextModels(policyAvailable, estimatedInput, requested?.code);
   if (rejected) {
     throw new AiProviderError({ reasonCode: "CONTEXT_TOO_LARGE", message: "Estimated general-chat context exceeds the available model window", statusCode: 413 });
@@ -140,7 +142,8 @@ export async function routeAiStream(request: AiRouteRequest): Promise<AiStreamRe
     dataClassifications: resolveServerDataClassifications(request),
     policyFlags: { ...request.policyFlags, allowSensitiveExternalModel: false },
   };
-  const candidates = await rankCandidates(effectiveRequest);
+  const estimatedInput = globalChatEstimatedInput(effectiveRequest);
+  const candidates = await rankCandidates(effectiveRequest, estimatedInput);
   if (!candidates.length) {
     throw new AiProviderError({
       reasonCode: "PROVIDER_UNAVAILABLE",
@@ -217,6 +220,7 @@ export async function routeAiStream(request: AiRouteRequest): Promise<AiStreamRe
         providerCode: provider.code,
         modelCode: model.code,
         providerModelId: model.providerModelId,
+        contextWindowNear: estimatedInput === null ? null : chatContextNear(estimatedInput, model),
         fallbackUsed: index > 0 || requestedBypassed,
         attempts,
       };

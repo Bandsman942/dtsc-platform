@@ -210,6 +210,7 @@ export async function POST(req: Request) {
                 role: "assistant",
                 content: result.content,
                 noticeCode: result.reasonCode === "CONTEXT_TOO_LARGE" ? MODEL_CONTEXT_NOTICE : null,
+                contextWindowNear: result.status === "COMPLETED" || result.status === "WAITING_CONFIRMATION" ? result.contextWindowNear ?? null : null,
                 model,
                 tokensUsed: result.usage.totalTokens,
               },

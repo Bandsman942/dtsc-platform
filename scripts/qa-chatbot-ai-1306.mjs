@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
-import { estimateChatContextInput, chatContextFit, filterChatContextModels, isProviderContextError } from "../lib/ai/chat-context-budget.ts";
+import { estimateChatContextInput, chatContextFit, chatContextNear, filterChatContextModels, isProviderContextError } from "../lib/ai/chat-context-budget.ts";
 import { chatHistoryBucket, globalChatHistoryState, GLOBAL_CHAT_HISTORY_LIMIT, GLOBAL_CHAT_HISTORY_WARNING, GLOBAL_CHAT_HISTORY_MAX_BYTES } from "../lib/ai/chat-history-window.ts";
 assert.equal(globalChatHistoryState(0), "available");
 assert.equal(globalChatHistoryState(GLOBAL_CHAT_HISTORY_WARNING - 1), "available");
@@ -19,6 +19,12 @@ assert.deepEqual(chatContextFit(500, {}), {fits: true, known: false, required: n
 assert.equal(chatContextFit(500, {contextWindow: 1024}).fits, true);
 assert.equal(chatContextFit(1000, {contextWindow: 1024}).fits, false);
 assert.equal(chatContextFit(1000, {contextWindow: 1024, maximumOutputTokens: 16}).fits, true);
+assert.equal(chatContextNear(500, {}), null);
+assert.equal(chatContextNear(600, {contextWindow: 1024}), false);
+assert.equal(chatContextNear(700, {contextWindow: 1024}), true);
+assert.equal(chatContextNear(1000, {contextWindow: 1024}), false); // saturation uses the separate full notice
+assert.equal(chatContextNear(700, {contextWindow: 4096}), false); // Auto-selected wider model
+assert.equal(chatContextNear(700, {contextWindow: 1024, maximumOutputTokens: 16}), false);
 assert.equal(isProviderContextError("context_length_exceeded"), true);
 assert.equal(isProviderContextError("billing_hard_limit_reached", "rate_limit_exceeded", "invalid_request_error"), false);
 const read = path => readFileSync(path, "utf8");
@@ -62,6 +68,12 @@ const orchestrator = read("lib/ai/orchestrator.ts");
 assert.match(orchestrator, /requestedModel \? getAiModelDefinition\(request\.requestedModel\) : null/);
 assert.match(orchestrator, /filterChatContextModels\(policyAvailable, estimatedInput, requested\?\.code\)/);
 assert.match(personal, /noticeCode === MODEL_CONTEXT_NOTICE/);
+assert.match(personal, /contextWindowNear === true/);
+assert.match(personal, /historyState === "full"/);
+assert.match(orchestrator, /chatContextNear\(estimatedInput, model\)/);
+assert.match(read("app/api/chat/v2/route.ts"), /contextWindowNear: completed \? routed\.contextWindowNear/);
+assert.match(read("app/api/chat/agent/route.ts"), /result\.contextWindowNear/);
+assert.match(read("lib/ai/agent/resume.ts"), /result\.contextWindowNear/);
 assert.match(personal, /setRenameTarget\(conversation\)/);
 assert.match(personal, /setDeleteTarget\(conversation\)/);
 assert.match(personal, /activeConversationIdRef\.current === id/);

@@ -84,6 +84,16 @@ test("QA1306 unified chat and Agent, history filters, isolation, persisted conte
     await expect(page.locator("[data-agent-inline]")).toBeHidden();
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+    // The previous successful turn was near (not full) according to the selected-model estimate.
+    // Seed the persisted metadata for browser/DB acceptance without calling a hosted provider.
+    await db.message.create({ data: { ...message("QA1306 prior successful answer"), contextWindowNear: true } });
+    await page.reload();
+    const advisory = page.locator("[data-chat-history-limit]");
+    await expect(advisory).toContainText(/Approaching the model context limit|Limite de contexte du modèle bientôt atteinte/i);
+    await expect(page.locator("[data-assistant-message-pane] textarea:visible").first()).toBeEnabled();
+    await page.locator("[data-chat-mode-switch]").getByRole("button", { name: "Agent" }).click();
+    await expect(advisory).toBeVisible();
+    await page.locator("[data-chat-mode-switch]").getByRole("button", { name: /chat|discussion/i }).click();
     // Seed a representative persisted provider notice, not an external model call.
     await db.message.create({ data: { ...message("QA1306 persisted context notice"), noticeCode: "MODEL_CONTEXT_LIMIT", createdAt: new Date(Date.now() + 1000) } });
     await page.reload();

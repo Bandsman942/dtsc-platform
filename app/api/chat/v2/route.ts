@@ -345,7 +345,7 @@ export async function POST(req: Request) {
     ];
     if (result.content.trim()) {
       writes.push(
-        prisma.message.create({ data: { conversationId, organizationId, role: "assistant", content: result.content, model: routed.modelCode, tokensUsed: totalTokens } }),
+        prisma.message.create({ data: { conversationId, organizationId, role: "assistant", content: result.content, model: routed.modelCode, tokensUsed: totalTokens, contextWindowNear: completed ? routed.contextWindowNear ?? null : null } }),
         prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } }),
       );
     }
