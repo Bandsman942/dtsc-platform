@@ -77,6 +77,18 @@ assert.match(read("lib/ai/agent/resume.ts"), /result\.contextWindowNear/);
 assert.match(personal, /setRenameTarget\(conversation\)/);
 assert.match(personal, /setDeleteTarget\(conversation\)/);
 assert.match(personal, /activeConversationIdRef\.current === id/);
+const thinking = read("components/chat/assistant-thinking-indicator.tsx");
+assert.match(thinking, /role="status" aria-live="polite" aria-atomic="true"/);
+assert.match(thinking, /aria-hidden="true"/);
+assert.equal((thinking.match(/motion-safe:animate-pulse/g) || []).length, 3);
+assert.match(thinking, /translate\(locale, "assistantRich.thinking"\)/);
+assert.match(personal, /isStreaming && chatMessage\.localOnly && chatMessage\.id === thinkingMessageId && !chatMessage\.content\.trim\(\)/);
+assert.match(personal, /setThinkingMessageId\(null\);\s+setIsStreaming\(false\)/);
+assert.match(personal, /if \(chunk\.trim\(\)\) setThinkingMessageId\(null\)/);
+assert.match(personal, /showSendingStatus=\{!thinkingMessageId\}/);
+assert.match(read("components/chat/assistant-conversation-ui.tsx"), /showSendingStatus = true/);
+assert.match(dock, /inline && variant === "chatbot" && awaitingResponse && snapshot\?\.status !== "WAITING_CONFIRMATION"/);
+assert.equal((dock.match(/if \(chunk\.trim\(\)\) setAwaitingResponse\(false\)/g) || []).length, 2);
 console.log("PASS #1306: context estimate, error codes, history boundary and integrated agent source contracts (not browser or DB E2E)");
 
 /* Execute both real adapter transports against strictly local synthetic responses.

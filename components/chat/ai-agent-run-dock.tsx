@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
+import { AssistantThinkingIndicator } from "@/components/chat/assistant-thinking-indicator";
 import { translate } from "@/lib/i18n";
 import { Streamdown } from "streamdown";
 import { useFloatingAction } from "@/components/floating-actions/floating-action-hub";
@@ -196,6 +197,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   const [snapshot, setSnapshot] = useState<AgentSnapshot | null>(null);
   const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
   const [busy, setBusy] = useState(false);
+  const [awaitingResponse, setAwaitingResponse] = useState(false);
   const [confirmBusy, setConfirmBusy] = useState(false);
 
   useEffect(() => {
@@ -295,6 +297,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     if (!canStart || (inline && otherConversation)) return toastError(en ? "The agent is not available in this conversation." : "L’agent n’est pas disponible dans cette conversation.");
 
     setBusy(true);
+    setAwaitingResponse(true);
     setAnswer("");
     setSnapshot(null);
     setConfirmation(null);
@@ -320,12 +323,17 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
       const returnedProfile=response.headers.get("X-AI-Intelligence-Profile");
       if(variant==="enterprise"&&returnedProfile&&profiles.some(item=>item.code===returnedProfile))setProfile(returnedProfile as IntelligenceProfileCode);
       setPrompt("");
-      await readTextStream(response, (chunk) => setAnswer((current) => current + chunk));
+      await readTextStream(response, (chunk) => {
+        if (chunk.trim()) setAwaitingResponse(false);
+        setAnswer((current) => current + chunk);
+      });
+      setAwaitingResponse(false);
       if (nextRunId) await refreshRun(nextRunId);
       if (inline && nextConversationId && await onRefreshHistory?.(nextConversationId)) setAnswer("");
     } catch (error) {
       toastError(error instanceof Error ? error.message : getAiAgentClientFailureMessage("UNAVAILABLE", locale));
     } finally {
+      setAwaitingResponse(false);
       setBusy(false);
     }
   }
@@ -394,18 +402,24 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   async function resumeRun() {
     if (!runId || busy) return;
     setBusy(true);
+    setAwaitingResponse(true);
     try {
       const response = await fetch(`/api/ai/agent/runs/${encodeURIComponent(runId)}/resume`, { method: "POST" });
       if (!response.ok) {
         const body = await response.json().catch(() => null) as AgentFailureResponse | null;
         throw new Error(safeFailureMessage(body, locale));
       }
-      await readTextStream(response, (chunk) => setAnswer((current) => current + chunk));
+      await readTextStream(response, (chunk) => {
+        if (chunk.trim()) setAwaitingResponse(false);
+        setAnswer((current) => current + chunk);
+      });
+      setAwaitingResponse(false);
       await refreshRun(runId);
       if (inline && conversationId && await onRefreshHistory?.(conversationId)) setAnswer("");
     } catch (error) {
       toastError(error instanceof Error ? error.message : getAiAgentClientFailureMessage("UNAVAILABLE", locale));
     } finally {
+      setAwaitingResponse(false);
       setBusy(false);
     }
   }
@@ -423,6 +437,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   </div>;
   const footer = (
 <div data-agent-footer className="col-span-2 w-full min-w-0">
+          {inline && variant === "chatbot" && awaitingResponse && snapshot?.status !== "WAITING_CONFIRMATION" && (!snapshot || !TERMINAL_STATUSES.has(snapshot.status)) ? <div className="mb-2"><AssistantThinkingIndicator locale={locale} /></div> : null}
            {snapshot?.status === "READY_TO_RESUME" ? (
             <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => void resumeRun()} disabled={busy} className="flex-1 rounded-xl">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{en ? "Resume agent" : "Reprendre l’agent"}

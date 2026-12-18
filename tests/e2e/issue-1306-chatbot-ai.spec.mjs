@@ -230,6 +230,7 @@ test("QA1306 reopens the exact Agent conversation and rejects the recovered conf
     await page.reload();
     await mode.getByRole("button",{name:"Agent"}).click();
     await expect(preview).toHaveText(args.message);
+    await expect(page.locator('[data-assistant-thinking]')).toHaveCount(0);
     expect(await db.aiToolExecution.count({where:{confirmationId}})).toBe(0);
     const rejected = page.waitForResponse(response => response.url().endsWith("/api/ai/tools/cancel") && response.request().method()==="POST");
     await page.locator("[data-agent-inline]").getByRole("button",{name:/^(Refuser|Reject)$/i}).click();
@@ -308,15 +309,21 @@ test("QA1306 resumes an approved run once with its original prompt and does not 
 });
 
 
-test("QA1306 mobile history remains usable during a delayed server search and passes scoped Axe checks", async ({ browser }) => {
+test("QA1306 mobile history, delayed responses, motion preference and scoped Axe checks", async ({ browser }) => {
   assertIsolated();
-  test.setTimeout(75_000);
+  test.setTimeout(120_000);
   const db = new PrismaClient();
   const owner = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const needle = "QA1306 slow " + crypto.randomUUID();
   let conversationId;
   let releaseSearch = () => {};
   const held = new Promise(resolve => { releaseSearch = resolve; });
+  const releases = [];
+  let disposing = false;
+  const delay = () => new Promise(resolve => { releases.push(resolve); });
+  const heldAgent = delay();
+  const heldChat = delay();
+  const heldStop = delay();
   try {
     await login(owner, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, org);
     const create = await owner.request.post(base + "/api/conversations", { headers });
@@ -364,8 +371,92 @@ test("QA1306 mobile history remains usable during a delayed server search and pa
     await expect(agent).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("[data-agent-inline]")).toBeVisible();
     await accessibility("[data-chat-mode-switch]");
+    // The browser intercepts only these synthetic prompts. No hosted provider or tool execution.
+    const thinking = page.locator("[data-assistant-thinking]");
+    const dots = thinking.locator("[data-thinking-dot]");
+    const motion = () => dots.evaluateAll(elements => elements.map(element => getComputedStyle(element).animationName));
+    const label = /AI is preparing a response|L’IA prépare sa réponse/i;
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(thinking).toHaveCount(0);
+    await page.route(base + "/api/chat/agent", async route => {
+      await heldAgent;
+      if (disposing) return route.abort().catch(() => {});
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ reasonCode: "PROVIDER_UNAVAILABLE" }) });
+    });
+    const goal = page.locator("[data-agent-goal]");
+    await expect(goal).toBeEnabled();
+    await goal.fill("QA1306 synthetic delayed Agent");
+    await page.locator("[data-agent-start]").click();
+    await expect(thinking).toBeVisible();
+    await expect(thinking).toHaveAttribute("role", "status");
+    await expect(thinking).toHaveText(label);
+    await expect(dots).toHaveCount(3);
+    await expect.poll(motion).toEqual(["pulse", "pulse", "pulse"]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(motion).toEqual(["none", "none", "none"]);
+    await expect(thinking).toBeVisible();
+    await accessibility("[data-assistant-thinking]");
+    releases[0]();
+    await expect(thinking).toHaveCount(0);
+    await expect(goal).toBeEnabled();
+    await mode.getByRole("button", { name: /chat|discussion/i }).click();
+
+    const prompt = "QA1306 synthetic delayed chat";
+    const reply = "QA1306 synthetic answer";
+    const scope = await db.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { userId: true, organizationId: true } });
+    await page.route(base + "/api/chat/v2", async route => {
+      if (route.request().postDataJSON().content === prompt) {
+        await heldChat;
+        if (disposing) return route.abort().catch(() => {});
+        // Seed the exact completed turn, then return the real negotiated wire shape.
+        await db.message.createMany({ data: [
+          { ...scope, conversationId, role: "user", content: prompt },
+          { ...scope, conversationId, role: "assistant", content: reply }
+        ] });
+        await route.fulfill({ status: 200, contentType: "application/vnd.dtsc.assistant-v1+ndjson", headers: { "X-Conversation-Id": conversationId }, body: JSON.stringify({ type: "delta", text: reply }) + "\n" + JSON.stringify({ type: "terminal", status: "completed" }) + "\n" });
+      } else {
+        await heldStop;
+        await route.abort().catch(() => {});
+      }
+    });
+    const root = page.locator("[data-assistant-composer-root]");
+    const composer = root.locator("[data-assistant-composer-input]");
+    const send = root.getByRole("button", { name: /^(Send|Envoyer)$/i });
+    const stop = root.getByRole("button", { name: /Stop response|Arrêter la réponse/i });
+    await composer.fill(prompt);
+    await send.click();
+    await expect(thinking).toBeVisible();
+    await expect(thinking).toHaveText(label);
+    await expect(stop).toBeVisible();
+    await expect.poll(motion).toEqual(["none", "none", "none"]);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect.poll(motion).toEqual(["pulse", "pulse", "pulse"]);
+    for (const width of [320, 360, 375, 390, 414, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(thinking).toBeVisible();
+      const rect = await thinking.boundingBox();
+      expect(rect.x).toBeGreaterThanOrEqual(0);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(width + 2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+    }
+    releases[1]();
+    await expect(thinking).toHaveCount(0);
+    await expect(page.locator("[data-assistant-message-pane]")).toContainText(reply);
+    await expect(stop).toHaveCount(0);
+    await composer.fill("QA1306 synthetic stopped chat");
+    await send.click();
+    await expect(thinking).toBeVisible();
+    await stop.click();
+    releases[2]();
+    await expect(thinking).toHaveCount(0);
+    await expect(stop).toHaveCount(0);
+    await expect(page.locator("[data-assistant-message-pane]")).toContainText(/Reception stopped locally|Réception arrêtée localement/i);
+    await expect(composer).toBeDisabled();
   } finally {
+    disposing = true;
     releaseSearch();
+    for (const release of releases) release();
     if (conversationId) await db.conversation.deleteMany({ where: { id: conversationId } });
     await Promise.all([owner.close(), db.$disconnect()]);
   }

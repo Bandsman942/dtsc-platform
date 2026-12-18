@@ -8,6 +8,7 @@
 - Titre du fil créé explicitement initialisé au premier message si générique ; aucune migration.
 - Tranche 2 : recherche serveur dans titre, projet et messages autorisés, pagination de 40, regroupement civil et actions directes épingler/archiver/restaurer.
 - Avertissement non bloquant, FR/EN, lorsque le dernier tour du modèle sélectionné approchait sa fenêtre estimée (80 % avec réserve de sortie), persistant après rechargement en Discussion et Agent. Indépendant du quota et de la limite d’historique.
+- Indicateur de préparation de réponse animé en Discussion et Agent général, réduit à un état statique selon la préférence d’accessibilité ; disparition au premier texte ou à la fin de la demande, sans requête ni dépendance supplémentaire.
 - Candidat partiel : vraie limite token, audit DB et rendu, CI et OWNER_E2E à compléter.
 
 ## 2026-12-18 — v1.38.3 candidat — Hotfix #1304

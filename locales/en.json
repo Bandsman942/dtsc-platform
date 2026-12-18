@@ -20,7 +20,8 @@
     "historyRead": "History reloaded. A missing response may still be saving.",
     "historyChoose": "History reloaded. Select the relevant conversation.",
     "historyReadError": "Unable to read history. Retry without resending the request.",
-    "reusePrompt": "Reuse and edit"
+    "reusePrompt": "Reuse and edit",
+    "thinking": "AI is preparing a response…"
   },
   "enterpriseActivities": {
     "unavailableTitle": "Enterprise activities unavailable"

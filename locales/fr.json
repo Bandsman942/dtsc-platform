@@ -20,7 +20,8 @@
     "historyRead": "Historique relu. Une réponse absente peut encore être en cours d’enregistrement.",
     "historyChoose": "Historique relu. Sélectionnez la conversation concernée.",
     "historyReadError": "Lecture de l’historique impossible. Réessayez sans renvoyer la demande.",
-    "reusePrompt": "Réutiliser et modifier"
+    "reusePrompt": "Réutiliser et modifier",
+    "thinking": "L’IA prépare sa réponse…"
   },
   "enterpriseActivities": {
     "unavailableTitle": "Activités entreprise indisponibles"
