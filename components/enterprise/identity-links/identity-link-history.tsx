@@ -21,7 +21,7 @@ const labels: Record<string, [string, string]> = {
   IDENTITY_LINK_CANCELLED: ["Relation annulée", "Relationship cancelled"],
 };
 
-export function IdentityLinkHistory({ linkId, organizationId, revision, expandedByDefault = false, standalone = false }: { linkId: string; organizationId?: string; revision: number; expandedByDefault?: boolean; standalone?: boolean }) {
+export function IdentityLinkHistory({ linkId, organizationId, revision, timezone, expandedByDefault = false, standalone = false }: { linkId: string; organizationId?: string; revision: number; timezone?: string; expandedByDefault?: boolean; standalone?: boolean }) {
   const locale = useAppLocale() === "en" ? "en" : "fr";
   const tr = (fr: string, en: string) => locale === "en" ? en : fr;
   const contentId = useId();
@@ -60,7 +60,7 @@ export function IdentityLinkHistory({ linkId, organizationId, revision, expanded
         <p data-identity-history-total className="text-xs text-dtsc-muted">{data.pagination.total} {tr("événements", "events")} · Page {data.pagination.page}/{data.pagination.pageCount}</p>
         {data.events.length ? <ol className="divide-y divide-dtsc-border">{data.events.map(event => <li key={event.id} className="grid min-w-0 gap-1 py-2">
           <span className="break-words text-sm font-semibold text-dtsc-ink">{labels[event.eventType]?.[locale === "en" ? 1 : 0] ?? tr("Événement enregistré", "Recorded event")}</span>
-          <span className="break-words text-xs text-dtsc-muted">{new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(event.createdAt))} · {status(event.fromStatus)} → {status(event.toStatus)}</span>
+          <span className="break-words text-xs text-dtsc-muted">{new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(new Date(event.createdAt))} · {status(event.fromStatus)} → {status(event.toStatus)}</span>
         </li>)}</ol> : <p className="text-sm text-dtsc-muted">{tr("Aucun événement enregistré.", "No recorded events.")}</p>}
         <div className="flex flex-wrap gap-2">
           {data.pagination.page > 1 && <button type="button" className="min-h-11 rounded-lg border border-dtsc-border px-3 text-sm" onClick={() => setPage(data.pagination.page - 1)}>{tr("Précédent", "Previous")}</button>}

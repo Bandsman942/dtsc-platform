@@ -271,7 +271,7 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
     expectTokens(errors, "Couverture", requireFile(errors, "lib/profile/cover-mutation.ts"), ["isSameOriginRequest(req)", "await rateLimit(", "tx.auditLog.create", "profileCoverStoragePath"]);
     expectTokens(errors, "Projection média partagée", requireFile(errors, "lib/profile/media-read.ts"), ["mayViewSharedProfile", "profileSharedFields.includes(field)", "private, no-store", "profile-covers/"]);
     expectTokens(errors, "Routage profil consolidé", profile, ["profileId", "<SharedProfile", "/avatar?kind=cover"]);
-    expectTokens(errors, "Entreprise du compte", company, ["Modèle du compte", "Organisations rejointes", "Invitations et relations", "Guide Entreprise"]);
+    expectTokens(errors, "Entreprise du compte", company, ["Mon espace professionnel", "Organisations rejointes", "Invitations et relations", "Guide Entreprise", "Accepter une relation ne donne aucun accès", "readDirectory", "CompanyRecord", "data-company-metric"]);
   }
 
   if (run("sessions")) {

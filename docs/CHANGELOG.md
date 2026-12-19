@@ -1,3 +1,7 @@
+## 2026-12-20 — v1.41.0 candidate — Espace professionnel (#1312)
+
+- Entreprise et Relations partagent une fiche, les accès autorisés et les décisions. Recherche, favoris locaux, profil guidé et suivi de l’indexation. [Recette](COMPANY_2.md).
+
 ## 2026-12-19 — v1.40.0 candidate — Support 2.0 (#1310)
 
 - Portail et Console partagent une file paginée, les filtres, les pièces et les fils longs. Suivi par notification, guides et rédaction assistée.

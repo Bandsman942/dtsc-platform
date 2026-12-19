@@ -34,6 +34,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const organizationId = getActiveOrganizationId(session);
+  const expectedScope = req.headers.get("X-Company-Scope");
+  if (expectedScope !== null && expectedScope !== (organizationId ?? "")) {
+    return NextResponse.json({ error: "CONTEXT_CHANGED" }, { status: 409 });
+  }
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
     select: { locale: true },

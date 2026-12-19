@@ -46,11 +46,11 @@ export const STANDARD_PERSONAL_WORKSPACE_GUIDES: Record<StandardGuideSlug, Stand
   company: {
     slug: "company",
     title: "Guide Entreprise du compte",
-    summary: "Distinguer le profil professionnel déclaré, les organisations clientes, les memberships et les relations validées.",
+    summary: "Retrouver vos entreprises, gérer vos relations et personnaliser votre espace privé.",
     sections: [
       { title: "Profil déclaré", steps: ["Renseignez l’entreprise associée à votre propre profil professionnel.", "Ces informations n’accordent aucun accès à une organisation cliente.", "Les documents du chatbot restent privés et limités par votre plan."] },
-      { title: "Organisations rejointes", steps: ["Une organisation apparaît après acceptation d’une invitation et validation du membership.", "Le rôle proposé est propre à cette organisation.", "Vous ne pouvez pas modifier ses données administratives sans permission."] },
-      { title: "Relations", steps: ["Une relation d’entreprise utilise le moteur canonique d’identité et consentement.", "Une relation active n’accorde pas automatiquement un accès ERP, médical ou financier.", "La révocation conserve l’historique tout en retirant les capacités associées."] },
+      { title: "Organisations rejointes", steps: ["Ouvrez la fiche depuis Mes entreprises. Choisissez Ouvrir l’espace si votre accès est actif.", "Le rôle proposé est propre à cette organisation.", "Vous ne pouvez pas modifier ses données administratives sans permission."] },
+      { title: "Relations", steps: ["Dans À traiter, examinez les invitations et les demandes de consentement séparément.", "Une relation active n’accorde pas automatiquement un accès ERP, médical ou financier.", "La révocation conserve l’historique tout en retirant les capacités associées."] },
     ],
   },
   profile: {
@@ -185,6 +185,15 @@ const englishDashboardGuide: (typeof STANDARD_PERSONAL_WORKSPACE_GUIDES)["dashbo
 
 export function getStandardPersonalWorkspaceGuide(value: string | undefined, locale?: string) {
   const slug = value as StandardGuideSlug | undefined;
+  if (locale === "en" && (slug === "company" || slug === "company-relationships")) return {
+    slug, title: slug === "company" ? "Professional workspace guide" : "Company relationships guide",
+    summary: "Check workspace access and manage your relationships.",
+    sections: [
+      { title: "Companies", steps: ["Search by company, role or sector. Open the company record to see your access and relationships.", "Favorites stay on this device."] },
+      { title: "Decisions", steps: ["Review invitations separately from consent. A relationship never grants workspace access.", "Use the relationship history to check changes. Review benefits and usage on active records."] },
+      { title: "Private information", steps: ["Edit your profile in five steps. Check the current workspace before uploading documents.", "Wait for the ready status before using a document with AI."] },
+    ],
+  };
   if (slug === "dashboard" && locale === "en") return englishDashboardGuide;
   return slug ? STANDARD_PERSONAL_WORKSPACE_GUIDES[slug] || null : null;
 }

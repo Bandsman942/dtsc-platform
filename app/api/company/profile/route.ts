@@ -25,6 +25,10 @@ export async function PATCH(req: Request) {
 
   const data = normalizeEmptyStrings(body.data);
   const organizationId = getActiveOrganizationId(session);
+  const expectedScope = req.headers.get("X-Company-Scope");
+  if (expectedScope !== null && expectedScope !== (organizationId ?? "")) {
+    return NextResponse.json({ error: "CONTEXT_CHANGED" }, { status: 409 });
+  }
   const existingProfile = await prisma.companyProfile.findFirst({
     where: { userId: session.userId, organizationId },
     select: { id: true },
@@ -54,6 +58,10 @@ export async function DELETE(req: Request) {
   }
 
   const organizationId = getActiveOrganizationId(session);
+  const expectedScope = req.headers.get("X-Company-Scope");
+  if (expectedScope !== null && expectedScope !== (organizationId ?? "")) {
+    return NextResponse.json({ error: "CONTEXT_CHANGED" }, { status: 409 });
+  }
   await prisma.companyProfile.deleteMany({ where: { userId: session.userId, organizationId } });
   await writeAuditLog({
     userId: session.userId,

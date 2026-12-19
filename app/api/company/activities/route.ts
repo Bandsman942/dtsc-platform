@@ -24,6 +24,10 @@ export async function POST(req: Request) {
   }
 
   const organizationId = getActiveOrganizationId(session);
+  const expectedScope = req.headers.get("X-Company-Scope");
+  if (expectedScope !== null && expectedScope !== (organizationId ?? "")) {
+    return NextResponse.json({ error: "CONTEXT_CHANGED" }, { status: 409 });
+  }
   const activity = await prisma.companyActivity.create({
     data: { ...normalizeEmptyStrings(body.data), userId: session.userId, organizationId },
   });

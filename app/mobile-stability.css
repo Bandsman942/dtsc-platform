@@ -519,3 +519,24 @@ html:has([data-workspace-section-open="true"], [role="dialog"][aria-modal="true"
     --launcher-tile-basis: calc((100% - 3.5rem) / 8);
   }
 }
+
+/* Company has a compact header. Keep space for the shared back dock and focused controls. */
+.dtsc-private-main:has(.company-workspace) {
+  padding-top: .5rem;
+}
+.company-workspace :is(a, button, input, select, textarea) {
+  scroll-margin-block: 5rem calc(var(--dtsc-floating-back-bottom, 1rem) + 4rem);
+}
+@media (max-width: 479px) {
+  .company-workspace [data-workspace-back-action] > [data-contextual-module-back] {
+    width: 2.75rem;
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .company-workspace [data-contextual-module-back] > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}

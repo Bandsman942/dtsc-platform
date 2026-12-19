@@ -1287,3 +1287,7 @@ Voir [contrat de refonte et recette](CHATBOT_AI_2_IMPECCABLE.md). Même historiq
 Tranche 9 : en Discussion et Agent général, le routeur réutilise l’estimation du tour complet et de la fenêtre du modèle choisi ; seuil indicatif de 80 % avec réserve de sortie, fenêtre inconnue = null. Le résultat est persisté sur la réponse normale dans Message.contextWindowNear (migration additive, sans backfill) ; GET conversation existant restitue ce champ uniquement dans le périmètre propriétaire/organisation. Alerte non bloquante, distincte de Message.noticeCode et des quotas ; aucune requête ou usage additionnel.
 
 Tranche 10 : `AssistantThinkingIndicator` réutilise les états de requête Discussion / Agent général (`thinkingMessageId`, `awaitingResponse`) et le dictionnaire `assistantRich.thinking`. Pulsations CSS conditionnées à la préférence système, sans timer, polling, appel IA ou écriture supplémentaire ; statut accessible pendant l’attente, distinct de la réception, de la confirmation humaine et de l’erreur. Aucun impact IA Entreprise (le compositeur conserve par défaut son statut historique). Les fixtures navigateur contrôlent des requêtes retenues sans appeler de fournisseur hébergé ; certification CI et OWNER_E2E requises.
+
+## Entreprise 2.0 (#1312)
+
+[Répertoire, contexte, consentement et confidentialité](COMPANY_2.md).
