@@ -167,11 +167,6 @@ export default async function SupportPage({ searchParams }: PageProps) {
           compact
           title={canManage ? (en ? "Support queue" : "File d’assistance") : en ? "My requests" : "Mes demandes"}
           count={String(pagination.total)}
-          primaryAction={
-            <div id="new-ticket">
-              <SupportForm locale={locale} create={params.create === "1"} />
-            </div>
-          }
           secondaryActions={<ContextualUserGuide guide={guide} />}
         />
         {!ticketId && (
@@ -193,6 +188,12 @@ export default async function SupportPage({ searchParams }: PageProps) {
           </>
         )}
         <ModuleContent>
+          <SupportForm
+            key={params.create === "1" ? "create" : "default"}
+            id="new-ticket"
+            locale={locale}
+            create={params.create === "1"}
+          />
           <div id="tickets">
             <TicketBoard
               dataset={dataset}
@@ -251,7 +252,7 @@ export default async function SupportPage({ searchParams }: PageProps) {
                   : "Aucun guide trouvé. Contactez directement le support."}
               </p>
             )}
-            <a className="inline-block py-3 text-dtsc-blue" href="?create=1#new-ticket">
+            <a className="inline-block py-3 text-dtsc-blue" href="/support?create=1#new-ticket">
               {en ? "Contact a support agent" : "Contacter un agent"}
             </a>
           </ModuleSection>

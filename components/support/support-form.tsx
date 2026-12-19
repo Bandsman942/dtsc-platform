@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ImagePlus, Plus, Sparkles, Send, X } from "lucide-react";
+import { ImagePlus, Sparkles, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { ModuleSection } from "@/components/workspace/module-workspace";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { categories, label, errorCopy, control } from "./support-copy";
@@ -23,18 +23,14 @@ const aiActions: Array<{ action: AiAction; fr: string; en: string }> = [
   { action: "TITLE", fr: "Proposer un titre", en: "Suggest title" },
 ];
 
-export function SupportForm({ locale = "fr", create = false }: { locale?: string; create?: boolean }) {
+export function SupportForm({ id = "new-ticket", locale = "fr", create = false }: { id?: string; locale?: string; create?: boolean }) {
   const en = locale === "en";
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(0);
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
   const [category,setCategory]=useState("GENERAL");
-  useEffect(()=>{
-    const sync=()=>{if(location.hash==="#new-ticket" || (create && new URLSearchParams(location.search).has("create"))){setOpen(true);const url=new URL(location.href);url.searchParams.delete("create");history.replaceState(null,"",url.pathname+url.search)}};
-    sync();window.addEventListener("hashchange",sync);return ()=>window.removeEventListener("hashchange",sync);
-  },[create]);
   const [priority, setPriority] = useState("MEDIUM");
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -94,15 +90,26 @@ export function SupportForm({ locale = "fr", create = false }: { locale?: string
       }
       if (uploaded) toastSuccess(en ? "Ticket sent to DTSC Support." : "Ticket transmis à l’équipe DTSC.");
       else toastError(en ? "Ticket sent, but photo upload failed. You can follow your ticket below." : "Ticket envoyé, mais la photo n’a pas pu être jointe. Vous pouvez suivre le ticket ci-dessous.");
-      setSubject(""); setDescription(""); setPriority("MEDIUM"); setPhoto(null); setAiSuggestion(null); setOpen(false); setCategory("GENERAL"); router.push("/support?ticketId="+encodeURIComponent(body.ticket.id)+"#support-detail");
+      setSubject(""); setDescription(""); setPriority("MEDIUM"); setPhoto(null); setAiSuggestion(null); setCategory("GENERAL");
+      const url = new URL(window.location.href);
+      url.searchParams.delete("create");
+      window.history.replaceState(null, "", url.pathname + url.search);
+      setSent((previous) => previous + 1);
+      router.push("/support?ticketId="+encodeURIComponent(body.ticket.id)+"#support-detail");
     } catch (error) { toastError(error instanceof Error ? error.message : (en ? "Unable to send ticket." : "Impossible d’envoyer le ticket.")); }
     finally { setIsPending(false); }
   }
 
   return (
-    <><Button type="button" onClick={() => setOpen(true)} title={en ? "New request" : "Nouvelle demande"} className="min-h-11 w-11 rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] text-white sm:w-auto"><Plus aria-hidden /><span className="sr-only sm:not-sr-only">{en?"New request":"Nouvelle demande"}</span></Button>
-      <Dialog mobileFullscreen open={open} title={en ? "Support ticket" : "Créer un ticket support"} description={en ? "Review all information before sending." : "Vérifiez chaque information avant l'envoi."} onClose={() => { if (!isPending) setOpen(false); }} className="h-[92dvh] max-w-4xl">
-        <form onSubmit={submit} className="grid min-w-0 gap-4">
+    <ModuleSection
+      id={id}
+      key={sent}
+      density="compact"
+      className="data-[workspace-section-open=true]:z-[100]"
+      title={en ? "New request" : "Nouvelle demande"}
+      defaultOpen={create && sent === 0}
+    >
+        <form onSubmit={submit} className="mx-auto grid w-full min-w-0 max-w-4xl gap-4">
           <label className="grid min-w-0 gap-1 text-sm font-medium">{en?"Topic":"Rubrique"}<select value={category} onChange={e=>setCategory(e.target.value)} className={control}>{categories.map(x=><option key={x} value={x}>{label(x,en?"en":"fr")}</option>)}</select></label>
           <FormField label={en ? "Subject" : "Objet de la demande"} hint={en ? "Keep the title specific." : "Résumez précisément le sujet."}><Input value={subject} onChange={(event) => setSubject(event.target.value)} minLength={3} maxLength={160} required /></FormField>
           <FormField label={en ? "Detailed description" : "Description détaillée"} hint={en ? "Explain the context, impact and steps taken." : "Précisez le contexte, les conséquences et les étapes déjà testées."}>
@@ -122,7 +129,6 @@ export function SupportForm({ locale = "fr", create = false }: { locale?: string
           </div>
           <Button className="w-full rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] text-white sm:w-fit" disabled={isPending || Boolean(aiPending)}><Send className="h-4 w-4" />{isPending ? (en ? "Sending…" : "Envoi…") : (en ? "Approve and send ticket" : "Approuver et envoyer le ticket")}</Button>
         </form>
-      </Dialog>
-    </>
+    </ModuleSection>
   );
 }
