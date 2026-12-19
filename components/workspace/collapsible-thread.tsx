@@ -12,6 +12,7 @@ export function CollapsibleThread({
   forceOpen = false,
   className,
   contentClassName,
+  locale="fr",
 }: {
   children: ReactNode;
   count: number;
@@ -20,6 +21,7 @@ export function CollapsibleThread({
   forceOpen?: boolean;
   className?: string;
   contentClassName?: string;
+  locale?: "fr"|"en";
 }) {
   const regionId = useId();
   const [open, setOpen] = useState(defaultOpen || forceOpen);
@@ -42,7 +44,7 @@ export function CollapsibleThread({
         <span className="flex min-w-0 items-center gap-2">
           <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">
-            {open ? "Masquer" : "Afficher"} {count} {label}
+            {locale==="en"?(open?"Hide":"Show"):(open ? "Masquer" : "Afficher")} {count} {label}
           </span>
         </span>
         {open ? <ChevronUp className="h-4 w-4 shrink-0" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />}

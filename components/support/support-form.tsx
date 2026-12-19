@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { categories, label, errorCopy, control } from "./support-copy";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 
 type AiAction = "REWRITE" | "PROFESSIONAL" | "SHORTEN" | "FRIENDLY" | "PROPOSE_REPLY" | "SUMMARY" | "NEXT_ACTIONS" | "TITLE";
@@ -29,6 +30,11 @@ export function SupportForm({ locale = "fr" }: { locale?: string }) {
   const [open, setOpen] = useState(false);
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
+  const [category,setCategory]=useState("GENERAL");
+  useEffect(()=>{
+    const sync=()=>{if(location.hash==="#new-ticket"){setOpen(true);history.replaceState(history.state,"",location.pathname+location.search)}};
+    sync();window.addEventListener("hashchange",sync);return ()=>window.removeEventListener("hashchange",sync);
+  },[]);
   const [priority, setPriority] = useState("MEDIUM");
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -75,10 +81,10 @@ export function SupportForm({ locale = "fr" }: { locale?: string }) {
       const response = await fetch("/api/support/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject, description, priority }),
+        body: JSON.stringify({ subject, description, priority, category }),
       });
       const body = await response.json().catch(() => null) as { ticket?: { id: string }; message?: string } | null;
-      if (!response.ok || !body?.ticket?.id) throw new Error(body?.message || (en ? "Unable to send ticket." : "Impossible d’envoyer le ticket."));
+      if (!response.ok || !body?.ticket?.id) throw new Error(body?.message || errorCopy(response.status,en));
       let uploaded = true;
       if (photo) {
         const form = new FormData();
@@ -88,19 +94,16 @@ export function SupportForm({ locale = "fr" }: { locale?: string }) {
       }
       if (uploaded) toastSuccess(en ? "Ticket sent to DTSC Support." : "Ticket transmis à l’équipe DTSC.");
       else toastError(en ? "Ticket sent, but photo upload failed. You can follow your ticket below." : "Ticket envoyé, mais la photo n’a pas pu être jointe. Vous pouvez suivre le ticket ci-dessous.");
-      setSubject(""); setDescription(""); setPriority("MEDIUM"); setPhoto(null); setAiSuggestion(null); setOpen(false); router.refresh();
+      setSubject(""); setDescription(""); setPriority("MEDIUM"); setPhoto(null); setAiSuggestion(null); setOpen(false); setCategory("GENERAL"); router.push("/support?ticketId="+encodeURIComponent(body.ticket.id)+"#support-detail");
     } catch (error) { toastError(error instanceof Error ? error.message : (en ? "Unable to send ticket." : "Impossible d’envoyer le ticket.")); }
     finally { setIsPending(false); }
   }
 
   return (
-    <div className="dtsc-product-surface min-w-0 overflow-hidden p-4 sm:p-5">
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0"><h2 className="text-base font-semibold text-dtsc-ink">{en ? "Create a support ticket" : "Créer un ticket support"}</h2><p className="mt-1 text-sm leading-6 text-dtsc-muted">{en ? "Explain your issue, optionally with a private photo and AI help." : "Décrivez votre problème, avec une photo privée et une aide IA si nécessaire."}</p></div>
-        <Button type="button" onClick={() => setOpen(true)} className="rounded-xl bg-dtsc-blue text-white">{en ? "New ticket" : "Créer un ticket"}</Button>
-      </div>
-      <Dialog open={open} title={en ? "Support ticket" : "Créer un ticket support"} description={en ? "Review all information before sending." : "Vérifiez chaque information avant l'envoi."} onClose={() => { if (!isPending) setOpen(false); }} className="h-[92dvh] max-w-4xl">
+    <><Button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl bg-dtsc-blue text-white">{en?"New request":"Nouvelle demande"}</Button>
+      <Dialog mobileFullscreen open={open} title={en ? "Support ticket" : "Créer un ticket support"} description={en ? "Review all information before sending." : "Vérifiez chaque information avant l'envoi."} onClose={() => { if (!isPending) setOpen(false); }} className="h-[92dvh] max-w-4xl">
         <form onSubmit={submit} className="grid min-w-0 gap-4">
+          <label className="grid min-w-0 gap-1 text-sm font-medium">{en?"Topic":"Rubrique"}<select value={category} onChange={e=>setCategory(e.target.value)} className={control}>{categories.map(x=><option key={x} value={x}>{label(x,en?"en":"fr")}</option>)}</select></label>
           <FormField label={en ? "Subject" : "Objet de la demande"} hint={en ? "Keep the title specific." : "Résumez précisément le sujet."}><Input value={subject} onChange={(event) => setSubject(event.target.value)} minLength={3} maxLength={160} required /></FormField>
           <FormField label={en ? "Detailed description" : "Description détaillée"} hint={en ? "Explain the context, impact and steps taken." : "Précisez le contexte, les conséquences et les étapes déjà testées."}>
             <textarea value={description} onChange={(event) => setDescription(event.target.value)} minLength={10} maxLength={2500} className="min-h-36 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-cyan-300" required />
@@ -120,6 +123,6 @@ export function SupportForm({ locale = "fr" }: { locale?: string }) {
           <Button className="w-full rounded-xl bg-dtsc-blue text-white sm:w-fit" disabled={isPending || Boolean(aiPending)}><Send className="h-4 w-4" />{isPending ? (en ? "Sending…" : "Envoi…") : (en ? "Approve and send ticket" : "Approuver et envoyer le ticket")}</Button>
         </form>
       </Dialog>
-    </div>
+    </>
   );
 }

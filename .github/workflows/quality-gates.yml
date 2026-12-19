@@ -721,6 +721,8 @@ jobs:
             http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Chatbot IA 2.0 authenticated history and context acceptance
         run: pnpm exec playwright test tests/e2e/issue-1306-chatbot-ai.spec.mjs --browser=chromium --workers=1
+      - name: Support 2.0 authenticated ticket and conversation acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1310-support.spec.mjs --browser=chromium --workers=1
       - name: Reset disposable Redis before isolated Chatbot context acceptance
         run: |
           test "$CI" = "true"

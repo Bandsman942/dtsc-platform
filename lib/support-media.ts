@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { env } from "@/lib/env";
 
-const MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MIME = new Set(["image/jpeg", "image/png", "image/webp","application/pdf"]);
 export const SUPPORT_PHOTO_MAX_BYTES = 8 * 1024 * 1024;
 
 function storage() {
@@ -15,12 +15,13 @@ function storage() {
 }
 
 export function validateSupportPhoto(file: File) {
-  if (!MIME.has(file.type.toLowerCase())) return { ok: false as const, status: 415, message: "Formats acceptés : JPEG, PNG et WebP." };
+  if (!MIME.has(file.type.toLowerCase())) return { ok: false as const, status: 415, message: "Formats acceptés : JPEG, PNG, WebP et PDF." };
   if (file.size <= 0 || file.size > SUPPORT_PHOTO_MAX_BYTES) return { ok: false as const, status: 413, message: "La photo doit peser au maximum 8 Mo." };
   return { ok: true as const };
 }
 
 function signatureIsValid(bytes: Buffer, mime: string) {
+  if(mime==="application/pdf")return bytes.toString("ascii",0,5)==="%PDF-" && bytes.subarray(-1024).includes("%%EOF");
   if (mime === "image/jpeg") return bytes.length > 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
   if (mime === "image/png") return bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
   return bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
@@ -31,7 +32,7 @@ export async function uploadSupportPhoto(ticketId: string, file: File) {
   if (!validation.ok) throw new Error(validation.message);
   const bytes = Buffer.from(await file.arrayBuffer());
   if (!signatureIsValid(bytes, file.type)) throw new Error("Le fichier ne contient pas une image valide.");
-  const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const extension = file.type==="application/pdf"?"pdf":file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
   const path = `support/tickets/${ticketId}/${randomUUID()}.${extension}`;
   const bucket = env.SUPABASE_STORAGE_BUCKET;
   const { error } = await storage().upload(path, bytes, { contentType: file.type, upsert: false });

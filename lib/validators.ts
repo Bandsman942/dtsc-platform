@@ -88,8 +88,9 @@ export const pushSubscriptionSchema = z.object({
 });
 
 export const supportTicketSchema = z.object({
-  subject: z.string().min(3).max(160),
-  description: z.string().min(10).max(2_500),
+  subject: z.string().trim().min(3).max(160),
+  description: z.string().trim().min(10).max(2_500),
+  category: z.enum(["GENERAL","BILLING","ACCOUNT","TECHNICAL","ERP","AI"]).default("GENERAL"),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]).default("MEDIUM"),
 });
 
@@ -99,7 +100,9 @@ export const supportTicketUpdateSchema = z.object({
   resolution: z.string().max(2_000).optional().or(z.literal("")),
   assignedToDtscUserId: z.string().max(160).optional().or(z.literal("")),
   escalationReason: z.string().max(1_000).optional().or(z.literal("")),
-  pauseSla: z.coerce.boolean().optional(),
+  pauseSla: z.boolean().optional(),
+  version: z.string().datetime().optional(),
+  internalNote: z.string().trim().max(2000).optional(),
   reason: z.string().trim().min(3).max(500).default("Support ticket update"),
 });
 
@@ -827,12 +830,12 @@ export const siteVisitSchema = z.object({
 });
 
 export const ticketMessageSchema = z.object({
-  content: z.string().min(1).max(2_000),
+  content: z.string().trim().min(1).max(2_000),
   replyToId: z.string().min(1).max(120).optional().or(z.literal("")),
 });
 
 export const ticketMessageUpdateSchema = z.object({
-  content: z.string().min(1).max(2_000),
+  content: z.string().trim().min(1).max(2_000),
 });
 
 export const announcementSchema = z.object({

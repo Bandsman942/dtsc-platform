@@ -20,7 +20,7 @@ export async function POST(req: Request, { params }: Params) {
   const limited = await rateLimit(getRateLimitKey(req, `support-photo:${session.userId}`), 24, 60 * 60 * 1000);
   if (!limited.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   const existing = await prisma.supportTicketAttachment.count({ where: { ticketId: id } });
-  if (existing >= 5) return NextResponse.json({ message: "Maximum cinq photos par ticket." }, { status: 400 });
+  if (existing >= 5) return NextResponse.json({ message: "Maximum cinq fichiers par ticket." }, { status: 400 });
   const form = await req.formData().catch(() => null);
   const file = form?.get("photo");
   if (!(file instanceof File)) return NextResponse.json({ message: "Sélectionnez une photo." }, { status: 400 });
@@ -29,10 +29,16 @@ export async function POST(req: Request, { params }: Params) {
   let uploaded: Awaited<ReturnType<typeof uploadSupportPhoto>> | null = null;
   try {
     uploaded = await uploadSupportPhoto(id, file);
-    const photo = await prisma.supportTicketAttachment.create({
-      data: { ticketId: id, uploadedById: session.userId, originalName: file.name.slice(0, 240), ...uploaded },
+    const stored=uploaded;
+    const photo = await prisma.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT "id" FROM "SupportTicket" WHERE "id"=${id} FOR UPDATE`;
+      if(await tx.supportTicketAttachment.count({where:{ticketId:id}})>=5)return null;
+      return tx.supportTicketAttachment.create({
+      data: { ticketId: id, uploadedById: session.userId, originalName: file.name.slice(0, 240), ...stored },
       select: { id: true, originalName: true },
     });
+    });
+    if(!photo){await removeSupportPhoto(id,stored.storageBucket,stored.storagePath);return NextResponse.json({error:"LIMIT"},{status:400})}
     await writeAuditLog({ userId: session.userId, action: "SUPPORT_TICKET_PHOTO_ADDED", entity: "SupportTicket", entityId: id, metadata: { attachmentId: photo.id }, request: req });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt });
     return NextResponse.json({ photo }, { status: 201 });
