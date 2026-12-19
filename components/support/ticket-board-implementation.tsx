@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Clock3, MessageCircle, Paperclip, Search, Star, RefreshCw } from "lucide-react";
+import { ArrowLeft, Clock3, MessageCircle, Paperclip, Search, Star, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { isCompleted } from "@/lib/support-sla";
@@ -18,6 +18,7 @@ import {
   statuses,
   type SupportLocale,
 } from "./support-copy";
+import { SupportPagination } from "./support-pagination";
 import { TicketComments } from "./ticket-comments";
 
 type Row = SupportDataset["tickets"][number];
@@ -30,6 +31,7 @@ type Props = {
   locale: SupportLocale;
   timezone: string;
   consoleView?: boolean;
+  pageNavigation?: React.ReactNode;
 };
 
 function ticketVisuals(ticket: Row, now = Date.now()) {
@@ -49,7 +51,7 @@ function ticketVisuals(ticket: Row, now = Date.now()) {
     : late || ticket.priority === "URGENT"
       ? "text-rose-700 dark:text-rose-300"
       : paused || ticket.priority === "HIGH"
-        ? "text-amber-700 dark:text-amber-300"
+        ? "text-amber-800 dark:text-amber-300"
         : "text-dtsc-blue";
   return { due, late, paused, color, complete };
 }
@@ -57,14 +59,17 @@ function time(value: Date | string | null, locale: SupportLocale, timezone: stri
   if (!value) return "—";
   return new Date(value).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
 }
-function Deadline({ ticket, locale, timezone }: { ticket: Row; locale: SupportLocale; timezone: string }) {
-  const [now, setNow] = useState<number>();
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    tick();
-    const timer = setInterval(tick, 60000);
-    return () => clearInterval(timer);
-  }, []);
+function Deadline({
+  ticket,
+  locale,
+  timezone,
+  now,
+}: {
+  now?: number;
+  ticket: Row;
+  locale: SupportLocale;
+  timezone: string;
+}) {
   const { due, paused, complete, late, color } = ticketVisuals(ticket, now);
   const en = locale === "en";
   const minutes = now && due ? Math.ceil(Math.abs(new Date(due).getTime() - now) / 60000) : 0;
@@ -97,12 +102,20 @@ export function TicketBoard({
   locale,
   timezone,
   consoleView = false,
+  pageNavigation,
 }: Props) {
   const { tickets, pagination, detail, summary } = dataset;
   const en = locale === "en",
     staff = consoleView || canManage;
   const path = consoleView ? "/admin/support" : "/support";
   const router = useRouter();
+  const [now, setNow] = useState<number>();
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const timer = setInterval(tick, 60000);
+    return () => clearInterval(timer);
+  }, []);
   const focus = useRef<HTMLElement>(null);
   useEffect(() => {
     if (detail?.id) {
@@ -119,7 +132,8 @@ export function TicketBoard({
       eventPage: events > 1 ? events : undefined,
       messageId: undefined,
     })) {
-      if (value && key !== "overdueOnly") q.set(key === "assignedToDtscUserId" ? "assignedTo" : key, String(value));
+      if (value && key !== "overdueOnly")
+        q.set(key === "assignedToDtscUserId" ? "assignedTo" : key, String(value));
     }
     if (filters.overdueOnly) q.set("overdue", "true");
     return path + "?" + q.toString() + (ticketId ? "#support-detail" : "#tickets");
@@ -148,7 +162,7 @@ export function TicketBoard({
       >
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <label className="relative min-w-0 flex-1 basis-56">
-            <Search aria-hidden className="absolute left-3 top-3 size-5 text-dtsc-muted" />
+            <Search aria-hidden className="absolute left-3 top-3 size-5 text-slate-600 dark:text-slate-300" />
             <input
               type="search"
               name="search"
@@ -206,7 +220,9 @@ export function TicketBoard({
                 <option value="late">{en ? "Overdue" : "En retard"}</option>
               </select>
             </label>
-            {filters.organizationId && <input type="hidden" name="organizationId" value={filters.organizationId} />}
+            {filters.organizationId && (
+              <input type="hidden" name="organizationId" value={filters.organizationId} />
+            )}
             {filters.assignedToDtscUserId && (
               <input type="hidden" name="assignedTo" value={filters.assignedToDtscUserId} />
             )}
@@ -214,10 +230,10 @@ export function TicketBoard({
           </div>
         </details>
         {staff && (
-          <p className="text-dtsc-muted">
+          <p className="text-slate-600 dark:text-slate-300">
             {en ? "Satisfaction" : "Satisfaction"} · {summary.rating ?? "—"}/5 ({summary.rated}) ·{" "}
-            {en ? "Resolution average, latest completed tickets" : "Délai moyen sur les derniers tickets terminés"} (
-            {summary.sample}) · {summary.averageResolutionHours ?? "—"} h
+            {en ? "Resolution average, latest completed tickets" : "Délai moyen sur les derniers tickets terminés"}{" "}
+            ({summary.sample}) · {summary.averageResolutionHours ?? "—"} h
           </p>
         )}
       </form>
@@ -247,7 +263,7 @@ export function TicketBoard({
                     <span className={ticketVisuals(ticket).color}>
                       {label(ticket.status, locale)} · {label(ticket.priority, locale)}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-dtsc-muted">
+                    <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
                       <MessageCircle size={15} aria-hidden />
                       {ticket._count.messages}
                       {ticket._count.attachments > 0 && (
@@ -259,47 +275,28 @@ export function TicketBoard({
                     </span>
                   </div>
                   <strong className="line-clamp-2 text-base">{ticket.subject}</strong>
-                  <span className="text-xs text-dtsc-muted">
+                  <span className="text-xs text-slate-600 dark:text-slate-300">
                     {staff ? ticket.user.name + " · " : ""}
                     {label(ticket.category, locale)} · #{ticket.id.slice(-8)}
                   </span>
-                  <Deadline ticket={ticket} locale={locale} timezone={timezone} />
+                  <Deadline now={now} ticket={ticket} locale={locale} timezone={timezone} />
                 </Link>
               </li>
             ))}
           </ul>
           {!tickets.length && (
-            <p className="py-8 text-center text-dtsc-muted">
+            <p className="py-8 text-center text-slate-600 dark:text-slate-300">
               {en ? "No tickets in this view." : "Aucun ticket dans cette vue."}
             </p>
           )}
-          {pagination.totalPages > 1 && (
-            <nav
-              aria-label={en ? "Ticket pages" : "Pages des tickets"}
-              className="flex flex-wrap items-center justify-between gap-2 py-3"
-            >
-              {pagination.hasPreviousPage && (
-                <Link
-                  className="p-3"
-                  aria-label={en ? "Previous" : "Précédent"}
-                  href={href(undefined, pagination.page - 1)}
-                >
-                  <ArrowLeft />
-                </Link>
-              )}
-              <span>
-                {pagination.page} / {pagination.totalPages}
-              </span>
-              {pagination.hasNextPage && (
-                <Link
-                  className="p-3"
-                  aria-label={en ? "Next" : "Suivant"}
-                  href={href(undefined, pagination.page + 1)}
-                >
-                  <ArrowRight />
-                </Link>
-              )}
-            </nav>
+          {pageNavigation ?? (
+            <SupportPagination
+              page={pagination.page}
+              pageCount={pagination.totalPages}
+              query={filters}
+              locale={locale}
+              path={path}
+            />
           )}
         </div>
         {detail && (
@@ -329,12 +326,12 @@ export function TicketBoard({
                 {label(detail.category, locale)}
               </p>
               <h2 className="text-xl font-bold">{detail.subject}</h2>
-              <p className="text-sm text-dtsc-muted">
+              <p className="text-sm text-slate-600 dark:text-slate-300">
                 {detail.user.name} {detail.organization?.name} · {time(detail.createdAt, locale, timezone)} ·{" "}
                 {detail.assignedName || (en ? "Awaiting assignment" : "En attente d’affectation")}
               </p>
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{detail.description}</p>
-              <Deadline ticket={detail} locale={locale} timezone={timezone} />
+              <Deadline now={now} ticket={detail} locale={locale} timezone={timezone} />
             </header>
             <details className="border-y border-dtsc-border py-2 text-sm">
               <summary className="cursor-pointer py-2 font-semibold">

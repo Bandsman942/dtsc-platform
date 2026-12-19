@@ -23,7 +23,7 @@ const aiActions: Array<{ action: AiAction; fr: string; en: string }> = [
   { action: "TITLE", fr: "Proposer un titre", en: "Suggest title" },
 ];
 
-export function SupportForm({ locale = "fr" }: { locale?: string }) {
+export function SupportForm({ locale = "fr", create = false }: { locale?: string; create?: boolean }) {
   const en = locale === "en";
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
@@ -32,9 +32,9 @@ export function SupportForm({ locale = "fr" }: { locale?: string }) {
   const [description, setDescription] = useState("");
   const [category,setCategory]=useState("GENERAL");
   useEffect(()=>{
-    const sync=()=>{if(location.hash==="#new-ticket"){setOpen(true);history.replaceState(history.state,"",location.pathname+location.search)}};
+    const sync=()=>{if(location.hash==="#new-ticket" || (create && new URLSearchParams(location.search).has("create"))){setOpen(true);const url=new URL(location.href);url.searchParams.delete("create");history.replaceState(null,"",url.pathname+url.search)}};
     sync();window.addEventListener("hashchange",sync);return ()=>window.removeEventListener("hashchange",sync);
-  },[]);
+  },[create]);
   const [priority, setPriority] = useState("MEDIUM");
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -100,7 +100,7 @@ export function SupportForm({ locale = "fr" }: { locale?: string }) {
   }
 
   return (
-    <><Button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl bg-dtsc-blue text-white">{en?"New request":"Nouvelle demande"}</Button>
+    <><Button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] text-white">{en?"New request":"Nouvelle demande"}</Button>
       <Dialog mobileFullscreen open={open} title={en ? "Support ticket" : "Créer un ticket support"} description={en ? "Review all information before sending." : "Vérifiez chaque information avant l'envoi."} onClose={() => { if (!isPending) setOpen(false); }} className="h-[92dvh] max-w-4xl">
         <form onSubmit={submit} className="grid min-w-0 gap-4">
           <label className="grid min-w-0 gap-1 text-sm font-medium">{en?"Topic":"Rubrique"}<select value={category} onChange={e=>setCategory(e.target.value)} className={control}>{categories.map(x=><option key={x} value={x}>{label(x,en?"en":"fr")}</option>)}</select></label>
@@ -120,7 +120,7 @@ export function SupportForm({ locale = "fr" }: { locale?: string }) {
             <p className="mt-1 text-xs text-dtsc-muted">{en ? "JPEG, PNG, WebP — max 8 MB. Private, visible only to authorized support agents." : "JPEG, PNG, WebP — 8 Mo maximum. Photo privée, visible uniquement par le support autorisé."}</p>
             {photo && previewUrl ? <div className="mt-3 flex items-start gap-3"><Image src={previewUrl} alt={en ? "Selected photo preview" : "Aperçu de la photo sélectionnée"} width={128} height={96} unoptimized className="h-24 w-32 rounded-xl border border-dtsc-border object-cover" /><span className="min-w-0 flex-1 break-all text-xs text-dtsc-muted">{photo.name}</span><Button size="icon" variant="outline" type="button" onClick={() => setPhoto(null)} aria-label={en ? "Remove photo" : "Retirer la photo"}><X className="h-4 w-4" /></Button></div> : null}
           </div>
-          <Button className="w-full rounded-xl bg-dtsc-blue text-white sm:w-fit" disabled={isPending || Boolean(aiPending)}><Send className="h-4 w-4" />{isPending ? (en ? "Sending…" : "Envoi…") : (en ? "Approve and send ticket" : "Approuver et envoyer le ticket")}</Button>
+          <Button className="w-full rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] text-white sm:w-fit" disabled={isPending || Boolean(aiPending)}><Send className="h-4 w-4" />{isPending ? (en ? "Sending…" : "Envoi…") : (en ? "Approve and send ticket" : "Approuver et envoyer le ticket")}</Button>
         </form>
       </Dialog>
     </>

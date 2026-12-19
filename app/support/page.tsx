@@ -1,11 +1,17 @@
 import Link from "next/link";
+import { SupportPagination } from "@/components/support/support-pagination";
 import { SupportForm } from "@/components/support/support-form";
 import { SupportGuestEntry } from "@/components/support/support-guest-entry";
 import { SupportProductShell } from "@/components/support/support-product-shell";
 import { TicketBoard } from "@/components/support/ticket-board";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
 import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
-import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import {
+  ModuleContent,
+  ModuleHeader,
+  ModuleSection,
+  ModuleWorkspace,
+} from "@/components/workspace/module-workspace";
 import {
   ProductSectionNavigation,
   type ProductSectionNavigationGroup,
@@ -20,6 +26,7 @@ import { getIteration07UserGuide } from "@/lib/user-guides/iteration07-guides";
 import { TicketPriority, TicketStatus } from "@prisma/client";
 import { getConsoleSupportDataset } from "@/lib/console/console-support";
 
+const PAGE_SIZE = 24;
 type PageProps = { searchParams: Promise<Record<string, string | undefined>> };
 function supportNavigation(locale: "fr" | "en") {
   const groups: ProductSectionNavigationGroup[] = [
@@ -40,7 +47,7 @@ function supportNavigation(locale: "fr" | "en") {
         locale === "en"
           ? "Describe a new issue or service request."
           : "Décrire un nouvel incident ou besoin d’assistance.",
-      href: "/support#new-ticket",
+      href: "/support?create=1#new-ticket",
       groupId: "support",
       icon: "create",
     },
@@ -99,19 +106,25 @@ export default async function SupportPage({ searchParams }: PageProps) {
   };
   const term = (params.help || "").trim().slice(0, 100);
   const [dataset, articles] = await Promise.all([
-    getConsoleSupportDataset(filters, {
-      userId: user.id,
-      canManage,
-      staff: canManage,
-      visibility: supportTicketVisibilityWhere(session) || {},
-    }),
+    getConsoleSupportDataset(
+      { ...filters, pageSize: PAGE_SIZE },
+      {
+        userId: user.id,
+        canManage,
+        staff: canManage,
+        visibility: supportTicketVisibilityWhere(session) || {},
+      },
+    ),
     prisma.publicPublication.findMany({
       where: {
         published: true,
         archivedAt: null,
         locale,
         OR: term
-          ? [{ title: { contains: term, mode: "insensitive" } }, { excerpt: { contains: term, mode: "insensitive" } }]
+          ? [
+              { title: { contains: term, mode: "insensitive" } },
+              { excerpt: { contains: term, mode: "insensitive" } },
+            ]
           : undefined,
       },
       select: { slug: true, title: true, excerpt: true },
@@ -156,7 +169,7 @@ export default async function SupportPage({ searchParams }: PageProps) {
           count={String(pagination.total)}
           primaryAction={
             <div id="new-ticket">
-              <SupportForm locale={locale} />
+              <SupportForm locale={locale} create={params.create === "1"} />
             </div>
           }
           secondaryActions={<ContextualUserGuide guide={guide} />}
@@ -183,6 +196,14 @@ export default async function SupportPage({ searchParams }: PageProps) {
           <div id="tickets">
             <TicketBoard
               dataset={dataset}
+              pageNavigation={
+                <SupportPagination
+                  page={pagination.page}
+                  pageCount={pagination.totalPages}
+                  query={filters}
+                  locale={locale}
+                />
+              }
               filters={filters}
               canManage={canManage}
               currentUserId={user.id}
@@ -206,7 +227,9 @@ export default async function SupportPage({ searchParams }: PageProps) {
                 className="min-h-11 min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"
                 placeholder={en ? "What can we help with?" : "Comment pouvons-nous vous aider ?"}
               />
-              <button className="rounded-xl bg-dtsc-blue px-4 py-3 text-white">{en ? "Search" : "Rechercher"}</button>
+              <button className="rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] px-4 py-3 text-white">
+                {en ? "Search" : "Rechercher"}
+              </button>
             </form>
             <ul className="divide-y divide-dtsc-border">
               {articles.map((article) => (
@@ -228,9 +251,9 @@ export default async function SupportPage({ searchParams }: PageProps) {
                   : "Aucun guide trouvé. Contactez directement le support."}
               </p>
             )}
-            <Link className="inline-block py-3 text-dtsc-blue" href="/support#new-ticket">
+            <a className="inline-block py-3 text-dtsc-blue" href="?create=1#new-ticket">
               {en ? "Contact a support agent" : "Contacter un agent"}
-            </Link>
+            </a>
           </ModuleSection>
         </ModuleContent>
       </ModuleWorkspace>

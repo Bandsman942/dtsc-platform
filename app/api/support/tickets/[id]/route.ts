@@ -37,6 +37,8 @@ export async function PATCH(req: Request, { params }: Params) {
   const capability = await requireConsoleCapability(CONSOLE_CAPABILITIES.SUPPORT_MANAGE);
   if (!canManageSupportRole(session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (capability.response) return capability.response;
+  const readAccess = await requireConsoleCapability(CONSOLE_CAPABILITIES.SUPPORT_READ);
+  if (readAccess.response) return readAccess.response;
 
   const limited = await rateLimit(
     getRateLimitKey(req, `support-ticket-update:${session.userId}`),

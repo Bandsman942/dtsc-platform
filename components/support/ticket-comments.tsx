@@ -183,7 +183,9 @@ export function TicketComments({
             </Button>
           )}
           {!comments.length && (
-            <p className="p-3 text-sm text-dtsc-muted">{en ? "No replies yet." : "Aucune réponse pour le moment."}</p>
+            <p className="p-3 text-sm text-slate-600 dark:text-slate-300">
+              {en ? "No replies yet." : "Aucune réponse pour le moment."}
+            </p>
           )}
           {comments.map((m) => {
             const mine = m.user.id === currentUserId;
@@ -197,14 +199,14 @@ export function TicketComments({
                   ((highlightedId || messageId) === m.id ? " ring-2 ring-inset ring-cyan-500" : "")
                 }
               >
-                <p className="mb-1 text-xs font-semibold text-dtsc-muted">
+                <p className="mb-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
                   {m.user.name} · {label(m.user.role, locale)} ·{" "}
                   {new Date(m.createdAt).toLocaleString(locale, { timeZone: timezone })}
                   {m.updatedAt && String(m.updatedAt) !== String(m.createdAt) && (en ? " · edited" : " · modifié")}
                 </p>
                 {m.replyTo && (
                   <button
-                    className="block w-full truncate border-l-2 border-cyan-500 pl-2 text-left text-xs text-dtsc-muted"
+                    className="block w-full truncate border-l-2 border-cyan-500 pl-2 text-left text-xs text-slate-600 dark:text-slate-300"
                     type="button"
                     onClick={() => {
                       const target = find(m.replyTo!.id);
@@ -326,7 +328,7 @@ export function TicketComments({
               />
             </label>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-dtsc-muted">
+              <span className="text-xs text-slate-600 dark:text-slate-300">
                 {content.length}/2000 · {en ? "Enter adds a line" : "Entrée ajoute une ligne"}
               </span>
               <Button className={mainAction} disabled={loading || !content.trim()}>
@@ -371,7 +373,11 @@ export function TicketComments({
         onClose={() => setDeleting(null)}
       >
         {alert}
-        <Button variant="destructive" disabled={loading} onClick={() => void run("DELETE", undefined, deleting?.id)}>
+        <Button
+          variant="destructive"
+          disabled={loading}
+          onClick={() => void run("DELETE", undefined, deleting?.id)}
+        >
           {en ? "Confirm deletion" : "Confirmer la suppression"}
         </Button>
       </Dialog>
@@ -407,7 +413,10 @@ function TicketCommentText({ content, candidates }: { content: string; candidate
       parts.push({ all: true, key: `all-${sequence++}` });
       remaining = remaining.slice(nextIndex + allMatch[0].length);
     } else if (candidateMatch) {
-      parts.push({ candidate: candidateMatch.candidate, key: `user-${candidateMatch.candidate.id}-${sequence++}` });
+      parts.push({
+        candidate: candidateMatch.candidate,
+        key: `user-${candidateMatch.candidate.id}-${sequence++}`,
+      });
       remaining = remaining.slice(nextIndex + candidateMatch.candidate.name.length + 1);
     }
   }
