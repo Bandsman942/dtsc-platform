@@ -1104,23 +1104,27 @@ export async function listOrganizationIdentityLinksPage(organizationId: string, 
 export async function listUserIdentityLinksForWorkspace(userId: string) {
   const now = new Date();
   const rows = await prisma.$queryRaw<WorkspaceIdentityLinkRow[]>`
-    SELECT
-      link."id",
-      link."organizationId",
-      ${accountLinkStatus(now)} AS "status",
-      (COUNT(*) FILTER (WHERE ${accountLinkView("ACTION", now)}) OVER ())::int AS "actionCount",
-      link."createdAt",
-      organization."id" AS "organizationRecordId",
-      organization."name" AS "organizationName",
-      organization."logoUrl" AS "organizationLogoUrl"
-    FROM "EnterpriseIdentityLink" AS link
-    LEFT JOIN "Organization" AS organization
-      ON organization."id" = link."organizationId"
-      AND organization."deletedAt" IS NULL
-    WHERE link."userId" = ${userId}
-    AND link."status" <> 'DRAFT'
-    ORDER BY ${accountLinkView("ACTION", now)} DESC, link."createdAt" DESC, link."id" DESC
-    LIMIT 200
+    WITH ranked AS (
+      SELECT link."id", link."organizationId", link."createdAt",
+        ${accountLinkStatus(now)} AS "status",
+        ${accountLinkView("ACTION", now)} AS actionable,
+        organization."id" AS "organizationRecordId",
+        organization."name" AS "organizationName",
+        organization."logoUrl" AS "organizationLogoUrl"
+      FROM "EnterpriseIdentityLink" AS link
+      LEFT JOIN "Organization" AS organization ON organization."id" = link."organizationId"
+        AND organization."deletedAt" IS NULL
+      WHERE link."userId" = ${userId} AND link."status" <> 'DRAFT'
+    ), preview AS (
+      SELECT *, (COUNT(*) FILTER (WHERE actionable) OVER ())::int AS "actionCount",
+        row_number() OVER (ORDER BY "createdAt" DESC, id DESC) AS recent,
+        row_number() OVER (PARTITION BY actionable ORDER BY "createdAt" DESC, id DESC) AS priority
+      FROM ranked
+    )
+    SELECT id, "organizationId", "createdAt", status, "actionCount",
+      "organizationRecordId", "organizationName", "organizationLogoUrl"
+    FROM preview WHERE recent <= 6 OR (actionable AND priority <= 5)
+    ORDER BY recent
   `;
 
   return rows.map((row) => ({

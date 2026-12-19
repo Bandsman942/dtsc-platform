@@ -16,7 +16,7 @@ import { ModuleContent, ModuleHeader, ModuleSection, ModuleToolbar, ModuleWorksp
 import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
 import { ProfessionalTabs } from "@/components/enterprise/professional/professional-erp-ui";
 import { RelationshipBenefitsUserPanel } from "@/components/enterprise/relationship-benefits/relationship-benefits-user-panel";
-import { subscribeEnterpriseCrmUpdates } from "@/lib/enterprise/crm-sales/client-sync";
+import { publishEnterpriseCrmUpdate, subscribeEnterpriseCrmUpdates } from "@/lib/enterprise/crm-sales/client-sync";
 import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
 import {
   ENTERPRISE_IDENTITY_RELATION_TYPES,
@@ -189,6 +189,8 @@ export function EnterpriseIdentityUserPanel({
       }
       notifyToast(english ? "Your decision was saved." : "Votre décision a été enregistrée.", "success");
       setDetailTarget(null);
+      const affected = selectedLink?.organizationId || selectedInvitation?.organization.id;
+      if (affected) publishEnterpriseCrmUpdate(affected);
       router.replace(`/enterprise-links?view=${destination}`);
       router.refresh();
     } catch (requestError) {
@@ -216,6 +218,7 @@ export function EnterpriseIdentityUserPanel({
       }
       setDetailTarget(null);
       reportIdentitySuccess(english ? "The request was cancelled; its history is preserved." : "La demande a été annulée sans supprimer son historique.");
+      publishEnterpriseCrmUpdate(link.organizationId);
       router.replace("/enterprise-links?view=history");
       router.refresh();
     } catch (requestError) {

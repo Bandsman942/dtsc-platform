@@ -9,7 +9,7 @@ import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/c
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { requireUser } from "@/lib/auth";
 import { getPendingEnterpriseInvitationsForUser } from "@/lib/enterprise-invitations";
-import { formatEnumLabel } from "@/lib/labels";
+import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { prisma } from "@/lib/prisma";
 
 export default async function EnterpriseInvitationsPage({
@@ -20,7 +20,10 @@ export default async function EnterpriseInvitationsPage({
   const user = await requireUser();
   const params = await searchParams;
   const highlightedOrganizationId = params?.organizationId || "";
-  const [invitations, invitationHistory] = await Promise.all([
+  const en = user.locale === "en";
+  const t = (fr: string, english: string) => en ? english : fr;
+  const date = (value: Date) => new Intl.DateTimeFormat(en ? "en" : "fr", { dateStyle: "medium", timeZone: user.timezone }).format(value);
+  const [invitations, invitationHistory, acceptedCount, declinedCount] = await Promise.all([
     getPendingEnterpriseInvitationsForUser(user.id),
     prisma.organizationMember.findMany({
       where: {
@@ -41,13 +44,15 @@ export default async function EnterpriseInvitationsPage({
       orderBy: { updatedAt: "desc" },
       take: 30,
     }),
+    prisma.organizationMember.count({ where: { userId: user.id, status: "ACTIVE", removedAt: null, organization: { status: "ACTIVE", deletedAt: null } } }),
+    prisma.organizationMember.count({ where: { userId: user.id, status: "REMOVED", organization: { organizationType: "CLIENT" } } }),
   ]);
   const inviterIds = Array.from(new Set(invitations.map((invitation) => invitation.invitedBy).filter((value): value is string => Boolean(value))));
   const inviters = inviterIds.length
     ? await prisma.user.findMany({
-        where: { id: { in: inviterIds } },
-        select: { id: true, name: true },
-      })
+      where: { id: { in: inviterIds } },
+      select: { id: true, name: true },
+    })
     : [];
   const inviterById = new Map(inviters.map((inviter) => [inviter.id, inviter.name]));
   const invitationItems: EnterpriseInvitationItem[] = invitations.map((invitation) => ({
@@ -61,47 +66,47 @@ export default async function EnterpriseInvitationsPage({
     createdAt: invitation.createdAt.toISOString(),
     highlighted: invitation.organizationId === highlightedOrganizationId,
   }));
-  const acceptedCount = invitationHistory.filter((item) => item.status === "ACTIVE").length;
-  const declinedCount = invitationHistory.filter((item) => item.status === "REMOVED").length;
+  invitationItems.sort((a, b) => Number(b.highlighted) - Number(a.highlighted));
 
   return (
     <AppShell user={user}>
-      <ModuleWorkspace>
+      <ModuleWorkspace density="compact">
         <ModuleHeader
-          eyebrow="Compte global"
-          title="Invitations entreprise"
-          count={`${invitations.length} en attente`}
-          description="Examinez les invitations à rejoindre une organisation avant toute adhésion. Elles restent visibles dans le compte personnel et ne nécessitent jamais l’activation préalable de l’organisation concernée."
+          compact
+          title={t("Invitations entreprise", "Company invitations")}
+          count={invitations.length}
+          description={t("Acceptez une invitation pour rejoindre un espace de travail.", "Accept an invitation to join a workspace.")}
           secondaryActions={(
             <Button asChild variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-              <Link href="/help/standard?guide=invitations">Guide des Invitations</Link>
+              <Link href="/help/standard?guide=invitations">{t("Guide des Invitations", "Invitation guide")}</Link>
             </Button>
           )}
         />
-        <ModuleMetrics label="Synthèse des invitations">
-          <ModuleMetric label="À traiter" value={invitations.length} hint="Reçues et valides" />
-          <ModuleMetric label="Memberships actifs" value={acceptedCount} hint="Invitations acceptées" />
-          <ModuleMetric label="Refusées ou retirées" value={declinedCount} hint="Historique conservé" />
-          <ModuleMetric label="Historique" value={invitationHistory.length} hint="30 événements récents" />
+        <ModuleMetrics paired label={t("Synthèse des invitations", "Invitation summary")}>
+          <ModuleMetric className="!min-w-0 !w-auto" label={t("À traiter", "To review")} value={invitations.length} />
+          <ModuleMetric className="!min-w-0 !w-auto" label={t("Accès actifs", "Workspaces")} value={acceptedCount} />
+          <ModuleMetric className="!min-w-0 !w-auto" label={t("Retraits", "Removed")} value={declinedCount} />
+          <Link href="/company" className="flex min-h-11 items-center gap-1 text-sm font-bold text-dtsc-blue">{t("Mes entreprises", "My companies")}</Link>
         </ModuleMetrics>
-        <ModuleContent>
-          <ModuleSection defaultOpen={invitationItems.some(item => item.highlighted)} title="Invitations reçues" description="L’acceptation et le refus sont protégés, audités et idempotents.">
-            <EnterpriseInvitationsClient invitations={invitationItems} />
+        <ModuleContent density="compact">
+          <ModuleSection presentation="inline" density="compact" title={t("Invitations reçues", "Received invitations")}>
+            <EnterpriseInvitationsClient timezone={user.timezone} invitations={invitationItems} />
           </ModuleSection>
-          <ModuleSection title="Historique récent" description="L’historique distingue les memberships actifs, refusés, retirés ou suspendus sans réactiver une ancienne invitation.">
+          <ModuleSection title={t("Historique récent", "Recent history")} description={t("Les 30 dernières mises à jour des accès aux entreprises clientes.", "The 30 latest client workspace access updates.")}>
             {invitationHistory.length ? (
-              <BusinessList ariaLabel="Historique des invitations entreprise">
+              <BusinessList ariaLabel={t("Historique des invitations entreprise", "Company invitation history")}>
                 {invitationHistory.map((item) => (
                   <BusinessListItem
                     key={item.id}
                     title={item.organization.name}
-                    description={`Rôle ${formatEnumLabel(item.role)} · Organisation ${formatEnumLabel(item.organization.status)}`}
-                    meta={`${item.joinedAt ? `Rejointe le ${item.joinedAt.toLocaleDateString("fr-FR")}` : item.removedAt ? `Retirée le ${item.removedAt.toLocaleDateString("fr-FR")}` : `Mise à jour le ${item.updatedAt.toLocaleDateString("fr-FR")}`}`}
-                    status={<StatusBadge tone={item.status === "ACTIVE" ? "success" : item.status === "SUSPENDED" ? "warning" : "neutral"}>{formatEnumLabel(item.status)}</StatusBadge>}
+                    description={formatEnumLabelForLocale(item.role, user.locale)}
+                    meta={date(item.updatedAt)}
+                    actions={item.status === "ACTIVE" ? <Link href={`/company?org=${encodeURIComponent(item.organization.id)}`} className="inline-flex min-h-11 items-center text-dtsc-blue">{t("Fiche", "Details")}</Link> : undefined}
+                    status={<StatusBadge tone={item.status === "ACTIVE" ? "success" : item.status === "SUSPENDED" ? "warning" : "neutral"}>{formatEnumLabelForLocale(item.status, user.locale)}</StatusBadge>}
                   />
                 ))}
               </BusinessList>
-            ) : <EmptyState compact title="Aucun historique d’invitation" />}
+            ) : <EmptyState compact title={t("Aucun historique d’invitation", "No invitation history")} />}
           </ModuleSection>
         </ModuleContent>
       </ModuleWorkspace>

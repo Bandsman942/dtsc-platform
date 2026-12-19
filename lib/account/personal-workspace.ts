@@ -373,7 +373,7 @@ export async function getPersonalWorkspaceSummary({
     });
   }
 
-  const relationshipActivity: WorkspaceActivity[] = relationshipsWithOrganization.slice().sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 6).flatMap((identityLink) => {
+  const relationshipActivity: WorkspaceActivity[] = relationshipsWithOrganization.slice(0, 6).flatMap((identityLink) => {
     const organization = identityLink.organization;
     if (!organization) return [];
     return [{
