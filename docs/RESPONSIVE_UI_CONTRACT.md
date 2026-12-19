@@ -1,3 +1,7 @@
+## #1310 · Support 2.0
+
+Une liste serveur et une conversation sélectionnée. Sur mobile la conversation remplace la liste, avec retour aux filtres. Contrôler les huit largeurs, les textes longs et le clavier dans [la recette Support](SUPPORT_2.md).
+
 # Contrat responsive obligatoire — DTSC Platform
 
 ## Objectif

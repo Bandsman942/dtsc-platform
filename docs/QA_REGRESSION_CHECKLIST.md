@@ -1,3 +1,7 @@
+## Support 2.0 · #1310
+
+- [ ] [Recette détaillée](SUPPORT_2.md) sur le SHA final, 51 messages, notes privées, pièces, conflits, délais et satisfaction. QA1310 et validation propriétaire distinctes.
+
 # Checklist QA regression DTSC Platform
 
 Cette checklist couvre les parcours critiques apres les refactors Console DTSC, Entreprise, Support, appels collaboratifs et sous-domaines. Elle complete la commande:

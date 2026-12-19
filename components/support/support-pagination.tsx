@@ -1,19 +1,49 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
-export function SupportPagination({ page, pageCount, query }: { page: number; pageCount: number; query: Record<string, string | undefined> }) {
+type Props = {
+  page: number;
+  pageCount: number;
+  query: Record<string, string | number | boolean | undefined>;
+  locale?: "fr" | "en";
+  path?: string;
+};
+
+export function SupportPagination({ page, pageCount, query, locale, path = "/support" }: Props) {
   if (pageCount <= 1) return null;
+  const en = locale === "en";
   function href(nextPage: number) {
     const params = new URLSearchParams();
-    Object.entries(query).forEach(([key, value]) => { if (value) params.set(key, value); });
+    for (const [key, value] of Object.entries(query)) {
+      if (!value || ["page", "ticketId", "messageId", "eventPage"].includes(key)) continue;
+      const name = key === "assignedToDtscUserId" ? "assignedTo" : key === "overdueOnly" ? "overdue" : key;
+      params.set(name, String(value));
+    }
     params.set("page", String(nextPage));
-    return `/support?${params.toString()}#tickets`;
+    return path + "?" + params.toString() + "#tickets";
   }
   return (
-    <nav className="mt-5 flex items-center justify-between gap-3 border-t border-dtsc-border pt-4" aria-label="Pagination des tickets">
-      {page > 1 ? <Link href={href(page - 1)} className="inline-flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 py-2 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft"><ArrowLeft className="h-4 w-4" /> Précédent</Link> : <span />}
-      <span className="text-sm text-dtsc-muted">Page {page} sur {pageCount}</span>
-      {page < pageCount ? <Link href={href(page + 1)} className="inline-flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 py-2 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft">Suivant <ArrowRight className="h-4 w-4" /></Link> : <span />}
+    <nav
+      aria-label={en ? "Ticket pages" : "Pages des tickets"}
+      className="flex flex-wrap items-center justify-between gap-2 py-3"
+    >
+      {page > 1 ? (
+        <Link prefetch={false} className="p-3" aria-label={en ? "Previous" : "Précédent"} href={href(page - 1)}>
+          <ArrowLeft />
+        </Link>
+      ) : (
+        <span />
+      )}
+      <span>
+        {page} / {pageCount}
+      </span>
+      {page < pageCount ? (
+        <Link prefetch={false} className="p-3" aria-label={en ? "Next" : "Suivant"} href={href(page + 1)}>
+          <ArrowRight />
+        </Link>
+      ) : (
+        <span />
+      )}
     </nav>
   );
 }

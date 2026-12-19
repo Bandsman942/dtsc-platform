@@ -1,0 +1,13 @@
+// Only the public status and time are projected to requesters.
+model SupportTicketEvent {
+  id           String        @id @default(cuid())
+  ticketId     String
+  actorId      String
+  status       TicketStatus
+  priority     TicketPriority
+  internalNote String?
+  createdAt    DateTime      @default(now())
+  ticket       SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt, id])
+}

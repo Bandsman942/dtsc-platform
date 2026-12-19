@@ -10,7 +10,7 @@ export function SupportGuestEntry() {
         <h1 className="dtsc-h1 mt-4 max-w-3xl text-dtsc-ink">Obtenez de l’aide sans exposer vos demandes privées.</h1>
         <p className="dtsc-body-lg mt-5 max-w-2xl text-dtsc-muted">Les tickets, commentaires et pièces jointes sont accessibles uniquement après connexion. Les ressources publiques restent disponibles pour préparer votre demande.</p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href={getSignInUrl("/support")} className="inline-flex items-center gap-2 rounded-xl bg-dtsc-blue px-5 py-3 font-semibold text-white transition hover:bg-[var(--dtsc-brand-secondary-hover)]">Connectez-vous pour consulter vos tickets <ArrowRight className="h-4 w-4" /></Link>
+          <Link href={getSignInUrl("/support")} className="inline-flex items-center gap-2 rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] px-5 py-3 font-semibold text-white transition">Connectez-vous pour consulter vos tickets <ArrowRight className="h-4 w-4" /></Link>
           <Link href={getPublicUrl("/contact")} className="inline-flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-5 py-3 font-semibold text-dtsc-blue transition hover:bg-dtsc-soft">Contact général</Link>
         </div>
       </section>

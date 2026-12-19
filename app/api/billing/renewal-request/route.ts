@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { calculateSupportSla } from "@/lib/support-sla";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${subject})::bigint)::text`;
     const previous = await tx.supportTicket.findFirst({ where: { source: "SAAS_SUBSCRIPTION_RENEWAL", subject, status: { in: ["OPEN", "IN_PROGRESS"] } }, orderBy: { createdAt: "desc" } });
     if (previous) return { ticket: previous, existing: true };
+    const sla = calculateSupportSla("HIGH");
     const created = await tx.supportTicket.create({ data: {
       userId: session.userId,
       organizationId,
@@ -47,6 +49,8 @@ export async function POST(req: Request) {
       subject,
       description: `Demande expresse de renouvellement ${parsed.data.scope === "PERSONAL" ? "personnel" : "entreprise"} de l'offre ${latest.plan.name} (${latest.planId}). Expiration enregistrée : ${expiry?.toISOString() || "non renseignée"}. Contacter le demandeur pour proposer un règlement contrôlé ; ne pas prélever automatiquement sans mandat explicite valide.`,
       priority: "HIGH",
+      slaFirstResponseDueAt: sla.firstResponseDueAt,
+      slaResolutionDueAt: sla.resolutionDueAt,
     } });
     return { ticket: created, existing: false };
   });

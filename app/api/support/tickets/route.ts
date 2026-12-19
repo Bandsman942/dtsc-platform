@@ -83,7 +83,7 @@ export async function POST(req: Request) {
         subject: body.data.subject,
         description: body.data.description,
         priority: body.data.priority,
-        category: "GENERAL",
+        category: body.data.category,
         source: session.activeContext === "ORGANIZATION" ? "ORGANIZATION_PORTAL" : "USER_PORTAL",
         createdAt,
         slaFirstResponseDueAt: sla.firstResponseDueAt,

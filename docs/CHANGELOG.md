@@ -1,3 +1,8 @@
+## 2026-12-19 — v1.40.0 candidate — Support 2.0 (#1310)
+
+- Portail et Console partagent une file paginée, les filtres, les pièces et les fils longs. Suivi par notification, guides et rédaction assistée.
+- Délais, transferts, avis et historique avec notes internes. Migration additive SupportTicketEvent. Voir [la fiche Support](SUPPORT_2.md).
+
 ## 2026-12-18 — v1.39.1 candidat — Hotfix #1308
 
 - Chatbot mobile : l'espace réservé aux barres DTSC est récupéré lorsqu'elles sont masquées par les gestes ou le focus. Leur réapparition réserve de nouveau leur hauteur ; prise en compte du clavier, du viewport et des safe areas. Composer compact, commandes conservées dans le menu d'outils. Lecture et composer dimensionnés par le conteneur, sans second calcul de hauteur concurrent.
