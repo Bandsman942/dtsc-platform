@@ -403,7 +403,7 @@ export function TicketBoard({
               </p>
             )}
             <TicketComments
-              key={detail.id}
+              key={"comments-" + detail.id}
               ticketId={detail.id}
               initialComments={detail.messages}
               currentUserId={currentUserId}
@@ -417,7 +417,7 @@ export function TicketBoard({
               writable={!isCompleted(detail.status) && (canManage || detail.userId === currentUserId)}
             />
             <TicketActions
-              key={detail.id}
+              key={"actions-" + detail.id}
               ticket={detail}
               canManage={canManage}
               locale={locale}
@@ -448,6 +448,8 @@ function TicketActions({
   const en = locale === "en";
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
+  const [note, setNote] = useState("");
+  const [reason, setReason] = useState("");
 
   const [failed, setFailed] = useState<File[]>([]);
   const completed = isCompleted(ticket.status);
@@ -495,7 +497,11 @@ function TicketActions({
           ),
         });
         if (!res.ok) throw new Error(errorCopy(res.status, en, (await res.json().catch(() => null))?.reasonCode));
-        if (manage) form.reset();
+        if (manage) {
+          setNote("");
+          setReason("");
+          form.reset();
+        }
       }
       toastSuccess(en ? "Saved" : "Enregistré");
     } catch (error) {
@@ -622,7 +628,14 @@ function TicketActions({
             </label>
             <label>
               {en ? "Internal note" : "Note interne"}
-              <textarea name="internalNote" maxLength={2000} className={control} />
+              <textarea
+                name="internalNote"
+                maxLength={2000}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                disabled={pending}
+                className={control}
+              />
             </label>
             <label>
               {en ? "Escalation reason" : "Motif d’escalade"}
@@ -644,7 +657,16 @@ function TicketActions({
             </label>
             <label className="sm:col-span-2">
               {en ? "Reason for update" : "Motif de la mise à jour"}
-              <input name="reason" minLength={3} maxLength={500} required className={control} />
+              <input
+                name="reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                disabled={pending}
+                minLength={3}
+                maxLength={500}
+                required
+                className={control}
+              />
             </label>
             <Button disabled={pending} className={mainAction}>
               {pending ? "…" : en ? "Save changes" : "Enregistrer"}

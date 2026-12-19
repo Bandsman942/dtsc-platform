@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ImagePlus, Sparkles, Send, X } from "lucide-react";
+import { ImagePlus, Plus, Sparkles, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
@@ -100,7 +100,7 @@ export function SupportForm({ locale = "fr", create = false }: { locale?: string
   }
 
   return (
-    <><Button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] text-white">{en?"New request":"Nouvelle demande"}</Button>
+    <><Button type="button" onClick={() => setOpen(true)} title={en ? "New request" : "Nouvelle demande"} className="min-h-11 w-11 rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] text-white sm:w-auto"><Plus aria-hidden /><span className="sr-only sm:not-sr-only">{en?"New request":"Nouvelle demande"}</span></Button>
       <Dialog mobileFullscreen open={open} title={en ? "Support ticket" : "Créer un ticket support"} description={en ? "Review all information before sending." : "Vérifiez chaque information avant l'envoi."} onClose={() => { if (!isPending) setOpen(false); }} className="h-[92dvh] max-w-4xl">
         <form onSubmit={submit} className="grid min-w-0 gap-4">
           <label className="grid min-w-0 gap-1 text-sm font-medium">{en?"Topic":"Rubrique"}<select value={category} onChange={e=>setCategory(e.target.value)} className={control}>{categories.map(x=><option key={x} value={x}>{label(x,en?"en":"fr")}</option>)}</select></label>
