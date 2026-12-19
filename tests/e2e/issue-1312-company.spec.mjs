@@ -60,12 +60,14 @@ test("QA1312 · workspace boundaries, counters, responsive records and activity 
     const before=await Promise.all(["members","active","action"].map(metric));
     await db.organization.createMany({data:ids.map(id=>({id,name:id,status:"ACTIVE",sector:"QA1312"}))});
     await db.organizationMember.createMany({data:ids.slice(0,31).map(id=>({organizationId:id,userId,status:"ACTIVE",role:"MEMBER"}))});
-    await db.enterprisePersonIdentity.create({data:{id:personIdentityId,organizationId,displayName:prefix,createdByUserId:userId}});
+    await db.enterprisePersonIdentity.createMany({data:Array.from({length:206},(_,i)=>({
+      id:personIdentityId+i,organizationId,displayName:prefix+" "+i,createdByUserId:userId,
+    }))});
     const states=[...Array(201).fill("ACTIVE"),"REFUSED","DRAFT","INVITATION_PENDING","USER_CONSENT_REQUIRED","REQUEST_PENDING"];
     await db.enterpriseIdentityLink.createMany({data:states.map((status,i)=>({
-      id:prefix+"-link-"+i,userId,personIdentityId,organizationId,status,initiatedByUserId:userId,
+      id:prefix+"-link-"+i,userId,personIdentityId:personIdentityId+i,organizationId,status,initiatedByUserId:userId,
       origin:status==="REQUEST_PENDING"?"USER":"ENTERPRISE",requestedRelationType:"CUSTOMER",
-      expiresAt:status==="INVITATION_PENDING"?new Date(Date.now()-60000):null,
+      expiresAt:status==="INVITATION_PENDING"?new Date(Date.now()-60000):new Date(Date.now()+3600000),
       purpose:prefix+"-purpose-"+i,consentTextVersion:"2026-08-01.v1",
     }))});
     await visit("/company?q="+organizationId);
@@ -113,13 +115,21 @@ test("QA1312 · workspace boundaries, counters, responsive records and activity 
     await expect(dialog).toHaveCount(0);
     await expect(page.locator("[data-activity]").filter({hasText:prefix})).toHaveCount(1);
     expect(await db.companyActivity.count({where:{title:prefix,userId}})).toBe(1);
-    await visit("/company?view=documents");
+    const saved=await db.companyActivity.findFirstOrThrow({where:{userId,title:prefix}});
+    await db.knowledgeDocument.createMany({data:Array.from({length:101},(_,i)=>({
+      id:prefix+"-doc-"+i,organizationId:saved.organizationId,userId,title:prefix+"-doc-"+i,
+      fileName:prefix+"-"+i+".txt",sizeBytes:32,mimeType:"text/plain",
+      status:i===0?"FAILED":"READY",createdAt:new Date(Date.now()-1000*(101-i)),
+    }))});
+    await visit("/company?view=documents&q="+prefix+"-doc-0");
+    await expect(page.locator('[data-document-status="FAILED"]')).toHaveCount(1);
     await expect(page.locator("[data-document-counts]")).toBeVisible();
   } finally {
     await Promise.all([client.close(),other.close()]);
+    await db.knowledgeDocument.deleteMany({where:{id:{startsWith:prefix+"-doc-"}}});
     await db.companyActivity.deleteMany({where:{title:prefix}});
     await db.enterpriseIdentityLink.deleteMany({where:{organizationId}});
-    await db.enterprisePersonIdentity.deleteMany({where:{id:personIdentityId}});
+    await db.enterprisePersonIdentity.deleteMany({where:{organizationId}});
     await db.organizationMember.deleteMany({where:{organizationId:{in:ids}}});
     await db.organization.deleteMany({where:{id:{in:ids}}});
     await db.$disconnect();

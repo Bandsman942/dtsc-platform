@@ -227,8 +227,9 @@ export function RelationshipBenefitsUserPanel({
   }, [organizationId, identityLinkId, locale]);
 
   useEffect(() => {
+    const pendingGeneration = generation;
     void load();
-    return () => { generation.current++; };
+    return () => { pendingGeneration.current++; };
   }, [load]);
 
   async function requestBenefit(item: BenefitItem) {

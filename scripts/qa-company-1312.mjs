@@ -14,6 +14,8 @@ for (const state of views.ACTION) {
   assert.ok(canTransitionEnterpriseIdentityLink(state,"REFUSED"));
   assert.ok(canTransitionEnterpriseIdentityLink(state,"ACTIVE"));
 }
+const service = read("lib/enterprise/identity-links/service.ts");
+assert.ok(service.includes('link.status !== "INVITATION_PENDING" && link.status !== "USER_CONSENT_REQUIRED"'));
 const directory = read("lib/account/company-directory.ts");
 for (const guard of ['m."userId"','link."userId"','m."removedAt" IS NULL','accountLinkView("ACTION"', 'accountLinkStatus(now)',"LIMIT 12","RepeatableRead"]) assert.ok(directory.includes(guard),guard);
 assert.ok(!directory.includes("$queryRawUnsafe"));

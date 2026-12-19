@@ -665,7 +665,8 @@ export async function createUserInitiatedIdentityRequest({
 
 /** Keep an expired invitation and its canonical event in the same transaction. */
 export async function expireIdentityInvitationForDecision(link: Pick<EnterpriseIdentityLink, "id" | "organizationId" | "revision" | "status" | "expiresAt">, actorUserId: string) {
-  if (!["INVITATION_PENDING", "USER_CONSENT_REQUIRED"].includes(link.status) || !link.expiresAt || link.expiresAt > new Date()) return;
+  if (link.status !== "INVITATION_PENDING" && link.status !== "USER_CONSENT_REQUIRED") return;
+  if (!link.expiresAt || link.expiresAt > new Date()) return;
   await prisma.$transaction(async (tx) => {
     await updateLinkWithRevision(tx, link, { status: "EXPIRED", invitationTokenDigest: null });
     await recordEvent(tx, {
