@@ -483,7 +483,7 @@ function TicketActions({
         form.reset();
       } else {
         const manage = action === "manage";
-        const res = await fetch(base + (manage ? "" : "/rating"), {
+        const res = await fetch(base, {
           method: manage ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(

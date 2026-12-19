@@ -116,8 +116,8 @@ test("QA1310 · isolated ticket, deep link, 51 messages, privacy and feedback", 
       ).status(),
     ).toBe(409);
     const rating = { headers, data: { rating: 5, comment: "Merci" } };
-    expect((await other.request.post(path + "/rating", rating)).status()).toBe(404);
-    expect((await client.request.post(path + "/rating", rating)).ok()).toBeTruthy();
+    expect((await other.request.post(path, rating)).status()).toBe(404);
+    expect((await client.request.post(path, rating)).ok()).toBeTruthy();
     expect((await db.supportTicket.findUniqueOrThrow({ where: { id: ticketId } })).satisfactionRating).toBe(5);
   } finally {
     if (ticketId)

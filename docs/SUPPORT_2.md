@@ -27,6 +27,8 @@ L’agent peut compléter le motif obligatoire, changer le responsable ou le ret
 
 ## Exploitation
 
+La notation utilise POST sur la route existante `/api/support/tickets/[id]`. Le traitement agent conserve PATCH sur cette même route. Les deux méthodes contrôlent leurs autorisations séparément. Aucune route supplémentaire.
+
 Migration additive 20261219210000_support_ticket_events. La relation SupportTicketEvent conserve le statut, la priorité, l’acteur et la note interne optionnelle. Aucun backfill inventé pour les anciens tickets. Aucun nouveau secret. En cas de retour arrière, rétablir la version applicative précédente en conservant la table et ses données. Ne pas exposer les notes via un chargement générique des relations. Seul main fusionné peut partir en production.
 
 ## Recette
