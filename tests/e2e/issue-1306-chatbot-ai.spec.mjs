@@ -337,6 +337,50 @@ test("QA1306 mobile history, delayed responses, motion preference and scoped Axe
       await route.continue();
     });
     await page.goto(base + "/chat?conversationId=" + conversationId);
+    // #1308: exercise the real immersive gesture and focus controller. A hidden
+    // nav still has a DOM box; only visible chrome may reserve viewport height.
+    const html = page.locator("html");
+    const scroll = page.locator("[data-assistant-message-scroll]");
+    const expectGeometry = async (hidden) => {
+      await expect.poll(() => page.evaluate(({ hidden }) => {
+        const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+        const main = bounds(".dtsc-private-main");
+        const pane = bounds("[data-assistant-message-pane]");
+        const messages = bounds("[data-assistant-message-scroll]");
+        const composer = bounds("[data-assistant-composer-root]");
+        const viewportHeight = window.innerHeight;
+        const viewportTop = window.visualViewport?.offsetTop || 0;
+        const visibleHeight = window.visualViewport?.height || viewportHeight;
+        const viewportBottom = viewportTop + visibleHeight;
+        const top = hidden ? viewportTop : bounds("[data-mobile-top-nav]").bottom;
+        const bottom = hidden ? viewportBottom : bounds("[data-mobile-bottom-nav]").top;
+        return {
+          top: Math.abs(main.top - top) <= 3,
+          bottom: Math.abs(main.bottom - bottom) <= 3,
+          pane: Math.abs(pane.bottom - main.bottom) <= 2 && pane.top >= main.top - 2,
+          composer: composer.bottom <= main.bottom + 2 && composer.top >= messages.bottom - 2,
+          reading: messages.height >= Math.min(240, Math.max(60, main.height - 310)),
+        };
+      }, { hidden })).toEqual({ top: true, bottom: true, pane: true, composer: true, reading: true });
+    };
+    await expect(html).toHaveAttribute("data-private-mobile-nav", "visible");
+    await expectGeometry(false);
+    await scroll.click({ position: { x: 2, y: 2 } });
+    await expect(html).toHaveAttribute("data-private-mobile-nav", "hidden");
+    await expectGeometry(true);
+    await scroll.click({ position: { x: 2, y: 2 } });
+    await expect(html).toHaveAttribute("data-private-mobile-nav", "visible");
+    await expectGeometry(false);
+    const viewportInput = page.locator("[data-assistant-composer-input]");
+    await viewportInput.focus();
+    await expect(html).toHaveAttribute("data-dtsc-mobile-input", "active");
+    await expectGeometry(true);
+    // Reduced viewport models keyboard/browser resize without claiming native IME.
+    await page.setViewportSize({ width: 390, height: 500 });
+    await expectGeometry(true);
+    await viewportInput.blur();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectGeometry(true);
     const drawer = page.getByRole("dialog", { name: "Conversations", exact: true });
     const openHistory = page.getByRole("button", { name: /Back to conversations|Retour aux conversations/i });
     // A deep link opens the conversation, not the history drawer. Open it as a keyboard user.
@@ -439,6 +483,10 @@ test("QA1306 mobile history, delayed responses, motion preference and scoped Axe
       expect(rect.x).toBeGreaterThanOrEqual(0);
       expect(rect.x + rect.width).toBeLessThanOrEqual(width + 2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+      if (width < 1024) {
+        await expect(html).toHaveAttribute("data-private-mobile-nav", "hidden");
+        await expectGeometry(true);
+      }
     }
     releases[1]();
     await expect(thinking).toHaveCount(0);

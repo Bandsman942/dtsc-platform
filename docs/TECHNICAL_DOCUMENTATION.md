@@ -1,3 +1,5 @@
+> **#1308 — Correctif viewport chatbot mobile (v1.39.1 candidat)** : [contrat responsive](RESPONSIVE_UI_CONTRACT.md), [Chatbot IA générale 2.0](CHATBOT_AI_2_IMPECCABLE.md). Le contrôleur de navigation et le viewport partagent la même source de visibilité ; suppression des bandes vides lorsque les barres sont masquées. CI et OWNER_E2E non exécutés au commit initial.
+
 > **#1302 — Retour flottant canonique (v1.38.2 candidat)** : voir D2-09 dans [DTSC_FRONTEND_DESIGN_SYSTEM.md](DTSC_FRONTEND_DESIGN_SYSTEM.md) et le contrat responsive. Primitive commune, dégagement mesuré sans réseau, navigation et protections existantes préservées. CI/OWNER_E2E non exécutés au commit initial.
 
 > **#1292 — Finition Relations 2.0 (v1.38.1 candidat)** : [contrat de reprise](RELATIONSHIPS_2.md). Interface compacte et directe, retour compte global, ONG secondaires et métriques liées aux vues serveur ; aucun changement API ou permissions. CI et OWNER_E2E non exécutés sur la nouvelle tranche.

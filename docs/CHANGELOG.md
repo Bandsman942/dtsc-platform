@@ -1,3 +1,8 @@
+## 2026-12-18 — v1.39.1 candidat — Hotfix #1308
+
+- Chatbot mobile : l'espace réservé aux barres DTSC est récupéré lorsqu'elles sont masquées par les gestes ou le focus. Leur réapparition réserve de nouveau leur hauteur ; prise en compte du clavier, du viewport et des safe areas. Composer compact, commandes conservées dans le menu d'outils. Lecture et composer dimensionnés par le conteneur, sans second calcul de hauteur concurrent.
+- Test géométrique QA1306 : bas/haut, zone de lecture et composer, navigation visible/masquée et viewport réduit. CI et OWNER_E2E restent à qualifier ; pas de changement API, droits, DB, animation IA ou déploiement de branche.
+
 ## 2026-12-18 — v1.39.0 candidat — Chatbot IA générale 2.0 (#1306), candidat
 
 - Navigation mobile compacte, titre lisible, projets identifiés par ID et projets vides visibles, filtre explicite.

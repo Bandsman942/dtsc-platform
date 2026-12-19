@@ -268,3 +268,8 @@ Contrat QA dédié : `scripts/qa-hotfix-1061-desktop-sidebar.mjs` ; E2E Playwrig
 Qualification #1302 : la recette mobile est lancée sur une tête de PR portant déjà le label `area:mobile` (l'événement d'ouverture avant étiquetage peut ignorer le job navigateur). Les captures Chromium et WebKit utilisent deux répertoires de sortie indépendants et sont publiées immédiatement ; une réussite du workflow sans exécution du job authentifié ne constitue pas une recette UI. Contrôles complémentaires : agrandissement synthétique du dock et action retour clavier vers la destination interne explicite.
 
 Le retour flottant reste le dernier enfant du header, en dehors de sa ligne de contenu ; la ligne historique reste le premier enfant pour préserver les styles responsive existants (Relations et administration des relations). La recette vérifie explicitement ce contrat à 320–414 px.
+
+
+### #1308 — Contrat de hauteur du chatbot immersif
+
+Le conteneur privé est ancré au viewport disponible. Les barres mobiles réservent leur hauteur uniquement lorsqu'elles sont visibles selon le contrôleur de chrome ; un changement de visibilité (geste ou focus) invalide la géométrie même sans redimensionnement DOM. À l'ouverture du clavier, le viewport visuel disponible reste prioritaire ; à la fermeture, la géométrie est recalculée. Le chatbot utilise la hauteur du conteneur, protège les safe areas et limite le scroll au fil. La recette QA1306 vérifie les limites haut/bas et la lisibilité en modes visible/masqué notamment au redimensionnement. Le propriétaire doit confirmer la recette mobile réelle avant fusion.

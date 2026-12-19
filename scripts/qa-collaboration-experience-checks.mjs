@@ -182,7 +182,11 @@ assert(immersiveViewport.includes("visualViewport"), "Immersive mobile conversat
 assert(immersiveViewport.includes('overflow = "hidden"'), "Global page scrolling must be locked during immersive mobile conversations");
 assert(immersiveViewport.includes('privateMainElement.style.transition = "none"'), "Conversation viewport geometry must not lag behind browser viewport motion");
 assert(!immersiveViewport.includes('addEventListener("scroll", onNestedScroll'), "Immersive viewport must not run a second chrome engine from message scroll events");
-assert(!immersiveViewport.includes("privateMobileNav"), "Immersive viewport must not decide mobile chrome visibility");
+// The viewport may read the chrome controller's state to reserve only visible
+// chrome (#1308), but must never write that state or become a second gesture engine.
+assert(immersiveViewport.includes('root.dataset.privateMobileNav !== "hidden"') && immersiveViewport.includes('attributeFilter: ["data-private-mobile-nav", "data-dtsc-mobile-input"]'), "Immersive viewport must follow the canonical visibility state even without a resize");
+assert(!/(?:dataset\s*\.\s*(?:privateMobileNav|dtscMobileInput)|dataset\s*\[\s*["'](?:privateMobileNav|dtscMobileInput)["']\s*\])\s*=(?!=)/.test(immersiveViewport), "Immersive viewport must not assign mobile chrome visibility");
+assert(!/delete\s+[^;\n]*dataset[^;\n]*(?:privateMobileNav|dtscMobileInput)/.test(immersiveViewport) && !/(?:setAttribute|removeAttribute|toggleAttribute)\s*\(\s*["']data-(?:private-mobile-nav|dtsc-mobile-input)["']/.test(immersiveViewport), "Immersive viewport must not remove or mutate the controller's visibility attributes");
 assert(!immersiveViewport.includes("getComputedStyle") && !immersiveViewport.includes("getBoundingClientRect"), "Conversation scroll path must not force style/layout measurements");
 assert(mobileChrome.includes("IMMERSIVE_DRAG_THRESHOLD") && mobileChrome.includes("IMMERSIVE_TAP_THRESHOLD"), "Global mobile chrome must distinguish immersive drag from tap");
 assert(mobileChrome.includes("onPointerMove") && mobileChrome.includes("onPointerUp") && mobileChrome.includes("gesture.decided"), "One gesture engine must make a single chrome decision per immersive drag");
