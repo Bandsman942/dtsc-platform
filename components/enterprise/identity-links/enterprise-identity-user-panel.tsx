@@ -4,7 +4,7 @@ import { IdentityLinkHistory } from "@/components/enterprise/identity-links/iden
 import { NgoAssociationSelfPanel } from "@/components/enterprise/identity-links/ngo-association-self-panel";
 import { NgoAdmissionUserPanel } from "@/components/enterprise/identity-links/ngo-admission-user-panel";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { notifyToast } from "@/lib/client-toast";
@@ -112,6 +112,27 @@ export function EnterpriseIdentityUserPanel({
   initialOrganizationCode?: string;
 }) {
   const router = useRouter();
+  const currentQuery = useSearchParams().toString();
+  const pendingQuery = useRef<string | null>(null);
+  // Local CRM events can refresh the old token URL before Next commits replace().
+  // Refresh only once the new account view has actually mounted.
+  useEffect(() => {
+    if (!pendingQuery.current) return;
+    const destination = pendingQuery.current;
+    pendingQuery.current = null;
+    if (currentQuery === destination) router.refresh();
+  }, [currentQuery, router]);
+  function afterMutation(destination: "active" | "history" | "requests", organizationId?: string) {
+    const query = "view=" + destination;
+    pendingQuery.current = query;
+    if (organizationId) publishEnterpriseCrmUpdate(organizationId);
+    if (query === currentQuery) {
+      pendingQuery.current = null;
+      router.refresh();
+    } else {
+      router.replace("/enterprise-links?" + query);
+    }
+  }
   const appLocale = useAppLocale();
   const view = token ? "ACTION" : initialRelationshipView(initialView);
   function viewHref(next: RelationshipView, page = 1, query = pagination.query) {
@@ -157,7 +178,9 @@ export function EnterpriseIdentityUserPanel({
     // never a delivery of business data across tenants.
     const organizations = [...new Set([...initialLinks.map((link) => link.organizationId), ...(focusedLink ? [focusedLink.organizationId] : [])])];
     const unsubscribers = organizations.map((organizationId) =>
-      subscribeEnterpriseCrmUpdates(organizationId, () => router.refresh()));
+      subscribeEnterpriseCrmUpdates(organizationId, () => {
+        if (!pendingQuery.current && !mutationLock.current) router.refresh();
+      }));
     return () => { unsubscribers.forEach((unsubscribe) => unsubscribe()); };
   }, [initialLinks, focusedLink, router]);
 
@@ -190,9 +213,7 @@ export function EnterpriseIdentityUserPanel({
       notifyToast(english ? "Your decision was saved." : "Votre décision a été enregistrée.", "success");
       setDetailTarget(null);
       const affected = selectedLink?.organizationId || selectedInvitation?.organization.id;
-      if (affected) publishEnterpriseCrmUpdate(affected);
-      router.replace(`/enterprise-links?view=${destination}`);
-      router.refresh();
+      afterMutation(destination, affected);
     } catch (requestError) {
       reportIdentityError(requestError instanceof Error ? requestError.message : "L’action n’a pas pu être terminée.");
     } finally {
@@ -218,9 +239,7 @@ export function EnterpriseIdentityUserPanel({
       }
       setDetailTarget(null);
       reportIdentitySuccess(english ? "The request was cancelled; its history is preserved." : "La demande a été annulée sans supprimer son historique.");
-      publishEnterpriseCrmUpdate(link.organizationId);
-      router.replace("/enterprise-links?view=history");
-      router.refresh();
+      afterMutation("history", link.organizationId);
     } catch (requestError) {
       reportIdentityError(requestError instanceof Error ? requestError.message : "La demande n’a pas pu être annulée.");
     } finally {
@@ -262,8 +281,7 @@ export function EnterpriseIdentityUserPanel({
       }
       formElement.reset();
       reportIdentitySuccess(english ? "Your request was sent. The company must approve it before any benefits become available." : data?.message || "Votre demande a été envoyée à l’entreprise.");
-      router.replace("/enterprise-links?view=requests");
-      router.refresh();
+      afterMutation("requests");
     } catch (requestError) {
       reportIdentityError(requestError instanceof Error ? requestError.message : "La demande n’a pas pu être envoyée.");
     } finally {
