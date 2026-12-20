@@ -80,7 +80,7 @@ export function ActivitiesDashboardV3(props:Props) {
   const week=weekOf(data.today);
   const directory=useSmartList({items:[...activityViews],pageSize:activityViews.length,getSearchText:(v:ActivityView)=>d(v)});
   const tasks=day || f.view==="tasks";
-  const active=!!(f.q||f.start||f.end||f.priority||f.owner||f.status||f.lane);
+  const active=!!((showFilters&&f.q)||f.start||f.end||f.priority||f.owner||f.status||f.lane);
   const pageSize=day?6:PAGE_SIZE;
   const filteredPages=Math.max(1,Math.ceil(data.filtered/pageSize));
   const canBoard=!day && f.view!=="reports";
@@ -102,10 +102,10 @@ export function ActivitiesDashboardV3(props:Props) {
   },[storageKey]);
   useEffect(()=>{setDraft(f.q)},[f.q,f.view]);
   useEffect(()=>{
-    if(item || draft.trim()===f.q) return;
+    if(item || pending || draft.trim()===f.q) return;
     const timer=setTimeout(()=>navigate(activityUrl(f,{q:draft.trim().slice(0,120)}),true),350);
     return ()=>clearTimeout(timer);
-  },[draft,f,item,navigate]);
+  },[draft,f,item,navigate,pending]);
   useEffect(()=>{
     const focus=(event:KeyboardEvent)=>{
       if(event.key==="/"&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!item&&!form&&!change
@@ -168,7 +168,7 @@ export function ActivitiesDashboardV3(props:Props) {
         <span className="aw-signals">
           <span className="aw-badge">{state(row.status)}</span>
           {row.priority && <span data-priority={row.priority}>{label(row.priority)}</span>}
-          {row.scheduled && <span><CalendarDays size={14}/>{row.scheduled===data.today?d("today"):date(row.scheduled)}</span>}
+          {row.scheduled && <span data-late={row.entityType==="TASK" && liveStates.includes(row.status) && row.scheduled<data.today}><CalendarDays size={14}/>{row.entityType==="TASK" && liveStates.includes(row.status) && row.scheduled<data.today && d("overdue")+" · "}{row.scheduled===data.today?d("today"):date(row.scheduled)}</span>}
           {row.frequency && <span>{label(row.frequency)}</span>}
         </span>
         {row.progress!=null && <span className="aw-progress"><progress max={100} value={row.progress} aria-label={d("progress")}/>
@@ -192,7 +192,7 @@ export function ActivitiesDashboardV3(props:Props) {
   const requiresReason=change && ["BLOCKED","REJECTED"].includes(change.status);
   return <ModuleWorkspace density="compact" className="aw">
     <ModuleHeader compact title={t("title")} eyebrow={position && ["CEO","COO","HR_CFO","SCO","LA","CTO","MPO"].includes(position)?position:undefined}
-      primaryAction={<button type="button" className="aw-primary" data-new-request onClick={()=>ask(null)}><Plus size={18}/>{t("newRequest")}</button>}
+      primaryAction={<button type="button" className="aw-primary" data-new-request title={t("newRequest")} aria-label={t("newRequest")} onClick={()=>ask(null)}><Plus size={18}/><span>{t("newRequest")}</span></button>}
       secondaryActions={<div className="aw-line"><ContextualUserGuide guide={ITERATION04_USER_GUIDES.DTSC_ACTIVITIES} compact/>
         <button className="aw-button" onClick={()=>setForm("workflows")}>{t("businessForms")}</button>
         <button className="aw-button" onClick={()=>setForm("report")}>{t("newReport")}</button>
@@ -201,7 +201,7 @@ export function ActivitiesDashboardV3(props:Props) {
     <div className="aw-shell">
       <nav aria-label={t("title")} className="aw-nav">
         {activityViews.map(key=><button key={key} data-view={key} data-main={navigation.includes(key)} aria-current={key===f.view?"page":undefined} onClick={()=>pick(key)}>{d(key)}</button>)}
-        <button className="aw-more" onClick={()=>setForm("more")}>{d("more")}<ChevronDown size={14}/></button>
+        <button className="aw-more" title={d("more")} aria-label={d("more")} onClick={()=>setForm("more")}><span>{d("more")}</span><ChevronDown size={14}/></button>
       </nav>
       <ModuleContent density="compact" className="aw-content">
         <div className="aw-line aw-between"><h2>{f.view==="tasks" && f.scope==="team"?d("taskGroup"):d(f.view)}</h2>
@@ -336,18 +336,18 @@ function Planning({row,disabled,d,onPlan}:{row:WorkspaceItem;disabled:boolean;d:
   const [selected,select]=useState(row.prerequisiteId??"");
   const [failed,fail]=useState(false);
   useEffect(()=>{
-    if(!q.trim())return;
+    if(!q.trim()){setOptions([]);fail(false);return;}
     const controller=new AbortController();
     const timer=setTimeout(async()=>{
       try{
-        const res=await fetch("/api/activities/planning?q="+encodeURIComponent(q.trim()),{signal:controller.signal,cache:"no-store"});
+        const res=await fetch("/api/activities/tasks/"+encodeURIComponent(row.id)+"?q="+encodeURIComponent(q.trim()),{signal:controller.signal,cache:"no-store"});
         if(!res.ok)throw Error();
         const body=await res.json();
         if(!controller.signal.aborted){setOptions(body.options);fail(false)}
       }catch{if(!controller.signal.aborted) fail(true)}
     },350);
     return ()=>{controller.abort();clearTimeout(timer)};
-  },[q]);
+  },[q,row.id]);
   return <details className="aw-panel"><summary>{d("plan")}</summary>
     <form className="aw-stack" onSubmit={event=>{event.preventDefault();const minutes=new FormData(event.currentTarget).get("minutes");onPlan({estimatedMinutes:minutes?Number(minutes):null,prerequisiteId:selected||null})}}>
       <label>{d("planned")}<input type="number" min="1" max="525600" name="minutes" defaultValue={row.minutes??""}/></label>

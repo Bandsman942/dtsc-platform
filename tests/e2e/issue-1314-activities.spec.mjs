@@ -79,6 +79,7 @@ test("QA1314 · scoped day, board beyond 120, checklist, review, deep links and 
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
       const cards=await workspace.locator("[data-metric]").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().right));
       expect(Math.max(...cards)).toBeLessThanOrEqual(width+1);
+      expect(await workspace.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
     }
     const audit=await new AxeBuilder({page}).include(".aw-shell").withTags(["wcag2a","wcag2aa"]).analyze();
     expect(audit.violations.filter(v=>v.impact==="critical").map(v=>v.id)).toEqual([]);
@@ -92,6 +93,13 @@ test("QA1314 · scoped day, board beyond 120, checklist, review, deep links and 
     const blocked=await outside.request.patch(endpoint,{headers,data:{status:"IN_PROGRESS",revision:new Date().toISOString()}});
     expect([401,403]).toContain(blocked.status());
     const read=()=>db.cooTask.findUniqueOrThrow({where:{id:taskId}});
+    const planning=endpoint+"?q="+encodeURIComponent(prefix);
+    expect((await worker.request.get(planning)).status()).toBe(403);
+    const choices=await manager.request.get(planning);
+    expect(choices.status()).toBe(200);
+    const {options}=await choices.json();
+    expect(options.length).toBe(30);
+    expect(options.every(option=>option.id!==taskId)).toBeTruthy();
     const stale=(await read()).updatedAt.toISOString();
     await page.goto(base+"/activities?task="+taskId);
     await expect(page.locator(".aw-detail")).toBeVisible();

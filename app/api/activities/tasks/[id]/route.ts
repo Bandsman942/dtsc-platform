@@ -130,3 +130,18 @@ export async function PATCH(req:Request,{params}:Params) {
   }
   return NextResponse.json({ok:true});
 }
+
+export async function GET(req:Request,{params}:Params) {
+  const user=await getCurrentUser();
+  if(!user || !(await activityScope(user))?.review) return NextResponse.json({error:"Forbidden"},{status:403});
+  if(!(await rateLimit(getRateLimitKey(req,`task-planning:${user.id}`),120,60)).ok) return NextResponse.json({error:"RATE_LIMIT"},{status:429});
+  const {id}=await params;
+  const task=await prisma.cooTask.findUnique({where:{id},select:{status:true}});
+  if(!task || !liveStates.includes(task.status)) return NextResponse.json({error:"TASK_UNAVAILABLE"},{status:409});
+  const q=new URL(req.url).searchParams.get("q")?.trim().slice(0,100);
+  const options=q ? await prisma.cooTask.findMany({
+    where:{id:{not:id},status:{notIn:["CANCELED","CANCELLED","ARCHIVED"]},title:{contains:q,mode:"insensitive"}},
+    select:{id:true,title:true},orderBy:[{title:"asc"},{id:"asc"}],take:30,
+  }):[];
+  return NextResponse.json({options},{headers:{"Cache-Control":"private, no-store"}});
+}
