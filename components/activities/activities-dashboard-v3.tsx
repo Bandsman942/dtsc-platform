@@ -182,7 +182,8 @@ export function ActivitiesDashboardV3(props:Props) {
       ]}/>
     </article>;
   }
-  const bar=<div className="aw-search" ref={search}>
+  const singlePage=!board && filteredPages===1;
+  const bar=<div className={day && singlePage?"aw-search aw-quick-search":"aw-search"} data-single-page={singlePage||undefined} ref={search}>
     {board?<label className="aw-input"><Search size={17}/><input aria-label={d("search")} type="search" value={draft} maxLength={120} placeholder={d("search")} onChange={e=>setDraft(e.target.value)}/></label>:
     <ListControls query={draft} onQueryChange={value=>setDraft(value.slice(0,120))} page={data.page} pageCount={filteredPages}
       totalCount={data.total} filteredCount={data.filtered} placeholder={d("search")} onPageChange={page=>go({page})}/>}
