@@ -89,7 +89,7 @@ export default async function EnterpriseInvitationsPage({
           <Link href="/company" className="flex min-h-11 items-center gap-1 text-sm font-bold text-dtsc-blue">{t("Mes entreprises", "My companies")}</Link>
         </ModuleMetrics>
         <ModuleContent density="compact">
-          <ModuleSection presentation="inline" density="compact" title={t("Invitations reçues", "Received invitations")}>
+          <ModuleSection key={highlightedOrganizationId} defaultOpen={invitationItems.some(item => item.highlighted)} density="compact" title={t("Invitations reçues", "Received invitations")}>
             <EnterpriseInvitationsClient timezone={user.timezone} invitations={invitationItems} />
           </ModuleSection>
           <ModuleSection title={t("Historique récent", "Recent history")} description={t("Les 30 dernières mises à jour des accès aux entreprises clientes.", "The 30 latest client workspace access updates.")}>
