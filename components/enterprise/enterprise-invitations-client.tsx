@@ -2,11 +2,14 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Building2, CheckCircle2, ExternalLink, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-import { useToastMessage } from "@/components/ui/use-toast-message";
+import { useAppLocale } from "@/components/i18n/locale-provider";
+import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
+import { toastError, toastSuccess } from "@/lib/client-toast";
+import { publishEnterpriseCrmUpdate } from "@/lib/enterprise/crm-sales/client-sync";
 export type EnterpriseInvitationItem = {
   id: string;
   organizationId: string;
@@ -19,22 +22,15 @@ export type EnterpriseInvitationItem = {
   highlighted: boolean;
 };
 
-function roleLabel(role: string) {
-  if (role === "MANAGER") {
-    return "Manager";
-  }
-  if (role === "GUEST") {
-    return "Invité";
-  }
-  return "Membre";
-}
-
-export function EnterpriseInvitationsClient({ invitations }: { invitations: EnterpriseInvitationItem[] }) {
+export function EnterpriseInvitationsClient({ invitations, timezone }: { invitations: EnterpriseInvitationItem[]; timezone?: string }) {
+  const locale = useAppLocale();
+  const t = (fr: string, en: string) => locale === "en" ? en : fr;
+  const lock = useRef(false);
   const router = useRouter();
   const [items, setItems] = useState(invitations);
+  useEffect(() => setItems(invitations), [invitations]);
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState("");
-  useToastMessage(feedback);
+
   const [acceptedOrganizationId, setAcceptedOrganizationId] = useState<string | null>(null);
 
   async function switchToOrganization(organizationId: string) {
@@ -42,10 +38,11 @@ export function EnterpriseInvitationsClient({ invitations }: { invitations: Ente
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ organizationId }),
-    });
-    if (!contextResponse.ok) {
+    }).catch(() => null);
+    if (!contextResponse?.ok) {
       setAcceptedOrganizationId(organizationId);
-      setFeedback("Invitation acceptée. Le changement d'espace n'a pas pu être appliqué automatiquement.");
+      toastError(t("Invitation acceptée. Ouvrez votre nouvel espace depuis Entreprise.", "Invitation accepted. Open your new workspace from Companies."));
+      router.refresh();
       return;
     }
     router.refresh();
@@ -53,33 +50,42 @@ export function EnterpriseInvitationsClient({ invitations }: { invitations: Ente
   }
 
   async function respond(invitation: EnterpriseInvitationItem, action: "ACCEPT" | "DECLINE") {
+    if (lock.current) return;
+    lock.current = true;
     setPendingId(invitation.id);
-    setFeedback("");
-    const response = await fetch(`/api/enterprise/invitations/${invitation.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action }),
-    });
-    const body = (await response.json().catch(() => null)) as { message?: string; organizationId?: string } | null;
-    setPendingId(null);
+    try {
+      const response = await fetch(`/api/enterprise/invitations/${invitation.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const body = (await response.json().catch(() => null)) as { message?: string; organizationId?: string } | null;
 
-    if (!response.ok) {
-      setFeedback(body?.message || "Impossible de traiter cette invitation.");
-      return;
-    }
 
-    if (action === "ACCEPT") {
-      const nextOrganizationId = body?.organizationId || invitation.organizationId;
+      if (!response.ok) {
+        toastError(t("Cette invitation est indisponible. Actualisez la liste.", "This invitation is unavailable. Refresh the list."));
+        return;
+      }
+
+      publishEnterpriseCrmUpdate(invitation.organizationId);
+      if (action === "ACCEPT") {
+        const nextOrganizationId = body?.organizationId || invitation.organizationId;
+        setItems((currentItems) => currentItems.filter((item) => item.id !== invitation.id));
+        setAcceptedOrganizationId(nextOrganizationId);
+        toastSuccess(t("Invitation acceptée.", "Invitation accepted."));
+        await switchToOrganization(nextOrganizationId);
+        return;
+      }
+
       setItems((currentItems) => currentItems.filter((item) => item.id !== invitation.id));
-      setAcceptedOrganizationId(nextOrganizationId);
-      setFeedback("Invitation acceptée. Accès à l'entreprise en cours...");
-      await switchToOrganization(nextOrganizationId);
-      return;
+      toastSuccess(t("Invitation refusée.", "Invitation declined."));
+      router.refresh();
+    } catch {
+      toastError(t("Vérifiez votre connexion et réessayez.", "Check your connection and try again."));
+    } finally {
+      lock.current = false;
+      setPendingId(null);
     }
-
-    setItems((currentItems) => currentItems.filter((item) => item.id !== invitation.id));
-    setFeedback("Invitation refusée.");
-    router.refresh();
   }
 
   return (
@@ -87,7 +93,7 @@ export function EnterpriseInvitationsClient({ invitations }: { invitations: Ente
       {acceptedOrganizationId && (
         <Button type="button" onClick={() => void switchToOrganization(acceptedOrganizationId)} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
           <ExternalLink className="h-4 w-4" />
-          Accéder à l&apos;entreprise
+          {locale === "en" ? "Open workspace" : <>Accéder à l&apos;entreprise</>}
         </Button>
       )}
       {items.map((invitation) => {
@@ -95,34 +101,34 @@ export function EnterpriseInvitationsClient({ invitations }: { invitations: Ente
         return (
           <article
             key={invitation.id}
-            className={`dtsc-card p-5 ${invitation.highlighted ? "ring-2 ring-cyan-300" : ""}`}
+            className={`min-w-0 border-b border-dtsc-border py-3 [overflow-wrap:anywhere] ${invitation.highlighted ? "ring-2 ring-cyan-300" : ""}`}
           >
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 gap-4">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-dtsc-soft text-cyan-600">
                   {invitation.logoUrl ? <Image src={invitation.logoUrl} alt="" width={48} height={48} unoptimized className="h-full w-full object-cover" /> : <Building2 className="h-5 w-5" />}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">Invitation entreprise</p>
-                  <h2 className="mt-1 truncate text-2xl font-black text-dtsc-ink">{invitation.organizationName}</h2>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{t("Invitation entreprise", "Company invitation")}</p>
+                  <h2 className="mt-1 break-words text-base font-black text-dtsc-ink">{invitation.organizationName}</h2>
                   <div className="mt-3 flex flex-wrap gap-2 text-xs font-black text-dtsc-blue">
-                    <span className="rounded-full bg-dtsc-soft px-3 py-1">Rôle {roleLabel(invitation.role)}</span>
-                    {invitation.invitedByName && <span className="rounded-full bg-dtsc-soft px-3 py-1">Invité par {invitation.invitedByName}</span>}
-                    <span className="rounded-full bg-dtsc-soft px-3 py-1">{new Date(invitation.createdAt).toLocaleString("fr-FR")}</span>
+                    <span className="rounded-full bg-dtsc-soft px-3 py-1">{formatEnumLabelForLocale(invitation.role, locale)}</span>
+                    {invitation.invitedByName && <span className="rounded-full bg-dtsc-soft px-3 py-1">{t("Invité par", "Invited by")} {invitation.invitedByName}</span>}
+                    <span className="rounded-full bg-dtsc-soft px-3 py-1">{new Date(invitation.createdAt).toLocaleString(locale === "en" ? "en" : "fr", { timeZone: timezone })}</span>
                   </div>
                   <p className="mt-4 max-w-2xl text-sm leading-7 text-dtsc-muted">
-                    Acceptez cette invitation pour activer votre accès à l&apos;espace privé de cette entreprise. Un refus retire l&apos;invitation active sans supprimer l&apos;historique d&apos;audit.
+                    {t("En acceptant, vous rejoignez cet espace de travail.", "Accept to join this workspace.")}
                   </p>
                 </div>
               </div>
               <div className="flex shrink-0 flex-col gap-2 sm:min-w-40">
-                <Button type="button" onClick={() => void respond(invitation, "ACCEPT")} disabled={pending} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+                <Button type="button" onClick={() => void respond(invitation, "ACCEPT")} disabled={pendingId !== null} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
                   {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                  Accepter
+                  {t("Accepter", "Accept")}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => void respond(invitation, "DECLINE")} disabled={pending} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
+                <Button type="button" variant="outline" onClick={() => void respond(invitation, "DECLINE")} disabled={pendingId !== null} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
                   <XCircle className="h-4 w-4" />
-                  Refuser
+                  {t("Refuser", "Decline")}
                 </Button>
               </div>
             </div>
@@ -131,8 +137,8 @@ export function EnterpriseInvitationsClient({ invitations }: { invitations: Ente
       })}
       {!items.length && (
         <div className="dtsc-card p-8 text-center">
-          <p className="text-lg font-black text-dtsc-ink">Aucune invitation en attente.</p>
-          <p className="mt-2 text-sm leading-6 text-dtsc-muted">Les prochaines invitations entreprise apparaîtront ici et resteront séparées des invitations de groupes collaborateurs.</p>
+          <p className="text-lg font-black text-dtsc-ink">{t("Aucune invitation en attente.", "No pending invitations.")}</p>
+          <p className="mt-2 text-sm leading-6 text-dtsc-muted">{t("Vos prochaines invitations apparaîtront ici.", "New invitations will appear here.")}</p>
         </div>
       )}
     </div>

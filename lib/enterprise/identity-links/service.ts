@@ -1,3 +1,4 @@
+import { accountLinkStatus, accountLinkView } from "./account-status";
 import { createHash, randomBytes } from "node:crypto";
 import { Prisma, type EnterpriseIdentityLink } from "@prisma/client";
 import { buildUrlForHostType } from "@/lib/domains";
@@ -7,7 +8,6 @@ import {
   canTransitionEnterpriseIdentityLink,
   ENTERPRISE_IDENTITY_INVITATION_TTL_DAYS,
   ENTERPRISE_IDENTITY_LINK_STATUSES,
-  RELATIONSHIP_ACCOUNT_STATUSES,
   normalizeRelationshipAccountView,
   type RelationshipAccountView,
   type EnterpriseIdentityLinkStatus,
@@ -32,6 +32,7 @@ const PENDING_LINK_STATUSES = [
 type DatabaseClient = Prisma.TransactionClient | typeof prisma;
 
 type WorkspaceIdentityLinkRow = {
+  actionCount: number;
   id: string;
   organizationId: string;
   status: string;
@@ -664,7 +665,8 @@ export async function createUserInitiatedIdentityRequest({
 
 /** Keep an expired invitation and its canonical event in the same transaction. */
 export async function expireIdentityInvitationForDecision(link: Pick<EnterpriseIdentityLink, "id" | "organizationId" | "revision" | "status" | "expiresAt">, actorUserId: string) {
-  if (link.status !== "INVITATION_PENDING" || !link.expiresAt || link.expiresAt > new Date()) return;
+  if (link.status !== "INVITATION_PENDING" && link.status !== "USER_CONSENT_REQUIRED") return;
+  if (!link.expiresAt || link.expiresAt > new Date()) return;
   await prisma.$transaction(async (tx) => {
     await updateLinkWithRevision(tx, link, { status: "EXPIRED", invitationTokenDigest: null });
     await recordEvent(tx, {
@@ -1100,28 +1102,36 @@ export async function listOrganizationIdentityLinksPage(organizationId: string, 
 }
 
 export async function listUserIdentityLinksForWorkspace(userId: string) {
+  const now = new Date();
   const rows = await prisma.$queryRaw<WorkspaceIdentityLinkRow[]>`
-    SELECT
-      link."id",
-      link."organizationId",
-      link."status",
-      link."createdAt",
-      organization."id" AS "organizationRecordId",
-      organization."name" AS "organizationName",
-      organization."logoUrl" AS "organizationLogoUrl"
-    FROM "EnterpriseIdentityLink" AS link
-    LEFT JOIN "Organization" AS organization
-      ON organization."id" = link."organizationId"
-      AND organization."deletedAt" IS NULL
-    WHERE link."userId" = ${userId}
-    ORDER BY link."createdAt" DESC
-    LIMIT 200
+    WITH ranked AS (
+      SELECT link."id", link."organizationId", link."createdAt",
+        ${accountLinkStatus(now)} AS "status",
+        ${accountLinkView("ACTION", now)} AS actionable,
+        organization."id" AS "organizationRecordId",
+        organization."name" AS "organizationName",
+        organization."logoUrl" AS "organizationLogoUrl"
+      FROM "EnterpriseIdentityLink" AS link
+      LEFT JOIN "Organization" AS organization ON organization."id" = link."organizationId"
+        AND organization."deletedAt" IS NULL
+      WHERE link."userId" = ${userId} AND link."status" <> 'DRAFT'
+    ), preview AS (
+      SELECT *, (COUNT(*) FILTER (WHERE actionable) OVER ())::int AS "actionCount",
+        row_number() OVER (ORDER BY "createdAt" DESC, id DESC) AS recent,
+        row_number() OVER (PARTITION BY actionable ORDER BY "createdAt" DESC, id DESC) AS priority
+      FROM ranked
+    )
+    SELECT id, "organizationId", "createdAt", status, "actionCount",
+      "organizationRecordId", "organizationName", "organizationLogoUrl"
+    FROM preview WHERE recent <= 6 OR (actionable AND priority <= 5)
+    ORDER BY recent
   `;
 
   return rows.map((row) => ({
     id: row.id,
     organizationId: row.organizationId,
     status: row.status,
+    actionCount: row.actionCount,
     createdAt: row.createdAt,
     organization: row.organizationRecordId
       ? {
@@ -1203,7 +1213,8 @@ export async function listUserIdentityLinksPage(userId: string, input: { view?: 
   const requestedPage = typeof input.page === "string" && /^\d{1,9}$/.test(input.page) ? Math.max(1, Number(input.page)) : 1;
   const focusedId = typeof input.focusedId === "string" && input.focusedId.length <= 191 ? input.focusedId : null;
   const pageSize = 20;
-  const matchesView = (value: RelationshipAccountView) => Prisma.sql`link."status" IN (${Prisma.join([...RELATIONSHIP_ACCOUNT_STATUSES[value]])})${value === "REQUESTS" ? Prisma.sql` AND link."origin" = 'USER'` : Prisma.empty}`;
+  const now = new Date();
+  const matchesView = (value: RelationshipAccountView) => accountLinkView(value, now);
   // Wildcards are literal user input; every search term is a bound parameter.
   const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
   const source = Prisma.sql`
@@ -1232,9 +1243,11 @@ export async function listUserIdentityLinksPage(userId: string, input: { view?: 
     const ids = keys.map((row) => row.id);
     // Deep links resolve an owned record outside the filter/page, never a foreign record.
     const rows = await tx.enterpriseIdentityLink.findMany({
-      where: { userId, id: { in: focusedId ? [...new Set([...ids, focusedId])] : ids } },
+      where: { userId, status: { not: "DRAFT" }, id: { in: focusedId ? [...new Set([...ids, focusedId])] : ids } },
     });
-    const hydrated = await hydrateAccountIdentityLinks(tx, rows);
+    const hydrated = await hydrateAccountIdentityLinks(tx, rows.map(row =>
+      ["INVITATION_PENDING", "USER_CONSENT_REQUIRED"].includes(row.status) && row.expiresAt && row.expiresAt <= now
+        ? { ...row, status: "EXPIRED" } : row));
     const byId = new Map(hydrated.map((row) => [row.id, row]));
     const links = ids.flatMap((id) => { const row = byId.get(id); return row ? [row] : []; });
     return { links, focused: focusedId ? byId.get(focusedId) ?? null : null, counts, page, pageCount, query, view };

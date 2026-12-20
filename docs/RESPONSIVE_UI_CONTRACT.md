@@ -277,3 +277,7 @@ Le retour flottant reste le dernier enfant du header, en dehors de sa ligne de c
 ### #1308 — Contrat de hauteur du chatbot immersif
 
 Le conteneur privé est ancré au viewport disponible. Les barres mobiles réservent leur hauteur uniquement lorsqu'elles sont visibles selon le contrôleur de chrome ; un changement de visibilité (geste ou focus) invalide la géométrie même sans redimensionnement DOM. À l'ouverture du clavier, le viewport visuel disponible reste prioritaire ; à la fermeture, la géométrie est recalculée. Le chatbot utilise la hauteur du conteneur, protège les safe areas et limite le scroll au fil. La recette QA1306 vérifie les limites haut/bas et la lisibilité en modes visible/masqué notamment au redimensionnement. Le propriétaire doit confirmer la recette mobile réelle avant fusion.
+
+## Entreprise (#1312)
+
+Les quatre raccourcis de décision utilisent la variante paired de ModuleMetrics, deux colonnes puis quatre sur grand écran. Les autres modules conservent le rail. Retour compact avec libellé accessible et marge de défilement pour les champs.

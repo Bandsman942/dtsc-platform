@@ -4,7 +4,7 @@ import { IdentityLinkHistory } from "@/components/enterprise/identity-links/iden
 import { NgoAssociationSelfPanel } from "@/components/enterprise/identity-links/ngo-association-self-panel";
 import { NgoAdmissionUserPanel } from "@/components/enterprise/identity-links/ngo-admission-user-panel";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { notifyToast } from "@/lib/client-toast";
@@ -16,7 +16,7 @@ import { ModuleContent, ModuleHeader, ModuleSection, ModuleToolbar, ModuleWorksp
 import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
 import { ProfessionalTabs } from "@/components/enterprise/professional/professional-erp-ui";
 import { RelationshipBenefitsUserPanel } from "@/components/enterprise/relationship-benefits/relationship-benefits-user-panel";
-import { subscribeEnterpriseCrmUpdates } from "@/lib/enterprise/crm-sales/client-sync";
+import { publishEnterpriseCrmUpdate, subscribeEnterpriseCrmUpdates } from "@/lib/enterprise/crm-sales/client-sync";
 import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
 import {
   ENTERPRISE_IDENTITY_RELATION_TYPES,
@@ -79,9 +79,9 @@ function statusTone(status: string): StatusBadgeTone {
   return "neutral";
 }
 
-function readableDate(value: string | null, locale?: string | null) {
+function readableDate(value: string | null, locale?: string | null, timeZone?: string) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "fr-FR", { dateStyle: "medium" }).format(new Date(value));
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "fr-FR", { dateStyle: "medium", timeZone }).format(new Date(value));
 }
 
 function initialRelationshipView(value?: string) {
@@ -89,6 +89,7 @@ function initialRelationshipView(value?: string) {
 }
 
 export function EnterpriseIdentityUserPanel({
+  timezone,
   initialLinks,
   focusedLink,
   pagination,
@@ -99,6 +100,7 @@ export function EnterpriseIdentityUserPanel({
   initialView,
   initialOrganizationCode,
 }: {
+  timezone?: string;
   initialLinks: UserIdentityLink[];
   focusedLink: UserIdentityLink | null;
   pagination: { counts: Record<RelationshipView, number>; page: number; pageCount: number; query: string };
@@ -110,6 +112,27 @@ export function EnterpriseIdentityUserPanel({
   initialOrganizationCode?: string;
 }) {
   const router = useRouter();
+  const currentQuery = useSearchParams().toString();
+  const pendingQuery = useRef<string | null>(null);
+  // Local CRM events can refresh the old token URL before Next commits replace().
+  // Refresh only once the new account view has actually mounted.
+  useEffect(() => {
+    if (!pendingQuery.current) return;
+    const destination = pendingQuery.current;
+    pendingQuery.current = null;
+    if (currentQuery === destination) router.refresh();
+  }, [currentQuery, router]);
+  function afterMutation(destination: "active" | "history" | "requests", organizationId?: string) {
+    const query = "view=" + destination;
+    pendingQuery.current = query;
+    if (organizationId) publishEnterpriseCrmUpdate(organizationId);
+    if (query === currentQuery) {
+      pendingQuery.current = null;
+      router.refresh();
+    } else {
+      router.replace("/enterprise-links?" + query);
+    }
+  }
   const appLocale = useAppLocale();
   const view = token ? "ACTION" : initialRelationshipView(initialView);
   function viewHref(next: RelationshipView, page = 1, query = pagination.query) {
@@ -155,7 +178,9 @@ export function EnterpriseIdentityUserPanel({
     // never a delivery of business data across tenants.
     const organizations = [...new Set([...initialLinks.map((link) => link.organizationId), ...(focusedLink ? [focusedLink.organizationId] : [])])];
     const unsubscribers = organizations.map((organizationId) =>
-      subscribeEnterpriseCrmUpdates(organizationId, () => router.refresh()));
+      subscribeEnterpriseCrmUpdates(organizationId, () => {
+        if (!pendingQuery.current && !mutationLock.current) router.refresh();
+      }));
     return () => { unsubscribers.forEach((unsubscribe) => unsubscribe()); };
   }, [initialLinks, focusedLink, router]);
 
@@ -187,8 +212,8 @@ export function EnterpriseIdentityUserPanel({
       }
       notifyToast(english ? "Your decision was saved." : "Votre décision a été enregistrée.", "success");
       setDetailTarget(null);
-      router.replace(`/enterprise-links?view=${destination}`);
-      router.refresh();
+      const affected = selectedLink?.organizationId || selectedInvitation?.organization.id;
+      afterMutation(destination, affected);
     } catch (requestError) {
       reportIdentityError(requestError instanceof Error ? requestError.message : "L’action n’a pas pu être terminée.");
     } finally {
@@ -214,8 +239,7 @@ export function EnterpriseIdentityUserPanel({
       }
       setDetailTarget(null);
       reportIdentitySuccess(english ? "The request was cancelled; its history is preserved." : "La demande a été annulée sans supprimer son historique.");
-      router.replace("/enterprise-links?view=history");
-      router.refresh();
+      afterMutation("history", link.organizationId);
     } catch (requestError) {
       reportIdentityError(requestError instanceof Error ? requestError.message : "La demande n’a pas pu être annulée.");
     } finally {
@@ -257,8 +281,7 @@ export function EnterpriseIdentityUserPanel({
       }
       formElement.reset();
       reportIdentitySuccess(english ? "Your request was sent. The company must approve it before any benefits become available." : data?.message || "Votre demande a été envoyée à l’entreprise.");
-      router.replace("/enterprise-links?view=requests");
-      router.refresh();
+      afterMutation("requests");
     } catch (requestError) {
       reportIdentityError(requestError instanceof Error ? requestError.message : "La demande n’a pas pu être envoyée.");
     } finally {
@@ -304,7 +327,7 @@ export function EnterpriseIdentityUserPanel({
       { id: "accept", label: tr("Accepter la relation", "Accept relationship"), icon: Check, disabled: busyId !== null, onSelect: () => void submitDecision({ action: "ACCEPT", token }, `accept:${selectedInvitation.id}`, "active") },
       { id: "refuse", label: tr("Refuser", "Decline"), icon: X, destructive: true, disabled: busyId !== null, onSelect: () => void submitDecision({ action: "REFUSE", token }, `refuse:${selectedInvitation.id}`, "history") },
     );
-  } else if (selectedLink?.status === "INVITATION_PENDING" && selectedLink.origin === "ENTERPRISE" && !selectedLink.invitationExpired) {
+  } else if (selectedLink && USER_ACTION_STATUSES.has(selectedLink.status) && selectedLink.origin === "ENTERPRISE" && !selectedLink.invitationExpired) {
     detailActions.push(
       { id: "accept", label: tr("Accepter la relation", "Accept relationship"), icon: Check, disabled: busyId !== null, onSelect: () => void submitDecision({ action: "ACCEPT", linkId: selectedLink.id, revision: selectedLink.revision }, `accept:${selectedLink.id}`, "active") },
       { id: "refuse", label: tr("Refuser", "Decline"), icon: X, destructive: true, disabled: busyId !== null, onSelect: () => void submitDecision({ action: "REFUSE", linkId: selectedLink.id, revision: selectedLink.revision }, `refuse:${selectedLink.id}`, "history") },
@@ -335,6 +358,7 @@ export function EnterpriseIdentityUserPanel({
       />
 
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <Link href="/company" className="inline-flex min-h-11 items-center text-sm font-semibold text-dtsc-blue">{tr("Mon espace professionnel", "My professional workspace")}</Link>
         <p className="min-w-0 text-xs text-dtsc-muted">{tr("Relations privées, indépendantes de l’entreprise active.", "Private relationships, independent of the active company.")}</p>
         <Link href={view === "REQUESTS" ? "#relationship-request" : viewHref("REQUESTS", 1, "") + "#relationship-request"} className="inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg bg-dtsc-blue px-3 text-sm font-semibold text-white focus-visible:ring-2 focus-visible:ring-cyan-400"><Plus className="h-4 w-4 shrink-0" aria-hidden="true" />{tr("Nouvelle demande", "New request")}</Link>
       </div>
@@ -385,7 +409,7 @@ export function EnterpriseIdentityUserPanel({
           <ModuleSection presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0 [&>[data-workspace-section-header]]:border-l-0 [&>[data-workspace-section-header]]:pl-0 [&>[data-workspace-section-header]_h2]:text-base" title={tr("Relations actives", "Active relationships")} description={tr("Ouvrez une relation pour consulter son périmètre ou retirer votre autorisation depuis le menu d’actions.", "Open a relationship to review its scope or withdraw consent from the actions menu.")}>
             {active.length ? (
               <BusinessList ariaLabel={tr("Relations actives avec des entreprises", "Active company relationships")}>
-                {active.map((link) => <RelationshipListItem key={link.id} link={link} focused={focusedLinkId === link.id} descriptionSuffix={`${tr("Activée le", "Activated")} ${readableDate(link.activatedAt, appLocale)} · ${tr("Avantages disponibles uniquement selon les services autorisés.", "Benefits depend on authorized services.")}`} onOpen={() => setDetailTarget({ kind: "link", id: link.id })} />)}
+                {active.map((link) => <RelationshipListItem key={link.id} link={link} focused={focusedLinkId === link.id} descriptionSuffix={`${tr("Activée le", "Activated")} ${readableDate(link.activatedAt, appLocale, timezone)} · ${tr("Avantages disponibles uniquement selon les services autorisés.", "Benefits depend on authorized services.")}`} onOpen={() => setDetailTarget({ kind: "link", id: link.id })} />)}
               </BusinessList>
             ) : <EmptyRelationship icon={ShieldCheck} title={tr("Aucune relation active", "No active relationships")} description={tr("Une relation acceptée et approuvée apparaîtra ici avec les accès qui lui sont réellement associés.", "Accepted and approved relationships appear here with their actual access.")} />}
           </ModuleSection>
@@ -396,7 +420,7 @@ export function EnterpriseIdentityUserPanel({
             <ModuleSection presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0 [&>[data-workspace-section-header]]:border-l-0 [&>[data-workspace-section-header]]:pl-0 [&>[data-workspace-section-header]_h2]:text-base" title={tr("Mes demandes", "My requests")} description={tr("Ouvrez une demande pour consulter son état ou l’annuler tant qu’elle n’a pas été décidée.", "Open a request to review its status or cancel it before a decision.")}>
               {requests.length ? (
                 <BusinessList ariaLabel={tr("Demandes de relation initiées par l’utilisateur", "User-initiated relationship requests")}>
-                  {requests.map((link) => <RelationshipListItem key={link.id} link={link} focused={focusedLinkId === link.id} descriptionSuffix={`${tr("Envoyée le", "Sent")} ${readableDate(link.createdAt, appLocale)} · ${tr("L’entreprise doit encore examiner la demande.", "The company must still review your request.")}`} onOpen={() => setDetailTarget({ kind: "link", id: link.id })} />)}
+                  {requests.map((link) => <RelationshipListItem key={link.id} link={link} focused={focusedLinkId === link.id} descriptionSuffix={`${tr("Envoyée le", "Sent")} ${readableDate(link.createdAt, appLocale, timezone)} · ${tr("L’entreprise doit encore examiner la demande.", "The company must still review your request.")}`} onOpen={() => setDetailTarget({ kind: "link", id: link.id })} />)}
                 </BusinessList>
               ) : <EmptyRelationship icon={Clock3} title={tr("Aucune demande en cours", "No pending requests")} description={tr("Vos demandes en attente d’examen apparaîtront ici.", "Your requests awaiting review appear here.")} />}
             </ModuleSection>
@@ -417,7 +441,7 @@ export function EnterpriseIdentityUserPanel({
 
         {view === "HISTORY" ? (
           <ModuleSection presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0 [&>[data-workspace-section-header]]:border-l-0 [&>[data-workspace-section-header]]:pl-0 [&>[data-workspace-section-header]_h2]:text-base" title={tr("Historique", "History")} description={tr("Les refus, expirations, révocations et annulations restent traçables sans réactiver d’accès.", "Declined, expired, revoked and cancelled relationships remain traceable without restoring access.")}>
-            {history.length ? <BusinessList ariaLabel={tr("Historique des relations avec les entreprises", "Company relationship history")}>{history.map((link) => <RelationshipListItem key={link.id} link={link} focused={focusedLinkId === link.id} descriptionSuffix={`${tr("Dernier état enregistré le", "Last status recorded")} ${readableDate(link.cancelledAt || link.revokedAt || link.expiresAt || link.createdAt, appLocale)}.`} onOpen={() => setDetailTarget({ kind: "link", id: link.id })} />)}</BusinessList> : <EmptyRelationship icon={History} title={tr("Aucun historique", "No history")} description={tr("Les relations terminées ou refusées apparaîtront ici.", "Closed or declined relationships appear here.")} />}
+            {history.length ? <BusinessList ariaLabel={tr("Historique des relations avec les entreprises", "Company relationship history")}>{history.map((link) => <RelationshipListItem key={link.id} link={link} focused={focusedLinkId === link.id} descriptionSuffix={`${tr("Dernier état enregistré le", "Last status recorded")} ${readableDate(link.cancelledAt || link.revokedAt || link.expiresAt || link.createdAt, appLocale, timezone)}.`} onOpen={() => setDetailTarget({ kind: "link", id: link.id })} />)}</BusinessList> : <EmptyRelationship icon={History} title={tr("Aucun historique", "No history")} description={tr("Les relations terminées ou refusées apparaîtront ici.", "Closed or declined relationships appear here.")} />}
           </ModuleSection>
         ) : null}
       </ModuleContent>
@@ -446,6 +470,9 @@ export function EnterpriseIdentityUserPanel({
       >
         {detailAvailable ? (
           <div className="grid min-w-0 gap-3" data-relationship-detail>
+            {selectedLink?.organization && <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dtsc-blue" href={`/company?org=${encodeURIComponent(selectedLink.organizationId)}&relation=${encodeURIComponent(selectedLink.id)}`}>
+              <Building2 className="size-4" />{tr("Fiche entreprise", "Company overview")}
+            </Link>}
             {detailTabs.length > 1 ? <div data-relationship-detail-nav><ProfessionalTabs<DetailSection> label={tr("Sections de la relation", "Relationship sections")} items={detailTabs} value={detailSection} onChange={section => setDetailNav({scope: detailScope, section, benefitsVisited: Boolean(benefitsVisited || section === "BENEFITS")})}/></div> : null}
             {detailSection === "SUMMARY" ? <div data-relationship-summary className="grid min-w-0 gap-3">
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-dtsc-border pb-3">
@@ -461,13 +488,13 @@ export function EnterpriseIdentityUserPanel({
               <p className="mt-2 break-words text-sm leading-6 text-dtsc-muted">{detailPurpose}</p>
             </section>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-              <DetailFact label={tr("Créée le", "Created")} value={selectedLink ? readableDate(selectedLink.createdAt, appLocale) : "—"} />
-              <DetailFact label={tr("Expire le", "Expires")} value={readableDate(detailExpiresAt, appLocale)} />
-              <DetailFact label={tr("Activée le", "Activated")} value={selectedLink ? readableDate(selectedLink.activatedAt, appLocale) : "—"} />
+              <DetailFact label={tr("Créée le", "Created")} value={selectedLink ? readableDate(selectedLink.createdAt, appLocale, timezone) : "—"} />
+              <DetailFact label={tr("Expire le", "Expires")} value={readableDate(detailExpiresAt, appLocale, timezone)} />
+              <DetailFact label={tr("Activée le", "Activated")} value={selectedLink ? readableDate(selectedLink.activatedAt, appLocale, timezone) : "—"} />
               <DetailFact label={tr("Dernière révision", "Latest revision")} value={selectedLink ? String(selectedLink.revision) : tr("Invitation privée", "Private invitation")} />
             </div>
             {detailExpired ? <p data-relationship-expired role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm leading-6 text-dtsc-ink">{tr("Cette invitation a expiré. Demandez à l’entreprise d’en émettre une nouvelle ; aucune autorisation ne peut être accordée depuis cette fiche.", "This invitation has expired. Ask the company for a new invitation; no permission can be granted from this record.")}</p> : null}
-            {!detailExpired && detailStatus === "INVITATION_PENDING" && (selectedInvitation || selectedLink?.origin === "ENTERPRISE") ? (
+            {!detailExpired && USER_ACTION_STATUSES.has(detailStatus) && (selectedInvitation || selectedLink?.origin === "ENTERPRISE") ? (
               <section data-relationship-consent className="grid gap-2 border-y border-dtsc-border py-3">
                 <h3 className="flex items-center gap-2 font-bold text-dtsc-ink"><ShieldCheck aria-hidden="true" className="h-4 w-4 text-dtsc-blue" />{tr("Consentement et confidentialité", "Consent and privacy")}</h3>
                 <p className="break-words text-sm leading-6 text-dtsc-ink">{buildEnterpriseIdentityConsentStatement({ organizationName: detailOrganization, relationType: detailRelationType as EnterpriseIdentityRelationType, purpose: detailPurpose, locale: appLocale })}</p>
@@ -475,10 +502,10 @@ export function EnterpriseIdentityUserPanel({
               </section>
             ) : null}
             {selectedLink?.status === "ACTIVE" ? <p data-relationship-revocation className="border-t border-dtsc-border pt-3 text-sm leading-6 text-dtsc-muted">{buildEnterpriseIdentityRevocationStatement(appLocale)}</p> : null}
-            {detailStatus === "INVITATION_PENDING" ? <p className="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm leading-6 text-dtsc-muted">{tr("Votre consentement est requis. Utilisez le menu", "Your consent is required. Use the menu")} <strong className="text-dtsc-ink">…</strong> {tr("en haut de cette fiche pour accepter ou refuser. Le serveur vérifie votre compte, l’adresse invitée, l’expiration et la version de la relation avant toute décision.", "at the top of this record to accept or decline. The server verifies your account, invited address, expiry and relationship revision before any decision.")}</p> : null}
+            {USER_ACTION_STATUSES.has(detailStatus) ? <p className="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm leading-6 text-dtsc-muted">{tr("Votre consentement est requis. Utilisez le menu", "Your consent is required. Use the menu")} <strong className="text-dtsc-ink">…</strong> {tr("en haut de cette fiche pour accepter ou refuser. Le serveur vérifie votre compte, l’adresse invitée, l’expiration et la version de la relation avant toute décision.", "at the top of this record to accept or decline. The server verifies your account, invited address, expiry and relationship revision before any decision.")}</p> : null}
             </div> : null}
-            {selectedLink && detailSection === "HISTORY" ? <IdentityLinkHistory key={detailScope} linkId={selectedLink.id} revision={selectedLink.revision} expandedByDefault standalone /> : null}
-            {selectedLink?.status === "ACTIVE" && selectedLink.organizationId && (benefitsVisited || detailSection === "BENEFITS") ? <div className={detailSection === "BENEFITS" ? "min-w-0" : "hidden"}><RelationshipBenefitsUserPanel key={`${selectedLink.organizationId}:${selectedLink.id}:${selectedLink.revision}`} organizationId={selectedLink.organizationId} identityLinkId={selectedLink.id} /></div> : null}
+            {selectedLink && detailSection === "HISTORY" ? <IdentityLinkHistory timezone={timezone} key={detailScope} linkId={selectedLink.id} revision={selectedLink.revision} expandedByDefault standalone /> : null}
+            {selectedLink?.status === "ACTIVE" && selectedLink.organizationId && (benefitsVisited || detailSection === "BENEFITS") ? <div className={detailSection === "BENEFITS" ? "min-w-0" : "hidden"}><RelationshipBenefitsUserPanel timezone={timezone} key={`${selectedLink.organizationId}:${selectedLink.id}:${selectedLink.revision}`} organizationId={selectedLink.organizationId} identityLinkId={selectedLink.id} /></div> : null}
           </div>
         ) : null}
       </FullscreenEntityDetail>

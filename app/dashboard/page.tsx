@@ -80,7 +80,7 @@ function AccountSections({ workspace, locale, timezone }: { workspace: PersonalW
         <div className="min-w-0">
           <h3 className="mb-2 text-sm font-semibold text-dtsc-ink">{copy.organizationsAndRelationships}</h3>
           {workspace.organizations.length ? <BusinessList ariaLabel={copy.organizationsAndRelationships}>
-            {workspace.organizations.map((entry) => <BusinessListItem key={entry.id} title={entry.name} description={formatEnumLabelForLocale(entry.role, locale)} status={<StatusBadge tone={entry.active ? "success" : "neutral"}>{entry.active ? copy.activeContext : copy.accessible}</StatusBadge>} />)}
+            {workspace.organizations.map((entry) => <BusinessListItem key={entry.id} title={entry.name} actions={<Link className="inline-flex min-h-11 items-center text-sm font-semibold text-dtsc-blue" href={`/company?org=${encodeURIComponent(entry.id)}`}>{copy.company}</Link>} description={formatEnumLabelForLocale(entry.role, locale)} status={<StatusBadge tone={entry.active ? "success" : "neutral"}>{entry.active ? copy.activeContext : copy.accessible}</StatusBadge>} />)}
           </BusinessList> : <EmptyState compact title={copy.noOrganization} />}
           <div data-responsive-actions className="mt-3 flex flex-wrap gap-2">
             <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href="/enterprise-invitations">{copy.companyInvitations}</Link></Button>

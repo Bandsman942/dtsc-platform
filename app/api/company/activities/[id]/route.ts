@@ -21,6 +21,10 @@ export async function PATCH(req: Request, { params }: Params) {
 
   const { id } = await params;
   const organizationId = getActiveOrganizationId(session);
+  const expectedScope = req.headers.get("X-Company-Scope");
+  if (expectedScope !== null && expectedScope !== (organizationId ?? "")) {
+    return NextResponse.json({ error: "CONTEXT_CHANGED" }, { status: 409 });
+  }
   const body = companyActivitySchema.safeParse(await req.json());
   if (!body.success) {
     await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
@@ -63,6 +67,10 @@ export async function DELETE(req: Request, { params }: Params) {
 
   const { id } = await params;
   const organizationId = getActiveOrganizationId(session);
+  const expectedScope = req.headers.get("X-Company-Scope");
+  if (expectedScope !== null && expectedScope !== (organizationId ?? "")) {
+    return NextResponse.json({ error: "CONTEXT_CHANGED" }, { status: 409 });
+  }
   const activity = await prisma.companyActivity.findFirst({
     where: { id, userId: session.userId, organizationId },
     select: { id: true, title: true },

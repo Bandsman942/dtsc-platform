@@ -70,7 +70,7 @@ async function requireAccountBoundInvitation({
     );
   }
 
-  if (link.status !== "INVITATION_PENDING") {
+  if (link.status !== "INVITATION_PENDING" && link.status !== "USER_CONSENT_REQUIRED") {
     throw new EnterpriseIdentityLinkError(
       "IDENTITY_LINK_INVALID_TRANSITION",
       "Cette invitation ne peut plus être acceptée ou refusée depuis cet écran.",
@@ -137,7 +137,7 @@ export async function acceptAccountBoundEnterpriseIdentityInvitation({
         id: link.id,
         userId,
         revision: link.revision,
-        status: "INVITATION_PENDING",
+        status: link.status,
       },
       data: {
         status: "ACTIVE",
@@ -223,7 +223,7 @@ export async function refuseAccountBoundEnterpriseIdentityInvitation({
         id: link.id,
         userId,
         revision: link.revision,
-        status: "INVITATION_PENDING",
+        status: link.status,
       },
       data: {
         status: "REFUSED",

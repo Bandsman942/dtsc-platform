@@ -173,7 +173,11 @@ function requestTone(status: string): StatusBadgeTone {
 export function RelationshipBenefitsUserPanel({
   organizationId,
   identityLinkId,
+  usageOnly = false,
+  timezone,
 }: {
+  usageOnly?: boolean;
+  timezone?: string;
   organizationId: string;
   identityLinkId: string;
 }) {
@@ -223,8 +227,9 @@ export function RelationshipBenefitsUserPanel({
   }, [organizationId, identityLinkId, locale]);
 
   useEffect(() => {
+    const pendingGeneration = generation;
     void load();
-    return () => { generation.current++; };
+    return () => { pendingGeneration.current++; };
   }, [load]);
 
   async function requestBenefit(item: BenefitItem) {
@@ -412,7 +417,8 @@ export function RelationshipBenefitsUserPanel({
         </div>
       ) : null}
 
-      {snapshot?.items.length ? (
+      {usageOnly && snapshot?.access.allowed && !snapshot.requests.length && !hasRetail && !empty && <p>{locale==="en"?"No usage recorded.":"Aucune consommation enregistrée."}</p>}
+      {!usageOnly && snapshot?.items.length ? (
         <div className="mt-4 grid min-w-0 gap-2">
           <h4 className="font-black text-dtsc-ink">
             {locale === "en" ? "Available benefits" : "Avantages disponibles"}
@@ -462,7 +468,7 @@ export function RelationshipBenefitsUserPanel({
                     <span>
                       · {locale === "en" ? "Until" : "Jusqu’au"}{" "}
                       {new Intl.DateTimeFormat(locale === "en" ? "en-US" : "fr-FR", {
-                        dateStyle: "medium",
+                        dateStyle: "medium", timeZone: timezone,
                       }).format(new Date(item.endsAt))}
                     </span>
                   ) : null}
@@ -535,7 +541,7 @@ export function RelationshipBenefitsUserPanel({
                   </div>
                   <p className="mt-2 text-xs font-semibold text-dtsc-muted">
                     {new Intl.DateTimeFormat(locale === "en" ? "en-US" : "fr-FR", {
-                      dateStyle: "medium",
+                      dateStyle: "medium", timeZone: timezone,
                       timeStyle: "short",
                     }).format(new Date(request.requestedAt))}
                   </p>
@@ -568,14 +574,14 @@ export function RelationshipBenefitsUserPanel({
                   {["AUTO_RETAIL_CASHBACK", "AUTO_RETAIL_OMNICHANNEL_CASHBACK"].includes(request.executionMode) && request.effectEntityId && request.executedAt && ["CONSUMED", "CANCELLED"].includes(request.status) ? (
                     <p className="mt-2 text-xs font-semibold leading-5 text-cyan-700 dark:text-cyan-300">
                       {locale === "en"
-                        ? `${request.status === "CANCELLED" ? "Reversed" : "Credited"}: ${request.effectAmount ?? "—"} ${request.effectCurrencyCode || ""} in store credit (not cash) · ${request.executedAt ? new Date(request.executedAt).toLocaleDateString("en-GB") : ""}`
-                        : `${request.status === "CANCELLED" ? "Réversé" : "Crédité"} : ${request.effectAmount ?? "—"} ${request.effectCurrencyCode || ""} en avoir magasin (pas en espèces) · ${request.executedAt ? new Date(request.executedAt).toLocaleDateString("fr-FR") : ""}`}
+                        ? `${request.status === "CANCELLED" ? "Reversed" : "Credited"}: ${request.effectAmount ?? "—"} ${request.effectCurrencyCode || ""} in store credit (not cash) · ${request.executedAt ? new Date(request.executedAt).toLocaleDateString("en-GB",{timeZone:timezone}) : ""}`
+                        : `${request.status === "CANCELLED" ? "Réversé" : "Crédité"} : ${request.effectAmount ?? "—"} ${request.effectCurrencyCode || ""} en avoir magasin (pas en espèces) · ${request.executedAt ? new Date(request.executedAt).toLocaleDateString("fr-FR",{timeZone:timezone}) : ""}`}
                     </p>
                   ) : request.executionMode === "AUTO_RETAIL_LOYALTY" && request.effectEntityId && ["CONSUMED", "CANCELLED"].includes(request.status) ? (
                     <p className="mt-2 text-xs font-semibold leading-5 text-cyan-700 dark:text-cyan-300">
                       {locale === "en"
-                        ? `${request.status === "CANCELLED" ? "Reversed" : "Earned"} ${request.effectAmount ?? "—"} loyalty points · ${request.executedAt ? new Date(request.executedAt).toLocaleDateString("en-GB") : ""}`
-                        : `${request.status === "CANCELLED" ? "Annulés" : "Gagnés"} : ${request.effectAmount ?? "—"} points de fidélité · ${request.executedAt ? new Date(request.executedAt).toLocaleDateString("fr-FR") : ""}`}
+                        ? `${request.status === "CANCELLED" ? "Reversed" : "Earned"} ${request.effectAmount ?? "—"} loyalty points · ${request.executedAt ? new Date(request.executedAt).toLocaleDateString("en-GB",{timeZone:timezone}) : ""}`
+                        : `${request.status === "CANCELLED" ? "Annulés" : "Gagnés"} : ${request.effectAmount ?? "—"} points de fidélité · ${request.executedAt ? new Date(request.executedAt).toLocaleDateString("fr-FR",{timeZone:timezone}) : ""}`}
                     </p>
                   ) : request.status === "CONSUMED" && request.effectEntityId ? (
                     <p className="mt-2 text-xs font-semibold leading-5 text-cyan-700 dark:text-cyan-300">

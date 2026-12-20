@@ -17,6 +17,10 @@ export async function DELETE(req: Request, { params }: Params) {
 
   const { id } = await params;
   const organizationId = getActiveOrganizationId(session);
+  const expectedScope = req.headers.get("X-Company-Scope");
+  if (expectedScope !== null && expectedScope !== (organizationId ?? "")) {
+    return NextResponse.json({ error: "CONTEXT_CHANGED" }, { status: 409 });
+  }
   const document = await prisma.knowledgeDocument.findFirst({
     where: { id, userId: session.userId, organizationId },
     select: { id: true, fileName: true, storageBucket: true, storagePath: true },

@@ -1,3 +1,4 @@
+import { RELATIONSHIP_ACCOUNT_STATUSES, getEnterpriseIdentityStatusLabel, type EnterpriseIdentityLinkStatus } from "@/lib/enterprise/identity-links/contracts";
 import { TicketStatus } from "@prisma/client";
 import { getOrganizationWorkspaceCommercialSummary } from "@/lib/billing/entitlements";
 import { getDashboardCopy } from "@/lib/dashboard/i18n";
@@ -307,7 +308,7 @@ export async function getPersonalWorkspaceSummary({
       }
     : null;
 
-  const actionableRelationshipStatuses = new Set(["INVITED", "PENDING_CONSENT", "PENDING_USER", "PENDING_USER_APPROVAL", "PENDING"]);
+  const actionableRelationshipStatuses = new Set<string>(RELATIONSHIP_ACCOUNT_STATUSES.ACTION);
   const relationshipsWithOrganization = identityLinks.filter((identityLink) => Boolean(identityLink.organization));
   const pendingRelationships = relationshipsWithOrganization.filter((identityLink) => actionableRelationshipStatuses.has(identityLink.status));
 
@@ -329,7 +330,7 @@ export async function getPersonalWorkspaceSummary({
     actions.push({
       id: `relationship:${identityLink.id}`,
       title: fillExperienceTemplate(copy.workspaceRelationship, { name: organization.name }),
-      description: "Une demande, une invitation ou un consentement attend votre intervention.",
+      description: user.locale === "en" ? "Review this relationship." : "Une relation attend votre décision.",
       href: `/enterprise-links?link=${encodeURIComponent(identityLink.id)}`,
       category: "RELATION",
       priority: "IMPORTANT",
@@ -378,7 +379,7 @@ export async function getPersonalWorkspaceSummary({
     return [{
       id: `relationship:${identityLink.id}`,
       title: fillExperienceTemplate(copy.workspaceRelationship, { name: organization.name }),
-      description: `Statut ${identityLink.status}`,
+      description: getEnterpriseIdentityStatusLabel(identityLink.status as EnterpriseIdentityLinkStatus, user.locale),
       href: `/enterprise-links?link=${encodeURIComponent(identityLink.id)}`,
       category: "RELATION" as const,
       occurredAt: identityLink.createdAt.toISOString(),
@@ -464,7 +465,7 @@ export async function getPersonalWorkspaceSummary({
     account: {
       membershipCount: memberships.length,
       pendingInvitationCount: pendingInvitations.length,
-      pendingRelationshipCount: pendingRelationships.length,
+      pendingRelationshipCount: identityLinks[0]?.actionCount ?? 0,
       unreadNotificationCount,
       openSupportTicketCount,
     },

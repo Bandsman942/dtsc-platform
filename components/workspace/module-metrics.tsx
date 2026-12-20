@@ -29,7 +29,12 @@ function handleMetricsKeyDown(event: KeyboardEvent<HTMLDivElement>) {
   event.preventDefault();
 }
 
-export function ModuleMetrics({ children, className, label = "Indicateurs" }: { children: ReactNode; className?: string; label?: string }) {
+export function ModuleMetrics({ children, className, label = "Indicateurs", paired = false }: { paired?: boolean; children: ReactNode; className?: string; label?: string }) {
+  if (paired) return (
+    <section data-workspace-metrics aria-label={label} className={cn("grid min-w-0 max-w-full grid-cols-2 gap-1 border-y border-dtsc-border py-1 lg:grid-cols-4", className)}>
+      {children}
+    </section>
+  );
   return (
     <section data-workspace-metrics aria-label={label} className={cn("min-w-0 max-w-full", className)}>
       <div data-horizontal-rail tabIndex={0} role="group" aria-label={label} onKeyDown={handleMetricsKeyDown} className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 -mx-1 flex max-w-full touch-pan-x snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-y border-dtsc-border/80 px-1 py-3 scroll-px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">

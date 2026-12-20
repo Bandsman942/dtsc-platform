@@ -1,6 +1,10 @@
 # Guide utilisateur — Relations avec les entreprises
 > **Contrat de guide DTSC v2** — Fonctionnalités réellement déployées, interface FR/EN, permissions serveur et parcours mobile.
 
+## Fiche commune
+
+Dans Entreprise, recherchez une organisation puis ouvrez sa fiche. Depuis Relations, ouvrez la relation et choisissez Fiche entreprise. Les onglets disponibles dépendent du lien choisi. Les favoris restent sur cet appareil. Pour les documents privés, attendez la fin de l’indexation. [Parcours détaillé](../COMPANY_2.md).
+
 ## Objectif et périmètre
 
 Ce guide explique l’utilisation opérationnelle de **Relations avec les entreprises** dans DTSC Platform. Il décrit uniquement les actions disponibles dans l’application, leurs règles métier et les contrôles appliqués.

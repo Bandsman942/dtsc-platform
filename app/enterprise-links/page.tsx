@@ -27,7 +27,9 @@ export default async function EnterpriseLinksPage({
     status: identityLink.status,
     purpose: identityLink.purpose,
     consentTextVersion: identityLink.consentTextVersion,
-    invitationExpired: identityLink.status === "INVITATION_PENDING" && Boolean(identityLink.expiresAt && identityLink.expiresAt <= projectedAt),
+    invitationExpired: identityLink.status === "EXPIRED" || (
+      ["INVITATION_PENDING", "USER_CONSENT_REQUIRED"].includes(identityLink.status) && Boolean(identityLink.expiresAt && identityLink.expiresAt <= projectedAt)
+    ),
     revision: identityLink.revision,
     createdAt: identityLink.createdAt.toISOString(),
     expiresAt: identityLink.expiresAt?.toISOString() || null,
@@ -42,6 +44,7 @@ export default async function EnterpriseLinksPage({
   return (
     <AppShell user={user}>
       <EnterpriseIdentityUserPanel
+        timezone={user.timezone}
         token={token}
         focusedLinkId={typeof link === "string" ? link : undefined}
         initialView={initialOrganizationCode ? "requests" : view}

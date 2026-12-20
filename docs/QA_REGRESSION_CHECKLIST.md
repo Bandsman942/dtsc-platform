@@ -778,3 +778,7 @@ Documenter dans le ticket ou la PR:
 - [ ] En Discussion, vérifier que les barres visibles ne couvrent ni le header ni le composer, puis masquer/réafficher par geste et mesurer que les bandes vides disparaissent sans rechargement.
 - [ ] Focus composer, clavier réel Android/iOS, fermeture, rotation, PWA et navigateur : fil scrollable, envoi/arrêt accessibles et safe areas respectées ; conserver le brouillon. Vérifier Discussion/Agent, FR/EN et clair/sombre.
 - [ ] QA1306 géométrie et animation, QA1258 Agent et suite navigateur complète sur SHA final ; OWNER_E2E mobile explicite avant fusion. Les dimensions réduites simulées ne constituent pas une preuve de clavier natif.
+
+## #1312 · Entreprise
+
+- [ ] Exécuter qa:company-1312, issue-1312-company.spec.mjs et la [recette propriétaire](COMPANY_2.md).

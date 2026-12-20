@@ -119,6 +119,7 @@ export async function AppShell({
         where: {
           userId: user.id,
           status: { in: [...COMPANY_RELATIONSHIP_USER_ACTION_STATUSES] },
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
         },
       });
   const organizationMembershipsPromise = precomputed?.organizationMemberships
