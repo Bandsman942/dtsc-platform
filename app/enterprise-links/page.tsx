@@ -27,7 +27,9 @@ export default async function EnterpriseLinksPage({
     status: identityLink.status,
     purpose: identityLink.purpose,
     consentTextVersion: identityLink.consentTextVersion,
-    invitationExpired: ["INVITATION_PENDING", "USER_CONSENT_REQUIRED"].includes(identityLink.status) && Boolean(identityLink.expiresAt && identityLink.expiresAt <= projectedAt),
+    invitationExpired: identityLink.status === "EXPIRED" || (
+      ["INVITATION_PENDING", "USER_CONSENT_REQUIRED"].includes(identityLink.status) && Boolean(identityLink.expiresAt && identityLink.expiresAt <= projectedAt)
+    ),
     revision: identityLink.revision,
     createdAt: identityLink.createdAt.toISOString(),
     expiresAt: identityLink.expiresAt?.toISOString() || null,
