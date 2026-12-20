@@ -100,10 +100,25 @@ test("QA1314 · scoped day, board beyond 120, checklist, review, deep links and 
     const {options}=await choices.json();
     expect(options.length).toBe(30);
     expect(options.every(option=>option.id!==taskId)).toBeTruthy();
+    const plan=async (index,dependency)=>{
+      const id=prefix+"-task-"+index;
+      const row=await db.cooTask.findUniqueOrThrow({where:{id}});
+      return manager.request.patch(base+"/api/activities/tasks/"+id,{
+        headers,data:{revision:row.updatedAt.toISOString(),estimatedMinutes:90,prerequisiteId:prefix+"-task-"+dependency},
+      });
+    };
+    expect((await plan(1,2)).status()).toBe(200);
+    const cycle=await plan(2,1);
+    expect(cycle.status()).toBe(409);
+    expect((await cycle.json()).error).toBe("INVALID_DEPENDENCY");
     const stale=(await read()).updatedAt.toISOString();
     await page.goto(base+"/activities?task="+taskId);
     await expect(page.locator(".aw-detail")).toBeVisible();
     await page.locator('[data-task-step="IN_PROGRESS"]').click();
+    await page.route(endpoint, route=>route.abort("failed"), {times:1});
+    await page.locator("[data-confirm-step]").click();
+    await expect(page.locator("form.aw [role=alert]")).toBeVisible();
+    expect((await read()).status).toBe("TODO");
     await page.locator("[data-confirm-step]").click();
     await expect.poll(async()=>(await read()).status).toBe("IN_PROGRESS");
     const patch=(context,status,revision)=>context.request.patch(endpoint,{headers,data:{status,revision}});
