@@ -7,6 +7,10 @@ import { Input } from "@/components/ui/input";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import type { OperationalObjectType } from "@/lib/operational-access";
 
+async function safeFetch(input:string, init:RequestInit) {
+  try{return await fetch(input,init)}catch{return new Response(null,{status:503})}
+}
+
 type ChecklistItem = {
   id: string;
   label: string;
@@ -31,11 +35,12 @@ export function OperationalChecklistPanel({
   objectType,
   objectId,
   title = "Checklist de réalisation",
-  onProgressChange,
+  onProgressChange,onSaved,
 }: {
   objectType: OperationalObjectType;
   objectId: string;
   title?: string;
+  onSaved?:()=>void;
   onProgressChange?: (progress: number) => void;
 }) {
   const [state, setState] = useState<ChecklistState>({ items: [], completed: 0, total: 0, progress: 0, canManage: false });
@@ -47,7 +52,7 @@ export function OperationalChecklistPanel({
   const load = useCallback(async () => {
     setLoading(true);
     const query = new URLSearchParams({ objectType, objectId });
-    const response = await fetch(`/api/operations/checklists?${query.toString()}`, { cache: "no-store" });
+    const response = await safeFetch(`/api/operations/checklists?${query.toString()}`, { cache: "no-store" });
     const body = (await response.json().catch(() => null)) as ChecklistState & { message?: string } | null;
     if (response.ok && body) {
       setState(body);
@@ -66,11 +71,12 @@ export function OperationalChecklistPanel({
 
   async function addItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const formElement=event.currentTarget;
     const form = new FormData(event.currentTarget);
     const label = String(form.get("label") || "").trim();
     if (!label) return;
     setSaving(true);
-    const response = await fetch("/api/operations/checklists", {
+    const response = await safeFetch("/api/operations/checklists", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ objectType, objectId, label }),
@@ -79,7 +85,8 @@ export function OperationalChecklistPanel({
     if (response.ok && body) {
       setState((current) => ({ ...body, canManage: current.canManage }));
       onProgressChange?.(body.progress);
-      event.currentTarget.reset();
+      onSaved?.();
+      formElement.reset();
       setMessage("Élément ajouté.");
     } else {
       setMessage(body?.message || "Ajout impossible.");
@@ -90,7 +97,7 @@ export function OperationalChecklistPanel({
   async function toggle(item: ChecklistItem) {
     if (!state.canManage) return;
     setSaving(true);
-    const response = await fetch("/api/operations/checklists", {
+    const response = await safeFetch("/api/operations/checklists", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: item.id, completed: !item.completed }),
@@ -99,6 +106,7 @@ export function OperationalChecklistPanel({
     if (response.ok && body) {
       setState((current) => ({ ...body, canManage: current.canManage }));
       onProgressChange?.(body.progress);
+      onSaved?.();
     } else {
       setMessage(body?.message || "Mise à jour impossible.");
     }
@@ -108,7 +116,7 @@ export function OperationalChecklistPanel({
   async function remove(item: ChecklistItem) {
     if (!state.canManage) return;
     setSaving(true);
-    const response = await fetch("/api/operations/checklists", {
+    const response = await safeFetch("/api/operations/checklists", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: item.id }),
@@ -117,6 +125,7 @@ export function OperationalChecklistPanel({
     if (response.ok && body) {
       setState((current) => ({ ...body, canManage: current.canManage }));
       onProgressChange?.(body.progress);
+      onSaved?.();
       setMessage("Élément retiré.");
     } else {
       setMessage(body?.message || "Suppression impossible.");

@@ -89,6 +89,10 @@ export async function validateOperationalClosure(
 
   if (!requiresChecklistClosure(objectType, normalizedStatus)) return null;
 
+  if(objectType==="TASK") {
+    const task=await db.cooTask.findUnique({where:{id:objectId},select:{prerequisite:{select:{status:true}}}});
+    if(task?.prerequisite && task.prerequisite.status!=="VALIDATED") return "Le prérequis doit être validé avant cette étape.";
+  }
   const derived = await calculateDerivedOperationalProgress(objectType, objectId, db);
   if (derived.openLinkedTasks > 0) {
     return "Toutes les tâches liées doivent être terminées, validées ou annulées avant de clôturer cette opération.";
@@ -96,7 +100,7 @@ export async function validateOperationalClosure(
   if (derived.total === 0) {
     return "Ajoutez au moins une tâche ou un résultat à cocher avant de clôturer cet élément.";
   }
-  if (derived.progress < 100) {
+  if (derived.completed !== derived.total || derived.progress < 100) {
     return "Toutes les tâches et tous les résultats à cocher doivent être terminés avant cette clôture.";
   }
   return null;

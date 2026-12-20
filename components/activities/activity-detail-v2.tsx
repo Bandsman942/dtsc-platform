@@ -1,3 +1,5 @@
+import { useAppLocale } from "@/components/i18n/locale-provider";
+import { translateActivities } from "@/lib/i18n";
 import { ActivityDetail } from "@/components/activities/activity-detail";
 import type { ActivityItem, CollaboratorOption } from "@/components/activities/activity-types";
 import { OperationalChecklistPanel } from "@/components/operations/operational-checklist-panel";
@@ -25,31 +27,34 @@ export function ActivityDetailV2({
   collaborators,
   currentUserId,
   currentUserRole,
-  onChanged,
+  onChanged,mode,transitionUrl,
 }: {
   item: ActivityItem;
   collaborators: CollaboratorOption[];
   currentUserId: string;
   currentUserRole: string;
+  mode?:"execute"|"history"|"discussion"; transitionUrl?:string;
   onChanged?: () => void;
 }) {
+  const locale=useAppLocale();
   const checklistObjectType = CHECKLIST_OBJECT_TYPES[item.entityType];
   return (
     <div className="min-w-0 space-y-5">
-      {checklistObjectType ? (
+      {checklistObjectType && (!mode || mode==="execute") ? (
         <OperationalChecklistPanel
           objectType={checklistObjectType}
           objectId={item.id}
-          title="Tâches et résultats à réaliser"
+          title={translateActivities(locale,"desk.checklist")} onSaved={onChanged}
         />
       ) : null}
-      <ActivityDetail
+      {(!mode || mode==="discussion") && <ActivityDetail
+        discussionOnly={mode==="discussion"} transitionUrl={transitionUrl}
         item={item}
         collaborators={collaborators}
         currentUserId={currentUserId}
         currentUserRole={currentUserRole}
         onChanged={onChanged}
-      />
+      />}
     </div>
   );
 }

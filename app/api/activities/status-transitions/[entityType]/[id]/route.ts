@@ -1,3 +1,6 @@
+import { activityScope } from "@/lib/activities-context";
+import { visibleActivity } from "@/lib/activities-reader";
+import { activitiesNotificationTarget } from "@/lib/notification-targets";
 import { NextResponse } from "next/server";
 import { Prisma, UserRole } from "@prisma/client";
 import { z } from "zod";
@@ -47,6 +50,8 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden", message: "Origine de la requête refusée." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized", message: "Connexion requise." }, { status: 401 });
+  const scope=await activityScope(user);
+  if(!scope) return NextResponse.json({error:"Forbidden"},{status:403});
   const limited = await rateLimit(getRateLimitKey(req, `activity-status-transition:${user.id}`), 180, 60 * 60 * 1000);
   if (!limited.ok) return NextResponse.json({ error: "Too many requests", message: "Trop de transitions. Réessayez plus tard." }, { status: 429 });
 
@@ -65,6 +70,7 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "REASON_REQUIRED", message: "Ajoutez un motif professionnel pour cette transition." }, { status: 400 });
   }
 
+  if(!await visibleActivity(scope,entityType,id)) return NextResponse.json({error:"Forbidden"},{status:403});
   const actor = await getOperationalActor(user);
   const employee = actor.employeeId
     ? await prisma.hrcfoEmployee.findUnique({ where: { id: actor.employeeId }, select: { id: true, fullName: true } })
@@ -125,9 +131,9 @@ export async function PATCH(req: Request, { params }: Params) {
   await notifyUsers({
     userIds: [...new Set([...recipients, ...target.recipientUserIds])].filter((recipientId) => recipientId !== user.id),
     title: "Activité DTSC mise à jour",
-    body: `${target.title} est maintenant ${requestedStatus}.`,
+    body: "Une activité a été mise à jour.",
     type: `ACTIVITY_${entityType}`,
-    targetUrl: `/activities?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(id)}`,
+    targetUrl: activitiesNotificationTarget(entityType,id),
   });
   await writeAuditLog({
     userId: user.id,

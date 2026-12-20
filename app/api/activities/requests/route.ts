@@ -1,3 +1,7 @@
+import { activityScope } from "@/lib/activities-context";
+import { visibleActivity } from "@/lib/activities-reader";
+import { activitiesNotificationTarget } from "@/lib/notification-targets";
+import { isSameOriginRequest } from "@/lib/request-security";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
@@ -27,10 +31,13 @@ const requestSchema = z.object({
 
 export async function POST(req: Request) {
   const startedAt = Date.now();
+  if (!isSameOriginRequest(req)) return NextResponse.json({error:"Forbidden"},{status:403});
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized", message: "Connexion requise." }, { status: 401 });
   }
+  const scope=await activityScope(user);
+  if(!scope) return NextResponse.json({error:"Forbidden"},{status:403});
   const limited = await rateLimit(getRateLimitKey(req, `activities-requests:${user.id}`), 30, 60 * 60 * 1000);
   if (!limited.ok) {
     await writeApiLog({ request: req, statusCode: 429, userId: user.id, startedAt });
@@ -50,8 +57,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid recipient", message: "Choisissez un autre collaborateur comme destinataire." }, { status: 400 });
   }
 
+  const {relatedEntityType:kind,relatedEntityId:id}=parsed.data;
+  if((kind||id) && (!kind || !id || !await visibleActivity(scope,kind,id))) return NextResponse.json({error:"Forbidden"},{status:403});
   const target = await prisma.hrcfoEmployee.findFirst({
-    where: { id: parsed.data.targetEmployeeId, status: { not: "EXITED" } },
+    where: { id: parsed.data.targetEmployeeId, status: { not: "EXITED" },
+      user:{status:"ACTIVE",organizationMemberships:{some:{organizationId:"dtsc-internal",status:"ACTIVE",removedAt:null}}} },
     select: { id: true, fullName: true, userId: true },
   });
   if (!target) {
@@ -93,9 +103,9 @@ export async function POST(req: Request) {
     await notifyUser({
       userId: target.userId,
       title: "Nouvelle demande collaborateur",
-      body: `${employee.fullName} vous a envoyé une demande: ${parsed.data.title}.`,
+      body: "Une demande vous attend.",
       type: "COLLAB_REQUEST",
-      targetUrl: "/activities?"+new URLSearchParams({request:collaboratorRequest.id}),
+      targetUrl: activitiesNotificationTarget("COLLAB_REQUEST",collaboratorRequest.id),
     });
   }
 

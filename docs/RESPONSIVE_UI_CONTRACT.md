@@ -1,3 +1,7 @@
+## Activités DTSC 2.0 · #1314
+
+Indicateurs appariés, navigation compacte, recherche, menu de transition accessible sans déplacement, défilement horizontal local au Kanban et détail en dialogue. Vérifier les huit largeurs et les deux thèmes avec les noms longs et le retour natif.
+
 ## #1310 · Support 2.0
 
 Une liste serveur et une conversation sélectionnée. Sur mobile la conversation remplace la liste, avec retour aux filtres. Contrôler les huit largeurs, les textes longs et le clavier dans [la recette Support](SUPPORT_2.md).

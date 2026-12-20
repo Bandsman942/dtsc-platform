@@ -1,3 +1,7 @@
+## Activités DTSC 2.0 · #1314
+
+- [ ] [Recette](DTSC_ACTIVITIES_2.md) avec 126 tâches, compte externe, révision périmée, checklist, décision indépendante, deux exports, huit largeurs et contrôle manuel du retour.
+
 ## Support 2.0 · #1310
 
 - [ ] [Recette détaillée](SUPPORT_2.md) sur le SHA final, 51 messages, notes privées, pièces, conflits, délais et satisfaction. QA1310 et validation propriétaire distinctes.

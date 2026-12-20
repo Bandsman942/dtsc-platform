@@ -21,12 +21,13 @@ export function ActivityDetail({
   collaborators,
   currentUserId,
   currentUserRole,
-  onChanged,
+  onChanged,discussionOnly,transitionUrl,
 }: {
   item: ActivityItem;
   collaborators: CollaboratorOption[];
   currentUserId: string;
   currentUserRole: string;
+  discussionOnly?:boolean;transitionUrl?:string;
   onChanged?: () => void;
 }) {
   const [comments, setComments] = useState<ActivityComment[]>([]);
@@ -117,7 +118,7 @@ export function ActivityDetail({
     const response = await fetch(`/api/activities/tasks/${item.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status,revision: "revision" in item ? item.revision : undefined }),
     });
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
     setStatusMessage(response.ok ? "Tâche mise à jour." : body?.message || "Mise à jour impossible.");
@@ -131,7 +132,7 @@ export function ActivityDetail({
       return;
     }
     setTransitioningStatus(status);
-    const response = await fetch(`/api/activities/status-transitions/${item.entityType}/${item.id}`, {
+    const response = await fetch(transitionUrl ?? `/api/activities/status-transitions/${item.entityType}/${item.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status, reason: transitionReason }),
@@ -166,13 +167,13 @@ export function ActivityDetail({
     if (collaborator.userId) setMentionedUserIds((current) => [...new Set([...current, collaborator.userId as string])]);
   }
 
-  const isMutableTask = item.entityType === "TASK" && !TERMINAL_TASK_STATUSES.has(item.status);
+  const isMutableTask = !discussionOnly && item.entityType === "TASK" && !TERMINAL_TASK_STATUSES.has(item.status);
   const operationalTransitions = item.entityType === "TASK" || item.entityType === "COLLAB_REQUEST" ? [] : getActivityStatusTransitions(item.entityType, item.status);
   const hasSensitiveTransition = operationalTransitions.some((status) => ACTIVITY_STATUS_REASON_REQUIRED.has(status));
 
   return (
     <div className="min-w-0 space-y-5">
-      <section className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
+      {!discussionOnly && <section className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
         <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{formatEnumLabel(item.entityType)} · {formatEnumLabel(item.status)}</p>
         <h3 className="mt-2 break-words text-2xl font-black text-dtsc-ink">{item.title}</h3>
         <p className="mt-2 text-sm leading-6 text-dtsc-muted">{item.detail}</p>
@@ -187,7 +188,7 @@ export function ActivityDetail({
         ) : null}
         {item.attachments?.length ? <AttachmentList attachments={item.attachments} className="mt-4" /> : null}
         {item.href ? <a href={item.href} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-dtsc-blue px-4 py-2 text-sm font-black text-white">{item.hrefLabel || "Ouvrir le document"}</a> : null}
-      </section>
+      </section>}
 
       {isMutableTask ? (
         <div className="flex flex-wrap gap-2" aria-label="Actions de la tâche">

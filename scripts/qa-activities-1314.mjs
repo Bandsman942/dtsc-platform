@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import { activityUrl, readActivityFilters, allowedTaskSteps, weekOf } from "../lib/activities-workspace.ts";
+
+const filter=readActivityFilters({view:"all",q:"  été & test  ",page:"400",owner:"M & N",mode:"kanban"});
+assert.equal(filter.page,400);
+assert.equal(filter.q,"été & test");
+assert.equal(new URL(activityUrl(filter,{view:"tasks"}),"https://example.test").searchParams.get("owner"),"M & N");
+assert.equal(readActivityFilters({start:"2026-02-29"}).invalid,true);
+assert.equal(readActivityFilters({end:"2026-01-01",start:"2026-03-01"}).invalid,true);
+assert.equal(readActivityFilters({page:"-5",view:"__proto__"}).view,"day");
+assert.deepEqual(weekOf("2027-01-03"),{start:"2026-12-28",end:"2027-01-03"});
+assert.deepEqual(allowedTaskSteps("VALIDATED",true,true),[]);
+assert.deepEqual(allowedTaskSteps("PENDING_VALIDATION",true,false),[]);
+assert.deepEqual(allowedTaskSteps("PENDING_VALIDATION",false,true),["VALIDATED","REJECTED"]);
+assert.deepEqual(allowedTaskSteps("COMPLETED",true,false),["PENDING_VALIDATION"]);
+assert.deepEqual(allowedTaskSteps("TODO",false,false),[]);
+assert(!allowedTaskSteps("TODO",true,true).includes("VALIDATED"));
+const read=path=>readFileSync(path,"utf8");
+const sources=read("lib/activities-sources.ts");
+assert(!sources.includes("HrcfoPayroll")&&!sources.includes("fullName"));
+assert(read("lib/activities-reader.ts").includes("PARTITION BY lane"));
+assert(read("app/api/activities/tasks/[id]/route.ts").includes("SELF_REVIEW"));
+const keys=language=>Object.keys(JSON.parse(read("locales/activities."+language+".json"))).sort();
+assert.deepEqual(keys("fr"),keys("en"));
+console.log("QA1314 · activity filters, statuses, privacy, week and i18n passed");

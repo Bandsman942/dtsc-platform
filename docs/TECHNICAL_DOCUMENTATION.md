@@ -1,3 +1,5 @@
+> **Activités DTSC 2.0 · #1314** — [Sources internes, migration, autorisations, exports et retour applicatif](DTSC_ACTIVITIES_2.md).
+
 > **Support 2.0 · #1310** — [Périmètres, migration, calcul des délais, recette et retour arrière](SUPPORT_2.md). Le dossier partagé conserve les tickets existants et sépare les notes internes.
 
 > **#1308 — Correctif viewport chatbot mobile (v1.39.1 candidat)** : [contrat responsive](RESPONSIVE_UI_CONTRACT.md), [Chatbot IA générale 2.0](CHATBOT_AI_2_IMPECCABLE.md). Le contrôleur de navigation et le viewport partagent la même source de visibilité ; suppression des bandes vides lorsque les barres sont masquées. CI et OWNER_E2E non exécutés au commit initial.
