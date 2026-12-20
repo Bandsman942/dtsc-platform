@@ -39,8 +39,8 @@
 .aw-metrics button {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;gap:.2rem;font-size:.8rem;color:var(--muted)}
 .aw-metrics button strong,.aw-kpi dd {font-size:1.45rem;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink);font-weight:700}
 .aw-metrics button svg {color:var(--info)}
-.aw-metrics [data-metric="BLOCKED"] svg {color:var(--dtsc-danger)}
-.aw-metrics [data-metric="PENDING_VALIDATION"] svg {color:var(--dtsc-warning)}
+.aw-metrics [data-metric="BLOCKED"] svg {color:color-mix(in srgb,var(--dtsc-danger) 88%,var(--ink))}
+.aw-metrics [data-metric="PENDING_VALIDATION"] svg {color:color-mix(in srgb,var(--dtsc-warning) 78%,var(--ink))}
 .aw [aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--info)}
 .aw .aw-toolbar,.aw [data-workspace-list-controls] {border:0;background:none;padding:0;margin:0;overflow:visible}
 .aw .aw-toolbar>div:first-child,.aw [data-workspace-list-controls] {display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem;align-items:center}
@@ -53,10 +53,10 @@
 .aw-record small,.aw-caption,.aw-foot small,.aw-detail small,.aw-kpi dt {font-size:.77rem;color:var(--muted)}
 .aw-signals>span,.aw-badge {display:inline-flex;gap:.3rem;align-items:center;font-size:.76rem;color:var(--muted)}
 .aw-signals .aw-badge {background:var(--dtsc-info-subtle);color:var(--info);padding:.15rem .43rem;border-radius:.4rem;font-weight:600}
-.aw [data-phase=BLOCKED] .aw-badge,.aw [data-phase=REJECTED] .aw-badge {background:var(--dtsc-danger-subtle);color:var(--dtsc-danger)}
-.aw [data-phase=VALIDATED] .aw-badge {background:var(--dtsc-success-subtle);color:var(--dtsc-success)}
-.aw [data-phase=PENDING_VALIDATION] .aw-badge,.aw [data-priority=HIGH] {background:var(--dtsc-warning-subtle);color:var(--dtsc-warning)}
-.aw [data-priority=CRITICAL],.aw-danger {color:var(--dtsc-danger);font-weight:600}
+.aw [data-phase=BLOCKED] .aw-badge,.aw [data-phase=REJECTED] .aw-badge {background:var(--dtsc-danger-subtle);color:color-mix(in srgb,var(--dtsc-danger) 88%,var(--ink))}
+.aw [data-phase=VALIDATED] .aw-badge {background:var(--dtsc-success-subtle);color:color-mix(in srgb,var(--dtsc-success) 78%,var(--ink))}
+.aw [data-phase=PENDING_VALIDATION] .aw-badge,.aw [data-priority=HIGH] {background:var(--dtsc-warning-subtle);color:color-mix(in srgb,var(--dtsc-warning) 78%,var(--ink))}
+.aw [data-priority=CRITICAL],.aw-danger {color:color-mix(in srgb,var(--dtsc-danger) 88%,var(--ink));font-weight:600}
 .aw-record[data-phase=BLOCKED] {border-left:3px solid var(--dtsc-danger);background:color-mix(in srgb,var(--dtsc-danger-subtle) 60%,var(--dtsc-surface))}
 .aw-progress,.aw-chart {display:flex;align-items:center;gap:.55rem;font-size:.78rem;font-variant-numeric:tabular-nums}
 .aw progress {height:.55rem;width:100%;min-width:0;max-width:10rem;accent-color:var(--info)}
@@ -106,9 +106,9 @@
 }
 
 .aw [data-new-request],.aw [data-workspace-primary-action] .aw-primary {
-  color:white;background:var(--dtsc-brand-secondary,#0057b8);
+  color:white;background:#0057b8;
 }
-.aw .aw-signals [data-late=true] {color:var(--dtsc-danger)}
+.aw .aw-signals [data-late=true] {color:color-mix(in srgb,var(--dtsc-danger) 88%,var(--ink))}
 .aw progress {appearance:none;border:0;border-radius:1rem;overflow:hidden;background:var(--dtsc-border)}
 .aw progress::-webkit-progress-bar {background:var(--dtsc-border);border-radius:1rem}
 .aw progress::-webkit-progress-value {background:var(--info);border-radius:1rem}

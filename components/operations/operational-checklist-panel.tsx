@@ -150,10 +150,10 @@ export function OperationalChecklistPanel({
             {state.openLinkedTasks ? ` ${state.openLinkedTasks} ${locale==="en"?"linked tasks still open.":"tâche(s) liée(s) encore ouverte(s)."}` : ""}
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-cyan-400/15 px-3 py-1.5 text-sm font-black text-cyan-700">{state.progress}%</span>
+        <span className="shrink-0 rounded-full bg-dtsc-surface px-3 py-1.5 text-sm font-bold text-dtsc-ink">{state.progress}%</span>
       </div>
 
-      <div className="mt-4 h-2 overflow-hidden rounded-full bg-dtsc-surface" aria-label={`${translateActivities(locale,"desk.progress")} ${state.progress}%`}>
+      <div className="mt-4 h-2 overflow-hidden rounded-full bg-dtsc-surface" role="progressbar" aria-valuenow={state.progress} aria-valuemin={0} aria-valuemax={100} aria-label={translateActivities(locale,"desk.progress")}>
         <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${state.progress}%` }} />
       </div>
 
@@ -167,7 +167,7 @@ export function OperationalChecklistPanel({
                 type="button"
                 onClick={() => void toggle(item)}
                 disabled={!state.canManage || saving}
-                className="mt-0.5 shrink-0 text-cyan-600 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center text-dtsc-blue disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label={locale==="en" ? `Mark ${item.label} as ${item.completed?"incomplete":"complete"}` : item.completed ? `Marquer ${item.label} comme non réalisé` : `Marquer ${item.label} comme réalisé`}
               >
                 {item.completed ? <CheckCircle2 className="h-5 w-5" /> : <Circle className="h-5 w-5" />}

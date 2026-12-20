@@ -89,6 +89,7 @@ export const statusLabels = {
   NORMAL: "Normale",
   WAITING: "En attente",
   TODO: "À faire",
+  COMPLETED: "Terminé",
   PENDING_VALIDATION: "En attente de validation",
   LATE: "En retard",
   ADMINISTRATIVE: "Administrative",
