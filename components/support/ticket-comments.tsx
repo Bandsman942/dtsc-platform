@@ -51,6 +51,7 @@ export function TicketComments({
   );
   const hasOlder = more ?? initialComments.length > 20;
   const [loading, setLoading] = useState(false);
+  const [threadReady, setThreadReady] = useState(false);
   const [content, setContent] = useState("");
   const [replyingTo, setReplyingTo] = useState<TicketCommentItem | null>(null);
   const [editing, setEditing] = useState<TicketCommentItem | null>(null);
@@ -90,6 +91,8 @@ export function TicketComments({
       const el = id && find(id),
         box = threadRef.current;
       if (el && box) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      // Wait for hydration and the initial anchor scroll before accepting pagination clicks.
+      setThreadReady(true);
     });
     return () => cancelAnimationFrame(frame);
   }, [messageId, initialComments]);
@@ -178,7 +181,7 @@ export function TicketComments({
             </article>
           )}
           {hasOlder && (
-            <Button type="button" variant="outline" disabled={loading} onClick={() => void run("GET")}>
+            <Button type="button" variant="outline" disabled={!threadReady || loading} onClick={() => void run("GET")}>
               {en ? "Load previous messages" : "Charger les précédents"}
             </Button>
           )}

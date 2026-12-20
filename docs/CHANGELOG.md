@@ -1,6 +1,7 @@
 ## 2026-12-20 — v1.41.0 candidate — Espace professionnel (#1312)
 
 - Entreprise et Relations partagent une fiche, les accès autorisés et les décisions. Recherche, favoris locaux, profil guidé et suivi de l’indexation. [Recette](COMPANY_2.md).
+- Support attend le positionnement initial du fil avant d’activer le chargement des commentaires précédents, y compris depuis une notification.
 
 ## 2026-12-19 — v1.40.0 candidate — Support 2.0 (#1310)
 
